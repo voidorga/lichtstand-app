@@ -21,7 +21,7 @@ Unter [Identifiers](https://developer.apple.com/account/resources/identifiers/li
 
 Bei jeder App ID neben „App Groups“ auf „Configure“ klicken und die Gruppe von oben auswählen. Zertifikate und Profile legt Xcode beim Hochladen selbst an.
 
-Meldet Apple eine Kennung als vergeben, einen anderen Anfang statt `de.voidlesh` nehmen, überall gleich (öffentlich sichtbar, also ohne deinen echten Namen), und ihn bei GitHub als Variable hinterlegen: `gh variable set BUNDLE_PREFIX --body "de.anderername"`.
+Der Anfang `de.voidlesh` ist frei wählbar, muss aber überall gleich sein und lässt sich nach dem ersten Hochladen nicht mehr ändern. Ein eigener Anfang kommt nicht ins Repo, sondern als Geheimnis zu GitHub: `gh secret set BUNDLE_PREFIX`. Dann in den Schritten 2 und 3 überall diesen Anfang statt `de.voidlesh` eintragen. Meldet Apple eine Kennung als vergeben, hilft derselbe Weg.
 
 ## 3. App in App Store Connect anlegen
 
