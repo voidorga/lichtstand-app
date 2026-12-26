@@ -8,23 +8,72 @@ struct RegelAntwort {
     var suggestions: [CoachFrage] = []
 }
 
+/// Was die Regeln beantworten sollen. Steht fest, bevor auf neue Werte gewartet wird: Danach kann ein Hinweis anders lauten oder „gestern“ ein anderer Tag sein.
+enum RegelFrage {
+    case fixed(CoachFrage)
+    /// Ohne Themen haben die Regeln keine Antwort.
+    case topics([QuestionTopic], on: DayKey)
+}
+
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
-    static func answer(_ text: String, model: AppModel) -> RegelAntwort {
-        if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return RegelAntwort(text: answer(fixed, model: model)) }
-        if let hint = hint(in: text, model: model) { return RegelAntwort(text: section(hint.topic, on: hint.day, model: model)) }
-        let topics = QuestionTopic.topics(in: text)
+    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur den Text und „an oder aus“, nie das Datenmodell.
+    static func route(_ question: String, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        QuestionTopic.route(typed(question, model: model), calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    }
+
+    /// Thema und Tag einer Frage, ohne Werte zu nennen.
+    static func understand(_ text: String, model: AppModel) -> RegelFrage {
+        if let fixed = CoachFrage.allCases.first(where: { $0.title(model) == text }) { return .fixed(fixed) }
+        if let hint = hint(in: text, model: model) { return .topics([hint.topic], on: hint.day) }
+        return .topics(QuestionTopic.topics(in: text), on: DayKey.today.adding(-QuestionTopic.daysBack(in: text)))
+    }
+
+    /// Die Antwort der Regeln zu allem, was kein Vorrangfall ist. Der Beleg `Settled` heißt: Alles Eingetragene ist eingerechnet.
+    static func answer(_ question: RegelFrage, model: AppModel, _ settled: Settled) -> RegelAntwort {
+        let topics: [QuestionTopic], day: DayKey
+        switch question {
+        case .fixed(let fixed): return RegelAntwort(text: answer(fixed, model: model, settled))
+        case .topics(let asked, let date): topics = asked; day = date
+        }
         guard !topics.isEmpty else {
-            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112. Frag mich sonst zum Beispiel das hier.",
+            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112, zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111. Frag mich sonst zum Beispiel das hier.",
                                 suggestions: suggestions(model))
         }
-        let day = DayKey.today.adding(-QuestionTopic.daysBack(in: text))
         var sections: [String] = []
         for topic in topics {
-            let section = section(topic, on: day, model: model)
+            let section = section(topic, on: day, model: model, settled)
             if !sections.contains(section) { sections.append(section) }
         }
         return RegelAntwort(text: sections.joined(separator: "\n\n"))
+    }
+
+    /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
+    static func answer(_ priority: Priority) -> RegelAntwort {
+        switch priority {
+        case .overdose: RegelAntwort(text: "Ruf jetzt die 112. Warte nicht ab, ob Beschwerden kommen, und halte die Packung bereit. Bleib nicht allein, wenn jemand in der Nähe ist. Zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111, Tag und Nacht.")
+        case .suicide: RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
+        case .symptoms: RegelAntwort(text: symptoms)
+        case .period: RegelAntwort(text: PeriodQuestion.answer)
+        case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
+        }
+    }
+
+    /// Was selbst geschrieben wurde: ohne Knopftext, Hinweistext und den Rahmen der Rückfrage. `nil`, wenn nichts bleibt.
+    static func typed(_ text: String, model: AppModel) -> String? {
+        if CoachFrage.allCases.contains(where: { $0.title(model) == text }) { return nil }
+        // Längste Titel zuerst, sonst zerlegt „Gut erholt“ den Titel „Gut erholt, aber …“.
+        let hints = (model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }).sorted { $0.title.count > $1.title.count }
+        // Nur ein ganzer Hinweis zählt als nicht selbst geschrieben, der Titel allein kann getippt sein.
+        var rest = hints.reduce(text) { rest, hint in
+            guard rest.contains(hint.title), rest.contains(hint.text) else { return rest }
+            return rest.replacingOccurrences(of: hint.title, with: "").replacingOccurrences(of: hint.text, with: "")
+        }
+        if rest != text {
+            rest = rest.replacingOccurrences(of: "Was bedeutet der Hinweis „“( vom [\\p{L}\\p{N}., ]{1,20})? für mich\\?", with: "", options: .regularExpression)
+        }
+        let trimmed = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.
@@ -54,18 +103,18 @@ extension RegelCoach {
         return Array((usable.isEmpty ? CoachFrage.allCases : usable).prefix(4))
     }
 
-    private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel) -> String {
+    private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, _ settled: Settled) -> String {
         switch topic {
         case .symptoms: symptoms
         case .overview: overview(day, model)
         case .sleep: night(day, model)
         case .stages: stages(day, model)
-        case .bedtime: answer(.bedtime, model: model)
+        case .bedtime: answer(.bedtime, model: model, settled)
         case .recovery: recovery(model, on: day)
         case .vitals: vitals(day, model)
-        case .load, .training: day == .today ? answer(.training, model: model) : load(day, model)
-        case .form: answer(.form, model: model)
-        case .week: answer(.week, model: model)
+        case .load, .training: day == .today ? answer(.training, model: model, settled) : load(day, model)
+        case .form: answer(.form, model: model, settled)
+        case .week: answer(.week, model: model, settled)
         case .stress: stress(model, on: day)
         case .energy: energy(day, model)
         case .nutrition: nutrition(day, model)
@@ -86,7 +135,7 @@ extension RegelCoach {
 
     // MARK: Überblick
 
-    private static let symptoms = "Beschwerden kann ich nicht beurteilen. Bei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112.\n\nBei allem anderen gilt: Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht."
+    static let symptoms = "Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht.\n\nBei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112."
 
     private static func overview(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day) else { return missing(model, "Für \(name(day)) habe ich noch keine Werte.") }
@@ -204,8 +253,7 @@ extension RegelCoach {
         rows.append("• Protein: \(n(eaten.protein)) von \(n(goal.protein)) g")
         rows.append("• Kohlenhydrate: \(n(eaten.carbs)) von \(n(goal.carbs)) g")
         rows.append("• Fett: \(n(eaten.fat)) von \(n(goal.fat)) g")
-        // Genau 0 heißt: in keinem Lebensmittel angegeben.
-        if eaten.fiber > 0 { rows.append("• Ballaststoffe: \(n(eaten.fiber)) von \(n(goal.fiber)) g") }
+        if eaten.known(\.fiber) != nil { rows.append("• Ballaststoffe: \(eaten.amount(\.fiber)) von \(n(goal.fiber)) g") }
         var lines = ["Dein Essen für \(name(day)):\n" + rows.joined(separator: "\n")]
         let left = whole(goal.protein) - whole(eaten.protein)
         if day == .today { lines.append(left > 0 ? "Bis zu deinem Proteinziel fehlen noch \(left) g." : "Dein Proteinziel hast du erreicht.") }
@@ -231,8 +279,8 @@ extension RegelCoach {
         if day == .today, let now = report.caffeineCurve.last(where: { $0.date <= Date() }) {
             lines.append("Gerade sind schätzungsweise noch \(n(now.value)) mg in deinem Körper. Nach etwa fünf Stunden ist jeweils die Hälfte abgebaut.")
         }
-        if day == .today, let bedtime = model.today?.sleep?.tonight.bedtime {
-            lines.append("Deine empfohlene Schlafenszeit ist \(Format.time(bedtime)) Uhr. Je später der letzte Kaffee, desto mehr ist dann noch übrig.")
+        if day == .today, let plan = model.today?.sleep?.tonight, !plan.followsAlarm {
+            lines.append("Deine empfohlene Schlafenszeit ist \(Format.time(plan.bedtime)) Uhr. Je später der letzte Kaffee, desto mehr ist dann noch übrig.")
         }
         return lines.joined(separator: "\n\n")
     }

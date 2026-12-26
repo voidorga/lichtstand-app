@@ -17,7 +17,23 @@ public struct UserCollections: Sendable {
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
     public var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
+    public var wakeAlarm = WakeAlarm()
+    public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
+    public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
+    public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
+    public var changes: [ChangeRecord] = []       // was der Assistent oder eine KI geändert hat
     public init() {}
+}
+
+public extension UserCollections {
+    /// Der Teil, den Aktionen ändern dürfen.
+    var editable: EditableData {
+        get { EditableData(journal: journal, meals: meals, workouts: manualWorkouts, routines: routines, plans: plans, values: localValues) }
+        set {
+            journal = newValue.journal; meals = newValue.meals; manualWorkouts = newValue.workouts
+            routines = newValue.routines; plans = newValue.plans; localValues = newValue.values
+        }
+    }
 }
 
 /// Getränk oder Gewicht, das nur in der App liegt. Sobald Apple Health es annimmt, zieht es dorthin um.
@@ -50,6 +66,9 @@ public extension UserCollections {
             BasicFoods.all.first { $0.id == "basic-" + name }.map { Recipe.Ingredient(food: $0, grams: grams) }
         }
         recipes = [Recipe(name: "Reispfanne", portions: 3, ingredients: ingredients)]
+        wakeAlarm.weekdays = Array(1...7); wakeAlarm = wakeAlarm.armed(at: Date())
+        (labResults, labMarkers) = DemoData.labResults(today: demo.input.records.keys.max() ?? .today)
+        if let last = demo.input.records.keys.max() { cycle = DemoCycle.entries(today: last) }
     }
 }
 
@@ -70,7 +89,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var notifyBedtime = false
     public var weatherEnabled = false
     public var coach: CoachProvider = .rules
-    public var claudeModel = "claude-opus-5-6"
+    /// „Gründlich“ statt „Standard“ im Gespräch mit Claude.
+    public var thoroughModel = false
+    public var cycle = CycleSettings()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -85,7 +106,15 @@ public struct AppSettings: Codable, Sendable, Equatable {
         notifyBedtime = try c.decodeIfPresent(Bool.self, forKey: .notifyBedtime) ?? d.notifyBedtime
         weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? d.weatherEnabled
         coach = (try? c.decodeIfPresent(CoachProvider.self, forKey: .coach)) ?? d.coach
-        claudeModel = try c.decodeIfPresent(String.self, forKey: .claudeModel) ?? d.claudeModel
+        thoroughModel = try c.decodeIfPresent(Bool.self, forKey: .thoroughModel) ?? Self.wasThorough(decoder, coach)
+        cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
+    }
+
+    /// Fassung 1.0 merkte sich den Namen des Modells. Opus war dort voreingestellt, deshalb zählt es nur, wenn Claude auch gewählt war.
+    private static func wasThorough(_ decoder: Decoder, _ coach: CoachProvider) -> Bool {
+        enum OldKey: String, CodingKey { case claudeModel }
+        let name = try? decoder.container(keyedBy: OldKey.self).decodeIfPresent(String.self, forKey: .claudeModel)
+        return coach == .claude && name?.contains("opus") == true
     }
 }
 
@@ -114,9 +143,13 @@ public struct UserData: Sendable {
     }
 
     /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
-    public mutating func keep(_ value: LocalValue) { own.localValues.append(value) }
+    public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
+    /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.
+    public mutating func adopt(_ alarm: WakeAlarm) { own.wakeAlarm = alarm }
     /// Der Wert steht jetzt in Apple Health.
     public mutating func handedOver(_ id: UUID) { own.localValues.removeAll { $0.id == id } }
+    /// Nur, wenn sich der Eintrag inzwischen nicht geändert hat.
+    public mutating func handedOver(_ entry: CycleEntry) { own.cycle.removeAll { $0 == entry } }
 
     /// Ob der Demo-Modus für diesen Tag noch Beispieldaten braucht.
     public func needsSample(for day: DayKey) -> Bool { isDemo && sampleDay != day }

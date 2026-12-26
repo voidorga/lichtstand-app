@@ -38,6 +38,8 @@ public struct SleepReport: Codable, Sendable {
 public struct TonightPlan: Codable, Sendable {
     public var needMinutes: Double, bedtime: Date, wakeTime: Date
     public var reasons: [String]         // z. B. "+25 Min. wegen Belastung"
+    /// Beide Uhrzeiten kommen vom Wecker. Dann bleiben sie in der App und stehen in keinem Text, der an ein Sprachmodell gehen kann.
+    public var followsAlarm: Bool
 }
 
 public struct RecoveryReport: Codable, Sendable {
@@ -190,6 +192,8 @@ public struct StrengthReport: Codable, Sendable {
 public struct Briefing: Codable, Sendable, Identifiable {
     public enum Topic: String, Codable, Sendable { case morning, sleep, recovery, load, stress, vitals, training, journal }
     public var id: String, topic: Topic, title: String, text: String, date: Date
+    /// Zusammenhang, aus dem der Text stammt. Danach richtet sich, ob er an ein Sprachmodell darf.
+    public var insight: JournalInsight?
 }
 
 /// Alles zu einem Tag.

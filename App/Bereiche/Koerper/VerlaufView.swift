@@ -38,6 +38,7 @@ struct VerlaufView: View {
         } else if series.points.isEmpty, model.isRefreshing {
             ProgressView("Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 240)
         } else if let last = series.points.last {
+            LoadFailureNote()
             VerlaufDiagramm(metric: metric, series: series, last: last, range: metric.usualRange(on: last.day, model: model), span: $span)
             VerlaufKennzahlen(metric: metric, series: series)
             note
@@ -291,7 +292,7 @@ private extension TrendPoint {
 }
 
 /// Punkt mit dunkler Mitte auf der Linie.
-private struct HohlerPunkt: View {
+struct HohlerPunkt: View {
     let color: Color
     var body: some View { Circle().fill(Theme.page).overlay { Circle().strokeBorder(color, lineWidth: 1.8) }.frame(width: 7.5, height: 7.5) }
 }

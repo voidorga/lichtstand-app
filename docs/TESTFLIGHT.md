@@ -56,6 +56,10 @@ Findet GitHub lange keine Maschine, mit `-f mac=macos-15` neu starten. Die Build
 
 In App Store Connect unter „TestFlight“ eine Gruppe für **interne Tests** anlegen, die automatische Verteilung einschalten und dich selbst hinzufügen. Auf dem iPhone die App „TestFlight“ aus dem App Store laden und mit demselben Apple Account die Einladung annehmen. Neue Builds erscheinen dort von allein, die Watch-App gehört dazu.
 
+Ein Build startet nach 90 Tagen nicht mehr. Lade vorher einen neuen hoch und verlass dich danach nicht auf den Wecker.
+
+Claude ist in diesen Builds nicht dabei, weil der Workflow keine Serveradresse setzt (`SERVER_HOST`, `SERVER_KEY`).
+
 War Lichtstand vorher mit einer kostenlosen Apple-ID über Xcode installiert, muss diese Fassung zuerst gelöscht werden. Dabei gehen eigene Einträge verloren, die nicht in Apple Health stehen. Ein Export unter „Einstellungen“ sichert sie als Datei, einlesen kann die App ihn noch nicht.
 
 Interne Tester sind bis zu 100 Personen mit Zugang zum App-Store-Connect-Konto, ihre Builds prüft Apple nicht vorab. Für alle anderen braucht es eine externe Gruppe, eine Beschreibung und eine Prüfung des ersten Builds durch Apple.

@@ -5,14 +5,82 @@ import XCTest
 struct Bediener {
     let app = XCUIApplication()
 
-    /// `screen`: Ansicht aus `Pruefansicht` mit Beispieldaten. `nil`: ganz neu, wie nach der Installation.
-    init(_ screen: String? = nil, options: [String] = []) {
-        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? ["-frisch"]) + options
+    /// `screen`: Ansicht aus `Pruefansicht` mit Beispieldaten. `nil`: ganz neu, wie nach der Installation, oder mit `keepsData` wie beim nächsten Öffnen.
+    init(_ screen: String? = nil, keepsData: Bool = false, options: [String] = [], environment: [String: String] = [:]) {
+        Self.passMidnight()
+        app.launchEnvironment = environment
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? (keepsData ? [] : ["-frisch"])) + options
         #if targetEnvironment(simulator)
         app.launch()
         #else
         fatalError("Diese Tests legen Daten an und löschen sie. Starte sie nur im Simulator.")
         #endif
+    }
+
+    /// Startet mit genau diesen Argumenten, z. B. ein zweites Mal mit den gesicherten Daten.
+    init(launching arguments: [String]) {
+        Self.passMidnight()
+        app.launchArguments = arguments
+        #if targetEnvironment(simulator)
+        app.launch()
+        #else
+        fatalError("Diese Tests legen Daten an und löschen sie. Starte sie nur im Simulator.")
+        #endif
+    }
+
+    /// Kurz vor Mitternacht erst danach starten: Sonst zeigt die offene Seite mitten im Test den Vortag, und „Heute Nacht“ fehlt.
+    private static func passMidnight() {
+        let left = Calendar.current.startOfDay(for: Date().addingTimeInterval(86_400)).timeIntervalSinceNow
+        if left > 0, left < 90 { Thread.sleep(forTimeInterval: left + 2) }
+    }
+
+    /// So oft wurde in diesem Durchgang nachgetippt.
+    private static var repeated = 0
+
+    /// Ab 19 Uhr läuft die Uhr der Beispieldaten mit.
+    static var evening: [String: String] { zone(at: 20) }
+    /// Weit weg von Mitternacht, zu jeder Zeit des Laufs.
+    static var noon: [String: String] { zone(at: 12) }
+
+    /// Zeitzone, in der es jetzt 23:58 Uhr ist, mit dem Tag davor und dem danach, geschrieben wie „24. Dezember“.
+    static var beforeMidnight: (environment: [String: String], old: String, new: String) {
+        let now = Date(), minute = Int(now.timeIntervalSince1970 / 60) % 1440, ahead = 23 * 60 + 58 - minute, offset = ahead > 14 * 60 ? ahead - 1440 : ahead
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE"); formatter.timeZone = TimeZone(secondsFromGMT: offset * 60); formatter.dateFormat = "d. MMMM"
+        return (["TZ": String(format: "GMT%@%02d%02d", offset < 0 ? "-" : "+", abs(offset) / 60, abs(offset) % 60)], formatter.string(from: now), formatter.string(from: now.addingTimeInterval(300)))
+    }
+
+    /// Zeitzone, in der diese Stunde gerade läuft.
+    private static func zone(at wanted: Int) -> [String: String] {
+        let hour = Int(Date().timeIntervalSince1970 / 3600) % 24, ahead = (wanted - hour + 24) % 24, offset = ahead > 14 ? ahead - 24 : ahead
+        return ["TZ": offset == 0 ? "GMT" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"]
+    }
+
+    /// Für `-pruefansicht kanarie`. Die Meldung nennt Wort, Fundstelle und die Abweichungen.
+    func expectCleanCanary(timeout: TimeInterval = 40, file: StaticString = #filePath, line: UInt = #line) {
+        guard !app.staticTexts["Kanarie: sauber"].waitForExistence(timeout: timeout) else { return }
+        let shown = element("Kanarie:")
+        XCTFail(shown.exists ? shown.label : "Die Probe erscheint nicht", file: file, line: line)
+    }
+
+    /// Schreibt in ein Feld, sobald es die Eingabe hat.
+    func type(_ text: String, into target: XCUIElement) {
+        tap(target) { app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.waitForExistence(timeout: 3) }
+        target.typeText(text)
+    }
+
+    /// Vereinzelt kommt ein Tipp nicht an, die Ursache ist offen. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
+    func tap(_ target: XCUIElement, until hasArrived: () -> Bool) {
+        target.tap()
+        guard !hasArrived() else { return }
+        Self.repeated += 1
+        let name = target.identifier.isEmpty ? target.label : target.identifier
+        XCTContext.runActivity(named: "NACHGETIPPT „\(name)“ bei \(target.frame), Bild nachgetippt-\(Self.repeated)") { step in
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = "nachgetippt-\(Self.repeated)"; picture.lifetime = .keepAlways
+            step.add(picture)
+        }
+        target.tap()
     }
 
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
@@ -30,7 +98,8 @@ struct Bediener {
     func tap(_ text: String, in type: XCUIElement.ElementType = .button, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: type)
         guard target.waitForExistence(timeout: 8) || scroll(to: target) else { XCTFail("„\(text)“ fehlt", file: file, line: line); return }
-        if !target.isHittable { _ = scroll(to: target) }
+        // Den untersten Rand fängt iOS für die Home-Geste ab, dort kommt kein Tipp an. Das kleine iPhone hat sie nicht.
+        if !target.isHittable || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
         guard target.isHittable else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
         target.tap()
     }
@@ -44,15 +113,39 @@ struct Bediener {
         target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }
 
-    /// Tippt das erste Element, das genau eine der Beschriftungen trägt.
-    func tapFirst(_ labels: [String], file: StaticString = #filePath, line: UInt = #line) {
+    /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
+    static let healthDialog: TimeInterval = 90
+
+    /// Tippt das erste Element, das genau eine der Beschriftungen trägt. `picture`: vorher fotografieren.
+    func tapFirst(_ labels: [String], timeout: TimeInterval = 15, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
-        guard target.waitForExistence(timeout: 15) else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
+        let isThere = target.waitForExistence(timeout: timeout)
+        if let picture { settle(); photograph(picture.name, in: picture.test) }
+        guard isThere else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
         target.tap()
     }
 
     func expect(_ text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element(text).waitForExistence(timeout: timeout), "„\(text)“ erscheint nicht", file: file, line: line)
+        expect(element(text), text, timeout, file, line)
+    }
+
+    /// Genau dieser Text. „Wird zurückgenommen“ ist noch nicht „Zurückgenommen“.
+    func expect(exactly text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
+        expect(app.staticTexts[text].firstMatch, text, timeout, file, line)
+    }
+
+    private func expect(_ target: XCUIElement, _ text: String, _ timeout: TimeInterval, _ file: StaticString, _ line: UInt) {
+        guard !target.waitForExistence(timeout: timeout) else { return }
+        // Das Bild zeigt, was stattdessen da war.
+        XCTContext.runActivity(named: "Bild zum Fehler") { step in
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = "fehler-zeile-\(line)"; picture.lifetime = .keepAlways
+            step.add(picture)
+        }
+        // Wuchs „zeile“ nach einem Tipp, kam er an.
+        let counter = app.descendants(matching: .any)["rollzaehler"]
+        if counter.exists { XCTContext.runActivity(named: "Zähler zum Fehler: \(counter.label)") { _ in } }
+        XCTFail("„\(text)“ erscheint nicht", file: file, line: line)
     }
 
     /// Eigene Knöpfe, die kleiner als 44 × 44 Punkt sind. Bedienelemente von iOS legen ihre Trefferfläche selbst fest.
@@ -81,7 +174,7 @@ struct Bediener {
     private func isFree(_ target: XCUIElement) -> Bool { target.exists && target.isHittable && target.frame.maxY < app.frame.maxY - 40 }
 
     /// Ein Bild je Bildschirmhöhe bis zum Seitenende.
-    func photograph(_ name: String, pages: Int = 1, in test: XCTestCase) {
+    func photograph(_ name: String, pages: Int = 1, from start: CGFloat = 0.78, in test: XCTestCase) {
         var last: [String]?
         for page in 1...pages {
             let now = pages > 1 ? visibleTexts() : nil
@@ -91,8 +184,10 @@ struct Bediener {
             attachment.name = pages == 1 ? name : "\(name)-\(page)"
             attachment.lifetime = .keepAlways
             test.add(attachment)
+            let cut = app.descendants(matching: .any).matching(identifier: "umbruch").firstMatch
+            if cut.exists { XCTFail("\(attachment.name ?? name): \(cut.label)") }
             if page < pages {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.78)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.18))
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.18))
                 from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
             }
         }

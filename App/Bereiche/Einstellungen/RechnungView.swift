@@ -34,6 +34,9 @@ struct RechnungView: View {
         Topic(id: "Biologisches Alter", symbol: "hourglass", color: Theme.accent, short: "Gewohnheiten in Lebensjahre umgerechnet",
               text: "Jeden Montag schaut Lichtstand auf die vier Wochen davor. Veröffentlichte Studien sagen, wie stark zum Beispiel Schritte oder Ruhepuls mit dem Sterberisiko zusammenhängen. Dieses Risiko wird in Jahre umgerechnet, mit der Faustregel, dass es sich etwa alle acht Lebensjahre verdoppelt.\n\nVerwandte Marker messen teils dasselbe. Deshalb zählt der stärkste voll und jeder weitere nur noch zum Teil. Das Ergebnis liegt höchstens 10 Jahre unter und 15 Jahre über deinem Kalenderalter, bei jüngeren Menschen weniger.",
               own: "Die Abschwächung verwandter Marker, die Höchstgrenzen und die Sicherheit in Prozent."),
+        Topic(id: "Alter aus Blutwerten", symbol: "testtube.2", color: Theme.accent, short: "Neun Laborwerte nach PhenoAge",
+              text: "Die Formel heißt PhenoAge. Forschende haben 2018 an Blutwerten vieler Erwachsener in den USA untersucht, welche Werte mit der Sterblichkeit zusammenhängen, und daraus ein Alter berechnet. Sie beschreibt Gruppen und sagt nichts Sicheres über dich. Ein Infekt, Medikamente oder hartes Training kurz vor der Blutabnahme verändern sie. Mit deinem biologischen Alter aus den Alltagswerten hat sie nichts zu tun, die beiden Zahlen darfst du nicht miteinander verrechnen.\n\nAlle neun Werte müssen von derselben Blutabnahme stammen, nüchtern und ohne „<“. Liegt eine Größe weit außerhalb des Üblichen, zeigt Lichtstand keine Zahl.\n\nQuelle: „An epigenetic biomarker of aging for lifespan and healthspan“, Aging 2018, 10(4), 573–591, DOI 10.18632/aging.101414. Gleichung nach PLoS Medicine 2018, DOI 10.1371/journal.pmed.1002718, mit Korrektur DOI 10.1371/journal.pmed.1002760. Der gedruckte Nenner 0,09165 ist sehr wahrscheinlich ein Druckfehler; gerechnet wird mit 0,090165.",
+              own: "Die übliche Spanne haben wir aus Daten derselben Studienreihe selbst ausgerechnet."),
         Topic(id: "Einblicke aus dem Journal", symbol: "lightbulb.fill", color: Theme.gold, short: "Nächte mit und ohne einen Eintrag",
               text: "Lichtstand vergleicht Nächte nach Tagen mit einem Eintrag mit Nächten nach Tagen ohne ihn, über 90 Tage. Beide Gruppen brauchen mindestens fünf Tage. Gezeigt wird nur, was in einem statistischen Test mindestens 95 Prozent Sicherheit erreicht und auch die Korrektur für viele Vergleiche übersteht.\n\nEin Zusammenhang beweist keine Ursache.",
               own: "Die Mindestzahl an Tagen und die Schwellen."),
@@ -52,8 +55,16 @@ struct RechnungView: View {
               own: "Die Grenze von 12 Wiederholungen."),
         Topic(id: "Pulszonen und übliche Bereiche", symbol: "heart.fill", color: Theme.alert, short: "Woran deine Werte gemessen werden",
               text: "Deine fünf Pulszonen beginnen bei 50, 60, 70, 80 und 90 Prozent des Maximalpulses. Ohne eigene Angabe gilt die Formel 208 minus 0,7 mal Alter nach Tanaka oder der höhere Puls, den du in einem Training sicher erreicht hast. Dein üblicher Bereich bei Vitalwerten entsteht ab fünf Nächten aus deinen letzten 60 Tagen.\n\nIn den Verläufen zeigt der übliche Bereich, wo auch andere Werte wie Schritte oder Belastung in den 60 Tagen davor meistens lagen.",
-              own: "Die Breite der üblichen Bereiche.")
+              own: "Die Breite der üblichen Bereiche."),
+        periodTopic
     ]
+
+    private static let periodTopic = Topic(id: "Zyklus", symbol: "calendar", color: Theme.food, short: "Spanne aus deinen letzten Zyklen",
+        text: "Blutungstage mit höchstens zwei leeren Tagen dazwischen gehören zu einer Periode, und ihr erster Tag beginnt einen neuen Zyklus, wenn der letzte Beginn mindestens 15 Tage zurückliegt. Gezählt werden die letzten sechs abgeschlossenen Zyklen, ohne die über 60 Tage, die aus oder vor einer Pause, die älter als ein Jahr und die so viel länger als die übrigen, dass wohl ein Eintrag fehlt. Ab drei gezählten Zyklen reicht die Spanne für die nächste Periode vom kürzesten bis zum längsten und hat rund um die Mitte (Median) mindestens ein paar Tage Breite. Schwanken die Zyklen um mehr als neun Tage, ist die letzte Periode sehr lange her oder steht in Apple Health eine Pause, gibt es keine Schätzung.",
+        own: "Die Mindestbreite der Spanne, die Grenzen 15 und 60 Tage und die Einteilung in Hälften.")
+
+    /// Direkt aus dem Zykluskalender erreichbar.
+    static func zyklus() -> some View { RechnungThema(topic: periodTopic) }
 
     var body: some View {
         ScrollView {
@@ -136,7 +147,9 @@ struct QuellenView: View {
                    links: [("Open-Meteo.com", "https://open-meteo.com/"), ("Lizenz CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de")])
             source("Open Food Facts", "Lebensmittel und Nährwerte von den Beitragenden zu Open Food Facts. Die Datenbank steht unter der Open Database License (ODbL). Übertragen werden nur Suchbegriff oder Strichcode. Angaben können Fehler enthalten.",
                    links: [("Open Food Facts", "https://world.openfoodfacts.org/"), ("Lizenz ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")])
-            source("Claude von Anthropic", "Nur mit deinem eigenen Schlüssel und deiner Zustimmung. Als Coach bekommt Claude deine Fragen und die Werte, die vor der Zustimmung aufgelistet sind. Beim Schätzen von Essen, mit eigener Zustimmung, deine Beschreibung oder dein verkleinertes Foto.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
+            if ServerZugang.shared.isConfigured {
+                source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen, eine Übersicht deines heutigen Tages, die zuletzt geöffnete Seite, Alter und Geschlecht und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
+            }
         }
         .lichtForm()
         .navigationTitle("Datenquellen").navigationBarTitleDisplayMode(.inline)

@@ -41,7 +41,11 @@ enum Briefings {
             let gap = sleep.needMinutes - sleep.asleepMinutes
             var text = "Du hast \(Text.duration(sleep.asleepMinutes)) geschlafen, "
             text += abs(gap) < 5 ? "genau dein Bedarf." : "\(Text.duration(abs(gap))) \(gap > 0 ? "unter" : "über") deinem Bedarf."
-            if isToday, sleep.tonight.bedtime > now, gap >= 20 || sleep.debtMinutes >= 60 {
+            let isShort = isToday && (gap >= 20 || sleep.debtMinutes >= 60)
+            if isShort, sleep.tonight.followsAlarm {
+                // Zu Hinweisen kann man den Assistenten fragen, die Weckzeit gehört dort nicht hin.
+                text += Text.sentence(" Heute Nacht brauchst du \(Text.duration(sleep.tonight.needMinutes)) Schlaf")
+            } else if isShort, sleep.tonight.bedtime > now {
                 text += Text.sentence(" Mit Licht aus um \(Text.time(sleep.tonight.bedtime, calendar)) kommst du heute Nacht auf \(Text.duration(sleep.tonight.needMinutes))")
             } else if let weak = sleep.parts.filter({ $0.id != "duration" }).min(by: { $0.points < $1.points }), weak.standing == .attention {
                 text += Text.sentence(" Am schwächsten: \(weak.name) mit \(weak.valueText)")
@@ -65,7 +69,7 @@ enum Briefings {
             add(.training, training.headline, "Deine letzten 7 Tage liegen beim \(Text.number(ratio, 1))-Fachen deiner Gewohnheit. Du steigerst dich, aber nicht sprunghaft.", at: day.limit)
         }
         if let insight {
-            add(.journal, "Aus deinem Journal", "\(insight.differenceText) Das ist ein Zusammenhang, kein Beweis für eine Ursache.", at: day.limit)
+            list.append(.journal(insight, on: day.key, at: day.limit))
         }
         return Array(list.prefix(4))
     }
@@ -75,5 +79,13 @@ enum Briefings {
         let digits = VitalsModel.describe(v.kind).digits, unit = v.unit.hasPrefix("/") ? v.unit : " " + v.unit
         guard let low = v.low, let high = v.high else { return "\(v.name) \(Text.number(value, digits))\(unit)" }
         return "\(v.name) \(Text.number(value, digits))\(unit) (üblich \(Text.number(low, digits)) bis \(Text.number(high, digits)))"
+    }
+}
+
+public extension Briefing {
+    /// Hinweis zu einem Zusammenhang aus dem Journal. Er trägt ihn bei sich, damit seine Herkunft bekannt bleibt.
+    static func journal(_ insight: JournalInsight, on day: DayKey, at date: Date) -> Briefing {
+        Briefing(id: "\(day)-\(Topic.journal.rawValue)", topic: .journal, title: "Aus deinem Journal",
+                 text: "\(insight.differenceText) Das ist ein Zusammenhang, kein Beweis für eine Ursache.", date: date, insight: insight)
     }
 }

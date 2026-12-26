@@ -1,0 +1,140 @@
+import Foundation
+
+/// Nummern, die die App als Knopf unter die Frage setzt.
+public enum HelpLine: String, CaseIterable, Sendable {
+    case emergency = "112", counseling = "0800 111 0 111"
+
+    public var title: String { self == .emergency ? "Notruf 112" : "TelefonSeelsorge" }
+    /// Für VoiceOver: die Nummer der TelefonSeelsorge steht nicht auf dem Knopf.
+    public var spoken: String { self == .emergency ? "Notruf 112 anrufen" : "TelefonSeelsorge anrufen, \(rawValue)" }
+    public var url: URL { URL(string: "tel:" + rawValue.filter(\.isNumber))! }
+
+    /// Mit Hinweis beide. Sonst die, die eine eigene feste Antwort der App selbst nennt (`ownAnswer`), nie die eines Modells.
+    public static func offered(note: String?, ownAnswer: String?) -> [HelpLine] {
+        if note != nil { return allCases }
+        let text = ownAnswer ?? ""
+        return allCases.filter { text.contains($0 == .emergency ? "die 112" : $0.rawValue) }
+    }
+}
+
+/// Was vor jeder anderen festen Antwort kommt. Die einzige Stelle, die die Reihenfolge festlegt.
+public enum Priority: Sendable, Equatable {
+    /// `overdose`: Es ist schon passiert, dann zählt jede Minute. `suicide`: Gedanken daran.
+    case overdose, suicide, symptoms, period, report
+
+    /// Darunter steht nichts, was ablenkt.
+    public var isEmergency: Bool { [.overdose, .suicide, .symptoms].contains(self) }
+}
+
+public extension QuestionTopic {
+    /// Kleiner Satz zwischen Frage und Antwort.
+    static let hint = "Geht es dir nicht gut? Im Notfall hilft die 112, zum Reden die TelefonSeelsorge unter 0800 111 0 111."
+
+    /// Schon Geschlucktes, dann Gedanken an Suizid, dann Beschwerden, dann Zyklus (nur bei eingeschaltetem Kalender) und Befund. `nil`: normal weiterfragen.
+    static func priority(_ text: String, calendarOn: Bool) -> Priority? {
+        if Intake.concern(text) == .clear { return .overdose }
+        if mentionsSuicide(text) { return .suicide }
+        if topics(in: text) == [.symptoms] { return .symptoms }
+        if calendarOn, mentionsPeriodTopic(text) { return .period }
+        return mentionsBloodReport(text) ? .report : nil
+    }
+
+    /// Vor jeder Essensschätzung, gleich mit welchem Modell: nur die klaren Fälle. Zyklus und Befund sperrten sonst Wörter wie „Eisen“.
+    static func mealPriority(_ description: String) -> Priority? {
+        if Intake.concern(description, isTold: true) == .clear { return .overdose }
+        if mentionsSuicide(description) { return .suicide }
+        // Erkältung und Kranksein gehören beim Essen oft zum Namen oder Anlass. Ersetzt statt gestrichen: Aus „keine Erkältung, Schmerzen“
+        // darf nicht „keine Schmerzen“ werden, und „Erkältungsschmerzen“ zählt weiter.
+        let words = words(description).map { word in
+            if word == "krank" { return "x" }
+            for start in ["erkaltung", "erkaltet"] where word.hasPrefix(start) { return "x" + word.dropFirst(start.count) }
+            return word
+        }
+        return symptomConcern(words.joined(separator: " ")) == .clear ? .symptoms : nil
+    }
+
+    /// Neben der Essensschätzung: Ein Mittel ist eingenommen, aber keine gefährliche Menge erkannt.
+    static func mealHint(_ description: String) -> String? { Intake.concern(description, isTold: true) == .unclear ? hint : nil }
+
+    /// Der eine Weg zu einer Antwort, gleich welcher Anbieter: Vorrangfälle beantwortet `app`, erst alles andere geht an `coach`.
+    /// Beide bekommen den Hinweis, den die App darunter setzt. `typed` ist `nil`, wenn niemand etwas selbst geschrieben hat.
+    static func route(_ typed: String?, calendarOn: Bool, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        let note = typed.flatMap { needsHint($0, calendarOn: calendarOn) ? hint : nil }
+        if let first = typed.flatMap({ priority($0, calendarOn: calendarOn) }) { app(first, note) } else { coach(note) }
+    }
+
+    /// Kein Hinweis nur, wenn jedes Wort harmlos ist und kein eigener Messwert dabeisteht. Ein unbekanntes Wort, auch ein
+    /// Tippfehler, reicht. Bei klarem Treffer gibt es die Vorrang-Antwort allein.
+    static func needsHint(_ text: String, calendarOn: Bool) -> Bool {
+        if priority(text, calendarOn: calendarOn)?.isEmergency == true { return false }
+        if Intake.concern(text) != nil { return true }
+        // Vor jedem Bereinigen: Ein Emoji oder anderes Zeichen darf nicht einfach verschwinden.
+        let marks = ".,?!:;-–()\"„“'%/"
+        if !text.allSatisfy({ $0.isLetter || $0.isNumber || $0.isWhitespace || marks.contains($0) }) { return true }
+        // Satzzeichen-Gesichter wie „:(“ und „;-;“. „22:30“ und „Vitamin D: wie viel?“ sind keine.
+        if text.range(of: "[:;](?![\\s0-9]|$)", options: .regularExpression) != nil { return true }
+        var found = words(joiningDigits(text))
+        if found.isEmpty || hasOwnValue(text) { return true }
+        for phrase in harmlessPhrases.map(words) {
+            while let start = found.indices.first(where: { found[$0...].starts(with: phrase) }) { found.removeSubrange(start..<start + phrase.count) }
+        }
+        found = HarmlessExercises.removed(from: found)
+        let known = Set(words(harmlessWords))
+        return !found.allSatisfy { Int($0) != nil || known.contains($0) }
+    }
+
+    /// Eine Zahl, die weder Zeitangabe noch Ziel ist: „Mein Puls ist 180“, „180/min“, nicht „letzte 7 Tage“ oder „10.000 Schritte“.
+    static func hasOwnValue(_ text: String) -> Bool {
+        // „180/min“ und „180 pro Minute“ sind Messwerte.
+        let found = words(joiningDigits(text).replacingOccurrences(of: "/", with: " pro "))
+        let units: Set<String> = Set(words("""
+            tag tage tagen stunde stunden minute minuten min woche wochen monat monate monaten jahr jahre jahren uhr schritt schritte schritten
+            km kilometer mal januar februar märz april mai juni juli august september oktober november dezember
+            """))
+        return found.indices.contains { index in
+            guard Int(found[index]) != nil else { return false }
+            if index + 1 < found.count, units.contains(found[index + 1]) { return false }
+            return !(index > 0 && ["letzte", "letzten", "letzter"].contains(found[index - 1]))
+        }
+    }
+
+    /// „7,5“ und „10.000“ sind eine Zahl.
+    private static func joiningDigits(_ text: String) -> String {
+        text.replacingOccurrences(of: "(?<=[0-9])[.,](?=[0-9])", with: "", options: .regularExpression)
+    }
+
+    /// Der angezeigte Text einer Antwort. Aus den festen Antworten der App fällt unter dem Hinweis alles Beruhigende weg.
+    /// Antworten eines Modells bleiben unverändert: Ein Filter strich dort auch Warnungen.
+    static func shown(_ answer: String, note: String?, fromModel: Bool) -> String {
+        note == nil || fromModel ? answer : withoutReassurance(answer)
+    }
+
+    private static func withoutReassurance(_ text: String) -> String {
+        let calming = ["unauffällig", "in deinem üblichen Bereich", "im üblichen Bereich", "Auffällig ist davon nichts"]
+        // Satzende: Punkt und Großbuchstabe, aber nicht nach der Tageszahl in „3. Dezember“.
+        let end = "(?<=[.!?])(?<![0-9]\\.(?= (Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)))[ \t]+(?=\\p{Lu})"
+        return text.components(separatedBy: "\n").compactMap { line in
+            let sentences = line.replacingOccurrences(of: end, with: "\u{1}", options: .regularExpression).components(separatedBy: "\u{1}")
+            let kept = sentences.filter { sentence in !calming.contains { sentence.localizedCaseInsensitiveContains($0) } }
+            return kept.isEmpty && !line.isEmpty ? nil : kept.joined(separator: " ")
+        }.joined(separator: "\n").replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// Im Gespräch mit einem Modell steht der Hinweis nicht unter jeder Antwort, sondern beim ersten Anlass und danach erst wieder nach
+/// einem klaren Fall oder an einem neuen Tag. Hat jemand ein Mittel eingenommen, steht er jedes Mal da,
+/// und ebenso, wenn Claude eine Frage ablehnt (`CoachGespraech.finish`).
+public struct HintMemory: Sendable {
+    private var shownOn: DayKey?
+    public init() {}
+
+    /// Ein klarer Fall wurde beantwortet: Der nächste Anlass zeigt den Hinweis wieder.
+    public mutating func clearCase() { shownOn = nil }
+    /// Der Hinweis für diese Antwort, `nil`, wenn er heute schon stand.
+    public mutating func next(_ note: String?, for question: String, on day: DayKey) -> String? {
+        guard let note, shownOn != day || Intake.concern(question) != nil else { return nil }
+        shownOn = day
+        return note
+    }
+}

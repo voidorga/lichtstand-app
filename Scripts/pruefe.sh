@@ -15,8 +15,16 @@ hits=$(grep -rnEi 'TODO|FIXME|coming soon|bald verfügbar|demnächst|lorem ipsum
 hits=$(grep -rniE '\bbevel\b|\bwhoop\b|\boura\b' "${src[@]}" --include='*.swift')
 [ -n "$hits" ] && report "Fremder Markenname im Code. Lösung: eigene Bezeichnung." "$hits"
 
+hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' App Watch Widgets* --include='*.swift')
+[ -n "$hits" ] && report "„Coach“ in der Oberfläche. Lösung: „Assistent“ schreiben, zwei Wörter für dasselbe verwirren." "$hits"
+
 hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE 'TextField\(leise:')
 [ -n "$hits" ] && report "Platzhalter zu blass. Lösung: TextField(leise: …) benutzen." "$hits"
+
+# Das fällt sonst erst beim Bau auf dem Mac auf: `swiftc -parse` lässt es durch. Klammerinhalt zählt nicht, darin stehen auch sonst Kommas.
+hits=$(grep -rnE '@(State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
+  | sed -E -e 's#//.*##' -e ':a' -e 's/\([^()]*\)|\[[^][]*\]|<[^<>]*>|"[^"]*"//g' -e 'ta' | grep -E '\bvar [^{;]*,')
+[ -n "$hits" ] && report "Zwei Werte hinter einem @State oder ähnlichem, das übersetzt Swift nicht. Lösung: je Wert eine eigene Zeile." "$hits"
 
 # Jede gespeicherte Messgröße aus DayRecord braucht eine Stelle, die sie zeigt oder rechnet. Gesucht wird der Zugriff auf einen
 # Wert (record.steps, \.steps); gleichnamige enum-Fälle, Trainings (workout., w.) und das Bereinigen mit inRange zählen nicht.
@@ -47,6 +55,177 @@ begruendet FileTimestamp '\.creationDate|\.modificationDate|[cC]ontentModificati
 begruendet DiskSpace 'volumeAvailableCapacity|volumeTotalCapacity|systemFreeSize|systemSize'
 begruendet ActiveKeyboards 'activeInputModes'
 [ -n "$hits" ] && report "Schnittstelle ohne Begründung für Apple. Lösung: Kategorie und Grund in <Target>/PrivacyInfo.xcprivacy eintragen (Vorlage: App/PrivacyInfo.xcprivacy)." "${hits%$'\n'}"
+
+# Zwei gleichnamige Dateien in einem Modul brechen den Bau mit „multiple producers“, das zeigt sonst erst Xcode.
+hits=""
+for modul in App Watch "Widgets WidgetsGemeinsam WidgetsAnsichten" "WatchWidgets WidgetsGemeinsam KomplikationAnsichten" Packages/LichtstandKit/Sources/*; do
+  for name in $(find $modul -name '*.swift' | sed 's|.*/||' | sort | uniq -d); do hits+="$name in $modul"$'\n'; done
+done
+[ -n "$hits" ] && report "Zwei Dateien mit gleichem Namen im selben Modul. Lösung: eine umbenennen." "${hits%$'\n'}"
+
+# Geschützte Daten: Ihre Namen sind überall verboten, außer in einer festen Liste von Dateien. Eine weitere Datenart ist ein
+# weiterer Aufruf. Durchsucht werden alle Swift-Dateien außer Tests, auch in neuen Ordnern. Eine Datei aus der Liste oder ein
+# Ordner aus `src`, den es nicht mehr gibt, ist ein Fehler, damit nichts still veraltet.
+for path in "${src[@]}" UITests; do [ -d "$path" ] || report "Ordner fehlt. Lösung: src in Scripts/pruefe.sh anpassen." "$path"; done
+# In den Einstiegsdateien zählen nur diese Ausdrücke nicht, alles andere darin wird geprüft.
+entries='^App/Bereiche/(Einstellungen/(EinstellungenView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
+fixed='Zyklus(Einstieg|Zeile|Hinweis|Blatt|EinstellungenView)\(|ZyklusText\.exportNote|settings\.cycle\.(isOn|onToday)|userData\.own\.cycle\.isEmpty|entersLab|LaborEintragView\(|LaborAbschnitt\(|Formel heißt PhenoAge|Neun Laborwerte nach PhenoAge'
+# Die beiden Symbolnamen und die Übungs-ID des Fahrrad-Crunch werden vor der Suche entfernt, der Rest der Zeile zählt.
+code=$(find . -name '*.swift' -not -path '*/.*' -not -path '*/Tests/*' -not -path './UITests/*' -not -path './build/*' -print0 \
+  | xargs -0 grep -HnE '' | sed -E -e 's#^\./##' -e 's/figure\.(outdoor|indoor)\.cycle//g' -e 's/"bicycle-crunch"//g' -e "\\#$entries# s#$fixed##g")
+
+# Aufruf: guarded <Name> <Muster> <Lösung> <erlaubte Datei oder Ordner/> …
+guarded() {
+  local name=$1 pattern=$2 fix=$3 path found="" missing=""; shift 3
+  for path in "$@"; do [ -e "$path" ] || missing+="$path"$'\n'; done
+  [ -n "$missing" ] && report "$name: Datei aus der Erlaubnisliste fehlt. Lösung: Liste in Scripts/pruefe.sh anpassen." "${missing%$'\n'}"
+  found=$(grep -E "$pattern" <<<"$code" | awk -F: -v allowed="$*" 'BEGIN { n = split(allowed, list, " ") }
+        { for (i = 1; i <= n; i++) if ($1 == list[i] || (list[i] ~ /\/$/ && index($1, list[i]) == 1)) next; print }')
+  [ -n "$found" ] && report "$name außerhalb des geschützten Bereichs. Lösung: $fix" "$found"
+}
+
+kit=Packages/LichtstandKit/Sources/LichtstandKit
+guarded "Laborwerte" \
+  '[Ll]ab[A-Z]|[a-z]Lab([^a-z]|$)|Labor[A-Z]|[Pp]henoAge|laborwerte' \
+  "Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an Coach, Uhr, Widgets, Mitteilungen oder Austausch." \
+  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift \
+  "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
+
+health=Packages/LichtstandKit/Sources/LichtstandHealth
+guarded "Zyklusdaten" \
+  '[Cc]ycle([A-Z0-9_]|[^A-Za-z0-9_]|$)|[a-z]Cycle|[Zz]yklus[A-Z]|[Mm]enstrual|[Cc]ontraceptive|[Pp]regnancy|[Ll]actation|[Oo]vulation|[Cc]ervical[A-Z]|[Ss]exualActivity' \
+  "Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." \
+  App/Bereiche/Zyklus/ App/Kern/ZyklusStand.swift "$health"/HealthCycle.swift \
+  "$kit"/Modelle/ZyklusDaten.swift "$kit"/Rechnung/{Zyklus,ZyklusSchreiben,ZyklusFragen}.swift "$kit"/Daten/DemoZyklus.swift \
+  App/Kern/{AppModel,Pruefansicht}.swift "$health"/HealthChanges.swift "$kit"/Daten/{Ablage,EigeneDaten,PrivateWords}.swift
+
+# Der Wecker und seine Zeit gehen an kein Sprachmodell. Der Umweg über die Schlafenszeit ist mit `followsAlarm` gesperrt und in `-pruefansicht kanarie` getestet.
+alarm='[Ww]akeAlarm|Wake[A-Z]|PhoneAlarm|(Phone|Watch)Wake|Wecker(Lage|Datei|Probe)|Wecker\.shared|\.wecker([^A-Za-z]|$)'
+hits=$(grep -rnE "$alarm" App/Bereiche/Assistent)
+[ -n "$hits" ] && report "Wecker im Assistenten. Lösung: weglassen, er bleibt auf der Wecker- und der Schlafseite." "$hits"
+# Der Umweg über den Plan für die Nacht und die Energie danach. Erlaubt sind nur die Antworten, die das iPhone selbst schreibt, und CoachKontext.swift, das nur Freigegebenes kennt.
+hits=$(grep -rnE '(^|[^A-Za-z])(tonight|TonightPlan|forecast)([^A-Za-z]|$)' App/Bereiche/Assistent --include='*.swift' | grep -vE '/(RegelCoach|FreieAntwort|CoachKontext)\.swift:')
+[ -n "$hits" ] && report "Plan für die Nacht im Assistenten, er folgt dem Wecker. Lösung: weglassen, Sprachmodelle lesen nur ReadContext und CoachValues." "$hits"
+
+# Der Plan kennt nur die Weckzeit, nicht ob der Wecker klingelt. Das weiß allein `WakeDisplay`.
+hits=$(grep -rnE 'followsAlarm|(Wecker|[Kk]lingel|[Ww]eckt).*\.wakeTime|\.wakeTime.*(Wecker|[Kk]lingel|[Ww]eckt)' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift' \
+  | grep -vE '^App/Bereiche/(Assistent/|Wecker/WeckerKanarie\.swift)')
+[ -n "$hits" ] && report "Aussage über den Wecker aus dem Schlafplan. Lösung: WakeDisplay.tonight zeigen, das kennt Demo-Modus, Erlaubnis und Ablauf." "$hits"
+
+# „Um 07:00“ ist nach „Ich bin wach“ und vor freien Tagen falsch, der Tag muss dabeistehen. Die bloßen Ziffern sind deshalb überall verboten,
+# außer in diesen ganzen Zeilen: große Anzeige in App und Uhr, Titel der Schlafkarte und die Karte „Heute Nacht“, deren Überschrift den Tag nennt.
+erlaubt='^(App/Bereiche/Wecker/WeckerView|Watch/Seiten/WeckerPage)\.swift:[0-9]+: *Text\(WakeText\.bareTime\((display\.)?alarm\)\)\.[^"]*$|/Weckanzeige\.swift:[0-9]+: *guard [^"]* else \{ return WakeText\.bareTime\(alarm\) \}$|/Weckanzeige\.swift:[0-9]+: *let time = WakeText\.bareTime\(plan, calendar: calendar\), planned = "Geplant für \\\(time\)\."$'
+hits=$(grep -rnE 'bareTime' "${src[@]}" --include='*.swift' | grep -vE "$erlaubt|/Rechnung/Wecker\.swift:|^[^:]*:[0-9]+: *///")
+# Kein Umweg über eine andere Uhrzeit: in den Dateien des Weckers gar nicht, sonst nicht zusammen mit „klingelt“ oder „weckt“.
+# Ausnahmen: WakeText selbst (Wecker.swift) und die jetzige Uhrzeit, während die Uhr klingelt.
+umweg='(Text|Format)\.time\(|String\(format:|\.formatted\(|DateFormatter|style: *\.time\b|\.dateTime\b|\\\([^)]*\.(hour|minute)\b'
+hits+=$'\n'$(find "${src[@]}" -name '*Weck*.swift' -print0 | xargs -0 grep -HnE "$umweg" | grep -vE '/WeckerKlingelt\.swift:[0-9]+: *Text\(Format\.time\(now\)\)|/Rechnung/Wecker\.swift:')
+hits+=$'\n'$(grep -rnE "([Kk]lingel|[Ww]eckt).*($umweg)|($umweg).*([Kk]lingel|[Ww]eckt )" "${src[@]}" --include='*.swift' | grep -vE '^[^:]*:[0-9]+: *///')
+hits=$(sort -u <<<"$hits" | sed '/^$/d')
+[ -n "$hits" ] && report "Uhrzeit des Weckers ohne Tag. Lösung: WakeText.inline, moment oder lasting benutzen." "$hits"
+
+# „Heute“ und „morgen“ veralten um Mitternacht. Der Ablauf und der App-Kern erzeugen Texte, die stehen bleiben: dort nur der Wochentag.
+# Ansichten rechnen mit der Zeit aus `TimelineView`. Nur `alert` darf mit `Date()` rechnen, sein Text nennt nie „heute“ oder „morgen“ (Test).
+hits=$(find App/Kern Watch/Kern "$kit"/Ablauf -name '*Weck*.swift' -print0 | xargs -0 grep -HnE 'WakeText\.(inline|moment|evening|ready|day)\(')
+hits+=$'\n'$(find App/Bereiche Watch/Seiten -name '*Weck*.swift' -print0 | xargs -0 grep -HnE '\bnow( = |: *|\()(Date\(\)|(Date)?\.now\b)' | grep -vE '\.alert\(now: (lage\.now\()?Date\(\)\)')
+hits=$(sed '/^$/d' <<<"$hits")
+[ -n "$hits" ] && report "Text über den Wecker, der nach Mitternacht falsch wird. Lösung: WakeText.lasting oder TimelineView(.everyMinute) benutzen." "$hits"
+
+# Die Sammeltypen und ihre Dateien enthalten jede Datenart, auch ohne dass ihr Name fällt.
+guarded "Sammlung aller eigenen Daten" \
+  'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
+  "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
+  "$kit"/Daten/{EigeneDaten,Ablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
+  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift
+
+# Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
+guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
+  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
+
+# Was nach außen geht (Aktionen, Export für die eigene KI, Vertrag mit dem Server), kennt nur den eigenen Datentyp aus dem Modul
+# LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.
+actions=Packages/LichtstandKit/Sources/LichtstandAktionen
+outside=()
+for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden App/Bereiche/Assistent/CoachKontext.swift App/Bereiche/Tagebuch/EssenSchaetzung.swift "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
+hits=$(grep -rnE 'bloodGlucose|systolic|diastolic|bloodPressure' "${outside[@]}")
+[ -n "$hits" ] && report "Blutzucker oder Blutdruck an einer Stelle, die nach außen geht. Lösung: weglassen, diese Werte verlassen die App nie." "$hits"
+# Dort ist auch jeder Name mit Wecker oder Weckzeit verboten, und der Plan für die Nacht samt Energie danach: Beides folgt dem Wecker.
+# Erlaubt ist der Plan nur in Fuellung.swift, das die Uhrzeiten entfernt, in ActionContext.swift, wo sie deshalb fehlen dürfen, und in CoachKontext.swift.
+hits=$(grep -rnE "$alarm" "${outside[@]}"; grep -rniE 'alarm|wecker|weckzeit' "${outside[@]}" --include='*.swift' | grep -vE '/(Fuellung|CoachKontext)\.swift:'
+  grep -rnE '(^|[^A-Za-z])(tonight|TonightPlan|forecast)([^A-Za-z]|$)' "${outside[@]}" --include='*.swift' | grep -vE '/(Fuellung|ActionContext|CoachKontext)\.swift:')
+hits=$(sed '/^$/d' <<<"$hits" | sort -u)
+[ -n "$hits" ] && report "Wecker an einer Stelle, die nach außen geht. Lösung: weglassen, die Weckzeit bleibt auf iPhone und Uhr." "$hits"
+hits=$(grep -rniE 'weck(er|zeit|ruf|t\b)|\balarm|alarm_|_alarm|klingel|schlummer|snooze|tonight|(heute|kommende|nächste) nacht|wake_?up|forecast' Vertrag)
+[ -n "$hits" ] && report "Wecker im Vertrag. Lösung: aus Katalog oder Beispiel entfernen und Scripts/vertrag.sh neu ausführen." "$hits"
+hits=$(grep -rnE '(^|[^A-Za-z])(DayRecord|UserProfile|EngineOutput|UserCollections|UserData|UserExport)([^A-Za-z]|$)' "$actions" --include='*.swift' | grep -v '^[^:]*/Fuellung\.swift:')
+[ -n "$hits" ] && report "Sammeltyp in den Aktionen. Lösung: das einzelne Feld in ActionContext.swift ergänzen und nur in Fuellung.swift füllen." "$hits"
+hits=$(grep -rniE 'zyklus|menstru|periode\b|eisprung|schwanger|verhütung|\b(cycle|ovulation|pregnan)|laborwert|phenoage|blutdruck|blutzucker|glucose|ferritin|cholesterin' Vertrag)
+[ -n "$hits" ] && report "Geschützte Daten im Vertrag. Lösung: aus Katalog oder Beispiel entfernen und Scripts/vertrag.sh neu ausführen." "$hits"
+
+# Als „selbst geschrieben“ gilt nur, was aus dem Eingabefeld kommt. Alles andere bereitet die App vor.
+hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' "${src[@]}" --include='*.swift')
+[ -n "$hits" ] && report "„Coach“ in einem Text. Lösung: In der Oberfläche heißt er überall „Assistent“." "$hits"
+
+hits=$(grep -rnE 'CoachQuestion\((typed|fixed):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
+[ -n "$hits" ] && report "Vorbereiteter Text als eigene Frage. Lösung: CoachQuestion(about:dated:tags:) benutzen, dann bleiben nicht freigegebene Einträge auf dem iPhone." "$hits"
+
+# Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.
+hits=$(grep -rnE 'api\.anthropic\.com|x-api-key|anthropic-version|sk-ant-' "${src[@]}" Vertrag Config --include='*' | grep -v 'https://www.anthropic.com/legal')
+[ -n "$hits" ] && report "Direkter Weg zu Anthropic. Lösung: ServerCall benutzen, die App kennt keinen Schlüssel." "$hits"
+hits=$(grep -rnE '[a-z0-9]{8,}\.supabase\.(co|in)|sb_(publishable|secret)_|eyJhbGciOi' . --include='*.swift' --include='*.xcconfig' --include='*.plist' --include='*.yml' --include='*.md' --include='*.json' --exclude='Local.xcconfig' --exclude-dir=build --exclude-dir=.build)
+[ -n "$hits" ] && report "Adresse oder Schlüssel des Servers im Repo. Lösung: nach Config/Local.xcconfig (SERVER_HOST, SERVER_KEY)." "$hits"
+hits=$(grep -rnE 'ServerTransport|URLSession|URLRequest' App/Kern/Server App/Bereiche/Assistent App/Bereiche/Tagebuch/EssenSchaetzung.swift "$actions" --include='*.swift' | grep -vE '^(App/Kern/Server/(ServerClient|NachgestellterServer)|Packages/LichtstandKit/Sources/LichtstandAktionen/Gespraech/ServerSession)\.swift:')
+[ -n "$hits" ] && report "Netzzugriff am Server vorbei. Lösung: über ServerZugang.shared.session, dort wird die Zustimmung geprüft." "$hits"
+
+# Eine Fassung des Vertrags, die auf main liegt, ändert sich nie mehr: Ein Server kennt sie schon. Ohne main (Kopie, erster Klon) entfällt das.
+for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
+  IFS=: read -r file key place <<<"$item"
+  number() { grep -m1 -E "^  \"$key\" : [0-9]+" | tr -dc 0-9; }
+  # Mit PR 8 kam ein Zwischenstand der Fassung 1 auf main, den kein Server kennt. Solange er dort liegt, gilt statt seiner die Fassung 1 der Server.
+  if [ "$(git -c safe.directory='*' rev-parse -q --verify "origin/main:Vertrag/$file")" = 471c6e161972f800afb4a5ee9cb54cbbadf7dfe7 ]; then
+    [ "$(number <"Vertrag/$file")" = 1 ] && [ "$(git hash-object "Vertrag/$file")" != e228b4e523587779347204b55517d29a101ae3f8 ] \
+      && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
+    continue
+  fi
+  old=$(git -c safe.directory='*' show "origin/main:Vertrag/$file" 2>/dev/null) || continue
+  [ "$(number <<<"$old")" = "$(number <"Vertrag/$file")" ] && [ "$old" != "$(<"Vertrag/$file")" ] \
+    && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
+done
+
+# Swift findet Typnamen nur über die Importe derselben Datei, LichtstandKit reicht Foundation nicht weiter. Das zeigt sonst erst der Bau in Xcode.
+# Kommentare und Zeichenketten zählen nicht. Bringt ein weiteres Framework von Apple Foundation mit, kommt es in `bringt`.
+hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 | xargs -0 awk '
+  BEGIN {
+    bringt = " Foundation SwiftUI UIKit WatchKit WidgetKit XCTest HealthKit UserNotifications ActivityKit AlarmKit AppIntents AVFoundation WatchConnectivity CoreLocation CoreMotion Vision VisionKit PhotosUI FoundationModels "
+    typen = "Date|DateInterval|DateComponents|DateFormatter|Calendar|TimeZone|TimeInterval|Locale|URL|URLComponents|URLRequest|URLSession|Data|UUID|FileManager|JSONEncoder|JSONDecoder|JSONSerialization|UserDefaults|Bundle|ProcessInfo|NotificationCenter|Decimal|CharacterSet|IndexSet|NumberFormatter|LocalizedError|NSError|NSRegularExpression|NSLock"
+  }
+  function melde() { if (typ != "" && !ok) print datei ":" zeile ": " typ }
+  FNR == 1 { melde(); datei = FILENAME; sub(/^\.\//, "", datei); typ = ""; ok = 0; text = 0; block = 0 }
+  {
+    s = $0
+    # Mehrzeilige Zeichenketten: Nur was davor oder dahinter steht, ist Code.
+    n = split(s, stueck, "\"\"\""); s = ""
+    for (i = 1; i <= n; i++) { if (i > 1) text = !text; if (!text) s = s " " stueck[i] }
+    gsub(/"([^"\\]|\\.)*"/, " ", s)
+    if (block) { if (!match(s, /\*\//)) next; s = substr(s, RSTART + 2); block = 0 }
+    gsub(/\/\*([^*]|\*+[^*\/])*\*+\//, " ", s)
+    sub(/\/\/.*/, "", s)
+    if (match(s, /\/\*/)) { s = substr(s, 1, RSTART - 1); block = 1 }
+    if (s ~ /^ *(@[A-Za-z_]+(\([a-z]+\))? +)*((public|package|internal|private|fileprivate) +)?import /) {
+      sub(/.*import +((struct|class|enum|protocol|func|typealias|var|let) +)?/, "", s); sub(/[^A-Za-z_].*/, "", s)
+      if (index(bringt, " " s " ")) ok = 1
+    } else if (typ == "" && match(" " s " ", "[^A-Za-z0-9_.](" typen ")[^A-Za-z0-9_]")) { typ = substr(" " s " ", RSTART + 1, RLENGTH - 2); zeile = FNR }
+  }
+  END { melde() }')
+[ -n "$hits" ] && report "Typ aus Foundation ohne Import. Lösung: „import Foundation“ in die genannte Datei schreiben." "$hits"
+
+# Ein Mac läuft nur für Teile aus der Liste in Scripts/teile.sh, eine vergessene Testklasse liefe nie.
+hits=$(Scripts/teile.sh pruefen)
+[ -n "$hits" ] && report "Testklassen und Teile passen nicht zusammen. Lösung: in Scripts/teile.sh in ALLE eintragen; läuft die Klasse in einem anderen Teil mit, in ZUSATZ und in Scripts/uitests.sh starten; hat der Teil keine Klasse, in ALLE, OHNE_KLASSE und in uitests.sh einen Zweig." "$hits"
+hits=$(Scripts/teile.sh jobs)
+[ -n "$hits" ] && report "Mac-Job, der bei jedem Push liefe. Lösung: „needs: kern“ und „if: needs.kern.outputs.liste != '[]'“ (oder die Matrix daraus) ergänzen." "$hits"
+hits=$(Scripts/teile-test.sh)
+[ $? != 0 ] && report "Scripts/teile.sh wählt falsch. Lösung: Skript oder Beispiele in Scripts/teile-test.sh anpassen." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

@@ -31,10 +31,11 @@ public struct MainButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     public init(_ color: Color = Theme.selected) { self.color = color }
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).foregroundStyle(Theme.onAccent).multilineTextAlignment(.center)
+        // Gesperrt wechselt die Farbe, statt durchsichtig zu werden: So bleibt die Schrift lesbar.
+        configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.onAccent : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: 50).background(color, in: .capsule).contentShape(.capsule)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
+            .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? color : Theme.cardStrong, in: .capsule).contentShape(.capsule)
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
 public extension ButtonStyle where Self == MainButtonStyle {
@@ -149,24 +150,39 @@ public struct StandingLabel: View {
 
 /// Wischbare Reihe von Kapseln, eine davon hell gewählt.
 public struct PillPicker<Item: Hashable>: View {
-    let items: [Item], name: (Item) -> String
+    let items: [Item], wraps: Bool, name: (Item) -> String
     @Binding var selection: Item
-    public init(_ items: [Item], selection: Binding<Item>, name: @escaping (Item) -> String) { self.items = items; self._selection = selection; self.name = name }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// `wraps`: Reicht die Breite nicht, stehen die Kapseln in zwei Reihen, statt seitlich zu laufen.
+    public init(_ items: [Item], selection: Binding<Item>, wraps: Bool = false, name: @escaping (Item) -> String) {
+        self.items = items; self._selection = selection; self.wraps = wraps; self.name = name
+    }
     public var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Theme.Space.s) {
-                ForEach(items, id: \.self) { item in
-                    let isSelected = item == selection
-                    Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
-                        Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
-                            .padding(.horizontal, 14).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
-                            .frame(minHeight: 44).contentShape(.rect)
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        Group {
+            if wraps {
+                ViewThatFits(in: .horizontal) {
+                    row(items).fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? Theme.Space.s : 0) { row(Array(items.prefix((items.count + 1) / 2))); row(Array(items.suffix(items.count / 2))) }
                 }
+            } else {
+                ScrollView(.horizontal) { row(items) }.scrollIndicators(.hidden).scrollClipDisabled()
             }
         }
-        .scrollIndicators(.hidden).scrollClipDisabled().sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func row(_ items: [Item]) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            ForEach(items, id: \.self) { item in
+                let isSelected = item == selection
+                Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
+                    Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
+                        .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
+                        .frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            }
+        }
     }
 }
 
@@ -246,7 +262,7 @@ public struct EmptyNote: View {
     }
     public var body: some View {
         VStack(spacing: Theme.Space.s) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+            Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             Text(title).font(.headline).foregroundStyle(Theme.text)
             Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action { Button(actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
@@ -315,11 +331,30 @@ public enum Format {
     }
     public static func number(_ v: Double, digits: Int = 0) -> String { v.formatted(.number.precision(.fractionLength(digits)).locale(Locale(identifier: "de_DE"))) }
     public static func signed(_ v: Double, digits: Int = 1) -> String { (v > 0 ? "+" : v < 0 ? "−" : "±") + number(abs(v), digits: digits) }
-    public static func percent(_ fraction: Double) -> String { "\(Int((fraction * 100).rounded())) %" }
+    public static func percent(_ fraction: Double) -> String { "\(Int((fraction * 100).rounded()))\u{a0}%" }
     /// Uhrzeit immer mit zwei Stellen je Teil: „07:00“. Das Systemformat kürzte volle Stunden zu „07:0“.
     public static func time(_ d: Date) -> String {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: d)
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+}
+
+// MARK: Wecker
+
+public extension WakeTone {
+    var color: Color { switch self { case .good: Theme.good; case .soft: Theme.textSoft; case .hint: Theme.load; case .warn: Theme.attention } }
+}
+
+/// Text zum Wecker, der Namen (App, Menüpunkt) und kurze Verben nie trennt, die Uhrzeit bei ihrem „um“ und die Einheit bei ihrer Zahl hält.
+public struct WeckerText: View {
+    let text: String
+    public init(_ text: String) { self.text = text }
+    public var body: some View { Text(unbroken).accessibilityLabel(text) }
+
+    private var unbroken: String {
+        ["Lichtstand", "Allgemein", "klingelt", "öffnen"].reduce(text) { $0.replacingOccurrences(of: $1, with: $1.map(String.init).joined(separator: "\u{2060}")) }
+            .replacingOccurrences(of: #"\b(um|ab|für) (\d\d:\d\d)"#, with: "$1\u{00A0}$2", options: .regularExpression)
+            .replacingOccurrences(of: #"(\d) (Std\.|Min\.|Stunden|Minuten|Tage?n?)"#, with: "$1\u{00A0}$2", options: .regularExpression)
     }
 }
 #endif
