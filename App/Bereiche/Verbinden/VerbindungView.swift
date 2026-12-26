@@ -119,7 +119,7 @@ struct VerbindungView: View {
                     Button("Verbindung trennen", role: .destructive) { engine.disconnect(connection) }
                     Button("Abbrechen", role: .cancel) { asksToLeave = false }
                 } message: {
-                    Text.ganz("Diese KI bekommt dann keine Werte mehr. Was sie schon gelesen hat, kann Lichtstand nicht zurückholen. Offene Vorschläge von ihr verschwinden.")
+                    Text.ganz("Diese KI bekommt dann keine Werte mehr. Was sie schon gelesen hat, kann Lichtstand nicht zurückholen. Offene Vorschläge entfallen.")
                 }
         } footer: { Text.ganz(isExpired ? "Deine Anmeldung ist abgelaufen, trennen geht von hier nicht mehr. Entferne Lichtstand in dieser KI." : "Danach kannst du Lichtstand auch \(connection.who.kind == .computer ? "in diesem Programm" : "in \(connection.who.title)") entfernen.") }
         .listRowBackground(Theme.card)

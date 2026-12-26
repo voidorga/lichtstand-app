@@ -221,7 +221,7 @@ struct AssistentView: View {
     @ViewBuilder private var confidentialLine: some View {
         if let lifetime = talk.lifetime, showsConversation {
             Label { Text.ganz(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }.labelStyle(ZeichenUeberText())
-                .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+                .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         }
     }
 

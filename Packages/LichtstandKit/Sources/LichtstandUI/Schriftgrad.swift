@@ -9,8 +9,8 @@ import Synchronization
 public final class Schriftgrad: Observable, Sendable {
     public static let shared = Schriftgrad()
     private let registrar = ObservationRegistrar()
-    /// Solange niemand die Schriftgröße meldet, etwa in Widgets, bekommt jedes Wort seine Trennstellen. So bricht auch in schmalen Flächen keines mitten durch.
-    private let stored = Mutex(LineBreaks.longest)
+    /// Solange niemand die Schriftgröße meldet, etwa in Widgets, bekommt jedes Wort ab 11 Buchstaben seine Trennstellen. So bricht auch in schmalen Flächen keines mitten durch.
+    private let stored = Mutex(11)
 
     public var letters: Int {
         registrar.access(self, keyPath: \.letters)
@@ -31,6 +31,10 @@ public final class Schriftgrad: Observable, Sendable {
         case .xSmall, .small, .medium, .large: 17
         case .xLarge: 15
         case .xxLarge: 13
+        #if os(iOS)
+        // Bis hier passen zehn Buchstaben noch, „Vital-/werte“ wäre unnötig. Auf der kleinen Uhr nicht.
+        case .xxxLarge, .accessibility1, .accessibility2, .accessibility3: 11
+        #endif
         default: LineBreaks.longest
         }
     }

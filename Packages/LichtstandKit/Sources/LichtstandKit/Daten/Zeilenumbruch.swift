@@ -39,11 +39,11 @@ public enum LineBreaks {
         return all[space - 1].isNumber || all[space - 1] == "." && (2...3).contains(space - left) && all[space - 2].isNumber && months.contains(String(unit))
     }
 
-    /// `letters`: Erst Wörter ab dieser Länge bekommen ihre Trennstellen. iOS trennt an jeder, sobald der Teil davor noch in die Zeile passt, auch wenn das Wort ganz in die nächste passte („umgerech-/net“).
+    /// `letters`: Erst Wörter ab dieser Länge bekommen ihre Trennstellen, bei `longest` jedes aus der Liste. iOS trennt an jeder, sobald der Teil davor noch in die Zeile passt, auch wenn das Wort ganz in die nächste passte („umgerech-/net“).
     public static func marked(_ text: String, from letters: Int = longest) -> String {
         var shown = "", word = ""
         let all = Array(text)
-        func close() { shown += word.count >= letters ? breaks[word] ?? word : word; word = "" }
+        func close() { shown += letters <= longest || word.count >= letters ? breaks[word] ?? word : word; word = "" }
         for (index, character) in all.enumerated() {
             if character.isLetter { word.append(character); continue }
             close()

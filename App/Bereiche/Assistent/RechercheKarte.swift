@@ -255,18 +255,22 @@ private struct RechercheErgebnis<Help: View>: View {
         .font(.subheadline).accessibilityElement(children: .combine)
     }
 
+    private var arrow: some View { Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityHidden(true) }
+
     /// Der Name der Seite steht ganz und zuerst da: An ihm erkennt man, wohin es geht.
     private func row(_ source: WebSource) -> some View {
-        let isUnnamed = source.title == source.address.host
+        let isUnnamed = source.title == source.address.host, isLarge = typeSize.isAccessibilitySize
         return Button { openURL(source.address.url) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text.ganz(isUnnamed ? source.address.hostForDisplay : source.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     if !isUnnamed { Text.ganz(source.address.hostForDisplay).font(.footnote.weight(.medium)).foregroundStyle(Theme.water) }
                     if !source.address.shownPath.isEmpty { Text.ganz(source.address.pathForDisplay).font(.caption).foregroundStyle(Theme.textFaint) }
+                    // Neben dem Titel nähme der Pfeil in großer Schrift zu viel Breite.
+                    if isLarge { arrow }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
+                if !isLarge { arrow }
             }
             .padding(.vertical, Theme.Space.s).tapArea()
         }

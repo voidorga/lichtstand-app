@@ -80,7 +80,9 @@ public enum Umbruchwache {
         if keepsHyphens { return text }
         if marksAlways { return LineBreaks.marked(text) }
         #endif
-        return LineBreaks.marked(text, from: isNarrow ? LineBreaks.longest : Schriftgrad.shared.letters)
+        // Eine schmale Spalte zählt in normaler Schrift ab 11 Buchstaben, in großer ab 10.
+        let letters = Schriftgrad.shared.letters
+        return LineBreaks.marked(text, from: !isNarrow ? letters : letters > 11 ? 11 : LineBreaks.longest)
     }
 
     #if DEBUG

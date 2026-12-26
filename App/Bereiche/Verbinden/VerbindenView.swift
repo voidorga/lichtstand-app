@@ -91,7 +91,8 @@ struct VerbindenView: View {
             Text.ganz("Du kannst in den Browser wechseln, der Code gilt weiter.").font(.subheadline).foregroundStyle(Theme.textSoft)
         }
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-        PillPicker(Dienst.allCases, selection: $service, wraps: true) { $0.name }
+        // Untereinander beginnen sie links wie alles darum herum.
+        PillPicker(Dienst.allCases, selection: $service, wraps: true) { $0.name }.frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             Text.ganz(service.note).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
@@ -224,7 +225,7 @@ private struct Adresse: View {
             Text.ganz(text.breakableAddress, spoken: text).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Button { UIPasteboard.general.string = text; isCopied = true } label: { Label(ganz: isCopied ? "Kopiert" : action, systemImage: isCopied ? "checkmark" : "doc.on.doc").labelStyle(ZeichenUeberText()) }
-                .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                .buttonStyle(TextButtonStyle(alignment: .leading)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
         }
         // Der Knopf bringt unten schon Luft mit, in sehr großer Schrift füllt er seine Fläche ganz.
         .padding([.top, .horizontal], Theme.Space.m).padding(.bottom, typeSize.isAccessibilitySize ? Theme.Space.m : 0).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))

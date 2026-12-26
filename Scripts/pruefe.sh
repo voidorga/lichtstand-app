@@ -39,11 +39,12 @@ hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichte
 grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.swift && grep -q '\.umbruchwache()' App/Bereiche/Assistent/AntwortBausteine.swift \
   || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground, nightSkyBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
+# „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
 # Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
 hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
-  while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{11,})/g) { print "$ARGV: $1\n" unless $known{$1} } }' | sort -u)
+  while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
 [ -n "$hits" ] && report "Langes Wort ohne Trennstelle, in größter Schrift bricht es mitten durch. Lösung: in LineBreaks.longWords (Trennstellen.swift) mit „|“ an der Trennstelle eintragen." "$hits"
 
 # Neben einem Zeichen passen in größter Schrift auf dem kleinen iPhone nur acht Buchstaben in eine Zeile.

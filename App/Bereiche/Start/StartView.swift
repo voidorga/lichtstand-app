@@ -21,7 +21,7 @@ struct StartView: View {
     var body: some View {
         page
             .safeAreaBar(edge: .top, spacing: 0) { header }
-            .safeAreaBar(edge: .bottom, spacing: 0) { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
+            .untenFest { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
             .background { backdrop }
     }
 

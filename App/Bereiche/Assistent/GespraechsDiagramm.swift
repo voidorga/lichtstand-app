@@ -51,7 +51,7 @@ struct GespraechsDiagramm: View {
         if let point = selected(series) { return "\(KoerperText.date(point.day)): \(metric.text(point.value))" }
         let period = "\(KoerperText.shortDate(request.from)) bis \(KoerperText.shortDate(last))"
         let count = series.points.count < days ? "Werte von \(series.points.count) der \(days) Tage" : nil
-        let mean = place == .caption ? series.mean.map { "Ø \(metric.text($0))" } : nil
+        let mean = place == .caption ? series.mean.map { "Ø\(typeSize.isAccessibilitySize ? " " : "\u{A0}")\(metric.text($0))" } : nil
         return [period, count, mean].compactMap { $0 }.joined(separator: typeSize.isAccessibilitySize ? "\n" : " · ")
     }
 

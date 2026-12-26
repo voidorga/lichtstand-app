@@ -68,6 +68,14 @@ import Testing
         #expect(LineBreaks.marked(LineBreaks.wake("noch 30 Min. bis 07:00")) == "noch 30\u{A0}Min. bis 07:00")
     }
 
+    /// „übernehme / n“ stand so auf einem Knopf: Zehn Buchstaben passen in größter Schrift nicht sicher in eine Zeile, breite neun auch nicht. Eine Stufe kleiner passen sie.
+    @Test func zehnBuchstaben() {
+        #expect(LineBreaks.marked("3 Einheiten übernehmen") == "3 Einheiten über\(Self.hyphen)nehmen" && LineBreaks.marked("Änderungen") == "Ände\(Self.hyphen)rungen")
+        #expect(LineBreaks.marked("Rücknahme") == "Rück\(Self.hyphen)nahme")
+        for word in ["übernehmen", "Änderungen", "Rücknahme", "Vitalwerte"] { #expect(LineBreaks.marked(word, from: 11) == word) }
+        #expect(LineBreaks.marked("Lichtstand") == "Lichtstand")
+    }
+
     /// In normaler Schrift bleibt ein Wort ganz, das in die nächste Zeile passt.
     @Test func trennstellenErstAbLaenge() {
         #expect(LineBreaks.marked("in Gramm umgerechnet", from: 17) == "in Gramm umgerechnet" && LineBreaks.marked("Gesundheitswerte", from: 17) == "Gesundheitswerte")

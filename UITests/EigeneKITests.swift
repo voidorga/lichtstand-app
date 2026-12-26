@@ -34,7 +34,7 @@ final class EigeneKITests: XCTestCase {
     }
     /// Einrichten bis zur Zustimmung, mit zwei Bereichen.
     private func choose(_ user: Bediener, isLarge: Bool = false) {
-        user.tap("Einrichten"); user.expect("Welche KI möchtest du verbinden?")
+        user.tap("Einrichten"); user.expect("Welche KI möchtest du verbinden?"); user.settle()
         user.toggle("Schlafwert, Dauer", isLarge: isLarge, turnsOn: true); user.toggle("Erholungswert", isLarge: isLarge, turnsOn: true); user.settle()
         XCTAssertTrue(isOn("Erholungswert", user), "Der Schalter ging nicht an")
         user.tap("Weiter"); user.expect("Bist du einverstanden?"); user.settle()
@@ -147,7 +147,7 @@ final class EigeneKITests: XCTestCase {
         user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.settle()
         user.tap("Freigaben"); user.expect("Schlafwert, Dauer"); show("riesig-eigene-ki-freigaben", user, pages: 3)
         user = open("kiVerbunden", more: Self.largest)
-        user.expect("Zuletzt übertragen", timeout: 20); user.tap("ChatGPT"); user.expect("Verbunden seit"); show("riesig-eigene-ki-verbindung", user, pages: 4)
+        user.expect("Zuletzt übertragen", timeout: 20); user.tap("ChatGPT"); user.expect("Verbunden seit"); show("riesig-eigene-ki-verbindung", user, pages: 8)
         user = open("kiWartet", more: Self.largest)
         choose(user, isLarge: true); user.tap("Zustimmen"); user.expect("Wartet auf deine KI", timeout: 30); show("riesig-eigene-ki-code", user, pages: 24)
         for name in ["Adresse kopieren", "Neuer Code"] { XCTAssertTrue(user.reach(user.app.buttons[name].firstMatch), "„\(name)“ ist in größter Schrift nicht zu erreichen") }

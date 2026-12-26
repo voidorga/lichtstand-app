@@ -1,9 +1,9 @@
 import Foundation
 
 extension LineBreaks {
-    /// Wörter ab 11 Buchstaben passen in größter Schrift auf dem kleinen iPhone nicht sicher in eine Zeile, mit einem Komma dahinter schon solche ab 10.
+    /// Wörter ab 10 Buchstaben passen in größter Schrift auf dem kleinen iPhone nicht sicher in eine Zeile, breite auf einem fetten Knopf schon ab 9 nicht („Rücknahme“).
     /// `|`: Hier darf ein Trennstrich stehen. Alles steht mit kleinem Anfangsbuchstaben da und gilt auch für den großen.
-    /// `Scripts/pruefe.sh` verlangt jedes ab 11 Buchstaben, das die App zeigt.
+    /// `Scripts/pruefe.sh` verlangt jedes ab 10 Buchstaben, das die App zeigt.
     public static let longWords = """
         abbau|produkt abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
@@ -94,5 +94,34 @@ extension LineBreaks {
         zyklus|daten zyklus|hälfte zyklus|hälften zyklus|kalender über|gelegtem überkopf|kniebeuge überkopf|kniebeugen überkopf|tragen überkopf|wurf
         über|lastung über|schneiden über|schreibt über|schrieben über|springen über|strecken über|tragung über|wiegend überzug|maschine übungs|liste
         akku|hinweis auf|zeichnen bewegungs|sensor hallen|fußball zwischen|datei zwischen|stand
+        mindes|tens ände|rungen mahl|zeiten blut|zucker hinzu|fügen vital|werte lang|hantel kettle|bell zu|stimmung ober|körper ge|schlafen ab|gelaufen
+        tief|schlaf sauer|stoff kurz|hantel ein|stellen ver|bindung tempe|ratur hoch|ziehen hand|gelenk gedächt|nis emp|fehlung be|festigen viel|leicht
+        ver|braucht ober|grenze in|zwischen fest|halten be|arbeiten auf|richten an|spannung zu|einander waage|recht ver|hältnis über|tragen schräg|bank
+        rück|gängig nach|tragen liege|stütz körper|fett hand|rücken ge|schlecht ge|sättigte blut|werten bäuch|lings aus|geführt arzt|praxis wider|stand
+        wach|phasen vor|schläge ver|glichen ver|gleicht ver|bundene unter|griff über|nommen über|nimmst über|nehmen trai|nieren spätes|tens sicher|heit
+        seit|licher schwä|chere profil|bild kreuz|heben inter|valle ent|lastung donners|tag be|schreibt zenti|meter weg|drücken vor|gebeugt ver|standen
+        ver|gleiche um|benennen stress|wert schlum|mern mit|teilung man|schette mager|masse kraft|werte holz|hacker hand|fläche ge|sprächen front|heben
+        er|scheinen erreich|bar ein|richten brust|mitte aus|gewählt ärzt|lichen an|genommen an|geheftet zusätz|lich zu|geklappt ziga|retten wochen|tage
+        weit|sprung waden|heben vor|schlägt vorhe|riger vor|handene vier|füßler ver|rechnen ver|bindest unter|sucht un|bekannte tages|ziele tages|werte
+        tages|licht sitz|sprung seit|liches schien|bein rutsch|pads regel|mäßig medi|tation lese|rechte kontin|gent kern|schlaf hammer|curl ge|schützte
+        ge|messenen ge|änderten frei|willig fort|setzen for|schende ent|wickelt ent|spricht ein|klemmen ein|beinige ein|armiges ein|armiger da|zwischen
+        copen|hagen bizeps|curl be|rechnung bein|presse bein|beuger aus|führung auf|rechtem an|gespannt an|gemeldet an|gekommen an|einander ab|weichung
+        ab|spreizen zu|gestimmt will|kommen wieder|holt weiter|gibt warm|werden waden|wippe wach|zeiten wachsen|dem vor|geneigt vor|gedehnt volley|ball
+        ver|wandter ver|steckte ver|schoben ver|schiebe ver|gangene ver|doppelt ver|bessert unter|armen un|günstige über|schuss über|morgen über|lastet
+        türki|sches tief|sprung text|blöcke tages|ziels tages|stand tages|menge systo|lisch strich|code stres|siger still|stand stick|stoff stern|stütz
+        steige|rung stabi|lität sprung|haft sicht|baren seit|neigen schöpf|wurf scho|nender schmet|tern schlich|ter schleu|dert schleu|dern schlech|ter
+        ruder|gerät rinder|hack rich|tungen reis|pfanne puten|brust pausen|ende ohr|stöpsel nied|rigste niedri|gere nähr|werten mozza|rella milli|liter
+        mess|werten mess|punkte mess|grenze mehr|deutig marghe|rita mager|quark leuko|zyten leich|teste latis|simus kraft|sätze knie|beugen knäcke|brot
+        klimm|zügen kartof|feln kampf|sport kamera|bild joch|tragen inten|sität in|einander hütten|käse hüft|senken hüft|beuger hüft|beugen hormo|nelle
+        hoch|tragen hoch|stoßen hoch|rollen hoch|führen hoch|federn hoch|curlen hinzu|sehen hinaus|geht häufigs|tes hand|tücher hämo|globin hämato|krit
+        halte|übung hals|ansatz hafer|drink günsti|gere grund|liste grund|lagen grund|kraft gewohn|heit gewich|tete ge|trocknet gesund|heit ge|streckte
+        ge|stellten ge|schluckt ge|schätzte ge|rundeter ge|rundeten ge|mischtes ge|faltetes ganz|körper frühes|tens frucht|bare frisch|käse freund|lich
+        fest|legung fest|gelegt faust|regel fach|wörter erwach|sene erledig|ten erhö|hungen ergeb|nisse erdnuss|mus ent|zündung ent|spannen emp|fohlene
+        ein|zugeben ein|teilung ein|geladen ein|flüssen ein|armigen durch|hängt corn|flakes chroni|sche buch|staben brust|punkt brauch|bare blut|zellen
+        blatt|salat bishe|riger bild|schirm biblio|thek beweg|liche be|urteilen bett|zeiten be|stätigst be|schädigt be|rechnete belie|bigen bein|beugen
+        beid|händig beid|beinig be|antworte bauch|nabel basket|ball aus|weichen aus|rechnen aus|gefüllt aus|bleiben auf|teilung auf|stellen auf|steigen
+        auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
+        adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
+        wach|phase umbe|nannt mes|sungen magne|sium an|meldung auf|wärmen
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

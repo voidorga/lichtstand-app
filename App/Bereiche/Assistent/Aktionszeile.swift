@@ -236,8 +236,8 @@ extension ChangeRecord {
 }
 
 extension String {
-    /// Zeile einer Planänderung: Der Pfeil und die Nummer der Woche bleiben beim Wort davor.
-    var planLine: String { tidyUnits.replacingOccurrences(of: " →", with: "\u{A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{A0}") }
+    /// Zeile einer Planänderung: Der Pfeil, die Nummer der Woche und ihr Datum bleiben beim Wort davor.
+    var planLine: String { tidyUnits.replacingOccurrences(of: " →", with: "\u{A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{A0}").replacingOccurrences(of: "(ab ", with: "(ab\u{A0}") }
 }
 
 extension ChangeRecord.Source {

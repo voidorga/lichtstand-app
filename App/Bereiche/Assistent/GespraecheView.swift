@@ -84,8 +84,9 @@ struct GespraecheView: View {
         let count = model.data.talks.unreadable
         if count > 0, typed.isEmpty {
             Section {
-                ZeichenReihe(alignment: .firstTextBaseline) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).accessibilityHidden(true)
+                // Breite und Abstand wie das Kästchen in der Zeile darunter.
+                ZeichenReihe(alignment: .firstTextBaseline, spacing: 14) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention).frame(width: typeSize.isAccessibilitySize ? nil : 30).accessibilityHidden(true)
                 } content: {
                     Text.ganz(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.")
                         .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
