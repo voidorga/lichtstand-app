@@ -588,7 +588,7 @@ struct AssistentView: View {
                 if let basket { Esskorb(basket: basket, check: { isTyping = false; checking = basket }, empty: { emptying = basket }).padding(.horizontal, Theme.Space.l) }
                 if let attached {
                     // Beim Tippen brauchen die Knöpfe „Notruf 112“ und „TelefonSeelsorge“ den Platz, auf dem kleinen iPhone lägen sie sonst unter der Leiste.
-                    let needsRoom = typeSize.isAccessibilitySize || talk.messages.last?.calls.isEmpty == false
+                    let needsRoom = typeSize.isAccessibilitySize || talk.failureNote != nil || talk.messages.last?.calls.isEmpty == false
                     AnhangLeiste(attached: attached, showsQuestions: !(isTyping && needsRoom), isDisabled: talk.isAnswering, ask: { send($0) }, remove: { talk.entry.removePhoto() })
                 }
                 VStack(spacing: 0) {
