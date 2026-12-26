@@ -73,7 +73,7 @@ enum Halt: String, CaseIterable, Sendable {
     }
 }
 
-/// Kommt die App in einem Bedientest nicht zur Ruhe oder geht ein Tipp verloren, nennt der Melder jede laufende Animation und jede rollende Fläche.
+/// Kommt die App in einem Bedientest nicht zur Ruhe oder geht ein Tipp verloren, nennt der Melder jede laufende Animation, jede rollende Fläche und jede Geste, die nicht endet.
 /// Vor dem Ruf gibt es ihn nicht, damit das Messen nichts zeichnet und keinen Tipp abfängt.
 @MainActor
 enum Bewegungsmelder {
@@ -112,6 +112,8 @@ enum Bewegungsmelder {
             guard let animation = layer.animation(forKey: key) else { continue }
             let owner = layer.delegate.map { String(describing: type(of: $0)) } ?? String(describing: type(of: layer))
             let path = (animation as? CAPropertyAnimation)?.keyPath ?? key
+            // Glas folgt damit immer seiner Form, auch wenn alles ruht.
+            if path.hasPrefix("match-") { continue }
             let age = animation.beginTime > 0 ? CACurrentMediaTime() - animation.beginTime : 0
             var line = "\(owner).\(path) \(String(format: "%.1f", animation.duration)) s"
             line += " mal \(animation.repeatCount), seit \(Int(age)) s"
@@ -123,9 +125,13 @@ enum Bewegungsmelder {
 
     private static func scrolling(_ view: UIView, into lines: inout [String]) {
         if let scroll = view as? UIScrollView {
-            let states = [(scroll.isTracking, "berührt"), (scroll.isDragging, "gezogen"), (scroll.isDecelerating, "rollt aus")]
+            let states = [(scroll.isTracking, "berührt"), (scroll.isDragging, "gezogen"), (scroll.isDecelerating, "rollt aus"), (scroll.isScrollAnimating, "rollt von selbst")]
             let active = states.filter { $0.0 }.map { $0.1 }
-            if !active.isEmpty { lines.append("\(String(describing: type(of: scroll))) \(active.joined(separator: ", "))") }
+            if !active.isEmpty { lines.append("\(String(describing: type(of: scroll))) \(active.joined(separator: ", ")) bei \(Int(scroll.contentOffset.y)) von \(Int(scroll.contentSize.height))") }
+        }
+        // Eine Geste, die nicht endet, schluckt den nächsten Tipp.
+        for gesture in view.gestureRecognizers ?? [] where gesture.state == .began || gesture.state == .changed {
+            lines.append("\(String(describing: type(of: gesture))) an \(String(describing: type(of: view))) läuft")
         }
         for child in view.subviews { scrolling(child, into: &lines) }
     }
