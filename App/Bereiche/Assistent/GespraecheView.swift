@@ -43,7 +43,8 @@ struct GespraecheView: View {
             Button("Löschen", role: .destructive) { Gespraeche.shared.delete(talk.id, model) }
             Button("Abbrechen", role: .cancel) { doomed = nil }
         } message: { talk in
-            Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.\(talk.provider == .claude ? " " + SharedWithClaude.deletion : "")")
+            // Im Fenster von iOS wirkt `Text.ganz` nicht. Zahl und Einheit bleiben trotzdem zusammen, Wörter werden nicht getrennt.
+            Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Seine Einträge und alles Gemerkte bleiben.\(talk.provider == .claude ? " " + LineBreaks.marked(SharedWithClaude.deletion, from: .max) : "")")
         }
     }
 
