@@ -48,7 +48,8 @@ enum Zuruf {
 extension UIApplication {
     /// Nach dem Tausch in `Zuruf.reportsTouches` ist das hier `sendEvent`, und der Aufruf darin meint das Original von iOS.
     @objc fileprivate func sendEventWatched(_ event: UIEvent) {
-        if event.type == .touches, event.allTouches?.contains(where: { $0.phase == .ended }) == true { Zuruf.tell("lichtstand.beruehrt") }
+        // Auch eine abgebrochene kam an, hier brach die App oder iOS sie ab.
+        if event.type == .touches, event.allTouches?.contains(where: { $0.phase == .ended || $0.phase == .cancelled }) == true { Zuruf.tell("lichtstand.beruehrt") }
         sendEventWatched(event)
     }
 }
@@ -93,7 +94,7 @@ enum Halt: String, CaseIterable, Sendable {
     }
 }
 
-/// Kommt die App in einem Bedientest nicht zur Ruhe oder geht ein Tipp verloren, nennt der Melder jede laufende Animation, jede rollende Fläche und jede Geste, die nicht endet.
+/// Kommt die App in einem Bedientest nicht zur Ruhe oder bewirkt ein Tipp nichts, nennt der Melder jede laufende Animation, jede rollende Fläche und jede Geste, die nicht endet.
 /// Vor dem Ruf gibt es ihn nicht, damit das Messen nichts zeichnet und keinen Tipp abfängt.
 @MainActor
 enum Bewegungsmelder {

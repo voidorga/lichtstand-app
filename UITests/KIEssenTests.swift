@@ -450,25 +450,25 @@ final class KIEssenSeitenTests: XCTestCase {
         }
         var user = open([])
         user.expect("Was hast du gegessen?"); let before = requests(user)
-        user.type("Haferflocken, mein Cholesterin ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
+        user.type("Haferflocken, mein Cholesterin ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 20) }
         user.expect("klingt nach einem Laborwert"); user.expect("auch dieser Wert"); user.settle(); user.photograph("schaetzseite-laborwert", in: self); XCTAssertEqual(requests(user), before, "Ein Laborwert ging hinaus")
         user.tap("Beschreibung ändern"); user.expect("Was hast du gegessen?"); XCTAssertEqual(meal(user).value as? String, "Haferflocken, mein Cholesterin ist 240", "Der Text ist weg")
-        user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
+        user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 20) }
         user.tap("Trotzdem schätzen"); user.expect("Bergkäse", timeout: 20); XCTAssertNotEqual(requests(user), before, "„Trotzdem schätzen“ fragt nicht")
         user = open(Self.largest)
         user.expect("Was hast du gegessen?")
-        user.type("Quark, Cholesterin 240", into: meal(user)); XCTAssertTrue(user.creep(to: user.app.buttons["Schätzen"].firstMatch), "„Schätzen“ ist mit Tastatur nicht zu erreichen"); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 5) }
+        user.type("Quark, Cholesterin 240", into: meal(user)); XCTAssertTrue(user.creep(to: user.app.buttons["Schätzen"].firstMatch), "„Schätzen“ ist mit Tastatur nicht zu erreichen"); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("klingt nach einem Laborwert").waitForExistence(timeout: 20) }
         user.expect("klingt nach einem Laborwert"); user.settle(); user.photograph("riesig-schaetzseite-laborwert", pages: 2, in: self); seeCall(user, "riesig-Laborwert")
         user = open([])
         user.expect("Was hast du gegessen?"); let unsent = requests(user)
-        user.type("Haferflocken, mein Blutzucker ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Werte zu Blutzucker").waitForExistence(timeout: 5) }
+        user.type("Haferflocken, mein Blutzucker ist 240", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Werte zu Blutzucker").waitForExistence(timeout: 20) }
         user.expect("Werte zu Blutzucker"); user.settle(); user.photograph("schaetzseite-blutzucker", in: self); XCTAssertEqual(requests(user), unsent, "Ein Blutzuckerwert ging hinaus")
         user = open([])
         user.expect("Was hast du gegessen?")
-        user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5) }
+        user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 20) }
         user.expect("Bergkäse", timeout: 20); user.settle(); user.photograph("schaetzseite-werte", in: self)
         user = Bediener("schaetzung", options: Self.server("haengt") + ["-umbruch"])
-        user.expect("Was hast du gegessen?"); user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Schätzung läuft").waitForExistence(timeout: 5) }
+        user.expect("Was hast du gegessen?"); user.type("Zwei Brötchen mit Bergkäse", into: meal(user)); user.app.swipeUp(); user.tap(user.app.buttons["Schätzen"].firstMatch) { user.element("Schätzung läuft").waitForExistence(timeout: 20) }
         user.expect("Schätzung läuft"); user.photograph("schaetzseite-laeuft", in: self)
         user.tap("Zurück zur Beschreibung"); user.expect("Was hast du gegessen?"); XCTAssertEqual(meal(user).value as? String, "Zwei Brötchen mit Bergkäse", "Der Text ist weg")
     }

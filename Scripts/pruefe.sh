@@ -76,6 +76,9 @@ hits=$(perl -0777 -ne '
 
 # Gesperrt zeichnet iOS die mintgrüne Schrift weiß, die Zeile sieht dann bedienbar aus.
 hits=$(grep -rnE '\.disabled\(.*\.formularZeile\(\)|\.formularZeile\(\).*\.disabled\(' App --include='*.swift')
+more=$(perl -ne 'push @l, $_; if (/^\s+\.disabled\(/) { my $s = join "", @l[($#l > 5 ? $#l - 5 : 0) .. $#l]; print "$ARGV:$.: $_" if $s =~ /^\s*Button\b/m and $s !~ /FarbLabel|foregroundStyle|buttonStyle|ToolbarItem/ } if (eof) { @l = (); close ARGV }' $(grep -rlE 'lichtForm\(|formularZeile\(' App --include='*.swift'))
+[ -n "$more" ] && hits="${hits:+$hits
+}$more"
 [ -n "$hits" ] && report "Gesperrte Formularzeile sieht bedienbar aus. Lösung: .formularZeile(isLocked: …) benutzen." "$hits"
 
 # „11:35“ und „Uhr“ standen in großer Schrift in zwei Zeilen. Antworttexte klebt `AntwortText` selbst zusammen.

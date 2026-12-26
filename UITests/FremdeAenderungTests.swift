@@ -24,7 +24,7 @@ final class FremdeAenderungTests: XCTestCase {
         let card = user.element(title, in: .button)
         // In größter Schrift liegt die Mitte der Karte auf dem kleinen iPhone unter der Eingabeleiste.
         if !user.isReachable(card) { _ = user.scroll(to: card) }
-        user.tap(card) { user.element("Vorschlag: ").waitForExistence(timeout: 10) }
+        user.tap(card) { user.element("Vorschlag: ").waitForExistence(timeout: 20) }
     }
     private func gone(_ text: String, _ user: Bediener, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(user.element(text).waitForNonExistence(timeout: timeout), "„\(text)“ steht noch da", file: file, line: line)

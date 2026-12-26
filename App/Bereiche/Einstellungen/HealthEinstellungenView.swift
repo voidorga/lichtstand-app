@@ -101,7 +101,7 @@ struct HealthEinstellungenView: View {
             Button(action: ask) {
                 HStack { Text.ganz("Zugriff anfragen"); Spacer(); if isAsking { ProgressView() } }
             }
-            .disabled(isAsking)
+            .formularZeile(isLocked: isAsking)
             if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
         } header: { Text("Rechte") } footer: {
             Text.ganz("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
@@ -118,7 +118,7 @@ struct HealthEinstellungenView: View {
             Button { Task { await model.refresh() } } label: {
                 HStack { Text.ganz("Jetzt aktualisieren"); Spacer(); if model.isRefreshing { ProgressView() } }
             }
-            .disabled(model.isRefreshing)
+            .formularZeile(isLocked: model.isRefreshing)
         } header: { Text("Daten") } footer: {
             Text.ganz(model.data.settings.demoMode ? "Im Demo-Modus zeigt Lichtstand Beispieldaten und liest nichts aus Apple Health." : "Ein längerer Zeitraum macht das Laden langsamer.")
         }

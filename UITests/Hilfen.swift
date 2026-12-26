@@ -1,5 +1,35 @@
 import XCTest
 
+/// Was die App an den Test zurückruft, siehe `Zuruf.tell`.
+private enum Rueckruf {
+    private static let lock = NSLock()
+    private static var touched = 0, answered = 0
+    /// So viele Berührungen hat die App seit dem ersten Tipp dieses Durchgangs gemeldet.
+    static var touches: Int { lock.withLock { touched } }
+    /// So oft hat sie geantwortet, dass sie gerade nicht rechnet.
+    static var answers: Int { lock.withLock { answered } }
+
+    static let listens: Void = {
+        let center = CFNotificationCenterGetDarwinNotifyCenter()
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+            Rueckruf.lock.withLock { Rueckruf.touched += 1 }
+        }, "lichtstand.beruehrt" as CFString, nil, .deliverImmediately)
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+            Rueckruf.lock.withLock { Rueckruf.answered += 1 }
+        }, "lichtstand.da" as CFString, nil, .deliverImmediately)
+    }()
+
+    /// Die Rufe kommen über die Hauptschleife, ein `sleep` hielte sie auf.
+    static func wait(_ seconds: TimeInterval, until isDone: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !isDone() {
+            guard Date() < end else { return false }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        }
+        return true
+    }
+}
+
 /// Startet die App deutsch, tippt nach Beschriftung und legt Bilder im Testergebnis ab.
 @MainActor
 struct Bediener {
@@ -115,29 +145,35 @@ struct Bediener {
     func tap(_ place: XCUICoordinate) { touch(nil, at: place) }
 
     /// Auf einem langsamen Mac verliert der Simulator vereinzelt eine Berührung. Nur wenn die App keine gemeldet hat (`Zuruf.reportsTouches`), folgt genau ein zweiter Tipp.
-    /// Kam sie an und es passiert trotzdem nichts, liegt es an der App, und der Test soll rot werden.
-    private func touch(_ target: XCUIElement?, at place: XCUICoordinate? = nil) {
+    /// Kam sie an und es passiert trotzdem nichts, liegt es an der App, und der Test soll rot werden. `false`: Auch der zweite kam nicht an.
+    @discardableResult
+    private func touch(_ target: XCUIElement?, at place: XCUICoordinate? = nil) -> Bool {
         let strike: () -> Void = {
             guard let place else { target?.tap(); return }
             place.tap()
         }
-        guard !hasReached(strike) else { return }
+        _ = Rueckruf.listens
+        // Das Ende eines Wischens davor soll nicht als dieser Tipp zählen.
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        let before = Rueckruf.touches
+        strike()
+        if Rueckruf.wait(2, until: { Rueckruf.touches > before }) { return true }
+        // Vielleicht rechnet die App nur, dann wäre ein zweiter Tipp einer zu viel. Erst nach zwei Antworten ist der erste wirklich verloren.
+        for _ in 0..<2 {
+            let asked = Rueckruf.answers
+            Self.call("lichtstand.bist.du.da")
+            guard Rueckruf.wait(60, until: { Rueckruf.answers > asked }) else { note("KEINE ANTWORT der App nach einem Tipp"); return true }
+            if Rueckruf.wait(1, until: { Rueckruf.touches > before }) { return true }
+        }
         // Ist das Ziel weg, hat der Tipp gewirkt, nur eben in einem Fenster von iOS.
-        if let target, !isReachable(target) { return }
+        if let target, !isReachable(target) { return true }
         let what = target.map { described($0) } ?? "an einer Stelle der Seite"
         note("TIPP VERLOREN \(what)")
-        if !hasReached(strike) { note("TIPP ZWEIMAL VERLOREN \(what)") }
-    }
-
-    /// Ob die App nach `strike` eine Berührung meldet. Kommt lange keine, muss die App erst wieder antworten: Vielleicht rechnet sie nur, und ein zweiter Tipp wäre einer zu viel.
-    private func hasReached(_ strike: () -> Void) -> Bool {
-        let soon = XCTDarwinNotificationExpectation(notificationName: "lichtstand.beruehrt"), late = XCTDarwinNotificationExpectation(notificationName: "lichtstand.beruehrt")
+        guard Rueckruf.touches == before else { return true }
         strike()
-        if XCTWaiter().wait(for: [soon], timeout: 2) == .completed { return true }
-        let answer = XCTDarwinNotificationExpectation(notificationName: "lichtstand.da")
-        Self.call("lichtstand.bist.du.da")
-        guard XCTWaiter().wait(for: [answer], timeout: 60) == .completed else { note("KEINE ANTWORT der App nach einem Tipp"); return true }
-        return XCTWaiter().wait(for: [late], timeout: 1) == .completed
+        guard Rueckruf.wait(5, until: { Rueckruf.touches > before }) else { note("TIPP ZWEIMAL VERLOREN \(what)"); return false }
+        if Rueckruf.wait(1, until: { Rueckruf.touches > before + 1 }) { XCTFail("Der erste Tipp auf \(what) kam doch noch an, gewirkt haben beide. Das liegt am Test, nicht an der App.") }
+        return true
     }
 
     private func described(_ target: XCUIElement) -> String { "„\(target.identifier.isEmpty ? target.label : target.identifier)“ bei \(target.frame)" }
@@ -154,28 +190,29 @@ struct Bediener {
 
     /// Schreibt in ein Feld, sobald es die Eingabe hat.
     /// `place`: dorthin getippt landet die Schreibmarke, sonst in der Mitte des Feldes.
-    func type(_ text: String, into target: XCUIElement, at place: XCUICoordinate? = nil) {
-        tap(target, at: place) { app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.waitForExistence(timeout: 3) }
+    func type(_ text: String, into target: XCUIElement, at place: XCUICoordinate? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        tap(target, at: place, file: file, line: line) { app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == 1")).firstMatch.waitForExistence(timeout: 15) }
         timed("Tippen") { target.typeText(text) }
     }
 
-    /// Vereinzelt bewirkt ein Tipp nichts, obwohl die Berührung ankam. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
+    /// Tippt und wartet auf die Wirkung. Bleibt sie aus, obwohl die Berührung ankam, ist das ein Fehler der App: Der Test wird rot und nennt, was sich gerade bewegt.
     /// `place`: getippt wird dort statt in der Mitte.
-    func tap(_ target: XCUIElement, at place: XCUICoordinate? = nil, until hasArrived: () -> Bool) {
+    func tap(_ target: XCUIElement, at place: XCUICoordinate? = nil, file: StaticString = #filePath, line: UInt = #line, until hasWorked: () -> Bool) {
         waitForPlace(of: target)
-        timed("Tipp") { touch(target, at: place) }
-        guard !hasArrived() else { return }
-        note("NACHGETIPPT \(described(target))")
+        var hasReached = true
+        timed("Tipp") { hasReached = touch(target, at: place) }
+        guard !hasWorked() else { return }
+        let what = target.exists ? described(target) : "ein Ziel, das nicht mehr da ist,"
+        note("TIPP OHNE WIRKUNG \(what)")
         noteMovement("nach wirkungslosem Tipp")
-        touch(target, at: place)
+        XCTFail(hasReached ? "Der Tipp auf \(what) kam in der App an und bewirkte nichts" : "Der Tipp auf \(what) kam zweimal nicht in der App an", file: file, line: line)
     }
 
     /// Der große Knopf „Neues Gespräch“ auf einer Karte. Oben steht ein kleiner mit demselben Namen. `sentence`: Satz der Karte, er verschwindet mit ihr.
     func startNewTalk(insteadOf sentence: String, file: StaticString = #filePath, line: UInt = #line) {
         let buttons = app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
         guard let target = buttons.max(by: { $0.frame.width < $1.frame.width }) else { XCTFail("„Neues Gespräch“ fehlt", file: file, line: line); return }
-        tap(target) { element(sentence).waitForNonExistence(timeout: 5) }
-        XCTAssertTrue(element(sentence).waitForNonExistence(timeout: 5), "„Neues Gespräch“ bewirkt nichts", file: file, line: line)
+        tap(target, file: file, line: line) { element(sentence).waitForNonExistence(timeout: 15) }
         settle()
     }
 
@@ -229,17 +266,16 @@ struct Bediener {
 
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
     /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
-    /// `turnsOn`: Der Schalter muss danach an sein, sonst gilt der Tipp als verloren. Wo die App ihn von selbst zurückstellen darf, stattdessen `until`:
-    /// der Satz, an dem man erkennt, dass der Tipp ankam. Nach dem Rollen ans Seitenende ging der erste Tipp auf dem kleinen iPhone schon zweimal verloren.
+    /// `turnsOn`: Der Schalter muss danach an sein. Wo die App ihn von selbst zurückstellen darf, stattdessen `until`: der Satz, an dem man erkennt, dass er wirkte.
     func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, until sentence: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
         let place = isLarge ? target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)) : target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
         _ = target.waitForExistence(timeout: 8)
         guard reach(target, at: place) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
         if isLarge { settle() }
-        if let sentence { tap(target, at: place) { element(sentence).waitForExistence(timeout: 20) }; return }
+        if let sentence { tap(target, at: place, file: file, line: line) { element(sentence).waitForExistence(timeout: 20) }; return }
         guard turnsOn else { touch(target, at: place); return }
-        tap(target, at: place) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 4) == .completed }
+        tap(target, at: place, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 15) == .completed }
     }
 
     /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen

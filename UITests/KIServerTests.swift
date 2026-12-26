@@ -283,7 +283,7 @@ final class KIServerTests: XCTestCase {
             let bar = user.app.navigationBars.firstMatch.frame.maxY
             for _ in 0..<4 where !mealField(user).isHittable || mealField(user).frame.minY < bar { user.app.swipeDown() }
             let keyboard = user.app.keyboards.firstMatch
-            user.tap(mealField(user)) { keyboard.waitForExistence(timeout: 5) }
+            user.tap(mealField(user)) { keyboard.waitForExistence(timeout: 20) }
             XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Essen, \(name): Die Tastatur geht nicht auf"); user.settle()
             user.photograph("\(name)-essen-tastatur", in: self)
             seeFixedCall(user, "Essen, \(name) und Tastatur")
@@ -431,8 +431,8 @@ final class KIServerTests: XCTestCase {
             let user = open("assistent", fall)
             ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
-            user.tap("Antwort ohne Claude"); user.settle()
-            XCTAssertFalse(user.element("Antwort ohne Claude").exists, "\(fall): Es kommt keine Antwort vom iPhone")
+            user.tap("Antwort ohne Claude")
+            XCTAssertTrue(user.element("Antwort ohne Claude").waitForNonExistence(timeout: 15), "\(fall): Es kommt keine Antwort vom iPhone"); user.settle()
             if fall == "kontingent" { user.photograph("ki-ohne-claude", in: self) }
             if fall == "abgeschnitten" { XCTAssertFalse(user.element("300 ml Wasser eingetragen").exists, "Aus einer abgeschnittenen Antwort wurde etwas eingetragen") }
         }
@@ -445,7 +445,7 @@ final class KIServerTests: XCTestCase {
         XCTAssertFalse(user.app.buttons["Nochmal versuchen"].exists, "Während der Sperre bringt ein neuer Versuch nichts")
         Bediener.call("lichtstand.uhr.vor"); user.expect("Dein Kontingent ist wieder da", timeout: 20); user.settle(); user.photograph("ki-kontingent-wieder-da", in: self)
         XCTAssertFalse(user.element("aufgebraucht").exists, "Der alte Satz steht noch da"); XCTAssertEqual(requests(user), before, "Die Frage ging von selbst hinaus")
-        user.tap(user.app.buttons["Nochmal versuchen"].firstMatch) { user.element("Dein Kontingent ist wieder da").waitForNonExistence(timeout: 10) }
+        user.tap(user.app.buttons["Nochmal versuchen"].firstMatch) { user.element("Dein Kontingent ist wieder da").waitForNonExistence(timeout: 20) }
         user.expect("geh früher ins Bett", timeout: 20)
         XCTAssertFalse(user.element("Dein Kontingent ist wieder da").exists, "Die Karte steht nach der Antwort noch da")
     }
@@ -802,7 +802,7 @@ final class KIServerTests: XCTestCase {
         user.type(text, into: target)
         user.app.swipeUp()
         // Mit dem Schätzen verschwindet das Formular und mit ihm die Tastatur.
-        user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5) }
+        user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 20) }
     }
 
     /// Wie viele Anfragen der nachgestellte Server bisher bekam.

@@ -11,8 +11,6 @@ struct CoachEinstellungenView: View {
     @State private var asksToWithdraw = false
     @State private var asksToDelete = false
     @State private var isDeleting = false
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric private var symbolWidth = 24.0
 
     var body: some View {
         Form {
@@ -151,7 +149,7 @@ struct CoachEinstellungenView: View {
     private var connectionSection: some View {
         Section {
             if server.hasConsent {
-                Button { asksToWithdraw = true } label: { warned("Zustimmung zurückziehen", "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
+                Button { asksToWithdraw = true } label: { Warnzeile(title: "Zustimmung zurückziehen", symbol: "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
                     .rueckfrage("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
                         Button("Zurückziehen", role: .destructive, action: withdraw)
                         Button("Abbrechen", role: .cancel) { asksToWithdraw = false }
@@ -160,7 +158,7 @@ struct CoachEinstellungenView: View {
                     }
             }
             if server.access != .none {
-                Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
+                Button { asksToDelete = true } label: { Warnzeile(title: "Verbindung zum Server löschen", symbol: "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
                     .rueckfrage("Verbindung löschen?", isPresented: $asksToDelete) {
                         Button("Löschen", role: .destructive, action: disconnect)
                         Button("Abbrechen", role: .cancel) { asksToDelete = false }
@@ -174,17 +172,6 @@ struct CoachEinstellungenView: View {
 
     /// Die eigene KI hängt an derselben Anmeldung.
     private var leftover: String { Abgleich.shared.engine.flatMap { $0.hasSomething ? " Für deine eigene KI gilt: \(SyncText.expired($0.state, now: Date()))" : nil } ?? "" }
-
-    /// Rote Schrift hätte auf der Karte zu wenig Kontrast.
-    private func warned(_ title: String, _ symbol: String) -> some View {
-        // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
-        ZeichenReihe(alignment: .firstTextBaseline) {
-            // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
-            Image(systemName: symbol).foregroundStyle(Theme.alert).frame(width: typeSize.isAccessibilitySize ? nil : symbolWidth).accessibilityHidden(true)
-        } content: {
-            Text.ganz(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-        }
-    }
 
     private func useRules() {
         if model.data.settings.coach == .claude { model.update(\.settings, recompute: false) { $0.coach = .rules } }
@@ -212,6 +199,24 @@ struct CoachEinstellungenView: View {
             } catch {
                 model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht")
             }
+        }
+    }
+}
+
+/// Rote Schrift hätte auf der Karte zu wenig Kontrast, deshalb ist nur das Zeichen rot. Gesperrt ist beides grau.
+private struct Warnzeile: View {
+    let title: String, symbol: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isEnabled) private var isEnabled
+    @ScaledMetric private var symbolWidth = 24.0
+
+    var body: some View {
+        // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
+        ZeichenReihe(alignment: .firstTextBaseline) {
+            // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
+            Image(systemName: symbol).foregroundStyle(isEnabled ? Theme.alert : Theme.textSoft).frame(width: typeSize.isAccessibilitySize ? nil : symbolWidth).accessibilityHidden(true)
+        } content: {
+            Text.ganz(title).foregroundStyle(isEnabled ? Theme.text : Theme.textSoft).multilineTextAlignment(.leading)
         }
     }
 }
