@@ -56,6 +56,8 @@ struct Notrufblock: View {
 struct Notrufzeile: View {
     /// `lead` gehört zum Knopf und steht mit der Nummer immer in einer Zeile, sonst läse man „Im 112 Notfall“.
     let text: String, lead: String, action: String
+    /// Größer nähme die Zeile auf kleinen iPhones dem Eingabefeld und den Antworten den Platz.
+    private static let largest = DynamicTypeSize.xxxLarge
     static let talk = Notrufzeile(text: "Kein Ersatz für ärztlichen Rat.", lead: "Im\u{A0}Notfall", action: "112")
     static let meal = Notrufzeile(text: "Giftiges oder zu viele Tabletten geschluckt?", lead: "", action: "Ruf\u{A0}die\u{A0}112")
 
@@ -66,11 +68,10 @@ struct Notrufzeile: View {
             VStack(spacing: -Theme.Space.m) { sentence.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, lead.isEmpty ? Theme.Space.m + Theme.Space.xs : Theme.Space.xs); call }
         }
         .font(.caption).frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l)
-        // Größer nähme die Zeile auf kleinen iPhones dem Eingabefeld und den Antworten den Platz.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .dynamicTypeSize(...Self.largest)
     }
 
-    private var sentence: some View { Text.ganz(text).foregroundStyle(Theme.textSoft) }
+    private var sentence: some View { Text.ganz(text, upTo: Self.largest).foregroundStyle(Theme.textSoft) }
 
     private var call: some View {
         Link(destination: HelpLine.emergency.url) {

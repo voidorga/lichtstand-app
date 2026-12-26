@@ -31,8 +31,9 @@ public extension Text {
     /// (`LineBreaks`), vorgelesen und gefunden wird der Text selbst oder `spoken`.
     /// Nie `accessibilityLabel` dahinter: Welcher von zwei Namen gilt, sagt SwiftUI nicht. `Scripts/pruefe.sh` meldet es.
     /// `isNarrow`: in schmalen Spalten. Dort passt ein langes Wort auch in normaler Schrift nicht in die Zeile und braucht seine Trennstelle.
-    static func ganz(_ text: String, spoken: String? = nil, isNarrow: Bool = false) -> Text {
-        let shown = Umbruchwache.marked(text, isNarrow: isNarrow), name = spoken ?? text, drawn = Text(shown).typesettingLanguage(Umbruchwache.language)
+    /// `upTo`: die Grenze aus `.dynamicTypeSize(...)` um die Ansicht. Ohne sie zählte die Schriftgröße des iPhones, und die kleinere Zeile trennte „ge-/schluckt“, obwohl das Wort passt.
+    static func ganz(_ text: String, spoken: String? = nil, isNarrow: Bool = false, upTo largest: DynamicTypeSize? = nil) -> Text {
+        let shown = Umbruchwache.marked(text, isNarrow: isNarrow, upTo: largest), name = spoken ?? text, drawn = Text(shown).typesettingLanguage(Umbruchwache.language)
         return shown == name ? drawn : drawn.accessibilityLabel(name)
     }
 }
@@ -75,13 +76,13 @@ public enum Umbruchwache {
         return Locale.Language(identifier: "sl")
     }()
 
-    static func marked(_ text: String, isNarrow: Bool) -> String {
+    static func marked(_ text: String, isNarrow: Bool, upTo largest: DynamicTypeSize?) -> String {
         #if DEBUG
         if keepsHyphens { return text }
         if marksAlways { return LineBreaks.marked(text) }
         #endif
         // Eine schmale Spalte zählt in normaler Schrift ab 11 Buchstaben, in großer ab 10.
-        let letters = Schriftgrad.shared.letters
+        let letters = max(Schriftgrad.shared.letters, largest.map { Schriftgrad.letters($0) } ?? 0)
         return LineBreaks.marked(text, from: !isNarrow ? letters : letters > 11 ? 11 : LineBreaks.longest)
     }
 

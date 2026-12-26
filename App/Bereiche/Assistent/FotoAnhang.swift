@@ -206,7 +206,7 @@ struct AnhangLeiste: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.m) {
                 Image(uiImage: attached.image).resizable().scaledToFill().frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 14, style: .continuous)).accessibilityHidden(true)
-                Text.ganz("Foto angehängt").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Text.ganz("Foto angehängt", upTo: .accessibility1).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button(action: remove) {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textSoft).tapSquare()
