@@ -43,13 +43,22 @@ enum Zuruf {
               let watched = class_getInstanceMethod(UIApplication.self, #selector(UIApplication.sendEventWatched(_:))) else { return }
         method_exchangeImplementations(original, watched)
     }()
+
+    @MainActor private static var lastEnd: TimeInterval = 0
+    @MainActor private static var ends = 0
+    /// Jede Berührung einmal, auch wenn iOS sie ein zweites Mal zustellt. Auch eine abgebrochene kam an.
+    /// Zwei Namen im Wechsel: Gleiche Rufe kurz hintereinander darf das System zu einem zusammenfassen, dann fiele ein doppelter Tipp nicht auf.
+    @MainActor fileprivate static func seen(_ event: UIEvent) {
+        guard event.type == .touches, let end = event.allTouches?.filter({ $0.phase == .ended || $0.phase == .cancelled }).map(\.timestamp).max(), end > lastEnd else { return }
+        lastEnd = end; ends += 1
+        tell(ends % 2 == 0 ? "lichtstand.beruehrt.a" : "lichtstand.beruehrt.b")
+    }
 }
 
 extension UIApplication {
     /// Nach dem Tausch in `Zuruf.reportsTouches` ist das hier `sendEvent`, und der Aufruf darin meint das Original von iOS.
     @objc fileprivate func sendEventWatched(_ event: UIEvent) {
-        // Auch eine abgebrochene kam an, hier brach die App oder iOS sie ab.
-        if event.type == .touches, event.allTouches?.contains(where: { $0.phase == .ended || $0.phase == .cancelled }) == true { Zuruf.tell("lichtstand.beruehrt") }
+        Zuruf.seen(event)
         sendEventWatched(event)
     }
 }

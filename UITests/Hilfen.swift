@@ -11,9 +11,12 @@ private enum Rueckruf {
 
     static let listens: Void = {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
-        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
-            Rueckruf.lock.withLock { Rueckruf.touched += 1 }
-        }, "lichtstand.beruehrt" as CFString, nil, .deliverImmediately)
+        // Die App ruft abwechselnd mit zwei Namen, siehe `Zuruf.seen`.
+        for name in ["lichtstand.beruehrt.a", "lichtstand.beruehrt.b"] {
+            CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+                Rueckruf.lock.withLock { Rueckruf.touched += 1 }
+            }, name as CFString, nil, .deliverImmediately)
+        }
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
             Rueckruf.lock.withLock { Rueckruf.answered += 1 }
         }, "lichtstand.da" as CFString, nil, .deliverImmediately)
