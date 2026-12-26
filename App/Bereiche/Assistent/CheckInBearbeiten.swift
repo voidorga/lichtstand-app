@@ -140,7 +140,7 @@ struct CheckInBearbeiten: View {
                 .rueckfrage("Check-in löschen?", isPresented: $asksToDelete) {
                     Button("Löschen", role: .destructive) { model.deleteCheckIn(draft.id); dismiss() }
                     Button("Abbrechen", role: .cancel) { asksToDelete = false }
-                } message: { Text("„\(draft.title)“ kommt dann nicht mehr. Gespräche daraus bleiben gespeichert.") }
+                } message: { Text("„\(draft.title)“ kommt dann nicht mehr. Gespräche daraus bleiben.") }
         }
         .listRowBackground(Theme.card)
     }

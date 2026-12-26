@@ -42,7 +42,7 @@ struct CheckInsView: View {
         .rueckfrage("Check-in löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { checkIn in
             Button("Löschen", role: .destructive) { model.deleteCheckIn(checkIn.id) }
             Button("Abbrechen", role: .cancel) { doomed = nil }
-        } message: { checkIn in Text("„\(checkIn.title)“ kommt dann nicht mehr. Gespräche daraus bleiben gespeichert.") }
+        } message: { checkIn in Text("„\(checkIn.title)“ kommt dann nicht mehr. Gespräche daraus bleiben.") }
         .rueckfrage("Das geht gerade nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { _ in
             Button("OK") { problem = nil }
         } message: { Text($0) }

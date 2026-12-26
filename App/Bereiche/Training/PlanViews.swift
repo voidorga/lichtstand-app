@@ -298,7 +298,7 @@ struct PlanDetailView: View {
         .sheet(item: $editing) { plan in PlanEditor(plan: plan) }
         .confirmationDialog("Plan beenden?", isPresented: $asksFinish, titleVisibility: .visible) {
             Button("Beenden") { if var plan { plan.status = .finished; model.savePlan(plan) } }
-        } message: { Text("Offene Einheiten bleiben offen. Deine Trainings bleiben gespeichert.") }
+        } message: { Text("Offene Einheiten bleiben offen. Deine Trainings bleiben.") }
     }
 
     @ViewBuilder private func content(_ plan: TrainingPlan) -> some View {

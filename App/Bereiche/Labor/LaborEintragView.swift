@@ -45,7 +45,8 @@ struct LaborFeld: View {
     private var line: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
         return layout {
-            Text("\(draft.marker.name)\(Text(draft.marker.printedCode.map { " \($0)" } ?? "").font(.footnote).foregroundStyle(Theme.textSoft))").typesettingLanguage(Umbruchwache.language)
+            // Beide Teile einzeln über `Text.ganz`: Am zusammengesetzten Text wirkte die Sprache nicht, und iOS trennte „Zel-/len“.
+            Text("\(Text.ganz(draft.marker.name, isNarrow: true))\(Text.ganz(draft.marker.printedCode.map { " \($0)" } ?? "").font(.footnote).foregroundStyle(Theme.textSoft))").typesettingLanguage(Umbruchwache.language)
                 .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 .tapArea(maxWidth: .infinity, alignment: .leading)
                 .onTapGesture { focus.wrappedValue = LaborFocus(id: draft.id, part: .value) }

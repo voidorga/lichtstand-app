@@ -240,12 +240,13 @@ private struct ProviderZeile: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            FarbSymbol(symbol: symbol, color: isSelected ? Theme.accent : Theme.textFaint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(provider.coachName).foregroundStyle(Theme.text)
-                Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft)
+            ZeichenReihe(alignment: .center) { FarbSymbol(symbol: symbol, color: isSelected ? Theme.accent : Theme.textFaint) } content: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text.ganz(provider.coachName).foregroundStyle(Theme.text)
+                    Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Theme.Space.s)
             if isSelected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true) }
         }

@@ -43,7 +43,7 @@ struct GespraecheView: View {
             Button("Löschen", role: .destructive) { Gespraeche.shared.delete(talk.id, model) }
             Button("Abbrechen", role: .cancel) { doomed = nil }
         } message: { talk in
-            // Im Fenster von iOS wirkt `Text.ganz` nicht. Zahl und Einheit bleiben trotzdem zusammen, Wörter werden nicht getrennt.
+            // Im Fenster von iOS wirkt `Text.ganz` nicht, und iOS trennt dort selbst („gespei-/chert“). Zahl und Einheit bleiben zusammen, am Satzende stehen kurze Wörter.
             Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.\(talk.provider == .claude ? " " + LineBreaks.marked(SharedWithClaude.deletion, from: .max) : "")")
         }
     }
@@ -115,13 +115,14 @@ struct GespraecheView: View {
         let isOpen = expanded.contains(id), isUnread = runs.contains(where: \.isUnread), title = model.data.checkIns[id: id]?.title ?? runs[0].shownTitle
         Button { if isOpen { expanded.remove(id) } else { expanded.insert(id) } } label: {
             HStack(spacing: Theme.Space.m) {
-                FarbSymbol(symbol: "bell.fill", color: Theme.load)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(title).font(.body.weight(isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
-                    // In den beiden größten Schriften ist „10 Gespräche“ breiter als die Zeile und bräche mitten im Wort.
-                    Text.ganz("Check-in, \(runs.count)\(typeSize > .accessibility3 ? " " : "\u{A0}")Gespräche", spoken: "Check-in, \(runs.count) Gespräche").font(.footnote).foregroundStyle(Theme.textSoft)
+                ZeichenReihe(alignment: .center) { FarbSymbol(symbol: "bell.fill", color: Theme.load) } content: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text.ganz(title).font(.body.weight(isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
+                        // In den beiden größten Schriften ist „10 Gespräche“ breiter als die Zeile und bräche mitten im Wort.
+                        Text.ganz("Check-in, \(runs.count)\(typeSize > .accessibility3 ? " " : "\u{A0}")Gespräche", spoken: "Check-in, \(runs.count) Gespräche").font(.footnote).foregroundStyle(Theme.textSoft)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }
                 Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
             }
@@ -185,14 +186,18 @@ private struct GespraechZeile: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
-            // Eingerückt bis zum Namen der Gruppe, in sehr großer Schrift zählt jeder Punkt Breite.
-            if group == nil { FarbSymbol(symbol: symbol, color: color) } else { Color.clear.frame(width: typeSize.isAccessibilitySize ? Theme.Space.xs : 30, height: 1).accessibilityHidden(true) }
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(group == nil ? talk.shownTitle : moment).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
-                if let hit { Text.ganz(hit).font(.footnote).foregroundStyle(Theme.text) }
-                if let second = group == nil ? detail : talk.shownTitle == group ? nil : talk.shownTitle { Text.ganz(second).font(.footnote).foregroundStyle(Theme.textSoft) }
+            ZeichenReihe(alignment: .center) {
+                if group == nil { FarbSymbol(symbol: symbol, color: color) } else if !typeSize.isAccessibilitySize { Color.clear.frame(width: 30, height: 1).accessibilityHidden(true) }
+            } content: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text.ganz(group == nil ? talk.shownTitle : moment).font(.body.weight(talk.isUnread ? .semibold : .regular)).foregroundStyle(Theme.text)
+                    if let hit { Text.ganz(hit).font(.footnote).foregroundStyle(Theme.text) }
+                    if let second = group == nil ? detail : talk.shownTitle == group ? nil : talk.shownTitle { Text.ganz(second).font(.footnote).foregroundStyle(Theme.textSoft) }
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            // Eingerückt unter der Gruppe, in sehr großer Schrift zählt jeder Punkt Breite.
+            .padding(.leading, group != nil && typeSize.isAccessibilitySize ? Theme.Space.m : 0)
             if talk.isUnread { Circle().fill(Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true) }
         }
         .padding(.vertical, Theme.Space.xs).contentShape(.rect)
