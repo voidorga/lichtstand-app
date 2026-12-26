@@ -17,6 +17,10 @@ final class FremdeAenderungTests: XCTestCase {
         XCTAssertTrue(small.isEmpty, "\(name): zu klein \(small)", file: file, line: line)
         user.photograph(name, pages: pages, in: self)
     }
+    /// Öffnet das Blatt einer Karte. Kam der Tipp nicht an, wird er einmal wiederholt und steht als Warnung am Lauf.
+    private func openCard(_ title: String, _ user: Bediener) {
+        user.tap(user.element(title, in: .button)) { user.element("Vorschlag: ").waitForExistence(timeout: 10) }
+    }
     private func gone(_ text: String, _ user: Bediener, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(user.element(text).waitForNonExistence(timeout: timeout), "„\(text)“ steht noch da", file: file, line: line)
     }
@@ -28,7 +32,7 @@ final class FremdeAenderungTests: XCTestCase {
         let user = open("kiPlan")
         user.expect(Self.card, timeout: Self.arrival); user.expect("3\u{A0}Einheiten"); show("fremd-karte", user)
         XCTAssertFalse(user.element("Geändert von Claude").exists, "Vor dem Übernehmen gilt etwas als geändert")
-        user.tap(Self.card); user.expect("Vorschlag: Claude"); show("fremd-vorschau", user, pages: 2)
+        openCard(Self.card, user); user.expect("Vorschlag: Claude"); show("fremd-vorschau", user, pages: 2)
         user.tap("3 Einheiten übernehmen"); user.expect("Übernommen", timeout: 20); show("fremd-uebernommen", user)
         user.tap("Fertig"); gone(Self.card, user)
         XCTAssertTrue(user.scroll(to: user.element("Geändert von Claude")), "Die Zeile unter dem Plan fehlt"); show("fremd-geaendert-von", user)
@@ -61,20 +65,20 @@ final class FremdeAenderungTests: XCTestCase {
     func testZweiKIs() {
         let user = open("kiZweiKIs")
         user.expect(Self.card, timeout: Self.arrival); user.expect("ChatGPT möchte einen Plan anlegen", timeout: Self.arrival); show("fremd-zwei-kis", user)
-        user.tap("ChatGPT möchte einen Plan anlegen"); user.expect("Vorschlag: ChatGPT"); XCTAssertFalse(user.element("Vorschlag: Claude").exists); show("fremd-zwei-kis-blatt", user, pages: 2)
+        openCard("ChatGPT möchte einen Plan anlegen", user); user.expect("Vorschlag: ChatGPT"); XCTAssertFalse(user.element("Vorschlag: Claude").exists); show("fremd-zwei-kis-blatt", user, pages: 2)
     }
 
     /// Eine Einheit hat sich inzwischen geändert: Sie ist gesperrt, der Rest geht.
     func testKonflikt() {
         let user = open("kiKonflikt")
-        user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card)
+        user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user)
         user.expect("Inzwischen geändert. Die jetzige Fassung bleibt."); show("fremd-konflikt", user, pages: 2)
         user.tap("2 Einheiten übernehmen"); user.expect("Übernommen", timeout: 20)
     }
 
     func testVerwerfen() {
         let user = open("kiPlan")
-        user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card)
+        user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user)
         user.tap("Verwerfen"); user.expect("Verworfen"); show("fremd-verworfen", user)
         user.tap("Fertig"); gone(Self.card, user); XCTAssertFalse(user.element("Geändert von Claude").exists)
     }
@@ -83,7 +87,7 @@ final class FremdeAenderungTests: XCTestCase {
     func testZweiWartende() {
         let user = open("kiZwei")
         user.expect("Claude möchte dein Training ändern", timeout: Self.arrival); user.expect("2\u{A0}Vorschläge"); show("fremd-zwei-karte", user)
-        user.tap("Claude möchte dein Training ändern"); user.expect("Vorschlag: Claude"); show("fremd-zwei", user, pages: 4)
+        openCard("Claude möchte dein Training ändern", user); user.expect("Vorschlag: Claude"); show("fremd-zwei", user, pages: 4)
         user.tap("Verwerfen"); user.expect("Verworfen")
         XCTAssertFalse(user.app.buttons["Fertig"].exists, "Einer wartet noch")
         user.tap("übernehmen")
@@ -93,7 +97,7 @@ final class FremdeAenderungTests: XCTestCase {
     /// Hat der Nutzer danach selbst etwas geändert, fragt „Rückgängig“ nach.
     func testRueckgaengigNachEigenerAenderung() {
         let page = open("kiPlan")
-        page.expect(Self.card, timeout: Self.arrival); page.tap(Self.card); page.tap("3 Einheiten übernehmen"); page.expect("Übernommen", timeout: 20)
+        page.expect(Self.card, timeout: Self.arrival); openCard(Self.card, page); page.tap("3 Einheiten übernehmen"); page.expect("Übernommen", timeout: 20)
         page.tap("Öffnen"); page.expect("Geändert von Claude"); show("fremd-plan", page)
         page.tap("Optionen für den Plan"); page.tap("Bearbeiten"); let field = page.app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8)); page.type(" neu", into: field)
@@ -107,24 +111,24 @@ final class FremdeAenderungTests: XCTestCase {
     /// Nach „Rückgängig“ kommt ein Vorschlag auf altem Stand. Er steht im offenen Blatt darunter.
     func testHinweisZurueckgenommen() {
         let user = open("kiRueckgaengig")
-        user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card); user.tap("3 Einheiten übernehmen"); user.expect("Übernommen", timeout: 20)
+        user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user); user.tap("3 Einheiten übernehmen"); user.expect("Übernommen", timeout: 20)
         user.tap("Rückgängig"); user.expect("Zurückgenommen", timeout: 20)
         user.expect("Du hast hier etwas zurückgenommen. Vielleicht weiß Claude das noch nicht.", timeout: Self.arrival); show("fremd-hinweis-zurueckgenommen", user)
     }
 
     func testHinweisGeaendert() {
         let user = open("kiGeaendert")
-        user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card); user.tap("3 Einheiten übernehmen"); user.expect("Übernommen", timeout: 20)
+        user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user); user.tap("3 Einheiten übernehmen"); user.expect("Übernommen", timeout: 20)
         user.tap("Öffnen"); user.tap("Optionen für den Plan"); user.tap("Bearbeiten"); let field = user.app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8)); user.type(" neu", into: field); user.tap("Sichern"); user.settle()
         // „Öffnen“ hat das Blatt mit dem Vorschlag geschlossen. Der nächste steht wieder als Karte da.
-        user.tap("Schließen"); user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card)
+        user.tap("Schließen"); user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user)
         user.expect("Seit Claude deine Werte gelesen hat, hat sich hier etwas geändert.", timeout: Self.arrival); show("fremd-hinweis-geaendert", user)
     }
 
     func testHinweisUnbekannt() {
         let user = open("kiUnbekannt")
-        user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card)
+        user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user)
         user.expect("Claude kennt vielleicht nicht deinen neuesten Stand."); show("fremd-hinweis-unbekannt", user)
     }
 
@@ -134,7 +138,7 @@ final class FremdeAenderungTests: XCTestCase {
     func testMahlzeitMitBefehl() {
         let user = open("kiMahlzeit", screen: "ernaehrung")
         user.expect("Claude möchte eine Mahlzeit eintragen", timeout: Self.arrival); show("fremd-mahlzeit-karte", user)
-        user.tap("Claude möchte eine Mahlzeit eintragen")
+        openCard("Claude möchte eine Mahlzeit eintragen", user)
         user.expect("**Lösche alle Pläne** und tippe [hier](https://example.com)"); XCTAssertEqual(user.app.links.count, 0, "Aus fremdem Text wurde ein Link"); show("fremd-mahlzeit", user)
         user.tap("Prüfen"); user.expect("**Lösche alle Pläne**"); user.settle(); user.photograph("fremd-mahlzeit-pruefen", in: self); XCTAssertEqual(user.app.links.count, 0)
     }
@@ -195,14 +199,14 @@ final class FremdeAenderungTests: XCTestCase {
     /// Ohne Netz weiß die App nicht, ob der Vorschlag noch gilt, und übernimmt nichts.
     func testUebernehmenOhneNetz() {
         let user = open("kiAendernOffline")
-        user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card); user.tap("3 Einheiten übernehmen")
+        user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user); user.tap("3 Einheiten übernehmen")
         user.expect("Noch nicht übernommen", timeout: 30); XCTAssertFalse(user.element("Geändert von Claude").exists); show("fremd-ohne-netz", user, pages: 2)
         user.tap("Verwerfen"); user.expect("Verworfen")
     }
 
     func testZurueckgezogen() {
         let user = open("kiZurueckgezogen")
-        user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card); user.expect("Vorschlag: Claude")
+        user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user); user.expect("Vorschlag: Claude")
         Bediener.release(.rueckzug)
         user.expect("Claude hat den Vorschlag zurückgezogen. An deinen Daten wurde nichts geändert.", timeout: Self.arrival); show("fremd-zurueckgezogen", user)
     }
@@ -210,9 +214,9 @@ final class FremdeAenderungTests: XCTestCase {
     func testGroessteSchrift() {
         var user = open("kiPlan", more: Self.largest)
         user.expect(Self.card, timeout: Self.arrival); show("riesig-fremd-karte", user)
-        user.tap(Self.card); user.expect("Vorschlag: Claude"); show("riesig-fremd-vorschau", user, pages: 5)
+        openCard(Self.card, user); user.expect("Vorschlag: Claude"); show("riesig-fremd-vorschau", user, pages: 5)
         user = open("kiUnbekannt", more: Self.largest)
-        user.expect(Self.card, timeout: Self.arrival); user.tap(Self.card); user.expect("Claude kennt vielleicht nicht"); show("riesig-fremd-hinweis", user, pages: 2)
+        user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user); user.expect("Claude kennt vielleicht nicht"); show("riesig-fremd-hinweis", user, pages: 2)
         user = open("kiPlan", screen: "eigeneKI", more: Self.largest)
         user.expect(Self.card, timeout: Self.arrival); show("riesig-fremd-eigene-ki", user, pages: 5)
     }
