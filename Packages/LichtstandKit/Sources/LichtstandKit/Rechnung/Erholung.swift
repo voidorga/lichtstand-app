@@ -75,6 +75,6 @@ struct RecoveryModel {
     }
 
     private static func compare(_ change: Double, usual: String, unit: String, threshold: Double) -> String {
-        abs(change) < threshold ? "wie üblich (\(usual))" : "\(Text.signed(change)) \(unit) gegenüber üblich (\(usual))"
+        abs(change) < threshold ? "\(ScorePart.usual) (\(usual))" : "\(Text.signed(change)) \(unit) gegenüber üblich (\(usual))"
     }
 }

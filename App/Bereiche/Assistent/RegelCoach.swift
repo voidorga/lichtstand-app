@@ -130,7 +130,7 @@ enum RegelCoach {
         var lines = ["Deine Erholung für \(name(day)) liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
         // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 58 Punkte und gilt nicht als Bremse.
         let sorted = report.parts.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }
-        let losing = sorted.filter { $0.points < 55 && (100 - $0.points) * $0.weight >= 3 }.prefix(2)
+        let losing = sorted.filter { !$0.isUsual && $0.points < 55 && (100 - $0.points) * $0.weight >= 3 }.prefix(2)
         if losing.isEmpty { lines.append("Kein Bestandteil zieht den Wert deutlich herunter.") } else {
             lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n"))
         }

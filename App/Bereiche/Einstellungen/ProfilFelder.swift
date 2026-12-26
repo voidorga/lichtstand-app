@@ -16,11 +16,11 @@ struct GeburtsdatumFeld: View {
             DatePicker(selection: Binding(get: { current }, set: { date = $0 }), in: range, displayedComponents: .date) { Text.ganz("Geburtsdatum") }
                 .foregroundStyle(Theme.text).tint(Theme.accent)
                 .environment(\.locale, Locale(identifier: "de_DE"))
-                .formularZeile()
+                .blassWennGesperrt().formularZeile()
             Button(role: .destructive) { date = nil } label: {
                 Text.ganz("Geburtsdatum entfernen").font(.footnote).foregroundStyle(Theme.attention).tapArea()
             }
-            .formularZeile()
+            .blassWennGesperrt().formularZeile()
         } else {
             Button { date = Self.suggestion } label: {
                 HStack {
@@ -30,7 +30,7 @@ struct GeburtsdatumFeld: View {
                 }
                 .tapArea()
             }
-            .formularZeile()
+            .blassWennGesperrt().formularZeile()
         }
     }
 }
@@ -68,7 +68,7 @@ struct ZahlFeld: View {
                     .font(.footnote).foregroundStyle(Theme.attention)
             }
         }
-        .formularZeile()
+        .blassWennGesperrt().formularZeile()
         .contentShape(.rect)
         .onTapGesture { isFocused = true }
         .onAppear { text = value.map { Format.number($0, digits: $0.rounded() == $0 ? 0 : 1).replacingOccurrences(of: ".", with: "") } ?? "" }
@@ -98,7 +98,6 @@ struct MenueFeld<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let options: [(value: Value, name: String)]
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var current: String { options.first { $0.value == selection }?.name ?? "–" }
@@ -120,7 +119,7 @@ struct MenueFeld<Value: Hashable>: View {
             }
             .tapArea(maxWidth: .infinity)
         }
-        .opacity(isEnabled ? 1 : 0.6)
+        .blassWennGesperrt()
         .accessibilityLabel(title)
         .accessibilityValue(current)
         .formularZeile()
@@ -156,7 +155,14 @@ private struct Formularzeile: ViewModifier {
     }
 }
 
+private struct BlassWennGesperrt: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    func body(content: Content) -> some View { content.opacity(isEnabled ? 1 : 0.6) }
+}
+
 extension View {
+    /// Gesperrte Felder sehen überall gleich blass aus, sonst wirkten sie bedienbar.
+    func blassWennGesperrt() -> some View { modifier(BlassWennGesperrt()) }
     /// Zeile mit 44 Punkt Trefferfläche, ohne dass sie höher wird als eine normale Formularzeile.
     func formularZeile() -> some View {
         modifier(Formularzeile())

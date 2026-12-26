@@ -3,6 +3,8 @@ import Foundation
 /// Unsichtbare Umbruchstellen für Text, den iOS selbst nie trennt (`Text.ganz`). Nur für die Anzeige, nie zum Kopieren, Senden oder Vorlesen.
 public enum LineBreaks {
     private static let softHyphen = "\u{AD}", keepTogether = "\u{2060}"
+    /// Umbruch ohne Bindestrich, nur in Adressen.
+    static let addressBreak = "\u{200B}"
 
     private static let breaks: [String: String] = {
         var all: [String: String] = [:]
@@ -41,6 +43,8 @@ public enum LineBreaks {
 
     /// `letters`: Erst Wörter ab dieser Länge bekommen ihre Trennstellen, bei `longest` jedes aus der Liste. iOS trennt an jeder, sobald der Teil davor noch in die Zeile passt, auch wenn das Wort ganz in die nächste passte („umgerech-/net“).
     public static func marked(_ text: String, from letters: Int = longest) -> String {
+        // Adressen bringen ihre Umbruchstellen mit (`breakableAddress`). Ein Bindestrich darin wäre eine falsche Adresse: „/magne-/sium-schlaf“.
+        guard !text.contains(addressBreak) else { return text }
         var shown = "", word = ""
         let all = Array(text)
         func close() { shown += letters <= longest || word.count >= letters ? breaks[word] ?? word : word; word = "" }

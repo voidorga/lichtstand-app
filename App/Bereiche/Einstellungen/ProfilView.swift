@@ -32,6 +32,7 @@ struct ProfilView: View {
                 Text("Name").foregroundStyle(Theme.text)
                 TextField(leise: "Optional", text: $draft.name).multilineTextAlignment(.trailing).textContentType(.givenName).submitLabel(.done)
             }
+            .blassWennGesperrt()
             GeburtsdatumFeld(date: $draft.birthDate)
             GeschlechtFeld(sex: $draft.sex)
             ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $draft.heightCm)

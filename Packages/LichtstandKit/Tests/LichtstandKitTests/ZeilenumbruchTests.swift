@@ -6,6 +6,14 @@ import Testing
 @Suite struct ZeilenumbruchTests {
     private static let glue = "\u{2060}", hyphen = "\u{AD}"
 
+    /// In einer Adresse steht nie ein Bindestrich, der nicht dazugehört.
+    @Test func adressenOhneTrennstelle() {
+        for path in ["/magnesium-schlaf", "/ratgeber/magnesium?ansicht=1", "www.verbraucherinformation.example"] {
+            #expect(LineBreaks.marked(path.breakableAddress) == path.breakableAddress)
+        }
+        #expect(LineBreaks.marked("magnesium-schlaf") != "magnesium-schlaf")
+    }
+
     /// Um „“ braucht es keine Zeichen, dafür sorgt die Sprache in `Umbruchwache`.
     @Test func anfuehrungszeichen() {
         for text in ["Tippe auf „Öffnen“ oder „Add“, dann", "Tippe auf „+“, dann", "„Wie geht es?“ steht da"] { #expect(LineBreaks.marked(text) == text) }

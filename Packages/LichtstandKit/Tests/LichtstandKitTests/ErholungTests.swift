@@ -50,6 +50,12 @@ import Testing
         #expect(abs(today().recovery!.parts.first { $0.id == "hrv" }!.points - 58) < 1e-6)
     }
 
+    /// Was selbst „wie üblich“ sagt, steht im Gespräch nicht unter „Das kostet dich am meisten“.
+    @Test func ueblicherWertBremstNicht() {
+        let usual = today().recovery!.parts.first { $0.id == "hrv" }!, low = today { $0.overnightHRV = 40 }.recovery!.parts.first { $0.id == "hrv" }!
+        #expect(usual.isUsual); #expect(!low.isUsual)
+    }
+
     @Test func vitalwerteMitNormalbereich() {
         let v = today { $0.respiratoryRate = 18 }.vitals
         #expect(v.count == VitalReport.Kind.allCases.count)

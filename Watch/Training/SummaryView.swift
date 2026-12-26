@@ -62,12 +62,12 @@ private struct SummaryTile: View {
         VStack(alignment: .leading, spacing: 0) {
             Text.ganz(name).font(.caption2).foregroundStyle(Theme.textSoft)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text.ganz(value).font(.figure(21)).foregroundStyle(Theme.text)
+                Text.ganz(value).font(.figure(21)).foregroundStyle(Theme.text).layoutPriority(1)
                 Text.ganz(unit).font(.caption2).foregroundStyle(Theme.textFaint)
             }
         }
         .lineLimit(1).minimumScaleFactor(0.6)
-        .padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(Theme.page, in: .rect(cornerRadius: 14, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
         .accessibilityElement(children: .combine)
