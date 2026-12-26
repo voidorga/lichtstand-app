@@ -214,7 +214,8 @@ private struct StartSeite<Art: View, Content: View>: View {
                 VStack(alignment: .leading, spacing: 10) { content }
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(Theme.Space.l)
+            // Unten so viel, wie der Übergang der festen Knöpfe hoch ist.
+            .padding([.top, .horizontal], Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
         .scrollBounceBehavior(.basedOnSize)
     }

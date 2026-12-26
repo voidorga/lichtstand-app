@@ -19,7 +19,10 @@ final class FremdeAenderungTests: XCTestCase {
     }
     /// Öffnet das Blatt einer Karte. Kam der Tipp nicht an, wird er einmal wiederholt und steht als Warnung am Lauf.
     private func openCard(_ title: String, _ user: Bediener) {
-        user.tap(user.element(title, in: .button)) { user.element("Vorschlag: ").waitForExistence(timeout: 10) }
+        let card = user.element(title, in: .button)
+        // In größter Schrift liegt die Mitte der Karte auf dem kleinen iPhone unter der Eingabeleiste.
+        if !user.isReachable(card) { _ = user.scroll(to: card) }
+        user.tap(card) { user.element("Vorschlag: ").waitForExistence(timeout: 10) }
     }
     private func gone(_ text: String, _ user: Bediener, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(user.element(text).waitForNonExistence(timeout: timeout), "„\(text)“ steht noch da", file: file, line: line)
