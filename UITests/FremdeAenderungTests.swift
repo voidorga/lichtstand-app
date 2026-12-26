@@ -19,6 +19,8 @@ final class FremdeAenderungTests: XCTestCase {
     }
     /// Öffnet das Blatt einer Karte. Kam der Tipp nicht an, wird er einmal wiederholt und steht als Warnung am Lauf.
     private func openCard(_ title: String, _ user: Bediener) {
+        // Eine eben erschienene Karte liegt noch nirgends, gerollt würde sie dann aus dem Bild.
+        user.settle()
         let card = user.element(title, in: .button)
         // In größter Schrift liegt die Mitte der Karte auf dem kleinen iPhone unter der Eingabeleiste.
         if !user.isReachable(card) { _ = user.scroll(to: card) }
