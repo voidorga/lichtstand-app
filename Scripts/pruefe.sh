@@ -74,6 +74,10 @@ hits=$(perl -0777 -ne '
     print "$ARGV:$n: ", substr($s, 0, 90) =~ s/\n.*//sr, "\n" if $s =~ /\.(?:background|glassCard|frame\([^)]*minHeight)/ and $s !~ /tipp(?:Kasten|Zeile)|onTapGesture/ }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Eingabefeld in einem Kasten, dessen Rand nicht reagiert. Lösung: nach Rahmen und Hintergrund .tippKasten(\$fokus) oder .tippKasten() anhängen, in einer Formularzeile .tippZeile()." "$hits"
 
+# Gesperrt zeichnet iOS die mintgrüne Schrift weiß, die Zeile sieht dann bedienbar aus.
+hits=$(grep -rnE '\.disabled\(.*\.formularZeile\(\)|\.formularZeile\(\).*\.disabled\(' App --include='*.swift')
+[ -n "$hits" ] && report "Gesperrte Formularzeile sieht bedienbar aus. Lösung: .formularZeile(isLocked: …) benutzen." "$hits"
+
 # „11:35“ und „Uhr“ standen in großer Schrift in zwei Zeilen. Antworttexte klebt `AntwortText` selbst zusammen.
 hits=$(grep -rnE 'Format\.time\([^"]*\)( |\\u\{A0\})Uhr' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(RegelCoach|FreieAntwort|CoachKontext)\.swift:')
 [ -n "$hits" ] && report "Uhrzeit ohne festes Leerzeichen. Lösung: Format.clock(…) benutzen." "$hits"

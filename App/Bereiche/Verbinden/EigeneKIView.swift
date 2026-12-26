@@ -244,7 +244,7 @@ private struct EigeneKIInhalt: View {
                     Hinweiszeile(text: state.connections?.isEmpty != false ? problem.copyText() : "Stand von vorhin. \(problem.copyText())")
                     Button(ganz: "Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
                 }
-                if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text.ganz("KI verbinden") }.disabled(state.shared.isEmpty).formularZeile() }
+                if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text.ganz("KI verbinden") }.formularZeile(isLocked: state.shared.isEmpty) }
                 if flow.canConnect, state.hasConsent, state.shared.isEmpty {
                     Text.ganz("Schalte zuerst unter „Freigaben“ einen Bereich ein.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }

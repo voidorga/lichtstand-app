@@ -30,7 +30,7 @@ struct GedaechtnisView: View {
             .listRowBackground(Theme.card)
             lines
             Section {
-                Button { edited = Bearbeitet(memory: nil) } label: { FarbLabel("Zeile hinzufügen", "plus", Theme.accent) }.disabled(book.lines.count >= Memory.most).formularZeile()
+                Button { edited = Bearbeitet(memory: nil) } label: { FarbLabel("Zeile hinzufügen", "plus", Theme.accent) }.formularZeile(isLocked: book.lines.count >= Memory.most)
                 NavigationLink { GedaechtnisImport() } label: { FarbLabel("Text aus einer anderen KI", "doc.on.clipboard", Theme.sleep) }.formularZeile()
                 if !book.lines.isEmpty {
                     Button { asksToDeleteAll = true } label: { FarbLabel("Alles löschen", "trash.fill", Theme.alert) }.formularZeile()

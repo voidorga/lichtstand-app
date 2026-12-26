@@ -160,7 +160,7 @@ struct CoachEinstellungenView: View {
                     }
             }
             if server.access != .none {
-                Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
+                Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
                     .rueckfrage("Verbindung löschen?", isPresented: $asksToDelete) {
                         Button("Löschen", role: .destructive, action: disconnect)
                         Button("Abbrechen", role: .cancel) { asksToDelete = false }

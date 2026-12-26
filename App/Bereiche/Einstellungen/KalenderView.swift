@@ -170,7 +170,7 @@ struct KalenderView: View {
         case .noPermission: Hinweiszeile(text: "Gerade trägt Lichtstand nichts ein, weil iOS es nicht erlaubt. Was schon im Kalender steht, bleibt.")
         case .missing:
             Hinweiszeile(text: "Lichtstand findet seinen Kalender auf diesem iPhone nicht mehr. Deshalb trägt es nichts ein.")
-            Button(ganz: "Neu anlegen") { begin() }.formularZeile().disabled(isWorking)
+            Button(ganz: "Neu anlegen") { begin() }.formularZeile(isLocked: isWorking)
         case .notAsked, .off, .unknown: EmptyView()
         }
     }

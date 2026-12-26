@@ -102,19 +102,20 @@ struct FarbSymbol: View {
 }
 
 /// Zeilentitel mit farbigem Kästchen davor, auf Wunsch mit einer zweiten Zeile.
-/// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts.
+/// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts. Gesperrt wird es grau.
 struct FarbLabel: View {
+    @Environment(\.isEnabled) private var isEnabled
     let title: String, symbol: String, color: Color, detail: String?, titleColor: Color, detailColor: Color
     init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text, detailColor: Color = Theme.textSoft) {
         self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor; self.detailColor = detailColor
     }
     var body: some View {
         ZeichenReihe(alignment: .center, spacing: 14) {
-            FarbSymbol(symbol: symbol, color: color)
+            FarbSymbol(symbol: symbol, color: isEnabled ? color : Theme.textSoft)
         } content: {
             VStack(alignment: .leading, spacing: 2) {
                 // Bei großer Schrift wachsen beide in die Höhe statt mit „…“ zu enden.
-                Text.ganz(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(title).foregroundStyle(isEnabled ? titleColor : Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(detailColor).fixedSize(horizontal: false, vertical: true) }
             }
             .lineLimit(nil)

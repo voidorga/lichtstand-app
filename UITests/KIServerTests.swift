@@ -279,8 +279,12 @@ final class KIServerTests: XCTestCase {
             user = open("schaetzung", "text", more: options)
             user.expect("Was hast du gegessen?"); user.settle()
             user.photograph("\(name)-essen-start", pages: 3, in: self)
-            for _ in 0..<4 where !mealField(user).isHittable { user.app.swipeDown() }
-            mealField(user).tap(); user.settle()
+            // Ganz unter der Kopfleiste: Ragt nur der untere Rand hervor, landet der Tipp auf der Leiste.
+            let bar = user.app.navigationBars.firstMatch.frame.maxY
+            for _ in 0..<4 where !mealField(user).isHittable || mealField(user).frame.minY < bar { user.app.swipeDown() }
+            let keyboard = user.app.keyboards.firstMatch
+            user.tap(mealField(user)) { keyboard.waitForExistence(timeout: 5) }
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Essen, \(name): Die Tastatur geht nicht auf"); user.settle()
             user.photograph("\(name)-essen-tastatur", in: self)
             seeFixedCall(user, "Essen, \(name) und Tastatur")
             XCTAssertTrue(mealField(user).isHittable, "Essen, \(name) und Tastatur: Das Feld ist verdeckt")

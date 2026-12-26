@@ -161,6 +161,10 @@ extension View {
     func formularZeile() -> some View {
         modifier(Formularzeile())
     }
+    /// Für einen Knopf, der gesperrt sein kann: Dann werden Schrift und Zeichen grau. Allein mit `.disabled` würde iOS die mintgrüne Schrift weiß zeichnen, und er sähe bedienbar aus.
+    func formularZeile(isLocked: Bool) -> some View {
+        disabled(isLocked).foregroundStyle(isLocked ? Theme.textSoft : Theme.accent).tint(isLocked ? Theme.textSoft : Theme.accent).formularZeile()
+    }
 
     /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit, auf Wunsch mit Schein. Schalter, Auswahl und Links sind mint, die Knöpfe der Kopfleiste bleiben weiß.
     func lichtForm(_ glow: Color? = nil) -> some View {

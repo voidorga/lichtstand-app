@@ -244,7 +244,7 @@ struct EssenSchaetzungView: View {
             photoSection
             Section {
                 if isPaused {
-                    Button("Schätzen", systemImage: "sparkles") { start() }.disabled(trimmed.isEmpty && photo == nil || isLocked).formularZeile()
+                    Button("Schätzen", systemImage: "sparkles") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil || isLocked)
                 } else {
                     Button("Schätzen", systemImage: "sparkles") { start() }
                         .buttonStyle(.main(Theme.food))
@@ -288,7 +288,7 @@ struct EssenSchaetzungView: View {
             failureText(failure)
             ForEach(failure.remedies.indices, id: \.self) { index in
                 switch failure.remedies[index] {
-                case .retry: Button(ganz: "Nochmal versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
+                case .retry: Button(ganz: "Nochmal versuchen") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil)
                 case .signIn: Button(ganz: server.codeTitle) { sheet = .setup }.formularZeile()
                 case .settings: Button(ganz: "Assistent einstellen") { showSettings = true }.formularZeile()
                 case .newChat, .withoutClaude, .describe, .byHand: EmptyView()      // „Von Hand eintragen“ steht immer darunter, das Textfeld auch
