@@ -4,6 +4,7 @@
 #         Scripts/testflight.sh hochladen   signiert dieses Archiv bei Apple und schickt es zu App Store Connect
 #         Scripts/testflight.sh lesen <protokoll.enc> <AuthKey.p8>   entschlüsselt das Protokoll eines gescheiterten Laufs
 # Umgebung: APPLE_TEAM_ID, BUNDLE_PREFIX, BUILD_NUMBER; zum Hochladen auch ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (Inhalt der .p8-Datei)
+#           SERVER_HOST, SERVER_KEY, SERVER_PAGE für Claude und die eigene KI; ohne sie gilt Config/Local.xcconfig, sonst fehlt beides in der App
 set -euo pipefail
 cd "$(dirname "$0")/.."
 archive=build/Lichtstand.xcarchive
@@ -28,12 +29,14 @@ lesen() {
 
 archiv() {
   rm -rf "$archive"
+  # Nur gesetzte Werte übergeben: Ein leerer würde den aus Config/Local.xcconfig überschreiben.
+  server=(); for name in SERVER_HOST SERVER_KEY SERVER_PAGE; do if [ -n "${!name:-}" ]; then server+=("$name=${!name}"); fi; done
   # Lokale Signatur ohne Zertifikat („-“). Sie trägt die Berechtigungen (Health, App Group) ins Archiv, die echte Signatur kommt
   # beim Hochladen von Apple. CODE_SIGNING_ALLOWED=NO geht nicht: Dann fehlen die Berechtigungen ohne Fehlermeldung.
   xcodebuild archive -project Lichtstand.xcodeproj -scheme Lichtstand -configuration Release -destination 'generic/platform=iOS' \
     -archivePath "$archive" -derivedDataPath build/archiv COMPILER_INDEX_STORE_ENABLE=NO \
     CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
-    DEVELOPMENT_TEAM="$team" BUNDLE_PREFIX="$prefix" CURRENT_PROJECT_VERSION="$number" > build/archiv.log 2>&1 \
+    DEVELOPMENT_TEAM="$team" BUNDLE_PREFIX="$prefix" CURRENT_PROJECT_VERSION="$number" ${server[@]+"${server[@]}"} > build/archiv.log 2>&1 \
     || { echo "FEHLER: Archiv nicht gebaut."; grep -E 'error:|\*\*' build/archiv.log | sort -u | head -80; exit 1; }
   python3 Scripts/archiv_pruefen.py "$archive" "$prefix" "$number"
 }
@@ -68,5 +71,5 @@ case ${1:-} in
   archiv) archiv ;;
   hochladen) hochladen ;;
   lesen) lesen "${2:-}" "${3:-}" ;;
-  *) sed -n '2,6s/^# //p' "$0"; exit 2 ;;
+  *) sed -n '2,7s/^# //p' "$0"; exit 2 ;;
 esac

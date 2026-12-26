@@ -58,7 +58,13 @@ In App Store Connect unter „TestFlight“ eine Gruppe für **interne Tests** a
 
 Ein Build startet nach 90 Tagen nicht mehr. Lade vorher einen neuen hoch, sonst klingelt danach auch der Wecker nicht verlässlich. Die App selbst warnt bei TestFlight nicht davor, nur die App „TestFlight“ zeigt die Restzeit.
 
-Claude und „Deine eigene KI“ sind in diesen Builds nicht dabei, weil der Workflow keine Serveradresse setzt (`SERVER_HOST`, `SERVER_KEY`, `SERVER_PAGE`).
+Claude und „Deine eigene KI“ sind nur dabei, wenn die Adresse des Servers als Geheimnis bei GitHub steht (Rechnername ohne „https:“, öffentlicher Schlüssel, Rechnername der Seite zum Verbinden). Ohne sie fehlt beides in der App. Der Lauf nennt am Ende von „Archiv bauen und prüfen“, was gilt.
+
+```
+gh secret set SERVER_HOST
+gh secret set SERVER_KEY
+gh secret set SERVER_PAGE
+```
 
 War Lichtstand vorher mit einer kostenlosen Apple-ID über Xcode installiert, muss diese Fassung zuerst gelöscht werden. Dabei gehen eigene Einträge verloren, die nicht in Apple Health stehen. Ein Export unter „Einstellungen“ sichert sie als Datei, einlesen kann die App ihn noch nicht.
 

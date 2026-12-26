@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prüft ein Archiv auf das, woran App Store Connect oder die App selbst sonst erst nach dem Hochladen scheitert.
 Aufruf: archiv_pruefen.py <Archiv> <Bundle-Prefix> <Build-Nummer>"""
-import pathlib, plistlib, subprocess, sys
+import os, pathlib, plistlib, subprocess, sys
 
 archive, prefix, number = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 app = archive / 'Products/Applications/Lichtstand.app'
@@ -45,6 +45,11 @@ check(len(versions) == 1, f'Verschiedene Versionen: {versions}')
 if app.is_dir():
     info = plistlib.loads((app / 'Info.plist').read_bytes())
     check('ITSAppUsesNonExemptEncryption' in info, 'Angabe zur Verschlüsselung fehlt, App Store Connect würde bei jedem Build fragen')
+    for setting, key in (('SERVER_HOST', 'LSServerHost'), ('SERVER_KEY', 'LSServerKey'), ('SERVER_PAGE', 'LSServerPage')):
+        wanted = os.environ.get(setting, '')
+        check(not wanted or info.get(key) == wanted, f'{key} ist nicht der Wert aus {setting}, Claude und die eigene KI gingen nicht')
+    check(bool(info.get('LSServerHost')) == bool(info.get('LSServerKey')), 'SERVER_HOST und SERVER_KEY gehören zusammen, einer davon fehlt')
+    print('Claude und die eigene KI: ' + ('dabei' if info.get('LSServerHost') else 'nicht dabei, SERVER_HOST fehlt'))
     check((app / 'PrivacyInfo.xcprivacy').is_file(), 'PrivacyInfo.xcprivacy fehlt in der App')
     check(any((archive / 'dSYMs').glob('Lichtstand.app.dSYM')), 'Symbole für Absturzberichte fehlen')
 
