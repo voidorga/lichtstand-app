@@ -70,7 +70,7 @@ struct AssistentView: View {
             FotoBlatt(used: talk.photos) { attach($0, to: target) } leave: { wayOut = $0; picking = nil }
         }
         // Läuft ein vertrauliches Gespräch ab, gehört ein eben gewähltes Foto nicht ins nächste.
-        .onChange(of: talk.id) { picking = nil; wayOut = nil }
+        .onChange(of: talk.id) { picking = nil; wayOut = nil; drag = nil }
         .sheet(item: $byHand) { day in EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: day) }
         .sheet(item: $checking) { EssenSchaetzungView(checking: $0.record, meals: $0.foods) }
         .rueckfrage("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), presenting: emptying) { basket in
