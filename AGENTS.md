@@ -15,6 +15,8 @@
 | Kein Dateiname doppelt im selben Modul | `Scripts/pruefe.sh` |
 | Jede gelesene Messgröße (`DayRecord`) wird angezeigt oder verrechnet | `Scripts/pruefe.sh` |
 | Jede eigene Sammlung wird gespeichert, geladen und exportiert | Test zu `UserCollections.files` |
+| Jede Schnittstelle, für die Apple einen Grund verlangt (z. B. `UserDefaults`), steht im `PrivacyInfo.xcprivacy` ihres Targets | `Scripts/pruefe.sh` |
+| Der Release-Build ist bereit für TestFlight (Kennungen, Berechtigungen, Build-Nummer) | CI-Job „Archiv“ (`Scripts/archiv_pruefen.py`) |
 | Beispieldaten überschreiben nie eigene Daten | Typ `UserData`, Test und UI-Test |
 | Laborwerte, Export und alle eigenen Daten nur in den Dateien der Liste | `Scripts/pruefe.sh` (`guarded`) |
 | Zyklusdaten gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch | `Scripts/pruefe.sh` (`guarded`: Namen und Sammeltypen nur in festen Dateien, in Einstiegsdateien nur feste Ausdrücke) und UI-Test `testKanarie` (Werte ändern nichts am Text für ein Sprachmodell). Ein harmlos benannter Hilfswert in einer erlaubten Datei bleibt möglich, dort beim Ändern darauf achten |
@@ -41,5 +43,6 @@ Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xco
 Alle Läufe teilen sich 5 Macs, ein voller Lauf braucht rund 6 Mac-Stunden. Pushs und `main` laufen deshalb nur unter Linux. Ein Mac darf erst laufen, wenn Linux grün und der Code geprüft ist, und dann nur für den eigenen Teil. Alle Teile laufen genau einmal vor dem Merge, auf dem endgültigen Stand.
 
 - Eigener Teil oder einzelner Test: `gh workflow run ci.yml --ref <Branch> -f 'teile=["Ablauf"]'` oder `-f 'teile=["KIServer/testAbbrechen"]'`. Ein einzelner Test läuft nur auf dem großen iPhone, ohne die Zusatzläufe des Teils.
+- Nur das Archiv für TestFlight (knapp 5 Minuten): `gh workflow run ci.yml --ref <Branch> -f archiv=true`. Bei „alle Teile“ läuft es mit.
 - Alle Teile am PR: Label `alle-teile` setzen (nach dem Öffnen). Nach einem weiteren Push das Label entfernen und neu setzen. Hat der PR einen Konflikt mit `main`, startet GitHub nichts, auch nicht durch das Label. Von Hand: `-f teile=alle` (prüft den Branch allein, ohne `main`).
 - Der Commit-Status „Alle Teile“ steht am PR auf „pending“, bis alle Teile für genau diesen Stand gelaufen sind. Nur dann wird er grün, sonst rot. Ohne grünen Status wird nicht gemergt.
