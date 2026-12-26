@@ -8,7 +8,7 @@ import Testing
 
     /// Um „“ braucht es keine Zeichen, dafür sorgt die Sprache in `Umbruchwache`.
     @Test func anfuehrungszeichen() {
-        for text in ["Tippe auf „Hinzufügen“ oder „Add“, dann", "Tippe auf „+“, dann", "„Wie geht es?“ steht da"] { #expect(LineBreaks.marked(text) == text) }
+        for text in ["Tippe auf „Öffnen“ oder „Add“, dann", "Tippe auf „+“, dann", "„Wie geht es?“ steht da"] { #expect(LineBreaks.marked(text) == text) }
         #expect(LineBreaks.marked("„Benutzerdefinierten Connector“") == "„Benutzer\(Self.hyphen)definierten Connector“")
     }
 
