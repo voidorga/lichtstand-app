@@ -434,6 +434,32 @@ final class KIServerTests: XCTestCase {
         }
     }
 
+    /// Nur für die Probe: Wie oft kommt die App nach dem ersten Absenden nicht zur Ruhe, was hängt dann, und wirken Tipps noch?
+    func testHaenger() {
+        let begin = Date()
+        func note(_ text: String) { XCTContext.runActivity(named: "PROBE \(Int(Date().timeIntervalSince(begin))) s: \(text)") { _ in } }
+        func round(_ name: String, more: [String], hangs limit: Int, until end: TimeInterval) {
+            var starts = 0, hangs = 0
+            while Date().timeIntervalSince(begin) < end, hangs < limit {
+                starts += 1
+                let user = open("assistent", "kontingent", more: more), target = field(user), send = user.app.buttons["Senden"].firstMatch, isFast = starts % 2 == 0
+                guard target.waitForExistence(timeout: 30) else { note("\(name) \(starts): kein Feld"); continue }
+                if isFast { target.tap(); target.typeText(question) } else { user.type(question, into: target); user.settle() }
+                let tapped = Date(); send.tap()
+                guard Date().timeIntervalSince(tapped) > 50 else { continue }
+                hangs += 1; note("\(name) \(starts) HAENGT, \(isFast ? "schnell" : "wie im Test")")
+                let picture = XCTAttachment(screenshot: user.app.screenshot()); picture.name = "haenger-\(name)-\(hangs)"; picture.lifetime = .keepAlways; add(picture)
+                for tap in 1...2 where user.element("Antwort ohne Claude", in: .button).exists {
+                    user.tap("Antwort ohne Claude")
+                    note("\(name) \(starts), Tipp \(tap) danach: \(user.element("Antwort ohne Claude", in: .button).waitForNonExistence(timeout: 5) ? "angekommen" : "VERLOREN")")
+                }
+            }
+            note("\(name) ENDE: \(hangs) Hänger bei \(starts) Starts")
+        }
+        round("alt", more: [], hangs: 2, until: 50 * 60)
+        round("ohne Bewegung", more: ["-rollen-ohne-bewegung"], hangs: 2, until: 85 * 60)
+    }
+
     /// Endet die Sperre, während die Karte offen ist, sagt sie es und bietet die Frage noch einmal an. Von selbst geht nichts hinaus.
     func testKontingentWiederDa() {
         let user = open("assistent", "kontingentKurz")

@@ -82,7 +82,7 @@ enum Bewegungsmelder {
     static func show() {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first else { return }
-        let text = report(scenes.flatMap(\.windows).filter { $0 !== window })
+        let text = report(everyWindow.filter { $0 !== window })
         // Ein eigenes Fenster: Hinter einem offenen Blatt sieht ein Test sonst nichts.
         let new = UIWindow(windowScene: scene)
         new.frame = CGRect(x: 0, y: 0, width: 1, height: 1); new.windowLevel = .alert + 1; new.isUserInteractionEnabled = false
@@ -96,6 +96,15 @@ enum Bewegungsmelder {
         }
     }
 
+    /// Nur für die Probe: auch die Fenster der Tastatur.
+    private static var everyWindow: [UIWindow] {
+        let selector = NSSelectorFromString("allWindowsIncludingInternalWindows:onlyVisibleWindows:")
+        guard let method = class_getClassMethod(UIWindow.self, selector) else { return [] }
+        typealias Call = @convention(c) (AnyObject, Selector, Bool, Bool) -> NSArray
+        let call = unsafeBitCast(method_getImplementation(method), to: Call.self)
+        return call(UIWindow.self as AnyObject, selector, true, false) as? [UIWindow] ?? []
+    }
+
     private static func report(_ windows: [UIWindow]) -> String {
         var lines: [String] = []
         for window in windows {
@@ -103,7 +112,8 @@ enum Bewegungsmelder {
             scrolling(window, into: &lines)
         }
         let known = Set(lines)
-        return known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(25).joined(separator: " | ")
+        let names = windows.map { String(describing: type(of: $0)) }.joined(separator: ", ")
+        return known.isEmpty ? "nichts bewegt sich in \(names)" : "\(names): " + known.sorted().prefix(25).joined(separator: " | ")
     }
 
     private static func collect(_ layer: CALayer, isHidden: Bool, into lines: inout [String]) {

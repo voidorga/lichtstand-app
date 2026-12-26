@@ -431,7 +431,7 @@ struct AssistentView: View {
                 #if DEBUG
                 RollZaehler.shared.roll()
                 #endif
-                withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(target.id, anchor: target.anchor) }
+                withAnimation(reduceMotion || ProcessInfo.processInfo.arguments.contains("-rollen-ohne-bewegung") ? nil : .default) { reader.scrollTo(target.id, anchor: target.anchor) }
                 try? await Task.sleep(for: .seconds(1))
                 if !Task.isCancelled { scrolling.settle(turn) }
             }
