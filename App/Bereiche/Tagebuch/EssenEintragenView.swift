@@ -242,27 +242,27 @@ struct EssenEintragenView: View {
 
     private func rows(_ foods: [Food]) -> some View {
         ForEach(foods) { food in
-            HStack(spacing: Theme.Space.s) {
-                Button {
-                    picked = food
-                } label: {
-                    LebensmittelName(name: food.name, note: subtitle(food)).tapArea(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if food.origin == .own || food.origin == .recipe {
+                    AktionsReihe(name: food.name) { pick(food) } actions: {
+                        Button("Bearbeiten", systemImage: "pencil") { edit(food) }
+                        Button("Löschen", systemImage: "trash", role: .destructive) { pendingDelete = food }
+                    }
+                } else {
+                    pick(food)
                 }
-                .buttonStyle(.plain)
-                if food.origin == .own || food.origin == .recipe { menu(food) }
             }
             .formularZeile()
         }
     }
 
-    private func menu(_ food: Food) -> some View {
-        Menu {
-            Button("Bearbeiten", systemImage: "pencil") { edit(food) }
-            Button("Löschen", systemImage: "trash", role: .destructive) { pendingDelete = food }
+    private func pick(_ food: Food) -> some View {
+        Button {
+            picked = food
         } label: {
-            Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
+            LebensmittelName(name: food.name, note: subtitle(food)).tapArea(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityLabel("\(food.name): Aktionen")
+        .buttonStyle(.plain)
     }
 
     private func subtitle(_ food: Food) -> String {

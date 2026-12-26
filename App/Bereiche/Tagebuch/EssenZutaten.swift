@@ -17,6 +17,26 @@ struct LebensmittelName: View {
     }
 }
 
+/// Ein Eintrag und daneben „…“ mit seinen Aktionen, der einzige Weg dazu im Tagebuch (`Scripts/pruefe.sh`). In sehr großer Schrift steht „…“ darunter:
+/// Daneben fehlte dem Namen auf dem kleinen iPhone die Breite, „Radieschen“ brach vor dem letzten Buchstaben.
+struct AktionsReihe<Inhalt: View, Aktionen: View>: View {
+    let name: String
+    @ViewBuilder let content: () -> Inhalt
+    @ViewBuilder let actions: () -> Aktionen
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        layout {
+            content().frame(maxWidth: .infinity, alignment: .leading)
+            Menu(content: actions) {
+                Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
+            }
+            .accessibilityLabel("\(name): Aktionen")
+        }
+    }
+}
+
 /// Ein Lebensmittel mit änderbarer Menge. Eine ungültige Eingabe setzt die Menge auf 0, damit sie nicht gespeichert werden kann.
 struct EssenZutatZeile<Actions: View>: View {
     let food: Food
@@ -35,14 +55,7 @@ struct EssenZutatZeile<Actions: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            HStack(spacing: Theme.Space.s) {
-                LebensmittelName(name: food.name, note: note).accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                Menu(content: actions) {
-                    Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
-                }
-                .accessibilityLabel("\(food.name): Aktionen")
-            }
+            AktionsReihe(name: food.name, content: { LebensmittelName(name: food.name, note: note).accessibilityElement(children: .combine) }, actions: actions)
             TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
             Text.ganz(values).font(.footnote.monospacedDigit()).foregroundStyle(grams > 0 ? Theme.textSoft : Theme.attention).fixedSize(horizontal: false, vertical: true)
         }

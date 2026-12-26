@@ -58,6 +58,9 @@ hits=$(perl -0777 -ne '
 # Ein Stapel in einer Listenzeile teilte die Höhe falsch auf, der Name eines Lebensmittels endete mit „…“, obwohl Platz war.
 hits=$(grep -rnF 'Text.ganz(food.name)' App --include='*.swift')
 [ -n "$hits" ] && report "Name eines Lebensmittels von Hand gesetzt, in größter Schrift endet er mit „…“. Lösung: LebensmittelName(name:note:) benutzen." "$hits"
+# Neben „…“ fehlte dem Namen in größter Schrift die Breite, „Radieschen“ brach vor dem letzten Buchstaben.
+hits=$(grep -rnF 'systemName: "ellipsis"' App/Bereiche/Tagebuch --include='*.swift' | grep -v '^App/Bereiche/Tagebuch/EssenZutaten\.swift:')
+[ -n "$hits" ] && report "Menü „…“ von Hand neben einen Eintrag gesetzt. Lösung: AktionsReihe(name:) { … } actions: { … } benutzen." "$hits"
 # Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"

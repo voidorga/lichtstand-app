@@ -181,7 +181,7 @@ private struct ErnaehrungMahlzeit: View {
     }
 
     private func row(_ meal: MealEntry) -> some View {
-        HStack(spacing: Theme.Space.s) {
+        AktionsReihe(name: meal.food.name) {
             Button {
                 edit(meal)
             } label: {
@@ -196,13 +196,9 @@ private struct ErnaehrungMahlzeit: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Menge ändern")
-            Menu {
-                Button("Menge ändern", systemImage: "pencil") { edit(meal) }
-                Button("Löschen", systemImage: "trash", role: .destructive) { model.deleteMeal(meal) }
-            } label: {
-                Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
-            }
-            .accessibilityLabel("\(meal.food.name): Aktionen")
+        } actions: {
+            Button("Menge ändern", systemImage: "pencil") { edit(meal) }
+            Button("Löschen", systemImage: "trash", role: .destructive) { model.deleteMeal(meal) }
         }
     }
 }
