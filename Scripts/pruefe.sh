@@ -168,6 +168,25 @@ for name in $(sed -n '/struct DayRecord/,/init(/p' "$kit/Modelle/Koerperdaten.sw
 done
 [ -n "$hits" ] && report "Messgröße in DayRecord, die niemand benutzt. Lösung: in App/Bereiche zeigen (z. B. TrendMetric) oder in $kit/Rechnung verrechnen, sonst aus DayRecord und HealthRead entfernen." "${hits%$'\n'}"
 
+# App Store Connect lehnt Apps ab, die diese Schnittstellen benutzen und den Grund nicht in PrivacyInfo.xcprivacy nennen.
+# Jedes Target braucht den Eintrag selbst, gemeinsamer Code zählt für alle Targets, die ihn enthalten.
+hits=""
+begruendet() {      # Aufruf: begruendet <Kategorie> <Suchmuster>
+  local target dirs
+  for target in App Watch Widgets WatchWidgets; do
+    dirs=("$target" Packages/LichtstandKit/Sources)
+    case $target in Widgets) dirs+=(WidgetsGemeinsam WidgetsAnsichten) ;; WatchWidgets) dirs+=(WidgetsGemeinsam KomplikationAnsichten) ;; esac
+    grep -rqE "$2" "${dirs[@]}" --include='*.swift' || continue
+    grep -qs "NSPrivacyAccessedAPICategory$1<" "$target/PrivacyInfo.xcprivacy" || hits+="$target: $1"$'\n'
+  done
+}
+begruendet UserDefaults 'UserDefaults|@AppStorage|@SceneStorage'
+begruendet SystemBootTime 'systemUptime|mach_absolute_time'
+begruendet FileTimestamp '\.creationDate|\.modificationDate|[cC]ontentModificationDate|fileModificationDate|attributesOfItem'
+begruendet DiskSpace 'volumeAvailableCapacity|volumeTotalCapacity|systemFreeSize|systemSize'
+begruendet ActiveKeyboards 'activeInputModes'
+[ -n "$hits" ] && report "Schnittstelle ohne Begründung für Apple. Lösung: Kategorie und Grund in <Target>/PrivacyInfo.xcprivacy eintragen (Vorlage: App/PrivacyInfo.xcprivacy)." "${hits%$'\n'}"
+
 # Zwei gleichnamige Dateien in einem Modul brechen den Bau mit „multiple producers“, das zeigt sonst erst Xcode.
 hits=""
 for modul in App Watch "Widgets WidgetsGemeinsam WidgetsAnsichten" "WatchWidgets WidgetsGemeinsam KomplikationAnsichten" Packages/LichtstandKit/Sources/*; do

@@ -147,6 +147,10 @@ Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dor
 - **Stand:** Er liegt zusätzlich in `wecker-stand.json`, weil iOS die App für die Uhr ohne Oberfläche weckt. Im Demo-Modus bleibt der echte Wecker, wie er ist.
 - **Bilder:** `-weckerprobe <zustand>` ersetzt AlarmKit im Simulator, die Zustände stehen in `WeckerProbe`. Was auf der Uhr ohne Scrollen zu sehen sein muss, trägt `staysVisible`: Liegt es außerhalb des Bildschirms, scheitert `Scripts/bilder.sh`.
 
+## Verteilen
+
+`Scripts/testflight.sh` baut das Archiv und lädt es hoch, die CI und der Workflow „TestFlight“ benutzen dasselbe Skript. Version steht in `project.yml`, die Build-Nummer kommt vom Workflow. `App/PrivacyInfo.xcprivacy` nennt Apple die benutzten Schnittstellen und alle Daten, die ein fremder Dienst länger als für die Anfrage behalten kann: was an Claude geht (auch die geöffnete Seite, Alter und Geschlecht, Termine und Fragen für die Suche im Netz), was für die eigene KI auf unserem Server liegt, die Kennung des Kontos dort, den gerundeten Standort (Open-Meteo) und vorsichtshalber Suchbegriffe (Open Food Facts); ändert sich, was die App sendet, ändert sich diese Datei mit. Einrichtung: [TESTFLIGHT.md](TESTFLIGHT.md).
+
 ## Prüfen im Simulator
 
 `-pruefansicht <name>` öffnet eine Ansicht mit Beispieldaten, `-frisch` startet ohne Daten. Beides gibt es nur im Debug-Build und nur im Simulator. `-server-nachgestellt <Fall>` antwortet an Stelle des Servers (`NachgestellterServer`), ohne Netz und schon angemeldet, mit `-server-neu` noch nicht. Eine neue Ansicht bekommt einen Fall in `Pruefansicht` und steht in den UI-Tests.

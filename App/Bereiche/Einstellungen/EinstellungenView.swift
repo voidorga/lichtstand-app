@@ -72,11 +72,18 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
             NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
-            LabeledContent { Text.ganz(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–") } label: { FarbLabel("Version", "info", Theme.textFaint) }
+            LabeledContent { Text.ganz(versionText) } label: { FarbLabel("Version", "info", Theme.textFaint) }
         } header: { Text.ganz("Über Lichtstand") } footer: {
             Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
         }
         .listRowBackground(Theme.card)
+    }
+
+    /// Mit Build-Nummer, damit sich Rückmeldungen aus TestFlight zuordnen lassen.
+    private var versionText: String {
+        let info = Bundle.main.infoDictionary
+        guard let version = info?["CFBundleShortVersionString"] as? String else { return "–" }
+        return (info?["CFBundleVersion"] as? String).map { "\(version) (\($0))" } ?? version
     }
 
     private var profileText: String {

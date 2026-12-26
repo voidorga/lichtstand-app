@@ -7,11 +7,12 @@ on:
     inputs:
       mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
       teile: { description: "[] = nur Linux, alle = alle Mac-Teile, sonst JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]", default: "[]" }
-# Ein neuer Lauf bricht den überholten ab: am PR je Stand, von Hand je Branch, Mac-Art und Teile. Andere Labels und Wieder-Öffnen bekommen eine eigene
+      archiv: { description: "Zusätzlich zu den Teilen das Archiv für TestFlight bauen und prüfen", type: boolean, default: false }
+# Ein neuer Lauf bricht den überholten ab: am PR je Stand, von Hand je Branch, Mac-Art, Teile und Archiv. Andere Labels und Wieder-Öffnen bekommen eine eigene
 # Gruppe und brechen nichts ab.
 concurrency:
   group: >-
-    ci-${{ github.event_name == 'workflow_dispatch' && format('hand-{0}-{1}-{2}', github.ref, inputs.mac, inputs.teile)
+    ci-${{ github.event_name == 'workflow_dispatch' && format('hand-{0}-{1}-{2}-{3}', github.ref, inputs.mac, inputs.teile, inputs.archiv)
     || github.event.action == 'reopened' && github.run_id
     || github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && github.run_id || github.ref }}
   cancel-in-progress: true
@@ -87,11 +88,22 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: "projekt-${{ matrix.name }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
+  archiv:
+    name: Archiv für TestFlight (macOS)
+    # Läuft mit allen Teilen vor dem Merge oder allein von Hand (Eingabe „archiv“).
+    needs: kern
+    if: needs.kern.outputs.liste != '[]' && needs.kern.outputs.alle == 'true' || inputs.archiv
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 45
+    env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: Scripts/testflight.sh archiv
   # Am PR zählt der Commit-Status „Alle Teile“, ein übersprungener Job gälte dort als bestanden. Er steht auf „pending“, bis alle Teile für genau
   # diesen Stand liefen. Ein abgebrochener Lauf setzt nichts. Scripts/teile-test.sh führt das Skript zwischen den Marken mit Beispielen aus.
   stand:
     name: Mac-Stand melden
-    needs: [kern, app]
+    needs: [kern, app, archiv]
     if: ${{ !cancelled() && (needs.kern.outputs.alle == 'true' || github.event_name == 'pull_request' && github.event.action != 'labeled') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -103,7 +115,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ALLE: ${{ needs.kern.outputs.alle }}
-          ERGEBNIS: ${{ needs.app.result }}
+          ERGEBNIS: ${{ needs.app.result == 'success' && needs.archiv.result || needs.app.result }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
