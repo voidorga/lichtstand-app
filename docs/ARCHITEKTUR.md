@@ -92,7 +92,7 @@ Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dor
 
 ## Verteilen
 
-`Scripts/testflight.sh` baut das Archiv und lädt es hoch, die CI und der Workflow „TestFlight“ benutzen dasselbe Skript. Version steht in `project.yml`, die Build-Nummer kommt vom Workflow. `App/PrivacyInfo.xcprivacy` nennt Apple die benutzten Schnittstellen und alle Daten, die ein fremder Dienst länger als für die Anfrage behalten kann: was an Claude geht, die Kennung des Kontos auf unserem Server, den gerundeten Standort (Open-Meteo) und vorsichtshalber Suchbegriffe (Open Food Facts); ändert sich, was die App sendet, ändert sich diese Datei mit. Einrichtung: [TESTFLIGHT.md](TESTFLIGHT.md).
+`Scripts/testflight.sh` baut das Archiv und lädt es hoch, die CI und der Workflow „TestFlight“ benutzen dasselbe Skript. Version steht in `project.yml`, die Build-Nummer kommt vom Workflow. `App/PrivacyInfo.xcprivacy` nennt Apple die benutzten Schnittstellen und alle Daten, die ein fremder Dienst länger als für die Anfrage behalten kann: was an Claude geht (auch die geöffnete Seite, Alter und Geschlecht), die Kennung des Kontos auf unserem Server, den gerundeten Standort (Open-Meteo) und vorsichtshalber Suchbegriffe (Open Food Facts); ändert sich, was die App sendet, ändert sich diese Datei mit. Einrichtung: [TESTFLIGHT.md](TESTFLIGHT.md).
 
 ## Prüfen im Simulator
 

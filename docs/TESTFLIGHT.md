@@ -56,7 +56,7 @@ Findet GitHub lange keine Maschine, mit `-f mac=macos-15` neu starten. Die Build
 
 In App Store Connect unter „TestFlight“ eine Gruppe für **interne Tests** anlegen, die automatische Verteilung einschalten und dich selbst hinzufügen. Auf dem iPhone die App „TestFlight“ aus dem App Store laden und mit demselben Apple Account die Einladung annehmen. Neue Builds erscheinen dort von allein, die Watch-App gehört dazu.
 
-Ein Build startet nach 90 Tagen nicht mehr. Lade vorher einen neuen hoch und verlass dich danach nicht auf den Wecker.
+Ein Build startet nach 90 Tagen nicht mehr. Lade vorher einen neuen hoch, sonst klingelt danach auch der Wecker nicht verlässlich. Die App selbst warnt bei TestFlight nicht davor, nur die App „TestFlight“ zeigt die Restzeit.
 
 Claude ist in diesen Builds nicht dabei, weil der Workflow keine Serveradresse setzt (`SERVER_HOST`, `SERVER_KEY`).
 
