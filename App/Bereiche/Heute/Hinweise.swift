@@ -30,6 +30,9 @@ struct HinweisStapel: View {
                 .padding(.bottom, isStacked ? 13 : 0)
                 if items.count > 1 { toggle }
             }
+            .onChange(of: open?.id) { _, new in Zuruf.mark("open \(new ?? "leer")") }
+            .onChange(of: items.map(\.id)) { _, new in Zuruf.mark("Karten \(new.count), oben \(new.first ?? "keine")") }
+            .onAppear { Zuruf.mark("Stapel erscheint") }.onDisappear { Zuruf.mark("Stapel verschwindet") }
             .sheet(item: $open, onDismiss: ask) { (item: HintItem) in
                 switch item {
                 case .fixed(let briefing): HinweisBlatt(briefing: briefing) { question = $0; open = nil }
@@ -40,7 +43,7 @@ struct HinweisStapel: View {
     }
 
     private func button(_ item: HintItem) -> some View {
-        Button { open = item } label: {
+        Button { Zuruf.mark("AKTION Karte"); open = item } label: {
             switch item {
             case .fixed(let briefing): InsightCard(emoji: briefing.topic.emoji, title: briefing.title, text: briefing.text, stamp: briefing.stamp)
             case .card(let card, let made): InsightCard(emoji: card.topic.emoji, title: card.title, text: card.text, stamp: "Vom Assistenten, \(Format.time(made))")

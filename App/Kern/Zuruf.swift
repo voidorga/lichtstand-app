@@ -44,6 +44,20 @@ enum Zuruf {
         method_exchangeImplementations(original, watched)
     }()
 
+    /// Nur für die Probe: was mit jeder Berührung geschah.
+    @MainActor private static var trace: [String] = []
+    @MainActor static var traced: String { trace.joined(separator: " ; ") }
+    @MainActor static func mark(_ text: String) { trace.append(String(format: "%.3f ", CACurrentMediaTime()) + text); if trace.count > 30 { trace.removeFirst() } }
+    @MainActor fileprivate static func follow(_ event: UIEvent, _ moment: String) {
+        guard event.type == .touches else { return }
+        for touch in event.allTouches ?? [] where touch.phase != .stationary && touch.phase != .moved {
+            let phase = switch touch.phase { case .began: "Beginn"; case .ended: "Ende"; case .cancelled: "ABBRUCH"; default: "Phase \(touch.phase.rawValue)" }
+            let place = touch.location(in: nil), view = touch.view.map { String(describing: type(of: $0)).prefix(50) } ?? "keine Ansicht"
+            let gestures = (touch.gestureRecognizers ?? []).map { "\(String(describing: type(of: $0)).prefix(34)):\($0.state.rawValue)" }.joined(separator: ",")
+            mark("\(moment) \(phase) \(Int(place.x)),\(Int(place.y)) Stempel \(String(format: "%.3f", touch.timestamp)) auf \(view) [\(gestures)]")
+        }
+    }
+
     @MainActor private static var lastEnd: TimeInterval = 0
     @MainActor private static var ends = 0
     /// Jede Berührung einmal, auch wenn iOS sie ein zweites Mal zustellt. Auch eine abgebrochene kam an.
@@ -58,8 +72,10 @@ enum Zuruf {
 extension UIApplication {
     /// Nach dem Tausch in `Zuruf.reportsTouches` ist das hier `sendEvent`, und der Aufruf darin meint das Original von iOS.
     @objc fileprivate func sendEventWatched(_ event: UIEvent) {
+        Zuruf.follow(event, "vor")
         Zuruf.seen(event)
         sendEventWatched(event)
+        Zuruf.follow(event, "nach")
     }
 }
 
@@ -133,7 +149,10 @@ enum Bewegungsmelder {
             scrolling(window, into: &lines)
         }
         let known = Set(lines)
-        return known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(25).joined(separator: " | ")
+        var top = windows.first(where: \.isKeyWindow)?.rootViewController, sheets: [String] = []
+        while let next = top?.presentedViewController { sheets.append("\(String(describing: type(of: next)).prefix(40)) kommt=\(next.isBeingPresented) geht=\(next.isBeingDismissed)"); top = next }
+        let own = "SPUR jetzt \(String(format: "%.3f", CACurrentMediaTime())) Blätter \(sheets) \(Zuruf.traced) BEWEGUNG "
+        return own + (known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(12).joined(separator: " | "))
     }
 
     private static func collect(_ layer: CALayer, isHidden: Bool, into lines: inout [String]) {

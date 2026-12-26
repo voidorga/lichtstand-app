@@ -54,6 +54,43 @@ final class KIEssenTests: XCTestCase {
         XCTAssertTrue(diary(shows: "Quarkbrot", "vor-mitternacht", environment: Bediener.beforeMidnight.environment), "Die Mahlzeit fehlt am alten Tag")
     }
 
+    /// Nur für die Probe: Wie oft öffnet „Prüfen“ nichts, obwohl die Berührung ankam?
+    func testProbeKorb() {
+        let begin = Date(), user = open("neueMengen", more: ["-frisch"] + Self.own)
+        ask(Self.breakfast, user); user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle()
+        var count = 0, misses = 0
+        while Date().timeIntervalSince(begin) < 40 * 60, misses < 6 {
+            count += 1; check(user)
+            if !user.app.buttons["Abbrechen"].waitForExistence(timeout: 8) {
+                misses += 1; user.probe("Korb \(count) OHNE WIRKUNG", isDeep: true)
+                check(user); user.probe("Korb \(count) zweiter Tipp \(user.app.buttons["Abbrechen"].waitForExistence(timeout: 8) ? "wirkt" : "WIRKT AUCH NICHT")", isDeep: true)
+            }
+            if user.app.buttons["Abbrechen"].exists { user.settle(); user.tap("Abbrechen"); user.settle() }
+        }
+        user.probe("Korb ENDE: \(misses) von \(count) ohne Wirkung")
+    }
+
+    /// Nur für die Probe: dasselbe kurz nach Mitternacht, jedes Mal mit neuem Start.
+    func testProbeMitternacht() {
+        let begin = Date()
+        var count = 0, misses = 0
+        while Date().timeIntervalSince(begin) < 45 * 60, misses < 4 {
+            count += 1
+            let now = Date(), second = Int(now.timeIntervalSince1970) % 60, minute = Int(now.timeIntervalSince1970 / 60) % 1440
+            let ahead = 23 * 60 + (second < 25 ? 59 : 58) - minute, offset = ahead > 14 * 60 ? ahead - 1440 : ahead
+            let zone = ["TZ": String(format: "GMT%@%02d%02d", offset < 0 ? "-" : "+", abs(offset) / 60, abs(offset) % 60)]
+            let user = Bediener("assistent", options: Self.server("neueMengen") + ["-umbruch", "-frisch"] + Self.own, environment: zone)
+            ask(Self.breakfast, user); user.expect("3\u{A0}Lebensmittel", timeout: 20)
+            guard user.element(", gestern, geschätzt").waitForExistence(timeout: 150) else { user.probe("Mitternacht \(count) kam nicht"); continue }
+            user.settle(); _ = user.app.screenshot()
+            check(user)
+            guard !user.element("Eintrag für gestern").waitForExistence(timeout: 8) else { continue }
+            misses += 1; user.probe("Mitternacht \(count) OHNE WIRKUNG", isDeep: true)
+            check(user); user.probe("Mitternacht \(count) zweiter Tipp \(user.element("Eintrag für gestern").waitForExistence(timeout: 8) ? "wirkt" : "WIRKT AUCH NICHT")", isDeep: true)
+        }
+        XCTContext.runActivity(named: "PROBE Mitternacht ENDE: \(misses) von \(count) ohne Wirkung") { _ in }
+    }
+
     func testKorbLeeren() {
         let user = open("neueMengen")
         ask(Self.breakfast, user); user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle()

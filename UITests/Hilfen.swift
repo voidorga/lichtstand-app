@@ -135,6 +135,16 @@ struct Bediener {
         XCTContext.runActivity(named: "UNRUHE \(occasion): \(text)") { _ in }
     }
 
+    /// Nur für die Probe: schreibt eine Zeile ins Protokoll, mit `isDeep` samt Spur der letzten Berührungen und einem Bild.
+    func probe(_ text: String, isDeep: Bool = false) {
+        guard isDeep else { XCTContext.runActivity(named: "PROBE \(text)") { _ in }; return }
+        note("PROBE \(text)")
+        Self.call("lichtstand.bewegungen")
+        let field = app.descendants(matching: .any)["bewegungen"].firstMatch
+        var rest = Substring(field.waitForExistence(timeout: 5) ? field.label : "Die App antwortet nicht"), part = 0
+        while !rest.isEmpty { part += 1; XCTContext.runActivity(named: "PROBE \(text) Teil \(part): \(rest.prefix(300))") { _ in }; rest = rest.dropFirst(300) }
+    }
+
     /// Kommt die App nicht zur Ruhe, wartet XCTest in einem einzigen Schritt 60 Sekunden. So lange braucht sonst keiner.
     private func timed(_ occasion: String, _ step: () -> Void) {
         let start = Date()

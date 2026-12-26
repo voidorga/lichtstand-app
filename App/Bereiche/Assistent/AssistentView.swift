@@ -72,6 +72,7 @@ struct AssistentView: View {
         // Läuft ein vertrauliches Gespräch ab, gehört ein eben gewähltes Foto nicht ins nächste.
         .onChange(of: talk.id) { picking = nil; wayOut = nil; drag = nil }
         .sheet(item: $byHand) { day in EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: day) }
+        .modifier(Probespur(checking: checking?.id, basket: basket?.id, day: model.day))
         .sheet(item: $checking) { EssenSchaetzungView(checking: $0.record, meals: $0.foods) }
         .rueckfrage("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), presenting: emptying) { basket in
             Button("Korb leeren", role: .destructive) { empty(basket) }
@@ -585,7 +586,7 @@ struct AssistentView: View {
             }
             confidentialLine.padding(.horizontal, Theme.Space.l)
             if !isEditingResearch {
-                if let basket { Esskorb(basket: basket, check: { isTyping = false; checking = basket }, empty: { emptying = basket }).padding(.horizontal, Theme.Space.l) }
+                if let basket { Esskorb(basket: basket, check: { Zuruf.mark("AKTION Prüfen"); isTyping = false; checking = basket }, empty: { emptying = basket }).padding(.horizontal, Theme.Space.l) }
                 if let attached {
                     // Beim Tippen brauchen die Knöpfe „Notruf 112“ und „TelefonSeelsorge“ den Platz, auf dem kleinen iPhone lägen sie sonst unter der Leiste.
                     let needsRoom = typeSize.isAccessibilitySize || talk.failureNote != nil || talk.messages.last?.calls.isEmpty == false
@@ -1129,5 +1130,16 @@ private struct AssistentEingabe: View {
                 .frame(width: 52, height: 52).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel(label)
+    }
+}
+
+/// Nur für die Probe.
+private struct Probespur: ViewModifier {
+    let checking: UUID?, basket: UUID?, day: DayKey
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: checking) { _, new in Zuruf.mark("checking \(new == nil ? "leer" : "gesetzt")") }
+            .onChange(of: basket) { _, new in Zuruf.mark("Korb \(new == nil ? "weg" : "da")") }
+            .onChange(of: day) { Zuruf.mark("neuer Tag") }
     }
 }

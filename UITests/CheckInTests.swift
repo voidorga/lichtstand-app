@@ -182,6 +182,30 @@ final class CheckInTests: XCTestCase {
         user.tap("Schließen"); user.open(tab: "Fitness"); user.expect("Heute lieber locker"); user.settle(); user.photograph("karten-fitness", in: self)
     }
 
+    /// Nur für die Probe: Wie oft öffnet eine Karte in größter Schrift nichts, obwohl die Berührung ankam?
+    func testProbeKarte() {
+        let begin = Date()
+        var count = 0, misses = 0
+        while Date().timeIntervalSince(begin) < 45 * 60, misses < 6 {
+            let user = Bediener("heute", options: server("text") + ["-karten", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+            let item = user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch
+            guard item.waitForExistence(timeout: 40) else { user.probe("Karte fehlt"); continue }
+            user.settle()
+            if !item.isHittable { _ = user.scroll(to: item) }
+            for turn in 1...4 {
+                count += 1; user.tap(item)
+                let text = user.app.descendants(matching: .any).matching(identifier: "blatttext").firstMatch
+                if !text.waitForExistence(timeout: 10) {
+                    misses += 1; user.probe("Karte \(count), Durchgang \(turn), bei \(item.frame) OHNE WIRKUNG", isDeep: true)
+                    user.tap(item); user.probe("Karte \(count) zweiter Tipp \(text.waitForExistence(timeout: 10) ? "wirkt" : "WIRKT AUCH NICHT")", isDeep: true)
+                }
+                guard text.exists else { break }
+                user.settle(); user.tap("Schließen"); user.settle()
+            }
+        }
+        XCTContext.runActivity(named: "PROBE Karte ENDE: \(misses) von \(count) ohne Wirkung") { _ in }
+    }
+
     /// „Dazu nachfragen“ liegt nie auf dem Text: in normaler Schrift passt alles ohne Rollen, in großer steht am Ende jede Zeile über dem Knopf.
     func testKnopfVerdecktNichts() {
         for (size, name) in [(nil, "normal"), ("UICTContentSizeCategoryAccessibilityL", "gross"), ("UICTContentSizeCategoryAccessibilityXXXL", "groesste")] as [(String?, String)] {
