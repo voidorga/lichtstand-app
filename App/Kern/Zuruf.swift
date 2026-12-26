@@ -13,7 +13,7 @@ enum Zuruf {
     /// Der nachgestellte Kalender nimmt wieder Einträge an.
     static var fixesCalendar: Bool { lock.withLock { isCalendarFixed } }
 
-    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt.
+    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat.
     static let listens: Void = {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
@@ -25,12 +25,32 @@ enum Zuruf {
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
             Task { @MainActor in Bewegungsmelder.show() }
         }, "lichtstand.bewegungen" as CFString, nil, .deliverImmediately)
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in Zuruf.tell("lichtstand.da") }, "lichtstand.bist.du.da" as CFString, nil, .deliverImmediately)
         for halt in Halt.allCases {
             CFNotificationCenterAddObserver(center, nil, { _, _, name, _, _ in
                 if let name { Halt.called(name.rawValue as String) }
             }, halt.name as CFString, nil, .deliverImmediately)
         }
     }()
+
+    /// Ruft zurück an den Bedientest.
+    static func tell(_ name: String) { CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true) }
+
+    /// Meldet dem Bedientest jede Berührung, die in der App ankommt. So unterscheidet er einen Tipp, den der Simulator verlor, von einem, auf den die App nicht reagiert.
+    /// Zugesehen wird nur, kein Fenster und keine Geste kommt dazu, die selbst einen Tipp abfangen könnte.
+    @MainActor static let reportsTouches: Void = {
+        guard let original = class_getInstanceMethod(UIApplication.self, #selector(UIApplication.sendEvent(_:))),
+              let watched = class_getInstanceMethod(UIApplication.self, #selector(UIApplication.sendEventWatched(_:))) else { return }
+        method_exchangeImplementations(original, watched)
+    }()
+}
+
+extension UIApplication {
+    /// Nach dem Tausch in `Zuruf.reportsTouches` ist das hier `sendEvent`, und der Aufruf darin meint das Original von iOS.
+    @objc fileprivate func sendEventWatched(_ event: UIEvent) {
+        if event.type == .touches, event.allTouches?.contains(where: { $0.phase == .ended }) == true { Zuruf.tell("lichtstand.beruehrt") }
+        sendEventWatched(event)
+    }
 }
 
 /// Hält Nachgestelltes fest, bis der Test mit `Bediener.release` ruft. Eine feste Dauer wäre eine Wette darauf, wie schnell der Mac bedient.

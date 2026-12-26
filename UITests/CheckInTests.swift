@@ -21,16 +21,16 @@ final class CheckInTests: XCTestCase {
         user.tap("Trainingstag"); user.expect("Neuer Check-in"); user.expect("geht Wort für Wort an Claude"); user.settle()
         XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").allElementsBoundByIndex.contains(where: \.isHittable), "Beim Schreiben der Aufgabe fehlt die 112")
         user.photograph("checkin-vorlage", pages: 2, in: self)
-        user.app.buttons["Sichern"].firstMatch.tap()
+        user.tap(user.app.buttons["Sichern"].firstMatch)
         user.expect("1 von 5 aktiv"); user.expect("Nächster:")
 
         user.tap("Eigener Check-in"); user.expect("Neuer Check-in")
-        user.app.buttons["Sichern"].firstMatch.tap(); user.expect("Gib dem Check-in einen Namen"); user.settle(); user.photograph("checkin-ohne-namen", in: self)
+        user.tap(user.app.buttons["Sichern"].firstMatch); user.expect("Gib dem Check-in einen Namen"); user.settle(); user.photograph("checkin-ohne-namen", in: self)
         user.type("Blut", into: field("Name", user)); user.type("Was sagen meine Blutwerte?", into: field("Aufgabe", user))
-        user.app.buttons["Sichern"].firstMatch.tap(); user.expect("kennt der Assistent nicht"); user.settle(); user.photograph("checkin-geschuetzt", in: self)
+        user.tap(user.app.buttons["Sichern"].firstMatch); user.expect("kennt der Assistent nicht"); user.settle(); user.photograph("checkin-geschuetzt", in: self)
         // Getipptes geht nicht still verloren.
         user.tap("Abbrechen"); user.expect("Änderungen verwerfen?"); user.settle(); user.photograph("checkin-verwerfen", in: self)
-        user.app.buttons["Verwerfen"].firstMatch.tap()
+        user.tap(user.app.buttons["Verwerfen"].firstMatch)
         XCTAssertTrue(user.element("Neuer Check-in").waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
         user.expect("1 von 5 aktiv")
     }
@@ -46,17 +46,17 @@ final class CheckInTests: XCTestCase {
         let first = user.app.descendants(matching: .any).matching(identifier: "check-in-zeile").firstMatch
         XCTAssertTrue(first.isHittable && first.label.contains("Morgen"), first.label)
         first.swipeLeft(); user.settle(); user.photograph("checkins-wischen", in: self)
-        user.app.buttons["Pausieren"].firstMatch.tap(); user.expect("0 von 5 aktiv")
-        first.swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.expect("Check-in löschen?"); user.settle(); user.photograph("checkin-loeschen", in: self)
-        user.app.alerts.buttons["Abbrechen"].tap(); user.settle(); XCTAssertTrue(first.label.contains("Morgen"), "Abgebrochen und doch gelöscht")
-        first.swipeLeft(); user.app.buttons["Löschen"].firstMatch.tap(); user.app.alerts.buttons["Löschen"].tap()
+        user.tap(user.app.buttons["Pausieren"].firstMatch); user.expect("0 von 5 aktiv")
+        first.swipeLeft(); user.tap(user.app.buttons["Löschen"].firstMatch); user.expect("Check-in löschen?"); user.settle(); user.photograph("checkin-loeschen", in: self)
+        user.tap(user.app.alerts.buttons["Abbrechen"]); user.settle(); XCTAssertTrue(first.label.contains("Morgen"), "Abgebrochen und doch gelöscht")
+        first.swipeLeft(); user.tap(user.app.buttons["Löschen"].firstMatch); user.tap(user.app.alerts.buttons["Löschen"])
         // „Täglich um 08:00“ steht auch an der Vorlage darunter, deshalb zählt die erste Zeile.
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Woche'"), object: first)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 8), .completed, "Der Check-in ist noch da")
         // Beim Ändern dieselbe Rückfrage wie in der Liste, mit „Abbrechen“.
-        first.tap(); user.tap("Check-in löschen"); user.expect("Check-in löschen?"); user.settle(); user.photograph("checkin-loeschen-beim-aendern", in: self)
+        user.tap(first); user.tap("Check-in löschen"); user.expect("Check-in löschen?"); user.settle(); user.photograph("checkin-loeschen-beim-aendern", in: self)
         XCTAssertTrue(user.app.alerts.buttons["Abbrechen"].exists, "Hier fehlt „Abbrechen“")
-        user.app.alerts.buttons["Löschen"].tap(); XCTAssertTrue(user.element("Check-in löschen", in: .button).waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
+        user.tap(user.app.alerts.buttons["Löschen"]); XCTAssertTrue(user.element("Check-in löschen", in: .button).waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
     }
 
     /// Ohne Claude und mit Beispieldaten kommt nichts, und die Seite sagt es.
@@ -88,7 +88,7 @@ final class CheckInTests: XCTestCase {
         XCTAssertEqual(user.app.buttons["Frag Lichtstand etwas"].value as? String, "Ein Check-in ist offen"); user.photograph("checkin-punkt", in: self)
         user.tap("Frag Lichtstand"); user.expect("Check-in von"); user.settle(); user.photograph("checkin-offen", in: self)
         XCTAssertTrue(user.element("Anfragen an den Server: 0").exists || !sent(user).contains("Fass meinen Tag"), "Gefragt ohne Tipp")
-        user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch.tap()
+        user.tap(user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch)
         user.expect("geh früher ins Bett", timeout: 30)
         user.tap("Neues Gespräch"); user.settle()
         XCTAssertFalse(user.element("Check-in von").exists, "Nach dem Lauf steht er noch als offen da")
@@ -109,7 +109,7 @@ final class CheckInTests: XCTestCase {
         user.tap("Neues Gespräch"); user.tap("Vertrauliches Gespräch"); user.settle(); XCTAssertFalse(due.exists, "Offener Check-in im vertraulichen Gespräch"); ask()
         user.settle(); XCTAssertFalse(due.exists, "Offener Check-in im vertraulichen Gespräch"); user.photograph("checkin-vertraulich", in: self)
         user.tap("Schließen"); XCTAssertTrue(bar.waitForExistence(timeout: 10)); XCTAssertNotEqual(bar.value as? String, "Ein Check-in ist offen", "Der Punkt verspricht, was dort nicht steht")
-        user.tap("Frag Lichtstand etwas"); user.tap("Neues Gespräch"); XCTAssertTrue(due.waitForExistence(timeout: 10)); due.tap()
+        user.tap("Frag Lichtstand etwas"); user.tap("Neues Gespräch"); XCTAssertTrue(due.waitForExistence(timeout: 10)); user.tap(due)
         user.expect("Fass meinen Tag kurz zusammen", timeout: 30)
     }
 
@@ -161,7 +161,7 @@ final class CheckInTests: XCTestCase {
     func testGruppe() {
         let user = Bediener("gespraecheCheckIns", options: server("text"))
         user.expect("Check-in, 10 Gespräche", timeout: 20); user.expect("Welches Frühstück"); user.settle(); user.photograph("gespraeche-gruppe", in: self)
-        user.app.descendants(matching: .any).matching(identifier: "check-in-gruppe").firstMatch.tap(); user.settle()
+        user.tap(user.app.descendants(matching: .any).matching(identifier: "check-in-gruppe").firstMatch); user.settle()
         XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Heute, ' OR label BEGINSWITH 'Gestern, '")).firstMatch.exists, "In der Gruppe ist der Zeitpunkt nicht der Titel")
         user.photograph("gespraeche-gruppe-offen", pages: 2, in: self)
     }
@@ -173,7 +173,7 @@ final class CheckInTests: XCTestCase {
         let user = Bediener("heute", options: server("text") + ["-karten"])
         user.expect("Deine Nacht im Blick", timeout: 40); user.settle(); user.photograph("karten-uebersicht", in: self)
         XCTAssertFalse(user.element("Erfundene Karte").exists, "Eine erfundene Zahl steht da")
-        user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch.tap()
+        user.tap(user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch)
         user.expect("kann sich irren"); user.expect("Was hilft mir heute Abend beim Einschlafen?"); user.settle(); user.photograph("karte", in: self)
         user.tap("Dazu nachfragen"); user.expect("geh früher ins Bett", timeout: 30); user.settle(); user.photograph("karte-nachgefragt", in: self)
         XCTAssertTrue(sent(user).contains("Was hilft mir heute Abend beim Einschlafen?"), "Die Frage ging nicht hinaus")
@@ -191,7 +191,7 @@ final class CheckInTests: XCTestCase {
                 guard item.waitForExistence(timeout: 40) else { XCTFail("\(place): fehlt auf der Übersicht"); continue }
                 user.settle()
                 if !item.isHittable { _ = user.scroll(to: item) }
-                item.tap()
+                user.tap(item)
                 let text = user.app.descendants(matching: .any).matching(identifier: "blatttext").firstMatch, button = user.element("Dazu nachfragen", in: .button)
                 guard text.waitForExistence(timeout: 10), button.waitForExistence(timeout: 10) else { XCTFail("\(place): Das Blatt ist nicht offen"); continue }
                 user.settle(); user.photograph("blatt-\(place)", in: self)
@@ -238,7 +238,7 @@ final class CheckInTests: XCTestCase {
         user.tap("Frag Lichtstand"); user.expect("Check-in von"); user.settle(); user.photograph("gross-checkin-offen", in: self)
         XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch.isHittable, "Der offene Check-in ist nicht zu sehen")
         user = Bediener("heute", options: server("text") + ["-karten"] + Self.large)
-        user.expect("Deine Nacht im Blick", timeout: 40); user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch.tap()
+        user.expect("Deine Nacht im Blick", timeout: 40); user.tap(user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch)
         user.expect("kann sich irren"); user.settle(); user.photograph("gross-karte", pages: 2, in: self)
     }
 }

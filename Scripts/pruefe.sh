@@ -412,6 +412,11 @@ hits=$({ grep -nE 'Task\.sleep|timeIntervalSince\(|asyncAfter|Thread\.sleep' App
   grep -nE '(isHeld|isSlow).*Task\.sleep' App/Kern/AppModel.swift | sed 's#^#App/Kern/AppModel.swift:#'
   grep -rnE 'sleep\(.*(Date\(\)|timeIntervalSince)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:'; })
 [ -n "$hits" ] && report "Feste Dauer im Nachgestellten oder im Test. Lösung: in der App mit Halt.….wait() anhalten, im Test mit Bediener.release(.…) weiterlaufen lassen, Fristen mit „lichtstand.uhr.vor“." "$hits"
+# Einen Tipp, den der Simulator verliert, erkennt nur Bediener.tap. In einem Fenster von iOS (Springboard) sieht die App keine Berührung, dort direkt.
+hits=$(grep -rnE '\.tap\(\)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:' | grep -v 'allow\.tap()')
+[ -n "$hits" ] && report "Tipp ohne Prüfung, ob er ankam. Lösung: user.tap(element) statt element.tap()." "$hits"
+calls() { grep -oE '"lichtstand\.(beruehrt|da|bist\.du\.da)"' "$1" | sort -u; }
+[ "$(calls App/Kern/Zuruf.swift | wc -l)" = 3 ] && [ "$(calls App/Kern/Zuruf.swift)" = "$(calls UITests/Hilfen.swift)" ] || report "Test und App rufen sich mit verschiedenen Namen. Lösung: „lichtstand.beruehrt“, „lichtstand.da“ und „lichtstand.bist.du.da“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
 # Eine Meldung, die nach Sekunden verschwindet, verpasst ein Test auf einem langsamen Mac.
 hits=$(perl -0777 -ne '
   while (/Task\.sleep\(for: \.seconds\((?:[^()\n]*\b(?:[2-9]|\d\d+)|pause\.remaining\(\))\)\)[^\n]*(?:\n[^\n]*){0,2}?\b(?:is[A-Z]\w* = false|\w+ = nil)/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift' ! -name Zuruf.swift))

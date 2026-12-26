@@ -91,7 +91,7 @@ final class AktionenTests: XCTestCase {
         user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
         checkScrolling(user, "nach dem Senden")
         user.photograph("aktionen-coach", in: self)
-        undoButton(user).tap()
+        user.tap(undoButton(user))
         user.expect(exactly: "Zurückgenommen"); user.settle()
         checkScrolling(user, "nach Rückgängig")
         XCTAssertFalse(undoButton(user).exists, "Nach dem Zurücknehmen bleibt der Knopf stehen")
@@ -117,7 +117,7 @@ final class AktionenTests: XCTestCase {
             XCTAssertTrue(undo.waitForExistence(timeout: 20) && user.scroll(to: undo), "Der Knopf „Rückgängig“ fehlt")
             user.settle()
             let title = user.element("200 ml Wasser eingetragen", in: .staticText), quiet = undo.frame, above = quiet.minY - title.frame.minY
-            undo.tap()
+            user.tap(undo)
             user.expect("Wird zurückgenommen")
             let slow = user.element("Wird zurückgenommen: 200 ml", in: .button).frame
             XCTAssertTrue(abs(slow.height - quiet.height) < 1 && abs(slow.width - quiet.width) < 1 && abs(slow.minY - title.frame.minY - above) < 1, "Die Zeile springt beim Zurücknehmen: erst \(quiet), dann \(slow)")
@@ -165,11 +165,11 @@ final class AktionenTests: XCTestCase {
         user.tap("Änderungen")
         user.expect("300 ml Wasser eingetragen"); user.settle()
         user.photograph("aenderungen-eigene", in: self)
-        undoButton(user).tap()
+        user.tap(undoButton(user))
         user.expect("Zurückgenommen: 300 ml Wasser"); user.expect("Von dir ·"); user.settle()
         user.photograph("aenderungen-eigene-zurueck", in: self)
-        user.app.navigationBars.buttons.firstMatch.tap()
-        user.app.navigationBars["Einstellungen"].buttons["Schließen"].tap()
+        user.tap(user.app.navigationBars.buttons.firstMatch)
+        user.tap(user.app.navigationBars["Einstellungen"].buttons["Schließen"])
         user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20)
     }
 

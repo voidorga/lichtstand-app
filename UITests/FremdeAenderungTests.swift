@@ -43,7 +43,7 @@ final class FremdeAenderungTests: XCTestCase {
         XCTAssertTrue(user.scroll(to: user.element("Geändert von Claude")), "Die Zeile unter dem Plan fehlt"); show("fremd-geaendert-von", user)
         // Was genau geändert wurde, steht eine Seite weiter, schon aufgeklappt.
         user.tap("Geändert von Claude"); user.expect("Einzelheiten"); user.expect("Lockerer Spaziergang"); show("fremd-einzelheiten", user)
-        user.app.navigationBars.buttons.firstMatch.tap(); user.expect("Geändert von Claude")
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Geändert von Claude")
         user.tap("Rückgängig"); user.expect("Zurückgenommen"); user.photograph("fremd-geaendert-zurueck", in: self); gone("Geändert von Claude", user)
         Bediener.release(.meldung); gone("Zurückgenommen", user)
     }
@@ -56,8 +56,8 @@ final class FremdeAenderungTests: XCTestCase {
         user.tap("Geändert von Claude"); user.expect("Einzelheiten"); user.expect("Lockerer Spaziergang")
         user.expect("umbenannt", timeout: Self.arrival); user.expect("Ohne Nachfrage geändert"); XCTAssertFalse(user.element("Übernommen").exists, "Übernommen hat das niemand"); show("fremd-direkt", user, pages: 2)
         let older = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rückgängig' AND label CONTAINS '3 Einheiten'")).firstMatch
-        XCTAssertTrue(user.scroll(to: older), "„Rückgängig“ bei der älteren Änderung fehlt"); older.tap(); user.expect("Das hat sich danach geändert"); XCTAssertFalse(user.element("selbst geändert").exists); user.settle()
-        user.photograph("fremd-direkt-rueckfrage", in: self); user.app.alerts.buttons["Abbrechen"].firstMatch.tap()
+        XCTAssertTrue(user.scroll(to: older), "„Rückgängig“ bei der älteren Änderung fehlt"); user.tap(older); user.expect("Das hat sich danach geändert"); XCTAssertFalse(user.element("selbst geändert").exists); user.settle()
+        user.photograph("fremd-direkt-rueckfrage", in: self); user.tap(user.app.alerts.buttons["Abbrechen"].firstMatch)
     }
 
     /// Hat sich eine Einheit inzwischen geändert, fragt Lichtstand trotz des Schalters.
@@ -108,7 +108,7 @@ final class FremdeAenderungTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 8)); page.type(" neu", into: field)
         page.tap("Sichern"); page.settle()
         page.tap("Rückgängig"); page.expect("Das hat sich danach geändert"); page.settle(); page.photograph("fremd-rueckfrage", in: self)
-        page.app.alerts.buttons["Zurücksetzen"].firstMatch.tap(); gone("Geändert von Claude", page)
+        page.tap(page.app.alerts.buttons["Zurücksetzen"].firstMatch); gone("Geändert von Claude", page)
     }
 
     // MARK: Hinweise auf der Karte
@@ -154,18 +154,18 @@ final class FremdeAenderungTests: XCTestCase {
     func testRechte() {
         let user = open("kiEine", screen: "eigeneKI")
         user.expect("Zuletzt benutzt", timeout: 20); XCTAssertFalse(user.element("Darf ändern:").exists || user.element("Änderungen deiner KI").exists)
-        user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch.tap(); user.expect("Verbunden seit")
+        user.tap(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch); user.expect("Verbunden seit")
         XCTAssertTrue(user.scroll(to: user.element("Training und Pläne ändern", in: .switch))); XCTAssertFalse(isOn("Training und Pläne ändern", user), "Ein Recht ist von selbst an")
         XCTAssertFalse(user.element("Ernährung ändern", in: .switch).exists, "Ändern ohne Lesen"); XCTAssertFalse(user.element("ohne Nachfrage", in: .switch).exists)
         user.toggle("Training und Pläne ändern", turnsOn: true); user.expectBelow("Planänderungen ohne Nachfrage"); XCTAssertFalse(isOn("ohne Nachfrage", user))
         user.expectBelow("Bei Plänen und geänderten Routinen fragt Lichtstand dich zuerst."); user.toggle("ohne Nachfrage", turnsOn: true); user.expectBelow("Pläne und Routinen ändert sie ohne Nachfrage."); show("fremd-rechte", user)
-        user.app.navigationBars.buttons.firstMatch.tap(); user.expectBelow("Darf ändern: Training und Pläne"); user.expectBelow("Änderungen deiner KI"); show("fremd-uebersicht", user, pages: 3)
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.expectBelow("Darf ändern: Training und Pläne"); user.expectBelow("Änderungen deiner KI"); show("fremd-uebersicht", user, pages: 3)
     }
 
     /// Ohne Antwort des Servers bleibt der Schalter aus, und die App behauptet nicht, es sei nichts geändert.
     func testRechtNichtBestaetigt() {
         let user = open("kiRechtOffen", screen: "eigeneKI")
-        user.expect("Zuletzt benutzt", timeout: 20); user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch.tap(); user.expect("Verbunden seit")
+        user.expect("Zuletzt benutzt", timeout: 20); user.tap(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch); user.expect("Verbunden seit")
         user.toggle("Training und Pläne ändern", until: "Noch nicht bestätigt."); user.expect("Noch nicht bestätigt.", timeout: 20)
         XCTAssertFalse(isOn("Training und Pläne ändern", user)); XCTAssertFalse(user.element("Nicht geändert").exists); show("fremd-recht-offen", user)
     }
@@ -187,9 +187,9 @@ final class FremdeAenderungTests: XCTestCase {
         let user = open("kiPlan", screen: "eigeneKI")
         user.expect(Self.card, timeout: Self.arrival); show("fremd-eigene-ki", user, pages: 3)
         user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.settle()
-        user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude' AND label CONTAINS 'Zuletzt'")).firstMatch.tap(); user.expect("Verbunden seit")
+        user.tap(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude' AND label CONTAINS 'Zuletzt'")).firstMatch); user.expect("Verbunden seit")
         XCTAssertTrue(user.scroll(to: user.element("Training und Pläne ändern", in: .switch))); user.toggle("Training und Pläne ändern"); user.settle()
-        user.app.navigationBars.buttons.firstMatch.tap(); gone(Self.card, user)
+        user.tap(user.app.navigationBars.buttons.firstMatch); gone(Self.card, user)
         user.tap("Ansehen und zurücknehmen"); user.expect("Claude darf das nicht mehr."); show("fremd-entzogen", user)
     }
 

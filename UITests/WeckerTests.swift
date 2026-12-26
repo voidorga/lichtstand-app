@@ -90,7 +90,7 @@ final class WeckerTests: XCTestCase {
         // Beginnt mit dem neuen Tag eine Woche, steht gestern in der davor.
         let yesterday = user.element(old, in: .button)
         if !yesterday.isHittable { user.element(new, in: .button).swipeRight(); user.settle() }
-        yesterday.tap(); user.expect("Einträge von gestern")
+        user.tap(yesterday); user.expect("Einträge von gestern")
         XCTAssertEqual(row.value as? String, isBest ? "Sehr schlecht" : "Sehr gut", "Die Antwort fehlt am alten Tag")
     }
 
@@ -132,7 +132,7 @@ final class WeckerTests: XCTestCase {
         user.photograph("wecker-info", in: self)
         user.app.swipeDown(velocity: .fast)
 
-        user.app.switches["Wecker"].firstMatch.tap()
+        user.tap(user.app.switches["Wecker"].firstMatch)
         XCTAssertTrue(user.element("Klingelt spätestens").waitForNonExistence(timeout: 8), "Der Wecker bleibt an")
         user.expect("Aus")
         user.photograph("wecker-ausgeschaltet", in: self)
@@ -217,7 +217,7 @@ final class WeckerTests: XCTestCase {
         user.tap("Alle eigenen Daten löschen")
         let erase = user.app.alerts.buttons["Löschen"]
         XCTAssertTrue(erase.waitForExistence(timeout: 8), "Die Rückfrage fehlt")
-        erase.tap()
+        user.tap(erase)
         user.expect("Los geht")
         user.app.terminate()
 
@@ -262,7 +262,7 @@ final class WeckerTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 8), "Das Blatt ist nicht offen", file: file, line: line)
         let buttons = user.app.buttons.matching(NSPredicate(format: "label == %@", "Wecker stellen")).allElementsBoundByIndex
         guard let button = buttons.last(where: \.isHittable) else { return XCTFail("Knopf fehlt", file: file, line: line) }
-        button.tap()
+        user.tap(button)
         if closes { XCTAssertTrue(title.waitForNonExistence(timeout: 8), "Das Blatt bleibt offen", file: file, line: line) }
     }
 }

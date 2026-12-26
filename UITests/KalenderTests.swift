@@ -85,8 +85,8 @@ final class KalenderTests: XCTestCase {
         user.toggle(Self.entering, turnsOn: true)
         waitForListing(user, "Wieder eingeschaltet") { $0.contains("neu-1:") && !$0.contains("neu-2:") }
         user.toggle(Self.entering); user.tap("Kalender behalten"); user.expect("aktualisiert den Kalender nicht mehr"); user.settle()
-        user.app.buttons["Kalender „Lichtstand“ löschen"].firstMatch.tap(); user.expect("steht gerade nichts"); user.settle()
-        user.app.buttons["Löschen"].firstMatch.tap()
+        user.tap(user.app.buttons["Kalender „Lichtstand“ löschen"].firstMatch); user.expect("steht gerade nichts"); user.settle()
+        user.tap(user.app.buttons["Löschen"].firstMatch)
         waitForListing(user, "Nach dem Löschen") { !$0.contains("neu-") && $0.contains("arbeit:") }
     }
 
@@ -107,7 +107,7 @@ final class KalenderTests: XCTestCase {
         waitForListing(user, "Nach dem Übernehmen") { trainings($0) == 12 }
         Thread.sleep(forTimeInterval: 2)
         user = Bediener("einstellungen", options: Self.own + ["-kalender", "gespeichert"])
-        user.tap("Alle eigenen Daten löschen"); user.expect("Alle eigenen Daten löschen?"); user.app.alerts.buttons["Löschen"].tap(); user.settle()
+        user.tap("Alle eigenen Daten löschen"); user.expect("Alle eigenen Daten löschen?"); user.tap(user.app.alerts.buttons["Löschen"]); user.settle()
         // Länger als die App braucht, um eine Änderung nachzuziehen.
         Thread.sleep(forTimeInterval: 2)
         XCTAssertTrue(listing(user).contains("Laufschuhe abholen") && trainings(listing(user)) == 12, "Der Kalender wurde ungefragt geändert: \(listing(user))")
@@ -149,7 +149,7 @@ final class KalenderTests: XCTestCase {
         ask("Und übermorgen?", user); user.expect("Gern geschehen", timeout: 20)
         XCTAssertFalse(sent(user).contains("Teamrunde"), "Der Termin stand noch im gespeicherten Verlauf")
         user.tap("Assistent einstellen"); user.tap("Kalender"); user.expect(Self.reading); user.toggle(Self.reading); user.settle()
-        user.app.navigationBars.buttons.firstMatch.tap(); user.settle(); user.app.navigationBars.buttons.firstMatch.tap()
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.settle(); user.tap(user.app.navigationBars.buttons.firstMatch)
         user.expect("nicht mehr lesen darf"); user.settle(); user.photograph("kalender-entzogen-im-gespraech", in: self)
     }
 
@@ -227,7 +227,7 @@ final class KalenderTests: XCTestCase {
         for (name, more) in [("defekt", ["-plaene-defekt"]), ("danach", [])] {
             user = open("kalender", "gespeichert", more: more)
             let note = user.app.alerts.buttons.firstMatch
-            if !more.isEmpty { XCTAssertTrue(note.waitForExistence(timeout: 20), "Der Hinweis auf die beschädigte Datei fehlt"); note.tap() }
+            if !more.isEmpty { XCTAssertTrue(note.waitForExistence(timeout: 20), "Der Hinweis auf die beschädigte Datei fehlt"); user.tap(note) }
             user.expect("Sie bleiben stehen, bis wieder ein Plan läuft"); user.settle()
             XCTAssertEqual(trainings(listing(user)), 12, "\(name): Die Trainings sind weg"); show("plaene-\(name)", user, pages: 2)
         }

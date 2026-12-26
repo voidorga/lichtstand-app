@@ -36,7 +36,7 @@ final class RechercheTests: XCTestCase {
         if !target.waitForExistence(timeout: 8) || !user.isReachable(target) { _ = user.scroll(to: target) }
         return target
     }
-    private func search(_ user: Bediener) { button("Suchen", user).tap() }
+    private func search(_ user: Bediener) { user.tap(button("Suchen", user)) }
     private func sources(_ user: Bediener) -> XCUIElementQuery { user.app.buttons.matching(identifier: "quelle") }
 
     /// Öffnet das Feld mit einem Tipp auf den Rand des Kastens, dort steht die Schreibmarke danach am Ende der Frage. Zugleich die Probe, dass der ganze Kasten reagiert.
@@ -152,7 +152,7 @@ final class RechercheTests: XCTestCase {
         var user = proposal("recherchePersoenlich")
         user.expect("klingt nach einer persönlichen Angabe"); user.photograph("recherche-persoenlich", in: self)
         XCTAssertFalse(user.app.buttons["Suchen"].exists, "Ein Laborwort geht ohne Nachfrage hinaus")
-        button("Trotzdem suchen", user).tap(); user.expect("Aus dem Netz", timeout: 20)
+        user.tap(button("Trotzdem suchen", user)); user.expect("Aus dem Netz", timeout: 20)
         user = proposal("recherche")
         XCTAssertFalse(user.element("klingt nach einer persönlichen Angabe").exists)
         append(" Blutdruck ", user); user.expect("klingt nach einer persönlichen Angabe")
@@ -184,12 +184,12 @@ final class RechercheTests: XCTestCase {
     func testAbbrechen() {
         let user = proposal("rechercheLangsam")
         let before = requests(user)
-        button("Nicht suchen", user).tap(); user.expect("Nicht im Netz gesucht"); user.settle(); user.photograph("recherche-abgelehnt", in: self)
+        user.tap(button("Nicht suchen", user)); user.expect("Nicht im Netz gesucht"); user.settle(); user.photograph("recherche-abgelehnt", in: self)
         XCTAssertEqual(requests(user), before)
         user.tap("Doch suchen"); user.settle()
         search(user); user.expect("Sucht im Netz"); user.photograph("recherche-sucht", in: self)
         user.expect("länger als eine halbe Minute", timeout: 20); user.photograph("recherche-sucht-lange", in: self)
-        button("Abbrechen", user).tap(); user.expect(exactly: "Im Netz suchen")
+        user.tap(button("Abbrechen", user)); user.expect(exactly: "Im Netz suchen")
         Bediener.release(.suche); Thread.sleep(forTimeInterval: 3)
         XCTAssertFalse(user.element("Aus dem Netz").exists, "Das abgebrochene Ergebnis kam doch noch")
         XCTAssertEqual(requests(user), before + 1)
@@ -210,10 +210,10 @@ final class RechercheTests: XCTestCase {
         let user = proposal("rechercheLangsam")
         search(user); user.expect("Sucht im Netz")
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt")
-        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap(); user.confirmNotice("Claude ist aus")
+        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch); user.confirmNotice("Claude ist aus")
         // Erst jetzt antwortet der Server. Ankommen darf davon nichts.
         Bediener.release(.suche); Thread.sleep(forTimeInterval: 3); user.settle()
-        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
         let before = requests(user)
         user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Die Suche wurde nicht fertig."); user.settle()
         XCTAssertFalse(user.element("beendet").exists, "Die Karte nennt einen Grund, der nicht stimmt")
@@ -250,7 +250,7 @@ final class RechercheTests: XCTestCase {
                 let from = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: bar.frame.minY - 30))
                 from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -150)), withVelocity: .slow, thenHoldForDuration: 0.2)
             }
-            XCTAssertTrue(start.isHittable, "\(name): „Suchen“ ist nicht zu erreichen"); start.tap()
+            XCTAssertTrue(start.isHittable, "\(name): „Suchen“ ist nicht zu erreichen"); user.tap(start)
             user.expect("Aus dem Netz", timeout: 20)
             XCTAssertTrue(other.waitForExistence(timeout: 5), "\(name): Das Feld des Gesprächs kam nicht zurück")
         }

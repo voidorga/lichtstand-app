@@ -57,9 +57,9 @@ final class KIEssenTests: XCTestCase {
     func testKorbLeeren() {
         let user = open("neueMengen")
         ask(Self.breakfast, user); user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle()
-        user.app.buttons["Korb leeren"].firstMatch.tap(); user.expect("Eingetragen wird nichts"); user.settle(); user.photograph("korb-leeren", in: self)
-        user.app.alerts.buttons["Abbrechen"].tap(); user.settle(); XCTAssertTrue(basket(user).exists, "Trotz „Abbrechen“ geleert")
-        user.app.buttons["Korb leeren"].firstMatch.tap(); user.app.alerts.buttons["Korb leeren"].tap()
+        user.tap(user.app.buttons["Korb leeren"].firstMatch); user.expect("Eingetragen wird nichts"); user.settle(); user.photograph("korb-leeren", in: self)
+        user.tap(user.app.alerts.buttons["Abbrechen"]); user.settle(); XCTAssertTrue(basket(user).exists, "Trotz „Abbrechen“ geleert")
+        user.tap(user.app.buttons["Korb leeren"].firstMatch); user.tap(user.app.alerts.buttons["Korb leeren"])
         XCTAssertTrue(basket(user).waitForNonExistence(timeout: 8), "Der Korb ist noch da")
         user.expect(exactly: "Verworfen"); user.settle(); user.photograph("korb-geleert", in: self)
     }
@@ -280,7 +280,7 @@ final class KIEssenTests: XCTestCase {
             let from = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: user.app.frame.width * 0.8, dy: height))
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -220, dy: 0)), withVelocity: .default, thenHoldForDuration: 0.2)
         }
-        button.tap(); user.expect("Schlangenstütz", timeout: 20); user.expect("Plan vom Papier"); user.settle()
+        user.tap(button); user.expect("Schlangenstütz", timeout: 20); user.expect("Plan vom Papier"); user.settle()
         user.photograph("foto-plan", pages: 2, from: 0.6, in: self)
         XCTAssertTrue(user.element("Übernehmen", in: .button).exists, "Der Plan wartet nicht auf Zustimmung")
         XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "Unter dem offenen Vorschlag steht die Leiste mit den Vorschlägen")
@@ -374,7 +374,7 @@ final class KIEssenSeitenTests: XCTestCase {
                 seeStart(reason, user, name + "Laborwort")
                 XCTAssertTrue(user.creep(to: anyway), "„Trotzdem schätzen“ ist nicht zu erreichen"); user.photograph(name + "laborwort-knoepfe", in: self)
             }
-            anyway.tap()
+            user.tap(anyway)
             XCTAssertTrue(anyway.waitForNonExistence(timeout: 15), "„Trotzdem schätzen“ wirkt nicht"); user.settle(); XCTAssertNotEqual(requests(user), before)
             XCTAssertTrue(sent(user).contains("Cholesterin 240"), "Der Text fehlt in der Anfrage"); XCTAssertEqual(pictures(user).count, 1, "Das Foto fehlt in der Anfrage")
         }
@@ -426,17 +426,17 @@ final class KIEssenSeitenTests: XCTestCase {
             user.expect("3\u{A0}Lebensmittel", timeout: 20); user.settle(); user.photograph(name + "platz-korb", in: self); seeInput(user, name + "Korb")
             let check = user.app.buttons["Prüfen"].firstMatch
             XCTAssertTrue(check.isHittable && check.frame.height >= 43.5, name + "„Prüfen“ ist nicht zu erreichen")
-            field(user).tap(); user.settle(); user.photograph(name + "platz-korb-tastatur", in: self); seeInput(user, name + "Korb mit Tastatur")
+            user.tap(field(user)); user.settle(); user.photograph(name + "platz-korb-tastatur", in: self); seeInput(user, name + "Korb mit Tastatur")
             attach(user); user.photograph(name + "platz-korb-foto", in: self); seeInput(user, name + "Korb und Foto")
             XCTAssertTrue(user.app.buttons["Foto entfernen"].isHittable, name + "Das Foto lässt sich nicht entfernen")
-            field(user).tap(); user.settle(); user.photograph(name + "platz-korb-foto-tastatur", in: self); seeInput(user, name + "Korb, Foto und Tastatur")
+            user.tap(field(user)); user.settle(); user.photograph(name + "platz-korb-foto-tastatur", in: self); seeInput(user, name + "Korb, Foto und Tastatur")
             XCTAssertEqual(user.smallTargets(), [], name + "Zu kleine Knöpfe")
             guard name == "riesig-" else { continue }
             // Mit Notrufhinweis weicht der Korb. Seine Zeile im Gespräch führt trotzdem zur Prüfseite.
-            user.app.buttons["Foto entfernen"].tap(); ask(Self.breakfast, user); user.settle()
+            user.tap(user.app.buttons["Foto entfernen"]); ask(Self.breakfast, user); user.settle()
             let line = user.app.descendants(matching: .any).matching(identifier: "korbzeile").firstMatch
             XCTAssertTrue(line.waitForExistence(timeout: 20) && user.scroll(to: line), "Die Zeile zum Korb ist nicht zu erreichen")
-            user.photograph(name + "platz-korbzeile", in: self); line.tap(); XCTAssertTrue(user.app.buttons["Eintragen"].waitForExistence(timeout: 8), "Die Zeile öffnet die Prüfseite nicht"); user.settle(); user.photograph(name + "pruefseite", pages: 12, in: self)      // bis zu Mahlzeit und Uhrzeit, auch auf dem kleinen iPhone
+            user.photograph(name + "platz-korbzeile", in: self); user.tap(line); XCTAssertTrue(user.app.buttons["Eintragen"].waitForExistence(timeout: 8), "Die Zeile öffnet die Prüfseite nicht"); user.settle(); user.photograph(name + "pruefseite", pages: 12, in: self)      // bis zu Mahlzeit und Uhrzeit, auch auf dem kleinen iPhone
         }
     }
 
@@ -494,7 +494,7 @@ private extension XCTestCase {
     func open(_ fall: String, more: [String] = []) -> Bediener { Bediener("assistent", options: Self.server(fall) + ["-umbruch"] + more) }
     func field(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch }
     func basket(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "korb").firstMatch }
-    func check(_ user: Bediener) { user.app.buttons["Prüfen"].firstMatch.tap() }
+    func check(_ user: Bediener) { user.tap(user.app.buttons["Prüfen"].firstMatch) }
     /// Was zuletzt an den nachgestellten Server ging. Von Bildern stehen nur Anfang und Länge darin.
     func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
 

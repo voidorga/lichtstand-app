@@ -37,8 +37,8 @@ struct Bediener {
 
     private static var lastOffset: Int?
 
-    /// So oft wurde in diesem Durchgang nachgetippt.
-    private static var repeated = 0
+    /// So viele Tipps kamen in diesem Durchgang nicht an oder bewirkten nichts.
+    private static var noted = 0
 
     /// Die Uhr der App in jedem Test, der nichts anderes sagt: beim ersten Start 11 Uhr und danach mitlaufend, egal wann der Lauf beginnt. Sonst wäre eine
     /// Mahlzeit nachts ein Snack, und um Mitternacht wechselte mitten im Test der Tag. Einmal je Lauf bestimmt, damit sich zwischen zwei Starts nichts verschiebt.
@@ -109,6 +109,49 @@ struct Bediener {
         if Date().timeIntervalSince(start) > 50 { noteMovement("bei \(occasion)") }
     }
 
+    /// Tippt wie `XCUIElement.tap()` und fragt die App, ob die Berührung ankam. Die Tests tippen nur hierüber (`Scripts/pruefe.sh`).
+    func tap(_ target: XCUIElement) { touch(target) }
+    /// Dasselbe an einer Stelle der Seite.
+    func tap(_ place: XCUICoordinate) { touch(nil, at: place) }
+
+    /// Auf einem langsamen Mac verliert der Simulator vereinzelt eine Berührung. Nur wenn die App keine gemeldet hat (`Zuruf.reportsTouches`), folgt genau ein zweiter Tipp.
+    /// Kam sie an und es passiert trotzdem nichts, liegt es an der App, und der Test soll rot werden.
+    private func touch(_ target: XCUIElement?, at place: XCUICoordinate? = nil) {
+        let strike: () -> Void = {
+            guard let place else { target?.tap(); return }
+            place.tap()
+        }
+        guard !hasReached(strike) else { return }
+        // Ist das Ziel weg, hat der Tipp gewirkt, nur eben in einem Fenster von iOS.
+        if let target, !isReachable(target) { return }
+        let what = target.map { described($0) } ?? "an einer Stelle der Seite"
+        note("TIPP VERLOREN \(what)")
+        if !hasReached(strike) { note("TIPP ZWEIMAL VERLOREN \(what)") }
+    }
+
+    /// Ob die App nach `strike` eine Berührung meldet. Kommt lange keine, muss die App erst wieder antworten: Vielleicht rechnet sie nur, und ein zweiter Tipp wäre einer zu viel.
+    private func hasReached(_ strike: () -> Void) -> Bool {
+        let soon = XCTDarwinNotificationExpectation(notificationName: "lichtstand.beruehrt"), late = XCTDarwinNotificationExpectation(notificationName: "lichtstand.beruehrt")
+        strike()
+        if XCTWaiter().wait(for: [soon], timeout: 2) == .completed { return true }
+        let answer = XCTDarwinNotificationExpectation(notificationName: "lichtstand.da")
+        Self.call("lichtstand.bist.du.da")
+        guard XCTWaiter().wait(for: [answer], timeout: 60) == .completed else { note("KEINE ANTWORT der App nach einem Tipp"); return true }
+        return XCTWaiter().wait(for: [late], timeout: 1) == .completed
+    }
+
+    private func described(_ target: XCUIElement) -> String { "„\(target.identifier.isEmpty ? target.label : target.identifier)“ bei \(target.frame)" }
+
+    /// Schreibt eine Zeile für `Scripts/tipps.sh` ins Protokoll und legt ein Bild dazu.
+    private func note(_ text: String) {
+        Self.noted += 1
+        XCTContext.runActivity(named: "\(text), Bild tipp-\(Self.noted)") { step in
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = "tipp-\(Self.noted)"; picture.lifetime = .keepAlways
+            step.add(picture)
+        }
+    }
+
     /// Schreibt in ein Feld, sobald es die Eingabe hat.
     /// `place`: dorthin getippt landet die Schreibmarke, sonst in der Mitte des Feldes.
     func type(_ text: String, into target: XCUIElement, at place: XCUICoordinate? = nil) {
@@ -116,21 +159,15 @@ struct Bediener {
         timed("Tippen") { target.typeText(text) }
     }
 
-    /// Vereinzelt kommt ein Tipp nicht an, die Ursache ist offen. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
+    /// Vereinzelt bewirkt ein Tipp nichts, obwohl die Berührung ankam. Genau ein zweiter ist erlaubt. `Scripts/tipps.sh` macht daraus eine Warnung am Lauf, ab dem dritten je Teil wird er rot.
     /// `place`: getippt wird dort statt in der Mitte.
     func tap(_ target: XCUIElement, at place: XCUICoordinate? = nil, until hasArrived: () -> Bool) {
         waitForPlace(of: target)
-        timed("Tipp") { if let place { place.tap() } else { target.tap() } }
+        timed("Tipp") { touch(target, at: place) }
         guard !hasArrived() else { return }
-        Self.repeated += 1
-        let name = target.identifier.isEmpty ? target.label : target.identifier
-        XCTContext.runActivity(named: "NACHGETIPPT „\(name)“ bei \(target.frame), Bild nachgetippt-\(Self.repeated)") { step in
-            let picture = XCTAttachment(screenshot: app.screenshot())
-            picture.name = "nachgetippt-\(Self.repeated)"; picture.lifetime = .keepAlways
-            step.add(picture)
-        }
-        noteMovement("nach verlorenem Tipp")
-        if let place { place.tap() } else { target.tap() }
+        note("NACHGETIPPT \(described(target))")
+        noteMovement("nach wirkungslosem Tipp")
+        touch(target, at: place)
     }
 
     /// Der große Knopf „Neues Gespräch“ auf einer Karte. Oben steht ein kleiner mit demselben Namen. `sentence`: Satz der Karte, er verschwindet mit ihr.
@@ -187,7 +224,7 @@ struct Bediener {
         // Den untersten Rand fängt iOS für die Home-Geste ab, dort kommt kein Tipp an. Das kleine iPhone hat sie nicht.
         if !isReachable(target) || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
         guard isReachable(target) else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
-        timed("„\(text)“") { target.tap() }
+        timed("„\(text)“") { touch(target) }
     }
 
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
@@ -201,7 +238,7 @@ struct Bediener {
         guard reach(target, at: place) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
         if isLarge { settle() }
         if let sentence { tap(target, at: place) { element(sentence).waitForExistence(timeout: 20) }; return }
-        guard turnsOn else { place.tap(); return }
+        guard turnsOn else { touch(target, at: place); return }
         tap(target, at: place) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 4) == .completed }
     }
 
@@ -230,7 +267,7 @@ struct Bediener {
     /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
     static let healthDialog: TimeInterval = 90
 
-    /// Tippt das erste Element, das genau eine der Beschriftungen trägt. `picture`: vorher fotografieren.
+    /// Tippt in einem Dialog von iOS das erste Element, das genau eine der Beschriftungen trägt. Berührungen dort sieht die App nicht. `picture`: vorher fotografieren.
     func tapFirst(_ labels: [String], timeout: TimeInterval = 15, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
         let isThere = target.waitForExistence(timeout: timeout)
@@ -247,7 +284,7 @@ struct Bediener {
         settle()
         if let picture { photograph(picture.name, in: picture.test) }
         guard button.exists, button.isHittable, app.frame.contains(alert.frame) else { XCTFail("Der Hinweis „\(title)“ ist nicht ganz zu sehen", file: file, line: line); return }
-        button.tap(); settle()
+        touch(button); settle()
     }
 
     func expect(_ text: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line) {
@@ -368,7 +405,7 @@ struct Bediener {
         let button = app.tabBars.buttons[tab]
         for _ in 0..<4 where !button.exists { app.swipeDown(velocity: .fast) }
         guard button.waitForExistence(timeout: 5) else { XCTFail("Bereich „\(tab)“ fehlt", file: file, line: line); return }
-        button.tap()
+        touch(button)
     }
 }
 

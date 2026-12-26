@@ -30,7 +30,7 @@ final class EigeneKITests: XCTestCase {
     private func type(_ number: String, _ user: Bediener) {
         let field = user.app.textFields["Zahl von der Seite, zwei Ziffern"]
         XCTAssertTrue(field.waitForExistence(timeout: 8) && user.scroll(to: field), "Das Feld für die Zahl fehlt")
-        field.tap(); field.typeText(number); user.settle()
+        user.tap(field); field.typeText(number); user.settle()
     }
     /// Einrichten bis zur Zustimmung, mit zwei Bereichen.
     private func choose(_ user: Bediener, isLarge: Bool = false) {
@@ -43,7 +43,7 @@ final class EigeneKITests: XCTestCase {
     private func seeNumberCard(_ name: String, _ user: Bediener) {
         let field = user.app.textFields["Zahl von der Seite, zwei Ziffern"]
         XCTAssertTrue(field.waitForExistence(timeout: 8) && user.scroll(to: field), "Das Feld für die Zahl fehlt")
-        field.tap(); field.typeText("4"); user.settle()
+        user.tap(field); field.typeText("4"); user.settle()
         user.photograph(name, in: self)
         let top = user.app.navigationBars.firstMatch.frame.maxY, bottom = user.app.keyboards.firstMatch.frame.minY
         for part in [user.element("Welche Zahl zeigt die Seite für Claude?"), user.element("Claude · claude.ai"), user.element("Erlaube es nur, wenn du es gerade selbst gestartet hast"), user.element("Nenne die Zahl niemandem"), field] {
@@ -62,7 +62,7 @@ final class EigeneKITests: XCTestCase {
         user.tap("Andere"); user.expect("Deine KI muss MCP können"); user.settle(); user.photograph("eigene-ki-auswahl-andere", in: self); user.tap("Claude")
         XCTAssertFalse(isOn("Schlafwert, Dauer", user), "Ein Bereich ist vorausgewählt")
         show("eigene-ki-freigaben", user, pages: 5)
-        user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         choose(user)
         show("eigene-ki-zustimmung", user, pages: 3)
         // Im Blatt zählt der Bereich um den Knopf: Die Seite darunter hat ihre eigene Kopfleiste.
@@ -96,14 +96,14 @@ final class EigeneKITests: XCTestCase {
         var user = open("ki", more: ["-server-neu"])
         choose(user); user.tap("Zustimmen"); user.expect("Einladungscode")
         let field = user.app.textFields["Einladungscode"]
-        XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); field.typeText("ABCDEFGH23"); user.settle()
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); user.tap(field); field.typeText("ABCDEFGH23"); user.settle()
         user.photograph("eigene-ki-einladungscode", in: self)
         user.tap("Verbinden"); user.expect("Wartet auf deine KI", timeout: 20)
 
         user = open("falscherCode", more: ["-server-neu"])
         choose(user); user.tap("Zustimmen"); user.expect("Einladungscode")
         let second = user.app.textFields["Einladungscode"]
-        XCTAssertTrue(second.waitForExistence(timeout: 8)); second.tap(); second.typeText("ABCDEFGH23"); user.settle()
+        XCTAssertTrue(second.waitForExistence(timeout: 8)); user.tap(second); second.typeText("ABCDEFGH23"); user.settle()
         user.tap("Verbinden"); user.expect("Dieser Code gilt nicht", timeout: 20); user.settle(); user.photograph("eigene-ki-falscher-code", in: self)
     }
 
@@ -186,7 +186,7 @@ final class EigeneKITests: XCTestCase {
         Bediener.release(.netz)
         // Einen neuen Code gibt es erst, wenn das Ablehnen erledigt ist.
         user.tap("KI verbinden"); user.expect("Wartet auf deine KI", timeout: 30)
-        user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         user.expect("Noch keine KI verbunden", timeout: 20); XCTAssertFalse(user.element("bevor klar war").exists)
     }
 
@@ -195,7 +195,7 @@ final class EigeneKITests: XCTestCase {
         let user = verbinden("kiErlaubenVerloren", bis: "Claude möchte zugreifen")
         type("42", user); user.tap("Erlauben")
         user.expect("weiß noch nicht, ob dein Erlauben angekommen ist", timeout: 20)
-        user.app.buttons["Schließen"].firstMatch.tap(); user.settle()
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         user.expect("Vielleicht kann die KI schon lesen"); user.photograph("eigene-ki-uebersicht-erlauben-unklar", in: self)
         XCTAssertFalse(user.element("Noch keine KI verbunden").exists, "Die App behauptet etwas, das sie nicht weiß")
         Bediener.release(.netz)
@@ -220,8 +220,8 @@ final class EigeneKITests: XCTestCase {
         user.expect("Von früher bestehen noch 3\u{A0}Verbindungen", timeout: 30); show("eigene-ki-gefunden", user, pages: 2)
         user.tap("ChatGPT"); user.expect("Hier nicht freigegeben"); user.expect("wenn du neu einrichtest"); show("eigene-ki-gefunden-rechte", user, pages: 2)
         XCTAssertTrue(isOn("Training und Pläne", user), "Ein altes Recht fehlt")
-        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
-        user.tap("Übertragung beenden und Kopie löschen"); user.app.buttons["Beenden und löschen"].firstMatch.tap()
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
+        user.tap("Übertragung beenden und Kopie löschen"); user.tap(user.app.buttons["Beenden und löschen"].firstMatch)
         user.expect("Deine Kopie auf dem Server ist gelöscht", timeout: 20)
         user = open("kiRest")
         user.expect("Das Löschen auf dem Server ging nicht mehr", timeout: 20); user.expect("Entferne Lichtstand"); show("eigene-ki-rest", user, pages: 2)
@@ -241,7 +241,7 @@ final class EigeneKITests: XCTestCase {
         user.toggle("Erholung"); user.settle(); XCTAssertTrue(isOn("Erholung", user), "Das neue Recht steht nicht da")
         user.toggle("Training und Pläne"); user.settle(); user.toggle("Erholung")
         user.expect("Ein Bereich muss an bleiben"); user.settle(); user.photograph("eigene-ki-ein-bereich-bleibt", in: self); XCTAssertTrue(isOn("Erholung", user))
-        user.tap("Trennen"); user.settle(); user.photograph("eigene-ki-trennen", in: self); user.app.buttons["Verbindung trennen"].firstMatch.tap()
+        user.tap("Trennen"); user.settle(); user.photograph("eigene-ki-trennen", in: self); user.tap(user.app.buttons["Verbindung trennen"].firstMatch)
         user.expect("Zuletzt übertragen"); gone("ChatGPT", user)
         // Claude war schon verbunden: Danach bietet die Seite an, die älteren zu trennen.
         user.tap("KI verbinden"); Bediener.release(.ki); user.expect("Claude möchte zugreifen", timeout: 40); type("42", user); user.tap("Erlauben")
@@ -254,9 +254,9 @@ final class EigeneKITests: XCTestCase {
         user.expect("Claude ist mehrfach verbunden", timeout: 20)
         user.tap("Freigaben"); user.expect("Schlafwert, Dauer"); user.toggle("Schlafwert, Dauer"); user.settle()
         XCTAssertFalse(isOn("Schlafwert, Dauer", user)); gone("Wird gelöscht", user)
-        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
         user.tap("Übertragung beenden und Kopie löschen"); user.settle(); user.photograph("eigene-ki-beenden", in: self)
-        user.app.buttons["Beenden und löschen"].firstMatch.tap()
+        user.tap(user.app.buttons["Beenden und löschen"].firstMatch)
         user.expect("Deine Kopie auf dem Server ist gelöscht", timeout: 20); show("eigene-ki-beendet", user)
     }
 
@@ -267,10 +267,10 @@ final class EigeneKITests: XCTestCase {
         user.expect("Keine Internetverbindung", timeout: 40); show("eigene-ki-offline", user, pages: 2)
         user.tap("Freigaben"); user.expect("Schlafwert, Dauer"); user.toggle("Schlafwert, Dauer"); user.expect("Wird gelöscht"); show("eigene-ki-wird-geloescht", user)
         XCTAssertFalse(user.element("Schlafwert, Dauer", in: .switch).isEnabled, "Vor der Bestätigung lässt sich der Bereich neu einschalten")
-        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
         user.tap("ChatGPT"); user.expect("Verbunden seit"); user.toggle("Erholung"); user.expect("Noch nicht bestätigt", timeout: 15); user.settle(); user.photograph("eigene-ki-nicht-geaendert", in: self); XCTAssertFalse(isOn("Erholung", user))
-        user.tap("Trennen"); user.app.buttons["Verbindung trennen"].firstMatch.tap(); user.expect("Wird getrennt"); show("eigene-ki-wird-getrennt", user)
-        user.tap("Übertragung beenden und Kopie löschen"); user.app.buttons["Beenden und löschen"].firstMatch.tap()
+        user.tap("Trennen"); user.tap(user.app.buttons["Verbindung trennen"].firstMatch); user.expect("Wird getrennt"); show("eigene-ki-wird-getrennt", user)
+        user.tap("Übertragung beenden und Kopie löschen"); user.tap(user.app.buttons["Beenden und löschen"].firstMatch)
         user.expect("Deine Kopie ist noch nicht gelöscht", timeout: 40); show("eigene-ki-loeschen-offen", user)
 
         user = open("kiAblehnung")
@@ -307,7 +307,7 @@ final class EigeneKITests: XCTestCase {
         user.expect("Im Demo-Modus ruht die Übertragung"); show("eigene-ki-demo", user)
         XCUIDevice.shared.press(.home); user.app.activate(); Thread.sleep(forTimeInterval: 13)
         XCTAssertEqual(requests(user), 0, "Beispieldaten lösten eine Anfrage aus")
-        user.tap("Übertragung beenden und Kopie löschen"); user.app.buttons["Beenden und löschen"].firstMatch.tap()
+        user.tap("Übertragung beenden und Kopie löschen"); user.tap(user.app.buttons["Beenden und löschen"].firstMatch)
         gone("Kopie wird gelöscht", user); XCTAssertGreaterThan(requests(user), 0, "Mit Beispieldaten ging das Löschen nicht")
         user = open(nil, screen: "einstellungen")
         user.expect("Wecker"); user.settle()
@@ -323,27 +323,27 @@ final class EigeneKITests: XCTestCase {
         for name in ["Gitarre gespielt", "Antibabypille"] {
             user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag")
             let field = user.app.textFields.firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 8)); user.type(name, into: field); user.app.buttons["Anlegen"].firstMatch.tap(); user.settle()
+            XCTAssertTrue(field.waitForExistence(timeout: 8)); user.type(name, into: field); user.tap(user.app.buttons["Anlegen"].firstMatch); user.settle()
         }
         user.expect("Solche Einträge gibt Lichtstand nie weiter"); XCTAssertFalse(isOn("Gitarre gespielt für KI freigeben", user), "Ein neuer Eintrag ist von selbst freigegeben")
         user.toggle("Gitarre gespielt für KI freigeben", turnsOn: true); show("eigene-ki-eigene-eintraege", user, pages: 2)
         user = open("kiEine", screen: "einstellungen")
-        user.tap("Deine eigene KI"); user.expect("Zuletzt benutzt", timeout: 20); user.app.navigationBars.buttons.firstMatch.tap(); user.expect("Claude verbunden"); show("eigene-ki-einstellungen-verbunden", user)
+        user.tap("Deine eigene KI"); user.expect("Zuletzt benutzt", timeout: 20); user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Claude verbunden"); show("eigene-ki-einstellungen-verbunden", user)
     }
 
     /// Zuerst der Server. Ist er nicht erreichbar, bleibt alles, bis der Nutzer „Nur hier löschen“ wählt.
     func testAllesLoeschen() {
         var user = open("kiOffline", screen: "einstellungen")
-        user.expect("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.app.alerts.buttons["Löschen"].firstMatch.tap()
+        user.expect("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
         user.expect("lässt sich gerade nicht löschen", timeout: 20); user.settle(); user.photograph("eigene-ki-alles-loeschen", in: self)
-        user.app.alerts.buttons["Später nochmal"].firstMatch.tap(); user.settle()
-        user.tap("Alle eigenen Daten löschen"); user.app.alerts.buttons["Löschen"].firstMatch.tap()
-        user.expect("lässt sich gerade nicht löschen", timeout: 20); user.app.alerts.buttons["Nur hier löschen"].firstMatch.tap()
+        user.tap(user.app.alerts.buttons["Später nochmal"].firstMatch); user.settle()
+        user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
+        user.expect("lässt sich gerade nicht löschen", timeout: 20); user.tap(user.app.alerts.buttons["Nur hier löschen"].firstMatch)
         user.expect("Nur hier gelöscht", timeout: 20); user.expect("Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist"); user.settle(); user.photograph("eigene-ki-nur-hier-geloescht", in: self)
         user = open("kiVerbunden", screen: "einstellungen")
-        user.expect("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.app.alerts.buttons["Löschen"].firstMatch.tap()
+        user.expect("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
         user.expect("Deine Daten auf diesem iPhone und die Kopie auf dem Server sind gelöscht", timeout: 20); user.settle(); user.photograph("eigene-ki-alles-geloescht-hinweis", in: self)
-        user.app.alerts.buttons["Verstanden"].firstMatch.tap()
+        user.tap(user.app.alerts.buttons["Verstanden"].firstMatch)
         // Hier liegt die Seite nicht in einem Blatt und bleibt stehen. Mit dem Zugang verschwindet der Satz über den Server.
         gone("auch deinen Zugang", user); XCTAssertFalse(user.element("Kopie auf dem Server lässt sich").exists, "Das Löschen ging nicht"); user.settle(); user.photograph("eigene-ki-alles-geloescht", in: self)
     }
@@ -353,10 +353,10 @@ final class EigeneKITests: XCTestCase {
         let user = open("ki", more: Self.largest)
         choose(user, isLarge: true); show("riesig-eigene-ki-zustimmung", user, pages: 24)
         for name in ["Nicht jetzt", "Zustimmen"] { XCTAssertTrue(user.reach(user.app.buttons[name].firstMatch), "„\(name)“ ist nicht zu erreichen") }
-        user.app.buttons["Zustimmen"].firstMatch.tap(); Bediener.release(.ki); user.expect("Claude möchte zugreifen", timeout: 40); show("riesig-eigene-ki-erlauben", user, pages: 24)
+        user.tap(user.app.buttons["Zustimmen"].firstMatch); Bediener.release(.ki); user.expect("Claude möchte zugreifen", timeout: 40); show("riesig-eigene-ki-erlauben", user, pages: 24)
         let field = user.app.textFields["Zahl von der Seite, zwei Ziffern"]
         XCTAssertTrue(user.reach(field), "Das Feld für die Zahl ist nicht zu erreichen")
-        field.tap(); field.typeText("4"); user.settle(); user.photograph("riesig-eigene-ki-tastatur", in: self)
+        user.tap(field); field.typeText("4"); user.settle(); user.photograph("riesig-eigene-ki-tastatur", in: self)
         let keyboard = user.app.keyboards.firstMatch, top = user.app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
         XCTAssertTrue(keyboard.exists && field.frame.minY >= top - 1 && field.frame.maxY <= keyboard.frame.minY + 1, "Das Feld liegt nicht frei über der Tastatur: \(field.frame), Kopfleiste bis \(top), Tastatur \(keyboard.exists ? "\(keyboard.frame)" : "fehlt")")
         field.typeText("2"); XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Die Tastatur verdeckt „Erlauben“"); user.settle()
@@ -365,7 +365,7 @@ final class EigeneKITests: XCTestCase {
             XCTAssertTrue(user.reach(button) && button.isEnabled, "„\(name)“ ist nicht zu erreichen")
         }
         user.photograph("riesig-eigene-ki-zahl", in: self)
-        user.app.buttons["Erlauben"].firstMatch.tap(); user.expect("Claude ist verbunden", timeout: 20); show("riesig-eigene-ki-verbunden", user, pages: 8)
+        user.tap(user.app.buttons["Erlauben"].firstMatch); user.expect("Claude ist verbunden", timeout: 20); show("riesig-eigene-ki-verbunden", user, pages: 8)
     }
 
     func testGrosseSchrift() {

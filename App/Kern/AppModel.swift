@@ -110,7 +110,7 @@ final class AppModel {
         guard !isLoaded else { Gespraeche.shared.prune(self); await refresh(); return }
         isStarting = true; defer { isStarting = false }
         #if DEBUG
-        _ = Zuruf.listens
+        _ = Zuruf.listens; _ = Zuruf.reportsTouches
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
         if Pruefansicht.breaksPlans { await store.breakPlans() }
         #endif

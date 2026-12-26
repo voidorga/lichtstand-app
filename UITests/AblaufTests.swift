@@ -86,10 +86,10 @@ final class AblaufTests: XCTestCase {
         let user = Bediener("essen", options: ["-meldung-steht"])
         let search = user.app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 15))
-        search.tap(); search.typeText("Banane")
+        user.tap(search); search.typeText("Banane")
         user.tap("Banane")
         user.photograph("ablauf-essen-menge", in: self)
-        user.app.navigationBars.buttons["Eintragen"].tap()      // genau dieser Knopf, „Essen eintragen“ führt zurück
+        user.tap(user.app.navigationBars.buttons["Eintragen"])      // genau dieser Knopf, „Essen eintragen“ führt zurück
         user.expect("Banane eingetragen")
         user.photograph("ablauf-essen-fertig", in: self)
     }
@@ -168,7 +168,7 @@ final class AblaufTests: XCTestCase {
         let user = Bediener("heute")
         let hint = user.app.buttons["hinweis"].firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 15))
-        hint.tap(); user.settle()
+        user.tap(hint); user.settle()
         user.photograph("hinweis", in: self)
         user.tap("Dazu nachfragen")
         user.expect("Was bedeutet der Hinweis")
@@ -182,7 +182,7 @@ final class AblaufTests: XCTestCase {
             user.tap(row)
             Thread.sleep(forTimeInterval: 0.8)
             user.photograph("einstellungen-\(name)", pages: name == "rechnung" ? 6 : 2, in: self)
-            user.app.navigationBars.buttons.firstMatch.tap()
+            user.tap(user.app.navigationBars.buttons.firstMatch)
         }
         user.tap("Wie wird gerechnet"); user.tap("Erholung")
         user.settle(); user.photograph("einstellungen-rechnung-thema", pages: 2, in: self)
@@ -196,9 +196,9 @@ final class AblaufTests: XCTestCase {
             _ = rings.firstMatch.waitForExistence(timeout: 15)
             // Der Testbaum führt auch die Ringe der Nachbartage, die neben dem Bildschirm liegen und für VoiceOver verborgen sind.
             guard let ring = rings.allElementsBoundByIndex.first(where: { user.app.frame.contains($0.frame) }) else { return XCTFail("Ring „\(name)“ ist nicht zu sehen") }
-            ring.tap()
+            user.tap(ring)
             XCTAssertTrue(user.app.navigationBars[name].waitForExistence(timeout: 8), "\(name) öffnet sich nicht")
-            user.app.navigationBars.buttons.firstMatch.tap()
+            user.tap(user.app.navigationBars.buttons.firstMatch)
         }
     }
 }

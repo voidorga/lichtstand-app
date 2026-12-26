@@ -24,7 +24,7 @@ final class ZyklusTests: XCTestCase {
             XCTAssertTrue(entry.waitForExistence(timeout: 15) && user.scroll(to: entry), "\(screen): „\(text)“ fehlt")
             user.photograph("\(prefix)zyklus-einstieg-\(screen)", in: self)
             guard screen == "tagebuch" else { continue }
-            entry.tap()
+            user.tap(entry)
             user.expect("Blutung eintragen")
             user.photograph("\(prefix)zyklus-blatt", in: self)
             // Nur in großer Schrift reicht die Karte bis zum unteren Rand.
@@ -63,7 +63,7 @@ final class ZyklusTests: XCTestCase {
         // Vor dem Eintragen: Danach gibt es womöglich keine Schätzung mehr und damit keinen nächsten Monat.
         let next = user.app.buttons["Nächster Monat"]
         if next.isEnabled {
-            next.tap()
+            user.tap(next)
             Thread.sleep(forTimeInterval: 1)
             user.photograph("zyklus-kalender-naechster-monat", in: self)
             user.tap("Heute")
@@ -73,7 +73,7 @@ final class ZyklusTests: XCTestCase {
         let yesterday = user.app.buttons[Bediener.written(.dateTime.weekday(.wide).day().month(.wide), daysAgo: 1)].firstMatch
         if yesterday.exists {                                   // am Ersten liegt gestern im Vormonat
             for _ in 0..<3 where !yesterday.isHittable { user.app.swipeDown() }
-            yesterday.tap()
+            user.tap(yesterday)
         }
         user.tap("Stärke offen")
         for _ in 0..<3 { user.app.swipeDown() }
@@ -126,7 +126,7 @@ final class ZyklusTests: XCTestCase {
         user.tap("Periode ab etwa")
         user.tap("Stark")
         XCTAssertTrue(user.app.buttons["Stark"].isSelected)
-        user.app.navigationBars.buttons.firstMatch.tap()
+        user.tap(user.app.navigationBars.buttons.firstMatch)
         user.tap("Einstellungen")
         user.toggle("Demo-Modus")
         XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10))
@@ -175,7 +175,7 @@ private extension XCTestCase {
     }
 
     func close(_ user: Bediener) {
-        user.app.navigationBars.buttons.firstMatch.tap()       // zurück zu den Einstellungen
+        user.tap(user.app.navigationBars.buttons.firstMatch)       // zurück zu den Einstellungen
         user.tap("Schließen")
     }
 }
