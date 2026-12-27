@@ -194,7 +194,7 @@ struct TagebuchSchnellmengen: View {
         TagebuchRaster(columns: choices.count) {
             ForEach(choices) { item in
                 Button { add(item.amount) } label: { tile(item) }
-                    .buttonStyle(.card(nil))   // Die Haptik spielt die Meldung nach dem Eintragen.
+                    .buttonStyle(.card(nil))   // Haptik: die Meldung nach dem Eintragen
             }
         }
     }

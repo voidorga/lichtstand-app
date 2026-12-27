@@ -188,7 +188,6 @@ struct UebungsAuswahl: View {
                     }
                 }
         }
-        .haptic(.select, trigger: chosen)
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -216,7 +215,7 @@ struct UebungsAuswahl: View {
                 }
                 .tapArea()
             }
-            .buttonStyle(.card(allowsMany ? nil : .tap)).accessibilityAddTraits(isOn ? .isSelected : [])
+            .buttonStyle(.card(allowsMany ? .select : .tap)).accessibilityAddTraits(isOn ? .isSelected : [])
             NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { ArrowBox().tapSquare() }
                 .buttonStyle(.tap).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
         }

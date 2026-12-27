@@ -91,7 +91,7 @@ struct EssenEintragenView: View {
             }
             .sheet(item: $sheet, onDismiss: openChosen) { item in destination(item) }
             .confirmationDialog(deleteTitle, isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { food in
-                // Die Haptik spielt die Meldung danach.
+                // Haptik: die Meldung danach
                 Button("„\(food.name)“ löschen", role: .destructive) { delete(food) }
             } message: { food in
                 Text(food.origin == .recipe ? "Schon eingetragene Mahlzeiten bleiben erhalten." : "Schon eingetragene Mahlzeiten und deine Gerichte bleiben erhalten.")
@@ -167,7 +167,7 @@ struct EssenEintragenView: View {
     }
 
     private func way(_ title: String, _ note: String, _ symbol: String, _ color: Color, open: @escaping () -> Void) -> some View {
-        // Die Haptik bringt der Stil von `TagebuchRaster` mit.
+        // Haptik: der Stil von `TagebuchRaster`
         Button(action: open) { TagebuchKachel(title, note: note, symbol: symbol, color: color) }
     }
 

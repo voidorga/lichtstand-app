@@ -269,7 +269,7 @@ struct PlanHaken: View {
         Button { model.setUnit(unit.id, in: planID, done: !unit.isDone) } label: {
             mark(unit.isDone)
         }
-        .buttonStyle(.tap(nil)).haptic(.toggle, trigger: unit.isDone)
+        .buttonStyle(.tap(.toggle))
         .accessibilityLabel("\(unit.title) erledigt").accessibilityAddTraits(unit.isDone ? .isSelected : [])
     }
 }

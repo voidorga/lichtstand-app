@@ -81,13 +81,13 @@ struct RootView: View {
     private func showNotice() {
         guard !isShowingNotice else { return }
         if let text = model.notice {
-            isShowingNotice = HinweisFenster.show(text, title: model.noticeTitle) {
+            isShowingNotice = HinweisFenster.show(text, title: model.noticeTitle, haptic: model.noticeHaptic) {
                 isShowingNotice = false
                 if model.notice == text { model.notice = nil }
                 showNotice()
             }
         } else if let answer = model.finishedAnswer {
-            isShowingNotice = HinweisFenster.show(answer.text, open: { Gespraeche.shared.open(answer.id, model); router.ask() }) {
+            isShowingNotice = HinweisFenster.show(answer.text, haptic: nil, open: { Gespraeche.shared.open(answer.id, model); router.ask() }) {
                 isShowingNotice = false
                 if model.finishedAnswer == answer { model.finishedAnswer = nil }
                 showNotice()

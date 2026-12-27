@@ -151,7 +151,8 @@ struct CoachEinstellungenView: View {
             if server.hasConsent {
                 Button { Haptic.tap.play(); asksToWithdraw = true } label: { Warnzeile(title: "Zustimmung zurückziehen", symbol: "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
                     .rueckfrage("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
-                        Button("Zurückziehen", role: .destructive, action: { Haptic.tap.play(); withdraw() })
+                        // Haptik: der Hinweis danach
+                        Button("Zurückziehen", role: .destructive, action: withdraw)
                         Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToWithdraw = false }
                     } message: {
                         Text("Ab sofort geht nichts mehr an Claude.\(model.coach == .claude ? " Lichtstand antwortet dann ohne Sprachmodell." : "")")
@@ -160,7 +161,8 @@ struct CoachEinstellungenView: View {
             if server.access != .none {
                 Button { Haptic.tap.play(); asksToDelete = true } label: { Warnzeile(title: "Verbindung zum Server löschen", symbol: "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
                     .rueckfrage("Verbindung löschen?", isPresented: $asksToDelete) {
-                        Button("Löschen", role: .destructive, action: { Haptic.tap.play(); disconnect() })
+                        // Haptik: der Hinweis danach
+                        Button("Löschen", role: .destructive, action: disconnect)
                         Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
                     } message: {
                         Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
@@ -182,7 +184,7 @@ struct CoachEinstellungenView: View {
     private func withdraw() {
         server.setConsent(false)
         useRules()
-        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Claude ist aus")
+        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Claude ist aus", haptic: .success)
     }
 
     private func disconnect() {
@@ -194,10 +196,10 @@ struct CoachEinstellungenView: View {
                 let isDeleted = try await server.deleteAccount()
                 server.setConsent(false)
                 useRules()
-                if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
-                else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
+                if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht", haptic: .success) }
+                else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht", haptic: .warning) }
             } catch {
-                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht")
+                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht", haptic: .warning)
             }
         }
     }

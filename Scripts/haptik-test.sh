@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 # Gegenproben für Scripts/haptik.pl: je Regel ein Fehler, der auffallen muss, und Richtiges, das nicht auffallen darf. Scripts/pruefe.sh ruft es auf.
-# „haptik-test.sh gewachsen <alt> <neu>“ nennt Zeilen der Ausnahmeliste, die neu sind oder größere Zahlen haben.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-gewachsen() { awk 'NF != 4 || /^#/ { next } FILENAME == ARGV[1] { for (i = 2; i <= 4; i++) alt[$1, i] = $i; next } { for (i = 2; i <= 4; i++) if ($i > alt[$1, i] + 0) { print; next } }' "$1" "$2"; }
-[ "${1:-}" = gewachsen ] && { gewachsen "$2" "$3"; exit; }
-
 dir=$(mktemp -d); trap 'rm -r "$dir"' EXIT
 mkdir "$dir/App"; fail=0
 
@@ -32,6 +28,9 @@ fall still 'Button { go() } label: { Text("a") }.buttonStyle(.plain)'
 fall still 'Button("a") { go() }.font(.body).buttonStyle(.borderless)'
 fall still 'Link("a", destination: url).buttonStyle(.glass)'
 fall still 'VStack { Button("a") { go() } }.buttonStyle(.plain)'
+fall still 'Button("a") { go() }.buttonStyle(PlainButtonStyle())'
+fall still 'VStack { Button("a") { go() } }.buttonStyle(BorderlessButtonStyle())'
+fall "" 'Button("a") { go() }.buttonStyle(TextButtonStyle())'
 fall "" 'Button("a") { Haptic.tap.play(); go() }.buttonStyle(.glass)'
 fall "" 'Button { go() } label: { Text("a") }.buttonStyle(.tap)'
 fall "" 'Menu { } label: { Text("a") }.buttonStyle(.plain)'
@@ -40,14 +39,22 @@ fall knopf 'Button("a) b") { go() }.disabled(true)'
 fall knopf 'Button(action: go) { Text("a") }.rueckfrage("b", isPresented: $b) { Button("c") { Haptic.tap.play() } }'
 fall knopf 'NavigationLink { Seite() } label: { Text("a") }'
 fall knopf 'Menu("m") { Button("a") { go() } }.buttonStyle(.tap)'
-fall knopf $'// Haptik weiter oben zählt nicht\nstruct A: View {\n    var body: some View {\n        Button("a") { go() }\n    }\n}'
+fall knopf 'NavigationLink { Seite { Haptic.tap.play() } } label: { Text("a") }'
+fall knopf 'NavigationLink { VStack { NavigationLink { B().arrivalHaptic() } label: { Text("b") } } } label: { Text("a") }'
+fall knopf $'// Ohne Haptik, weil es stört\nButton("a") { go() }'
+fall knopf $'// Haptik: der Stil\nprivate var save: some View {\n    Button("a") { go() }\n}'
+fall "" $'/* Früher:\nButton("a") { go() }\n*/\nText("b")'
+fall knopf $'let art = "image/*"\nButton("a") { go() }\nlet ende = "*/"'
 fall "" 'NavigationLink { Seite().arrivalHaptic() } label: { Text("a") }'
 fall "" 'SectionHeader("a") { Button { go() } label: { LinkText("b") } }'
-fall "" $'// Die Haptik spielt die Meldung danach.\nButton("a") { go() }'
-fall "" $'/// Die Haptik bringt der Stil mit.\nprivate var save: some View {\n    HStack {\n        Button("a") { go() }\n    }\n}'
+fall "" $'// Haptik: die Meldung danach\nButton("a") { go() }'
+fall "" 'Button("a") { go() }   // Haptik: der Stil von außen'
 # doppelt
 fall doppelt 'Button("a") { Haptic.tap.play(); go() }.buttonStyle(.tap)'
 fall "" 'Button("a") { Haptic.tap.play(); go() }.buttonStyle(.tap(nil))'
+fall doppelt 'Button("a") { go() }.buttonStyle(.tap).haptic(.toggle, trigger: isOn)'
+fall doppelt 'NavigationLink { Seite().arrivalHaptic() } label: { Text("a") }.buttonStyle(.card)'
+fall "" 'Button("a") { go() }.buttonStyle(.card(nil)).haptic(.select, trigger: steps)'
 # stil
 fall stil 'struct Leise: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label } }'
 fall "" 'struct Laut: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.pressHaptic(isPressed: configuration.isPressed) } }'
@@ -57,9 +64,22 @@ fall auswahl 'Stepper(value: $x, in: 1...5) { Text("a") }'
 fall "" 'Picker("a", selection: $x) { Text("b") }.pickerStyle(.wheel)'
 fall "" 'Picker("a", selection: $x.haptic(.select)) { Text("b") }'
 fall "" 'Stepper(value: $x, in: 1...5) { Text("a") } onEditingChanged: { if $0 { Haptic.select.play() } }'
-# Die Liste darf nur kleiner werden.
-printf 'A 1 1 0\n\nB 2 2 0\n' >"$dir/alt"
-printf 'B 1 1 0\n' >"$dir/kleiner"; printf 'A 1 1 1\nC 1 1 0\nB 2 2 0\n' >"$dir/groesser"
-[ -z "$(gewachsen "$dir/alt" "$dir/kleiner")" ] || { echo "eine kleinere Liste gilt als gewachsen"; fail=1; }
-[ "$(gewachsen "$dir/alt" "$dir/groesser" | tr '\n' ';')" = "A 1 1 1;C 1 1 0;" ] || { echo "eine größere Liste fällt nicht auf"; fail=1; }
+fall auswahl 'ForEach(x) { a in Text(a) }.onDelete { x.remove(atOffsets: $0) }'
+fall auswahl 'ForEach(x) { a in Text(a) }.onDelete(perform: remove)'
+fall "" 'ForEach(x) { a in Text(a) }.onDelete { Haptic.tap.play(); x.remove(atOffsets: $0) }'
+# Die Liste darf nur kleiner werden, verglichen mit dem Zielzweig.
+repo=$dir/repo; git init -q "$repo"
+stand() { mkdir -p "$repo/Scripts"; printf "$1" >"$repo/Scripts/haptik-ausnahmen.txt"; }
+merken() { git -C "$repo" add -A; git -C "$repo" -c user.name=x -c user.email=x -c commit.gpgsign=false commit -q --allow-empty -m x; git -C "$repo" update-ref refs/remotes/origin/ziel HEAD; }
+# Aufruf: liste <Zielzweig> <erwartet> <Bezeichnung>
+liste() { local got; got=$(cd "$repo" && "$OLDPWD/Scripts/haptik-liste.sh" "$1" | tr '\n' ';'); [[ $got == $2 ]] || { echo "Liste, $3: erwartet '$2', bekommen '$got'"; fail=1; }; }
+merken; stand 'A 1 1 0\n'
+liste "" 'HINWEIS: *' "lokal ohne Ziel"
+liste ziel 'HINWEIS: *' "im Ziel gibt es sie noch nicht"
+liste fehlt 'FEHLT: *' "Zielzweig nicht geholt"
+stand 'A 1 1 0\n\nB 2 2 0\n'; merken
+liste ziel '' "unverändert"
+stand 'B 1 1 0\n'; liste ziel '' "kleiner"
+stand 'A 1 1 1\nC 1 1 0\nB 2 2 0\n'; liste ziel 'A 1 1 1;C 1 1 0;' "gewachsen"
+stand '# leer\n'; merken; stand 'A 1 1 0\n'; liste ziel 'A 1 1 0;' "nach dem Leeren wieder gewachsen"
 exit $fail

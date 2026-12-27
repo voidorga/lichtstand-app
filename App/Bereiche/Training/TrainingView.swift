@@ -136,7 +136,6 @@ private struct TrainingTagesleiste: View {
             .frame(height: TrainingTagKapsel.height(typeSize.frameScale))
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15), .init(color: .black, location: 0.85), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
             .padding(.horizontal, -Theme.Space.l)
-            .haptic(.select, trigger: day)
             .onAppear { if centered == nil { centered = day } }
             .onChange(of: day) { _, new in if centered != new { withAnimation(reduceMotion ? nil : .smooth) { centered = new } } }
     }
@@ -155,7 +154,7 @@ private struct TrainingTagesleiste: View {
         .defaultScrollAnchor(.center)
         .onScrollPhaseChange { _, phase in
             // VoiceOver verschiebt die Leiste beim Vorlesen, dort wählt nur das Antippen.
-            if phase == .idle, !isSpoken, let centered, centered != day { day = centered }
+            if phase == .idle, !isSpoken, let centered, centered != day { Haptic.select.play(); day = centered }
         }
     }
 }
@@ -179,7 +178,7 @@ private struct TrainingTagKapsel: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.tap(nil))   // Die Leiste spielt, sobald der Tag wechselt.
+        .buttonStyle(.tap(.select))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(TrainingText.day(day)), \(spoken(mark))")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -249,15 +248,14 @@ private struct TrainingTagesauswahl: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }), in: range, displayedComponents: .date)
+                DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }).haptic(.select), in: range, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().environment(\.locale, TrainingText.german).tint(Theme.accent).padding(.horizontal, Theme.Space.l)
             }
             .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    // Wechselt der Tag, spielt die Tagesleiste die Haptik.
-                    Button("Heute") { if day == .today { Haptic.tap.play() }; day = .today; dismiss() }
+                    Button("Heute") { Haptic.select.play(); day = .today; dismiss() }
                 }
             }
         }
@@ -323,11 +321,11 @@ private struct TrainingTag: View {
         return day == DayKey.today.adding(-1) || day == DayKey.today.adding(1) ? TrainingText.day(day) : TrainingText.shortDay(day)
     }
 
-    /// Die Haptik bringt der Stil der Überschrift mit.
     private var trailing: some View {
         HStack(spacing: 2) {
             if day == .today { WetterKapsel() }
             if day <= .today {
+                // Haptik: der Stil von `TrainingAbschnitt`
                 Button { flow.entry = TrainingEintragVorgabe(day: day) } label: { TrainingPlus() }.accessibilityLabel("Training eintragen").padding(.trailing, -5)
             }
         }

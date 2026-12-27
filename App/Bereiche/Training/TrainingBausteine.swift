@@ -54,7 +54,7 @@ struct TrainingInfo: View {
     let title: String, text: String
     @State private var isShown = false
     var body: some View {
-        // Steht immer in einem `TrainingAbschnitt`, dessen Überschrift die Haptik mitbringt.
+        // Haptik: der Stil von `TrainingAbschnitt`, darin steht es immer
         Button { isShown = true } label: { Image(systemName: "info.circle").font(.body) }
             .accessibilityLabel("Erklärung zu \(title)")
             .sheet(isPresented: $isShown) { TrainingErklaerung(title: title, text: text) }
@@ -205,7 +205,6 @@ struct TrainingAnstrengung: View {
             row(1...5)
             row(6...10)
         }
-        .haptic(.select, trigger: selected)
     }
 
     private func row(_ range: ClosedRange<Int>) -> some View {
@@ -219,7 +218,7 @@ struct TrainingAnstrengung: View {
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
         }
-        .buttonStyle(.tap(nil))
+        .buttonStyle(.tap(.select))
         .accessibilityLabel("Anstrengung \(step) von 10, \(TrainingEffort.words[step - 1])")
         .accessibilityHint(TrainingEffort.details[step - 1])
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -325,7 +324,7 @@ struct TrainingReihenfolge: View {
                     .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
                 }
                 .onMove { from, to in blocks.move(fromOffsets: from, toOffset: to); blocks.normalizeSupersets() }
-                .onDelete { offsets in blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }
+                .onDelete { offsets in Haptic.tap.play(); blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }
             }
             .environment(\.editMode, .constant(.active))
             .scrollContentBackground(.hidden)

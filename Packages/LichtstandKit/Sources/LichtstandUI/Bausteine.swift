@@ -199,7 +199,6 @@ public struct PillPicker<Item: Hashable>: View {
                 ScrollView(.horizontal) { row(items) }.scrollIndicators(.hidden).scrollClipDisabled()
             }
         }
-        .haptic(.select, trigger: selection)
     }
 
     private func row(_ items: [Item]) -> some View {
@@ -211,7 +210,7 @@ public struct PillPicker<Item: Hashable>: View {
                         .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
                         .tapArea()
                 }
-                .buttonStyle(.tap(nil)).accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                .buttonStyle(.tap(.select)).accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
         }
     }

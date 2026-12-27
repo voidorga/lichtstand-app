@@ -316,11 +316,13 @@ private struct DatenAbschnitt: View {
             }
                 .disabled(isErasing)
                 .rueckfrage("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
-                    Button("Löschen", role: .destructive) { Haptic.tap.play(); Task { await erase() } }
+                    // Haptik: `erase` am Ende oder der Hinweis danach
+                    Button("Löschen", role: .destructive) { Task { await erase() } }
                     Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
                 .rueckfrage(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
-                    Button("Nur hier löschen", role: .destructive) { Haptic.tap.play(); Task { await erase(onlyHere: true) } }
+                    // Haptik: `erase` am Ende oder der Hinweis danach
+                    Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
                     Button("Später nochmal", role: .cancel) { Haptic.tap.play(); asksForPhoneOnly = false }
                 } message: {
                     Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
@@ -372,10 +374,10 @@ private struct DatenAbschnitt: View {
         var rest: String?
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
-            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; Haptic.warning.play(); return }
             rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
         } else {
-            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; Haptic.warning.play(); return }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
         Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
@@ -388,9 +390,9 @@ private struct DatenAbschnitt: View {
         // Ging es hier schief, steht das schon da.
         guard app.notice == nil else { return }
         if let rest {
-            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
+            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht", haptic: .warning)
         } else if hadCopy || hadAccess {
-            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht")
-        }
+            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht", haptic: .success)
+        } else { Haptic.success.play() }
     }
 }

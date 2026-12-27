@@ -379,8 +379,8 @@ extension View {
 /// Verweis neben einer Überschrift, der den langen Verlauf eines Werts öffnet.
 struct TrendLink: View {
     let metric: TrendMetric
-    /// Die Haptik bringt der Stil von `SectionHeader` mit.
     var body: some View {
+        // Haptik: der Stil von `SectionHeader`
         NavigationLink { VerlaufView(metric: metric) } label: { LinkText("Mehr") }
             .accessibilityLabel("Längeren Verlauf öffnen: \(metric.name)")
     }

@@ -99,7 +99,7 @@ struct TagebuchDreierschalter: View {
                 .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) } } }
                 .tapArea()
         }
-        .buttonStyle(.tap(nil))   // Die Zeile spielt, sobald sich die Antwort ändert.
+        .buttonStyle(.tap(.select))
         .accessibilityLabel("\(name): \(Self.word(answer))")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

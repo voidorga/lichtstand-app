@@ -2,6 +2,7 @@ import Foundation
 import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
+import LichtstandUI
 import Observation
 import UIKit
 
@@ -19,10 +20,12 @@ final class AppModel {
     private(set) var lacksHealth = false
     var hasFailed: Bool { if case .failed = phase { true } else { false } }
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
-    var notice: String? { didSet { noticeTitle = nil } }
+    var notice: String? { didSet { noticeTitle = nil; noticeHaptic = .warning } }
     /// Überschrift über genau diesem `notice`, sonst „Hinweis“. Nur `tell` setzt sie, jeder weitere Hinweis beginnt ohne.
     private(set) var noticeTitle: String?
-    func tell(_ text: String, title: String) { notice = text; noticeTitle = title }
+    /// Ohne `tell` ist jeder Hinweis ein Fehler oder eine Absage.
+    private(set) var noticeHaptic: Haptic = .warning
+    func tell(_ text: String, title: String, haptic: Haptic) { notice = text; noticeTitle = title; noticeHaptic = haptic }
     /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
     var finishedAnswer: FinishedAnswer?
 

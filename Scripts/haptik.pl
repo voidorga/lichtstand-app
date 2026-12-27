@@ -2,8 +2,10 @@
 # Meldet Bedienung ohne Haptik und Haptik am Vokabular `Haptic` vorbei. Aufruf: haptik.pl <Ausnahmen> <Ordner…>, aus `Scripts/pruefe.sh`.
 # Jede Zeile beginnt mit der Regel: direkt, diagramm, still, knopf, doppelt, stil, auswahl, liste.
 # Ein Knopf gilt als versorgt, wenn sein Stil oder ein Stil darüber eine Haptik mitbringt, wenn seine Handlung `Haptic.….play()` ruft, wenn das Ziel
-# `arrivalHaptic()` hat oder wenn ein Kommentar mit „Haptik“ sagt, wer sie spielt: in derselben Zeile, direkt darüber oder über der Eigenschaft.
-# Grenze: Ob die Haptik passt und ob eine Meldung nach der Handlung noch eine spielt, sieht das Skript nicht. `Menu`, `ShareLink` und `PhotosPicker` rufen vor dem Öffnen nichts auf.
+# eines Verweises außen `arrivalHaptic()` trägt oder wenn in derselben Zeile oder direkt darüber „// Haptik: …“ steht und sagt, wer sie spielt.
+# Grenzen, das Skript liest nur Text: Es sieht nicht, ob die Haptik passt, ob eine Meldung danach noch eine spielt, ob ein Auslöser an Daten statt an der
+# Bedienung hängt, ob hinter `.tap(nil)` wirklich etwas anderes spielt und ob ein „// Haptik: …“ stimmt. Stile in eigenen Funktionen und Variablen kennt
+# es nicht. `onTapGesture`, `DatePicker` und Zeichenketten mit # prüft es nicht. `Menu`, `ShareLink` und `PhotosPicker` rufen vor dem Öffnen nichts auf.
 use strict; use warnings; use utf8; use open qw(:std :utf8);
 use File::Find;
 require './Scripts/swiftcode.pl';     # `blank`
@@ -14,10 +16,13 @@ open my $l, '<', $list or die "$list: $!"; while (<$l>) { next if /^\s*(#|$)/; m
 
 my $round = qr/(\((?:[^()]++|(?-1))*\))/;
 my $curly = qr/(\{(?:[^{}]++|(?-1))*\})/;
-my $quiet = qr/\.(?:plain|borderless|glass|glassProminent|bordered|borderedProminent|automatic)\b/;
+my $quiet = qr/\.(?:plain|borderless|glass|glassProminent|bordered|borderedProminent|automatic)\b|\b(?:Plain|Borderless|Glass|GlassProminent|Bordered|BorderedProminent|Default)ButtonStyle\(/;
 # Hier zeichnet iOS die Knöpfe, ein Stil von weiter außen gilt darin nicht.
 my $drawn = qr/(?:\b(?:Menu|MehrMenu)|\.(?:contextMenu|swipeActions|toolbar|rueckfrage|confirmationDialog|alert))\b\s*$round?\s*$/;
-my $plays = qr/\bHaptic\.\w+\.play\(\)|\.arrivalHaptic\(\)/;
+my $plays = qr/\bHaptic\.\w+\.play\(\)/;
+
+# Nur was unmittelbar in den Klammern des Aufrufs steht, ohne den Inhalt weiterer Klammern.
+sub outer { my ($depth, $out) = (0, ''); for my $c (split //, shift) { $depth-- if $c =~ /[)}\]]/; $out .= $c if $depth <= 1; $depth++ if $c =~ /[({\[]/ } return $out }
 
 my @files; find({ no_chdir => 1, wanted => sub { push @files, $_ if /\.swift$/ } }, @roots);
 my %seen;
@@ -40,6 +45,8 @@ for my $file (sort @files) {
         my $at = $-[0]; $code =~ /\G$curly/gc; $say->('stil', $at) if $1 !~ /\bpressHaptic\b/;
     }
 
+    while ($code =~ /\.onDelete\b/g) { my $at = $-[0]; $say->('auswahl', $at) unless $code =~ /\G\s*(?:$curly|$round)/gc && ($1 // $2) =~ $plays }
+
     # Ende eines Aufrufs ab dem Namen und danach die Kette der Modifier.
     my $head = sub { pos($code) = shift; 1 while $code =~ /\G[ \t]*(?:$round|$curly)/gc || $code =~ /\G\s*\w+:\s*$curly/gc; pos($code) // 0 };
     my $tail = sub {
@@ -60,12 +67,11 @@ for my $file (sort @files) {
         if ($kind eq 'Stepper') { $say->('auswahl', $start) if $own !~ $plays; next }
         if ($kind eq 'Picker') { $say->('auswahl', $start) if $own !~ /\.haptic\(/ && !grep { $_->[1] =~ /pickerStyle\(\.wheel\)/ } @mods; next }
 
-        my $n = $line->($start); my @places = ($n, $n - 1);
+        my $n = $line->($start);
         my $given = $style->(@mods); my $isDrawn = 0;
         for my $o (reverse @open) {
             next if substr($code, $o, 1) ne '{';
-            my $before = substr $code, ($o > 400 ? $o - 400 : 0), ($o > 400 ? 400 : $o); my ($last) = $before =~ /([^\n]*)$/;
-            if ($last =~ /\b(?:var|func)\s+\w+[^{}]*$/) { push @places, $line->($o) - 1 }
+            my $before = substr $code, ($o > 400 ? $o - 400 : 0), ($o > 400 ? 400 : $o);
             $isDrawn ||= $before =~ $drawn;
             next if $given || $isDrawn;
             pos($code) = $o; $code =~ /\G$curly/gc; my $after = pos $code;
@@ -73,12 +79,14 @@ for my $file (sort @files) {
             else { $given = $style->($tail->($head->($after))) }
         }
         my $isLoud = $given && $given !~ $quiet;
-        if ($own =~ $plays || grep { $_->[0] eq 'environment' && $_->[1] =~ $plays } @mods) {
-            $say->('doppelt', $start) if $isLoud && $given !~ /\bnil\b/;
-            next;
-        }
+        my $isPlaying;
+        if ($kind eq 'NavigationLink') { $isPlaying = outer($own) =~ /\.arrivalHaptic\(/ }     # nur am Ziel selbst, nicht irgendwo darin
+        elsif ($kind eq 'Link') { $isPlaying = grep { $_->[0] eq 'environment' && $_->[1] =~ $plays } @mods }
+        else { $isPlaying = $own =~ s/\blabel:.*//sr =~ $plays }
+        if ($isLoud && $given !~ /\bnil\b/ && ($isPlaying || grep { $_->[0] eq 'haptic' } @mods)) { $say->('doppelt', $start); next }
+        next if $isPlaying;
         next if $isLoud;
-        next if grep { $_ >= 0 && $lines[$_] =~ m{//.*Haptik} } @places;
+        next if grep { $_ >= 0 && $lines[$_] =~ m{// Haptik: \S} } $n, $n - 1;
         push @silent, [$given ? 'still' : 'knopf', $start];
     }
     if (@silent > $buttons) { $say->(@$_) for @silent }

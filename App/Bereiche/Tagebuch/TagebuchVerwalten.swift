@@ -23,6 +23,7 @@ struct TagebuchVerwaltenView: View {
                         model.update(\.tags, recompute: false) { $0.move(fromOffsets: source, toOffset: target) }
                     }
                     .onDelete { offsets in
+                        Haptic.tap.play()
                         if let index = offsets.first, model.data.tags.indices.contains(index) { pendingDelete = model.data.tags[index] }
                     }
                 } footer: {

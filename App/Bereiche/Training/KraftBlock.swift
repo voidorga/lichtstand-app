@@ -120,10 +120,11 @@ struct KraftBlockKarte: View {
         .buttonStyle(.trainingNeben).padding(.top, 2)
     }
 
-    /// Die Haptik bringt der Stil mit, den `footer` setzt.
     @ViewBuilder private var setButtons: some View {
+        // Haptik: der Stil, den `footer` setzt
         Button { perform(.addSet) } label: { Label("Satz", systemImage: "plus").lineLimit(1) }.accessibilityLabel("Satz hinzufügen")
         if exercise?.equipment == .barbell {
+            // Haptik: der Stil, den `footer` setzt
             Button { perform(.plates(plateTarget)) } label: { Label("Scheiben", systemImage: "circle.circle").lineLimit(1) }
         }
     }

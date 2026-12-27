@@ -17,7 +17,6 @@ struct TagebuchZeile: View {
             TagebuchReihe(emoji: TagebuchEmoji.of(tag), title: tag.name) {
                 TagebuchDreierschalter(name: tag.name, value: value) { model.setEntry(tag.id, on: day, value: $0) }
             }
-            .haptic(.select, trigger: value)
         case .amount(let unit, _):
             row(value.map { "\(TagebuchZahl.text($0)) \(unit)" } ?? "–")
         case .scale:

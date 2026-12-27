@@ -166,7 +166,6 @@ private struct CheckInTage: View {
                 HStack(spacing: Theme.Space.s) { ForEach(5...7, id: \.self, content: button) }
             }
         }
-        .haptic(.select, trigger: selection)
     }
 
     private func button(_ day: Int) -> some View {
@@ -176,6 +175,6 @@ private struct CheckInTage: View {
                 .foregroundStyle(isOn ? Theme.onAccent : Theme.textSoft).frame(width: width, height: width)
                 .background(isOn ? Theme.accent : Theme.cardStrong, in: .circle).contentShape(.circle)
         }
-        .buttonStyle(.tap(nil)).accessibilityLabel(TrainingText.weekdays[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .buttonStyle(.tap(.select)).accessibilityLabel(TrainingText.weekdays[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
 }

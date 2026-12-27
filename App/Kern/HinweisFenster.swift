@@ -10,7 +10,7 @@ enum HinweisFenster {
 
     /// `open`: führt zu dem, worum es geht. Der Knopf „Ansehen“ fehlt, solange ein Blatt offen ist: Es ginge dabei zu, samt ungesicherter Eingaben.
     /// `false`, wenn gerade keine sichtbare Szene da ist; dann später noch einmal versuchen.
-    static func show(_ text: String, title: String? = nil, open: (@MainActor () -> Void)? = nil, onClose: @escaping @MainActor () -> Void) -> Bool {
+    static func show(_ text: String, title: String? = nil, haptic: Haptic?, open: (@MainActor () -> Void)? = nil, onClose: @escaping @MainActor () -> Void) -> Bool {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else { return false }
         let isCovered = scene.windows.contains { $0.rootViewController?.presentedViewController != nil }
@@ -37,8 +37,7 @@ enum HinweisFenster {
             alert.addAction(UIAlertAction(title: "Ansehen", style: .default) { _ in close(); open() })
         } else { alert.addAction(UIAlertAction(title: "Verstanden", style: .default) { _ in close() }) }
         root.present(alert, animated: true)
-        // `open` hat nur die Nachricht über eine fertige Antwort, alles andere braucht Aufmerksamkeit.
-        if open == nil { Haptic.warning.play() }
+        haptic?.play()
         return true
     }
 }
