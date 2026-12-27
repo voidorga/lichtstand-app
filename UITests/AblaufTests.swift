@@ -203,10 +203,13 @@ final class AblaufTests: XCTestCase {
     func testWertBlattWeiterUndWischen() {
         let user = Bediener("heute")
         openRing("Erholung", user); user.settle()
-        user.tap("Ruhepuls")
-        XCTAssertTrue(user.app.navigationBars["Erholung"].waitForNonExistence(timeout: 10), "Die Seite dahinter öffnet sich nicht")
+        // Auch die Übersicht darunter nennt den Ruhepuls und hat eine Kopfleiste.
+        let page = user.app.navigationBars["Ruhepuls"]
+        guard let tile = user.front(user.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ruhepuls"))) else { return XCTFail("Die Kachel „Ruhepuls“ liegt nicht frei") }
+        user.tap(tile) { page.waitForExistence(timeout: 10) }
         user.settle(); user.photograph("blatt-erholung-dahinter", in: self)
-        user.tap(user.app.navigationBars.buttons.firstMatch)
+        guard let back = page.buttons.allElementsBoundByIndex.min(by: { $0.frame.minX < $1.frame.minX }) else { return XCTFail("„Zurück“ fehlt") }
+        user.tap(back) { page.waitForNonExistence(timeout: 10) }
         XCTAssertTrue(user.app.navigationBars["Erholung"].waitForExistence(timeout: 10), "Zurück führt nicht zur Erholung"); user.settle()
         let bar = user.app.navigationBars["Erholung"], from = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
         from.press(forDuration: 0.1, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)), withVelocity: .fast, thenHoldForDuration: 0)
@@ -219,8 +222,8 @@ final class AblaufTests: XCTestCase {
         let user = Bediener("heute")
         guard let name = ["Erholung", "Schlaf"].first(where: { name in
             openRing(name, user); user.settle()
-            let hint = user.app.buttons["hinweis"].firstMatch
-            if hint.waitForExistence(timeout: 4), user.reach(hint) { user.tap(hint); return true }
+            // Die Hinweise der Übersicht darunter zählen nicht.
+            if let hint = user.front(user.app.buttons.matching(identifier: "hinweis")) { user.tap(hint); return true }
             closeSheet(name, user); return false
         }) else { return XCTFail("Weder Erholung noch Schlaf haben in den Beispieldaten einen Hinweis") }
         user.settle(); user.tap("Dazu nachfragen"); user.expect("Was bedeutet der Hinweis", timeout: 20); user.settle()
@@ -251,15 +254,28 @@ final class AblaufTests: XCTestCase {
     func testNameInDerEinrichtung() {
         let user = Bediener()
         user.tap("Los geht")
-        user.type(" Kim ", into: user.app.textFields["Name"])
+        // Getippt wird auf den Rand der Karte, nicht auf das Feld.
+        let name = user.app.textFields["Name"], height = user.app.textFields["Größe in cm"]
+        user.type(" Kim ", into: name, at: cardEdge(beside: name, user))
         user.photograph("name-einrichtung-tastatur", in: self)
         user.app.typeText("\n")
         XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Die Tastatur bleibt offen")
         user.settle(); user.photograph("name-einrichtung", in: self)
+        let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+        user.tap("Erklärung zu Größe"); user.expect("Für dein Kalorienziel"); user.settle(); user.photograph("angaben-erklaerung", in: self)
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
+        user.type("180", into: height, at: cardEdge(beside: height, user))
+        user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
         user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
         user.expect("Guten Tag, Kim!", timeout: 20); user.settle()
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
         user.photograph("name-begruessung", in: self)
+    }
+
+    /// Das Polster links in der Karte: Sie beginnt 16 Punkt vom Rand, ihr Inhalt weitere 16 daneben.
+    private func cardEdge(beside field: XCUIElement, _ user: Bediener) -> XCUICoordinate {
+        _ = field.waitForExistence(timeout: 8); user.settle()
+        return user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 23, dy: field.frame.midY))
     }
 
     /// Ohne Namen fragt die Übersicht. Leerraum lässt sich nicht speichern.
@@ -291,6 +307,22 @@ final class AblaufTests: XCTestCase {
         let demo = Bediener("heute", options: ["-frisch"])
         demo.expect("Du siehst Beispieldaten", timeout: 20)
         XCTAssertFalse(demo.element("Wie heißt du?").exists, "Mit Beispieldaten fragt die App nach dem Namen")
+    }
+
+    /// Unter der Begrüßung hat jede Zeile ihre ganze Tippfläche, keine ragt in die nächste.
+    func testKopfOhneUeberlappung() {
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        let cases = [(["-wetterfall", "aus"], "Wetter einschalten", "Du siehst Beispieldaten"), (["-wetter"], "Bedeckt, 4 Grad in Hamburg", "Du siehst Beispieldaten"),
+                     (["-frisch", "-eigene", "-wetterfall", "aus"], "Wie heißt du?", "Wetter einschalten")]
+        for (options, first, second) in cases {
+            for size in [[], large] {
+                let user = Bediener("heute", options: options + size)
+                user.expect(first, timeout: 20); user.settle()
+                let upper = user.element(first, in: .button).frame, lower = user.element(second, in: .button).frame, shared = upper.intersection(lower)
+                XCTAssertTrue(min(upper.height, lower.height) >= 43.5, "Zu niedrig: „\(first)“ \(upper), „\(second)“ \(lower)")
+                XCTAssertTrue(shared.isNull || shared.height < 0.5 || shared.width < 0.5, "„\(first)“ \(upper) und „\(second)“ \(lower) überlappen")
+            }
+        }
     }
 
     // MARK: Wetter

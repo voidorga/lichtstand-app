@@ -7,13 +7,15 @@ import SwiftUI
 /// Vorname für die Begrüßung. Die ganze Zeile öffnet das Feld.
 struct NameFeld: View {
     @Binding var name: String
+    /// Steht das Feld in einem gezeichneten Kasten, öffnet es damit auch dessen Rand, siehe `tippKasten`.
+    var box: FocusState<Bool>.Binding? = nil
     @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack {
             Text("Name").foregroundStyle(Theme.text)
             TextField(leise: "Optional", text: $name).multilineTextAlignment(.trailing).textContentType(.givenName).submitLabel(.done)
-                .focused($isFocused).accessibilityLabel("Name")
+                .focused($isFocused).focused(box: box).accessibilityLabel("Name")
         }
         .blassWennGesperrt().formularZeile()
         .contentShape(.rect)
@@ -65,6 +67,8 @@ struct GeschlechtFeld: View {
 struct ZahlFeld: View {
     let title: String, unit: String, range: ClosedRange<Double>
     @Binding var value: Double?
+    /// Wie bei `NameFeld`.
+    var box: FocusState<Bool>.Binding? = nil
     @State private var text = ""
     @FocusState private var isFocused: Bool
 
@@ -77,7 +81,7 @@ struct ZahlFeld: View {
                 Text.ganz(title).foregroundStyle(Theme.text)
                 Spacer()
                 TextField(leise: "–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 90)
-                    .focused($isFocused).accessibilityLabel("\(title) in \(unit)")
+                    .focused($isFocused).focused(box: box).accessibilityLabel("\(title) in \(unit)")
                 Text.ganz(unit).foregroundStyle(Theme.textFaint)
             }
             if !isValid && !isFocused {
@@ -101,6 +105,10 @@ struct ZahlFeld: View {
             }
         }
     }
+}
+
+private extension View {
+    @ViewBuilder func focused(box: FocusState<Bool>.Binding?) -> some View { if let box { focused(box) } else { self } }
 }
 
 extension TextField where Label == Text {

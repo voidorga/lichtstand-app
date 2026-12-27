@@ -162,13 +162,14 @@ private struct TodayHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             PageTitle(title)
-            Group {
+            // Jede Zeile ist eine Tippfläche hoch. Ohne Abstand dazwischen, aber auch ohne dass eine in die nächste ragt.
+            VStack(alignment: .leading, spacing: 0) {
                 if model.selectedDay != .today {
                     link("Zurück zu heute", symbol: "arrow.uturn.backward", haptic: nil) { model.selectedDay = .today }
                 } else { today }
                 if model.data.settings.demoMode { link("Du siehst Beispieldaten", symbol: "arrow.right") { router.sheet = .einstellungen } }
             }
-            .font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft)
+            .font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.vertical, -Theme.Space.s)
         }
         .sheet(item: $page) { page in
             switch page { case .name: NameBlatt(); case .weather: WetterBlatt() }
@@ -181,17 +182,14 @@ private struct TodayHeader: View {
         return model.data.profile.firstName.map { "\(greeting), \($0)!" } ?? "\(greeting)!"
     }
 
-    /// Name und Wetter stehen nebeneinander, untereinander nur, wenn die Breite nicht reicht. Jede Zeile ist eine Tippfläche hoch, deshalb rückt sie dichter heran.
-    private var today: some View {
-        Group {
-            if model.data.settings.asksForName(model.data.profile) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Theme.Space.s) { questions }
-                    VStack(alignment: .leading, spacing: 0) { questions }
-                }
-            } else { WetterKopf { page = .weather } }
-        }
-        .padding(.vertical, -5)
+    /// Name und Wetter stehen nebeneinander, untereinander nur, wenn die Breite nicht reicht.
+    @ViewBuilder private var today: some View {
+        if model.data.settings.asksForName(model.data.profile) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.s) { questions }
+                VStack(alignment: .leading, spacing: 0) { questions }
+            }
+        } else { WetterKopf { page = .weather } }
     }
 
     @ViewBuilder private var questions: some View {
@@ -199,12 +197,12 @@ private struct TodayHeader: View {
         WetterKopf { page = .weather }
     }
 
-    /// Zeile zum Tippen, `haptic: nil`, wo der Wechsel des Tages schon eine spielt. Die Trefferfläche ragt über den Text hinaus, der Abstand bleibt wie beim Wetter.
+    /// Zeile zum Tippen, `haptic: nil`, wo der Wechsel des Tages schon eine spielt.
     private func link(_ text: String, symbol: String, haptic: Haptic? = .tap, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) { Text.ganz(text); Image(systemName: symbol).font(.footnote.weight(.semibold)).accessibilityHidden(true) }
         }
-        .buttonStyle(TextButtonStyle(alignment: .leading, haptic: haptic)).padding(.vertical, -Theme.Space.m)
+        .buttonStyle(TextButtonStyle(alignment: .leading, haptic: haptic))
     }
 }
 
