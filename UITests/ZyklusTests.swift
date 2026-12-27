@@ -72,7 +72,7 @@ final class ZyklusTests: XCTestCase {
         user.tap("Zwischenblutung")
         let yesterday = user.app.buttons[Bediener.written(.dateTime.weekday(.wide).day().month(.wide), daysAgo: 1)].firstMatch
         if yesterday.exists {                                   // am Ersten liegt gestern im Vormonat
-            for _ in 0..<3 where !yesterday.isHittable { user.app.swipeDown() }
+            for _ in 0..<3 where !user.isReachable(yesterday) { user.app.swipeDown() }
             user.tap(yesterday)
         }
         user.tap("Stärke offen")
