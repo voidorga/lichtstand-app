@@ -185,15 +185,19 @@ final class CheckInTests: XCTestCase {
     /// Nur für die Probe: Wie oft öffnet eine Karte in größter Schrift nichts, obwohl die Berührung ankam?
     func testProbeKarte() {
         let begin = Date()
-        var count = 0, misses = 0
+        var count = 0, misses = 0, starts = 0
         while Date().timeIntervalSince(begin) < 45 * 60, misses < 6 {
-            let user = Bediener("heute", options: server("text") + ["-karten", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+            // Der Gruß oben hängt von der Uhrzeit ab und verschiebt die Karte.
+            starts += 1
+            let wanted = [22, 8, 13, 23][starts % 4], hour = Int(Date().timeIntervalSince1970 / 3600) % 24, ahead = (wanted - hour + 24) % 24, offset = ahead > 14 ? ahead - 24 : ahead
+            let zone = ["TZ": offset == 0 ? "GMT" : "Etc/GMT\(offset > 0 ? "-" : "+")\(abs(offset))"]
+            let user = Bediener("heute", options: server("text") + ["-karten", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], environment: zone)
             let item = user.app.descendants(matching: .any).matching(identifier: "karte").firstMatch
             guard item.waitForExistence(timeout: 40) else { user.probe("Karte fehlt"); continue }
             user.settle()
             if !item.isHittable { _ = user.scroll(to: item) }
-            for turn in 1...4 {
-                count += 1; user.tap(item)
+            for turn in 1...2 {
+                count += 1; user.probe("Karte \(count), Durchgang \(turn), \(wanted) Uhr, bei \(item.frame)"); user.tap(item)
                 let text = user.app.descendants(matching: .any).matching(identifier: "blatttext").firstMatch
                 if !text.waitForExistence(timeout: 10) {
                     misses += 1; user.probe("Karte \(count), Durchgang \(turn), bei \(item.frame) OHNE WIRKUNG", isDeep: true)
