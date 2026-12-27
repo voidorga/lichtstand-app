@@ -314,11 +314,10 @@ struct KraftAbschluss: View {
         bests(model.newBests(in: done))
         TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: $effort).glassCard() }
         TrainingAbschnitt("Ende und Notiz") {
+            if openedAt.timeIntervalSince(end) > 60 { InfoButton("Ende", "Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.") }
+        } content: {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                HStack(spacing: Theme.Space.xs) {
-                    DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
-                    if openedAt.timeIntervalSince(end) > 60 { InfoButton("Ende", "Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.") }
-                }
+                DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
             }
             .glassCard()
             TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard().tippKasten()

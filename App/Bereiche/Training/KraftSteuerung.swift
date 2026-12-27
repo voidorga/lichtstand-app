@@ -54,8 +54,10 @@ final class KraftSteuerung {
     private(set) var session: StrengthSession
     private(set) var rest: KraftPause?
     private(set) var restEndedCount = 0
-    /// Zählt jeden umgelegten Haken, `refusedCount` jeden, dem noch Wiederholungen fehlen.
-    private(set) var checkedCount = 0, refusedCount = 0
+    /// Jeder umgelegte Haken.
+    private(set) var checkedCount = 0
+    /// Jeder Haken, dem noch Wiederholungen fehlten.
+    private(set) var refusedCount = 0
     private(set) var notificationsDenied = false
     /// Kurzer Hinweis unter den Übungen, z. B. zum Supersatz.
     private(set) var hint: String?
