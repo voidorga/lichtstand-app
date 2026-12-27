@@ -10,4 +10,24 @@ final class BilderTests: XCTestCase {
     func testWeitereSeiten() { showScreens(["ernaehrung", "einblicke", "verlauf", "trainingsdetail", "einstellungen"], pages: 4) }
     func testWetter() { showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"]) }
     func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
+
+    /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
+    func testBausteine() {
+        let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)
+        user.tap("Erklärung zu Vitalwerte"); user.expect("Der farbige Teil"); user.settle(); user.photograph("bausteine-erklaerung", in: self)
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
+        let card = user.app.descendants(matching: .any)["tippkarte"].firstMatch
+        XCTAssertTrue(user.reach(card), "Die Karte ist nicht zu sehen")
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.7)).press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        user.expect("Züge 1, geöffnet 0")
+        user.tap(card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+        user.expect("Züge 1, geöffnet 1")
+        user.settle(); user.photograph("bausteine-mitte", in: self)
+        user.tap("Kleines Blatt"); user.expect("300 ml"); user.settle(); user.photograph("bausteine-blatt", in: self)
+        user.tap("Eintragen"); user.settle()
+        user.photograph("bausteine-unten", in: self)
+        user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
+        XCTAssertTrue(user.element("Ganze Seite", in: .button).exists, "Die Seite fährt nicht wieder herunter")
+    }
 }
