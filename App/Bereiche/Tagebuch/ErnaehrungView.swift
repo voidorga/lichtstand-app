@@ -129,11 +129,11 @@ struct ErnaehrungView: View {
 
     /// Welche der beiden Bedingungen der Rechnung noch fehlt.
     private var missingQuality: String {
-        let rule = "Bewertet wird ab einem Drittel deines Kalorienziels."
+        let rule = "Bewertet wird ab einem Zehntel deines Kalorienziels."
         guard let report, report.totals.kcal > 0 else { return "\(rule) Dafür müssen mindestens zwei dieser Werte angegeben sein: Protein, Ballaststoffe, Zucker, gesättigte Fette, Salz." }
         let open = report.kcalUntilQuality
         if open > 0 { return "\(rule) Es fehlen noch etwa \(Format.number(open.rounded(.up))) kcal." }
-        return "Nötig sind mindestens zwei dieser Werte: Protein, Ballaststoffe, Zucker, gesättigte Fette, Salz. Deine Lebensmittel von diesem Tag geben zu wenige davon an."
+        return "Nötig sind mindestens zwei dieser Werte: Protein, Ballaststoffe, Zucker, gesättigte Fette, Salz. Jeder davon muss für mindestens die Hälfte deiner Kalorien angegeben sein."
     }
 }
 

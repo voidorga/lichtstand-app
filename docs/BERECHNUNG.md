@@ -317,17 +317,25 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 
-**Score** ab einem Drittel des Kalorienziels, gemessen am bisher gegessenen Anteil:
+**Essen-Score:** Jeder Tag beginnt bei 40 Punkten. Jeder Eintrag hebt oder senkt ihn, 40 plus alle Einträge ergibt genau den Score. Es gibt ihn ab einem Zehntel des Kalorienziels, wenn mindestens zwei Nährwerte genug Angaben haben. In der App liegt ein Schloss darüber, bis an 3 Tagen Essen eingetragen ist.
 
 | Teil | Gewicht | Kurve |
 |---|---|---|
-| Protein, Ballaststoffe | je 25 % | Anteil am Ziel 0→0 · 0,5→50 · 0,8→85 · 1→100 |
-| Zucker | 20 % | Anteil an der Obergrenze 0,7→100 · 1→80 · 1,5→40 · 2,5→0 |
-| Gesättigte Fette, Salz | je 15 % | wie Zucker |
+| Protein, Ballaststoffe | je 20 % | Anteil am Ziel 0→0 · 0,5→50 · 0,8→85 · 1→100 |
+| Zucker | 16 % | Anteil an der Obergrenze 0,7→100 · 1→80 · 1,5→40 · 2,5→0 |
+| Gesättigte Fette, Salz | je 12 % | wie Zucker |
+| Genug gegessen | 20 % | Anteil am Kalorienziel 0→0 · 0,8→100, darüber bleibt es bei 100 |
+
+- **Zusammensetzung (80 %):** gemessen am bisher gegessenen Anteil des Kalorienziels. Gleiche Kost in anderer Menge ergibt dieselben Punkte.
+- **Genug gegessen (20 %):** gemessen am Kalorienziel, mindestens aber an 1400 kcal. Zusammen mit der ersten Regel gilt: Von derselben Kost weniger zu essen, verbessert den Score nie. Mehr zu essen kostet bei der Menge nichts.
+- **Fehlende Angaben:** Jeder Nährwert wird nur an den Kalorien gemessen, für die er angegeben ist, und zählt erst, wenn das mindestens die Hälfte ist. Fehlt ein Teil, verteilt sich sein Gewicht auf die übrigen Nährwerte. Eine angegebene 0 ist eine Angabe. Bei Einträgen aus älteren Fassungen heißt 0 „nicht angegeben“. Protein gilt als nicht angegeben, wenn trotz Kalorien Protein, Kohlenhydrate und Fett alle 0 sind.
+- **Punkte je Eintrag:** Für jeden Nährwert ist `k = (Punkte − 50) ÷ (r − m)`. `r` ist das Verhältnis des Tages zum Ziel, `m` die Stelle, an der die Kurve 50 Punkte gibt (0,5 bei Zielen, 1,375 bei Obergrenzen). Ein Eintrag bekommt `Gewicht × k × (Menge ÷ Ziel − m × Kalorien ÷ Kalorienziel) ÷ gegessener Anteil`. Liegt er auf der besseren Seite von `m`, hebt er den Score, sonst senkt er ihn. Dazu kommt sein Anteil an den Kalorien mal die Punkte für „Genug gegessen“. Die Reihenfolge der Einträge spielt keine Rolle. Kommt etwas dazu, ändern sich auch die Punkte der anderen Einträge.
+
+Gewichte, Kurven, Startwert und Schwellen sind eigene Festlegungen.
 
 **Koffein:** halbiert sich alle 5 Stunden. Das ist ein gängiger Mittelwert, von Mensch zu Mensch sind große Abweichungen möglich. Ohne Uhrzeiten nimmt die App je die Hälfte 1 und 6 Stunden nach dem Aufstehen an.
 
-**Grenzen:** Die eingebauten Lebensmittel sind gerundete Durchschnittswerte je 100 g ohne Einzelquelle. Genauer ist die Packungsangabe.
+**Grenzen:** Die eingebauten Lebensmittel sind gerundete Durchschnittswerte je 100 g ohne Einzelquelle. Genauer ist die Packungsangabe. „Zucker“ ist der gesamte Zucker, auch der aus Obst und Milch, weil Packungen ihn nicht trennen. Der Essen-Score beschreibt die Nährwerte eines Tages und sagt nichts über Gesundheit oder Gewicht.
 
 ## Kraft
 

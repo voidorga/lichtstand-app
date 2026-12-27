@@ -178,8 +178,11 @@ public struct JournalInsight: Codable, Sendable, Identifiable {
 public struct NutritionReport: Codable, Sendable {
     public var totals: Nutrients, goal: Nutrients
     public var burnedKcal: Double?       // aktiv + Grundumsatz
-    public var qualityScore: Double?     // 0…100, nil ohne Mahlzeiten
+    /// Essen-Score, 0…100. `nil`, solange es zu wenig oder zu ungenaue Einträge gibt.
+    public var qualityScore: Double?
     public var parts: [ScorePart]
+    /// Was jeder Eintrag zum Score beiträgt. Mit `scoreBase` ergibt die Summe genau `qualityScore`.
+    public var mealPoints: [UUID: Double]
     public var waterMl: Double, waterGoalMl: Double, caffeineMg: Double
     /// Geschätztes Koffein im Körper im Tagesverlauf (Halbwertszeit 5 h).
     public var caffeineCurve: [Sample]
