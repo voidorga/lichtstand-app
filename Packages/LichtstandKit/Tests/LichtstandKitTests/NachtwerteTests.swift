@@ -189,9 +189,19 @@ import Testing
                 #expect(Set(found) == [.appleHealth], "\(nights) \(loaded)")
             }
         }
-        // Jede zweite Nacht liegt genau dazwischen und bleibt bei dem, was am Anfang galt.
-        let half = choices(200, from: 21, loaded: 365) { if $0 % 2 == 1 { $1.overnightHeartRate = nil } }
-        #expect(Set(half).count == 1)
+    }
+
+    /// Dazwischen (40 bis 60 %) entschiede sonst der erste geladene Tag, und der rückt täglich weiter.
+    @Test func regelmaessigeLueckenSpringenNicht() {
+        let worn: [(String, @Sendable (Int) -> Bool)] = [
+            ("jede zweite", { $0 % 2 == 0 }), ("Montag, Mittwoch, Freitag", { [0, 2, 4].contains($0 % 7) }), ("drei am Stück", { $0 % 7 < 3 }), ("zwei an, zwei aus", { $0 % 4 < 2 }),
+        ]
+        for loaded in [60, 90, 365] {
+            for (name, isWorn) in worn {
+                let found = choices(160, from: 40, loaded: loaded) { if !isWorn($0) { $1.overnightHeartRate = nil } }
+                #expect(Set(found) == [.appleHealth], "\(name) \(loaded)")
+            }
+        }
     }
 
     @Test func naechtlichesTragenSpringtNicht() {

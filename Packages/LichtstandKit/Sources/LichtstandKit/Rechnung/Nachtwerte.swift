@@ -122,7 +122,8 @@ public struct NightBasis: Codable, Sendable, Equatable {
 
     /// Geht die Tage der Reihe nach durch. Der erste Tag mit Werten entscheidet zuerst. Danach wechselt die Wahl nur, wenn die genauere Größe
     /// in den 30 Tagen davor an mindestens 60 % der Tage mit Werten vorliegt, und zurück erst unter 40 %. So springt sie bei seltenem oder
-    /// unregelmäßigem Tragen nicht hin und her, und dieselben Daten ergeben ohne gemerkten Zustand immer dieselbe Wahl.
+    /// regelmäßig unterbrochenem Tragen nicht hin und her, und dieselben Daten ergeben ohne gemerkten Zustand immer dieselbe Wahl.
+    /// Sind 30 Tage da, zählt der erste Tag nicht mehr: Er rückt mit dem Ladefenster täglich weiter und entschiede sonst jeden Tag anders.
     private static func prefers(_ has: (DayRecord) -> Bool, over hasSubstitute: (DayRecord) -> Bool, _ records: [DayRecord], _ today: DayKey) -> Bool {
         // Je Tag 1 für die genauere Größe, 0 nur für den Ersatz.
         var kinds: [Int: Int] = [:]
@@ -134,6 +135,7 @@ public struct NightBasis: Codable, Sendable, Equatable {
             if let kind = kinds[day - window] { own -= kind; all -= 1 }
             guard all > 0 else { continue }
             let share = Double(own) / Double(all)
+            if day == first + window - 1 { isOwn = share >= enter }
             if share >= enter { isOwn = true } else if share < leave { isOwn = false }
         }
         return isOwn
