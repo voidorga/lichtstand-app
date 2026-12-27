@@ -34,10 +34,6 @@ final class UnterseitenTests: XCTestCase {
         let month = Bediener.written(.dateTime.month(.wide))
         user.tap(month)
         user.settle(); user.photograph("kalender", in: self)
-        user = Bediener("eintrag")
-        for title in ["Gewicht", "Stimmung"] {
-            user.tap(title); user.settle(); user.photograph("eintrag-\(title)", in: self); user.app.swipeDown(velocity: .fast); user.settle()
-        }
         user = Bediener("verwalten")
         user.tap("Eigenen Eintrag anlegen"); user.settle(); user.photograph("eintrag-neu", in: self)
         user = Bediener("einstellungen")

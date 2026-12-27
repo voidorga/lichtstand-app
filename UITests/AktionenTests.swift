@@ -152,13 +152,13 @@ final class AktionenTests: XCTestCase {
     func testNeustartUndRueckgaengig() {
         var user = Bediener()
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
-        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("Heute 250 ml"); user.tap("Fertig")
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expectWater("250 ml")
         openCoach(user)
         write("300 ml Wasser", user)
         user.expect("300 ml Wasser eingetragen", timeout: 15)
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
-        user.open(tab: "Eintragen"); user.expect("Heute 550 ml", timeout: 20); user.tap("Fertig")
+        user.expectWater("550 ml"); user.open(tab: "Übersicht")
         user.tap("Einstellungen")
         XCTAssertTrue(user.scroll(to: user.element("Änderungen", in: .button)), "Die Zeile „Änderungen“ fehlt")
         user.photograph("einstellungen-aenderungen", in: self)
@@ -170,14 +170,14 @@ final class AktionenTests: XCTestCase {
         user.photograph("aenderungen-eigene-zurueck", in: self)
         user.tap(user.app.navigationBars.buttons.firstMatch)
         user.tap(user.app.navigationBars["Einstellungen"].buttons["Schließen"])
-        user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20)
+        user.expectWater("250 ml")
     }
 
     /// Meldet Apple Health beim Start einen Fehler, stehen die eigenen Einträge trotzdem da.
     func testEigeneWerteTrotzLadefehler() {
         var user = Bediener()
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
-        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("Heute 250 ml"); user.tap("Fertig"); user.settle()
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expectWater("250 ml"); user.settle()
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler"])
         user.expect("Laden hat nicht geklappt", timeout: 20); user.settle()
@@ -185,8 +185,8 @@ final class AktionenTests: XCTestCase {
         user.photograph("ladefehler-uebersicht", in: self)
         user.open(tab: "Biologie"); user.expect("Laden hat nicht geklappt"); user.settle()
         user.photograph("ladefehler-biologie", in: self)
-        user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20); user.settle()
-        user.photograph("ladefehler-eintragen", in: self)
+        user.expectWater("250 ml"); user.settle()
+        user.photograph("ladefehler-journal", in: self)
         user.app.terminate()
         // Hat das Gerät kein Apple Health, hilft weder ein neuer Versuch noch der Zugriff.
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ohnehealth", "-zugriffgefragt"])

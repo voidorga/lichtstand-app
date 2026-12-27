@@ -9,10 +9,11 @@ import SwiftUI
 final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
     enum Sheet: Identifiable {
-        case schnellEintrag, assistent, einstellungen, aenderungen, plan(UUID), routine(Routine), score(DayScore)
+        case schnellEintrag, eintrag(SchnellZiel), assistent, einstellungen, aenderungen, plan(UUID), routine(Routine), score(DayScore)
         var id: String {
             switch self {
             case .schnellEintrag: "schnellEintrag"
+            case .eintrag(let target): "eintrag \(target.id)"
             case .assistent: "assistent"
             case .einstellungen: "einstellungen"
             case .aenderungen: "aenderungen"
@@ -30,6 +31,10 @@ final class AppRouter {
         get { flow.sheet }
         set { flow.sheet = newValue }
     }
+    /// Das Menü hinter dem Plus ist offen.
+    var isEntryMenuOpen: Bool { if case .schnellEintrag = sheet { true } else { false } }
+    /// Rückmeldung nach einem Eintrag über das Plus, siehe `eintragMeldung`.
+    var entryHint: TagebuchHinweis?
     /// Kommt, sobald das offene Blatt zu ist.
     var next: Sheet? { flow.next }
     /// Frage, mit der das Gespräch beginnt. Der Assistent nimmt sie heraus, sobald er offen ist.

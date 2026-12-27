@@ -13,7 +13,7 @@ final class BilderTests: XCTestCase {
         // Die Sonne geht am Ort gleich unter: Der Himmel ist abendlich, die Begrüßung bleibt „Guten Tag“.
         showScreens(["heute"], pages: 1, prefix: "wetter-abend-", options: ["-wetterfall", "abend"])
     }
-    func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
+    func testBlaetter() { showScreens(["start", "assistent", "essen", "nachtragen"], pages: 2) }
 
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {

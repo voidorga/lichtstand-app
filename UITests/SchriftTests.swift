@@ -6,7 +6,7 @@ final class SchriftTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
     func testHauptseiten() { show(["heute", "tagebuch", "training", "koerper"], pages: 4) }
-    func testDetails() { show(["schlaf", "erholung", "belastung", "stress", "ernaehrung", "eintrag", "assistent", "einstellungen", "startEnde"], pages: 2) }
+    func testDetails() { show(["schlaf", "erholung", "belastung", "stress", "ernaehrung", "assistent", "einstellungen", "startEnde"], pages: 2) }
 
     /// Name und Wetter unter der Begrüßung, ihre beiden Blätter und das Blatt eines Werts.
     func testKopfDerUebersicht() {

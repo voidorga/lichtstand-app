@@ -16,7 +16,7 @@ struct LichtstandApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { RootView().schriftgradMelden().environment(model).environment(router) }
+        WindowGroup { RootView().schriftgradMelden().eintragMeldung().environment(model).environment(router) }
             .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { await BackgroundRefresh.run(model) }
     }
 }
