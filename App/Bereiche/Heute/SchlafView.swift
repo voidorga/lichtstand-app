@@ -9,7 +9,7 @@ struct SchlafView: View {
 
     var body: some View {
         let record = model.record(model.selectedDay)
-        DetailPage(title: "Schlaf", look: .night, about: about) {
+        DetailPage(title: "Schlaf", look: .nightLake, about: about) {
             if let sleep = model.selected?.sleep {
                 DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep)
                 VStack(spacing: Abstand.card) {
@@ -33,7 +33,9 @@ struct SchlafView: View {
     }
 
     private var about: [String] {
-        ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat. Welche Teile dabei wie stark zählen, steht auf der Seite als Anteil.",
+        ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat."]
+        + (model.selected?.sleep.flatMap { HeuteText.shares($0.parts) }.map { [$0] } ?? [])
+        + [
          "Schlafphasen schätzt die Uhr aus Bewegung und Puls. Einzelne Minuten sind ungenau, der Trend über mehrere Nächte ist verlässlicher.",
          "Die Anteile der Phasen beziehen sich auf die ganze Nacht mit der wachen Zeit. Zusammen ergeben sie 100 %.",
          "Das Schlafkonto vergleicht die letzten 14 Nächte mit deinem Grundbedarf. Unter der Null fehlt dir Schlaf, darüber hattest du mehr. Jüngere Nächte zählen stärker."]
@@ -139,7 +141,7 @@ private struct Hypnogram: View {
 
     private var picked: SleepSegment? {
         guard let selection else { return nil }
-        return segments.first { $0.start <= selection && selection < $0.end }
+        return segments.first { $0.start <= selection && selection < $0.end } ?? (selection >= session.end ? segments.last : nil)
     }
 
     var body: some View {
@@ -277,7 +279,7 @@ private struct SleepAccountSection: View {
 
     private func touched(_ nights: [Night]) -> ScrubPoint? {
         guard let selection else { return nil }
-        let day = DayKey(selection), noon = day.start().addingTimeInterval(43_200), caption = HeuteText.shortDay(noon)
+        let day = min(DayKey(selection), model.selectedDay), noon = day.start().addingTimeInterval(43_200), caption = HeuteText.shortDay(noon)
         guard let night = nights.first(where: { $0.day == day }) else { return .missing(at: noon, caption: caption, value: "Keine Daten") }
         return ScrubPoint(x: night.date, y: night.hours, value: TrendMetric.accountText(night.hours * 60), caption: caption, color: TrendMetric.accountColor(night.hours))
     }

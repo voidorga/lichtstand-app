@@ -22,7 +22,8 @@ struct DaySeries {
 
     func point(at date: Date?) -> Point? {
         guard let date else { return nil }
-        let key = DayKey(date)
+        // Am rechten Rand des Diagramms beginnt schon der nächste Tag.
+        let key = min(DayKey(date), points.last?.day ?? DayKey(date))
         return points.first { $0.day == key }
     }
 
@@ -240,6 +241,9 @@ struct TwoWeekSection: View {
                     let bounds = isClose ? close(series) : 0...100
                     DayLine(name: title, series: series, ramp: ramp, bounds: bounds, marks: isClose ? DaySeries.marks(bounds) : [0, 50, 100],
                             surface: surface.fill, height: 230, isRich: true, text: text, selection: $selection)
+                        #if DEBUG
+                        .onAppear { if Pruefansicht.showsScrub { selection = series.known[series.count / 2].date } }
+                        #endif
                 }
             }
         }

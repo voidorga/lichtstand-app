@@ -19,12 +19,14 @@ struct SkyBackdrop: View {
 /// Bild am oberen Rand, das nach unten in das Graphit der Seite ausläuft.
 struct Backdrop: View {
     let image: ImageResource, height: CGFloat, shade: Double
+    /// Farbe der Seite, in die das Bild unten ausläuft.
+    var ground = Theme.page
     var body: some View {
         ZStack(alignment: .top) {
-            Theme.page
+            ground
             Color.clear.frame(height: height)
                 .overlay { Image(image).resizable().scaledToFill() }.clipped()
-                .overlay { Theme.page.opacity(shade) }
+                .overlay { ground.opacity(shade) }
                 .mask { LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.9), location: 0.35), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
         }.ignoresSafeArea().accessibilityHidden(true)
     }

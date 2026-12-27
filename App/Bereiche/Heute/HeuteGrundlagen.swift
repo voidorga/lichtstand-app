@@ -47,6 +47,11 @@ enum HeuteText {
     /// Beginnt groß, z. B. unter einem Ring. `capitalized` würde jedes Wort groß schreiben.
     static func title(_ word: String) -> String { word.prefix(1).uppercased() + word.dropFirst() }
 
+    /// Satz für das „i“: wie stark jeder Teil in den Wert eingeht.
+    static func shares(_ parts: [ScorePart]) -> String? {
+        parts.isEmpty ? nil : "So stark zählt jeder Teil: " + parts.map { "\($0.name) \(Format.percent($0.weight))" }.joined(separator: ", ") + "."
+    }
+
     static func sleepWord(_ report: SleepReport?) -> String {
         guard let report else { return "keine Daten" }
         return switch report.standing { case .good: "erholsam"; case .okay: "solide"; case .attention: "schwach"; case .unknown: "noch unklar" }
@@ -209,7 +214,7 @@ struct HealthAccessCard: View {
 }
 
 /// Hintergrund einer Unterseite.
-enum PageLook { case glow(Color), night, landscape, lake, rock }
+enum PageLook { case glow(Color), night, nightLake, landscape, lake, rock }
 
 private struct PageLookBackground: ViewModifier {
     let look: PageLook
@@ -217,6 +222,7 @@ private struct PageLookBackground: ViewModifier {
         switch look {
         case .glow(let color): content.pageBackground(color, strength: 0.26)
         case .night: content.nightSkyBackground()
+        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage) { NightLakeBackdrop() }.umbruchwache()
         case .landscape: content.scrollingBackdrop { LandscapeBackdrop() }.umbruchwache()
         case .lake: content.scrollingBackdrop { LakeBackdrop() }.umbruchwache()
         case .rock: content.scrollingBackdrop { RockBackdrop() }.umbruchwache()
@@ -224,18 +230,19 @@ private struct PageLookBackground: ViewModifier {
     }
 }
 
-/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt das Graphit der Seite stehen.
+/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt die Farbe der Seite stehen.
 private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
+    let ground: Color
     @ViewBuilder let backdrop: () -> Backdrop
     @State private var offset: CGFloat = 0
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: CGFloat.self) { min(max($0.contentOffset.y + $0.contentInsets.top, 0), 600) } action: { _, new in offset = new }
-            .background { ZStack { Theme.page.ignoresSafeArea(); backdrop().offset(y: -offset) } }
+            .background { ZStack { ground.ignoresSafeArea(); backdrop().offset(y: -offset) } }
     }
 }
 extension View {
-    func scrollingBackdrop<Backdrop: View>(@ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(backdrop: backdrop)) }
+    func scrollingBackdrop<Backdrop: View>(ground: Color = Theme.page, @ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(ground: ground, backdrop: backdrop)) }
 }
 
 /// Gerüst jeder Unterseite: Titel, Tag darunter, Inhalt, Erklärung hinter dem „i“.
@@ -368,8 +375,9 @@ struct PartsSection: View {
             NavigationLink { VitalDetailView(kind: vital.kind) } label: { VitalTile(vital: vital) }.buttonStyle(.card)
         } else {
             let value = TileValue(part.valueText)
-            ValueTile(symbol: part.symbol, title: part.name, value: value.number, unit: value.unit, status: part.comparison, standing: part.standing,
-                      side: part.id == "sleep" ? .share(part.points / 100) : .none, color: part.id == "sleep" ? color : part.standing == .attention ? nil : Theme.textSoft)
+            // Einen Haken gibt es nur für „gut“. „In Ordnung“ steht ohne Zeichen da, sonst stünde er auch neben fehlendem Schlaf.
+            ValueTile(symbol: part.symbol, title: part.name, value: value.number, unit: value.unit, status: part.comparison, standing: part.standing == .okay ? .unknown : part.standing,
+                      side: part.id == "sleep" ? .share(part.points / 100) : .none, color: part.standing == .attention ? nil : part.id == "sleep" ? color : Theme.textSoft)
         }
     }
 }
@@ -380,7 +388,7 @@ struct VitalTile: View {
 
     var body: some View {
         let value = vital.value == nil ? nil : TileValue(vital.valueText)
-        ValueTile(symbol: vital.kind.symbol, title: vital.shortName, value: value?.number, unit: value?.unit, status: vital.statusText, standing: vital.standing,
+        ValueTile(symbol: vital.kind.symbol, title: vital.shortName, value: value?.number, unit: value?.unit, status: vital.value != nil && vital.standing == .unknown ? nil : vital.statusText, standing: vital.standing,
                   side: side, color: vital.standing == .okay ? Theme.textSoft : nil)
     }
 
@@ -412,6 +420,7 @@ struct SplitRows: View {
     /// Reihenfolge der Zeilen. Der Balken beginnt links mit dem letzten, wenn `isReversed`.
     let items: [Item]
     var isReversed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let total = max(items.reduce(0) { $0 + $1.amount }, 0.0001)
@@ -433,12 +442,19 @@ struct SplitRows: View {
     }
 
     private func row(_ item: Item, _ total: Double) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-            Circle().fill(item.color).frame(width: 10, height: 10).accessibilityHidden(true)
-            Text.ganz(item.id).foregroundStyle(Theme.text)
-            Spacer(minLength: Theme.Space.s)
-            Text.ganz(Format.percent(item.amount / total)).fontWeight(.semibold).foregroundStyle(item.amount > 0 ? Theme.text : Theme.textFaint)
-            if let detail = item.detail { Text.ganz(detail).foregroundStyle(Theme.textSoft).frame(minWidth: 84, alignment: .trailing) }
+        // In den Bedienungshilfe-Größen steht der Name allein, daneben bliebe ihm kaum Platz.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.s))
+        return layout {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Circle().fill(item.color).frame(width: 10, height: 10).accessibilityHidden(true)
+                Text.ganz(item.id).foregroundStyle(Theme.text)
+            }
+            if !isLarge { Spacer(minLength: Theme.Space.s) }
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Text.ganz(Format.percent(item.amount / total)).fontWeight(.semibold).foregroundStyle(item.amount > 0 ? Theme.text : Theme.textFaint)
+                if let detail = item.detail { Text.ganz(detail).foregroundStyle(Theme.textSoft).frame(minWidth: isLarge ? nil : 84, alignment: .trailing) }
+            }
         }
         .font(.subheadline.monospacedDigit())
         .accessibilityElement(children: .combine)

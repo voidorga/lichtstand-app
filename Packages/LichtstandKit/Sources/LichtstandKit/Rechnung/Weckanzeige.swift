@@ -150,7 +150,6 @@ public struct WakeDisplay: Equatable, Sendable {
 
     /// Schlafseite: Uhrzeit, mit Tag, wenn er nicht in den nächsten 24 Stunden liegt.
     public func sleepTitle(now: Date, calendar: Calendar = .current) -> String {
-        guard !alarm.isUntouched else { return "Wecker stellen" }
         guard isOn, let next = target(now, calendar), next.timeIntervalSince(now) > 86_400 else { return WakeText.bareTime(alarm) }
         return WakeText.moment(next, now: now, calendar: calendar)
     }
@@ -184,7 +183,7 @@ public struct WakeDisplay: Equatable, Sendable {
         return WakeSign(warns: warns, spoken: parts.compactMap { $0 }.joined(separator: ", "))
     }
 
-    /// Karte „Heute Nacht“, wenn sich der Plan nach dem Wecker richtet: ob er zur geplanten Zeit auch klingelt.
+    /// Satz hinter dem „i“ bei „Heute Nacht“, wenn sich der Plan nach dem Wecker richtet: ob er zur geplanten Zeit auch klingelt.
     public func tonight(_ plan: TonightPlan, now: Date, calendar: Calendar = .current) -> WakeLine? {
         guard plan.followsAlarm else { return nil }
         let time = WakeText.bareTime(plan, calendar: calendar), planned = "Geplant für \(time)."

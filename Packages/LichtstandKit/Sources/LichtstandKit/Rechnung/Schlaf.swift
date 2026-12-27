@@ -36,8 +36,11 @@ struct Night {
         awakeAfterOnset = knowsWake ? awake : nil
         awakenings = long
         var minutes = Dictionary(grouping: session.segments, by: \.stage).mapValues { $0.reduce(0) { $0 + $1.minutes } }.filter { $0.value > 0 }
-        // Manche Quellen lassen Wachzeit nur als Lücke zwischen den Phasen stehen. Ohne sie stünde dort später fälschlich 0.
-        if session.hasStages, minutes[.awake] == nil, awake > 0 { minutes[.awake] = awake }
+        // Manche Quellen lassen Wachzeit nur als Lücke zwischen den Phasen stehen, auch neben gemessenen Wachphasen. Sie zählt mit, sonst stünde dort zu wenig oder 0.
+        if session.hasStages {
+            let measured = session.segments.filter { $0.stage == .awake }.reduce(0.0) { $0 + max(0, min($1.end, last.end).timeIntervalSince(max($1.start, first.start)) / 60) }
+            if awake - measured > 0.5 { minutes[.awake, default: 0] += awake - measured }
+        }
         stages = minutes
 
         // Lag man zwischen zwei Schlafblöcken länger wach, gehört diese Zeit nicht zu den Nachtwerten.
