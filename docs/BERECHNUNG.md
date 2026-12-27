@@ -222,7 +222,26 @@ Der [Schlafregelmäßigkeitsindex](https://pubmed.ncbi.nlm.nih.gov/28607474/) ve
 - **Wenig Körperfett ist kein Vorteil:** Unter dem Bereich schwindet der Bonus und ist 5 Prozentpunkte tiefer ganz weg. In derselben Studie ist der Zusammenhang J-förmig, das geringste Risiko lag bei rund 25 % [Q]. Einen Aufschlag für sehr niedrige Werte gibt es nicht (eigene Festlegung).
 - **Lücken:** Jeder Marker zählt mit dem Anteil seiner Messtage (20 Tage = voll). VO₂max und Körperwerte gelten bis zu 90 Tage weiter, dann mit halbem Gewicht. Alkohol und Rauchen brauchen 14 beantwortete Tage.
 - **Weiche Gesamtgrenze:** höchstens 15 % des Alters jünger (max. 10 Jahre) und 25 % älter (max. 15 Jahre). Die Jahre der Marker ergeben zusammen genau den angezeigten Unterschied.
-- **Datenlage:** gewichteter Anteil vorhandener Messungen. Gut ab 80 %, mittel ab 55 %.
+
+### Vertrauen
+
+Wie genau die Schätzung ist, steht als Prozentzahl daneben. Sie ist eine eigene Festlegung, keine Wahrscheinlichkeit.
+
+| Bereich | Anteil | darin |
+|---|---|---|
+| Schlaf | 14 % | Dauer 8 · Regelmäßigkeit 6 |
+| Aktivität | 16 % | Schritte 6 · moderat 4 · intensiv 3 · Kraft 3 |
+| Fitness | 14 % | VO₂max 8 · Ruhepuls 6 |
+| Gewohnheiten | 7 % | Alkohol 3,5 · Rauchen 3,5 |
+| Körper | 11 % | Körperfett oder Magermasse |
+| Blutwerte | 28 % | alle neun Werte des Alters aus Blutwerten |
+| nie erreichbar | 10 % | es bleibt eine Schätzung |
+
+- **Warum so:** Uhr und iPhone messen vor allem Verhalten. Daraus schließen Studien auf Gruppen, nicht auf eine einzelne Person. Blutwerte und Körperzusammensetzung messen den Zustand des Körpers selbst. Deshalb bleibt die Schätzung nur mit Uhrdaten bei 44 %, also unter der Hälfte. Mit Journal sind es 51 %, mit Körperfett 62 %, mit Blutwerten 90 %.
+- **Lücken:** Jeder Marker zählt mit dem Anteil seiner Messtage wie oben. Was fehlt, wird nicht herausgerechnet.
+- **Blutwerte** ändern das biologische Alter nicht, sie prüfen es unabhängig. Sie zählen voll bis 365 Tage nach der Abnahme, halb bis 730 Tage, danach nicht mehr. Liegt das Alter aus Blutwerten außerhalb des Üblichen und das biologische Alter mindestens ein halbes Jahr auf der anderen Seite, zählen sie nicht. Unter 20 und ab 85 Jahren gilt die Formel nicht, dann ist bei 62 % Schluss.
+- **Stufen:** gut ab 75 %, grob ab 50 %, darunter ungenau.
+- **Nach außen** (Assistent, eigene KI) geht nur das Vertrauen ohne Blutwerte, sonst ließe sich ablesen, dass es Laborwerte gibt.
 
 **Grenzen:** Die Studien zeigen Zusammenhänge, keine Ursachen, und untersuchten überwiegend Menschen ab etwa 40 Jahren. Unter 30 Jahren folgt die Sterblichkeit dem Gompertz-Gesetz nur schlecht, dort ist der Wert vor allem eine Orientierung an Gewohnheiten.
 

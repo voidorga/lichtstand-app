@@ -78,4 +78,65 @@ import Testing
         #expect(bio({ $0.vo2Max = 48; $0.bodyFat = 0.18 })!.confidence > bio()!.confidence)
         #expect(bio()!.confidenceNote.contains("VO₂max"))
     }
+
+    // MARK: Vertrauen
+
+    /// Nur die Uhr, wie ohne Körpermessung, Blutwerte und Journal: früher 88 bis 90 %, jetzt unter der Hälfte.
+    @Test func nurUhrdatenSindUngenau() throws {
+        let b = try #require(bio({ $0.vo2Max = 48; $0.workouts = [workout(.running, $0.day, from: 17, minutes: 40, pulse: 140)] }))
+        let trust = BioAgeTrust(b, blood: .none, today: lastDay)
+        #expect(b.markers.filter { !$0.isMeasured }.map(\.id).sorted() == ["alcohol", "bodyFat", "smoking"])
+        #expect(trust.value > 0.40 && trust.value < BioAgeTrust.fair && trust.blood == .missing)
+        #expect(b.confidenceNote.hasPrefix("Dünne Datenlage"))
+    }
+
+    /// Ohne Blutwerte ist bei 62 % Schluss, auch wenn sonst nichts fehlt. Mehr als 90 % gibt es nie.
+    @Test func ohneBlutwerteIstBeiZweiDrittelnSchluss() throws {
+        let b = try #require(complete()), trust = BioAgeTrust(b, blood: .none, today: lastDay)
+        #expect(b.markers.allSatisfy(\.isMeasured) && abs(trust.value - 0.62) < 0.02 && trust.value < BioAgeTrust.good)
+        let full = BioAgeTrust(b, blood: blood(days: 30), today: lastDay)
+        #expect(full.blood == .current && full.value > BioAgeTrust.good && full.value <= 0.9 + 1e-9)
+    }
+
+    @Test func blutwerteVeralten() throws {
+        let b = try #require(complete())
+        func trust(_ days: Int) -> BioAgeTrust { BioAgeTrust(b, blood: blood(days: days), today: lastDay) }
+        #expect(trust(365).blood == .current && trust(366).blood == .aging && trust(730).blood == .aging && trust(731).blood == .outdated)
+        #expect(abs(trust(366).value - b.confidence - 0.14) < 1e-9 && trust(731).value == b.confidence)
+    }
+
+    /// Zeigen Blutwerte deutlich in die andere Richtung, machen sie die Schätzung nicht sicherer.
+    @Test func widersprechendeBlutwerteStuetzenNicht() throws {
+        var b = try #require(complete())
+        b.biological = b.chronological - 3
+        #expect(BioAgeTrust(b, blood: blood(days: 30, delta: 12), today: lastDay).blood == .contradicts)
+        #expect(BioAgeTrust(b, blood: blood(days: 30, delta: 12), today: lastDay).value == b.confidence)
+        b.biological = b.chronological + 3
+        #expect(BioAgeTrust(b, blood: blood(days: 30, delta: 12), today: lastDay).blood == .current)
+        #expect(BioAgeTrust(b, blood: blood(days: 30, delta: -20), today: lastDay).blood == .contradicts)
+    }
+
+    /// Unter 20 gibt es die Formel nicht, also verspricht die Seite dort auch nichts dafür.
+    @Test func ohneFormelKeinVersprechen() throws {
+        var b = try #require(complete())
+        b.chronological = 19.5
+        let trust = BioAgeTrust(b, blood: .none, today: lastDay)
+        #expect(trust.blood == .unavailable && trust.missingBlood == 0 && trust.value == b.confidence)
+    }
+
+    /// Was die Seite als fehlend nennt, ergibt mit dem Vertrauen zusammen genau das Höchste.
+    @Test func fehlendesErgibtDenRest() throws {
+        for b in [try #require(bio()), try #require(complete())] {
+            #expect(abs(b.confidence + b.markers.reduce(0) { $0 + $1.missingTrust } - 0.62) < 1e-9)
+        }
+    }
+
+    private func complete() -> BioAgeReport? {
+        let days = (1...40).map { lastDay.adding(-$0) }
+        return bio({ $0.vo2Max = 48; $0.bodyFat = 0.18; $0.workouts = [workout(.running, $0.day, from: 17, minutes: 40, pulse: 140)] },
+                   journal: days.flatMap { day in ["smoking", "alcohol"].map { JournalEntry(day: day, tagID: $0, value: 0) } })
+    }
+    private func blood(days: Int, delta: Double = -5) -> PhenoAgeState {
+        .ready([PhenoAgeReport(day: lastDay.adding(-days), value: 30 + delta, age: 30, ageGroup: "20 bis 39", usualLow: -12.5, usualHigh: 1.6)])
+    }
 }

@@ -77,6 +77,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
     static let lacksModel = arguments.contains("-ohne-modell")
 
+    /// `-nur-uhr`: wie ohne Körperwerte, Journal und Blutwerte.
+    static let hasOnlyWatch = arguments.contains("-nur-uhr")
+
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
     static let isHeld = arguments.contains("-angehalten")
 
@@ -104,7 +107,15 @@ enum Pruefansicht: String, CaseIterable {
     /// Für die Kanarienprobe: Blutdruck und Blutzucker aller Beispieltage auffällig (`true`) oder nicht gemessen (`false`).
     @MainActor static var blood: Bool?
 
+    /// Die Körperwerte nimmt `markBlood` heraus.
+    @MainActor static func keepOnlyWatch(_ data: inout UserData) {
+        guard hasOnlyWatch, data.isDemo else { return }
+        data.change(\.journal) { $0 = [] }
+        data.change(\.labResults) { $0 = [] }
+    }
+
     @MainActor static func markBlood(_ records: inout [DayKey: DayRecord]) {
+        if hasOnlyWatch { for day in records.keys { records[day]?.bodyFat = nil; records[day]?.leanMassKg = nil } }
         guard let isMarked = blood else { return }
         for day in records.keys { records[day]?.markBlood(isMarked) }
     }

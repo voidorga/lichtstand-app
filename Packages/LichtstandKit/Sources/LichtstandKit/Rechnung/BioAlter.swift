@@ -9,7 +9,7 @@ enum BioAge {
 
     typealias Marker = BioAgeReport.Marker
 
-    /// Rohwert eines Markers in einem Vier-Wochen-Fenster.
+    /// Rohwert eines Markers in einem Vier-Wochen-Fenster. `weight`: Anteil am Vertrauen, nicht am Alter.
     struct Reading { var id: String, group: Marker.Group, name: Marker.Name, value: String?, target: String, years: Double, cap: Double, coverage: Double, weight: Double }
 
     // MARK: Kurven (Hazard Ratio, geteilt durch den Wert am neutralen Punkt)
@@ -35,6 +35,9 @@ enum BioAge {
         let women = Maths.curve(age, Array(zip(ages, [37.6, 30.2, 26.7, 23.4, 20.0, 18.3])).map { (x: $0.0, y: $0.1) })
         return sex == .male ? men : sex == .female ? women : (men + women) / 2
     }
+
+    /// Anteil einer Körpermessung am Vertrauen. Alle Anteile ohne Blutwerte ergeben 0,62, siehe docs/BERECHNUNG.md.
+    static let bodyShare = 0.11
 
     // MARK: Auswertung
 
@@ -78,14 +81,15 @@ enum BioAge {
         }
         // Nur zeigen, wenn die aktuelle Woche genug Daten hat.
         guard let latest else { return nil }
-        let confidence = latest.readings.reduce(0) { $0 + $1.weight * $1.coverage } / latest.readings.reduce(0) { $0 + $1.weight }
+        // Nicht durch die Summe der Anteile geteilt: Was hier gar nicht vorkommt (Blutwerte), fehlt auch im Vertrauen.
+        let confidence = latest.readings.reduce(0) { $0 + $1.weight * $1.coverage }
         let missing = latest.readings.filter { $0.value == nil }.map(\.name.rawValue)
         let change = history.count > 1 && history[history.count - 2].monday == lastMonday - 7 ? history[history.count - 1].value - history[history.count - 2].value : nil
-        let level = confidence >= 0.8 ? "Gute Datenlage" : confidence >= 0.55 ? "Mittlere Datenlage" : "Dünne Datenlage"
+        let level = confidence >= BioAgeTrust.good ? "Gute Datenlage" : confidence >= BioAgeTrust.fair ? "Mittlere Datenlage" : "Dünne Datenlage"
         return BioAgeReport(
             chronological: latest.age, biological: latest.age + latest.delta, confidence: Maths.clamp(confidence, 0, 1),
-            confidenceNote: missing.isEmpty ? "\(level), alle Werte sind vorhanden." : "\(level). Es fehlen: \(missing.joined(separator: ", ")).",
-            markers: latest.readings.map { Marker(id: $0.id, group: $0.group, name: $0.name.rawValue, valueText: $0.value ?? "nicht gemessen", targetText: $0.target, years: $0.years, isMeasured: $0.value != nil) },
+            confidenceNote: missing.isEmpty ? "\(level), alle Alltagswerte sind vorhanden." : "\(level). Es fehlen: \(missing.joined(separator: ", ")).",
+            markers: latest.readings.map { Marker(id: $0.id, group: $0.group, name: $0.name.rawValue, valueText: $0.value ?? "nicht gemessen", targetText: $0.target, years: $0.years, isMeasured: $0.value != nil, missingTrust: $0.weight * (1 - $0.coverage)) },
             weekChange: change, history: history.map { Sample(DayKey(number: $0.monday).start(calendar), $0.value) },
             asOf: DayKey(number: lastMonday), nextUpdate: DayKey(number: lastMonday + 7))
     }
@@ -104,7 +108,7 @@ enum BioAge {
         let nights = window.compactMap { d in d.night.map { $0.asleep + d.napMinutes } }
         let sleep = nights.count >= 7 ? Maths.mean(nights) : nil
         add("sleepDuration", .sleep, .sleepDuration, sleep.map(Text.duration), target: "7 bis 9 Std.",
-            years: sleep.map { relative($0 / 60, sleepHours, neutral: 7) } ?? 0, cap: 2.5, coverage: cover(nights.count), weight: 0.15)
+            years: sleep.map { relative($0 / 60, sleepHours, neutral: 7) } ?? 0, cap: 2.5, coverage: cover(nights.count), weight: 0.08)
 
         var same = 0, pairs = 0
         for i in range where range.contains(i + 1) && days[i + 1].number == days[i].number + 1 {
@@ -114,27 +118,27 @@ enum BioAge {
         }
         let index = pairs >= 7 ? Maths.clamp(-100 + 200 * Double(same) / Double(pairs * 288), 0, 100) : nil
         add("sleepRegularity", .sleep, .sleepRegularity, index.map { "\(Text.number($0)) von 100" }, target: "über 60",
-            years: index.map { relative($0, regularity, neutral: 60) } ?? 0, cap: 3, coverage: cover(pairs), weight: 0.12)
+            years: index.map { relative($0, regularity, neutral: 60) } ?? 0, cap: 3, coverage: cover(pairs), weight: 0.06)
 
         let stepDays = window.compactMap(\.record.steps), stepMean = stepDays.count >= 7 ? Maths.mean(stepDays) : nil
         let stepTarget = age < 60 ? 8000.0 : 6000
         add("steps", .activity, .steps, stepMean.map { "\(Text.number($0)) am Tag" }, target: "ab \(Text.number(stepTarget)) am Tag",
-            years: stepMean.map { relative($0, steps, neutral: stepTarget) } ?? 0, cap: 2.5, coverage: cover(stepDays.count), weight: 0.15)
+            years: stepMean.map { relative($0, steps, neutral: stepTarget) } ?? 0, cap: 2.5, coverage: cover(stepDays.count), weight: 0.06)
 
         let active = window.filter { !$0.record.heartRate.isEmpty || $0.record.steps != nil || !$0.workouts.isEmpty }, weeks = Double(max(active.count, 1)) / 7
         let known = active.count >= 7 && active.contains { !$0.record.heartRate.isEmpty || !$0.workouts.isEmpty }
         let moderateMinutes = known ? active.reduce(0) { $0 + ($1.load?.moderate ?? 0) } / weeks : nil
         let vigorousMinutes = known ? active.reduce(0) { $0 + ($1.load?.vigorous ?? 0) } / weeks : nil
         add("moderateMinutes", .activity, .moderateMinutes, moderateMinutes.map { "\(Text.number($0)) Min. je Woche" }, target: "ab 150 Min. je Woche",
-            years: moderateMinutes.map { relative($0, moderate, neutral: 150) } ?? 0, cap: 2, coverage: cover(active.count), weight: 0.10)
+            years: moderateMinutes.map { relative($0, moderate, neutral: 150) } ?? 0, cap: 2, coverage: cover(active.count), weight: 0.04)
         add("vigorousMinutes", .activity, .vigorousMinutes, vigorousMinutes.map { "\(Text.number($0)) Min. je Woche" }, target: "ab 15 Min. je Woche",
-            years: vigorousMinutes.map { relative($0, vigorous, neutral: 15) } ?? 0, cap: 2, coverage: cover(active.count), weight: 0.08)
+            years: vigorousMinutes.map { relative($0, vigorous, neutral: 15) } ?? 0, cap: 2, coverage: cover(active.count), weight: 0.03)
 
         // Ganz ohne eingetragene Trainings ist unklar, ob Kraft nur nicht erfasst wird.
         let logs = window.contains { !$0.workouts.isEmpty || !$0.sessions.isEmpty }
         let strengthMinutes = logs ? window.reduce(0) { $0 + ($1.load?.strengthMinutes ?? 0) } / 4 : nil
         add("strengthTraining", .activity, .strengthTraining, strengthMinutes.map { "\(Text.number($0)) Min. je Woche" }, target: "30 bis 60 Min. je Woche",
-            years: strengthMinutes.map { relative($0, strength, neutral: 10) } ?? 0, cap: 1.5, coverage: cover(window.count), weight: 0.06)
+            years: strengthMinutes.map { relative($0, strength, neutral: 10) } ?? 0, cap: 1.5, coverage: cover(window.count), weight: 0.03)
 
         func recent(_ value: (DayRecord) -> Double?) -> (value: Double, inWindow: Bool)? {
             let own = window.compactMap { value($0.record) }
@@ -148,10 +152,10 @@ enum BioAge {
         }
         let vo2 = recent(\.vo2Max), median = medianVO2(age: age, sex: profile.sex)
         add("vo2Max", .fitness, .vo2Max, vo2.map { "\(Text.number($0.value, 1)) ml/kg/min" }, target: "über \(Text.number(median)) ml/kg/min",
-            years: vo2.map { years(hazardRatio: pow(0.87, ($0.value - median) / 3.5)) } ?? 0, cap: 4, coverage: vo2?.inWindow == true ? 1 : 0.5, weight: 0.14)
+            years: vo2.map { years(hazardRatio: pow(0.87, ($0.value - median) / 3.5)) } ?? 0, cap: 4, coverage: vo2?.inWindow == true ? 1 : 0.5, weight: 0.08)
         let pulses = window.compactMap(\.record.restingHeartRate), pulse = pulses.count >= 7 ? Maths.mean(pulses) : nil
         add("restingHeartRate", .fitness, .restingHeartRate, pulse.map { "\(Text.number($0)) S/min" }, target: "unter 62 S/min",
-            years: pulse.map { years(hazardRatio: pow(1.09, ($0 - 62) / 10)) } ?? 0, cap: 2.5, coverage: cover(pulses.count), weight: 0.10)
+            years: pulse.map { years(hazardRatio: pow(1.09, ($0 - 62) / 10)) } ?? 0, cap: 2.5, coverage: cover(pulses.count), weight: 0.06)
 
         addBody(recent: recent, profile: profile) { id, group, name, value, target, years, cap, coverage, weight in
             add(id, group, name, value, target: target, years: years, cap: cap, coverage: coverage, weight: weight)
@@ -163,10 +167,10 @@ enum BioAge {
             let daily = entries.count >= 14 ? Maths.mean(entries.map(\.value)) : nil
             if id == "alcohol" {
                 add(id, .habits, name, daily.map { "\(Text.number($0 * 7, 1)) Gläser je Woche" }, target: target,
-                    years: daily.map { Maths.curve($0 * 7 * gramsPerDrink, alcohol) } ?? 0, cap: 4.5, coverage: cover(entries.count), weight: 0.03)
+                    years: daily.map { Maths.curve($0 * 7 * gramsPerDrink, alcohol) } ?? 0, cap: 4.5, coverage: cover(entries.count), weight: 0.035)
             } else {
                 add(id, .habits, name, daily.map { $0 == 0 ? "rauchfrei" : "\(Text.number($0, 1)) Zigaretten am Tag" }, target: target,
-                    years: daily.map { years(hazardRatio: Maths.curve($0, smoking)) } ?? 0, cap: 6, coverage: cover(entries.count), weight: 0.03)
+                    years: daily.map { years(hazardRatio: Maths.curve($0, smoking)) } ?? 0, cap: 6, coverage: cover(entries.count), weight: 0.035)
             }
         }
         return result.filter { $0.value != nil }.count >= 4 ? result : nil
@@ -187,13 +191,13 @@ enum BioAge {
         let isMale = profile.sex == .male, isFemale = profile.sex == .female
         let range = bodyFatRange(profile.sex), fatTarget = "\(Text.number(range.low * 100)) bis \(Text.percent(range.high))"
         if let fat = recent(\.bodyFat) {
-            add("bodyFat", .body, .bodyFat, "\(Text.number(fat.value * 100, 1)) %", fatTarget, bodyFatYears(fat.value, range: range), 2, fat.inWindow ? 1 : 0.5, 0.04)
+            add("bodyFat", .body, .bodyFat, "\(Text.number(fat.value * 100, 1)) %", fatTarget, bodyFatYears(fat.value, range: range), 2, fat.inWindow ? 1 : 0.5, bodyShare)
         } else if let lean = recent(\.leanMassKg), let height = profile.heightCm, height > 100 {
             // Nur deutlich zu wenig Magermasse zählt (Grenze 17 bzw. 15 kg/m²), mehr Muskeln geben keinen Bonus.
             let index = lean.value / pow(height / 100, 2), limit = isMale ? 17.0 : isFemale ? 15 : 16
-            add("leanMass", .body, .leanMass, "\(Text.number(index, 1)) kg/m²", "ab \(Text.number(limit)) kg/m²", max(0, limit - index), 2, lean.inWindow ? 1 : 0.5, 0.04)
+            add("leanMass", .body, .leanMass, "\(Text.number(index, 1)) kg/m²", "ab \(Text.number(limit)) kg/m²", max(0, limit - index), 2, lean.inWindow ? 1 : 0.5, bodyShare)
         } else {
-            add("bodyFat", .body, .bodyFat, nil, fatTarget, 0, 2, 0, 0.04)
+            add("bodyFat", .body, .bodyFat, nil, fatTarget, 0, 2, 0, bodyShare)
         }
     }
 
