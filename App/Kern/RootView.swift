@@ -18,6 +18,7 @@ struct RootView: View {
             .tint(Theme.text)
             .preferredColorScheme(.dark)
             .ohneSilbentrennung()
+            .livingGlass()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
             .overlay(alignment: .topTrailing) { KalenderProbeZeile() }
