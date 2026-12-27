@@ -7,6 +7,7 @@ import SwiftUI
 struct TrainingStandKarte: View {
     let report: TrainingStatusReport?
     @State private var selection: Date?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TrainingAbschnitt("Trainingsstand") {
@@ -36,18 +37,23 @@ struct TrainingStandKarte: View {
             TrainingWerte(values: [TrainingWerte.Wert("Fitness", Format.number(report.fitness), unit: "Pkt."), TrainingWerte.Wert("Ermüdung", Format.number(report.fatigue), unit: "Pkt."),
                                    TrainingWerte.Wert("Verhältnis", ratio)])
             chart(report).padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
-            HStack(spacing: Theme.Space.l) { legend("Fitness", Theme.accent); legend("Ermüdung", Theme.load) }.accessibilityHidden(true)
+            legends { legend("Fitness", Theme.accent); legend("Ermüdung", Theme.load) }.accessibilityHidden(true)
         }
+    }
+
+    /// Nebeneinander, in sehr großer Schrift untereinander.
+    private var legends: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.l))
     }
 
     private func legend(_ name: String, _ color: Color) -> some View {
         HStack(spacing: 6) { Circle().fill(color).frame(width: 9, height: 9); Text.ganz(name).font(.footnote).foregroundStyle(Theme.textSoft) }
     }
 
-    /// Beide Kurven haben dieselben Tage.
+    /// Beide Kurven haben dieselben Tage. Die Namen stehen in der Legende, sonst wäre der Wert in großer Schrift breiter als das Diagramm.
     private func point(_ fitness: [Sample], _ fatigue: [Sample]) -> ScrubPoint? {
-        guard let selection, let fit = fitness.nearest(selection), let tired = fatigue.nearest(fit.date) else { return nil }
-        return ScrubPoint(x: fit.date, y: fit.value, lower: tired.value, value: "Fitness \(Format.number(fit.value)), Ermüdung \(Format.number(tired.value))",
+        guard let fit = fitness.nearest(to: selection), let tired = fatigue.nearest(to: fit.date) else { return nil }
+        return ScrubPoint(x: fit.date, y: fit.value, lower: tired.value, value: "\(Format.number(fit.value)) / \(Format.number(tired.value)) Pkt.",
                           caption: TrainingText.shortDate(fit.date), color: Theme.accent, lowerColor: Theme.load)
     }
 

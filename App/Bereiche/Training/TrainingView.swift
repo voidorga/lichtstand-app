@@ -252,6 +252,7 @@ private struct TrainingTagesauswahl: View {
                 DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }), in: range, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().environment(\.locale, TrainingText.german).tint(Theme.accent).padding(.horizontal, Theme.Space.l)
             }
+            .trainingScreen()
             .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
@@ -287,7 +288,6 @@ private struct TrainingPlanAbschnitt: View {
             SegmentRing(done: 0, total: 3, symbol: "calendar", color: Theme.accent).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz("Plan wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text.ganz("Er sagt dir, was wann dran ist.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             TrainingPfeil()

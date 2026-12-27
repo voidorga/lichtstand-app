@@ -161,12 +161,10 @@ private struct TrainingKennzahlen: View {
 /// Pulsverlauf in den Farben der Zonen und Minuten je Zone.
 private struct TrainingPuls: View {
     let workout: Workout, maximum: Double
-    @State private var selection: Date?
-    private struct Band: Identifiable { let id: Int, low: Double, high: Double }
 
     var body: some View {
         TrainingAbschnitt("Puls") {
-            if workout.heartRate.count > 1 { chart.padding(.top, ScrubPoint.labelRoom - Theme.Space.l).glassCard(); zones.glassCard() } else {
+            if workout.heartRate.count > 1 { TrainingPulsDiagramm(workout: workout, samples: samples, maximum: maximum).padding(.top, ScrubPoint.labelRoom - Theme.Space.l).glassCard(); zones.glassCard() } else {
                 EmptyNote(symbol: "heart.slash", title: "Kein Pulsverlauf", text: workout.recordedAverageHeartRate == nil
                     ? "Für dieses Training gibt es keine Pulsmessung. Deine Anstrengung unten ersetzt sie in der Belastung."
                     : "Der genaue Verlauf wird nur für die letzten 60 Tage geladen. Bei älteren Trainings rechnet Lichtstand mit dem Durchschnittspuls.")
@@ -174,65 +172,13 @@ private struct TrainingPuls: View {
         }
     }
 
-    /// Höchstens rund 180 Punkte, jeweils gemittelt.
+    /// Höchstens rund 360 Punkte, bei mehr Messungen jeweils gemittelt.
     private var samples: [Sample] {
         let all = workout.heartRate, size = max(1, all.count / 180)
         return stride(from: 0, to: all.count, by: size).map { i in
             let part = all[i..<min(i + size, all.count)]
             return Sample(part[part.startIndex].date, part.map(\.value).reduce(0, +) / Double(part.count))
         }
-    }
-
-    private func bands(_ low: Double, _ high: Double) -> [Band] {
-        (0..<5).compactMap { zone -> Band? in
-            let from = max(low, HeartZones.lowerBound(zone: zone + 1, maximum: maximum)), to = min(high, zone == 4 ? .infinity : HeartZones.lowerBound(zone: zone + 2, maximum: maximum))
-            return to > from ? Band(id: zone, low: from, high: to) : nil
-        }
-    }
-
-    /// Senkrechter Verlauf über die Werteachse: Jede Höhe der Linie trägt die Farbe ihrer Zone.
-    private func zoneGradient(_ bands: [Band], _ low: Double, _ high: Double) -> LinearGradient {
-        var stops: [Gradient.Stop] = []
-        if let first = bands.first, first.low > low {
-            stops = [.init(color: Theme.textSoft, location: 0), .init(color: Theme.textSoft, location: (first.low - low) / (high - low))]
-        }
-        for band in bands {
-            let color = Theme.zone(band.id)
-            stops.append(.init(color: color, location: (band.low - low) / (high - low)))
-            stops.append(.init(color: color, location: (band.high - low) / (high - low)))
-        }
-        if stops.isEmpty { stops = [.init(color: Theme.textSoft, location: 0), .init(color: Theme.textSoft, location: 1)] }
-        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
-    }
-
-    private func point(_ samples: [Sample]) -> ScrubPoint? {
-        guard let selection, let near = samples.nearest(selection) else { return nil }
-        let zone = (0..<5).last { near.value >= HeartZones.lowerBound(zone: $0 + 1, maximum: maximum) }
-        return ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value)) S/min", caption: Format.clock(near.date), color: zone.map { Theme.zone($0) } ?? Theme.textSoft)
-    }
-
-    private var chart: some View {
-        let samples = self.samples
-        let low = max(30, (samples.map(\.value).min() ?? 60) - 8), high = (samples.map(\.value).max() ?? 180) + 8
-        let bands = self.bands(low, high), gradient = zoneGradient(bands, low, high)
-        return Chart {
-            ForEach(bands) { band in
-                RectangleMark(xStart: .value("Beginn", workout.start), xEnd: .value("Ende", workout.end), yStart: .value("Von", band.low), yEnd: .value("Bis", band.high))
-                    .foregroundStyle(Theme.zone(band.id).opacity(0.07))
-            }
-            ForEach(samples, id: \.date) { sample in
-                LineMark(x: .value("Zeit", sample.date), y: .value("Puls", sample.value))
-                    .foregroundStyle(gradient).lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-            }
-            .alignsMarkStylesWithPlotArea()
-        }
-        .chartYScale(domain: low...high)
-        .clockAxis(workout.start...max(workout.end, workout.start.addingTimeInterval(60)))
-        .trainingValueAxis()
-        .frame(height: 200)
-        .scrub($selection, at: point(samples))
-        .accessibilityLabel("Pulsverlauf")
-        .accessibilityValue("Im Mittel \(Int(workout.averageHeartRate ?? 0)), höchstens \(Int(workout.maxHeartRate ?? 0)) Schläge pro Minute")
     }
 
     /// Pulsbereich einer Zone in ganzen Schlägen, z. B. „114 bis 132“.
@@ -261,5 +207,63 @@ private struct TrainingPuls: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+}
+
+/// Eigene Ansicht, damit beim Streichen nur das Diagramm neu gezeichnet wird und nicht die Zonen darunter.
+private struct TrainingPulsDiagramm: View {
+    let workout: Workout, samples: [Sample], maximum: Double
+    @State private var selection: Date?
+    private struct Band: Identifiable { let id: Int, low: Double, high: Double }
+
+    private func bands(_ low: Double, _ high: Double) -> [Band] {
+        (0..<5).compactMap { zone -> Band? in
+            let from = max(low, HeartZones.lowerBound(zone: zone + 1, maximum: maximum)), to = min(high, zone == 4 ? .infinity : HeartZones.lowerBound(zone: zone + 2, maximum: maximum))
+            return to > from ? Band(id: zone, low: from, high: to) : nil
+        }
+    }
+
+    /// Senkrechter Verlauf über die Werteachse: Jede Höhe der Linie trägt die Farbe ihrer Zone.
+    private func zoneGradient(_ bands: [Band], _ low: Double, _ high: Double) -> LinearGradient {
+        var stops: [Gradient.Stop] = []
+        if let first = bands.first, first.low > low {
+            stops = [.init(color: Theme.textSoft, location: 0), .init(color: Theme.textSoft, location: (first.low - low) / (high - low))]
+        }
+        for band in bands {
+            let color = Theme.zone(band.id)
+            stops.append(.init(color: color, location: (band.low - low) / (high - low)))
+            stops.append(.init(color: color, location: (band.high - low) / (high - low)))
+        }
+        if stops.isEmpty { stops = [.init(color: Theme.textSoft, location: 0), .init(color: Theme.textSoft, location: 1)] }
+        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
+    }
+
+    private var point: ScrubPoint? {
+        guard let near = samples.nearest(to: selection) else { return nil }
+        let zone = (0..<5).last { near.value >= HeartZones.lowerBound(zone: $0 + 1, maximum: maximum) }
+        return ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value)) S/min", caption: Format.clock(near.date), color: zone.map { Theme.zone($0) } ?? Theme.textSoft)
+    }
+
+    var body: some View {
+        let low = max(30, (samples.map(\.value).min() ?? 60) - 8), high = (samples.map(\.value).max() ?? 180) + 8
+        let bands = self.bands(low, high), gradient = zoneGradient(bands, low, high)
+        return Chart {
+            ForEach(bands) { band in
+                RectangleMark(xStart: .value("Beginn", workout.start), xEnd: .value("Ende", workout.end), yStart: .value("Von", band.low), yEnd: .value("Bis", band.high))
+                    .foregroundStyle(Theme.zone(band.id).opacity(0.07))
+            }
+            ForEach(samples, id: \.date) { sample in
+                LineMark(x: .value("Zeit", sample.date), y: .value("Puls", sample.value))
+                    .foregroundStyle(gradient).lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            }
+            .alignsMarkStylesWithPlotArea()
+        }
+        .chartYScale(domain: low...high)
+        .clockAxis(workout.start...max(workout.end, workout.start.addingTimeInterval(60)))
+        .trainingValueAxis()
+        .frame(height: 200)
+        .scrub($selection, at: point)
+        .accessibilityLabel("Pulsverlauf")
+        .accessibilityValue("Im Mittel \(Int(workout.averageHeartRate ?? 0)), höchstens \(Int(workout.maxHeartRate ?? 0)) Schläge pro Minute")
     }
 }

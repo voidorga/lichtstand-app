@@ -163,6 +163,8 @@ struct TrainingKacheln<Content: View>: View {
 /// Anstrengung 1–10 mit Worten. Ohne Auswahl bleibt der Wert offen.
 struct TrainingAnstrengung: View {
     @Binding var value: Double?
+    /// Zählt die Tipps: Ein nachgeladener Wert spielt keine Haptik.
+    @State private var taps = 0
     private var selected: Int? { value.map { TrainingEffort.index($0) + 1 } }
 
     var body: some View {
@@ -176,7 +178,7 @@ struct TrainingAnstrengung: View {
             row(1...5)
             row(6...10)
         }
-        .haptic(.select, trigger: selected)
+        .haptic(.select, trigger: taps)
     }
 
     private func row(_ range: ClosedRange<Int>) -> some View {
@@ -185,7 +187,7 @@ struct TrainingAnstrengung: View {
 
     private func button(_ step: Int) -> some View {
         let isOn = selected == step
-        return Button { value = Double(step) } label: {
+        return Button { value = Double(step); taps += 1 } label: {
             Text.ganz("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
@@ -261,12 +263,13 @@ struct TrainingZahlenfeld: View {
 struct TrainingTastatur: ToolbarContent {
     let field: SatzFeld?, stepText: String, showsPlates: Bool
     let step: (Bool) -> Void, plates: () -> Void, next: () -> Void, done: () -> Void
+    @State private var steps = 0
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .keyboard) {
             if field != nil {
-                Button { step(false) } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger")
-                Button { step(true) } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
+                Button { step(false); steps += 1 } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger").haptic(.select, trigger: steps)
+                Button { step(true); steps += 1 } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
                 if showsPlates { Button(action: plates) { Image(systemName: "circle.circle") }.accessibilityLabel("Scheiben berechnen") }
             }
             Spacer()
@@ -317,18 +320,13 @@ struct TrainingReihenfolge: View {
 
 // MARK: Diagramme
 
-extension [Sample] {
-    /// Der Wert, der einer Stelle im Diagramm am nächsten liegt.
-    func nearest(_ date: Date) -> Sample? { self.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) } }
-}
-
 /// Linienverlauf mit Datum für einzelne Kennzahlen, der letzte Wert hervorgehoben. Hält über sich den Platz für den Wert beim Streichen frei.
 struct TrainingVerlauf: View {
     let samples: [Sample], unit: String, name: String, digits: Int
     @State private var selection: Date?
 
     private var point: ScrubPoint? {
-        selection.flatMap { samples.nearest($0) }.map { near in
+        samples.nearest(to: selection).map { near in
             ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value, digits: digits)) \(unit)", caption: TrainingText.shortDate(near.date), color: Theme.strength)
         }
     }

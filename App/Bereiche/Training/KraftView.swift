@@ -27,6 +27,7 @@ struct KraftView: View {
         .interactiveDismissDisabled()
         .haptic(.success, trigger: control.restEndedCount)
         .haptic(.toggle, trigger: control.checkedCount)
+        .haptic(.warning, trigger: control.refusedCount)
         .onAppear { control.attach(model); setVisible(true) }
         .onDisappear { control.saveNow(); setVisible(false) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }
@@ -314,9 +315,9 @@ struct KraftAbschluss: View {
         TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: $effort).glassCard() }
         TrainingAbschnitt("Ende und Notiz") {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
-                if openedAt.timeIntervalSince(end) > 60 {
-                    Text.ganz("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
+                HStack(spacing: Theme.Space.xs) {
+                    DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
+                    if openedAt.timeIntervalSince(end) > 60 { InfoButton("Ende", "Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.") }
                 }
             }
             .glassCard()
