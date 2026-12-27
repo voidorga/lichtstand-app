@@ -34,16 +34,24 @@ private enum Rueckruf {
 }
 
 /// Bekommt XCTest das Ende einer Animation nicht gemeldet, dauert bis zum nächsten Start der App jeder Schritt eine Minute (Issue 15). Scheitert der Test danach,
-/// hört er beim ersten Fehler auf, statt den ganzen Teil in die Zeitgrenze zu ziehen. `Scripts/wiederholbar.sh` lässt ihn einmal neu laufen.
+/// rollt er nicht mehr und hört spätestens beim zweiten Fehler auf, statt den ganzen Teil in die Zeitgrenze zu ziehen. `Scripts/wiederholbar.sh` lässt ihn einmal neu laufen.
 private final class Haengewache: NSObject, XCTestObservation {
     static let shared: Haengewache = {
         let watch = Haengewache()
         XCTestObservationCenter.shared.addTestObserver(watch)
         return watch
     }()
-    var hangs = false
+    private var hangs = false
+    /// Nach einem Hänger ist schon etwas gescheitert. Jede weitere Suche kostete nur Minuten.
+    private(set) var isOver = false
 
-    func testCase(_ testCase: XCTestCase, didRecord issue: XCTIssue) { if hangs { testCase.continueAfterFailure = false } }
+    func appStarts() { hangs = false; isOver = false }
+    func noteHang() { hangs = true }
+    func testCase(_ testCase: XCTestCase, didRecord issue: XCTIssue) {
+        guard hangs else { return }
+        isOver = true
+        testCase.continueAfterFailure = false
+    }
 }
 
 /// Startet die App deutsch, tippt nach Beschriftung und legt Bilder im Testergebnis ab.
@@ -57,7 +65,7 @@ struct Bediener {
         if environment == Self.systemTime { Self.passMidnight() }
         app.launchEnvironment = environment ?? Self.day
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? (keepsData ? [] : ["-frisch"])) + options
-        Haengewache.shared.hangs = false
+        Haengewache.shared.appStarts()
         #if targetEnvironment(simulator)
         app.launch()
         #else
@@ -69,7 +77,7 @@ struct Bediener {
     init(launching arguments: [String]) {
         app.launchEnvironment = Self.day
         app.launchArguments = arguments
-        Haengewache.shared.hangs = false
+        Haengewache.shared.appStarts()
         #if targetEnvironment(simulator)
         app.launch()
         #else
@@ -151,12 +159,12 @@ struct Bediener {
     }
 
     /// Kommt die App nicht zur Ruhe, wartet XCTest in einem einzigen Schritt 60 Sekunden. So lange braucht sonst keiner.
-    private func timed(_ occasion: String, _ step: () -> Void) {
+    private func timed(_ occasion: @autoclosure () -> String, _ step: () -> Void) {
         let start = Date()
         step()
         guard Date().timeIntervalSince(start) > 50 else { return }
-        noteMovement("bei \(occasion)")
-        Haengewache.shared.hangs = true
+        noteMovement("bei \(occasion())")
+        Haengewache.shared.noteHang()
     }
 
     /// Tippt wie `XCUIElement.tap()` und fragt die App, ob die Berührung ankam. Die Tests tippen nur hierüber (`Scripts/pruefe.sh`).
@@ -176,7 +184,7 @@ struct Bediener {
         // Das Ende eines Wischens davor soll nicht als dieser Tipp zählen.
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         let before = Rueckruf.touches
-        strike()
+        timed(target.map { $0.exists ? "„\($0.identifier.isEmpty ? $0.label : $0.identifier)“" : "Tipp auf etwas, das nun weg ist" } ?? "Tipp auf eine Stelle") { strike() }
         if Rueckruf.wait(2, until: { Rueckruf.touches > before }) { return true }
         // Vielleicht rechnet die App nur, dann wäre ein zweiter Tipp einer zu viel. Erst nach zwei Antworten ist der erste wirklich verloren.
         for _ in 0..<2 {
@@ -219,8 +227,7 @@ struct Bediener {
     /// `place`: getippt wird dort statt in der Mitte.
     func tap(_ target: XCUIElement, at place: XCUICoordinate? = nil, file: StaticString = #filePath, line: UInt = #line, until hasWorked: () -> Bool) {
         waitForPlace(of: target)
-        var hasReached = true
-        timed("Tipp") { hasReached = touch(target, at: place) }
+        let hasReached = touch(target, at: place)
         guard !hasWorked() else { return }
         let what = target.exists ? described(target) : "ein Ziel, das nicht mehr da ist,"
         note("TIPP OHNE WIRKUNG \(what)")
@@ -281,7 +288,7 @@ struct Bediener {
         // Den untersten Rand fängt iOS für die Home-Geste ab, dort kommt kein Tipp an. Das kleine iPhone hat sie nicht.
         if !isReachable(target) || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
         guard isReachable(target) else { XCTFail("„\(text)“ ist verdeckt", file: file, line: line); return }
-        timed("„\(text)“") { touch(target) }
+        touch(target)
     }
 
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
@@ -303,9 +310,9 @@ struct Bediener {
     private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40) -> Bool {
         func drag(from start: CGFloat, to end: CGFloat) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: end))
-            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
+            timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3) }
         }
-        for _ in 0..<40 {
+        for _ in 0..<40 where !Haengewache.shared.isOver {
             if target.exists {
                 let top = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0, height = place.screenPoint.y
                 if height > top + 16, isFree(target, margin: margin) { return true }
@@ -403,8 +410,8 @@ struct Bediener {
 
     func scroll(to target: XCUIElement) -> Bool {
         // In größter Schrift ist eine Seite auf dem kleinen iPhone über zehn Bildschirme lang.
-        for _ in 0..<20 {
-            guard isFree(target) else { app.swipeUp(velocity: .slow); continue }
+        for _ in 0..<20 where !Haengewache.shared.isOver {
+            guard isFree(target) else { timed("Rollen") { app.swipeUp(velocity: .slow) }; continue }
             // Eine hohe Karte ist auch dann erreichbar, wenn ihre Mitte schon unter der Kopfleiste liegt. Unter der Uhrzeit fängt iOS dort Tipps ab.
             let frame = target.frame
             return frame.height < 100 || frame.midY > 140 || reach(target)
@@ -414,10 +421,10 @@ struct Bediener {
 
     /// In kleinen Schritten ohne Schwung. Über der Tastatur ist in sehr großer Schrift so wenig zu sehen, dass `scroll` einen Knopf überspringt.
     func creep(to target: XCUIElement) -> Bool {
-        for _ in 0..<20 {
+        for _ in 0..<20 where !Haengewache.shared.isOver {
             if isFree(target) { return true }
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.4)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.22))
-            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+            timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3) }
         }
         return isFree(target)
     }

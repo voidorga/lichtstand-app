@@ -55,13 +55,15 @@ geprueft() {
 }
 # Konnte der Simulator die App nicht starten oder hing XCTest, laufen genau diese Tests einmal neu. Ein Fehler oder Absturz der App bleibt sofort rot.
 run_tests() {
-  local prefix=$1 tests; shift
+  local prefix=$1 tests arg options=(); shift
   run_once "$prefix" "$@" && { geprueft; return; }
+  # Andere Vorgaben, etwa dreimal hintereinander, gelten auch für die Wiederholung.
+  for arg in "$@"; do [[ "$arg" == -only-testing:* ]] || options+=("$arg"); done
   tests=$("$(dirname "$0")/wiederholbar.sh" durchgang.log)
   if [ -z "$tests" ] || [ -n "$(crash_reports)" ]; then result=1; return; fi
   sed -nE -e 's/^START (.*)/::warning title=Simulator konnte die App nicht starten::\1 läuft einmal neu. Häuft sich das, ist der Mac überlastet oder die App startet zu langsam./p' \
     -e 's/^HAENGER (.*)/::warning title=XCTest hing::\1 läuft einmal neu, weil schon vor dem Fehler jeder Schritt eine Minute dauerte. Scheitert er wieder, liegt es an der App./p' <<<"$tests"
-  if run_once "$prefix" $(awk '{ print "-only-testing:" $2 }' <<<"$tests"); then geprueft; else result=1; fi
+  if run_once "$prefix" $(awk '{ print "-only-testing:" $2 }' <<<"$tests") ${options[@]+"${options[@]}"}; then geprueft; else result=1; fi
 }
 result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
