@@ -24,7 +24,7 @@ import Testing
     /// Von Hand: Verhältnis 1 gibt 100 (Protein, Ballaststoffe) und 80 (Obergrenzen), also 90. Dazu 40 % vom Ziel = 50 Punkte für die Menge: 0,8 × 90 + 0,2 × 50.
     @Test func vonHandGerechnet() throws {
         let day = try #require(score([meal(even(1), 400)]))
-        #expect(abs(day.value - 82) < 1e-9); #expect(abs(day.parts.reduce(0) { $0 + $1.weight } - 1) < 1e-9)
+        #expect(abs(day.value - 82) < 1e-9); #expect(abs(day.parts.map(\.weight).reduce(0, +) - 1) < 1e-9)
     }
 
     @Test func erstAbEinemZehntel() {
@@ -69,7 +69,8 @@ import Testing
         let day = try #require(score([oats, beans, cola, apple])), points = day.points
         #expect(points[oats.id]! > 5 && points[beans.id]! > 5 && points[apple.id]! > 0 && points[cola.id]! < 0)
         #expect(day.value < score([oats, beans, apple])!.value)
-        #expect(score([try basic("haferflocken", 300)])!.value > 85 && score([cola, try basic("schokolade-vollmilch", 100)])!.value < 45)
+        let good = try #require(score([try basic("haferflocken", 300)])), sweet = try #require(score([cola, try basic("schokolade-vollmilch", 100)]))
+        #expect(good.value > 85 && sweet.value < 45)
     }
 
     // MARK: Fehlende Angaben (Issue 10)
@@ -78,7 +79,7 @@ import Testing
     @Test func wenigeAngabenZaehlenNicht() throws {
         let day = try #require(score([meal(even(1), 100), meal(even(1, gaps: [.salt]), 900)]))
         #expect(!day.parts.contains { $0.id == "salt" } && day.parts.count == 5)
-        #expect(abs(day.parts.reduce(0) { $0 + $1.weight } - 1) < 1e-9)
+        #expect(abs(day.parts.map(\.weight).reduce(0, +) - 1) < 1e-9)
     }
 
     /// Ab der Hälfte zählt nur der Teil mit Angabe: Das Ergebnis ist dasselbe, als stünde überall der gleiche Anteil.
