@@ -17,6 +17,7 @@
 | Jede eigene Sammlung wird gespeichert, geladen und exportiert | Test zu `UserCollections.files` |
 | Jede Schnittstelle, für die Apple einen Grund verlangt (z. B. `UserDefaults`), steht im `PrivacyInfo.xcprivacy` ihres Targets | `Scripts/pruefe.sh` |
 | Der Release-Build ist bereit für TestFlight (Kennungen, Berechtigungen, Build-Nummer) | CI-Job „Archiv“ (`Scripts/archiv_pruefen.py`) |
+| Eine neue Datenart aus Apple Health lässt nach dem Update keine Seite leer aussehen, die App fragt nur danach | `HealthTypes.added` und `HealthAccess.newTypes`, `HealthTypes.first` ist fest (Prüfsumme in `Scripts/pruefe.sh`) |
 | RMSSD und SDNN stehen nie im selben Vergleich, Verlauf oder Bereich, ebenso wenig der Puls im Schlaf und der Ruhepuls aus Apple Health | Typ `NightBasis` wählt einmal für alle Tage, Oberfläche und Assistent nehmen nur den `VitalReport` (`Scripts/pruefe.sh`), Tests `umschaltenMischtNie`, `ruhepulsMischtNie`, `seltenesTragenSpringtNicht`, `regelmaessigeLueckenSpringenNicht` und `naechtlichesTragenSpringtNicht` |
 | Beispieldaten überschreiben nie eigene Daten | Typ `UserData`, Test und UI-Test |
 | Laborwerte, Export und alle eigenen Daten nur in den Dateien der Liste | `Scripts/pruefe.sh` (`guarded`) |

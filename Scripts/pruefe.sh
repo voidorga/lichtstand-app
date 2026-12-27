@@ -341,6 +341,11 @@ hits=$(grep -rnE '\.search\((id|message)' App --include='*.swift' | grep -v '^Ap
 hits=$(grep -nE 'Link\(|markdown|AttributedString|LocalizedStringKey|AsyncImage|URL\(string' App/Bereiche/Assistent/RechercheKarte.swift)
 [ -n "$hits" ] && report "Fremder Text mit Link, Bild oder Auszeichnung. Lösung: Text.ganz mit fertigem String, geöffnet wird nur WebAddress.url." "$hits"
 
+# Eine neue Datenart in der festen Liste ließe nach dem Update alle Seiten so aussehen, als wäre Apple Health nie verbunden worden.
+gate=Packages/LichtstandKit/Sources/LichtstandHealth/HealthGateway.swift
+[ "$(sed -n '/static var first: Set/,/^    }$/p' "$gate" | git hash-object --stdin)" = fea960f77394d0f9dc1f74f8807562d4a8a37d6d ] \
+  || report "Die Datenarten der ersten Fassung sind geändert. Lösung: neue Datenarten in HealthTypes.added eintragen, HealthTypes.first bleibt, wie es ist." "$gate"
+
 # Eine Fassung des Vertrags, die ein Server kennt oder die auf main liegt, ändert sich nie mehr. Ohne main (Kopie, erster Klon) entfällt der Vergleich damit.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
   IFS=: read -r file key place <<<"$item"

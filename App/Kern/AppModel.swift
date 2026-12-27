@@ -57,6 +57,7 @@ final class AppModel {
     @ObservationIgnored private var saveNumber = 0
     @ObservationIgnored private var observer: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
+    @ObservationIgnored private var hasAskedForNewTypes = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
     @ObservationIgnored private var toldAboutDenial = false
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
@@ -214,6 +215,17 @@ final class AppModel {
         observeHealth()      // sofort beobachten statt erst beim nächsten Versuch
     }
 
+    /// Nach einem Update: fragt nur nach den neuen Datenarten, die Seiten bleiben, wie sie sind. iOS zeigt den Dialog nach einer Antwort nie wieder.
+    /// Höchstens einmal je Start und nicht im Hintergrund, dort käme kein Dialog.
+    private func askForNewTypes() {
+        #if DEBUG
+        guard Pruefansicht.current == nil, !Pruefansicht.hasAskedForHealth else { return }
+        #endif
+        guard !hasAskedForNewTypes, UIApplication.shared.applicationState != .background else { return }
+        hasAskedForNewTypes = true
+        Task { await requestHealthAccess() }
+    }
+
     private func connectWatch() { PhoneLink.shared.onEvent = { [weak self] event in self?.receive(event) } }
 
     /// Lädt neu. Kommt währenddessen eine weitere Anfrage, läuft danach genau ein weiterer Durchgang.
@@ -235,12 +247,13 @@ final class AppModel {
             }
             await recalculation.calculateNow()
         } else if data.settings.onboardingDone {
-            let needsAccess = await health.needsAuthorization()
+            let access = await health.access()
             guard cache.isCurrent(ticket) else { return }
-            needsHealthAccess = needsAccess
+            needsHealthAccess = access == .neverAsked
             #if DEBUG
             if Pruefansicht.hasAskedForHealth { needsHealthAccess = false }
             #endif
+            if access == .newTypes { askForNewTypes() }
             await handOverLocalValues()
             await handOverCycle(reports: false)
             guard cache.isCurrent(ticket) else { return }
