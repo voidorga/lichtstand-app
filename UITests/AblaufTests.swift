@@ -102,7 +102,7 @@ final class AblaufTests: XCTestCase {
         user.settle(); user.photograph("routinen-leer", in: self)
         user.tap(new)
         user.type("Mein Rumpf", into: user.app.textFields["Name der Routine"])
-        user.tap("Übungen hinzufügen")
+        user.tap("Fertig"); user.tap("Übungen hinzufügen")
         let field = user.app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         user.tap(field); field.typeText("trap bar")

@@ -37,6 +37,14 @@ public enum StarterRoutines {
     }
 }
 
+public extension StarterRoutines {
+    /// Mitgelieferte Routinen, die ein Plan oder ein Training nennt und die in der Liste fehlen.
+    static func missing(_ ids: some Sequence<UUID>, in routines: [Routine]) -> [Routine] {
+        let needed = Set(ids).subtracting(routines.map(\.id))
+        return all.filter { needed.contains($0.id) }
+    }
+}
+
 extension StarterRoutines {
     /// Noch genau so, wie die App sie mitbrachte. Die Kennungen von Übungen und Sätzen zählen nicht, sie sind auf jedem Gerät andere.
     static func isUntouched(_ routine: Routine) -> Bool {

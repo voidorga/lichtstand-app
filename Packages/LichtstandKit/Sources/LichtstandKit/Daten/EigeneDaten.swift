@@ -290,9 +290,9 @@ extension UserCollections {
     /// Bis 1.1 standen in jeder Liste vier Routinen, die niemand angelegt hatte. Weg darf nur, was unverändert, nie benutzt und in keinem Plan ist und
     /// was keine Änderung des Assistenten oder einer KI nennt. Nur aufrufen, wenn alles dafür Nötige vollständig gelesen ist.
     mutating func dropUnusedStarters() {
-        let candidates = routines.filter(StarterRoutines.isUntouched).map(\.id)
-        guard !candidates.isEmpty else { return }
         var used = Set(sessions.compactMap(\.routineID)).union(plans.flatMap { $0.weeks.joined().compactMap(\.routineID) })
+        let candidates = routines.filter { !used.contains($0.id) && StarterRoutines.isUntouched($0) }.map(\.id)
+        guard !candidates.isEmpty else { return }
         for record in changes {
             guard let text = (try? JSONEncoder().encode(record)).map({ String(decoding: $0, as: UTF8.self).lowercased() }) else { return }
             // In einem Vorschlag kann die Kennung gekürzt stehen, und der Anfang ist bei allen vieren gleich.
@@ -304,7 +304,6 @@ extension UserCollections {
 
     /// Die Datei der Routinen fehlt oder ist nicht lesbar: Was ein Plan von den mitgelieferten braucht, ist wieder da.
     mutating func restoreStarters() {
-        let needed = Set(plans.flatMap { $0.weeks.joined().compactMap(\.routineID) }).subtracting(routines.map(\.id))
-        routines += StarterRoutines.all.filter { needed.contains($0.id) }
+        routines += StarterRoutines.missing(plans.flatMap { $0.weeks.joined().compactMap(\.routineID) }, in: routines)
     }
 }

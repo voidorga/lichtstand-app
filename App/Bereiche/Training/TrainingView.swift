@@ -426,7 +426,7 @@ private struct TrainingRoutinen: View {
                 }
                 if model.data.routines.isEmpty {
                     Button { new = Routine(name: "") } label: { RoutineKachel(title: "Neue Routine", detail: "Übungen wählen", symbol: "plus", color: Theme.strength, starts: false) }
-                        .buttonStyle(.card).accessibilityLabel("Neue Routine anlegen")
+                        .buttonStyle(.card).accessibilityLabel("Neue Routine anlegen").accessibilityValue("Übungen wählen")
                 }
                 tile("Freies Training", detail: "Ohne Vorlage", symbol: "stopwatch", color: Theme.accent) { flow.start(TrainingStart(title: "Freies Training"), model: model) }
             }

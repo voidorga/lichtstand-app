@@ -92,6 +92,7 @@ import Testing
         for id in [a.uuidString, String(a.uuidString.prefix(8)).lowercased()] {
             #expect(try afterLoading(own { $0.changes = [row(.waiting, arguments: ["id": .string(id)])] }).count == 5, "\(id)")
         }
+        #expect(try afterLoading(own { $0.changes = [row(.running, arguments: ["id": .string(a.uuidString)])] }).count == 5, "läuft gerade")
         #expect(try afterLoading(own { $0.changes = [row(.waiting, arguments: ["name": "Neu"])] }) == [mine])
     }
 
@@ -131,15 +132,39 @@ import Testing
         #expect(try afterLoading(own { $0.routines = [mine]; $0.plans = [plan(.active)] }) == [mine])
     }
 
-    /// Eine Planvorlage bringt genau ihre Routinen mit, gestartet oder als Entwurf.
-    @Test(arguments: [TrainingPlan.Status.active, .draft]) func vorlageBringtIhreRoutinenMit(_ status: TrainingPlan.Status) {
+    /// Hat eine KI eine mitgelieferte Routine geändert, holt „Rückgängig“ sie nach dem Aufräumen so zurück, wie sie war.
+    @Test func ruecknahmeNachDemAufraeumen() throws {
+        defer { clean() }
+        var changed = own()
+        let before = changed.routines[0]
+        changed.routines[0].name = "Anders"
+        let edit = Edit.routine(before: before, after: changed.routines[0])
+        changed.changes = [row(.applied, edits: [edit])]
+        var files = store()
+        try files.save(UserData(own: changed))
+        var read = try load()
+        #expect(read.routines.count == 2 && read.editable.isApplied(edit))
+        read.editable.apply(.routine(before: changed.routines[0], after: before))
+        #expect(read.routines == [before, mine])
+    }
+
+    /// Die Uhr meldet ein Training erst nach dem Aufräumen: Dann fehlt genau die Routine, die es benutzt hat.
+    @Test func trainingVonDerUhrBringtSeineRoutineZurueck() {
+        #expect(StarterRoutines.missing([a], in: [mine]).map(\.id) == [a])
+        #expect(StarterRoutines.missing([a], in: starters).isEmpty && StarterRoutines.missing([mine.id], in: []).isEmpty)
+    }
+
+    /// Eine gestartete Planvorlage bringt genau ihre Routinen mit, auch wenn sie inzwischen gelöscht sind.
+    @Test func vorlageBringtIhreRoutinenMit() {
         var own = UserCollections(), plan = StarterPlans.all(start: lastDay)[0]
-        plan.status = status
+        plan.status = .active
+        for _ in 0..<2 {
+            own.editable.save(plan, completed: [])
+            #expect(own.routines.map(\.id) == [StarterRoutines.fullBodyA, StarterRoutines.fullBodyB])
+            own.routines = []
+        }
+        plan.status = .paused
         own.editable.save(plan, completed: [])
-        #expect(own.routines.map(\.id) == [StarterRoutines.fullBodyA, StarterRoutines.fullBodyB])
-        // Danach gelöscht: Ein geänderter Entwurf holt sie nicht zurück, ein Start schon.
-        own.routines = []; plan.name = "Anders"
-        own.editable.save(plan, completed: [])
-        #expect(own.routines.count == (status == .active ? 2 : 0))
+        #expect(own.routines.isEmpty)
     }
 }
