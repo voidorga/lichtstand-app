@@ -106,8 +106,8 @@ private struct StressCurve: View {
         }
         .chartYScale(domain: -4...100)
         .hourAxis(day.interval).valueAxis([0, 25, 50, 75, 100])
-        .scrub($selection, at: point)
         .frame(height: 230)
+        .scrub($selection, at: point)
         .chartSummary("Stress im Tagesverlauf, höchster Wert \(Format.number(stress.highest)), tiefster \(Format.number(stress.lowest)), im Schnitt \(Format.number(stress.average))")
     }
 
