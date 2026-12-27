@@ -54,6 +54,12 @@ struct EinstellungenView: View {
         model.data.profile.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
+    /// Klingelt der Wecker nicht, steht es hier in derselben Farbe wie auf seiner Seite.
+    private var alarmLabel: FarbLabel {
+        let display = model.wecker.display, now = model.wecker.now(Date()), isBroken = display.sleep(now: now).tone == .warn
+        return FarbLabel("Wecker", "alarm.fill", Theme.load, detail: display.settings(now: now), detailColor: isBroken ? WakeTone.warn.color : Theme.textSoft)
+    }
+
     private var personal: some View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
@@ -61,7 +67,7 @@ struct EinstellungenView: View {
             if Abgleich.shared.isOffered {
                 NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
             }
-            NavigationLink { WeckerView() } label: { FarbLabel("Wecker", "alarm.fill", Theme.load, detail: model.wecker.display.settings(now: model.wecker.now(Date()))) }
+            NavigationLink { WeckerView() } label: { alarmLabel }
             NavigationLink { KalenderView() } label: { FarbLabel("Kalender", "calendar.badge.clock", Theme.water, detail: KalenderView.summary(model)) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }

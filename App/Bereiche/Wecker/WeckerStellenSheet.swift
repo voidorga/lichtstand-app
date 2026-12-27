@@ -138,7 +138,7 @@ private struct WeckerTage: View {
         return Button { selection = (isOn ? selection.filter { $0 != day } : selection + [day]).sorted() } label: {
             Text(WakeText.shortDay(day)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(isOn ? Theme.onAccent : Theme.textSoft).frame(width: width, height: width)
-                .background(isOn ? Theme.accent : Theme.cardStrong, in: .circle).contentShape(.circle)
+                .background(isOn ? Theme.accent : Theme.cardStrong, in: Circle().inset(by: 2)).contentShape(.circle)
         }
         .buttonStyle(.plain).accessibilityLabel(WakeText.dayNames[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
     }

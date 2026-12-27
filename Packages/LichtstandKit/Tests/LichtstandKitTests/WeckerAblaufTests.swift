@@ -763,8 +763,11 @@ private struct Refused: Error {}
             if display.rings(now: evening, calendar: berlin) == nil {
                 for text in places.compactMap({ $0 }) { #expect(!promises(text), "\(state): \(text)") }
             }
-            // Die Uhr weckt auch dann, wenn dem iPhone die Erlaubnis fehlt. Läuft die App vorher ab, verspricht sie nichts.
-            if let line = display.watchLine(now: evening, calendar: berlin) { #expect(promises(line.text) == (watch == .ready && expiry != soon), "\(state): \(line.text)") }
+            // Klingelt das iPhone nicht oder läuft die App vorher ab, verspricht auch die Zeile zur Uhr nichts.
+            if let line = display.watchLine(now: evening, calendar: berlin) {
+                #expect(promises(line.text) == (watch == .ready && expiry != soon && ![.denied, .notArmed].contains(status)), "\(state): \(line.text)")
+                if [.denied, .notArmed].contains(state) { #expect(line.tone != .good, "\(state): \(line.text)") }
+            }
             let isBroken = [.denied, .notArmed, .expiring(ring)].contains(state)
             if own == nil { #expect((display.alert(now: evening, calendar: berlin) != nil) == isBroken) }
             if isBroken { #expect(display.card(now: evening, calendar: berlin).tone == .warn && display.sleep(now: evening, calendar: berlin).tone == .warn) }
@@ -789,7 +792,7 @@ private struct Refused: Error {}
         let backup = "Stell dir zur Sicherheit einen Wecker in der iPhone-App „Uhr“."
         #expect(texts(.off) == ["Aus", nil, "Aus", "Aus"])
         #expect(texts(.armed(next: ring)) == ["Morgen um 07:00, in 9 Std.", "Klingelt spätestens morgen um 07:00", "iPhone gestellt, Uhr bereit", "07:00, Mo bis Fr"])
-        #expect(texts(.denied) == ["Klingelt nicht. Die Erlaubnis fehlt.", "Darf nicht klingeln. Erlaube Lichtstand Wecker in den iPhone-Einstellungen.", "Klingelt nicht, Erlaubnis fehlt", "Erlaubnis fehlt"])
+        #expect(texts(.denied) == ["Klingelt nicht. Die Erlaubnis fehlt.", "Darf nicht klingeln. Erlaube Lichtstand Wecker in den iPhone-Einstellungen.", "Klingelt nicht, Erlaubnis fehlt", "Klingelt nicht, Erlaubnis fehlt"])
         #expect(texts(.notArmed) == ["Nicht gestellt. Verlass dich nicht auf ihn.", backup, "Nicht gestellt", "Nicht gestellt"])
         #expect(texts(.armed(next: ring), expiry: ring - 60) == ["Klingelt vielleicht nicht. Lichtstand läuft vorher ab.", backup, "Klingelt vielleicht nicht, App läuft ab", "Klingelt vielleicht nicht, App läuft ab"])
         #expect(texts(.armed(next: ring), own: .init(alarm: alarm, status: .off)) == ["Nur ein Beispiel. Er klingelt nicht.", nil, "Beispiel, klingelt nicht", "Beispiel"])

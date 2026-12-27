@@ -105,6 +105,8 @@ public struct WakeDisplay: Equatable, Sendable {
         switch watch {
         // Die Uhr-App kommt mit der iPhone-App und läuft mit ihr ab.
         case .ready where runsOut(before: next): return WakeLine("Weckt dich vielleicht nicht, die App läuft vorher ab.", .warn)
+        // Klingelt das iPhone nicht, verspricht auch die Uhr nichts. Sie sagt an dieser Stelle dasselbe.
+        case .ready where rings(now: now, calendar: calendar) == nil: return WakeLine(WakeText.watchAlone, .hint)
         case .ready:
             let opens = next.addingTimeInterval(-Double(alarm.windowMinutes) * 60)
             return WakeLine(WakeText.ready(opens: opens, now: now, calendar: calendar), .good)
@@ -190,7 +192,7 @@ public struct WakeDisplay: Equatable, Sendable {
         switch state(now: now, calendar: calendar) {
         case .off: "Aus"
         case .example: "Beispiel"
-        case .denied: "Erlaubnis fehlt"
+        case .denied: "Klingelt nicht, Erlaubnis fehlt"
         case .notArmed: "Nicht gestellt"
         case .expiring: Self.runsOutShort
         case .rings, .done: WakeText.name(alarm)
@@ -313,7 +315,7 @@ public struct WatchWakeDisplay: Equatable, Sendable {
         case .listening, .ringing: return WakeLine("Achtet auf Bewegung.", isAlone ? .hint : .good)
         case .planned(let ticket):
             guard machine.isReady else { return nil }
-            if isAlone { return WakeLine("Die Uhr ist gestellt. Verlass dich nicht auf sie allein.", .hint) }
+            if isAlone { return WakeLine(WakeText.watchAlone, .hint) }
             if ticket.windowMinutes == 0 { return WakeLine("Bereit. Weckt dich \(WakeText.inline(ticket.occurrence, now: now, calendar: calendar)).", .good) }
             return WakeLine(WakeText.ready(opens: ticket.opens, now: now, calendar: calendar), .good)
         case .idle:
