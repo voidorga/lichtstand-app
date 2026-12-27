@@ -193,7 +193,7 @@ private struct VerlaufDiagramm: View {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text.ganz(metric.axisText(number)).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) }
                 }
             }
         }

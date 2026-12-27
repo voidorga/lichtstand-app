@@ -8,7 +8,7 @@ import SwiftUI
 /// Start: `-pruefansicht schlaf`
 enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, eintrag, assistent, einstellungen
-    case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, trainingsdetail, essen, nachtragen
+    case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen
@@ -161,6 +161,8 @@ enum Pruefansicht: String, CaseIterable {
         case .ernaehrung: ErnaehrungView()
         case .einblicke: EinblickeView()
         case .verlauf: VerlaufView(metric: .hrv)
+        // Kleine Spanne: Jede Linie der Achse braucht eine andere Zahl.
+        case .verlaufGewicht: VerlaufView(metric: .weight)
         case .trainingsdetail:
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .plaene: PlaeneView()
