@@ -125,7 +125,7 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         for text in ["Sind 18 % Körperfett normal?", "Sind 14 Atemzüge pro Minute viel?", "Reichen 7 Stunden Schlaf?", "Reichen 7h?", "Reichen 18 Minuten Tiefschlaf?", "Sind 91 Minuten REM viel?",
                      "Bringt ein Schläfchen von 17 Minuten etwas?", "Ist ein Puls von 151 beim Laufen hoch?", "Reichen 16 min Laufen?", "Sind 266 kcal viel?", "Ist Anstrengung 8 zu viel?", "Ich bin 10 km gelaufen, reicht das?",
                      "Ist 11 Stunden stehen gesund?", "Sind 3 Liter Wasser zu viel?", "Sind 12 Schritte wenig?", "Sind 9 Stockwerke viel?", "Ist ein VO2max von 19 schlecht?", "Ist VO2 max 19 schlecht?"] { #expect(PersonalHint.applies(to: text, values: values), "\(text)") }
-        for text in ["Wie trainiere ich für 10 km in 7 Wochen?", "Hilft Fasten für 3 Tage?", "Welche 8 Vitamine sind in 14 Lebensmitteln?", "Soll ich 1 Stunde vor dem Training essen?", "Reicht es, 3 mal pro Woche zu trainieren?", "Wachsen Muskeln mit 3 Sätzen?", "Hilft Magnesium beim Einschlafen?"] { #expect(!PersonalHint.applies(to: text, values: values), "\(text)") }
+        for text in ["Wie trainiere ich für 10 km in 7 Wochen?", "Reichen 9 Runden Treppensteigen?", "Hilft Fasten für 3 Tage?", "Welche 8 Vitamine sind in 14 Lebensmitteln?", "Soll ich 1 Stunde vor dem Training essen?", "Reicht es, 3 mal pro Woche zu trainieren?", "Wachsen Muskeln mit 3 Sätzen?", "Hilft Magnesium beim Einschlafen?"] { #expect(!PersonalHint.applies(to: text, values: values), "\(text)") }
     }
 
     /// Dreimal wach gewesen: Das sagt nur eine Frage, in der es um das Wachsein geht.
