@@ -20,7 +20,7 @@ final class BilderTests: XCTestCase {
         for (title, page) in [("Schlafkonto der letzten", "Schlafkonto"), ("Schlafwert, 14 Tage", "Schlaf")] {
             let card = user.element(title, in: .button)
             XCTAssertTrue(user.scroll(to: card), "\(title): Die Karte fehlt oder ist kein Knopf"); user.settle()
-            card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)).press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)).press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.3)
             user.settle(); XCTAssertFalse(user.element("3 Monate").exists, "\(title): Streichen öffnet den Verlauf")
             user.tap(card); user.expect("3 Monate"); user.settle(); user.photograph("verlauf-\(page)", in: self)
             user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()

@@ -29,7 +29,7 @@ struct StressView: View {
     private func hero(_ stress: StressReport) -> some View {
         let value = stress.shown, tone = Ramp.stress.color(at: value / 100)
         return VStack(spacing: Theme.Space.l) {
-            TickGauge(value: value, word: StressLevel(value).title).frame(width: 190, height: 190)
+            TickGauge(value: value, word: StressZone(value).name).frame(width: 190, height: 190)
                 .background { Circle().fill(tone.opacity(0.55)).blur(radius: 34).accessibilityHidden(true) }
                 .accessibilityLabel(stress.showsAverage ? "Stress, Tagesmittel" : "Stress, jetzt")
             Text.ganz(stamp(stress)).font(.footnote.weight(.medium)).foregroundStyle(Theme.text)
@@ -112,7 +112,8 @@ private struct StressCurve: View {
     }
 
     @ChartContentBuilder private var gaps: some ChartContent {
-        ForEach(stress.gaps, id: \.lowerBound) { (gap: ClosedRange<Date>) in
+        let start = day.interval.lowerBound, end = max(start, min(day.interval.upperBound, model.clock))
+        ForEach(stress.gaps(in: start...end), id: \.lowerBound) { (gap: ClosedRange<Date>) in
             RectangleMark(xStart: .value("Von", gap.lowerBound), xEnd: .value("Bis", gap.upperBound), yStart: .value("Unten", -4.0), yEnd: .value("Oben", 100.0))
                 .foregroundStyle(Theme.text.opacity(0.035))
         }
@@ -149,7 +150,11 @@ private struct StressCurve: View {
     }
     private func gapText(_ date: Date) -> String {
         let nights = [day, day.adding(1)].compactMap { model.record($0)?.sleep } + (model.record(day)?.naps ?? [])
-        return switch StressGap(at: date, now: model.clock, sleeps: nights, workouts: model.record(day)?.workouts ?? []) {
+        let days = [day.adding(-1), day], workouts = days.flatMap { model.record($0)?.workouts ?? [] }
+        let sessions = model.data.sessions.filter { (session: StrengthSession) in
+            session.end != nil && days.contains(DayKey(session.start)) && session.blocks.contains { $0.sets.contains(where: \.done) }
+        }
+        return switch StressGap(at: date, now: model.clock, sleeps: nights, workouts: workouts, sessions: sessions) {
         case .later: "Kommt noch"
         case .sleep: "Schlaf"
         case .workout: "Training"

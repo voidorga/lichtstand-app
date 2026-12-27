@@ -30,7 +30,7 @@ public enum PersonalHint {
         add(report?.sleep?.score, "schlaf", "punkt", "score"); add(report?.recovery?.score, "erhol", "punkt", "score"); add(report?.load?.score, "belast", "punkt", "score")
         add(report?.stress?.shown, "stress", "punkt", "score"); add(report?.energy?.current, "energie", "punkt", "score")
         if let sleep = report?.sleep {
-            time(sleep.needMinutes, "bedarf"); time(sleep.debtMinutes, "schuld", "defizit"); time(sleep.latencyMinutes, "einschlaf", "eingeschlafen")
+            time(sleep.needMinutes, "bedarf"); time(sleep.debtMinutes, "schuld", "defizit", "konto"); time(sleep.latencyMinutes, "einschlaf", "eingeschlafen")
             add(Double(sleep.awakenings), "wach", "aufgewacht"); add(sleep.efficiency * 100, "effizienz", "%", "prozent")
         }
         if let food = report?.nutrition {

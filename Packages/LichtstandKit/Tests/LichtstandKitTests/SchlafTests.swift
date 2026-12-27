@@ -131,6 +131,11 @@ import Testing
         night.segments.removeAll { $0.stage == .awake }
         let report = today { $0.sleep = night }.sleep!
         #expect(abs((report.stageMinutes[.awake] ?? 0) - 40) < 0.01 && report.stageShares.values.reduce(0, +) == 100)
+        // Nur eine der beiden Wachphasen ist gemessen, die andere ist eine Lücke.
+        var mixed = sleep(until: at(lastDay, 7), hours: 7.5, awakeMinutes: 40, awakenings: 2)
+        if let first = mixed.segments.firstIndex(where: { $0.stage == .awake }) { mixed.segments.remove(at: first) }
+        let both = today { $0.sleep = mixed }.sleep!
+        #expect(abs((both.stageMinutes[.awake] ?? 0) - 40) < 0.01)
     }
 
     /// Das Konto kennt Minus und Plus, das Defizit ist nur sein Minus.

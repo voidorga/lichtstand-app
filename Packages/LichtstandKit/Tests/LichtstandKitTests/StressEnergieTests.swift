@@ -77,7 +77,9 @@ import Testing
         func point(_ quarter: Int, _ value: Double) -> Sample { Sample(start.addingTimeInterval(Double(quarter) * 900), value) }
         s.curve = [point(0, 12), point(1, 0), point(2, 0), point(6, 50), point(7, 30)]
         #expect(s.runs.map(\.count) == [3, 2])
-        #expect(s.gaps == [start.addingTimeInterval(2700)...start.addingTimeInterval(5400)])
+        let gap = start.addingTimeInterval(2700)...start.addingTimeInterval(5400), end = start.addingTimeInterval(7200)
+        #expect(s.gaps(in: start...end) == [gap])
+        #expect(s.gaps(in: at(lastDay, 0)...at(lastDay, 12)) == [at(lastDay, 0)...start, gap, end...at(lastDay, 12)])
         #expect(s.sample(at: start.addingTimeInterval(1000))?.value == 0)
         #expect(s.sample(at: start.addingTimeInterval(3000)) == nil)
         #expect(s.sample(at: start.addingTimeInterval(-60)) == nil)
@@ -88,7 +90,7 @@ import Testing
     @Test func lueckenOhneKurve() {
         var s = today(raisedDays: { _ in }).stress!
         s.curve = []
-        #expect(s.runs.isEmpty); #expect(s.gaps.isEmpty); #expect(s.measuredMinutes == 0)
+        #expect(s.runs.isEmpty); #expect(s.gaps(in: at(lastDay, 0)...at(lastDay, 12)).isEmpty); #expect(s.measuredMinutes == 0)
     }
 
     @Test func grundEinerLuecke() {
@@ -97,6 +99,9 @@ import Testing
         #expect(gap(3) == .sleep && gap(7) == .unknown)
         #expect(gap(12.5) == .workout && gap(13.25) == .workout && gap(13.5) == .unknown)
         #expect(gap(21) == .later)
+        // Eine Kraftsitzung vom Vorabend, die über Mitternacht reicht, sperrt auch den Anfang des Tages.
+        let late = StrengthSession(title: "Kraft", start: at(lastDay, -1), end: at(lastDay, 0.25))
+        #expect(StressGap(at: at(lastDay, 0.5), now: at(lastDay, 20), sleeps: [], workouts: [], sessions: [late]) == .workout)
     }
 
     @Test func energieLaedtImSchlafUndUebertraegt() {

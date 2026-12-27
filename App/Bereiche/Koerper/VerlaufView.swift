@@ -156,8 +156,8 @@ private struct VerlaufDiagramm: View {
     // MARK: Diagramm
 
     private var bounds: ClosedRange<Double> {
-        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity)
-        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0)
+        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity, metric == .sleepAccount ? 0 : .infinity)
+        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0, metric == .sleepAccount ? 0 : -.infinity)
         let room = max((high - low) * 0.12, metric.noticeableDifference)
         return (low >= 0 ? max(0, low - room) : low - room)...(high + room)
     }
@@ -181,6 +181,7 @@ private struct VerlaufDiagramm: View {
     private var chart: some View {
         Chart {
             bandMark
+            if metric == .sleepAccount { RuleMark(y: .value("Null", 0.0)).foregroundStyle(Theme.textSoft).lineStyle(StrokeStyle(lineWidth: 1.2)) }
             if hasPair { curve(\.lower, \.lowerAverage, name: "Unterer Wert") { _ in Theme.sleep } }
             curve(\.shownValue, \.shownAverage, name: "Wert") { tone($0) }
             meanMark
@@ -286,7 +287,7 @@ private struct VerlaufDiagramm: View {
 
     @ViewBuilder private var legendItems: some View {
         let kind = showsDays ? "Tageswert" : "7-Tage-Mittel"
-        key(metric.color, hasPair ? "Systolisch, \(kind)" : kind)
+        key(metric == .sleepAccount ? tone(last.value) : metric.color, hasPair ? "Systolisch, \(kind)" : kind)
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
         if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text.ganz("Üblicher Bereich") } }
     }

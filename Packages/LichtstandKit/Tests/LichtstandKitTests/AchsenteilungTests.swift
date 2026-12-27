@@ -25,6 +25,12 @@ struct AchsenteilungTests {
         #expect(zero.values == [0, 1, 2] && zero.digits == 0)
     }
 
+    /// Eine −0 stünde als „-0“ an der Achse.
+    @Test(arguments: [0, -0.3, -2.4]) func nullOhneVorzeichen(low: Double) {
+        let zeros = AxisScale(low...2).values.filter { $0 == 0 }
+        #expect(zeros.count == 1 && zeros.allSatisfy { $0.sign == .plus })
+    }
+
     @Test func ohneHoehe() {
         #expect(AxisScale(5...5).values.isEmpty)
         #expect(AxisScale(0...Double.infinity).values.isEmpty)
