@@ -134,22 +134,31 @@ private struct AntwortKarten: View {
     }
 }
 
+/// Hält immer mit einem Kreis genau in der Mitte.
+private struct KreisRaster: ScrollTargetBehavior {
+    let step: CGFloat
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        target.rect.origin.x = (target.rect.origin.x / step).rounded() * step
+    }
+}
+
 /// Waagerecht streichbare Kreise mit einer Zahl. Der mittlere gilt.
 private struct MengenKreise: View {
     let title: String, unit: String, range: ClosedRange<Int>
     @Binding var value: Int
-    @ScaledMetric(relativeTo: .title) private var scaled = 132.0
+    @ScaledMetric(relativeTo: .title) private var scaled = 124.0
     private var size: CGFloat { min(scaled, 230) }
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             GeometryReader { geo in
+                // Der Rand gehört zum Inhalt. Als `contentMargins` rechnete iOS ihn beim ersten Ausrichten mit, dann stand die Zahl daneben in der Mitte.
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: Theme.Space.m) { ForEach(Array(range), id: \.self) { circle($0) } }.scrollTargetLayout()
+                    HStack(spacing: Theme.Space.m) { ForEach(Array(range), id: \.self) { circle($0) } }.scrollTargetLayout()
+                        .padding(.horizontal, max(0, (geo.size.width - size) / 2))
                 }
-                .contentMargins(.horizontal, max(0, (geo.size.width - size) / 2), for: .scrollContent)
-                .scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden)
+                .scrollTargetBehavior(KreisRaster(step: size + Theme.Space.m)).scrollIndicators(.hidden)
                 .scrollPosition(id: Binding(get: { value }, set: { if let new = $0 { value = new } }), anchor: .center)
             }
             .frame(height: size)

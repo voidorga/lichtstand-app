@@ -117,7 +117,7 @@ struct AltersEinrichtung: View {
     private func questionButtons(isAnswered: Bool, skip: @escaping () -> Void) -> some View {
         VStack(spacing: Theme.Space.xs) {
             Button(ganz: isLastQuestion && purpose == .edit ? "Sichern" : "Weiter") { next() }.buttonStyle(.main).disabled(!isAnswered)
-            HStack {
+            HStack(spacing: Theme.Space.xl) {
                 if place > 0 { Button { go(-1) } label: { Text.ganz("Zurück") }.buttonStyle(TextButtonStyle()) }
                 Button { skip(); next() } label: { Text.ganz("Keine Angabe") }.buttonStyle(TextButtonStyle())
             }
@@ -214,12 +214,13 @@ private struct AltersEnthuellung: View, Animatable {
             .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
         .scrollBounceBehavior(.basedOnSize).scrollDisabled(progress < 1 && !typeSize.isAccessibilitySize)
-        .background { glow }
+        .background(alignment: .top) { glow }
         .haptic(.slide, trigger: Int(progress * 14))
     }
 
+    /// Größer als die Seite, damit das Licht unter der Kopfzeile keine Kante bekommt.
     private var glow: some View {
-        RadialGradient(colors: [AltersText.color(report.delta).opacity(0.42), .clear], center: UnitPoint(x: 0.5, y: 0.32), startRadius: 0, endRadius: 300)
-            .opacity(progress).scaleEffect(0.5 + 0.5 * progress).ignoresSafeArea().accessibilityHidden(true)
+        RadialGradient(colors: [AltersText.color(report.delta).opacity(0.42), .clear], center: .center, startRadius: 0, endRadius: 300)
+            .frame(width: 600, height: 600).scaleEffect(0.5 + 0.5 * progress).offset(y: -100).opacity(progress).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
