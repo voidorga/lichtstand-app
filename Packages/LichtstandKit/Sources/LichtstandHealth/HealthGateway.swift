@@ -7,7 +7,7 @@ import LichtstandKit
 public final class HealthGateway: @unchecked Sendable {
     let store = HKHealthStore()
     /// Fertige Werte einzelner Nächte, siehe `HealthNights`.
-    let nights = NightMemory(), news = NightNews()
+    let nights = NightMemory(file: URL.cachesDirectory.appending(path: "nachtwerte.json")), news = NightNews()
     public init() {}
 
     public static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }

@@ -20,7 +20,7 @@ struct RecoveryModel {
     }
 
     /// Der Puls zählt einmal, und zwar derselbe wie unter „Ruhepuls“ bei den Vitalwerten.
-    private func pulse(_ day: DayContext, _ night: Night) -> Double? { basis.pulse == .sleep ? night.heartRate : day.record.restingHeartRate }
+    private func pulse(_ day: DayContext, _ night: Night) -> Double? { basis.pulse == .sleep ? night.heartRate : basis.pulse(of: day.record) }
 
     /// Punkte für einen Wert, bei dem „höher“ besser ist. Ein ganz normaler Tag liegt bei 58.
     static func points(z: Double) -> Double {
@@ -43,8 +43,7 @@ struct RecoveryModel {
         if let value = pulse(day, night), let s = heartRate.stats(before: day.number, minimum: 2) {
             nights = max(nights, s.count)
             let change = value - s.mean, points = Self.points(z: -s.z(value, prior: Prior.heartRate))
-            let name: RecoveryReport.PartName = basis.pulse == .sleep ? .sleepingHeartRate : .restingHeartRate
-            parts.append(ScorePart("heartRate", name.rawValue, points: points, weight: 0.20, value: "\(Text.number(value)) S/min",
+            parts.append(ScorePart("heartRate", RecoveryReport.PartName.restingHeartRate.rawValue, points: points, weight: 0.20, value: "\(Text.number(value)) S/min",
                                    comparison: Self.compare(change, usual: "\(Text.number(s.mean)) S/min", unit: "S/min", threshold: 1), standing: standing(.restingHeartRate)))
         }
         guard !parts.isEmpty else { return nil }

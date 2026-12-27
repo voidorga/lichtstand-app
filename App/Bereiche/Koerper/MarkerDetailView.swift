@@ -19,7 +19,7 @@ struct MarkerDetailView: View {
             .padding(Theme.Space.l)
         }
         .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
-        .navigationTitle(marker.name).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(marker.title(model.output.basis)).navigationBarTitleDisplayMode(.inline)
     }
 
     private var headline: String {

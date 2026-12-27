@@ -25,7 +25,7 @@ struct VitalsModel {
 
     func value(_ kind: VitalReport.Kind, _ day: DayContext) -> Double? {
         switch kind {
-        case .restingHeartRate: return basis.pulse == .sleep ? day.night?.heartRate : day.record.restingHeartRate
+        case .restingHeartRate: return basis.pulse == .sleep ? day.night?.heartRate : basis.pulse(of: day.record)
         case .hrv: return day.night?.hrv ?? basis.variability(of: day.record)
         case .respiratoryRate: return day.record.respiratoryRate
         case .oxygenSaturation: return day.record.oxygenSaturation.map { $0 * 100 }

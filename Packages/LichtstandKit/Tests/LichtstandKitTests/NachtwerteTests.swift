@@ -28,9 +28,12 @@ import Testing
 
     @Test func ausreisserZaehlenNicht() {
         // Zu lang, zu kurz, zu großer Sprung und eine Extrasystole mit Pause danach: Es bleibt bei 50.
-        for outlier in [[2100.0], [250], [1300], [700, 1300], [750, 1260]] {
+        for outlier in [[2100.0], [250], [1300], [700, 1300], [750, 1260], [790, 1150], [250, 1150]] {
             #expect(isClose(rmssd(steady(30) + outlier + steady(30)), 50), "\(outlier)")
         }
+        // Der Puls bleibt schneller: Nur der Sprung und der Unterschied danach fehlen. 29 × 50² und 28 × 35², durch 57, Wurzel: 43,29.
+        let faster = (0..<30).map { $0 % 2 == 0 ? 700.0 : 735 }
+        #expect(isClose(rmssd(steady(30) + faster), 43.29))
         // Ein Sprung innerhalb der Grenze zählt mit.
         #expect(rmssd(steady(30) + [1190] + steady(30))! > 50.5)
     }
@@ -127,8 +130,8 @@ import Testing
     }
 
     @Test func umschaltenMischtNie() {
-        // Wenige Nächte mit Einzelherzschlägen kippen nichts, ab fünf gilt die neue Größe für alle Tage.
-        let cases: [(Int, NightBasis.Variability, Double)] = [(1, .sdnn, 60), (4, .sdnn, 60), (5, .rmssd, 40), (40, .rmssd, 40)]
+        // Erst ab 60 % der letzten 30 Tage gilt die neue Größe, dann für alle Tage.
+        let cases: [(Int, NightBasis.Variability, Double)] = [(1, .sdnn, 60), (17, .sdnn, 60), (18, .rmssd, 40), (40, .rmssd, 40)]
         for (nights, expected, value) in cases {
             let output = run(history(40) { if $0 < nights { $1.overnightRMSSD = 40 } })
             #expect(output.basis.variability == expected, "\(nights)")
@@ -156,7 +159,7 @@ import Testing
     }
 
     @Test func wahlIstStabil() {
-        // Nur die letzten 30 Tage entscheiden. Gibt es dort nichts, zählen alle.
+        // Nach einem klaren Wechsel gilt der neue Stand. Gibt es länger nichts, bleibt es beim letzten.
         #expect(NightBasis(records: history(200) { if $0 < 30 { $1.overnightRMSSD = 40 } }, today: lastDay).variability == .rmssd)
         #expect(NightBasis(records: history(200) { if $0 >= 30 { $1.overnightRMSSD = 40 } }, today: lastDay).variability == .sdnn)
         let old = history(40, until: DayKey(number: lastDay.number - 60))
@@ -166,6 +169,53 @@ import Testing
         #expect(NightBasis(records: history(1) { $1.overnightRMSSD = 40 }, today: lastDay).variability == .rmssd)
         // Tage nach dem gewählten Stand zählen nicht mit.
         #expect(NightBasis(records: history(10) { if $0 < 5 { $1.overnightRMSSD = 40 } }, today: DayKey(number: lastDay.number - 5)).variability == .sdnn)
+    }
+
+    /// Die Wahl an jedem Tag von `from` bis heute, so wie die App sie an dem Tag getroffen hätte. `loaded`: So viele Tage liest sie.
+    private func choices(_ days: Int, from: Int, loaded: Int, _ change: @escaping (Int, inout DayRecord) -> Void) -> [NightBasis.Pulse] {
+        let all = history(days) { offset, r in r.heartRate = []; r.hrv = []; change(days - 1 - offset, &r) }
+        return (from..<days).map { index -> NightBasis.Pulse in
+            let today = lastDay.number - (days - 1 - index)
+            let read = all.filter { $0.key.number > today - loaded && $0.key.number <= today }
+            return NightBasis(records: read, today: DayKey(number: today)).pulse
+        }
+    }
+
+    @Test func seltenesTragenSpringtNicht() {
+        for loaded in [60, 365] {
+            // Eine oder zwei Nächte pro Woche mit Uhr.
+            for nights in 1...2 {
+                let found = choices(200, from: 21, loaded: loaded) { if $0 % 7 >= nights { $1.overnightHeartRate = nil } }
+                #expect(Set(found) == [.appleHealth], "\(nights) \(loaded)")
+            }
+        }
+        // Jede zweite Nacht liegt genau dazwischen und bleibt bei dem, was am Anfang galt.
+        let half = choices(200, from: 21, loaded: 365) { if $0 % 2 == 1 { $1.overnightHeartRate = nil } }
+        #expect(Set(half).count == 1)
+    }
+
+    @Test func naechtlichesTragenSpringtNicht() {
+        for loaded in [60, 365] {
+            // Urlaub ohne Uhr: ganz ohne Werte oder nur tagsüber getragen.
+            let away = choices(200, from: 1, loaded: loaded) { index, r in
+                if (100..<107).contains(index) { r.overnightHeartRate = nil; r.restingHeartRate = nil }
+                if (150..<157).contains(index) { r.overnightHeartRate = nil }
+            }
+            #expect(Set(away) == [.sleep], "\(loaded)")
+        }
+        // Wer die Uhr dauerhaft nur noch am Tag trägt, wechselt genau einmal.
+        let changed = choices(200, from: 1, loaded: 365) { if $0 >= 100 { $1.overnightHeartRate = nil } }
+        #expect(zip(changed, changed.dropFirst()).filter { $0 != $1 }.count == 1 && changed.last == .appleHealth)
+    }
+
+    @Test func einName() throws {
+        let part = try #require(run(history(40)).days[lastDay]?.recovery?.parts.first { $0.id == "heartRate" })
+        #expect(part.name == "Ruhepuls")
+        func marker(_ name: BioAgeReport.Marker.Name) -> BioAgeReport.Marker {
+            BioAgeReport.Marker(id: "", group: .fitness, name: name.rawValue, valueText: "", targetText: "", years: 0, isMeasured: true)
+        }
+        #expect(marker(.restingHeartRate).title(NightBasis(pulse: .sleep)) == "Ruhepuls (Apple Health)")
+        #expect(marker(.restingHeartRate).title(NightBasis(pulse: .appleHealth)) == "Ruhepuls"); #expect(marker(.steps).title(NightBasis()) == "Schritte")
     }
 
     /// Belastung, Stress und biologisches Alter hängen an anderen Größen und ändern sich mit den Einzelherzschlägen nicht.
@@ -182,13 +232,13 @@ import Testing
     @Test func speicherLiestNurNeues() throws {
         let night = SleepSession(segments: [segment(0, 6)]), old = SleepSession(segments: [segment(-2000, -1994)])
         let new = [stamp(1), stamp(3)], before = SeriesStamp(id: UUID(), start: at(lastDay, -1999), end: at(lastDay, -1998.98)), series = [before] + new + [stamp(12)]
-        let recent = at(lastDay, -1000)
-        func work(_ cache: NightCache, readsPulse: Bool = true) -> NightCache.Work { cache.work(nights: [old, night], series: series, recent: recent, readsPulse: readsPulse) }
+        let recent = at(lastDay, -1000), now = at(lastDay, 12)
+        func work(_ cache: NightCache, readsPulse: Bool = true) -> NightCache.Work { cache.work(nights: [old, night], series: series, recent: recent, readsPulse: readsPulse, at: now) }
         var cache = NightCache()
         #expect(work(cache) == .init(now: new.map(\.id), later: [before.id], pulses: [old]))
         #expect(work(cache, readsPulse: false).pulses.isEmpty)
         cache.setVariability(50, series: new[0].id); cache.setVariability(nil, series: new[1].id)      // auch „kein Wert“ ist fertig
-        cache.setVariability(30, series: before.id); cache.setPulse(51, night: old)
+        cache.setVariability(30, series: before.id); _ = cache.setPulse(51, night: old, at: now)
         #expect(work(cache) == .init())
         #expect(cache.variability(in: night, series: series) == 50); #expect(cache.pulse(in: old) == 51)
         let saved = try JSONEncoder().encode(cache)
@@ -229,5 +279,116 @@ import Testing
         let found = await NightReading.gather(Array(0..<200)) { _ in await counter.enter(); return .unavailable }
         let started = await counter.started
         #expect(found.isEmpty && started <= 2 * NightReading.limit)
+    }
+
+    // MARK: Gedächtnis
+
+    @Test func pulsWirdErneuert() {
+        let night = SleepSession(segments: [segment(-2000, -1994)]), day = 86_400.0, start = at(lastDay, 12)
+        var cache = NightCache()
+        func isDue(_ days: Double) -> Bool {
+            !cache.work(nights: [night], series: [], recent: at(lastDay, 0), readsPulse: true, at: start.addingTimeInterval(days * day)).pulses.isEmpty
+        }
+        // Leer: nach einem Tag wieder, jedes Mal.
+        let first = cache.setPulse(nil, night: night, at: start)
+        #expect(!first); #expect(!isDue(0.9)); #expect(isDue(1))
+        let still = cache.setPulse(nil, night: night, at: start.addingTimeInterval(day))
+        #expect(!still); #expect(!isDue(1.9)); #expect(isDue(2))
+        // Der Puls ist da: nach 1, 2, 4 Tagen und so weiter, höchstens 30.
+        let arrived = cache.setPulse(51, night: night, at: start)
+        #expect(arrived); #expect(!isDue(0.9)); #expect(isDue(1))
+        let same = cache.setPulse(51, night: night, at: start)
+        #expect(!same); #expect(!isDue(1.9)); #expect(isDue(2))
+        for _ in 0..<8 { _ = cache.setPulse(51, night: night, at: start) }
+        #expect(!isDue(29.9)); #expect(isDue(30))
+        let other = cache.setPulse(53, night: night, at: start)
+        #expect(other); #expect(isDue(1)); #expect(isDue(-1)); #expect(cache.pulse(in: night) == 53)
+    }
+
+    @Test func abbruchIstKeinErgebnis() async {
+        // Der Strom endet nach einem Abbruch still mit einem Teil oder mit irgendeinem Fehler.
+        struct Wrapped: Error {}
+        let quiet = Task { await NightReading.outcome(of: { while !Task.isCancelled { await Task.yield() }; return .value(12) }, onError: { _ in .failed }) }
+        let loud = Task { await NightReading.outcome(of: { while !Task.isCancelled { await Task.yield() }; throw Wrapped() }, onError: { _ in .failed }) }
+        quiet.cancel(); loud.cancel()
+        #expect(await quiet.value == .unavailable); #expect(await loud.value == .unavailable)
+        #expect(await NightReading.outcome(of: { throw CancellationError() }, onError: { _ in .failed }) == .unavailable)
+        #expect(await NightReading.outcome(of: { throw Wrapped() }, onError: { _ in .failed }) == .failed)
+        #expect(await NightReading.outcome(of: { .value(12) }, onError: { _ in .failed }) == .value(12))
+        // Noch keine Schläge da: später noch einmal. Zu wenige: fertig, ohne Wert.
+        #expect(HeartbeatSeries.outcome([]) == .failed); #expect(HeartbeatSeries.outcome(beats(steady(5))) == .value(nil))
+    }
+
+    @Test func gescheitertesWartetKurz() {
+        let id = UUID(), now = at(lastDay, 12), work = NightCache.Work(now: [id])
+        var setbacks = NightSetbacks()
+        setbacks.add(id, at: now)
+        #expect(setbacks.without(work, at: now.addingTimeInterval(599)) == .init()); #expect(setbacks.without(work, at: now.addingTimeInterval(600)) == work)
+    }
+
+    private actor Reads {
+        var series: [UUID] = [], pulses = 0
+        func add(_ id: UUID) { series.append(id) }
+        func addPulse() { pulses += 1 }
+    }
+    private var file: URL { FileManager.default.temporaryDirectory.appendingPathComponent("nachtwerte-\(UUID().uuidString).json") }
+
+    @Test func gedaechtnisLiestJedeReiheEinmal() async {
+        let night = SleepSession(segments: [segment(0, 6)]), old = SleepSession(segments: [segment(-2000, -1994)])
+        let early = SeriesStamp(id: UUID(), start: at(lastDay, -1999), end: at(lastDay, -1998.98)), series = [early, stamp(1), stamp(3)]
+        let file = self.file, reads = Reads(), news = NightNews()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let reader = NightMemory.Reader(series: { await reads.add($0); return .value(40) }, pulse: { _ in await reads.addPulse(); return .value(51) }, announce: { news.post() })
+        func load(_ memory: NightMemory) async -> NightCache {
+            await memory.values(for: [night, old], series: series, recent: at(lastDay, -1000), readsPulse: true, round: memory.round, reader: reader)
+        }
+        let memory = NightMemory(file: file, patience: 60)
+        let first = await load(memory)
+        #expect(first.variability(in: night, series: series) == 40)      // Neuere Nächte liest das Laden mit.
+        await memory.settled()
+        let second = await load(memory)
+        #expect(second.variability(in: old, series: series) == 40 && second.pulse(in: old) == 51)
+        // Auch nach einem Neustart wird nichts noch einmal gelesen.
+        let third = await load(NightMemory(file: file, patience: 60))
+        #expect(third == second)
+        let seen = await reads.series, pulses = await reads.pulses
+        #expect(seen.count == 3 && Set(seen) == Set(series.map(\.id)) && pulses == 1)
+    }
+
+    @Test func abgebrochenesLadenHoltNach() async {
+        let night = SleepSession(segments: [segment(0, 6)]), series = [stamp(1), stamp(3)], file = self.file
+        defer { try? FileManager.default.removeItem(at: file) }
+        let memory = NightMemory(file: file, patience: 60)
+        let blocked = NightMemory.Reader(series: { _ in .unavailable }, pulse: { _ in .unavailable }, announce: {})
+        let open = NightMemory.Reader(series: { _ in .value(40) }, pulse: { _ in .value(51) }, announce: {})
+        let first = await memory.values(for: [night], series: series, recent: at(lastDay, -1000), readsPulse: true, round: memory.round, reader: blocked)
+        await memory.settled()
+        let second = await memory.values(for: [night], series: series, recent: at(lastDay, -1000), readsPulse: true, round: memory.round, reader: open)
+        #expect(first.variability(in: night, series: series) == nil); #expect(second.variability(in: night, series: series) == 40)
+    }
+
+    @Test func loeschenGewinntGegenLaufendesLaden() async {
+        let night = SleepSession(segments: [segment(0, 6)]), series = [stamp(1)], file = self.file
+        defer { try? FileManager.default.removeItem(at: file) }
+        let memory = NightMemory(file: file, patience: 60), round = memory.round
+        // Das Laden begann vor dem Löschen und kommt erst danach bei den Nächten an.
+        await memory.forget()
+        let reader = NightMemory.Reader(series: { _ in .value(40) }, pulse: { _ in .value(51) }, announce: {})
+        let late = await memory.values(for: [night], series: series, recent: at(lastDay, -1000), readsPulse: true, round: round, reader: reader)
+        #expect(late == NightCache()); #expect(!FileManager.default.fileExists(atPath: file.path))
+        // Gelöscht, während gerade gelesen wird.
+        let deleting = NightMemory.Reader(series: { _ in await memory.forget(); return .value(40) }, pulse: { _ in .value(51) }, announce: {})
+        let during = await memory.values(for: [night], series: series, recent: at(lastDay, -1000), readsPulse: true, round: memory.round, reader: deleting)
+        #expect(during == NightCache()); #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func meldungWartetAufZuhoerer() {
+        final class Count: @unchecked Sendable { var value = 0 }
+        let news = NightNews(), count = Count()
+        news.post()
+        let id = news.listen { count.value += 1 }
+        #expect(count.value == 1)
+        news.post(); #expect(count.value == 2)
+        news.stop(id); news.post(); #expect(count.value == 2)
     }
 }

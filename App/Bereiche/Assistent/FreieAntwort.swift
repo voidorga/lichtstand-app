@@ -341,7 +341,7 @@ extension RegelCoach {
         var lines = ["Dein biologisches Alter liegt bei \(Format.number(report.biological, digits: 1)) Jahren, \(compared)."]
         let measured = report.markers.filter(\.isMeasured).sorted { $0.years < $1.years }
         let younger = measured.filter { $0.years <= -0.05 }.prefix(2), older = measured.filter { $0.years >= 0.05 }.suffix(2).reversed()
-        func row(_ marker: BioAgeReport.Marker) -> String { "• \(marker.name): \(marker.valueText), \(KoerperText.difference(marker.years))" }
+        func row(_ marker: BioAgeReport.Marker) -> String { "• \(marker.title(model.output.basis)): \(marker.valueText), \(KoerperText.difference(marker.years))" }
         if !younger.isEmpty { lines.append("Das macht dich jünger:\n" + younger.map(row).joined(separator: "\n")) }
         if !older.isEmpty { lines.append("Das macht dich älter:\n" + older.map(row).joined(separator: "\n")) }
         lines.append("Das ist eine Schätzung aus deinen Gewohnheiten und Messwerten, kein medizinischer Befund.")

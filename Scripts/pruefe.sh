@@ -227,6 +227,13 @@ guarded "Laborwerte" \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
 health=Packages/LichtstandKit/Sources/LichtstandHealth
+# `restingHeartRate` heißt auch ein Vitalwert, verboten ist deshalb nur der Zugriff an einem Wert oder als Schlüsselpfad.
+# CoachKontext liest `ReadContext.Day`, das `Fuellung` schon aus den Vitalwerten füllt.
+guarded "Rohwert für HRV oder Ruhepuls" \
+  '\.overnight(HRV|RMSSD|HeartRate)([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_.])([a-z$][A-Za-z0-9_]*[?!]*\.)+restingHeartRate|[])?!]\.restingHeartRate|\\[A-Za-z.]*\.restingHeartRate' \
+  "In DayRecord stehen RMSSD und SDNN, Puls im Schlaf und Ruhepuls aus Apple Health nebeneinander. Den Wert aus dem VitalReport nehmen (.hrv, .restingHeartRate), in der Rechnung NightBasis.variability(of:) oder pulse(of:)." \
+  "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/{Nachtwerte,Schlaf,Tageskontext,BioAlter,Engine}.swift "$kit"/Daten/{DemoDaten,PersonalHint}.swift \
+  "$health"/HealthRead.swift App/Bereiche/Assistent/CoachKontext.swift
 guarded "Zyklusdaten" \
   '[Cc]ycle([A-Z0-9_]|[^A-Za-z0-9_]|$)|[a-z]Cycle|[Zz]yklus[A-Z]|[Mm]enstrual|[Cc]ontraceptive|[Pp]regnancy|[Ll]actation|[Oo]vulation|[Cc]ervical[A-Z]|[Ss]exualActivity' \
   "Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." \

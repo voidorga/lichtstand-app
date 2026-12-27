@@ -29,9 +29,12 @@ private final class ChangeWatcher: @unchecked Sendable {
 
     init(store: HKHealthStore, extra: [HKSampleType], notify: @escaping @Sendable () -> Void) {
         self.store = store; self.notify = notify
-        types = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), HKQuantityType(.heartRateVariabilitySDNN),
-                 HKQuantityType(.restingHeartRate), HKQuantityType(.stepCount), HKQuantityType(.respiratoryRate), HKQuantityType(.oxygenSaturation),
-                 HKQuantityType(.appleSleepingWristTemperature), HKQuantityType(.vo2Max), HKQuantityType(.bodyMass), HKSeriesType.heartbeat()] + extra
+        let quantities: [HKQuantityTypeIdentifier] = [
+            .heartRateVariabilitySDNN, .restingHeartRate, .stepCount, .respiratoryRate, .oxygenSaturation, .appleSleepingWristTemperature, .vo2Max, .bodyMass,
+        ]
+        let others: [HKSampleType] = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), HKSeriesType.heartbeat()]
+        let measured: [HKSampleType] = quantities.map { HKQuantityType($0) }
+        types = others + measured + extra
     }
 
     func start() { queue.async { self.started = Date(); for type in self.types { self.observe(type) } } }

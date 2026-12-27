@@ -10,10 +10,13 @@ public struct SeriesStamp: Sendable, Equatable {
 /// Der Speicher ist nur eine Abkürzung: Fehlt er oder ist er unlesbar, liest die App neu.
 public struct NightCache: Codable, Sendable, Equatable {
     private struct Entry: Codable, Equatable { var value: Double? }
+    /// `wait`: So lange gilt der Puls nach dem Lesen am `read` ungeprüft.
+    private struct Pulse: Codable, Equatable { var value: Double?, read: Date, wait: TimeInterval }
+    private static let day: TimeInterval = 86_400, longestWait = 30 * day
     /// Erhöhen, wenn sich `HeartbeatSeries.rmssd` oder `NightValues.pulse` ändert. Alte Ergebnisse gelten dann nicht mehr.
-    static let current = 1
+    static let current = 2
     private var version = NightCache.current
-    private var series: [String: Entry] = [:], pulses: [String: Entry] = [:]
+    private var series: [String: Entry] = [:], pulses: [String: Pulse] = [:]
 
     public init() {}
     public init(saved: Data?) {
@@ -22,7 +25,15 @@ public struct NightCache: Codable, Sendable, Equatable {
     }
 
     public mutating func setVariability(_ value: Double?, series id: UUID) { series[id.uuidString] = Entry(value: value) }
-    public mutating func setPulse(_ value: Double?, night: SleepSession) { pulses[Self.key(night)] = Entry(value: value) }
+    /// Pulswerte können nachkommen, etwa auf einem neuen iPhone, das den Schlaf schon kennt und den Puls noch nicht. Deshalb wird jeder nach einem
+    /// Tag noch einmal gelesen. Bleibt er gleich, verdoppelt sich die Frist bis auf 30 Tage, ein leerer bleibt bei einem Tag.
+    /// Liefert, ob sich der Wert geändert hat.
+    public mutating func setPulse(_ value: Double?, night: SleepSession, at now: Date) -> Bool {
+        let key = Self.key(night), old = pulses[key], isSame = old?.value == value
+        let wait = old.map { isSame && value != nil ? min($0.wait * 2, Self.longestWait) : Self.day } ?? Self.day
+        pulses[key] = Pulse(value: value, read: now, wait: wait)
+        return !isSame
+    }
 
     /// RMSSD einer Nacht aus den Messreihen, die schon gelesen sind.
     public func variability(in night: SleepSession, series stamps: [SeriesStamp]) -> Double? {
@@ -34,13 +45,15 @@ public struct NightCache: Codable, Sendable, Equatable {
     public struct Work: Sendable, Equatable { public var now: [UUID] = [], later: [UUID] = [], pulses: [SleepSession] = [] }
     /// `stamps` zeitlich sortiert. Der Puls neuerer Nächte kommt aus dem Tagesverlauf und steht deshalb nicht hier.
     /// `readsPulse` ist falsch, solange es gar keinen Puls gibt: Ein fehlender Zugriff darf nicht als „kein Wert“ gemerkt werden.
-    public func work(nights: [SleepSession], series stamps: [SeriesStamp], recent: Date, readsPulse: Bool) -> Work {
+    public func work(nights: [SleepSession], series stamps: [SeriesStamp], recent: Date, readsPulse: Bool, at now: Date) -> Work {
+        /// Auch nach einer zurückgestellten Uhr wird neu gelesen.
+        func isDue(_ pulse: Pulse?) -> Bool { pulse.map { now < $0.read || now.timeIntervalSince($0.read) >= $0.wait } ?? true }
         var work = Work()
         for night in nights.sorted(by: { $0.start > $1.start }) {
             let missing = Self.asleep(stamps, in: night).map(\.id).filter { series[$0.uuidString] == nil }
             if night.start >= recent { work.now += missing } else {
                 work.later += missing
-                if readsPulse, pulses[Self.key(night)] == nil { work.pulses.append(night) }
+                if readsPulse, isDue(pulses[Self.key(night)]) { work.pulses.append(night) }
             }
         }
         return work
@@ -68,8 +81,17 @@ public struct NightCache: Codable, Sendable, Equatable {
 public enum NightReading {
     public enum Outcome: Sendable, Equatable {
         case value(Double?), failed
-        /// Gerade geht nichts, z. B. weil das Gerät gesperrt ist. Der Rest wartet auf das nächste Laden.
+        /// Gerade geht nichts, z. B. weil das Gerät gesperrt ist oder das Laden abgebrochen wurde. Der Rest wartet auf das nächste Laden.
         case unavailable
+    }
+
+    /// Führt eine Abfrage aus. Nach einem Abbruch zählt nichts davon: Der Strom endet dann manchmal still, das Ergebnis wäre nur ein Teil,
+    /// und der Fehler kann jede Gestalt haben.
+    public static func outcome(of work: () async throws -> Outcome, onError: (any Error) -> Outcome) async -> Outcome {
+        do {
+            let found = try await work()
+            return Task.isCancelled ? .unavailable : found
+        } catch { return Task.isCancelled || error is CancellationError ? .unavailable : onError(error) }
     }
     public static let limit = 8
 

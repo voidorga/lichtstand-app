@@ -19,21 +19,28 @@ public enum HeartbeatSeries {
     static let largestChange = 0.2
     static let minimumDifferences = 20
 
-    /// In Millisekunden, `nil` bei zu wenigen gültigen Unterschieden. Über eine Lücke oder einen verworfenen Abstand hinweg wird nichts verglichen.
+    /// In Millisekunden, `nil` bei zu wenigen gültigen Unterschieden. Über eine Lücke hinweg wird nichts verglichen.
+    /// Nach einem verworfenen Sprung fällt auch der nächste Unterschied weg, sonst zählte die Rückkehr vom Ausreißer mit. Bleibt der Puls beim neuen
+    /// Abstand, zählt es danach weiter.
     public static func rmssd(_ beats: [Heartbeat]) -> Double? {
-        var before: Double?, sum = 0.0, count = 0
+        var before: Double?, sum = 0.0, count = 0, isAfterJump = false
         for (previous, beat) in zip(beats, beats.dropFirst()) {
             let interval = beat.time - previous.time
-            guard !beat.precededByGap, intervals.contains(interval) else { before = nil; continue }
+            guard !beat.precededByGap else { before = nil; isAfterJump = false; continue }
+            guard intervals.contains(interval) else { before = nil; isAfterJump = true; continue }
             if let before {
-                let change = interval - before
-                if abs(change) <= largestChange * min(before, interval) { sum += change * change; count += 1 }
+                let change = interval - before, isJump = abs(change) > largestChange * min(before, interval)
+                if !isJump, !isAfterJump { sum += change * change; count += 1 }
+                isAfterJump = isJump
             }
             before = interval
         }
         guard count >= minimumDifferences else { return nil }
         return (sum / Double(count)).squareRoot() * 1000
     }
+
+    /// Ohne einen einzigen Schlag ist die Messreihe noch nicht übertragen und wird später noch einmal gelesen.
+    public static func outcome(_ beats: [Heartbeat]) -> NightReading.Outcome { beats.isEmpty ? .failed : .value(rmssd(beats)) }
 }
 
 /// Herzwerte einer Nacht. Es zählt nur, was in einem Abschnitt mit Schlaf gemessen wurde, nicht wach, nicht „im Bett“ und nicht in Lücken.
@@ -96,25 +103,33 @@ public struct NightBasis: Codable, Sendable, Equatable {
     public var variability = Variability.rmssd, pulse = Pulse.sleep
     public init(variability: Variability = .rmssd, pulse: Pulse = .sleep) { self.variability = variability; self.pulse = pulse }
 
-    static let window = 30, enough = VitalsModel.minimumNights
+    /// Tage im Fenster, Anteil zum Wechseln auf die genauere Größe und Anteil, unter dem es zurückgeht. Älter als `memory` Tage zählt nicht.
+    static let window = 30, enter = 0.6, leave = 0.4, memory = 730
 
     public init(records: [DayKey: DayRecord], today: DayKey) {
-        let known = records.values.filter { $0.day <= today }
+        let known = records.values.filter { $0.day <= today && $0.day.number > today.number - Self.memory }
         let isRMSSD = Self.prefers({ $0.overnightRMSSD != nil }, over: { $0.overnightHRV != nil }, known, today)
         let isSleep = Self.prefers({ $0.overnightHeartRate != nil }, over: { $0.restingHeartRate != nil }, known, today)
         self.init(variability: isRMSSD ? .rmssd : .sdnn, pulse: isSleep ? .sleep : .appleHealth)
     }
 
-    /// Die genauere Größe gilt, wenn sie in den letzten 30 Tagen an mindestens 5 Tagen vorliegt oder nicht seltener ist als die Tage, die nur den
-    /// Ersatz haben. Gab es in der Zeit beides nicht, entscheiden alle Tage. Eine einzelne Nacht mit einer anderen Uhr kippt so nichts.
+    /// Geht die Tage der Reihe nach durch. Der erste Tag mit Werten entscheidet zuerst. Danach wechselt die Wahl nur, wenn die genauere Größe
+    /// in den 30 Tagen davor an mindestens 60 % der Tage mit Werten vorliegt, und zurück erst unter 40 %. So springt sie bei seltenem oder
+    /// unregelmäßigem Tragen nicht hin und her, und dieselben Daten ergeben ohne gemerkten Zustand immer dieselbe Wahl.
     private static func prefers(_ has: (DayRecord) -> Bool, over hasSubstitute: (DayRecord) -> Bool, _ records: [DayRecord], _ today: DayKey) -> Bool {
-        func counts(_ records: [DayRecord]) -> (own: Int, substitute: Int) {
-            let own = records.filter(has).count
-            return (own, records.filter { !has($0) && hasSubstitute($0) }.count)
+        // Je Tag 1 für die genauere Größe, 0 nur für den Ersatz.
+        var kinds: [Int: Int] = [:]
+        for record in records { if has(record) { kinds[record.day.number] = 1 } else if hasSubstitute(record) { kinds[record.day.number] = 0 } }
+        guard let first = kinds.keys.min() else { return true }
+        var isOwn = kinds[first] == 1, own = 0, all = 0
+        for day in first...today.number {
+            if let kind = kinds[day] { own += kind; all += 1 }
+            if let kind = kinds[day - window] { own -= kind; all -= 1 }
+            guard all > 0 else { continue }
+            let share = Double(own) / Double(all)
+            if share >= enter { isOwn = true } else if share < leave { isOwn = false }
         }
-        let recent = counts(records.filter { $0.day.number > today.number - window })
-        let found = recent.own + recent.substitute > 0 ? recent : counts(records)
-        return found.own >= enough || found.own >= found.substitute
+        return isOwn
     }
 
     /// HRV der Nacht in der gewählten Größe.

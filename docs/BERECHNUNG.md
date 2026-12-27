@@ -40,7 +40,7 @@ Gut ab 85, okay ab 70.
 
 - **Tiefschlafziel:** 13 % (Mann) bzw. 14 % (Frau) des Bedarfs bis 30 Jahre, fällt bis 70 um 4 Prozentpunkte. Unbekannt: 12,5 %.
 - **REM-Ziel:** 21 % des Bedarfs.
-- **Pulsabsenkung:** 1 − [Puls im Schlaf](#hrv-und-puls-im-schlaf) ÷ Wachpuls der 16 Stunden davor, ohne Trainings und die 30 Minuten danach. Braucht mindestens 24 Wachmessungen.
+- **Pulsabsenkung:** 1 − [Puls im Schlaf](#hrv-und-puls-im-schlaf) ÷ Wachpuls der 16 Stunden davor, ohne Trainings und die 30 Minuten danach. Braucht mindestens 24 Wachmessungen. Wache Zeiten in der Nacht zählen nicht zum Puls im Schlaf.
 
 ### Eine Nacht oder zwei
 
@@ -59,7 +59,7 @@ Beide zählen nur in Abschnitten mit Schlaf im Hauptschlaf: nicht wach, nicht �
 
 1. Abstand = Zeit zwischen zwei benachbarten Schlägen. Fehlen davor Schläge, gibt es keinen Abstand, und über die Lücke hinweg wird nichts verglichen.
 2. Es zählen nur Abstände von 300 bis 2000 ms (30 bis 200 Schläge pro Minute).
-3. Unterschied = Abstand minus voriger Abstand. Ist er größer als 20 % des kürzeren der beiden, zählt er nicht: Dann fehlt meist ein Schlag, oder es war ein Extraschlag.
+3. Unterschied = Abstand minus voriger Abstand. Ist er größer als 20 % des kürzeren der beiden, zählt er nicht: Dann fehlt meist ein Schlag, oder es war ein Extraschlag. Auch der nächste Unterschied fällt dann weg, sonst zählte die Rückkehr vom Ausreißer mit. Ebenso nach einem Abstand außerhalb von 2. Bleibt der Puls beim neuen Abstand, zählt er danach weiter.
 4. `RMSSD = √(Mittel der quadrierten Unterschiede)`, in Millisekunden, ab 20 gültigen Unterschieden je Messreihe.
 5. Wert der Nacht = Mittel aller Messreihen, die ganz im Schlaf liegen.
 
@@ -76,7 +76,7 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 | HRV | RMSSD im Schlaf | SDNN, Median der Messungen von Apple Health im Schlaf |
 | Ruhepuls | Durchschnittspuls im Schlaf | Ruhepuls aus Apple Health |
 
-Der Normalfall gilt, wenn er in den letzten 30 Tagen an mindestens 5 Tagen vorliegt oder nicht seltener ist als die Tage, die nur den Ersatz haben. Gibt es in dieser Zeit beides nicht, zählen alle Tage. Fehlt der Zugriff auf Einzelherzschläge, bleibt es also bei SDNN. An einem Tag ohne die geltende Größe steht kein Wert, die andere springt nicht ein. Wechselt die Wahl, rechnen alle Tage neu, auch frühere Erholungswerte. Die Grenzen sind eigene Festlegungen.
+Der erste Tag mit Werten entscheidet zuerst. Danach geht die App die Tage der Reihe nach durch: Zum Normalfall wechselt sie, wenn er in 30 Tagen an mindestens 60 % der Tage mit Werten vorliegt, zurück erst unter 40 %. Tage ohne beides zählen nicht mit, betrachtet werden höchstens 730 Tage. Wer die Uhr nur ab und zu nachts trägt, sieht deshalb dauerhaft die Werte aus Apple Health, und eine Woche ohne Uhr ändert nichts. Fehlt der Zugriff auf Einzelherzschläge, bleibt es bei SDNN. An einem Tag ohne die geltende Größe steht kein Wert, die andere springt nicht ein. Wechselt die Wahl, rechnen alle Tage neu, auch frühere Erholungswerte. Die Grenzen sind eigene Festlegungen.
 
 ### Schlafbedarf
 
@@ -108,7 +108,7 @@ Die Uhr misst im Weckfenster 50-mal je Sekunde die Beschleunigung senkrecht zum 
 | Teil | Gewicht | Bewertung |
 |---|---|---|
 | [HRV im Schlaf](#hrv-und-puls-im-schlaf) (ln) | 40 % | höher ist besser |
-| Puls im Schlaf, ohne Nächte mit Uhr der Ruhepuls aus Apple Health | 20 % | niedriger ist besser |
+| Ruhepuls: der [Puls im Schlaf](#hrv-und-puls-im-schlaf), sonst der aus Apple Health | 20 % | niedriger ist besser |
 | Schlafscore | 25 % | direkt |
 | Atemfrequenz | 7 % | z nach oben 0→95 · 0,5→90 · 1→75 · 2→40 · 3→10 |
 | Handgelenktemperatur, ab 5 Nächten | 5 % | z 0→95 · 1→80 · 2→45 · 3→10, Abweichung nach unten zählt halb |

@@ -38,7 +38,7 @@ extension HealthGateway {
     private static let workoutHeartRateDays = 60
 
     /// Alle Messwerte der letzten `days` Tage. Tage ohne jede Messung fehlen im Ergebnis.
-    public func loadRecords(days: Int, profile: UserProfile) async throws -> [DayKey: DayRecord] {
+    public func loadRecords(days: Int, profile: UserProfile, nightRound: Int) async throws -> [DayKey: DayRecord] {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let now = Date(), today = DayKey(now)
         let first = today.adding(-(max(days, 1) - 1))
@@ -80,7 +80,7 @@ extension HealthGateway {
 
         let breaths = try await breathing, saturation = try await oxygen, warmth = try await temperature
         let nights = SleepMerge.byDay(try await sleep), series = try await heartbeats
-        let finished = await finishedNights(nights.values.compactMap(\.main), series: series, recent: recentStart, readsPulse: !heart.isEmpty)
+        let finished = await finishedNights(nights.values.compactMap(\.main), series: series, recent: recentStart, readsPulse: !heart.isEmpty, round: nightRound)
         let stamps = series.map(\.stamp)
         for (day, night) in nights {
             edit(day) { record in
