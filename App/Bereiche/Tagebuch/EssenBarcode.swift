@@ -34,7 +34,7 @@ struct EssenBarcodeView: View {
             .pageBackground(Theme.food, strength: 0.14)
             .navigationTitle("Barcode")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } } }
             .task { await prepare() }
             .task(id: request) { await lookUp() }
         }

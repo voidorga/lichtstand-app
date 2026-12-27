@@ -48,7 +48,8 @@ struct EssenMengeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(slot == nil ? "Hinzufügen" : "Eintragen") { if let grams { add(grams) } }.disabled(grams == nil)
+                // Nach dem Eintragen spielt die Meldung die Haptik.
+                Button(slot == nil ? "Hinzufügen" : "Eintragen") { if slot == nil { Haptic.tap.play() }; if let grams { add(grams) } }.disabled(grams == nil)
             }
         }
         .onAppear {
@@ -63,6 +64,8 @@ struct EssenMengeView: View {
 struct EssenEigenesView: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
+    /// Nach dem Sichern kommt eine Meldung, sie spielt die Haptik.
+    let isAnnounced: Bool
     let save: (Food) -> Void
     private let id: String?
     /// Was eine verbundene KI geschrieben hat, bleibt ihres, bis der Name anders lautet.
@@ -80,14 +83,14 @@ struct EssenEigenesView: View {
     @State private var serving = ""
 
     init(name: String, save: @escaping (Food) -> Void) {
-        title = "Lebensmittel"
+        title = "Lebensmittel"; isAnnounced = false
         self.save = save
         id = nil; textsFromAI = nil
         _name = State(initialValue: name)
     }
 
-    init(food: Food, title: String = "Lebensmittel", save: @escaping (Food) -> Void) {
-        self.title = title
+    init(food: Food, title: String = "Lebensmittel", isAnnounced: Bool = false, save: @escaping (Food) -> Void) {
+        self.title = title; self.isAnnounced = isAnnounced
         self.save = save
         id = food.id; textsFromAI = food.textsFromAI
         let values = food.per100g
@@ -158,8 +161,8 @@ struct EssenEigenesView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { create() }.disabled(!isComplete) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { if !isAnnounced { Haptic.tap.play() }; create() }.disabled(!isComplete) }
             }
         }
     }

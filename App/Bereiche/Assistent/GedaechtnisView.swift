@@ -30,13 +30,13 @@ struct GedaechtnisView: View {
             .listRowBackground(Theme.card)
             lines
             Section {
-                Button { edited = Bearbeitet(memory: nil) } label: { FarbLabel("Zeile hinzufügen", "plus", Theme.accent) }.formularZeile(isLocked: book.lines.count >= Memory.most)
-                NavigationLink { GedaechtnisImport() } label: { FarbLabel("Text aus einer anderen KI", "doc.on.clipboard", Theme.sleep) }.formularZeile()
+                Button { Haptic.tap.play(); edited = Bearbeitet(memory: nil) } label: { FarbLabel("Zeile hinzufügen", "plus", Theme.accent) }.formularZeile(isLocked: book.lines.count >= Memory.most)
+                NavigationLink { GedaechtnisImport().arrivalHaptic() } label: { FarbLabel("Text aus einer anderen KI", "doc.on.clipboard", Theme.sleep) }.formularZeile()
                 if !book.lines.isEmpty {
-                    Button { asksToDeleteAll = true } label: { FarbLabel("Alles löschen", "trash.fill", Theme.alert) }.formularZeile()
+                    Button { Haptic.tap.play(); asksToDeleteAll = true } label: { FarbLabel("Alles löschen", "trash.fill", Theme.alert) }.formularZeile()
                         .rueckfrage("Alles Gemerkte löschen?", isPresented: $asksToDeleteAll) {
-                            Button("Alles löschen", role: .destructive) { model.forgetAllMemories() }
-                            Button("Abbrechen", role: .cancel) { asksToDeleteAll = false }
+                            Button("Alles löschen", role: .destructive) { Haptic.tap.play(); model.forgetAllMemories() }
+                            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDeleteAll = false }
                         } message: { Text("Das lässt sich nicht rückgängig machen. Es verschwindet auch aus „Änderungen“.") }
                 }
             } footer: {
@@ -48,8 +48,8 @@ struct GedaechtnisView: View {
         .navigationTitle("Was ich mir merke").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edited) { ZeileBearbeiten(memory: $0.memory) }
         .rueckfrage("Zeile löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { memory in
-            Button("Löschen", role: .destructive) { model.forgetMemories([memory.number]) }
-            Button("Abbrechen", role: .cancel) { doomed = nil }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.forgetMemories([memory.number]) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); doomed = nil }
         } message: { memory in Text("\(memory.quoted) lässt sich danach nicht zurückholen.") }
     }
 
@@ -62,10 +62,10 @@ struct GedaechtnisView: View {
         } else {
             Section {
                 ForEach(book.lines.reversed()) { memory in
-                    Button { edited = Bearbeitet(memory: memory) } label: { row(memory) }.buttonStyle(.plain).formularZeile().accessibilityHint("Öffnet die Zeile zum Bearbeiten")
+                    Button { edited = Bearbeitet(memory: memory) } label: { row(memory) }.buttonStyle(.tap).formularZeile().accessibilityHint("Öffnet die Zeile zum Bearbeiten")
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             // Ohne die Rolle: Sonst verschwände die Zeile schon vor der Rückfrage.
-                            Button("Löschen", systemImage: "trash") { doomed = memory }.tint(Theme.alert)
+                            Button("Löschen", systemImage: "trash") { Haptic.tap.play(); doomed = memory }.tint(Theme.alert)
                         }
                 }
             } header: { Text.ganz(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
@@ -131,17 +131,17 @@ private struct ZeileBearbeiten: View {
                 }
                 .listRowBackground(Theme.card)
                 if let memory {
-                    Button { asksToDelete = true } label: { FarbLabel("Zeile löschen", "trash.fill", Theme.alert) }.formularZeile().listRowBackground(Theme.card)
+                    Button { Haptic.tap.play(); asksToDelete = true } label: { FarbLabel("Zeile löschen", "trash.fill", Theme.alert) }.formularZeile().listRowBackground(Theme.card)
                         .confirmationDialog("Zeile löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                            Button("Löschen", role: .destructive) { model.forgetMemories([memory.number]); dismiss() }
+                            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.forgetMemories([memory.number]); dismiss() }
                         } message: { Text("Das lässt sich nicht rückgängig machen.") }
                 }
             }
             .unterLeisteAusblenden().lichtForm()
             .navigationTitle(memory == nil ? "Neue Zeile" : "Zeile ändern").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }) }
             }
             .onAppear { isTyping = memory == nil }
         }
@@ -198,7 +198,7 @@ struct GedaechtnisImport: View {
         .navigationTitle("Text einfügen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur „Vorschläge holen“. Oben wie in „Persönlichkeit“.
-            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { isTyping = false } } }
+            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); isTyping = false } } }
         }
     }
 
@@ -208,7 +208,7 @@ struct GedaechtnisImport: View {
             Text.ganz(showsAll ? found.kept : found.preview ?? found.kept).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("import-bereinigt")
             if found.preview != nil {
-                Button(ganz: showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
+                Button(ganz: showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { Haptic.tap.play(); showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
             }
         } header: { Text.ganz("Das geht an Claude") } footer: {
             Text.ganz("Erkennt Lichtstand etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, lässt es das und den Rest des Absatzes weg. Alles erkennt es nicht. Lies den Text durch und lösche oben, was nicht mitgehen soll.")

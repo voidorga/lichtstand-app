@@ -42,7 +42,7 @@ struct TrainingEintragenView: View {
             .scrollDismissesKeyboard(.interactively)
             .trainingScreen()
             .navigationTitle("Training eintragen").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } } }
         }
         .onAppear(perform: prepare)
     }
@@ -51,7 +51,7 @@ struct TrainingEintragenView: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: 14) {
                 TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 44)
-                Picker(selection: $kind) {
+                Picker(selection: $kind.haptic(.select)) {
                     ForEach(WorkoutKind.allCases) { item in Label(ganz: item.name, systemImage: item.trainingSymbol).labelStyle(ZeichenUeberText()).tag(item) }
                 } label: { Text("Sportart").foregroundStyle(Theme.text) }
                     .pickerStyle(.navigationLink).frame(minHeight: 44)
@@ -69,7 +69,7 @@ struct TrainingEintragenView: View {
             Divider().overlay(Theme.line)
             Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }), in: 5...600, step: 5) {
                 HStack { Text("Dauer"); Spacer(); Text.ganz(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
-            }
+            } onEditingChanged: { if $0 { Haptic.select.play() } }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Self.durations, id: \.self) { value in durationButton(value) }
             }

@@ -111,7 +111,7 @@ struct PlanVorschlag: View {
             }
             .padding(.vertical, Theme.Space.s).tapArea()
         }
-        .buttonStyle(.plain).allowsHitTesting(!isBlocked && !isBusy)
+        .buttonStyle(.tap(.toggle)).allowsHitTesting(!isBlocked && !isBusy)
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(isBlocked ? "" : "Doppeltippen zum An- oder Abwählen")
     }
 
@@ -140,7 +140,7 @@ struct PlanVorschlag: View {
             }
             .padding(.vertical, Theme.Space.s).tapArea()
         }
-        .buttonStyle(.plain).allowsHitTesting(problem == nil && !isBusy).accessibilityElement(children: .combine)
+        .buttonStyle(.tap(.toggle)).allowsHitTesting(problem == nil && !isBusy).accessibilityElement(children: .combine)
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(problem == nil ? "Doppeltippen zum An- oder Abwählen" : "")
     }
 
@@ -254,11 +254,11 @@ private struct Planinhalt: View {
                         Text.ganz("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                             .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
                     }
-                    .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
+                    .buttonStyle(.tap(nil)).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
         }
-        .scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: shown)
+        .scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge).haptic(.select, trigger: shown)
     }
 
     private func detail(_ unit: PlannedWorkout) -> String {

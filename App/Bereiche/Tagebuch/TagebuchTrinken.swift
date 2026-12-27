@@ -131,7 +131,7 @@ struct TagebuchTrinkBlatt: View {
             .pageBackground(color)
             .navigationTitle(drink.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }
         }
         .tagebuchHinweis($hint)
     }
@@ -167,7 +167,7 @@ struct TagebuchTrinkBlatt: View {
             TagebuchMengenwahl(unit: unit, range: range, step: step, value: $own)
             Slider(value: $own, in: range, step: step).tint(color)
                 .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
-            Button(ganz: "Menge eintragen") { add(own) }.buttonStyle(.main(color))
+            Button(ganz: "Menge eintragen") { add(own) }.buttonStyle(.main(color, haptic: nil))
         }
         .glassCard()
     }
@@ -176,7 +176,7 @@ struct TagebuchTrinkBlatt: View {
         Button(ganz: "Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
             Task { hint = await model.undoDrink(drink, on: day) }
         }
-        .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+        .buttonStyle(TextButtonStyle(haptic: nil)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
     }
 
     private func add(_ amount: Double) {
@@ -194,6 +194,7 @@ struct TagebuchSchnellmengen: View {
         TagebuchRaster(columns: choices.count) {
             ForEach(choices) { item in
                 Button { add(item.amount) } label: { tile(item) }
+                    .buttonStyle(.card(nil))   // Die Haptik spielt die Meldung nach dem Eintragen.
             }
         }
     }

@@ -152,7 +152,7 @@ struct KoerperBlatt<Content: View>: View {
             }
             .pageBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
     }

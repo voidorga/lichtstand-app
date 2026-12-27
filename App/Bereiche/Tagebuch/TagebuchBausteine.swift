@@ -99,7 +99,7 @@ struct TagebuchDreierschalter: View {
                 .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) } } }
                 .tapArea()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(nil))   // Die Zeile spielt, sobald sich die Antwort ändert.
         .accessibilityLabel("\(name): \(Self.word(answer))")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -234,7 +234,7 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             .pageBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .blattHoehe(activeDetents)
     }

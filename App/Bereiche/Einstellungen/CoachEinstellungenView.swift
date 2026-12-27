@@ -38,7 +38,7 @@ struct CoachEinstellungenView: View {
             ForEach(available, id: \.self) { provider in
                 let isBlocked = provider == .claude && model.isServerBlocked
                 Button { choose(provider) } label: { ProviderZeile(provider: provider, isSelected: model.coach == provider, isBlocked: isBlocked) }
-                    .buttonStyle(.plain).disabled(isBlocked)
+                    .buttonStyle(.tap(.select)).disabled(isBlocked)
                     .accessibilityAddTraits(model.coach == provider ? .isSelected : [])
             }
         } header: { Text.ganz("Wer in Lichtstand antwortet") } footer: { Text.ganz("Beim Wechsel beginnt ein neues Gespräch.") }
@@ -56,14 +56,14 @@ struct CoachEinstellungenView: View {
     private var talkSection: some View {
         Section {
             if model.coach == .claude {
-                NavigationLink { PersoenlichkeitView() } label: { Einstellwert(title: "Persönlichkeit", value: model.data.settings.persona.name) }.formularZeile()
+                NavigationLink { PersoenlichkeitView().arrivalHaptic() } label: { Einstellwert(title: "Persönlichkeit", value: model.data.settings.persona.name) }.formularZeile()
             }
             // Gemerktes lässt sich immer ansehen und löschen, auch wenn gerade ein anderer antwortet.
             if model.coach == .claude || !model.data.memories.lines.isEmpty {
-                NavigationLink { GedaechtnisView() } label: { Einstellwert(title: "Was ich mir merke", value: remembered) }.formularZeile()
+                NavigationLink { GedaechtnisView().arrivalHaptic() } label: { Einstellwert(title: "Was ich mir merke", value: remembered) }.formularZeile()
             }
             if model.coach == .claude || KalenderZugang.shared.consent.isGiven {
-                NavigationLink { KalenderView() } label: { Einstellwert(title: "Kalender", value: KalenderView.reading(model)) }.formularZeile()
+                NavigationLink { KalenderView().arrivalHaptic() } label: { Einstellwert(title: "Kalender", value: KalenderView.reading(model)) }.formularZeile()
             }
             MenueFeld(title: "Vertrauliche verschwinden nach", selection: setting(\.confidentialLifetime), options: Conversation.Lifetime.allCases.map { ($0, $0.title) })
             if model.coach == .claude, model.data.settings.usesMemory {
@@ -80,7 +80,7 @@ struct CoachEinstellungenView: View {
         let isClaude = model.coach == .claude
         if isClaude || !model.data.checkIns.isEmpty {
             Section {
-                NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
+                NavigationLink { CheckInsView().arrivalHaptic() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
                 if isClaude { Toggle(ganz: "Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
             } header: { Text("Regelmäßig") } footer: {
                 if isClaude { Text.ganz("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell oder zu den Beispieldaten, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
@@ -124,7 +124,7 @@ struct CoachEinstellungenView: View {
         Section {
             if server.access == .expired {
                 Text.ganz("Deine Anmeldung ist abgelaufen.").foregroundStyle(Theme.text)
-                Button(ganz: server.codeTitle) { showsSetup = true }.formularZeile()
+                Button(ganz: server.codeTitle) { Haptic.tap.play(); showsSetup = true }.formularZeile()
             } else if let quota = server.quota {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     Text.ganz("\(quota.percent)\u{A0}% dieser Woche genutzt").foregroundStyle(Theme.text)
@@ -135,7 +135,7 @@ struct CoachEinstellungenView: View {
                 if let account = server.account { Text.ganz(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
             } else if let problem = server.problem {
                 Text.ganz(problem.text()).foregroundStyle(Theme.textSoft)
-                Button(ganz: "Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
+                Button(ganz: "Erneut laden") { Haptic.tap.play(); Task { await server.loadAccount() } }.formularZeile()
             } else {
                 Wartezeile(text: "Wird geladen")
             }
@@ -149,19 +149,19 @@ struct CoachEinstellungenView: View {
     private var connectionSection: some View {
         Section {
             if server.hasConsent {
-                Button { asksToWithdraw = true } label: { Warnzeile(title: "Zustimmung zurückziehen", symbol: "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
+                Button { Haptic.tap.play(); asksToWithdraw = true } label: { Warnzeile(title: "Zustimmung zurückziehen", symbol: "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
                     .rueckfrage("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
-                        Button("Zurückziehen", role: .destructive, action: withdraw)
-                        Button("Abbrechen", role: .cancel) { asksToWithdraw = false }
+                        Button("Zurückziehen", role: .destructive, action: { Haptic.tap.play(); withdraw() })
+                        Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToWithdraw = false }
                     } message: {
                         Text("Ab sofort geht nichts mehr an Claude.\(model.coach == .claude ? " Lichtstand antwortet dann ohne Sprachmodell." : "")")
                     }
             }
             if server.access != .none {
-                Button { asksToDelete = true } label: { Warnzeile(title: "Verbindung zum Server löschen", symbol: "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
+                Button { Haptic.tap.play(); asksToDelete = true } label: { Warnzeile(title: "Verbindung zum Server löschen", symbol: "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
                     .rueckfrage("Verbindung löschen?", isPresented: $asksToDelete) {
-                        Button("Löschen", role: .destructive, action: disconnect)
-                        Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                        Button("Löschen", role: .destructive, action: { Haptic.tap.play(); disconnect() })
+                        Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
                     } message: {
                         Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }

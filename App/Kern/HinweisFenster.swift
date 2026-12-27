@@ -25,6 +25,7 @@ enum HinweisFenster {
         window = new
         let alert = UIAlertController(title: title ?? "Hinweis", message: text, preferredStyle: .alert)
         func close() {
+            Haptic.tap.play()
             window?.isHidden = true; window = nil
             // Sonst entscheidet iOS, welches Fenster die Eingaben bekommt, und ein Textfeld öffnet vielleicht keine Tastatur.
             before?.makeKey()
@@ -36,6 +37,8 @@ enum HinweisFenster {
             alert.addAction(UIAlertAction(title: "Ansehen", style: .default) { _ in close(); open() })
         } else { alert.addAction(UIAlertAction(title: "Verstanden", style: .default) { _ in close() }) }
         root.present(alert, animated: true)
+        // `open` hat nur die Nachricht über eine fertige Antwort, alles andere braucht Aufmerksamkeit.
+        if open == nil { Haptic.warning.play() }
         return true
     }
 }

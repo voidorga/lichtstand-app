@@ -17,7 +17,7 @@ struct TagebuchZeile: View {
             TagebuchReihe(emoji: TagebuchEmoji.of(tag), title: tag.name) {
                 TagebuchDreierschalter(name: tag.name, value: value) { model.setEntry(tag.id, on: day, value: $0) }
             }
-            .sensoryFeedback(.selection, trigger: value)
+            .haptic(.select, trigger: value)
         case .amount(let unit, _):
             row(value.map { "\(TagebuchZahl.text($0)) \(unit)" } ?? "–")
         case .scale:
@@ -39,6 +39,8 @@ struct TagebuchZeile: View {
 struct TagebuchSkalaBlatt: View {
     @Environment(\.dismiss) private var dismiss
     let name: String, day: DayKey, selected: Int?, isMood: Bool
+    /// `nil`, wo eine Meldung nach dem Eintragen schon eine spielt.
+    var haptic: Haptic? = .tap
     let pick: (Int?) -> Void
 
     var body: some View {
@@ -48,7 +50,7 @@ struct TagebuchSkalaBlatt: View {
                 TagebuchTagHinweis(day: day)
             }
             .padding(.top, Theme.Space.l)
-            TagebuchSkalaWahl(name: name, selected: selected, isMood: isMood) { picked in
+            TagebuchSkalaWahl(name: name, selected: selected, isMood: isMood, haptic: haptic) { picked in
                 pick(picked)
                 dismiss()
             }
@@ -58,7 +60,7 @@ struct TagebuchSkalaBlatt: View {
                     pick(nil)
                     dismiss()
                 }
-                .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                .buttonStyle(TextButtonStyle(haptic: haptic)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
         }
     }
@@ -70,6 +72,7 @@ struct TagebuchSkalaWahl: View {
     let name: String
     let selected: Int?
     let isMood: Bool
+    let haptic: Haptic?
     let pick: (Int?) -> Void
 
     /// Ab dieser Schriftgröße passen die Wörter nicht mehr in die Felder und stehen als Enden der Skala darunter.
@@ -113,7 +116,7 @@ struct TagebuchSkalaWahl: View {
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
             .contentShape(.rect)
         }
-        .buttonStyle(.card)
+        .buttonStyle(.card(haptic))
         .accessibilityLabel("\(name): \(step) von 5, \(TagebuchSkala.word(step, isMood: isMood))")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

@@ -17,12 +17,12 @@ struct GeburtsdatumFeld: View {
                 .foregroundStyle(Theme.text).tint(Theme.accent)
                 .environment(\.locale, Locale(identifier: "de_DE"))
                 .blassWennGesperrt().formularZeile()
-            Button(role: .destructive) { date = nil } label: {
+            Button(role: .destructive) { Haptic.tap.play(); date = nil } label: {
                 Text.ganz("Geburtsdatum entfernen").font(.footnote).foregroundStyle(Theme.attention).tapArea()
             }
             .blassWennGesperrt().formularZeile()
         } else {
-            Button { date = Self.suggestion } label: {
+            Button { Haptic.tap.play(); date = Self.suggestion } label: {
                 HStack {
                     Text.ganz("Geburtsdatum").foregroundStyle(Theme.text)
                     Spacer()
@@ -79,7 +79,7 @@ struct ZahlFeld: View {
             ToolbarItemGroup(placement: .keyboard) {
                 if isFocused {
                     Spacer()
-                    Button("Fertig") { isFocused = false }
+                    Button("Fertig") { Haptic.tap.play(); isFocused = false }
                 }
             }
         }
@@ -104,7 +104,7 @@ struct MenueFeld<Value: Hashable>: View {
 
     var body: some View {
         Menu {
-            Picker(title, selection: $selection) {
+            Picker(title, selection: $selection.haptic(.select)) {
                 ForEach(options, id: \.value) { option in Text(option.name).tag(option.value) }
             }
         } label: {

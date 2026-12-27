@@ -94,7 +94,7 @@ private struct UebungsListe<Row: View>: View {
 
     private var muscles: some View {
         Menu {
-            Picker("Muskel", selection: $filter.muscle) {
+            Picker("Muskel", selection: $filter.muscle.haptic(.select)) {
                 Text("Alle Muskeln").tag(Muscle?.none)
                 ForEach(Muscle.allCases) { item in Text(item.name).tag(Muscle?.some(item)) }
             }
@@ -103,7 +103,7 @@ private struct UebungsListe<Row: View>: View {
 
     private var devices: some View {
         Menu {
-            Picker("Gerät", selection: $filter.equipment) {
+            Picker("Gerät", selection: $filter.equipment.haptic(.select)) {
                 Text("Alle Geräte").tag(Equipment?.none)
                 ForEach(Equipment.allCases, id: \.self) { item in Text(item.name).tag(Equipment?.some(item)) }
             }
@@ -158,7 +158,7 @@ struct UebungenView: View {
         .trainingScreen()
         .navigationTitle("Übungen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
+            ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
         }
         .navigationDestination(isPresented: $createsOwn) { EigeneUebungView(name: filter.query, muscle: filter.muscle, equipment: filter.equipment) { _ in } }
     }
@@ -188,13 +188,13 @@ struct UebungsAuswahl: View {
                     }
                 }
         }
-        .sensoryFeedback(.selection, trigger: chosen)
+        .haptic(.select, trigger: chosen)
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
         ToolbarItem(placement: .primaryAction) {
-            Button { createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen")
+            Button { Haptic.tap.play(); createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen")
         }
     }
 
@@ -218,7 +218,7 @@ struct UebungsAuswahl: View {
             }
             .buttonStyle(.card(allowsMany ? nil : .tap)).accessibilityAddTraits(isOn ? .isSelected : [])
             NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { ArrowBox().tapSquare() }
-                .buttonStyle(.plain).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
+                .buttonStyle(.tap).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
         }
         .rowCard()
     }
@@ -281,7 +281,7 @@ struct EigeneUebungView: View {
         .scrollContentBackground(.hidden).tint(Theme.accent)
         .trainingScreen()
         .navigationTitle(existing == nil ? "Eigene Übung" : "Übung bearbeiten").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(problem != nil) } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }).disabled(problem != nil) } }
     }
 
     private func grid(_ selection: Binding<Set<Muscle>>, excluding other: Set<Muscle>) -> some View {
@@ -315,7 +315,7 @@ struct UebungDetailSheet: View {
     var body: some View {
         NavigationStack {
             UebungDetailView(exerciseID: exerciseID)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } } }
         }
     }
 }
@@ -348,7 +348,7 @@ struct UebungDetailView: View {
         .navigationTitle(model.exercise(exerciseID) == nil ? model.exerciseName(exerciseID) : "Übung").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isCustom, let exercise = model.exercise(exerciseID) {
-                ToolbarItem(placement: .primaryAction) { NavigationLink("Bearbeiten") { EigeneUebungView(editing: exercise) } }
+                ToolbarItem(placement: .primaryAction) { NavigationLink("Bearbeiten") { EigeneUebungView(editing: exercise).arrivalHaptic() } }
             }
         }
     }
@@ -425,8 +425,8 @@ struct UebungDetailView: View {
         Button(ganz: "Übung löschen", role: .destructive) { asksDelete = true }
             .buttonStyle(TextButtonStyle()).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
             .rueckfrage("Übung löschen?", isPresented: $asksDelete) {
-                Button("Löschen", role: .destructive) { model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
-                Button("Abbrechen", role: .cancel) { asksDelete = false }
+                Button("Löschen", role: .destructive) { Haptic.tap.play(); model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
             } message: { Text("Deine Sätze bleiben und heißen dann „\(TrainingText.unknownExercise)“.") }
     }
 }

@@ -140,6 +140,7 @@ struct RechercheKarte: View {
         Button { isTyping = false; talk.decline(research: id, model) } label: { Text.ganz("Nicht suchen") }.buttonStyle(GleicherKnopf())
     }
 
+    /// Die Haptik bringt der Stil mit, den die Karte setzt.
     private var go: some View {
         Button { isTyping = false; talk.search(id, isCleared: hold == .report, model) } label: { Text.ganz(hold == .report && prospect.canContinue ? "Trotzdem suchen" : "Suchen") }
             .disabled(RegelCoach.research(card.question, isCleared: hold == .report, model: model) == nil || !prospect.isPossible || card.problem?.pause(at: now) != nil)
@@ -274,7 +275,7 @@ private struct RechercheErgebnis<Help: View>: View {
             }
             .padding(.vertical, Theme.Space.s).tapArea()
         }
-        .buttonStyle(.plain).accessibilityLabel(isUnnamed ? source.address.host : "\(source.title), \(source.address.host)")
+        .buttonStyle(.tap).accessibilityLabel(isUnnamed ? source.address.host : "\(source.title), \(source.address.host)")
         .accessibilityHint("Öffnet die Seite").accessibilityIdentifier("quelle")
     }
 }

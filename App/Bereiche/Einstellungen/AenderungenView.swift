@@ -7,7 +7,7 @@ import SwiftUI
 struct AenderungenBlatt: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        NavigationStack { AenderungenView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } } }
+        NavigationStack { AenderungenView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } } }
     }
 }
 

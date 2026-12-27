@@ -40,8 +40,8 @@ struct KoerperView: View {
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
             MehrMenu {
-                Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
-                Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
+                Button("Befund eintragen", systemImage: "testtube.2") { Haptic.tap.play(); entersLab = true }
+                Button("Wie wird gerechnet?", systemImage: "function") { Haptic.tap.play(); showsMath = true }
             }
         }
     }
@@ -331,7 +331,7 @@ private struct VerlaufListe: View {
                 }
                 .padding(.horizontal, Theme.Space.l).frame(minHeight: 50).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityValue(showsEmpty ? "aufgeklappt" : "zugeklappt")
+            .buttonStyle(.tap).accessibilityValue(showsEmpty ? "aufgeklappt" : "zugeklappt")
             if showsEmpty { rows(entries) }
         }
         .glassCard(padding: 0).padding(.top, Theme.Space.s)

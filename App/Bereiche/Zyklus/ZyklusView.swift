@@ -29,8 +29,8 @@ struct ZyklusView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 let actions = Group {
-                    Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
-                    Button("Wie wird geschätzt?", systemImage: "function") { showsMath = true }
+                    Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { Haptic.tap.play(); showsSettings = true }
+                    Button("Wie wird geschätzt?", systemImage: "function") { Haptic.tap.play(); showsMath = true }
                 }
                 if isInSheet { Menu("Mehr", systemImage: "ellipsis") { actions } } else { MehrMenu { actions } }
             }

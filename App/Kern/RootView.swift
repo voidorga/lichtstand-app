@@ -124,7 +124,10 @@ struct RootView: View {
         .tabViewBottomAccessory { FrageLeiste { router.ask() } }
         .onChange(of: place) { old, new in
             switch new {
-            case .section(let section): router.section = section
+            case .section(let section):
+                // Führt ein Knopf hierher, steht der Bereich schon fest, und der Knopf hat selbst gespielt.
+                if section != router.section { Haptic.select.play() }
+                router.section = section
             case .add: place = old; router.sheet = .schnellEintrag
             }
         }
@@ -137,7 +140,7 @@ struct RootView: View {
             case .aenderungen: AenderungenBlatt()
             case .plan(let id):
                 NavigationStack {
-                    PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { router.sheet = nil } } }
+                    PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); router.sheet = nil } } }
                 }
             case .routine(let routine): RoutineEditor(routine: routine)
             }
@@ -162,7 +165,7 @@ private struct FrageLeiste: View {
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
         }
-        .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .buttonStyle(.tap).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityValue([model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : nil, hasDue ? "Ein Check-in ist offen" : nil].compactMap { $0 }.joined(separator: ". "))
     }
 }

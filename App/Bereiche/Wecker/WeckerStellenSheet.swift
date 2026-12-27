@@ -50,7 +50,7 @@ struct WeckerStellenSheet: View {
             .safeAreaInset(edge: .bottom) { footer }
             .nightSkyBackground()
             .navigationTitle("Wecker stellen").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .interactiveDismissDisabled(isBusy)
         .onAppear { if draft == nil { draft = model.wecker.alarm } }
@@ -83,6 +83,7 @@ struct WeckerStellenSheet: View {
     }
     private static let fade = 28.0
 
+    /// Die Haptik bringt der Stil mit, den `footer` setzt.
     private var saveButton: some View {
         Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text.ganz("Wecker stellen") } }.disabled(isBusy)
     }
@@ -130,7 +131,7 @@ private struct WeckerTage: View {
                 HStack(spacing: Theme.Space.s) { ForEach(5...7, id: \.self, content: button) }
             }
         }
-        .sensoryFeedback(.selection, trigger: selection)
+        .haptic(.select, trigger: selection)
     }
 
     private func button(_ day: Int) -> some View {
@@ -140,6 +141,6 @@ private struct WeckerTage: View {
                 .foregroundStyle(isOn ? Theme.onAccent : Theme.textSoft).frame(width: width, height: width)
                 .background(isOn ? Theme.accent : Theme.cardStrong, in: Circle().inset(by: 2)).contentShape(.circle)
         }
-        .buttonStyle(.plain).accessibilityLabel(WakeText.dayNames[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .buttonStyle(.tap(nil)).accessibilityLabel(WakeText.dayNames[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
 }

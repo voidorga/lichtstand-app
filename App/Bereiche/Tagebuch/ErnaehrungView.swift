@@ -39,7 +39,7 @@ struct ErnaehrungView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Ziele anpassen", systemImage: "target") { sheet = .goals }
+                Button("Ziele anpassen", systemImage: "target") { Haptic.tap.play(); sheet = .goals }
             }
         }
         .sheet(item: $sheet) { item in destination(item) }
@@ -192,11 +192,11 @@ private struct ErnaehrungMahlzeit: View {
                 .padding(.leading, Theme.Space.xs)
                 .tapArea(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap)
             .accessibilityHint("Menge ändern")
         } actions: {
-            Button("Menge ändern", systemImage: "pencil") { edit(meal) }
-            Button("Löschen", systemImage: "trash", role: .destructive) { model.deleteMeal(meal) }
+            Button("Menge ändern", systemImage: "pencil") { Haptic.tap.play(); edit(meal) }
+            Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); model.deleteMeal(meal) }
         }
     }
 }

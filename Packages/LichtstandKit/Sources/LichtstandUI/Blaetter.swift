@@ -58,13 +58,11 @@ public struct CompactSheet<Content: View, Actions: View>: View {
 public struct RisingPage<Content: View>: View {
     private let content: Content
     @Environment(\.dismiss) private var dismiss
-    @State private var closings = 0
     public init(@ViewBuilder _ content: () -> Content) { self.content = content() }
     public var body: some View {
         NavigationStack {
-            content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { closings += 1; dismiss() } } }
+            content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
-        .haptic(.tap, trigger: closings)
         .blattHoehe([.large])
     }
 }

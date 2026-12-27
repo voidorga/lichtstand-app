@@ -91,6 +91,7 @@ struct EssenEintragenView: View {
             }
             .sheet(item: $sheet, onDismiss: openChosen) { item in destination(item) }
             .confirmationDialog(deleteTitle, isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { food in
+                // Die Haptik spielt die Meldung danach.
                 Button("„\(food.name)“ löschen", role: .destructive) { delete(food) }
             } message: { food in
                 Text(food.origin == .recipe ? "Schon eingetragene Mahlzeiten bleiben erhalten." : "Schon eingetragene Mahlzeiten und deine Gerichte bleiben erhalten.")
@@ -101,9 +102,9 @@ struct EssenEintragenView: View {
 
     @ToolbarContentBuilder private var closeButton: some ToolbarContent {
         if isIngredient {
-            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
         } else {
-            ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } }
         }
     }
 
@@ -120,7 +121,7 @@ struct EssenEintragenView: View {
                 chosen = food
             }
         case .editFood(let food):
-            EssenEigenesView(food: food) { changed in
+            EssenEigenesView(food: food, isAnnounced: true) { changed in
                 model.saveFood(changed)
                 hint = TagebuchHinweis(text: "\(changed.name) geändert")
             }
@@ -143,8 +144,8 @@ struct EssenEintragenView: View {
     @ViewBuilder private var actions: some View {
         if isIngredient {
             Section {
-                Button(ganz: "Barcode scannen", systemImage: "barcode.viewfinder") { sheet = .scanner }.formularZeile()
-                Button(ganz: "Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { sheet = .newFood }.formularZeile()
+                Button(ganz: "Barcode scannen", systemImage: "barcode.viewfinder") { Haptic.tap.play(); sheet = .scanner }.formularZeile()
+                Button(ganz: "Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { Haptic.tap.play(); sheet = .newFood }.formularZeile()
             }
         } else {
             Section {
@@ -166,6 +167,7 @@ struct EssenEintragenView: View {
     }
 
     private func way(_ title: String, _ note: String, _ symbol: String, _ color: Color, open: @escaping () -> Void) -> some View {
+        // Die Haptik bringt der Stil von `TagebuchRaster` mit.
         Button(action: open) { TagebuchKachel(title, note: note, symbol: symbol, color: color) }
     }
 
@@ -221,7 +223,7 @@ struct EssenEintragenView: View {
         Section("Online") {
             switch online {
             case .idle:
-                Button(ganz: "Online suchen", systemImage: "globe") { searchOnline() }
+                Button(ganz: "Online suchen", systemImage: "globe") { Haptic.tap.play(); searchOnline() }
             case .loading:
                 Wartezeile(text: "Suche läuft")
             case .done(let foods):
@@ -232,7 +234,7 @@ struct EssenEintragenView: View {
                 }
             case .failed(let message):
                 Text.ganz("Suche fehlgeschlagen: \(message)").foregroundStyle(Theme.textSoft)
-                Button(ganz: "Erneut versuchen", systemImage: "arrow.clockwise") { searchOnline() }
+                Button(ganz: "Erneut versuchen", systemImage: "arrow.clockwise") { Haptic.tap.play(); searchOnline() }
             }
         }
     }
@@ -242,8 +244,8 @@ struct EssenEintragenView: View {
             Group {
                 if food.origin == .own || food.origin == .recipe {
                     AktionsReihe(name: food.name) { pick(food) } actions: {
-                        Button("Bearbeiten", systemImage: "pencil") { edit(food) }
-                        Button("Löschen", systemImage: "trash", role: .destructive) { pendingDelete = food }
+                        Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); edit(food) }
+                        Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); pendingDelete = food }
                     }
                 } else {
                     pick(food)
@@ -259,7 +261,7 @@ struct EssenEintragenView: View {
         } label: {
             LebensmittelName(name: food.name, note: subtitle(food)).tapArea(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap)
     }
 
     private func subtitle(_ food: Food) -> String {

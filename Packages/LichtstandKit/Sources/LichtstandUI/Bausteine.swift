@@ -35,9 +35,11 @@ public extension ButtonStyle where Self == CardButtonStyle {
 /// Wie `.plain`, nur mit Haptik. Für Zeichen, Kapseln und alles, was sein Aussehen selbst mitbringt.
 public struct TapButtonStyle: ButtonStyle {
     let haptic: Haptic?
+    @Environment(\.isEnabled) private var isEnabled
     public init(haptic: Haptic? = .tap) { self.haptic = haptic }
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.6 : 1).pressHaptic(haptic, isPressed: configuration.isPressed)
+        // Gesperrt blass wie bei `.plain`.
+        configuration.label.opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.6 : 1).pressHaptic(haptic, isPressed: configuration.isPressed)
     }
 }
 public extension ButtonStyle where Self == TapButtonStyle {
@@ -47,23 +49,25 @@ public extension ButtonStyle where Self == TapButtonStyle {
 
 /// Kräftige Kapsel für die eine Haupthandlung einer Seite. Ab zwei Zeilen begrenzt die Rundung sich selbst, sonst ragte die Schrift in großer Schrift über die Ecken.
 public struct MainButtonStyle: ButtonStyle {
-    let color: Color
+    let color: Color, haptic: Haptic?
     /// Einzeilig ist das noch genau die Kapsel: Mehr als die halbe Höhe rundet SwiftUI nicht.
     public static let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
     @Environment(\.isEnabled) private var isEnabled
-    public init(_ color: Color = Theme.selected) { self.color = color }
+    public init(_ color: Color = Theme.selected, haptic: Haptic? = .tap) { self.color = color; self.haptic = haptic }
     public func makeBody(configuration: Configuration) -> some View {
         // Gesperrt wechselt die Farbe, statt durchsichtig zu werden: So bleibt die Schrift lesbar.
         configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.onAccent : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? color : Theme.cardStrong, in: Self.shape).contentShape(Self.shape)
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .pressHaptic(isPressed: configuration.isPressed)
+            .pressHaptic(haptic, isPressed: configuration.isPressed)
     }
 }
 public extension ButtonStyle where Self == MainButtonStyle {
     static var main: MainButtonStyle { MainButtonStyle() }
-    static func main(_ color: Color) -> MainButtonStyle { MainButtonStyle(color) }
+    static func main(_ color: Color, haptic: Haptic? = .tap) -> MainButtonStyle { MainButtonStyle(color, haptic: haptic) }
+    /// `nil`, wo der Knopf direkt zu einer Erfolgsmeldung führt: Dann spielt nur sie.
+    static func main(_ haptic: Haptic?) -> MainButtonStyle { MainButtonStyle(haptic: haptic) }
 }
 
 // MARK: Überschriften
@@ -207,7 +211,7 @@ public struct PillPicker<Item: Hashable>: View {
                         .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
                         .tapArea()
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                .buttonStyle(.tap(nil)).accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
         }
     }
@@ -294,7 +298,7 @@ public struct EmptyNote: View {
             Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            if let actionTitle, let action { Button(ganz: actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
+            if let actionTitle, let action { Button(ganz: actionTitle) { Haptic.tap.play(); action() }.buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
         }.frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)
     }
 }

@@ -37,7 +37,7 @@ struct PlaeneView: View {
         .trainingScreen()
         .navigationTitle("Pläne").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { editing = Self.empty() } label: { Image(systemName: "plus") }.accessibilityLabel("Eigenen Plan erstellen") }
+            ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); editing = Self.empty() } label: { Image(systemName: "plus") }.accessibilityLabel("Eigenen Plan erstellen") }
         }
         .sheet(item: $editing) { plan in PlanEditor(plan: plan) }
         .onAppear { if templates.isEmpty { templates = StarterPlans.all(start: DayKey.today.trainingMonday) } }
@@ -192,7 +192,7 @@ struct PlanVorlageView: View {
             VStack(spacing: Theme.Space.m) {
                 PlanStartwahl(start: $start).rowCard()
                 TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
-                    .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { begin() }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
+                    .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { Haptic.tap.play(); begin() }; Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false } } message: {
                         Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
                     }
             }
@@ -269,7 +269,7 @@ struct PlanHaken: View {
         Button { model.setUnit(unit.id, in: planID, done: !unit.isDone) } label: {
             mark(unit.isDone)
         }
-        .buttonStyle(.plain).sensoryFeedback(.selection, trigger: unit.isDone)
+        .buttonStyle(.tap(nil)).haptic(.toggle, trigger: unit.isDone)
         .accessibilityLabel("\(unit.title) erledigt").accessibilityAddTraits(unit.isDone ? .isSelected : [])
     }
 }
@@ -297,7 +297,7 @@ struct PlanDetailView: View {
         .toolbar { if let plan { ToolbarItem(placement: .primaryAction) { menu(plan) } } }
         .sheet(item: $editing) { plan in PlanEditor(plan: plan) }
         .confirmationDialog("Plan beenden?", isPresented: $asksFinish, titleVisibility: .visible) {
-            Button("Beenden") { if var plan { plan.status = .finished; model.savePlan(plan) } }
+            Button("Beenden") { Haptic.tap.play(); if var plan { plan.status = .finished; model.savePlan(plan) } }
         } message: { Text("Offene Einheiten bleiben offen. Deine Trainings bleiben.") }
     }
 
@@ -342,7 +342,7 @@ struct PlanDetailView: View {
     private func startButton(_ title: String, _ plan: TrainingPlan) -> some View {
         TrainingHauptknopf(title, symbol: "play.fill") { if model.activePlan == nil { activate(plan) } else { asksReplace = true } }
             .disabled(plan.trainingUnits.isEmpty)
-            .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { activate(plan) }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
+            .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { Haptic.tap.play(); activate(plan) }; Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false } } message: {
                 Text("„\(model.activePlan?.name ?? "")“ wird pausiert.")
             }
     }
@@ -363,12 +363,12 @@ struct PlanDetailView: View {
 
     private func menu(_ plan: TrainingPlan) -> some View {
         Menu {
-            Button("Bearbeiten", systemImage: "pencil") { editing = plan }
-            Button("Löschen", systemImage: "trash", role: .destructive) { asksDelete = true }
+            Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); editing = plan }
+            Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true }
         } label: { Image(systemName: "ellipsis") }
         .accessibilityLabel("Optionen für den Plan")
         .confirmationDialog("Plan löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) { model.update(\.plans, recompute: false) { $0.removeAll { $0.id == planID } }; dismiss() }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.update(\.plans, recompute: false) { $0.removeAll { $0.id == planID } }; dismiss() }
         } message: { Text("Deine Trainings und Routinen bleiben.") }
     }
 }
@@ -419,8 +419,8 @@ struct PlanEditor: View {
     private func week(_ index: Int) -> some View {
         TrainingAbschnitt(TrainingText.week(index)) {
             Menu {
-                Button("Woche duplizieren", systemImage: "plus.square.on.square") { duplicateWeek(index) }
-                if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { draft.weeks.remove(at: index) } }
+                Button("Woche duplizieren", systemImage: "plus.square.on.square") { Haptic.tap.play(); duplicateWeek(index) }
+                if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); draft.weeks.remove(at: index) } }
             } label: { Image(systemName: "ellipsis").tapSquare() }
             .accessibilityLabel("Optionen für Woche \(index + 1)")
         } content: {
@@ -449,7 +449,7 @@ struct PlanEditor: View {
                         }
                         .tapArea(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.plain).accessibilityHint("Einheit bearbeiten")
+                    .buttonStyle(.tap).accessibilityHint("Einheit bearbeiten")
                 }
             }
             Spacer(minLength: 0)
@@ -457,16 +457,16 @@ struct PlanEditor: View {
                 Image(systemName: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
                     .tapSquare()
             }
-            .buttonStyle(.plain).accessibilityLabel("Einheit am \(TrainingText.weekday(weekday)) hinzufügen")
+            .buttonStyle(.tap).accessibilityLabel("Einheit am \(TrainingText.weekday(weekday)) hinzufügen")
         }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Abbrechen") { if draft == original { dismiss() } else { asksDiscard = true } }
-                .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { dismiss() } }
+            Button("Abbrechen") { Haptic.tap.play(); if draft == original { dismiss() } else { asksDiscard = true } }
+                .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() } }
         }
-        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(cleanName.isEmpty || draft.trainingUnits.isEmpty) }
+        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }).disabled(cleanName.isEmpty || draft.trainingUnits.isEmpty) }
     }
 
     private func duplicateWeek(_ index: Int) {
@@ -518,21 +518,21 @@ private struct PlanEinheitEditor: View {
                     MenueFeld(title: "Tag", selection: $unit.weekday, options: (1...7).map { ($0, TrainingText.weekday($0)) })
                     MenueFeld(title: "Art", selection: $unit.kind, options: WorkoutKind.allCases.map { ($0, $0.name) })
                     if unit.kind.isStrength { MenueFeld(title: "Routine", selection: $unit.routineID, options: routines) }
-                    Stepper(value: $unit.targetMinutes, in: 10...300, step: 5) { Text.ganz("Dauer: \(Format.duration(Double(unit.targetMinutes)))") }
+                    Stepper(value: $unit.targetMinutes, in: 10...300, step: 5) { Text.ganz("Dauer: \(Format.duration(Double(unit.targetMinutes)))") } onEditingChanged: { if $0 { Haptic.select.play() } }
                 }
                 .listRowBackground(Theme.card)
                 Section { TextField(leise: fallbackTitle, text: $unit.title) } header: { Text("Titel") } footer: { Text.ganz("Leer lassen, um „\(fallbackTitle)“ zu benutzen.") }
                     .listRowBackground(Theme.card)
                 if let remove {
-                    Button(ganz: "Einheit löschen", role: .destructive) { remove(); dismiss() }.foregroundStyle(Theme.alert).listRowBackground(Theme.card)
+                    Button(ganz: "Einheit löschen", role: .destructive) { Haptic.tap.play(); remove(); dismiss() }.foregroundStyle(Theme.alert).listRowBackground(Theme.card)
                 }
             }
             .scrollContentBackground(.hidden).tint(Theme.accent)
             .trainingScreen()
             .navigationTitle(isNew ? "Neue Einheit" : "Einheit").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Übernehmen", action: apply) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Übernehmen", action: { Haptic.tap.play(); apply() }) }
             }
         }
     }
