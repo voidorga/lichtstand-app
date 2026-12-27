@@ -53,7 +53,8 @@ public struct ValueTile: View {
             Text.ganz(value).scaledFigure(26).foregroundStyle(Theme.text).contentTransition(.numericText())
             if let unit { Text.ganz(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
-        .lineLimit(1).minimumScaleFactor(0.6)
+        // „6 Std. 25 Min.“ hat keine einzelne Einheit und darf umbrechen.
+        .lineLimit(unit == nil ? 2 : 1).minimumScaleFactor(0.6)
     }
 
     private func word(_ status: String) -> some View {
@@ -61,7 +62,7 @@ public struct ValueTile: View {
             if let sign { Image(systemName: sign).imageScale(.small).accessibilityHidden(true) }
             Text.ganz(status, isNarrow: true)
         }
-        .font(.subheadline.weight(.semibold)).foregroundStyle(tone).lineLimit(2).minimumScaleFactor(0.8)
+        .font(.subheadline.weight(.semibold)).foregroundStyle(tone).fixedSize(horizontal: false, vertical: true)
     }
 
     /// Über oder unter dem üblichen Bereich zeigt ein Pfeil die Richtung.

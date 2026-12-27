@@ -33,7 +33,9 @@ struct SchlafView: View {
     }
 
     private var about: [String] {
-        ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat. Welche Teile dabei wie stark zählen, steht auf der Seite als Anteil.",
+        ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat."]
+        + (model.selected?.sleep.flatMap { HeuteText.shares($0.parts) }.map { [$0] } ?? [])
+        + [
          "Schlafphasen schätzt die Uhr aus Bewegung und Puls. Einzelne Minuten sind ungenau, der Trend über mehrere Nächte ist verlässlicher.",
          "Die Anteile der Phasen beziehen sich auf die ganze Nacht mit der wachen Zeit. Zusammen ergeben sie 100 %.",
          "Das Schlafkonto vergleicht die letzten 14 Nächte mit deinem Grundbedarf. Unter der Null fehlt dir Schlaf, darüber hattest du mehr. Jüngere Nächte zählen stärker."]

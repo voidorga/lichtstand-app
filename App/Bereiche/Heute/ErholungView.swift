@@ -42,8 +42,7 @@ struct ErholungView: View {
             if recovery.baselineCoverage < 0.995 {
                 text.insert("Dein Vergleichswert entsteht noch: \(Format.percent(recovery.baselineCoverage)) der nötigen Nächte sind da. Bis dahin ist der Wert eine vorsichtige Schätzung.", at: 0)
             }
-            let shares = recovery.parts.map { "\($0.name) \(Format.percent($0.weight))" }.joined(separator: ", ")
-            if !shares.isEmpty { text.append("So stark zählt jeder Teil: \(shares).") }
+            if let shares = HeuteText.shares(recovery.parts) { text.append(shares) }
         }
         return text + ["An Tagen mit niedrigem Wert passt lockere Bewegung besser als ein hartes Training. Dein Gefühl zählt trotzdem mehr als eine Zahl."]
     }
