@@ -66,6 +66,10 @@ hits=$(grep -rnF 'systemName: "ellipsis"' App/Bereiche/Tagebuch --include='*.swi
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
 
+# Open-Meteo verlangt die Nennung mit Verweis und Lizenz, sie steht im WetterBlatt.
+hits=$(grep -rnE '\.temperature\b' App --include='*.swift' | grep -vE '^App/(Kern/WeatherService|Bereiche/Heute/Wetter)\.swift:')
+[ -n "$hits" ] && report "Temperatur ohne Weg zur Quelle. Lösung: WetterKapsel oder WetterKopf benutzen, ein Tipp darauf öffnet das WetterBlatt mit Verweis und Lizenz." "$hits"
+
 # iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
 hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
 [ -n "$hits" ] && report "Blatt mit eigener Höhe ohne größere Tippflächen. Lösung: .blattHoehe([…]) benutzen." "$hits"
