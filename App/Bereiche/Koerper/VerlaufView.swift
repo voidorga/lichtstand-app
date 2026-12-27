@@ -327,8 +327,8 @@ private struct VerlaufKennzahlen: View {
 
     @ViewBuilder private var changeRow: some View {
         if let change = series.change, let before = series.previousMean {
-            let small = max(abs(change), abs(series.lowerChange ?? 0)) < metric.noticeableDifference
-            row("Zum Zeitraum davor", small ? "unverändert" : metric.differenceText(change, lower: series.lowerChange),
+            let small = !metric.isNoticeable(max(abs(change), abs(series.lowerChange ?? 0)), from: before)
+            row("Zum Zeitraum davor", small ? "kaum verändert" : metric.differenceText(change, lower: series.lowerChange),
                 detail: "Davor im Schnitt \(metric.text(before, lower: series.previousLowerMean))" + (small ? "" : judgement(change)), color: small ? Theme.text : changeColor(change))
         } else {
             row("Zum Zeitraum davor", "–", detail: "Kein Vergleich möglich, dafür gibt es zu wenige Werte.")

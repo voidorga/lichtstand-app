@@ -37,8 +37,8 @@ struct ZyklusFaelle: View {
     }
 
     private static let comparison: [CycleReport.Comparison] = [
-        .init(kind: .wristTemperature, difference: 0.3, cycles: 6), .init(kind: .restingHeartRate, difference: 2, cycles: 6),
-        .init(kind: .hrv, difference: -5, cycles: 5),
+        .init(kind: .wristTemperature, difference: 0.3, usual: 35.5, cycles: 6), .init(kind: .restingHeartRate, difference: 2, usual: 54, cycles: 6),
+        .init(kind: .hrv, difference: -5, usual: 60, cycles: 5),
     ]
 
     private static var reports: [CycleReport] {

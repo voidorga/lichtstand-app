@@ -362,7 +362,12 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         return (isAbove ? "Über deinem Bereich" : "Unter deinem Bereich", standing)
     }
 
-    /// Kleinster Unterschied, der als Veränderung gilt.
+    /// Zählt der Unterschied zum Mittel davor als Veränderung? Bei der HRV entscheidet der Anteil am eigenen Wert.
+    func isNoticeable(_ change: Double, from previous: Double) -> Bool {
+        abs(change) >= (self == .hrv ? VariabilityStep.noticeable(usual: previous) : noticeableDifference)
+    }
+
+    /// Kleinster Unterschied, der als Veränderung gilt, und der kleinste Platz über und unter einer Linie im Diagramm.
     var noticeableDifference: Double {
         switch self {
         case .sleepScore, .recovery, .load, .energy, .stress: 1

@@ -161,7 +161,7 @@ enum RegelCoach {
         for metric in metrics {
             let series = TrendSeries(metric, days: 7, model: model)
             guard let change = series.change, let mean = series.mean else { continue }
-            if abs(change) < metric.noticeableDifference { same.append(metric.name) } else {
+            if !metric.isNoticeable(change, from: mean - change) { same.append(metric.name) } else {
                 changed.append("• \(metric.name): \(metric.differenceText(change)), jetzt im Schnitt \(metric.text(mean))")
             }
         }

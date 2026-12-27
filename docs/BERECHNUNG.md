@@ -122,6 +122,10 @@ Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 �
 
 **Vorwerte der Streuung:** ln-HRV 0,18 · Puls 3 S/min · Atmung 0,6/min · Temperatur 0,25 °C. Die Datenlage gilt nach 30 Nächten als vollständig.
 
+Der Vorwert der HRV ist eine Streuung auf der ln-Skala, also ein Anteil (rund 18 %) und keine feste Zahl in ms. Deshalb gilt er für RMSSD und SDNN, und ab den ersten eigenen Nächten zählt zunehmend die eigene Streuung (eigene Festlegung). Werte unter 4 und über 300 ms gelten für beide als Messfehler (eigene Festlegung, sie sortiert nur Unmögliches aus).
+
+**Mindestunterschied der HRV:** 5 % des eigenen Vergleichswerts, mindestens 1 ms (eigene Festlegung). Bei 60 ms sind das 3 ms, bei 25 ms 1,25 ms. Feste Zahlen in ms passten nicht, weil RMSSD und SDNN verschieden hoch liegen und Menschen sich stark unterscheiden. Er gilt für Einblicke aus dem Journal, den Vergleich der Zyklushälften und den Satz, ob sich ein Zeitraum gegenüber dem davor verändert hat.
+
 **Grenzen:** Alkohol, Krankheit, Zyklus und ein anderer Sitz der Uhr verändern die Werte ebenfalls. Der Score erkennt die Abweichung, nicht den Grund. Mit eingeschaltetem Zykluskalender erklärt die App solche Tage, rechnet sie aber nicht heraus.
 
 ## Belastung
@@ -321,7 +325,7 @@ Freiwillig. Gerechnet wird nur mit Kalendertagen. Alle Zahlen ohne **[Q]** sind 
 6. **Keine Schätzung** ohne Periode, in einer Pause, nach einer Pause ohne neuen Beginn, mit weniger als 3 gezählten Zyklen, bei mehr als 9 Tagen Unterschied zwischen kürzestem und längstem, oder wenn der letzte Beginn sehr lange her ist (mehr als 60 Tage und mehr als 14 Tage über die Spanne hinaus).
 7. **Zyklustag:** Beginn = Tag 1, höchstens 60.
 8. **Hälften:** Tage der Periode heißen Periode. Sonst zählt der Abstand bis zum nächsten Beginn (beim laufenden Zyklus bis zur geschätzten Mitte): ab 18 Tagen erste Hälfte, 11 bis 17 ohne Angabe, 1 bis 10 zweite Hälfte. 17 Tage ist die obere 95-%-Grenze der zweiten Hälfte, 10 ihr Mittel minus eine Streuung [Q: Bull 2019]. Tage mit einem Periodeneintrag außerhalb einer Periode (zu früh nach dem letzten Beginn) bekommen keine Hälfte. Die Einteilung ist eine Schätzung.
-9. **Vergleich:** Handgelenktemperatur, Ruhepuls und HRV (dieselben Größen wie bei den Vitalwerten) je abgeschlossenem gezählten Zyklus: Mittel der letzten 10 Tage minus Mittel der Tage ab 18 vor dem nächsten Beginn, mit mindestens 4 Werten je Seite. Gezeigt wird das Mittel ab 2 Zyklen. Unter 0,05 °C, 1 Schlag pro Minute oder 3 ms HRV heißt es „kaum Unterschied“. Passt ein Wert des Tages in der zweiten Hälfte dazu (Temperatur oder Ruhepuls über, HRV unter dem üblichen Bereich), erklärt eine Karte, dass es daran liegen kann.
+9. **Vergleich:** Handgelenktemperatur, Ruhepuls und HRV (dieselben Größen wie bei den Vitalwerten) je abgeschlossenem gezählten Zyklus: Mittel der letzten 10 Tage minus Mittel der Tage ab 18 vor dem nächsten Beginn, mit mindestens 4 Werten je Seite. Gezeigt wird das Mittel ab 2 Zyklen. Unter 0,05 °C, 1 Schlag pro Minute oder dem Mindestunterschied der HRV (siehe „Vorwerte der Streuung“) heißt es „kaum Unterschied“. Passt ein Wert des Tages in der zweiten Hälfte dazu (Temperatur oder Ruhepuls über, HRV unter dem üblichen Bereich), erklärt eine Karte, dass es daran liegen kann.
 
 Quellen: Zykluslänge 29,3 ± 5,2 Tage, zweite Hälfte 12,4 ± 2,4 (95 %: 7 bis 17), Blutung 4,0 ± 1,5 ([Bull 2019](https://pubmed.ncbi.nlm.nih.gov/31482137/)) [Q]. Schwankungen über 7 Tage sind häufig ([Fehring 2006](https://pubmed.ncbi.nlm.nih.gov/16700687/)) [Q], üblich sind 24 bis 38 Tage ([Merck Manual](https://www.merckmanuals.com/professional/multimedia/table/normal-menstrual-parameters)) [Q]. Handgelenktemperatur in der zweiten Hälfte höher ([Shilaih 2018](https://pubmed.ncbi.nlm.nih.gov/29175999/)), Puls höher und HRV niedriger ([Studie mit 11.590 Personen](https://pubmed.ncbi.nlm.nih.gov/39715818/), Autoren arbeiten bei einem Wearable-Hersteller), wobei HRV nur schwach von der Phase abhängt ([Goodale 2019](https://pubmed.ncbi.nlm.nih.gov/30998226/)) [Q].
 
@@ -333,7 +337,7 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 - Je Gruppe mindestens 5 Tage. Unbeantwortete Tage zählen nicht als „ohne“. Skalen: 4 bis 5 gegen 1 bis 2.
 - Welch-t-Test mit mindestens 95 % Sicherheit und Korrektur für viele Vergleiche (Benjamini-Hochberg, 10 %). Eigene Einträge zu Zyklus oder Blutwerten zählen dabei für sich, damit ihre Anzahl keine anderen Treffer verschiebt.
-- Mindestunterschied: 3 Punkte bei Schlaf und Erholung, 2,5 ms HRV, 1 S/min Puls im Schlaf, 5 Minuten Tiefschlaf.
+- Mindestunterschied: 3 Punkte bei Schlaf und Erholung, 1 S/min Puls im Schlaf, 5 Minuten Tiefschlaf. Bei der HRV 5 % des eigenen Mittels an den Tagen ohne die Gewohnheit, mindestens 1 ms.
 
 **Grenzen:** Ein Zusammenhang ist kein Beweis für eine Ursache. Angezeigt werden höchstens 99 % Sicherheit.
 

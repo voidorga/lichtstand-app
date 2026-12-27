@@ -94,6 +94,13 @@ public extension SleepSession {
     }
 }
 
+/// Ab wann ein Unterschied der HRV zählt: als Anteil am eigenen Wert, damit es für RMSSD und SDNN und für hohe wie niedrige Werte passt.
+/// Eigene Festlegung. Der kleinste Schritt ist 1 ms, genauer zeigt die App die HRV nicht.
+public enum VariabilityStep {
+    static let share = 0.05, smallest = 1.0
+    public static func noticeable(usual: Double) -> Double { max(smallest, share * usual) }
+}
+
 /// Welche Größen hinter „HRV“ und „Ruhepuls“ stehen. RMSSD und SDNN sind verschiedene Maße, ebenso der Puls im Schlaf und der Ruhepuls von
 /// Apple Health. Deshalb fällt die Wahl einmal für alle Tage, und kein Vergleich, Verlauf oder Bereich mischt sie.
 public struct NightBasis: Codable, Sendable, Equatable {

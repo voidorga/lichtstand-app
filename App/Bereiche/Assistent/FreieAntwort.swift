@@ -323,7 +323,7 @@ extension RegelCoach {
         if let mean = series.mean, series.points.count >= TrendSeries.minimumForComparison {
             var trend = "Im Schnitt der letzten 30 Tage sind es \(metric.text(mean, lower: series.lowerMean))"
             if let change = series.change {
-                trend += abs(change) < metric.noticeableDifference ? ", fast wie in den 30 Tagen davor" : ". Gegenüber den 30 Tagen davor: \(metric.differenceText(change, lower: series.lowerChange))"
+                trend += !metric.isNoticeable(change, from: mean - change) ? ", fast wie in den 30 Tagen davor" : ". Gegenüber den 30 Tagen davor: \(metric.differenceText(change, lower: series.lowerChange))"
             }
             lines.append(KoerperText.sentence(trend))
         }
