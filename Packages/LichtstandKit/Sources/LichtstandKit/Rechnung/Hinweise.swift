@@ -47,7 +47,9 @@ struct BriefingFacts: Codable, Sendable {
         var gap: Double { need - asleep }
         /// Bis hierhin heißt es „genau dein Bedarf“.
         var isExact: Bool { abs(gap) < 5 }
-        var isShort: Bool { gap >= 5 }
+        /// Wenige Minuten sind keine kurze Nacht.
+        var isShort: Bool { gap >= 15 }
+        var isAlmost: Bool { gap >= 5 && gap < 15 }
     }
 
     struct Load: Codable, Sendable {

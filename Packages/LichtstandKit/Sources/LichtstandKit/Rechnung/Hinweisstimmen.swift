@@ -117,13 +117,13 @@ enum BriefingVoice {
             let range = "\(Text.number(low)) bis \(Text.number(high)) %"
             switch persona {
             case .direct: return [say(all[0].title, "\(score) Erholung", "Ziel heute: \(range) Belastung"), say(all[1].title, "Dein Ziel heute: \(range) Belastung"),
-                                  say(all[2].title, "Erholung \(score)", "Für heute passen \(range) Belastung")]
+                                  say(all[2].title, "Stand heute: \(score)", "Dazu passen \(range) Belastung")]
             case .friendly: return zip(all, ["Dein Ziel liegt heute bei \(range) Belastung", "Gut passen heute \(range) Belastung", "Für heute sind \(range) Belastung genau richtig"]).map { say($0.title, $0.lead, $1) }
             default: return zip(all, ["Eine Belastung von \(range) passt heute gut", "Als Ziel für heute eignen sich \(range) Belastung", "\(range) Belastung sind heute ein gutes Maß"]).map { say($0.title, $0.lead, $1) }
             }
         case nil:
             guard persona == .direct else { return all.map { say($0.title, $0.lead, "Der Wert liegt bei \(score)") } }
-            return zip(all, ["\(score) Erholung", "Deine Erholung liegt bei \(score)", "Stand heute: \(score) Erholung"]).map { say($0.title, $1) }
+            return zip(all, ["\(score) Erholung", "Deine Erholung liegt heute bei \(score)", "Stand: \(score) Erholung"]).map { say($0.title, $1) }
         }
     }
 
@@ -150,7 +150,7 @@ enum BriefingVoice {
         let isFair = level == .fair, verb = isToday ? "sind" : "waren", lies = isToday ? "liegt" : "lag"
         switch persona {
         case .friendly: return [
-            say(isFair ? "Schau auf deine Werte" : "Gut erholt, aber auffällig", "Deine Erholung \(lies) bei \(score), \(isFair ? "und" : "trotzdem") \(verb) mehrere Werte ungewöhnlich"),
+            say(isFair ? isToday ? "Schau auf deine Werte" : "Deine Werte fielen auf" : "Gut erholt, aber auffällig", "Deine Erholung \(lies) bei \(score), \(isFair ? "und mehrere Werte \(verb)" : "trotzdem \(verb) mehrere Werte") ungewöhnlich"),
             isFair ? say("Mehrere Werte \(isToday ? "fallen" : "fielen") auf", "Dazu \(isToday ? "bist" : "warst") du mit \(score) noch nicht ganz erholt")
                 : say("Das passt\(isToday ? "" : "e") nicht ganz zusammen", "Du \(isToday ? "bist" : "warst") mit \(score) gut erholt, aber mehrere Werte \(verb) ungewöhnlich"),
         ]
@@ -160,7 +160,7 @@ enum BriefingVoice {
         ]
         default: return [
             say(isFair ? "Teilweise erholt, auffällig" : "Gut erholt, mit Vorbehalt", "Die Erholung \(lies) bei \(score)", "Zugleich \(verb) mehrere Werte ungewöhnlich"),
-            say("Ein gemischtes Bild", "Deine Erholung \(isToday ? "ist" : "war") mit \(score) \(isFair ? "mittel, dazu" : "gut, aber") \(isToday ? "weichen" : "wichen") mehrere Werte ab"),
+            say("Ein gemischtes Bild", "Deine Erholung \(isToday ? "ist" : "war") mit \(score) \(isFair ? "mittel" : "gut"), mehrere Werte \(isToday ? "weichen" : "wichen") \(isFair ? "zugleich" : "aber") ab"),
         ]
         }
     }
@@ -212,7 +212,7 @@ enum BriefingVoice {
     private static func analyticRecovery(_ r: BriefingFacts.Recovery, _ isToday: Bool) -> [Wording] {
         let score = "\(Text.number(r.score)) %"
         let rank = switch r.level { case .top: "sehr gut"; case .good: "gut"; case .fair: "mittel"; case .low: "niedrig" }
-        let compared = r.variability.map { value in "\(value)\(r.comparison.map { ", \($0)" } ?? "")" }
+        let compared = r.variability.map { value in "\(value)\(r.comparison.map { $0.hasPrefix("wie üblich") ? ", wie üblich" : ", \($0)" } ?? "")" }
         // Ein üblicher Wert bringt 58 Punkte. Liegt die HRV darunter und die Erholung ab 70, haben die übrigen Teile mehr Punkte, bei niedriger Erholung umgekehrt.
         let balance: String? = switch r.level {
         case .top, .good: r.comparison?.hasPrefix("−") == true ? "Die übrigen Teile \(isToday ? "gleichen" : "glichen") das aus" : nil
@@ -224,7 +224,7 @@ enum BriefingVoice {
         switch r.advice {
         case .range(let low, let high)?:
             let range = "\(Text.number(low)) bis \(Text.number(high)) %"
-            advice = ["Das Ziel richtet sich nach der Erholung: \(range) Belastung", "Daraus ergibt sich heute ein Ziel von \(range) Belastung", "Dazu passen heute \(range) Belastung"]
+            advice = ["Das Ziel richtet sich nach der Erholung: \(range) Belastung", "Aus der Erholung ergibt sich heute ein Ziel von \(range) Belastung", "Dazu passen heute \(range) Belastung"]
         case .limit(let high)? where r.level == .low:
             let limit = "\(Text.number(high)) %"
             advice = ["Weil die Erholung niedrig ist, gilt heute eine Obergrenze von \(limit) Belastung. Geh früh schlafen", "Obergrenze heute: höchstens \(limit) Belastung, Grund ist die niedrige Erholung. Geh früh schlafen",
@@ -255,6 +255,7 @@ enum BriefingVoice {
         switch persona {
         case .friendly:
             lengths = s.isExact ? ["Du hast genau so viel geschlafen, wie du brauchst", "Dein Schlaf war genau lang genug", "Du hast deinen Bedarf genau getroffen"]
+                : s.isAlmost ? ["Bis zu deinem Bedarf fehlten bloß \(gap)", "Dein Bedarf war bis auf \(gap) gedeckt", "Fast genau so viel, wie du brauchst, es fehlten \(gap)"]
                 : s.isShort ? ["Dir fehlten \(gap) bis zu deinem Bedarf", "Für deinen Bedarf hättest du \(gap) mehr gebraucht", "Ganz gereicht hat es nicht, es fehlten \(gap)"]
                 : ["Du hast \(gap) mehr geschlafen, als du brauchst", "Du hattest \(gap) mehr Schlaf als nötig", "Dein Bedarf war gedeckt, sogar mit \(gap) obendrauf"]
             tails = switch s.tail {
@@ -264,6 +265,7 @@ enum BriefingVoice {
             }
         case .direct:
             lengths = s.isExact ? ["Bedarf genau gedeckt", "Genau so viel wie nötig", "Die Dauer passt"]
+                : s.isAlmost ? ["Bedarf fast gedeckt, \(gap) fehlten", "Bis auf \(gap) lang genug", "Bedarf bis auf \(gap) gedeckt"]
                 : s.isShort ? ["Dir fehlten \(gap)", "\(gap) unter deinem Bedarf", "Es waren \(gap) zu wenig"] : ["\(gap) über deinem Bedarf", "Bedarf gedeckt, plus \(gap)", "Du hattest \(gap) mehr als nötig"]
             tails = switch s.tail {
             case .need(let need)?: ["Heute Nacht: \(Text.duration(need))", "Heute Nacht brauchst du \(Text.duration(need))", "Plan für heute Nacht \(Text.duration(need)) ein"]
@@ -272,6 +274,7 @@ enum BriefingVoice {
             }
         default:
             lengths = s.isExact ? ["Du hast so viel geschlafen, wie dein Körper braucht", "Die Dauer entsprach deinem Bedarf", "Dein Bedarf war gedeckt"]
+                : s.isAlmost ? ["Dein Bedarf war fast gedeckt, es fehlten \(gap)", "Die Dauer lag \(gap) unter deinem Bedarf", "Bis auf \(gap) hast du deinen Bedarf erreicht"]
                 : s.isShort ? ["Bis zu deinem Bedarf fehlten \(gap)", "Du hast \(gap) weniger geschlafen, als du brauchst", "Die Nacht war \(gap) kürzer als dein Bedarf"]
                 : ["Du hast \(gap) länger geschlafen, als nötig war", "Dein Bedarf war gedeckt, mit \(gap) Reserve", "Die Nacht war \(gap) länger als dein Bedarf"]
             tails = switch s.tail {
@@ -280,8 +283,10 @@ enum BriefingVoice {
             default: [nil, nil, nil]
             }
         }
-        let weak = weakness(s).map { weaknessText($0, persona, isShort: s.isShort) }
-        return titles.indices.map { say(titles[$0], lengths[$0], weak, tails[$0]) }
+        // War die Nacht schwach, obwohl sie lang genug war, steht zuerst der Grund.
+        let isReasonFirst = s.standing == .attention && !s.isShort
+        let weak = weakness(s).map { weaknessText($0, persona, isShort: s.isShort, isFirst: isReasonFirst) }
+        return titles.indices.map { isReasonFirst ? say(titles[$0], weak, lengths[$0], tails[$0]) : say(titles[$0], lengths[$0], weak, tails[$0]) }
     }
 
     /// Was neben der Dauer schwach war: der teuerste Teil, sonst der schwächste. Es können mehrere sein, deshalb nie „nur“.
@@ -291,8 +296,12 @@ enum BriefingVoice {
         return switch name { case "Tiefschlaf": .deep; case "REM-Schlaf": .rem; case "Pulsabsenkung": .dip; default: .restless }
     }
 
-    private static func weaknessText(_ weak: BriefingFacts.Sleep.Cause, _ persona: Persona, isShort: Bool) -> String {
+    private static func weaknessText(_ weak: BriefingFacts.Sleep.Cause, _ persona: Persona, isShort: Bool, isFirst: Bool) -> String {
         switch (persona, weak) {
+        case (.friendly, .deep) where isFirst: "Der Tiefschlaf kam zu kurz"
+        case (.friendly, .rem) where isFirst: "Der REM-Schlaf kam zu kurz"
+        case (.friendly, .dip) where isFirst: "Dein Puls blieb eher hoch"
+        case (.friendly, _) where isFirst: "Du warst oft wach"
         case (.friendly, .deep): isShort ? "Auch der Tiefschlaf kam zu kurz" : "Allerdings kam der Tiefschlaf zu kurz"
         case (.friendly, .rem): isShort ? "Auch der REM-Schlaf kam zu kurz" : "Allerdings kam der REM-Schlaf zu kurz"
         case (.friendly, .dip): isShort ? "Dazu blieb dein Puls eher hoch" : "Allerdings blieb dein Puls eher hoch"
@@ -309,26 +318,26 @@ enum BriefingVoice {
     }
 
     /// Fehlt Schlaf, sagt es schon der Titel. Sonst stünde „gut geschlafen“ über „es fehlten 45 Min.“.
-    /// Wenige Minuten sind keine kurze Nacht, dann zählt der Eindruck insgesamt.
     private static func sleepTitles(_ s: BriefingFacts.Sleep, _ persona: Persona) -> [String] {
-        let isShort = s.gap >= (s.standing == .attention ? 30 : 15), short = s.gap < 60 ? "etwas zu kurz" : "zu kurz"
+        let isShort = s.standing == .attention ? s.gap >= 30 : s.isShort, isSlight = s.gap < 60
+        let short = isSlight ? "etwas zu kurz" : "zu kurz", but = isSlight ? short : "aber zu kurz"
         switch (persona, s.standing) {
-        case (.friendly, .good): return isShort ? ["Gut geschlafen, \(short)", "Schöne Nacht, \(short)", "Gut, aber \(short)"] : ["Schön geschlafen", "Das war eine gute Nacht", "Richtig gut geschlafen"]
+        case (.friendly, .good): return isShort ? ["Gut geschlafen, \(but)", "Schöne Nacht, \(but)", "Gut, aber \(short)"] : ["Schön geschlafen", "Das war eine gute Nacht", "Richtig gut geschlafen"]
         case (.friendly, .attention): return isShort ? ["Die Nacht war zu kurz", "Das war zu wenig Schlaf", "Du hast zu wenig geschlafen"] : ["Das war keine gute Nacht", "Eine schwierige Nacht", "Die Nacht war nicht leicht"]
         case (.friendly, _): return isShort ? ["Ganz gut, aber \(short)", "Ordentlich, aber \(short)", "In Ordnung, aber \(short)"] : ["Ganz gut geschlafen", "Eine ordentliche Nacht", "Das war ganz in Ordnung"]
-        case (.direct, .good): return isShort ? ["Gut, aber kurz", "Gute Nacht, \(short)", "Schlaf gut, Dauer knapp"] : ["Gut geschlafen", "Starke Nacht", "Schlaf war gut"]
+        case (.direct, .good): return isShort ? ["Gut, aber kurz", "Gute Nacht, \(but)", "Schlaf gut, Dauer knapp"] : ["Gut geschlafen", "Starke Nacht", "Schlaf war gut"]
         case (.direct, .attention): return isShort ? ["Zu wenig Schlaf", "Zu kurz geschlafen", "Zu kurze Nacht"] : ["Schwache Nacht", "Schlecht geschlafen", "Schlaf war schwach"]
         case (.direct, _): return isShort ? ["Okay, aber kurz", "Solide, aber kurz", "Schlaf war \(short)"] : ["Schlaf war okay", "Solide Nacht", "Mittlere Nacht"]
-        case (_, .good): return isShort ? ["Eine gute Nacht, \(short)", "Guter Schlaf, \(short)", "Gut, wenn auch \(short)"] : ["Eine gute Nacht", "Der Schlaf war gut", "Gut durch die Nacht"]
+        case (_, .good): return isShort ? ["Eine gute Nacht, \(but)", "Guter Schlaf, \(but)", "Gut, wenn auch \(short)"] : ["Eine gute Nacht", "Der Schlaf war gut", "Gut durch die Nacht"]
         case (_, .attention): return isShort ? ["Der Schlaf kam zu kurz", "Eine zu kurze Nacht", "Diesmal zu wenig Schlaf"] : ["Eine schwache Nacht", "Der Schlaf war schwach", "Diese Nacht war nicht gut"]
-        default: return isShort ? ["Solide Nacht, \(short)", "Insgesamt \(short)", "Die Nacht war \(short)"] : ["Eine solide Nacht", "Die Nacht war in Ordnung", "Insgesamt ganz ordentlich"]
+        default: return isShort ? ["Solide Nacht, \(but)", "Insgesamt \(short)", "Eher eine kurze Nacht"] : ["Eine solide Nacht", "Die Nacht war in Ordnung", "Insgesamt ganz ordentlich"]
         }
     }
 
     private static func analyticSleep(_ s: BriefingFacts.Sleep) -> [Wording] {
         let asleep = Text.duration(s.asleep), need = Text.duration(s.need), gap = Text.duration(abs(s.gap))
         let rank = switch s.standing { case .good: "Gute Nacht"; case .attention: "Schwache Nacht"; default: "Solide Nacht" }
-        let compared = s.isExact ? "Das passt genau" : s.isShort ? "Es fehlten \(gap)" : "Das waren \(gap) mehr"
+        let compared = s.isExact ? "Das passt genau" : s.gap > 0 ? "Es fehlten \(gap)" : "Das waren \(gap) mehr"
         let cause: String? = switch s.cause {
         case .duration: "Die meisten Punkte kostete die Dauer"
         case .deep: "Die meisten Punkte kostete der Tiefschlaf"
@@ -422,7 +431,7 @@ enum BriefingVoice {
         case .analytic:
             let left = Int(l.high.rounded() - l.score.rounded()), over = Int(l.score.rounded() - l.low.rounded())
             return [
-                say("Belastung \(score), im Ziel", "Dein Bereich \(isToday ? "reicht" : "reichte") von \(range)", left > 0 ? "Bis zum oberen Ende \(isToday ? left == 1 ? "fehlt" : "fehlen" : left == 1 ? "fehlte" : "fehlten") \(Text.count(left, "Punkt", "Punkte"))" : "Damit \(isToday ? "bist" : "warst") du am oberen Ende"),
+                say("Belastung \(score), im Ziel", "Dein Bereich \(isToday ? "reicht" : "reichte") von \(range)", left > 0 ? "Das obere Ende \(isToday ? "liegt" : "lag") \(Text.count(left, "Punkt", "Punkte")) höher" : "Damit \(isToday ? "bist" : "warst") du am oberen Ende"),
                 say("Im Bereich von \(range)", "Deine Belastung \(isToday ? "liegt" : "lag") bei \(score)", over > 0 ? "Das \(isToday ? "sind" : "waren") \(Text.count(over, "Punkt", "Punkte")) über dem unteren Ende" : "Damit \(isToday ? "bist" : "warst") du am unteren Ende"),
             ]
         }

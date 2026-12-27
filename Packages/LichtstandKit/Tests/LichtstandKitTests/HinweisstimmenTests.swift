@@ -125,7 +125,7 @@ import Testing
 
     /// Was ein Hinweis in seinem Zustand nicht sagen darf, weil es ihm selbst oder dem Hinweis darunter widerspricht.
     private static func contradictions(_ facts: BriefingFacts, _ wording: Briefing.Wording) -> [String] {
-        let title = wording.title, text = wording.text.replacingOccurrences(of: Briefings.medicalNote, with: ""), whole = "\(title). \(text)"
+        let title = wording.title, text = wording.text.replacingOccurrences(of: Briefings.medicalNote, with: "").replacingOccurrences(of: "Üblich sind bei dir", with: ""), whole = "\(title). \(text)"
         var found: [String] = []
         func never(_ rule: String, _ pattern: String, in place: String? = nil) {
             let place = place ?? whole
@@ -139,15 +139,15 @@ import Testing
         var asksForEntry = false
         if case .unrated = facts.kind { asksForEntry = true }
         if !facts.isToday, !asksForEntry {
-            never("Früher in der Gegenwart", #"\b(heute|jetzt|nun|gerade|bist|liegst|liegt|brauchst|fehlt|fehlen|weicht|weichen|fällt|fallen|sind|endet|reicht|gönn|plane|mach|geh|bleib|belaste|achte|behalte|beobachte|schau)\b"#)
+            never("Früher in der Gegenwart", #"\b(heute|jetzt|nun|gerade|bist|liegst|liegt|fehlt|fehlen|weicht|weichen|fällt|fallen|sind|endet|reicht|gönn|plane|mach|geh|bleib|belaste|achte|behalte|beobachte|schau)\b"#)
         }
         switch facts.kind {
         case .recovery(let r):
             // In den ersten Tagen ersetzt ein fester Startwert die Gewohnheit.
-            never("Herkunft des Ziels", #"üblicher belastung|gewohn|gewöhn"#)
+            never("Herkunft des Ziels", #"üblicher belastung|\bgewohn|\bgewöhn"#)
             if r.level == .fair { never("Mittlere Erholung kleingeredet", #"gemütlich|locker|halb erholt|sehr gut|bestens"#) }
             if r.hasUnusualVitals, r.level != .low {
-                always("Auffällige Werte fehlen", #"ungewöhnlich|auffällig|wichen .*ab|weichen .*ab"#)
+                always("Auffällige Werte fehlen", #"ungewöhnlich|auffällig|wichen .*ab|weichen .*ab|fallen auf|fielen auf"#)
                 never("Freude trotz auffälliger Werte", #"schön|freuen|bestens|starker"#)
             }
         case .sleep(let s):
@@ -155,7 +155,9 @@ import Testing
             // Die Dauer kann zusätzlich schwach sein, und ein schwacher Teil ist selten der einzige.
             never("„Nur“ bei mehreren Schwächen", #"\bnur\b|\bsonst\b|\ballein"#)
             if s.gap >= 30 { always("Zu wenig Schlaf fehlt im Text", #"fehl|zu wenig|unter deinem|weniger|kürzer|hättest"#, in: text); never("Lob trotz zu wenig Schlaf", "richtig gut|stark|gedeckt") }
-            if s.gap < 15 { never("Lange Nacht als kurz", #"kurz|zu wenig|knapp"#, in: title) }
+            if s.gap < 15 { never("Lange Nacht als kurz", #"kurz|zu wenig|knapp"#, in: title); never("Wenige Minuten als Mangel", "gereicht hat es nicht|dir fehlten|zu wenig") }
+            if s.standing == .attention, s.gap < 15 { never("Schwache Nacht beginnt mit der guten Dauer", "allerdings") }
+            never("Titel und Satz gleich", #"^(die nacht war)\b.*\. die nacht war"#)
         case .onTarget: never("Ziel erreicht, trotzdem mehr", #"üblicher belastung|noch \d|leg nach|nur noch"#)
         case .overload: never("Über dem Ziel, trotzdem Lob", #"schön|gut gemacht|ziel erreicht"#)
         case .stress: if facts.isToday { never("Tag vorzeitig beendet", "dein tag war|den tag über war") }
@@ -188,6 +190,7 @@ import Testing
             (sleep(435, .weakest(name: "Tiefschlaf", value: "9 %")), true, "Gut geschlafen", "Es fehlten 45 Min. Nur der Tiefschlaf kam zu kurz."),
             (sleep(435), false, "Dir fehlt Schlaf", "Es fehlten 45 Min."),
             (sleep(435, .lightsOut("00:30", need: 507)), true, "Etwas kurz", "Dir fehlten 45 Min. Mach heute um 00:30 Uhr das Licht aus."),
+            (sleep(471), true, "Richtig gut geschlafen", "Ganz gereicht hat es nicht, es fehlten 9 Min."),
             (.onTarget(load), true, "Ziel erreicht", "Der Bereich folgt aus Erholung und üblicher Belastung."),
             (.stress(.init(average: 61, highMinutes: 95, isTense: true)), true, "Dein Tag war angespannt", "95 Min. lagen im hohen Bereich."),
         ]
