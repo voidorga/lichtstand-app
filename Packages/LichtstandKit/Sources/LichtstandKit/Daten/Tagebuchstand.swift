@@ -10,6 +10,8 @@ public extension NutritionReport {
 public struct InsightProgress: Sendable, Identifiable, Equatable {
     public static let window = Insights.window, neededDays = Insights.minimumDays
     public var id: String, name: String, with: Int, without: Int
+    /// Beantwortete Tage, die nur deshalb nicht zählen, weil aus der Nacht danach Messwerte fehlen.
+    public var unmeasured = 0
     public var missing: Int { max(0, Self.neededDays - with) + max(0, Self.neededDays - without) }
 
     /// Zählt wie `Insights.find`: nur Tage im Zeitraum, deren folgende Nacht einen Schlaf- oder Erholungswert hat.
@@ -23,7 +25,7 @@ public struct InsightProgress: Sendable, Identifiable, Equatable {
             let answers = own.compactMap { entry in Insights.isWith(entry.value, input: tag.input).map { (day: entry.day.number, isWith: $0) } }
             let options = [sleep, recovery].map { measured -> InsightProgress in
                 let usable = answers.filter { measured.contains($0.day) }, with = usable.filter(\.isWith).count
-                return InsightProgress(id: tag.id, name: tag.name, with: with, without: usable.count - with)
+                return InsightProgress(id: tag.id, name: tag.name, with: with, without: usable.count - with, unmeasured: answers.count - usable.count)
             }
             return options.min { ($0.missing, -$0.with - $0.without) < ($1.missing, -$1.with - $1.without) }
         }

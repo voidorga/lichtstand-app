@@ -15,6 +15,7 @@ struct TagebuchView: View {
     @State private var showNew = false
     @State private var edited: EintragsZiel?
     @State private var hint: TagebuchHinweis?
+    @State private var insights = EinblickeWeg()
 
     var body: some View {
         NavigationStack {
@@ -32,13 +33,14 @@ struct TagebuchView: View {
             .sheet(isPresented: $showManage) { TagebuchVerwaltenView() }
             .sheet(isPresented: $showNew) { TagebuchNeuView() }
             .sheet(item: $edited) { target in editor(target.tag, on: target.day) }
+            .einblickeOeffnen($insights)
             .tagebuchHinweis($hint)
         }
     }
 
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            NavigationLink { EinblickeView() } label: {
+            Button { insights.open(model) } label: {
                 // Aus einem `Label` macht die Kopfleiste nur das Symbol.
                 HStack(spacing: 6) { Image(systemName: "sparkles").accessibilityHidden(true); Text("Einblicke") }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).fixedSize().padding(.horizontal, Theme.Space.xs)
