@@ -97,7 +97,7 @@ final class WeckerTests: XCTestCase {
     /// Schlafseite, Einstellungen und Übersicht müssen dasselbe sagen wie die Wecker-Seite.
     func testAndereSeiten() {
         continueAfterFailure = true
-        for state in ["bereit", "uhroffen", "abgelehnt", "fehler", "wochenende", "ablauf", "leer"] {
+        for state in ["bereit", "uhroffen", "uhrhaengt", "abgelehnt", "fehler", "wochenende", "ablauf", "leer"] {
             showScreens(["schlaf", "einstellungen"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state])
         }
         for state in ["abgelehnt", "fehler", "ablauf"] { showScreens(["heute"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state]) }

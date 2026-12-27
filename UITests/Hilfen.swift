@@ -361,12 +361,12 @@ struct Bediener {
         // Eine feste Zahl Wische reicht irgendwann nicht mehr: In größter Schrift ist die Seite des Assistenten auf dem kleinen iPhone 15 Bildschirme lang.
         // Deshalb bis zum Ende der Seite, dort bewegt ein Wisch nichts mehr. Die 60 begrenzt nur eine Seite, die nie stillsteht.
         var last: [String]?
-        for _ in 0..<60 {
+        for _ in 0..<60 where !Haengewache.shared.isOver {
             if target.exists { break }
             let now = visibleTexts()
             if let now, now == last { break }
             last = now
-            app.swipeUp(velocity: .slow)
+            timed("Rollen") { app.swipeUp(velocity: .slow) }
         }
         expect(target, text, 2, file, line)
     }
@@ -435,7 +435,7 @@ struct Bediener {
     /// Ein Bild je Bildschirmhöhe bis zum Seitenende.
     func photograph(_ name: String, pages: Int = 1, from start: CGFloat = 0.78, in test: XCTestCase) {
         var last: [String]?
-        for page in 1...pages {
+        for page in 1...pages where page == 1 || !Haengewache.shared.isOver {
             let now = pages > 1 ? visibleTexts() : nil
             // Nicht lesbar heißt, die App antwortet nicht. Das ist nie das Ende der Seite.
             if pages > 1, now == nil { XCTFail("\(name)-\(page): Die App antwortet nicht") }
@@ -451,7 +451,7 @@ struct Bediener {
             }
             if page < pages {
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.18))
-                from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
+                timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3) }
             }
         }
     }

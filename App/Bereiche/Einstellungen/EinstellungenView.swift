@@ -56,7 +56,7 @@ struct EinstellungenView: View {
 
     /// Klingelt der Wecker nicht, steht es hier in derselben Farbe wie auf seiner Seite.
     private var alarmLabel: FarbLabel {
-        let display = model.wecker.display, now = model.wecker.now(Date()), isBroken = display.sleep(now: now).tone == .warn
+        let display = model.wecker.display, now = model.wecker.now(Date()), isBroken = display.phone(now: now)?.tone == .warn
         return FarbLabel("Wecker", "alarm.fill", Theme.load, detail: display.settings(now: now), detailColor: isBroken ? WakeTone.warn.color : Theme.textSoft)
     }
 
