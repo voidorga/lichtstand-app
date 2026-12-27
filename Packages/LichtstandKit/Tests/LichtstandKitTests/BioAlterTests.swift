@@ -90,6 +90,14 @@ import Testing
         #expect(b.confidenceNote.hasPrefix("Dünne Datenlage"))
     }
 
+    /// Auch wer Rauchen und Alkohol beantwortet, hat ohne Körper- und Blutwerte nur eine ungenaue Schätzung.
+    @Test func gewohnheitenAlleinReichenNicht() throws {
+        let journal = (1...40).flatMap { day in ["smoking", "alcohol"].map { JournalEntry(day: lastDay.adding(-day), tagID: $0, value: 0) } }
+        let b = try #require(bio({ $0.vo2Max = 48; $0.workouts = [workout(.running, $0.day, from: 17, minutes: 40, pulse: 140)] }, journal: journal))
+        #expect(b.markers.filter { !$0.isMeasured }.map(\.id) == ["bodyFat"])
+        #expect(BioAgeTrust(b, blood: .none, today: lastDay).value < BioAgeTrust.fair)
+    }
+
     /// Ohne Blutwerte ist bei 62 % Schluss, auch wenn sonst nichts fehlt. Mehr als 90 % gibt es nie.
     @Test func ohneBlutwerteIstBeiZweiDrittelnSchluss() throws {
         let b = try #require(complete()), trust = BioAgeTrust(b, blood: .none, today: lastDay)
@@ -122,6 +130,9 @@ import Testing
         b.chronological = 19.5
         let trust = BioAgeTrust(b, blood: .none, today: lastDay)
         #expect(trust.blood == .unavailable && trust.missingBlood == 0 && trust.value == b.confidence)
+        // Eine Abnahme mit 84 zählt ab 85 nicht weiter.
+        b.chronological = 85
+        #expect(BioAgeTrust(b, blood: blood(days: 30), today: lastDay).blood == .unavailable)
     }
 
     /// Was die Seite als fehlend nennt, ergibt mit dem Vertrauen zusammen genau das Höchste.
