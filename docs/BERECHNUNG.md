@@ -46,7 +46,7 @@ Gut ab 85, okay ab 70.
 
 - Einträge mehrerer Quellen: Phasen gehen vor reinen Schlafzeiten, die Uhr vor dem iPhone. Quellen, die weniger als halb so viel Schlaf kennen wie die längste, zählen nicht.
 - Pausen bis 1 Stunde gehören immer zur selben Schlafzeit.
-- Längere Pausen bis 3 Stunden verbinden zwei Blöcke zu einer Nacht, wenn die Pause ganz zwischen 22 und 8 Uhr liegt. Sie zählt dann als Wachzeit, ihre Pulswerte und HRV zählen nicht zur Nacht.
+- Längere Pausen bis 3 Stunden verbinden zwei Blöcke zu einer Nacht, wenn die Pause ganz zwischen 22 und 8 Uhr liegt. Sie zählt dann als Wachzeit, auch in den Schlafphasen, ihre Pulswerte und HRV zählen nicht zur Nacht.
 - Alles andere bleibt getrennt. Der längste Schlaf, der an einem Tag endet, ist der Hauptschlaf: ab 3 Stunden zu jeder Uhrzeit, ab 90 Minuten mitten in der Nacht. Der Rest zählt als Nickerchen.
 
 Die Grenzen sind eigene Festlegungen.

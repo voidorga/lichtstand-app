@@ -58,7 +58,7 @@ struct GespraechsDiagramm: View {
     /// Bis fünf Wochen jeder Tag, sonst das 7-Tage-Mittel mit blassen Tageswerten dahinter.
     private var showsDays: Bool { days <= 35 }
 
-    private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
+    private func tone(_ value: Double) -> Color { metric.tone(value) }
 
     private struct Mark: Identifiable { let date: Date, value: Double, part: Int; var id: Date { date } }
 

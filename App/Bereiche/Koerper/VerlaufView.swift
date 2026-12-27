@@ -181,6 +181,7 @@ private struct VerlaufDiagramm: View {
     private var chart: some View {
         Chart {
             bandMark
+            if metric == .sleepAccount { RuleMark(y: .value("Null", 0.0)).foregroundStyle(Theme.textSoft).lineStyle(StrokeStyle(lineWidth: 1.2)) }
             if hasPair { curve(\.lower, \.lowerAverage, name: "Unterer Wert") { _ in Theme.sleep } }
             curve(\.shownValue, \.shownAverage, name: "Wert") { tone($0) }
             meanMark
@@ -286,7 +287,7 @@ private struct VerlaufDiagramm: View {
 
     @ViewBuilder private var legendItems: some View {
         let kind = showsDays ? "Tageswert" : "7-Tage-Mittel"
-        key(metric.color, hasPair ? "Systolisch, \(kind)" : kind)
+        key(metric == .sleepAccount ? tone(last.value) : metric.color, hasPair ? "Systolisch, \(kind)" : kind)
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
         if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text.ganz("Üblicher Bereich") } }
     }
