@@ -573,6 +573,7 @@ final class AppModel {
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
+        await health.forgetNights()
         saveNumber += 1
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {

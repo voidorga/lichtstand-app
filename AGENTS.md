@@ -17,6 +17,7 @@
 | Jede eigene Sammlung wird gespeichert, geladen und exportiert | Test zu `UserCollections.files` |
 | Jede Schnittstelle, für die Apple einen Grund verlangt (z. B. `UserDefaults`), steht im `PrivacyInfo.xcprivacy` ihres Targets | `Scripts/pruefe.sh` |
 | Der Release-Build ist bereit für TestFlight (Kennungen, Berechtigungen, Build-Nummer) | CI-Job „Archiv“ (`Scripts/archiv_pruefen.py`) |
+| RMSSD und SDNN stehen nie im selben Vergleich, Verlauf oder Bereich, ebenso wenig der Puls im Schlaf und der Ruhepuls aus Apple Health | Typ `NightBasis` wählt einmal für alle Tage, Oberfläche und Assistent nehmen nur den `VitalReport`, Tests `umschaltenMischtNie` und `ruhepulsMischtNie` |
 | Beispieldaten überschreiben nie eigene Daten | Typ `UserData`, Test und UI-Test |
 | Laborwerte, Export und alle eigenen Daten nur in den Dateien der Liste | `Scripts/pruefe.sh` (`guarded`) |
 | Zyklusdaten gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch | `Scripts/pruefe.sh` (`guarded`: Namen und Sammeltypen nur in festen Dateien, in Einstiegsdateien nur feste Ausdrücke) und UI-Test `testKanarie` (Werte ändern nichts am Text für ein Sprachmodell). Ein harmlos benannter Hilfswert in einer erlaubten Datei bleibt möglich, dort beim Ändern darauf achten |

@@ -327,7 +327,7 @@ extension RegelCoach {
             }
             lines.append(KoerperText.sentence(trend))
         }
-        lines.append(metric.medicalNote ?? metric.explanation)
+        lines.append(metric.medicalNote ?? metric.explanation(model.output.basis))
         return lines.joined(separator: "\n\n")
     }
 

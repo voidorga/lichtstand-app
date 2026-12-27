@@ -152,15 +152,20 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var explanation: String {
+    /// `basis` sagt, welche Größe hinter HRV und Ruhepuls steht.
+    func explanation(_ basis: NightBasis) -> String {
         switch self {
         case .sleepScore: "Dein Schlafwert von 0 bis 100 % für die Nacht, die an diesem Tag endete."
         case .recovery: "Wie gut dein Körper am Morgen erholt war, von 0 bis 100 %, gemessen an deinen eigenen üblichen Werten."
         case .load: "Wie stark ein ganzer Tag deinen Körper gefordert hat, von 0 bis 100 %. Mehr ist nicht automatisch besser."
         case .energy: "Wie voll dein Energievorrat am Morgen war, von 0 bis 100. Schlaf füllt ihn, Belastung und Stress des Vortags leeren ihn."
         case .stress: "Der Tagesdurchschnitt deiner körperlichen Anspannung aus Puls und Herzfrequenzvariabilität. Trainings zählen nicht mit."
-        case .hrv: "Wie unterschiedlich lang die Abstände zwischen deinen Herzschlägen sind (SDNN). Vergleiche den Wert nur mit dir selbst."
-        case .restingHeartRate: "Dein Puls in Ruhe, in Schlägen pro Minute (S/min). Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
+        case .hrv: basis.variability == .rmssd
+            ? "Wie unterschiedlich lang die Abstände zwischen deinen Herzschlägen im Schlaf sind, gemessen als RMSSD. Apple Health zeigt mit SDNN ein anderes Maß, die Zahlen sind deshalb verschieden. Vergleiche den Wert nur mit dir selbst."
+            : "Wie unterschiedlich lang die Abstände zwischen deinen Herzschlägen im Schlaf sind, gemessen als SDNN. Vergleiche den Wert nur mit dir selbst."
+        case .restingHeartRate: basis.pulse == .sleep
+            ? "Dein Durchschnittspuls im Schlaf, in Schlägen pro Minute (S/min). Apple Health berechnet den Ruhepuls anders. Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
+            : "Dein Ruhepuls aus Apple Health, in Schlägen pro Minute (S/min). Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
         case .sleepDuration: "Die Zeit, die du im Hauptschlaf wirklich geschlafen hast, ohne Wachphasen."
         case .steps: "Schritte pro Tag von iPhone und Apple Watch."
         case .vo2Max: "Schätzung deiner Ausdauer durch die Apple Watch. Sie entsteht bei Läufen, Wanderungen und zügigem Gehen im Freien."
@@ -208,8 +213,9 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .load: return report?.load?.score
         case .energy: return report?.energy?.atWake
         case .stress: return report?.stress?.average
-        case .hrv: return vital(.hrv) ?? record?.overnightHRV
-        case .restingHeartRate: return vital(.restingHeartRate) ?? record?.restingHeartRate
+        // Nur der Vitalwert: In `record` stehen beide Größen, und der Verlauf darf sie nicht mischen (`NightBasis`).
+        case .hrv: return vital(.hrv)
+        case .restingHeartRate: return vital(.restingHeartRate)
         case .sleepDuration: return report?.sleep.map { $0.asleepMinutes / 60 }
         case .steps: return record?.steps
         case .vo2Max: return record?.vo2Max

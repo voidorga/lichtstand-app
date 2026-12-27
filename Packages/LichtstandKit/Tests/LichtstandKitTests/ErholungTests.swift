@@ -70,7 +70,7 @@ import Testing
     @Test func eineEinordnungJeVitalwert() {
         let cases: [(part: String, kind: VitalReport.Kind, values: [Double], set: (inout DayRecord, Double) -> Void)] = [
             ("hrv", .hrv, [30, 40, 50, 54, 56, 58, 60, 62, 65, 70, 90], { $0.overnightHRV = $1 }),
-            ("heartRate", .restingHeartRate, [44, 48, 50, 52, 53, 54, 55, 56, 57, 60, 70], { $0.overnightHeartRate = nil; $0.heartRate = []; $0.restingHeartRate = $1 }),
+            ("heartRate", .restingHeartRate, [44, 48, 50, 52, 53, 54, 55, 56, 57, 60, 70], { $0.overnightHeartRate = $1 }),
             ("respiration", .respiratoryRate, [11, 13, 13.8, 14, 14.2, 14.4, 15, 18], { $0.respiratoryRate = $1 }),
             ("temperature", .wristTemperature, [34.8, 35.4, 35.5, 35.6, 35.7, 36, 37], { $0.wristTemperature = $1 }),
             ("oxygen", .oxygenSaturation, [0.88, 0.91, 0.93, 0.95, 0.96, 0.97, 0.99], { $0.oxygenSaturation = $1 }),
@@ -84,6 +84,12 @@ import Testing
                 seen.insert(part.standing)
             }
             #expect(seen.contains(.good) && seen.contains(.attention), "\(item.part)")
+        }
+        // Ohne Nächte mit Uhr gilt dasselbe für den Ruhepuls aus Apple Health.
+        for value in [44.0, 52, 54, 57, 70] {
+            let report = run(history(40) { offset, r in r.overnightHeartRate = nil; r.heartRate = []; if offset == 0 { r.restingHeartRate = value } }).days[lastDay]!
+            let part = report.recovery!.parts.first { $0.id == "heartRate" }!, vital = report.vitals.first { $0.kind == .restingHeartRate }!
+            #expect(part.standing == vital.standing && vital.value == value, "\(value)")
         }
     }
 

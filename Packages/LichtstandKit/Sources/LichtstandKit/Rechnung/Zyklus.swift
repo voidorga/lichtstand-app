@@ -85,7 +85,7 @@ public enum CycleModel {
         let state = state(cycles, pauses: data.pauses, today: today, estimates: estimates)
         let foreign = Set(data.other.keys.filter { data.own[$0] == nil })
         return CycleReport(today: today, state: state, marks: marks, foreignOnly: foreign, cycles: cycles,
-                           comparison: state == .off ? [] : comparison(cycles, records: records), pauses: data.pauses)
+                           comparison: state == .off ? [] : comparison(cycles, records: records, basis: NightBasis(records: records, today: today)), pauses: data.pauses)
     }
 
     static func periodStarts(_ marks: [DayKey: CycleMark]) -> [DayKey] {
@@ -163,9 +163,9 @@ public enum CycleModel {
     }
 
     /// Je abgeschlossenem gezählten Zyklus: Mittel der zweiten minus Mittel der ersten Hälfte, ab zwei Zyklen.
-    private static func comparison(_ cycles: [CycleReport.Cycle], records: [DayKey: DayRecord]) -> [CycleReport.Comparison] {
+    private static func comparison(_ cycles: [CycleReport.Cycle], records: [DayKey: DayRecord], basis: NightBasis) -> [CycleReport.Comparison] {
         let sources: [(VitalReport.Kind, (DayRecord) -> Double?)] = [
-            (.wristTemperature, { $0.wristTemperature }), (.restingHeartRate, { $0.restingHeartRate }), (.hrv, { $0.overnightHRV }),
+            (.wristTemperature, { $0.wristTemperature }), (.restingHeartRate, basis.pulse(of:)), (.hrv, basis.variability(of:)),
         ]
         return sources.compactMap { kind, value in
             var differences: [Double] = []

@@ -2,8 +2,10 @@ import Foundation
 
 /// Persönliche Bereiche aus den 60 Tagen davor.
 struct VitalsModel {
+    let basis: NightBasis
     private var baselines: [VitalReport.Kind: Baseline] = [:]
     private var history: [VitalReport.Kind: [(day: Int, sample: Sample)]] = [:]
+    init(basis: NightBasis) { self.basis = basis }
     static let minimumNights = 5
     /// Breite des Normalbereichs in Standardabweichungen (eigene Festlegung, deckt rund 87 % normaler Tage ab).
     static let width = 1.5
@@ -21,10 +23,10 @@ struct VitalsModel {
         }
     }
 
-    static func value(_ kind: VitalReport.Kind, _ day: DayContext) -> Double? {
+    func value(_ kind: VitalReport.Kind, _ day: DayContext) -> Double? {
         switch kind {
-        case .restingHeartRate: return day.record.restingHeartRate
-        case .hrv: return day.night?.hrv ?? day.record.overnightHRV
+        case .restingHeartRate: return basis.pulse == .sleep ? day.night?.heartRate : day.record.restingHeartRate
+        case .hrv: return day.night?.hrv ?? basis.variability(of: day.record)
         case .respiratoryRate: return day.record.respiratoryRate
         case .oxygenSaturation: return day.record.oxygenSaturation.map { $0 * 100 }
         case .wristTemperature: return day.record.wristTemperature
@@ -43,7 +45,7 @@ struct VitalsModel {
     mutating func report(_ day: DayContext) -> [VitalReport] {
         var any = false
         let reports = VitalReport.Kind.allCases.map { kind -> VitalReport in
-            let info = Self.describe(kind), value = Self.value(kind, day), log = kind == .hrv
+            let info = Self.describe(kind), value = self.value(kind, day), log = kind == .hrv
             let stats = baselines[kind, default: Baseline()].stats(before: day.number)
             let range = Self.range(stats, prior: info.prior, isLog: log), low = range?.lowerBound
             let high = kind == .oxygenSaturation ? range.map { min($0.upperBound, 100) } : range?.upperBound

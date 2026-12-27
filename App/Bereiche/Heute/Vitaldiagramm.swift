@@ -83,10 +83,14 @@ extension VitalReport {
         case .sleepDuration: .sleepDuration
         }
     }
-    var explanation: String {
+    /// `basis` sagt, welche Größe hinter HRV und Ruhepuls steht.
+    func explanation(_ basis: NightBasis) -> String {
         switch kind {
-        case .restingHeartRate: "So oft schlägt dein Herz in Ruhe. Liegt der Wert mehrere Tage höher als sonst, können Anstrengung, Alkohol, Hitze oder ein Infekt dahinterstecken."
-        case .hrv: "Die Herzfrequenzvariabilität beschreibt, wie stark die Abstände zwischen Herzschlägen schwanken. Aussagekräftig ist nur der Vergleich mit dir selbst."
+        case .restingHeartRate: (basis.pulse == .sleep ? "Dein Durchschnittspuls im Schlaf. Apple Health berechnet den Ruhepuls anders." : "Dein Ruhepuls aus Apple Health.")
+            + " Liegt der Wert mehrere Tage höher als sonst, können Anstrengung, Alkohol, Hitze oder ein Infekt dahinterstecken."
+        case .hrv: "Die Herzfrequenzvariabilität beschreibt, wie stark die Abstände zwischen Herzschlägen im Schlaf schwanken, "
+            + (basis.variability == .rmssd ? "gemessen als RMSSD. Apple Health zeigt mit SDNN ein anderes Maß, die Zahlen sind deshalb verschieden." : "gemessen als SDNN.")
+            + " Aussagekräftig ist nur der Vergleich mit dir selbst."
         case .respiratoryRate: "Atemzüge pro Minute im Schlaf. Der Wert ist sonst sehr gleichmäßig, deshalb fallen schon kleine Änderungen auf."
         case .oxygenSaturation: "Anteil des Blutfarbstoffs, der Sauerstoff trägt. Ein lockeres Armband oder eine ungünstige Schlafposition verfälschen die Messung."
         case .wristTemperature: "Hauttemperatur am Handgelenk im Schlaf. Sie reagiert auf Raumwärme, Zyklus, Alkohol und Infekte."
@@ -107,7 +111,7 @@ struct VitalDetailView: View {
         DetailPage(title: kind.title, look: .glow(color)) {
             if let vital, vital.value != nil || !vital.history.isEmpty {
                 VitalCard(vital: vital, color: color)
-                Text.ganz(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+                Text.ganz(vital.explanation(model.output.basis)).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 ZyklusHinweis(vitals: [vital], only: kind)
             } else {

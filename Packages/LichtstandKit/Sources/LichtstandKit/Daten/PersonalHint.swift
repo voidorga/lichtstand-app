@@ -51,7 +51,8 @@ public enum PersonalHint {
             }
             time(record.exerciseMinutes, "beweg"); time(record.daylightMinutes, "tageslicht"); add(record.standHours, "steh", "gestanden")
             for rate in [record.restingHeartRate, record.overnightHeartRate, record.walkingHeartRate] { add(rate, "puls", "herz", "bpm", "schläge") }
-            add(record.overnightHRV, "hrv", "variabilität", "ms"); add(record.respiratoryRate, "atem", "atmung"); add(record.oxygenSaturation.map { $0 * 100 }, "sauerstoff", "%", "prozent")
+            for variability in [record.overnightHRV, record.overnightRMSSD] { add(variability, "hrv", "variabilität", "ms") }
+            add(record.respiratoryRate, "atem", "atmung"); add(record.oxygenSaturation.map { $0 * 100 }, "sauerstoff", "%", "prozent")
             add(record.wristTemperature, "temperatur", "grad"); add(record.steps, "schritt"); add(record.distanceMeters.map { $0 / 1000 }, "gelaufen", "gegangen", "strecke", "distanz")
             add(record.activeKcal, "kcal", "kalorie"); add(record.basalKcal, "kcal", "kalorie"); add(record.vo2Max, "vo2max", "vo2 ", "vo₂max", "vo₂ "); add(record.walkingSpeed.map { $0 * 3.6 }, "tempo", "geschwindigkeit", "km/h")
             add(record.weightKg, "gewicht", "wiege", "kg", "kilo"); add(record.bodyFat.map { $0 * 100 }, "fett", "%", "prozent"); add(record.leanMassKg, "masse", "kg", "kilo")

@@ -93,9 +93,11 @@ public struct DayRecord: Codable, Sendable, Identifiable {
     public var workouts: [Workout] = []
     public var heartRate: [Sample] = []      // Mittel je 5 Minuten, ganzer Tag
     public var hrv: [Sample] = []            // SDNN in ms, einzelne Messungen des Tages (auch nachts)
-    public var overnightHRV: Double?         // Median während des Hauptschlafs
-    public var overnightHeartRate: Double?   // Mittel während des Hauptschlafs
-    public var restingHeartRate: Double?
+    public var overnightHRV: Double?         // SDNN in ms, Median im Hauptschlaf ohne wache Zeiten
+    /// RMSSD in ms aus den Einzelherzschlägen im Hauptschlaf. `nil` auch in älteren Dateien. Welche der beiden zählt, sagt `NightBasis`.
+    public var overnightRMSSD: Double?
+    public var overnightHeartRate: Double?   // Mittel im Hauptschlaf ohne wache Zeiten
+    public var restingHeartRate: Double?     // von Apple Health berechnet
     public var respiratoryRate: Double?      // Atemzüge/min im Schlaf
     public var oxygenSaturation: Double?     // 0…1, im Schlaf
     public var wristTemperature: Double?     // °C, absolut, im Schlaf
