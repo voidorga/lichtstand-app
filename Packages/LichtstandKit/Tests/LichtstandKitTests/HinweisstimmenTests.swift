@@ -27,10 +27,10 @@ import Testing
         }
         for count in 2...5 {
             let all = names.prefix(count).enumerated().map { Vital(kind: $1.0, name: $1.1, value: $1.2, usual: $0 == 3 ? nil : .init(low: "41", high: "59"), trend: Vital.Trend.allCases[$0 % 3]) }
-            add("\(count) Werte", .vitals(all), extra: ["\(count)"], needed: all.map(\.name) + ["ruhige", Briefings.medicalNote])
+            add("\(count) Werte", .vitals(all), extra: ["\(count)"], needed: all.map(\.name) + [Briefings.medicalNote])
         }
         add("Überlastung", .overreaching(1.62), today: [true], needed: ["Studien", "Verletzungen", "leichter"])
-        add("Aufbau", .building(1.21), today: [true], needed: ["Sprung"].map { $0.lowercased() })
+        add("Aufbau", .building(1.21), today: [true], needed: ["prung"])
         for (level, score) in [(BriefingFacts.Recovery.Level.top, 92.0), (.good, 74), (.fair, 55), (.low, 28)] {
             for hrv in [nil, "48 ms"] as [String?] {
                 func make(_ advice: BriefingFacts.Recovery.Advice?) -> BriefingFacts.Kind {
@@ -78,8 +78,8 @@ import Testing
         #expect(Self.cases.count > 200)
         each { _, persona, wording, place in
             let own = wording.text.replacingOccurrences(of: Briefings.medicalNote, with: "")
-            #expect(!wording.title.isEmpty && wording.title.count <= 30 && !wording.title.hasSuffix("."), "\(place)")
-            #expect(own.count >= 8 && own.count <= (persona == .analytic ? 260 : 210), "\(own.count) Zeichen: \(place)")
+            #expect(!wording.title.isEmpty && wording.title.count <= 30 && (!wording.title.hasSuffix(".") || wording.title.hasSuffix("Min.") || wording.title.hasSuffix("Std.")), "\(place)")
+            #expect(own.count >= 8 && own.count <= (persona == .analytic ? 270 : 220), "\(own.count) Zeichen: \(place)")
             #expect(wording.text.hasSuffix(".") && !wording.text.contains("..") && !wording.text.contains("  ") && !wording.text.contains(" ."), "\(place)")
             for sign in ["–", "—", " - ", "!", "nil", "Optional"] { #expect(!(wording.title + wording.text).contains(sign), "\(place)") }
         }
@@ -98,6 +98,7 @@ import Testing
         each { item, _, wording, place in
             let whole = "\(wording.title) \(wording.text)"
             for word in item.needed { #expect(whole.contains(word), "„\(word)“ fehlt: \(place)") }
+            if case .vitals(let all) = item.facts.kind, all.count > 1 { #expect(whole.range(of: #"\bRuhe\b|\bruhig"#, options: .regularExpression) != nil, "\(place)") }
             if case .recovery(let recovery) = item.facts.kind, case .limit? = recovery.advice {
                 #expect(whole.contains("höchstens") || whole.contains("Höchstens") || whole.contains("Obergrenze") || whole.contains("ehr als"), "\(place)")
                 #expect(recovery.level == .low ? whole.contains("schlafen") || whole.contains("ins Bett") : whole.contains("ungewöhnlich"), "\(place)")

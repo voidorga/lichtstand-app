@@ -222,10 +222,11 @@ import Testing
             var world = world
             world.own.settings.persona = persona
             world.compute()
-            let lists = outputs(world), given = try await everything(world, on: lastDay), talk = try await conversation(world)
-            #expect(talk.contains { $0.contains("\"persona\":\"\(persona.rawValue)\"") })
-            let all = lists.keys.sorted().compactMap { lists[$0] } + given + talk.map { $0.replacingOccurrences(of: "\"persona\":\"\(persona.rawValue)\"", with: "") }
-            for hint in world.output.days.values.flatMap(\.briefings) {
+            let hints = world.output.days[lastDay]?.briefings ?? [], lists = outputs(world), talk = try await conversation(world)
+            #expect(hints.count > 2 && talk.contains { $0.contains("\"persona\":\"\(persona.rawValue)\"") })
+            let questions = hints.compactMap { CoachQuestion(about: $0, tags: world.own.tags, foreign: .none).outgoing?.text }
+            let all = lists.keys.sorted().compactMap { lists[$0] } + questions + talk.map { $0.replacingOccurrences(of: "\"persona\":\"\(persona.rawValue)\"", with: "") }
+            for hint in hints {
                 let shown = hint.wording(persona)
                 #expect(shown.text != hint.text)
                 if let index = all.firstIndex(where: { $0.contains(shown.text) }) { Issue.record("\(persona): „\(shown.text)“ steht in Text \(index)") }

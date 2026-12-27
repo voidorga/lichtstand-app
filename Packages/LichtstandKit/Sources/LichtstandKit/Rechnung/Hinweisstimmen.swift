@@ -60,7 +60,7 @@ enum BriefingVoice {
             say("Ein ungewohnter Wert", "\(start) war in dieser Nacht mit \(v.value) \(v.trend.text)", "Für sich genommen sagt das noch wenig", note),
         ]
         case .analytic: return [
-            say("Ein Messwert weicht ab", "\(v.name) \(v.value)", usual, "Eine einzelne Nacht sagt noch wenig", note),
+            say("Ein Messwert weicht ab", "\(v.name): \(v.value) und damit \(v.trend.text)", usual, "Eine einzelne Nacht sagt noch wenig", note),
             say("Ein Wert ist ungewöhnlich", "\(v.name) \(v.value), \(v.trend.text)", usual, "Ein Messwert allein sagt noch wenig", note),
         ]
         }
@@ -89,7 +89,7 @@ enum BriefingVoice {
             say(isToday ? "Heute ist Ruhe sinnvoll" : "Mehrere ungewohnte Werte", groups, isToday ? "Mehrere Abweichungen zugleich sind ein Grund, es langsam anzugehen" : "Mehrere Abweichungen zugleich waren ein Grund für einen ruhigen Tag", note),
         ]
         case .analytic: return [
-            say("\(all.count) Werte weichen ab", list, "Mehrere Abweichungen zugleich \(isToday ? "sprechen" : "sprachen") für einen ruhigen Tag", note),
+            say("\(all.count) Werte weichen ab", list, "Mehreres weicht zugleich ab, das \(isToday ? "spricht" : "sprach") für einen ruhigen Tag", note),
             say("\(all.count) ungewöhnliche Werte", list, "So viele zugleich \(isToday ? "sprechen" : "sprachen") für einen ruhigen Tag", note),
         ]
         }
@@ -113,7 +113,7 @@ enum BriefingVoice {
                 : ["Eine Belastung von \(range) passt gut", "Als Ziel eignen sich \(range) Belastung", "Du kannst dich heute mit \(range) belasten"]
             }
             return zip(openings(r.level, persona), advice).map { say($0.title, $0.lead, $1) }
-        case nil: return openings(r.level, persona).map { say($0.title, $0.lead, persona == .direct ? "\(score) Erholung" : "Deine Erholung liegt bei \(score)") }
+        case nil: return openings(r.level, persona).map { say($0.title, $0.lead, persona == .direct ? "\(score) Erholung" : "Der Wert liegt bei \(score)") }
         }
     }
 
@@ -192,10 +192,10 @@ enum BriefingVoice {
                                  "Mehrere Werte sind ungewöhnlich, belaste dich deshalb höchstens bis \(Text.number(high)) %"]
         case nil: [nil, nil, nil]
         }
-        let plain = compared == nil && r.advice == nil ? "Das ist als \(rank) eingestuft" : nil
+        let isBare = compared == nil && r.advice == nil
         return [
-            say("Erholung \(score), \(rank)", compared.map { "Deine Variabilität (HRV) lag bei \($0)" }, advice[0], plain),
-            say("\(r.level == .low ? "Nur " : "")\(score) Erholung", compared.map { "Variabilität (HRV): \($0)" }, advice[1], plain),
+            say("Erholung \(score), \(rank)", compared.map { "Deine Variabilität (HRV) lag bei \($0)" }, advice[0], isBare ? "Das ist als \(rank) eingestuft" : nil),
+            say("\(r.level == .low ? "Nur " : "")\(score) Erholung", compared.map { "Variabilität (HRV): \($0)" }, advice[1], isBare ? "Einstufung: \(rank)" : nil),
             say("Erholung \(isToday ? "liegt" : "lag") bei \(score)", "Eingestuft als \(rank)", compared.map { "HRV \($0)" }, advice[2]),
         ]
     }
@@ -398,7 +398,7 @@ enum BriefingVoice {
             say(isToday ? "Ein Moment für dich" : "Ein Tag mit Anspannung", "Dein Stresswert lag im Schnitt bei \(average)", hasHigh ? "Zeitweise war er deutlich höher" : nil, tip("Setz dich kurz hin und atme langsam, das kann helfen")),
         ]
         case .analytic: return [
-            say("Stresswert \(average) im Schnitt", "Davon \(high) im hohen Bereich ab \(Text.number(StressReport.highStart))", tip("Ein paar Minuten mit langsamer Atmung können helfen")),
+            say("Stresswert \(average) im Schnitt", "Davon \(high) im hohen Bereich", tip("Ein paar Minuten mit langsamer Atmung können helfen")),
             say("\(s.isTense ? "Hohe Anspannung" : "Stress mit Spitzen") in Zahlen", "Schnitt \(average), davon \(high) im hohen Bereich", tip("Langsame Atmung kann helfen")),
         ]
         }
