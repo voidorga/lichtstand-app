@@ -7,6 +7,8 @@ struct VitalsModel {
     static let minimumNights = 5
     /// Breite des Normalbereichs in Standardabweichungen (eigene Festlegung, deckt rund 87 % normaler Tage ab).
     static let width = 1.5
+    /// Darunter ist die Sauerstoffsättigung immer auffällig, in Prozent (eigene, vorsichtige Schwelle).
+    static let lowestOxygen = 92.0
 
     static func describe(_ kind: VitalReport.Kind) -> (name: String, unit: String, prior: Double, digits: Int) {
         switch kind {
@@ -60,7 +62,7 @@ struct VitalsModel {
     static func standing(_ kind: VitalReport.Kind, value: Double?, low: Double?, high: Double?) -> Standing {
         guard let value else { return .unknown }
         // Sehr niedrige Sättigung ist unabhängig vom eigenen Bereich auffällig.
-        if kind == .oxygenSaturation, value < 92 { return .attention }
+        if kind == .oxygenSaturation, value < lowestOxygen { return .attention }
         guard let low, let high else { return .unknown }
         if value >= low && value <= high { return .good }
         switch kind {

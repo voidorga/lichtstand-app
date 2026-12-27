@@ -67,7 +67,7 @@ struct RecoveryModel {
                                    comparison: "gegenüber deinem Mittel", standing: standing(.wristTemperature)))
         }
         if let value = day.record.oxygenSaturation {
-            let lowest = vitals.first { $0.kind == .oxygenSaturation }?.low
+            let lowest = vitals.first { $0.kind == .oxygenSaturation }?.low.map { max($0, VitalsModel.lowestOxygen) }
             let points = Maths.curve(value, [(0.88, 5), (0.93, 45), (0.95, 80), (0.97, 100)])
             parts.append(ScorePart("oxygen", RecoveryReport.PartName.oxygen.rawValue, points: points, weight: 0.03, value: Text.percent(value), comparison: lowest.map { "dein Bereich ab \(Text.number($0)) %" } ?? "üblich ab 95 %", standing: standing(.oxygenSaturation)))
         }

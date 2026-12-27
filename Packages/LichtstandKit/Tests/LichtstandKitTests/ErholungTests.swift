@@ -93,6 +93,14 @@ import Testing
         #expect(part.points < 45); #expect(part.standing == .good); #expect(!part.isUsual)
     }
 
+    /// Der Text neben dem Sauerstoff nennt nie eine Grenze, unter der die feste Schwelle schon warnt.
+    @Test func sauerstoffNenntDieGrenzeDieGilt() {
+        let records = history(40) { $1.oxygenSaturation = $0 == 0 ? 0.91 : 0.92 }
+        let part = run(records).days[lastDay]!.recovery!.parts.first { $0.id == "oxygen" }!
+        #expect(part.standing == .attention); #expect(part.comparison == "dein Bereich ab 92 %")
+        #expect(today(4).recovery!.parts.first { $0.id == "oxygen" }!.comparison == "üblich ab 95 %")
+    }
+
     @Test func stuetzeBrauchtPunkte() {
         let high = today { $0.overnightHRV = 70 }.recovery!
         #expect(high.support?.id == "hrv")                     // über dem Bereich, trotzdem die stärkste Stütze
