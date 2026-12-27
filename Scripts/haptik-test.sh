@@ -49,6 +49,7 @@ fall "" 'NavigationLink { Seite().arrivalHaptic() } label: { Text("a") }'
 fall "" 'SectionHeader("a") { Button { go() } label: { LinkText("b") } }'
 fall "" $'// Haptik: die Meldung danach\nButton("a") { go() }'
 fall "" 'Button("a") { go() }   // Haptik: der Stil von außen'
+fall knopf $'Button("a") { go() }   // Haptik: der Stil von außen\nButton("b") { go() }'
 # doppelt
 fall doppelt 'Button("a") { Haptic.tap.play(); go() }.buttonStyle(.tap)'
 fall "" 'Button("a") { Haptic.tap.play(); go() }.buttonStyle(.tap(nil))'

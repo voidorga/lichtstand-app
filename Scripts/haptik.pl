@@ -2,10 +2,12 @@
 # Meldet Bedienung ohne Haptik und Haptik am Vokabular `Haptic` vorbei. Aufruf: haptik.pl <Ausnahmen> <Ordner…>, aus `Scripts/pruefe.sh`.
 # Jede Zeile beginnt mit der Regel: direkt, diagramm, still, knopf, doppelt, stil, auswahl, liste.
 # Ein Knopf gilt als versorgt, wenn sein Stil oder ein Stil darüber eine Haptik mitbringt, wenn seine Handlung `Haptic.….play()` ruft, wenn das Ziel
-# eines Verweises außen `arrivalHaptic()` trägt oder wenn in derselben Zeile oder direkt darüber „// Haptik: …“ steht und sagt, wer sie spielt.
+# eines Verweises außen `arrivalHaptic()` trägt oder wenn „// Haptik: …“ in derselben Zeile oder allein in der Zeile direkt darüber steht und sagt, wer sie spielt.
 # Grenzen, das Skript liest nur Text: Es sieht nicht, ob die Haptik passt, ob eine Meldung danach noch eine spielt, ob ein Auslöser an Daten statt an der
 # Bedienung hängt, ob hinter `.tap(nil)` wirklich etwas anderes spielt und ob ein „// Haptik: …“ stimmt. Stile in eigenen Funktionen und Variablen kennt
 # es nicht. `onTapGesture`, `DatePicker` und Zeichenketten mit # prüft es nicht. `Menu`, `ShareLink` und `PhotosPicker` rufen vor dem Öffnen nichts auf.
+# Zwei Fehlalarme sind bekannt: ein Verweis, dessen Ziel aus `if`/`else` besteht (`arrivalHaptic()` dann außen an eine `Group` hängen), und ein Knopf, in
+# dessen Handlung vor `Haptic.….play()` ein Aufruf mit `label:` steht (`play()` an den Anfang der Handlung setzen).
 use strict; use warnings; use utf8; use open qw(:std :utf8);
 use File::Find;
 require './Scripts/swiftcode.pl';     # `blank`
@@ -86,7 +88,7 @@ for my $file (sort @files) {
         if ($isLoud && $given !~ /\bnil\b/ && ($isPlaying || grep { $_->[0] eq 'haptic' } @mods)) { $say->('doppelt', $start); next }
         next if $isPlaying;
         next if $isLoud;
-        next if grep { $_ >= 0 && $lines[$_] =~ m{// Haptik: \S} } $n, $n - 1;
+        next if $lines[$n] =~ m{// Haptik: \S} || $n && $lines[$n - 1] =~ m{^\s*// Haptik: \S};     # darüber nur als reine Kommentarzeile
         push @silent, [$given ? 'still' : 'knopf', $start];
     }
     if (@silent > $buttons) { $say->(@$_) for @silent }
