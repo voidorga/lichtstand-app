@@ -339,7 +339,7 @@ public extension TrainingPlan {
     }
 
     /// Woche, ab der es nach einer Pause weitergeht: die letzte mit erledigten Einheiten, oder die danach, wenn dort nichts mehr offen ist.
-    var trainingResumeWeek: Int {
+    public var trainingResumeWeek: Int {
         guard let last = weeks.lastIndex(where: { week in week.contains { $0.isDone } }) else { return 0 }
         let isComplete = weeks[last].allSatisfy(\.isDone)
         return min(isComplete ? last + 1 : last, max(0, weeks.count - 1))

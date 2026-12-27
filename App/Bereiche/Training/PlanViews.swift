@@ -190,7 +190,7 @@ struct PlanVorlageView: View {
                 TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 88)
             }
             PlanStartwahl(start: $start).rowCard()
-            PlanWochen(plan: template, isInteractive: false)
+            PlanWochen(plan: template)
         }
         .untenFest {
             TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
@@ -273,7 +273,7 @@ struct PlanDetailView: View {
     }
 
     @ViewBuilder private func content(_ plan: TrainingPlan) -> some View {
-        let completed = model.completedUnits(in: plan), index = plan.status == .active ? plan.weekIndex(for: .today) : nil
+        let completed = model.completedUnits(in: plan), index = plan.status == .active ? plan.weekIndex(for: model.day) : nil
         PlanKopf(word: index.map { TrainingText.week($0, of: plan) } ?? plan.status.trainingName, color: index == nil ? Theme.textSoft : Theme.good, name: plan.name, goal: plan.goal) {
             ring(plan, week: index.map { plan.weeks[$0] }, completed: completed)
         }
@@ -283,7 +283,7 @@ struct PlanDetailView: View {
         }
         .glassCard()
         GeaendertVon(planID: plan.id)
-        PlanWochen(plan: plan, isInteractive: plan.status == .active || plan.status == .paused)
+        PlanWochen(plan: plan)
     }
 
     /// Im laufenden Plan die Einheiten dieser Woche, sonst die ganz erledigten Wochen.
@@ -294,11 +294,11 @@ struct PlanDetailView: View {
         return SegmentRing(done: done, total: week?.count ?? plan.weeks.count, symbol: symbol, lineWidth: 7)
     }
 
-    /// Der laufende Plan braucht unten keinen Knopf, Anhalten und Beenden stehen im Menü.
+    /// Der laufende Plan braucht unten keinen Knopf, Anhalten und Beenden stehen im Menü. Erst nach seinem letzten Tag ist Beenden dran.
     @ViewBuilder private var startBar: some View {
         if let plan {
             switch plan.status {
-            case .active: EmptyView()
+            case .active: if plan.trainingLastDay < model.day { TrainingHauptknopf("Plan beenden", symbol: "flag.checkered") { asksFinish = true } }
             case .paused: startButton("Fortsetzen", plan)
             case .draft: startButton("Plan starten", plan)
             case .finished: startButton("Von vorn beginnen", plan)
