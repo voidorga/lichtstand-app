@@ -76,7 +76,7 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 | HRV | RMSSD im Schlaf | SDNN, Median der Messungen von Apple Health im Schlaf |
 | Ruhepuls | Durchschnittspuls im Schlaf | Ruhepuls aus Apple Health |
 
-Der erste Tag mit Werten entscheidet zuerst, sind 30 Tage da, gilt der Normalfall nur ab 60 %. Danach geht die App die Tage der Reihe nach durch: Zum Normalfall wechselt sie, wenn er in 30 Tagen an mindestens 60 % der Tage mit Werten vorliegt, zurück erst unter 40 %. Tage ohne beides zählen nicht mit, betrachtet werden höchstens 730 Tage. Wer die Uhr nur ab und zu oder jede zweite Nacht trägt, sieht deshalb dauerhaft die Werte aus Apple Health, und eine Woche ohne Uhr ändert nichts. Fehlt der Zugriff auf Einzelherzschläge, bleibt es bei SDNN. An einem Tag ohne die geltende Größe steht kein Wert, die andere springt nicht ein. Wechselt die Wahl, rechnen alle Tage neu, auch frühere Erholungswerte. Die Grenzen sind eigene Festlegungen.
+Der erste Tag mit Werten entscheidet zuerst. Am 30. Tag wird einmal neu entschieden: Normalfall ab 60 %, sonst Ersatz. Danach geht die App die Tage der Reihe nach durch: Zum Normalfall wechselt sie, wenn er in 30 Tagen an mindestens 60 % der Tage mit Werten vorliegt, zurück erst unter 40 %. Tage ohne beides zählen nicht mit, betrachtet werden höchstens 730 Tage. Wer die Uhr nur ab und zu oder jede zweite Nacht trägt, sieht deshalb dauerhaft die Werte aus Apple Health, und eine Woche ohne Uhr ändert nichts. Fehlt der Zugriff auf Einzelherzschläge, bleibt es bei SDNN. An einem Tag ohne die geltende Größe steht kein Wert, die andere springt nicht ein. Wechselt die Wahl, rechnen alle Tage neu, auch frühere Erholungswerte. Die Grenzen sind eigene Festlegungen.
 
 ### Schlafbedarf
 
