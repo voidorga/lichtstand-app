@@ -73,6 +73,7 @@ func question(_ spec: ActionSpec, days: Int) -> JSONValue {
 /// Ein kleiner Stand mit einem laufenden und einem entworfenen Plan. Die laufende Woche ist die zweite.
 func planWorld() -> World {
     var own = UserCollections()
+    own.routines = StarterRoutines.all
     let monday = lastDay.monday
     func unit(_ day: Int, _ title: String, done: Bool = false) -> PlannedWorkout { PlannedWorkout(weekday: day, title: title, kind: .running, targetMinutes: 30, isDone: done) }
     let weeks = (1...4).map { week in [unit(1, "Lauf \(week)a", done: week == 1), unit(4, "Lauf \(week)b", done: week == 1)] }

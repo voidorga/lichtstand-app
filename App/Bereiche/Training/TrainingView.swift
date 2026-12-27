@@ -412,10 +412,11 @@ private struct TrainingAktivitaet: View {
 private struct TrainingRoutinen: View {
     @Environment(AppModel.self) private var model
     @Environment(TrainingAblauf.self) private var flow
+    @State private var new: Routine?
 
     var body: some View {
         TrainingAbschnitt("Routinen") {
-            NavigationLink { RoutinenView() } label: { LinkText("Verwalten") }
+            if !model.data.routines.isEmpty { NavigationLink { RoutinenView() } label: { LinkText("Verwalten") } }
         } content: {
             TrainingKacheln {
                 ForEach(model.data.routines) { routine in
@@ -423,9 +424,14 @@ private struct TrainingRoutinen: View {
                         flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model)
                     }
                 }
-                tile("Freies Training", detail: "Ohne Vorlage", symbol: "plus", color: Theme.accent) { flow.start(TrainingStart(title: "Freies Training"), model: model) }
+                if model.data.routines.isEmpty {
+                    Button { new = Routine(name: "") } label: { RoutineKachel(title: "Neue Routine", detail: "Übungen wählen", symbol: "plus", color: Theme.strength, starts: false) }
+                        .buttonStyle(.card).accessibilityLabel("Neue Routine anlegen")
+                }
+                tile("Freies Training", detail: "Ohne Vorlage", symbol: "stopwatch", color: Theme.accent) { flow.start(TrainingStart(title: "Freies Training"), model: model) }
             }
         }
+        .sheet(item: $new) { routine in RoutineEditor(routine: routine) }
     }
 
     private func detail(_ routine: Routine) -> String {
@@ -441,14 +447,23 @@ private struct TrainingRoutinen: View {
 
 private struct RoutineKachel: View {
     let title: String, detail: String, symbol: String, color: Color
+    /// Ohne: Die Kachel legt etwas an und ist wie ein freier Platz gestrichelt.
+    var starts = true
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        if starts { content.glassCard(padding: 14) } else {
+            content.padding(14).contentShape(.rect(cornerRadius: Theme.Radius.card))
+                .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack {
                 TrainingSymbol(symbol, color: color)
                 Spacer()
-                Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
+                if starts { Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 name.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
@@ -456,7 +471,7 @@ private struct RoutineKachel: View {
             }
             .multilineTextAlignment(.leading)
         }
-        .glassCard(padding: 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Immer zwei Zeilen hoch, damit alle Kacheln gleich groß sind.

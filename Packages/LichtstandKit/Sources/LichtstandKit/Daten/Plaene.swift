@@ -1,7 +1,9 @@
 import Foundation
 
-/// Vier fertige Routinen zum Loslegen. Gewichte sind 0, bis der Nutzer sein eigenes einträgt.
+/// Vier fertige Routinen für die Planvorlagen. In der Liste stehen sie erst, wenn ein Plan sie braucht. Gewichte sind 0, bis der Nutzer sein eigenes einträgt.
 public enum StarterRoutines {
+    /// So beginnt die Kennung jeder mitgelieferten Routine.
+    static let sharedPrefix = "6c1a0001"
     static let fullBodyA = UUID(uuidString: "6C1A0001-4C49-4348-5453-54414E440001")!
     static let fullBodyB = UUID(uuidString: "6C1A0001-4C49-4348-5453-54414E440002")!
     static let ballSport = UUID(uuidString: "6C1A0001-4C49-4348-5453-54414E440003")!
@@ -32,6 +34,23 @@ public enum StarterRoutines {
     }
     private static func hold(_ id: String, _ sets: Int, _ seconds: Int, rest: Int) -> ExerciseBlock {
         ExerciseBlock(exerciseID: id, sets: (0..<sets).map { _ in StrengthSet(seconds: seconds) }, restSeconds: rest)
+    }
+}
+
+extension StarterRoutines {
+    /// Noch genau so, wie die App sie mitbrachte. Die Kennungen von Übungen und Sätzen zählen nicht, sie sind auf jedem Gerät andere.
+    static func isUntouched(_ routine: Routine) -> Bool {
+        all.first { $0.id == routine.id }.map { content($0) == content(routine) } ?? false
+    }
+
+    private static func content(_ routine: Routine) -> Routine {
+        let none = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+        var copy = routine
+        for b in copy.blocks.indices {
+            copy.blocks[b].id = none
+            for s in copy.blocks[b].sets.indices { copy.blocks[b].sets[s].id = none }
+        }
+        return copy
     }
 }
 

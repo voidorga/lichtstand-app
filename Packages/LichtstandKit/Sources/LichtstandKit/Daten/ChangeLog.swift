@@ -245,15 +245,16 @@ public struct EditableData: Sendable, Equatable {
     /// auch die nur durch ein Training belegten.
     public mutating func save(_ plan: TrainingPlan, completed: Set<UUID>) {
         // Hält ein Plan an, werden erkannte Einheiten fest abgehakt: Beim Fortsetzen verschieben sich seine Tage.
-        let running = plans.first { $0.status == .active }
+        let running = plans.first { $0.status == .active }, isNew = !plans.contains { $0.id == plan.id }
         let stops = running?.id == plan.id ? plan.status != .active : plan.status == .active
         if plan.status == .active { pauseOthers(than: [plan.id]) }
         if let i = plans.firstIndex(where: { $0.id == plan.id }) { plans[i] = plan } else { plans.insert(plan, at: 0) }
+        // Mitgelieferte Routinen kommen erst mit dem Plan, der sie braucht, und wieder, wenn er startet und sie gelöscht sind.
+        if isNew || plan.status == .active {
+            let needed = Set(plan.trainingUnits.compactMap(\.routineID)).subtracting(routines.map(\.id))
+            routines += StarterRoutines.all.filter { needed.contains($0.id) }
+        }
         if stops, let i = plans.firstIndex(where: { $0.id == running?.id }) { plans[i].markDone(completed) }
-        guard plan.status == .active else { return }
-        // Mitgelieferte Routinen, die der Plan braucht, aber gelöscht wurden, wiederherstellen.
-        let needed = Set(plan.trainingUnits.compactMap(\.routineID)).subtracting(routines.map(\.id))
-        routines += StarterRoutines.all.filter { needed.contains($0.id) }
     }
 
     private mutating func pauseOthers(than kept: Set<UUID>) {
