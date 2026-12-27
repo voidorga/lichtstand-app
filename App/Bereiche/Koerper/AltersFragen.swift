@@ -64,7 +64,7 @@ struct FrageSeite<Content: View>: View {
 /// Sagt beim Ändern, warum eine neue Menge nichts bewirkt.
 private struct JournalVorrang: View {
     var body: some View {
-        Text.ganz("Für heute zählt dein Journal, denn dort antwortest du regelmäßig.")
+        Text.ganz("Für heute zählt dein Journal, denn dort trägst du es regelmäßig ein.")
             .font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading).glassCard()
     }
 }
