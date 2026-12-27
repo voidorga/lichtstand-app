@@ -1,0 +1,77 @@
+#if DEBUG
+import Charts
+import LichtstandKit
+import LichtstandUI
+import SwiftUI
+
+/// Alle gemeinsamen Bausteine auf einer Seite, nur für die Bedientests und zum Nachsehen. Start: `-pruefansicht bausteine`.
+struct BausteineProbe: View {
+    private enum Page: String, Identifiable { case sheet, rising; var id: String { rawValue } }
+    private static let start = DayKey.today.adding(-13).start().addingTimeInterval(43_200)
+    private static let samples: [Sample] = [62, 58, 64, 71, 69, 66, 73, 78, 74, 70, 76, 81, 79, 84].enumerated().map { Sample(start.addingTimeInterval(Double($0.offset) * 86_400), Double($0.element)) }
+    /// Der sechste und siebte Tag fehlen.
+    private static let measured = samples.enumerated().filter { ![5, 6].contains($0.offset) }.map(\.element)
+
+    @State private var selection: Date? = Self.samples[8].date
+    @State private var gap: Date? = Self.samples[5].date
+    @State private var tapped: Date?
+    @State private var strokes = 0
+    @State private var opened = 0
+    @State private var page: Page?
+    @State private var isLoading = true
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Theme.Space.xl) {
+                HStack { Text.ganz("Vitalwerte").font(.sectionTitle).foregroundStyle(Theme.text); InfoButton("Vitalwerte", "Der farbige Teil der Skala ist dein üblicher Bereich.", "Ein Pfeil zeigt, dass ein Wert darüber oder darunter liegt."); Spacer() }
+                PairGrid {
+                    ValueTile(symbol: "waveform.path.ecg", title: "Variabilität", value: "70", unit: "ms", status: "Normal", side: .scale(value: 70, usual: 55...82))
+                    ValueTile(symbol: "heart.fill", title: "Ruhepuls", value: "64", unit: "/min", status: "Höher", standing: .attention, side: .scale(value: 64, usual: 48...60))
+                    ValueTile(symbol: "lungs.fill", title: "Atemfrequenz", value: nil, side: .scale(value: 0, usual: 12...18))
+                    ValueTile(symbol: "moon.fill", title: "Tiefschlaf", value: "1:24", unit: "Std.", status: "18 %", side: .share(0.18), color: Theme.color(SleepStage.deep))
+                }
+                VStack(alignment: .leading, spacing: 52) { Text.ganz("Mit Auswahl").foregroundStyle(Theme.textSoft); chart(Self.samples, $selection) }.glassCard()
+                VStack(alignment: .leading, spacing: 52) { Text.ganz("In einer Lücke").foregroundStyle(Theme.textSoft); chart(Self.measured, $gap) }.glassCard()
+                Button { opened += 1 } label: {
+                    VStack(alignment: .leading, spacing: 52) { Text.ganz("Karte zum Antippen").foregroundStyle(Theme.textSoft); chart(Self.samples, $tapped) }.glassCard()
+                }
+                .buttonStyle(.card).accessibilityIdentifier("tippkarte")
+                .onChange(of: tapped) { old, new in if old == nil, new != nil { strokes += 1 } }
+                Text.ganz("Züge \(strokes), geöffnet \(opened)").foregroundStyle(Theme.text)
+                HStack(spacing: Theme.Space.l) {
+                    ScoreRing(value: 72, ramp: .nutrition); ScoreRing(value: nil, ramp: .nutrition, isLocked: true); TickGauge(value: 78, word: "Hoch")
+                }
+                SkeletonCard(lines: 2, chartHeight: 90).skeleton(isLoading) { SkeletonCard(lines: 2, chartHeight: 90) }
+                Button(ganz: "Kleines Blatt") { page = .sheet }.buttonStyle(.main)
+                Button(ganz: "Ganze Seite") { page = .rising }.buttonStyle(.main)
+            }
+            .padding(Theme.Space.l)
+        }
+        .pageBackground(Theme.sleep)
+        .task { try? await Task.sleep(for: .seconds(1)); isLoading = false }
+        .sheet(item: $page) { page in
+            switch page {
+            case .sheet: CompactSheet("Wasser") { Text.ganz("300 ml").scaledFigure(44).foregroundStyle(Theme.text) } actions: { Button(ganz: "Eintragen") { self.page = nil }.buttonStyle(.main) }
+            case .rising: RisingPage { ErholungView() }
+            }
+        }
+    }
+
+    /// Der nächste Messwert, höchstens einen halben Tag entfernt. Sonst ist an der Stelle eine Lücke.
+    private func point(_ samples: [Sample], _ selection: Date?) -> ScrubPoint? {
+        guard let selection, let near = samples.min(by: { abs($0.date.timeIntervalSince(selection)) < abs($1.date.timeIntervalSince(selection)) }) else { return nil }
+        guard abs(near.date.timeIntervalSince(selection)) <= 43_200 else { return .missing(at: selection, caption: HeuteText.shortDay(selection)) }
+        return ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value)) %", caption: HeuteText.shortDay(near.date), color: Theme.sleep)
+    }
+
+    private func chart(_ samples: [Sample], _ selection: Binding<Date?>) -> some View {
+        Chart(samples, id: \.date) { (sample: Sample) in
+            LineMark(x: .value("Tag", sample.date), y: .value("Wert", sample.value)).foregroundStyle(Theme.sleep).interpolationMethod(.monotone)
+        }
+        .chartYScale(domain: 40...100)
+        .dayAxis(DayKey.today.adding(-13).start()...DayKey.today.adding(1).start(), every: 4).valueAxis([40, 70, 100])
+        .scrub(selection, at: point(samples, selection.wrappedValue))
+        .frame(height: 150)
+    }
+}
+#endif

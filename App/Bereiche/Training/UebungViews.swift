@@ -216,7 +216,7 @@ struct UebungsAuswahl: View {
                 }
                 .tapArea()
             }
-            .buttonStyle(.card).accessibilityAddTraits(isOn ? .isSelected : [])
+            .buttonStyle(.card(nil)).accessibilityAddTraits(isOn ? .isSelected : [])
             NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { ArrowBox().tapSquare() }
                 .buttonStyle(.plain).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
         }

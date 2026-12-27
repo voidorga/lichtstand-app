@@ -63,13 +63,13 @@ struct Hatching: Shape {
 
 /// Glasring mit einem Wert 0…100 in der Mitte. `target` schraffiert den Zielbereich.
 public struct ScoreRing: View {
-    let value: Double?, ramp: Ramp, target: ClosedRange<Double>?, showsNumber: Bool, showsBezel: Bool
+    let value: Double?, ramp: Ramp, target: ClosedRange<Double>?, showsNumber: Bool, showsBezel: Bool, isLocked: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = 0.0
 
-    /// `showsBezel: false` lässt die Glasfassung weg, z. B. auf der Uhr.
-    public init(value: Double?, ramp: Ramp, target: ClosedRange<Double>? = nil, showsNumber: Bool = true, showsBezel: Bool = true) {
-        self.value = value; self.ramp = ramp; self.target = target; self.showsNumber = showsNumber; self.showsBezel = showsBezel
+    /// `showsBezel: false` lässt die Glasfassung weg, z. B. auf der Uhr. `isLocked`: Der Wert braucht noch Einträge, statt der Zahl steht ein Schloss.
+    public init(value: Double?, ramp: Ramp, target: ClosedRange<Double>? = nil, showsNumber: Bool = true, showsBezel: Bool = true, isLocked: Bool = false) {
+        self.isLocked = isLocked; self.value = isLocked ? nil : value; self.ramp = ramp; self.target = target; self.showsNumber = showsNumber; self.showsBezel = showsBezel
     }
 
     private var goal: Double { min(max((value ?? 0) / 100, 0), 1) }
@@ -80,7 +80,7 @@ public struct ScoreRing: View {
             ZStack {
                 if showsBezel { GlassDisc() }
                 RingArc(shown, goal: goal, ramp: ramp, lineWidth: size * (showsBezel ? 0.08 : 0.11), target: target).padding(showsBezel ? size * 0.076 : 0)
-                if showsNumber { number(size) }
+                if isLocked { Image(systemName: "lock.fill").font(.system(size: size * 0.2, weight: .semibold)).foregroundStyle(Theme.textSoft) } else if showsNumber { number(size) }
             }
             .frame(width: size, height: size).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -88,7 +88,7 @@ public struct ScoreRing: View {
         .onAppear(perform: update)
         .onChange(of: value) { update() }
         .accessibilityElement(children: .ignore)
-        .accessibilityValue(value.map { "\(Int($0.rounded())) Prozent" } ?? "keine Daten")
+        .accessibilityValue(value.map { "\(Int($0.rounded())) Prozent" } ?? (isLocked ? "noch gesperrt" : "keine Daten"))
     }
 
     private func number(_ size: CGFloat) -> some View {
