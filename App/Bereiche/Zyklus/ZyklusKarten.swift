@@ -30,7 +30,6 @@ struct ZyklusAuswahl: View {
             }
         }
         .glassCard()
-        .sensoryFeedback(.selection, trigger: mark)
     }
 
     private func enter(_ mark: CycleMark?) {

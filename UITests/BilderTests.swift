@@ -22,6 +22,9 @@ final class BilderTests: XCTestCase {
         user.expect("Züge 1, geöffnet 0")
         user.tap(card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
         user.expect("Züge 1, geöffnet 1")
+        // Halten ohne Bewegung zeigt den Wert und öffnet die Karte beim Loslassen nicht.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7)).press(forDuration: 0.8)
+        user.expect("Züge 2, geöffnet 1")
         user.settle(); user.photograph("bausteine-mitte", in: self)
         user.tap("Kleines Blatt"); user.expect("300 ml"); user.settle(); user.photograph("bausteine-blatt", in: self)
         user.tap("Eintragen"); user.settle()
