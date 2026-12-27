@@ -159,7 +159,7 @@ struct DayLine: View {
 
     @ChartContentBuilder private func area(_ known: [DaySeries.Known]) -> some ChartContent {
         ForEach(known) { (point: DaySeries.Known) in
-            AreaMark(x: .value("Tag", point.date), yStart: .value("Boden", bounds.lowerBound), yEnd: .value(name, point.value))
+            AreaMark(x: .value("Tag", point.date), yStart: .value("Boden", bounds.lowerBound), yEnd: .value(name, point.value), series: .value("Reihe", "Wert"))
                 .foregroundStyle(gradient(fade: true)).alignsMarkStylesWithPlotArea()
         }
     }
@@ -167,7 +167,7 @@ struct DayLine: View {
     @ChartContentBuilder private var band: some ChartContent {
         ForEach(series.points) { (point: DaySeries.Point) in
             if let range = point.band {
-                AreaMark(x: .value("Tag", point.date), yStart: .value("Von", range.lowerBound), yEnd: .value("Bis", range.upperBound))
+                AreaMark(x: .value("Tag", point.date), yStart: .value("Von", range.lowerBound), yEnd: .value("Bis", range.upperBound), series: .value("Reihe", "Bereich"))
                     .foregroundStyle(ramp.middle.opacity(0.13)).interpolationMethod(.monotone)
             }
         }
