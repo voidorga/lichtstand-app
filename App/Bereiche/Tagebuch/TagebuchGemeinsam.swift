@@ -36,6 +36,27 @@ enum TagebuchDatum {
     static func moment(on day: DayKey, hour: Int = 12) -> Date {
         day == .today ? Date() : day.start().addingTimeInterval(Double(hour) * 3600)
     }
+
+    /// Vorschlag für eine Mahlzeit. Blieb das Blatt über Mitternacht offen, gilt die Zeit, zu der es aufging, nicht 12 Uhr.
+    static func moment(on day: DayKey, opened: Date) -> Date {
+        day != .today && DayKey(opened) == day ? opened : moment(on: day)
+    }
+}
+
+/// Überschrift in einem Formular mit der Erklärung hinter dem „i“ statt als Kleintext darunter.
+struct InfoKopf: View {
+    let title: String
+    /// Worum es in der Erklärung geht, falls die Überschrift mehr nennt.
+    var topic: String?
+    let paragraphs: [String]
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Text.ganz(title)
+            Spacer(minLength: 0)
+            InfoButton(topic ?? title, paragraphs: paragraphs)
+        }
+    }
 }
 
 /// Uhrzeit einer Mahlzeit, höchstens jetzt.

@@ -20,7 +20,7 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 
 | Baustein | wofür |
 |---|---|
-| `haptic(_:trigger:)`, `Haptic` | einziges Vokabular für Haptik. Die Knopfstile `.main`, `.card`, `.tap` und `TextButtonStyle` spielen sie von selbst, `.card(nil)` schaltet sie ab, wo die Auswahl schon eine spielt |
+| `haptic(_:trigger:)`, `Haptic` | gemeinsames Vokabular für Haptik, neue Stellen nehmen nur dieses. Die Knopfstile `.main`, `.card`, `.tap` und `TextButtonStyle` spielen sie von selbst, `.card(nil)` schaltet sie ab, wo die Auswahl schon eine spielt |
 | `scrub(_:at:)`, `ScrubPoint` | Streichen im Diagramm mit Strich, Punkt, Wert und Haptik, auch in Lücken und auf Karten zum Antippen |
 | `ValueTile` | große Kachel für einen Messwert mit Skala oder Ring |
 | `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten |

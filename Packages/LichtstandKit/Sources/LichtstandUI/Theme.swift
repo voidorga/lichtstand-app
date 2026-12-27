@@ -83,16 +83,21 @@ public struct Ramp: Sendable {
     public let stops: [Stop]
     /// Gleichmäßig verteilte Töne für Verläufe ohne Stellen. Mit Stellen besser `gradient`.
     public let colors: [Color]
+    /// Wie stark `textColor` an einer Stelle aufhellt, 0…1.
+    private let lift: @Sendable (Double) -> Double
 
     init(_ start: UInt32, _ middle: UInt32, _ end: UInt32) {
         let three = [Theme.hex(start), Theme.hex(middle), Theme.hex(end)]
         stops = three.enumerated().map { Stop(place: Double($0.offset) / 2, color: $0.element) }
         colors = three
+        lift = { max(0, $0 * 2 - 1) * 0.45 }
     }
     init(stops places: [(place: Double, color: UInt32)]) {
         let sorted = places.map { Stop(place: $0.place, color: Theme.hex($0.color)) }
         stops = sorted
         colors = (0...12).map { Self.color(at: Double($0) / 12, in: sorted) }
+        // Hier sind beide Enden dunkel, die Mitte ist hell genug.
+        lift = { min(1, max(1 - $0 / 0.3, ($0 - 0.5) / 0.3, 0)) * 0.5 }
     }
 
     public var start: Color { color(at: 0) }
@@ -107,8 +112,8 @@ public struct Ramp: Sendable {
         let low = stops[next - 1], high = stops[next]
         return low.color.mix(with: high.color, by: (place - low.place) / max(high.place - low.place, 0.0001))
     }
-    /// Derselbe Ton für kleine Schrift. Das dunkle Ende wird heller, damit er auch auf `cardStrong` lesbar bleibt.
-    public func textColor(at place: Double) -> Color { color(at: place).mix(with: .white, by: max(0, min(place, 1) * 2 - 1) * 0.45) }
+    /// Derselbe Ton für kleine Schrift. Dunkle Enden werden heller, damit er auch auf `cardStrong` lesbar bleibt.
+    public func textColor(at place: Double) -> Color { color(at: place).mix(with: .white, by: lift(min(max(place, 0), 1))) }
     /// Verlauf mit den Stellen der Stufen, z. B. für eine Kurve von `.bottom` nach `.top`.
     public func gradient(startPoint: UnitPoint, endPoint: UnitPoint) -> LinearGradient {
         LinearGradient(stops: stops.map { Gradient.Stop(color: $0.color, location: $0.place) }, startPoint: startPoint, endPoint: endPoint)

@@ -98,7 +98,7 @@ struct ErnaehrungView: View {
             TagebuchTrinken(day: day, hint: $hint)
         }
         VStack(alignment: .leading, spacing: 11) { ErnaehrungKoffein(day: day) }
-        if lock.isOpen { TwoWeekSection(title: "Essen-Score, 14 Tage", ramp: .nutrition, grows: true) { $0.nutrition?.qualityScore } }
+        if lock.isOpen { TwoWeekSection(title: "Essen-Score, 14 Tage", ramp: .nutrition, grows: true, text: { "\(Format.number($0)) %" }) { $0.nutrition?.qualityScore } }
     }
 
     /// Drei Wege, Essen einzutragen.
