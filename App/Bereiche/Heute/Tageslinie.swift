@@ -88,6 +88,8 @@ struct DayLine: View {
     var namesMean = false
     /// Fläche unter der Linie, größere Punkte, Farbe nach dem Wert auf 0 bis 100 und `scrub` statt der Auswahl von iOS, damit die Karte darunter antippbar bleibt.
     var isRich = false
+    /// `false` für Werte ohne Skala von 0 bis 100, etwa Schritte: Dann gehört die Farbe zur Höhe im Diagramm.
+    var isPercent = true
     let text: (Double) -> String
     @Binding var selection: Date?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -101,7 +103,7 @@ struct DayLine: View {
         return known.first { $0.day == point.day }
     }
     private func tone(_ value: Double) -> Color {
-        isRich ? ramp.color(at: value / 100) : ramp.color(at: (value - bounds.lowerBound) / max(bounds.upperBound - bounds.lowerBound, 0.001))
+        isRich && isPercent ? ramp.color(at: value / 100) : ramp.color(at: (value - bounds.lowerBound) / max(bounds.upperBound - bounds.lowerBound, 0.001))
     }
     /// Von unten nach oben über die ganze Höhe des Diagramms, `fade` macht ihn unten durchsichtig.
     private func gradient(fade: Bool = false) -> LinearGradient {
