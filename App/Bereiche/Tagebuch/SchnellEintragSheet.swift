@@ -65,7 +65,7 @@ struct SchnellEintragSheet: View {
                 }
                 .padding(Theme.Space.l)
             }
-            .navigationTitle("Eintragen")
+            .unterLeisteAusblenden().navigationTitle("Eintragen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .pageBackground()

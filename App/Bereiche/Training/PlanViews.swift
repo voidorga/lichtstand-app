@@ -528,7 +528,7 @@ private struct PlanEinheitEditor: View {
                 }
             }
             .scrollContentBackground(.hidden).tint(Theme.accent)
-            .trainingScreen()
+            .unterLeisteAusblenden().trainingScreen()
             .navigationTitle(isNew ? "Neue Einheit" : "Einheit").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

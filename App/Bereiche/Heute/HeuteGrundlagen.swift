@@ -144,7 +144,7 @@ struct CalendarSheet: View {
                     .environment(\.locale, HeuteText.locale)
                     .padding(.horizontal, Theme.Space.l)
             }
-            .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
+            .unterLeisteAusblenden().navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -248,7 +248,7 @@ struct DetailPage<Content: View>: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
-        .modifier(PageLookBackground(look: look))
+        .unterLeisteAusblenden().modifier(PageLookBackground(look: look))
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         .shownPage(ShownPage(rawValue: title))
         .toolbar {
@@ -276,7 +276,7 @@ private struct AboutSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.xl)
             }
-            .pageBackground()
+            .unterLeisteAusblenden().pageBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }

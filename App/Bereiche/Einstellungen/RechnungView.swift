@@ -78,7 +78,7 @@ struct RechnungView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground()
+        .unterLeisteAusblenden().pageBackground()
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -119,7 +119,7 @@ private struct RechnungThema: View {
             }
             .fixedSize(horizontal: false, vertical: true).padding(Theme.Space.l)
         }
-        .pageBackground(topic.color)
+        .unterLeisteAusblenden().pageBackground(topic.color)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -151,7 +151,7 @@ struct QuellenView: View {
                 source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen, eine Übersicht deines heutigen Tages, die zuletzt geöffnete Seite, Alter und Geschlecht und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto und im Gespräch Fotos, die du anhängst. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
             }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Datenquellen").navigationBarTitleDisplayMode(.inline)
     }
 

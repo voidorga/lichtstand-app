@@ -121,7 +121,7 @@ struct BlutalterView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle("Alter aus Blutwerten").navigationBarTitleDisplayMode(.inline)
     }
 

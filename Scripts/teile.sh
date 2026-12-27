@@ -7,7 +7,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # Ein Teil heißt wie seine Testklasse ohne „Tests“.
-ALLE="Ablauf Bilder Schrift Unterseiten Uebungen Zyklus Labor Aktionen KIServer KIServerKlein Wecker Gespraeche GespraecheBilder EigeneKI EigeneKIKlein KIEssen KIEssenSeiten FremdeAenderung CheckIn Kalender KalenderKlein Recherche RechercheKlein"
+ALLE="Ablauf Bilder Schrift Unterseiten Kopfleiste Uebungen Zyklus Labor Aktionen KIServer KIServerKlein Wecker Gespraeche GespraecheBilder EigeneKI EigeneKIKlein KIEssen KIEssenSeiten FremdeAenderung CheckIn Kalender KalenderKlein Recherche RechercheKlein"
 # Zusatzklassen laufen in einem anderen Teil mit (Scripts/uitests.sh): ZyklusAblehnen bei Zyklus, KalenderEcht bei KalenderKlein.
 ZUSATZ="ZyklusAblehnen KalenderEcht"
 # Teile ohne eigene Klasse: die Seiten aus KIServerTests, EigeneKITests, KalenderTests und RechercheTests auf dem kleinen iPhone.

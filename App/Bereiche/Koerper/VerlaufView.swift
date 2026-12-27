@@ -22,7 +22,7 @@ struct VerlaufView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.l) { content }.padding(Theme.Space.l)
         }
-        .pageBackground(metric.color)
+        .unterLeisteAusblenden().pageBackground(metric.color)
         .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
         .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric) }

@@ -15,17 +15,18 @@ struct TagebuchView: View {
     @State private var showNew = false
     @State private var edited: EintragsZiel?
     @State private var hint: TagebuchHinweis?
+    @State private var headHeight: CGFloat = 0
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    TagebuchWochenleiste()
+                    TagebuchWochenleiste().onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { headHeight = $0 }
                     VStack(alignment: .leading, spacing: Theme.Space.xl) { dayContent }
                         .padding(.horizontal, Theme.Space.l).padding(.top, 26).padding(.bottom, Theme.Space.xl)
                 }
             }
-            .pageBackground()
+            .unterLeisteAusblenden().kopfFlaeche(headHeight).pageBackground()
             .shownPage(.diary)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { barItems }

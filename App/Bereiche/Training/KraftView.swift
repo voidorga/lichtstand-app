@@ -19,7 +19,7 @@ struct KraftView: View {
         NavigationStack {
             ScrollView { content.padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl) }
                 .scrollDismissesKeyboard(.interactively)
-                .pageBackground(Theme.strength, strength: 0.10)
+                .unterLeisteAusblenden().pageBackground(Theme.strength, strength: 0.10)
                 .navigationTitle(control.session.title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar; keyboard }
                 .safeAreaInset(edge: .bottom) { if focus == nil { KraftPausenleiste(control: control).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s) } }
@@ -370,7 +370,7 @@ struct ScheibenRechner: View {
                 .padding(Theme.Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
-            .trainingScreen(Theme.strength)
+            .unterLeisteAusblenden().trainingScreen(Theme.strength)
             .navigationTitle("Scheiben").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() } }

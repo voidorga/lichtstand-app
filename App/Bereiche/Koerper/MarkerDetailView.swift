@@ -18,7 +18,7 @@ struct MarkerDetailView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
+        .unterLeisteAusblenden().pageBackground(marker.isMeasured ? marker.koerperColor : nil)
         .navigationTitle(marker.name).navigationBarTitleDisplayMode(.inline)
     }
 

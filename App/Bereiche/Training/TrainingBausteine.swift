@@ -67,7 +67,7 @@ private struct TrainingErklaerung: View {
             ScrollView {
                 Text.ganz(text).foregroundStyle(Theme.text).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
             }
-            .trainingScreen()
+            .unterLeisteAusblenden().trainingScreen()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
         }
@@ -103,6 +103,7 @@ struct TrainingSeite<Content: View>: View {
             VStack(alignment: .leading, spacing: 18) { content() }
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
+        .unterLeisteAusblenden()
     }
 }
 
@@ -327,7 +328,7 @@ struct TrainingReihenfolge: View {
             }
             .environment(\.editMode, .constant(.active))
             .scrollContentBackground(.hidden)
-            .trainingScreen()
+            .unterLeisteAusblenden().trainingScreen()
             .navigationTitle("Reihenfolge").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
