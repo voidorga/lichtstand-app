@@ -59,6 +59,46 @@ import Testing
         #expect(s.minutesLow + s.minutesMedium + s.minutesHigh == Double(s.curve.count) * 15)
     }
 
+    /// Die Stufen der Aufteilung passen zu den drei Zeiten des Berichts, und jede gemessene Minute steht in genau einer.
+    @Test func fuenfStufenPassenZuDenDrei() {
+        let s = today(raisedDays: raised(15)).stress!
+        #expect(s.minutes(in: .calm) + s.minutes(in: .low) == s.minutesLow)
+        #expect(s.minutes(in: .medium) + s.minutes(in: .raised) == s.minutesMedium)
+        #expect(s.minutes(in: .high) == s.minutesHigh)
+        #expect(StressZone.allCases.reduce(0) { $0 + s.minutes(in: $1) } == s.measuredMinutes)
+        #expect([0.0, 19.9, 20, 40, 55, 70, 100].map { StressZone($0) } == [.calm, .calm, .low, .medium, .raised, .high, .high])
+        #expect(StressZone.allCases.map(\.end) == [20, 40, 55, 70, 100])
+    }
+
+    /// Null ist gemessen und bleibt in der Kurve, eine Lücke ist es nicht.
+    @Test func nullIstKeineLuecke() {
+        var s = today(raisedDays: { _ in }).stress!
+        let start = at(lastDay, 9)
+        func point(_ quarter: Int, _ value: Double) -> Sample { Sample(start.addingTimeInterval(Double(quarter) * 900), value) }
+        s.curve = [point(0, 12), point(1, 0), point(2, 0), point(6, 50), point(7, 30)]
+        #expect(s.runs.map(\.count) == [3, 2])
+        #expect(s.gaps == [start.addingTimeInterval(2700)...start.addingTimeInterval(5400)])
+        #expect(s.sample(at: start.addingTimeInterval(1000))?.value == 0)
+        #expect(s.sample(at: start.addingTimeInterval(3000)) == nil)
+        #expect(s.sample(at: start.addingTimeInterval(-60)) == nil)
+        #expect(s.sample(at: start.addingTimeInterval(8 * 900)) == nil)
+        #expect(s.minutes(in: .calm) == 45)
+    }
+
+    @Test func lueckenOhneKurve() {
+        var s = today(raisedDays: { _ in }).stress!
+        s.curve = []
+        #expect(s.runs.isEmpty); #expect(s.gaps.isEmpty); #expect(s.measuredMinutes == 0)
+    }
+
+    @Test func grundEinerLuecke() {
+        let night = sleep(until: at(lastDay, 7), hours: 8), run = workout(.running, from: 12, minutes: 60, effort: 5)
+        func gap(_ hour: Double) -> StressGap { StressGap(at: at(lastDay, hour), now: at(lastDay, 20), sleeps: [night], workouts: [run]) }
+        #expect(gap(3) == .sleep && gap(7) == .unknown)
+        #expect(gap(12.5) == .workout && gap(13.25) == .workout && gap(13.5) == .unknown)
+        #expect(gap(21) == .later)
+    }
+
     @Test func energieLaedtImSchlafUndUebertraegt() {
         let out = run(history(20)), e = out.days[lastDay]!.energy!, before = out.days[DayKey(number: lastDay.number - 1)]!.energy!
         #expect(e.curve.first!.value == before.current)

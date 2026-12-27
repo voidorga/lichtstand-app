@@ -7,15 +7,17 @@ struct StressView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        DetailPage(title: "Stress", look: .glow(tint), about: [
+        DetailPage(title: "Stress", look: .lake, about: [
             "Gemeint ist körperliche Anspannung, abgelesen an Puls und Herzfrequenzvariabilität. Über deine Gefühle sagt der Wert nichts aus.",
-            "Auch Kaffee, Hitze, eine Mahlzeit oder Vorfreude können ihn heben. Zeiten mit Training sind ausgelassen, weil ein hoher Puls dort gewollt ist.",
+            "Auch Kaffee, Hitze, eine Mahlzeit oder Vorfreude können ihn heben. Schlaf, Training und Zeiten mit viel Bewegung sind ausgelassen, weil der Puls dort aus anderen Gründen anders ist.",
+            "Unterbrochen ist die Kurve, wo es keinen Wert gibt. Null dagegen ist ein echter Wert: Dein Körper war ganz ruhig.",
             "Wichtiger als einzelne Spitzen ist, ob dein Körper zwischendurch wieder zur Ruhe kommt.",
         ]) {
             if let stress = model.selected?.stress {
                 hero(stress)
+                StressNumbers(stress: stress)
                 StressCurve(stress: stress, day: model.selectedDay)
-                levels(stress)
+                StressZones(stress: stress)
             } else {
                 EmptyNote(symbol: "waveform.path.ecg", title: "Kein Stresswert", text: waitsForToday ? "Für heute gibt es noch keine ruhige Pulsmessung. Der Wert erscheint, sobald deine Apple Watch im Alltag gemessen hat." : "Dafür braucht Lichtstand Pulsmessungen über den Tag sowie zwei Nächte und zwei Tage zum Vergleich. Trage deine Apple Watch auch im Alltag.")
             }
@@ -23,105 +25,148 @@ struct StressView: View {
         }
     }
 
-    private var tint: Color { model.selected?.stress.map { StressLevel($0.shown).color } ?? Ramp.stress.start }
-
     /// Ohne frische Messung steht hier das Tagesmittel statt eines veralteten Werts.
     private func hero(_ stress: StressReport) -> some View {
-        let value = stress.shown
+        let value = stress.shown, tone = Ramp.stress.color(at: value / 100)
         return VStack(spacing: Theme.Space.l) {
             TickGauge(value: value, word: StressLevel(value).title).frame(width: 190, height: 190)
+                .background { Circle().fill(tone.opacity(0.55)).blur(radius: 34).accessibilityHidden(true) }
                 .accessibilityLabel(stress.showsAverage ? "Stress, Tagesmittel" : "Stress, jetzt")
-            VStack(spacing: Theme.Space.xs) {
-                Text.ganz(stress.headline).font(.headline).foregroundStyle(Theme.text)
-                Text.ganz(stamp(stress)).font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(stamp(stress)).font(.footnote.weight(.medium)).foregroundStyle(Theme.text)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
     }
     private func stamp(_ stress: StressReport) -> String {
-        guard let updated = stress.updated else { return "Mittel des Tages" }
-        return stress.showsAverage ? "Mittel des Tages, letzte Messung um \(Format.clock(updated))" : "Zuletzt aktualisiert um \(Format.clock(updated))"
+        guard !stress.showsAverage, let updated = stress.updated else { return "Mittel des Tages" }
+        return "Stand \(Format.clock(updated))"
     }
 
     /// Heute fehlt nur die Messung, zum Vergleich ist schon genug da.
     private var waitsForToday: Bool {
         model.selectedDay == .today && model.output.days[model.selectedDay.adding(-1)]?.stress != nil
     }
+}
 
-    private func levels(_ stress: StressReport) -> some View {
-        let total = stress.minutesLow + stress.minutesMedium + stress.minutesHigh
-        return CardSection(title: "Zeit je Stufe") {
-            if total <= 0 {
-                Text.ganz("Es gibt noch zu wenige Messungen für eine Aufteilung.").font(.subheadline).foregroundStyle(Theme.textSoft)
-            } else {
-                level(.low, stress.minutesLow, total)
-                level(.medium, stress.minutesMedium, total)
-                level(.high, stress.minutesHigh, total)
-            }
+extension StressZone {
+    var name: String {
+        switch self { case .calm: "Sehr niedrig"; case .low: "Niedrig"; case .medium: "Mittel"; case .raised: "Erhöht"; case .high: "Hoch" }
+    }
+    var color: Color { Ramp.stress.color(at: center / 100) }
+}
+
+/// Höchster, tiefster und mittlerer Wert, jeder in der Farbe seiner Höhe. Null steht als „0“ da.
+private struct StressNumbers: View {
+    let stress: StressReport
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.l)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.m))
+        layout {
+            number("Höchster", stress.highest, time(of: stress.curve.max { $0.value < $1.value }))
+            number("Tiefster", stress.lowest, time(of: stress.curve.min { $0.value < $1.value }))
+            number("Schnitt", stress.average, nil)
         }
+        .glassCard()
     }
 
-    private func level(_ level: StressLevel, _ minutes: Double, _ total: Double) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: Theme.Space.s) {
-                Circle().fill(level.color).frame(width: 8, height: 8).accessibilityHidden(true)
-                Text.ganz(level.title).foregroundStyle(Theme.text)
-                Spacer()
-                Text.ganz(Format.duration(minutes)).foregroundStyle(Theme.textSoft)
-            }
-            .font(.subheadline.monospacedDigit())
-            LevelBar(value: minutes / total, color: level.color)
+    private func time(of sample: Sample?) -> String? { sample.map { Format.clock($0.date) } }
+
+    private func number(_ label: String, _ value: Double, _ time: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text.ganz(label).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(Format.number(value)).scaledFigure(34, relativeTo: .largeTitle).foregroundStyle(Ramp.stress.color(at: value / 100))
+            Text.ganz(time ?? "des Tages").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
 
+/// Verlauf des Tages in den Farben der Höhe. Jede Lücke bleibt eine Lücke, Null liegt sichtbar über dem unteren Rand.
 private struct StressCurve: View {
     let stress: StressReport, day: DayKey
+    @Environment(AppModel.self) private var model
     @State private var selection: Date?
+
+    private struct Run: Identifiable { let id: Int, samples: [Sample] }
 
     var body: some View {
         CardSection(title: "Verlauf des Tages") {
-            if stress.curve.isEmpty {
-                Text.ganz("An diesem Tag gibt es noch keine Messpunkte.").font(.subheadline).foregroundStyle(Theme.textSoft)
-            } else {
-                let pick = stress.curve.nearest(to: selection)
-                ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? "Tagesmittel",
-                             value: pick.map { "\(Format.number($0.value)), \(StressLevel($0.value).name)" } ?? Format.number(stress.average))
-                chart(pick)
-                TileGrid {
-                    StatTile("Höchster Wert", value: Format.number(stress.highest), unit: time(of: stress.curve.max { $0.value < $1.value }))
-                    StatTile("Tiefster Wert", value: Format.number(stress.lowest), unit: time(of: stress.curve.min { $0.value < $1.value }))
-                }
+            chart.padding(.top, Theme.Space.xl)
+        }
+    }
+
+    private var chart: some View {
+        let runs = stress.runs.enumerated().map { Run(id: $0.offset, samples: $0.element) }
+        return Chart {
+            gaps
+            ForEach(runs) { (run: Run) in area(run) }
+            ForEach(runs) { (run: Run) in line(run) }
+        }
+        .chartYScale(domain: -4...100)
+        .hourAxis(day.interval).valueAxis([0, 25, 50, 75, 100])
+        .scrub($selection, at: point)
+        .frame(height: 230)
+        .chartSummary("Stress im Tagesverlauf, höchster Wert \(Format.number(stress.highest)), tiefster \(Format.number(stress.lowest)), im Schnitt \(Format.number(stress.average))")
+    }
+
+    @ChartContentBuilder private var gaps: some ChartContent {
+        ForEach(stress.gaps, id: \.lowerBound) { (gap: ClosedRange<Date>) in
+            RectangleMark(xStart: .value("Von", gap.lowerBound), xEnd: .value("Bis", gap.upperBound), yStart: .value("Unten", -4.0), yEnd: .value("Oben", 100.0))
+                .foregroundStyle(Theme.text.opacity(0.035))
+        }
+    }
+
+    @ChartContentBuilder private func area(_ run: Run) -> some ChartContent {
+        ForEach(run.samples, id: \.date) { (s: Sample) in
+            AreaMark(x: .value("Zeit", s.date), yStart: .value("Unten", -4.0), yEnd: .value("Stress", s.value), series: .value("Stück", run.id))
+                .foregroundStyle(Self.fill).alignsMarkStylesWithPlotArea().interpolationMethod(.monotone)
+        }
+    }
+
+    @ChartContentBuilder private func line(_ run: Run) -> some ChartContent {
+        if run.samples.count == 1, let only = run.samples.first {
+            PointMark(x: .value("Zeit", only.date), y: .value("Stress", only.value)).foregroundStyle(Ramp.stress.color(at: only.value / 100)).symbolSize(26)
+        } else {
+            ForEach(run.samples, id: \.date) { (s: Sample) in
+                LineMark(x: .value("Zeit", s.date), y: .value("Stress", s.value), series: .value("Stück", run.id))
+                    .foregroundStyle(Ramp.stress.gradient(startPoint: .bottom, endPoint: .top)).alignsMarkStylesWithPlotArea()
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)).interpolationMethod(.monotone)
             }
         }
     }
 
-    private func time(of sample: Sample?) -> String? { sample.map { "um \(Format.clock($0.date))" } }
+    /// Dieselben Farben wie die Linie, nach unten auslaufend.
+    private static let fill = LinearGradient(stops: Ramp.stress.stops.map { Gradient.Stop(color: $0.color.opacity(0.06 + 0.34 * $0.place), location: $0.place) },
+                                             startPoint: .bottom, endPoint: .top)
 
-    private func chart(_ pick: Sample?) -> some View {
-        Chart {
-            ForEach([StressLevel.mediumStart, StressLevel.highStart], id: \.self) { (limit: Double) in
-                RuleMark(y: .value("Stufe", limit)).foregroundStyle(Theme.line).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
-            }
-            ForEach(stress.curve, id: \.date) { (s: Sample) in
-                BarMark(x: .value("Zeit", s.date), y: .value("Stress", max(s.value, 2)), width: .fixed(2.6))
-                    .foregroundStyle(Ramp.stress.color(at: s.value / 100).opacity(pick == nil || pick?.date == s.date ? 1 : 0.4)).cornerRadius(1)
-            }
+    private var point: ScrubPoint? {
+        guard let selection else { return nil }
+        guard let sample = stress.sample(at: selection) else { return .missing(at: selection, caption: Format.clock(selection), value: gapText(selection)) }
+        return ScrubPoint(x: sample.date, y: sample.value, value: "\(Format.number(sample.value)), \(StressZone(sample.value).name.lowercased())", caption: Format.clock(sample.date),
+                          color: Ramp.stress.color(at: sample.value / 100))
+    }
+    private func gapText(_ date: Date) -> String {
+        let nights = [day, day.adding(1)].compactMap { model.record($0)?.sleep } + (model.record(day)?.naps ?? [])
+        return switch StressGap(at: date, now: model.clock, sleeps: nights, workouts: model.record(day)?.workouts ?? []) {
+        case .later: "Kommt noch"
+        case .sleep: "Schlaf"
+        case .workout: "Training"
+        case .unknown: "Kein ruhiger Wert"
         }
-        .chartYScale(domain: 0...100)
-        .chartXSelection(value: $selection)
-        .hourAxis(day.interval)
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: [20.0, 55.0, 85.0]) { value in
-                AxisValueLabel {
-                    if let number = value.as(Double.self) { Text.ganz(StressLevel(number).title).font(.caption2).foregroundStyle(Theme.textFaint) }
-                }
-            }
+    }
+}
+
+/// Wie lange der Körper in welcher Stufe war.
+private struct StressZones: View {
+    let stress: StressReport
+    var body: some View {
+        CardSection(title: "Zeit je Stufe") {
+            SplitRows(items: StressZone.allCases.reversed().map { (zone: StressZone) in
+                let minutes = stress.minutes(in: zone)
+                return SplitRows.Item(id: zone.name, amount: minutes, color: zone.color, detail: HeuteText.compactDuration(minutes))
+            }, isReversed: true)
         }
-        .frame(height: 200)
-        .sensoryFeedback(.selection, trigger: pick?.date)
-        .chartSummary("Stress im Tagesverlauf. Mittel \(Format.number(stress.average)), höchster Wert \(Format.number(stress.highest)), niedrigster \(Format.number(stress.lowest))")
     }
 }

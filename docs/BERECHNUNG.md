@@ -129,7 +129,7 @@ Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 �
 2. Liegt eine HRV-Messung höchstens 60 Minuten entfernt, zählt sie mit 30 %. Verglichen wird sie (ln) mit allen einzelnen ruhigen Messungen der 60 Tage davor, ab 2 Tagen. Einzelne Messungen schwanken stärker als Tagesmittel; der Vorwert der Streuung ist 0,3.
 3. `Stress = 100 ÷ (1 + e^(−1,1 × (z − 0,7)))`. Ein normaler ruhiger Moment ergibt rund 32.
 
-Ausgelassen werden Schlaf, Trainings und 30 Minuten danach (auch ein Training vom Vorabend, das über Mitternacht reicht), Viertelstunden ab 600 Schritten und Puls ab 40 % der Pulsreserve. Knapp darunter wird der Wert gedämpft, weil Bewegung den Puls ebenfalls hebt. Ruhig unter 40, mittel bis 70, darüber hoch. „Aktuell“ gibt es nur, wenn die Messung höchstens 90 Minuten alt ist.
+Ausgelassen werden Schlaf, Trainings und 30 Minuten danach (auch ein Training vom Vorabend, das über Mitternacht reicht), Viertelstunden ab 600 Schritten und Puls ab 40 % der Pulsreserve. Knapp darunter wird der Wert gedämpft, weil Bewegung den Puls ebenfalls hebt. Ruhig unter 40, mittel bis 70, darüber hoch. Die Stressseite teilt feiner auf: sehr niedrig unter 20, niedrig bis 40, mittel bis 55, erhöht bis 70, darüber hoch (Typ `StressZone`). Null ist ein echter Wert; eine Lücke nennt beim Streichen ihren Grund (Typ `StressGap`). „Aktuell“ gibt es nur, wenn die Messung höchstens 90 Minuten alt ist.
 
 **Ab wann:** nach 2 Nächten mit mindestens 3 Stunden Schlaf und Puls sowie 2 Vergleichstagen.
 
