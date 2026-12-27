@@ -21,10 +21,12 @@ public enum StressZone: Int, CaseIterable, Sendable {
 public enum StressGap: Sendable {
     case later, sleep, workout, unknown
 
-    /// `sleeps`: die Nacht davor und die danach. Ein Training wirkt eine halbe Stunde nach, wie in der Rechnung.
-    public init(at date: Date, now: Date, sleeps: [SleepSession], workouts: [Workout]) {
+    /// `sleeps`: die Nacht davor und die danach. `workouts` und `sessions` auch vom Vortag, ein Training kann über Mitternacht reichen.
+    /// Es wirkt eine halbe Stunde nach, wie in der Rechnung.
+    public init(at date: Date, now: Date, sleeps: [SleepSession], workouts: [Workout], sessions: [StrengthSession] = []) {
+        let busy = workouts.map { ($0.start, $0.end) } + sessions.map { ($0.start, $0.plausibleEnd) }
         if date > now { self = .later }
-        else if workouts.contains(where: { $0.start <= date && date < $0.end.addingTimeInterval(1800) }) { self = .workout }
+        else if busy.contains(where: { $0.0 <= date && date < $0.1.addingTimeInterval(1800) }) { self = .workout }
         else if sleeps.contains(where: { $0.start <= date && date < $0.end }) { self = .sleep }
         else { self = .unknown }
     }
@@ -47,13 +49,17 @@ extension StressReport {
         return result
     }
 
-    /// Zeiten ohne Wert zwischen dem ersten und dem letzten.
-    public var gaps: [ClosedRange<Date>] {
-        let pieces = runs
-        return zip(pieces, pieces.dropFirst()).compactMap { (left: [Sample], right: [Sample]) -> ClosedRange<Date>? in
-            guard let from = left.last?.date.addingTimeInterval(Self.step), let to = right.first?.date, from < to else { return nil }
-            return from...to
+    /// Zeiten ohne Wert in `span`, auch vor dem ersten und nach dem letzten.
+    public func gaps(in span: ClosedRange<Date>) -> [ClosedRange<Date>] {
+        guard !curve.isEmpty else { return [] }
+        var result: [ClosedRange<Date>] = [], free = span.lowerBound
+        for run in runs {
+            guard let first = run.first, let last = run.last else { continue }
+            if free < first.date { result.append(free...first.date) }
+            free = last.date.addingTimeInterval(Self.step)
         }
+        if free < span.upperBound { result.append(free...span.upperBound) }
+        return result
     }
 
     /// Der Messpunkt, in dessen Viertelstunde die Zeit fällt. `nil` heißt: kein Wert.
