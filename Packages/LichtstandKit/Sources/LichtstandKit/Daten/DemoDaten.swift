@@ -79,7 +79,7 @@ private struct DemoMaker {
         var profile = UserProfile()
         profile.name = "Demo"; profile.sex = .male; profile.heightCm = 176; profile.weightGoalKg = 75
         profile.birthDate = calendar.date(byAdding: .day, value: -13_900, to: today.start(calendar))
-        profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
+        profile.lifestyle = Lifestyle(isDone: true); profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
         let input = EngineInput(records: records, profile: profile, strength: sessions, journal: journal, tags: DefaultTags.all, meals: meals)
         return (input, StarterRoutines.all, plan(trainedToday: records[today]?.workouts.isEmpty == false))
     }

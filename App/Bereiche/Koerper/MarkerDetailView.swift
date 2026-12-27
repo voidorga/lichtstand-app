@@ -6,6 +6,7 @@ import SwiftUI
 struct MarkerDetailView: View {
     let marker: BioAgeReport.Marker
     @Environment(AppModel.self) private var model
+    @State private var editsAnswers = false
 
     var body: some View {
         ScrollView {
@@ -14,11 +15,13 @@ struct MarkerDetailView: View {
                     .padding(.bottom, Theme.Space.l)
                 values
                 if let metric { trend(metric) }
+                if marker.group == .habits { Button(ganz: marker.isMeasured ? "Angaben ändern" : "Frage beantworten") { editsAnswers = true }.buttonStyle(.main) }
                 explanation
             }
             .padding(Theme.Space.l)
         }
         .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
+        .fullScreenCover(isPresented: $editsAnswers) { AltersEinrichtung(purpose: .edit) }
         .navigationTitle(marker.name).navigationBarTitleDisplayMode(.inline)
     }
 
@@ -85,8 +88,8 @@ struct MarkerDetailView: View {
         case "restingHeartRate": "Ein niedriger Ruhepuls ist oft ein Zeichen für ein gut trainiertes Herz. Jeweils zehn Schläge mehr hängen in Studien mit einem etwa neun Prozent höheren Risiko zusammen."
         case "bodyFat": "Ein hoher Körperfettanteil hängt mit einem höheren Risiko zusammen, ein sehr niedriger ebenfalls. Waagen schätzen den Wert nur grob."
         case "leanMass": "Magermasse im Verhältnis zu deiner Körpergröße. Nur deutlich zu wenig zählt hier dagegen, zusätzliche Muskeln geben keinen Bonus."
-        case "alcohol": "Ab ungefähr 100 Gramm reinem Alkohol je Woche sinkt in Studien die Lebenserwartung. Lichtstand rechnet mit 12 Gramm je Glas."
-        case "smoking": "Rauchen ist der stärkste einzelne Faktor in dieser Liste. Gezählt wird, was du in den letzten vier Wochen eingetragen hast."
+        case "alcohol": "Ab ungefähr 100 Gramm reinem Alkohol je Woche sinkt in Studien die Lebenserwartung. Lichtstand rechnet mit 12 Gramm je Glas. Was du früher getrunken hast, zählt nicht, weil Studien das nicht sicher trennen können.\n\nDein Journal geht vor, sobald du an 14 Tagen in vier Wochen geantwortet hast. Der Assistent kennt dein Alter nur ohne deine Angaben aus der Einrichtung."
+        case "smoking": "Rauchen ist der stärkste einzelne Faktor in dieser Liste. Nach dem Aufhören sinkt das zusätzliche Risiko, nach etwa 20 Jahren ist es fast weg.\n\nFür heute geht dein Journal vor, sobald du an 14 Tagen in vier Wochen geantwortet hast. Der Assistent kennt dein Alter nur ohne deine Angaben aus der Einrichtung."
         default: "Dieser Wert fließt mit seinem Schnitt der letzten vier Wochen in dein biologisches Alter ein."
         }
     }
@@ -100,7 +103,7 @@ struct MarkerDetailView: View {
         case "vo2Max": "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case "restingHeartRate": "Dafür fehlen Ruhepulswerte. Trage die Apple Watch über den Tag."
         case "bodyFat", "leanMass": "Trage deinen Körperfettanteil in Apple Health ein oder verbinde eine Waage."
-        case "alcohol", "smoking": "Beantworte den Eintrag im Journal an mindestens 14 Tagen in vier Wochen, auch wenn die Antwort null ist."
+        case "alcohol", "smoking": "Beantworte die Frage hier oder den Eintrag im Journal an mindestens 14 Tagen in vier Wochen, auch wenn die Antwort null ist."
         default: "Dafür fehlen Messwerte."
         }
     }

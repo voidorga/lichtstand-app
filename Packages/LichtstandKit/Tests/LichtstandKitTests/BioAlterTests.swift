@@ -131,6 +131,60 @@ import Testing
         }
     }
 
+    // MARK: Antworten aus der Einrichtung
+
+    private func smoker(_ answer: Lifestyle.Smoking?, journal: Double? = nil) throws -> BioAgeReport.Marker {
+        var profile = adult; profile.lifestyle = Lifestyle(smoking: answer)
+        let entries = journal.map { value in (1...40).map { JournalEntry(day: lastDay.adding(-$0), tagID: "smoking", value: value) } } ?? []
+        return try #require(bio(profile: profile, journal: entries)?.markers.first { $0.id == "smoking" })
+    }
+
+    /// Nach dem Aufhören sinkt der Beitrag, nach 20 Jahren ist er fast weg.
+    @Test func rauchstoppZaehltMitDenJahren() throws {
+        let years = try [Lifestyle.Smoking.current(perDay: 10), .former(stopped: 2024, perDay: 10), .former(stopped: 2016, perDay: 10), .former(stopped: 2000, perDay: 10), .never].map { try smoker($0).years }
+        #expect(years == years.sorted(by: >) && years[0] > 2 && years[3] < 0.3 && years[4] == 0)
+        #expect(try smoker(.former(stopped: 2016, perDay: 10)).valueText == "rauchfrei seit 2016")
+        #expect(try smoker(nil).isMeasured == false)
+        // Kenfield 2008: 0,49 gegenüber Rauchenden nach 15 bis 20 Jahren, nie geraucht 0,36.
+        #expect(abs(Maths.curve(17.5, BioAge.afterSmoking) - (0.49 - 0.36) / (1 - 0.36)) < 0.01)
+    }
+
+    @Test func journalGehtVor() throws {
+        #expect(try smoker(.never, journal: 10).valueText == "10,0 Zigaretten am Tag")
+        // Laut Journal rauchfrei, laut Antwort nicht: wie gerade aufgehört.
+        #expect(try smoker(.current(perDay: 10), journal: 0).years == smoker(.current(perDay: 10)).years)
+        let days = (1...40).map { lastDay.adding(-$0) }
+        #expect(KnownHabits([], today: lastDay).asksSmoking && KnownHabits([], today: lastDay).asksDrinking)
+        let free = KnownHabits(days.flatMap { [JournalEntry(day: $0, tagID: "smoking", value: 0), JournalEntry(day: $0, tagID: "alcohol", value: 1)] }, today: lastDay)
+        #expect(free.asksSmoking && !free.asksDrinking && free.cigarettes == 0)
+        #expect(!KnownHabits(days.map { JournalEntry(day: $0, tagID: "smoking", value: 5) }, today: lastDay).asksSmoking)
+    }
+
+    @Test func alkoholFrueherZaehltNicht() {
+        #expect(BioAge.drinking(nil, .former)?.years == 0 && BioAge.drinking(nil, .current(perWeek: 20))!.years > 1)
+        #expect(BioAge.drinking(1, .current(perWeek: 40))?.text == "7,0 Gläser je Woche" && BioAge.drinking(nil, nil) == nil)
+    }
+
+    /// Mit Antworten steigt das Vertrauen auf der Seite, nach außen ändert sich nichts.
+    @Test func antwortenBleibenAufDerSeite() throws {
+        var profile = adult; profile.lifestyle = Lifestyle(smoking: .current(perDay: 20), drinking: .current(perWeek: 30), isDone: true)
+        let without = run(history(60)), with = run(history(60), profile: profile)
+        #expect(with.bioAge!.biological > without.bioAge!.biological && abs(with.bioAge!.confidence - without.bioAge!.confidence - 0.07) < 1e-9)
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(with.shareableBioAge!) == encoder.encode(without.bioAge!))
+    }
+
+    /// Profile aus früheren Fassungen kennen das Feld nicht.
+    @Test func altesProfilBleibtLesbar() throws {
+        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(adult)) as? [String: Any])
+        #expect(old["lifestyle"] == nil)
+        old["name"] = "Alt"
+        let read = try JSONDecoder().decode(UserProfile.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(read.lifestyle == nil && read.name == "Alt")
+        var new = adult; new.lifestyle = Lifestyle(smoking: .former(stopped: 2010, perDay: 8), drinking: .former, isDone: true)
+        #expect(try JSONDecoder().decode(UserProfile.self, from: JSONEncoder().encode(new)) == new)
+    }
+
     private func complete() -> BioAgeReport? {
         let days = (1...40).map { lastDay.adding(-$0) }
         return bio({ $0.vo2Max = 48; $0.bodyFat = 0.18; $0.workouts = [workout(.running, $0.day, from: 17, minutes: 40, pulse: 140)] },

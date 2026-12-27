@@ -15,7 +15,7 @@ public extension ReadContext {
         for sample in output.training?.fitnessCurve ?? [] { days[DayKey(sample.date, calendar: calendar)]?.fitness = sample.value }
         for sample in output.training?.fatigueCurve ?? [] { days[DayKey(sample.date, calendar: calendar)]?.fatigue = sample.value }
         phase = output.training?.phase.rawValue
-        bodyAge = output.bioAge.map { age in
+        bodyAge = output.shareableBioAge.map { age in
             ShareableBodyAge(ageYears: Int(age.chronological), biological: age.biological, confidence: age.confidence, weekChange: age.weekChange,
                              markers: age.markers, asOf: age.asOf, nextUpdate: age.nextUpdate)
         }
@@ -122,7 +122,7 @@ public extension CoachValues {
         // Dieser Text geht ungefragt an das Modell auf dem iPhone.
         plan = own.plans.first { $0.status == .active }.map { ForeignTexts(own.foreignTexts).neutral($0.shareable) }; self.completed = completed
         insights = ShareableJournal(tags: own.tags, entries: [], insights: output.insights).readable(in: .assistant).insights
-        biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
+        biologicalAge = output.shareableBioAge.map { ($0.biological, $0.chronological) }
     }
 }
 

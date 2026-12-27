@@ -9,6 +9,8 @@ struct KoerperView: View {
     @State private var showsMath = false
     @State private var entersLab = false
     @State private var entersBlood = false
+    @State private var setup: AltersEinrichtung.Purpose?
+    @Environment(AppRouter.self) private var router
     @State private var picture: AltersBild?
 
     init() {}
@@ -24,12 +26,17 @@ struct KoerperView: View {
                 .navigationDestination(isPresented: $showsProfile) { ProfilView() }
                 .navigationDestination(isPresented: $showsMath) { RechnungView() }
                 .sheet(isPresented: $entersLab) { LaborEintragView() }
+                .fullScreenCover(item: $setup) { AltersEinrichtung(purpose: $0) }
+                .onChange(of: opensSetup, initial: true) { if opensSetup { setup = .first } }
                 .sheet(isPresented: $entersBlood) { LaborEintragView(markers: model.bloodMarkers) }
                 .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
         }
     }
 
     private var report: BioAgeReport? { model.output.bioAge }
+    /// Die Einrichtung kommt einmal von selbst, sobald es ein Ergebnis gibt. Bis dahin steht hier noch keine Zahl.
+    private var awaitsSetup: Bool { report != nil && model.data.profile.lifestyle?.isDone != true }
+    private var opensSetup: Bool { awaitsSetup && !model.needsHealthAccess && router.section == .koerper && router.sheet == nil }
     /// Das Bild zum Teilen entsteht neu, sobald sich etwas darauf ändert.
     private var pictureKey: String {
         guard let report else { return "" }
@@ -38,11 +45,12 @@ struct KoerperView: View {
 
     private var barItems: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if let picture, report != nil, !model.needsHealthAccess {
+            if let picture, report != nil, !awaitsSetup, !model.needsHealthAccess {
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
             MehrMenu {
                 Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
+                if report != nil { Button("Rauchen und Alkohol", systemImage: "leaf") { setup = awaitsSetup ? .first : .edit } }
                 Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
             }
         }
@@ -52,7 +60,12 @@ struct KoerperView: View {
         if let report, !model.needsHealthAccess {
             VStack(spacing: 0) {
                 let trust = model.trust(in: report)
-                AltersKopf(report: report, isUncertain: trust.value < BioAgeTrust.fair)
+                if awaitsSetup {
+                    EmptyNote(symbol: "hourglass", title: "Dein biologisches Alter ist bereit", text: "Zwei kurze Fragen, dann siehst du es.", actionTitle: "Ansehen") { setup = .first }
+                        .padding(.horizontal, Theme.Space.l)
+                } else {
+                    AltersKopf(report: report, isUncertain: trust.value < BioAgeTrust.fair)
+                }
                 section {
                     VertrauenKarte(report: report, trust: trust) { entersBlood = true }
                     BiomarkerListe(report: report)

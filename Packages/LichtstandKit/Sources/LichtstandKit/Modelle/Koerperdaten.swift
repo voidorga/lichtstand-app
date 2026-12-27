@@ -159,6 +159,8 @@ public struct UserProfile: Codable, Sendable, Equatable {
     public var kcalGoal: Double?             // nil = automatisch aus Verbrauch
     public var proteinPerKg: Double = 1.6
     public var weightGoalKg: Double?         // nil = kein Gewichtsziel
+    /// Rauchen und Alkohol, geht nie hinaus. `nil`: Die Einrichtung des biologischen Alters war noch nicht zu sehen.
+    public var lifestyle: Lifestyle?
     public init() {}
 
     public func age(on date: Date = Date(), calendar: Calendar = .current) -> Double? {

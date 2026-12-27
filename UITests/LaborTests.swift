@@ -30,6 +30,44 @@ final class LaborTests: XCTestCase {
         user.photograph("labor-vertrauen-eintragen", in: self)
     }
 
+    /// Erstes Öffnen der Seite Biologie: zwei Fragen, dann die Enthüllung. Danach kommt sie nicht wieder und lässt sich ändern.
+    func testEinrichtung() {
+        let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])
+        user.expect("Danach siehst du dein Ergebnis", timeout: 20); user.settle()
+        user.photograph("alter-1-willkommen", in: self)
+        user.tap("Weiter")
+        user.expect("Rauchst du oder hast du geraucht?"); user.settle()
+        user.photograph("alter-2-rauchen", in: self)
+        user.tap("Früher")
+        user.expect("Zigaretten am Tag damals"); user.settle()
+        user.photograph("alter-3-frueher", in: self)
+        user.tap("Weiter")
+        user.expect("Trinkst du Alkohol oder hast du welchen getrunken?")
+        user.tap("Ja", in: .button)
+        user.expect("Gläser je Woche"); user.settle()
+        user.photograph("alter-4-alkohol", in: self)
+        user.tap("Weiter")
+        user.expect("Alter zeigen", timeout: 20); user.settle()
+        user.photograph("alter-5-bereit", in: self)
+        user.tap("Alter zeigen")
+        user.expect("Fertig"); user.settle()
+        user.photograph("alter-6-enthuellt", in: self)
+        user.tap("Fertig")
+        user.expect("Alters-Biomarker"); user.settle()
+        user.photograph("alter-7-seite", in: self)
+        user.tap("Mehr"); user.tap("Rauchen und Alkohol")
+        user.expect("Rauchst du oder hast du geraucht?"); user.settle()
+        XCTAssertTrue(user.element("Zigaretten am Tag damals").exists, "Die Antwort steht nicht mehr da")
+    }
+
+    /// Schließen heißt überspringen: Das Alter steht trotzdem da.
+    func testEinrichtungUeberspringen() {
+        let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])
+        user.expect("Danach siehst du dein Ergebnis", timeout: 20)
+        user.tap("Überspringen")
+        user.expect("Vertrauen, ungenau")
+    }
+
     func testAusserhalb() {
         let user = Bediener("labor")
         user.settle()
