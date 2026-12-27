@@ -113,7 +113,7 @@ struct StartView: View {
     private var finishPage: some View {
         StartSeite(title: "Alles bereit", text: "Schlaf und Belastung siehst du sofort, wenn Werte da sind. Erholung und Stress brauchen mindestens zwei Nächte mit der Apple Watch.") {
             VStack(spacing: Theme.Space.l) {
-                HStack(spacing: Theme.Space.m) {
+                HStack(alignment: .top, spacing: Theme.Space.m) {
                     ring(46, .load, "Belastung", target: 45...65)
                     ring(72, .recovery, "Erholung")
                     ring(81, .sleep, "Schlaf")
@@ -131,6 +131,8 @@ struct StartView: View {
         VStack(spacing: Theme.Space.s) {
             ScoreRing(value: value, ramp: ramp, target: target).frame(maxWidth: 109)
             Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+                // Sonst schrumpft nur der längste Name.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
     }
 

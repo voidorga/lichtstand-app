@@ -71,9 +71,8 @@ struct VerbindenView: View {
     // MARK: Code und Anleitung
 
     @ViewBuilder private func waiting(_ code: String, _ expires: Date) -> some View {
-        HStack(spacing: Theme.Space.m) {
-            ProgressView().accessibilityHidden(true)
-            Text.ganz("Wartet auf deine KI").font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+        ZeichenReihe(alignment: .center, side: .center) { ProgressView().accessibilityHidden(true) } content: {
+            Text.ganz("Wartet auf deine KI").font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
         VStack(spacing: Theme.Space.s) {

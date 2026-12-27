@@ -237,7 +237,7 @@ public enum SyncText {
         "Trennen und Löschen gehen von hier nicht mehr. \(reading(until: (state.lastSent ?? now).addingTimeInterval(keepingTime), calendar: calendar))"
     }
     private static func reading(until: Date, calendar: Calendar) -> String {
-        "Eine verbundene KI kann die Werte dort weiter lesen, bis sie verschwinden, spätestens am \(date(until, calendar)). Entferne Lichtstand deshalb auch in deiner KI."
+        "Eine verbundene KI kann die Werte auf dem Server weiter lesen, bis sie verschwinden, spätestens am \(date(until, calendar)). Entferne Lichtstand deshalb auch in deiner KI."
     }
     static func date(_ date: Date, _ calendar: Calendar) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)

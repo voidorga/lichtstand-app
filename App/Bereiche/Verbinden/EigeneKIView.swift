@@ -205,7 +205,7 @@ private struct EigeneKIInhalt: View {
                     }
                 }
             }
-            if engine.isWorking { Wartezeile(text: engine.deleting.isEmpty ? "Wird übertragen" : "Wird gelöscht") } else {
+            if engine.isWorking { Wartezeile(text: engine.deleting.isEmpty ? "Wird übertragen" : "Bereich wird gelöscht") } else {
                 if let problem = engine.problem {
                     let isPaused = [.syncOff, .mcpOff].contains(problem.code), refused = state.shared.filter { state[$0]?.problem != nil }
                     Hinweiszeile(text: isPaused ? "\(problem.copyText()) Trennen und Löschen gehen trotzdem." : refused.isEmpty ? problem.copyText() : "Nicht übertragen: \(refused.map(\.title).joined(separator: ", ")). \(problem.copyText())")

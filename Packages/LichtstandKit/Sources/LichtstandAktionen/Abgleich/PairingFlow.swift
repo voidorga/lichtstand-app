@@ -51,7 +51,7 @@ public final class PairingFlow {
     /// Steht unter dem Code.
     public var codeNote: String { "Gib den Code nur auf \(page ?? "") ein und nenne ihn niemandem." }
     /// Steht bei der Zahl.
-    public var numberNote: String { "Tippe sie nur ein, wenn du \(page ?? "") selbst geöffnet hast. Nenne die Zahl niemandem. Du hast einen Versuch." }
+    public var numberNote: String { "Tippe die Zahl nur ein, wenn du \(page ?? "") selbst geöffnet hast. Nenne sie niemandem. Du hast einen Versuch." }
 
     @ObservationIgnored private let engine: SyncEngine
     @ObservationIgnored private let now: @Sendable () -> Date

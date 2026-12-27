@@ -45,7 +45,7 @@ struct RoutinenView: View {
                 } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).tapSquare() }
                 .accessibilityLabel("Optionen für \(routine.name)")
             }
-            Button("Starten", systemImage: "play.fill") { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
+            Button(ganz: "Starten", systemImage: "play.fill") { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
                 .buttonStyle(.trainingNebenBreit).accessibilityLabel("\(routine.name) starten")
         }
         .glassCard()

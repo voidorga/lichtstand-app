@@ -139,6 +139,9 @@ struct ZyklusKalender: View {
         }
     }
 
+    /// Die Zeichen wachsen mit ihrer Beschriftung.
+    @ScaledMetric(relativeTo: .footnote) private var signSize: CGFloat = 15
+
     private var legend: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             legendRow {
@@ -165,12 +168,13 @@ struct ZyklusKalender: View {
     }
 
     private func item(_ sign: ZyklusKreis, _ text: String) -> some View {
-        HStack(spacing: 6) { sign.scaleEffect(0.6).frame(width: 15, height: 15); Text(text).fixedSize() }.accessibilityElement(children: .combine)
+        HStack(spacing: 6) { sign.scaleEffect(signSize / ZyklusKreis.size).frame(width: signSize, height: signSize); Text(text).fixedSize() }.accessibilityElement(children: .combine)
     }
 }
 
 /// Das Zeichen eines Tages: gefüllt nach Stärke, Punkt für Zwischenblutung, gestrichelt für die Spanne.
 struct ZyklusKreis: View {
+    static let size: CGFloat = 25
     let mark: CycleMark?
     var isPlanned = false, isSelected = false
 
@@ -191,13 +195,13 @@ struct ZyklusKreis: View {
                 else { Circle().strokeBorder(isSelected ? Theme.textFaint.opacity(0.6) : Theme.line, lineWidth: 1) }
             }
         }
-        .frame(width: 25, height: 25)
+        .frame(width: Self.size, height: Self.size)
     }
 
     /// Von unten gefüllt, damit die Stärke auch ohne Farbe zu sehen ist.
     private func filled(_ part: Double) -> some View {
         ZStack {
-            Circle().fill(Theme.food).mask(alignment: .bottom) { Rectangle().frame(height: 25 * part) }
+            Circle().fill(Theme.food).mask(alignment: .bottom) { Rectangle().frame(height: Self.size * part) }
             Circle().strokeBorder(Theme.food, lineWidth: 1.5)
         }
     }

@@ -21,10 +21,15 @@ struct Notrufblock: View {
     }
 
     private func sideBySide(@ViewBuilder _ buttons: () -> some View) -> some View {
-        ViewThatFits(in: .horizontal) {
+        let column = VStack(alignment: .leading, spacing: Theme.Space.s) { buttons() }
+        return ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Space.s) { buttons() }
-            // Untereinander darf die Schrift eher kleiner werden als abgeschnitten.
-            VStack(alignment: .leading, spacing: Theme.Space.s) { buttons() }.minimumScaleFactor(0.6)
+            // Untereinander darf die Schrift eher kleiner werden als abgeschnitten, und zwar in allen Knöpfen gleich.
+            column
+            column.dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            column.dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            column.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            column.minimumScaleFactor(0.6)
         }
     }
 

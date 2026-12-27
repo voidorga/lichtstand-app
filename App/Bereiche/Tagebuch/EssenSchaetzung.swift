@@ -244,9 +244,9 @@ struct EssenSchaetzungView: View {
             photoSection
             Section {
                 if isPaused {
-                    Button("Schätzen", systemImage: "sparkles") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil || isLocked)
+                    Button(ganz: "Schätzen", systemImage: "sparkles") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil || isLocked)
                 } else {
-                    Button("Schätzen", systemImage: "sparkles") { start() }
+                    Button(ganz: "Schätzen", systemImage: "sparkles") { start() }
                         .buttonStyle(.main(Theme.food))
                         .disabled(trimmed.isEmpty && photo == nil || isLocked)
                         .listRowInsets(EdgeInsets())
