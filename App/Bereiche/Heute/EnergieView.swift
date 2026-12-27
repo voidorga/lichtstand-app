@@ -66,7 +66,7 @@ private struct EnergyCurve: View {
             if energy.curve.count < 2 {
                 Text.ganz("Die Kurve erscheint, sobald nach dem Aufwachen etwas Zeit vergangen ist.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
-                chart.padding(.top, Theme.Space.xl)
+                chart.padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
             }
         }
     }

@@ -126,7 +126,7 @@ private struct LoadOverview: View {
                 VStack(alignment: .leading, spacing: Theme.Space.s) { figure; aim(.leading) }.frame(maxWidth: .infinity, alignment: .leading)
             }
             if shown.count > 1 {
-                PillPicker(shown, selection: $metric) { $0.name }.padding(.bottom, Theme.Space.xl)
+                PillPicker(shown, selection: $metric) { $0.name }.padding(.bottom, ScrubPoint.labelRoom - Theme.Space.m)
             }
             if series.count > 0 {
                 DayLine(name: metric.name, series: series, ramp: .load, bounds: bounds, marks: marks, height: 236, namesMean: true,
@@ -237,7 +237,7 @@ private struct LoadCurve: View {
             if load.curve.count < 2 {
                 Text.ganz("Die Kurve erscheint, sobald der Tag ein paar Stunden Daten hat.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
-                chart.padding(.top, Theme.Space.xl)
+                chart.padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
             }
         }
     }

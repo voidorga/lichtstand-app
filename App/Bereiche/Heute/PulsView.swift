@@ -43,7 +43,7 @@ struct PulsView: View {
         let awake = model.pulseSamples(model.selectedDay).map(\.value)
         return CardSection(title: "Verlauf des Tages") {
             ChartReadout(caption: "Durchschnitt ohne Schlaf", value: model.dayPulse(model.selectedDay).map { "\(Format.number($0)) S/min" } ?? "–")
-            chart(samples).padding(.top, Theme.Space.l)
+            chart(samples).padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
             if let high = awake.max(), let low = awake.min() {
                 TileGrid {
                     StatTile("Höchster, wach", value: Format.number(high), unit: "S/min")
