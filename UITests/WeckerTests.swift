@@ -94,6 +94,21 @@ final class WeckerTests: XCTestCase {
         XCTAssertEqual(row.value as? String, isBest ? "Sehr schlecht" : "Sehr gut", "Die Antwort fehlt am alten Tag")
     }
 
+    /// Das Menü hinter dem Plus gehört zu dem Tag, an dem es aufging, und gibt ihn an das Eintragsblatt weiter.
+    func testPlusUeberMitternacht() {
+        let user = Bediener("heute", environment: Bediener.beforeMidnight.environment)
+        user.expect("Erholung", timeout: 30); user.settle()
+        user.open(tab: "Eintragen"); XCTAssertTrue(user.app.buttons["Wasser"].firstMatch.waitForExistence(timeout: 10), "Das Menü geht nicht auf")
+        XCTAssertFalse(user.element("Eintrag für").exists, "Heute braucht das Menü keinen Tag")
+        user.expect("Eintrag für gestern", timeout: 150)
+        // Danach lädt die App den neuen Tag, erst dann zählt der Tipp.
+        Thread.sleep(forTimeInterval: 15); user.settle()
+        user.photograph("mitternacht-plus", in: self)
+        user.tap(user.app.buttons["Stimmung"].firstMatch) { user.app.navigationBars["Stimmung"].waitForExistence(timeout: 10) }
+        user.expect("Eintrag für gestern")
+        user.photograph("mitternacht-plus-blatt", in: self)
+    }
+
     /// Schlafseite, Einstellungen und Übersicht müssen dasselbe sagen wie die Wecker-Seite.
     func testAndereSeiten() {
         continueAfterFailure = true

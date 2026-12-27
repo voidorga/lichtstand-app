@@ -132,6 +132,7 @@ struct RootView: View {
         .sheet(item: $router.sheet, onDismiss: { router.closed() }) { sheet in
             switch sheet {
             case .schnellEintrag: SchnellEintragSheet()
+            case .eintrag(let target): SchnellEintragBlatt(target: target)
             case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
             case .aenderungen: AenderungenBlatt()

@@ -28,7 +28,9 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 - Im Demo-Modus schreibt die App nichts nach Apple Health. `Snapshot.isDemo` sagt es Widgets und Uhr, die „Beispiel“ dazuschreiben. Wasser zählt die Uhr dann nur bei sich; Trainings zeichnet sie nach einer Rückfrage echt auf.
 - Kleine Merker wie Zustimmungen liegen in `UserDefaults.standard`. „Alle eigenen Daten löschen“ leert sie mit und löscht auch den Zugang zum Server. Ohne Netz bleibt er im Schlüsselbund, damit er sich später noch löschen lässt. Mit abgelaufener Anmeldung vergisst ihn nur das iPhone, und die App sagt, dass er auf dem Server noch besteht.
 
-Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
+Hinter dem Plus liegt ein niedriges Glasblatt (`SchnellEintragSheet`). Ein runder Knopf öffnet über `AppRouter.show` genau ein Eintragsblatt (`SchnellZiel` mit Art und Tag), eine Kapsel trägt sofort ein. Weil dann kein Blatt mehr offen ist, steht die Rückmeldung in `AppRouter.entryHint` und erscheint an der Wurzel über jeder Seite (`eintragMeldung`).
+
+Fehler und Hinweise gehen an `AppModel.notice`. Offene Journal-Blätter und das Eintragen über das Plus zeigen sie selbst, sonst erscheint `HinweisFenster` über allem, auch über Blättern und dem laufenden Training.
 
 ## Laborwerte
 

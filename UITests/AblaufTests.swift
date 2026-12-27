@@ -54,8 +54,93 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-wasser", in: self)
         Bediener.release(.meldung)
         XCTAssertTrue(user.element("250 ml Wasser eingetragen").waitForNonExistence(timeout: 10), "Der Hinweis bleibt stehen")
+        user.openEntry("Wasser")
         user.tap("Letzten Eintrag löschen")
         user.expect("250 ml Wasser gelöscht")
+    }
+
+    /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Daneben tippen und Herunterziehen schließen es.
+    func testPlusMenue() {
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        for (suffix, options) in [("", []), ("-gross", large)] {
+            let user = Bediener("heute", options: options + ["-umbruch"])
+            let first = user.app.buttons["Wasser"].firstMatch
+            user.open(tab: "Eintragen")
+            XCTAssertTrue(first.waitForExistence(timeout: 10), "Das Menü geht nicht auf\(suffix)"); user.settle()
+            user.photograph("plus-menue\(suffix)", in: self)
+            XCTAssertFalse(user.app.navigationBars["Eintragen"].exists, "Das Menü hat wieder eine Kopfleiste\(suffix)")
+            for name in ["Wasser", "Koffein", "Mahlzeit", "Training", "Gewicht", "Stimmung", "250 ml Wasser eintragen", "500 ml Wasser eintragen", "Filterkaffee mit 90 mg Koffein eintragen"] {
+                let button = user.app.buttons[name].firstMatch
+                guard button.exists else { XCTFail("„\(name)“ fehlt\(suffix)"); continue }
+                XCTAssertGreaterThanOrEqual(min(button.frame.width, button.frame.height), 43.5, "„\(name)“ ist zu klein\(suffix)")
+                // In normaler Schrift ist alles auf einen Blick da, in großer rollt es auf dem kleinen iPhone.
+                if suffix.isEmpty { XCTAssertTrue(user.isReachable(button), "„\(name)“ ist nicht zu sehen") }
+            }
+            if suffix.isEmpty {
+                XCTAssertGreaterThan(first.frame.minY, user.app.frame.height * 0.45, "Das Menü füllt mehr als die halbe Seite")
+                user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
+                XCTAssertTrue(first.waitForNonExistence(timeout: 8), "Ein Tipp daneben schließt das Menü nicht")
+                user.open(tab: "Eintragen"); XCTAssertTrue(first.waitForExistence(timeout: 10), "Das Menü geht kein zweites Mal auf"); user.settle()
+            }
+            // Ist das Menü gerollt, geht der erste Wisch erst an seinen Anfang.
+            for _ in 0..<3 where first.exists {
+                first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: .fast, thenHoldForDuration: 0)
+                _ = first.waitForNonExistence(timeout: 3)
+            }
+            XCTAssertFalse(first.exists, "Herunterziehen schließt das Menü nicht\(suffix)")
+            XCTAssertTrue(user.app.tabBars.buttons["Eintragen"].waitForExistence(timeout: 5), "Die Seite ist nicht wieder da\(suffix)")
+        }
+    }
+
+    /// Jeder Knopf öffnet genau sein Blatt. Danach ist die Seite wieder da, nicht das Menü. Gewicht und Stimmung melden sich über der Seite.
+    func testPlusKnoepfe() {
+        let user = Bediener("heute", options: ["-meldung-steht"])
+        for (name, title, close) in [("Wasser", "Wasser", "Fertig"), ("Koffein", "Koffein", "Fertig"), ("Mahlzeit", "Essen eintragen", "Fertig"), ("Training", "Training eintragen", "Abbrechen")] {
+            user.openEntry(name, title: title); user.settle()
+            user.photograph("plus-\(name)", in: self)
+            user.tap(user.app.navigationBars[title].buttons[close])
+            XCTAssertTrue(user.app.navigationBars[title].waitForNonExistence(timeout: 8), "„\(title)“ schließt nicht"); user.settle()
+            XCTAssertFalse(user.app.buttons["250 ml Wasser eintragen"].exists, "Nach „\(title)“ geht das Menü wieder auf")
+        }
+        user.openEntry("Gewicht"); user.settle(); user.photograph("eintrag-Gewicht", in: self)
+        // Der breite Knopf im Blatt, das Plus heißt genauso.
+        guard let enter = user.app.buttons.matching(identifier: "Eintragen").allElementsBoundByIndex.max(by: { $0.frame.width < $1.frame.width }) else { return XCTFail("„Eintragen“ fehlt") }
+        user.tap(enter); user.expect("kg eingetragen"); user.settle()
+        user.photograph("plus-gewicht-eingetragen", in: self)
+        XCTAssertFalse(user.app.buttons["Rückgängig"].exists, "„Rückgängig“ gibt es nur bei Getränken")
+        user.openEntry("Stimmung"); user.settle(); user.photograph("eintrag-Stimmung", in: self)
+        // Ein Tipp auf die gewählte Antwort löschte sie.
+        let isBest = user.element("Stimmung: 5 von 5", in: .button).isSelected
+        user.tap(isBest ? "Stimmung: 1 von 5" : "Stimmung: 5 von 5"); user.expect("Stimmung eingetragen")
+    }
+
+    /// „Rückgängig“ steht auf jeder Seite frei über den Leisten und nimmt genau den Eintrag der Meldung zurück, auch wenn danach etwas dazukam.
+    func testPlusRueckgaengig() {
+        let user = Bediener(options: ["-meldung-steht"])
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("250 ml Wasser eingetragen")
+        let undo = user.app.buttons["Rückgängig"].firstMatch, bar = user.element("Frag Lichtstand", in: .button)
+        for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
+            user.open(tab: tab); user.settle()
+            XCTAssertTrue(user.isReachable(undo), "\(tab): „Rückgängig“ ist nicht zu sehen")
+            XCTAssertLessThanOrEqual(undo.frame.maxY, bar.frame.minY, "\(tab): Die Meldung liegt auf der Frageleiste")
+            user.photograph("plus-rueckgaengig-\(tab)", in: self)
+        }
+        user.expectWater("250 ml")
+        // Der letzte Eintrag ist jetzt ein anderer.
+        user.openEntry("Wasser"); user.tap("500 ml"); user.expect("500 ml Wasser eingetragen"); user.tap("Fertig"); user.settle()
+        user.expectWater("750 ml")
+        user.tap(undo); user.expect("250 ml Wasser gelöscht")
+        user.expectWater("500 ml")
+        user.photograph("plus-rueckgaengig-danach", in: self)
+    }
+
+    /// In großer Schrift steht „Rückgängig“ unter dem Text.
+    func testPlusRueckgaengigGross() {
+        let user = Bediener("heute", options: ["-meldung-steht", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        user.open(tab: "Eintragen"); user.tap("Filterkaffee"); user.expect("90 mg Koffein eingetragen"); user.settle()
+        user.photograph("plus-rueckgaengig-gross", in: self)
+        user.tap("Rückgängig"); user.expect("90 mg Koffein gelöscht")
     }
 
     /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
@@ -64,14 +149,13 @@ final class AblaufTests: XCTestCase {
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen")
         user.tap("250 ml")
-        user.expect("Heute 250 ml")
-        user.tap("Fertig")
+        user.expectWater("250 ml")
+        user.open(tab: "Übersicht")
         switchDemo(user)
         user.expect("Du siehst Beispieldaten", timeout: 20)
         user.photograph("ablauf-demo-an", in: self)
         switchDemo(user)
-        user.open(tab: "Eintragen")
-        user.expect("Heute 250 ml", timeout: 20)
+        user.expectWater("250 ml")
         user.photograph("ablauf-demo-aus", in: self)
     }
 
