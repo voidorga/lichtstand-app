@@ -196,11 +196,11 @@ private struct Hypnogram: View {
         .chartYScale(domain: -0.5...(hasStages ? 3.5 : 1.5))
         .chartXScale(domain: session.start...max(session.end, session.start.addingTimeInterval(60)))
         .chartXAxis(.hidden).chartYAxis(.hidden)
+        .frame(height: hasStages ? 170 : 90)
         .scrub($selection, at: touched(pick))
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = session.start.addingTimeInterval(session.end.timeIntervalSince(session.start) * 0.4) } }
         #endif
-        .frame(height: hasStages ? 170 : 90)
         .chartSummary("Schlafverlauf von \(Format.time(session.start)) bis \(Format.clock(session.end)), \(Format.duration(session.asleepMinutes)) geschlafen")
     }
 }
@@ -302,11 +302,11 @@ private struct SleepAccountSection: View {
         .chartYScale(domain: bounds)
         .dayAxis(model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start(), every: 4)
         .valueAxis(scale.values) { metric.axisText($0, scale) }
+        .frame(height: 200)
         .scrub($selection, at: touched(nights))
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = nights[nights.count / 2].date } }
         #endif
-        .frame(height: 200)
         .chartSummary("Schlafkonto der letzten 14 Nächte, zuletzt \(TrendMetric.accountText((nights.last?.hours ?? 0) * 60))")
     }
 }

@@ -142,8 +142,8 @@ struct DayLine: View {
         .chartYScale(domain: bounds)
         .dayAxis(domain, every: 4).valueAxis(marks)
         .measuresMean(mean.map(text), $measure)
-        .modifier(DaySelection(selection: $selection, point: isRich ? touched : nil, scrubs: isRich, day: series.point(at: selection)?.day))
         .frame(height: height)
+        .modifier(DaySelection(selection: $selection, point: isRich ? touched : nil, scrubs: isRich, day: series.point(at: selection)?.day))
         .chartSummary("\(name), \(known.count) von \(series.points.count) Tagen mit Werten\(series.average.map { ", Durchschnitt \(text($0))" } ?? "")")
     }
 
