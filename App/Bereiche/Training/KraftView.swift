@@ -25,8 +25,8 @@ struct KraftView: View {
                 .safeAreaInset(edge: .bottom) { if focus == nil { KraftPausenleiste(control: control).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s) } }
         }
         .interactiveDismissDisabled()
-        .sensoryFeedback(.success, trigger: control.restEndedCount)
-        .sensoryFeedback(.impact, trigger: control.checkedCount)
+        .haptic(.success, trigger: control.restEndedCount)
+        .haptic(.toggle, trigger: control.checkedCount)
         .onAppear { control.attach(model); setVisible(true) }
         .onDisappear { control.saveNow(); setVisible(false) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }

@@ -188,7 +188,7 @@ struct UebungsAuswahl: View {
                     }
                 }
         }
-        .sensoryFeedback(.selection, trigger: chosen)
+        .haptic(.select, trigger: chosen)
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -389,7 +389,7 @@ struct UebungDetailView: View {
 
     private func maximum(_ best: Double, curve: [Sample]) -> some View {
         TrainingAbschnitt("Geschätztes Maximum") {
-            TrainingInfo(title: "Geschätztes Maximum", text: "So viel würdest du nach deinen Sätzen einmal schaffen. Es ist eine Schätzung, kein Test.")
+            InfoButton("Geschätztes Maximum", "So viel würdest du nach deinen Sätzen einmal schaffen. Es ist eine Schätzung, kein Test.")
         } content: {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {

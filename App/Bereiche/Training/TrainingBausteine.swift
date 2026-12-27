@@ -31,7 +31,7 @@ struct TrainingNebenStil: ButtonStyle {
             .padding(.horizontal, Theme.Space.l).padding(.vertical, 6)
             .tapArea(maxWidth: isWide ? .infinity : nil)
             .background(Theme.cardStrong, in: .capsule).contentShape(.capsule)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4).pressHaptic(isPressed: configuration.isPressed)
     }
 }
 
@@ -45,33 +45,6 @@ struct TrainingPlus: View {
     var body: some View {
         Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
             .frame(width: 33, height: 33).background(Theme.card, in: .circle).tapSquare()
-    }
-}
-
-/// „i“ neben einer Überschrift, dahinter die Erklärung in einem kleinen Blatt.
-struct TrainingInfo: View {
-    let title: String, text: String
-    @State private var isShown = false
-    var body: some View {
-        Button { isShown = true } label: { Image(systemName: "info.circle").font(.body) }
-            .accessibilityLabel("Erklärung zu \(title)")
-            .sheet(isPresented: $isShown) { TrainingErklaerung(title: title, text: text) }
-    }
-}
-
-private struct TrainingErklaerung: View {
-    let title: String, text: String
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                Text.ganz(text).foregroundStyle(Theme.text).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
-            }
-            .trainingScreen()
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
-        }
-        .blattHoehe([.medium, .large])
     }
 }
 
@@ -203,7 +176,7 @@ struct TrainingAnstrengung: View {
             row(1...5)
             row(6...10)
         }
-        .sensoryFeedback(.selection, trigger: selected)
+        .haptic(.select, trigger: selected)
     }
 
     private func row(_ range: ClosedRange<Int>) -> some View {
@@ -234,7 +207,7 @@ struct TrainingWahl: View {
                 .padding(.horizontal, Theme.Space.s).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.selected : Theme.cardStrong, in: .capsule).contentShape(.capsule)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.tap(.select)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -344,9 +317,21 @@ struct TrainingReihenfolge: View {
 
 // MARK: Diagramme
 
-/// Linienverlauf mit Datum für einzelne Kennzahlen, der letzte Wert hervorgehoben.
+extension [Sample] {
+    /// Der Wert, der einer Stelle im Diagramm am nächsten liegt.
+    func nearest(_ date: Date) -> Sample? { self.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) } }
+}
+
+/// Linienverlauf mit Datum für einzelne Kennzahlen, der letzte Wert hervorgehoben. Hält über sich den Platz für den Wert beim Streichen frei.
 struct TrainingVerlauf: View {
     let samples: [Sample], unit: String, name: String, digits: Int
+    @State private var selection: Date?
+
+    private var point: ScrubPoint? {
+        selection.flatMap { samples.nearest($0) }.map { near in
+            ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value, digits: digits)) \(unit)", caption: TrainingText.shortDate(near.date), color: Theme.strength)
+        }
+    }
 
     var body: some View {
         Chart {
@@ -362,6 +347,8 @@ struct TrainingVerlauf: View {
         .chartYScale(domain: .automatic(includesZero: false))
         .dateAxis(period).trainingValueAxis()
         .frame(height: 160)
+        .scrub($selection, at: point)
+        .padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
         .accessibilityLabel("\(name) im Verlauf")
         .accessibilityValue(summary)
     }

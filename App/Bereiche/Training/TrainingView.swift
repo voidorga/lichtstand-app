@@ -136,7 +136,7 @@ private struct TrainingTagesleiste: View {
             .frame(height: TrainingTagKapsel.height(typeSize.frameScale))
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15), .init(color: .black, location: 0.85), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
             .padding(.horizontal, -Theme.Space.l)
-            .sensoryFeedback(.selection, trigger: day)
+            .haptic(.select, trigger: day)
             .onAppear { if centered == nil { centered = day } }
             .onChange(of: day) { _, new in if centered != new { withAnimation(reduceMotion ? nil : .smooth) { centered = new } } }
     }
@@ -338,11 +338,7 @@ private struct TrainingTag: View {
     private var rest: some View {
         HStack(spacing: 14) {
             ActivityDot(day > .today ? .plannedRest : .rest, size: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                if day <= .today { Text.ganz("Ohne Uhr trainiert? Trag es über das Plus ein.").font(.footnote).foregroundStyle(Theme.textFaint) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text.ganz(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(Theme.Space.l).frame(minHeight: 84)
         .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }

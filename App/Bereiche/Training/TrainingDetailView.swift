@@ -122,25 +122,25 @@ private struct TrainingKennzahlen: View {
     let workout: Workout, volume: Double?
 
     private struct Tile: Identifiable {
-        let label: String, value: String, unit: String?
+        let symbol: String, label: String, value: String, unit: String?
         var id: String { label }
     }
 
     /// Dauer und Strecke stehen schon im Kopf.
     private var tiles: [Tile] {
         var list: [Tile] = []
-        if let pace { list.append(Tile(label: "Tempo", value: pace.value, unit: pace.unit)) }
-        if let volume, volume > 0 { list.append(Tile(label: "Volumen", value: Format.number(volume), unit: "kg")) }
-        if let kcal = workout.energyKcal { list.append(Tile(label: "Aktive Energie", value: Format.number(kcal), unit: "kcal")) }
-        if let average = workout.averageHeartRate { list.append(Tile(label: "Puls im Mittel", value: Format.number(average), unit: "S/min")) }
-        if let highest = workout.maxHeartRate { list.append(Tile(label: "Höchster Puls", value: Format.number(highest), unit: "S/min")) }
-        if let drop = workout.heartRateRecovery { list.append(Tile(label: "Pulserholung", value: "−\(Format.number(drop))", unit: "in 1 Min.")) }
+        if let pace { list.append(Tile(symbol: "speedometer", label: "Tempo", value: pace.value, unit: pace.unit)) }
+        if let volume, volume > 0 { list.append(Tile(symbol: "scalemass.fill", label: "Volumen", value: Format.number(volume), unit: "kg")) }
+        if let kcal = workout.energyKcal { list.append(Tile(symbol: "flame.fill", label: "Aktive Energie", value: Format.number(kcal), unit: "kcal")) }
+        if let average = workout.averageHeartRate { list.append(Tile(symbol: "heart.fill", label: "Puls im Mittel", value: Format.number(average), unit: "S/min")) }
+        if let highest = workout.maxHeartRate { list.append(Tile(symbol: "arrow.up.heart.fill", label: "Höchster Puls", value: Format.number(highest), unit: "S/min")) }
+        if let drop = workout.heartRateRecovery { list.append(Tile(symbol: "arrow.down.heart.fill", label: "Pulserholung", value: "−\(Format.number(drop))", unit: "in 1 Min.")) }
         return list
     }
 
     var body: some View {
         if !tiles.isEmpty {
-            TrainingKacheln { ForEach(tiles) { tile in StatTile(tile.label, value: tile.value, unit: tile.unit).glassCard(padding: 14, radius: 22) } }
+            TrainingKacheln { ForEach(tiles) { tile in ValueTile(symbol: tile.symbol, title: tile.label, value: tile.value, unit: tile.unit) } }
         }
     }
 
@@ -161,11 +161,12 @@ private struct TrainingKennzahlen: View {
 /// Pulsverlauf in den Farben der Zonen und Minuten je Zone.
 private struct TrainingPuls: View {
     let workout: Workout, maximum: Double
+    @State private var selection: Date?
     private struct Band: Identifiable { let id: Int, low: Double, high: Double }
 
     var body: some View {
         TrainingAbschnitt("Puls") {
-            if workout.heartRate.count > 1 { chart.glassCard(); zones.glassCard() } else {
+            if workout.heartRate.count > 1 { chart.padding(.top, ScrubPoint.labelRoom - Theme.Space.l).glassCard(); zones.glassCard() } else {
                 EmptyNote(symbol: "heart.slash", title: "Kein Pulsverlauf", text: workout.recordedAverageHeartRate == nil
                     ? "Für dieses Training gibt es keine Pulsmessung. Deine Anstrengung unten ersetzt sie in der Belastung."
                     : "Der genaue Verlauf wird nur für die letzten 60 Tage geladen. Bei älteren Trainings rechnet Lichtstand mit dem Durchschnittspuls.")
@@ -204,6 +205,12 @@ private struct TrainingPuls: View {
         return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
     }
 
+    private func point(_ samples: [Sample]) -> ScrubPoint? {
+        guard let selection, let near = samples.nearest(selection) else { return nil }
+        let zone = (0..<5).last { near.value >= HeartZones.lowerBound(zone: $0 + 1, maximum: maximum) }
+        return ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value)) S/min", caption: Format.clock(near.date), color: zone.map { Theme.zone($0) } ?? Theme.textSoft)
+    }
+
     private var chart: some View {
         let samples = self.samples
         let low = max(30, (samples.map(\.value).min() ?? 60) - 8), high = (samples.map(\.value).max() ?? 180) + 8
@@ -223,6 +230,7 @@ private struct TrainingPuls: View {
         .clockAxis(workout.start...max(workout.end, workout.start.addingTimeInterval(60)))
         .trainingValueAxis()
         .frame(height: 200)
+        .scrub($selection, at: point(samples))
         .accessibilityLabel("Pulsverlauf")
         .accessibilityValue("Im Mittel \(Int(workout.averageHeartRate ?? 0)), höchstens \(Int(workout.maxHeartRate ?? 0)) Schläge pro Minute")
     }

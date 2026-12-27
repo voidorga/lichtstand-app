@@ -6,10 +6,11 @@ import SwiftUI
 /// Fitness gegen Ermüdung und Verteilung der Intensität.
 struct TrainingStandKarte: View {
     let report: TrainingStatusReport?
+    @State private var selection: Date?
 
     var body: some View {
         TrainingAbschnitt("Trainingsstand") {
-            TrainingInfo(title: "Trainingsstand", text: "Fitness ist deine Last der letzten 42 Tage, Ermüdung die der letzten 7. Ein Verhältnis von 1 heißt: so viel wie gewohnt. Liegt es deutlich darüber, steigerst du dich schneller, als dein Körper es kennt.")
+            InfoButton("Trainingsstand", "Fitness ist deine Last der letzten 42 Tage, Ermüdung die der letzten 7. Ein Verhältnis von 1 heißt: so viel wie gewohnt. Liegt es deutlich darüber, steigerst du dich schneller, als dein Körper es kennt.")
         } content: {
             if let report {
                 curves(report).glassCard()
@@ -34,8 +35,20 @@ struct TrainingStandKarte: View {
             .accessibilityElement(children: .combine)
             TrainingWerte(values: [TrainingWerte.Wert("Fitness", Format.number(report.fitness), unit: "Pkt."), TrainingWerte.Wert("Ermüdung", Format.number(report.fatigue), unit: "Pkt."),
                                    TrainingWerte.Wert("Verhältnis", ratio)])
-            chart(report)
+            chart(report).padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
+            HStack(spacing: Theme.Space.l) { legend("Fitness", Theme.accent); legend("Ermüdung", Theme.load) }.accessibilityHidden(true)
         }
+    }
+
+    private func legend(_ name: String, _ color: Color) -> some View {
+        HStack(spacing: 6) { Circle().fill(color).frame(width: 9, height: 9); Text.ganz(name).font(.footnote).foregroundStyle(Theme.textSoft) }
+    }
+
+    /// Beide Kurven haben dieselben Tage.
+    private func point(_ fitness: [Sample], _ fatigue: [Sample]) -> ScrubPoint? {
+        guard let selection, let fit = fitness.nearest(selection), let tired = fatigue.nearest(fit.date) else { return nil }
+        return ScrubPoint(x: fit.date, y: fit.value, lower: tired.value, value: "Fitness \(Format.number(fit.value)), Ermüdung \(Format.number(tired.value))",
+                          caption: TrainingText.shortDate(fit.date), color: Theme.accent, lowerColor: Theme.load)
     }
 
     private func chart(_ report: TrainingStatusReport) -> some View {
@@ -46,9 +59,10 @@ struct TrainingStandKarte: View {
             ForEach(fatigue, id: \.date) { sample in line(sample, series: "Ermüdung") }
         }
         .chartForegroundStyleScale(["Fitness": Theme.accent, "Ermüdung": Theme.load])
-        .chartLegend(position: .top, alignment: .leading)
+        .chartLegend(.hidden)
         .dateAxis(from...until).trainingValueAxis()
         .frame(height: 190)
+        .scrub($selection, at: point(fitness, fatigue))
         .accessibilityLabel("Fitness und Ermüdung der letzten 90 Tage")
         .accessibilityValue("Fitness von \(Int(fitness.first?.value ?? 0)) auf \(Int(report.fitness)), Ermüdung zuletzt \(Int(report.fatigue))")
     }
@@ -117,7 +131,7 @@ struct TrainingMuskelnView: View {
     var body: some View {
         TrainingSeite {
             TrainingAbschnitt("Letzte 7 Tage") {
-                TrainingInfo(title: "Sätze und Frische", text: "Gezählt werden die Sätze der letzten 7 Tage ohne Aufwärmen, Nebenmuskeln zählen halb. Die Frische ist eine Schätzung aus Sätzen, Anstrengung und Zeit: 100 % heißt wieder ganz erholt.")
+                InfoButton("Sätze und Frische", "Gezählt werden die Sätze der letzten 7 Tage ohne Aufwärmen, Nebenmuskeln zählen halb. Die Frische ist eine Schätzung aus Sätzen, Anstrengung und Zeit: 100 % heißt wieder ganz erholt.")
             } content: { TrainingMuskelTafel(report: report, limit: nil) }
         }
         .trainingScreen(Theme.strength)
@@ -173,6 +187,13 @@ private struct TrainingMuskelTafel: View {
 /// Bewegtes Gewicht je Woche.
 struct TrainingVolumenKarte: View {
     let report: StrengthReport?
+    @State private var selection: Date?
+
+    /// Die Woche, in der der Finger steht.
+    private func point(_ weeks: [Sample]) -> ScrubPoint? {
+        guard let selection, let week = weeks.last(where: { $0.date <= selection }) ?? weeks.first else { return nil }
+        return ScrubPoint(x: middle(week), y: week.value, value: "\(Format.number(week.value)) kg", caption: "Woche ab \(TrainingText.shortDate(week.date))", color: Theme.strength)
+    }
 
     /// Mitte der Woche, damit Balken und Beschriftung übereinander stehen.
     private func middle(_ week: Sample) -> Date { week.date.addingTimeInterval(3.5 * 86_400) }
@@ -203,7 +224,7 @@ struct TrainingVolumenKarte: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            chart(weeks)
+            chart(weeks).padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
         }
     }
 
@@ -218,6 +239,7 @@ struct TrainingVolumenKarte: View {
         .markAxis(first...last.addingTimeInterval(7 * 86_400)) { isLarge in marks(weeks, isLarge: isLarge) }
         .trainingValueAxis()
         .frame(height: 170)
+        .scrub($selection, at: point(weeks))
         .accessibilityLabel("Kraftvolumen der letzten 12 Wochen")
         .accessibilityValue("Zuletzt \(Format.number(weeks.last?.value ?? 0)) Kilogramm, höchstens \(Format.number(weeks.map(\.value).max() ?? 0))")
     }
