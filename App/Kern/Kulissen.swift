@@ -16,12 +16,8 @@ struct SkyBackdrop: View {
     var body: some View { Backdrop(image: image, height: 480, shade: daytime == .night ? 0.05 : 0.34) }
 }
 
-/// Hügellandschaft hinter der Erholung.
-struct LandscapeBackdrop: View {
-    var body: some View { Backdrop(image: .landschaft, height: 460, shade: 0.24) }
-}
-
-private struct Backdrop: View {
+/// Bild am oberen Rand, das nach unten in das Graphit der Seite ausläuft.
+struct Backdrop: View {
     let image: ImageResource, height: CGFloat, shade: Double
     var body: some View {
         ZStack(alignment: .top) {

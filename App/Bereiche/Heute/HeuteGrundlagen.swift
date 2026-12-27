@@ -44,6 +44,9 @@ enum HeuteText {
     }
     static func score(_ value: Double?) -> String { value.map { Format.number($0) } ?? "–" }
 
+    /// Beginnt groß, z. B. unter einem Ring. `capitalized` würde jedes Wort groß schreiben.
+    static func title(_ word: String) -> String { word.prefix(1).uppercased() + word.dropFirst() }
+
     static func sleepWord(_ report: SleepReport?) -> String {
         guard let report else { return "keine Daten" }
         return switch report.standing { case .good: "erholsam"; case .okay: "solide"; case .attention: "schwach"; case .unknown: "noch unklar" }
@@ -206,7 +209,7 @@ struct HealthAccessCard: View {
 }
 
 /// Hintergrund einer Unterseite.
-enum PageLook { case glow(Color), night, landscape }
+enum PageLook { case glow(Color), night, landscape, lake, rock }
 
 private struct PageLookBackground: ViewModifier {
     let look: PageLook
@@ -214,7 +217,9 @@ private struct PageLookBackground: ViewModifier {
         switch look {
         case .glow(let color): content.pageBackground(color, strength: 0.26)
         case .night: content.nightSkyBackground()
-        case .landscape: content.scrollingBackdrop { LandscapeBackdrop() }
+        case .landscape: content.scrollingBackdrop { LandscapeBackdrop() }.umbruchwache()
+        case .lake: content.scrollingBackdrop { LakeBackdrop() }.umbruchwache()
+        case .rock: content.scrollingBackdrop { RockBackdrop() }.umbruchwache()
         }
     }
 }
@@ -295,6 +300,8 @@ struct DetailHero: View {
     var headline: String?
     /// Zeigt gut oder auffällig als farbiges Zeichen. Die Worte dazu stehen in der Überschrift.
     var standing = Standing.okay
+    /// Schraffierter Zielbereich im Ring.
+    var target: ClosedRange<Double>?
     @ScaledMetric(relativeTo: .title2) private var size = 158.0
 
     private var sign: String? {
@@ -303,7 +310,7 @@ struct DetailHero: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.l) {
-            ScoreRing(value: value, ramp: ramp).frame(width: min(size, 240), height: min(size, 240)).accessibilityLabel(label)
+            ScoreRing(value: value, ramp: ramp, target: target).frame(width: min(size, 240), height: min(size, 240)).accessibilityLabel(label)
             if let headline {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if let sign { Image(systemName: sign).imageScale(.small).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }
@@ -328,14 +335,113 @@ struct CardSection<Content: View>: View {
     }
 }
 
+/// Teile eines Werts als große Kacheln. Mit `vitals` zeigen sie den eigenen Bereich und öffnen den Verlauf.
 struct PartsSection: View {
     let parts: [ScorePart], color: Color
+    var vitals: [VitalReport] = []
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         if !parts.isEmpty {
-            CardSection(title: "So setzt sich der Wert zusammen") {
-                ForEach(parts) { (part: ScorePart) in ScorePartRow(part, color: color) }
+            VStack(alignment: .leading, spacing: Abstand.header) {
+                SectionHeader("So setzt sich der Wert zusammen")
+                VStack(spacing: Abstand.card) {
+                    ForEach(rows, id: \.first?.id) { (row: [ScorePart]) in
+                        // Zwei Kacheln nebeneinander sind gleich hoch, auch wenn nur eine zwei Zeilen braucht.
+                        HStack(spacing: Abstand.card) { ForEach(row) { (part: ScorePart) in cell(part) } }
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
         }
+    }
+
+    /// Bei ungerader Anzahl steht der wichtigste Teil allein und breit oben.
+    private var rows: [[ScorePart]] {
+        guard !typeSize.isAccessibilitySize else { return parts.map { [$0] } }
+        let lead = parts.count % 2, rest = Array(parts.dropFirst(lead))
+        return (lead == 1 ? [[parts[0]]] : []) + stride(from: 0, to: rest.count, by: 2).map { Array(rest[$0..<min($0 + 2, rest.count)]) }
+    }
+
+    @ViewBuilder private func cell(_ part: ScorePart) -> some View {
+        if let vital = vitals.first(where: { $0.kind == part.vital && $0.value != nil }) {
+            NavigationLink { VitalDetailView(kind: vital.kind) } label: { VitalTile(vital: vital) }.buttonStyle(.card)
+        } else {
+            let value = TileValue(part.valueText)
+            ValueTile(symbol: part.symbol, title: part.name, value: value.number, unit: value.unit, status: part.comparison, standing: part.standing,
+                      side: part.id == "sleep" ? .share(part.points / 100) : .none, color: part.id == "sleep" ? color : part.standing == .attention ? nil : Theme.textSoft)
+        }
+    }
+}
+
+/// Vitalwert mit eigenem Bereich. Die Einordnung kommt immer aus dem Rechenkern, die Kachel färbt nichts selbst.
+struct VitalTile: View {
+    let vital: VitalReport
+
+    var body: some View {
+        let value = vital.value == nil ? nil : TileValue(vital.valueText)
+        ValueTile(symbol: vital.kind.symbol, title: vital.shortName, value: value?.number, unit: value?.unit, status: vital.statusText, standing: vital.standing,
+                  side: side, color: vital.standing == .okay ? Theme.textSoft : nil)
+    }
+
+    private var side: ValueTile.Side {
+        guard let value = vital.value, let low = vital.low, let high = vital.high, high > low else { return .none }
+        return .scale(value: value, usual: low...high)
+    }
+}
+
+private extension ScorePart {
+    var symbol: String {
+        if let vital { return vital.symbol }
+        return switch id {
+        case "heartRate": "heart.fill"
+        case "sleep", "duration": "moon.fill"
+        case "deep": "moon.zzz.fill"
+        case "rem": "sparkles"
+        case "dip": "arrow.down.heart.fill"
+        case "efficiency": "bed.double.fill"
+        case "continuity": "powersleep"
+        default: "circle.fill"
+        }
+    }
+}
+
+/// Ein geteilter Balken und darunter je Teil eine Zeile mit Anteil und wahlweise der Menge, z. B. einer Dauer.
+struct SplitRows: View {
+    struct Item: Identifiable { let id: String, amount: Double, color: Color; var detail: String? }
+    /// Reihenfolge der Zeilen. Der Balken beginnt links mit dem letzten, wenn `isReversed`.
+    let items: [Item]
+    var isReversed = false
+
+    var body: some View {
+        let total = max(items.reduce(0) { $0 + $1.amount }, 0.0001)
+        bar(total)
+        ForEach(items) { (item: Item) in row(item, total) }
+    }
+
+    private func bar(_ total: Double) -> some View {
+        let visible = (isReversed ? items.reversed() : items).filter { $0.amount > 0 }
+        return GeometryReader { (geo: GeometryProxy) in
+            let room = geo.size.width - CGFloat(max(visible.count - 1, 0)) * 3
+            HStack(spacing: 3) {
+                ForEach(visible) { (item: Item) in
+                    Capsule().fill(item.color.gradient).frame(width: max(0, room * CGFloat(item.amount / total)))
+                }
+            }
+        }
+        .frame(height: 16).accessibilityHidden(true)
+    }
+
+    private func row(_ item: Item, _ total: Double) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            Circle().fill(item.color).frame(width: 10, height: 10).accessibilityHidden(true)
+            Text.ganz(item.id).foregroundStyle(Theme.text)
+            Spacer(minLength: Theme.Space.s)
+            Text.ganz(Format.percent(item.amount / total)).fontWeight(.semibold).foregroundStyle(item.amount > 0 ? Theme.text : Theme.textFaint)
+            if let detail = item.detail { Text.ganz(detail).foregroundStyle(Theme.textSoft).frame(minWidth: 84, alignment: .trailing) }
+        }
+        .font(.subheadline.monospacedDigit())
+        .accessibilityElement(children: .combine)
     }
 }
 

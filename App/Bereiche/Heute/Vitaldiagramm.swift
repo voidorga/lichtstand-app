@@ -160,15 +160,21 @@ struct VitalCard: View {
         .glassCard()
     }
 
-    private var picked: Sample? { vital.history.nearest(to: selection) }
+    /// Der Tag unter dem Finger. Ohne Messung an dem Tag bleibt nur der Strich.
+    private var touched: ScrubPoint? {
+        guard let selection else { return nil }
+        let day = DayKey(selection)
+        guard let sample = vital.history.first(where: { DayKey($0.date) == day }) else { return .missing(at: selection, caption: HeuteText.shortDay(selection)) }
+        return ScrubPoint(x: sample.date, y: vital.plotted(sample.value), value: vital.text(sample.value), caption: HeuteText.shortDay(sample.date), color: color)
+    }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionHeader("Letzte 30 Tage") { TrendLink(metric: vital.trend) }.padding(.bottom, Theme.Space.s)
-            Text.ganz(picked.map { vital.text($0.value) } ?? vital.valueText)
+            Text.ganz(vital.valueText)
                 .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
-            Text.ganz(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionWord)
-                .font(.footnote).foregroundStyle(picked == nil && vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
+            Text.ganz(vital.positionWord)
+                .font(.footnote).foregroundStyle(vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
         }
     }
 
@@ -190,7 +196,6 @@ struct VitalCard: View {
 
     private var chart: some View {
         let points = points, days = days, scale = scale
-        let pick = picked.map { Sample($0.date, vital.plotted($0.value)) }
         return Chart {
             band(days)
             ForEach(points, id: \.date) { (s: Sample) in
@@ -201,10 +206,8 @@ struct VitalCard: View {
             ForEach(points, id: \.date) { (s: Sample) in
                 PointMark(x: .value("Tag", s.date), y: .value(vital.name, s.value)).foregroundStyle(color).symbolSize(14)
             }
-            selectionMark(pick)
         }
         .chartYScale(domain: scale)
-        .chartXSelection(value: $selection)
         .dayAxis(days, every: 7, atNoon: false)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
@@ -214,8 +217,8 @@ struct VitalCard: View {
                 }
             }
         }
-        .frame(height: 190)
-        .sensoryFeedback(.selection, trigger: pick?.date)
+        .scrub($selection, at: touched)
+        .frame(height: 200)
         .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionWord). \(vital.rangeText ?? "")")
     }
 
