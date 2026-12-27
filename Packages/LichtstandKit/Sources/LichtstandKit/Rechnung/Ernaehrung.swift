@@ -2,6 +2,8 @@ import Foundation
 
 enum NutritionModel {
     static let caffeineHalfLife = 5.0
+    /// Darunter war die Uhr nicht den ganzen Tag am Arm, der Tag zählt nicht zum Verbrauch.
+    static let leastBurned = 1000.0
 
     struct Context {
         var weight: Double?

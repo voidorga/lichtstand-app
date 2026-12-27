@@ -103,7 +103,7 @@ public enum Engine {
 
             let context = NutritionModel.Context(weight: weight, burned: burned.values(before: days[i].number, window: 14), age: age, previousCaffeine: previous?.intakes ?? [])
             days[i].report.nutrition = NutritionModel.report(days[i], profile: profile, context: context)
-            if let a = days[i].record.activeKcal, let b = days[i].record.basalKcal, a + b >= 1000 { burned.add(days[i].number, a + b) }
+            if let a = days[i].record.activeKcal, let b = days[i].record.basalKcal, a + b >= NutritionModel.leastBurned { burned.add(days[i].number, a + b) }
         }
         EnergyModel.run(&days, now: now)
 
