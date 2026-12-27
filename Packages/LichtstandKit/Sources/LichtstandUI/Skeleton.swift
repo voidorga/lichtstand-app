@@ -138,7 +138,7 @@ public struct SkeletonPage: View {
 
     @ViewBuilder private var biology: some View {
         VStack(spacing: Theme.Space.l) {
-            SkeletonBlock(width: 220, height: 26, radius: 9)
+            SkeletonBlock(width: 220, height: 26, radius: 9).frame(height: 29)
             SkeletonBlock(width: 132, height: 56, radius: 16)
             SkeletonBlock(width: 170)
         }

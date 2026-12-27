@@ -20,12 +20,14 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(logo.waitForNonExistence(timeout: 10), "Der Ladebildschirm bleibt über der App stehen")
         user.photograph("laden-heute", in: self)
         // Der Titel oben, nicht der gleichnamige Knopf unten.
-        func top(_ title: String) -> CGFloat { user.app.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex.map(\.frame.midY).min() ?? 0 }
-        var tops: [String: CGFloat] = [:]
+        func title(_ format: String) -> CGRect { user.app.staticTexts.matching(NSPredicate(format: format)).allElementsBoundByIndex.map(\.frame).min { $0.minY < $1.minY } ?? .zero }
+        func top(_ name: String) -> CGFloat { title("label == '\(name)'").midY }
+        // Übersicht und Biologie haben beim Laden statt des Titels einen Balken, mit dem der Platzhalter beginnt.
+        var tops = ["Übersicht": grey.frame.minY]
         for (tab, name) in [("Journal", "tagebuch"), ("Fitness", "training"), ("Biologie", "koerper")] {
             user.tap(user.app.tabBars.buttons[tab]); XCTAssertTrue(user.app.tabBars.buttons[tab].isSelected, "\(tab) öffnet sich beim Laden nicht")
             XCTAssertTrue(grey.waitForExistence(timeout: 10), "\(tab) zeigt keinen Platzhalter"); user.photograph("laden-\(name)", in: self)
-            if tab != "Biologie" { tops[tab] = top(tab); XCTAssertGreaterThan(top(tab), 0, "\(tab): Der Titel fehlt beim Laden") }
+            tops[tab] = tab == "Biologie" ? grey.frame.minY : top(tab); XCTAssertGreaterThan(tops[tab] ?? 0, 0, "\(tab): Der Titel fehlt beim Laden")
         }
         user.tap(user.app.tabBars.buttons["Eintragen"]); user.expect("Fertig")
         XCTAssertFalse(user.element("0 ml").exists, "Vor den ersten Werten steht dort eine falsche Summe"); user.photograph("laden-eintrag", in: self)
@@ -33,14 +35,23 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(grey.waitForNonExistence(timeout: 30), "Die Platzhalter bleiben stehen")
         user.settle(); user.photograph("laden-eintrag-fertig", in: self)
         user.tap("Fertig"); user.settle(); user.photograph("laden-koerper-fertig", in: self)
+        XCTAssertEqual(title("label == 'Biologie'").minY, tops["Biologie"] ?? 0, accuracy: 2, "Biologie: Der Inhalt springt, wenn die Werte da sind")
         for (tab, name) in [("Journal", "tagebuch"), ("Fitness", "training")] {
             user.tap(user.app.tabBars.buttons[tab]); user.settle(); user.photograph("laden-\(name)-fertig", in: self)
             XCTAssertEqual(top(tab), tops[tab] ?? 0, accuracy: 2, "\(tab): Der Inhalt springt, wenn die Werte da sind")
         }
 
-        let sample = Bediener("heute", options: ["-laden-haelt"])
+        user.tap(user.app.tabBars.buttons["Übersicht"]); user.settle(); user.photograph("laden-heute-fertig", in: self)
+        XCTAssertEqual(title("label BEGINSWITH 'Guten' OR label BEGINSWITH 'Gute ' OR label BEGINSWITH 'Hallo'").minY, tops["Übersicht"] ?? 0, accuracy: 2, "Übersicht: Der Inhalt springt, wenn die Werte da sind")
+
+        let sample = Bediener("heute", options: ["-laden-haelt", "-zugriffgefragt"])
         XCTAssertTrue(sample.app.otherElements["Lichtstand lädt"].waitForExistence(timeout: 30)); XCTAssertFalse(grey.exists, "Beispieldaten zeigen keine Platzhalter")
         Bediener.release(.laden); sample.settle(); sample.photograph("laden-vergleich-heute", in: self)
+        // Zurück zu den eigenen Daten: Die App steht schon, also Platzhalter statt des Logos.
+        sample.tap("Einstellungen"); sample.toggle("Demo-Modus")
+        XCTAssertTrue(grey.waitForExistence(timeout: 30), "Nach dem Demo-Modus fehlen die Platzhalter"); XCTAssertFalse(sample.app.otherElements["Lichtstand lädt"].exists, "Nach dem Demo-Modus steht wieder das Logo da")
+        sample.photograph("laden-demo-aus", in: self)
+        Bediener.release(.laden); XCTAssertTrue(grey.waitForNonExistence(timeout: 30), "Die Platzhalter bleiben nach dem Demo-Modus stehen")
 
         let pages = Bediener("platzhalter")
         XCTAssertTrue(grey.waitForExistence(timeout: 30)); pages.photograph("laden-unterseiten", in: self)
@@ -48,6 +59,24 @@ final class BilderTests: XCTestCase {
             let timed = Bediener("heute", options: options), times = timed.element("Beim Start:")
             XCTAssertTrue(times.waitForExistence(timeout: 30)); XCTContext.runActivity(named: "ZEITEN \(options.count == 2 ? "eigene Daten" : "Beispieldaten"): \(times.label)") { _ in }
         }
+    }
+
+    /// „Übernehmen“, während Apple Health noch liest: Die Änderung wartet, geht nicht verloren, und der Lauf von dort ist danach abgehakt.
+    func testPlanBeimLaden() {
+        let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-laden-haelt", "-plan-wartet"]), grey = user.app.otherElements["Wird geladen"].firstMatch
+        Bediener.release(.laden)
+        XCTAssertTrue(grey.waitForExistence(timeout: 30), "Die Platzhalter fehlen, während Apple Health liest")
+        user.tap(user.app.buttons["Frag Lichtstand etwas"])
+        let accept = user.app.buttons["Übernehmen"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 10), "Der Vorschlag fehlt im Gespräch"); user.tap(accept)
+        user.expect("liest gerade noch deine Trainings"); user.photograph("laden-uebernehmen", in: self)
+        Bediener.release(.laden)
+        XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Der Vorschlag wartet weiter, obwohl alles gelesen ist")
+        user.expect("Rückgängig"); user.settle(); user.photograph("laden-uebernommen", in: self)
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
+        user.expect("Pausiert, 1 von 2 Einheiten erledigt"); user.settle(); user.photograph("laden-plan-haken", in: self)
+        // Räumt Plan und Vorschlag für die anderen Tests weg.
+        Bediener("heute", options: ["-frisch", "-eigene"]).settle()
     }
 
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.

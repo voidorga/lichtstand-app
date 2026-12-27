@@ -303,6 +303,94 @@ import Testing
         }
     }
 
+    // MARK: Erstes Lesen
+
+    /// Während Apple Health noch liest, kennt die App Trainings von dort nicht: Eine Planänderung wartet, bis sie da sind, und verliert keinen Haken.
+    /// `acts` löst sie aus, danach muss der bisher laufende Plan stehen und die nur durch ein Training belegte Einheit abgehakt sein.
+    private func keepsTick(_ name: String, prepare: @MainActor (FakeApp) async throws -> Void = { _ in }, _ acts: @escaping @MainActor (FakeApp) async -> ActionRunner.Answer) async throws {
+        let app = FakeApp()
+        try await prepare(app)
+        let id = app.world.own.plans[0].id, matched = app.world.own.plans[0].trainingUnits.first { !$0.isDone }!.id
+        app.recalculation.discard()
+        var answer: ActionRunner.Answer?
+        Task { answer = await acts(app) }
+        for _ in 0..<50 { await Task.yield() }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(answer == nil && app.editable.plans.first { $0.id == id }?.status == .active, "\(name) wartet nicht auf das erste Lesen")
+        // Ein Getränk braucht die Trainings nicht und kommt auch an der wartenden Änderung vorbei.
+        let drink = await inTime { await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: .rules) }
+        guard case .done? = drink else { Issue.record("\(name) hält ein Getränk auf"); return }
+        app.allCompletedUnits = [matched]
+        app.recalculation.finishLoading()
+        for _ in 0..<500 where answer == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        guard case .done? = answer else { Issue.record("\(name) ist verloren: \(String(describing: answer))"); return }
+        let stopped = try #require(app.editable.plans.first { $0.id == id })
+        #expect(stopped.status != .active && stopped.doneUnits.contains(matched), "\(name): Der Haken fehlt")
+    }
+
+    @Test func planaenderungWartetAufDasErsteLesen() async throws {
+        func propose(_ id: String, _ arguments: @escaping @MainActor (FakeApp) -> JSONValue) -> @MainActor (FakeApp) async throws -> Void {
+            { app in guard case .waiting = await app.actions.run(id, arguments(app), from: .assistant) else { Issue.record("\(id) fragt nicht"); return } }
+        }
+        let accept: @MainActor (FakeApp) async -> ActionRunner.Answer = { app in await app.actions.accept(app.changes.first { $0.state == .waiting }!.id) }
+        try await keepsTick("Neuer Plan", prepare: propose("create_plan") { [newPlan] _ in newPlan.with("active", true) }, accept)
+        try await keepsTick("Pausieren", prepare: propose("set_plan_status") { ["plan_id": .string($0.world.own.plans[0].id.uuidString), "status": "paused"] }, accept)
+        try await keepsTick("Anderen Plan starten", prepare: propose("set_plan_status") { ["plan_id": .string($0.world.own.plans[1].id.uuidString), "status": "active"] }, accept)
+    }
+
+    /// Dasselbe für „Rückgängig“, mit dem Knopf und über den Assistenten.
+    @Test func ruecknahmeWartetAufDasErsteLesen() async throws {
+        let start: @MainActor (FakeApp) async throws -> Void = { app in
+            app.world.own.plans[0].status = .paused
+            _ = try await finished("set_plan_status", ["plan_id": .string(app.world.own.plans[0].id.uuidString), "status": "active"], app)
+        }
+        try await keepsTick("Knopf", prepare: start) { app in await app.actions.undo(app.changes[0].id) }
+        try await keepsTick("Assistent", prepare: start) { app in
+            let answer = await app.actions.run("undo_change", ["change_id": .string(app.changes[0].id.uuidString)], from: .assistant)
+            guard case .waiting(let asked) = answer else { return answer }
+            return await app.actions.accept(asked.id)
+        }
+    }
+
+    /// Jede Aktion ist eingeordnet. Eine neue im Bereich Training wartet von selbst und macht den Test rot, bis sie hier steht.
+    @Test func welcheAktionenDieEinheitenBrauchen() {
+        let waits = ActionCatalog.all.filter { $0.kind == .write && ActionRunner.needsUnits($0.id, target: nil) }.map(\.id)
+        #expect(Set(waits) == ["create_plan", "change_plan", "set_plan_status"])
+        for action in ActionCatalog.all where action.kind == .write && action.id != "undo_change" {
+            let record = ChangeRecord(id: UUID(), date: Date(), source: .assistant, actionID: action.id, summary: "", state: .applied)
+            #expect(ActionRunner.needsUnits("undo_change", target: record) == waits.contains(action.id), "Rücknahme von \(action.id)")
+        }
+    }
+
+    /// Scheitert das Lesen, ist nichts gesperrt, und die App weiß, bei welchem Plan ein Haken fehlen kann.
+    @Test func planaenderungNachGescheitertemLesen() async throws {
+        let app = FakeApp(isLoading: true), before = app.editable, id = before.plans[0].id
+        let work = Task { try await finished("set_plan_status", ["plan_id": .string(id.uuidString), "status": "paused"], app) }
+        for _ in 0..<50 { await Task.yield() }
+        app.recalculation.finishLoading()      // ohne ein einziges Training
+        #expect(await inTime { (try? await work.value) != nil } == true)
+        #expect(app.editable.plans[0].status == .paused && app.editable.planMissingTicks(since: before, today: lastDay)?.id == id)
+    }
+
+    @Test func wannEinHakenFehlenKann() {
+        let before = planWorld().own.editable, units = before.plans[0].weeks[1]      // Montag ist vorbei, Donnerstag kommt noch
+        func missing(_ change: (inout EditableData) -> Void) -> Bool { var now = before; change(&now); return now.planMissingTicks(since: before, today: lastDay) != nil }
+        #expect(!missing { _ in } && !missing { $0.plans[0].name = "Anders" } && !missing { $0.plans[0].weeks[1][1].weekday = 5 })
+        #expect(missing { $0.plans[0].status = .paused } && missing { $0.plans[0].status = .finished })
+        #expect(!missing { $0.plans[0].status = .paused; $0.plans[0].markDone([units[0].id]) }, "Abgehakt fehlt nichts")
+        #expect(missing { $0.plans[0].weeks[1][0].weekday = 2 } && missing { $0.plans[0].weeks[1][0].kind = .strength } && missing { $0.plans[0].weeks[1].remove(at: 0) })
+        #expect(!missing { $0.plans.remove(at: 0) } && !missing { $0.plans[1].name = "Anders" })
+    }
+
+    /// „Verwerfen“ ändert keinen Plan und wartet nicht.
+    @Test func verwerfenWartetNicht() async throws {
+        let app = FakeApp()
+        guard case .waiting(let asked) = await app.actions.run("create_plan", newPlan, from: .assistant) else { Issue.record("fragt nicht"); return }
+        app.recalculation.discard()
+        #expect(await inTime { await app.actions.decline(asked.id); return true } == true)
+        #expect(app.state(asked.id) == .declined)
+    }
+
     /// Apple Health löscht das Getränk nicht: Dann steht auch nirgends „Zurückgenommen“, und es wird nicht neu gerechnet.
     @Test func getraenkLaesstSichNichtLoeschen() async throws {
         let app = FakeApp()

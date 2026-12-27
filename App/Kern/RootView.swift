@@ -52,7 +52,7 @@ struct RootView: View {
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in checkDay() }
             .onChange(of: target.opensChanges, initial: true) { _, isOn in if isOn { target.opensChanges = false; router.show(.aenderungen) } }
             // Erst, wenn die eigenen Daten da sind: Vorher sähe es aus, als gäbe es den Check-in nicht.
-            .onChange(of: Offen(target: target.checkIn, isReady: model.phase != .loading), initial: true) { _, open in
+            .onChange(of: Offen(target: target.checkIn, isReady: model.phase != .loading || model.awaitsFirstValues), initial: true) { _, open in
                 guard open.isReady, let next = open.target else { return }
                 target.checkIn = nil
                 if model.data.settings.onboardingDone { router.open(next) }
@@ -63,11 +63,16 @@ struct RootView: View {
                 if new.isOn, new.isActive { Kartenvorrat.shared.refresh(model, isPulled: false) }
             }
             #if DEBUG
-            .task(id: model.phase == .ready) { if model.phase == .ready { CheckInBeispiel.prepare(model) } }
+            .task(id: showsSamples) { if showsSamples { CheckInBeispiel.prepare(model) } }
             #endif
             .onChange(of: model.notice) { showNotice() }
             .onChange(of: model.finishedAnswer) { showNotice() }
     }
+
+    #if DEBUG
+    /// Mit `-laden-haelt` sind die Check-ins der Probe schon da, bevor Apple Health gelesen ist, wie nach einem echten Tipp auf die Mitteilung.
+    private var showsSamples: Bool { model.phase == .ready || Pruefansicht.holdsLoading && model.awaitsFirstValues }
+    #endif
 
     /// Eine angetippte Mitteilung und ob die App schon bereit ist.
     private struct Offen: Equatable { let target: CheckInNotice.Target?, isReady: Bool }
@@ -154,11 +159,12 @@ struct RootView: View {
             case .schnellEintrag: Ladeseite(.entry) { SchnellEintragSheet() }
             case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
-            case .aenderungen: AenderungenBlatt()
+            // Ohne die Trainings aus Apple Health sähen erledigte Einheiten offen aus.
+            case .aenderungen: Ladeseite(.list) { AenderungenBlatt() }
             case .plan(let id):
-                NavigationStack {
+                Ladeseite(.detail) { NavigationStack {
                     PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { router.sheet = nil } } }
-                }
+                } }
             case .routine(let routine): RoutineEditor(routine: routine)
             }
         }

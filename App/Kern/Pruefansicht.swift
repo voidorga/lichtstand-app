@@ -83,6 +83,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-laden-haelt`: Der Start wartet zweimal auf `Halt.laden`, vor den eigenen Daten und vor Apple Health.
     static let holdsLoading = arguments.contains("-laden-haelt")
 
+    /// `-plan-wartet`: ein Vorschlag zu einem Plan, dessen Haken nur aus Apple Health kommt, siehe `Ladeprobe`.
+    static let hasWaitingPlan = arguments.contains("-plan-wartet")
+
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")
 

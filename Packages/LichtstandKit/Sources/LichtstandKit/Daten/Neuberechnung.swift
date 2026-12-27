@@ -20,7 +20,7 @@ public final class Recalculation<Input: Sendable, Output: Sendable> {
     private var waiting: [UUID: (goal: Int, resume: CheckedContinuation<Void, any Error>)] = [:]
     /// Vor dem Ende des ersten Ladens fehlen Messwerte: Änderungen werden nur vorgemerkt, und es gibt keinen Beleg.
     /// Gilt am Anfang und nach `discard`, bis `finishLoading` das Ende meldet, auch das eines gescheiterten Ladens.
-    private var isLoading = true
+    public private(set) var isLoading = true
 
     /// `read` holt den Stand (`nil`: Den Besitzer gibt es nicht mehr, dann ist Schluss), `calculate` rechnet abseits der Oberfläche, `take` übernimmt das Ergebnis.
     public init(read: @escaping @MainActor () -> Input?, calculate: @escaping @Sendable (Input) async -> Output, take: @escaping @MainActor (Output) -> Void) {
@@ -75,6 +75,13 @@ public final class Recalculation<Input: Sendable, Output: Sendable> {
         }
         try Task.checkCancellation()
         return Settled()
+    }
+
+    /// Wartet nur auf das Ende des ersten Ladens, auch eines gescheiterten, nicht auf die Berichte. Danach kann schon wieder geladen werden,
+    /// deshalb `isLoading` noch einmal fragen. Bricht nicht ab, wenn der Aufrufer es tut: Er wartet, um etwas zu Ende zu bringen.
+    public func firstLoad() async {
+        guard isLoading else { return }
+        try? await withCheckedThrowingContinuation { (resume: CheckedContinuation<Void, any Error>) in waiting[UUID()] = (0, resume) }
     }
 
     /// Andere Herkunft der Daten: Alles Gemeldete und die laufende Rechnung gelten nicht mehr, und es wird neu geladen.

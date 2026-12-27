@@ -69,14 +69,17 @@ public enum ResearchProspect: Sendable, Equatable {
     case ended
     /// Die Frage selbst bleibt hier, bis jemand sie ändert.
     case period, reading
+    /// Die eigenen Werte sind noch nicht gelesen, also auch nicht, ob die Frage einen davon nennt.
+    case loading
     case personal, open
 
-    public init(isDemo: Bool, canContinue: Bool, hold: ResearchQuestion.Hold?, soundsPersonal: Bool) {
+    public init(isDemo: Bool, canContinue: Bool, isLoading: Bool, hold: ResearchQuestion.Hold?, soundsPersonal: Bool) {
         if isDemo { self = .demo; return }
         guard canContinue else { self = .ended; return }
         switch hold {
         case .period: self = .period
         case .reading: self = .reading
+        case _ where isLoading: self = .loading
         case .report: self = .personal
         case nil: self = soundsPersonal ? .personal : .open
         }
@@ -92,7 +95,7 @@ public enum ResearchProspect: Sendable, Equatable {
         case .period: "Fragen zum Zyklus gehen an keine KI. Ändere die Frage, dann kannst du suchen."
         case .reading: "Werte zu Blutzucker und Blutdruck gehen an keine KI. Nimm sie aus der Frage, dann kannst du suchen."
         case .personal: "Das klingt nach einer persönlichen Angabe. Nimm sie heraus, wenn sie hierbleiben soll."
-        case .demo, .ended, .open: nil
+        case .demo, .ended, .loading, .open: nil
         }
     }
     /// Unter dem Feld, vor dem Knopf.
@@ -101,6 +104,7 @@ public enum ResearchProspect: Sendable, Equatable {
         case .demo: "Mit Beispieldaten geht nichts ins Netz."
         case .ended: "Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen."
         case .period, .reading: nil
+        case .loading: "Lichtstand liest gerade noch deine Werte. Gleich kannst du suchen."
         case .personal: "Die Frage geht genau so an die Suche, wie sie hier steht."
         case .open: "Nur diese Frage geht an die Suche, ohne deine Werte. Lies sie vorher durch."
         }

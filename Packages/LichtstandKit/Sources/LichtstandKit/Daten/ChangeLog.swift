@@ -256,6 +256,14 @@ public struct EditableData: Sendable, Equatable {
         routines += StarterRoutines.all.filter { needed.contains($0.id) }
     }
 
+    /// Der vorher laufende Plan, wenn diese Änderung ihm einen Haken gekostet haben kann, weil Trainings aus Apple Health gerade fehlen:
+    /// Er hält an, oder eine Einheit bis heute, die offen aussah, ist verschoben, anders oder weg. `nil`: Es kann nichts fehlen.
+    public func planMissingTicks(since old: EditableData, today: DayKey) -> TrainingPlan? {
+        guard let before = old.plans.first(where: { $0.status == .active }), let now = plans.first(where: { $0.id == before.id }) else { return nil }
+        let kept = now.status == .active ? now.openSlots(until: today) : [:], done = now.doneUnits
+        return before.openSlots(until: today).contains { !done.contains($0.key) && kept[$0.key] != $0.value } ? now : nil
+    }
+
     private mutating func pauseOthers(than kept: Set<UUID>) {
         for i in plans.indices where plans[i].status == .active && !kept.contains(plans[i].id) { plans[i].status = .paused }
     }
@@ -332,6 +340,17 @@ public extension TrainingPlan {
     var doneUnits: Set<UUID> { Set(trainingUnits.filter(\.isDone).map(\.id)) }
 
     mutating func markDone(_ units: Set<UUID>) { setDone(units, true) }
+
+    /// Womit `PlanMatching` ein Training zuordnet.
+    internal struct Slot: Equatable { let day: DayKey, kind: WorkoutKind }
+    /// Nicht abgehakte Einheiten bis `today`.
+    internal func openSlots(until today: DayKey) -> [UUID: Slot] {
+        var slots: [UUID: Slot] = [:]
+        for (index, week) in weeks.enumerated() {
+            for unit in week where !unit.isDone { slots[unit.id] = Slot(day: start.adding(index * 7 + unit.weekday - 1), kind: unit.kind) }
+        }
+        return slots.filter { $0.value.day <= today }
+    }
     func undoing(doneUnits units: Set<UUID>) -> TrainingPlan { var copy = self; copy.setDone(units, false); return copy }
     private mutating func setDone(_ units: Set<UUID>, _ isDone: Bool) {
         guard !units.isEmpty else { return }

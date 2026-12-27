@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Zeigt eine Hauptseite oder ihren Platzhalter, solange `AppModel.awaitsFirstValues` gilt. Die Seite entsteht erst mit den Werten,
+/// Zeigt eine Hauptseite oder ein Blatt oder den Platzhalter dafür, solange `AppModel.awaitsFirstValues` gilt. Die Seite entsteht erst mit den Werten,
 /// deshalb zeigt keine „–“ oder „Noch keine Werte“, während Apple Health noch liest.
 struct Ladeseite<Content: View>: View {
     let kind: SkeletonPage.Kind
@@ -33,7 +33,9 @@ private struct Platzhalterseite: View {
             case .entry:
                 page.pageBackground().navigationTitle("Eintragen")
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-            case .journal, .detail, .list: page.toolbar { knopf }.pageBackground()
+            case .journal: page.toolbar { knopf }.pageBackground()
+            case .detail: page.toolbar { schliessen }.trainingScreen()
+            case .list: page.toolbar { schliessen }.pageBackground(Theme.load, trailing: Theme.sleep)
             }
         }
     }
@@ -44,7 +46,15 @@ private struct Platzhalterseite: View {
             .sharedBackgroundVisibility(.hidden)
     }
 
+    /// Plan und Änderungen öffnen sich als Blatt.
+    private var schliessen: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+    }
+
     private var weather: String? { model.data.settings.weatherEnabled ? WeatherService.shared.current?.symbol : nil }
+
+    /// Derselbe Abstand wie auf der Seite, `testLaden` vergleicht die Titel.
+    private var top: CGFloat { switch kind { case .journal: 26; case .entry: Theme.Space.l; case .biology: Theme.Space.xs; default: Theme.Space.s } }
 
     private var page: some View {
         ScrollView {
@@ -54,7 +64,7 @@ private struct Platzhalterseite: View {
                     if kind == .fitness { PageTitle("Fitness", alignment: .center) }
                     SkeletonPage(kind)
                 }
-                .padding(.horizontal, Theme.Space.l).padding(.top, kind == .journal ? 26 : kind == .entry ? Theme.Space.l : Theme.Space.s)
+                .padding(.horizontal, Theme.Space.l).padding(.top, top)
             }
         }
         .scrollDisabled(true).navigationBarTitleDisplayMode(.inline)

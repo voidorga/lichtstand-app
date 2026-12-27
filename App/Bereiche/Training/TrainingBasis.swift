@@ -252,9 +252,16 @@ extension AppModel {
     }
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. Die Regeln dafür stehen im Rechenkern.
+    /// Solange Apple Health zum ersten Mal liest, wartet das Sichern: Trainings von dort fehlen noch, ihre Haken gingen sonst verloren.
     func savePlan(_ plan: TrainingPlan) {
+        guard !isReadingFirstValues else {
+            let ticket = cache.ticket
+            // Nach einem Wechsel der Daten gehört der Plan nicht mehr hierher.
+            Task { await firstValues(); if cache.isCurrent(ticket) { savePlan(plan) } }
+            return
+        }
         let completed = activePlan.map { completedUnits(in: $0) } ?? []
-        update(\.editable) { $0.save(plan, completed: completed) }
+        tellMissingTicks { update(\.editable) { $0.save(plan, completed: completed) } }
     }
 
     /// Setzt einen pausierten oder beendeten Plan in dieser Woche fort.

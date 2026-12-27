@@ -36,8 +36,10 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 ## Start
 
 1. iOS zeigt sein Startbild (`UILaunchScreen`: Farbe `LaunchBackground`, Bild `Logo`). `Ladebildschirm` zeigt dasselbe Bild an derselben Stelle, dahinter einen Schein. Das Logo ist die Kugel aus `Scripts/icon.svg` (Ausschnitt 192, 192, 640, 640 ohne Kachel).
-2. Sind die eigenen Daten gelesen, steht die App. Bis Apple Health gelesen und gerechnet ist, gilt `AppModel.awaitsFirstValues`: `Ladeseite` in `RootView` zeigt statt jeder Hauptseite und statt „Eintragen“ ihren Platzhalter. Die Seite selbst entsteht erst mit den Werten und muss den Zustand deshalb nicht kennen. Das gilt auch für das erste Laden nach der Einrichtung.
+2. Sind die eigenen Daten gelesen, steht die App. Bis Apple Health gelesen und gerechnet ist, gilt `AppModel.awaitsFirstValues`: `Ladeseite` in `RootView` zeigt statt jeder Hauptseite und statt der Blätter „Eintragen“, „Änderungen“ und Plan einen Platzhalter. Die Seite selbst entsteht erst mit den Werten und muss den Zustand deshalb nicht kennen. Das gilt auch für das erste Laden nach der Einrichtung und nach dem Ausschalten der Beispieldaten.
 3. Mit Beispieldaten und wenn eigene Dateien gesperrt sind, bleibt der Ladebildschirm bis zum Ende.
+
+Das Gespräch und die Einstellungen sind in dieser Zeit schon offen. Was dort Messwerte braucht, sperrt sich selbst: Planänderungen und ihre Rücknahme warten im `ActionRunner` auf `ActionHost.firstValues()`, „Suchen“ im Netz, der Export mit Tageswerten und „Maximalpuls automatisch“ sind so lange aus. Getränke, Mahlzeiten und Journal warten nicht. Offen ist noch der Weg vom Server: `ActionRunner.receive` holt Änderungen einer verbundenen KI, bevor Apple Health gelesen ist, und kennt dabei keine Trainings von dort.
 
 `awaitsFirstValues` ist nur für die Anzeige. Wer Werte liest, wartet weiter auf `Settled`. Wie lange was dauert, steht im Protokoll unter der Kategorie „Start“ (`Startmessung`), in Instruments als Signpost.
 

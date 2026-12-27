@@ -151,6 +151,8 @@ final class FakeApp: ActionHost, ChatHost {
     var changes: [ChangeRecord] { world.own.changes }
     var editable: EditableData { world.own.editable }
     var allCompletedUnits: Set<UUID> = []
+    var isReadingFirstValues: Bool { recalculation.isLoading }
+    func firstValues() async { await recalculation.firstLoad() }
     func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext { world.edit(changeID, source: source, completed: allCompletedUnits) }
     func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { change(&world.own.changes) }
     func apply(_ edits: [Edit]) { for edit in edits { world.own.editable.apply(edit) } }

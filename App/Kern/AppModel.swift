@@ -148,12 +148,18 @@ final class AppModel {
         KalenderZugang.shared.connect(self)
         await connectServer()
         await recoverActions()
+        #if DEBUG
+        if Pruefansicht.hasWaitingPlan { Ladeprobe.prepare(self) }
+        #endif
         // Ab hier steht die App. Apple Health liest bis zu zwei Jahre, darauf wartet nur noch, was die Werte zeigt.
-        awaitsFirstValues = isLoaded && !userData.isDemo && data.settings.onboardingDone
+        awaitsFirstValues = showsPlaceholders
         if awaitsFirstValues { Startmessung.mark(.appShown) }
         await refresh()
         observeHealth()
     }
+
+    /// Eigene Daten sind lesbar und eingerichtet: Bis Apple Health gelesen ist, zeigt die App Platzhalter statt des Ladebildschirms.
+    private var showsPlaceholders: Bool { isLoaded && !userData.isDemo && data.settings.onboardingDone }
 
     /// Bringt Unterbrochenes zu Ende. Danach kennt jedes Gespräch, was aus seinen Vorschlägen gemerkt wurde.
     private func recoverActions() async {
@@ -261,7 +267,12 @@ final class AppModel {
                 if let problem = Pruefansicht.loadProblem { throw problem }
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
-                let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
+                let read = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
+                #if DEBUG
+                let loaded = Ladeprobe.completed(read)
+                #else
+                let loaded = read
+                #endif
                 Startmessung.mark(.healthRead)
                 guard accept(loaded, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
@@ -361,6 +372,10 @@ final class AppModel {
     func settled() async throws -> Settled { try await recalculation.settled() }
     /// Beleg ohne zu warten, `nil`, solange noch geladen oder gerechnet wird.
     var settledNow: Settled? { recalculation.settledNow }
+
+    /// Trainings aus Apple Health fehlen noch. Alles, was Einheiten eines Plans fest abhakt, wartet darauf (`ActionRunner`, `savePlan`).
+    var isReadingFirstValues: Bool { recalculation.isLoading }
+    func firstValues() async { await recalculation.firstLoad() }
 
     func recalculate() { recalculation.request() }
 
@@ -566,13 +581,17 @@ final class AppModel {
         update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
         recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
         // Das erste Laden nach der Einrichtung liest alles und dauert am längsten.
-        if demo { phase = .loading } else { awaitsFirstValues = true; Startmessung.begin(); Startmessung.mark(.appShown) }
+        // `loading` auch für die eigenen: Sonst hielten Karten und Check-ins den leeren Stand für fertig.
+        phase = .loading
+        if !demo { awaitsFirstValues = true; Startmessung.begin(); Startmessung.mark(.appShown) }
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
         Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
+        // Zurück zu den eigenen Daten liest Apple Health alles neu. Im selben Schritt wie `phase`, sonst blitzte der Ladebildschirm auf.
+        awaitsFirstValues = showsPlaceholders
         if !on { await recoverActions() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
