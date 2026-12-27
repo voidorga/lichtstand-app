@@ -182,7 +182,7 @@ import Testing
         #expect(found.map(\.kind) == [.wristTemperature, .restingHeartRate, .hrv] && found.allSatisfy { $0.cycles == 3 })
         for (value, expected) in zip(found.map(\.difference), [0.3, 2, -5]) { #expect(abs(value - expected) < 0.001) }
         for (value, expected) in zip(found.map(\.usual), [35.5, 54, 60]) { #expect(abs(value - expected) < 0.001) }
-        #expect(found.allSatisfy(\.isNoticeable))
+        #expect(found.allSatisfy { $0.isNoticeable })
         #expect(CycleModel.report(data, records: records, today: lastDay, estimates: false).comparison.isEmpty)
         let one = records.filter { $0.key >= starts[2] }
         #expect(CycleModel.report(data, records: one, today: lastDay, estimates: true).comparison.isEmpty)
