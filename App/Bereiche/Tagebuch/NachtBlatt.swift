@@ -130,7 +130,7 @@ private struct NachtZeile: View {
     /// Ohne Antwort steht dort „–“, das erste Plus trägt 0 ein. Minus bei 0 löscht die Antwort wieder.
     private func amount(_ unit: String, step: Double) -> some View {
         HStack(spacing: Theme.Space.m) {
-            TagebuchRundknopf(label: value == 0 ? "\(tag.name): Antwort löschen" : "\(tag.name): Weniger", symbol: "minus") { answer(JournalAmount.lowered(value, by: step)) }.disabled(value == nil)
+            TagebuchRundknopf(label: value == 0 ? "\(tag.name): Antwort löschen" : "\(tag.name): Weniger", symbol: "minus", repeats: false) { answer(JournalAmount.lowered(value, by: step)) }.disabled(value == nil)
             VStack(spacing: 0) {
                 Text.ganz(value.map { TagebuchZahl.text($0) } ?? "–").scaledFigure(32, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
                 Text.ganz(unit).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)

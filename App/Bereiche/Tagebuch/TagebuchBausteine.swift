@@ -175,9 +175,10 @@ struct TagebuchRaster<Content: View>: View {
     }
 }
 
-/// Runder Knopf für Plus und Minus, wiederholt sich beim Halten.
+/// Runder Knopf für Plus und Minus, wiederholt sich beim Halten. Kann ein Schritt etwas löschen, bleibt es bei einem je Tipp.
 struct TagebuchRundknopf: View {
     let label: String, symbol: String
+    var repeats = true
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -186,7 +187,7 @@ struct TagebuchRundknopf: View {
             Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(isEnabled ? Theme.text : Theme.textFaint.opacity(0.5))
                 .frame(width: 52, height: 52).background(Theme.cardStrong, in: .circle).contentShape(.circle)
         }
-        .buttonStyle(.card).buttonRepeatBehavior(.enabled).accessibilityLabel(label)
+        .buttonStyle(.card).buttonRepeatBehavior(repeats ? .enabled : .disabled).accessibilityLabel(label)
     }
 }
 
