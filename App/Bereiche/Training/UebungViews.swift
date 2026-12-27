@@ -427,6 +427,6 @@ struct UebungDetailView: View {
             .rueckfrage("Übung löschen?", isPresented: $asksDelete) {
                 Button("Löschen", role: .destructive) { model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
                 Button("Abbrechen", role: .cancel) { asksDelete = false }
-            } message: { Text("Gespeicherte Sätze bleiben und heißen dann „\(TrainingText.unknownExercise)“.") }
+            } message: { Text("Deine Sätze bleiben und heißen dann „\(TrainingText.unknownExercise)“.") }
     }
 }

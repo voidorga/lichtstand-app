@@ -83,8 +83,9 @@ private struct PersonaKarte: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: Theme.Space.m) {
-                FarbSymbol(symbol: persona.symbol, color: persona.color)
-                Text.ganz(persona.name).font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+                ZeichenReihe(alignment: .center) { FarbSymbol(symbol: persona.symbol, color: persona.color) } content: {
+                    Text.ganz(persona.name).font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(isSelected ? Theme.accent : Theme.textFaint).accessibilityHidden(true)
             }
             Text.ganz(persona.note).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)

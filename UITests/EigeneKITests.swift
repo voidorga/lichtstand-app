@@ -46,7 +46,7 @@ final class EigeneKITests: XCTestCase {
         user.tap(field); field.typeText("4"); user.settle()
         user.photograph(name, in: self)
         let top = user.app.navigationBars.firstMatch.frame.maxY, bottom = user.app.keyboards.firstMatch.frame.minY
-        for part in [user.element("Welche Zahl zeigt die Seite für Claude?"), user.element("Claude · claude.ai"), user.element("Erlaube es nur, wenn du es gerade selbst gestartet hast"), user.element("Nenne die Zahl niemandem"), field] {
+        for part in [user.element("Welche Zahl zeigt die Seite für Claude?"), user.element("Claude · claude.ai"), user.element("Erlaube es nur, wenn du es gerade selbst gestartet hast"), user.element("Nenne sie niemandem"), field] {
             XCTAssertTrue(part.exists && part.frame.minY >= top - 1 && part.frame.maxY <= bottom + 1, "\(name): „\(part.exists ? part.label : "?")“ ist verdeckt, frei von \(top) bis \(bottom)")
         }
         field.typeText("2"); user.settle()

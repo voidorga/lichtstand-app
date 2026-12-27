@@ -14,9 +14,9 @@ public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
     public var valueText: String         // z. B. "6 Std. 25 Min."
     public var comparison: String?       // z. B. "28 Min. unter deinem Bedarf"
     public var standing: Standing
-    /// So beginnt der Vergleich, wenn der Wert kaum vom eigenen Schnitt abweicht. So ein Teil bremst nicht, auch wenn Punkte fehlen.
-    static let usual = "wie üblich"
-    public var isUsual: Bool { comparison?.hasPrefix(Self.usual) == true }
+    /// So beginnt der Vergleich, wenn der Wert kaum vom eigenen Schnitt abweicht oder im üblichen Bereich liegt. So ein Teil bremst nicht, auch wenn Punkte fehlen.
+    static let usual = "wie üblich", inUsualRange = "im üblichen Bereich"
+    public var isUsual: Bool { [Self.usual, Self.inUsualRange].contains { comparison?.hasPrefix($0) == true } }
     public init(id: String, name: String, points: Double, weight: Double, valueText: String, comparison: String? = nil, standing: Standing) {
         self.id = id; self.name = name; self.points = points; self.weight = weight; self.valueText = valueText; self.comparison = comparison; self.standing = standing
     }

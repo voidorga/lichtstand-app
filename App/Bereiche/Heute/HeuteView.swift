@@ -97,11 +97,7 @@ struct HeuteView: View {
             TodayVitals(vitals: report.vitals)
             if report.day == .today { TonightSection(plan: report.sleep?.tonight) }
         } else if model.isRefreshing {
-            HStack(spacing: Theme.Space.m) {
-                ProgressView()
-                Text.ganz("Lichtstand liest deine Werte …").font(.subheadline).foregroundStyle(Theme.textSoft)
-            }
-            .glassCard()
+            Wartezeile(text: "Lichtstand liest deine Werte …").font(.subheadline).glassCard()
         } else if model.phase == .ready {
             emptyDay
         }

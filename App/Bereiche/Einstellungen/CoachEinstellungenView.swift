@@ -137,7 +137,7 @@ struct CoachEinstellungenView: View {
                 Text.ganz(problem.text()).foregroundStyle(Theme.textSoft)
                 Button(ganz: "Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
             } else {
-                HStack(spacing: Theme.Space.m) { ProgressView(); Text.ganz("Wird geladen").foregroundStyle(Theme.textSoft) }
+                Wartezeile(text: "Wird geladen")
             }
         } header: { Text("Kontingent") }
         .listRowBackground(Theme.card)

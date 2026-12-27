@@ -96,7 +96,7 @@ struct GespraecheView: View {
                     .rueckfrage(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable) {
                         Button("Löschen", role: .destructive) { Gespraeche.shared.deleteUnreadable(model) }
                         Button("Abbrechen", role: .cancel) { asksToDeleteUnreadable = false }
-                    } message: { Text("Das lässt sich nicht rückgängig machen. Eine neuere Fassung der App könnte sie vielleicht noch lesen.") }
+                    } message: { Text("Das lässt sich nicht rückgängig machen. Eine neuere Fassung der App könnte \(count == 1 ? "es" : "sie") vielleicht noch lesen.") }
             }
             .listRowBackground(Theme.card)
         }

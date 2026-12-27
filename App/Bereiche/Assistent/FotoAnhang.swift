@@ -128,10 +128,10 @@ struct FotoBlatt: View {
     }
 
     private func row(_ title: String, _ symbol: String) -> some View {
-        HStack(spacing: Theme.Space.m) {
+        ZeichenReihe(alignment: .center) {
             if isReading, symbol == "photo.fill" { ProgressView().frame(width: 28) } else { Image(systemName: symbol).foregroundStyle(Theme.accent).frame(width: 28).accessibilityHidden(true) }
-            Text.ganz(title).font(.body.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        } content: {
+            Text.ganz(title).font(.body.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(minHeight: 56).contentShape(.rect)
     }

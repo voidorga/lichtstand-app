@@ -57,7 +57,7 @@ struct RoutinenView: View {
 
     private func deleteMessage(_ routine: Routine) -> String {
         let isPlanned = model.data.plans.contains { plan in plan.status != .finished && plan.trainingUnits.contains { $0.routineID == routine.id } }
-        return isPlanned ? "Ein Plan benutzt sie. Diese Einheiten starten danach ohne Übungen. Gespeicherte Trainings bleiben." : "Gespeicherte Trainings bleiben."
+        return isPlanned ? "Ein Plan benutzt sie. Diese Einheiten starten danach ohne Übungen. Deine Trainings bleiben." : "Deine Trainings bleiben."
     }
 
     private func duplicate(_ routine: Routine) {

@@ -132,7 +132,7 @@ struct StartView: View {
             ScoreRing(value: value, ramp: ramp, target: target).frame(maxWidth: 109)
             Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
                 // Sonst schrumpft nur der längste Name.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 

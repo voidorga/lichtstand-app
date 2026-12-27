@@ -51,6 +51,7 @@ hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichte
 hits=$(perl -0777 -ne '
   if ($ARGV =~ m{/Verbinden/|/(?:Hinausliste|ClaudeEinrichtung|RechercheKarte|PlanVorschlag|Aktionszeile)\.swift}) {
     while (/HStack(?:\([^\n{]*\))? \{\s*Image\(systemName/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Zeichen vor dem Text\n" } }
+  while (/HStack(?:\([^\n{]*\))? \{\s*(?:ProgressView|FarbSymbol)\b/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Zeichen vor dem Text\n" }
   while (/\bLabel(?: \{[^\n]*Text\.ganz\(|\(ganz:)(?:[^\n]*\n){1,4}/g) { my $s = $&; my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); pos($_) = $-[0] + 6;
     my $line = substr($_, rindex($_, "\n", $-[0]) + 1, 200);
     print "$ARGV:$n: Label\n" unless "$line$s" =~ /ZeichenUeberText|isAccessibilitySize|isLarge/ }' $(find App -name '*.swift'))

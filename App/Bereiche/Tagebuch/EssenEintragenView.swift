@@ -223,10 +223,7 @@ struct EssenEintragenView: View {
             case .idle:
                 Button(ganz: "Online suchen", systemImage: "globe") { searchOnline() }
             case .loading:
-                HStack(spacing: Theme.Space.m) {
-                    ProgressView()
-                    Text.ganz("Suche läuft").foregroundStyle(Theme.textSoft)
-                }
+                Wartezeile(text: "Suche läuft")
             case .done(let foods):
                 if foods.isEmpty {
                     Text.ganz("Nichts gefunden. Versuch einen anderen Begriff oder lege das Lebensmittel selbst an.").foregroundStyle(Theme.textSoft)
