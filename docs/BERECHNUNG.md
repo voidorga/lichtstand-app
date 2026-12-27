@@ -60,7 +60,7 @@ Die Grenzen sind eigene Festlegungen.
 - **Defizit:** ein Achtel des Schlafdefizits, höchstens 45 Min. Mehr lässt sich in einer Nacht kaum nachholen.
 - **Nickerchen:** die Hälfte, höchstens 45 Min.
 
-**Schlafdefizit:** Summe aus Grundbedarf minus Schlaf (Nacht und Nickerchen) über 14 Nächte. Jede Nacht zählt 15 % weniger als die folgende. Je Nacht gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht.
+**Schlafdefizit:** Summe aus Grundbedarf minus Schlaf (Nacht und Nickerchen) über 14 Nächte. Jede Nacht zählt 15 % weniger als die folgende. Je Nacht gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht. Das **Schlafkonto** auf der Schlafseite ist dieselbe Summe mit umgekehrtem Vorzeichen: unter 0 Defizit, darüber Plus.
 
 ### Empfohlene Bettzeit
 
