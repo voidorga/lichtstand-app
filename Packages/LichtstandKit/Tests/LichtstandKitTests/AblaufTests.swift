@@ -374,8 +374,9 @@ import Testing
             #expect(await inTime { (try? await app.recalculation.settled()) != nil } == true, "Der Assistent wartet auf das zweite Lesen")
             var isDone = false
             Task { _ = try? await finished("set_plan_status", ["plan_id": .string(id.uuidString), "status": "paused"], app); isDone = true }
-            try? await Task.sleep(for: .milliseconds(50))
-            #expect(!isDone && app.editable == before, "Die Änderung wartet nicht auf das zweite Lesen")
+            // Bis sie wirklich wartet oder fertig ist: Nach einer festen Zeit wäre sie auf einem langsamen Rechner vielleicht noch gar nicht dran gewesen.
+            for _ in 0..<1000 where app.waits == 0 && !isDone { try? await Task.sleep(for: .milliseconds(10)) }
+            #expect(app.waits == 1 && !isDone && app.editable == before, "Die Änderung wartet nicht auf das zweite Lesen")
             ends(app)      // wieder ohne ein einziges Training
             for _ in 0..<500 where !isDone { try? await Task.sleep(for: .milliseconds(10)) }
             #expect(isDone && !app.isReadingFirstValues && app.editable.plans[0].status == .paused)
