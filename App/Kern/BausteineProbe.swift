@@ -30,10 +30,10 @@ struct BausteineProbe: View {
                     ValueTile(symbol: "lungs.fill", title: "Atemfrequenz", value: nil, side: .scale(value: 0, usual: 12...18))
                     ValueTile(symbol: "moon.fill", title: "Tiefschlaf", value: "1:24", unit: "Std.", status: "18 %", side: .share(0.18), color: Theme.color(SleepStage.deep))
                 }
-                VStack(alignment: .leading, spacing: 52) { Text.ganz("Mit Auswahl").foregroundStyle(Theme.textSoft); chart(Self.samples, $selection) }.glassCard()
-                VStack(alignment: .leading, spacing: 52) { Text.ganz("In einer Lücke").foregroundStyle(Theme.textSoft); chart(Self.measured, $gap) }.glassCard()
+                VStack(alignment: .leading, spacing: ScrubPoint.labelRoom) { Text.ganz("Mit Auswahl").foregroundStyle(Theme.textSoft); chart(Self.samples, $selection) }.glassCard()
+                VStack(alignment: .leading, spacing: ScrubPoint.labelRoom) { Text.ganz("In einer Lücke").foregroundStyle(Theme.textSoft); chart(Self.measured, $gap) }.glassCard()
                 Button { opened += 1 } label: {
-                    VStack(alignment: .leading, spacing: 52) { Text.ganz("Karte zum Antippen").foregroundStyle(Theme.textSoft); chart(Self.samples, $tapped) }.glassCard()
+                    VStack(alignment: .leading, spacing: ScrubPoint.labelRoom) { Text.ganz("Karte zum Antippen").foregroundStyle(Theme.textSoft); chart(Self.samples, $tapped) }.glassCard()
                 }
                 .buttonStyle(.card).accessibilityIdentifier("tippkarte")
                 .onChange(of: tapped) { old, new in if old == nil, new != nil { strokes += 1 } }
