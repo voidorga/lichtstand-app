@@ -145,9 +145,7 @@ struct EssenEigenesView: View {
                     TagebuchZahlFeld(title: "Ballaststoffe", unit: "g", text: $fiber)
                     TagebuchZahlFeld(title: "Salz", unit: "g", text: $salt)
                 } header: {
-                    Text("Je 100 g")
-                } footer: {
-                    Text.ganz("Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g. Leere Felder gelten als nicht angegeben.")
+                    InfoKopf(title: "Je 100 g", paragraphs: ["Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g.", "Leere Felder gelten als nicht angegeben."])
                 }
                 .listRowBackground(Theme.card)
                 Section(ganz: "Portion (freiwillig)") {

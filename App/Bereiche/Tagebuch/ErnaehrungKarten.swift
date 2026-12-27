@@ -320,7 +320,7 @@ struct ErnaehrungScoreBlatt: View {
     static let about = [
         "Jeder Tag beginnt bei \(NutritionReport.scoreBase) Punkten. Jeder Eintrag hebt oder senkt den Score.",
         "Protein und Ballaststoffe heben ihn. Viel Zucker, gesättigte Fette und Salz senken ihn.",
-        "Weniger zu essen macht ihn nicht besser. Ob es genug war, zählt mit.",
+        "Weniger vom Gleichen macht ihn nicht besser. Ob es genug war, zählt mit.",
         "Fehlt bei einem Eintrag eine Angabe, zählt sie nicht als 0.",
     ]
 

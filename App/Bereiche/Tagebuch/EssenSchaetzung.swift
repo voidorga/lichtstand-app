@@ -471,8 +471,10 @@ struct EssenSchaetzungView: View {
                 }
                 if items.isEmpty { Text.ganz("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
                 Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
+            } header: {
+                if isEstimated { InfoKopf(title: "Geschätzt", topic: "Schätzung", paragraphs: ["Schätzungen können deutlich danebenliegen. Prüfe vor allem die Mengen."]) }
             } footer: {
-                if isEstimated || dropped > 0 { Text.ganz(reviewNote) }
+                if dropped > 0 { Text.ganz(droppedNote) }
             }
             .listRowBackground(Theme.card)
             Section("Zusammen") { EssenWerteListe(values: total) }.listRowBackground(Theme.card)
@@ -511,11 +513,8 @@ struct EssenSchaetzungView: View {
         return "Von diesen Lebensmitteln steht \(TagebuchDatum.inSentence(day, today: model.day)) schon etwas im Tagebuch. Was hier steht, kommt dazu."
     }
 
-    private var reviewNote: String {
-        let base = "Schätzungen können deutlich danebenliegen. Prüfe vor allem die Mengen."
-        if dropped == 0 { return base }
-        return base + (dropped == 1 ? " Eine Zutat fehlt, weil ihre Werte nicht stimmen konnten oder die Liste zu lang war."
-            : " \(dropped) Zutaten fehlen, weil ihre Werte nicht stimmen konnten oder die Liste zu lang war.")
+    private var droppedNote: String {
+        (dropped == 1 ? "Eine Zutat fehlt" : "\(dropped) Zutaten fehlen") + ", weil ihre Werte nicht stimmen konnten oder die Liste zu lang war."
     }
 
     private static func note(_ item: EstimatedFood) -> String {

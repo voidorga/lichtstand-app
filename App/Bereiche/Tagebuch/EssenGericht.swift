@@ -65,9 +65,8 @@ struct EssenGerichtView: View {
             }
             Button(ganz: "Zutat hinzufügen", systemImage: "plus") { showSearch = true }.formularZeile()
         } header: {
-            Text("Zutaten")
-        } footer: {
-            Text.ganz("Gib die Mengen für das ganze Gericht an, nicht für eine Portion.")
+            InfoKopf(title: "Zutaten", paragraphs: ["Gib die Mengen für das ganze Gericht an, nicht für eine Portion."]
+                + (isNew ? [] : ["Änderungen gelten für neue Einträge. Schon eingetragene Mahlzeiten behalten ihre Werte."]))
         }
         .listRowBackground(Theme.card)
     }
@@ -77,9 +76,9 @@ struct EssenGerichtView: View {
             Section {
                 EssenWerteListe(values: recipe.perPortion)
             } header: {
-                Text.ganz("Je Portion (\(Format.number(recipe.portionGrams)) g)")
-            } footer: {
-                Text.ganz("Das Gewicht ist die Summe der Zutaten. Verkocht Wasser, trag lieber Portionen statt Gramm ein. „–“ heißt, dass keine Zutat diesen Wert angibt.")
+                InfoKopf(title: "Je Portion (\(Format.number(recipe.portionGrams)) g)", topic: "Je Portion", paragraphs: [
+                    "Das Gewicht ist die Summe der Zutaten. Verkocht Wasser, trag lieber Portionen statt Gramm ein.", "„–“ heißt, dass keine Zutat diesen Wert angibt.",
+                ])
             }
             .listRowBackground(Theme.card)
         }
@@ -97,8 +96,6 @@ struct EssenGerichtView: View {
                 } message: {
                     Text("Schon eingetragene Mahlzeiten bleiben erhalten.")
                 }
-        } footer: {
-            Text.ganz("Änderungen gelten für neue Einträge. Schon eingetragene Mahlzeiten behalten ihre Werte.")
         }
         .listRowBackground(Theme.card)
     }
