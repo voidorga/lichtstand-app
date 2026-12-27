@@ -19,7 +19,7 @@ public struct InsightProgress: Sendable, Identifiable, Equatable {
         let days = (today.number - window)..<today.number
         let entries = Dictionary(grouping: journal.filter { days.contains($0.day.number) }, by: \.tagID)
         return tags.compactMap { tag in
-            guard let own = entries[tag.id] else { return nil }
+            guard tag.id != DefaultTags.morningFeeling.id, let own = entries[tag.id] else { return nil }
             let answers = own.compactMap { entry in Insights.isWith(entry.value, input: tag.input).map { (day: entry.day.number, isWith: $0) } }
             let options = [sleep, recovery].map { measured -> InsightProgress in
                 let usable = answers.filter { measured.contains($0.day) }, with = usable.filter(\.isWith).count

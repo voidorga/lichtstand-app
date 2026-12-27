@@ -2,22 +2,47 @@ import Foundation
 
 public struct JournalTag: Codable, Sendable, Identifiable, Hashable {
     public enum Input: Codable, Sendable, Hashable { case yesNo, amount(unit: String, step: Double), scale /* 1–5 */ }
+    /// Die Oberfläche zeigt nur noch `category`. Gespeichert bleibt die Tageszeit, ältere Fassungen verlangen sie.
     public enum Daypart: String, Codable, Sendable, CaseIterable { case morning, day, evening }
+    /// Gruppe im Journal.
+    public enum Category: String, Sendable, CaseIterable { case everyday, night }
     public var id: String, name: String, symbol: String /* SF Symbol */, input: Input, daypart: Daypart, isPinned: Bool, isActive: Bool, isCustom: Bool
     /// Eigener Eintrag, den der Nutzer einzeln für eine KI freigegeben hat.
     public var isShared: Bool
+    /// Selbst gewählte Gruppe. `nil`: folgt aus Kennung oder Tageszeit.
+    private(set) var isNight: Bool?
     public init(id: String, name: String, symbol: String, input: Input = .yesNo, daypart: Daypart = .day, isPinned: Bool = false, isActive: Bool = true, isCustom: Bool = false, isShared: Bool = false) {
         self.id = id; self.name = name; self.symbol = symbol; self.input = input; self.daypart = daypart
         self.isPinned = isPinned; self.isActive = isActive; self.isCustom = isCustom; self.isShared = isShared
     }
 
-    // Ältere Dateien kennen `isShared` nicht: Dann ist nichts freigegeben.
+    public var category: Category {
+        get { (isNight ?? (isCustom ? daypart == .evening : DefaultTags.nightIDs.contains(id))) ? .night : .everyday }
+        set { isNight = newValue == .night }
+    }
+
+    // Ältere Dateien kennen `isShared` und `isNight` nicht: Dann ist nichts freigegeben, und die Gruppe ergibt sich.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id); name = try c.decode(String.self, forKey: .name); symbol = try c.decode(String.self, forKey: .symbol)
         input = try c.decode(Input.self, forKey: .input); daypart = try c.decode(Daypart.self, forKey: .daypart)
         isPinned = try c.decode(Bool.self, forKey: .isPinned); isActive = try c.decode(Bool.self, forKey: .isActive); isCustom = try c.decode(Bool.self, forKey: .isCustom)
         isShared = try c.decodeIfPresent(Bool.self, forKey: .isShared) ?? false
+        isNight = try c.decodeIfPresent(Bool.self, forKey: .isNight)
+    }
+}
+
+public extension [JournalTag] {
+    /// Eingeschaltete einer Gruppe, angeheftete zuerst, sonst in der eigenen Reihenfolge.
+    func shown(in category: JournalTag.Category) -> [JournalTag] {
+        let active = filter { $0.isActive && $0.category == category }
+        return active.filter(\.isPinned) + active.filter { !$0.isPinned }
+    }
+    /// Bringt die genannten Einträge in diese Reihenfolge. Alle anderen behalten ihren Platz.
+    mutating func arrange(_ ids: [String]) {
+        let places = indices.filter { ids.contains(self[$0].id) }, moved = ids.compactMap { id in first { $0.id == id } }
+        guard places.count == moved.count else { return }
+        for (place, tag) in zip(places, moved) { self[place] = tag }
     }
 }
 

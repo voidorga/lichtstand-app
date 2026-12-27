@@ -2,13 +2,13 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Kopf des Journals: Titel, Monat und wischbare Woche auf abgesetzter Fläche. Tage mit Einträgen tragen einen goldenen Haken.
+/// Kopf des Journals: Titel, Monat und wischbare Seiten zu sieben Tagen auf abgesetzter Fläche. Auf der laufenden steht heute in der Mitte, die Tage danach
+/// sind grau. Tage mit Einträgen tragen einen goldenen Haken.
 struct TagebuchWochenleiste: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visibleWeek: DayKey?
 
-    private static let weekdays = ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."]
     private static let inset = 6.0
 
     var body: some View {
@@ -21,11 +21,16 @@ struct TagebuchWochenleiste: View {
         }
         // Reicht weit nach oben, damit die Fläche auch hinter den Leisten und beim Ziehen geschlossen bleibt.
         .background { Theme.raised.padding(.top, -1200) }
-        .onAppear { visibleWeek = TagebuchDatum.weekStart(model.selectedDay) }
-        .onChange(of: model.selectedDay) { _, day in show(TagebuchDatum.weekStart(day)) }
+        .onAppear { visibleWeek = page(of: model.selectedDay) }
+        // Um Mitternacht beginnen alle Seiten einen Tag später, die sichtbare bleibt dieselbe.
+        .onChange(of: model.day) { visibleWeek = page(of: (visibleWeek ?? currentPage).adding(3)) }
+        .onChange(of: model.selectedDay) { _, day in show(page(of: day)) }
     }
 
     private var line: some View { Theme.line.frame(height: 1) }
+
+    private var currentPage: DayKey { page(of: model.day) }
+    private func page(of day: DayKey) -> DayKey { JournalWeek.start(containing: day, today: model.day) }
 
     private func show(_ week: DayKey) {
         withAnimation(reduceMotion ? nil : .smooth) { visibleWeek = week }
@@ -33,36 +38,31 @@ struct TagebuchWochenleiste: View {
 
     private var title: some View {
         HStack(alignment: .top) {
-            PageTitle("Journal", subtitle: TagebuchDatum.month((visibleWeek ?? TagebuchDatum.weekStart(model.selectedDay)).adding(3)))
-            if model.selectedDay != .today || (visibleWeek ?? TagebuchDatum.weekStart(.today)) != TagebuchDatum.weekStart(.today) {
+            PageTitle("Journal", subtitle: TagebuchDatum.month((visibleWeek ?? page(of: model.selectedDay)).adding(3)))
+            if model.selectedDay != model.day || (visibleWeek ?? currentPage) != currentPage {
                 Button("Heute") {
-                    model.selectedDay = .today
-                    show(TagebuchDatum.weekStart(.today))
+                    model.selectedDay = model.day
+                    show(currentPage)
                 }
                 .buttonStyle(TextButtonStyle(alignment: .trailing)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.today)
             }
         }
     }
 
-    /// Nur für das Auge, vorgelesen wird der Wochentag am Tag selbst.
+    /// Alle Seiten beginnen mit demselben Wochentag, deshalb steht die Zeile still. Nur für das Auge, vorgelesen wird der Wochentag am Tag selbst.
     private var weekdays: some View {
         HStack(spacing: 0) {
-            ForEach(Self.weekdays, id: \.self) { name in
-                Text(name).font(.footnote.weight(.medium)).foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
+            ForEach(0..<7, id: \.self) { offset in
+                Text(TagebuchDatum.weekday(currentPage.adding(offset))).lineLimit(1).font(.footnote.weight(.medium)).foregroundStyle(offset == 3 ? Theme.textSoft : Theme.textFaint).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal, Self.inset).accessibilityHidden(true)
     }
 
-    /// Montage aller wählbaren Wochen, mindestens zwölf, höchstens zwei Jahre.
+    /// Erster Tag jeder wählbaren Seite.
     private var weeks: [DayKey] {
-        let current = TagebuchDatum.weekStart(.today)
-        var earliest = current.adding(-7 * 12)
-        if let first = model.records.keys.min() { earliest = min(earliest, first) }
-        if let first = model.data.journal.map(\.day).min() { earliest = min(earliest, first) }
-        earliest = min(earliest, model.selectedDay)
-        let count = min(current.days(since: TagebuchDatum.weekStart(earliest)) / 7, 104)
-        return (0...max(count, 0)).reversed().map { current.adding(-7 * $0) }
+        let earliest = [model.records.keys.min(), model.data.journal.map(\.day).min(), model.selectedDay].compactMap { $0 }.min() ?? model.day
+        return JournalWeek.starts(from: earliest, today: model.day)
     }
 
     private var daysWithEntries: Set<DayKey> {
@@ -94,7 +94,7 @@ struct TagebuchWochenleiste: View {
         HStack(spacing: 0) {
             ForEach(0..<7, id: \.self) { offset in
                 let day = start.adding(offset)
-                TagebuchTagKnopf(day: day, isSelected: day == model.selectedDay, hasEntries: marked.contains(day)) {
+                TagebuchTagKnopf(day: day, today: model.day, isSelected: day == model.selectedDay, hasEntries: marked.contains(day)) {
                     model.selectedDay = day
                 }
             }
@@ -104,13 +104,13 @@ struct TagebuchWochenleiste: View {
 }
 
 private struct TagebuchTagKnopf: View {
-    let day: DayKey
+    let day: DayKey, today: DayKey
     let isSelected: Bool
     let hasEntries: Bool
     let select: () -> Void
 
-    private var isFuture: Bool { day > .today }
-    private var numberColor: Color { day == .today ? Theme.today : isFuture ? Theme.textFaint : Theme.text }
+    private var isFuture: Bool { day > today }
+    private var numberColor: Color { day == today ? Theme.today : isFuture ? Theme.textFaint : Theme.text }
 
     var body: some View {
         Button(action: select) {
@@ -119,6 +119,7 @@ private struct TagebuchTagKnopf: View {
                     .lineLimit(1).minimumScaleFactor(0.5)
                 mark
             }
+            .opacity(isFuture ? 0.6 : 1)
             .padding(.top, 6).padding(.bottom, 7)
             .frame(width: 38)
             .background { if isSelected { Capsule().fill(Theme.cardStrong) } }
@@ -127,7 +128,7 @@ private struct TagebuchTagKnopf: View {
         .buttonStyle(.plain)
         .disabled(isFuture)
         .accessibilityLabel(TagebuchDatum.long(day))
-        .accessibilityValue(hasEntries ? "mit Einträgen" : "ohne Einträge")
+        .accessibilityValue(isFuture ? "liegt in der Zukunft" : hasEntries ? "mit Einträgen" : "ohne Einträge")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -136,6 +137,8 @@ private struct TagebuchTagKnopf: View {
             if hasEntries {
                 Circle().fill(Theme.gold).overlay { Circle().strokeBorder(Theme.goldEdge, lineWidth: 1) }
                 Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.text)
+            } else if isFuture {
+                Circle().fill(Theme.textFaint.opacity(0.35))
             } else {
                 Circle().strokeBorder(isSelected ? Theme.textFaint.opacity(0.6) : Theme.line, lineWidth: 1)
             }

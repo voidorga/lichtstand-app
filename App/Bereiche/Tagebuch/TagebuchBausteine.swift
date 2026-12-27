@@ -10,7 +10,8 @@ enum TagebuchEmoji {
         "mood": "😊", "soreness": "💪", "illness": "🤒", "pain": "🤕", "morning-light": "🌅", "creatine": "🥄", "vitamin-d": "🌤️",
         "stress-day": "😣", "stretching": "🤸", "sauna": "🧖", "cold-shower": "🚿", "meditation": "🧘", "social": "👥", "travel": "✈️",
         "smoking": "🚬", "late-caffeine": "☕️", "alcohol": "🍷", "late-meal": "🍽️", "late-training": "🏃", "screen-in-bed": "📱",
-        "reading": "📖", "magnesium": "💊", "melatonin": "🌙", "cool-bedroom": "❄️", "earplugs": "👂"
+        "reading": "📖", "magnesium": "💊", "melatonin": "🌙", "cool-bedroom": "❄️", "earplugs": "👂",
+        DefaultTags.morningFeeling.id: "😌"
     ]
     /// Auswahl für eigene Einträge: SF Symbol, wie es gespeichert wird, Emoji und Name zum Vorlesen.
     static let choices: [(symbol: String, emoji: String, name: String)] = [
@@ -25,14 +26,27 @@ enum TagebuchEmoji {
     }
 }
 
-/// Graue Überschrift über einer Gruppe von Zeilen.
+/// Graue Überschrift über einer Gruppe von Zeilen, rechts daneben auf Wunsch eine kleine Angabe.
 struct TagebuchGruppe<Content: View>: View {
     let title: String
+    var note: String?, spokenNote: String?
     @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var header: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.s))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityAddTraits(.isHeader)
+            header {
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let note {
+                    Text(note).lineLimit(1).minimumScaleFactor(0.5).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
+                        .accessibilityLabel(spokenNote ?? note)
+                }
+            }
             content()
         }
     }

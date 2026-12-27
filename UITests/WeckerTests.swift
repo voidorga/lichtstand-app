@@ -87,10 +87,8 @@ final class WeckerTests: XCTestCase {
         XCTAssertEqual(row.value as? String, "nicht beantwortet", "Die Antwort steht am neuen Tag")
         user.photograph("mitternacht-blatt-heute", in: self)
         for _ in 0..<6 where !user.element(new, in: .button).isHittable { user.app.swipeDown() }
-        // Beginnt mit dem neuen Tag eine Woche, steht gestern in der davor.
-        let yesterday = user.element(old, in: .button)
-        if !yesterday.isHittable { user.element(new, in: .button).swipeRight(); user.settle() }
-        user.tap(yesterday); user.expect("Einträge von gestern")
+        // Heute steht in der Mitte der Leiste, gestern also immer links daneben.
+        user.tap(user.element(old, in: .button)); user.expect("Einträge von gestern")
         XCTAssertEqual(row.value as? String, isBest ? "Sehr schlecht" : "Sehr gut", "Die Antwort fehlt am alten Tag")
     }
 

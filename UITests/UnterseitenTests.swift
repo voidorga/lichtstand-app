@@ -44,6 +44,43 @@ final class UnterseitenTests: XCTestCase {
         user.tap("Assistent"); user.expect("Ohne Sprachmodell"); user.settle(); user.photograph("einstellungen-assistent", in: self)
     }
 
+    /// Heute steht in der Mitte der Wochenleiste und ist gewählt, die Tage danach sind gesperrt. Darunter stehen die drei Gruppen, zurück geht es in Wochen.
+    func testJournal() {
+        let user = Bediener("tagebuch"), long = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+        func day(_ back: Int) -> XCUIElement { user.element(Bediener.written(long, daysAgo: back), in: .button) }
+        user.expect("Heutige Einträge", timeout: 30); user.settle()
+        let middle = user.app.frame.midX
+        XCTAssertEqual(day(0).frame.midX, middle, accuracy: 4, "Heute steht nicht in der Mitte")
+        XCTAssertTrue(day(0).isSelected, "Heute ist nicht gewählt")
+        for back in 1...3 {
+            XCTAssertTrue(day(-back).exists && !day(-back).isEnabled && day(-back).frame.midX > middle, "In \(back) Tagen: nicht gesperrt oder nicht rechts")
+            XCTAssertTrue(day(back).isEnabled && day(back).frame.midX < middle, "Vor \(back) Tagen: nicht wählbar oder nicht links")
+        }
+        XCTAssertFalse(user.element("Stressiger Tag").exists, "Ab Werk ist zu viel an")
+        user.expect(exactly: "Alltag"); user.photograph("journal-heute", in: self)
+        for title in ["Nacht", "Gefühl am Morgen", "Automatisch", "Schritte"] { user.expectBelow(title) }
+        XCTAssertTrue(user.scroll(to: user.element("Einträge verwalten", in: .button)), "Unter „Automatisch“ fehlt „Einträge verwalten“")
+        XCTAssertFalse(user.element("Schritte", in: .button).exists, "Automatisches lässt sich antippen")
+        user.photograph("journal-heute-unten", in: self)
+
+        for _ in 0..<6 where !day(0).isHittable { user.app.swipeDown() }
+        day(0).swipeRight(); user.settle()
+        user.tap(day(7)); user.settle()
+        user.expect("Einträge vom \(Bediener.written(.dateTime.day().month(.wide), daysAgo: 7))")
+        XCTAssertEqual(day(7).frame.midX, middle, accuracy: 4, "Vor einer Woche steht nicht in der Mitte")
+        user.photograph("journal-woche-davor", in: self)
+        user.tap(user.app.buttons["Heute"].firstMatch); user.expect("Heutige Einträge")
+    }
+
+    /// Ein Eintrag wandert in die andere Gruppe und bleibt dort.
+    func testJournalVerschieben() {
+        let user = Bediener("verwalten")
+        user.tap("Muskelkater: Aktionen"); user.settle(); user.photograph("verwalten-aktionen", in: self)
+        user.tap("Zu „Nacht“ verschieben"); user.settle()
+        user.expectBelow("Muskelkater: Aktionen")
+        user.tap("Muskelkater: Aktionen"); user.expect("Zu „Alltag“ verschieben")
+    }
+
     /// Zeichnet die Widgets in echter Größe, ohne sie auf einen Home-Bildschirm zu legen.
     func testWidgets() throws {
         let full = StandEntry.sample(Date()), empty = StandEntry(date: Date(), snapshot: nil)

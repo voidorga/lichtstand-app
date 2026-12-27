@@ -63,7 +63,7 @@ public struct FileStore: Sendable {
                 written[slot.file] = data; stamps[slot.file] = slot.stamp(collections)
             } catch { damaged.append(slot) }
         }
-        collections.settle()
+        collections.settle(locked: Set(locked.map(\.key)), damaged: Set(damaged.map(\.key)))
         // Vor dem Beiseitelegen vermerkt: Endet die App danach, läse der nächste Start sonst nur „keine Pläne“.
         let isDamaged = damaged.contains { $0.key == PlanReading.key }, losesPlans = isDamaged || shortened.contains(PlanReading.file)
         if losesPlans { do { try Data().write(to: planLoss, options: Self.options) } catch { if isDamaged { unread.insert(PlanReading.file) } } }
