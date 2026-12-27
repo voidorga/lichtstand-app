@@ -1,7 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 
-/// Ruhige Glaskante für Kapseln und Fenster, die keine Karte sind: Licht von oben, unten kaum. Karten nehmen `GlassRim`, dort bewegt es sich.
+/// Ruhige Glaskante für Kapseln und Fenster, die keine Karte sind: Licht von oben, unten kaum. Karten bringen ihre Kante mit, andere Flächen nehmen `glassRim(radius:)`. Dort bewegt sich das Licht.
 public enum GlassEdge {
     public static let gradient = LinearGradient(stops: [.init(color: .white.opacity(0.42), location: 0), .init(color: .white.opacity(0.18), location: 0.3),
                                                         .init(color: .white.opacity(0.08), location: 0.7), .init(color: .white.opacity(0.06), location: 1)], startPoint: .top, endPoint: .bottom)
@@ -32,7 +32,21 @@ private struct Card: ViewModifier {
     }
 }
 
+private struct Rim: ViewModifier {
+    let radius: CGFloat, line: Color?
+    @Environment(\.cardSurface) private var surface
+    func body(content: Content) -> some View {
+        content.overlay {
+            GlassRim(shape: RoundedRectangle(cornerRadius: radius, style: .continuous), line: line ?? surface.edge, strength: 0.46)
+                .overlay(alignment: .top) { GlassSheen.top(radius: radius) }.allowsHitTesting(false)
+        }
+    }
+}
+
 public extension View {
+    /// Dieselbe Glaskante für Flächen, die ihren Grund oder Abstand selbst bestimmen, z. B. Kacheln. `line` ersetzt die ruhige Linie, etwa bei einer farbigen Karte.
+    func glassRim(radius: CGFloat = Theme.Radius.card, line: Color? = nil) -> some View { modifier(Rim(radius: radius, line: line)) }
+
     /// Standardkarte aus Graphit. `featured` hebt sie mit mehr Licht und Schatten hervor, z. B. für Hinweise.
     func glassCard(padding: CGFloat = Theme.Space.l, radius: CGFloat = Theme.Radius.card, featured: Bool = false) -> some View {
         modifier(Card(padding: padding, radius: radius, featured: featured))

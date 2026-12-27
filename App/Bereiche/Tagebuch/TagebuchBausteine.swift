@@ -143,7 +143,7 @@ struct TagebuchKachel: View {
         .padding(.horizontal, 6).padding(.vertical, Theme.Space.m)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
         .background(Theme.card, in: .rect(cornerRadius: 20, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
+        .glassRim(radius: 20)
         .contentShape(.rect(cornerRadius: 20))
         .accessibilityElement(children: .combine)
     }

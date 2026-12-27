@@ -66,6 +66,8 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>NSMotionUsageDescription</key>
+	<string>Lichtstand lässt das Licht auf den Karten der Neigung deines iPhones folgen. Die Bewegungsdaten bleiben auf dem Gerät und werden nicht gespeichert.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Es werden keine Bilder gespeichert. Ein Foto verlässt dein iPhone nur mit deiner Zustimmung, um dein Essen zu schätzen oder deine Frage im Gespräch zu beantworten.</string>
 </dict>

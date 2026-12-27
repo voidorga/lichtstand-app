@@ -108,7 +108,9 @@ public struct ScoreRing: View {
 public struct GlassDisc: View {
     public init() {}
     public var body: some View {
-        Circle().fill(Theme.card).overlay { GlassSheen(shape: Circle()) }.overlay { GlassRim(shape: Circle(), line: Theme.line, strength: 0.5) }.shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+        // Der Schatten hängt an der Füllung, sonst rechnete ihn jede Neigung neu.
+        Circle().fill(Theme.card).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            .overlay { GlassSheen(shape: Circle()) }.overlay { GlassRim(shape: Circle(), line: Theme.line, strength: 0.5) }
     }
 }
 
