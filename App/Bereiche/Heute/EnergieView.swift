@@ -81,8 +81,8 @@ private struct EnergyCurve: View {
         Chart { EnergyMarks(report: energy, lineWidth: 3) }
         .chartYScale(domain: 0...100)
         .hourAxis(day.interval).valueAxis([0, 50, 100])
-        .scrub($selection, at: point)
         .frame(height: 210)
+        .scrub($selection, at: point)
         .chartSummary("Energie im Tagesverlauf, beim Aufwachen \(Format.number(energy.atWake)), zuletzt \(Format.number(energy.current))")
     }
 }

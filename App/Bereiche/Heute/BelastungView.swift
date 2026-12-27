@@ -261,8 +261,8 @@ private struct LoadCurve: View {
         }
         .chartYScale(domain: 0...100)
         .hourAxis(day.interval).valueAxis([0, 50, 100])
-        .scrub($selection, at: point)
         .frame(height: 210)
+        .scrub($selection, at: point)
         .chartSummary("Belastung im Tagesverlauf, zuletzt \(Format.number(load.score)) Prozent, \(load.target.text) Prozent")
     }
 
