@@ -52,7 +52,7 @@ struct MarkerDetailView: View {
     private var explanation: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader("Warum das zählt") {
-                InfoButton("Warum das zählt", "Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen.", "Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
+                InfoButton("Beitrag zum Alter", "Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen.", "Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
             }
             .padding(.top, Theme.Space.s)
             VStack(alignment: .leading, spacing: Theme.Space.m) {

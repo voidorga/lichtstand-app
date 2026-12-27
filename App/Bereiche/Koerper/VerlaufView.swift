@@ -25,6 +25,7 @@ struct VerlaufView: View {
         .pageBackground(metric.color)
         .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
+        .haptic(.tap, trigger: showsInfo) { _, new in new }
         .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric) }
         .refreshable { await model.refresh() }
     }

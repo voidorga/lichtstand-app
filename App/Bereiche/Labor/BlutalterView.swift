@@ -124,8 +124,10 @@ struct BlutalterView: View {
         .pageBackground(Theme.accent)
         .navigationTitle("Alter aus Blutwerten").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                InfoButton("Alter aus Blutwerten", "Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter.", "Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
+            if case .ready = model.phenoAge {
+                ToolbarItem(placement: .topBarTrailing) {
+                    InfoButton("Alter aus Blutwerten", "Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter.", "Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
+                }
             }
         }
     }

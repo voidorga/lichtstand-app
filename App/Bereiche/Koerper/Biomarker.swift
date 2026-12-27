@@ -203,6 +203,7 @@ struct KoerperBlatt<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
+    @State private var closings = 0
 
     var body: some View {
         NavigationStack {
@@ -212,8 +213,9 @@ struct KoerperBlatt<Content: View>: View {
             }
             .pageBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { closings += 1; dismiss() } } }
         }
+        .haptic(.tap, trigger: closings)
         .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
     }
 }
