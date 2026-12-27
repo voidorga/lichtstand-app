@@ -55,7 +55,7 @@ struct PlanWochen: View {
     @Environment(AppModel.self) private var model
     let plan: TrainingPlan
     @State private var chosen: Int?
-    /// Womit die Seite öffnet, wenn keine Woche läuft. Festgehalten, sonst spränge sie beim Abhaken weiter.
+    /// Womit ein Plan öffnet, der nicht läuft. Festgehalten, sonst spränge die Seite beim Abhaken weiter.
     @State private var opened: Int?
 
     /// Entwurf und Vorlage haben noch nichts Erledigtes.
@@ -64,7 +64,7 @@ struct PlanWochen: View {
 
     var body: some View {
         let completed = hasProgress ? model.completedUnits(in: plan) : [], current = plan.status == .active ? plan.weekIndex(for: model.day) : nil
-        let shown = min(chosen ?? current ?? opened ?? start, max(0, plan.weeks.count - 1))
+        let shown = min(chosen ?? current ?? (plan.status == .active ? start : opened ?? start), max(0, plan.weeks.count - 1))
         TrainingAbschnitt(TrainingText.week(shown)) {
             if hasDates { Text.ganz(dates(shown)) }
         } content: {
@@ -83,8 +83,8 @@ struct PlanWochen: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: shown)
-        .onAppear { if opened == nil { opened = start } }
-        .onChange(of: plan.status) { opened = start }
+        .onAppear { if opened == nil, plan.status != .active { opened = start } }
+        .onChange(of: plan.status) { opened = plan.status == .active ? nil : start }
     }
 
     /// Ein angehaltener Plan öffnet dort, wo „Fortsetzen“ weitermacht, ein laufender vor dem Beginn vorn und nach dem Ende hinten.
@@ -150,7 +150,7 @@ private struct PlanTag: View {
             HStack(spacing: Theme.Space.m) {
                 ZeichenReihe(alignment: .center) { ActivityDot(dot(unit.kind, isCompleted: isCompleted), size: 36) } content: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text.ganz(unit.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text.ganz(unit.title, spoken: spoken(unit, isCompleted: isCompleted)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                         Text.ganz(detail(unit)).font(.footnote).foregroundStyle(Theme.textSoft)
                     }
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -164,6 +164,11 @@ private struct PlanTag: View {
                     .buttonStyle(.trainingNebenBreit).accessibilityLabel("\(unit.title) \(isStrength ? "starten" : "eintragen")")
             }
         }
+    }
+
+    /// Ein beendeter Plan hat keinen Haken mehr, der es sagt, und das Zeichen ist für VoiceOver stumm.
+    private func spoken(_ unit: PlannedWorkout, isCompleted: Bool) -> String {
+        plan.status == .finished ? "\(unit.title), \(isCompleted ? "erledigt" : "nicht erledigt")" : unit.title
     }
 
     private func dot(_ kind: WorkoutKind, isCompleted: Bool) -> ActivityDot.State {
