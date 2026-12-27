@@ -92,6 +92,83 @@ final class WeckerTests: XCTestCase {
         XCTAssertEqual(row.value as? String, isBest ? "Sehr schlecht" : "Sehr gut", "Die Antwort fehlt am alten Tag")
     }
 
+    private static let night = ["-eigene", "-zugriffgefragt", "-nachtfrage"]
+    private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+
+    /// Ein Tag, wie ihn die Wochenleiste des Journals nennt.
+    private func written(daysAgo: Int = 0) -> String { Bediener.written(.dateTime.weekday(.wide).day().month(.wide), daysAgo: daysAgo) }
+
+    /// Öffnet diesen Tag im Journal und liest „Gefühl am Morgen“.
+    private func feeling(_ user: Bediener, on day: String) -> String? {
+        for _ in 0..<6 where !user.isReachable(user.element(day, in: .button)) { user.app.swipeDown() }
+        user.tap(user.element(day, in: .button)); user.settle()
+        let row = user.app.buttons["Gefühl am Morgen"].firstMatch
+        XCTAssertTrue(row.exists || user.scroll(to: row), "„Gefühl am Morgen“ fehlt")
+        return row.value as? String
+    }
+
+    /// Beim ersten Öffnen am Tag fragt die App nach der letzten Nacht. Die Antworten stehen danach am Vortag, und ein zweites Mal fragt sie nicht.
+    func testNachtblatt() {
+        var user = Bediener("heute", options: Self.night + ["-frisch"])
+        let question = "Wie war die letzte Nacht?"
+        user.expect(question, timeout: 60); user.settle()
+        user.photograph("nachtblatt", in: self)
+        XCTAssertTrue(user.smallTargets().isEmpty, "Zu kleine Knöpfe: \(user.smallTargets().joined(separator: ", "))")
+        user.tap("Gefühl am Morgen: 4 von 5")
+        XCTAssertTrue(user.element("Überspringen", in: .button).waitForNonExistence(timeout: 8), "„Überspringen“ steht nach einer Antwort noch da")
+        user.tap("Spät gegessen: Ja"); user.settle()
+        XCTAssertTrue(user.element("Spät gegessen: Ja", in: .button).isSelected, "Die Antwort ist nicht gewählt")
+        user.photograph("nachtblatt-beantwortet", in: self)
+        user.tap("Fertig")
+        XCTAssertTrue(user.element(question).waitForNonExistence(timeout: 8), "Das Blatt bleibt offen")
+        user.open(tab: "Journal"); user.expect("Heutige Einträge"); user.settle()
+        XCTAssertEqual(feeling(user, on: written()), "nicht beantwortet", "Die Antwort steht heute")
+        XCTAssertEqual(feeling(user, on: written(daysAgo: 1)), "Gut", "Die Antwort fehlt gestern")
+        XCTAssertTrue(user.element("Spät gegessen: Ja", in: .button).isSelected, "„Spät gegessen“ fehlt gestern")
+        user.photograph("nachtblatt-journal-gestern", in: self)
+        user.app.terminate()
+
+        user = Bediener("heute", options: Self.night)
+        XCTAssertFalse(user.element(question).waitForExistence(timeout: 12), "Die Frage kommt am selben Tag ein zweites Mal")
+    }
+
+    /// In größter Schrift. Überspringen speichert nichts, und auch danach kommt die Frage nicht noch einmal.
+    func testNachtblattUeberspringen() {
+        var user = Bediener("heute", options: Self.night + Self.largest + ["-frisch"])
+        let question = "Wie war die letzte Nacht?"
+        user.expect(question, timeout: 60); user.settle()
+        let skip = user.element("Überspringen", in: .button)
+        XCTAssertTrue(user.isReachable(skip), "„Überspringen“ ist ohne Rollen nicht zu sehen")
+        XCTAssertTrue(user.smallTargets().isEmpty, "Zu kleine Knöpfe: \(user.smallTargets().joined(separator: ", "))")
+        user.photograph("riesig-nachtblatt", pages: 4, from: 0.6, in: self)
+        user.tap(skip)
+        XCTAssertTrue(user.element(question).waitForNonExistence(timeout: 8), "Das Blatt bleibt offen")
+        user.app.terminate()
+
+        user = Bediener("tagebuch", options: Self.night)
+        XCTAssertFalse(user.element(question).waitForExistence(timeout: 12), "Nach dem Überspringen kommt die Frage noch einmal")
+        user.expect("Heutige Einträge"); user.settle()
+        XCTAssertEqual(feeling(user, on: written(daysAgo: 1)), "nicht beantwortet", "Überspringen hat etwas gespeichert")
+    }
+
+    /// Bleibt das Blatt über Mitternacht offen, gehört die Antwort weiter zur selben Nacht.
+    func testNachtblattUeberMitternacht() {
+        let environment = Bediener.beforeMidnight.environment, start = Date(), formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE"); formatter.timeZone = TimeZone(identifier: environment["TZ"] ?? "GMT"); formatter.dateFormat = "EEEE, d. MMMM"
+        let user = Bediener("heute", options: Self.night + ["-frisch"], environment: environment)
+        user.expect("Wie war die letzte Nacht?", timeout: 60)
+        user.expect("Wie war die Nacht?", timeout: 150); user.settle()
+        user.photograph("mitternacht-nachtblatt", in: self)
+        let best = user.element("Gefühl am Morgen: 5 von 5", in: .button)
+        user.tap(best) { best.isSelected || user.element("Überspringen", in: .button).waitForNonExistence(timeout: 15) }
+        user.tap("Fertig")
+        XCTAssertTrue(user.element("Wie war die Nacht?").waitForNonExistence(timeout: 8), "Das Blatt bleibt offen")
+        user.open(tab: "Journal"); user.expect("Heutige Einträge"); user.settle()
+        XCTAssertEqual(feeling(user, on: formatter.string(from: start)), "nicht beantwortet", "Die Antwort steht am falschen Tag")
+        XCTAssertEqual(feeling(user, on: formatter.string(from: start.addingTimeInterval(-86_400))), "Sehr gut", "Die Antwort fehlt am Tag vor der Nacht")
+        user.photograph("mitternacht-nachtblatt-journal", in: self)
+    }
+
     /// Schlafseite, Einstellungen und Übersicht müssen dasselbe sagen wie die Wecker-Seite.
     func testAndereSeiten() {
         continueAfterFailure = true

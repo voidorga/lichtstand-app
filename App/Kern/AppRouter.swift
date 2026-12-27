@@ -10,6 +10,8 @@ final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
     enum Sheet: Identifiable {
         case schnellEintrag, assistent, einstellungen, aenderungen, plan(UUID), routine(Routine)
+        /// Frage nach der letzten Nacht, mit dem Tag der Antworten.
+        case nacht(DayKey)
         var id: String {
             switch self {
             case .schnellEintrag: "schnellEintrag"
@@ -18,6 +20,7 @@ final class AppRouter {
             case .aenderungen: "aenderungen"
             case .plan(let id): "plan \(id)"
             case .routine(let routine): "routine \(routine.id)"
+            case .nacht(let day): "nacht \(day)"
             }
         }
     }

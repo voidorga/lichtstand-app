@@ -140,8 +140,11 @@ struct RootView: View {
                     PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { router.sheet = nil } } }
                 }
             case .routine(let routine): RoutineEditor(routine: routine)
+            case .nacht(let day): NachtBlatt(day: day)
             }
         }
+        // Die Leiste gibt es erst nach Einrichtung und Laden. Beides gilt damit auch für die Frage nach der Nacht.
+        .task(id: scenePhase == .active) { if scenePhase == .active { await NachtFrage.askIfDue(model, router) } }
     }
 }
 
