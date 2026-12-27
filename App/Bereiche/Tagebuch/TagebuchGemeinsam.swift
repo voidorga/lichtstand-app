@@ -36,23 +36,23 @@ enum TagebuchDatum {
     static func moment(on day: DayKey, hour: Int = 12) -> Date {
         day == .today ? Date() : day.start().addingTimeInterval(Double(hour) * 3600)
     }
+}
 
-    static func hour(for slot: MealSlot) -> Int {
-        switch slot {
-        case .breakfast: 8
-        case .lunch: 13
-        case .dinner: 19
-        case .snack: 16
-        }
+/// Uhrzeit einer Mahlzeit, höchstens jetzt.
+struct TagebuchUhrzeit: View {
+    let day: DayKey
+    /// Nennt der Eintrag schon eine spätere Zeit, bleibt sie wählbar.
+    var latest: Date?
+    @Binding var date: Date
+
+    private var limit: Date {
+        let now = min(Date(), day.adding(1).start().addingTimeInterval(-60))
+        return max(date, latest ?? now, now)
     }
 
-    static func currentSlot() -> MealSlot {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 4..<11: .breakfast
-        case 11..<15: .lunch
-        case 17..<22: .dinner
-        default: .snack
-        }
+    var body: some View {
+        DatePicker("Uhrzeit", selection: $date, in: day.start()...limit, displayedComponents: .hourAndMinute)
+            .foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
     }
 }
 

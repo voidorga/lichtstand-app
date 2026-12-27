@@ -262,7 +262,7 @@ extension ReadActivity {
 /// Macht aus einer Antwort lesbare Zeilen. Jedes Feld im Katalog hat hier einen Namen oder steht bewusst in `technical`.
 enum ReadLabels {
     /// Kennungen und Angaben, die nur das Modell braucht.
-    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of", "metric", "state", "change_id", "message", "reason", "check_in_id", "check_ins", "type"]
+    static let technical: Set<String> = ["id", "revision", "routine_id", "exercise_id", "tag_id", "from", "to", "today", "is_demo", "is_timed", "is_manual", "total", "days", "kinds", "as_of", "metric", "state", "change_id", "message", "reason", "check_in_id", "check_ins", "type", "slot"]
     private static let titles = ["date", "name", "title", "time", "week", "tag_id"]
 
     static let names: [String: String] = [
@@ -278,7 +278,7 @@ enum ReadLabels {
         "name": "Name", "nap_min": "Nickerchen", "need_min": "Bedarf", "next_update": "nächste Berechnung", "not_shared": "eigene Einträge ohne Freigabe", "nutrition": "Ernährung", "outcome": "wirkt auf",
         "parts": "Bestandteile", "phase": "Phase", "plans": "Pläne", "points": "Punkte", "protein_g": "Protein", "recovery": "Erholung", "rem_min": "REM", "reps": "Wiederholungen", "respiratory_rate": "Atemfrequenz",
         "rest_seconds": "Pause", "resting_hr_bpm": "Ruhepuls", "routines": "Routinen", "salt_g": "Salz", "score": "Wert", "seconds": "Halten", "sets": "Sätze", "sets_7d": "Sätze in 7 Tagen", "sleep": "Schlaf",
-        "slot": "Mahlzeit", "spo2_pct": "Sauerstoff", "start": "Beginn", "status": "Stand", "steps": "Schritte", "stress": "Stress", "stress_avg": "Stress im Mittel", "stress_high": "höchster Stress",
+        "spo2_pct": "Sauerstoff", "start": "Beginn", "status": "Stand", "steps": "Schritte", "stress": "Stress", "stress_avg": "Stress im Mittel", "stress_high": "höchster Stress",
         "sugar_g": "Zucker", "tags": "Einträge", "target": "Ziel", "target_high": "Ziel bis", "target_low": "Ziel ab", "time": "Uhrzeit", "title": "Titel", "training": "Training", "unit": "Einheit", "units": "Einheiten",
         "usual": "üblich", "value": "Wert", "vitals": "Vitalwerte", "vo2max": "VO₂max", "wake_time": "aufgewacht", "walking": "Gehen", "warmup_sets": "Aufwärmsätze", "water_ml": "Wasser", "week": "Woche",
         "week_change_years": "Veränderung zur Vorwoche", "weekday": "Wochentag", "weeks": "Wochen", "weight_kg": "Gewicht", "workouts": "Trainings", "wrist_temp_c": "Handgelenktemperatur", "years": "Jahre", "zone_min": "Pulszonen 1 bis 5",
@@ -394,7 +394,6 @@ enum ReadLabels {
         case "kind": return WorkoutKind(rawValue: raw)?.name ?? ["yes_no": "ja oder nein", "amount": "Menge", "scale": "Skala"][raw] ?? raw
         case "muscle", "muscles": return Muscle(rawValue: raw)?.name ?? raw
         case "equipment": return Equipment(rawValue: raw)?.name ?? raw
-        case "slot": return MealSlot(rawValue: raw)?.name ?? raw
         case "status": return ["draft": "Entwurf", "active": "läuft", "paused": "pausiert", "finished": "beendet"][raw] ?? raw
         case "phase": return ["building": "Aufbau", "maintaining": "Erhalt", "peaking": "Höhepunkt", "recovering": "Erholung", "overreaching": "Überlastung", "detraining": "Abbau"][raw] ?? raw
         case "outcome": return ["recovery": "Erholung", "sleep": "Schlaf", "hrv": "HRV", "restingHeartRate": "Ruhepuls", "deepSleep": "Tiefschlaf"][raw] ?? raw

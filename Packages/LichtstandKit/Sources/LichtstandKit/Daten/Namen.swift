@@ -93,17 +93,6 @@ public extension WorkoutKind {
     }
 }
 
-public extension MealSlot {
-    var name: String {
-        switch self {
-        case .breakfast: return "Frühstück"
-        case .lunch: return "Mittagessen"
-        case .dinner: return "Abendessen"
-        case .snack: return "Snack"
-        }
-    }
-}
-
 public extension SleepStage {
     var name: String {
         switch self {

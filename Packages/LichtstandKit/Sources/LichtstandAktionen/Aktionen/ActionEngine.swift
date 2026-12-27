@@ -157,8 +157,8 @@ public enum ActionEngine {
         for i in meals.indices { meals[i].id = meals.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(i)") }
         let kcal = meals.reduce(0.0) { $0 + $1.nutrients.kcal }.rounded(), names = meals.map(\.food.name)
         let list = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " und \(names.count - 3) mehr" : "")
-        let title = meals.first.map { $0.slot.name + when($0.date, context) } ?? ""
-        return result("\(title): \(list), \(Format.number(kcal)) kcal", meals.map { .meal(before: nil, after: $0) }, confirm: true, ["kcal": .number(kcal)], in: context)
+        let day = meals.first.map { when($0.date, context) } ?? ""
+        return result("\(list), \(Format.number(kcal)) kcal\(day)", meals.map { .meal(before: nil, after: $0) }, confirm: true, ["kcal": .number(kcal)], in: context)
     }
 
     private static func journal(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {

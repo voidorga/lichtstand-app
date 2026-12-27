@@ -430,7 +430,7 @@ grep -qE 'let plans = model\.calendarPlans$' App/Kern/Kalender/KalenderZugang.sw
   || report "Der Kalender erfährt zu spät vom Löschen. Lösung: KalenderZugang.shared.forget() in eraseAll vor store.erase aufrufen." App/Kern/AppModel.swift
 # Den Satz im Rechte-Dialog von iOS sieht auch, wer eine App ohne Server hat.
 grep -q "Claude" App/Info.plist && report "Claude im Rechte-Dialog. Lösung: neutral schreiben und den Dienst außerhalb des iPhones trotzdem nennen." App/Info.plist
-# Ein Bedientest darf nicht davon abhängen, wann der Lauf beginnt: Nachts wäre eine Mahlzeit ein Snack, und um Mitternacht wechselte der Tag.
+# Ein Bedientest darf nicht davon abhängen, wann der Lauf beginnt: Um Mitternacht wechselte mittendrin der Tag.
 hits=$(grep -rnE 'launchEnvironment|environment: *\[[":]|\.formatted\(|Calendar\.current' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:')
 [ -n "$hits" ] && report "Bedientest nach der Uhr des Rechners. Lösung: Bediener ohne environment starten (dann ist es später Vormittag) oder Bediener.noon, evening, beforeMidnight nehmen, ein Datum schreibt Bediener.written." "$hits"
 # Feste Zeiten im Nachgestellten sind eine Wette darauf, wie schnell der Mac bedient. Kurze Takte bis 100 ms sind keine.

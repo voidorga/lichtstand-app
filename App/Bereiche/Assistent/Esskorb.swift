@@ -24,10 +24,10 @@ struct Esskorb: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("korb")
     }
 
-    /// „Frühstück“, nach Mitternacht „Frühstück, gestern“, wie auf der Prüfseite.
-    private var meal: String {
+    /// „geschätzt“, nach Mitternacht „gestern, geschätzt“, wie auf der Prüfseite.
+    private var note: String {
         let day = basket.day()
-        return day == model.day ? basket.slot.name : "\(basket.slot.name), \(TagebuchDatum.inSentence(day, today: model.day))"
+        return day == model.day ? "geschätzt" : "\(TagebuchDatum.inSentence(day, today: model.day)), geschätzt"
     }
 
     private var summary: some View {
@@ -35,11 +35,11 @@ struct Esskorb: View {
             Image(systemName: "basket.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.food).frame(width: 32, height: 32).background(Theme.food.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text.ganz(basket.text, upTo: .accessibility1).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
-                Text.ganz("\(meal), geschätzt", upTo: .accessibility1).font(.caption).foregroundStyle(Theme.textSoft)
+                Text.ganz(note, upTo: .accessibility1).font(.caption).foregroundStyle(Theme.textSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Korb: \(basket.text), \(meal), geschätzt, noch nicht eingetragen")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Korb: \(basket.text), \(note), noch nicht eingetragen")
     }
 
     private var actions: some View {

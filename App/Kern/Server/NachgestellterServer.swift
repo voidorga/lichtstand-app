@@ -403,7 +403,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .fotoKoffein: return [("log_drink", ["kind": "caffeine", "amount": 500])]
         case .fotoPlan: return [("search_exercises", ["query": "Kniebeuge"])]
         case .mahlzeit, .fotoGrenze:
-            return [("log_meal", ["items": [food("Haferbrei mit Beeren", 320, 110, 4.5, 16, 2.8), food("Naturjoghurt mit Honig", 150, 90, 4.8, 9, 3.6)], "slot": .string(TagebuchDatum.currentSlot().rawValue)])]
+            return [("log_meal", ["items": [food("Haferbrei mit Beeren", 320, 110, 4.5, 16, 2.8), food("Naturjoghurt mit Honig", 150, 90, 4.8, 9, 3.6)], "slot": .string(MealSlot(at: Date()).rawValue)])]
         case .plan:
             let week: JSONValue = ["repeat": [2, 3, 4], "units": [unit(2, "Lockerer Lauf", "running", 30), unit(4, "Intervalle, 6 × 2 Minuten", "running", 40), unit(7, "Langer Lauf", "running", 60)]]
             return [("create_plan", ["name": "10 km im Frühling", "goal": "Dreimal pro Woche laufen, langsam steigern", "start": .string(nextMonday.description), "active": true, "weeks": [week]])]
@@ -428,7 +428,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     /// Erst drei Lebensmittel, nach „doch nur …“ zwei.
     private static func breakfast(isSmaller: Bool) -> JSONValue {
         let all = [food("Quarkbrot mit Radieschen", isSmaller ? 80 : 160, 180, 9, 26, 4), food("Apfelschnitze", 150, 54, 0.3, 11.4, 0.2), food("Haselnussmus", 20, 640, 15, 7, 61)]
-        return ["items": .array(isSmaller ? Array(all.prefix(2)) : all), "slot": .string(TagebuchDatum.currentSlot().rawValue)]
+        return ["items": .array(isSmaller ? Array(all.prefix(2)) : all), "slot": .string(MealSlot(at: Date()).rawValue)]
     }
     private static var paperPlan: JSONValue {
         ["name": "Plan vom Papier", "start": .string(nextMonday.description), "active": false,

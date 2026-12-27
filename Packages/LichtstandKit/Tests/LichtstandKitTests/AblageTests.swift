@@ -5,6 +5,15 @@ import Testing
 
 /// Dateien der eigenen Daten: beschädigt, gesperrt, voll, gelöscht. Jeder Test hat seinen eigenen Ordner.
 @Suite struct AblageTests {
+    /// Ältere Dateien nennen eine Tageszeit. Sie bleibt beim Lesen und Schreiben erhalten, neue Einträge bekommen sie aus der Uhrzeit.
+    @Test func alteMahlzeitenBleibenLesbar() throws {
+        let old = MealEntry(date: at(lastDay, 20), slot: .breakfast, food: BasicFoods.all[0], grams: 80), data = try JSONEncoder().encode([old])
+        #expect(String(decoding: data, as: UTF8.self).contains("\"slot\":\"breakfast\""))
+        #expect(try JSONDecoder().decode([MealEntry].self, from: data) == [old])
+        let hours: [(Double, MealSlot)] = [(8, .breakfast), (12, .lunch), (16, .snack), (19, .dinner), (23, .snack), (2, .snack)]
+        for (hour, slot) in hours { #expect(MealSlot(at: at(lastDay, hour), calendar: berlin) == slot) }
+    }
+
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
     private let home = FileManager.default.temporaryDirectory.appendingPathComponent("lichtstand-\(UUID().uuidString)", isDirectory: true)
     private var folder: URL { home.appendingPathComponent("eigene-daten", isDirectory: true) }

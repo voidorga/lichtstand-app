@@ -123,7 +123,7 @@ enum Pruefansicht: String, CaseIterable {
         case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await Gespraeche.shared.current.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
-        case .essen: EssenEintragenView(slot: .lunch, day: .today)
+        case .essen: EssenEintragenView(day: .today)
         case .nachtragen: TrainingEintragenView()
         case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
@@ -134,7 +134,7 @@ enum Pruefansicht: String, CaseIterable {
         case .ziele: ErnaehrungZieleSheet()
         case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal) }
         case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
-        case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
+        case .schaetzung: EssenSchaetzungView(day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
         case .einrichtung: ClaudeEinrichtung()
