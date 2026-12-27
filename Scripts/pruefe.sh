@@ -333,6 +333,12 @@ guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.resea
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
 guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
   "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
+guarded "Hinweis in der Stimme der Persönlichkeit" '\.wording([^A-Za-z]|$)|BriefingVoice' "Die Fassung ist nur zum Anzeigen auf der Übersicht. Alles andere nimmt title und text des Briefing." \
+  App/Bereiche/Heute/Hinweise.swift Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/Hinweisstimmen.swift
+hits=$(grep -rnE 'HinweisStapel\(.*persona:|HinweisStapel\([^)]*$' App --include='*.swift' | grep -v '^App/Bereiche/Heute/HeuteView\.swift:')
+[ -n "$hits" ] && report "Hinweise in der Persönlichkeit außerhalb der Übersicht. Lösung: HinweisStapel ohne persona: benutzen (in einer Zeile), dort steht der neutrale Text." "$hits"
+hits=$(grep -rn 'voiceSample' App --include='*.swift' | grep -v '^App/Bereiche/Assistent/PersoenlichkeitView\.swift:')
+[ -n "$hits" ] && report "Beispiel mit erfundenen Werten. Lösung: Briefing.voiceSample steht nur bei der Auswahl der Persönlichkeit." "$hits"
 hits=$(grep -rnE '\.search\((id|message)' App --include='*.swift' | grep -v '^App/Bereiche/Assistent/RechercheKarte\.swift:[0-9]*: *Button {')
 [ -n "$hits" ] && report "Suche im Netz ohne Antippen. Lösung: Nur der Knopf „Suchen“ in RechercheKarte startet sie." "$hits"
 hits=$(grep -nE 'Link\(|markdown|AttributedString|LocalizedStringKey|AsyncImage|URL\(string' App/Bereiche/Assistent/RechercheKarte.swift)
