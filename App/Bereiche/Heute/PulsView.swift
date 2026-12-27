@@ -74,6 +74,9 @@ struct PulsView: View {
         .hourAxis(model.selectedDay.interval).valueAxis(DaySeries.marks(low...high))
         .frame(height: 210)
         .scrub($selection, at: point(samples))
+        #if DEBUG
+        .onAppear { if Pruefansicht.showsScrub { selection = samples.max { $0.value < $1.value }?.date } }
+        #endif
         .chartSummary("Puls im Tagesverlauf, zwischen \(Format.number(values.min() ?? 0)) und \(Format.number(values.max() ?? 0)) Schlägen pro Minute")
     }
 

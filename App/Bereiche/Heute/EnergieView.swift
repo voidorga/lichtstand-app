@@ -83,6 +83,9 @@ private struct EnergyCurve: View {
         .hourAxis(day.interval).valueAxis([0, 50, 100])
         .frame(height: 210)
         .scrub($selection, at: point)
+        #if DEBUG
+        .onAppear { if Pruefansicht.showsScrub { selection = energy.curve[energy.curve.count / 2].date } }
+        #endif
         .chartSummary("Energie im Tagesverlauf, beim Aufwachen \(Format.number(energy.atWake)), zuletzt \(Format.number(energy.current))")
     }
 }

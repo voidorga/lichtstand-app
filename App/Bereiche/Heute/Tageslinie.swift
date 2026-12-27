@@ -85,7 +85,7 @@ struct DayLine: View {
     /// Fläche hinter dem Diagramm, füllt die hohlen Punkte.
     var surface = Theme.card
     var height: CGFloat = 170
-    /// Nennt den Durchschnitt über dem Diagramm, wenn darin kein Platz ist. Nur nötig, wo ihn die Seite nicht ohnehin nennt.
+    /// Nennt den Durchschnitt über dem Diagramm, wenn darin kein Platz ist, und hält dort den Platz für den Wert beim Streichen frei. Nur nötig, wo ihn die Seite nicht ohnehin nennt.
     var namesMean = false
     /// Fläche unter der Linie, größere Punkte, Farbe nach dem Wert auf 0 bis 100 und `scrub` statt der Auswahl von iOS, damit die Karte darunter antippbar bleibt.
     var isRich = false
@@ -123,9 +123,18 @@ struct DayLine: View {
         let known = series.known, pick = picked, samples = known.map { MeanMeasure.Sample(date: $0.date, value: $0.value) }
         let place = mean.map { measure.place($0, in: domain, bounds, isLarge: typeSize.isAccessibilitySize, points: samples, curves: [samples]) } ?? .unknown
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if namesMean, place == .caption, let mean { Text.ganz("Durchschnitt \(text(mean))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            if namesMean { caption(place == .caption ? mean : nil) }
             chart(known, pick, selection == nil ? place.spot : nil)
         }
+    }
+
+    /// Steht dort, wo beim Streichen der Wert erscheint, und macht ihm so lange Platz.
+    private func caption(_ mean: Double?) -> some View {
+        ZStack(alignment: .leading) {
+            Color.clear.frame(height: ScrubPoint.labelRoom - Theme.Space.s)
+            if let mean { Text.ganz("Durchschnitt \(text(mean))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+        }
+        .opacity(selection == nil ? 1 : 0)
     }
 
     private func chart(_ known: [DaySeries.Known], _ pick: DaySeries.Known?, _ spot: LabelSpot?) -> some View {
