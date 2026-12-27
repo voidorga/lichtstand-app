@@ -15,6 +15,8 @@ final class AppModel {
     /// Mit Beispieldaten immer `false`, dort bleibt bis zum Ende der Ladebildschirm.
     private(set) var awaitsFirstValues = false
     private(set) var isRefreshing = false
+    /// Pläne, deren Sichern auf die Trainings aus Apple Health wartet (`savePlan`). Ihre Seite sagt es.
+    var waitingPlans: Set<UUID> = []
     private(set) var lastRefresh: Date?
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
@@ -234,8 +236,16 @@ final class AppModel {
     func refresh() async {
         guard !isRefreshing else { refreshAgain = true; return }
         isRefreshing = true; defer { isRefreshing = false }
-        repeat { refreshAgain = false; await load() } while refreshAgain
+        repeat {
+            refreshAgain = false
+            if lacksValues { recalculation.beginReading() }
+            await load()
+        } while refreshAgain
+        recalculation.endReading()
     }
+
+    /// Eigene Daten ohne ein einziges gelesenes Training: Das Lesen ist bisher gescheitert, oder Apple Health wurde noch nie gefragt.
+    private var lacksValues: Bool { !userData.isDemo && data.settings.onboardingDone && (cache.loaded == nil || needsHealthAccess) }
 
     private func load() async {
         var ticket = cache.ticket
@@ -265,6 +275,7 @@ final class AppModel {
                 #if DEBUG
                 if Pruefansicht.holdsLoading, awaitsFirstValues { await Halt.laden.wait() }
                 if let problem = Pruefansicht.loadProblem { throw problem }
+                try await Pruefansicht.failOnce()
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let read = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
@@ -373,8 +384,8 @@ final class AppModel {
     /// Beleg ohne zu warten, `nil`, solange noch geladen oder gerechnet wird.
     var settledNow: Settled? { recalculation.settledNow }
 
-    /// Trainings aus Apple Health fehlen noch. Alles, was Einheiten eines Plans fest abhakt, wartet darauf (`ActionRunner`, `savePlan`).
-    var isReadingFirstValues: Bool { recalculation.isLoading }
+    /// Trainings aus Apple Health fehlen noch und werden gerade gelesen, auch nach einem gescheiterten Lesen. Alles, was Einheiten eines Plans fest abhakt, wartet darauf (`ActionRunner`, `savePlan`).
+    var isReadingFirstValues: Bool { recalculation.isReadingFirst }
     func firstValues() async { await recalculation.firstLoad() }
 
     func recalculate() { recalculation.request() }

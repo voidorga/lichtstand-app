@@ -57,7 +57,7 @@ struct PlanVorschlag: View {
                     if isBusy, record.outside != nil || isReading { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text.ganz(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) }
                 }
                 .buttonStyle(.main).disabled(isBusy || preview.isFailure)
-                if isBusy, isReading { Text.ganz("Lichtstand liest gerade noch deine Trainings. Danach geht es von selbst weiter.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                if isBusy, isReading { Text.ganz(AppModel.waitsForTrainings).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                 if startsNewPlan { second("Als Entwurf sichern") { accept(left, asDraft: true) }.disabled(isBusy || preview.isFailure) }
             }
             second("Verwerfen") { decline() }.disabled(isBusy)
@@ -70,7 +70,7 @@ struct PlanVorschlag: View {
     /// Alles daran ist inzwischen anders. Dann bleibt nur „Verwerfen“.
     private func isHopeless(_ review: PlanReview?) -> Bool { review.map { !$0.changes.isEmpty && $0.changes.allSatisfy { $0.issue?.isUserConflict == true } } ?? false }
     /// Eine Planänderung wartet, bis die Trainings aus Apple Health da sind.
-    private var isReading: Bool { model.awaitsFirstValues && model.actions.waitsForValues(record) }
+    private var isReading: Bool { (model.awaitsFirstValues || model.isRefreshing) && model.actions.waitsForValues(record) }
     private var isMeal: Bool { record.actionID == "log_meal" }
     /// Ein neuer Plan, der gleich starten soll. Nur dann ist „Als Entwurf sichern“ etwas anderes als „Übernehmen“.
     private var startsNewPlan: Bool { record.actionID == "create_plan" && record.arguments?["active"]?.flag == true }

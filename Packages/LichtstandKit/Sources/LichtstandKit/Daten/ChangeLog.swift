@@ -341,6 +341,20 @@ public extension TrainingPlan {
 
     mutating func markDone(_ units: Set<UUID>) { setDone(units, true) }
 
+    /// Das Sichern dieses Plans musste warten: `before` ist sein Stand beim Tippen, `now` der von jetzt. Übernommen wird nur, was der Nutzer
+    /// damit ändern wollte, alles andere bleibt, wie es inzwischen ist, auch jeder Haken. `nil`: Der Plan wurde inzwischen gelöscht.
+    func waited(since before: TrainingPlan?, now: TrainingPlan?) -> TrainingPlan? {
+        guard let before else { return self }
+        guard var next = now else { return nil }
+        let new = next.doneUnits.subtracting(before.doneUnits), gone = before.doneUnits.subtracting(next.doneUnits)
+        if name != before.name { next.name = name }
+        if goal != before.goal { next.goal = goal }
+        if start != before.start { next.start = start }
+        if status != before.status { next.status = status }
+        if weeks != before.weeks { next.weeks = weeks; next.setDone(new, true); next.setDone(gone, false) }
+        return next
+    }
+
     /// Womit `PlanMatching` ein Training zuordnet.
     internal struct Slot: Equatable { let day: DayKey, kind: WorkoutKind }
     /// Nicht abgehakte Einheiten bis `today`.

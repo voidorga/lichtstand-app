@@ -79,6 +79,21 @@ final class BilderTests: XCTestCase {
         Bediener("heute", options: ["-frisch", "-eigene"]).settle()
     }
 
+    /// Das erste Lesen scheitert, ein zweites läuft: „Pausieren“ auf der Planseite wartet auch dann, und der Lauf von dort ist danach abgehakt.
+    func testPlanNachLadefehler() {
+        let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-plan-wartet", "-ladefehler-einmal"])
+        user.expect("Laden hat nicht geklappt", timeout: 30); user.tap("Erneut versuchen")
+        user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
+        user.tap("Laufplan"); user.tap("Pausieren")
+        user.expect("liest gerade noch deine Trainings"); XCTAssertFalse(user.element("Pausieren", in: .button).isEnabled, "„Pausieren“ geht ein zweites Mal")
+        user.photograph("ladefehler-pausieren", in: self)
+        Bediener.release(.laden)
+        XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Das Pausieren wartet weiter, obwohl alles gelesen ist")
+        user.expect("Fortsetzen"); user.settle(); user.photograph("ladefehler-pausiert", in: self)
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Pausiert, 1 von 2 Einheiten erledigt")
+        Bediener("heute", options: ["-frisch", "-eigene"]).settle()
+    }
+
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)

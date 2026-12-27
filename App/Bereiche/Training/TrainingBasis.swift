@@ -252,14 +252,25 @@ extension AppModel {
     }
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. Die Regeln dafür stehen im Rechenkern.
-    /// Solange Apple Health zum ersten Mal liest, wartet das Sichern: Trainings von dort fehlen noch, ihre Haken gingen sonst verloren.
+    /// Solange Apple Health liest und es noch keine Trainings gibt, wartet das Sichern, sonst gingen ihre Haken verloren.
     func savePlan(_ plan: TrainingPlan) {
         guard !isReadingFirstValues else {
-            let ticket = cache.ticket
-            // Nach einem Wechsel der Daten gehört der Plan nicht mehr hierher.
-            Task { await firstValues(); if cache.isCurrent(ticket) { savePlan(plan) } }
+            let ticket = cache.ticket, before = data.plans.first { $0.id == plan.id }
+            waitingPlans.insert(plan.id)
+            Task {
+                await actions.whenUnitsKnown { [self] in
+                    waitingPlans.remove(plan.id)
+                    // Nach einem Wechsel der Daten gehört der Plan nicht mehr hierher.
+                    guard cache.isCurrent(ticket), let next = plan.waited(since: before, now: data.plans.first { $0.id == plan.id }) else { return }
+                    savePlanNow(next)
+                }
+            }
             return
         }
+        savePlanNow(plan)
+    }
+
+    private func savePlanNow(_ plan: TrainingPlan) {
         let completed = activePlan.map { completedUnits(in: $0) } ?? []
         tellMissingTicks { update(\.editable) { $0.save(plan, completed: completed) } }
     }

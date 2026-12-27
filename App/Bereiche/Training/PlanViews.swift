@@ -313,7 +313,11 @@ struct PlanDetailView: View {
         }
         .glassCard()
         GeaendertVon(planID: plan.id)
-        mainAction(plan)
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            let waits = model.waitingPlans.contains(plan.id)
+            mainAction(plan).disabled(waits)
+            if waits { Text.ganz(AppModel.waitsForTrainings).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+        }
         PlanWochen(plan: plan, isInteractive: plan.status == .active || plan.status == .paused)
     }
 

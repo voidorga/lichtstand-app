@@ -307,16 +307,18 @@ import Testing
 
     /// Während Apple Health noch liest, kennt die App Trainings von dort nicht: Eine Planänderung wartet, bis sie da sind, und verliert keinen Haken.
     /// `acts` löst sie aus, danach muss der bisher laufende Plan stehen und die nur durch ein Training belegte Einheit abgehakt sein.
-    private func keepsTick(_ name: String, prepare: @MainActor (FakeApp) async throws -> Void = { _ in }, _ acts: @escaping @MainActor (FakeApp) async -> ActionRunner.Answer) async throws {
+    /// `isSecondTry`: Das erste Lesen ist gescheitert, die App steht mit den eigenen Einträgen da und liest noch einmal.
+    private func keepsTick(_ name: String, isSecondTry: Bool = false, prepare: @MainActor (FakeApp) async throws -> Void = { _ in }, _ acts: @escaping @MainActor (FakeApp) async -> ActionRunner.Answer) async throws {
         let app = FakeApp()
         try await prepare(app)
         let id = app.world.own.plans[0].id, matched = app.world.own.plans[0].trainingUnits.first { !$0.isDone }!.id
-        app.recalculation.discard()
+        if isSecondTry { app.recalculation.beginReading() } else { app.recalculation.discard() }
         var answer: ActionRunner.Answer?
         Task { answer = await acts(app) }
         for _ in 0..<50 { await Task.yield() }
         try? await Task.sleep(for: .milliseconds(50))
         #expect(answer == nil && app.editable.plans.first { $0.id == id }?.status == .active, "\(name) wartet nicht auf das erste Lesen")
+        #expect(app.waits <= 1, "\(name) fragt beim Warten ununterbrochen nach")
         // Ein Getränk braucht die Trainings nicht und kommt auch an der wartenden Änderung vorbei.
         let drink = await inTime { await app.actions.run("log_drink", ["kind": "water", "amount": 300], from: .rules) }
         guard case .done? = drink else { Issue.record("\(name) hält ein Getränk auf"); return }
@@ -350,6 +352,111 @@ import Testing
             guard case .waiting(let asked) = answer else { return answer }
             return await app.actions.accept(asked.id)
         }
+    }
+
+    /// Nach einem gescheiterten Lesen fehlen die Trainings genauso, bis „Erneut versuchen“ sie geholt hat.
+    @Test func planaenderungWartetAufDasZweiteLesen() async throws {
+        try await keepsTick("Pausieren", isSecondTry: true, prepare: { app in
+            guard case .waiting = await app.actions.run("set_plan_status", ["plan_id": .string(app.world.own.plans[0].id.uuidString), "status": "paused"], from: .assistant) else { Issue.record("fragt nicht"); return }
+        }, { app in await app.actions.accept(app.changes.first { $0.state == .waiting }!.id) })
+        try await keepsTick("Rückgängig", isSecondTry: true, prepare: { app in
+            app.world.own.plans[0].status = .paused
+            _ = try await finished("set_plan_status", ["plan_id": .string(app.world.own.plans[0].id.uuidString), "status": "active"], app)
+        }, { app in await app.actions.undo(app.changes[0].id) })
+    }
+
+    /// Scheitert auch das zweite Lesen oder bricht es ab, bleibt nichts gesperrt. Der Assistent liest währenddessen weiter, was es gibt.
+    @Test func zweitesLesenSperrtNichts() async throws {
+        let endings: [@MainActor (FakeApp) -> Void] = [{ $0.recalculation.finishLoading() }, { $0.recalculation.endReading() }]
+        for ends in endings {
+            let app = FakeApp(), before = app.editable, id = before.plans[0].id
+            app.recalculation.beginReading()
+            #expect(await inTime { (try? await app.recalculation.settled()) != nil } == true, "Der Assistent wartet auf das zweite Lesen")
+            var isDone = false
+            Task { _ = try? await finished("set_plan_status", ["plan_id": .string(id.uuidString), "status": "paused"], app); isDone = true }
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(!isDone && app.editable == before, "Die Änderung wartet nicht auf das zweite Lesen")
+            ends(app)      // wieder ohne ein einziges Training
+            for _ in 0..<500 where !isDone { try? await Task.sleep(for: .milliseconds(10)) }
+            #expect(isDone && !app.isReadingFirstValues && app.editable.plans[0].status == .paused)
+            #expect(app.editable.planMissingTicks(since: before, today: lastDay)?.id == id, "Niemand nennt den fehlenden Haken")
+        }
+    }
+
+    /// Entwürfe und je ein wartender Vorschlag, ihn zu starten.
+    private func proposedStarts(_ names: [String], _ app: FakeApp) async throws -> [(plan: TrainingPlan, record: UUID)] {
+        var result: [(plan: TrainingPlan, record: UUID)] = []
+        for name in names {
+            let plan = TrainingPlan(name: name, start: lastDay.monday, weeks: [[PlannedWorkout(weekday: 5, title: "Lauf", kind: .running, targetMinutes: 30)]])
+            app.world.own.plans.append(plan)
+            guard case .waiting(let record) = await app.actions.run("set_plan_status", ["plan_id": .string(plan.id.uuidString), "status": "active"], from: .assistant) else { Issue.record("\(name) fragt nicht"); throw ActionFailure.unknown }
+            result.append((plan, record.id))
+        }
+        return result
+    }
+
+    /// Wer beim Laden mehrere Pläne startet, bekommt den zuletzt angetippten.
+    @Test func wartendesLaeuftInDerReihenfolgeDerTipps() async throws {
+        let app = FakeApp(), names = (1...8).map { "Plan \($0)" }, starts = try await proposedStarts(names, app)
+        app.recalculation.discard()
+        var order: [String] = []
+        for start in starts {
+            Task { if case .done = await app.actions.accept(start.record) { order.append(start.plan.name) } }
+            for _ in 0..<10 { await Task.yield() }
+        }
+        #expect(order.isEmpty)
+        app.recalculation.finishLoading()
+        for _ in 0..<500 where order.count < names.count { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(order == names)
+        #expect(app.editable.plans.filter { $0.status == .active }.map(\.name) == ["Plan 8"])
+    }
+
+    /// Auch über verschiedene Wege: ein Vorschlag, für den erst der Server gefragt wird, einer vom Assistenten und das Sichern auf der Planseite.
+    @Test func reihenfolgeGiltFuerJedenWeg() async throws {
+        let app = FakeApp(), starts = try await proposedStarts(["Von der KI", "Vom Assistenten", "Planseite"], app), connection = UUID()
+        app.rights = { _ in ConnectionRights(areas: Set(ShareArea.changeable)) }
+        app.askServer = { _ in try? await Task.sleep(for: .milliseconds(100)); return nil }
+        app.updateChanges { list in
+            guard let i = list.firstIndex(where: { $0.id == starts[0].record }) else { return }
+            list[i].source = .connection(id: connection, name: "Claude"); list[i].outside = .init()
+        }
+        app.recalculation.discard()
+        var order: [String] = []
+        for start in starts.prefix(2) {
+            Task { if case .done = await app.actions.accept(start.record) { order.append(start.plan.name) } }
+            for _ in 0..<10 { await Task.yield() }
+        }
+        var last = starts[2].plan
+        last.status = .active
+        let page = last
+        Task { await app.actions.whenUnitsKnown { app.world.own.editable.save(page, completed: app.allCompletedUnits); order.append(page.name) } }
+        for _ in 0..<10 { await Task.yield() }
+        #expect(order.isEmpty)
+        app.recalculation.finishLoading()
+        for _ in 0..<500 where order.count < 3 { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(order == ["Von der KI", "Vom Assistenten", "Planseite"])
+        #expect(app.editable.plans.filter { $0.status == .active }.map(\.name) == ["Planseite"])
+    }
+
+    /// Während ein Plan auf das Sichern wartet, bleibt seine Seite bedienbar: Was dort inzwischen geschah, überschreibt das Sichern nicht.
+    @Test func wartendesSichernUeberschreibtNichts() throws {
+        let before = planWorld().own.plans[0], open = before.weeks[1][0].id, other = before.weeks[2][0].id
+        var paused = before
+        paused.status = .paused
+        #expect(paused.waited(since: before, now: before) == paused)
+        #expect(paused.waited(since: nil, now: nil) == paused, "Ein neuer Plan geht verloren")
+        #expect(paused.waited(since: before, now: nil) == nil, "Ein gelöschter Plan ist wieder da")
+        var now = before
+        now.name = "Umbenannt"; now.markDone([open])
+        let merged = try #require(paused.waited(since: before, now: now))
+        #expect(merged.status == .paused && merged.name == "Umbenannt" && merged.doneUnits == now.doneUnits)
+        var edited = before
+        edited.weeks[2][0].targetMinutes = 55; edited.weeks[3] = []
+        let kept = try #require(edited.waited(since: before, now: now))
+        #expect(kept.doneUnits.contains(open) && kept.trainingUnits.first { $0.id == other }?.targetMinutes == 55 && kept.weeks[3].isEmpty && kept.status == .active)
+        now = before
+        for w in now.weeks.indices { for u in now.weeks[w].indices { now.weeks[w][u].isDone = false } }
+        #expect(try #require(edited.waited(since: before, now: now)).doneUnits.isEmpty, "Ein weggenommener Haken ist wieder da")
     }
 
     /// Jede Aktion ist eingeordnet. Eine neue im Bereich Training wartet von selbst und macht den Test rot, bis sie hier steht.

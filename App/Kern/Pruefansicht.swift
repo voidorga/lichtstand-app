@@ -56,6 +56,16 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
 
+    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`.
+    static let failsOnce = arguments.contains("-ladefehler-einmal")
+    @MainActor private static var reads = 0
+    @MainActor static func failOnce() async throws {
+        guard failsOnce else { return }
+        reads += 1
+        if reads == 1 { throw HealthProblem.locked }
+        if reads == 2 { await Halt.laden.wait() }
+    }
+
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
 
