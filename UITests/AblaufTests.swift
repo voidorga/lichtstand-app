@@ -94,6 +94,26 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-essen-fertig", in: self)
     }
 
+    /// Ein Plan Woche für Woche: Er öffnet in der laufenden, eine andere ist einen Tipp entfernt. Im Editor dasselbe, mit einer neuen Einheit.
+    func testPlanWocheFuerWoche() {
+        let user = Bediener("plan")
+        user.expect("Woche 3 von 8")
+        func week(_ number: Int) -> XCUIElement { user.app.buttons["Woche \(number)"].firstMatch }
+        XCTAssertTrue(user.scroll(to: week(3))); XCTAssertTrue(week(3).isSelected, "Der Plan öffnet nicht in der laufenden Woche")
+        user.settle(); user.photograph("plan-woche-3", pages: 2, in: self)
+        user.app.swipeDown(velocity: .fast)
+        XCTAssertTrue(user.scroll(to: week(4))); user.tap(week(4)); user.settle()
+        XCTAssertTrue(week(4).isSelected && !week(3).isSelected, "Die Woche wechselt nicht")
+        user.photograph("plan-woche-4", in: self)
+        user.tap("Optionen für den Plan"); user.expect("Pausieren"); user.tap("Bearbeiten")
+        user.tap("Optionen für Woche 3"); user.tap("Woche duplizieren")
+        user.expect("Optionen für Woche 4"); user.settle(); user.photograph("plan-editor", in: self)
+        user.tap("Einheit am Sonntag hinzufügen"); user.expect("Neue Einheit"); user.tap("Samstag")
+        user.type("Probeeinheit", into: user.app.textFields["Titel"]); user.settle(); user.photograph("plan-einheit", in: self)
+        user.tap("Übernehmen"); user.expect("Probeeinheit"); user.tap("Sichern")
+        user.expect("Woche 3 von 9")
+    }
+
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training", options: ["-meldung-steht"])
         user.tap("Ganzkörper A starten")
