@@ -366,8 +366,13 @@ struct PartsSection: View {
     /// Bei ungerader Anzahl steht der wichtigste Teil allein und breit oben.
     private var rows: [[ScorePart]] {
         guard !typeSize.isAccessibilitySize else { return parts.map { [$0] } }
-        let lead = parts.count % 2, rest = Array(parts.dropFirst(lead))
-        return (lead == 1 ? [[parts[0]]] : []) + stride(from: 0, to: rest.count, by: 2).map { Array(rest[$0..<min($0 + 2, rest.count)]) }
+        let lead: Int = parts.count % 2
+        var result: [[ScorePart]] = []
+        if lead == 1 { result.append([parts[0]]) }
+        for index in stride(from: lead, to: parts.count, by: 2) {
+            result.append([parts[index], parts[index + 1]])
+        }
+        return result
     }
 
     @ViewBuilder private func cell(_ part: ScorePart) -> some View {
