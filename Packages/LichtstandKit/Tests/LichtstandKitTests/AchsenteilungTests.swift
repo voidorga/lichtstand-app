@@ -13,6 +13,7 @@ struct AchsenteilungTests {
                 let scale = AxisScale(low...(low + height), maximum: maximum), shown = labels(scale)
                 #expect(Set(shown).count == shown.count && shown.count <= maximum && !shown.isEmpty, "\(low), \(height): \(shown)")
                 if maximum == 5 { #expect(shown.count >= 2, "\(low), \(height): \(shown)") }
+                #expect(!shown.contains { $0.hasPrefix("-") }, "\(low), \(height): \(shown)")
                 // Die Zahl an der Linie ist ihr wirklicher Wert, nicht gerundet.
                 for (value, text) in zip(scale.values, shown) { #expect(abs((Double(text) ?? .nan) - value) < 1e-6) }
             }

@@ -17,7 +17,8 @@ public struct AxisScale: Sendable, Equatable {
                 // Der kleine Zuschlag fängt Rundungsfehler ab, damit eine Linie genau am Rand nicht fehlt.
                 let first = (low / step - 1e-9).rounded(.up), last = (high / step + 1e-9).rounded(.down)
                 if last - first + 1 <= Double(maximum) {
-                    values = last < first ? [] : stride(from: first, through: last, by: 1).map { $0 * step }
+                    // „+ 0“ macht aus der −0, die beim Aufrunden entsteht, eine 0. Sonst stünde „-0“ an der Linie.
+                    values = last < first ? [] : stride(from: first, through: last, by: 1).map { $0 * step + 0 }
                     digits = max(0, -power)
                     return
                 }
