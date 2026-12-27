@@ -10,7 +10,7 @@ import LichtstandKit
     static func prepare(_ model: AppModel) {
         let today = DayKey.today, now = Gespraeche.now
         let units = [PlannedWorkout(weekday: today.weekday, title: "Lauf am See", kind: .running, targetMinutes: 30), PlannedWorkout(weekday: 1, title: "Langer Lauf", kind: .running)]
-        let plan = TrainingPlan(name: "Laufplan", start: today.monday, weeks: [[units[0]], [units[1]]], status: .active)
+        let plan = TrainingPlan(name: "Laufplan", start: today.trainingMonday, weeks: [[units[0]], [units[1]]], status: .active)
         let record = ChangeRecord(id: UUID(), date: now, source: .assistant, actionID: "set_plan_status", summary: "Plan „Laufplan“ pausieren", state: .waiting,
                                   arguments: ["plan_id": .string(plan.id.uuidString), "status": "paused"])
         var talk = Conversation(at: now.addingTimeInterval(-600), usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "")

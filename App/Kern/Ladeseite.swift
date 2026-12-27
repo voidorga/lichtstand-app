@@ -54,7 +54,7 @@ private struct Platzhalterseite: View {
     private var weather: String? { model.data.settings.weatherEnabled ? WeatherService.shared.current?.symbol : nil }
 
     /// Derselbe Abstand wie auf der Seite, `testLaden` vergleicht die Titel.
-    private var top: CGFloat { switch kind { case .journal: 26; case .entry: Theme.Space.l; case .biology: Theme.Space.xs; default: Theme.Space.s } }
+    private var top: Double { switch kind { case .journal: 26; case .entry: Theme.Space.l; case .biology: Theme.Space.xs; default: Theme.Space.s } }
 
     private var page: some View {
         ScrollView {
