@@ -125,12 +125,18 @@ for path in "${ohne_maske[@]}"; do [ -f "$path" ] || report "Ausnahme für eine 
 hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_maske[@]}")" | xargs awk '
     function indent(line) { match(line, /^ */); return RLENGTH }
     function done() { if (start && !masked) print file ":" start ": " head; start = 0 }
-    function look(line,  mask, ground) {  # was hinter der Seite steht: zuerst die Maske, dann der Grund
+    function look(line,  mask, ground, bar) {  # was hinter der Seite steht: zuerst die Maske, dann der Grund
       sub(/\/\/.*/, "", line)
       mask = match(line, /unterLeisteAusblenden\(/) ? RSTART : 0
       ground = match(line, /\.(pageBackground|nightSkyBackground|lichtForm|trainingScreen|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
-      if (mask && !masked) { masked = 1; if (grounded || (ground && ground < mask)) print file ":" FNR ": Maske hinter dem Seitengrund" }
+      bar = match(line, /safeAreaBar\(edge: \.top/) ? RSTART : 0
+      if (mask && !masked) {
+        masked = 1
+        if (grounded || (ground && ground < mask)) print file ":" FNR ": Maske hinter dem Seitengrund"
+        if (barred || (bar && bar < mask)) print file ":" FNR ": Maske hinter der eigenen Leiste, safeAreaBar(edge: .top) gehört danach"
+      }
       if (ground) grounded = 1
+      if (bar) barred = 1
     }
     FNR == 1 { done(); file = FILENAME }
     start && ended && indent($0) >= 8 && indent($0) < depth && /^ *}/ { depth = indent($0) }  # die Maske darf auch an der Ansicht darum hängen
@@ -139,11 +145,15 @@ hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_mask
     start && ended && FNR == start + 1 && indent($0) > depth && /^ *\./ { chain = indent($0) }  # hinter einer einzeiligen Seite stehen die Zusätze eingerückt
     start && ended && (indent($0) == depth || indent($0) == chain) { look($0) }
     !start && /^ *(return +)?(ScrollView|Form|List)( *\{|\()/ && !/ScrollView\(\.horizontal/ {
-      start = FNR; head = $0; sub(/^ */, "", head); depth = indent($0); masked = grounded = chain = 0; ended = /} *$|}\./
+      start = FNR; head = $0; sub(/^ */, "", head); depth = indent($0); masked = grounded = barred = chain = 0; ended = /} *$|}\./
       if (ended && match($0, /}\.[^{}]*$|}\.unterLeiste.*$/)) look(substr($0, RSTART))
     }
     END { done() }')
 [ -n "$hits" ] && report "Rollende Seite ohne Maske vor dem Seitengrund: Ihr Text scheint unter Uhrzeit und Kopfleiste durch, oder dort wird es schwarz. Lösung: .unterLeisteAusblenden() hinter die schließende Klammer, vor lichtForm(…), pageBackground(…) und jeden anderen Grund. Eine Leiste mit safeAreaBar(edge: .top) kommt danach, dann mit isBelowPills: true." "$hits"
+
+# Die Prüfung darüber erkennt eine Seite nur am Anfang ihrer Zeile.
+hits=$(find App -name '*.swift' -print0 | xargs -0 perl -ne 's/"(?:[^"\\]|\\.)*"//g; s{//.*}{}; print "$ARGV:$.\n" if /\S.*?\b(?:ScrollView|Form|List)\b(?!\(\.horizontal)\s*[({]/ && !/^\s*(?:return\s+)?(?:ScrollView|Form|List)\b/; close ARGV if eof')
+[ -n "$hits" ] && report "Rollende Seite mitten in der Zeile, dort sieht niemand, ob die Maske fehlt. Lösung: ScrollView, Form oder List in eine eigene Zeile setzen." "$hits"
 
 # iOS zeigt `confirmationDialog` als schmale Sprechblase ohne „Abbrechen“. Das passt nur zu einem kurzen, festen Satz.
 hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '

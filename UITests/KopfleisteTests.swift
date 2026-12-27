@@ -1,69 +1,148 @@
 import XCTest
 
-/// Rollt jede Seite, legt ein Bild davon ab und misst, dass unter Uhrzeit und Kopfleiste nichts vom Inhalt durchscheint. Läuft auf dem großen und dem kleinen iPhone.
+/// Rollt die Seiten, legt je ein Bild davon ab und misst, dass unter Uhrzeit und Kopfleiste nichts vom Inhalt durchscheint. Läuft auf dem großen und dem kleinen iPhone.
+/// Verwandte Seiten öffnet ein einziger Start nacheinander, siehe `Seitenfolge`. Blätter, die nur ein Tipp öffnet, bekommen ein Bild ohne Messung.
 @MainActor
 final class KopfleisteTests: XCTestCase {
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    private static let tabs = [(screen: "heute", tab: "Übersicht"), (screen: "tagebuch", tab: "Journal"), (screen: "training", tab: "Fitness"), (screen: "koerper", tab: "Biologie")]
+    private static let backdrops: Set = ["heute", "koerper", "erholung", "schlaf", "start"]
+    /// Seiten mit einer eigenen Leiste unter dem Kopf, dazu etwas, das darin steht. Dort beginnt der Übergang erst darunter (`isBelowPills`).
+    private static let ownBars = ["uebungen": "Muskel", "katalog": "Muskel", "laborEintrag": "Alle", "start": "Schritt 1 von 4"]
+
+    /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
+    private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }
+    /// Vor dem Rollen geöffnet, weil der Knopf oben steht.
+    private static let sheets = [
+        "schlaf": [Sheet(name: "schlaf-erklaerung", button: "Erklärung"), Sheet(name: "schlafbedarf", button: "Schlafbedarf letzte Nacht")],
+        "verlauf": [Sheet(name: "verlauf-erklaerung", button: "Erklärung")],
+        "training": [Sheet(name: "training-tag", button: "Tag wählen"), Sheet(name: "training-erklaerung", button: "Erklärung zu Trainingsstand")],
+        "planBearbeiten": [Sheet(name: "plan-einheit", button: "Einheit am Montag hinzufügen", bar: "Neue Einheit", close: "Abbrechen")]
+    ]
+
     override func setUp() { continueAfterFailure = true }
 
-    func testHauptseiten() { for screen in ["heute", "tagebuch", "training", "koerper", "einstellungen"] { XCTAssertTrue(seeCleanWhileScrolling(screen), "\(screen) rollt nicht, so prüft das Bild nichts") } }
-    func testTagesseiten() { roll(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "puls", "ernaehrung", "einblicke", "verlauf", "trainingsdetail"]) }
-    func testTraining() { roll(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen"]) }
-    func testBlaetter() { roll(["start", "eintrag", "essen", "verwalten", "lebensmittel", "ziele", "mahlzeit", "gericht", "weckerStellen"]) }
-    func testKoerper() { roll(["marker", "gemischt", "altersverlauf", "labor", "laborwert", "laborEintrag", "blutalter", "laborgeburt", "zyklus", "zyklusEinstellungen"]) }
-
-    /// Wo der Grund mitwandert, darf der Kopf beim Rollen weder schwarz noch kantig werden: Himmel, Landschaft und die abgesetzte Fläche von Journal und Zyklus.
-    func testGrundWandertMit() {
-        for screen in ["heute", "erholung", "koerper", "tagebuch", "zyklus"] {
-            let user = opened(screen)
-            if ["tagebuch", "zyklus"].contains(screen) { seeEvenHead(user, screen) }
-            user.photograph("kopf-\(screen)-ruhe", in: self)
-            for step in 1...3 { drag(user, from: 0.7, to: 0.55); user.photograph("kopf-\(screen)-schritt-\(step)", in: self) }
+    func testHauptseiten() {
+        let user = Bediener("heute")
+        for (screen, tab) in Self.tabs {
+            if screen != "heute" { user.open(tab: tab) }
+            arrive(user, screen)
+            seeGroundMoving(user, screen)
+            for sheet in Self.sheets[screen] ?? [] { see(sheet, user) }
+            XCTAssertTrue(seeCleanWhileScrolling(user, screen), "\(screen) rollt nicht, so prüft das Bild nichts")
         }
     }
+    func testTagesseiten() { roll(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "puls", "einblicke", "verlauf", "trainingsdetail", "kalenderblatt"]) }
+    func testEinstellungen() { roll(["einstellungen", "profil", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
+    func testTraining() {
+        roll(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer"])
+    }
+    func testTagebuch() { roll(["ernaehrung", "eintrag", "essen", "verwalten", "lebensmittel", "ziele", "mahlzeit", "gericht", "naehrwerte", "qualitaet", "mengeEssen", "trinken", "eintragNeu"]) }
+    /// „laborgeburt“ löscht das Geburtsdatum und steht deshalb am Ende.
+    func testKoerper() {
+        roll(["marker", "gemischt", "altersverlauf", "koerperBlatt", "labor", "laborwert", "laborEintrag", "blutalter", "zyklus", "zyklusEinstellungen", "laborgeburt"], options: ["-zyklus"])
+    }
 
-    // MARK: Messen
+    /// In großer Schrift rollt auch die Startseite, auf dem großen iPhone passt sie sonst ganz.
+    func testGrosseSchrift() {
+        let user = Bediener("heute", options: Self.large)
+        for (screen, tab) in Self.tabs {
+            if screen != "heute" { user.open(tab: tab) }
+            arrive(user, screen)
+            _ = seeCleanWhileScrolling(user, screen, picture: "\(screen)-gross")
+        }
+        roll(["einstellungen", "start"], options: Self.large, suffix: "-gross")
+    }
 
-    private func roll(_ screens: [String]) {
-        let still = screens.filter { !seeCleanWhileScrolling($0) }
+    /// Der Knopf auf der Karte ist aus Glas und liegt unter der Maske.
+    func testLadefehler() {
+        let user = Bediener("heute", options: ["-eigene", "-ladefehler", "-zugriffgefragt"])
+        user.expect("Laden hat nicht geklappt", timeout: 20); user.settle()
+        user.photograph("kopf-ladefehler-ruhe", in: self)
+        _ = seeCleanWhileScrolling(user, "heute", picture: "ladefehler")
+    }
+
+    // MARK: Öffnen
+
+    /// Öffnet alle Seiten in einem Start nacheinander.
+    private func roll(_ screens: [String], options: [String] = [], suffix: String = "") {
+        let user = Bediener("seitenfolge", options: ["-seiten", screens.joined(separator: ",")] + options)
+        var still: [String] = []
+        for (index, screen) in screens.enumerated() {
+            if index > 0 { Bediener.call("lichtstand.seite.weiter") }
+            guard user.app.descendants(matching: .any)["seite-\(screen)"].firstMatch.waitForExistence(timeout: 20) else { XCTFail("\(screen) erscheint nicht, der Rest bleibt ungeprüft"); return }
+            arrive(user, screen)
+            seeGroundMoving(user, screen)
+            for sheet in Self.sheets[screen] ?? [] { see(sheet, user) }
+            if !seeCleanWhileScrolling(user, screen, picture: screen + suffix) { still.append(screen) }
+            // Dieser Knopf steht ganz unten.
+            if screen == "laborEintrag" { see(Sheet(name: "labor-eigener-wert", button: "Eigenen Wert anlegen", bar: "Eigener Wert", close: "Abbrechen"), user) }
+        }
         XCTContext.runActivity(named: "Passt ganz auf den Bildschirm: \(still.isEmpty ? "keine" : still.joined(separator: ", "))") { _ in }
         XCTAssertLessThan(still.count, screens.count, "Keine Seite rollt, so prüft der Test nichts")
     }
 
-    private func opened(_ screen: String) -> Bediener {
-        let user = Bediener(screen)
+    private func arrive(_ user: Bediener, _ screen: String) {
         XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "\(screen) bleibt leer")
         user.settle()
-        return user
     }
 
-    /// Am linken Rand, dort liegt kein Knopf.
-    private func drag(_ user: Bediener, from start: CGFloat, to end: CGFloat) {
-        let from = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: end))
-        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3)
+    /// Erst wird das Blatt groß, dann rollt es.
+    private func see(_ sheet: Sheet, _ user: Bediener) {
+        user.tap(sheet.button)
+        let bars = user.app.navigationBars, close = (sheet.bar.map { bars[$0].buttons[sheet.close] } ?? bars.buttons[sheet.close]).firstMatch
+        guard close.waitForExistence(timeout: 10) else { XCTFail("\(sheet.name) geht nicht auf"); return }
         user.settle()
+        for _ in 0..<2 { drag(user, from: 0.78, to: 0.3, x: 0.06) }
+        user.photograph("kopf-blatt-\(sheet.name)", in: self)
+        user.tap(close) { close.waitForNonExistence(timeout: 10) }
+        user.settle()
+    }
+
+    private func drag(_ user: Bediener, from start: CGFloat, to end: CGFloat, x: CGFloat = 0.02) { user.drag(from: start, to: end, x: x); user.settle() }
+
+    // MARK: Messen
+
+    /// Wo der Grund mitwandert, darf der Kopf beim Rollen weder schwarz noch kantig werden: Himmel, Landschaft und die abgesetzte Fläche von Journal und Zyklus.
+    private func seeGroundMoving(_ user: Bediener, _ screen: String) {
+        guard ["heute", "erholung", "koerper", "tagebuch", "zyklus"].contains(screen) else { return }
+        user.photograph("kopf-\(screen)-ruhe", in: self)
+        if ["tagebuch", "zyklus"].contains(screen) {
+            seeEvenHead(user, "\(screen) in Ruhe")
+            // Nur ein kleines Stück: Der abgesetzte Kopf reicht danach noch bis unter die Leiste.
+            drag(user, from: 0.7, to: 0.65); user.photograph("kopf-\(screen)-schritt-0", in: self)
+            seeEvenHead(user, "\(screen) nach dem ersten Rollen")
+        }
+        for step in 1...3 { drag(user, from: 0.7, to: 0.55); user.photograph("kopf-\(screen)-schritt-\(step)", in: self) }
     }
 
     /// Titel und Knöpfe stehen fest. Was sich im Kopf zwischen zwei Stellungen der Seite ändert, scheint durch. Zurück kommt, ob die Seite überhaupt rollt.
-    private func seeCleanWhileScrolling(_ screen: String) -> Bool {
-        let user = opened(screen), size = user.app.frame.size
+    private func seeCleanWhileScrolling(_ user: Bediener, _ screen: String, picture: String? = nil) -> Bool {
+        let name = picture ?? screen, size = user.app.frame.size
         let page = CGRect(x: size.width * 0.05, y: size.height * 0.35, width: size.width * 0.45, height: size.height * 0.2)
         let rest = pixels(user, in: page)
-        // Zweimal: Danach sind Himmel und Landschaft oben hinausgewandert.
-        for _ in 0..<2 { drag(user, from: 0.78, to: 0.18) }
-        user.photograph("kopf-\(screen)", in: self)
+        // Himmel und Landschaft sind erst nach zwei Zügen oben hinausgewandert, sonst reicht einer.
+        for _ in 0..<(Self.backdrops.contains(screen) ? 2 : 1) { drag(user, from: 0.78, to: 0.18) }
+        user.photograph("kopf-\(name)", in: self)
         guard difference(rest, pixels(user, in: page)) > 60 else { return false }
         let bar = user.app.navigationBars.firstMatch
-        // Die Startseite hat keine Kopfleiste, dort zählt nur die Zeile mit der Uhrzeit.
+        // Die Startseite hat keine Kopfleiste, dort zählen die Zeile mit der Uhrzeit und ihre eigene Leiste.
         let frame = bar.exists ? bar.frame : CGRect(x: 0, y: 20, width: size.width, height: 0)
         // Neben der Mitte liegen Knöpfe aus Glas, und die untersten Punkte gehören zum Übergang. Bei einem Suchfeld reicht die Leiste bis darunter.
-        let areas = [CGRect(x: 0, y: 0, width: size.width, height: max(frame.minY, 1)), CGRect(x: size.width * 0.32, y: frame.minY, width: size.width * 0.30, height: max(frame.height - 13, 1))]
-        let before = areas.map { pixels(user, in: $0) }
+        var areas = [CGRect(x: 0, y: 0, width: size.width, height: max(frame.minY, 1)), CGRect(x: size.width * 0.32, y: frame.minY, width: size.width * 0.30, height: max(frame.height - 13, 1))]
+        if let label = Self.ownBars[screen] {
+            // Die eigene Leiste steht fest, auch zwischen und neben ihren Kapseln darf sich nichts bewegen.
+            let own = user.app.descendants(matching: .any)[label].firstMatch
+            if own.exists, own.frame.maxY > frame.maxY { areas.append(CGRect(x: 0, y: frame.maxY, width: size.width, height: own.frame.maxY - frame.maxY)) } else { XCTFail("\(name): Die eigene Leiste mit „\(label)“ fehlt") }
+        }
+        let old = user.app.screenshot().image.cgImage
         drag(user, from: 0.3, to: 0.42)
-        for (area, old) in zip(areas, before) {
-            let change = difference(old, pixels(user, in: area))
-            XCTContext.runActivity(named: "\(screen): Unterschied \(change) von 255 ab Höhe \(Int(area.minY))") { _ in }
-            if change > 60 { user.photograph("kopf-\(screen)-durchschein", in: self) }
-            XCTAssertLessThanOrEqual(change, 60, "\(screen): Unter Uhrzeit oder Kopfleiste scheint etwas durch, Unterschied \(change) von 255 ab Höhe \(Int(area.minY))")
+        let new = user.app.screenshot().image.cgImage
+        for area in areas {
+            let change = difference(pixels(old, user, in: area), pixels(new, user, in: area))
+            XCTContext.runActivity(named: "\(name): Unterschied \(change) von 255 ab Höhe \(Int(area.minY))") { _ in }
+            if change > 60 { user.photograph("kopf-\(name)-durchschein", in: self) }
+            XCTAssertLessThanOrEqual(change, 60, "\(name): Unter Uhrzeit oder Kopfleiste scheint etwas durch, Unterschied \(change) von 255 ab Höhe \(Int(area.minY))")
         }
         return true
     }
@@ -83,8 +162,9 @@ final class KopfleisteTests: XCTestCase {
     }
 
     /// Vier Werte je Bildpunkt: rot, grün, blau und einer ohne Bedeutung.
-    private func pixels(_ user: Bediener, in points: CGRect) -> [UInt8] {
-        guard let picture = user.app.screenshot().image.cgImage else { XCTFail("Kein Bild"); return [] }
+    private func pixels(_ user: Bediener, in points: CGRect) -> [UInt8] { pixels(user.app.screenshot().image.cgImage, user, in: points) }
+    private func pixels(_ picture: CGImage?, _ user: Bediener, in points: CGRect) -> [UInt8] {
+        guard let picture else { XCTFail("Kein Bild"); return [] }
         let scale = CGFloat(picture.width) / user.app.frame.width
         guard let part = picture.cropping(to: points.applying(CGAffineTransform(scaleX: scale, y: scale)).integral) else { XCTFail("Kein Ausschnitt"); return [] }
         var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
