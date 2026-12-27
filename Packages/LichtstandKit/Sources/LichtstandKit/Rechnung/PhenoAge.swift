@@ -111,8 +111,8 @@ public struct BioAgeTrust: Sendable, Equatable {
     /// `unavailable`: Die Formel gilt nicht für dieses Alter. `contradicts`: Das Ergebnis zeigt klar in die andere Richtung.
     public enum Blood: Sendable, Equatable { case missing, unavailable, current, aging, outdated, contradicts }
     public var value: Double, blood: Blood
-    /// Ab hier gilt die Datenlage als gut bzw. mittel.
-    public static let good = 0.75, fair = 0.5
+    /// Ab hier gilt die Datenlage als gut bzw. mittel. Uhr und Angaben zu Rauchen und Alkohol allein (51 %) bleiben darunter.
+    public static let good = 0.75, fair = 0.6
     /// Anteil einer vollständigen Blutabnahme.
     public static let bloodShare = 0.28
 
@@ -128,7 +128,8 @@ public struct BioAgeTrust: Sendable, Equatable {
     }
 
     private static func blood(_ report: BioAgeReport, _ state: PhenoAgeState, today: DayKey) -> Blood {
-        guard case .ready(let results) = state, let newest = results.first else { return PhenoAge.ages.contains(report.chronological) ? .missing : .unavailable }
+        guard PhenoAge.ages.contains(report.chronological) else { return .unavailable }
+        guard case .ready(let results) = state, let newest = results.first else { return .missing }
         let age = today.number - newest.day.number
         if age > 730 { return .outdated }
         // Liegt das Alter aus Blutwerten außerhalb des Üblichen und auf der anderen Seite, stützt es die Schätzung nicht.
