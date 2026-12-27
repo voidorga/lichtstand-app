@@ -172,7 +172,7 @@ struct DayLine: View {
 
     /// Eigene Marke ganz vorn, damit Linie und Punkte die Kapsel nicht schneiden.
     @ChartContentBuilder private func averageLabel(_ spot: LabelSpot?) -> some ChartContent {
-        if let average = mean { RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(Color.clear).meanCapsule(spot, text(average), ramp.middle) }
+        if let average = mean { RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(Color.clear).meanCapsule(spot, text(average), tone(average)) }
     }
 }
 

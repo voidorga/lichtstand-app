@@ -22,7 +22,7 @@ struct TrainingEintragenView: View {
     private static let durations = [30, 45, 60, 75, 90, 120]
     private var end: Date { start.addingTimeInterval(Double(minutes) * 60) }
     private var problem: String? {
-        if end > Date().addingTimeInterval(60) { return "Das Training wäre erst um \(Format.time(end)) zu Ende. Prüf Beginn und Dauer." }
+        if end > Date().addingTimeInterval(60) { return "Das Training wäre erst um \(Format.clock(end)) zu Ende. Prüf Beginn und Dauer." }
         return effort == nil ? "Schätz noch die Anstrengung ein. Ohne Puls wird die Belastung daraus berechnet." : nil
     }
     private var overlap: Workout? {

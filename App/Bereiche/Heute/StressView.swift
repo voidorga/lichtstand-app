@@ -98,7 +98,7 @@ private struct StressCurve: View {
         }
     }
 
-    private func time(of sample: Sample?) -> String? { sample.map { "um \(Format.time($0.date))" } }
+    private func time(of sample: Sample?) -> String? { sample.map { "um \(Format.clock($0.date))" } }
 
     private func chart(_ pick: Sample?) -> some View {
         Chart {
