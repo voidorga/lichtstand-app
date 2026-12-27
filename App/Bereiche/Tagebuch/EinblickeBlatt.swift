@@ -157,7 +157,7 @@ struct EinblickeErklaerung: View {
         case .loading: loading
         case .failed: LoadFailureNote()
         case .ready:
-            if isConnecting, model.isRefreshing { loading } else {
+            if isConnecting, model.isRefreshing, !EinblickeStand.hasResults(model) { loading } else {
                 if model.needsHealthAccess {
                     HealthZugriffHinweis(text: "Dafür braucht Lichtstand deine Nächte aus Apple Health.")
                 }
