@@ -53,14 +53,15 @@ run_once() {  # Aufruf: run_once <Vorsilbe> <Testauswahl …>, das Protokoll nur
 geprueft() {
   grep -q "Test Case .* passed" durchgang.log || { echo "::error title=Nichts geprüft::In einem Durchgang hat kein einziger Test bestanden."; result=1; }
 }
-# Konnte der Simulator die App nicht starten, laufen genau diese Tests einmal neu. Ein Fehler oder Absturz der App bleibt sofort rot.
+# Konnte der Simulator die App nicht starten oder hing XCTest, laufen genau diese Tests einmal neu. Ein Fehler oder Absturz der App bleibt sofort rot.
 run_tests() {
   local prefix=$1 tests; shift
   run_once "$prefix" "$@" && { geprueft; return; }
-  tests=$("$(dirname "$0")/startfehler.sh" durchgang.log)
+  tests=$("$(dirname "$0")/wiederholbar.sh" durchgang.log)
   if [ -z "$tests" ] || [ -n "$(crash_reports)" ]; then result=1; return; fi
-  for t in $tests; do echo "::warning title=Simulator konnte die App nicht starten::$t läuft einmal neu. Häuft sich das, ist der Mac überlastet oder die App startet zu langsam."; done
-  if run_once "$prefix" $(printf -- '-only-testing:%s\n' $tests); then geprueft; else result=1; fi
+  sed -nE -e 's/^START (.*)/::warning title=Simulator konnte die App nicht starten::\1 läuft einmal neu. Häuft sich das, ist der Mac überlastet oder die App startet zu langsam./p' \
+    -e 's/^HAENGER (.*)/::warning title=XCTest hing::\1 läuft einmal neu, weil schon vor dem Fehler jeder Schritt eine Minute dauerte. Scheitert er wieder, liegt es an der App./p' <<<"$tests"
+  if run_once "$prefix" $(awk '{ print "-only-testing:" $2 }' <<<"$tests"); then geprueft; else result=1; fi
 }
 result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do

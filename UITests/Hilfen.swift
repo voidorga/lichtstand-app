@@ -33,6 +33,19 @@ private enum Rueckruf {
     }
 }
 
+/// Bekommt XCTest das Ende einer Animation nicht gemeldet, dauert bis zum nächsten Start der App jeder Schritt eine Minute (Issue 15). Scheitert der Test danach,
+/// hört er beim ersten Fehler auf, statt den ganzen Teil in die Zeitgrenze zu ziehen. `Scripts/wiederholbar.sh` lässt ihn einmal neu laufen.
+private final class Haengewache: NSObject, XCTestObservation {
+    static let shared: Haengewache = {
+        let watch = Haengewache()
+        XCTestObservationCenter.shared.addTestObserver(watch)
+        return watch
+    }()
+    var hangs = false
+
+    func testCase(_ testCase: XCTestCase, didRecord issue: XCTIssue) { if hangs { testCase.continueAfterFailure = false } }
+}
+
 /// Startet die App deutsch, tippt nach Beschriftung und legt Bilder im Testergebnis ab.
 @MainActor
 struct Bediener {
@@ -44,6 +57,7 @@ struct Bediener {
         if environment == Self.systemTime { Self.passMidnight() }
         app.launchEnvironment = environment ?? Self.day
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? (keepsData ? [] : ["-frisch"])) + options
+        Haengewache.shared.hangs = false
         #if targetEnvironment(simulator)
         app.launch()
         #else
@@ -55,6 +69,7 @@ struct Bediener {
     init(launching arguments: [String]) {
         app.launchEnvironment = Self.day
         app.launchArguments = arguments
+        Haengewache.shared.hangs = false
         #if targetEnvironment(simulator)
         app.launch()
         #else
@@ -139,7 +154,9 @@ struct Bediener {
     private func timed(_ occasion: String, _ step: () -> Void) {
         let start = Date()
         step()
-        if Date().timeIntervalSince(start) > 50 { noteMovement("bei \(occasion)") }
+        guard Date().timeIntervalSince(start) > 50 else { return }
+        noteMovement("bei \(occasion)")
+        Haengewache.shared.hangs = true
     }
 
     /// Tippt wie `XCUIElement.tap()` und fragt die App, ob die Berührung ankam. Die Tests tippen nur hierüber (`Scripts/pruefe.sh`).

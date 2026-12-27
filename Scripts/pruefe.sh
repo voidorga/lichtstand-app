@@ -460,6 +460,8 @@ hits=$(Scripts/teile.sh jobs)
 [ -n "$hits" ] && report "Mac-Job, der bei jedem Push liefe. Lösung: „needs: kern“ und „if: needs.kern.outputs.liste != '[]'“ (oder die Matrix daraus) ergänzen." "$hits"
 hits=$(Scripts/teile-test.sh)
 [ $? != 0 ] && report "Scripts/teile.sh wählt falsch. Lösung: Skript oder Beispiele in Scripts/teile-test.sh anpassen." "$hits"
+hits=$(Scripts/wiederholbar-test.sh)
+[ $? != 0 ] && report "Scripts/wiederholbar.sh ließe einen Bedientest falsch neu laufen. Lösung: Skript oder Beispiele in Scripts/wiederholbar-test.sh anpassen." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
