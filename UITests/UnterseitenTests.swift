@@ -58,7 +58,8 @@ final class UnterseitenTests: XCTestCase {
         }
         XCTAssertFalse(user.element("Stressiger Tag").exists, "Ab Werk ist zu viel an")
         user.expect(exactly: "Alltag"); user.photograph("journal-heute", in: self)
-        for title in ["Nacht", "Gefühl am Morgen", "Automatisch", "Schritte"] { user.expectBelow(title) }
+        for title in ["Nacht", "Bildschirm im Bett", "Automatisch", "Schritte"] { user.expectBelow(title) }
+        XCTAssertFalse(user.element("Gefühl am Morgen").exists, "Heute steht die Nacht noch bevor")
         XCTAssertTrue(user.scroll(to: user.element("Einträge verwalten", in: .button)), "Unter „Automatisch“ fehlt „Einträge verwalten“")
         XCTAssertFalse(user.element("Schritte", in: .button).exists, "Automatisches lässt sich antippen")
         user.photograph("journal-heute-unten", in: self)
@@ -69,7 +70,23 @@ final class UnterseitenTests: XCTestCase {
         user.expect("Einträge vom \(Bediener.written(.dateTime.day().month(.wide), daysAgo: 7))")
         XCTAssertEqual(day(7).frame.midX, middle, accuracy: 4, "Vor einer Woche steht nicht in der Mitte")
         user.photograph("journal-woche-davor", in: self)
+        user.expectBelow("Gefühl am Morgen")
+        for _ in 0..<6 where !user.app.buttons["Heute"].firstMatch.isHittable { user.app.swipeDown() }
         user.tap(user.app.buttons["Heute"].firstMatch); user.expect("Heutige Einträge")
+    }
+
+    /// Auch ohne eingeschaltete Einträge steht „Nacht“ da und führt zur Auswahl. „Gefühl am Morgen“ allein zählt heute nicht.
+    func testJournalOhneNacht() {
+        let user = Bediener("tagebuch")
+        user.expect("Heutige Einträge", timeout: 30); user.settle()
+        user.tap("Einträge verwalten"); user.settle()
+        for name in ["Spät gegessen", "Spät trainiert", "Bildschirm im Bett"] { user.toggle("\(name) anzeigen") }
+        user.tap("Fertig"); user.settle()
+        let choose = user.element("Einträge auswählen", in: .button)
+        XCTAssertTrue(choose.exists, "Unter „Nacht“ fehlt der Weg zur Auswahl")
+        for _ in 0..<6 where !user.isReachable(choose) { user.app.swipeDown() }
+        user.expect(exactly: "Nacht"); user.photograph("journal-ohne-nacht", in: self)
+        user.tap(choose); user.expect("Eigenen Eintrag anlegen", timeout: 8)
     }
 
     /// Ein Eintrag wandert in die andere Gruppe und bleibt dort.

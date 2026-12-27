@@ -62,9 +62,7 @@ struct TagebuchVerwaltenView: View {
         let tags = model.data.tags.shown(in: category)
         return ForEach(tags) { tag in row(tag).deleteDisabled(!tag.isCustom) }
             .onMove { source, target in
-                var ids = tags.map(\.id)
-                ids.move(fromOffsets: source, toOffset: target)
-                model.update(\.tags, recompute: false) { $0.arrange(ids) }
+                model.update(\.tags, recompute: false) { $0.move(in: category, from: source, to: target) }
             }
             .onDelete { askToDelete(tags, $0) }
     }

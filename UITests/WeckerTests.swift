@@ -122,7 +122,9 @@ final class WeckerTests: XCTestCase {
         user.tap("Fertig")
         XCTAssertTrue(user.element(question).waitForNonExistence(timeout: 8), "Das Blatt bleibt offen")
         user.open(tab: "Journal"); user.expect("Heutige Einträge"); user.settle()
-        XCTAssertEqual(feeling(user, on: written()), "nicht beantwortet", "Die Antwort steht heute")
+        // „Gefühl am Morgen“ gibt es heute noch nicht, die Nacht nach heute kommt erst.
+        XCTAssertFalse(user.app.buttons["Gefühl am Morgen"].exists, "„Gefühl am Morgen“ steht schon heute da")
+        XCTAssertTrue(user.element("Spät gegessen: Nicht beantwortet", in: .button).isSelected, "Die Antwort steht heute")
         XCTAssertEqual(feeling(user, on: written(daysAgo: 1)), "Gut", "Die Antwort fehlt gestern")
         XCTAssertTrue(user.element("Spät gegessen: Ja", in: .button).isSelected, "„Spät gegessen“ fehlt gestern")
         user.photograph("nachtblatt-journal-gestern", in: self)
@@ -165,6 +167,8 @@ final class WeckerTests: XCTestCase {
         user.tap("Fertig")
         XCTAssertTrue(user.element("Wie war die Nacht?").waitForNonExistence(timeout: 8), "Das Blatt bleibt offen")
         user.open(tab: "Journal"); user.expect("Heutige Einträge"); user.settle()
+        XCTAssertFalse(user.app.buttons["Gefühl am Morgen"].exists, "„Gefühl am Morgen“ steht schon heute da")
+        // `start` liegt vor Mitternacht, dieser Tag ist jetzt gestern.
         XCTAssertEqual(feeling(user, on: formatter.string(from: start)), "nicht beantwortet", "Die Antwort steht am falschen Tag")
         XCTAssertEqual(feeling(user, on: formatter.string(from: start.addingTimeInterval(-86_400))), "Sehr gut", "Die Antwort fehlt am Tag vor der Nacht")
         user.photograph("mitternacht-nachtblatt-journal", in: self)

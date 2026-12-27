@@ -91,7 +91,7 @@ struct TagebuchView: View {
     }
 
     private var everyday: some View {
-        let tags = model.data.tags.shown(in: .everyday)
+        let tags = shown(in: .everyday)
         return TagebuchGruppe(title: JournalTag.Category.everyday.title) {
             TagebuchTrinken(day: model.selectedDay, hint: $hint)
             rows(tags.filter(\.isPinned))
@@ -105,11 +105,18 @@ struct TagebuchView: View {
         }
     }
 
-    @ViewBuilder private var night: some View {
-        let tags = model.data.tags.shown(in: .night)
-        if !tags.isEmpty {
-            TagebuchGruppe(title: JournalTag.Category.night.title, note: JournalNight.span(after: model.selectedDay), spokenNote: JournalNight.spoken(after: model.selectedDay)) { rows(tags) }
+    private var night: some View {
+        let tags = shown(in: .night)
+        return TagebuchGruppe(title: JournalTag.Category.night.title, note: JournalNight.span(after: model.selectedDay), spokenNote: JournalNight.spoken(after: model.selectedDay)) {
+            rows(tags)
+            if tags.isEmpty {
+                Button { showManage = true } label: { TagebuchReihe(emoji: "🌙", title: "Einträge auswählen") { ArrowBox() } }.buttonStyle(.card)
+            }
         }
+    }
+
+    private func shown(in category: JournalTag.Category) -> [JournalTag] {
+        model.data.tags.shown(in: category).filter { $0.isShown(on: model.selectedDay, today: model.day) }
     }
 
     private func rows(_ tags: [JournalTag]) -> some View {
