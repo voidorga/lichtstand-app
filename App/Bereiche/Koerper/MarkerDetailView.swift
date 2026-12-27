@@ -51,7 +51,10 @@ struct MarkerDetailView: View {
 
     private var explanation: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionHeader("Warum das zählt").padding(.top, Theme.Space.s)
+            SectionHeader("Warum das zählt") {
+                InfoButton("Warum das zählt", "Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen.", "Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
+            }
+            .padding(.top, Theme.Space.s)
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text.ganz(reason).foregroundStyle(Theme.text)
                 if !marker.isMeasured {
@@ -59,8 +62,6 @@ struct MarkerDetailView: View {
                 }
             }
             .font(.subheadline).lineSpacing(3).glassCard()
-            Text.ganz("Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen. Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
-                .font(.footnote).foregroundStyle(Theme.textFaint).padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.xs)
         }
         .fixedSize(horizontal: false, vertical: true)
     }

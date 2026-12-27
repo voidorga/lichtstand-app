@@ -123,6 +123,11 @@ struct BlutalterView: View {
         }
         .pageBackground(Theme.accent)
         .navigationTitle("Alter aus Blutwerten").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                InfoButton("Alter aus Blutwerten", "Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter.", "Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
+            }
+        }
     }
 
     @ViewBuilder private func content(_ report: PhenoAgeReport, earlier: [PhenoAgeReport]) -> some View {
@@ -140,8 +145,6 @@ struct BlutalterView: View {
         if let note = note(report) {
             Text.ganz(note).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).glassCard()
         }
-        Text.ganz("Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter. Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
-            .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
         if !earlier.isEmpty {
             SectionHeader("Frühere Ergebnisse")
             VStack(alignment: .leading, spacing: Theme.Space.m) {

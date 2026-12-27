@@ -99,7 +99,7 @@ private struct VerlaufDiagramm: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             PillPicker(VerlaufView.Span.allCases, selection: $span) { $0.label }
-            chart.frame(height: 250)
+            chart.frame(height: 250).padding(.top, ScrubPoint.labelRoom - Theme.Space.m)
             legend
         }
         .onChange(of: span) { touched = nil }
@@ -176,6 +176,10 @@ private struct VerlaufDiagramm: View {
 
     private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
 
+    private var scrubbed: ScrubPoint? {
+        selected.map { ScrubPoint(x: $0.date, y: $0.value, lower: $0.lower, value: metric.text($0.value, lower: $0.lower), caption: KoerperText.shortDate($0.day), color: tone($0.value)) }
+    }
+
     private var chart: some View {
         Chart {
             bandMark
@@ -183,10 +187,8 @@ private struct VerlaufDiagramm: View {
             curve(\.shownValue, \.shownAverage, name: "Wert") { tone($0) }
             meanMark
             endMark
-            selectionMarks
         }
         .chartYScale(domain: bounds)
-        .chartXSelection(value: $touched)
         .dateAxis(period)
         .measuresMean(mean.map { metric.text($0) }, $measure)
         .chartYAxis {
@@ -198,7 +200,7 @@ private struct VerlaufDiagramm: View {
             }
         }
         .chartLegend(.hidden)
-        .sensoryFeedback(.selection, trigger: selected?.day)
+        .scrub($touched, at: scrubbed)
         .accessibilityLabel("Verlauf \(metric.name), \(span.label)")
         .accessibilityValue(spokenSummary)
     }
@@ -255,16 +257,6 @@ private struct VerlaufDiagramm: View {
         let value = showsDays ? last.value : last.average
         PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(110).foregroundStyle(Theme.text)
         PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(54).foregroundStyle(tone(value))
-    }
-
-    @ChartContentBuilder private var selectionMarks: some ChartContent {
-        if let selected {
-            RuleMark(x: .value("Auswahl", selected.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
-            PointMark(x: .value("Auswahl", selected.date), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
-            if let lower = selected.lower {
-                PointMark(x: .value("Auswahl", selected.date), y: .value("Unterer Wert", lower)).symbolSize(70).foregroundStyle(Theme.text)
-            }
-        }
     }
 
     private var spokenSummary: String {
