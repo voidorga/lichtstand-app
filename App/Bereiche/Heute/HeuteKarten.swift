@@ -239,12 +239,14 @@ struct TodayVitals: View {
 
     private func tile(_ vital: VitalReport) -> some View {
         let figure = vital.tileFigure
-        return ValueTile(symbol: vital.kind.symbol, title: vital.tileTitle, value: figure?.value, unit: figure?.unit, status: vital.tileStatus, standing: vital.standing, side: vital.tileSide)
+        return ValueTile(symbol: vital.kind.symbol, title: vital.tileTitle, value: figure?.value, unit: figure?.unit, status: vital.tileStatus, standing: vital.standing, side: vital.tileSide,
+                         // Harmlos außerhalb des Bereichs: weder gut noch auffällig, wie auf der Seite Vitalwerte.
+                         color: vital.standing == .okay ? Theme.textSoft : nil)
     }
 }
 
 private extension VitalReport {
-    /// Name, der mit Zeichen und Skala auch auf dem kleinen iPhone in eine Zeile passt.
+    /// Name, der mit Zeichen und Skala auch auf dem kleinen iPhone in eine Zeile passt. Dort sind rund 90 Punkt frei, „Atemfrequenz“ braucht 98, „Variabilität (HRV)“ 120.
     var tileTitle: String {
         switch kind {
         case .hrv: "Variabilität"
@@ -253,7 +255,15 @@ private extension VitalReport {
         }
     }
     /// Name, Wert und Einordnung für VoiceOver, ausgeschrieben.
-    var tileSpoken: String { value == nil ? "\(name), keine Daten" : "\(name), \(valueText), \(positionWord)" }
+    var tileSpoken: String {
+        guard value != nil else { return "\(name), keine Daten" }
+        let judgement = switch standing {
+        case .attention: "\(positionWord), \(tileStatus.lowercased())"
+        case .good, .okay: tileStatus.lowercased()
+        case .unknown: positionWord
+        }
+        return "\(name), \(valueText), \(judgement)"
+    }
     var tileFigure: (value: String, unit: String)? {
         guard let value else { return nil }
         switch kind {
@@ -263,15 +273,12 @@ private extension VitalReport {
         case .restingHeartRate, .hrv: return (Format.number(value), unit)
         }
     }
-    /// Verglichen wird mit dem eigenen Bereich, deshalb „Üblich“ und nicht „Normal“.
+    /// Verglichen wird mit dem eigenen Bereich, deshalb „Üblich“ und nicht „Normal“. Auffälliges hat ein eigenes Wort, die Richtung zeigt der Pfeil.
     var tileStatus: String {
+        if standing == .attention { return "Auffällig" }
         if let value, let low, value < low { return "Niedriger" }
         if let value, let high, value > high { return "Höher" }
-        switch standing {
-        case .attention: return "Niedrig"      // Sauerstoff unter der festen Grenze
-        case .good, .okay: return "Üblich"
-        case .unknown: return "Noch unklar"
-        }
+        return standing == .unknown ? "Noch unklar" : "Üblich"
     }
     /// Solange der eigene Bereich fehlt, gibt es neben einem Wert keine Skala. Ohne Wert bleibt sie leer.
     var tileSide: ValueTile.Side {

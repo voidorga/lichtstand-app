@@ -13,11 +13,14 @@ final class BilderTests: XCTestCase {
 
     /// Karten der Übersicht mit fehlenden, auffälligen und äußersten Werten, normal und in größter Schrift. Läuft auch auf dem kleinen iPhone.
     func testUebersichtskarten() {
-        showScreens(["uebersichtKarten"], pages: 4)
-        showScreens(["uebersichtKarten"], pages: 3, prefix: "xxxl-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
-        showScreens(["uebersichtKarten"], pages: 12, prefix: "riesig-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        showScreens(["uebersichtKarten"], pages: 6)
+        showScreens(["uebersichtKarten"], pages: 8, prefix: "xxxl-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        showScreens(["uebersichtKarten"], pages: 18, prefix: "riesig-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let user = Bediener("uebersichtKarten"); user.settle()
-        user.expect("Ruhepuls, 72 S/min, darüber"); user.expect("Atemfrequenz, keine Daten"); user.expect("Sauerstoffsättigung, 90 %, niedrig")
+        user.expect("Atemfrequenz, keine Daten"); user.expect("Herzfrequenzvariabilität, 60 ms, üblich")
+        // Auffällig und harmlos abweichend unterscheiden sich im Wort, nicht nur in der Farbe.
+        user.expect("Ruhepuls, 72 S/min, darüber, auffällig"); user.expect("Sauerstoffsättigung, 90 %, niedrig, auffällig")
+        user.expect("Schlafdauer, 10 Std., höher"); XCTAssertFalse(user.element("Schlafdauer, 10 Std.", in: .button).label.contains("auffällig"), "Mehr Schlaf als sonst gilt als auffällig")
         // Eine Kachel ohne Wert ist so hoch wie ihre Nachbarin.
         for (left, right) in [("Ruhepuls, 72", "Herzfrequenzvariabilität, 60"), ("Atemfrequenz, keine", "Sauerstoffsättigung, 90"), ("Handgelenktemperatur, 35,5", "Schlafdauer, 10")] {
             let one = user.element(left, in: .button).frame, other = user.element(right, in: .button).frame
