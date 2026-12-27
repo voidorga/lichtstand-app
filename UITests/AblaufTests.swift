@@ -26,6 +26,8 @@ final class AblaufTests: XCTestCase {
             XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
             user.photograph("leer-\(tab)", pages: 4, in: self)
         }
+        let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
+        food.expectBelow("128"); food.photograph("ablauf-start-ziele-danach", in: self)
     }
 
     /// Geht durch den echten Rechte-Dialog von iOS und lädt danach aus Apple Health.

@@ -209,7 +209,10 @@ struct StartView: View {
         isLoadingRecords = true
         Task {
             defer { isLoadingRecords = false }
-            records = (try? await model.health.loadRecords(days: model.data.settings.historyDays, profile: profile)) ?? [:]
+            // Meist reichen die letzten Wochen. Nur wer lange nicht auf der Waage war, wartet auf den ganzen Verlauf.
+            for days in [30, model.data.settings.historyDays] where GoalSuggestion(profile: profile, records: records).weight == nil {
+                records = (try? await model.health.loadRecords(days: days, profile: profile)) ?? [:]
+            }
         }
     }
 

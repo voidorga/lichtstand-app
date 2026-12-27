@@ -11,7 +11,7 @@ struct StartZiele: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var measured: Double? { GoalSuggestion(profile: profile, records: records).weight }
-    private var goal: Nutrients { GoalSuggestion(profile: profile, records: records, typedWeight: typedWeight).goal }
+    private var goal: Nutrients { GoalSuggestion(profile: profile, records: records, typedWeight: measured == nil ? typedWeight : nil).goal }
 
     var body: some View {
         VStack(spacing: 10) { calories; macros }
