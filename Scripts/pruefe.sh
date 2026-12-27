@@ -453,6 +453,10 @@ halts() { sed -n '/enum Halt: String/,/^ *}$/p' "$1" | grep -oE '^ *case [a-z, ]
 hits=$(find Packages/LichtstandKit/Tests -name '*.swift' -print0 | xargs -0 perl -ne 'while (/#require(\((?:[^()]++|(?1))*\))/g) { if (index($1, "#require") >= 0) { print "$ARGV:$.: $_"; last } } close ARGV if eof')
 [ -n "$hits" ] && report "Ein #require im anderen. Lösung: das innere vorher in eine Konstante." "$hits"
 
+# Die Tagesnummer ist `package`. Die App sieht sie nicht, das zeigte sonst erst der Bau auf dem Mac.
+hits=$(grep -rnE '\b([a-z]\w*D|d)ay\.number\b|\btoday\.number\b|DayKey(\.init)?\(number:' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten UITests --include='*.swift')
+[ -n "$hits" ] && report "Tagesnummer außerhalb des Pakets, das übersetzt nicht. Lösung: Tage direkt vergleichen (a >= b), day.adding(-7) oder a.days(since: b)." "$hits"
+
 # Ein Mac läuft nur für Teile aus der Liste in Scripts/teile.sh, eine vergessene Testklasse liefe nie.
 hits=$(Scripts/teile.sh pruefen)
 [ -n "$hits" ] && report "Testklassen und Teile passen nicht zusammen. Lösung: in Scripts/teile.sh in ALLE eintragen; läuft die Klasse in einem anderen Teil mit, in ZUSATZ und in Scripts/uitests.sh starten; hat der Teil keine Klasse, in ALLE, OHNE_KLASSE und in uitests.sh einen Zweig." "$hits"
