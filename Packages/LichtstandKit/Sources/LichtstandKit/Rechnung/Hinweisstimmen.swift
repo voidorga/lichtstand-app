@@ -121,13 +121,13 @@ enum BriefingVoice {
     private static func openings(_ level: BriefingFacts.Recovery.Level, _ persona: Persona) -> [(title: String, lead: String)] {
         switch (persona, level) {
         case (.friendly, .top): [("Du bist richtig gut erholt", "Schön, dein Körper ist bereit für einen starken Tag"), ("Viel Kraft für heute", "So gut erholt kannst du dir heute etwas zutrauen"), ("Das sieht richtig gut aus", "Du bist bestens erholt")]
-        case (.friendly, .good): [("Du bist gut erholt", "Schön, dein Körper hat neue Kraft gesammelt"), ("Das sieht gut aus", "Du bist gut erholt, darauf kannst du heute bauen"), ("Guter Stand für heute", "Dein Körper hat sich gut erholt")]
+        case (.friendly, .good): [("Du bist gut erholt", "Schön, dein Körper hat neue Kraft gesammelt"), ("Das sieht gut aus", "Du bist gut erholt, darauf kannst du heute bauen"), ("Guter Stand für heute", "Dein Körper ist wieder gut bei Kräften")]
         case (.friendly, .fair): [("Noch nicht ganz erholt", "Ein Stück fehlt dir noch, das kommt vor"), ("Heute eher gemütlich", "Dein Körper ist noch nicht ganz wieder da, sei nett zu ihm"), ("Lass es locker angehen", "Ganz erholt bist du noch nicht, und das darf auch mal sein")]
-        case (.friendly, .low): [("Dein Körper braucht Ruhe", "Deine Erholung ist niedrig, sei heute gut zu dir"), ("Gönn dir heute Ruhe", "Dein Körper hat sich noch nicht genug erholt"), ("Heute ist Ausruhen dran", "Deine Erholung ist niedrig, eine Pause tut dir gut")]
+        case (.friendly, .low): [("Dein Körper braucht Ruhe", "Deine Erholung ist niedrig, sei heute gut zu dir"), ("Gönn dir heute Ruhe", "Dein Körper hat noch nicht genug Kraft gesammelt"), ("Heute ist Ausruhen dran", "Deine Erholung ist niedrig, eine Pause tut dir gut")]
         case (.direct, .top): [("Bestens erholt", "Dein Körper ist bereit"), ("Heute geht viel", "Du bist sehr gut erholt"), ("Starke Erholung", "Nutz den Tag")]
         case (.direct, .good): [("Gut erholt", "Training passt"), ("Erholung passt", "Du kannst trainieren"), ("Du bist erholt", "Leg los, wenn du willst")]
         case (.direct, .fair): [("Nicht ganz erholt", "Übertreib es nicht"), ("Halb erholt", "Mittleres Programm reicht"), ("Erholung ist mittel", "Kein Tag für Rekorde")]
-        case (.direct, .low): [("Heute Ruhe", "Deine Erholung ist niedrig"), ("Zu wenig erholt", "Dein Körper braucht Ruhe"), ("Mach heute langsam", "Deine Erholung ist niedrig")]
+        case (.direct, .low): [("Heute Ruhe", "Deine Erholung ist niedrig"), ("Zu wenig erholt", "Dein Körper braucht Ruhe"), ("Mach heute langsam", "Dein Körper ist noch nicht so weit")]
         case (_, .top): [("Sehr gut erholt", "Du gehst mit viel Reserve in den Tag"), ("Dein Körper ist ausgeruht", "Die Erholung ist sehr gut, der Tag darf fordern"), ("Bereit für einen vollen Tag", "Dein Körper hat sich sehr gut erholt")]
         case (_, .good): [("In guter Verfassung", "Dein Körper ist erholt und hat heute Spielraum"), ("Eine gute Grundlage", "Deine Erholung ist gut, du kannst den Tag frei gestalten"), ("Ausgeruht in den Tag", "Dein Körper hat sich gut erholt")]
         case (_, .fair): [("Teilweise erholt", "Dein Körper ist noch dabei, sich zu erholen"), ("Ein mittlerer Tag", "Deine Erholung ist noch nicht vollständig, das gehört dazu"), ("Lass dir heute Zeit", "Ein Teil der Erholung steht noch aus")]
@@ -345,7 +345,7 @@ enum BriefingVoice {
             let over = Text.count(Int(l.score.rounded() - l.high.rounded()), "Punkt", "Punkte"), range = l.isLimit ? "Obergrenze \(high)" : "Bereich \(Text.number(l.low)) bis \(high)"
             return [
                 say("Belastung \(score)", "\(range), also \(over) darüber", rest("Das ist deutlich, plane danach Erholung ein", "Die Abweichung ist klein")),
-                say("\(over) über \(l.isLimit ? "der Grenze" : "dem Bereich")", "\(score) Belastung, \(range)", rest("Plane danach Erholung ein", "Das ist nur knapp darüber")),
+                say("\(over) über \(l.isLimit ? "der Grenze" : "dem Bereich")", "Gemessen \(score), \(range)", rest("Plane danach Erholung ein", "Das ist nur knapp darüber")),
             ]
         }
     }
@@ -386,16 +386,16 @@ enum BriefingVoice {
         func tip(_ text: String) -> String? { isToday ? text : nil }
         switch persona {
         case .friendly: return [
-            say(s.isTense ? "Dein Körper war angespannt" : "Zwischendurch viel Stress", hasHigh ? "Dein Stresswert war \(high) lang hoch" : "Dein Stresswert lag im Schnitt bei \(average)", tip("Ein paar ruhige Minuten mit langsamer Atmung können dir helfen")),
+            say(s.isTense ? "Dein Körper war angespannt" : "Zwischendurch viel Stress", hasHigh ? "Dein Stresswert war \(high) lang hoch" : "Im Schnitt lag dein Stresswert bei \(average)", tip("Ein paar ruhige Minuten mit langsamer Atmung können dir helfen")),
             say(isToday ? "Zeit zum Durchatmen" : "Das war viel Anspannung", hasHigh ? "Da kam einiges zusammen, \(high) lang war dein Stress hoch" : "Da kam einiges zusammen, dein Stresswert lag im Schnitt bei \(average)", tip("Gönn dir eine kleine Pause und atme langsam, das kann guttun")),
         ]
         case .direct: return [
             say(s.isTense ? "Hohe Anspannung" : "Viel Stress dazwischen", hasHigh ? "\(high) mit hohem Stress" : "Stresswert im Schnitt \(average)", tip("Atme ein paar Minuten langsam, das kann helfen")),
-            say(isToday ? "Kurz abschalten" : "Stress war hoch", hasHigh ? "Dein Stress war \(high) lang hoch" : "Dein Stresswert lag im Schnitt bei \(average)", tip("Langsames Atmen kann helfen")),
+            say(isToday ? "Kurz abschalten" : "Stress war hoch", hasHigh ? "Dein Stress war \(high) lang hoch" : "Im Schnitt lag dein Stress bei \(average)", tip("Langsames Atmen kann helfen")),
         ]
         case .calm: return [
             say(s.isTense ? "Dein Tag war angespannt" : "Phasen mit Anspannung", hasHigh ? "Etwa \(high) lagen im hohen Bereich" : "Dein Stresswert lag im Schnitt bei \(average)", tip("Ein paar stille Minuten mit langsamer Atmung können helfen")),
-            say(isToday ? "Ein Moment für dich" : "Ein Tag mit Anspannung", "Dein Stresswert lag im Schnitt bei \(average)", hasHigh ? "Zeitweise war er deutlich höher" : nil, tip("Setz dich kurz hin und atme langsam, das kann helfen")),
+            say(isToday ? "Ein Moment für dich" : "Ein Tag mit Anspannung", "Über den Tag lag dein Stresswert im Schnitt bei \(average)", hasHigh ? "Zeitweise war er deutlich höher" : nil, tip("Setz dich kurz hin und atme langsam, das kann helfen")),
         ]
         case .analytic: return [
             say("Stresswert \(average) im Schnitt", "Davon \(high) im hohen Bereich", tip("Ein paar Minuten mit langsamer Atmung können helfen")),
