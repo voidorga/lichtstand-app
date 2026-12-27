@@ -41,6 +41,14 @@ final class LaborTests: XCTestCase {
         user.tap("Früher")
         user.expect("Zigaretten am Tag damals"); user.settle()
         user.photograph("alter-3-frueher", in: self)
+        // Ein Kreis weiter ist genau eine Zigarette mehr. Stand am Anfang eine andere Zahl in der Mitte, bliebe es bei 10.
+        let circles = user.element("Zigaretten am Tag damals")
+        XCTAssertEqual(circles.value as? String, "10")
+        let middle = circles.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -136, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        user.settle()
+        XCTAssertEqual(circles.value as? String, "11", "Der Kreis in der Mitte zeigt eine andere Zahl als die gewählte")
+        user.photograph("alter-3b-gestrichen", in: self)
         user.tap("Weiter")
         user.expect("Trinkst du Alkohol oder hast du welchen getrunken?")
         user.tap("Ja", in: .button)
@@ -58,6 +66,26 @@ final class LaborTests: XCTestCase {
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Rauchen und Alkohol")
         user.expect("Rauchst du oder hast du geraucht?"); user.settle()
         XCTAssertTrue(user.element("Zigaretten am Tag damals").exists, "Die Antwort steht nicht mehr da")
+    }
+
+    /// Dieselben Seiten in großer Schrift, zum Ansehen.
+    func testEinrichtungGross() {
+        let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        user.expect("Danach siehst du dein Ergebnis", timeout: 20); user.settle()
+        user.photograph("alter-gross-1-willkommen", in: self)
+        user.tap("Weiter")
+        user.expect("Rauchst du oder hast du geraucht?")
+        user.tap("Früher"); user.settle()
+        user.photograph("alter-gross-2-frueher", in: self)
+        XCTAssertTrue(user.scroll(to: user.element("Zigaretten am Tag damals")), "Die Menge ist nicht zu erreichen"); user.settle()
+        user.photograph("alter-gross-3-menge", in: self)
+        user.tap("Keine Angabe")
+        user.expect("Trinkst du Alkohol oder hast du welchen getrunken?")
+        user.tap("Keine Angabe")
+        user.expect("Alter zeigen", timeout: 20)
+        user.tap("Alter zeigen")
+        user.expect("Fertig"); user.settle()
+        user.photograph("alter-gross-4-enthuellt", in: self)
     }
 
     /// Schließen heißt überspringen: Das Alter steht trotzdem da, und eine nicht bestätigte Antwort zählt nicht.
