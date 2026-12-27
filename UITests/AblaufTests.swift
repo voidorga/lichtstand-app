@@ -96,7 +96,7 @@ final class AblaufTests: XCTestCase {
 
     /// Ohne Einträge ein Schloss statt einer Zahl, mit genug Tagen der Score und Punkte je Eintrag.
     func testEssenScore() {
-        var user = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
+        var user = Bediener("ernaehrung", options: ["-frisch", "-eigene", "-zugriffgefragt"])
         user.expect("Trag noch an 3 Tagen Essen ein"); user.settle()
         XCTAssertFalse(user.element("Punkte für den Essen-Score").exists, "Punkte, obwohl das Schloss zu ist")
         user.photograph("ablauf-essen-score-schloss", in: self)
