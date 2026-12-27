@@ -87,6 +87,7 @@ final class WeckerTests: XCTestCase {
         XCTAssertEqual(row.value as? String, "nicht beantwortet", "Die Antwort steht am neuen Tag")
         user.photograph("mitternacht-blatt-heute", in: self)
         for _ in 0..<6 where !user.isReachable(user.element(new, in: .button)) { user.app.swipeDown() }
+        XCTAssertTrue(user.isReachable(user.element(new, in: .button)), "Die Leiste zeigt den neuen Tag nicht")
         // Beginnt mit dem neuen Tag eine Woche, steht gestern in der davor. Dort liegt der Knopf neben dem Bildschirm, `isHittable` bräche den Test ab.
         let yesterday = user.element(old, in: .button)
         if !user.isReachable(yesterday) { user.element(new, in: .button).swipeRight(); user.settle() }
