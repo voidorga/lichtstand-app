@@ -168,28 +168,3 @@ private extension Briefing.Topic {
         }
     }
 }
-
-/// Aktuelles Wetter als kleine Kapsel. Ohne Wetterdaten steht hier nichts.
-struct WetterKapsel: View {
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        if model.data.settings.weatherEnabled, let now = WeatherService.shared.current {
-            WetterZeile(now: now).font(.footnote.weight(.semibold))
-                .padding(.horizontal, Theme.Space.m).frame(minHeight: 33)
-                .background(Theme.cardStrong, in: .capsule)
-        }
-    }
-}
-
-/// Symbol und Temperatur, vorgelesen mit Wetterlage und Ort.
-struct WetterZeile: View {
-    let now: WeatherService.Current
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: now.symbol).symbolRenderingMode(.hierarchical).foregroundStyle(Theme.textSoft)
-            Text.ganz("\(Format.number(now.temperature)) °C").monospacedDigit().foregroundStyle(Theme.text)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(now.text), \(Format.number(now.temperature)) Grad\(now.place.map { " in \($0)" } ?? "")")
-    }
-}

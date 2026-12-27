@@ -77,9 +77,12 @@ struct StartView: View {
     }
 
     private var profilePage: some View {
-        StartSeite(title: "Ein paar Angaben", text: "Nur, was die Rechnung braucht. Alles ist freiwillig und später änderbar.") {
+        StartSeite(title: "Ein paar Angaben", text: "Alles ist freiwillig und später änderbar.") {
             EmptyView()
         } content: {
+            StartFeld(note: "Für die Begrüßung.") {
+                NameFeld(name: $profile.name)
+            }
             StartFeld(note: "Für Pulszonen, Schlafbedarf und biologisches Alter. Ohne Datum gibt es kein biologisches Alter.") {
                 GeburtsdatumFeld(date: $profile.birthDate)
             }

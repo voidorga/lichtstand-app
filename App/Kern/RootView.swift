@@ -140,6 +140,7 @@ struct RootView: View {
                     PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { router.sheet = nil } } }
                 }
             case .routine(let routine): RoutineEditor(routine: routine)
+            case .score(let score): RisingPage { score.page }
             }
         }
     }

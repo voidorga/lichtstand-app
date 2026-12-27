@@ -6,9 +6,9 @@ import SwiftUI
 struct HeuteView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
-    @State private var openScore: DayScore?
     @State private var showsCalendar = false
-    @Namespace private var space
+    /// Belastung, Erholung oder Schlaf ist offen oder war es, bevor das Gespräch daraus aufging.
+    @State private var hasOpenScore = false
 
     var body: some View {
         NavigationStack {
@@ -16,31 +16,36 @@ struct HeuteView: View {
                 VStack(alignment: .leading, spacing: Abstand.section) {
                     TodayHeader()
                     WeckerWarnung()
-                    if showsRings { DayRings(day: model.selectedDay, space: space) { openScore = $0 }.padding(.vertical, -Theme.Space.xs) }
+                    if showsRings { DayRings(day: model.selectedDay) { router.show(.score($0)) }.padding(.vertical, -Theme.Space.xs) }
                     LoadFailureNote()
                     content
                     if model.selectedDay == .today, model.data.settings.cycle.onToday { ZyklusEinstieg() }
-                    credit
                 }
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)
             }
             .refreshable { await reload() }
-            .scrollingBackdrop { SkyBackdrop(weather: weather?.symbol, daytime: .at(model.clock)) }
+            .scrollingBackdrop { TimelineView(.everyMinute) { time in SkyBackdrop(weather: weather?.symbol, daytime: sky(at: time.date)) } }
             .navigationTitle("Übersicht").navigationBarTitleDisplayMode(.inline)
             .shownPage(.today)
             .toolbar(removing: .title)
             .toolbar { bar }
-            .navigationDestination(item: $openScore) { (score: DayScore) in score.page.modifier(GentleZoom(id: score.rawValue, space: space)) }
             .sheet(isPresented: $showsCalendar) { CalendarSheet() }
         }
         .task(id: model.data.settings.weatherEnabled) {
             if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
+        }
+        // Unter einem Blatt bleibt diese Seite stehen und meldet sich nicht von selbst zurück.
+        .onChange(of: router.sheet?.id) {
+            if router.sheet?.isScore == true { hasOpenScore = true } else if hasOpenScore, router.sheet == nil, router.next == nil { hasOpenScore = false; model.lastPage = .today }
         }
         // Diese Seite steht als erste. Hier enden Live-Aktivitäten, zu denen es kein offenes Training mehr gibt.
         .onChange(of: model.openSession?.id, initial: true) { _, open in KraftAnzeige.end(except: open) }
     }
 
     private var weather: WeatherService.Current? { model.data.settings.weatherEnabled ? WeatherService.shared.current : nil }
+
+    /// Mit Wetter nach der Sonne am Ort, sonst nach der Uhr. Die Begrüßung geht immer nach der Uhr.
+    private func sky(at now: Date) -> Daytime { weather.map { Daytime($0.sun.light(at: now)) } ?? .at(model.clock) }
 
     /// Ohne Zugriff auf Apple Health nur, wenn eigene Einträge schon einen Wert ergeben.
     private var showsRings: Bool {
@@ -96,7 +101,6 @@ struct HeuteView: View {
             StressAndEnergy(report: report)
             TodayNutrition(report: report.nutrition)
             TodayVitals(vitals: report.vitals)
-            if report.day == .today { TonightSection(plan: report.sleep?.tonight) }
         } else if model.isRefreshing {
             Wartezeile(text: "Lichtstand liest deine Werte …").font(.subheadline).glassCard()
         } else if model.phase == .ready {
@@ -116,16 +120,6 @@ struct HeuteView: View {
         }
     }
 
-    /// Open-Meteo verlangt die Nennung mit Verweis.
-    @ViewBuilder private var credit: some View {
-        if weather != nil, let page = URL(string: "https://open-meteo.com/") {
-            Link(destination: page) {
-                Text.ganz("Wetterdaten von Open-Meteo.com").font(.caption).foregroundStyle(Theme.textFaint)
-                    .tapArea(maxWidth: .infinity)
-            }
-        }
-    }
-
     /// Eigener Task: SwiftUI darf die Zieh-Geste abbrechen, die Berechnung läuft trotzdem zu Ende.
     private func reload() async {
         await Task {
@@ -139,6 +133,10 @@ struct HeuteView: View {
 /// Tageszeit für Begrüßung und Himmel.
 enum Daytime {
     case morning, day, evening, night
+
+    init(_ light: SunTimes.Light) {
+        switch light { case .morning: self = .morning; case .day: self = .day; case .evening: self = .evening; case .night: self = .night }
+    }
 
     static func at(_ date: Date) -> Daytime {
         switch Calendar.current.component(.hour, from: date) {
@@ -156,8 +154,10 @@ enum Daytime {
 // MARK: Begrüßung
 
 private struct TodayHeader: View {
+    private enum Page: String, Identifiable { case name, weather; var id: String { rawValue } }
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
+    @State private var page: Page?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
@@ -165,25 +165,38 @@ private struct TodayHeader: View {
             Group {
                 if model.selectedDay != .today {
                     link("Zurück zu heute", symbol: "arrow.uturn.backward", haptic: nil) { model.selectedDay = .today }
-                } else if model.data.settings.weatherEnabled, let now = WeatherService.shared.current { place(now) }
+                } else { today }
                 if model.data.settings.demoMode { link("Du siehst Beispieldaten", symbol: "arrow.right") { router.sheet = .einstellungen } }
             }
             .font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft)
+        }
+        .sheet(item: $page) { page in
+            switch page { case .name: NameBlatt(); case .weather: WetterBlatt() }
         }
     }
 
     private var title: String {
         guard model.selectedDay == .today else { return HeuteText.longDay(model.selectedDay) }
         let greeting = Daytime.at(model.clock).greeting
-        guard let first = model.data.profile.name.split(separator: " ").first else { return "\(greeting)!" }
-        return "\(greeting), \(first)!"
+        return model.data.profile.firstName.map { "\(greeting), \($0)!" } ?? "\(greeting)!"
     }
 
-    private func place(_ now: WeatherService.Current) -> some View {
-        HStack(spacing: 7) {
-            if let place = now.place { Text.ganz("\(place) ·").accessibilityHidden(true) }
-            WetterZeile(now: now)
+    /// Name und Wetter stehen nebeneinander, untereinander nur, wenn die Breite nicht reicht. Jede Zeile ist eine Tippfläche hoch, deshalb rückt sie dichter heran.
+    private var today: some View {
+        Group {
+            if model.data.settings.asksForName(model.data.profile) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Space.s) { questions }
+                    VStack(alignment: .leading, spacing: 0) { questions }
+                }
+            } else { WetterKopf { page = .weather } }
         }
+        .padding(.vertical, -5)
+    }
+
+    @ViewBuilder private var questions: some View {
+        KopfKapsel(text: "Wie heißt du?", symbol: "person.fill") { page = .name }
+        WetterKopf { page = .weather }
     }
 
     /// Zeile zum Tippen, `haptic: nil`, wo der Wechsel des Tages schon eine spielt. Die Trefferfläche ragt über den Text hinaus, der Abstand bleibt wie beim Wetter.
@@ -216,12 +229,12 @@ enum DayScore: String, CaseIterable, Identifiable {
 
 /// Eine Seite Ringe je Tag. Wischen wechselt den Tag, wie der Kalender oben links.
 private struct DayRings: View {
-    let day: DayKey, space: Namespace.ID, open: (DayScore) -> Void
+    let day: DayKey, open: (DayScore) -> Void
     @Environment(AppModel.self) private var model
     @State private var shown: DayKey?
 
-    init(day: DayKey, space: Namespace.ID, open: @escaping (DayScore) -> Void) {
-        self.day = day; self.space = space; self.open = open; _shown = State(initialValue: day)
+    init(day: DayKey, open: @escaping (DayScore) -> Void) {
+        self.day = day; self.open = open; _shown = State(initialValue: day)
     }
 
     private var days: [DayKey] {
@@ -233,7 +246,7 @@ private struct DayRings: View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 0) {
                 ForEach(days, id: \.self) { (item: DayKey) in
-                    RingRow(day: item, isCurrent: item == day, space: space, open: open)
+                    RingRow(day: item, isCurrent: item == day, open: open)
                         .padding(.horizontal, Theme.Space.l + 4).padding(.vertical, Theme.Space.m)
                         .containerRelativeFrame(.horizontal)
                 }
@@ -249,7 +262,7 @@ private struct DayRings: View {
 }
 
 private struct RingRow: View {
-    let day: DayKey, isCurrent: Bool, space: Namespace.ID, open: (DayScore) -> Void
+    let day: DayKey, isCurrent: Bool, open: (DayScore) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -271,8 +284,6 @@ private struct RingRow: View {
         return layout {
             ScoreRing(value: score.value(report), ramp: score.ramp, target: score == .load ? report?.load?.target.range : nil)
                 .frame(maxWidth: 124)
-                // Nur die Ringe des gewählten Tags sind Start und Ziel des Übergangs.
-                .matchedTransitionSource(id: isCurrent ? score.rawValue : "\(score.rawValue)-\(day.id)", in: space)
             Text(score.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .center).contentShape(.rect)
@@ -282,14 +293,5 @@ private struct RingRow: View {
         guard let value = score.value(report) else { return "keine Daten" }
         let goal = score == .load ? report?.load.map { ", \($0.target.text) Prozent" } ?? "" : ""
         return "\(Format.number(value)) Prozent, \(score.word(report))\(goal)"
-    }
-}
-
-/// Weicher Übergang aus dem Ring; bei „Bewegung reduzieren“ der normale Seitenwechsel.
-private struct GentleZoom: ViewModifier {
-    let id: String, space: Namespace.ID
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func body(content: Content) -> some View {
-        if reduceMotion { content } else { content.navigationTransition(.zoom(sourceID: id, in: space)) }
     }
 }

@@ -4,6 +4,23 @@ import SwiftUI
 
 // Formularteile für alle Blätter und die Felder des Profils (Onboarding und Einstellungen).
 
+/// Vorname für die Begrüßung. Die ganze Zeile öffnet das Feld.
+struct NameFeld: View {
+    @Binding var name: String
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack {
+            Text("Name").foregroundStyle(Theme.text)
+            TextField(leise: "Optional", text: $name).multilineTextAlignment(.trailing).textContentType(.givenName).submitLabel(.done)
+                .focused($isFocused).accessibilityLabel("Name")
+        }
+        .blassWennGesperrt().formularZeile()
+        .contentShape(.rect)
+        .onTapGesture { isFocused = true }
+    }
+}
+
 /// Geburtsdatum, das auch fehlen darf.
 struct GeburtsdatumFeld: View {
     @Binding var date: Date?
