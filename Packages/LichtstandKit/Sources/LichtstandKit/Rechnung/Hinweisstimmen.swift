@@ -155,12 +155,12 @@ enum BriefingVoice {
                 : say("Das passt\(isToday ? "" : "e") nicht ganz zusammen", "Du \(isToday ? "bist" : "warst") mit \(score) gut erholt, aber mehrere Werte \(verb) ungewöhnlich"),
         ]
         case .direct: return [
-            say(isFair ? "Zum Teil erholt, auffällig" : "Erholt, aber auffällig", "\(score) Erholung, mehrere Werte ungewöhnlich"),
+            say(isFair ? "Teils erholt, Werte auffällig" : "Erholt, aber auffällig", "\(score) Erholung, mehrere Werte ungewöhnlich"),
             say("Auffällige Werte", "Mehrere Werte \(isToday ? "weichen" : "wichen") ab", "Erholung \(score)"),
         ]
         default: return [
             say(isFair ? "Teilweise erholt, auffällig" : "Gut erholt, mit Vorbehalt", "Die Erholung \(lies) bei \(score)", "Zugleich \(verb) mehrere Werte ungewöhnlich"),
-            say("Ein gemischtes Bild", "Deine Erholung \(isToday ? "ist" : "war") mit \(score) \(isFair ? "mittel" : "gut"), mehrere Werte \(isToday ? "weichen" : "wichen") \(isFair ? "zugleich" : "aber") ab"),
+            say("Ein gemischtes Bild", "Deine Erholung \(isFair ? "\(lies) mit \(score) im mittleren Bereich" : "\(isToday ? "ist" : "war") mit \(score) gut"), mehrere Werte \(isToday ? "weichen" : "wichen") \(isFair ? "zugleich" : "aber") ab"),
         ]
         }
     }
@@ -200,7 +200,7 @@ enum BriefingVoice {
         case (.friendly, .low): [say("Dein Körper brauchte Ruhe", "Deine Erholung lag nur bei \(score), da war eine Pause angebracht"), say("Das war wenig Erholung", "Mit \(score) hatte dein Körper eine Pause nötig")]
         case (.direct, .top): [say("Bestens erholt", "\(score) Erholung"), say("Starke Erholung", "Deine Erholung lag bei \(score)")]
         case (.direct, .good): [say("Gut erholt", "\(score) Erholung"), say("Erholung war gut", "Sie lag bei \(score)")]
-        case (.direct, .fair): [say("Nicht ganz erholt", "\(score) Erholung"), say("Erholung war mittel", "Sie lag bei \(score)")]
+        case (.direct, .fair): [say("Nicht ganz erholt", "\(score) Erholung"), say("Mittlere Erholung", "Sie lag bei \(score)")]
         case (.direct, .low): [say("Zu wenig erholt", "Nur \(score) Erholung, dein Körper brauchte Ruhe"), say("Erholung war niedrig", "Sie lag nur bei \(score)")]
         case (_, .top): [say("Sehr gut erholt", "Deine Erholung lag an diesem Tag bei \(score)"), say("Eine sehr gute Erholung", "Mit \(score) war dein Körper sehr gut erholt")]
         case (_, .good): [say("Eine gute Erholung", "Sie lag an diesem Tag bei \(score)"), say("Dein Körper war erholt", "Der Wert lag bei \(score), ein guter Stand")]
@@ -240,7 +240,7 @@ enum BriefingVoice {
         }
         let isMixed = r.hasUnusualVitals && r.level != .low
         return [
-            say(isMixed ? "\(score) und auffällige Werte" : "Erholung \(score), \(rank)", compared.map { "Deine Variabilität (HRV) lag bei \($0)" }, balance, isBare ? "Das \(isToday ? "ist" : "war") als \(rank) eingestuft" : nil, advice[0]),
+            say(isMixed ? "Erholung \(score), auffällig" : "Erholung \(score), \(rank)", compared.map { "Deine Variabilität (HRV) lag bei \($0)" }, balance, isBare ? "Das \(isToday ? "ist" : "war") als \(rank) eingestuft" : nil, advice[0]),
             say("\(r.level == .low ? "Nur " : "")\(score) Erholung", compared.map { "Variabilität (HRV): \($0)" }, balance, isBare ? "Einstufung: \(rank)" : nil, advice[1]),
             say("Erholung \(isToday ? "liegt" : "lag") bei \(score)", "Eingestuft als \(rank)", compared.map { "HRV \($0)" }, balance, advice[2]),
         ]
@@ -279,7 +279,7 @@ enum BriefingVoice {
                 : ["Du hast \(gap) länger geschlafen, als nötig war", "Dein Bedarf war gedeckt, mit \(gap) Reserve", "Die Nacht war \(gap) länger als dein Bedarf"]
             tails = switch s.tail {
             case .need(let need)?: ["Für heute Nacht sind \(Text.duration(need)) ein gutes Maß", "Plane für heute Nacht in Ruhe \(Text.duration(need)) ein", "Heute Nacht braucht dein Körper \(Text.duration(need))"]
-            case .lightsOut(let clock, _)?: ["Lass es ruhig ausklingen und mach um \(clock)\u{A0}Uhr das Licht aus", "Wenn du um \(clock)\u{A0}Uhr das Licht ausmachst, bleibt genug Zeit", "Ein guter Zeitpunkt für Licht aus ist \(clock)\u{A0}Uhr"]
+            case .lightsOut(let clock, _)?: ["Lass den Tag ruhig ausklingen und mach um \(clock)\u{A0}Uhr das Licht aus", "Wenn du um \(clock)\u{A0}Uhr das Licht ausmachst, bleibt genug Zeit", "Ein guter Zeitpunkt für Licht aus ist \(clock)\u{A0}Uhr"]
             default: [nil, nil, nil]
             }
         }
@@ -336,7 +336,7 @@ enum BriefingVoice {
 
     private static func analyticSleep(_ s: BriefingFacts.Sleep) -> [Wording] {
         let asleep = Text.duration(s.asleep), need = Text.duration(s.need), gap = Text.duration(abs(s.gap))
-        let rank = switch s.standing { case .good: "Gute Nacht"; case .attention: "Schwache Nacht"; default: "Solide Nacht" }
+        let rank = switch s.standing { case .good: "Gut geschlafen"; case .attention: "Schwache Nacht"; default: "Solide Nacht" }
         let compared = s.isExact ? "Das passt genau" : s.gap > 0 ? "Es fehlten \(gap)" : "Das waren \(gap) mehr"
         let cause: String? = switch s.cause {
         case .duration: "Die meisten Punkte kostete die Dauer"
@@ -350,13 +350,13 @@ enum BriefingVoice {
         switch s.tail {
         case .need(let coming)?: last = "Heute Nacht brauchst du \(Text.duration(coming))"; reason = cause
         case .lightsOut(let clock, let coming)?: last = "Mit Licht aus um \(clock)\u{A0}Uhr sind es heute Nacht \(Text.duration(coming))"; reason = cause
-        // Verglichen werden nur die Teile neben der Dauer.
-        case .weakest(let name, let value)?: last = "Neben der Dauer am schwächsten: \(name) mit \(value)"; reason = nil
+        // Verglichen werden nur die Teile neben der Dauer. War sie lang genug, klänge ihr Name wie eine Schwäche.
+        case .weakest(let name, let value)?: last = "\(s.isShort ? "Neben der Dauer am schwächsten" : "Am schwächsten"): \(name) mit \(value)"; reason = nil
         case nil: last = nil; reason = cause
         }
         return [
             say("\(rank): \(asleep)", "Dein Bedarf lag bei \(need)", compared, reason, last),
-            say("\(rank) in Zahlen", "Geschlafen \(asleep), Bedarf \(need)", compared, reason, last),
+            say("\(rank)\(s.standing == .good ? "," : "") in Zahlen", "Geschlafen \(asleep), Bedarf \(need)", compared, reason, last),
         ]
     }
 

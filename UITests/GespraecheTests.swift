@@ -458,7 +458,6 @@ final class GespraecheBilderTests: XCTestCase {
         user.photograph("hinweise-freundlich-nachfrage", in: self)
     }
 
-    /// Wo es eng wird: Über der Tastatur bleibt in großer Schrift etwas von der Antwort zu lesen, und nichts bricht mitten in einer Angabe um.
     /// Ohne Sprachmodell lässt sich die Persönlichkeit auch wählen, sie gilt dann nur für die Hinweise. Der Wunsch an Claude fehlt.
     func testPersoenlichkeitOhneClaude() {
         let user = Bediener("heute", options: ["-umbruch"]), hint = user.app.buttons["hinweis"].firstMatch
@@ -480,6 +479,7 @@ final class GespraecheBilderTests: XCTestCase {
         user.photograph("hinweise-ohne-claude", in: self)
     }
 
+    /// Wo es eng wird: Über der Tastatur bleibt in großer Schrift etwas von der Antwort zu lesen, und nichts bricht mitten in einer Angabe um.
     func testEngeStellen() {
         var user = open("werkzeug", more: Self.large)
         ask("Wie war mein Training?", user); user.expect("recht gleichmäßig", timeout: 20); user.settle()

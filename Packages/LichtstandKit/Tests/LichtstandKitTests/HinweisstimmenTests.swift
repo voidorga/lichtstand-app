@@ -148,6 +148,7 @@ import Testing
             if r.level == .fair { never("Mittlere Erholung kleingeredet", #"gemütlich|locker|halb erholt|sehr gut|bestens"#) }
             if r.hasUnusualVitals, r.level != .low {
                 always("Auffällige Werte fehlen", #"ungewöhnlich|auffällig|wichen .*ab|weichen .*ab|fallen auf|fielen auf"#)
+                if r.advice == nil { always("Prozentwert ohne Bezug", "erhol") }
                 never("Freude trotz auffälliger Werte", #"schön|freuen|bestens|starker"#)
             }
         case .sleep(let s):
@@ -156,6 +157,8 @@ import Testing
             never("„Nur“ bei mehreren Schwächen", #"\bnur\b|\bsonst\b|\ballein"#)
             if s.gap >= 30 { always("Zu wenig Schlaf fehlt im Text", #"fehl|zu wenig|unter deinem|weniger|kürzer|hättest"#, in: text); never("Lob trotz zu wenig Schlaf", "richtig gut|stark|gedeckt") }
             if s.gap < 15 { never("Lange Nacht als kurz", #"kurz|zu wenig|knapp"#, in: title); never("Wenige Minuten als Mangel", "gereicht hat es nicht|dir fehlten|zu wenig") }
+            if s.gap < 15 { never("Gute Dauer als Schwäche", "neben der dauer") }
+            never("Klingt wie ein Gruß", #"\bgute nacht( in zahlen)?[:.]"#, in: title + (title.contains(":") ? "" : "."))
             if s.standing == .attention, s.gap < 15 { never("Schwache Nacht beginnt mit der guten Dauer", "allerdings") }
             never("Titel und Satz gleich", #"^(die nacht war)\b.*\. die nacht war"#)
         case .onTarget: never("Ziel erreicht, trotzdem mehr", #"üblicher belastung|noch \d|leg nach|nur noch"#)
@@ -191,6 +194,9 @@ import Testing
             (sleep(435), false, "Dir fehlt Schlaf", "Es fehlten 45 Min."),
             (sleep(435, .lightsOut("00:30", need: 507)), true, "Etwas kurz", "Dir fehlten 45 Min. Mach heute um 00:30 Uhr das Licht aus."),
             (sleep(471), true, "Richtig gut geschlafen", "Ganz gereicht hat es nicht, es fehlten 9 Min."),
+            (sleep(480, .weakest(name: "Tiefschlaf", value: "9 %")), true, "Gut geschlafen", "Das passt genau. Neben der Dauer am schwächsten: Tiefschlaf mit 9 %."),
+            (sleep(480), true, "Gute Nacht: 8 Std.", "Dein Bedarf lag bei 8 Std."),
+            (recovery(.good, 82, true), true, "82 % und auffällige Werte", "Mehrere Werte sind zugleich ungewöhnlich."),
             (.onTarget(load), true, "Ziel erreicht", "Der Bereich folgt aus Erholung und üblicher Belastung."),
             (.stress(.init(average: 61, highMinutes: 95, isTense: true)), true, "Dein Tag war angespannt", "95 Min. lagen im hohen Bereich."),
         ]
