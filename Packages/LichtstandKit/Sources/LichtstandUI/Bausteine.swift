@@ -5,24 +5,45 @@ import SwiftUI
 /// Textknopf ohne Fläche mit mindestens 44 × 44 Punkt zum Tippen. Der Rahmen gehört zum Knopf, außen gesetzt vergrößert er nichts.
 public struct TextButtonStyle: ButtonStyle {
     let alignment: Alignment
-    public init(alignment: Alignment = .center) { self.alignment = alignment }
+    let haptic: Haptic?
+    public init(alignment: Alignment = .center, haptic: Haptic? = .tap) { self.alignment = alignment; self.haptic = haptic }
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .multilineTextAlignment(alignment == .leading ? .leading : alignment == .trailing ? .trailing : .center)
             .tapArea(isWide: true, alignment: alignment)
             .opacity(configuration.isPressed ? 0.55 : 1)
+            .pressHaptic(haptic, isPressed: configuration.isPressed)
     }
 }
 
 /// Karten und Zeilen zum Antippen: geben beim Drücken leicht nach.
 public struct CardButtonStyle: ButtonStyle {
-    public init() {}
+    let haptic: Haptic?
+    public init(haptic: Haptic? = .tap) { self.haptic = haptic }
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.8 : 1).scaleEffect(configuration.isPressed ? 0.985 : 1)
             .animation(.smooth(duration: 0.18), value: configuration.isPressed)
+            .pressHaptic(haptic, isPressed: configuration.isPressed)
     }
 }
-public extension ButtonStyle where Self == CardButtonStyle { static var card: CardButtonStyle { CardButtonStyle() } }
+public extension ButtonStyle where Self == CardButtonStyle {
+    static var card: CardButtonStyle { CardButtonStyle() }
+    /// `nil`, wo die Auswahl selbst schon eine Haptik spielt.
+    static func card(_ haptic: Haptic?) -> CardButtonStyle { CardButtonStyle(haptic: haptic) }
+}
+
+/// Wie `.plain`, nur mit Haptik. Für Zeichen, Kapseln und alles, was sein Aussehen selbst mitbringt.
+public struct TapButtonStyle: ButtonStyle {
+    let haptic: Haptic?
+    public init(haptic: Haptic? = .tap) { self.haptic = haptic }
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1).pressHaptic(haptic, isPressed: configuration.isPressed)
+    }
+}
+public extension ButtonStyle where Self == TapButtonStyle {
+    static var tap: TapButtonStyle { TapButtonStyle() }
+    static func tap(_ haptic: Haptic?) -> TapButtonStyle { TapButtonStyle(haptic: haptic) }
+}
 
 /// Kräftige Kapsel für die eine Haupthandlung einer Seite. Ab zwei Zeilen begrenzt die Rundung sich selbst, sonst ragte die Schrift in großer Schrift über die Ecken.
 public struct MainButtonStyle: ButtonStyle {
@@ -37,6 +58,7 @@ public struct MainButtonStyle: ButtonStyle {
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? color : Theme.cardStrong, in: Self.shape).contentShape(Self.shape)
             .opacity(configuration.isPressed ? 0.75 : 1)
+            .pressHaptic(isPressed: configuration.isPressed)
     }
 }
 public extension ButtonStyle where Self == MainButtonStyle {
@@ -173,7 +195,7 @@ public struct PillPicker<Item: Hashable>: View {
                 ScrollView(.horizontal) { row(items) }.scrollIndicators(.hidden).scrollClipDisabled()
             }
         }
-        .sensoryFeedback(.selection, trigger: selection)
+        .haptic(.select, trigger: selection)
     }
 
     private func row(_ items: [Item]) -> some View {
