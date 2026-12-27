@@ -31,6 +31,8 @@ struct BriefingFacts: Codable, Sendable {
         var variability: String?, comparison: String?
         /// `nil` an früheren Tagen und ohne Belastung.
         var advice: Advice?
+        /// Mehrere auffällige Vitalwerte in dieser Nacht. Der neutrale Titel sagt dann „aber auffällige Werte“.
+        var hasUnusualVitals = false
     }
 
     struct Sleep: Codable, Sendable {
@@ -45,6 +47,7 @@ struct BriefingFacts: Codable, Sendable {
         var gap: Double { need - asleep }
         /// Bis hierhin heißt es „genau dein Bedarf“.
         var isExact: Bool { abs(gap) < 5 }
+        var isShort: Bool { gap >= 5 }
     }
 
     struct Load: Codable, Sendable {
@@ -80,7 +83,7 @@ enum Briefings {
         }
 
         if let recovery = r.recovery {
-            add(.recovery, recovery.headline, .recovery(facts(recovery, load: isToday ? r.load : nil)), at: morning, isWarning: r.load?.isLimitOnly == true || recovery.standing == .attention)
+            add(.recovery, recovery.headline, .recovery(facts(recovery, load: isToday ? r.load : nil, hasUnusualVitals: unusual.count > 1)), at: morning, isWarning: r.load?.isLimitOnly == true || recovery.standing == .attention)
         }
 
         if let sleep = r.sleep {
@@ -121,11 +124,11 @@ enum Briefings {
     }
 
     /// `load`: nur für heute, früher gibt es keinen Rat mehr.
-    private static func facts(_ recovery: RecoveryReport, load: LoadReport?) -> BriefingFacts.Recovery {
+    private static func facts(_ recovery: RecoveryReport, load: LoadReport?, hasUnusualVitals: Bool) -> BriefingFacts.Recovery {
         let level: BriefingFacts.Recovery.Level = recovery.standing == .attention ? .low : recovery.standing != .good ? .fair : recovery.score >= RecoveryModel.strong ? .top : .good
         let part = recovery.parts.first { $0.id == "hrv" }
         return .init(score: recovery.score, level: level, variability: part?.valueText, comparison: part?.comparison,
-                     advice: load.map { $0.isLimitOnly ? .limit($0.targetHigh) : .range(low: $0.targetLow, high: $0.targetHigh) })
+                     advice: load.map { $0.isLimitOnly ? .limit($0.targetHigh) : .range(low: $0.targetLow, high: $0.targetHigh) }, hasUnusualVitals: hasUnusualVitals)
     }
 
     private static func facts(_ sleep: SleepReport, isToday: Bool, now: Date, calendar: Calendar) -> BriefingFacts.Sleep {

@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Wie Claude spricht: vier Arten zum Wischen, dazu ein eigener Wunsch.
+/// Wie Claude und die festen Hinweise der Übersicht klingen: vier Arten zum Wischen. Den eigenen Wunsch gibt es nur mit Claude, die Hinweise kennen ihn nicht.
 struct PersoenlichkeitView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -13,26 +13,17 @@ struct PersoenlichkeitView: View {
     @State private var shown: Persona?
 
     private var chosen: Persona { model.data.settings.persona }
+    private var isClaude: Bool { model.coach == .claude }
     private var isHeld: Bool { PrivateWords.hide(memory: wish) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                Text.ganz("So antwortet Claude auf die Frage „Soll ich heute trainieren?“").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz(isClaude ? "So antwortet Claude auf die Frage „Soll ich heute trainieren?“" : "So klingen die festen Hinweise auf der Übersicht, zum Beispiel bei guter Erholung:").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
                 cards
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text.ganz("So sollst du mit mir reden").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    // Über dem Feld, darunter läge der Hinweis hinter der Tastatur.
-                    Text.ganz(isHeld ? "Dein Wunsch geht nicht mit, weil darin ein geschützter Wert wie Labor, Zyklus oder Wecker vorkommt." : "Zum Beispiel: „Erklär Fachwörter und fass dich kurz.“")
-                        .font(.footnote).foregroundStyle(isHeld ? Theme.text : Theme.textSoft)
-                    TextField(leise: "Dein Wunsch", text: $wish, axis: .vertical).lineLimit(3...8).focused($isTyping).foregroundStyle(Theme.text)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).glassCard().tippKasten($isTyping).accessibilityLabel("So sollst du mit mir reden").schreibzeileSichtbar(wish)
-                        .onChange(of: wish) { if wish.count > Persona.longestWish { wish = String(wish.prefix(Persona.longestWish)) } }
-                    Text.ganz("\(wish.count) von \(Persona.longestWish) Zeichen").font(.footnote).foregroundStyle(Theme.textSoft)
-                }
-                .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
-                Label { Text.ganz("Beides gilt ab dem nächsten Gespräch mit Claude. Die Hinweise auf der Übersicht klingen sofort so.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
+                if isClaude { wishField }
+                Label { Text.ganz(isClaude ? "Beides gilt ab dem nächsten Gespräch mit Claude. Die festen Hinweise auf der Übersicht klingen sofort wie die gewählte Persönlichkeit." : "Gilt sofort für die festen Hinweise auf der Übersicht.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
             }
             .padding(.vertical, Theme.Space.l)
@@ -50,6 +41,20 @@ struct PersoenlichkeitView: View {
         .onDisappear(perform: save)
     }
 
+    private var wishField: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text.ganz("So sollst du mit mir reden").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            // Über dem Feld, darunter läge der Hinweis hinter der Tastatur.
+            Text.ganz(isHeld ? "Dein Wunsch geht nicht mit, weil darin ein geschützter Wert wie Labor, Zyklus oder Wecker vorkommt." : "Zum Beispiel: „Erklär Fachwörter und fass dich kurz.“")
+                .font(.footnote).foregroundStyle(isHeld ? Theme.text : Theme.textSoft)
+            TextField(leise: "Dein Wunsch", text: $wish, axis: .vertical).lineLimit(3...8).focused($isTyping).foregroundStyle(Theme.text)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading).glassCard().tippKasten($isTyping).accessibilityLabel("So sollst du mit mir reden").schreibzeileSichtbar(wish)
+                .onChange(of: wish) { if wish.count > Persona.longestWish { wish = String(wish.prefix(Persona.longestWish)) } }
+            Text.ganz("\(wish.count) von \(Persona.longestWish) Zeichen").font(.footnote).foregroundStyle(Theme.textSoft)
+        }
+        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
+    }
+
     private func save() {
         guard isLoaded, wish != model.data.settings.toneWish else { return }
         let new = wish
@@ -64,7 +69,7 @@ struct PersoenlichkeitView: View {
                         model.update(\.settings, recompute: false) { $0.persona = persona }
                         // Eine angeschnittene Karte rückt in die Mitte, sonst läge die gewählte halb neben dem Bildschirm.
                         withAnimation(reduceMotion ? nil : .smooth) { shown = persona }
-                    } label: { PersonaKarte(persona: persona, isSelected: persona == chosen) }
+                    } label: { PersonaKarte(persona: persona, example: isClaude ? persona.example : Briefing.voiceSample(persona).text, isSelected: persona == chosen) }
                         .buttonStyle(.card).frame(width: typeSize.isAccessibilitySize ? 320 : 272).accessibilityAddTraits(persona == chosen ? .isSelected : [])
                 }
             }
@@ -78,7 +83,7 @@ struct PersoenlichkeitView: View {
 }
 
 private struct PersonaKarte: View {
-    let persona: Persona, isSelected: Bool
+    let persona: Persona, example: String, isSelected: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -89,7 +94,7 @@ private struct PersonaKarte: View {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(isSelected ? Theme.accent : Theme.textFaint).accessibilityHidden(true)
             }
             Text.ganz(persona.note).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            Text.ganz("„\(persona.example)“").font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            Text.ganz("„\(example)“").font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
         }
         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).glassCard()

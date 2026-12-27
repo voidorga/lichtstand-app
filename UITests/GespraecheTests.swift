@@ -459,6 +459,27 @@ final class GespraecheBilderTests: XCTestCase {
     }
 
     /// Wo es eng wird: Über der Tastatur bleibt in großer Schrift etwas von der Antwort zu lesen, und nichts bricht mitten in einer Angabe um.
+    /// Ohne Sprachmodell lässt sich die Persönlichkeit auch wählen, sie gilt dann nur für die Hinweise. Der Wunsch an Claude fehlt.
+    func testPersoenlichkeitOhneClaude() {
+        let user = Bediener("heute", options: ["-umbruch"]), hint = user.app.buttons["hinweis"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 15), "Auf der Übersicht fehlt der Hinweis"); user.settle()
+        let before = hint.label
+        user.tap("Einstellungen"); user.tap("Assistent"); user.expect("Ohne Sprachmodell")
+        let row = user.element("Persönlichkeit", in: .button)
+        XCTAssertTrue(user.scroll(to: row), "Ohne Claude fehlt die Zeile „Persönlichkeit“")
+        user.tap(row); user.settle()
+        user.expect("So klingen die festen Hinweise")
+        XCTAssertFalse(user.element("So sollst du mit mir reden").exists, "Ohne Claude steht das Feld für den Wunsch da")
+        XCTAssertFalse(user.element("nächsten Gespräch mit Claude").exists, "Ohne Claude ist von Claude die Rede")
+        XCTAssertTrue(choose("Zahlenmensch", isFurtherRight: true, user).isSelected, "Zahlenmensch lässt sich nicht wählen")
+        user.photograph("persoenlichkeit-ohne-claude", in: self)
+        for _ in 0..<2 { user.tap(user.app.navigationBars.buttons.firstMatch); user.settle() }
+        user.tap(user.app.navigationBars["Einstellungen"].buttons["Schließen"]); user.settle()
+        XCTAssertTrue(hint.waitForExistence(timeout: 8), "Der Hinweis fehlt")
+        XCTAssertNotEqual(hint.label, before, "Der Hinweis klingt nach dem Wechsel wie vorher")
+        user.photograph("hinweise-ohne-claude", in: self)
+    }
+
     func testEngeStellen() {
         var user = open("werkzeug", more: Self.large)
         ask("Wie war mein Training?", user); user.expect("recht gleichmäßig", timeout: 20); user.settle()
