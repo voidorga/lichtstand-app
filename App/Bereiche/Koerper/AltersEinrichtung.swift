@@ -15,6 +15,8 @@ struct AltersEinrichtung: View {
     @State private var place = 0
     @State private var steps: [Step] = []
     @State private var draft = AntwortEntwurf()
+    /// Nur was mit „Weiter“ oder „Keine Angabe“ abgeschlossen ist. „X“ sichert keine halb beantwortete Frage.
+    @State private var confirmed = Lifestyle()
     @State private var isReady = false
     /// 0: verhüllt, 1: ganz zu sehen.
     @State private var shown = 0.0
@@ -40,6 +42,7 @@ struct AltersEinrichtung: View {
     private func prepare() {
         guard steps.isEmpty else { return }
         draft = AntwortEntwurf(model.data.profile.lifestyle)
+        confirmed = model.data.profile.lifestyle ?? Lifestyle()
         let known = known
         switch purpose {
         case .first: steps = [.welcome] + (known.asksSmoking ? [.smoking] : []) + (known.asksDrinking ? [.drinking] : []) + [.reveal]
@@ -125,6 +128,11 @@ struct AltersEinrichtung: View {
     private var isLastQuestion: Bool { place == (steps.lastIndex { $0 == .smoking || $0 == .drinking } ?? 0) }
 
     private func next() {
+        switch step {
+        case .smoking: confirmed.smoking = draft.answers.smoking
+        case .drinking: confirmed.drinking = draft.answers.drinking
+        case .welcome, .reveal: break
+        }
         if isLastQuestion { save() }
         if isLastQuestion, purpose == .edit { dismiss() } else { go(1) }
     }
@@ -135,12 +143,15 @@ struct AltersEinrichtung: View {
     }
 
     private func close() {
-        // Was schon beantwortet ist, bleibt. Den Rest fragt die App nicht noch einmal.
+        // Was schon mit „Weiter“ bestätigt ist, bleibt. Den Rest fragt die App nicht noch einmal.
         if purpose == .first, model.data.profile.lifestyle?.isDone != true { save() }
         dismiss()
     }
 
-    private func save() { model.update(\.profile) { $0.lifestyle = draft.answers } }
+    private func save() {
+        confirmed.isDone = true
+        model.update(\.profile) { $0.lifestyle = confirmed }
+    }
 
     /// Wartet, bis die Antworten eingerechnet sind.
     private func calculate() async {

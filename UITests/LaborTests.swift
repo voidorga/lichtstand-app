@@ -60,12 +60,20 @@ final class LaborTests: XCTestCase {
         XCTAssertTrue(user.element("Zigaretten am Tag damals").exists, "Die Antwort steht nicht mehr da")
     }
 
-    /// Schließen heißt überspringen: Das Alter steht trotzdem da.
+    /// Schließen heißt überspringen: Das Alter steht trotzdem da, und eine nicht bestätigte Antwort zählt nicht.
     func testEinrichtungUeberspringen() {
         let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])
         user.expect("Danach siehst du dein Ergebnis", timeout: 20)
+        user.tap("Weiter")
+        user.expect("Rauchst du oder hast du geraucht?")
+        user.tap("Früher")
+        user.expect("Zigaretten am Tag damals")
+        // Ohne „Weiter“ ist die Antwort nicht bestätigt und wird nicht gesichert.
         user.tap("Überspringen")
         user.expect("Vertrauen, ungenau")
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Rauchen und Alkohol")
+        user.expect("Rauchst du oder hast du geraucht?"); user.settle()
+        XCTAssertFalse(user.element("Zigaretten am Tag damals").exists, "Eine unbestätigte Antwort wurde gesichert")
     }
 
     func testAusserhalb() {
