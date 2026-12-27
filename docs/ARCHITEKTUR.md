@@ -172,7 +172,7 @@ Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dor
 ## Eigene Gestaltung
 
 Eigener Name, eigenes Symbol, eigene Texte und Bilder. Keine Namen, Logos, Texte, Figuren oder Bilder anderer Gesundheits-Apps übernehmen.
-- Nur dunkel: Graphit als Grund (`Theme.page`), Karten als mattes Glas mit heller Kante (`glassCard`, `rowCard`), Bedienelemente mit dem `glassEffect` von iOS 26. Die Übersicht liegt vor einem Himmel, der Wetter und Tageszeit zeigt (`SkyBackdrop`).
+- Nur dunkel: Graphit als Grund (`Theme.page`), Karten als mattes Glas mit heller Kante (`glassCard`, `rowCard`), Bedienelemente mit dem `glassEffect` von iOS 26. Die Übersicht liegt vor einem Himmel, der Wetter und Tageszeit zeigt (`SkyBackdrop`): mit Wetter nach der Sonne am Ort (`SunTimes`), sonst nach der Uhr. Belastung, Erholung und Schlaf öffnen sich darüber als Blatt (`AppRouter.Sheet.score`).
 - Werte von 0 bis 100 sind Ringe mit Verlauf (`ScoreRing`), Bereiche sind Strichskalen (`TickGauge`, `TickBar`), Verläufe sind Linien mit üblichem Bereich.
 - Farben nur aus `Theme`, Verläufe nur aus `Ramp`. Belastung, Erholung, Schlaf, Stress und Energie haben je eine feste Farbe. Knöpfe in Kopfleisten und der gewählte Bereich sind weiß, Mint (`Theme.accent`) markiert Schalter, Auswahl, Links und Kalender (in Formularen über `lichtForm`). Bedeutung immer zusätzlich als Wort. Die drei Ringe der Übersicht zeigen nur Zahl und Name: Ihre Farbe steht für den Bereich, die Einordnung steht auf der Detailseite und in VoiceOver.
 - Nur Systemschrift. Icons nur SF Symbols, je Bereich überall dasselbe. Der Begleiter ist die Lichtkugel (`LightOrb`).

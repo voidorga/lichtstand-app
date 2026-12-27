@@ -38,6 +38,16 @@ import Testing
         flow.sheet = nil; flow.closed(); #expect(flow.sheet == "Gespräch")
     }
 
+    /// Aus dem Blatt eines Werts heraus nachgefragt: erst schließt es, nach dem Gespräch ist es wieder da, und danach nichts mehr.
+    @Test func nachfragenAusEinemWert() {
+        var flow = SheetFlow<String>()
+        flow.show("Schlaf"); flow.openAlone("Gespräch", returningTo: "Schlaf")
+        #expect(flow.sheet == nil && flow.next == "Gespräch", "Nie liegen zwei übereinander")
+        flow.closed(); #expect(flow.sheet == "Gespräch")
+        flow.sheet = nil; flow.closed(); #expect(flow.sheet == "Schlaf")
+        flow.sheet = nil; flow.closed(); #expect(flow.sheet == nil)
+    }
+
     @Test func ohneGespraechGehtNichtsWiederAuf() {
         var flow = SheetFlow<String>()
         flow.openAlone("Plan", returningTo: nil); flow.closed(); #expect(flow.sheet == "Plan")
