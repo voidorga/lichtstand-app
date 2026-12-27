@@ -38,6 +38,7 @@ struct EssenSchaetzungView: View {
     private let planned: (slot: MealSlot, date: Date)?
     /// Auf der Prüfseite selbst gewählt.
     @State private var time: Date?
+    @State private var opened = Date()
     @State private var text = ""
     @State private var photo: EssenFoto?
     @State private var picked: PhotosPickerItem?
@@ -532,10 +533,11 @@ struct EssenSchaetzungView: View {
         if let index = items.firstIndex(where: { $0.id == id }) { items[index].replace(with: food) }
     }
 
-    private var date: Date { time ?? planned?.date ?? TagebuchDatum.moment(on: day) }
+    private var date: Date { time ?? planned?.date ?? TagebuchDatum.moment(on: day, opened: opened) }
 
     private func add() {
-        let date = self.date, meals = items.map { MealEntry(date: date, food: $0.food, grams: $0.grams) }
+        let date = self.date, slot = time == nil ? planned?.slot : nil
+        let meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }
         guard let record else {
             for meal in meals { model.addMeal(meal) }
             done(meals.count)

@@ -36,6 +36,7 @@ struct EssenEintragenView: View {
     private let title: String
     /// Selbst gewählte Uhrzeit. Ohne sie gilt jetzt, an früheren Tagen mittags.
     @State private var time: Date?
+    @State private var opened = Date()
     @State private var query = ""
     @State private var request: EssenAnfrage?
     @State private var online = EssenSuchStand.idle
@@ -59,7 +60,7 @@ struct EssenEintragenView: View {
     }
 
     private var isIngredient: Bool { ingredient != nil }
-    private var date: Binding<Date> { Binding(get: { time ?? TagebuchDatum.moment(on: day) }, set: { time = $0 }) }
+    private var date: Binding<Date> { Binding(get: { time ?? TagebuchDatum.moment(on: day, opened: opened) }, set: { time = $0 }) }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
