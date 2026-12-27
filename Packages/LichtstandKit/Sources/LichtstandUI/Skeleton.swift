@@ -62,6 +62,125 @@ public struct SkeletonTile: View {
     }
 }
 
+/// Kreis anstelle eines Rings, eines Zeichens oder eines Tages.
+public struct SkeletonRing: View {
+    let width: CGFloat
+    public init(width: CGFloat = 9) { self.width = width }
+    public var body: some View { Circle().strokeBorder(Theme.cardStrong, lineWidth: width).aspectRatio(1, contentMode: .fit) }
+}
+
+/// Platzhalter einer Listenzeile mit Zeichen und Wert.
+public struct SkeletonRow: View {
+    let height: CGFloat
+    public init(height: CGFloat = 50) { self.height = height }
+    public var body: some View {
+        HStack(spacing: Theme.Space.m) {
+            Circle().fill(Theme.cardStrong).frame(width: 24, height: 24)
+            SkeletonBlock(width: 120)
+            Spacer(minLength: 0)
+            SkeletonBlock(width: 44)
+        }
+        .frame(minHeight: height - 12).rowCard()
+    }
+}
+
+/// Fertige Platzhalter in der Anordnung einer ganzen Seite, solange die ersten Werte fehlen. Ohne Seitenrand und Hintergrund, die setzt die Seite.
+public struct SkeletonPage: View {
+    public enum Kind: Sendable {
+        case overview, journal, fitness, biology
+        /// Unterseite: Diagramm, darunter Kacheln.
+        case detail
+        /// Unterseite mit einer Liste von Karten oder Zeilen.
+        case list
+        /// Blatt „Eintragen“ mit Kacheln und Mengen.
+        case entry
+    }
+    let kind: Kind
+    public init(_ kind: Kind) { self.kind = kind }
+
+    public var body: some View {
+        Skeleton {
+            VStack(alignment: .leading, spacing: 20) {
+                switch kind {
+                case .overview: overview
+                case .journal: rows(5); rows(4)
+                case .fitness: fitness
+                case .biology: biology
+                case .detail: detail
+                case .list: ForEach(0..<3, id: \.self) { _ in SkeletonCard() }; rows(3)
+                case .entry: entry
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var overview: some View {
+        SkeletonBlock(width: 210, height: 26, radius: 9)
+        HStack(spacing: 17) {
+            ForEach(0..<3, id: \.self) { _ in
+                VStack(spacing: Theme.Space.s) { SkeletonRing().frame(maxWidth: 124); SkeletonBlock(width: 62) }.frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, Theme.Space.xs).padding(.vertical, Theme.Space.s)
+        SkeletonCard(lines: 3)
+        section { gaugeCard; SkeletonCard() }
+        section { tiles(2) }
+    }
+
+    @ViewBuilder private var fitness: some View {
+        HStack(spacing: 9) { ForEach(0..<7, id: \.self) { _ in SkeletonBlock(height: 89, radius: 24) } }.padding(.top, Theme.Space.l)
+        section { SkeletonCard() }
+        section { gaugeCard }
+        SkeletonCard(lines: 2, chartHeight: 130)
+    }
+
+    @ViewBuilder private var biology: some View {
+        VStack(spacing: Theme.Space.l) {
+            SkeletonBlock(width: 220, height: 26, radius: 9)
+            SkeletonBlock(width: 132, height: 56, radius: 16)
+            SkeletonBlock(width: 170)
+        }
+        .frame(maxWidth: .infinity).padding(.bottom, 76)
+        SkeletonCard()
+        rows(6)
+    }
+
+    @ViewBuilder private var detail: some View {
+        SkeletonCard(lines: 1, chartHeight: 190)
+        tiles(4)
+        SkeletonCard()
+    }
+
+    @ViewBuilder private var entry: some View {
+        block(rows: 2, height: 100)
+        section { block(rows: 1, height: 100) }
+        section { block(rows: 1, height: 100) }
+    }
+
+    private var gaugeCard: some View {
+        HStack(spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: Theme.Space.m) { SkeletonBlock(width: 120); SkeletonBlock(width: 170, height: 12, radius: 6); SkeletonBlock(width: 150, height: 24, radius: 8) }
+            Spacer(minLength: 0)
+            SkeletonRing().frame(width: 86)
+        }
+        .glassCard()
+    }
+
+    private func section(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 11) { SkeletonBlock(width: 150, height: 17, radius: 8); content() }
+    }
+    private func rows(_ count: Int) -> some View {
+        section { ForEach(0..<count, id: \.self) { _ in SkeletonRow() } }
+    }
+    private func tiles(_ count: Int) -> some View {
+        VStack(spacing: 10) { ForEach(0..<max(count / 2, 1), id: \.self) { _ in HStack(spacing: 10) { SkeletonTile(); SkeletonTile() } } }
+    }
+    private func block(rows: Int, height: CGFloat) -> some View {
+        VStack(spacing: 10) { ForEach(0..<rows, id: \.self) { _ in HStack(spacing: 10) { ForEach(0..<3, id: \.self) { _ in SkeletonBlock(height: height, radius: 20) } } } }
+    }
+}
+
 public extension View {
     /// Zeigt statt der Ansicht einen Platzhalter und blendet dann weich um. `placeholder` hat am besten dieselbe Höhe, sonst springt die Seite.
     func skeleton(_ isLoading: Bool, @ViewBuilder _ placeholder: () -> some View) -> some View {

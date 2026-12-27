@@ -26,11 +26,20 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true` |
 | `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt |
 | `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
-| `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonBlock` | Platzhalter beim Laden |
+| `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonRow`, `SkeletonBlock` | Platzhalter beim Laden |
+| `SkeletonPage` | fertiger Platzhalter für eine ganze Seite, je Hauptseite einer, dazu `.detail` und `.list` für Unterseiten (`-pruefansicht platzhalter`) |
 
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.
 
 Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke und Gewicht liegen dann in `UserCollections.localValues` und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.
+
+## Start
+
+1. iOS zeigt sein Startbild (`UILaunchScreen`: Farbe `LaunchBackground`, Bild `Logo`). `Ladebildschirm` zeigt dasselbe Bild an derselben Stelle, dahinter einen Schein. Das Logo ist die Kugel aus `Scripts/icon.svg` (Ausschnitt 192, 192, 640, 640 ohne Kachel).
+2. Sind die eigenen Daten gelesen, steht die App. Bis Apple Health gelesen und gerechnet ist, gilt `AppModel.awaitsFirstValues`: `Ladeseite` in `RootView` zeigt statt jeder Hauptseite und statt „Eintragen“ ihren Platzhalter. Die Seite selbst entsteht erst mit den Werten und muss den Zustand deshalb nicht kennen. Das gilt auch für das erste Laden nach der Einrichtung.
+3. Mit Beispieldaten und wenn eigene Dateien gesperrt sind, bleibt der Ladebildschirm bis zum Ende.
+
+`awaitsFirstValues` ist nur für die Anzeige. Wer Werte liest, wartet weiter auf `Settled`. Wie lange was dauert, steht im Protokoll unter der Kategorie „Start“ (`Startmessung`), in Instruments als Signpost.
 
 ## Datenhaltung
 

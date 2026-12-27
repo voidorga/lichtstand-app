@@ -22,8 +22,8 @@ enum Pruefansicht: String, CaseIterable {
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
     case recherche
-    /// Alle gemeinsamen Bausteine, siehe `BausteineProbe`.
-    case bausteine
+    /// Alle gemeinsamen Bausteine und die Platzhalter der Unterseiten, siehe `BausteineProbe`.
+    case bausteine, platzhalter
     case kalender, kalenderZustimmung, kalenderEcht
     case checkIns, checkInsLeer, gespraecheCheckIns
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
@@ -79,6 +79,9 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
     static let isHeld = arguments.contains("-angehalten")
+
+    /// `-laden-haelt`: Der Start wartet zweimal auf `Halt.laden`, vor den eigenen Daten und vor Apple Health.
+    static let holdsLoading = arguments.contains("-laden-haelt")
 
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")
@@ -155,6 +158,7 @@ enum Pruefansicht: String, CaseIterable {
     @MainActor @ViewBuilder private func detail(_ model: AppModel) -> some View {
         switch self {
         case .bausteine: BausteineProbe()
+        case .platzhalter: PlatzhalterProbe()
         case .schlaf: SchlafView()
         case .erholung: ErholungView()
         case .belastung: BelastungView()

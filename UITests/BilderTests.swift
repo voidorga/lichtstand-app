@@ -11,6 +11,37 @@ final class BilderTests: XCTestCase {
     func testWetter() { showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"]) }
     func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
 
+    /// Der Start mit eigenen Daten, an beiden Stellen angehalten: erst das Logo, dann die App mit Platzhaltern, dann die Seiten. Mit Beispieldaten bleibt das Logo bis zum Ende.
+    func testLaden() {
+        let user = Bediener("heute", options: ["-eigene", "-laden-haelt"]), logo = user.app.otherElements["Lichtstand lädt"], grey = user.app.otherElements["Wird geladen"].firstMatch
+        XCTAssertTrue(logo.waitForExistence(timeout: 30), "Der Ladebildschirm fehlt"); user.photograph("laden-logo", in: self)
+        Bediener.release(.laden)
+        XCTAssertTrue(grey.waitForExistence(timeout: 30), "Die Platzhalter fehlen, während Apple Health liest")
+        XCTAssertTrue(logo.waitForNonExistence(timeout: 10), "Der Ladebildschirm bleibt über der App stehen")
+        user.photograph("laden-heute", in: self)
+        for (tab, name) in [("Journal", "tagebuch"), ("Fitness", "training"), ("Biologie", "koerper")] {
+            user.tap(user.app.tabBars.buttons[tab]); XCTAssertTrue(user.app.tabBars.buttons[tab].isSelected, "\(tab) öffnet sich beim Laden nicht")
+            XCTAssertTrue(grey.waitForExistence(timeout: 10), "\(tab) zeigt keinen Platzhalter"); user.photograph("laden-\(name)", in: self)
+        }
+        user.tap(user.app.tabBars.buttons["Eintragen"]); user.expect("Fertig")
+        XCTAssertFalse(user.element("0 ml").exists, "Vor den ersten Werten steht dort eine falsche Summe"); user.photograph("laden-eintrag", in: self)
+        Bediener.release(.laden)
+        XCTAssertTrue(grey.waitForNonExistence(timeout: 30), "Die Platzhalter bleiben stehen")
+        user.settle(); user.photograph("laden-eintrag-fertig", in: self)
+        user.tap("Fertig"); user.settle(); user.photograph("laden-koerper-fertig", in: self)
+
+        let sample = Bediener("heute", options: ["-laden-haelt"])
+        XCTAssertTrue(sample.app.otherElements["Lichtstand lädt"].waitForExistence(timeout: 30)); XCTAssertFalse(grey.exists, "Beispieldaten zeigen keine Platzhalter")
+        Bediener.release(.laden); sample.settle(); sample.photograph("laden-vergleich-heute", in: self)
+
+        let pages = Bediener("platzhalter")
+        XCTAssertTrue(grey.waitForExistence(timeout: 30)); pages.photograph("laden-unterseiten", in: self)
+        for options in [["-eigene", "-startzeiten"], ["-startzeiten"]] {
+            let timed = Bediener("heute", options: options), times = timed.element("Beim Start:")
+            XCTAssertTrue(times.waitForExistence(timeout: 30)); XCTContext.runActivity(named: "ZEITEN \(options.count == 2 ? "eigene Daten" : "Beispieldaten"): \(times.label)") { _ in }
+        }
+    }
+
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)

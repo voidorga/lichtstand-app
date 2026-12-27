@@ -9,6 +9,7 @@ struct RootView: View {
     @State private var isShowingNotice = false
     @State private var place = Place.section(.heute)
     @State private var target = Mitteilungsziel.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Ziele der unteren Leiste: die vier Bereiche und das Plus.
     private enum Place: Hashable { case section(AppRouter.Section), add }
@@ -21,6 +22,7 @@ struct RootView: View {
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
             .overlay(alignment: .topTrailing) { KalenderProbeZeile() }
+            .overlay(alignment: .bottomLeading) { Startzeiten() }
             #endif
             .task { await model.start() }
             .onChange(of: scenePhase) { _, phase in
@@ -95,16 +97,33 @@ struct RootView: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
-        if model.phase == .loading {
-            ZStack { Theme.page.ignoresSafeArea(); LightOrb(isMoving: true).frame(width: 72, height: 72) }.accessibilityLabel("Lichtstand lädt")
-        } else {
-            #if DEBUG
-            if let screen = Pruefansicht.current, screen.section == nil { screen.view(model) } else { main }
-            #else
-            main
-            #endif
+    /// Die App liegt unter dem Ladebildschirm, damit er weich über ihr verschwindet.
+    private var content: some View {
+        ZStack {
+            if !isStarting { started }
+            ZStack {
+                if isStarting { Ladebildschirm().transition(.asymmetric(insertion: .identity, removal: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.08)))) }
+            }
+            .animation(.smooth(duration: 0.4), value: isStarting)
         }
+    }
+
+    /// Bis die eigenen Daten gelesen sind, mit Beispieldaten bis alles gerechnet ist.
+    private var isStarting: Bool {
+        guard model.phase == .loading else { return false }
+        #if DEBUG
+        // Einzelne Seiten haben keinen Platzhalter um sich.
+        if let screen = Pruefansicht.current, screen.section == nil { return true }
+        #endif
+        return !model.awaitsFirstValues
+    }
+
+    @ViewBuilder private var started: some View {
+        #if DEBUG
+        if let screen = Pruefansicht.current, screen.section == nil { screen.view(model) } else { main }
+        #else
+        main
+        #endif
     }
 
     @ViewBuilder private var main: some View {
@@ -114,10 +133,10 @@ struct RootView: View {
     private var tabs: some View {
         @Bindable var router = router
         return TabView(selection: $place) {
-            Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { HeuteView() }
-            Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { TagebuchView() }
-            Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { TrainingView() }
-            Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { KoerperView() }
+            Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { Ladeseite(.overview) { HeuteView() } }
+            Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { Ladeseite(.journal) { TagebuchView() } }
+            Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { Ladeseite(.fitness) { TrainingView() } }
+            Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { Ladeseite(.biology) { KoerperView() } }
             // iOS stellt diese Rolle als eigenen runden Knopf neben die Leiste. Sie öffnet nur das Blatt, siehe `onChange`.
             Tab("Eintragen", systemImage: "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
@@ -131,7 +150,8 @@ struct RootView: View {
         .onChange(of: router.section, initial: true) { _, section in place = .section(section) }
         .sheet(item: $router.sheet, onDismiss: { router.closed() }) { sheet in
             switch sheet {
-            case .schnellEintrag: SchnellEintragSheet()
+            // Vor den ersten Werten stünde dort „0 ml“, und man trüge doppelt ein.
+            case .schnellEintrag: Ladeseite(.entry) { SchnellEintragSheet() }
             case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
             case .aenderungen: AenderungenBlatt()
