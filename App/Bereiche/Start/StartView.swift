@@ -15,7 +15,7 @@ struct StartView: View {
     @State private var isBusy = false
     @State private var problem: String?
     @State private var wantsWeather = false
-    /// Letzte Wochen aus Apple Health, nur für die Ziele.
+    /// Verlauf aus Apple Health, nur für die Ziele.
     @State private var records: [DayKey: DayRecord] = [:]
     @State private var isLoadingRecords = false
     @State private var weight: Double?
@@ -209,16 +209,16 @@ struct StartView: View {
         isLoadingRecords = true
         Task {
             defer { isLoadingRecords = false }
-            records = (try? await model.health.loadRecords(days: 30, profile: profile)) ?? [:]
+            records = (try? await model.health.loadRecords(days: model.data.settings.historyDays, profile: profile)) ?? [:]
         }
     }
 
     private func finish(demo: Bool) {
         isBusy = true
         Task {
+            // Vor dem Umschalten auf Beispieldaten und vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
+            if let weight, GoalSuggestion(profile: profile, records: records).weight == nil { await model.enter(LocalValue(kind: .weight, amount: weight, date: Date())) }
             await model.finishOnboarding(profile: profile, demo: demo, weather: wantsWeather)
-            // Ins Beispiel gehört das eigene Gewicht nicht.
-            if !demo, let weight { await model.addWeight(weight) }
             isBusy = false
         }
     }

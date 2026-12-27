@@ -17,7 +17,8 @@ struct StartZiele: View {
         VStack(spacing: 10) { calories; macros }
             .skeleton(isLoading) { SkeletonCard(lines: 1, chartHeight: 60) }
         VStack(spacing: 0) {
-            if measured == nil {
+            // Erst nach dem Laden, sonst verschwände das Feld unter den Fingern.
+            if !isLoading, measured == nil {
                 ZahlFeld(title: "Gewicht", unit: "kg", range: 20...350, value: $typedWeight)
                 Divider().overlay(Theme.line)
             }
