@@ -132,6 +132,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     /// Farbe eines einzelnen Werts. Das Schlafkonto trennt Plus und Minus.
     func tone(_ value: Double) -> Color {
         if self == .sleepAccount { return Self.accountColor(value) }
+        if self == .sleepScore { return Ramp.sleepTrend.color(at: value / 100) }
         return ramp?.color(at: value / 100) ?? color
     }
     /// Defizit dunkelorange, Plus grün, in Karte und Verlauf gleich.

@@ -62,7 +62,7 @@ extension LineBreaks {
         reihen|folge richtungs|wechsel rinder|steak rollschuh|laufen rotations|wurf ruhepuls|werte rumpf|drehen rumpf|training rumä|nisches rutsch|festen
         rücken|lehne rücken|strecken rücken|strecker rückwärts|gang rückwärts|gehen sandsack|stoß satz|zeichen sauerstoff|sättigung scheiben|drücken
         scheiben|lenken schien|beine schien|beinen schiff|schaukel schild|drüse schild|drüsen|hormon schild|drüsen|hormons schlaf|bedarf schlaf|blöcke
-        schlaf|daten schlaf|dauer schlaf|defizit schlaf|effizienz schlafens|zeit schlaf|fokus schlaf|phasen schlaf|position schlaf|regel|mäßigkeit
+        schlaf|daten schlaf|dauer schlaf|defizit schlaf|effizienz schlafens|zeit schlaf|fokus schlaf|konto schlaf|phasen schlaf|position schlaf|regel|mäßigkeit
         schlaf|tracking schlaf|verlauf schlaf|wert schlaf|zimmer schlag|anfall schlangen|stütz schlech|terem schlitten|griffe schlitten|zug schluss|zeichen
         schlüssel|bund schnee|schauer schritt|stellung schritt|weite schrägbank|drücken schräg|brust|presse schulter|ablage schulter|blatt schulter|blatt|zug
         schulter|blätter schulter|breit schulter|drücken schulter|heben schulter|höhe schulter|presse schulter|tippen schwanger|schaft schweine|schnitzel

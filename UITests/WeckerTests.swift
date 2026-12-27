@@ -50,9 +50,14 @@ final class WeckerTests: XCTestCase {
         for (state, sentence) in sentences {
             let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state], environment: Bediener.noon)
             XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "Die Schlafseite bleibt leer")
-            // Der Satz steht am Ende der Karte, die Überschrift ist dann mit im Bild.
+            // Auf der Karte stehen nur drei Werte, der Satz zum Wecker steht hinter dem „i“.
+            let info = user.element("Erklärung zu Heute Nacht", in: .button)
+            XCTAssertTrue(user.scroll(to: info), "\(state): Das „i“ fehlt"); user.settle()
+            XCTAssertFalse(user.element(sentence).exists, "\(state): Der Satz steht schon auf der Seite")
+            user.photograph("\(state)-heute-nacht-karte", in: self)
+            user.tap(info)
             let line = user.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", sentence, "07:00")).firstMatch
-            XCTAssertTrue(user.scroll(to: line), "\(state): „\(sentence)“ fehlt")
+            XCTAssertTrue(line.waitForExistence(timeout: 10), "\(state): „\(sentence)“ fehlt"); user.settle()
             if state != "bereit" { XCTAssertFalse(user.element(promise).exists, "\(state): Der Wecker klingelt nicht, die Karte verspricht es aber") }
             user.photograph("\(state)-heute-nacht", in: self)
         }
@@ -68,7 +73,9 @@ final class WeckerTests: XCTestCase {
             XCTAssertFalse(user.element(old).exists, "\(screen): Der alte Tag steht noch da")
             user.photograph("mitternacht-\(screen)", in: self)
             guard screen == "schlaf" else { continue }
-            XCTAssertTrue(user.scroll(to: user.element("Dein Wecker ist nicht gestellt")), "Nach Mitternacht fehlt „Heute Nacht“")
+            let info = user.element("Erklärung zu Heute Nacht", in: .button)
+            XCTAssertTrue(user.scroll(to: info), "Nach Mitternacht fehlt „Heute Nacht“")
+            user.tap(info); user.expect("Dein Wecker ist nicht gestellt")
         }
     }
 

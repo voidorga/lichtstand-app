@@ -80,6 +80,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
     static let isHeld = arguments.contains("-angehalten")
 
+    /// `-streichen`: Die Diagramme der Schlafseite öffnen sich, als läge schon ein Finger darauf. So sind Strich und Punkt auf einem Bild zu sehen.
+    static let showsScrub = arguments.contains("-streichen")
+
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")
 

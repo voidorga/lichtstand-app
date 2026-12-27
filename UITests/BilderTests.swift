@@ -11,6 +11,22 @@ final class BilderTests: XCTestCase {
     func testWetter() { showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"]) }
     func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
 
+    /// Schlafseite: Wachzeit steht immer da, Streichen zeigt Strich und Punkt und öffnet nichts, ein Tipp auf die Karte öffnet den längeren Verlauf.
+    func testSchlafseite() {
+        var user = Bediener("schlaf", options: ["-streichen"]); user.expect("Schlafphasen", timeout: 20); user.settle()
+        user.photograph("schlaf-streichen", pages: 4, in: self)
+        user = Bediener("schlaf"); user.expect("Schlafphasen", timeout: 20); user.settle()
+        XCTAssertTrue(user.element("der Nacht").exists && user.element("Wach, ").exists, "Die Wachzeit fehlt")
+        for (title, page) in [("Schlafkonto der letzten", "Schlafkonto"), ("Schlafwert, 14 Tage", "Schlaf")] {
+            let card = user.element(title, in: .button)
+            XCTAssertTrue(user.scroll(to: card), "\(title): Die Karte fehlt oder ist kein Knopf"); user.settle()
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)).press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            user.settle(); XCTAssertFalse(user.element("3 Monate").exists, "\(title): Streichen öffnet den Verlauf")
+            user.tap(card); user.expect("3 Monate"); user.settle(); user.photograph("verlauf-\(page)", in: self)
+            user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
+        }
+    }
+
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)

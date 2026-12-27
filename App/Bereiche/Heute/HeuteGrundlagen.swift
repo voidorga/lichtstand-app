@@ -34,8 +34,13 @@ enum HeuteText {
     }
     /// Kurze Dauer für Kacheln: „22 Min.“, „1:48 Std.“
     static func compactDuration(_ minutes: Double) -> String {
+        let parts = durationParts(minutes)
+        return "\(parts.figure) \(parts.unit)"
+    }
+    /// Zahl und Einheit getrennt, für große Kacheln.
+    static func durationParts(_ minutes: Double) -> (figure: String, unit: String) {
         let m = Int(minutes.rounded())
-        return m < 60 ? "\(m) Min." : String(format: "%d:%02d Std.", m / 60, m % 60)
+        return m < 60 ? ("\(m)", "Min.") : (String(format: "%d:%02d", m / 60, m % 60), "Std.")
     }
     static func score(_ value: Double?) -> String { value.map { Format.number($0) } ?? "–" }
 
@@ -284,9 +289,10 @@ private struct AboutSheet: View {
     }
 }
 
-/// Großer Ring in der Mitte mit einem Satz darunter.
+/// Großer Ring in der Mitte, auf Wunsch mit einem Satz darunter.
 struct DetailHero: View {
-    let label: String, value: Double?, ramp: Ramp, headline: String
+    let label: String, value: Double?, ramp: Ramp
+    var headline: String?
     /// Zeigt gut oder auffällig als farbiges Zeichen. Die Worte dazu stehen in der Überschrift.
     var standing = Standing.okay
     @ScaledMetric(relativeTo: .title2) private var size = 158.0
@@ -298,11 +304,13 @@ struct DetailHero: View {
     var body: some View {
         VStack(spacing: Theme.Space.l) {
             ScoreRing(value: value, ramp: ramp).frame(width: min(size, 240), height: min(size, 240)).accessibilityLabel(label)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if let sign { Image(systemName: sign).imageScale(.small).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }
-                Text.ganz(headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            if let headline {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let sign { Image(systemName: sign).imageScale(.small).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }
+                    Text.ganz(headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.headline)
             }
-            .font(.headline)
         }
         .frame(maxWidth: .infinity)
     }
@@ -348,10 +356,11 @@ struct TileGrid<Content: View>: View {
 /// Zeile über einem Diagramm. Zeigt beim Berühren den gewählten Punkt, sonst die Zusammenfassung.
 struct ChartReadout: View {
     let caption: String, value: String
+    var color = Theme.text
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text.ganz(caption).font(.footnote).foregroundStyle(Theme.textSoft)
-            Text.ganz(value).scaledFigure(24).foregroundStyle(Theme.text)
+            Text.ganz(value).scaledFigure(24).foregroundStyle(color)
                 .contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

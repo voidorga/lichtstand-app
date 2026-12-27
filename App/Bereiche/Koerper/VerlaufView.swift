@@ -67,7 +67,7 @@ private struct VerlaufErklaerung: View {
     var body: some View {
         KoerperBlatt(title: metric.shortName) {
             part(metric.name, metric.explanation)
-            if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else {
+            if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else if metric != .sleepAccount {
                 part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
             }
             part("7-Tage-Mittel", "Der Schnitt aus dem Tag und den sechs davor. Ab drei Monaten folgt ihm die Linie, damit einzelne Ausreißer nicht ablenken.")
@@ -176,7 +176,7 @@ private struct VerlaufDiagramm: View {
     /// Ein Monat zeigt jeden Tag, längere Zeiträume das 7-Tage-Mittel mit blassen Tageswerten dahinter.
     private var showsDays: Bool { span == .month }
 
-    private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
+    private func tone(_ value: Double) -> Color { metric.tone(value) }
 
     private var chart: some View {
         Chart {
@@ -219,7 +219,7 @@ private struct VerlaufDiagramm: View {
         if !showsDays { ForEach(marks(day)) { mark in PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbolSize(8).foregroundStyle(tone(mark.value).opacity(0.38)) } }
         let shown: [Mark] = marks(line)
         let low: Double = shown.map(\.value).min() ?? 0, high: Double = shown.map(\.value).max() ?? 0
-        let gradient = LinearGradient(colors: [tone(low), tone((low + high) / 2), tone(high)], startPoint: .bottom, endPoint: .top)
+        let gradient = LinearGradient(colors: (0...24).map { tone(low + (high - low) * Double($0) / 24) }, startPoint: .bottom, endPoint: .top)
         ForEach(shown) { mark in
             LineMark(x: .value("Tag", mark.date), y: .value(name, mark.value), series: .value("Reihe", name))
                 .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(gradient)

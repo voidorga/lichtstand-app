@@ -11,22 +11,21 @@ struct SchlafView: View {
         let record = model.record(model.selectedDay)
         DetailPage(title: "Schlaf", look: .night, about: about) {
             if let sleep = model.selected?.sleep {
-                DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep, headline: sleep.headline, standing: sleep.standing)
+                DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep)
                 VStack(spacing: Abstand.card) {
                     if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) { Hypnogram(session: session) }
                     StageTiles(report: sleep)
                     needRow(sleep)
                 }
-                HinweisStapel(briefings: (model.selected?.briefings ?? []).filter { $0.topic == .sleep }).id(model.selectedDay)
                 facts(sleep)
                 PartsSection(parts: sleep.parts, color: Theme.sleep)
             } else {
                 EmptyNote(symbol: "moon.zzz", title: "Keine Nacht aufgezeichnet", text: "Trage deine Apple Watch im Schlaf und schalte in der Health-App den Schlaffokus ein.")
             }
             if let naps = record?.naps, !naps.isEmpty { napSection(naps) }
-            SleepBalanceSection(debt: model.selected?.sleep?.debtMinutes)
+            SleepAccountSection()
             if model.selectedDay == .today { TonightSection(plan: model.selected?.sleep?.tonight) }
-            TwoWeekSection(title: "Schlafwert, 14 Tage", ramp: .sleep, metric: .sleepScore, text: { "\(Format.number($0)) %" }) { $0.sleep?.score }
+            TwoWeekSection(title: "Schlafwert, 14 Tage", ramp: .sleepTrend, metric: .sleepScore, isClose: true, text: { "\(Format.number($0)) %" }) { $0.sleep?.score }
         }
         // Die Uhr verweist für den Wecker hierher.
         .toolbar { ToolbarItem(placement: .topBarTrailing) { WeckerSymbol() } }
@@ -37,7 +36,7 @@ struct SchlafView: View {
         ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat. Welche Teile dabei wie stark zählen, steht auf der Seite als Anteil.",
          "Schlafphasen schätzt die Uhr aus Bewegung und Puls. Einzelne Minuten sind ungenau, der Trend über mehrere Nächte ist verlässlicher.",
          "Die Anteile der Phasen beziehen sich auf die ganze Nacht mit der wachen Zeit. Zusammen ergeben sie 100 %.",
-         "Das Defizit sammelt fehlenden Schlaf der letzten 14 Nächte. Jüngere Nächte zählen dabei stärker."]
+         "Das Schlafkonto vergleicht die letzten 14 Nächte mit deinem Grundbedarf. Unter der Null fehlt dir Schlaf, darüber hattest du mehr. Jüngere Nächte zählen stärker."]
     }
 
     /// Der Bedarf der kommenden Nacht steht weiter unten auf der Seite.
@@ -81,7 +80,7 @@ struct SchlafView: View {
     }
 }
 
-/// Bedarf, Schlaf und Defizit der gewählten Nacht zum Nachrechnen.
+/// Bedarf, Schlaf und Schlafkonto der gewählten Nacht zum Nachrechnen.
 private struct SleepNeedSheet: View {
     let sleep: SleepReport
     @Environment(\.dismiss) private var dismiss
@@ -95,7 +94,7 @@ private struct SleepNeedSheet: View {
                         ValueLine("Bedarf", Format.duration(sleep.needMinutes))
                         ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
                         ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
-                        ValueLine("Offenes Defizit aus 14 Nächten", sleep.debtMinutes < 1 ? "keines" : Format.duration(sleep.debtMinutes))
+                        ValueLine("Schlafkonto aus 14 Nächten", TrendMetric.accountText(sleep.accountMinutes))
                     }
                     .font(.subheadline).glassCard()
                     Text.ganz("Zu deinem Grundbedarf kommen Belastung und Defizit dazu, ein Nickerchen zählt dagegen. Einen festen Grundbedarf stellst du im Profil ein.")
@@ -111,7 +110,7 @@ private struct SleepNeedSheet: View {
     }
 }
 
-/// Phasen der Nacht als Treppe, senkrecht verbunden. Antippen oder Ziehen zeigt eine Phase in der Überschrift.
+/// Phasen der Nacht als Treppe, senkrecht verbunden. Streichen zeigt die Phase am Finger.
 private struct Hypnogram: View {
     let session: SleepSession
     @State private var selection: Date?
@@ -146,8 +145,10 @@ private struct Hypnogram: View {
     var body: some View {
         let pick = picked
         VStack(alignment: .leading, spacing: Abstand.header) {
-            SectionHeader("Schlafphasen") { Text.ganz(readout(pick)).monospacedDigit().contentTransition(.numericText()) }
+            SectionHeader("Schlafphasen")
             VStack(spacing: Theme.Space.s) {
+                ChartReadout(caption: "Geschlafen", value: Format.duration(session.asleepMinutes))
+                    .opacity(selection == nil ? 1 : 0).animation(.smooth(duration: 0.15), value: selection == nil).padding(.bottom, Theme.Space.xs)
                 chart(pick)
                 HStack {
                     edge("moon.fill", session.start, "Beginn um")
@@ -161,9 +162,12 @@ private struct Hypnogram: View {
         }
     }
 
-    private func readout(_ pick: SleepSegment?) -> String {
-        guard let pick else { return "\(Format.duration(session.asleepMinutes)) Schlaf" }
-        return "\(pick.stage.name), \(Format.time(pick.start)) bis \(Format.time(pick.end))"
+    /// Der Strich folgt dem Finger, die Haptik kommt nur beim Wechsel der Phase.
+    private func touched(_ pick: SleepSegment?) -> ScrubPoint? {
+        guard let selection else { return nil }
+        guard let pick else { return .missing(at: selection, caption: Format.clock(selection)) }
+        return ScrubPoint(x: selection, y: level(pick.stage), value: pick.stage.name, caption: "\(Format.time(pick.start)) bis \(Format.time(pick.end))",
+                          color: Theme.color(pick.stage), step: pick.start)
     }
 
     private func edge(_ symbol: String, _ date: Date, _ spoken: String) -> some View {
@@ -191,105 +195,118 @@ private struct Hypnogram: View {
         }
         .chartYScale(domain: -0.5...(hasStages ? 3.5 : 1.5))
         .chartXScale(domain: session.start...max(session.end, session.start.addingTimeInterval(60)))
-        .chartXSelection(value: $selection)
         .chartXAxis(.hidden).chartYAxis(.hidden)
+        .scrub($selection, at: touched(pick))
+        #if DEBUG
+        .onAppear { if Pruefansicht.showsScrub { selection = session.start.addingTimeInterval(session.end.timeIntervalSince(session.start) * 0.4) } }
+        #endif
         .frame(height: hasStages ? 170 : 90)
-        .sensoryFeedback(.selection, trigger: pick)
         .chartSummary("Schlafverlauf von \(Format.time(session.start)) bis \(Format.clock(session.end)), \(Format.duration(session.asleepMinutes)) geschlafen")
     }
 }
 
-/// Dauer und Anteil jeder Phase.
+/// Dauer und Anteil jeder Phase. Gemessene Nächte zeigen jede, auch mit 0 Minuten.
 private struct StageTiles: View {
     let report: SleepReport
-    private let order: [SleepStage] = [.awake, .rem, .core, .deep, .asleep]
 
     var body: some View {
-        let shown = order.filter { (report.stageMinutes[$0] ?? 0) > 0 }
+        let shown = report.shownStages
         if !shown.isEmpty { PairGrid { ForEach(shown, id: \.self) { (stage: SleepStage) in tile(stage) } } }
     }
 
     private func name(_ stage: SleepStage) -> String {
         switch stage { case .core: "Kern"; case .deep: "Tief"; case .asleep: "Ohne Phase"; default: stage.name }
     }
+    private func symbol(_ stage: SleepStage) -> String {
+        switch stage { case .awake: "eye.fill"; case .rem: "sparkles"; case .core: "moon.fill"; case .deep: "moon.zzz.fill"; case .asleep, .inBed: "bed.double.fill" }
+    }
 
     private func tile(_ stage: SleepStage) -> some View {
-        let minutes = report.stageMinutes[stage] ?? 0
+        let minutes = report.stageMinutes[stage] ?? 0, parts = HeuteText.durationParts(minutes)
         let share = Double(report.stageShares[stage] ?? 0) / 100
-        return HStack(alignment: .bottom, spacing: Theme.Space.xs) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(name(stage)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
-                Text.ganz(HeuteText.compactDuration(minutes)).scaledFigure(19).foregroundStyle(Theme.text)
-                Text.ganz(Format.percent(share)).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.color(stage))
-            }
-            .lineLimit(1).minimumScaleFactor(0.7)
-            Spacer(minLength: 0)
-            MiniRing(share, color: Theme.color(stage), track: Theme.nightTrack).frame(width: 42, height: 42)
-        }
-        .glassCard(padding: 14, radius: 22)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(stage.name), \(Format.duration(minutes)), \(Format.percent(share)) der Nacht")
+        // Ein Anteil ist weder gut noch schlecht, darum ohne Zeichen.
+        return ValueTile(symbol: symbol(stage), title: name(stage), value: parts.figure, unit: parts.unit, status: Format.percent(share), standing: .unknown,
+                         side: .share(share), color: Theme.color(stage))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(stage.name), \(Format.duration(minutes)), \(Format.percent(share)) der Nacht")
     }
 }
 
-/// Geschlafene Stunden gegen den Bedarf, 14 Nächte.
-private struct SleepBalanceSection: View {
-    let debt: Double?
+/// Fehlender oder zusätzlicher Schlaf aus 14 Nächten als Verlauf um die Null: darüber grün, darunter dunkelorange.
+private struct SleepAccountSection: View {
     @Environment(AppModel.self) private var model
     @State private var selection: Date?
 
+    private struct Night: Identifiable { let day: DayKey, hours: Double; var id: DayKey { day }; var date: Date { day.start().addingTimeInterval(43_200) } }
+
     var body: some View {
-        let nights = model.dayValues(14) { $0.sleep?.asleepMinutes }
-        let needs = model.dayValues(14) { $0.sleep?.needMinutes }
+        let days = model.dayValues(14) { $0.sleep.map { $0.accountMinutes / 60 } }
+        let nights = days.compactMap { (item: DayValue) -> Night? in item.value.map { Night(day: item.day, hours: $0) } }
         VStack(alignment: .leading, spacing: Abstand.header) {
-            SectionHeader("Defizit und 14 Nächte") { TrendLink(metric: .sleepDuration) }
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                if nights.compactMap(\.value).isEmpty {
-                    Text.ganz("In diesen 14 Tagen ist keine Nacht aufgezeichnet.").font(.subheadline).foregroundStyle(Theme.textSoft)
+            SectionHeader("Schlafkonto")
+            TrendCard(metric: .sleepAccount) {
+                if let last = nights.last {
+                    TrendCardHead(caption: caption(last), value: TrendMetric.accountText(last.hours * 60), color: TrendMetric.accountColor(last.hours), isHidden: selection != nil)
+                    if nights.count > 1 { chart(nights) }
                 } else {
-                    readout(nights, needs)
-                    chart(nights, needs)
-                    Text.ganz("Die gestrichelte Linie ist dein Bedarf.").font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text.ganz("In diesen 14 Tagen ist keine Nacht aufgezeichnet.").font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
             }
-            .glassCard()
         }
     }
 
-    private func readout(_ nights: [DayValue], _ needs: [DayValue]) -> some View {
-        guard let selection else {
-            return ChartReadout(caption: "Offenes Defizit", value: debt.map { $0 < 1 ? "keines" : Format.duration($0) } ?? "keine Angabe")
-        }
-        let key = DayKey(selection)
-        let slept = nights.first { $0.day == key }?.value, need = needs.first { $0.day == key }?.value
-        let caption = HeuteText.shortDay(key.start()) + (need.map { ", Bedarf \(Format.duration($0))" } ?? "")
-        return ChartReadout(caption: caption, value: slept.map { Format.duration($0) } ?? "keine Daten")
+    /// Fehlt die gewählte Nacht, steht die letzte davor mit ihrem Datum da.
+    private func caption(_ night: Night) -> String {
+        let minutes = (night.hours * 60).rounded(), word = minutes < 0 ? "Defizit" : minutes > 0 ? "Plus" : "Ausgeglichen"
+        return night.day == model.selectedDay ? word : "\(word), \(HeuteText.shortDay(night.date))"
     }
 
-    private func chart(_ nights: [DayValue], _ needs: [DayValue]) -> some View {
-        let key = selection.map { DayKey($0) }
-        let highest = (nights + needs).compactMap(\.value).max() ?? 480
-        let top = max(10, (highest / 60).rounded(.up))
+    private func bounds(_ nights: [Night]) -> ClosedRange<Double> {
+        let low = min(0, nights.map(\.hours).min() ?? 0), high = max(0, nights.map(\.hours).max() ?? 0)
+        let room = max((high - low) * 0.12, 0.25)
+        return (low - room)...(high + room)
+    }
+
+    /// Der Farbwechsel liegt genau auf der Null.
+    private func gradient(_ bounds: ClosedRange<Double>, opacity: Double = 1) -> LinearGradient {
+        let zero = -bounds.lowerBound / (bounds.upperBound - bounds.lowerBound)
+        let minus = TrendMetric.accountColor(-1).opacity(opacity), plus = TrendMetric.accountColor(1).opacity(opacity)
+        return LinearGradient(stops: [.init(color: minus, location: 0), .init(color: minus, location: zero), .init(color: plus, location: zero), .init(color: plus, location: 1)],
+                              startPoint: .bottom, endPoint: .top)
+    }
+
+    private func touched(_ nights: [Night]) -> ScrubPoint? {
+        guard let selection else { return nil }
+        let day = DayKey(selection), noon = day.start().addingTimeInterval(43_200), caption = HeuteText.shortDay(noon)
+        guard let night = nights.first(where: { $0.day == day }) else { return .missing(at: noon, caption: caption, value: "Keine Daten") }
+        return ScrubPoint(x: night.date, y: night.hours, value: TrendMetric.accountText(night.hours * 60), caption: caption, color: TrendMetric.accountColor(night.hours))
+    }
+
+    private func chart(_ nights: [Night]) -> some View {
+        let bounds = self.bounds(nights), metric = TrendMetric.sleepAccount, scale = metric.axisScale(bounds, maximum: 4)
         return Chart {
-            ForEach(nights) { (night: DayValue) in
-                if let minutes = night.value {
-                    BarMark(x: .value("Nacht", night.day.start(), unit: .day), y: .value("Stunden", minutes / 60), width: .ratio(0.55))
-                        .foregroundStyle(Theme.sleep.opacity(key == nil || key == night.day ? 0.9 : 0.35)).cornerRadius(4)
-                }
+            ForEach(nights) { (night: Night) in
+                AreaMark(x: .value("Nacht", night.date), yStart: .value("Null", 0.0), yEnd: .value("Stunden", night.hours))
+                    .foregroundStyle(gradient(bounds, opacity: 0.28)).alignsMarkStylesWithPlotArea()
             }
-            ForEach(needs) { (item: DayValue) in
-                if let minutes = item.value {
-                    LineMark(x: .value("Nacht", item.day.start(), unit: .day), y: .value("Stunden", minutes / 60))
-                        .foregroundStyle(Theme.text.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 4]))
-                }
+            RuleMark(y: .value("Null", 0.0)).foregroundStyle(Theme.textSoft).lineStyle(StrokeStyle(lineWidth: 1.2))
+            ForEach(nights) { (night: Night) in
+                LineMark(x: .value("Nacht", night.date), y: .value("Stunden", night.hours))
+                    .foregroundStyle(gradient(bounds)).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)).alignsMarkStylesWithPlotArea()
+            }
+            if selection == nil, let last = nights.last {
+                PointMark(x: .value("Nacht", last.date), y: .value("Stunden", last.hours))
+                    .symbol { Circle().fill(TrendMetric.accountColor(last.hours)).overlay { Circle().strokeBorder(Theme.text, lineWidth: 2) }.frame(width: 13, height: 13) }
             }
         }
-        .chartYScale(domain: 0...top)
-        .chartXSelection(value: $selection)
+        .chartYScale(domain: bounds)
         .dayAxis(model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start(), every: 4)
-        .valueAxis([0, 4, 8]) { "\(Format.number($0)) Std." }
-        .frame(height: 160)
-        .sensoryFeedback(.selection, trigger: key)
-        .chartSummary("Schlafdauer der letzten 14 Nächte gegen deinen Bedarf. Offenes Defizit: \(debt.map { Format.duration($0) } ?? "keine Angabe")")
+        .valueAxis(scale.values) { metric.axisText($0, scale) }
+        .scrub($selection, at: touched(nights))
+        #if DEBUG
+        .onAppear { if Pruefansicht.showsScrub { selection = nights[nights.count / 2].date } }
+        #endif
+        .frame(height: 200)
+        .chartSummary("Schlafkonto der letzten 14 Nächte, zuletzt \(TrendMetric.accountText((nights.last?.hours ?? 0) * 60))")
     }
 }
