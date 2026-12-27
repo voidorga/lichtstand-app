@@ -268,8 +268,13 @@ public struct Snapshot: Codable, Sendable, Equatable {
 public extension SleepReport {
     /// Phasen in fester Reihenfolge. Misst die Uhr Phasen, steht auch eine ohne Minuten da, sonst nur, was es wirklich gibt.
     var shownStages: [SleepStage] {
-        let isMeasured = (stageMinutes[.deep] ?? 0) + (stageMinutes[.rem] ?? 0) > 0
-        return [SleepStage.awake, .rem, .core, .deep, .asleep].filter { (stageMinutes[$0] ?? 0) > 0 || isMeasured && $0 != .asleep }
+        func minutes(_ stage: SleepStage) -> Double { stageMinutes[stage] ?? 0 }
+        let isMeasured: Bool = minutes(.deep) > 0 || minutes(.rem) > 0
+        let order: [SleepStage] = [.awake, .rem, .core, .deep, .asleep]
+        return order.filter { (stage: SleepStage) -> Bool in
+            if isMeasured, stage != .asleep { return true }
+            return minutes(stage) > 0
+        }
     }
     /// Anteile an der ganzen Nacht in Prozent, wache Zeit eingeschlossen. Zusammen ergeben sie immer 100.
     var stageShares: [SleepStage: Int] {
