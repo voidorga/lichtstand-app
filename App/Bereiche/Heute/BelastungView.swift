@@ -126,11 +126,12 @@ private struct LoadOverview: View {
                 VStack(alignment: .leading, spacing: Theme.Space.s) { figure; aim(.leading) }.frame(maxWidth: .infinity, alignment: .leading)
             }
             if shown.count > 1 {
-                PillPicker(shown, selection: $metric) { $0.name }.padding(.bottom, ScrubPoint.labelRoom - Theme.Space.m)
+                PillPicker(shown, selection: $metric) { $0.name }
             }
             if series.count > 0 {
                 DayLine(name: metric.name, series: series, ramp: .load, bounds: bounds, marks: marks, height: 236, namesMean: true,
                         isRich: true, isPercent: metric == .load, text: { metric.text($0) }, selection: $selection)
+                    .padding(.top, ScrubPoint.labelRoom - Theme.Space.m)
             } else {
                 Text.ganz("In diesen 14 Tagen gibt es dazu keine Werte.").font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 120)
             }
