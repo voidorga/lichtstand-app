@@ -25,7 +25,7 @@ public struct ValueTile: View {
         HStack(spacing: Theme.Space.s) {
             VStack(alignment: .leading, spacing: 6) {
                 ZeichenReihe(alignment: .center, spacing: 6) { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) } content: {
-                    Text.ganz(title, isNarrow: true).lineLimit(2).minimumScaleFactor(0.8)
+                    Text.ganz(title, isNarrow: true).fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 Spacer(minLength: 0)
@@ -52,7 +52,6 @@ public struct ValueTile: View {
             Text.ganz(value).scaledFigure(26).foregroundStyle(Theme.text).contentTransition(.numericText())
             if let unit { Text.ganz(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
-        // „6 Std. 25 Min.“ hat keine einzelne Einheit und darf umbrechen.
         .lineLimit(unit == nil ? 2 : 1).minimumScaleFactor(0.6)
     }
 
