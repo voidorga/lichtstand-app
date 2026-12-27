@@ -273,7 +273,7 @@ struct ErnaehrungWerteBlatt: View {
             .navigationTitle("Nährwerte")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { InfoButton("Nährwerte", "„–“ heißt, dass kein Eintrag diesen Wert angibt.", "„mindestens“ heißt, dass er bei einem Eintrag fehlt.") }
+                ToolbarItem(placement: .cancellationAction) { InfoButton("Nährwerte", "„–“ heißt, dass kein Eintrag diesen Wert angibt.", "„mindestens“ heißt, dass er bei einem Eintrag fehlt.", isInBar: true) }
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
         }
