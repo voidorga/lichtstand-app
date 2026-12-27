@@ -11,6 +11,33 @@ final class BilderTests: XCTestCase {
     func testWetter() { showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"]) }
     func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
 
+    /// Karten der Übersicht mit fehlenden, auffälligen und äußersten Werten, normal und in größter Schrift. Läuft auch auf dem kleinen iPhone.
+    func testUebersichtskarten() {
+        showScreens(["uebersichtKarten"], pages: 4)
+        showScreens(["uebersichtKarten"], pages: 3, prefix: "xxxl-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        showScreens(["uebersichtKarten"], pages: 12, prefix: "riesig-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let user = Bediener("uebersichtKarten"); user.settle()
+        user.expect("Ruhepuls, 72 S/min, darüber"); user.expect("Atemfrequenz, keine Daten"); user.expect("Sauerstoffsättigung, 90 %, niedrig")
+        // Eine Kachel ohne Wert ist so hoch wie ihre Nachbarin.
+        for (left, right) in [("Ruhepuls, 72", "Herzfrequenzvariabilität, 60"), ("Atemfrequenz, keine", "Sauerstoffsättigung, 90"), ("Handgelenktemperatur, 35,5", "Schlafdauer, 10")] {
+            let one = user.element(left, in: .button).frame, other = user.element(right, in: .button).frame
+            XCTAssertEqual(one.height, other.height, accuracy: 1, "\(left) und \(right) sind verschieden hoch")
+            XCTAssertEqual(one.minY, other.minY, accuracy: 1, "\(left) und \(right) stehen nicht nebeneinander")
+        }
+        user.expectBelow("Heutiger Stress 0, niedrig. Höchster Wert 100, tiefster Wert 0, Durchschnitt 12")
+        user.expectBelow("Stress im Schnitt 45, mittel"); user.expectBelow("Heutiger Stress, keine Daten"); user.expectBelow("Energie, keine Daten")
+    }
+
+    /// Die Überschrift führt zu allen Vitalwerten, eine Kachel gleich zu ihrem Wert.
+    func testVitalkachelnFuehrenWeiter() {
+        let user = Bediener("heute")
+        user.tap("Alle Vitalwerte öffnen")
+        XCTAssertTrue(user.app.navigationBars["Vitalwerte"].waitForExistence(timeout: 8), "Die Seite Vitalwerte öffnet sich nicht")
+        user.settle(); user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
+        user.tap("Atemfrequenz, ")
+        XCTAssertTrue(user.app.navigationBars["Atemfrequenz"].waitForExistence(timeout: 8), "Die Seite Atemfrequenz öffnet sich nicht")
+    }
+
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)
