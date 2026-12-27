@@ -12,7 +12,7 @@ extension LineBreaks {
         ar|beitenden arbeits|satz arbeits|seite arbeits|sätze assis|tenten atem|frequenz aufeinander|folgenden auf|forderung auf|fälligen auf|fälliger
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten
         auf|schlagen auf|schreibst aufwärm|satz aufwärm|sätze ausdauer|basis ausdauer|training ausein|ander auseinander|gleiten auseinander|ziehen
-        ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gerechnet aus|geschaltet
+        ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet aus|geschaltet
         aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
         bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
@@ -89,7 +89,7 @@ extension LineBreaks {
         zell|teilung zell|volumen ziel|bereich ziel|bereichs ziel|gewicht zirkus|hantel zu|bettgehen zu|geworfenen zurück|bleibt zurück|drücken zurück|führen
         zurück|gelehnt zurück|genommen zurück|gesetzt zurück|gezogen zurück|gleiten zurück|holen zurück|lehnen zurück|liegen zurück|liegt zurück|nehmen
         zurück|schieben zurück|schnellen zurück|setzen zurück|steigen zurück|stoßen zurück|werfen zurück|ziehen zusammen|bringen zusammen|drücken
-        zusammen|fassen zusammen|führen zusammen|gefasst zusammen|gehören zusammen|hang zusammen|hänge zusammen|hängen zusammen|hängt zusammen|pressen
+        zusammen|fassen zusammen|führen zusammen|gefasst zusammen|gehören zusammen|hang zusammen|hänge zusammen|hängen zusammen|hängt zusammen|setzt zusammen|pressen
         zusammen|schlagen zusammen|setzung zusammen|ziehen zusatz|gewicht zu|sätz|liche zwirbel|wort zwischen|blutung zwischen|durch zwischen|produkt
         zyklus|daten zyklus|hälfte zyklus|hälften zyklus|kalender über|gelegtem überkopf|kniebeuge überkopf|kniebeugen überkopf|tragen überkopf|wurf
         über|lastung über|schneiden über|schreibt über|schrieben über|springen über|strecken über|tragung über|wiegend überzug|maschine übungs|liste

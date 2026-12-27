@@ -27,12 +27,14 @@ extension AppModel {
 struct ErnaehrungMengeAendern: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let meal: MealEntry
+    let meal: MealEntry, points: Int?
+    /// Bekommt die Rückmeldung für die Seite darunter.
+    let done: (String) -> Void
     @State private var text = ""
     @State private var date: Date
 
-    init(meal: MealEntry) {
-        self.meal = meal
+    init(meal: MealEntry, points: Int?, done: @escaping (String) -> Void) {
+        self.meal = meal; self.points = points; self.done = done
         _date = State(initialValue: meal.date)
     }
 
@@ -44,39 +46,48 @@ struct ErnaehrungMengeAendern: View {
                 Section {
                     TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
                     TagebuchUhrzeit(day: DayKey(meal.date), latest: meal.date, date: $date)
-                    if let grams {
-                        Text.ganz("\(Format.number((meal.food.per100g * (grams / 100)).kcal)) kcal").foregroundStyle(Theme.textSoft)
-                    } else {
-                        Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
-                    }
                 } header: {
                     Text.ganz(meal.food.name)
                 }
                 .listRowBackground(Theme.card)
                 Section {
+                    if let grams { EssenWerteListe(values: meal.food.per100g * (grams / 100)) } else {
+                        Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
+                    }
+                }
+                .listRowBackground(Theme.card)
+                // Die Punkte gelten für die eingetragene Menge, nicht für die gerade getippte.
+                if let points, grams == meal.grams {
+                    Section {
+                        HStack { Text.ganz("Essen-Score").foregroundStyle(Theme.textSoft); Spacer(); ErnaehrungPunkte(value: points) }
+                    }
+                    .listRowBackground(Theme.card)
+                }
+                Section {
                     Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) {
                         model.deleteMeal(meal)
+                        done("\(meal.food.name) gelöscht")
                         dismiss()
                     }
                     .foregroundStyle(Theme.alert).tint(Theme.alert)
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .lichtForm()
             .navigationTitle("Eintrag ändern")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        if let grams { model.change(meal, grams: grams, date: date) }
+                        if let grams { model.change(meal, grams: grams, date: date); done("\(meal.food.name) geändert") }
                         dismiss()
                     }
                     .disabled(grams == nil)
                 }
             }
         }
-        .blattHoehe([.medium])
+        .blattHoehe([.medium, .large])
         .onAppear { text = TagebuchZahl.input(meal.grams) }
     }
 }
@@ -117,7 +128,7 @@ struct ErnaehrungZieleSheet: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .lichtForm()
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -180,8 +191,9 @@ struct ErnaehrungZieleSheet: View {
 struct ErnaehrungKoffein: View {
     @Environment(AppModel.self) private var model
     let day: DayKey
-    /// Platz über dem Diagramm für die Beschriftung der Bettzeit.
-    @ScaledMetric(relativeTo: .caption) private var labelSpace: CGFloat = 20
+    /// Platz über dem Diagramm für die Bettzeit und den Wert beim Streichen.
+    @ScaledMetric(relativeTo: .caption) private var labelSpace: CGFloat = 46
+    @State private var selection: Date?
 
     private var curve: [Sample] { model.report(day)?.nutrition?.caffeineCurve ?? [] }
     private var bedtime: Date? { model.report(day)?.sleep?.tonight.bedtime }
@@ -193,11 +205,13 @@ struct ErnaehrungKoffein: View {
     }
 
     var body: some View {
-        SectionHeader("Koffein im Körper")
+        SectionHeader("Koffein im Körper") {
+            InfoButton("Koffein im Körper", "Die Kurve ist eine Schätzung: Nach 5 Stunden ist etwa die Hälfte abgebaut.", "Die gestrichelte Linie ist deine empfohlene Zeit zum Schlafen.")
+        }
         if curve.contains(where: { $0.value >= 1 }) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                chart.frame(height: 180).padding(.top, bedtime == nil ? 0 : labelSpace)
-                Text.ganz(caption).font(.footnote).foregroundStyle(Theme.textSoft)
+                if let headline { Text.ganz(headline).font(.headline).foregroundStyle(Theme.text) }
+                chart.frame(height: 180).padding(.top, min(labelSpace, 90))
             }
             .glassCard()
         } else {
@@ -211,12 +225,15 @@ struct ErnaehrungKoffein: View {
     /// Obere Beschriftung der Achse in Schritten von 50 mg.
     private var top: Double { max(50, ((curve.map(\.value).max() ?? 0) / 50).rounded(.up) * 50) }
 
-    private var caption: String {
-        var parts = ["Schätzung mit 5 Stunden Halbwertszeit."]
-        if let bedtime {
-            parts.append("Zubettgehen um \(Format.clock(bedtime))" + (atBedtime.map { ", dann noch etwa \(Format.number($0)) mg." } ?? "."))
-        }
-        return parts.joined(separator: " ")
+    private var headline: String? {
+        guard let bedtime, let atBedtime else { return nil }
+        return "Um \(Format.clock(bedtime)) noch etwa \(Format.number(atBedtime)) mg"
+    }
+
+    /// Die Stelle der Kurve unter dem Finger.
+    private var point: ScrubPoint? {
+        guard let selection, let near = curve.min(by: { abs($0.date.timeIntervalSince(selection)) < abs($1.date.timeIntervalSince(selection)) }) else { return nil }
+        return ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value)) mg", caption: Format.clock(near.date), color: Theme.goldEdge)
     }
 
     private var chart: some View {
@@ -240,12 +257,14 @@ struct ErnaehrungKoffein: View {
                         .font(.caption)
                         .foregroundStyle(Theme.sleep)
                         .fixedSize()
+                        .opacity(selection == nil ? 1 : 0)      // beim Streichen steht dort der Wert
                     }
             }
         }
         .chartYScale(domain: 0...top)
         .hourAxis(day.start()...end)
         .valueAxis(Array(stride(from: 0.0, through: top, by: top / 2))) { "\(Format.number($0)) mg" }
-        .accessibilityLabel("Verlauf des Koffeins im Körper. \(caption)")
+        .scrub($selection, at: point)
+        .accessibilityLabel("Verlauf des Koffeins im Körper. \(headline ?? "")")
     }
 }

@@ -46,8 +46,10 @@ struct EssenEintragenView: View {
     @State private var pendingDelete: Food?
     @State private var hint: TagebuchHinweis?
 
-    init(day: DayKey) {
+    /// `scans`: gleich mit dem Barcode beginnen.
+    init(day: DayKey, scans: Bool = false) {
         self.day = day
+        _sheet = State(initialValue: scans ? .scanner : nil)
         ingredient = nil; title = "Essen eintragen"
     }
 
@@ -75,7 +77,7 @@ struct EssenEintragenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .lichtForm()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")
@@ -148,25 +150,25 @@ struct EssenEintragenView: View {
             }
         } else {
             Section {
-                TagebuchUhrzeit(day: day, date: date)
-            } footer: {
-                Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
-            }
-            Section {
                 TagebuchRaster(columns: 2) {
-                    way("Schätzen", "Text oder Foto", "sparkles", Theme.food) { sheet = .estimate }
-                    way("Barcode", "Scannen", "barcode.viewfinder", Theme.today) { sheet = .scanner }
-                    way("Lebensmittel", "Selbst anlegen", "square.and.pencil", Theme.accent) { sheet = .newFood }
-                    way("Gericht", "Selbst anlegen", "frying.pan.fill", Theme.strength) { sheet = .newRecipe }
+                    way("Beschreiben", "Text oder Foto", "sparkles") { sheet = .estimate }
+                    way("Barcode", "Scannen", "barcode.viewfinder") { sheet = .scanner }
+                    way("Lebensmittel", "Selbst anlegen", "square.and.pencil") { sheet = .newFood }
+                    way("Gericht", "Selbst anlegen", "frying.pan.fill") { sheet = .newRecipe }
                 }
                 .listRowInsets(EdgeInsets())
             }
             .listRowBackground(Color.clear)
+            Section {
+                TagebuchUhrzeit(day: day, date: date)
+            } footer: {
+                if day != model.day { Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))") }
+            }
         }
     }
 
-    private func way(_ title: String, _ note: String, _ symbol: String, _ color: Color, open: @escaping () -> Void) -> some View {
-        Button(action: open) { TagebuchKachel(title, note: note, symbol: symbol, color: color) }
+    private func way(_ title: String, _ note: String, _ symbol: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) { TagebuchKachel(title, note: note, symbol: symbol, color: Theme.text) }
     }
 
     // MARK: Auf dem Gerät
@@ -259,7 +261,7 @@ struct EssenEintragenView: View {
         } label: {
             LebensmittelName(name: food.name, note: subtitle(food)).tapArea(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap)
     }
 
     private func subtitle(_ food: Food) -> String {

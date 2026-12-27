@@ -40,7 +40,7 @@ struct RechnungView: View {
         Topic(id: "Einblicke aus dem Journal", symbol: "lightbulb.fill", color: Theme.gold, short: "Nächte mit und ohne einen Eintrag",
               text: "Lichtstand vergleicht Nächte nach Tagen mit einem Eintrag mit Nächten nach Tagen ohne ihn, über 90 Tage. Beide Gruppen brauchen mindestens fünf Tage. Gezeigt wird nur, was in einem statistischen Test mindestens 95 Prozent Sicherheit erreicht und auch die Korrektur für viele Vergleiche übersteht.\n\nEin Zusammenhang beweist keine Ursache.",
               own: "Die Mindestzahl an Tagen und die Schwellen."),
-        Topic(id: "Kalorienziel", symbol: "fork.knife", color: Theme.food, short: "Dein Verbrauch und dein Gewichtsziel",
+        Topic(id: "Kalorienziel", symbol: "fork.knife", color: Theme.nutrition, short: "Dein Verbrauch und dein Gewichtsziel",
               text: "Dein eigenes Ziel geht vor. Sonst gilt dein mittlerer Verbrauch der letzten 14 Tage, ab drei Tagen mit Messung. Fehlt er, rechnet Lichtstand mit der Formel von Mifflin und St Jeor aus Gewicht, Größe, Alter und Geschlecht, mal 1,5. Fehlen auch diese Angaben, gilt ein Richtwert zwischen 2000 und 2500 Kilokalorien.\n\nHast du ein Gewichtsziel und kein eigenes Kalorienziel, zieht Lichtstand 300 Kilokalorien ab, solange du mehr als ein Kilo darüber liegst. Liegst du mehr als ein Kilo darunter, kommen 250 dazu. Das berechnete Ziel bleibt zwischen 1400 und 5000.",
               own: "Der Faktor 1,5, die 300 und 250 Kilokalorien und die Grenzen."),
         Topic(id: "Essen-Score", symbol: "fork.knife", color: Theme.good, short: "Punkte für das, was du isst",
