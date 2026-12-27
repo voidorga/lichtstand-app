@@ -206,6 +206,11 @@ final class LaborTests: XCTestCase {
         user.tap("als eigenen Wert anlegen")
         type("µg/dl", into: "labor-neu-einheit", user)
         user.photograph("labor-neuer-wert", in: self)
+        // Zwei Knöpfe in einer Zeile: Jeder trägt nur seine eigene Einheit ein.
+        user.tap("Einheit µg/l")
+        XCTAssertEqual(user.app.textFields["labor-neu-einheit"].value as? String, "µg/l")
+        user.tap("Einheit µg/dl")
+        XCTAssertEqual(user.app.textFields["labor-neu-einheit"].value as? String, "µg/dl")
         user.tap("Anlegen")
         let field = user.app.textFields.matching(NSPredicate(format: "label == %@", "Kupfer")).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Der neue Wert fehlt in der Liste")

@@ -16,6 +16,8 @@ struct LaborFeld: View {
     var replaces: LabResult? = nil
     let focus: FocusState<LaborFocus?>.Binding
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Zählt nur die eigene Wahl im Menü. „mmol/l nehmen“ und ein wiederhergestellter Entwurf ändern die Einheit auch.
+    @State private var unitPicks = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
@@ -68,14 +70,14 @@ struct LaborFeld: View {
     @ViewBuilder private var unit: some View {
         if draft.marker.units.count > 1 {
             Menu {
-                Picker("Einheit", selection: Binding(get: { draft.unit }, set: { draft.changeUnit(to: $0) })) {
+                Picker("Einheit", selection: Binding(get: { draft.unit }, set: { draft.changeUnit(to: $0); unitPicks += 1 })) {
                     ForEach(draft.marker.units, id: \.name) { Text($0.name).tag($0.name) }
                 }
             } label: {
                 MenueWert(text: draft.unit).font(.subheadline).lineLimit(1).minimumScaleFactor(0.6)
                     .tapArea(isWide: true, alignment: .trailing)
             }
-            .buttonStyle(.borderless).accessibilityLabel("Einheit \(draft.marker.name)").accessibilityValue(draft.unit).haptic(.select, trigger: draft.unit)
+            .buttonStyle(.borderless).accessibilityLabel("Einheit \(draft.marker.name)").accessibilityValue(draft.unit).haptic(.select, trigger: unitPicks)
         } else {
             Text(draft.unit).font(.subheadline).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.6)
                 .frame(minHeight: 44, alignment: .trailing)
