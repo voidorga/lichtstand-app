@@ -129,6 +129,7 @@ final class WeckerTests: XCTestCase {
         user.app.terminate()
 
         user = Bediener("heute", options: Self.night)
+        user.expect("Frag Lichtstand etwas", timeout: 60)      // Erst mit den Daten ist sie da, vorher fehlte die Frage auch so.
         XCTAssertFalse(user.element(question).waitForExistence(timeout: 12), "Die Frage kommt am selben Tag ein zweites Mal")
     }
 
@@ -146,8 +147,8 @@ final class WeckerTests: XCTestCase {
         user.app.terminate()
 
         user = Bediener("tagebuch", options: Self.night)
+        user.expect("Heutige Einträge", timeout: 60)
         XCTAssertFalse(user.element(question).waitForExistence(timeout: 12), "Nach dem Überspringen kommt die Frage noch einmal")
-        user.expect("Heutige Einträge"); user.settle()
         XCTAssertEqual(feeling(user, on: written(daysAgo: 1)), "nicht beantwortet", "Überspringen hat etwas gespeichert")
     }
 
@@ -167,6 +168,33 @@ final class WeckerTests: XCTestCase {
         XCTAssertEqual(feeling(user, on: formatter.string(from: start)), "nicht beantwortet", "Die Antwort steht am falschen Tag")
         XCTAssertEqual(feeling(user, on: formatter.string(from: start.addingTimeInterval(-86_400))), "Sehr gut", "Die Antwort fehlt am Tag vor der Nacht")
         user.photograph("mitternacht-nachtblatt-journal", in: self)
+    }
+
+    /// Liegt das Blatt am nächsten Morgen noch offen, fragt es dort nach der neuen Nacht. Die alte Antwort bleibt an ihrem Tag.
+    func testNachtblattAmNaechstenMorgen() {
+        let environment = Bediener.beforeMidnight.environment, start = Date(), formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE"); formatter.timeZone = TimeZone(identifier: environment["TZ"] ?? "GMT"); formatter.dateFormat = "EEEE, d. MMMM"
+        let user = Bediener("heute", options: Self.night + ["-frisch"], environment: environment), skip = user.element("Überspringen", in: .button)
+        user.expect("Wie war die letzte Nacht?", timeout: 60); user.settle()
+        user.tap("Gefühl am Morgen: 5 von 5")
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 15), "Die Antwort zählt nicht")
+        user.expect("Wie war die Nacht?", timeout: 150)
+        // Kurz nach Mitternacht ändert Aktivwerden nichts.
+        XCUIDevice.shared.press(.home); user.app.activate(); user.settle()
+        XCTAssertFalse(skip.waitForExistence(timeout: 5), "Vor 4 Uhr kommt schon die nächste Frage")
+        user.expect("Wie war die Nacht?")
+        Bediener.call("lichtstand.uhr.morgen")
+        XCUIDevice.shared.press(.home); user.app.activate()
+        XCTAssertTrue(skip.waitForExistence(timeout: 30), "Das alte Blatt liegt noch da")
+        user.expect("Wie war die letzte Nacht?"); user.settle(); user.photograph("nachtblatt-naechster-morgen", in: self)
+        XCTAssertFalse(user.element("Gefühl am Morgen: 5 von 5", in: .button).isSelected, "Die alte Antwort steht im neuen Blatt")
+        user.tap("Gefühl am Morgen: 4 von 5")
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 15), "Die Antwort zählt nicht")
+        user.tap("Fertig")
+        XCTAssertTrue(user.element("Wie war die letzte Nacht?").waitForNonExistence(timeout: 8), "Das Blatt bleibt offen")
+        user.open(tab: "Journal"); user.expect("Heutige Einträge"); user.settle()
+        XCTAssertEqual(feeling(user, on: formatter.string(from: start)), "Gut", "Die neue Antwort steht am falschen Tag")
+        XCTAssertEqual(feeling(user, on: formatter.string(from: start.addingTimeInterval(-86_400))), "Sehr gut", "Die alte Antwort fehlt an ihrem Tag")
     }
 
     /// Schlafseite, Einstellungen und Übersicht müssen dasselbe sagen wie die Wecker-Seite.

@@ -109,9 +109,8 @@ struct TagebuchDreierschalter: View {
         return Button { pick(Self.stored(answer)) } label: {
             Image(systemName: Self.symbol(answer)).font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(isOn ? (answer == .open ? Theme.textSoft : Theme.text) : Theme.textFaint.opacity(0.75))
-                .frame(width: 44, height: 37)
-                .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) } } }
-                .tapArea()
+                .tapArea(isWide: true)
+                .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) }.frame(height: 37) } }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(name): \(Self.word(answer))")

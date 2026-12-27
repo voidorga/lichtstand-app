@@ -82,4 +82,52 @@ import Testing
         #expect(try ask(DayKey(year: 2026, month: 5, day: 12), 8, tags: off) == nil)
         #expect(try ask(DayKey(year: 2026, month: 5, day: 12), 8, tags: []) == nil)
     }
+
+    // MARK: Was in der App los ist
+
+    private let free = NightQuestion.Situation(isReady: true, isDemo: false, isCovered: false, hasTappedNotice: false)
+    private let today = DayKey(year: 2026, month: 5, day: 12)
+
+    private func step(_ day: DayKey, _ hour: Int, _ situation: NightQuestion.Situation, asked: DayKey? = nil, journal: [JournalEntry] = []) throws -> NightQuestion.Step {
+        let calendar = try self.calendar()
+        let now = try #require(calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: hour)))
+        return NightQuestion.step(at: now, in: situation, asked: asked, tags: tags, journal: journal, calendar: calendar)
+    }
+    private func changed(_ change: (inout NightQuestion.Situation) -> Void) -> NightQuestion.Situation { var copy = free; change(&copy); return copy }
+
+    @Test func vorrang() throws {
+        #expect(try step(today, 8, free) == .ask(today.adding(-1)))
+        #expect(try step(today, 8, changed { $0.isReady = false }) == .nothing)
+        #expect(try step(today, 8, changed { $0.isDemo = true }) == .nothing)
+        #expect(try step(today, 8, changed { $0.isCovered = true }) == .nothing)
+        #expect(try step(today, 8, changed { $0.hasTappedNotice = true }) == .nothing)
+        #expect(try step(today, 8, free, asked: today) == .nothing, "Am Tag der Einrichtung")
+    }
+
+    @Test func krafttraining() throws {
+        let start = try #require(try calendar().date(from: DateComponents(year: 2026, month: 5, day: 12, hour: 7)))
+        #expect(try step(today, 8, changed { $0.trainingStart = start }) == .nothing)
+        #expect(try step(today, 20, changed { $0.trainingStart = start }) == .ask(today.adding(-1)), "Eine vergessene Einheit sperrt nicht")
+    }
+
+    /// Das Blatt blieb liegen, die App war nur angehalten.
+    @Test func offenesBlattAmNaechstenMorgen() throws {
+        let open = changed { $0.open = today.adding(-1) }, next = today.adding(1)
+        #expect(try step(today, 9, open, asked: today) == .nothing)
+        #expect(try step(next, 3, open, asked: today) == .nothing, "Vor 4 Uhr bleibt es stehen")
+        #expect(try step(next, 8, open, asked: today) == .ask(today))
+        let all = tags.shown(in: .night).map { JournalEntry(day: today, tagID: $0.id, value: 0) }
+        #expect(try step(next, 8, open, asked: today, journal: all) == .close)
+        var notice = open; notice.hasTappedNotice = true
+        #expect(try step(next, 8, notice, asked: today) == .nothing)
+        // Nach einem Flug nach Westen ist die Nacht noch dieselbe.
+        #expect(try step(today.adding(-1), 20, open, asked: today) == .nothing)
+    }
+
+    @Test func mengeHinUndZurueck() {
+        #expect(JournalAmount.raised(nil, by: 2) == 0 && JournalAmount.raised(0, by: 2) == 2)
+        #expect(JournalAmount.lowered(2, by: 2) == 0 && JournalAmount.lowered(1, by: 2) == 0)
+        #expect(JournalAmount.lowered(0, by: 2) == nil && JournalAmount.lowered(nil, by: 2) == nil)
+        #expect(JournalAmount.raised(0.2, by: 0.1) == 0.3 && JournalAmount.raised(JournalAmount.most, by: 1) == JournalAmount.most)
+    }
 }

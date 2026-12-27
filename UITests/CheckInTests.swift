@@ -80,6 +80,16 @@ final class CheckInTests: XCTestCase {
         user.tap("Gespräche"); user.expect("Abend"); user.settle(); user.photograph("checkin-gespraeche", in: self)
     }
 
+    /// Die Mitteilung geht vor. Die Frage nach der letzten Nacht wartet, bis das Gespräch zu ist, und ist bis dahin nicht verbraucht.
+    func testMitteilungVorNachtfrage() {
+        let user = Bediener("heute", options: server("checkInLauf") + ["-check-in-getippt", "-frisch", "-eigene", "-zugriffgefragt", "-nachtfrage"])
+        let question = user.element("Wie war die letzte Nacht?")
+        user.expect("Fass meinen Tag kurz zusammen", timeout: 60); user.settle()
+        XCTAssertFalse(question.waitForExistence(timeout: 5), "Die Frage liegt über dem Check-in")
+        user.tap(user.app.buttons["Schließen"].firstMatch)
+        XCTAssertTrue(question.waitForExistence(timeout: 30), "Nach dem Check-in fehlt die Frage"); user.settle(); user.photograph("checkin-danach-nachtblatt", in: self)
+    }
+
     /// Von selbst fragt niemand: Erst der Tipp auf den offenen Check-in stellt die Aufgabe.
     func testOffenerCheckIn() {
         let user = Bediener("heute", options: server("text") + ["-check-in-offen"])

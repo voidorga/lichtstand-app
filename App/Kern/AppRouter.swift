@@ -41,6 +41,8 @@ final class AppRouter {
     var checkIn: CheckInNotice.Target?
     /// Karte vom Assistenten, zu der die Frage gehört.
     var card: AssistantCard?
+    /// Zählt, wie oft das letzte Blatt zu war und keines folgte.
+    private(set) var timesClear = 0
     init(section: Section = .heute) { self.section = section }
 
     /// Schließt erst jedes offene Blatt. Über einem zweiten Blatt ginge auf der Planseite kein Menü auf: iOS baut das untere dabei neu,
@@ -52,7 +54,7 @@ final class AppRouter {
         flow.openAlone(wanted, returningTo: origin)
     }
     /// Ein Blatt ist ganz zu. Jetzt kommt das gewünschte, danach das Gespräch, aus dem es kam.
-    func closed() { flow.closed() }
+    func closed() { flow.closed(); if sheet == nil, next == nil { timesClear += 1 } }
     func show(_ wanted: Sheet) { flow.show(wanted) }
 
     /// Öffnet das Gespräch, auf Wunsch gleich mit einer Frage.

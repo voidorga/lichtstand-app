@@ -144,7 +144,7 @@ struct RootView: View {
             }
         }
         // Die Leiste gibt es erst nach Einrichtung und Laden. Beides gilt damit auch für die Frage nach der Nacht.
-        .task(id: scenePhase == .active) { if scenePhase == .active { await NachtFrage.askIfDue(model, router) } }
+        .task(id: scenePhase == .active ? router.timesClear : nil) { if scenePhase == .active { await NachtFrage.askIfDue(model, router) } }
     }
 }
 
