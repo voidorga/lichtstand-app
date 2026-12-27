@@ -38,6 +38,9 @@ final class BilderTests: XCTestCase {
         user.expect("Züge 1, geöffnet 0")
         user.tap(card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
         user.expect("Züge 1, geöffnet 1")
+        // Halten ohne Bewegung zeigt den Wert und öffnet die Karte beim Loslassen nicht.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7)).press(forDuration: 0.8)
+        user.expect("Züge 2, geöffnet 1")
         user.settle(); user.photograph("bausteine-mitte", in: self)
         user.tap("Kleines Blatt"); user.expect("300 ml"); user.settle(); user.photograph("bausteine-blatt", in: self)
         user.tap("Eintragen"); user.settle()
@@ -45,5 +48,12 @@ final class BilderTests: XCTestCase {
         user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         XCTAssertTrue(user.element("Ganze Seite", in: .button).exists, "Die Seite fährt nicht wieder herunter")
+
+        // In großer Schrift braucht der Wert über dem Diagramm mehr Platz, und in den Kacheln darf nichts mit „…“ enden.
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "gross"), ("UICTContentSizeCategoryAccessibilityXXXL", "groesste")] {
+            let large = Bediener("bausteine", options: ["-UIPreferredContentSizeCategoryName", size])
+            large.settle()
+            for part in 1...3 { large.photograph("bausteine-\(name)-\(part)", in: self); large.app.swipeUp(); large.settle() }
+        }
     }
 }
