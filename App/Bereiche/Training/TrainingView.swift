@@ -75,10 +75,8 @@ struct TrainingView: View {
 
     @ViewBuilder private var notes: some View {
         if let open = model.openSession { TrainingWeitermachen(session: open) { flow.resume(model) } }
-        if case .failed(let reason) = model.phase {
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Apple Health antwortet nicht", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
-        }
-        if model.needsHealthAccess { TrainingHealthHinweis() }
+        LoadFailureNote()
+        if model.needsHealthAccess, !model.hasFailed { TrainingHealthHinweis() }
     }
 
     private var conflictShown: Binding<Bool> { Binding(get: { flow.conflict != nil }, set: { if !$0 { flow.conflict = nil } }) }

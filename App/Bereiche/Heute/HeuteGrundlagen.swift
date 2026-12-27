@@ -167,8 +167,10 @@ struct LoadFailureNote: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if case .failed(let reason) = model.phase {
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Laden hat nicht geklappt", text: reason, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
+            if model.lacksHealth {
+                EmptyNote(symbol: "heart.slash", title: "Kein Apple Health", text: "Dieses Gerät hat kein Apple Health. Eintragen kannst du trotzdem. Beispieldaten zeigt der Demo-Modus in den Einstellungen.")
+            } else {
+                EmptyNote(symbol: "exclamationmark.triangle", title: "Laden hat nicht geklappt", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
             }
         }
     }
@@ -183,7 +185,7 @@ struct HealthAccessCard: View {
         VStack(spacing: Theme.Space.m) {
             Image(systemName: "heart.text.clipboard").font(.title).foregroundStyle(Theme.accent).accessibilityHidden(true)
             Text.ganz("Apple Health verbinden").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text.ganz("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus deine Werte für jeden Tag.")
+            Text.ganz("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus täglich deine Werte.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft)
             Button(ganz: "Zugriff erlauben", action: ask).buttonStyle(.main).disabled(isAsking)
             .padding(.top, Theme.Space.xs)

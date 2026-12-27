@@ -1,4 +1,5 @@
 #if DEBUG
+import LichtstandHealth
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -50,8 +51,8 @@ enum Pruefansicht: String, CaseIterable {
     /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
     static let hasWeather = arguments.contains("-wetter")
 
-    /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler.
-    static let failsLoading = arguments.contains("-ladefehler")
+    /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
+    static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
 
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")

@@ -31,10 +31,8 @@ struct VerlaufView: View {
 
     @ViewBuilder private var content: some View {
         let series = TrendSeries(metric, days: span.rawValue, model: model)
-        if case .failed(let reason) = model.phase, series.points.isEmpty {
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Daten konnten nicht geladen werden", text: reason, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
-            }
+        if model.hasFailed, series.points.isEmpty {
+            LoadFailureNote()
         } else if series.points.isEmpty, model.isRefreshing {
             ProgressView(ganz: "Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 240)
         } else if let last = series.points.last {

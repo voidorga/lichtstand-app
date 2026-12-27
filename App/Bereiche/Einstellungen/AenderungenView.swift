@@ -29,6 +29,7 @@ struct AenderungenView: View {
     }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Diese Änderung ist gleich zu sehen und aufgeklappt.
     var unfolded: UUID?
     @State private var choice = Filter.all
@@ -75,7 +76,7 @@ struct AenderungenView: View {
             VStack(spacing: 0) {
                 ForEach(rows) { record in
                     Aktionszeile(record: record, unfolds: record.id == unfolded).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m).id(record.id)
-                    if record.id != rows.last?.id { Divider().overlay(Theme.line).padding(.leading, 68) }
+                    if record.id != rows.last?.id { Divider().overlay(Theme.line).padding(.leading, typeSize.isAccessibilitySize ? Theme.Space.l : 68) }
                 }
             }
             .padding(.vertical, Theme.Space.xs).glassCard(padding: 0)

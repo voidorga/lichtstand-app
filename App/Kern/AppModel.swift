@@ -15,6 +15,9 @@ final class AppModel {
     private(set) var lastRefresh: Date?
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
+    /// Das Laden scheiterte, weil dieses Gerät kein Apple Health hat. Ein neuer Versuch ändert daran nichts.
+    private(set) var lacksHealth = false
+    var hasFailed: Bool { if case .failed = phase { true } else { false } }
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
     var notice: String? { didSet { noticeTitle = nil } }
     /// Überschrift über genau diesem `notice`, sonst „Hinweis“. Nur `tell` setzt sie, jeder weitere Hinweis beginnt ohne.
@@ -246,7 +249,7 @@ final class AppModel {
             let cycleTicket = ticket
             do {
                 #if DEBUG
-                if Pruefansicht.failsLoading { throw HealthProblem.unavailable }
+                if let problem = Pruefansicht.loadProblem { throw problem }
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
@@ -261,6 +264,7 @@ final class AppModel {
                     repeat { counted = data.localValues; await recalculation.calculateNow() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
                 }
                 guard cache.isCurrent(ticket) else { return }
+                if case HealthProblem.unavailable = error { lacksHealth = true } else { lacksHealth = false }
                 takeCycle(cycleValues, for: cycleTicket); finishLoading(.failed(error.localizedDescription))
                 if cache.loaded == nil { SnapshotPublisher.clearSample() }
                 return

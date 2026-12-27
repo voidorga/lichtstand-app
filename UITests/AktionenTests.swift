@@ -33,7 +33,7 @@ final class AktionenTests: XCTestCase {
     private func questionAndFailure(prefix: String, options: [String] = []) {
         let user = Bediener("aenderungenVoll", options: options)
         user.expect("Haferbrei", timeout: 25); user.settle()
-        XCTAssertTrue(user.scroll(to: user.element("in Apple Health nicht löschen")), "Der Fehlertext fehlt")
+        XCTAssertTrue(user.scroll(to: user.element("Der Eintrag bleibt in Apple Health")), "Der Fehlertext fehlt")
         user.photograph(prefix + "aenderungen-fehler", in: self)
         let mood = "Rückgängig: Stimmung"
         user.tap(mood)
@@ -181,11 +181,18 @@ final class AktionenTests: XCTestCase {
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler"])
         user.expect("Laden hat nicht geklappt", timeout: 20); user.settle()
+        XCTAssertFalse(user.app.buttons["Zugriff erlauben"].exists, "Zwei Karten sagen Verschiedenes zum selben Fehler")
         user.photograph("ladefehler-uebersicht", in: self)
         user.open(tab: "Biologie"); user.expect("Laden hat nicht geklappt"); user.settle()
         user.photograph("ladefehler-biologie", in: self)
         user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20); user.settle()
         user.photograph("ladefehler-eintragen", in: self)
+        user.app.terminate()
+        // Hat das Gerät kein Apple Health, hilft weder ein neuer Versuch noch der Zugriff.
+        user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ohnehealth", "-zugriffgefragt"])
+        user.expect("Kein Apple Health", timeout: 20); user.settle()
+        for name in ["Erneut versuchen", "Zugriff erlauben"] { XCTAssertFalse(user.app.buttons[name].exists, "„\(name)“ bewirkt hier nichts") }
+        user.photograph("ohne-health-uebersicht", in: self)
     }
 
     /// Eine Planänderung wartet, die strittige Zeile ist abgewählt. Nach dem Übernehmen lässt sie sich zurücknehmen.

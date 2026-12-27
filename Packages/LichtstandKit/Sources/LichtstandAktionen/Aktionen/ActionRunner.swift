@@ -393,7 +393,7 @@ public final class ActionRunner {
         var record = asked
         // Zuerst das, was scheitern kann: Bleibt der Eintrag in Apple Health, bleibt auch hier alles, wie es war.
         do { try await removeFromHealth(record) } catch {
-            let text = "Das ließ sich in Apple Health nicht löschen. \(error.localizedDescription)"
+            let text = "Der Eintrag bleibt in Apple Health. \(error.localizedDescription)"
             discard(record.id, restoring: earlier)
             host.updateChanges { list in if let i = list.firstIndex(where: { $0.id == record.target }) { list[i].note = text } }
             return .failed(text, .notDeleted)

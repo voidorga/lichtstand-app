@@ -73,7 +73,7 @@ struct KoerperView: View {
     }
 
     @ViewBuilder private var withoutReport: some View {
-        if case .failed = model.phase {
+        if model.hasFailed {
             LoadFailureNote()
             LaborAbschnitt()
             VerlaufListe(hidesEmpty: true)

@@ -88,7 +88,8 @@ struct HeuteView: View {
     @ViewBuilder private var content: some View {
         if model.needsHealthAccess {
             // Ohne Zugriff gibt es nur, was selbst eingetragen ist. Leere Karten bleiben weg.
-            HealthAccessCard()
+            // Nach einem Ladefehler steht darüber schon, was zu tun ist.
+            if !model.hasFailed { HealthAccessCard() }
             TodayNutrition(report: model.selected?.nutrition)
         } else if let report = model.selected {
             HinweisStapel(items: Kartenvorrat.shared.items(report.briefings, on: .overview, day: report.day, model)).id(report.day)
