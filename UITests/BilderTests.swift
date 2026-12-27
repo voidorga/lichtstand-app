@@ -19,9 +19,13 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(grey.waitForExistence(timeout: 30), "Die Platzhalter fehlen, während Apple Health liest")
         XCTAssertTrue(logo.waitForNonExistence(timeout: 10), "Der Ladebildschirm bleibt über der App stehen")
         user.photograph("laden-heute", in: self)
+        // Der Titel oben, nicht der gleichnamige Knopf unten.
+        func top(_ title: String) -> CGFloat { user.app.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex.map(\.frame.midY).min() ?? 0 }
+        var tops: [String: CGFloat] = [:]
         for (tab, name) in [("Journal", "tagebuch"), ("Fitness", "training"), ("Biologie", "koerper")] {
             user.tap(user.app.tabBars.buttons[tab]); XCTAssertTrue(user.app.tabBars.buttons[tab].isSelected, "\(tab) öffnet sich beim Laden nicht")
             XCTAssertTrue(grey.waitForExistence(timeout: 10), "\(tab) zeigt keinen Platzhalter"); user.photograph("laden-\(name)", in: self)
+            if tab != "Biologie" { tops[tab] = top(tab); XCTAssertGreaterThan(top(tab), 0, "\(tab): Der Titel fehlt beim Laden") }
         }
         user.tap(user.app.tabBars.buttons["Eintragen"]); user.expect("Fertig")
         XCTAssertFalse(user.element("0 ml").exists, "Vor den ersten Werten steht dort eine falsche Summe"); user.photograph("laden-eintrag", in: self)
@@ -29,6 +33,10 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(grey.waitForNonExistence(timeout: 30), "Die Platzhalter bleiben stehen")
         user.settle(); user.photograph("laden-eintrag-fertig", in: self)
         user.tap("Fertig"); user.settle(); user.photograph("laden-koerper-fertig", in: self)
+        for (tab, name) in [("Journal", "tagebuch"), ("Fitness", "training")] {
+            user.tap(user.app.tabBars.buttons[tab]); user.settle(); user.photograph("laden-\(name)-fertig", in: self)
+            XCTAssertEqual(top(tab), tops[tab] ?? 0, accuracy: 2, "\(tab): Der Inhalt springt, wenn die Werte da sind")
+        }
 
         let sample = Bediener("heute", options: ["-laden-haelt"])
         XCTAssertTrue(sample.app.otherElements["Lichtstand lädt"].waitForExistence(timeout: 30)); XCTAssertFalse(grey.exists, "Beispieldaten zeigen keine Platzhalter")

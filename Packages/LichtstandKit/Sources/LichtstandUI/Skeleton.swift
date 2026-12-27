@@ -17,9 +17,10 @@ public struct Skeleton<Content: View>: View {
                     }
                     .opacity(reduceMotion ? 0 : 1)
                 }
-                .mask { content }
-                .allowsHitTesting(false)
+                // Der Schein trifft nur, was schon gezeichnet ist. Eine Maske aus `content` würde ein zweites Mal angeordnet und säße dann versetzt.
+                .blendMode(.sourceAtop).allowsHitTesting(false)
             }
+            .compositingGroup()
             .accessibilityElement(children: .ignore).accessibilityLabel("Wird geladen")
     }
 }
@@ -116,7 +117,7 @@ public struct SkeletonPage: View {
     }
 
     @ViewBuilder private var overview: some View {
-        SkeletonBlock(width: 210, height: 26, radius: 9)
+        SkeletonBlock(width: 210, height: 26, radius: 9).frame(height: 29) // Zeilenhöhe von `PageTitle`
         HStack(spacing: 17) {
             ForEach(0..<3, id: \.self) { _ in
                 VStack(spacing: Theme.Space.s) { SkeletonRing().frame(maxWidth: 124); SkeletonBlock(width: 62) }.frame(maxWidth: .infinity)

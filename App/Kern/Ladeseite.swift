@@ -27,15 +27,21 @@ private struct Platzhalterseite: View {
     var body: some View {
         NavigationStack {
             switch kind {
-            case .overview: page.scrollingBackdrop { SkyBackdrop(weather: weather, daytime: .at(model.clock)) }
-            case .fitness: page.trainingScreen()
-            case .biology: page.background { BioHimmel().ignoresSafeArea() }
+            case .overview: page.toolbar { knopf }.scrollingBackdrop { SkyBackdrop(weather: weather, daytime: .at(model.clock)) }
+            case .fitness: page.toolbar { knopf }.trainingScreen()
+            case .biology: page.toolbar { knopf }.background { BioHimmel().ignoresSafeArea() }
             case .entry:
                 page.pageBackground().navigationTitle("Eintragen")
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-            case .journal, .detail, .list: page.pageBackground()
+            case .journal, .detail, .list: page.toolbar { knopf }.pageBackground()
             }
         }
+    }
+
+    /// Steht für die Knöpfe der Seite. Ohne einen Eintrag hätte die Kopfleiste keine Höhe, und der Inhalt spränge beim Umblenden nach unten.
+    private var knopf: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) { Circle().fill(Theme.cardStrong).frame(width: 44, height: 44).accessibilityHidden(true) }
+            .sharedBackgroundVisibility(.hidden)
     }
 
     private var weather: String? { model.data.settings.weatherEnabled ? WeatherService.shared.current?.symbol : nil }
