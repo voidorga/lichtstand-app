@@ -120,6 +120,11 @@ public extension UserCollections {
     /// Stellt ältere Daten einmal auf die kürzere Vorgabe um, wenn die Person nichts selbst ausgewählt hatte.
     private mutating func renewJournal(locked: Set<String>, damaged: Set<String>) {
         if !tags.contains(where: { $0.id == DefaultTags.morningFeeling.id }) { tags.append(DefaultTags.morningFeeling) }
+        // Eine beschädigte Auswahl beginnt neu. Was beantwortet ist, bleibt dabei sichtbar.
+        if damaged.contains("tags"), !damaged.contains("journal"), !locked.contains("journal") {
+            let answered = Set(journal.map(\.tagID))
+            for index in tags.indices where answered.contains(tags[index].id) { tags[index].isActive = true }
+        }
         // Ohne Einträge und Antworten lässt sich nicht sagen, was bleiben muss. Was nur gesperrt ist, versucht der nächste Start noch einmal.
         let needed: Set<String> = ["tags", "journal"]
         guard !settings.hasNewJournal, locked.isDisjoint(with: needed) else { return }

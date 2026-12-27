@@ -20,6 +20,8 @@ public struct JournalTag: Codable, Sendable, Identifiable, Hashable {
         get { (isNight ?? (isCustom ? daypart == .evening : DefaultTags.nightIDs.contains(id))) ? .night : .everyday }
         set { isNight = newValue == .night }
     }
+    /// Ob das Journal den Eintrag an diesem Tag zeigt. „Gefühl am Morgen“ gehört zur Nacht nach dem Tag, heute steht die noch bevor.
+    public func isShown(on day: DayKey, today: DayKey) -> Bool { id != DefaultTags.morningFeeling.id || day < today }
 
     // Ältere Dateien kennen `isShared` und `isNight` nicht: Dann ist nichts freigegeben, und die Gruppe ergibt sich.
     public init(from decoder: Decoder) throws {
@@ -37,6 +39,17 @@ public extension [JournalTag] {
     func shown(in category: JournalTag.Category) -> [JournalTag] {
         let active = filter { $0.isActive && $0.category == category }
         return active.filter(\.isPinned) + active.filter { !$0.isPinned }
+    }
+    /// Verschiebt Gezeigtes einer Gruppe, `target` zählt wie bei `onMove` vor dem Herausnehmen. Angeheftete bleiben vorn: Ein Ziel außerhalb
+    /// des eigenen Blocks heißt an dessen Rand.
+    mutating func move(in category: JournalTag.Category, from source: IndexSet, to target: Int) {
+        let tags = shown(in: category), pinned = tags.filter(\.isPinned).count
+        guard let first = source.first, tags.indices.contains(first) else { return }
+        let block = first < pinned ? 0..<pinned : pinned..<tags.count
+        let goal = Swift.min(Swift.max(target, block.lowerBound), block.upperBound)
+        let moved = source.filter { block.contains($0) }
+        let before = (0..<goal).filter { !moved.contains($0) }, after = (goal..<tags.count).filter { !moved.contains($0) }
+        arrange((before + moved + after).map { tags[$0].id })
     }
     /// Bringt die genannten Einträge in diese Reihenfolge. Alle anderen behalten ihren Platz.
     mutating func arrange(_ ids: [String]) {
