@@ -48,5 +48,12 @@ final class BilderTests: XCTestCase {
         user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         XCTAssertTrue(user.element("Ganze Seite", in: .button).exists, "Die Seite fährt nicht wieder herunter")
+
+        // In großer Schrift braucht der Wert über dem Diagramm mehr Platz, und in den Kacheln darf nichts mit „…“ enden.
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "gross"), ("UICTContentSizeCategoryAccessibilityXXXL", "groesste")] {
+            let large = Bediener("bausteine", options: ["-UIPreferredContentSizeCategoryName", size])
+            large.settle()
+            for part in 1...3 { large.photograph("bausteine-\(name)-\(part)", in: self); large.app.swipeUp(); large.settle() }
+        }
     }
 }

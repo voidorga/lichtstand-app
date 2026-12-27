@@ -27,7 +27,7 @@ public extension View {
     /// Streichen im Diagramm, überall gleich: senkrechter Strich, Punkt, Wert darüber und Haptik. Direkt an `Chart` mit einer Zeitachse hängen, statt `chartXSelection`.
     /// `selection` ist die Stelle unter dem Finger und nach dem Loslassen wieder `nil`. `point` rechnet der Aufrufer daraus, meist der nächste Messwert.
     /// Senkrechtes Rollen und ein kurzer Tipp gehen durch: Das Diagramm darf auf einer Karte liegen, die beim Antippen etwas öffnet.
-    /// Über dem Diagramm `ScrubPoint.labelRoom` Punkte frei lassen.
+    /// Über dem Diagramm `ScrubPoint.labelRoom` Punkte frei lassen. Eine feste Höhe direkt an `Chart` vor `scrub` setzen, sonst geht der zusätzliche Platz in großer Schrift vom Diagramm ab.
     func scrub(_ selection: Binding<Date?>, at point: ScrubPoint?) -> some View { modifier(Scrub(selection: selection, point: point)) }
 }
 
@@ -38,7 +38,7 @@ private struct Scrub: ViewModifier {
 
     /// Was der Wert über `ScrubPoint.labelRoom` hinaus braucht. Ab der ersten Bedienungshilfe-Größe wächst er nicht weiter.
     private var extraRoom: CGFloat {
-        switch typeSize { case ...(.large): 0; case .xLarge: 6; case .xxLarge: 11; case .xxxLarge: 18; default: 26 }
+        switch typeSize { case ...DynamicTypeSize.large: 0; case .xLarge: 6; case .xxLarge: 11; case .xxxLarge: 18; default: 26 }
     }
 
     func body(content: Content) -> some View {
