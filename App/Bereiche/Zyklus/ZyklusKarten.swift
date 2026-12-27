@@ -41,7 +41,7 @@ struct ZyklusAuswahl: View {
             TagebuchKachel(title, symbol: symbol, color: Theme.food, alignment: .top)
                 .overlay { if isChosen { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.food, lineWidth: 2) } }
         }
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .buttonStyle(.card(.select)).accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 

@@ -69,9 +69,9 @@ private struct ScrubMark: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Capsule().fill(Theme.text.opacity(0.6)).frame(width: 1.5, height: plot.height + 4).offset(x: x - 0.75, y: plot.minY - 4)
-            ForEach(heights, id: \.self) { y in
+            ForEach(heights.indices, id: \.self) { (index: Int) in
                 Circle().fill(point.color).overlay { Circle().strokeBorder(Theme.text, lineWidth: 2.5) }
-                    .frame(width: 14, height: 14).shadow(color: .black.opacity(0.35), radius: 3, y: 1).offset(x: x - 7, y: y - 7)
+                    .frame(width: 14, height: 14).shadow(color: .black.opacity(0.35), radius: 3, y: 1).offset(x: x - 7, y: heights[index] - 7)
             }
             label.fixedSize().onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
                 .offset(x: min(max(x - size.width / 2, 0), max(width - size.width, 0)), y: plot.minY - 6 - size.height)
