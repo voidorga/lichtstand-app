@@ -89,7 +89,7 @@ Die Uhr misst im Weckfenster 50-mal je Sekunde die Beschleunigung senkrecht zum 
 
 Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 · 0,75→79 · 1,5→94 · 2,25→100. Gut ab 70, okay ab 45.
 
-**Farbe der Teile:** HRV und Puls gelten erst unter 45 Punkten als auffällig und nie, solange sie wie üblich sind (HRV ± 3 %, Puls ± 1 S/min). Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (gut ab 85, okay ab 70), die übrigen Teile mit gut ab 80 und okay ab 55.
+**Farbe der Teile:** HRV, Ruhepuls, Atemfrequenz, Temperatur und Sauerstoff übernehmen die Einordnung der [Vitalwerte](#vitalwerte), der Puls im Schlaf folgt derselben Regel: auffällig erst außerhalb von Mittel ± 1,5 Streuungen, ab 5 Nächten. Ein Wert kann also den Score drücken und trotzdem im üblichen Bereich liegen. Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (gut ab 85, okay ab 70).
 
 **Begründung:** Ein ganz normaler Tag soll im mittleren Bereich landen, deshalb bekommt z = 0 bei HRV und Puls 58 Punkte. HRV reagiert am deutlichsten auf Belastung und Stress. Atmung, Temperatur und Sauerstoff ändern sich selten und dienen vor allem als Warnzeichen.
 

@@ -61,10 +61,10 @@ public enum Engine {
             days[i].need = need
             let score = days[i].night.map { SleepScore.parts($0, need: need.total, age: age, sex: profile.sex).score }
 
-            if let score { days[i].report.recovery = recovery.report(days[i], sleepScore: score) }
+            days[i].report.vitals = vitals.report(days[i])
+            if let score { days[i].report.recovery = recovery.report(days[i], sleepScore: score, vitals: days[i].report.vitals) }
             recovery.add(days[i])
 
-            days[i].report.vitals = vitals.report(days[i])
             let hasUnusualVitals = days[i].report.unusualVitals.count > 1, isTired = days[i].report.recovery?.standing == .attention
             if hasUnusualVitals, days[i].report.recovery?.standing == .good { days[i].report.recovery?.headline = "Gut erholt, aber auffällige Werte" }
             resting.add(days[i].number, days[i].record.restingHeartRate ?? days[i].night?.heartRate)
