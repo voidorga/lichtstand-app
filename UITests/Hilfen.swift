@@ -386,7 +386,12 @@ struct Bediener {
 
     func scroll(to target: XCUIElement) -> Bool {
         // In größter Schrift ist eine Seite auf dem kleinen iPhone über zehn Bildschirme lang.
-        for _ in 0..<20 { if isFree(target) { return true }; app.swipeUp(velocity: .slow) }
+        for _ in 0..<20 {
+            guard isFree(target) else { app.swipeUp(velocity: .slow); continue }
+            // Eine hohe Karte ist auch dann erreichbar, wenn ihre Mitte schon unter der Kopfleiste liegt. Unter der Uhrzeit fängt iOS dort Tipps ab.
+            let frame = target.frame
+            return frame.height < 100 || frame.midY > 140 || reach(target)
+        }
         return isReachable(target)
     }
 
