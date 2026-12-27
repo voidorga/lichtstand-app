@@ -93,7 +93,7 @@ private struct StressCurve: View {
 
     var body: some View {
         CardSection(title: "Verlauf des Tages") {
-            chart.padding(.top, Theme.Space.xl)
+            chart.padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
         }
     }
 
