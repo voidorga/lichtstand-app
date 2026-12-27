@@ -191,8 +191,11 @@ final class AktionenTests: XCTestCase {
         // Hat das Gerät kein Apple Health, hilft weder ein neuer Versuch noch der Zugriff.
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ohnehealth", "-zugriffgefragt"])
         user.expect("Kein Apple Health", timeout: 20); user.settle()
-        for name in ["Erneut versuchen", "Zugriff erlauben"] { XCTAssertFalse(user.app.buttons[name].exists, "„\(name)“ bewirkt hier nichts") }
-        user.photograph("ohne-health-uebersicht", in: self)
+        for (tab, picture) in [("Übersicht", "uebersicht"), ("Journal", "journal")] {
+            user.open(tab: tab); user.expect("Kein Apple Health"); user.settle()
+            for name in ["Erneut versuchen", "Zugriff erlauben"] { XCTAssertFalse(user.app.buttons[name].exists, "\(tab): „\(name)“ bewirkt hier nichts") }
+            user.photograph("ohne-health-" + picture, in: self)
+        }
     }
 
     /// Eine Planänderung wartet, die strittige Zeile ist abgewählt. Nach dem Übernehmen lässt sie sich zurücknehmen.

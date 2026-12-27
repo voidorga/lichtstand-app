@@ -15,7 +15,7 @@ final class AppModel {
     private(set) var lastRefresh: Date?
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
-    /// Das Laden scheiterte, weil dieses Gerät kein Apple Health hat. Ein neuer Versuch ändert daran nichts.
+    /// Das Laden scheiterte, weil dieses Gerät kein Apple Health hat oder es sperrt. Ein neuer Versuch ändert daran nichts.
     private(set) var lacksHealth = false
     var hasFailed: Bool { if case .failed = phase { true } else { false } }
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.

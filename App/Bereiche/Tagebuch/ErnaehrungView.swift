@@ -60,10 +60,8 @@ struct ErnaehrungView: View {
         switch model.phase {
         case .loading:
             ProgressView(ganz: "Ernährung wird geladen").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
-        case .failed(let message):
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Laden fehlgeschlagen", text: message, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
-            }
+        case .failed:
+            LoadFailureNote()
             dayContent
         case .ready:
             dayContent

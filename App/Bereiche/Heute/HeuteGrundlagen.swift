@@ -168,7 +168,7 @@ struct LoadFailureNote: View {
     var body: some View {
         if case .failed(let reason) = model.phase {
             if model.lacksHealth {
-                EmptyNote(symbol: "heart.slash", title: "Kein Apple Health", text: "Dieses Gerät hat kein Apple Health. Eintragen kannst du trotzdem. Beispieldaten zeigt der Demo-Modus in den Einstellungen.")
+                EmptyNote(symbol: "heart.slash", title: "Kein Apple Health", text: "Auf diesem Gerät lässt sich Apple Health nicht nutzen. Eintragen kannst du trotzdem. Beispieldaten zeigt der Demo-Modus in den Einstellungen.")
             } else {
                 EmptyNote(symbol: "exclamationmark.triangle", title: "Laden hat nicht geklappt", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
             }

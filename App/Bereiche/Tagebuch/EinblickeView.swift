@@ -27,10 +27,8 @@ struct EinblickeView: View {
         switch model.phase {
         case .loading:
             ProgressView(ganz: "Einblicke werden berechnet").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
-        case .failed(let message):
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Laden fehlgeschlagen", text: message, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
-            }
+        case .failed:
+            LoadFailureNote()
         case .ready:
             if model.needsHealthAccess {
                 HealthZugriffHinweis(text: "Einblicke vergleichen dein Journal mit Schlaf, Puls und Erholung. Dafür braucht Lichtstand Apple Health.")
