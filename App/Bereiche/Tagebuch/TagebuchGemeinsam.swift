@@ -36,6 +36,11 @@ enum TagebuchDatum {
     static func moment(on day: DayKey, hour: Int = 12) -> Date {
         day == .today ? Date() : day.start().addingTimeInterval(Double(hour) * 3600)
     }
+
+    /// Vorschlag für eine Mahlzeit. Blieb das Blatt über Mitternacht offen, gilt die Zeit, zu der es aufging, nicht 12 Uhr.
+    static func moment(on day: DayKey, opened: Date) -> Date {
+        day != .today && DayKey(opened) == day ? opened : moment(on: day)
+    }
 }
 
 /// Uhrzeit einer Mahlzeit, höchstens jetzt.
