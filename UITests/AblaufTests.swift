@@ -135,10 +135,39 @@ final class AblaufTests: XCTestCase {
         user.photograph("plus-rueckgaengig-danach", in: self)
     }
 
+    /// Zwei schnelle Tipps auf eine Kapsel tragen einmal ein.
+    func testPlusDoppeltippAufKapsel() {
+        let user = Bediener(options: ["-meldung-steht"])
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.open(tab: "Eintragen"); user.settle()
+        user.app.buttons["250 ml Wasser eintragen"].firstMatch.doubleTap(); Thread.sleep(forTimeInterval: 3)
+        user.expect("250 ml Wasser eingetragen")
+        user.expectWater("250 ml")
+    }
+
+    /// Ein Doppeltipp auf das Plus öffnet nur das Menü. Die Kapsel „Kaffee“ liegt genau darüber, der zweite Tipp darf sie nicht treffen.
+    func testPlusDoppeltippAufPlus() {
+        let user = Bediener(options: ["-meldung-steht"])
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        let plus = user.app.tabBars.buttons["Eintragen"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "Das Plus fehlt"); user.settle()
+        plus.doubleTap(); Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(user.app.buttons["Rückgängig"].exists, "Der zweite Tipp hat etwas eingetragen")
+        XCTAssertTrue(user.isReachable(user.app.buttons["Wasser"].firstMatch), "Das Menü ist nicht offen")
+        user.photograph("plus-doppeltipp", in: self)
+        // Jetzt nimmt es Tipps an, und im Journal steht nur dieser eine Kaffee.
+        user.tap(user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch); user.expect("90 mg Koffein eingetragen"); user.settle()
+        user.expectDrink("Koffein", "90 mg")
+    }
+
     /// In großer Schrift steht „Rückgängig“ unter dem Text.
     func testPlusRueckgaengigGross() {
         let user = Bediener("heute", options: ["-meldung-steht", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        user.open(tab: "Eintragen"); user.tap("Filterkaffee"); user.expect("90 mg Koffein eingetragen"); user.settle()
+        user.open(tab: "Eintragen")
+        // Die letzte Kapsel liegt auf dem kleinen iPhone unter dem Rand und auch ganz nach unten gerollt dicht daran.
+        let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
+        XCTAssertTrue(user.reach(coffee), "„Kaffee“ ist nicht zu erreichen")
+        user.tap(coffee); user.expect("90 mg Koffein eingetragen"); user.settle()
         user.photograph("plus-rueckgaengig-gross", in: self)
         user.tap("Rückgängig"); user.expect("90 mg Koffein gelöscht")
     }

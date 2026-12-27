@@ -1,4 +1,5 @@
 import LichtstandKit
+import LichtstandUI
 import SwiftUI
 
 /// Rückmeldung nach einem Eintrag über das Plus: Menü und Blatt sind dann schon zu, deshalb steht sie über jeder Seite.
@@ -11,7 +12,7 @@ private struct EintragMeldung: ViewModifier {
         @Bindable var router = router
         return content
             .tagebuchHinweis($router.entryHint, undo: undo)
-            .sensoryFeedback(trigger: router.isEntryMenuOpen) { _, isOpen in isOpen ? SensoryFeedback.impact(weight: .light) : nil }
+            .haptic(.tap, trigger: router.isEntryMenuOpen) { _, isOpen in isOpen }
             // Der Eintrag gehört zu den Daten, die eben noch zu sehen waren.
             .onChange(of: model.data.settings.demoMode) { router.entryHint = nil }
     }

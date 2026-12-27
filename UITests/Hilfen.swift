@@ -475,6 +475,8 @@ struct Bediener {
         for _ in 0..<4 where !button.exists { app.swipeDown(velocity: .fast) }
         guard button.waitForExistence(timeout: 5) else { XCTFail("Bereich „\(tab)“ fehlt", file: file, line: line); return }
         touch(button)
+        // Das Menü hinter dem Plus nimmt Tipps erst an, wenn es aufgegangen ist.
+        if tab == "Eintragen" { _ = Rueckruf.wait(5) { isReachable(app.buttons["Wasser"].firstMatch) } }
     }
 
     /// Öffnet über das Plus ein Eintragsblatt. `title`: seine Überschrift, wenn sie anders heißt als der Knopf.
@@ -482,15 +484,16 @@ struct Bediener {
         open(tab: "Eintragen", file: file, line: line)
         // Genau dieser Name: „250 ml Wasser eintragen“ enthält auch „Wasser“.
         let button = app.buttons[name].firstMatch
-        guard button.waitForExistence(timeout: 8), isReachable(button) || scroll(to: button) else { XCTFail("„\(name)“ fehlt im Menü hinter dem Plus", file: file, line: line); return }
+        guard button.waitForExistence(timeout: 8), isReachable(button) || reach(button) else { XCTFail("„\(name)“ fehlt im Menü hinter dem Plus", file: file, line: line); return }
         tap(button, file: file, line: line) { app.navigationBars[title ?? name].waitForExistence(timeout: 10) }
     }
 
     /// Im Journal steht heute genau so viel Wasser, z. B. „250 ml“. „1.250 ml“ zählt nicht.
-    func expectWater(_ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
+    func expectWater(_ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) { expectDrink("Wasser", amount, timeout: timeout, file: file, line: line) }
+    func expectDrink(_ drink: String, _ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
         open(tab: "Journal", file: file, line: line)
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label MATCHES %@", "Wasser", ".*[^0-9.]" + amount + "([^0-9].*)?")).firstMatch
-        expect(row, "Wasser \(amount)", timeout, file, line)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label MATCHES %@", drink, ".*[^0-9.]" + amount + "([^0-9].*)?")).firstMatch
+        expect(row, "\(drink) \(amount)", timeout, file, line)
     }
 }
 

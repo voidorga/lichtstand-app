@@ -179,7 +179,8 @@ private struct TagebuchHinweisModifier: ViewModifier {
                 .padding(.bottom, isOverPages ? Self.bars : 0)
                 .ignoresSafeArea(isOverPages ? .container : [], edges: .bottom)
                 .animation(reduceMotion ? nil : .smooth, value: hint)
-                .allowsHitTesting(isOverPages)
+                // Ohne „Rückgängig“ gehen Tipps an die Seite darunter.
+                .allowsHitTesting(isOverPages && hint?.entry != nil)
             }
             .sensoryFeedback(trigger: hint) { _, new in
                 guard let new else { return nil }
@@ -206,7 +207,8 @@ private struct TagebuchHinweisModifier: ViewModifier {
                 .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
                 .padding(.vertical, Theme.Space.m)
             if let undo, let entry = hint.entry {
-                Button(ganz: "Rückgängig") { undo(entry) }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.accent).fixedSize()
+                // Die Haptik spielt die Meldung danach.
+                Button(ganz: "Rückgängig") { undo(entry) }.buttonStyle(TextButtonStyle(haptic: nil)).foregroundStyle(Theme.accent).fixedSize()
             }
         }
         .font(.subheadline.weight(.semibold))

@@ -14,6 +14,20 @@ Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 
 | `Watch/` | Watch-App | alles oben |
 | `Widgets/`, `WatchWidgets/`, `WidgetsGemeinsam/`, `WidgetsAnsichten/`, `KomplikationAnsichten/` | Widgets, Komplikationen und die Live-Aktivität des Krafttrainings; der gemeinsame Teil liegt in beiden Targets, die Ansichten zusätzlich in den UI-Tests, die sie zeichnen; Widgets und Komplikationen lesen nur den `Snapshot` aus der App Group | Kit, UI |
 
+## Gemeinsame Bausteine
+
+Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
+
+| Baustein | wofür |
+|---|---|
+| `haptic(_:trigger:)`, `Haptic` | gemeinsames Vokabular für Haptik, neue Stellen nehmen nur dieses. Die Knopfstile `.main`, `.card`, `.tap` und `TextButtonStyle` spielen sie von selbst, `.card(nil)` schaltet sie ab, wo die Auswahl schon eine spielt |
+| `scrub(_:at:)`, `ScrubPoint` | Streichen im Diagramm mit Strich, Punkt, Wert und Haptik, auch in Lücken und auf Karten zum Antippen |
+| `ValueTile` | große Kachel für einen Messwert mit Skala oder Ring |
+| `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten |
+| `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt |
+| `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
+| `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonBlock` | Platzhalter beim Laden |
+
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.
 
 Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke und Gewicht liegen dann in `UserCollections.localValues` und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.

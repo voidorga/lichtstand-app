@@ -56,7 +56,11 @@ struct SchnellEintragSheet: View {
     @State private var opened: DayKey?
     /// Höhe des Inhalts. Der Anfangswert passt zur normalen Schrift, damit das Blatt beim Aufgehen nicht springt.
     @State private var height: CGFloat = 300
+    /// Erst dann nehmen Knöpfe und Kapseln Tipps an, siehe `body`.
+    @State private var isReady = false
 
+    /// In sehr großer Schrift wäre der Inhalt höher als ein kleiner Bildschirm.
+    private var isFull: Bool { typeSize.isAccessibilitySize }
     private var day: DayKey { opened ?? model.day }
 
     var body: some View {
@@ -69,18 +73,23 @@ struct SchnellEintragSheet: View {
             .padding(.horizontal, Theme.Space.l).padding(.top, 28).padding(.bottom, Theme.Space.s)
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+            .allowsHitTesting(isReady)
         }
         .scrollBounceBehavior(.basedOnSize)
         .umbruchwache()
         .accessibilityAction(.escape) { router.sheet = nil }
-        .blattHoehe([.height(height)])
+        .sheetGlass(isFull: isFull)
+        .blattHoehe(isFull ? [.large] : [.height(height)])
         .presentationDragIndicator(.visible)
+        // Die Kapsel „Kaffee“ liegt genau über dem Plus: Der zweite Tipp eines Doppeltipps darauf trüge sonst Koffein ein.
+        // So lange gilt ein zweiter Tipp höchstens als Doppeltipp, und so lange fährt das Blatt noch hoch.
+        .task { try? await Task.sleep(for: .milliseconds(350)); isReady = true }
         .onAppear { if opened == nil { opened = model.day } }
     }
 
     /// `Grid` statt `LazyVGrid`: Die Höhe des Blatts folgt dem Inhalt, deshalb müssen alle Zeilen gleich da sein.
     private var buttons: some View {
-        let items = SchnellBlatt.allCases, columns = typeSize.isAccessibilitySize ? 2 : 3
+        let items = SchnellBlatt.allCases, columns = isFull ? 2 : 3
         return Grid(horizontalSpacing: Theme.Space.s, verticalSpacing: Theme.Space.l) {
             ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { first in
                 GridRow(alignment: .top) {
@@ -106,7 +115,7 @@ struct SchnellEintragSheet: View {
 
     /// Übliche Mengen, die ein Tipp sofort einträgt.
     private var quick: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        let layout = isFull ? AnyLayout(VStackLayout(spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
         return layout {
             ForEach(TagebuchSchnellwahl.all) { choice in
                 Button { add(choice) } label: {
@@ -117,7 +126,8 @@ struct SchnellEintragSheet: View {
                     .padding(.horizontal, Theme.Space.m).tapArea(maxWidth: .infinity).background(Theme.cardStrong, in: .capsule)
                     .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }
                 }
-                .buttonStyle(.card)
+                // Die Haptik spielt die Meldung nach dem Eintragen.
+                .buttonStyle(.card(nil))
                 .accessibilityLabel(choice.spoken)
             }
         }
