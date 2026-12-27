@@ -18,7 +18,10 @@ struct AltersEinrichtung: View {
     @State private var isReady = false
     /// 0: verhüllt, 1: ganz zu sehen.
     @State private var shown = 0.0
+    /// Die Animation läuft, Wischen und Tippen ändern nichts mehr.
+    @State private var isRevealing = false
     @State private var isRevealed = false
+    private var known: KnownHabits { KnownHabits(model.data.journal, today: model.day) }
 
     private var step: Step { steps.indices.contains(place) ? steps[place] : .welcome }
 
@@ -37,7 +40,7 @@ struct AltersEinrichtung: View {
     private func prepare() {
         guard steps.isEmpty else { return }
         draft = AntwortEntwurf(model.data.profile.lifestyle)
-        let known = KnownHabits(model.data.journal, today: model.day)
+        let known = known
         switch purpose {
         case .first: steps = [.welcome] + (known.asksSmoking ? [.smoking] : []) + (known.asksDrinking ? [.drinking] : []) + [.reveal]
         case .edit: steps = [.smoking, .drinking]
@@ -62,16 +65,16 @@ struct AltersEinrichtung: View {
     @ViewBuilder private var page: some View {
         switch step {
         case .welcome: welcome
-        case .smoking: FrageRauchen(draft: $draft)
-        case .drinking: FrageAlkohol(draft: $draft)
+        case .smoking: FrageRauchen(draft: $draft, hasJournal: known.cigarettes != nil)
+        case .drinking: FrageAlkohol(draft: $draft, hasJournal: known.drinks != nil)
         case .reveal: reveal
         }
     }
 
     private var welcome: some View {
-        FrageSeite(title: "Dein biologisches Alter", text: "Beantworte kurz, was deine Uhr nicht messen kann. Danach siehst du dein Ergebnis.") {
+        FrageSeite(title: "Dein biologisches Alter", text: steps.count > 2 ? "Beantworte kurz, was deine Uhr nicht messen kann. Danach siehst du dein Ergebnis." : "Dein Journal weiß schon alles Nötige. Gleich siehst du dein Ergebnis.") {
             IconRing("hourglass", color: Theme.accent, parts: [.init(Theme.accent, 0.72)]).frame(width: 148, height: 148).padding(.vertical, Theme.Space.xl)
-            Label(ganz: "Deine Antworten bleiben in der App. Der Assistent und verbundene KIs bekommen sie nie.", systemImage: "lock.fill")
+            Label(ganz: "Deine Antworten bleiben in der App. Claude und verbundene KIs bekommen sie nie.", systemImage: "lock.fill")
                 .labelStyle(ZeichenUeberText()).font(.subheadline).foregroundStyle(Theme.textSoft).glassCard()
         }
     }
@@ -81,8 +84,8 @@ struct AltersEinrichtung: View {
             AltersEnthuellung(progress: shown, report: report, trust: model.trust(in: report))
                 .contentShape(.rect)
                 .gesture(DragGesture(minimumDistance: 8).onChanged { drag in
-                    if !isRevealed { shown = min(max(drag.translation.height / 220, 0), 0.9) }
-                }.onEnded { _ in if shown > 0.35 { finishReveal() } else if !isRevealed { withAnimation(.smooth) { shown = 0 } } })
+                    if !isRevealing { shown = min(max(drag.translation.height / 220, 0), 0.9) }
+                }.onEnded { _ in if isRevealing { return }; if shown > 0.35 { finishReveal() } else { withAnimation(.smooth) { shown = 0 } } })
         } else {
             VStack(spacing: Theme.Space.m) {
                 Spacer()
@@ -104,7 +107,7 @@ struct AltersEinrichtung: View {
         case .drinking: questionButtons(isAnswered: draft.drinks != nil) { draft.drinks = nil }
         case .reveal:
             if isRevealed { Button(ganz: "Fertig") { dismiss() }.buttonStyle(.main) }
-            else if isReady { Button(ganz: "Alter zeigen") { finishReveal() }.buttonStyle(.main) }
+            else if isReady { Button(ganz: "Alter zeigen") { finishReveal() }.buttonStyle(.main).disabled(isRevealing) }
         }
     }
 
@@ -132,8 +135,8 @@ struct AltersEinrichtung: View {
     }
 
     private func close() {
-        // Übersprungen heißt: nichts angeben, aber nicht noch einmal fragen.
-        if purpose == .first, model.data.profile.lifestyle?.isDone != true { model.update(\.profile, recompute: false) { $0.lifestyle = Lifestyle(isDone: true) } }
+        // Was schon beantwortet ist, bleibt. Den Rest fragt die App nicht noch einmal.
+        if purpose == .first, model.data.profile.lifestyle?.isDone != true { save() }
         dismiss()
     }
 
@@ -149,10 +152,17 @@ struct AltersEinrichtung: View {
     }
 
     private func finishReveal() {
-        guard !isRevealed else { return }
-        if reduceMotion { shown = 1; isRevealed = true } else {
-            withAnimation(.easeInOut(duration: 1.6)) { shown = 1 } completion: { isRevealed = true }
+        guard !isRevealing else { return }
+        isRevealing = true
+        if reduceMotion { shown = 1; announce() } else {
+            withAnimation(.easeInOut(duration: 1.6)) { shown = 1 } completion: { announce() }
         }
+    }
+
+    private func announce() {
+        isRevealed = true
+        guard let report = model.output.bioAge else { return }
+        AccessibilityNotification.Announcement("Dein biologisches Alter: \(Format.number(report.biological, digits: 1)). \(AltersText.sentence(report.delta))").post()
     }
 }
 
@@ -172,11 +182,12 @@ private struct AltersEnthuellung: View, Animatable {
     private var age: Double { report.chronological + report.delta * progress }
 
     var body: some View {
+        let veil = CGFloat(1 - progress), size = CGFloat(0.8 + 0.2 * progress)
         ScrollView {
             VStack(spacing: Theme.Space.s) {
                 Text.ganz(progress < 1 ? "Dein Ergebnis ist da" : "Dein biologisches Alter").font(.title2.weight(.semibold)).foregroundStyle(Theme.text)
                 Text(Format.number(age, digits: 1)).tracking(-2).scaledFigure(84, relativeTo: .largeTitle).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.5)
-                    .blur(radius: 22 * (1 - progress)).opacity(0.35 + 0.65 * progress).scaleEffect(0.8 + 0.2 * progress).offset(y: 40 * (1 - progress))
+                    .blur(radius: 22 * veil).opacity(0.35 + 0.65 * progress).scaleEffect(size).offset(y: 40 * veil)
                     .padding(.top, 72)
                     .accessibilityHidden(progress < 1)
                 if progress < 1 {

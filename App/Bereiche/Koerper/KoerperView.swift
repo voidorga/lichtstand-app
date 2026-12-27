@@ -36,7 +36,11 @@ struct KoerperView: View {
     private var report: BioAgeReport? { model.output.bioAge }
     /// Die Einrichtung kommt einmal von selbst, sobald es ein Ergebnis gibt. Bis dahin steht hier noch keine Zahl.
     private var awaitsSetup: Bool { report != nil && model.data.profile.lifestyle?.isDone != true }
-    private var opensSetup: Bool { awaitsSetup && !model.needsHealthAccess && router.section == .koerper && router.sheet == nil }
+    private var opensSetup: Bool { awaitsSetup && !model.needsHealthAccess && router.section == .koerper && router.sheet == nil && !entersLab && !entersBlood }
+    private var setupNote: String {
+        let known = KnownHabits(model.data.journal, today: model.day), count = (known.asksSmoking ? 1 : 0) + (known.asksDrinking ? 1 : 0)
+        return count == 0 ? "Sieh dir dein Ergebnis an." : count == 1 ? "Eine kurze Frage, dann siehst du es." : "Zwei kurze Fragen, dann siehst du es."
+    }
     /// Das Bild zum Teilen entsteht neu, sobald sich etwas darauf ändert.
     private var pictureKey: String {
         guard let report else { return "" }
@@ -61,7 +65,7 @@ struct KoerperView: View {
             VStack(spacing: 0) {
                 let trust = model.trust(in: report)
                 if awaitsSetup {
-                    EmptyNote(symbol: "hourglass", title: "Dein biologisches Alter ist bereit", text: "Zwei kurze Fragen, dann siehst du es.", actionTitle: "Ansehen") { setup = .first }
+                    EmptyNote(symbol: "hourglass", title: "Dein biologisches Alter ist bereit", text: setupNote, actionTitle: "Ansehen") { setup = .first }
                         .padding(.horizontal, Theme.Space.l)
                 } else {
                     AltersKopf(report: report, isUncertain: trust.value < BioAgeTrust.fair)

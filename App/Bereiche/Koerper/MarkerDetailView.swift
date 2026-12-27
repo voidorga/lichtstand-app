@@ -32,7 +32,7 @@ struct MarkerDetailView: View {
 
     private var values: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            ValueLine("Dein Schnitt", marker.isMeasured ? marker.valueText : "–")
+            ValueLine(marker.group == .habits ? "Dein Stand" : "Dein Schnitt", marker.isMeasured ? marker.valueText : "–")
             Divider().overlay(Theme.line)
             ValueLine("Ziel", marker.targetText)
         }
@@ -88,8 +88,8 @@ struct MarkerDetailView: View {
         case "restingHeartRate": "Ein niedriger Ruhepuls ist oft ein Zeichen für ein gut trainiertes Herz. Jeweils zehn Schläge mehr hängen in Studien mit einem etwa neun Prozent höheren Risiko zusammen."
         case "bodyFat": "Ein hoher Körperfettanteil hängt mit einem höheren Risiko zusammen, ein sehr niedriger ebenfalls. Waagen schätzen den Wert nur grob."
         case "leanMass": "Magermasse im Verhältnis zu deiner Körpergröße. Nur deutlich zu wenig zählt hier dagegen, zusätzliche Muskeln geben keinen Bonus."
-        case "alcohol": "Ab ungefähr 100 Gramm reinem Alkohol je Woche sinkt in Studien die Lebenserwartung. Lichtstand rechnet mit 12 Gramm je Glas. Was du früher getrunken hast, zählt nicht, weil Studien das nicht sicher trennen können.\n\nDein Journal geht vor, sobald du an 14 Tagen in vier Wochen geantwortet hast. Der Assistent kennt dein Alter nur ohne deine Angaben aus der Einrichtung."
-        case "smoking": "Rauchen ist der stärkste einzelne Faktor in dieser Liste. Nach dem Aufhören sinkt das zusätzliche Risiko, nach etwa 20 Jahren ist es fast weg.\n\nFür heute geht dein Journal vor, sobald du an 14 Tagen in vier Wochen geantwortet hast. Der Assistent kennt dein Alter nur ohne deine Angaben aus der Einrichtung."
+        case "alcohol": "Ab ungefähr 100 Gramm reinem Alkohol je Woche sinkt in Studien die Lebenserwartung. Lichtstand rechnet mit 12 Gramm je Glas. Was du früher getrunken hast, zählt nicht, weil Studien das nicht sicher trennen können.\n\nDein Journal geht vor, sobald du an 14 Tagen in vier Wochen geantwortet hast. Claude und verbundene KIs kennen dein Alter nur ohne deine Angaben von hier. Sie nennen deshalb manchmal eine andere Zahl."
+        case "smoking": "Rauchen ist der stärkste einzelne Faktor in dieser Liste. Nach dem Aufhören sinkt das zusätzliche Risiko, nach etwa 20 Jahren ist es fast weg.\n\nFür heute geht dein Journal vor, sobald du an 14 Tagen in vier Wochen geantwortet hast. Claude und verbundene KIs kennen dein Alter nur ohne deine Angaben von hier. Sie nennen deshalb manchmal eine andere Zahl."
         default: "Dieser Wert fließt mit seinem Schnitt der letzten vier Wochen in dein biologisches Alter ein."
         }
     }

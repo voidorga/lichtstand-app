@@ -61,8 +61,17 @@ struct FrageSeite<Content: View>: View {
     }
 }
 
+/// Sagt beim Ändern, warum eine neue Menge nichts bewirkt.
+private struct JournalVorrang: View {
+    var body: some View {
+        Text.ganz("Für heute zählt dein Journal, denn dort antwortest du regelmäßig.")
+            .font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading).glassCard()
+    }
+}
+
 struct FrageRauchen: View {
     @Binding var draft: AntwortEntwurf
+    let hasJournal: Bool
 
     var body: some View {
         FrageSeite(title: "Rauchst du oder hast du geraucht?", text: "Nach dem Aufhören sinkt das Risiko Jahr für Jahr.") {
@@ -73,12 +82,14 @@ struct FrageRauchen: View {
             if let habit = draft.smokes, habit != .never {
                 MengenKreise(title: habit == .former ? "Zigaretten am Tag damals" : "Zigaretten am Tag", unit: "am Tag", range: 1...60, value: $draft.cigarettes)
             }
+            if hasJournal { JournalVorrang() }
         }
     }
 }
 
 struct FrageAlkohol: View {
     @Binding var draft: AntwortEntwurf
+    let hasJournal: Bool
 
     var body: some View {
         FrageSeite(title: "Trinkst du Alkohol oder hast du welchen getrunken?", text: "Eine grobe Schätzung reicht.") {
@@ -88,6 +99,7 @@ struct FrageAlkohol: View {
                     .font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading).glassCard()
             }
             if draft.drinks == .current { MengenKreise(title: "Gläser je Woche", unit: "je Woche", range: 1...50, value: $draft.glasses) }
+            if hasJournal { JournalVorrang() }
         }
     }
 }
@@ -126,7 +138,8 @@ private struct AntwortKarten: View {
 private struct MengenKreise: View {
     let title: String, unit: String, range: ClosedRange<Int>
     @Binding var value: Int
-    private let size = 132.0
+    @ScaledMetric(relativeTo: .title) private var scaled = 132.0
+    private var size: CGFloat { min(scaled, 230) }
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
@@ -152,10 +165,10 @@ private struct MengenKreise: View {
 
     private func circle(_ number: Int) -> some View {
         VStack(spacing: 2) {
-            Text(verbatim: "\(number)").font(.system(size: 38, weight: .semibold)).foregroundStyle(Theme.text)
-            Text.ganz(unit).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.textSoft)
+            Text(verbatim: "\(number)").scaledFigure(38, relativeTo: .title).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Theme.text)
+            Text.ganz(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
         }
-        .frame(width: size, height: size).background(Theme.cardStrong, in: .circle)
+        .padding(Theme.Space.s).frame(width: size, height: size).background(Theme.cardStrong, in: .circle)
         .overlay { Circle().strokeBorder(number == value ? Theme.accent.opacity(0.7) : Theme.line, lineWidth: 1.5) }
         .scrollTransition { content, phase in content.opacity(phase.isIdentity ? 1 : 0.45).scaleEffect(phase.isIdentity ? 1 : 0.88) }
     }

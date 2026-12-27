@@ -55,7 +55,7 @@ final class LaborTests: XCTestCase {
         user.tap("Fertig")
         user.expect("Alters-Biomarker"); user.settle()
         user.photograph("alter-7-seite", in: self)
-        user.tap("Mehr"); user.tap("Rauchen und Alkohol")
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Rauchen und Alkohol")
         user.expect("Rauchst du oder hast du geraucht?"); user.settle()
         XCTAssertTrue(user.element("Zigaretten am Tag damals").exists, "Die Antwort steht nicht mehr da")
     }
