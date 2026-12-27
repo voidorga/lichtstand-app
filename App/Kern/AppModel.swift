@@ -210,6 +210,10 @@ final class AppModel {
     /// Zeigt den Rechte-Dialog von iOS und lädt danach neu.
     func requestHealthAccess() async {
         do { try await health.requestAuthorization() } catch { notice = error.localizedDescription; return }
+        await healthAnswered()
+    }
+
+    private func healthAnswered() async {
         toldAboutDenial = false
         await refresh()
         observeHealth()      // sofort beobachten statt erst beim nächsten Versuch
@@ -223,7 +227,8 @@ final class AppModel {
         #endif
         guard !hasAskedForNewTypes, UIApplication.shared.applicationState != .background else { return }
         hasAskedForNewTypes = true
-        Task { await requestHealthAccess() }
+        // Scheitert es, schweigt die App: Niemand hat hier etwas angetippt, und beim nächsten Start fragt sie wieder.
+        Task { if (try? await health.requestAuthorization()) != nil { await healthAnswered() } }
     }
 
     private func connectWatch() { PhoneLink.shared.onEvent = { [weak self] event in self?.receive(event) } }

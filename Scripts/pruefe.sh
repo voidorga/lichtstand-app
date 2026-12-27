@@ -343,8 +343,8 @@ hits=$(grep -nE 'Link\(|markdown|AttributedString|LocalizedStringKey|AsyncImage|
 
 # Eine neue Datenart in der festen Liste ließe nach dem Update alle Seiten so aussehen, als wäre Apple Health nie verbunden worden.
 gate=Packages/LichtstandKit/Sources/LichtstandHealth/HealthGateway.swift
-[ "$(sed -n '/static var first: Set/,/^    }$/p' "$gate" | git hash-object --stdin)" = fea960f77394d0f9dc1f74f8807562d4a8a37d6d ] \
-  || report "Die Datenarten der ersten Fassung sind geändert. Lösung: neue Datenarten in HealthTypes.added eintragen, HealthTypes.first bleibt, wie es ist." "$gate"
+[ "$(sed -n -e '/static let meal: /,/^    ]$/p' -e '/static var share: Set/,/^    }$/p' -e '/static var first: Set/,/^    }$/p' "$gate" | git hash-object --stdin)" = fc018bb7f793a1ec272b62878ec5753cc6f2b340 ] \
+  || report "Die Datenarten der ersten Fassung sind geändert (HealthTypes.first, share oder meal). Lösung: neue Datenarten zum Lesen in HealthTypes.added eintragen. Eine neue zum Schreiben braucht erst denselben Weg in HealthGateway.access(), dann hier die neue Prüfsumme." "$gate"
 
 # Eine Fassung des Vertrags, die ein Server kennt oder die auf main liegt, ändert sich nie mehr. Ohne main (Kopie, erster Klon) entfällt der Vergleich damit.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
