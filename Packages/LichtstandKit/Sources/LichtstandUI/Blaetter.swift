@@ -71,13 +71,13 @@ public struct RisingPage<Content: View>: View {
 
 /// Kleines „i“ mit der Erklärung in einem Blatt. Ersetzt erklärende Sätze unter Karten und Werten.
 public struct InfoButton: View {
-    private let title: String, paragraphs: [String]
+    private let title: String, paragraphs: [String], isInBar: Bool
     @State private var isShown = false
-    /// `title`: worum es geht, steht auch über der Erklärung.
-    public init(_ title: String, _ paragraphs: String...) { self.title = title; self.paragraphs = paragraphs }
-    public init(_ title: String, paragraphs: [String]) { self.title = title; self.paragraphs = paragraphs }
+    /// `title`: worum es geht, steht auch über der Erklärung. `isInBar`: in einer Kopfleiste, dort ist das Zeichen weiß wie alle Knöpfe.
+    public init(_ title: String, _ paragraphs: String..., isInBar: Bool = false) { self.init(title, paragraphs: paragraphs, isInBar: isInBar) }
+    public init(_ title: String, paragraphs: [String], isInBar: Bool = false) { self.title = title; self.paragraphs = paragraphs; self.isInBar = isInBar }
     public var body: some View {
-        Button { isShown = true } label: { Image(systemName: "info.circle").font(.body).foregroundStyle(Theme.textSoft).tapSquare() }
+        Button { isShown = true } label: { Image(systemName: "info.circle").font(.body).foregroundStyle(isInBar ? Theme.text : Theme.textSoft).tapSquare() }
             .buttonStyle(.tap).accessibilityLabel("Erklärung zu \(title)")
             .sheet(isPresented: $isShown) {
                 CompactSheet(title) {

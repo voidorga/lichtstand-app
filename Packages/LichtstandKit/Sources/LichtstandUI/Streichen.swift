@@ -6,15 +6,15 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// Was im Diagramm an der Fingerstelle steht.
 public struct ScrubPoint: Equatable {
-    let x: Date, y: Double?, lower: Double?, value: String, caption: String?, color: Color, step: AnyHashable
-    /// So viel Platz über der Zeichenfläche braucht der Wert, sonst liegt er auf dem, was dort steht.
+    let x: Date, y: Double?, lower: Double?, value: String, caption: String?, color: Color, lowerColor: Color, step: AnyHashable
+    /// So viel Platz über dem Diagramm braucht der Wert, sonst liegt er auf dem, was dort steht. Was er in großer Schrift mehr braucht, hält `scrub(_:at:)` selbst frei.
     public static let labelRoom: CGFloat = 52
 
-    /// `x`: Stelle des Strichs, bei Tagesbalken die Mitte des Tages. `y`: Höhe des Punkts, ohne Angabe gibt es nur den Strich. `lower`: zweiter Punkt, etwa der untere Wert beim Blutdruck.
+    /// `x`: Stelle des Strichs, bei Tagesbalken die Mitte des Tages. `y`: Höhe des Punkts, ohne Angabe gibt es nur den Strich. `lower`: zweiter Punkt, etwa der untere Wert beim Blutdruck, `lowerColor` seine Farbe, ohne Angabe `color`.
     /// `value`: fertiger Wert mit Einheit. `caption`: Tag oder Uhrzeit darüber.
     /// `step`: Beim Wechsel spielt die Haptik. Ohne Angabe ist es `x`; bei Abschnitten, etwa Schlafphasen, der Abschnitt selbst, sonst ratterte es bei jeder Bewegung.
-    public init(x: Date, y: Double?, lower: Double? = nil, value: String, caption: String? = nil, color: Color = Theme.accent, step: AnyHashable? = nil) {
-        self.x = x; self.y = y; self.lower = lower; self.value = value; self.caption = caption; self.color = color; self.step = step ?? AnyHashable(x)
+    public init(x: Date, y: Double?, lower: Double? = nil, value: String, caption: String? = nil, color: Color = Theme.accent, lowerColor: Color? = nil, step: AnyHashable? = nil) {
+        self.x = x; self.y = y; self.lower = lower; self.value = value; self.caption = caption; self.color = color; self.lowerColor = lowerColor ?? color; self.step = step ?? AnyHashable(x)
     }
 
     /// Lücke an der Fingerstelle: Strich ohne Punkt.
@@ -34,6 +34,12 @@ public extension View {
 private struct Scrub: ViewModifier {
     @Binding var selection: Date?
     let point: ScrubPoint?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Was der Wert über `ScrubPoint.labelRoom` hinaus braucht. Ab der ersten Bedienungshilfe-Größe wächst er nicht weiter.
+    private var extraRoom: CGFloat {
+        switch typeSize { case ...(.large): 0; case .xLarge: 6; case .xxLarge: 11; case .xxxLarge: 18; default: 26 }
+    }
 
     func body(content: Content) -> some View {
         content
@@ -42,6 +48,7 @@ private struct Scrub: ViewModifier {
                     if let anchor = proxy.plotFrame { layer(proxy, plot: geo[anchor], width: geo.size.width) }
                 }
             }
+            .padding(.top, extraRoom)
             .haptic(.scrub, trigger: selection == nil ? nil : point?.step) { _, new in new != nil }
     }
 
@@ -54,8 +61,10 @@ private struct Scrub: ViewModifier {
                 .gesture(ScrubGesture(move: move))
                 .frame(width: plot.width, height: plot.height).offset(x: plot.minX, y: plot.minY)
             if selection != nil, let point, let x = proxy.position(forX: point.x) {
-                let heights = [point.y, point.lower].compactMap { $0 }.compactMap { (value: Double) -> CGFloat? in proxy.position(forY: value) }.map { plot.minY + $0 }
-                ScrubMark(point: point, x: plot.minX + min(max(x, 0), plot.width), heights: heights, plot: plot, width: width)
+                let dots = [(point.y, point.color), (point.lower, point.lowerColor)].compactMap { (value: Double?, color: Color) -> ScrubMark.Dot? in
+                    value.flatMap { proxy.position(forY: $0) }.map { ScrubMark.Dot(y: plot.minY + $0, color: color) }
+                }
+                ScrubMark(point: point, x: plot.minX + min(max(x, 0), plot.width), dots: dots, plot: plot, width: width)
             }
         }
     }
@@ -63,15 +72,16 @@ private struct Scrub: ViewModifier {
 
 /// Strich, Punkt und Wert. Der Wert steht über dem Diagramm und bleibt an den Rändern ganz zu sehen.
 private struct ScrubMark: View {
-    let point: ScrubPoint, x: CGFloat, heights: [CGFloat], plot: CGRect, width: CGFloat
+    struct Dot { let y: CGFloat, color: Color }
+    let point: ScrubPoint, x: CGFloat, dots: [Dot], plot: CGRect, width: CGFloat
     @State private var size = CGSize.zero
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Capsule().fill(Theme.text.opacity(0.6)).frame(width: 1.5, height: plot.height + 4).offset(x: x - 0.75, y: plot.minY - 4)
-            ForEach(heights.indices, id: \.self) { (index: Int) in
-                Circle().fill(point.color).overlay { Circle().strokeBorder(Theme.text, lineWidth: 2.5) }
-                    .frame(width: 14, height: 14).shadow(color: .black.opacity(0.35), radius: 3, y: 1).offset(x: x - 7, y: heights[index] - 7)
+            ForEach(dots.indices, id: \.self) { (index: Int) in
+                Circle().fill(dots[index].color).overlay { Circle().strokeBorder(Theme.text, lineWidth: 2.5) }
+                    .frame(width: 14, height: 14).shadow(color: .black.opacity(0.35), radius: 3, y: 1).offset(x: x - 7, y: dots[index].y - 7)
             }
             label.fixedSize().onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
                 .offset(x: min(max(x - size.width / 2, 0), max(width - size.width, 0)), y: plot.minY - 6 - size.height)
