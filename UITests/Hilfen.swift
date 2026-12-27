@@ -363,6 +363,7 @@ struct Bediener {
         // Wuchs „zeile“ nach einem Tipp, kam er an.
         let counter = app.descendants(matching: .any)["rollzaehler"]
         if counter.exists { XCTContext.runActivity(named: "Zähler zum Fehler: \(counter.label)") { _ in } }
+        noteMovement("nach fehlendem Text")
         XCTFail("„\(text)“ erscheint nicht", file: file, line: line)
     }
 

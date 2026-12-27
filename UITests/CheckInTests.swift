@@ -191,9 +191,9 @@ final class CheckInTests: XCTestCase {
                 guard item.waitForExistence(timeout: 40) else { XCTFail("\(place): fehlt auf der Übersicht"); continue }
                 user.settle()
                 if !item.isHittable { _ = user.scroll(to: item) }
-                user.tap(item)
                 let text = user.app.descendants(matching: .any).matching(identifier: "blatttext").firstMatch, button = user.element("Dazu nachfragen", in: .button)
-                guard text.waitForExistence(timeout: 10), button.waitForExistence(timeout: 10) else { XCTFail("\(place): Das Blatt ist nicht offen"); continue }
+                user.tap(item) { text.waitForExistence(timeout: 10) && button.waitForExistence(timeout: 10) }
+                guard text.exists, button.exists else { XCTFail("\(place): Das Blatt ist nicht offen"); continue }
                 user.settle(); user.photograph("blatt-\(place)", in: self)
                 if size == nil { XCTAssertEqual(user.smallTargets(), [], "\(place): Zu kleine Knöpfe im Blatt") }
                 if size != nil {

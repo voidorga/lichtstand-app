@@ -44,6 +44,21 @@ enum Zuruf {
         method_exchangeImplementations(original, watched)
     }()
 
+    @MainActor private static var trace: [String] = []
+    /// Die letzten Berührungen: wo, worauf und wie sie endeten. Kam ein Tipp an und bewirkte nichts, steht hier, warum.
+    @MainActor static var touches: String { trace.isEmpty ? "nichts" : trace.joined(separator: "; ") }
+    /// Nach der Zustellung, dann steht fest, welche Gesten sie genommen haben.
+    @MainActor fileprivate static func follow(_ event: UIEvent) {
+        guard event.type == .touches else { return }
+        for touch in event.allTouches ?? [] where [.began, .ended, .cancelled].contains(touch.phase) {
+            let phase = switch touch.phase { case .began: "Beginn"; case .ended: "Ende"; default: "Abbruch" }
+            let place = touch.location(in: nil), target = touch.view.map { String(describing: type(of: $0)).prefix(40) } ?? "nichts"
+            let taken = (touch.gestureRecognizers ?? []).filter { [.began, .changed, .ended].contains($0.state) }.map { String(describing: type(of: $0)).prefix(40) }
+            trace.append("\(phase) \(Int(place.x)),\(Int(place.y)) auf \(target)" + (taken.isEmpty ? "" : " für \(taken.joined(separator: ", "))"))
+        }
+        trace = Array(trace.suffix(6))
+    }
+
     @MainActor private static var lastEnd: TimeInterval = 0
     @MainActor private static var ends = 0
     /// Jede Berührung einmal, auch wenn iOS sie ein zweites Mal zustellt. Auch eine abgebrochene kam an.
@@ -60,6 +75,7 @@ extension UIApplication {
     @objc fileprivate func sendEventWatched(_ event: UIEvent) {
         Zuruf.seen(event)
         sendEventWatched(event)
+        Zuruf.follow(event)
     }
 }
 
@@ -103,7 +119,7 @@ enum Halt: String, CaseIterable, Sendable {
     }
 }
 
-/// Kommt die App in einem Bedientest nicht zur Ruhe oder bewirkt ein Tipp nichts, nennt der Melder jede laufende Animation, jede rollende Fläche und jede Geste, die nicht endet.
+/// Kommt die App in einem Bedientest nicht zur Ruhe oder bewirkt ein Tipp nichts, nennt der Melder jede laufende Animation, jede rollende Fläche, jede Geste, die nicht endet, und die letzten Berührungen.
 /// Vor dem Ruf gibt es ihn nicht, damit das Messen nichts zeichnet und keinen Tipp abfängt.
 @MainActor
 enum Bewegungsmelder {
@@ -133,7 +149,8 @@ enum Bewegungsmelder {
             scrolling(window, into: &lines)
         }
         let known = Set(lines)
-        return known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(25).joined(separator: " | ")
+        let moving = known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(25).joined(separator: " | ")
+        return "\(moving). Zuletzt berührt: \(Zuruf.touches)"
     }
 
     private static func collect(_ layer: CALayer, isHidden: Bool, into lines: inout [String]) {
