@@ -51,7 +51,8 @@ public struct TickBar: View {
     public init(_ fraction: Double, ramp: Ramp = .energy, height: CGFloat = 20) { self.fraction = min(max(fraction, 0), 1); self.ramp = ramp; self.height = height }
     public var body: some View {
         Canvas { context, size in
-            let step: CGFloat = 6.2, count = max(Int((size.width + 2.6) / step), 1)
+            // Der letzte Strich endet genau am Rand, sonst wäre der Balken schmaler als die Zeilen darüber.
+            let count = max(Int((size.width + 2.6) / 6.2), 1), step = count > 1 ? (size.width - 3.6) / CGFloat(count - 1) : 0
             for index in 0..<count {
                 let t = (Double(index) + 0.5) / Double(count)
                 let bar = Path(roundedRect: CGRect(x: CGFloat(index) * step, y: 0, width: 3.6, height: size.height), cornerRadius: 1.6)

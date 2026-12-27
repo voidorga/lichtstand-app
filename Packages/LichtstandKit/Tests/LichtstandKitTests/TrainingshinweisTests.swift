@@ -42,10 +42,10 @@ import Testing
         let plan = unit(), next = (unit: unit("Beine", weekday: 5), day: lastDay.adding(2, calendar: berlin)), run = workout(.running, from: 17, minutes: 30)
         let done = hint(report(recovery: 74, score: 55), units: [plan], completed: [plan.id], workouts: [run], next: next)!
         #expect(done.title == "Für heute geschafft" && done.date == at(lastDay, 19))
-        #expect(done.text == "„Oberkörper“ ist erledigt. Deine Belastung liegt mit 55 % in deinem Zielbereich von 45 bis 65 %. Am Freitag steht „Beine“ an.")
+        #expect(done.text == "„Oberkörper“ ist erledigt. Deine Belastung liegt mit 55 % in deinem Zielbereich von 45 bis 65 %. Am Freitag steht „Beine“\u{A0}an.")
         #expect(hint(report(recovery: 74), workouts: [run])!.text.hasPrefix("Dazu gehört heute „Laufen“."))
         let free = hint(nil, next: (unit: next.unit, day: lastDay.adding(1, calendar: berlin)))!
-        #expect(free.title == "Heute ist trainingsfrei" && free.text == "Für heute ist nichts geplant. Morgen steht „Beine“ an.")
+        #expect(free.title == "Heute ist trainingsfrei" && free.text == "Für heute ist nichts geplant. Morgen steht „Beine“\u{A0}an.")
     }
 
     /// Mit dem Stand der Belastung gilt der Hinweis für jetzt, ohne ihn seit dem Training oder dem Aufstehen.

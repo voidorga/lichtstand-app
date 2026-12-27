@@ -77,7 +77,7 @@ public enum TrainingHint {
     private static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     private static func announce(_ unit: PlannedWorkout, in days: Int, weekday: Int) -> String {
         let date = days == 1 ? "Morgen" : days < 7 ? "Am \(weekdays[min(max(weekday, 1), 7) - 1])" : "In \(days) Tagen"
-        return "\(date) steht \(names([unit.title])) an."
+        return "\(date) steht \(names([unit.title]))\u{A0}an."
     }
 
     /// „Laufen“, „Dehnen“ und „Kraft“.

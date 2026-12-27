@@ -109,13 +109,14 @@ private struct Zeitachse: ViewModifier {
         return list.first { abs($0.date.timeIntervalSince(date)) < 1 }?.text ?? ""
     }
 
-    /// Am linken Rand beginnt die Beschriftung an der Marke, am rechten endet sie dort, sonst steht sie mittig.
+    /// Direkt am linken Rand beginnt die Beschriftung an der Marke, am rechten endet sie dort, sonst steht sie mittig. Der letzte von 14 Tagen zählt
+    /// noch nicht zum Rand, sonst stünde sein Datum unter dem Punkt davor. Rechts ist neben jedem Diagramm Platz für die Werte.
     private func anchor(_ date: Date?) -> UnitPoint {
         let shown = scale ?? domain
         let length = shown.upperBound.timeIntervalSince(shown.lowerBound)
         guard let date, length > 0 else { return .top }
-        let place = date.timeIntervalSince(shown.lowerBound) / length, edge = typeSize.isAccessibilitySize ? 0.2 : 0.1
-        return place < edge ? .topLeading : place > 1 - edge ? .topTrailing : .top
+        let place = date.timeIntervalSince(shown.lowerBound) / length, isLarge = typeSize.isAccessibilitySize
+        return place < (isLarge ? 0.2 : 0.05) ? .topLeading : place > (isLarge ? 0.8 : 0.97) ? .topTrailing : .top
     }
 }
 

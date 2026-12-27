@@ -166,7 +166,7 @@ struct DayLine: View {
 
     @ChartContentBuilder private var averageLine: some ChartContent {
         if let average = mean {
-            RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(ramp.end).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(tone(average)).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
         }
     }
 

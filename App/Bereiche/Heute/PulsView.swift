@@ -26,6 +26,7 @@ struct PulsView: View {
     var body: some View {
         let samples = model.record(model.selectedDay)?.heartRate ?? []
         DetailPage(title: "Puls am Tag", look: .glow(Theme.load), about: [
+            "Die Kurve zeigt Mittelwerte über mehrere Minuten. Kurze Spitzen, zum Beispiel im Training, können höher liegen.",
             "Der Durchschnitt zählt deinen Puls außerhalb des Schlafs, auch während eines Trainings.",
             "Ein aktiver Tag hebt den Wert. Liegt er ohne mehr Bewegung über deinem Bereich, können Hitze, Koffein, Stress oder ein Infekt dahinterstecken.",
         ]) {

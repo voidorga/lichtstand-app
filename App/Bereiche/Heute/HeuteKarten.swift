@@ -30,7 +30,7 @@ private struct StressCard: View {
     private var stamp: String {
         guard let stress else { return "Noch keine Messung" }
         guard !stress.showsAverage, let updated = stress.updated else { return "Mittel des Tages" }
-        return "Zuletzt aktualisiert um \(Format.time(updated))"
+        return "Zuletzt aktualisiert um \(Format.clock(updated))"
     }
 
     var body: some View {
@@ -82,7 +82,7 @@ private struct EnergyCard: View {
     private var note: String {
         guard let energy else { return "Die Kurve beginnt mit einer aufgezeichneten Nacht." }
         guard isToday, let last = energy.curve.last else { return energy.headline }
-        return "\(energy.headline), Stand \(Format.time(last.date))"
+        return "\(energy.headline), Stand \(Format.clock(last.date))"
     }
 
     var body: some View {

@@ -91,7 +91,6 @@ private struct StressCurve: View {
                              value: pick.map { "\(Format.number($0.value)), \(StressLevel($0.value).name)" } ?? Format.number(stress.average))
                 chart(pick)
                 TileGrid {
-                    StatTile("Durchschnitt", value: Format.number(stress.average))
                     StatTile("Höchster Wert", value: Format.number(stress.highest), unit: time(of: stress.curve.max { $0.value < $1.value }))
                     StatTile("Tiefster Wert", value: Format.number(stress.lowest), unit: time(of: stress.curve.min { $0.value < $1.value }))
                 }
