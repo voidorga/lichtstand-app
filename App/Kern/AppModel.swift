@@ -118,17 +118,20 @@ final class AppModel {
         if Pruefansicht.breaksPlans { await store.breakPlans() }
         #endif
         // Der Wecker richtet sich nur nach einer Sammlung, die wirklich gelesen wurde.
-        var isComplete = false
+        var isComplete = false, wasDamaged = false
         do { let (own, plans) = try await store.load(); userData = UserData(own: own); planReading = plans; isLoaded = true; isComplete = true }
         catch let problem as FileStore.LoadProblem {
             // Gesperrte Dateien liest der nächste Start noch einmal.
             userData = UserData(own: problem.collections); planReading = problem.plans; isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
+            wasDamaged = !problem.damaged.isEmpty
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
         // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
         if userData.prune(at: Gespraeche.now), isLoaded { save() }
         let own = userData.own.wakeAlarm
         if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
+        // Die beschädigte Datei liegt jetzt beiseite. Ohne Sichern hielte der nächste Start sie für nie angelegt und nähme die Vorgabe.
+        if wasDamaged, isLoaded { save() }
         #if DEBUG
         if Pruefansicht.current != nil {
             userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }

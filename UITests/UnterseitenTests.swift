@@ -86,7 +86,7 @@ final class UnterseitenTests: XCTestCase {
         XCTAssertTrue(choose.exists, "Unter „Nacht“ fehlt der Weg zur Auswahl")
         for _ in 0..<6 where !user.isReachable(choose) { user.app.swipeDown() }
         user.expect(exactly: "Nacht"); user.photograph("journal-ohne-nacht", in: self)
-        user.tap(choose); user.expect("Eigenen Eintrag anlegen", timeout: 8)
+        user.tap(choose); user.expectBelow("Eigenen Eintrag anlegen")
     }
 
     /// Ein Eintrag wandert in die andere Gruppe und bleibt dort.
