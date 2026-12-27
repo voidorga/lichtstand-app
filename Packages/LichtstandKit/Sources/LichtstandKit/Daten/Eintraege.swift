@@ -30,7 +30,8 @@ public enum DefaultTags {
         JournalTag(id: "cool-bedroom", name: "Kühles Schlafzimmer", symbol: "thermometer.snowflake", daypart: .evening, isActive: false),
         JournalTag(id: "earplugs", name: "Ohrstöpsel", symbol: "ear.fill", daypart: .evening, isActive: false),
     ]
-    /// Wie die Nacht war, eingetragen am Tag vor ihr wie alles für die Nacht. Bleibt in der App: Weder Vertrag noch Assistent oder eigene KI kennen den Eintrag.
+    /// Wie die Nacht war, eingetragen am Tag vor ihr wie alles für die Nacht. Geht an keine KI und keinen Server,
+    /// auch der Vertrag kennt den Eintrag nicht. Nur der Gesamtexport enthält ihn.
     /// Er ist ein Ergebnis der Nacht und kein Einfluss, deshalb fehlt er in den Einblicken.
     public static let morningFeeling = JournalTag(id: "custom-5b0c6d1e-7a42-4c39-9d58-2f1e8a3b6c70", name: "Gefühl am Morgen", symbol: "sunrise.fill", input: .scale, daypart: .morning)
     /// Womit eine neue App beginnt.

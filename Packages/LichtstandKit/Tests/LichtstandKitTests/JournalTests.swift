@@ -51,6 +51,40 @@ private let feeling = DefaultTags.morningFeeling
         tags.arrange(["alcohol", "gibt es nicht"])
         #expect(tags == before)
     }
+
+    /// Ein Ziel im anderen Block landet am Rand des eigenen, statt zurückzuspringen.
+    @Test func verschiebenImEigenenBlock() {
+        let night = ["late-meal", "late-training", "screen-in-bed", feeling.id]
+        func moved(_ source: Int, to target: Int) -> [String] {
+            var tags = DefaultTags.start
+            for index in tags.indices where tags[index].id == "screen-in-bed" || tags[index].id == feeling.id { tags[index].isPinned = true }
+            tags.move(in: .night, from: IndexSet(integer: source), to: target)
+            // Alles außerhalb der Gruppe bleibt, wo es war.
+            #expect(tags.filter { !night.contains($0.id) } == DefaultTags.start.filter { !night.contains($0.id) })
+            return tags.shown(in: .night).map(\.id)
+        }
+        // Angeheftet sind die ersten beiden.
+        let start = ["screen-in-bed", feeling.id, "late-meal", "late-training"], swappedRest = ["screen-in-bed", feeling.id, "late-training", "late-meal"]
+        let swappedPinned = [feeling.id, "screen-in-bed", "late-meal", "late-training"]
+        #expect(moved(3, to: 2) == swappedRest)
+        #expect(moved(3, to: 0) == swappedRest)
+        #expect(moved(2, to: 4) == swappedRest)
+        #expect(moved(2, to: 0) == start)
+        #expect(moved(0, to: 2) == swappedPinned)
+        #expect(moved(0, to: 4) == swappedPinned)
+        #expect(moved(1, to: 0) == swappedPinned)
+        #expect(moved(1, to: 1) == start)
+        #expect(moved(9, to: 0) == start)
+    }
+
+    /// Heute steht die Nacht noch bevor, nach Mitternacht ist derselbe Tag gestern.
+    @Test func gefuehlErstNachDerNacht() {
+        let tomorrow = lastDay.adding(1, calendar: berlin), yesterday = lastDay.adding(-1, calendar: berlin)
+        #expect(!feeling.isShown(on: lastDay, today: lastDay) && !feeling.isShown(on: tomorrow, today: lastDay))
+        #expect(feeling.isShown(on: yesterday, today: lastDay) && feeling.isShown(on: lastDay, today: tomorrow))
+        #expect(DefaultTags.all.allSatisfy { $0.isShown(on: lastDay, today: lastDay) })
+        #expect(DefaultTags.start.shown(in: .night).contains(feeling), "Das Blatt am Morgen braucht den Eintrag immer")
+    }
 }
 
 /// Einmaliger Wechsel auf die kürzere Vorgabe.
@@ -164,6 +198,22 @@ private let feeling = DefaultTags.morningFeeling
         try withFiles(own, { try Data("kaputt".utf8).write(to: $0.appendingPathComponent("tagebuch.json")) }) { files, loaded, _ in
             var files = files
             #expect(loaded.tags == formerTags + [feeling] && loaded.settings.hasNewJournal)
+            try files.save(UserData(own: loaded))
+            let again = try files.load()
+            #expect(again.tags == loaded.tags)
+        }
+    }
+
+    /// Die Auswahl ist verloren und beginnt neu, vor und nach der Umstellung. Beantwortetes bleibt an, auch nach dem nächsten Start.
+    @Test(arguments: [false, true]) func beschaedigteAuswahl(_ isRenewed: Bool) throws {
+        let own = try old(formerTags, [entry("sauna", 0), entry("pain")])
+        try withFiles(own, { home in
+            try Data("kaputt".utf8).write(to: home.appendingPathComponent("tags.json"))
+            if isRenewed { try JSONEncoder().encode(AppSettings()).write(to: home.appendingPathComponent("einstellungen.json")) }
+        }) { files, loaded, _ in
+            var files = files
+            #expect(active(loaded) == short.union(["sauna", "pain"]) && loaded.journal == own.journal && loaded.settings.hasNewJournal)
+            #expect(loaded.tags.map(\.id) == DefaultTags.start.map(\.id))
             try files.save(UserData(own: loaded))
             let again = try files.load()
             #expect(again.tags == loaded.tags)
