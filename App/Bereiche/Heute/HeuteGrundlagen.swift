@@ -209,7 +209,7 @@ struct HealthAccessCard: View {
 }
 
 /// Hintergrund einer Unterseite.
-enum PageLook { case glow(Color), night, landscape, lake, rock }
+enum PageLook { case glow(Color), night, nightLake, landscape, lake, rock }
 
 private struct PageLookBackground: ViewModifier {
     let look: PageLook
@@ -217,6 +217,7 @@ private struct PageLookBackground: ViewModifier {
         switch look {
         case .glow(let color): content.pageBackground(color, strength: 0.26)
         case .night: content.nightSkyBackground()
+        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage) { NightLakeBackdrop() }.umbruchwache()
         case .landscape: content.scrollingBackdrop { LandscapeBackdrop() }.umbruchwache()
         case .lake: content.scrollingBackdrop { LakeBackdrop() }.umbruchwache()
         case .rock: content.scrollingBackdrop { RockBackdrop() }.umbruchwache()
@@ -224,18 +225,19 @@ private struct PageLookBackground: ViewModifier {
     }
 }
 
-/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt das Graphit der Seite stehen.
+/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt die Farbe der Seite stehen.
 private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
+    let ground: Color
     @ViewBuilder let backdrop: () -> Backdrop
     @State private var offset: CGFloat = 0
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: CGFloat.self) { min(max($0.contentOffset.y + $0.contentInsets.top, 0), 600) } action: { _, new in offset = new }
-            .background { ZStack { Theme.page.ignoresSafeArea(); backdrop().offset(y: -offset) } }
+            .background { ZStack { ground.ignoresSafeArea(); backdrop().offset(y: -offset) } }
     }
 }
 extension View {
-    func scrollingBackdrop<Backdrop: View>(@ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(backdrop: backdrop)) }
+    func scrollingBackdrop<Backdrop: View>(ground: Color = Theme.page, @ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(ground: ground, backdrop: backdrop)) }
 }
 
 /// Gerüst jeder Unterseite: Titel, Tag darunter, Inhalt, Erklärung hinter dem „i“.

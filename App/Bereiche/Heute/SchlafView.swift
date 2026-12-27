@@ -9,7 +9,7 @@ struct SchlafView: View {
 
     var body: some View {
         let record = model.record(model.selectedDay)
-        DetailPage(title: "Schlaf", look: .night, about: about) {
+        DetailPage(title: "Schlaf", look: .nightLake, about: about) {
             if let sleep = model.selected?.sleep {
                 DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep)
                 VStack(spacing: Abstand.card) {

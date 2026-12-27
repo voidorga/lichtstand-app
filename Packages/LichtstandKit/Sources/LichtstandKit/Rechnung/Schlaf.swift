@@ -38,7 +38,7 @@ struct Night {
         var minutes = Dictionary(grouping: session.segments, by: \.stage).mapValues { $0.reduce(0) { $0 + $1.minutes } }.filter { $0.value > 0 }
         // Manche Quellen lassen Wachzeit nur als Lücke zwischen den Phasen stehen, auch neben gemessenen Wachphasen. Sie zählt mit, sonst stünde dort zu wenig oder 0.
         if session.hasStages {
-            let measured = session.segments.filter { $0.stage == .awake }.reduce(0.0) { $0 + max(0, min($1.end, wake).timeIntervalSince(max($1.start, onset)) / 60) }
+            let measured = session.segments.filter { $0.stage == .awake }.reduce(0.0) { $0 + max(0, min($1.end, last.end).timeIntervalSince(max($1.start, first.start)) / 60) }
             if awake - measured > 0.5 { minutes[.awake, default: 0] += awake - measured }
         }
         stages = minutes
