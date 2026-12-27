@@ -67,8 +67,9 @@ struct RecoveryModel {
                                    comparison: "gegenüber deinem Mittel", standing: standing(.wristTemperature)))
         }
         if let value = day.record.oxygenSaturation {
+            let lowest = vitals.first { $0.kind == .oxygenSaturation }?.low
             let points = Maths.curve(value, [(0.88, 5), (0.93, 45), (0.95, 80), (0.97, 100)])
-            parts.append(ScorePart("oxygen", RecoveryReport.PartName.oxygen.rawValue, points: points, weight: 0.03, value: Text.percent(value), comparison: "üblich ab 95 %", standing: standing(.oxygenSaturation)))
+            parts.append(ScorePart("oxygen", RecoveryReport.PartName.oxygen.rawValue, points: points, weight: 0.03, value: Text.percent(value), comparison: lowest.map { "dein Bereich ab \(Text.number($0)) %" } ?? "üblich ab 95 %", standing: standing(.oxygenSaturation)))
         }
         parts = parts.balanced()
         let score = parts.score
@@ -79,5 +80,14 @@ struct RecoveryModel {
 
     private static func compare(_ change: Double, usual: String, unit: String, threshold: Double) -> String {
         abs(change) < threshold ? "\(ScorePart.usual) (\(usual))" : "\(Text.signed(change)) \(unit) gegenüber üblich (\(usual))"
+    }
+}
+
+public extension RecoveryReport {
+    /// Der Teil, der den Wert am stärksten stützt. Die Einordnung allein genügt nicht: „Gut“ heißt bei Vitalwerten nur „im üblichen Bereich“,
+    /// und eine ungewöhnlich hohe Variabilität liegt außerhalb und stützt trotzdem.
+    var support: ScorePart? {
+        parts.filter { $0.standing != .attention && $0.points >= ($0.id == "sleep" ? SleepScore.good : 80) }
+            .max { $0.points * $0.weight < $1.points * $1.weight }
     }
 }

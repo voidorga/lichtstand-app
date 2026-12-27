@@ -93,6 +93,13 @@ import Testing
         #expect(part.points < 45); #expect(part.standing == .good); #expect(!part.isUsual)
     }
 
+    @Test func stuetzeBrauchtPunkte() {
+        let high = today { $0.overnightHRV = 70 }.recovery!
+        #expect(high.support?.id == "hrv")                     // über dem Bereich, trotzdem die stärkste Stütze
+        let low = today { $0.overnightHRV = 56 }.recovery!
+        #expect(low.support?.id != "hrv")                      // im Bereich, kostet aber Punkte
+    }
+
     @Test func pulsImSchlafFolgtDerselbenRegel() {
         func pulse(_ count: Int, _ value: Double) -> Standing { today(count) { $0.overnightHeartRate = value }.recovery!.parts.first { $0.id == "heartRate" }!.standing }
         #expect(pulse(40, 53) == .good); #expect(pulse(40, 60) == .attention); #expect(pulse(40, 45) == .okay)
