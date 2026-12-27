@@ -156,8 +156,8 @@ private struct VerlaufDiagramm: View {
     // MARK: Diagramm
 
     private var bounds: ClosedRange<Double> {
-        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity)
-        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0)
+        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity, metric == .sleepAccount ? 0 : .infinity)
+        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0, metric == .sleepAccount ? 0 : -.infinity)
         let room = max((high - low) * 0.12, metric.noticeableDifference)
         return (low >= 0 ? max(0, low - room) : low - room)...(high + room)
     }
