@@ -429,7 +429,7 @@ struct PlanEditor: View {
                         }
                         .tapArea(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.plain).accessibilityHint("Einheit bearbeiten")
+                    .buttonStyle(.tap).accessibilityHint("Einheit bearbeiten")
                 }
             }
             Spacer(minLength: 0)
@@ -437,7 +437,7 @@ struct PlanEditor: View {
                 Image(systemName: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
                     .tapSquare()
             }
-            .buttonStyle(.plain).accessibilityLabel("Einheit am \(TrainingText.weekday(weekday)) hinzufügen")
+            .buttonStyle(.tap).accessibilityLabel("Einheit am \(TrainingText.weekday(weekday)) hinzufügen")
         }
     }
 
