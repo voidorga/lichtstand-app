@@ -6,6 +6,8 @@ import SwiftUI
 /// Hinweise als Stapel: Der erste liegt oben, bis zu zwei schauen darunter hervor. Der Pfeil legt sie untereinander.
 struct HinweisStapel: View {
     let items: [HintItem]
+    /// Stimme der festen Hinweise. `nil`: der neutrale Text.
+    private let persona: Persona?
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExpanded = false
@@ -14,9 +16,9 @@ struct HinweisStapel: View {
     @State private var question: CoachQuestion?
     @State private var card: AssistantCard?
 
-    init(briefings: [Briefing]) { items = briefings.map(HintItem.fixed) }
+    init(briefings: [Briefing]) { items = briefings.map(HintItem.fixed); persona = nil }
     /// Mit Karten vom Assistenten, siehe `Kartenvorrat`.
-    init(items: [HintItem]) { self.items = items }
+    init(items: [HintItem], persona: Persona? = nil) { self.items = items; self.persona = persona }
 
     private var isStacked: Bool { items.count > 1 && !isExpanded }
 
@@ -32,17 +34,21 @@ struct HinweisStapel: View {
             }
             .sheet(item: $open, onDismiss: ask) { (item: HintItem) in
                 switch item {
-                case .fixed(let briefing): HinweisBlatt(briefing: briefing) { question = $0; open = nil }
+                case .fixed(let briefing): HinweisBlatt(briefing: briefing, shown: shown(briefing)) { question = $0; open = nil }
                 case .card(let card, let made): KartenBlatt(card: card, made: made) { self.card = card; open = nil }
                 }
             }
         }
     }
 
+    private func shown(_ briefing: Briefing) -> Briefing.Wording { persona.map(briefing.wording) ?? .init(title: briefing.title, text: briefing.text) }
+
     private func button(_ item: HintItem) -> some View {
         Button { open = item } label: {
             switch item {
-            case .fixed(let briefing): InsightCard(emoji: briefing.topic.emoji, title: briefing.title, text: briefing.text, stamp: briefing.stamp)
+            case .fixed(let briefing):
+                let wording = shown(briefing)
+                InsightCard(emoji: briefing.topic.emoji, title: wording.title, text: wording.text, stamp: briefing.stamp)
             case .card(let card, let made): InsightCard(emoji: card.topic.emoji, title: card.title, text: card.text, stamp: "Vom Assistenten, \(Format.time(made))")
             }
         }
@@ -117,16 +123,16 @@ private struct KartenBlatt: View {
     }
 }
 
-/// Ganzer Text eines Hinweises mit dem Weg ins Gespräch.
+/// Ganzer Text eines Hinweises mit dem Weg ins Gespräch. Dorthin geht immer der neutrale Hinweis, nie `shown`.
 private struct HinweisBlatt: View {
-    let briefing: Briefing, ask: (CoachQuestion) -> Void
+    let briefing: Briefing, shown: Briefing.Wording, ask: (CoachQuestion) -> Void
     @Environment(AppModel.self) private var model
 
     var body: some View {
         Textblatt(glow: briefing.topic.color) {
             Text.ganz(briefing.topic.emoji).font(.largeTitle).accessibilityHidden(true)
-            PageTitle(briefing.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0)\u{A0}Uhr" } ?? ""))
-            Text.ganz(briefing.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
+            PageTitle(shown.title, subtitle: HeuteText.titledDay(day) + (briefing.stamp.map { ", \($0)\u{A0}Uhr" } ?? ""))
+            Text.ganz(shown.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
         } actions: {
             NachfragenKnopf { ask(question) }
         }

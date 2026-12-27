@@ -18,6 +18,9 @@ struct RecoveryModel {
         temperature.add(day.number, day.record.wristTemperature)
     }
 
+    /// Ab hier heißt es „Bereit für einen starken Tag“.
+    static let strong = 85.0
+
     /// Punkte für einen Wert, bei dem „höher“ besser ist. Ein ganz normaler Tag liegt bei 58.
     static func points(z: Double) -> Double {
         Maths.curve(z, [(-2.5, 2), (-1.5, 17), (-0.75, 37), (0, 58), (0.75, 79), (1.5, 94), (2.25, 100)])
@@ -70,7 +73,7 @@ struct RecoveryModel {
         parts = parts.balanced()
         let score = parts.score
         return RecoveryReport(score: score, standing: score >= 70 ? .good : score >= 45 ? .okay : .attention,
-                              headline: score >= 85 ? "Bereit für einen starken Tag" : score >= 70 ? "Gut erholt" : score >= 45 ? "Teilweise erholt" : "Dein Körper braucht Ruhe",
+                              headline: score >= Self.strong ? "Bereit für einen starken Tag" : score >= 70 ? "Gut erholt" : score >= 45 ? "Teilweise erholt" : "Dein Körper braucht Ruhe",
                               parts: parts, baselineCoverage: min(1, Double(basis) / 30))
     }
 

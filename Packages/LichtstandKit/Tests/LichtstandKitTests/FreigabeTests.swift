@@ -214,6 +214,35 @@ import Testing
         }
     }
 
+    /// Die Fassungen der Hinweise je Persönlichkeit bleiben auf der Übersicht: Aktionen, Export, Fragen und das ganze Gespräch sind bei jeder gleich.
+    /// Einzig das Feld `persona` der Anfrage sagt Claude, wie es klingen soll.
+    @MainActor @Test func hinweiseJePersoenlichkeitBleibenHier() async throws {
+        var first: [String]?
+        for persona in Persona.allCases {
+            var world = world
+            world.own.settings.persona = persona
+            world.compute()
+            let lists = outputs(world), given = try await everything(world, on: lastDay), talk = try await conversation(world)
+            #expect(talk.contains { $0.contains("\"persona\":\"\(persona.rawValue)\"") })
+            let all = lists.keys.sorted().compactMap { lists[$0] } + given + talk.map { $0.replacingOccurrences(of: "\"persona\":\"\(persona.rawValue)\"", with: "") }
+            for hint in world.output.days.values.flatMap(\.briefings) {
+                let shown = hint.wording(persona)
+                #expect(shown.text != hint.text)
+                if let index = all.firstIndex(where: { $0.contains(shown.text) }) { Issue.record("\(persona): „\(shown.text)“ steht in Text \(index)") }
+            }
+            if let first { for difference in CanaryCompare.differences(first, all) { Issue.record("\(persona) ändert \(difference)") } } else { first = all }
+        }
+    }
+
+    /// Auch auf der Übersicht verrät keine Fassung die Weckzeit.
+    @Test func hinweiseNennenKeineWeckzeit() throws {
+        let early = try alarmed(6, 7), late = try alarmed(7, 53)
+        for persona in Persona.allCases {
+            let shown = [early, late].map { ($0.output.days[lastDay]?.briefings ?? []).map { $0.wording(persona) } }
+            #expect(!shown[0].isEmpty && shown[0] == shown[1], "\(persona)")
+        }
+    }
+
     /// Ein Stand, dessen Schlafplan und Energieverlauf einem Wecker zu dieser Zeit folgen.
     private func alarmed(_ hour: Int, _ minute: Int) throws -> World {
         var world = world
@@ -316,7 +345,7 @@ import Testing
         let server = ScriptedServer([
             Script.calls(Array(tools.prefix(half))), .problem(ServerProblem(.offline)), .problem(revised), Script.calls(Array(tools.dropFirst(half))), Script.says("Fertig."), Script.says("Gern."),
         ])
-        let engine = ChatEngine(server: server, host: app, runner: app.actions)
+        let engine = ChatEngine(server: server, host: app, runner: app.actions, persona: world.own.settings.persona)
         _ = await engine.ask(try #require(CoachQuestion(typed: "Alles bitte").outgoing), model: .thorough) { _ in }
         let reply = await engine.retry(model: .thorough) { _ in }
         #expect(reply.state == .done)

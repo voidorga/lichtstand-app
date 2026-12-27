@@ -32,7 +32,7 @@ struct PersoenlichkeitView: View {
                     Text.ganz("\(wish.count) von \(Persona.longestWish) Zeichen").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
-                Label { Text.ganz("Beides gilt ab dem nächsten Gespräch mit Claude.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
+                Label { Text.ganz("Beides gilt ab dem nächsten Gespräch mit Claude. Die Hinweise auf der Übersicht klingen sofort so.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
             }
             .padding(.vertical, Theme.Space.l)

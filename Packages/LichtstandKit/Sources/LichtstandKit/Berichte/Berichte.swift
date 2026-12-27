@@ -209,6 +209,8 @@ public struct Briefing: Codable, Sendable, Identifiable {
     public var insight: JournalInsight?
     /// Rät zur Vorsicht oder bittet um einen Eintrag. So ein Hinweis steht immer da, auch wenn der Assistent zum selben Thema etwas schreibt.
     public var isWarning = false
+    /// Woraus der Text entstand, für `wording(_:)`. Nach außen geht davon nichts, dort zählen nur Titel und Text.
+    var facts: BriefingFacts?
 }
 
 /// Alles zu einem Tag.
