@@ -30,7 +30,7 @@ struct BausteineProbe: View {
                     ValueTile(symbol: "lungs.fill", title: "Atemfrequenz", value: nil, side: .scale(value: 0, usual: 12...18))
                     ValueTile(symbol: "moon.fill", title: "Tiefschlaf", value: "1:24", unit: "Std.", status: "18 %", side: .share(0.18), color: Theme.color(SleepStage.deep))
                 }
-                VStack(alignment: .leading, spacing: ScrubPoint.labelRoom) { Text.ganz("Mit Auswahl").foregroundStyle(Theme.textSoft); chart(Self.samples, $selection) }.glassCard()
+                VStack(alignment: .leading, spacing: ScrubPoint.labelRoom) { Text.ganz("Mit Auswahl").foregroundStyle(Theme.textSoft); chart(Self.samples, $selection, lower: 18) }.glassCard()
                 VStack(alignment: .leading, spacing: ScrubPoint.labelRoom) { Text.ganz("In einer Lücke").foregroundStyle(Theme.textSoft); chart(Self.measured, $gap) }.glassCard()
                 Button { opened += 1 } label: {
                     VStack(alignment: .leading, spacing: ScrubPoint.labelRoom) { Text.ganz("Karte zum Antippen").foregroundStyle(Theme.textSoft); chart(Self.samples, $tapped) }.glassCard()
@@ -58,19 +58,23 @@ struct BausteineProbe: View {
     }
 
     /// Der nächste Messwert, höchstens einen halben Tag entfernt. Sonst ist an der Stelle eine Lücke.
-    private func point(_ samples: [Sample], _ selection: Date?) -> ScrubPoint? {
+    private func point(_ samples: [Sample], _ selection: Date?, lower: Double?) -> ScrubPoint? {
         guard let selection, let near = samples.min(by: { abs($0.date.timeIntervalSince(selection)) < abs($1.date.timeIntervalSince(selection)) }) else { return nil }
         guard abs(near.date.timeIntervalSince(selection)) <= 43_200 else { return .missing(at: selection, caption: HeuteText.shortDay(selection)) }
-        return ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value)) %", caption: HeuteText.shortDay(near.date), color: Theme.sleep)
+        return ScrubPoint(x: near.date, y: near.value, lower: lower.map { near.value - $0 }, value: "\(Format.number(near.value)) %", caption: HeuteText.shortDay(near.date), color: Theme.sleep, lowerColor: Theme.water)
     }
 
-    private func chart(_ samples: [Sample], _ selection: Binding<Date?>) -> some View {
+    /// `lower`: zweite Kurve so viel darunter, wie beim Blutdruck.
+    private func chart(_ samples: [Sample], _ selection: Binding<Date?>, lower: Double? = nil) -> some View {
         Chart(samples, id: \.date) { (sample: Sample) in
-            LineMark(x: .value("Tag", sample.date), y: .value("Wert", sample.value)).foregroundStyle(Theme.sleep).interpolationMethod(.monotone)
+            LineMark(x: .value("Tag", sample.date), y: .value("Wert", sample.value), series: .value("Reihe", "oben")).foregroundStyle(Theme.sleep).interpolationMethod(.monotone)
+            if let lower {
+                LineMark(x: .value("Tag", sample.date), y: .value("Wert", sample.value - lower), series: .value("Reihe", "unten")).foregroundStyle(Theme.water).interpolationMethod(.monotone)
+            }
         }
         .chartYScale(domain: 40...100)
         .dayAxis(DayKey.today.adding(-13).start()...DayKey.today.adding(1).start(), every: 4).valueAxis([40, 70, 100])
-        .scrub(selection, at: point(samples, selection.wrappedValue))
+        .scrub(selection, at: point(samples, selection.wrappedValue, lower: lower))
         .frame(height: 150)
     }
 }
