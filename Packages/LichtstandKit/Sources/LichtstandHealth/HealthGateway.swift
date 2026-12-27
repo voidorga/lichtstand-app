@@ -108,7 +108,7 @@ enum HealthTypes {
         let quantities: [HKQuantityTypeIdentifier] = [
             .heartRate, .restingHeartRate, .walkingHeartRateAverage, .heartRateVariabilitySDNN, .heartRateRecoveryOneMinute, .vo2Max,
             .respiratoryRate, .oxygenSaturation, .appleSleepingWristTemperature,
-            .stepCount, .distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceRowing, .walkingSpeed,
+            .stepCount, .flightsClimbed, .distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceRowing, .walkingSpeed,
             .activeEnergyBurned, .basalEnergyBurned, .appleExerciseTime, .timeInDaylight,
             .bodyMass, .bodyFatPercentage, .leanBodyMass, .bloodPressureSystolic, .bloodPressureDiastolic, .bloodGlucose,
             .dietaryWater, .dietaryCaffeine, .workoutEffortScore, .estimatedWorkoutEffortScore,
