@@ -82,7 +82,7 @@ struct BiomarkerGruppeView: View {
         .navigationTitle(group.koerperName).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                InfoButton(group.koerperName, "Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen.", "Überschneiden sich Marker, zählt der schwächere nur teilweise.")
+                InfoButton(group.koerperName, "Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen.", "Überschneiden sich Marker, zählt der schwächere nur teilweise.", isInBar: true)
             }
         }
     }

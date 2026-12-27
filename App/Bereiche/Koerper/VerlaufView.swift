@@ -178,7 +178,7 @@ private struct VerlaufDiagramm: View {
     private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
 
     private var scrubbed: ScrubPoint? {
-        selected.map { ScrubPoint(x: $0.date, y: $0.value, lower: $0.lower, value: metric.text($0.value, lower: $0.lower), caption: KoerperText.shortDate($0.day), color: tone($0.value)) }
+        selected.map { ScrubPoint(x: $0.date, y: $0.value, lower: $0.lower, value: metric.text($0.value, lower: $0.lower), caption: KoerperText.shortDate($0.day), color: tone($0.value), lowerColor: Theme.sleep) }
     }
 
     private var chart: some View {

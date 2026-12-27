@@ -29,7 +29,7 @@ struct AltersVerlaufView: View {
         .navigationTitle("Biologisches Alter").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                InfoButton("Biologisches Alter", "Lichtstand rechnet jeden Montag neu und schaut dabei auf die vier Wochen davor.", "Kleine Sprünge sind normal, achte auf die Richtung über mehrere Wochen.")
+                InfoButton("Biologisches Alter", "Lichtstand rechnet jeden Montag neu und schaut dabei auf die vier Wochen davor.", "Kleine Sprünge sind normal, achte auf die Richtung über mehrere Wochen.", isInBar: true)
             }
         }
     }

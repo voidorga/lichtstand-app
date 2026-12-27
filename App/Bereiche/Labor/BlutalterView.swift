@@ -126,7 +126,7 @@ struct BlutalterView: View {
         .toolbar {
             if case .ready = model.phenoAge {
                 ToolbarItem(placement: .topBarTrailing) {
-                    InfoButton("Alter aus Blutwerten", "Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter.", "Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
+                    InfoButton("Alter aus Blutwerten", "Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter.", "Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.", isInBar: true)
                 }
             }
         }

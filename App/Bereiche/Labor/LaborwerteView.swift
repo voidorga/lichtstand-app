@@ -36,7 +36,7 @@ struct LaborwerteView: View {
         .navigationTitle("Laborwerte").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !entries.isEmpty, model.phenoAge == PhenoAgeState.none {
-                ToolbarItem(placement: .topBarTrailing) { InfoButton("Laborwerte", "Für das Alter aus Blutwerten braucht es neun bestimmte Werte aus derselben Blutabnahme.") }
+                ToolbarItem(placement: .topBarTrailing) { InfoButton("Laborwerte", "Für das Alter aus Blutwerten braucht es neun bestimmte Werte aus derselben Blutabnahme.", isInBar: true) }
             }
             ToolbarItem(placement: .topBarTrailing) { Button("Befund eintragen", systemImage: "plus") { enters = true } }
         }
