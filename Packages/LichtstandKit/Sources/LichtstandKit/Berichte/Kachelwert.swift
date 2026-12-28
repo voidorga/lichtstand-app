@@ -4,8 +4,14 @@ import Foundation
 public struct TileValue: Equatable, Sendable {
     public let number: String, unit: String?
 
-    /// Steht nach der ersten Zahl noch eine zweite („6 Std. 25 Min.“), bleibt der Text ganz.
+    /// Eine Dauer wird kurz („6 Std. 25 Min.“ → „6:25“ und „Std.“), sonst bricht sie in der halben Kachel um. Steht sonst nach der ersten Zahl noch eine zweite, bleibt der Text ganz.
     public init(_ text: String) {
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        if words.count >= 4, words[1] == "Std.", words[3] == "Min.", let hours = Int(words[0]), let minutes = Int(words[2]) {
+            number = minutes < 10 ? "\(hours):0\(minutes)" : "\(hours):\(minutes)"
+            unit = (["Std."] + words.dropFirst(4)).joined(separator: " ")
+            return
+        }
         let end = text.firstIndex { $0.isWhitespace || $0 == "/" } ?? text.endIndex
         let rest = text[end...].trimmingCharacters(in: .whitespaces)
         let splits = !rest.isEmpty && !rest.contains(where: \.isNumber)
