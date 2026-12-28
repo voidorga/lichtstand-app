@@ -217,7 +217,7 @@ struct PlanEinheitEditor: View {
                 .navigationTitle(isNew ? "Neue Einheit" : "Einheit").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Übernehmen", action: apply) }
+                    ToolbarItem(placement: .confirmationAction) { Button("Fertig", action: apply) }
                 }
         }
         .sheet(item: $newRoutine) { routine in
