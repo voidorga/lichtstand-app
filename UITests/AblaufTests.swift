@@ -110,7 +110,7 @@ final class AblaufTests: XCTestCase {
         user.expect("Optionen für Woche 4"); user.settle(); user.photograph("plan-editor", in: self)
         user.tap("Einheit am Sonntag hinzufügen"); user.expect("Neue Einheit"); user.tap(user.app.buttons["Samstag"].firstMatch)
         user.type("Probeeinheit", into: user.app.textFields["Titel"]); user.settle(); user.photograph("plan-einheit", in: self)
-        user.tap("Übernehmen"); user.expect("Probeeinheit"); user.tap("Sichern")
+        user.tap("Fertig"); user.expect("Probeeinheit"); user.tap("Sichern")
         user.expect("Woche 3 von 9")
     }
 
