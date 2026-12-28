@@ -121,7 +121,7 @@ struct RoutineEditor: View {
             } else {
                 HStack(spacing: Theme.Space.xs) {
                     Button(ganz: "Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
-                    InfoButton("Zahlen in der Routine", "Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.")
+                    InfoButton("Zahlen in der Routine", "Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").infoAtEdge()
                 }
             }
         }
