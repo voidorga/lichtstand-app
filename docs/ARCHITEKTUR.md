@@ -24,7 +24,7 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `scrub(_:at:)`, `ScrubPoint` | Streichen im Diagramm mit Strich, Punkt, Wert und Haptik, auch in Lücken und auf Karten zum Antippen |
 | `ValueTile` | große Kachel für einen Messwert mit Skala oder Ring |
 | `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true` |
-| `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt |
+| `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
 | `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
 | `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonBlock` | Platzhalter beim Laden |
 
