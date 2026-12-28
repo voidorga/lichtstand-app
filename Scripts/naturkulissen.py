@@ -109,7 +109,7 @@ def fels(s, p):
 
 TAG = dict(ton=(1.3, .56, .80, 1.2), sonne=(700, 395), himmel=[(0, '2f6196'), (.18, '5f94bd'), (.33, 'b9ced3'), (.43, 'f7d6aa'), (.55, 'f3b98a'), (1, 'f3b98a')], schein='ffe9bd', scheink=.85, wolkel='fff0dc', wolked='8fa6bd', wolkek=.75,
     felsd=['7f97b2', '476b86', '2a5660', '173f38'], felsl=['dccfc4', 'bfba9a', '8caa70', '5f8f4a'], schnee=[.9, .9, .2, 0], schneel='fff3e2', schneed='94aeca', dunst=.46, nebel='f0d9c0', wald='12332c', wasser='2a676d', glanz=.8)
-NACHT = dict(ton=(1.05, .78, 1.0, 1.0), nacht=True, sonne=(600, 190), himmel=[(0, '0d1230'), (.2, '182250'), (.38, '31417a'), (.5, '5264a0'), (1, '5264a0')], schein='b9c6ff', scheink=.42, weite=240, wolkel='8795c8', wolked='202a55', wolkek=.42,
+NACHT = dict(ton=(1.05, .78, 1.0, 1.0), nacht=True, sonne=(345, 190), himmel=[(0, '0d1230'), (.2, '182250'), (.38, '31417a'), (.5, '5264a0'), (1, '5264a0')], schein='b9c6ff', scheink=.42, weite=240, wolkel='8795c8', wolked='202a55', wolkek=.42,
     felsd=['36436f', '1f2950', '141c3c', '0b1128'], felsl=['7484b8', '53629a', '2f3d6e', '1c274e'], schnee=[.8, .85, .15, 0], schneel='b9c6f0', schneed='3f4d86', dunst=.40, nebel='53629c', wald='070c1d', wasser='131b3b', glanz=.75)
 SEE = dict(ton=(1.2, .70, .78, 1.15), sonne=(330, 455), himmel=[(0, '1d3a63'), (.2, '2f6288'), (.36, '6fa7b4'), (.46, 'cfd6c8'), (.53, 'f1d2b0'), (1, 'f1d2b0')], schein='ffe6c4', scheink=.75, weite=300, wolkel='e9e6e0', wolked='53789a', wolkek=.7,
     felsd=['4f7c92', '244f66'], felsl=['b3c3c0', '6d9a9c'], dunst=.45, nebel='d3dcd6', wasser='1f5670', glanz=.85)

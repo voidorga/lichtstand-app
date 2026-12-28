@@ -109,10 +109,14 @@ final class WeckerTests: XCTestCase {
         XCTAssertTrue(row.exists || user.scroll(to: row))
         XCTAssertEqual(row.value as? String, "nicht beantwortet", "Die Antwort steht am neuen Tag")
         user.photograph("mitternacht-blatt-heute", in: self)
-        for _ in 0..<6 where !user.element(new, in: .button).isHittable { user.app.swipeDown() }
-        // Beginnt mit dem neuen Tag eine Woche, steht gestern in der davor.
+        for _ in 0..<6 where !user.isReachable(user.element(new, in: .button)) { user.app.swipeDown() }
+        XCTAssertTrue(user.isReachable(user.element(new, in: .button)), "Die Leiste zeigt den neuen Tag nicht")
+        // Beginnt mit dem neuen Tag eine Woche, steht gestern in der davor. Dort liegt der Knopf neben dem Bildschirm, `isHittable` bräche den Test ab.
         let yesterday = user.element(old, in: .button)
-        if !yesterday.isHittable { user.element(new, in: .button).swipeRight(); user.settle() }
+        // Quer über die Leiste gezogen: Ein Wisch nur auf dem schmalen Tag blättert nicht um.
+        let bar = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 0, dy: user.element(new, in: .button).frame.midY)), width = user.app.frame.width
+        for _ in 0..<2 where !user.isReachable(yesterday) { bar.withOffset(CGVector(dx: width * 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: bar.withOffset(CGVector(dx: width * 0.9, dy: 0))); user.settle() }
+        XCTAssertTrue(user.isReachable(yesterday), "Die Leiste blättert nicht in die Vorwoche")
         user.tap(yesterday); user.expect("Einträge von gestern")
         XCTAssertEqual(row.value as? String, isBest ? "Sehr schlecht" : "Sehr gut", "Die Antwort fehlt am alten Tag")
     }
