@@ -173,6 +173,11 @@ public struct JournalInsight: Codable, Sendable, Identifiable {
     public var daysWith: Int, daysWithout: Int
     public var certainty: Double         // 0…1
     public var isHelpful: Bool
+
+    public init(tagID: String, tagName: String, outcome: Outcome, difference: Double, differenceText: String, daysWith: Int, daysWithout: Int, certainty: Double, isHelpful: Bool) {
+        self.tagID = tagID; self.tagName = tagName; self.outcome = outcome; self.difference = difference; self.differenceText = differenceText
+        self.daysWith = daysWith; self.daysWithout = daysWithout; self.certainty = certainty; self.isHelpful = isHelpful
+    }
 }
 
 public struct NutritionReport: Codable, Sendable {

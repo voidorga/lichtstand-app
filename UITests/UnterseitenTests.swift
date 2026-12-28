@@ -98,6 +98,70 @@ final class UnterseitenTests: XCTestCase {
         user.tap("Muskelkater: Aktionen"); user.expect("Zu „Alltag“ verschieben")
     }
 
+    /// Ohne Ergebnisse öffnet „Einblicke“ ein Blatt, das sagt, was kommt und was fehlt. Mit Ergebnissen öffnet der Knopf die Seite.
+    func testEinblickeOhneErgebnisse() {
+        let empty = ["-eigene", "-frisch"], large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-umbruch"]
+        let cases: [(name: String, options: [String], texts: [String])] = [
+            ("ohne-zugriff", empty, ["Zugriff anfragen", "Mindestens 5 Tage ohne"]),
+            ("ohne-eintrag", empty + ["-zugriffgefragt"], ["Mindestens 5 Tage mit", "Mindestens 5 Tage ohne", "Die Nacht danach"]),
+            ("fortschritt", ["-einblicke-leer", "fortschritt"], ["Das fehlt noch", "von 5 Tagen", "Hoher Wert"]),
+            ("unklar", ["-einblicke-leer", "unklar"], ["Noch kein klarer Unterschied"]),
+            ("naechte", ["-einblicke-leer", "naechte"], ["Es fehlen Messwerte"])
+        ]
+        for (suffix, size) in [("", [String]()), ("-riesig", large)] {
+            for (name, options, texts) in cases {
+                let user = openInsights(options + size)
+                user.expect("Verstanden"); user.settle()
+                XCTAssertTrue(user.app.staticTexts["Beispiel"].exists, "\(name)\(suffix): Die Karte heißt nicht Beispiel")
+                let small = user.smallTargets()
+                XCTAssertTrue(small.isEmpty, "\(name)\(suffix): Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+                user.photograph("einblicke-\(name)\(suffix)", pages: suffix.isEmpty ? 2 : 6, in: self)
+                for text in texts { user.expect(text) }
+                user.tap("Verstanden")
+                XCTAssertTrue(user.element("Verstanden").waitForNonExistence(timeout: 10), "\(name)\(suffix): Das Blatt bleibt offen")
+            }
+            // Die Seite ohne Ergebnisse, wie sie sieht, wer sie schon beim Laden geöffnet hat. Dort steht dasselbe.
+            let page = Bediener("einblicke", options: ["-einblicke-leer", "fortschritt"] + size)
+            page.expect("Das fehlt noch", timeout: 20); page.settle()
+            page.photograph("einblicke-seite\(suffix)", pages: suffix.isEmpty ? 3 : 6, in: self)
+        }
+    }
+
+    /// Kommen Ergebnisse, während das Blatt offen ist, führt sein Knopf auf die Seite.
+    func testEinblickeKommenImBlatt() {
+        let user = openInsights(["-einblicke-leer", "kommt"])
+        user.expect("Verstanden"); user.expect("Das fehlt noch"); user.settle()
+        let button = user.element("Einblicke ansehen", in: .button)
+        // Beim Rechnen gilt ein Ruf nur für das, was schon wartet.
+        for _ in 0..<10 where !button.exists { Bediener.release(.rechnen); _ = button.waitForExistence(timeout: 2) }
+        user.expect("Deine Einblicke sind da"); user.settle()
+        XCTAssertFalse(user.element("Das fehlt noch").exists, "Ergebnisse da, aber es fehlt noch etwas")
+        user.photograph("einblicke-kommen", in: self)
+        user.tap("Einblicke ansehen")
+        user.expect("Gute Einflüsse"); user.settle()
+        XCTAssertFalse(user.element("Einblicke ansehen").exists, "Das Blatt liegt noch über der Seite")
+        user.photograph("einblicke-nach-blatt", in: self)
+    }
+
+    func testEinblickeMitErgebnissen() {
+        let user = openInsights([])
+        user.expect("Gute Einflüsse")
+        XCTAssertFalse(user.element("Verstanden").exists, "Mit Ergebnissen kommt kein Blatt")
+        // Nach einem Ladefehler erklärt die Seite, was los ist, nicht das Blatt.
+        let failed = openInsights(["-eigene", "-frisch", "-ladefehler"])
+        failed.expect("Laden hat nicht geklappt")
+        XCTAssertTrue(failed.app.navigationBars.buttons["Einblicke"].waitForNonExistence(timeout: 10), "Der Knopf öffnet die Seite nicht")
+        XCTAssertFalse(failed.element("Verstanden").exists, "Nach einem Ladefehler kommt kein Blatt")
+    }
+
+    private func openInsights(_ options: [String]) -> Bediener {
+        let user = Bediener("tagebuch", options: options)
+        user.settle()
+        XCTAssertTrue(user.element("Einträge werden geladen").waitForNonExistence(timeout: 30), "Das Journal lädt endlos")
+        user.tap("Einblicke")
+        return user
+    }
+
     /// Zeichnet die Widgets in echter Größe, ohne sie auf einen Home-Bildschirm zu legen.
     func testWidgets() throws {
         let full = StandEntry.sample(Date()), empty = StandEntry(date: Date(), snapshot: nil)

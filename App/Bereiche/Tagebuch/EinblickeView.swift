@@ -12,8 +12,10 @@ struct EinblickeView: View {
             VStack(alignment: .leading, spacing: 26) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     PageTitle("Einblicke", subtitle: "Letzte \(InsightProgress.window) Tage")
-                    Text.ganz("Das tritt bei dir zusammen auf. Ob es die Ursache ist, zeigen die Zahlen nicht.")
-                        .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    if EinblickeStand.hasResults(model) {
+                        Text.ganz("Das tritt bei dir zusammen auf. Ob es die Ursache ist, zeigen die Zahlen nicht.")
+                            .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 content
             }
@@ -30,10 +32,15 @@ struct EinblickeView: View {
         case .failed:
             LoadFailureNote()
         case .ready:
-            if model.needsHealthAccess {
-                HealthZugriffHinweis(text: "Einblicke vergleichen dein Journal mit Schlaf, Puls und Erholung. Dafür braucht Lichtstand Apple Health.")
+            if EinblickeStand.hasResults(model) {
+                if model.needsHealthAccess {
+                    HealthZugriffHinweis(text: "Einblicke vergleichen dein Journal mit Schlaf, Puls und Erholung. Dafür braucht Lichtstand Apple Health.")
+                }
+                results
+            } else {
+                // Der Knopf im Journal öffnet dann das Blatt. Hierher kommt nur, wer beim Laden schon hier war oder wessen Ergebnisse gerade weggefallen sind.
+                EinblickeErklaerung()
             }
-            if model.output.insights.isEmpty { EinblickeLeer() } else { results }
         }
     }
 
@@ -63,8 +70,6 @@ struct EinblickeView: View {
         } else {
             section("Gute Einflüsse", helpful, color: Theme.good)
             section("Schlechte Einflüsse", harmful, color: Theme.attention)
-            Text.ganz("Balken nach rechts heißt besser, nach links schlechter. Je länger, desto größer der Unterschied.")
-                .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -106,7 +111,7 @@ struct EinblickeView: View {
     }
 }
 
-private struct EinblickGruppe: Identifiable {
+struct EinblickGruppe: Identifiable {
     let id: String, name: String
     var items: [JournalInsight]
 }
@@ -150,10 +155,12 @@ private struct EinblickBalken: View {
 }
 
 /// Ein Journal-Eintrag mit allen Werten, die sich mit ihm verändern.
-private struct EinblickKarte: View {
+struct EinblickKarte: View {
     let group: EinblickGruppe
     let tag: JournalTag?
     let color: Color
+    /// Trägt sichtbar das Wort „Beispiel“.
+    var isExample = false
 
     /// Tage und Sicherheit, wenn sie für alle Zeilen gleich sind.
     private var sharedEvidence: String? {
@@ -164,6 +171,10 @@ private struct EinblickKarte: View {
     var body: some View {
         let shared = sharedEvidence
         VStack(alignment: .leading, spacing: Theme.Space.l) {
+            if isExample {
+                Text.ganz("Beispiel").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    .padding(.horizontal, 10).padding(.vertical, Theme.Space.xs).background(Theme.cardStrong, in: .capsule)
+            }
             HStack(spacing: 10) {
                 Text.ganz(tag.map { TagebuchEmoji.of($0) } ?? "📝").font(.title3).accessibilityHidden(true)
                 Text.ganz(group.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
@@ -229,58 +240,5 @@ private struct EinblickKarte: View {
         case .restingHeartRate: return "\(amount) S/min \(isMore ? "höher" : "niedriger")"
         case .deepSleep: return "\(amount) Min. \(isMore ? "länger" : "kürzer")"
         }
-    }
-}
-
-/// Sagt, ob noch Tage fehlen oder ob es genug gibt, aber keinen klaren Unterschied.
-private struct EinblickeLeer: View {
-    @Environment(AppModel.self) private var model
-
-    private let needed = InsightProgress.neededDays, window = InsightProgress.window
-
-    var body: some View {
-        let all = InsightProgress.all(tags: model.data.tags, journal: model.data.journal, reports: model.output.days, today: .today)
-        let ready = all.filter { $0.missing == 0 }
-        let open = Array(all.filter { $0.missing > 0 && $0.with + $0.without > 0 }.sorted { $0.missing < $1.missing }.prefix(4))
-        if ready.isEmpty {
-            EmptyNote(symbol: "sparkles", title: "Noch keine Einblicke",
-                      text: "Ein Eintrag braucht in den letzten \(window) Tagen mindestens \(needed) Tage mit und \(needed) Tage ohne, dazu Messwerte aus den Nächten danach.")
-        } else {
-            EmptyNote(symbol: "equal.circle", title: "Kein klarer Unterschied", text: Self.unclear(ready.map(\.name), window: window))
-        }
-        if !open.isEmpty { progress(open) }
-    }
-
-    private static func unclear(_ names: [String], window: Int) -> String {
-        let shown = names.count == 4 ? 4 : 3      // nie „und 1 weiteren Einträgen“
-        let list = names.prefix(shown).map { "„\($0)“" }.joined(separator: ", ") + (names.count > shown ? " und \(names.count - shown) weiteren Einträgen" : "")
-        return "Zu \(list) gibt es aus den letzten \(window) Tagen genug Vergleichstage. Die Nächte danach unterscheiden sich bisher nicht deutlich genug für eine Aussage."
-    }
-
-    private func progress(_ items: [InsightProgress]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("Es fehlen noch Tage")
-            ForEach(items) { item in progressCard(item) }
-        }
-    }
-
-    private func progressCard(_ item: InsightProgress) -> some View {
-        let tag = model.data.tags.first { $0.id == item.id }, done = 2 * needed - item.missing
-        return HStack(spacing: Theme.Space.m) {
-            Text.ganz(tag.map { TagebuchEmoji.of($0) } ?? "📝").font(.title3).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text.ganz(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                LevelBar(value: Double(done) / Double(2 * needed), color: Theme.goldEdge)
-                Text.ganz(counts(item)).font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-        }
-        .glassCard()
-        .accessibilityElement(children: .combine)
-    }
-
-    private func counts(_ item: InsightProgress) -> String {
-        let isScale = model.data.tags.first { $0.id == item.id }?.input == .scale
-        let with = "\(min(item.with, needed)) von \(needed) Tagen", without = "\(min(item.without, needed)) von \(needed) Tagen"
-        return isScale ? "Hoher Wert: \(with) · Niedriger Wert: \(without)" : "Mit: \(with) · Ohne: \(without)"
     }
 }
