@@ -126,10 +126,10 @@ struct TagebuchTrinkBlatt: View {
                     .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
             }
         } actions: {
-            Button(ganz: "Eintragen") { add(own) }.buttonStyle(.main)
+            Button(ganz: "Eintragen") { add(own) }.buttonStyle(.main(nil))     // die Meldung danach spielt
             if amount > 0 { undo }
         }
-        .tagebuchHinweis($hint)
+        .tagebuchHinweis($hint, coversTitle: true)     // unten läge die Meldung auf „Letzten Eintrag löschen“
     }
 
     private var ring: some View {
@@ -159,7 +159,7 @@ struct TagebuchTrinkBlatt: View {
     }
 
     private var note: String {
-        if drink == .caffeine { return "\(TagebuchDatum.title(day, today: model.day)) · Orientierung \(Format.number(goal)) mg" }
+        if drink == .caffeine { return "\(TagebuchDatum.title(day, today: model.day)) · höchstens \(Format.number(goal)) mg" }
         let left = goal - amount
         return "\(TagebuchDatum.title(day, today: model.day)) · " + (left > 0 ? "noch \(Format.number(left)) von \(Format.number(goal)) ml" : "Ziel von \(Format.number(goal)) ml erreicht")
     }

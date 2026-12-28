@@ -171,7 +171,7 @@ struct SchnellGewichtView: View {
                 if let weight { save(weight) }
                 dismiss()
             }
-            .buttonStyle(.main).disabled(weight == nil)
+            .buttonStyle(.main(nil)).disabled(weight == nil)     // die Meldung danach spielt
         }
         .onAppear {
             let last = model.records.values.filter { $0.weightKg != nil && $0.day <= day }.max { $0.day < $1.day }?.weightKg

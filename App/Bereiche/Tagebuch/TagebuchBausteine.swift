@@ -217,8 +217,8 @@ struct TagebuchMengenwahl: View {
     }
 }
 
-/// Blatt, dessen Handlungen unten fest stehen, auch wenn der Inhalt rollt, oder in dem es weitere Seiten gibt. Alle anderen nehmen `CompactSheet`.
-/// Antworten darin sind sofort gespeichert, deshalb heißt das X „Schließen“.
+/// Blatt mit eigener Navigation, nur noch für „Periode und Blutung“: Von dort geht es weiter zum Kalender. Alle anderen nehmen `CompactSheet`.
+/// Dort ist jede Auswahl sofort gespeichert, deshalb heißt das X „Schließen“.
 struct TagebuchBlatt<Content: View, Actions: View>: View {
     let title: String
     var detents: Set<PresentationDetent> = [.medium, .large]

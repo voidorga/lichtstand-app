@@ -108,6 +108,11 @@ final class UnterseitenTests: XCTestCase {
         user.expect("Heutige Einträge", timeout: 30); user.settle()
         user.tap("Wasser"); user.settle()
         user.tap(sheetButton(user, "Eintragen")); user.expect("330 ml Wasser eingetragen"); user.settle(); user.photograph("blatt-Wasser-meldung", in: self)
+        let notice = user.element("330 ml Wasser eingetragen").frame
+        for title in ["Letzten Eintrag löschen", "Eintragen", "Schließen"] {
+            let button = title == "Schließen" ? user.app.buttons[title].firstMatch : sheetButton(user, title)
+            XCTAssertTrue(button.exists && !notice.intersects(button.frame), "Die Meldung verdeckt „\(title)“")
+        }
         Bediener.release(.meldung)
         XCTAssertTrue(user.element("330 ml Wasser eingetragen").waitForNonExistence(timeout: 10), "Der Hinweis bleibt stehen")
         user.tap("Letzten Eintrag löschen"); user.expect("330 ml Wasser gelöscht")

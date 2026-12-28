@@ -155,11 +155,13 @@ struct TagebuchHinweis: Equatable {
 
 private struct TagebuchHinweisModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var hint: TagebuchHinweis?
+    let coversTitle: Bool
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: coversTitle ? .top : .bottom) {
                 ZStack {
                     if let hint { capsule(hint) }
                 }
@@ -176,20 +178,30 @@ private struct TagebuchHinweisModifier: ViewModifier {
             }
     }
 
+    /// Über dem Titel bleibt links das X frei, in normaler Schrift auch rechts derselbe Platz, damit die Meldung mittig steht.
+    private var margins: EdgeInsets {
+        let edge = Theme.Space.l, close = Theme.Space.m + 47 + Theme.Space.s
+        guard coversTitle else { return EdgeInsets(top: edge, leading: edge, bottom: edge, trailing: edge) }
+        return EdgeInsets(top: Theme.Space.m, leading: close, bottom: 0, trailing: typeSize.isAccessibilitySize ? edge : close)
+    }
+
     private func capsule(_ hint: TagebuchHinweis) -> some View {
         Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.m)
+            // Durch Glas allein schiene der Titel mitten in den Text.
+            .background(coversTitle ? Theme.raised : .clear, in: .rect(cornerRadius: Theme.Radius.card))
             .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
-            .padding(Theme.Space.l)
-            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+            .padding(margins)
+            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: coversTitle ? .top : .bottom).combined(with: .opacity))
     }
 }
 
 extension View {
-    func tagebuchHinweis(_ hint: Binding<TagebuchHinweis?>) -> some View { modifier(TagebuchHinweisModifier(hint: hint)) }
+    /// `coversTitle`: Die Meldung steht oben auf dem Titel eines `CompactSheet` statt unten auf seinen Handlungen.
+    func tagebuchHinweis(_ hint: Binding<TagebuchHinweis?>, coversTitle: Bool = false) -> some View { modifier(TagebuchHinweisModifier(hint: hint, coversTitle: coversTitle)) }
 }
 
 /// Zahlenfeld mit Beschriftung und Einheit für Formulare.
