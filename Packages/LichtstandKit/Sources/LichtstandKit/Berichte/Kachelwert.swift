@@ -7,6 +7,11 @@ public struct TileValue: Equatable, Sendable {
     /// Eine Dauer wird kurz („6 Std. 25 Min.“ → „6:25“ und „Std.“), sonst bricht sie in der halben Kachel um. Steht sonst nach der ersten Zahl noch eine zweite, bleibt der Text ganz.
     public init(_ text: String) {
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        if words.count == 2, words[1] == "Std.", Int(words[0]) != nil {
+            number = "\(words[0]):00"
+            unit = "Std."
+            return
+        }
         if words.count >= 4, words[1] == "Std.", words[3] == "Min.", let hours = Int(words[0]), let minutes = Int(words[2]) {
             number = minutes < 10 ? "\(hours):0\(minutes)" : "\(hours):\(minutes)"
             unit = (["Std."] + words.dropFirst(4)).joined(separator: " ")
