@@ -80,6 +80,17 @@ final class CheckInTests: XCTestCase {
         user.tap("Gespräche"); user.expect("Abend"); user.settle(); user.photograph("checkin-gespraeche", in: self)
     }
 
+    /// Der Tipp auf die Mitteilung öffnet den Check-in, sobald die eigenen Daten da sind. Nur die Antwort wartet auf Apple Health.
+    func testMitteilungBeimLaden() {
+        let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-laden-haelt", "-check-in-getippt"] + server("checkInLauf"))
+        Bediener.release(.laden)
+        user.expect("Fass meinen Tag kurz zusammen", timeout: 30); user.photograph("checkin-beim-laden", in: self)
+        XCTAssertFalse(user.element("Trink noch ein Glas Wasser").exists, "Die Antwort kam ohne die Werte")
+        Bediener.release(.laden)
+        user.expect("Trink noch ein Glas Wasser", timeout: 30)
+        Bediener("heute", options: ["-frisch", "-eigene"]).settle()
+    }
+
     /// Von selbst fragt niemand: Erst der Tipp auf den offenen Check-in stellt die Aufgabe.
     func testOffenerCheckIn() {
         let user = Bediener("heute", options: server("text") + ["-check-in-offen"])

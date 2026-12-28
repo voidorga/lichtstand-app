@@ -14,6 +14,11 @@ public protocol ActionHost: AnyObject {
     var editable: EditableData { get }
     /// Erledigte Einheiten aller Pläne, auch die nur durch ein Training belegten.
     var allCompletedUnits: Set<UUID> { get }
+    /// Apple Health wird gelesen, und Messwerte gibt es noch keine, also auch keine Trainings von dort: `allCompletedUnits` ist bis dahin unvollständig.
+    /// Gilt auch für einen neuen Versuch, nachdem das erste Lesen gescheitert ist.
+    var isReadingFirstValues: Bool { get }
+    /// Wartet auf das Ende dieses Lesens, auch eines gescheiterten, nicht auf die Berichte.
+    func firstValues() async
     func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext
 
     func updateChanges(_ change: (inout [ChangeRecord]) -> Void)
@@ -59,6 +64,8 @@ public final class ActionRunner {
     private unowned let host: any ActionHost
     /// Aktionen laufen nacheinander, sonst rechnete eine mit einem Stand, den die andere gerade ändert.
     private var last: Task<Void, Never>?
+    /// Planänderungen laufen in der Reihenfolge, in der sie kamen, auch wenn eine auf Apple Health oder auf den Server wartet.
+    private var lastPlanChange: Task<Void, Never>?
     private var lastBasket: Basket?
 
     public init(host: any ActionHost) { self.host = host }
@@ -68,7 +75,7 @@ public final class ActionRunner {
     /// `callID`: Kennung des Aufrufs. Kommt derselbe Aufruf noch einmal, läuft er nicht erneut, sondern liefert den Stand von damals.
     /// `asksFirst`: Auch was sonst gleich geschieht, wartet auf den Nutzer. `place`: Das Gespräch, in dessen Korb eine Mahlzeit kommt.
     public func run(_ id: String, _ arguments: JSONValue, from source: ChangeRecord.Source, callID: UUID = UUID(), asksFirst: Bool = false, in place: ChatPlace? = nil) async -> Answer {
-        await inOrder { [self] in
+        await oneByOne({ [self] in Self.needsUnits(id, target: id == "undo_change" ? target(arguments, source) : nil) }) { [self] in
             if let earlier = change(callID) { return repeated(earlier, id, source) }
             var record = ChangeRecord(id: callID, date: host.clock, source: source, actionID: id, summary: "", state: .running, arguments: arguments)
             let channel: ActionSpec.Channel = if case .connection = source { .mcp } else { .assistant }
@@ -121,16 +128,20 @@ public final class ActionRunner {
     /// `meals`: die Lebensmittel, wie der Nutzer sie auf der Prüfseite berichtigt hat. Gerechnet wird mit dem Stand von jetzt.
     public func accept(_ id: UUID, skipping: Set<Int> = [], asDraft: Bool = false, meals: [MealEntry]? = nil) async -> Answer {
         let isOutside = change(id)?.outside != nil
-        if let asked = change(id), isOutside, asked.state == .waiting, let refusal = await host.clearance(for: asked) { return .failed(refusal, .notSaved) }
-        defer { if isOutside { host.outsideChanged() } }
-        return await inOrder { [self] in
-            guard var record = change(id), record.state == .waiting else {
-                let text = change(id)?.state == .withdrawn ? "Der Vorschlag gilt nicht mehr. Es ist nichts geändert." : change(id)?.outside?.reason == ChangeReport.Reason.notAllowed.rawValue ? ActionFailure.notAllowed.userText : "Diese Änderung wartet nicht mehr."
-                return .failed(text, .notFound(.both(text)))
+        let needsUnits: @MainActor () -> Bool = { [self] in change(id).map { Self.needsUnits($0.actionID, target: $0.target.flatMap(change)) } ?? false }
+        // Gewartet wird vor der Frage an den Server, denn dessen Antwort gilt nur für jetzt.
+        return await inTurn(needsUnits) { [self] in
+            if let asked = change(id), isOutside, asked.state == .waiting, let refusal = await host.clearance(for: asked) { return .failed(refusal, .notSaved) }
+            defer { if isOutside { host.outsideChanged() } }
+            return await inOrder(needsUnits: needsUnits) { [self] in
+                guard var record = change(id), record.state == .waiting else {
+                    let text = change(id)?.state == .withdrawn ? "Der Vorschlag gilt nicht mehr. Es ist nichts geändert." : change(id)?.outside?.reason == ChangeReport.Reason.notAllowed.rawValue ? ActionFailure.notAllowed.userText : "Diese Änderung wartet nicht mehr."
+                    return .failed(text, .notFound(.both(text)))
+                }
+                if asDraft, record.actionID == "create_plan", var fields = record.arguments?.fields { fields["active"] = false; record.arguments = .object(fields) }
+                if let meals, meals.isEmpty || record.actionID != "log_meal" { return .failed("Ohne Lebensmittel gibt es nichts einzutragen.", .invalid(.both("Ohne Lebensmittel gibt es nichts einzutragen."))) }
+                return await execute(record, skipping: skipping, meals: meals, isConfirmed: true)
             }
-            if asDraft, record.actionID == "create_plan", var fields = record.arguments?.fields { fields["active"] = false; record.arguments = .object(fields) }
-            if let meals, meals.isEmpty || record.actionID != "log_meal" { return .failed("Ohne Lebensmittel gibt es nichts einzutragen.", .invalid(.both("Ohne Lebensmittel gibt es nichts einzutragen."))) }
-            return await execute(record, skipping: skipping, meals: meals, isConfirmed: true)
         }
     }
 
@@ -145,7 +156,7 @@ public final class ActionRunner {
 
     /// Der Knopf des Nutzers, wirkt sofort. `force`: auch zurücksetzen, was danach geändert wurde.
     public func undo(_ id: UUID, force: Bool = false) async -> Answer {
-        await inOrder { [self] in
+        await oneByOne({ [self] in Self.needsUnits("undo_change", target: change(id)) }) { [self] in
             guard let target = change(id) else { return .failed("Diese Änderung gibt es nicht mehr.", .notFound(.both("Diese Änderung gibt es nicht mehr."))) }
             var record = ChangeRecord(id: UUID(), date: host.clock, source: target.source, actionID: "undo_change", summary: "", state: .running,
                                       arguments: ["change_id": .string(id.uuidString)], target: id)
@@ -442,6 +453,58 @@ public final class ActionRunner {
     private func put(_ record: ChangeRecord) { host.updateChanges { $0.put(record) } }
     private func discard(_ id: UUID, restoring old: ChangeRecord?) {
         host.updateChanges { list in if let old { list.put(old) } else { list.removeAll { $0.id == id } } }
+    }
+
+    // MARK: Erledigte Einheiten
+
+    /// Würde diese Änderung jetzt erst auf das Lesen der Trainings warten? Für die Anzeige.
+    public func waitsForValues(_ record: ChangeRecord) -> Bool { host.isReadingFirstValues && Self.needsUnits(record.actionID, target: record.target.flatMap(change)) }
+
+    /// Hängt die Aktion davon ab, welche Einheiten erledigt sind? Dann darf sie erst laufen, wenn Apple Health gelesen ist: Hält ein Plan an,
+    /// werden sie fest abgehakt, und erledigte lassen sich nicht ändern. Eine neue Aktion im Bereich Training wartet im Zweifel.
+    static func needsUnits(_ actionID: String, target: ChangeRecord?) -> Bool {
+        if let target, target.edits.contains(where: { if case .plan = $0 { true } else { false } }) { return true }
+        return Inbox.area(of: actionID, target: target) == .training && !["log_workout", "save_routine"].contains(target?.actionID ?? actionID)
+    }
+    /// Wie in `ActionEngine`: nur unter den Änderungen derselben Quelle.
+    private func target(_ arguments: JSONValue, _ source: ChangeRecord.Source) -> ChangeRecord? {
+        let own = host.changes.filter { $0.source.isSame(as: source) }.map(\.id)
+        return arguments["change_id"]?.text.flatMap { try? ShortID.find($0, among: own, what: .change) }.flatMap(change)
+    }
+
+    private func untilUnitsKnown(_ needsUnits: @MainActor () -> Bool) async { while needsUnits(), host.isReadingFirstValues { await host.firstValues() } }
+
+    /// Sichert ein Plan von seiner Seite aus, während die Trainings noch fehlen, reiht er sich hier zwischen den anderen Planänderungen ein.
+    public func whenUnitsKnown(_ work: @escaping @MainActor () -> Void) async { await oneByOne({ true }) { work() } }
+
+    private func oneByOne<Value: Sendable>(_ needsUnits: @escaping @MainActor () -> Bool, _ work: @escaping @MainActor () async -> Value) async -> Value {
+        await inTurn(needsUnits) { [self] in await inOrder(needsUnits: needsUnits, work) }
+    }
+
+    /// Planänderungen beginnen in der Reihenfolge der Tipps: Die nächste wartet, bis die davor ganz fertig ist, samt Lesen und Frage an den Server.
+    /// Alles andere geht gleich weiter.
+    private func inTurn<Value: Sendable>(_ needsUnits: @escaping @MainActor () -> Bool, _ work: @escaping @MainActor () async -> Value) async -> Value {
+        guard needsUnits() else { return await work() }
+        let before = lastPlanChange
+        let task = Task { @MainActor [self] in
+            await before?.value
+            await untilUnitsKnown(needsUnits)
+            return await work()
+        }
+        lastPlanChange = Task { _ = await task.value }
+        return await task.value
+    }
+
+    /// Wartet außerhalb der Reihe, damit ein Getränk vorbeikommt. Wurde inzwischen auf andere Daten umgeschaltet, beginnt das Warten neu.
+    private func inOrder<Value: Sendable>(needsUnits: @escaping @MainActor () -> Bool, _ work: @escaping @MainActor () async -> Value) async -> Value {
+        while true {
+            await untilUnitsKnown(needsUnits)
+            let done: Value? = await inOrder { [self] in
+                guard !needsUnits() || !host.isReadingFirstValues else { return nil }
+                return await work()
+            }
+            if let done { return done }
+        }
     }
 
     private func inOrder<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) async -> Value {

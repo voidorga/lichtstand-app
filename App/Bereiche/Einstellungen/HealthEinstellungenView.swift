@@ -113,7 +113,7 @@ struct HealthEinstellungenView: View {
         Section {
             MenueFeld(title: "Zeitraum", selection: span, options: Self.spans).disabled(model.isRefreshing)
             LabeledContent { Text.ganz(lastRefresh) } label: { Text.ganz("Letzte Aktualisierung") }
-            LabeledContent { Text.ganz(Format.number(Double(model.records.count))) } label: { Text.ganz("Tage mit Werten") }
+            LabeledContent { Text.ganz(model.awaitsFirstValues ? "Wird gelesen" : Format.number(Double(model.records.count))) } label: { Text.ganz("Tage mit Werten") }
             if case .failed(let reason) = model.phase { Text.ganz(reason).foregroundStyle(Theme.attention) }
             Button { Task { await model.refresh() } } label: {
                 HStack { Text.ganz("Jetzt aktualisieren"); Spacer(); if model.isRefreshing { ProgressView() } }

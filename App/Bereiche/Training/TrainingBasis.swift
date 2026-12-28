@@ -252,13 +252,36 @@ extension AppModel {
     }
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. Die Regeln dafür stehen im Rechenkern.
-    func savePlan(_ plan: TrainingPlan) {
+    /// Solange Apple Health liest und es noch keine Trainings gibt, wartet das Sichern, sonst gingen ihre Haken verloren.
+    /// `before`: der Plan, wie ihn die Seite zeigte, als die Änderung begann, bei einem neuen `nil`. Hat absichtlich keinen Vorgabewert:
+    /// Hält eine Seite einen älteren Stand fest, nähme sie sonst zurück, was inzwischen dazukam.
+    func savePlan(_ plan: TrainingPlan, since before: TrainingPlan?) {
+        guard !isReadingFirstValues else {
+            let ticket = cache.ticket
+            waitingPlans.append(plan)
+            Task {
+                await actions.whenUnitsKnown { [self] in
+                    if let place = waitingPlans.firstIndex(of: plan) { waitingPlans.remove(at: place) }
+                    // Nach einem Wechsel der Daten gehört der Plan nicht mehr hierher.
+                    guard cache.isCurrent(ticket) else { return }
+                    savePlanNow(plan, since: before)
+                }
+            }
+            return
+        }
+        savePlanNow(plan, since: before)
+    }
+
+    /// Wartet ein Sichern dieses Plans oder ein Start mit seinen Einheiten? Sonst ließe sich eine Vorlage zweimal starten, und der Plan stünde doppelt da.
+    func isWaiting(_ plan: TrainingPlan) -> Bool { waitingPlans.contains { $0.id == plan.id || $0.isCopy(of: plan) } }
+
+    private func savePlanNow(_ plan: TrainingPlan, since before: TrainingPlan?) {
         let completed = activePlan.map { completedUnits(in: $0) } ?? []
-        update(\.editable) { $0.save(plan, completed: completed) }
+        tellMissingTicks { update(\.editable) { $0.save(plan, since: before, completed: completed) } }
     }
 
     /// Setzt einen pausierten oder beendeten Plan in dieser Woche fort.
-    func resumePlan(_ plan: TrainingPlan) { savePlan(plan.resumed(on: .today)) }
+    func resumePlan(_ plan: TrainingPlan) { savePlan(plan.resumed(on: .today), since: plan) }
 }
 
 struct TrainingBest: Identifiable { let id: String, name: String, text: String }

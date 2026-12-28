@@ -96,4 +96,11 @@ struct BausteineProbe: View {
         .scrub(selection, at: point(samples, selection.wrappedValue, lower: lower))
     }
 }
+
+/// Platzhalter für Unterseiten. Die der Hauptseiten zeigt `-laden-haelt`.
+struct PlatzhalterProbe: View {
+    var body: some View {
+        ScrollView { VStack(spacing: Theme.Space.xxl) { SkeletonPage(.detail); SkeletonPage(.list) }.padding(Theme.Space.l) }.pageBackground(Theme.sleep)
+    }
+}
 #endif

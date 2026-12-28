@@ -61,7 +61,7 @@ struct KoerperView: View {
             }
         } else {
             section {
-                PageTitle("Biologie", alignment: .center).padding(.bottom, Theme.Space.l)
+                PageTitle("Biologie", alignment: .center).padding(.top, Theme.Space.xs).padding(.bottom, Theme.Space.l)
                 withoutReport
                 ZyklusEinstieg()
             }

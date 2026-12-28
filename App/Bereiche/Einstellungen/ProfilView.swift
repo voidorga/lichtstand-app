@@ -22,6 +22,7 @@ struct ProfilView: View {
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
         .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
         .onChange(of: draft.birthDate) { updatePulse() }
+        .onChange(of: model.awaitsFirstValues) { updatePulse() }
         .onDisappear(perform: save)
         .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
     }
@@ -42,7 +43,8 @@ struct ProfilView: View {
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle(isOn: automaticPulse) { Text.ganz("Maximalpuls automatisch").blassWennGesperrt() }
+            // Vor den ersten Werten ist der gemessene Puls nicht bekannt, übernommen würde nur die Formel.
+            Toggle(isOn: automaticPulse) { Text.ganz("Maximalpuls automatisch").blassWennGesperrt() }.disabled(model.awaitsFirstValues)
             if let own = draft.maxHeartRateOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.maxHeartRateOverride = $0 }), in: 120...230, step: 1) {
                     Text.ganz("\(Format.number(own)) S/min").monospacedDigit().blassWennGesperrt()

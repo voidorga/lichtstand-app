@@ -116,6 +116,8 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
 fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 "$(dirname "$0")/ruhe.sh" uitests.log
+# Zeiten aus `testLaden`. Sie stehen sonst nur im Artefakt.
+sed -nE 's/^.*ZEITEN (.*)$/::notice title=Startzeiten im Simulator (Debug, kein iPhone)::\1/p' uitests.log | sort -u
 "$(dirname "$0")/tipps.sh" uitests.log || result=1
 # Für den Fall, dass gar kein Durchgang lief.
 grep -q "Test Case .* passed" uitests.log || { echo "::error title=Nichts geprüft::Kein einziger Test hat bestanden. Stimmt die Auswahl „${3:-}“?"; result=1; }
