@@ -182,28 +182,28 @@ struct GedaechtnisImport: View {
             } else {
                 Section {
                     TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI").schreibzeileSichtbar(text).tippZeile($isTyping)
-                } header: { FormTitel("Was weiß die andere KI über dich?") } footer: {
-                    VStack(alignment: .leading, spacing: Theme.Space.s) {
-                        Text.ganz("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.")
-                        Text.ganz(note(found))
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
+                } header: { FormTitel("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }
+                // Der Knopf rollt hier mit, statt unten fest zu stehen: Niemand soll ihn antippen, ohne zu sehen, dass der Text hinausgeht. In größter Schrift ist der Satz
+                // für eine feste Leiste zu hoch. In einer Zeile bleiben beide zusammen.
+                Section {
+                    VStack(spacing: Theme.Space.m) {
+                        Text.ganz("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.")
+                            .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s)
+                        Button(ganz: "Vorschläge holen") { if let question = found.question { router.ask(question, inNewTalk: true) } }.buttonStyle(.main).disabled(found.question == nil)
+                    }
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                }
             }
         }
-        .unterLeisteAusblenden()
-        .hauptknopf(canAsk ? "Vorschläge holen" : nil, isLocked: found.question == nil, isOnTop: false) { if let question = found.question { router.ask(question, inNewTalk: true) } }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Text einfügen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur „Vorschläge holen“. Oben wie in „Persönlichkeit“.
             if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { isTyping = false } } }
         }
     }
-
-    private var canAsk: Bool { model.coach == .claude && model.data.settings.usesMemory }
 
     /// Genau der Text, der hinausgeht. Eine Wortliste findet nie alles, deshalb liest der Mensch ihn vorher.
     private func sent(_ found: MemoryImport) -> some View {

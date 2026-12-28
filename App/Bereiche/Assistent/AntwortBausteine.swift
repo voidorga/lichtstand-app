@@ -126,8 +126,9 @@ extension View {
         }
     }
 
+    /// An der Kennung sehen die Bedientests, wo die Leiste beginnt: Ein Tipp dahinter träfe sie statt der Seite.
     private func leistenGrund() -> some View {
-        background {
+        accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten").background {
             // Feste Höhe für den Übergang: Die Fläche reicht bis unter die Tastatur, ein Anteil davon läge dann erst hinter dem Eingabefeld.
             VStack(spacing: 0) {
                 LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl)

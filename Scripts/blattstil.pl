@@ -1,11 +1,24 @@
 #!/usr/bin/env perl
 # Meldet Blätter und Formulare, die Kopf, Hauptknopf, Überschrift oder Höhe selbst bauen statt mit den gemeinsamen Teilen. Aufruf aus `Scripts/pruefe.sh`.
-# Grenzen: Knöpfe aus einer eigenen Eigenschaft (`{ saveButton }`) erkennt es nur bei `.confirmationAction` und `.cancellationAction`, einen selbst gezeichneten
-# Kopf oder Knopf im Inhalt der Seite gar nicht.
+# Kommentare zählen nicht. Grenzen, das erkennt es nicht:
+# - Knöpfe aus einer eigenen Eigenschaft (`{ saveButton }`), außer bei `.confirmationAction` und `.cancellationAction`
+# - die Plätze `.navigationBarTrailing`, `.navigationBarLeading` und `.bottomBar`
+# - ein sichtbares „Abbrechen“ mit `"xmark"` irgendwo im Knopf
+# - eine eigene Überschrift, die in `header:` erst in einer `Group` oder einer eigenen Ansicht steckt
+# - einen selbst gezeichneten Kopf oder Knopf im Inhalt der Seite
 use strict; use warnings; use utf8; use open qw(:std :utf8);
 my $round = qr/(?<r>\((?:[^()]++|(?&r))*\))/;
 my $curly = qr/(?<c>\{(?:[^{}]++|(?&c))*\})/;
-my $textButton = qr/\bButton\((?:ganz: *)?"[^"]*"(?!\s*,\s*systemImage)|\blabel: *\{\s*Text\b/;
+# Ein Knopf mit Titel statt nur mit Zeichen: Button("…"), Button(titel), Button(action: …) { Text(…) } oder Button { … } label: { Text(…) }.
+sub hasTextButton {
+    my ($body) = @_;
+    while ($body =~ /\bButton\s*(?<args>$round)?\s*(?<first>$curly)?(?:\s*label:\s*(?<label>$curly))?/g) {
+        my ($args, $first, $label) = ($+{args} // '', $+{first} // '', $+{label});
+        if ($args ne '' && $args !~ /^\(\s*(?:action|role):/) { return 1 if $args !~ /\bsystemImage:/; next }
+        return 1 if ($label // ($args =~ /\baction:/ ? $first : '')) =~ /^\{\s*Text\b/;
+    }
+    return 0;
+}
 # Gemeinsame Teile und Blätter mit eigener, gemessener Höhe.
 my %ownHeight = map { ("App/$_" => 1) } qw(Bereiche/Assistent/AntwortBausteine.swift Bereiche/Assistent/FotoAnhang.swift Bereiche/Assistent/GedaechtnisView.swift
     Bereiche/Tagebuch/TagebuchBausteine.swift Bereiche/Verbinden/FremdeVorschlaege.swift);
@@ -13,6 +26,7 @@ my %ownHeight = map { ("App/$_" => 1) } qw(Bereiche/Assistent/AntwortBausteine.s
 for my $file (@ARGV) {
     next if $file eq 'App/Kern/Hauptknopf.swift';
     open my $in, '<', $file or die "$file: $!"; local $/; my $all = <$in>;
+    $all =~ s{("(?:\\.|[^"\\\n])*")|//[^\n]*|(/\*.*?\*/)}{ defined $1 ? $1 : defined $2 ? $2 =~ s/[^\n]//gr : '' }gse;
     my @found; my $add = sub { push @found, [1 + (substr($all, 0, $_[0]) =~ tr/\n//), $_[1]] };
 
     # Kopfleiste: links das X, rechts nur Zeichen. Menüs und Rückfragen darin zeichnet iOS.
@@ -22,10 +36,11 @@ for my $file (@ARGV) {
         next if $before =~ /if isTyping \{/ && $body =~ /^\{\s*Button\("Fertig"\) $curly\s*\}$/;     # schließt nur die Tastatur
         (my $bare = $body) =~ s/\b(?:Menu|MehrMenu|confirmationDialog|rueckfrage)\b\s*(?:$round)?\s*$curly//g;
         if ($place eq 'confirmationAction') { $add->($at, 'Hauptknopf oben rechts') }
-        elsif ($place =~ /^(?:primaryAction|topBarTrailing)$/) { $add->($at, 'Hauptknopf oben rechts') if $bare =~ $textButton }
+        elsif ($place =~ /^(?:primaryAction|topBarTrailing)$/) { $add->($at, 'Hauptknopf oben rechts') if hasTextButton($bare) }
         elsif ($place eq 'cancellationAction') { $add->($at, 'Schließen ohne X') if $body !~ /"xmark"/ }
-        elsif ($place eq 'topBarLeading') { $add->($at, 'Schließen ohne X') if $bare =~ $textButton }
+        elsif ($place eq 'topBarLeading') { $add->($at, 'Schließen ohne X') if hasTextButton($bare) }
     }
+    while ($all =~ /\bToolbarItem\s*(?:\(\s*\))?\s*$curly/g) { my ($body, $at) = ($+{c}, $-[0]); $add->($at, 'Knopf ohne Platz in der Kopfleiste') if hasTextButton($body) }
     while ($all =~ /\.toolbar\s*$curly/g) {
         my ($body, $at) = ($+{c}, $-[0]);
         $body =~ s/\bToolbarItem(?:Group)?\s*(?:$round)?\s*(?:$curly)?//g;
