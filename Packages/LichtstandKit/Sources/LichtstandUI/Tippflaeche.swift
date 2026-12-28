@@ -56,7 +56,7 @@ private struct SheetArrival: UIViewControllerRepresentable {
         var root: UIViewController { var top: UIViewController = self; while let next = top.parent { top = next }; return top }
         var sheet: UISheetPresentationController? { root.sheetPresentationController }
         var sheetFrame: String { "\(root.view.frame) \(type(of: root))" }
-        override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); SheetTrace.note("will erscheinen \(sheetFrame)") }
+        override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); SheetTrace.note("kommt \(sheetFrame)") }
         override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); action(self) }
     }
 }
@@ -79,7 +79,7 @@ private struct SheetHeight: ViewModifier {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { SheetTrace.note("aussen \($0)") }
             .background { SheetArrival { controller in
-                SheetTrace.note("erschienen, Rahmen \(controller.sheetFrame)")
+                SheetTrace.note("da, Rahmen \(controller.sheetFrame)")
                 if SheetTrace.mode == "nachholen" { nudges += 1 }
                 if SheetTrace.mode == "uikit" { controller.sheet?.animateChanges { controller.sheet?.invalidateDetents() } }
             } }
