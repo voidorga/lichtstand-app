@@ -369,7 +369,7 @@ struct PlanDetailView: View {
         .accessibilityLabel("Optionen für den Plan")
         .confirmationDialog("Plan löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) { model.update(\.plans, recompute: false) { $0.removeAll { $0.id == planID } }; dismiss() }
-        } message: { Text("Deine Trainings und Routinen bleiben.") }
+        } message: { Text("Deine Trainings und eigenen Routinen bleiben.") }
     }
 }
 

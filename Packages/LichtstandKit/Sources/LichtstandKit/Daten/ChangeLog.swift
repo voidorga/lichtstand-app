@@ -249,11 +249,9 @@ public struct EditableData: Sendable, Equatable {
         let stops = running?.id == plan.id ? plan.status != .active : plan.status == .active
         if plan.status == .active { pauseOthers(than: [plan.id]) }
         if let i = plans.firstIndex(where: { $0.id == plan.id }) { plans[i] = plan } else { plans.insert(plan, at: 0) }
+        // Mitgelieferte Routinen kommen erst, wenn ein Plan startet, der sie braucht.
+        if plan.status == .active { routines += StarterRoutines.missing(plan.trainingUnits.compactMap(\.routineID), in: routines) }
         if stops, let i = plans.firstIndex(where: { $0.id == running?.id }) { plans[i].markDone(completed) }
-        guard plan.status == .active else { return }
-        // Mitgelieferte Routinen, die der Plan braucht, aber gelöscht wurden, wiederherstellen.
-        let needed = Set(plan.trainingUnits.compactMap(\.routineID)).subtracting(routines.map(\.id))
-        routines += StarterRoutines.all.filter { needed.contains($0.id) }
     }
 
     private mutating func pauseOthers(than kept: Set<UUID>) {
