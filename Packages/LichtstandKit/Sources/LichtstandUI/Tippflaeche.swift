@@ -25,6 +25,21 @@ private struct TapArea: ViewModifier {
     }
 }
 
+/// Nennt iOS mit den erlaubten Höhen immer auch die gewählte. Ein Blatt kennt seine Höhe erst nach dem ersten Messen, und ohne Auswahl blieb es manchmal auf der
+/// halben Höhe stehen, wenn der Wechsel mitten ins Hochfahren fiel.
+private struct SheetHeight: ViewModifier {
+    let detents: Set<PresentationDetent>
+    /// Von Hand gezogen. Gilt nur, solange es diese Höhe gibt.
+    @State private var dragged: PresentationDetent?
+
+    /// Wie bei iOS beginnt ein Blatt mit der kleinsten Höhe.
+    private var smallest: PresentationDetent { detents.contains(.medium) ? .medium : detents.first { $0 != .large } ?? .large }
+
+    func body(content: Content) -> some View {
+        content.presentationDetents(detents, selection: Binding { dragged.flatMap { detents.contains($0) ? $0 : nil } ?? smallest } set: { dragged = $0 })
+    }
+}
+
 public extension View {
     /// Mindestens so hoch wie eine Tippfläche, mit `isWide` auch so breit. Gehört in den Knopf hinein, außen vergrößert es nichts.
     func tapArea(isWide: Bool = false, maxWidth: CGFloat? = nil, alignment: Alignment = .center) -> some View {
@@ -37,7 +52,7 @@ public extension View {
 
     /// Höhe eines Blatts, einziger Weg dorthin. In niedrigen Blättern sind die Tippflächen um so viel höher, wie iOS sie verkleinert.
     func blattHoehe(_ detents: Set<PresentationDetent>) -> some View {
-        environment(\.tapSize, detents == [.large] ? 44 : 47).presentationDetents(detents)
+        environment(\.tapSize, detents == [.large] ? 44 : 47).modifier(SheetHeight(detents: detents))
     }
 }
 #endif
