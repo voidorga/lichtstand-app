@@ -124,7 +124,7 @@ private struct TagebuchTagKnopf: View {
             .background { if isSelected { Capsule().fill(Theme.cardStrong) } }
             .tapArea(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.select))
         .disabled(isFuture)
         .accessibilityLabel(TagebuchDatum.long(day))
         .accessibilityValue(hasEntries ? "mit Einträgen" : "ohne Einträge")

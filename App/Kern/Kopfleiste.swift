@@ -9,7 +9,7 @@ struct MehrMenu<Items: View>: View {
         Menu("Mehr", systemImage: "ellipsis") {
             items()
             Divider()
-            Button("Einstellungen", systemImage: "gearshape") { router.sheet = .einstellungen }
+            Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); router.sheet = .einstellungen }
         }
     }
 }
@@ -23,7 +23,7 @@ struct ProfilKnopf: View {
         model.data.profile.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
     var body: some View {
-        Button { router.sheet = .einstellungen } label: {
+        Button { Haptic.tap.play(); router.sheet = .einstellungen } label: {
             Group {
                 if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 14)) } else { Text.ganz(initials).font(.system(size: 13, weight: .semibold)) }
             }

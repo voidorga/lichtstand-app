@@ -469,6 +469,29 @@ hits=$(Scripts/teile-test.sh)
 hits=$(Scripts/wiederholbar-test.sh)
 [ $? != 0 ] && report "Scripts/wiederholbar.sh ließe einen Bedientest falsch neu laufen. Lösung: Skript oder Beispiele in Scripts/wiederholbar-test.sh anpassen." "$hits"
 
+# Jede Bedienung hat genau eine Haptik aus dem Vokabular `Haptic`. Was als versorgt gilt, steht in Scripts/haptik.pl.
+haptik=$(perl Scripts/haptik.pl Scripts/haptik-ausnahmen.txt App Packages/LichtstandKit/Sources/LichtstandUI 2>&1)
+haptik_regel() { hits=$(sed -n "s/^$1: //p" <<<"$haptik"); [ -n "$hits" ] && report "$2" "$hits"; }
+haptik_regel direkt "sensoryFeedback am Vokabular vorbei. Lösung: „.haptic(.select, trigger: …)“ mit einem Fall aus Haptic."
+haptik_regel diagramm "chartXSelection als neue Stelle. Lösung: „.scrub(…)“ aus Streichen.swift, das bringt Strich, Punkt, Wert und Haptik mit."
+haptik_regel still "Knopf mit einem Stil ohne Haptik. Lösung: „.buttonStyle(.tap)“ statt „.plain“ und „.borderless“, bei „.glass“ „Haptic.tap.play()“ in der Handlung."
+haptik_regel knopf "Knopf ohne Haptik. Lösung: „Haptic.tap.play()“ an den Anfang der Handlung, bei NavigationLink „.arrivalHaptic()“ ans Ziel, oder ein eigener Stil wie „.tap“. Spielt sie etwas anderes, steht direkt darüber „// Haptik: “ und wer."
+haptik_regel doppelt "Haptik doppelt, aus dem Stil und noch einmal am selben Knopf. Lösung: „play()“, „.haptic(…)“ oder „arrivalHaptic()“ weglassen oder den Stil abschalten, z. B. „.tap(nil)“."
+haptik_regel stil "Eigener Knopfstil ohne Haptik. Lösung: „.pressHaptic(isPressed: configuration.isPressed)“ ans Ende."
+haptik_regel auswahl "Auswahl, Stepper oder Löschen in der Liste ohne Haptik. Lösung: „selection: \$wert.haptic(.select)“, beim Stepper „onEditingChanged: { if \$0 { Haptic.select.play() } }“, bei „.onDelete“ „Haptic.tap.play()“ in den Aufruf."
+haptik_regel liste "Scripts/haptik-ausnahmen.txt nennt mehr, als es noch gibt. Lösung: dort die Zahlen senken, bei 0 0 0 die Zeile löschen."
+hits=$(grep -vE '^(direkt|diagramm|still|knopf|doppelt|stil|auswahl|liste): ' <<<"$haptik" | grep .)
+[ -n "$hits" ] && report "Scripts/haptik.pl ist gescheitert." "$hits"
+hits=$(Scripts/haptik-liste.sh "${GITHUB_BASE_REF:-}")
+case $hits in
+  "") ;;
+  HINWEIS:*) echo "$hits" ;;
+  FEHLT:*) report "Der Zielzweig fehlt für den Vergleich von Scripts/haptik-ausnahmen.txt. Lösung: ihn vorher holen, siehe .github/workflows/ci.yml." "$hits" ;;
+  *) report "Scripts/haptik-ausnahmen.txt ist gewachsen. Lösung: „scrub“ und Haptic benutzen, die Liste wird nur kleiner." "$hits" ;;
+esac
+hits=$(Scripts/haptik-test.sh)
+[ $? != 0 ] && report "Scripts/haptik.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/haptik-test.sh anpassen." "$hits"
+
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.
   out=$(find "${src[@]}" UITests -name '*.swift' -print0 | xargs -0 -n 1 -P 4 swiftc -frontend -parse 2>&1 | grep -E 'error:')

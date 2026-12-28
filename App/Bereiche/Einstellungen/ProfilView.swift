@@ -48,7 +48,7 @@ struct ProfilView: View {
             if let own = draft.maxHeartRateOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.maxHeartRateOverride = $0 }), in: 120...230, step: 1) {
                     Text.ganz("\(Format.number(own)) S/min").monospacedDigit().blassWennGesperrt()
-                }
+                } onEditingChanged: { if $0 { Haptic.select.play() } }
             } else {
                 LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt").blassWennGesperrt() }
             }
@@ -62,7 +62,7 @@ struct ProfilView: View {
             if let own = draft.sleepNeedOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: 300...660, step: 15) {
                     Text.ganz(Format.duration(own)).monospacedDigit().blassWennGesperrt()
-                }
+                } onEditingChanged: { if $0 { Haptic.select.play() } }
             }
         } footer: {
             Text.ganz("Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafdefizit kommen in beiden Fällen dazu.")

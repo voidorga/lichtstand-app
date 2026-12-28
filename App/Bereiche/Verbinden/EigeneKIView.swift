@@ -132,7 +132,7 @@ private struct EigeneKIInhalt: View {
     /// Nur, solange eine verbundene KI etwas ändern darf.
     private var changes: some View {
         Section {
-            NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: "Ansehen und zurücknehmen") }
+            NavigationLink { AenderungenView().arrivalHaptic() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: "Ansehen und zurücknehmen") }
             Toggle(isOn: Binding(get: { model.data.settings.notifyOwnAI }, set: notify)) { FarbLabel("Mitteilungen", "bell.fill", Theme.accent, detail: "Wenn deine KI etwas ändert oder vorschlägt") }
             if isDenied, model.data.settings.notifyOwnAI { Hinweiszeile(text: "iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.") }
             if engine.problem == nil, let problem = Abgleich.shared.inbox?.problem { Hinweiszeile(text: "Neue Vorschläge ließen sich nicht laden. \(problem.copyText())") }
@@ -159,14 +159,14 @@ private struct EigeneKIInhalt: View {
             if engine.isUnchecked {
                 if let problem = engine.connectionProblem {
                     Hinweiszeile(text: "Lichtstand weiß noch nicht, ob von früher eine KI verbunden ist. \(problem.copyText())")
-                    Button(ganz: "Erneut prüfen") { Task { await engine.loadConnections() } }.formularZeile()
+                    Button(ganz: "Erneut prüfen") { Haptic.tap.play(); Task { await engine.loadConnections() } }.formularZeile()
                 } else {
                     Wartezeile(text: "Wird geprüft, ob von früher eine KI verbunden ist")
                 }
             } else {
                 let count = state.connections?.count ?? 0
                 Hinweiszeile(text: count > 1 ? "Von früher bestehen noch \(count)\u{A0}Verbindungen. Darüber lässt sich deine alte Kopie auf dem Server lesen." : "Von früher ist noch eine KI verbunden. Sie kann deine alte Kopie auf dem Server lesen.")
-                if flow.canConnect { Button(ganz: "Neu einrichten") { showsSetup = true }.formularZeile() }
+                if flow.canConnect { Button(ganz: "Neu einrichten") { Haptic.tap.play(); showsSetup = true }.formularZeile() }
             }
         } footer: { if !engine.isUnchecked { Text.ganz("Beim Einrichten wählst du neu aus, was deine KI sehen darf. Was du nicht auswählst, löscht Lichtstand aus der alten Kopie. \(SyncText.expiry)") } }
         .listRowBackground(Theme.card)
@@ -176,7 +176,7 @@ private struct EigeneKIInhalt: View {
         Section {
             if let problem = engine.problem, !engine.isWorking {
                 Hinweiszeile(text: problem.code == .offline ? "Deine Kopie ist noch nicht gelöscht. Lichtstand löscht sie, sobald Internet da ist." : "Deine Kopie ist noch nicht gelöscht. \(problem.copyText())")
-                Button(ganz: "Nochmal versuchen") { Task { await engine.run() } }.formularZeile()
+                Button(ganz: "Nochmal versuchen") { Haptic.tap.play(); Task { await engine.run() } }.formularZeile()
             } else {
                 Wartezeile(text: "Kopie wird gelöscht, alle Verbindungen werden getrennt")
             }
@@ -187,7 +187,7 @@ private struct EigeneKIInhalt: View {
     private var expired: some View {
         Section {
             Hinweiszeile(text: "Deine Anmeldung ist abgelaufen. Lichtstand überträgt nichts mehr.")
-            if flow.canConnect { Button(ganz: "Neu einrichten") { showsSetup = true }.formularZeile() }
+            if flow.canConnect { Button(ganz: "Neu einrichten") { Haptic.tap.play(); showsSetup = true }.formularZeile() }
         } footer: { Text.ganz("\(SyncText.expired(state, now: Date()))\n\nMit einem neuen Einladungscode beginnst du neu und verbindest deine KI noch einmal.") }
         .listRowBackground(Theme.card)
     }
@@ -210,7 +210,7 @@ private struct EigeneKIInhalt: View {
                     let isPaused = [.syncOff, .mcpOff].contains(problem.code), refused = state.shared.filter { state[$0]?.problem != nil }
                     Hinweiszeile(text: isPaused ? "\(problem.copyText()) Trennen und Löschen gehen trotzdem." : refused.isEmpty ? problem.copyText() : "Nicht übertragen: \(refused.map(\.title).joined(separator: ", ")). \(problem.copyText())")
                 }
-                if !state.shared.isEmpty { Button(ganz: "Jetzt übertragen") { Task { await engine.uploadNow() } }.formularZeile() } else if engine.deleting.isEmpty {
+                if !state.shared.isEmpty { Button(ganz: "Jetzt übertragen") { Haptic.tap.play(); Task { await engine.uploadNow() } }.formularZeile() } else if engine.deleting.isEmpty {
                     Text.ganz("Es ist kein Bereich freigegeben. Deine KI bekommt keine Werte.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -231,7 +231,7 @@ private struct EigeneKIInhalt: View {
                     let isLeaving = engine.leaving.contains(connection.id)
                     let row = VerbindungZeile(connection: connection, isLeaving: isLeaving, isWaiting: engine.problem?.code == .offline, isExpired: isExpired, showsStart: connection.who.title == repeated)
                     // Ohne Ziel, solange getrennt wird oder ohne Anmeldung nichts mehr geht. Ein gesperrter Link wäre zu blass.
-                    if isLeaving || isExpired { row } else { NavigationLink { VerbindungView(engine: engine, id: connection.id, isDemo: isDemo) } label: { row } }
+                    if isLeaving || isExpired { row } else { NavigationLink { VerbindungView(engine: engine, id: connection.id, isDemo: isDemo).arrivalHaptic() } label: { row } }
                 }
                 if list.isEmpty, !engine.isWithdrawing, !engine.isApprovalOpen { Text.ganz("Noch keine KI verbunden").foregroundStyle(Theme.textSoft) }
             } else if isDemo {
@@ -242,9 +242,9 @@ private struct EigeneKIInhalt: View {
             if !isDemo, !isExpired {
                 if let problem = engine.connectionProblem {
                     Hinweiszeile(text: state.connections?.isEmpty != false ? problem.copyText() : "Stand von vorhin. \(problem.copyText())")
-                    Button(ganz: "Erneut laden") { Task { await engine.loadConnections() } }.formularZeile()
+                    Button(ganz: "Erneut laden") { Haptic.tap.play(); Task { await engine.loadConnections() } }.formularZeile()
                 }
-                if flow.canConnect, state.hasConsent { Button { showsConnect = true } label: { Text.ganz("KI verbinden") }.formularZeile(isLocked: state.shared.isEmpty) }
+                if flow.canConnect, state.hasConsent { Button { Haptic.tap.play(); showsConnect = true } label: { Text.ganz("KI verbinden") }.formularZeile(isLocked: state.shared.isEmpty) }
                 if flow.canConnect, state.hasConsent, state.shared.isEmpty {
                     Text.ganz("Schalte zuerst unter „Freigaben“ einen Bereich ein.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
@@ -263,7 +263,7 @@ private struct EigeneKIInhalt: View {
 
     private var sharing: some View {
         Section {
-            NavigationLink { FreigabenView(engine: engine) } label: {
+            NavigationLink { FreigabenView(engine: engine).arrivalHaptic() } label: {
                 FarbLabel("Freigaben", "eye.fill", Theme.accent, detail: "\(state.shared.count) von \(ShareArea.allCases.count) Bereichen")
             }
             ForEach(ShareArea.allCases.filter { state[$0]?.phase == .ended }, id: \.self) { area in
@@ -275,10 +275,10 @@ private struct EigeneKIInhalt: View {
 
     private var stop: some View {
         Section {
-            Button(role: .destructive) { asksToStop = true } label: { FarbLabel("Übertragung beenden und Kopie löschen", "trash.fill", Theme.alert) }
+            Button(role: .destructive) { Haptic.tap.play(); asksToStop = true } label: { FarbLabel("Übertragung beenden und Kopie löschen", "trash.fill", Theme.alert) }
                 .rueckfrage("Übertragung beenden?", isPresented: $asksToStop) {
-                    Button("Beenden und löschen", role: .destructive, action: stopAll)
-                    Button("Abbrechen", role: .cancel) { asksToStop = false }
+                    Button("Beenden und löschen", role: .destructive, action: { Haptic.tap.play(); stopAll() })
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToStop = false }
                 } message: {
                     Text.ganz("Lichtstand löscht die Kopie deiner Werte auf dem Server und trennt jede verbundene KI. Was deine KI schon gelesen hat, kann Lichtstand nicht zurückholen.")
                 }

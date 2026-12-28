@@ -54,22 +54,23 @@ struct KraftBlockKarte: View {
 
     private var menu: some View {
         Menu {
-            if exercise != nil { Button("Ausführung und Verlauf", systemImage: "info.circle") { perform(.detail) } }
+            if exercise != nil { Button("Ausführung und Verlauf", systemImage: "info.circle") { Haptic.tap.play(); perform(.detail) } }
             Button(block.note.isEmpty ? "Notiz hinzufügen" : "Notiz löschen", systemImage: "note.text") {
+                Haptic.tap.play()
                 if block.note.isEmpty { showsNote = true } else { block.note = ""; showsNote = false }
             }
             Section {
-                if position + 1 < count { Button("Supersatz mit nächster Übung", systemImage: "link") { perform(.linkNext) } }
-                if block.supersetGroup != nil { Button("Aus Supersatz lösen", systemImage: "link.badge.plus") { perform(.unlink) } }
+                if position + 1 < count { Button("Supersatz mit nächster Übung", systemImage: "link") { Haptic.tap.play(); perform(.linkNext) } }
+                if block.supersetGroup != nil { Button("Aus Supersatz lösen", systemImage: "link.badge.plus") { Haptic.tap.play(); perform(.unlink) } }
             }
             Section {
-                if position > 0 { Button("Nach oben", systemImage: "arrow.up") { perform(.moveUp) } }
-                if position + 1 < count { Button("Nach unten", systemImage: "arrow.down") { perform(.moveDown) } }
-                if count > 1 { Button("Alle umsortieren", systemImage: "arrow.up.arrow.down") { perform(.reorder) } }
+                if position > 0 { Button("Nach oben", systemImage: "arrow.up") { Haptic.tap.play(); perform(.moveUp) } }
+                if position + 1 < count { Button("Nach unten", systemImage: "arrow.down") { Haptic.tap.play(); perform(.moveDown) } }
+                if count > 1 { Button("Alle umsortieren", systemImage: "arrow.up.arrow.down") { Haptic.tap.play(); perform(.reorder) } }
             }
             Section {
-                Button("Übung ersetzen", systemImage: "arrow.triangle.2.circlepath") { perform(.replace) }
-                Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) }
+                Button("Übung ersetzen", systemImage: "arrow.triangle.2.circlepath") { Haptic.tap.play(); perform(.replace) }
+                Button("Übung entfernen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); perform(.remove) }
             }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).tapSquare()
@@ -120,8 +121,10 @@ struct KraftBlockKarte: View {
     }
 
     @ViewBuilder private var setButtons: some View {
+        // Haptik: der Stil, den `footer` setzt
         Button { perform(.addSet) } label: { Label("Satz", systemImage: "plus").lineLimit(1) }.accessibilityLabel("Satz hinzufügen")
         if exercise?.equipment == .barbell {
+            // Haptik: der Stil, den `footer` setzt
             Button { perform(.plates(plateTarget)) } label: { Label("Scheiben", systemImage: "circle.circle").lineLimit(1) }
         }
     }
@@ -131,7 +134,7 @@ struct KraftBlockKarte: View {
     private var restMenu: some View {
         let choices = Array(Set([0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, block.restSeconds])).sorted()
         return Menu {
-            Picker("Pause", selection: $block.restSeconds) {
+            Picker("Pause", selection: $block.restSeconds.haptic(.select)) {
                 ForEach(choices, id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
         } label: {
@@ -173,8 +176,8 @@ struct KraftSatzZeile: View {
 
     private var kindMenu: some View {
         Menu {
-            Picker("Satzart", selection: $set.kind) { ForEach(SetKind.allCases, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
-            Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
+            Picker("Satzart", selection: $set.kind.haptic(.select)) { ForEach(SetKind.allCases, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
+            Button("Satz löschen", systemImage: "trash", role: .destructive, action: { Haptic.tap.play(); remove() })
         } label: {
             Text.ganz(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.strength)
                 .tapSquare()
@@ -189,7 +192,7 @@ struct KraftSatzZeile: View {
                 .overlay { Circle().strokeBorder(set.done ? Color.clear : Theme.textFaint, lineWidth: 1.5) }
                 .tapSquare()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(set.done ? .toggle : nil))   // Beim Abhaken spielt `KraftView`: Haken oder Warnung, wenn die Menge fehlt.
         .accessibilityLabel("Satz \(number) erledigt").accessibilityAddTraits(set.done ? .isSelected : [])
     }
 }

@@ -117,7 +117,7 @@ struct ErnaehrungNaehrwerte: View {
     }
 
     private var unitPicker: some View {
-        Picker("Einheit", selection: $unit) {
+        Picker("Einheit", selection: $unit.haptic(.select)) {
             Text("g").tag(Unit.gram).accessibilityLabel("Gramm")
             Text("%").tag(Unit.percent).accessibilityLabel("Prozent")
         }
@@ -271,7 +271,7 @@ struct ErnaehrungWerteBlatt: View {
             .pageBackground(Theme.food)
             .navigationTitle("Nährwerte")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }
         }
     }
 
@@ -307,7 +307,7 @@ struct ErnaehrungQualitaetBlatt: View {
             .pageBackground(Theme.food)
             .navigationTitle("Qualität")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }
         }
     }
 

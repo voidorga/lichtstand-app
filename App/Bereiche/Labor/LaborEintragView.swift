@@ -68,7 +68,7 @@ struct LaborFeld: View {
     @ViewBuilder private var unit: some View {
         if draft.marker.units.count > 1 {
             Menu {
-                Picker("Einheit", selection: Binding(get: { draft.unit }, set: { draft.changeUnit(to: $0) })) {
+                Picker("Einheit", selection: Binding(get: { draft.unit }, set: { draft.changeUnit(to: $0) }).haptic(.select)) {
                     ForEach(draft.marker.units, id: \.name) { Text($0.name).tag($0.name) }
                 }
             } label: {
@@ -121,7 +121,7 @@ struct LaborFeld: View {
                         Button(action: choice.action) { Text.ganz(choice.title).tapArea(isWide: true) }
                     }
                 }
-                .font(.footnote.weight(.semibold)).buttonStyle(.borderless)
+                .font(.footnote.weight(.semibold)).foregroundStyle(.tint).buttonStyle(.tap)
             }
         }
     }
@@ -175,12 +175,12 @@ struct LaborTastatur: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .keyboard) {
             if showsSigns {
-                Button("<") { sign("<") }.accessibilityLabel("kleiner als")
-                Button(">") { sign(">") }.accessibilityLabel("größer als")
+                Button("<") { Haptic.tap.play(); sign("<") }.accessibilityLabel("kleiner als")
+                Button(">") { Haptic.tap.play(); sign(">") }.accessibilityLabel("größer als")
             }
             Spacer()
-            if let next { Button(action: next) { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
-            Button("Fertig", action: done).fontWeight(.semibold)
+            if let next { Button(action: { Haptic.tap.play(); next() }) { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
+            Button("Fertig", action: { Haptic.tap.play(); done() }).fontWeight(.semibold)
         }
     }
 
@@ -322,17 +322,17 @@ struct LaborEintragView: View {
             .autocorrectionDisabled()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { if filled.isEmpty { close() } else { asksDiscard = true } }
+                    Button("Abbrechen") { Haptic.tap.play(); if filled.isEmpty { close() } else { asksDiscard = true } }
                         .confirmationDialog("Eingaben verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
-                            Button("Verwerfen", role: .destructive) { close() }
-                            Button("Weiter eintragen", role: .cancel) { asksDiscard = false }
+                            Button("Verwerfen", role: .destructive) { Haptic.tap.play(); close() }
+                            Button("Weiter eintragen", role: .cancel) { Haptic.tap.play(); asksDiscard = false }
                         }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(filled.isEmpty ? "Sichern" : "Sichern (\(filled.count))") { save() }.disabled(filled.isEmpty || !problems.isEmpty)
+                    Button(filled.isEmpty ? "Sichern" : "Sichern (\(filled.count))") { Haptic.tap.play(); save() }.disabled(filled.isEmpty || !problems.isEmpty)
                         .confirmationDialog("War die Blutabnahme \(drawnOn)?", isPresented: $asksToday, titleVisibility: .visible) {
-                            Button(day == model.day ? "Ja, heute sichern" : "Ja, sichern") { commit() }
-                            Button("Datum ändern", role: .cancel) { asksToday = false }
+                            Button(day == model.day ? "Ja, heute sichern" : "Ja, sichern") { Haptic.tap.play(); commit() }
+                            Button("Datum ändern", role: .cancel) { Haptic.tap.play(); asksToday = false }
                         }
                 }
             }
@@ -354,6 +354,7 @@ struct LaborEintragView: View {
             PillPicker(filters, selection: Binding(get: { chosen }, set: { filter = $0 })) { $0.name }
             if problems.contains(where: { draft in !visible.contains { $0.id == draft.id } }) {
                 Button(ganz: "\(LaborFormat.count(problems.count)) prüfen", systemImage: "exclamationmark.circle") {
+                    Haptic.tap.play()
                     shownFilled = Set(filled.map(\.id)); filter = .filled
                 }
                 .font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention).frame(minHeight: 44)
@@ -377,7 +378,7 @@ struct LaborEintragView: View {
             .listRowBackground(Theme.card)
             if let rangeDay, rangesFrom == nil, search.isEmpty {
                 Section {
-                    Button { adopt(rangeDay) } label: {
+                    Button { Haptic.tap.play(); adopt(rangeDay) } label: {
                         ZeichenReihe(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                             Image(systemName: "arrow.down.doc").accessibilityHidden(true)
                         } content: {
@@ -403,7 +404,7 @@ struct LaborEintragView: View {
             }
             Section {
                 if !hasExactMatch {
-                    Button { focus = nil; creates = true } label: {
+                    Button { Haptic.tap.play(); focus = nil; creates = true } label: {
                         ZeichenReihe(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                             Image(systemName: "plus").accessibilityHidden(true)
                         } content: {
@@ -553,7 +554,7 @@ private struct LaborNeuerWert: View {
                                 .accessibilityLabel("Einheit \(choice)")
                         }
                     }
-                    .font(.footnote.weight(.semibold)).buttonStyle(.borderless).formularZeile()
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.tint).buttonStyle(.tap).formularZeile()
                 } footer: {
                     Text.ganz("Name bis 40 Zeichen, Einheit bis 20. Schreib die Einheit so wie im Befund.")
                 }
@@ -561,7 +562,7 @@ private struct LaborNeuerWert: View {
                 if let same {
                     Section {
                         Text.ganz("Den Wert gibt es schon.").foregroundStyle(Theme.attention)
-                        Button("Anzeigen") { show(same); dismiss() }.frame(minHeight: 44)
+                        Button("Anzeigen") { Haptic.tap.play(); show(same); dismiss() }.frame(minHeight: 44)
                     }
                     .listRowBackground(Theme.card)
                 }
@@ -570,9 +571,9 @@ private struct LaborNeuerWert: View {
             .lichtForm(Theme.accent)
             .navigationTitle("Eigener Wert").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen") { create(.own(name: cleanName, unit: cleanUnit)); dismiss() }.disabled(!isValid)
+                    Button("Anlegen") { Haptic.tap.play(); create(.own(name: cleanName, unit: cleanUnit)); dismiss() }.disabled(!isValid)
                 }
             }
         }
@@ -624,10 +625,10 @@ struct LaborAendern: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) { focus = nil; asksDelete = true }
+                    Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); focus = nil; asksDelete = true }
                         .foregroundStyle(Theme.alert).frame(minHeight: 44)
                         .confirmationDialog("Eintrag löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
-                            Button("Löschen", role: .destructive) { model.deleteLab(result.id); dismiss() }
+                            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.deleteLab(result.id); dismiss() }
                         }
                 }
                 .listRowBackground(Theme.card)
@@ -638,13 +639,13 @@ struct LaborAendern: View {
                 LaborTastatur(showsSigns: focus?.part == .value, sign: { draft.text = LaborTastatur.toggle($0, in: draft.text) },
                               next: focus.flatMap { current in draft.part(after: current.part).map { part in { focus = LaborFocus(id: current.id, part: part) } } }) { focus = nil }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { if isChanged { asksDiscard = true } else { dismiss() } }
+                    Button("Abbrechen") { Haptic.tap.play(); if isChanged { asksDiscard = true } else { dismiss() } }
                         .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
-                            Button("Verwerfen", role: .destructive) { dismiss() }
-                            Button("Weiter ändern", role: .cancel) { asksDiscard = false }
+                            Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() }
+                            Button("Weiter ändern", role: .cancel) { Haptic.tap.play(); asksDiscard = false }
                         }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { save() }.disabled(isBlocked) }
+                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { Haptic.tap.play(); save() }.disabled(isBlocked) }
             }
         }
         .blattHoehe([.large])

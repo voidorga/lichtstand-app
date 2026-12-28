@@ -113,7 +113,7 @@ struct DaySwitcher: View {
                 .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Space.xs).tapArea()
             }
-            .buttonStyle(.plain).accessibilityHint("Öffnet den Kalender")
+            .buttonStyle(.tap).accessibilityHint("Öffnet den Kalender")
             arrow("chevron.right", label: "Nächster Tag", days: 1, enabled: model.selectedDay < .today)
         }
         .frame(maxWidth: .infinity)
@@ -128,7 +128,7 @@ struct DaySwitcher: View {
             Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).opacity(enabled ? 1 : 0.3)
                 .tapSquare()
         }
-        .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(label)
+        .buttonStyle(.tap(.select)).disabled(!enabled).accessibilityLabel(label)
     }
 }
 
@@ -139,16 +139,16 @@ struct CalendarSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                DatePicker("Tag", selection: selection, in: model.firstDay.start()...Date(), displayedComponents: .date)
+                DatePicker("Tag", selection: selection.haptic(.select), in: model.firstDay.start()...Date(), displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().tint(Theme.accent)
                     .environment(\.locale, HeuteText.locale)
                     .padding(.horizontal, Theme.Space.l)
             }
             .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Heute") { model.selectedDay = .today; dismiss() }
+                    Button("Heute") { Haptic.select.play(); model.selectedDay = .today; dismiss() }
                 }
             }
         }
@@ -254,7 +254,7 @@ struct DetailPage<Content: View>: View {
         .toolbar {
             if !about.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Erklärung", systemImage: "info") { showsAbout = true }
+                    Button("Erklärung", systemImage: "info") { Haptic.tap.play(); showsAbout = true }
                 }
             }
         }
@@ -278,7 +278,7 @@ private struct AboutSheet: View {
             }
             .pageBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .blattHoehe([.medium, .large])
     }
@@ -380,6 +380,7 @@ extension View {
 struct TrendLink: View {
     let metric: TrendMetric
     var body: some View {
+        // Haptik: der Stil von `SectionHeader`
         NavigationLink { VerlaufView(metric: metric) } label: { LinkText("Mehr") }
             .accessibilityLabel("Längeren Verlauf öffnen: \(metric.name)")
     }

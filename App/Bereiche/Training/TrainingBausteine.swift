@@ -32,6 +32,7 @@ struct TrainingNebenStil: ButtonStyle {
             .tapArea(maxWidth: isWide ? .infinity : nil)
             .background(Theme.cardStrong, in: .capsule).contentShape(.capsule)
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .pressHaptic(isPressed: configuration.isPressed)
     }
 }
 
@@ -53,6 +54,7 @@ struct TrainingInfo: View {
     let title: String, text: String
     @State private var isShown = false
     var body: some View {
+        // Haptik: der Stil von `TrainingAbschnitt`, darin steht es immer
         Button { isShown = true } label: { Image(systemName: "info.circle").font(.body) }
             .accessibilityLabel("Erklärung zu \(title)")
             .sheet(isPresented: $isShown) { TrainingErklaerung(title: title, text: text) }
@@ -69,7 +71,7 @@ private struct TrainingErklaerung: View {
             }
             .trainingScreen()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } } }
         }
         .blattHoehe([.medium, .large])
     }
@@ -203,7 +205,6 @@ struct TrainingAnstrengung: View {
             row(1...5)
             row(6...10)
         }
-        .sensoryFeedback(.selection, trigger: selected)
     }
 
     private func row(_ range: ClosedRange<Int>) -> some View {
@@ -217,7 +218,7 @@ struct TrainingAnstrengung: View {
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.select))
         .accessibilityLabel("Anstrengung \(step) von 10, \(TrainingEffort.words[step - 1])")
         .accessibilityHint(TrainingEffort.details[step - 1])
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -234,7 +235,7 @@ struct TrainingWahl: View {
                 .padding(.horizontal, Theme.Space.s).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.selected : Theme.cardStrong, in: .capsule).contentShape(.capsule)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.tap(.select)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -292,13 +293,13 @@ struct TrainingTastatur: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .keyboard) {
             if field != nil {
-                Button { step(false) } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger")
-                Button { step(true) } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
-                if showsPlates { Button(action: plates) { Image(systemName: "circle.circle") }.accessibilityLabel("Scheiben berechnen") }
+                Button { Haptic.select.play(); step(false) } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger")
+                Button { Haptic.select.play(); step(true) } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
+                if showsPlates { Button(action: { Haptic.tap.play(); plates() }) { Image(systemName: "circle.circle") }.accessibilityLabel("Scheiben berechnen") }
             }
             Spacer()
-            if field != nil { Button(action: next) { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
-            Button("Fertig", action: done).fontWeight(.semibold)
+            if field != nil { Button(action: { Haptic.tap.play(); next() }) { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
+            Button("Fertig", action: { Haptic.tap.play(); done() }).fontWeight(.semibold)
         }
     }
 }
@@ -323,15 +324,15 @@ struct TrainingReihenfolge: View {
                     .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
                 }
                 .onMove { from, to in blocks.move(fromOffsets: from, toOffset: to); blocks.normalizeSupersets() }
-                .onDelete { offsets in blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }
+                .onDelete { offsets in Haptic.tap.play(); blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }
             }
             .environment(\.editMode, .constant(.active))
             .scrollContentBackground(.hidden)
             .trainingScreen()
             .navigationTitle("Reihenfolge").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Übernehmen") { save(blocks); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Übernehmen") { Haptic.tap.play(); save(blocks); dismiss() } }
             }
         }
     }

@@ -80,7 +80,7 @@ struct FremdeZeilen: View {
     var body: some View {
         ForEach(Vorschlagsgruppe.waiting(model, in: nil)) { group in
             Button { opened = group } label: { Vorschlagszeile(group: group) }
-                .buttonStyle(.plain).accessibilityHint("Zeigt, was sich ändern würde")
+                .buttonStyle(.tap).accessibilityHint("Zeigt, was sich ändern würde")
         }
     }
 
@@ -142,7 +142,7 @@ struct VorschlaegeBlatt: View {
             .scrollBounceBehavior(.basedOnSize)
             .unterLeisteAusblenden().pageBackground(Theme.load, trailing: Theme.sleep)
             .navigationTitle(records.count == 1 ? "Vorschlag" : "Vorschläge").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .blattHoehe(detents)
         // Kommt etwas dazu, während das Blatt offen ist, steht es darunter.
@@ -188,14 +188,14 @@ struct GeaendertVon: View {
                 }
                 .padding(.horizontal, Theme.Space.xs)
                 .rueckfrage("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
-                    Button("Zurücksetzen", role: .destructive) { undo(record, force: true) }
-                    Button("Abbrechen", role: .cancel) { asksToReset = false }
+                    Button("Zurücksetzen", role: .destructive) { Haptic.tap.play(); undo(record, force: true) }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToReset = false }
                 } message: { Text.ganz("Alles, was danach geändert wurde, geht dabei verloren.") }
             }
         }
         .navigationDestination(item: $opened) { AenderungenView(unfolded: $0) }
         .rueckfrage("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("OK", role: .cancel) { problem = nil }
+            Button("OK", role: .cancel) { Haptic.tap.play(); problem = nil }
         } message: { Text.ganz(problem ?? "") }
     }
 

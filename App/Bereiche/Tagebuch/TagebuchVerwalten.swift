@@ -23,6 +23,7 @@ struct TagebuchVerwaltenView: View {
                         model.update(\.tags, recompute: false) { $0.move(fromOffsets: source, toOffset: target) }
                     }
                     .onDelete { offsets in
+                        Haptic.tap.play()
                         if let index = offsets.first, model.data.tags.indices.contains(index) { pendingDelete = model.data.tags[index] }
                     }
                 } footer: {
@@ -30,7 +31,7 @@ struct TagebuchVerwaltenView: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
+                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { Haptic.tap.play(); showNew = true }
                 }
                 .listRowBackground(Theme.card)
                 if !own.isEmpty {
@@ -40,7 +41,7 @@ struct TagebuchVerwaltenView: View {
                     .listRowBackground(Theme.card)
                 }
                 Section {
-                    Button(ganz: "Zykluskalender", systemImage: "calendar") { showsPeriods = true }
+                    Button(ganz: "Zykluskalender", systemImage: "calendar") { Haptic.tap.play(); showsPeriods = true }
                 }
                 .listRowBackground(Theme.card)
             }
@@ -48,11 +49,11 @@ struct TagebuchVerwaltenView: View {
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Einträge verwalten")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }
             .sheet(isPresented: $showNew) { TagebuchNeuView() }
             .sheet(isPresented: $showsPeriods) { ZyklusBlatt() }
             .confirmationDialog("Eintrag löschen?", isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { tag in
-                Button("„\(tag.name)“ löschen", role: .destructive) { delete(tag) }
+                Button("„\(tag.name)“ löschen", role: .destructive) { Haptic.tap.play(); delete(tag) }
             } message: { _ in
                 Text("Auch alle Antworten dazu werden gelöscht.")
             }
@@ -75,7 +76,7 @@ struct TagebuchVerwaltenView: View {
                     .foregroundStyle(tag.isPinned ? Theme.accent : Theme.textFaint)
                     .tapSquare()
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.tap(.toggle))
             .accessibilityLabel(tag.isPinned ? "\(tag.name) lösen" : "\(tag.name) anheften")
             Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden()
         }
@@ -149,8 +150,8 @@ struct TagebuchNeuView: View {
             .navigationTitle("Neuer Eintrag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Anlegen") { create() }.disabled(!isValid) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Anlegen") { Haptic.tap.play(); create() }.disabled(!isValid) }
             }
         }
     }
@@ -167,7 +168,7 @@ struct TagebuchNeuView: View {
                         .background(isOn ? Theme.accent.opacity(0.35) : Theme.cardStrong, in: Circle())
                         .overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.tap(.select))
                 .accessibilityLabel(item.name)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }

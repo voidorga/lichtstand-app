@@ -83,7 +83,7 @@ struct ZyklusBlatt: View {
     var body: some View {
         NavigationStack {
             ZyklusEinstellungenView()
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
     }
 }

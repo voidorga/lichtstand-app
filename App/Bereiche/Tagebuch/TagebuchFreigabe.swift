@@ -46,7 +46,7 @@ struct TagebuchFreigabeView: View {
                     if hasOwn { FreigabeSchalter() } else {
                         Text.ganz("Du hast noch keine eigenen Einträge.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
-                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { showsNew = true }.formularZeile()
+                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { Haptic.tap.play(); showsNew = true }.formularZeile()
                 } header: { Text.ganz("Deine eigenen Einträge") } footer: { Text.ganz(FreigabeSchalter.note) }
                 .listRowBackground(Theme.card)
                 Section {
@@ -57,7 +57,7 @@ struct TagebuchFreigabeView: View {
             }
             .unterLeisteAusblenden().lichtForm(Theme.sleep)
             .navigationTitle("Für KI freigeben").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }
             .sheet(isPresented: $showsNew) { TagebuchNeuView() }
         }
     }

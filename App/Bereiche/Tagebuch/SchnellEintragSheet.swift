@@ -67,7 +67,7 @@ struct SchnellEintragSheet: View {
             }
             .navigationTitle("Eintragen")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }
             .pageBackground()
             .sheet(item: $target) { target in destination(target.sheet, on: target.day) }
         }
@@ -98,7 +98,7 @@ struct SchnellEintragSheet: View {
             Button { Task { hint = await model.undoDrink(drink, on: model.day) } } label: {
                 Label { LinkText("Letzten Eintrag löschen") } icon: { Image(systemName: "arrow.uturn.backward") }
             }
-            .buttonStyle(TextButtonStyle(alignment: .trailing)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            .buttonStyle(TextButtonStyle(alignment: .trailing, haptic: nil)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
     }
 
@@ -113,7 +113,7 @@ struct SchnellEintragSheet: View {
         case .meal: EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: day)
         case .training: TrainingEintragenView()
         case .weight: SchnellGewichtView(day: day) { addWeight($0, on: day) }
-        case .mood: TagebuchSkalaBlatt(name: "Stimmung", day: day, selected: mood(on: day), isMood: true) { saveMood($0, on: day) }
+        case .mood: TagebuchSkalaBlatt(name: "Stimmung", day: day, selected: mood(on: day), isMood: true, haptic: nil) { saveMood($0, on: day) }
         }
     }
 
@@ -173,7 +173,8 @@ struct SchnellGewichtView: View {
                 if let weight { save(weight) }
                 dismiss()
             }
-            .buttonStyle(.main).disabled(weight == nil)
+            // Die Haptik spielt die Meldung danach.
+            .buttonStyle(.main(nil)).disabled(weight == nil)
         }
         .onAppear {
             let last = model.records.values.filter { $0.weightKg != nil && $0.day <= day }.max { $0.day < $1.day }?.weightKg

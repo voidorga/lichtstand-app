@@ -23,14 +23,14 @@ struct EinstellungenView: View {
             }
             .lichtForm()
             .navigationTitle("Einstellungen").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
     }
 
     /// Große Karte mit Anfangsbuchstaben, führt zum Profil.
     private var profile: some View {
         Section {
-            NavigationLink { ProfilView() } label: {
+            NavigationLink { ProfilView().arrivalHaptic() } label: {
                 HStack(spacing: Theme.Space.l) {
                     ZStack {
                         Circle().fill(LinearGradient(colors: Ramp.accent.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -62,22 +62,22 @@ struct EinstellungenView: View {
 
     private var personal: some View {
         Section {
-            NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
-            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
+            NavigationLink { HealthEinstellungenView().arrivalHaptic() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
+            NavigationLink { CoachEinstellungenView().arrivalHaptic() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
             if Abgleich.shared.isOffered {
-                NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
+                NavigationLink { EigeneKIView().arrivalHaptic() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
             }
-            NavigationLink { WeckerView() } label: { alarmLabel }
-            NavigationLink { KalenderView() } label: { FarbLabel("Kalender", "calendar.badge.clock", Theme.water, detail: KalenderView.summary(model)) }
-            NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
+            NavigationLink { WeckerView().arrivalHaptic() } label: { alarmLabel }
+            NavigationLink { KalenderView().arrivalHaptic() } label: { FarbLabel("Kalender", "calendar.badge.clock", Theme.water, detail: KalenderView.summary(model)) }
+            NavigationLink { ZyklusEinstellungenView().arrivalHaptic() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
         .listRowBackground(Theme.card)
     }
 
     private var about: some View {
         Section {
-            NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
-            NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
+            NavigationLink { RechnungView().arrivalHaptic() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
+            NavigationLink { QuellenView().arrivalHaptic() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
             LabeledContent { Text.ganz(versionText) } label: { FarbLabel("Version", "info", Theme.textFaint) }
         } header: { Text.ganz("Über Lichtstand") } footer: {
             Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
@@ -204,6 +204,7 @@ private struct NachrichtenAbschnitt: View {
             if isDenied {
                 Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
                 Button(ganz: "iPhone-Einstellungen öffnen") {
+                    Haptic.tap.play()
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
@@ -286,7 +287,7 @@ private struct DatenAbschnitt: View {
         .listRowBackground(Theme.card)
 
         Section {
-            NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
+            NavigationLink { AenderungenView().arrivalHaptic() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { Text("Daten") } footer: {
             Text.ganz("Was der Assistent oder deine eigene KI geändert hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
@@ -294,7 +295,7 @@ private struct DatenAbschnitt: View {
 
         Section {
             Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
-            Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
+            Button(action: { Haptic.tap.play(); export() }) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                 .disabled(isPreparing || model.data.settings.demoMode || lacksValues)
                 .fileExporter(isPresented: $isExporting, document: document, contentType: .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                     document = nil
@@ -310,17 +311,19 @@ private struct DatenAbschnitt: View {
         .listRowBackground(Theme.card)
 
         Section {
-            Button(role: .destructive) { asksToErase = true } label: {
+            Button(role: .destructive) { Haptic.tap.play(); asksToErase = true } label: {
                 HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }
                 .disabled(isErasing)
                 .rueckfrage("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
+                    // Haptik: `erase` am Ende oder der Hinweis danach
                     Button("Löschen", role: .destructive) { Task { await erase() } }
-                    Button("Abbrechen", role: .cancel) { asksToErase = false }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
                 .rueckfrage(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
+                    // Haptik: `erase` am Ende oder der Hinweis danach
                     Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
-                    Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
+                    Button("Später nochmal", role: .cancel) { Haptic.tap.play(); asksForPhoneOnly = false }
                 } message: {
                     Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
                 }
@@ -375,10 +378,10 @@ private struct DatenAbschnitt: View {
         var rest: String?
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
-            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; Haptic.warning.play(); return }
             rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
         } else {
-            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; Haptic.warning.play(); return }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
         Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
@@ -391,9 +394,9 @@ private struct DatenAbschnitt: View {
         // Ging es hier schief, steht das schon da.
         guard app.notice == nil else { return }
         if let rest {
-            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
+            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht", haptic: .warning)
         } else if hadCopy || hadAccess {
-            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht")
-        }
+            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht", haptic: .success)
+        } else { Haptic.success.play() }
     }
 }

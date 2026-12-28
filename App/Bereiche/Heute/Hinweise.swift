@@ -69,7 +69,7 @@ struct HinweisStapel: View {
             Image(systemName: isExpanded ? "chevron.compact.up" : "chevron.compact.down").font(.title2.weight(.medium)).foregroundStyle(Theme.textFaint)
                 .frame(width: 88).tapArea()
         }
-        .buttonStyle(.plain).padding(.bottom, -Theme.Space.m)
+        .buttonStyle(.tap).padding(.bottom, -Theme.Space.m)
         .accessibilityLabel(isExpanded ? "Hinweise stapeln" : "Alle \(items.count) Hinweise zeigen")
     }
 

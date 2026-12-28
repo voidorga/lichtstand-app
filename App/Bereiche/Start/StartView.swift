@@ -45,7 +45,7 @@ struct StartView: View {
             HStack {
                 if let previous = Step(rawValue: step.rawValue - 1) {
                     Button { go(previous) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.circle) }
-                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
+                        .buttonStyle(.tap).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
                 }
                 Spacer()
             }

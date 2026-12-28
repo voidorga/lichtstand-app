@@ -168,10 +168,9 @@ private struct TagebuchHinweisModifier: ViewModifier {
                 .animation(reduceMotion ? nil : .smooth, value: hint)
                 .allowsHitTesting(false)
             }
-            .sensoryFeedback(trigger: hint) { _, new in
-                guard let new else { return nil }
-                return new.isError ? .error : .success
-            }
+            // Der Knopf davor bleibt still: eine Handlung, eine Haptik.
+            .haptic(.success, trigger: hint) { _, new in new?.isError == false }
+            .haptic(.warning, trigger: hint) { _, new in new?.isError == true }
             .task(id: hint) {
                 guard let current = hint else { return }
                 AccessibilityNotification.Announcement(current.text).post()

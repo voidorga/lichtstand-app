@@ -48,11 +48,11 @@ struct Esskorb: View {
                 Text("Prüfen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent).padding(.horizontal, Theme.Space.m).frame(minHeight: 36).background(Theme.selected, in: .capsule)
                     .tapArea()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap)
             Button(action: empty) {
                 Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textSoft).tapSquare()
             }
-            .buttonStyle(.plain).accessibilityLabel("Korb leeren")
+            .buttonStyle(.tap).accessibilityLabel("Korb leeren")
         }
         .fixedSize(horizontal: true, vertical: false)
     }

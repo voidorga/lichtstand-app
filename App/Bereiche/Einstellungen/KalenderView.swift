@@ -23,7 +23,7 @@ struct KalenderView: View {
             if model.data.settings.demoMode {
                 Section {
                     Hinweiszeile(text: "Im Demo-Modus liest und schreibt Lichtstand nichts in deinem Kalender.", symbol: "theatermasks.fill", color: Theme.strength)
-                    Button(ganz: "Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile()
+                    Button(ganz: "Demo-Modus ausschalten") { Haptic.tap.play(); model.switchDemo(false, router) }.formularZeile()
                 }
                 .listRowBackground(Theme.card)
             } else {
@@ -46,7 +46,7 @@ struct KalenderView: View {
     private var permission: some View {
         Section {
             Hinweiszeile(text: "iOS erlaubt Lichtstand keinen vollen Zugriff auf deinen Kalender. Ändern kannst du das in den iPhone-Einstellungen unter „Kalender“.")
-            Button(ganz: "iPhone-Einstellungen öffnen") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.formularZeile()
+            Button(ganz: "iPhone-Einstellungen öffnen") { Haptic.tap.play(); if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
@@ -55,7 +55,7 @@ struct KalenderView: View {
     private var question: some View {
         Section {
             Hinweiszeile(text: "iOS hat dich noch nicht gefragt, ob Lichtstand deinen Kalender öffnen darf. Bis dahin liest und schreibt Lichtstand dort nichts.")
-            Button(ganz: "Zugriff erlauben") { Task { await zugang.requestAccess() } }.formularZeile()
+            Button(ganz: "Zugriff erlauben") { Haptic.tap.play(); Task { await zugang.requestAccess() } }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
@@ -69,7 +69,7 @@ struct KalenderView: View {
                     FarbLabel("Termine lesen lassen", "text.magnifyingglass", Theme.sleep)
                 }
                 if zugang.consent.isGiven {
-                    Button { showsShared = true } label: { Zielzeile { FarbLabel("Was hinausgeht", "arrow.up.right", Theme.accent) } }.formularZeile()
+                    Button { Haptic.tap.play(); showsShared = true } label: { Zielzeile { FarbLabel("Was hinausgeht", "arrow.up.right", Theme.accent) } }.formularZeile()
                     choice
                 }
             } else {
@@ -96,7 +96,7 @@ struct KalenderView: View {
             if missing > 0 {
                 Hinweiszeile(text: (missing == 1 ? "Einen ausgewählten Kalender gibt es auf diesem iPhone nicht mehr." : "\(missing) ausgewählte Kalender gibt es auf diesem iPhone nicht mehr.")
                     + (missing == zugang.consent.chosen.count ? " Gerade liest der Assistent nichts." : ""))
-                Button(ganz: "Aus der Auswahl nehmen") { zugang.forgetMissing() }.formularZeile()
+                Button(ganz: "Aus der Auswahl nehmen") { Haptic.tap.play(); zugang.forgetMissing() }.formularZeile()
             }
             ForEach(zugang.calendars) { calendar in
                 Toggle(isOn: Binding(get: { zugang.consent.chosen.contains(calendar.id) }, set: { zugang.choose(calendar.id, $0) })) {
@@ -124,7 +124,7 @@ struct KalenderView: View {
             }
             if let problem = zugang.problem {
                 Hinweiszeile(text: problem)
-                if zugang.state == .on { Button(ganz: "Erneut versuchen") { zugang.retry() }.formularZeile() }
+                if zugang.state == .on { Button(ganz: "Erneut versuchen") { Haptic.tap.play(); zugang.retry() }.formularZeile() }
             }
         } header: { Text.ganz("Training") } footer: {
             Text.ganz("Lichtstand legt dafür einen eigenen Kalender „Lichtstand“ an. Jede Einheit deines laufenden Plans steht dort ganztägig, mit Titel und Dauer, zum Beispiel „Lockerer Lauf, 30 Minuten“. Eine Uhrzeit hat sie nicht, andere Werte stehen dort nicht. Mit iCloud erscheint er auch auf deinen anderen Geräten und bei allen, mit denen du ihn teilst.\(zugang.state == .left ? "" : "\n\nÄnderst du den Plan, ändert sich der Kalender mit. Umgekehrt nicht: Was du im Kalender an einem Training änderst, überschreibt Lichtstand.")")
@@ -139,17 +139,17 @@ struct KalenderView: View {
         Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
             .disabled(isWorking)
             .rueckfrage("Nicht mehr eintragen?", isPresented: $asksToEnd) {
-                Button("Kalender „Lichtstand“ löschen", role: .destructive) { zugang.turnOff(deletes: true) }
-                Button("Kalender behalten") { zugang.turnOff(deletes: false) }
-                Button("Abbrechen", role: .cancel) { asksToEnd = false }
+                Button("Kalender „Lichtstand“ löschen", role: .destructive) { Haptic.tap.play(); zugang.turnOff(deletes: true) }
+                Button("Kalender behalten") { Haptic.tap.play(); zugang.turnOff(deletes: false) }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToEnd = false }
             } message: { Text(zugang.contents?.text ?? "") }
             .rueckfrage("Einen zweiten Kalender anlegen?", isPresented: $asksAboutNamesake) {
-                Button("Trotzdem anlegen") { zugang.turnOn() }
-                Button("Abbrechen", role: .cancel) { asksAboutNamesake = false }
+                Button("Trotzdem anlegen") { Haptic.tap.play(); zugang.turnOn() }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksAboutNamesake = false }
             } message: { Text(Self.namesakeText) }
             .rueckfrage("Neuen Kalender anlegen?", isPresented: $asksToReplace) {
-                Button("Trotzdem anlegen") { zugang.turnOn() }
-                Button("Abbrechen", role: .cancel) { asksToReplace = false }
+                Button("Trotzdem anlegen") { Haptic.tap.play(); zugang.turnOn() }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToReplace = false }
             } message: { Text(zugang.hasNamesake ? Self.namesakeText : Self.lostText) }
     }
 
@@ -162,15 +162,15 @@ struct KalenderView: View {
             } else if model.activePlan == nil { Text.ganz("Du hast gerade keinen laufenden Plan. Sobald einer läuft, stehen seine Einheiten im Kalender.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
         case .left:
             Text.ganz("Lichtstand aktualisiert den Kalender nicht mehr. Er steht aber noch da.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            Button { asksToDelete = true } label: { FarbLabel("Kalender „Lichtstand“ löschen", "trash.fill", Theme.alert) }.formularZeile()
+            Button { Haptic.tap.play(); asksToDelete = true } label: { FarbLabel("Kalender „Lichtstand“ löschen", "trash.fill", Theme.alert) }.formularZeile()
                 .rueckfrage("Kalender „Lichtstand“ löschen?", isPresented: $asksToDelete) {
-                    Button("Löschen", role: .destructive) { zugang.turnOff(deletes: true) }
-                    Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                    Button("Löschen", role: .destructive) { Haptic.tap.play(); zugang.turnOff(deletes: true) }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
                 } message: { Text(zugang.contents?.text ?? "") }
         case .noPermission: Hinweiszeile(text: "Gerade trägt Lichtstand nichts ein, weil iOS es nicht erlaubt. Was schon im Kalender steht, bleibt.")
         case .missing:
             Hinweiszeile(text: "Lichtstand findet seinen Kalender auf diesem iPhone nicht mehr. Deshalb trägt es nichts ein.")
-            Button(ganz: "Neu anlegen") { begin() }.formularZeile(isLocked: isWorking)
+            Button(ganz: "Neu anlegen") { Haptic.tap.play(); begin() }.formularZeile(isLocked: isWorking)
         case .notAsked, .off, .unknown: EmptyView()
         }
     }
@@ -254,7 +254,7 @@ struct KalenderZustimmung: View {
             .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
             .pageBackground(Theme.water, trailing: Theme.sleep, strength: 0.26)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
     }
 }

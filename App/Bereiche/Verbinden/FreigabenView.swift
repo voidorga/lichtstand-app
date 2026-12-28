@@ -40,7 +40,7 @@ private struct GanzePunkte: Layout {
 struct EigeneEintraege: View {
     @State private var isShown = false
     var body: some View {
-        Button(ganz: "Eigene Journal-Einträge auswählen") { isShown = true }.formularZeile().sheet(isPresented: $isShown) { TagebuchFreigabeView() }
+        Button(ganz: "Eigene Journal-Einträge auswählen") { Haptic.tap.play(); isShown = true }.formularZeile().sheet(isPresented: $isShown) { TagebuchFreigabeView() }
     }
 }
 
@@ -62,7 +62,7 @@ struct FreigabenView: View {
             if let problem = engine.problem, !engine.isWorking {
                 Section {
                     Hinweiszeile(text: problem.copyText())
-                    Button(ganz: "Nochmal versuchen") { Task { await engine.run() } }.formularZeile()
+                    Button(ganz: "Nochmal versuchen") { Haptic.tap.play(); Task { await engine.run() } }.formularZeile()
                 }
                 .listRowBackground(Theme.card)
             }
@@ -101,7 +101,7 @@ struct EigeneKIEinrichtung: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        if step == .consent { Button("Zurück", systemImage: "chevron.left") { step = .areas; engine.disagree() } } else { Button("Schließen", systemImage: "xmark") { dismiss() } }
+                        if step == .consent { Button("Zurück", systemImage: "chevron.left") { Haptic.tap.play(); step = .areas; engine.disagree() } } else { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
                     }
                 }
         }
@@ -217,5 +217,6 @@ struct DienstHilfe: View {
             Label { Text.ganz(help.title).underline() } icon: { Image(systemName: "arrow.up.right.square").accessibilityHidden(true) }
                 .labelStyle(ZeichenUeberText()).multilineTextAlignment(.leading).foregroundStyle(Theme.text).tapArea()
         }
+        .buttonStyle(.tap)
     }
 }

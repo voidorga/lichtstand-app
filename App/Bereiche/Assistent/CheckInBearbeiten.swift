@@ -71,11 +71,11 @@ struct CheckInBearbeiten: View {
             .navigationTitle(isNew ? "Neuer Check-in" : "Check-in ändern").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", systemImage: "xmark") { if isChanged { asksToDiscard = true } else { dismiss() } }
-                        .confirmationDialog("Änderungen verwerfen?", isPresented: $asksToDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { dismiss() } }
+                    Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); if isChanged { asksToDiscard = true } else { dismiss() } }
+                        .confirmationDialog("Änderungen verwerfen?", isPresented: $asksToDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() } }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save) }
-                ToolbarItemGroup(placement: .keyboard) { if isTyping { Spacer(); Button("Fertig") { isTyping = false }.fontWeight(.semibold) } }
+                ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }) }
+                ToolbarItemGroup(placement: .keyboard) { if isTyping { Spacer(); Button("Fertig") { Haptic.tap.play(); isTyping = false }.fontWeight(.semibold) } }
             }
             .onChange(of: result) { problem = nil }
         }
@@ -136,10 +136,10 @@ struct CheckInBearbeiten: View {
     private var manage: some View {
         Section {
             Toggle("Pausiert", isOn: $draft.isPaused).toggleStyle(SchalterStil(isShort: true)).foregroundStyle(Theme.text)
-            Button { asksToDelete = true } label: { FarbLabel("Check-in löschen", "trash.fill", Theme.alert) }.formularZeile()
+            Button { Haptic.tap.play(); asksToDelete = true } label: { FarbLabel("Check-in löschen", "trash.fill", Theme.alert) }.formularZeile()
                 .rueckfrage("Check-in löschen?", isPresented: $asksToDelete) {
-                    Button("Löschen", role: .destructive) { model.deleteCheckIn(draft.id); dismiss() }
-                    Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                    Button("Löschen", role: .destructive) { Haptic.tap.play(); model.deleteCheckIn(draft.id); dismiss() }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
                 } message: { Text("„\(draft.title)“ kommt dann nicht mehr. Gespräche daraus bleiben.") }
         }
         .listRowBackground(Theme.card)
@@ -166,7 +166,6 @@ private struct CheckInTage: View {
                 HStack(spacing: Theme.Space.s) { ForEach(5...7, id: \.self, content: button) }
             }
         }
-        .sensoryFeedback(.selection, trigger: selection)
     }
 
     private func button(_ day: Int) -> some View {
@@ -176,6 +175,6 @@ private struct CheckInTage: View {
                 .foregroundStyle(isOn ? Theme.onAccent : Theme.textSoft).frame(width: width, height: width)
                 .background(isOn ? Theme.accent : Theme.cardStrong, in: .circle).contentShape(.circle)
         }
-        .buttonStyle(.plain).accessibilityLabel(TrainingText.weekdays[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .buttonStyle(.tap(.select)).accessibilityLabel(TrainingText.weekdays[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
 }

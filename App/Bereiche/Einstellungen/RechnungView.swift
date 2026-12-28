@@ -159,7 +159,11 @@ struct QuellenView: View {
         Section(ganz: title) {
             Text.ganz(text).foregroundStyle(Theme.text)
             ForEach(links, id: \.address) { link in
-                if let url = URL(string: link.address) { Link(destination: url) { Text.ganz(link.name) } }
+                if let url = URL(string: link.address) {
+                    Link(destination: url) { Text.ganz(link.name) }
+                        // Ein eigener Stil verkleinerte die Tippfläche auf den Text.
+                        .environment(\.openURL, OpenURLAction { _ in Haptic.tap.play(); return .systemAction })
+                }
             }
         }
         .listRowBackground(Theme.card)
