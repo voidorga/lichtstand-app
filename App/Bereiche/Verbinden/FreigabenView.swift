@@ -121,7 +121,7 @@ struct EigeneKIEinrichtung: View {
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Text.ganz(service.note).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 if let help = service.help { DienstHilfe(help: help) }
-            } header: { Text.ganz("Welche KI möchtest du verbinden?") }
+            } header: { FormTitel("Welche KI möchtest du verbinden?") }
             .listRowBackground(Theme.card)
             Section {
                 ForEach(ShareArea.allCases, id: \.self) { area in
@@ -130,7 +130,7 @@ struct EigeneKIEinrichtung: View {
                 }
             } header: {
                 HStack(alignment: .firstTextBaseline) {
-                    Text.ganz("Was darf deine KI sehen?")
+                    Text.ganz("Was darf deine KI sehen?").font(.sectionTitle).foregroundStyle(Theme.text)
                     Spacer(minLength: Theme.Space.s)
                     Button(ganz: chosen.count == ShareArea.allCases.count ? "Alle abwählen" : "Alle auswählen") { chosen = chosen.count == ShareArea.allCases.count ? [] : Set(ShareArea.allCases) }
                         .buttonStyle(TextButtonStyle(alignment: .trailing)).foregroundStyle(Theme.accent)

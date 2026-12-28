@@ -40,4 +40,31 @@ final class BilderTests: XCTestCase {
             for part in 1...3 { large.photograph("bausteine-\(name)-\(part)", in: self); large.app.swipeUp(); large.settle() }
         }
     }
+    /// Blätter, Formulare und Einstellungen in einem Stil, in normaler und größter Schrift. Der Hauptknopf steht unten und beim Tippen oben, nie doppelt.
+    func testBlattstil() {
+        for (options, name) in [([], "blattstil"), (["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "blattstil-gross")] as [([String], String)] {
+            showScreens(["einstellungen", "verwalten", "coach", "aenderungen", "checkIns", "gedaechtnis", "zyklusEinstellungen"], pages: 2, prefix: "\(name)-", options: options)
+
+            var user = Bediener("verwalten", options: options)
+            user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag"); user.settle(); user.photograph("\(name)-eintrag-neu", pages: 2, in: self)
+            user = Bediener("verwalten", options: options)
+            user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag"); user.settle()
+            let create = user.app.buttons.matching(NSPredicate(format: "label == 'Anlegen'"))
+            XCTAssertEqual(create.count, 1); XCTAssertFalse(create.firstMatch.isEnabled, "Ohne Namen lässt sich etwas anlegen")
+            XCTAssertGreaterThan(create.firstMatch.frame.midY, user.app.frame.midY, "Der Hauptknopf steht nicht unten")
+            user.type("Sauna", into: user.app.textFields.firstMatch); user.settle(); user.photograph("\(name)-eintrag-tippen", in: self)
+            XCTAssertEqual(create.count, 1, "Der Hauptknopf steht doppelt da")
+            XCTAssertTrue(create.firstMatch.isEnabled && user.isReachable(create.firstMatch), "Beim Tippen ist „Anlegen“ nicht zu erreichen")
+            user.tap(create.firstMatch); XCTAssertTrue(user.element("Neuer Eintrag").waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
+
+            user = Bediener("einstellungen", options: options)
+            user.tap("Profil"); user.expect("Biologisches Geschlecht"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
+            // Mit Beispieldaten sind die Felder gesperrt, die Erklärung lässt sich trotzdem lesen.
+            user = Bediener("einstellungen", options: options)
+            user.tap("Profil"); user.tap("Erklärung zu Über dich"); user.expect("Die Größe hilft beim Kalorienziel"); user.settle(); user.photograph("\(name)-erklaerung", in: self)
+
+            user = Bediener("heute", options: options)
+            user.tap(Bediener.written(.dateTime.month(.wide))); user.expect("Tag wählen"); user.settle(); user.photograph("\(name)-kalender", in: self)
+        }
+    }
 }

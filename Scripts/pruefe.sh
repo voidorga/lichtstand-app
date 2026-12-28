@@ -98,11 +98,44 @@ hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausli
 
 # Ohne Grund und Abstand liegt ein fester Knopf mitten auf dem Text dahinter. `safeAreaBar` von iOS hat selbst einen. Die Fußzeile der Weckerstellen und die Pausenleiste bringen ihren eigenen Grund mit.
 hits=$(grep -rnE 'safeAreaInset\(edge: *\.bottom' App --include='*.swift' | grep -vE '^App/Bereiche/(Assistent/AntwortBausteine|Wecker/WeckerStellenSheet|Training/KraftView)\.swift:')
-[ -n "$hits" ] && report "Leiste am unteren Rand ohne Grund. Lösung: .untenFest { … } benutzen, für ein Blatt mit Text Textblatt oder TagebuchBlatt." "$hits"
+[ -n "$hits" ] && report "Leiste am unteren Rand ohne Grund. Lösung: .untenFest { … } benutzen, für den Hauptknopf eines Formulars .hauptknopf(…), für ein Blatt mit Text Textblatt." "$hits"
 
 # Übergebene Handlungen dürfen fehlen. Mit eigenem Rand bliebe von der leeren Leiste ein dunkler Block mitten auf der Karte.
 hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n]*content: \w+\)|[A-Z]\w*(?:\([^\n]*\))? \{\s*\w+\(\)|\w+\(\))/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Leiste am unteren Rand mit übergebenen Handlungen, ohne Handlung bleibt ein dunkler Block stehen. Lösung: .untenFest(actions(), margins: …) { … } benutzen, dort steht dann gar nichts." "$hits"
+
+# Blätter und Formulare haben überall denselben Kopf, Hauptknopf und dieselben Überschriften. Je Datei steht hier, wie viele alte Stellen es noch gibt. Andere PRs bauen sie
+# gerade um, dahinter steht welcher. Die Zahl darf nur kleiner werden: Wer eine Seite umstellt, streicht ihre Zeile.
+alter_stil='
+Tagebuch/ErnaehrungBlaetter.swift 9 #46
+Tagebuch/ErnaehrungKarten.swift 2 #45
+Tagebuch/EssenBarcode.swift 1 #45
+Tagebuch/EssenEintragenView.swift 3 #45
+Tagebuch/EssenGericht.swift 4 #45
+Tagebuch/EssenMenge.swift 5 #45
+Tagebuch/EssenSchaetzung.swift 5 #45
+Tagebuch/SchnellEintragSheet.swift 1 #40
+Tagebuch/TagebuchTrinken.swift 1 #62
+Labor/LaborEintragView.swift 6 #48
+Training/KraftView.swift 4 #50
+Training/PlanViews.swift 5 #30
+Training/RoutineViews.swift 2 #30
+Training/TrainingBausteine.swift 3 #50
+Training/TrainingEintragenView.swift 1 #50
+Training/TrainingView.swift 2 #50
+Training/UebungViews.swift 5 #50
+'
+hits=$(ALT="$alter_stil" perl -0777 -ne '
+  BEGIN { for (split /\n/, $ENV{ALT}) { $old{"App/Bereiche/$1"} = $2 if /^(\S+) (\d+)/ } }
+  my @found; my $line = sub { 1 + (substr($_, 0, $_[0]) =~ tr/\n//) };
+  while (/\bplacement: \.(confirm|cancell)ationAction\)\s*(\{(?:[^{}]++|(?2))*\})/g) {
+    my ($kind, $body, $at) = ($1, $2, $-[0]); my ($before) = substr($_, 0, $at) =~ /([^\n]*)\z/;
+    next if $kind eq "confirm" ? $before =~ /if is(?:Typing|KeyboardOpen) \{/ : $body =~ /systemImage: (?:"xmark"|[^\n]*"xmark")/;
+    push @found, [$line->($at), $kind eq "confirm" ? "Hauptknopf oben rechts" : "Schließen ohne X"];
+  }
+  push @found, [$line->($-[0]), "eigene Überschrift"] while /header: \{\s*Text\b|(?<![.\w])Section\("/g;
+  if (@found > ($old{$ARGV} // 0)) { print "$ARGV:$_->[0]: $_->[1]\n" for sort { $a->[0] <=> $b->[0] } @found }' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Blatt oder Formular im eigenen Stil. Lösung: kleines Blatt CompactSheet, ganze Seite von unten RisingPage (beide bringen das X mit), sonst Button(…, systemImage: \"xmark\"), Hauptknopf mit .hauptknopf(…), Überschrift mit Section(ganz: …) oder header: { FormTitel(…) }." "$hits"
 
 # Auf der Uhr liefe Text sonst unter die Uhrzeit. Eine Liste mit eigenem Titel blendet watchOS selbst aus.
 hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/Seiten/WatchBausteine\.swift:')

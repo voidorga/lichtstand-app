@@ -68,7 +68,7 @@ struct GedaechtnisView: View {
                             Button("Löschen", systemImage: "trash") { doomed = memory }.tint(Theme.alert)
                         }
                 }
-            } header: { Text.ganz(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
+            } header: { FormTitel(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
                 if book.lines.count >= Memory.most { Text.ganz(Memory.Problem.full.text) }
             }
             .listRowBackground(Theme.card)
@@ -137,12 +137,9 @@ private struct ZeileBearbeiten: View {
                         } message: { Text("Das lässt sich nicht rückgängig machen.") }
                 }
             }
-            .unterLeisteAusblenden().lichtForm()
+            .unterLeisteAusblenden().hauptknopf("Sichern", action: save).lichtForm()
             .navigationTitle(memory == nil ? "Neue Zeile" : "Zeile ändern").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save) }
-            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
             .onAppear { isTyping = memory == nil }
         }
         .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
@@ -185,7 +182,7 @@ struct GedaechtnisImport: View {
             } else {
                 Section {
                     TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI").schreibzeileSichtbar(text).tippZeile($isTyping)
-                } header: { Text.ganz("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
+                } header: { FormTitel("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }
                 Section {
@@ -210,7 +207,7 @@ struct GedaechtnisImport: View {
             if found.preview != nil {
                 Button(ganz: showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
             }
-        } header: { Text.ganz("Das geht an Claude") } footer: {
+        } header: { FormTitel("Das geht an Claude") } footer: {
             Text.ganz("Erkennt Lichtstand etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, lässt es das und den Rest des Absatzes weg. Alles erkennt es nicht. Lies den Text durch und lösche oben, was nicht mitgehen soll.")
         }
         .listRowBackground(Theme.card)

@@ -5,7 +5,6 @@ import SwiftUI
 /// Einträge ein- und ausschalten, anheften, sortieren, anlegen und eigene löschen.
 struct TagebuchVerwaltenView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var showNew = false
     @State private var pendingDelete: JournalTag?
     @State private var showsPeriods = false
@@ -13,7 +12,7 @@ struct TagebuchVerwaltenView: View {
     private var own: [JournalTag] { model.data.tags.filter(\.isCustom) }
 
     var body: some View {
-        NavigationStack {
+        RisingPage {
             List {
                 Section {
                     ForEach(model.data.tags) { tag in
@@ -36,7 +35,7 @@ struct TagebuchVerwaltenView: View {
                 if !own.isEmpty {
                     Section {
                         FreigabeSchalter()
-                    } header: { Text.ganz("Für KI freigeben") } footer: { Text.ganz(FreigabeSchalter.note) }
+                    } header: { FormTitel("Für KI freigeben") } footer: { Text.ganz(FreigabeSchalter.note) }
                     .listRowBackground(Theme.card)
                 }
                 Section {
@@ -44,11 +43,10 @@ struct TagebuchVerwaltenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .unterLeisteAusblenden().lichtForm()
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Einträge verwalten")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .sheet(isPresented: $showNew) { TagebuchNeuView() }
             .sheet(isPresented: $showsPeriods) { ZyklusBlatt() }
             .confirmationDialog("Eintrag löschen?", isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { tag in
@@ -123,11 +121,11 @@ struct TagebuchNeuView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        RisingPage {
             Form {
-                Section("Name") { TextField(leise: "zum Beispiel Sauna", text: $name) }.listRowBackground(Theme.card)
-                Section("Zeichen") { symbolGrid }.listRowBackground(Theme.card)
-                Section("Art") {
+                Section(ganz: "Name") { TextField(leise: "zum Beispiel Sauna", text: $name) }.listRowBackground(Theme.card)
+                Section(ganz: "Zeichen") { symbolGrid }.listRowBackground(Theme.card)
+                Section(ganz: "Art") {
                     MenueFeld(title: "Art", selection: $kind, options: TagebuchArt.allCases.map { ($0, $0.rawValue) })
                     if kind == .amount {
                         HStack {
@@ -145,13 +143,9 @@ struct TagebuchNeuView: View {
                 } footer: { if !isPrivate { Text.ganz(FreigabeSchalter.note) } }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .unterLeisteAusblenden().hauptknopf("Anlegen", isLocked: !isValid, action: create).lichtForm()
             .navigationTitle("Neuer Eintrag")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Anlegen") { create() }.disabled(!isValid) }
-            }
         }
     }
 
