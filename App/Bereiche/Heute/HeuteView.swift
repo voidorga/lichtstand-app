@@ -164,7 +164,7 @@ private struct TodayHeader: View {
             PageTitle(title)
             Group {
                 if model.selectedDay != .today {
-                    link("Zurück zu heute", symbol: "arrow.uturn.backward") { model.selectedDay = .today }
+                    link("Zurück zu heute", symbol: "arrow.uturn.backward", haptic: nil) { model.selectedDay = .today }
                 } else if model.data.settings.weatherEnabled, let now = WeatherService.shared.current { place(now) }
                 if model.data.settings.demoMode { link("Du siehst Beispieldaten", symbol: "arrow.right") { router.sheet = .einstellungen } }
             }
@@ -186,12 +186,12 @@ private struct TodayHeader: View {
         }
     }
 
-    /// Zeile zum Tippen. Die Trefferfläche ragt über den Text hinaus, der Abstand bleibt wie beim Wetter.
-    private func link(_ text: String, symbol: String, action: @escaping () -> Void) -> some View {
+    /// Zeile zum Tippen, `haptic: nil`, wo der Wechsel des Tages schon eine spielt. Die Trefferfläche ragt über den Text hinaus, der Abstand bleibt wie beim Wetter.
+    private func link(_ text: String, symbol: String, haptic: Haptic? = .tap, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) { Text.ganz(text); Image(systemName: symbol).font(.footnote.weight(.semibold)).accessibilityHidden(true) }
         }
-        .buttonStyle(TextButtonStyle(alignment: .leading)).padding(.vertical, -Theme.Space.m)
+        .buttonStyle(TextButtonStyle(alignment: .leading, haptic: haptic)).padding(.vertical, -Theme.Space.m)
     }
 }
 
