@@ -13,7 +13,7 @@ struct EinblickeView: View {
                 HStack(alignment: .top, spacing: Theme.Space.s) {
                     PageTitle("Einblicke", subtitle: "Letzte \(InsightProgress.window) Tage")
                     if EinblickeStand.hasResults(model) {
-                        InfoButton("Einblicke", "Das tritt bei dir zusammen auf.", "Ob es die Ursache ist, zeigen die Zahlen nicht.")
+                        InfoButton("Einblicke", "Das tritt bei dir zusammen auf.", "Ob es die Ursache ist, zeigen die Zahlen nicht.").infoAtEdge()
                     }
                 }
                 content

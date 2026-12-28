@@ -153,7 +153,7 @@ struct TagebuchTrinkBlatt: View {
         // Außerhalb des zusammengefassten Rings, sonst wäre der Knopf für VoiceOver weg.
         .overlay(alignment: .topTrailing) {
             if drink == .caffeine {
-                InfoButton("Koffein", "Für gesunde Erwachsene gelten höchstens \(Format.number(goal)) mg am Tag als Orientierung.", "Ein eigenes Ziel ist das nicht.")
+                InfoButton("Koffein", "Für gesunde Erwachsene gelten höchstens \(Format.number(goal)) mg am Tag als Orientierung.", "Ein eigenes Ziel ist das nicht.").infoAtEdge()
             }
         }
     }

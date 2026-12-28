@@ -159,7 +159,7 @@ struct TagebuchMengeSheet: View {
             }
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topTrailing) {
-                InfoButton(tag.name, "0 zählt als Tag ohne „\(tag.name)“.", "Ohne Antwort zählt der Tag nicht mit.")
+                InfoButton(tag.name, "0 zählt als Tag ohne „\(tag.name)“.", "Ohne Antwort zählt der Tag nicht mit.").infoAtEdge()
             }
             TagebuchMengenwahl(unit: unit, range: 0...100_000, step: step, value: $amount)
         } actions: {
