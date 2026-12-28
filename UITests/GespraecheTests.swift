@@ -516,6 +516,6 @@ private extension XCTestCase {
         let target = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Zeile' AND elementType IN {49, 52}")).firstMatch
         guard target.isThere(within: 8) else { XCTFail("Das Feld für die Zeile fehlt", file: file, line: line); return }
         // Rechts in der ersten Zeile, dann steht die Schreibmarke hinter dem, was schon dasteht.
-        user.type(text, into: target, at: target.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: target.frame.width - 12, dy: 12)))
+        user.type(text, into: target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0)).withOffset(CGVector(dx: -12, dy: 12)))
     }
 }

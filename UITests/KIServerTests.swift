@@ -698,7 +698,7 @@ final class KIServerTests: XCTestCase {
     func testOhneServerKeinClaude() {
         for screen in ["coach", "assistent", "schaetzung", "einstellungen", "start"] {
             let user = Bediener(screen)
-            XCTAssertTrue(user.app.staticTexts.firstMatch.isThere(within: 20), "\(screen) bleibt leer")
+            XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "\(screen) bleibt leer")
             user.settle()
             for word in ["Claude", "Anthropic", "Einladungscode"] { XCTAssertFalse(user.element(word).exists, "\(screen) nennt „\(word)“, obwohl die App ohne Server gebaut ist") }
             user.photograph("ohne-server-\(screen)", in: self)
