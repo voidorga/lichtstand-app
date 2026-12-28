@@ -2,6 +2,7 @@
 # Meldet Blätter und Formulare, die Kopf, Hauptknopf, Überschrift oder Höhe selbst bauen statt mit den gemeinsamen Teilen. Aufruf aus `Scripts/pruefe.sh`.
 # Kommentare zählen nicht. Grenzen, das erkennt es nicht:
 # - Knöpfe aus einer eigenen Eigenschaft (`{ saveButton }`), außer bei `.confirmationAction` und `.cancellationAction`
+# - den Platz `.automatic`, wenn davor eine `id:` oder ein Zeilenumbruch steht
 # - die Plätze `.navigationBarTrailing`, `.navigationBarLeading` und `.bottomBar`
 # - ein sichtbares „Abbrechen“ mit `"xmark"` irgendwo im Knopf
 # - eine eigene Überschrift, die in `header:` erst in einer `Group` oder einer eigenen Ansicht steckt
