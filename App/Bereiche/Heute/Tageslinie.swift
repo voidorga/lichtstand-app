@@ -85,10 +85,12 @@ struct DayLine: View {
     /// Fläche hinter dem Diagramm, füllt die hohlen Punkte.
     var surface = Theme.card
     var height: CGFloat = 170
-    /// Nennt den Durchschnitt über dem Diagramm, wenn darin kein Platz ist. Nur nötig, wo ihn die Seite nicht ohnehin nennt.
+    /// Nennt den Durchschnitt über dem Diagramm, wenn darin kein Platz ist, und hält dort den Platz für den Wert beim Streichen frei. Nur nötig, wo ihn die Seite nicht ohnehin nennt.
     var namesMean = false
     /// Fläche unter der Linie, größere Punkte, Farbe nach dem Wert auf 0 bis 100 und `scrub` statt der Auswahl von iOS, damit die Karte darunter antippbar bleibt.
     var isRich = false
+    /// `false` für Werte ohne Skala von 0 bis 100, etwa Schritte: Dann gehört die Farbe zur Höhe im Diagramm.
+    var isPercent = true
     let text: (Double) -> String
     @Binding var selection: Date?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -102,7 +104,7 @@ struct DayLine: View {
         return known.first { $0.day == point.day }
     }
     private func tone(_ value: Double) -> Color {
-        isRich ? ramp.color(at: value / 100) : ramp.color(at: (value - bounds.lowerBound) / max(bounds.upperBound - bounds.lowerBound, 0.001))
+        isRich && isPercent ? ramp.color(at: value / 100) : ramp.color(at: (value - bounds.lowerBound) / max(bounds.upperBound - bounds.lowerBound, 0.001))
     }
     /// Von unten nach oben über die ganze Höhe des Diagramms, `fade` macht ihn unten durchsichtig.
     private func gradient(fade: Bool = false) -> LinearGradient {
@@ -121,9 +123,18 @@ struct DayLine: View {
         let known = series.known, pick = picked, samples = known.map { MeanMeasure.Sample(date: $0.date, value: $0.value) }
         let place = mean.map { measure.place($0, in: domain, bounds, isLarge: typeSize.isAccessibilitySize, points: samples, curves: [samples]) } ?? .unknown
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if namesMean, place == .caption, let mean { Text.ganz("Durchschnitt \(text(mean))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            if namesMean { caption(place == .caption ? mean : nil) }
             chart(known, pick, selection == nil ? place.spot : nil)
         }
+    }
+
+    /// Steht dort, wo beim Streichen der Wert erscheint, und macht ihm so lange Platz.
+    private func caption(_ mean: Double?) -> some View {
+        ZStack(alignment: .leading) {
+            Color.clear.frame(height: ScrubPoint.labelRoom - Theme.Space.s)
+            if let mean { Text.ganz("Durchschnitt \(text(mean))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+        }
+        .opacity(selection == nil ? 1 : 0)
     }
 
     private func chart(_ known: [DaySeries.Known], _ pick: DaySeries.Known?, _ spot: LabelSpot?) -> some View {
@@ -157,7 +168,7 @@ struct DayLine: View {
 
     @ChartContentBuilder private func area(_ known: [DaySeries.Known]) -> some ChartContent {
         ForEach(known) { (point: DaySeries.Known) in
-            AreaMark(x: .value("Tag", point.date), yStart: .value("Boden", bounds.lowerBound), yEnd: .value(name, point.value))
+            AreaMark(x: .value("Tag", point.date), yStart: .value("Boden", bounds.lowerBound), yEnd: .value(name, point.value), series: .value("Reihe", "Wert"))
                 .foregroundStyle(gradient(fade: true)).alignsMarkStylesWithPlotArea()
         }
     }
@@ -165,7 +176,7 @@ struct DayLine: View {
     @ChartContentBuilder private var band: some ChartContent {
         ForEach(series.points) { (point: DaySeries.Point) in
             if let range = point.band {
-                AreaMark(x: .value("Tag", point.date), yStart: .value("Von", range.lowerBound), yEnd: .value("Bis", range.upperBound))
+                AreaMark(x: .value("Tag", point.date), yStart: .value("Von", range.lowerBound), yEnd: .value("Bis", range.upperBound), series: .value("Reihe", "Bereich"))
                     .foregroundStyle(ramp.middle.opacity(0.13)).interpolationMethod(.monotone)
             }
         }

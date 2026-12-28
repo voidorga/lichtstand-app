@@ -495,16 +495,6 @@ struct ChartReadout: View {
     }
 }
 
-/// Senkrechte Linie und Punkt an der gewählten Stelle.
-@MainActor
-@ChartContentBuilder
-func selectionMark(_ sample: Sample?) -> some ChartContent {
-    if let sample {
-        RuleMark(x: .value("Auswahl", sample.date)).foregroundStyle(Theme.textFaint).lineStyle(StrokeStyle(lineWidth: 1))
-        PointMark(x: .value("Auswahl", sample.date), y: .value("Wert", sample.value)).foregroundStyle(Theme.text).symbolSize(54)
-    }
-}
-
 extension View {
     /// Dichte Kurven liest VoiceOver als einen Satz vor statt als hunderte Einzelpunkte.
     func chartSummary(_ text: String) -> some View {
