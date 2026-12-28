@@ -178,11 +178,13 @@ private struct TagebuchHinweisModifier: ViewModifier {
             }
     }
 
-    /// Über dem Titel bleibt links das X frei, in normaler Schrift auch rechts derselbe Platz, damit die Meldung mittig steht.
+    /// Über dem Titel bleibt links das X frei und rechts derselbe Platz, damit die Meldung mittig steht. In sehr großer Schrift steht sie unter dem X und
+    /// nutzt die ganze Breite, sonst passten lange Fehler nicht aufs Blatt.
     private var margins: EdgeInsets {
         let edge = Theme.Space.l, close = Theme.Space.m + 47 + Theme.Space.s
         guard coversTitle else { return EdgeInsets(top: edge, leading: edge, bottom: edge, trailing: edge) }
-        return EdgeInsets(top: Theme.Space.m, leading: close, bottom: 0, trailing: typeSize.isAccessibilitySize ? edge : close)
+        if typeSize.isAccessibilitySize { return EdgeInsets(top: close, leading: edge, bottom: 0, trailing: edge) }
+        return EdgeInsets(top: Theme.Space.m, leading: close, bottom: 0, trailing: close)
     }
 
     private func capsule(_ hint: TagebuchHinweis) -> some View {
