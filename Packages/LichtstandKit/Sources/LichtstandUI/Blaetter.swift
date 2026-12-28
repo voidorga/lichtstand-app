@@ -4,8 +4,9 @@ import SwiftUI
 /// Kleines Blatt von unten, überall gleich: gläsern, so hoch wie sein Inhalt, oben „Schließen“ und Titel, darunter Inhalt und Handlungen.
 /// Kein `pageBackground` hineinsetzen, das deckte das Glas zu. In sehr großer Schrift nimmt es die ganze Höhe und rollt.
 /// `pinsActions`: Die Handlungen stehen fest unter dem Inhalt, statt mitzurollen. Für Blätter, deren Ausweg immer zu sehen sein muss.
+/// `discards`: Das X verwirft Eingetragenes, weil erst eine Handlung speichert. VoiceOver liest dann „Abbrechen“ statt „Schließen“.
 public struct CompactSheet<Content: View, Actions: View>: View {
-    private let title: String, pinsActions: Bool, content: Content, actions: Actions
+    private let title: String, pinsActions: Bool, discards: Bool, content: Content, actions: Actions
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var headHeight: CGFloat = 0
@@ -13,8 +14,8 @@ public struct CompactSheet<Content: View, Actions: View>: View {
     /// Nur fest stehende Handlungen, sonst zählen sie zum Inhalt.
     @State private var actionHeight: CGFloat = 0
 
-    public init(_ title: String, pinsActions: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
-        self.title = title; self.pinsActions = pinsActions; self.content = content(); self.actions = actions()
+    public init(_ title: String, pinsActions: Bool = false, discards: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+        self.title = title; self.pinsActions = pinsActions; self.discards = discards; self.content = content(); self.actions = actions()
     }
 
     private var isFull: Bool { typeSize.isAccessibilitySize }
@@ -56,7 +57,7 @@ public struct CompactSheet<Content: View, Actions: View>: View {
                 Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                     .frame(width: 34, height: 34).background(Theme.cardStrong, in: .circle).tapSquare()
             }
-            .buttonStyle(.tap).accessibilityLabel("Schließen")
+            .buttonStyle(.tap).accessibilityLabel(discards ? "Abbrechen" : "Schließen")
             Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
             Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true)

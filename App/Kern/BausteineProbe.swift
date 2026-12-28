@@ -54,7 +54,7 @@ struct BausteineProbe: View {
             switch page {
             case .sheet: CompactSheet("Wasser") { Text.ganz("300 ml").scaledFigure(44).foregroundStyle(Theme.text) } actions: { Button(ganz: "Eintragen") { self.page = nil }.buttonStyle(.main) }
             case .pinned:
-                CompactSheet("Letzte Nacht", pinsActions: true) {
+                CompactSheet("Letzte Nacht", pinsActions: true, discards: true) {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         ForEach(["Wie hast du geschlafen?", "Wie erholt fühlst du dich?", "Was war gestern anders als sonst?"], id: \.self) { (text: String) in
                             Text.ganz(text).font(.body).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
