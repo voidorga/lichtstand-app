@@ -56,7 +56,7 @@ struct TagebuchView: View {
     @ViewBuilder private func editor(_ tag: JournalTag, on day: DayKey) -> some View {
         if case .scale = tag.input {
             let current = model.entry(tag.id, on: day)?.value
-            TagebuchSkalaBlatt(name: tag.name, day: day, selected: current.map { Int($0) }, isMood: tag.id == model.moodTag?.id) { picked in
+            TagebuchSkalaBlatt(name: tag.name, day: day, question: tag.id == DefaultTags.morningFeeling.id ? "Wie hast du dich gefühlt?" : nil, selected: current.map { Int($0) }, isMood: model.isMoodScale(tag)) { picked in
                 model.setEntry(tag.id, on: day, value: picked.map { Double($0) })
             }
         } else {
@@ -79,61 +79,56 @@ struct TagebuchView: View {
     /// Eigene Einträge brauchen keine Messwerte und bleiben auch nach einem Ladefehler benutzbar.
     @ViewBuilder private var entries: some View {
         FremdeKarten(areas: [.journal, .nutrition])
-        intro
-        TagebuchGruppe(title: "Angeheftet") {
+        Text.ganz(introTitle).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+        everyday
+        night
+        TagebuchAutomatisch(day: model.selectedDay)
+        Button { showManage = true } label: { Label(ganz: "Einträge verwalten", systemImage: "slider.horizontal.3").labelStyle(ZeichenUeberText()) }
+            .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var everyday: some View {
+        let tags = shown(in: .everyday)
+        return TagebuchGruppe(title: JournalTag.Category.everyday.title) {
             TagebuchTrinken(day: model.selectedDay, hint: $hint)
+            rows(tags.filter(\.isPinned))
             NavigationLink { ErnaehrungView() } label: {
                 TagebuchReihe(emoji: "🥗", title: "Ernährung") { TagebuchWert(foodText); ArrowBox() }
             }
             .buttonStyle(.card)
             TagebuchGewicht(day: model.selectedDay, hint: $hint)
             if model.data.settings.cycle.isOn { ZyklusZeile(day: model.selectedDay) }
-            ForEach(model.data.tags.filter { $0.isActive && $0.isPinned }) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { edited = EintragsZiel(tag: tag, day: model.selectedDay) } }
+            rows(tags.filter { !$0.isPinned })
         }
-        groups
     }
 
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text.ganz(introTitle).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            if model.selectedDay == .today {
-                Text.ganz("Deine Antworten von heute fließen ab morgen in die Einblicke der letzten \(InsightProgress.window) Tage ein.")
-                    .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+    private var night: some View {
+        let tags = shown(in: .night)
+        return TagebuchGruppe(title: JournalTag.Category.night.title, note: JournalNight.span(after: model.selectedDay), spokenNote: JournalNight.spoken(after: model.selectedDay)) {
+            rows(tags)
+            if tags.isEmpty {
+                Button { showManage = true } label: { TagebuchReihe(emoji: "🌙", title: "Einträge auswählen") { ArrowBox() } }.buttonStyle(.card)
             }
         }
     }
 
+    private func shown(in category: JournalTag.Category) -> [JournalTag] {
+        model.data.tags.shown(in: category).filter { $0.isShown(on: model.selectedDay, today: model.day) }
+    }
+
+    private func rows(_ tags: [JournalTag]) -> some View {
+        ForEach(tags) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { edited = EintragsZiel(tag: tag, day: model.selectedDay) } }
+    }
+
     private var introTitle: String {
         let day = model.selectedDay
-        if day == .today { return "Heutige Einträge" }
-        return day == DayKey.today.adding(-1) ? "Einträge von gestern" : "Einträge vom \(TagebuchDatum.short(day))"
+        if day == model.day { return "Heutige Einträge" }
+        return day == model.day.adding(-1) ? "Einträge von gestern" : "Einträge vom \(TagebuchDatum.short(day))"
     }
 
     private var foodText: String {
         let meals = model.meals(on: model.selectedDay)
         return meals.isEmpty ? "–" : "\(Format.number(meals.reduce(0) { $0 + $1.nutrients.kcal })) kcal"
-    }
-
-    @ViewBuilder private var groups: some View {
-        let tags = model.data.tags.filter(\.isActive)
-        if tags.isEmpty {
-            EmptyNote(symbol: "list.bullet.clipboard", title: "Keine Einträge aktiv", text: "Wähle aus, was du festhalten willst.",
-                      actionTitle: "Einträge auswählen") { showManage = true }
-        } else {
-            ForEach(JournalTag.Daypart.allCases, id: \.self) { part in
-                group(part.title, tags.filter { !$0.isPinned && $0.daypart == part })
-            }
-            Button { showManage = true } label: { Label(ganz: "Einträge verwalten", systemImage: "slider.horizontal.3").labelStyle(ZeichenUeberText()) }
-                .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
-                .frame(maxWidth: .infinity)
-        }
-    }
-
-    @ViewBuilder private func group(_ title: String, _ tags: [JournalTag]) -> some View {
-        if !tags.isEmpty {
-            TagebuchGruppe(title: title) {
-                ForEach(tags) { tag in TagebuchZeile(tag: tag, day: model.selectedDay) { edited = EintragsZiel(tag: tag, day: model.selectedDay) } }
-            }
-        }
     }
 }

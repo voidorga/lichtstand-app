@@ -5,7 +5,7 @@ import Foundation
 public struct UserCollections: Sendable {
     public var profile = UserProfile()
     public var settings = AppSettings()
-    public var tags = DefaultTags.all
+    public var tags = DefaultTags.start
     public var journal: [JournalEntry] = []
     public var meals: [MealEntry] = []
     public var foods: [Food] = []                 // eigene und zuletzt benutzte
@@ -107,13 +107,29 @@ public extension UserCollections {
     var sharedMemories: [Memory] { settings.usesMemory ? memories.shareable : [] }
 
     /// Nach dem Lesen aller Dateien. War das Gedächtnis beschädigt, kennen alte Gespräche und Änderungen noch Nummern daraus. „Vergiss m2“ träfe sonst
-    /// eine andere Zeile.
-    mutating func settle() {
+    /// eine andere Zeile. `locked` und `damaged` nennen Sammlungen, die sich gerade oder nie mehr lesen lassen.
+    mutating func settle(locked: Set<String> = [], damaged: Set<String> = []) {
+        renewJournal(locked: locked, damaged: damaged)
         confidential.dropUnreadable()
         dropOrphans()
         let known = (conversations.all + confidential.all).flatMap { $0.chat?.memories ?? [] }.map(\.number)
             + changes.flatMap(\.edits).compactMap { if case .memory(let before, let after) = $0 { (after ?? before)?.number } else { nil } }
         memories.reserve(upTo: known.max() ?? 0)
+    }
+
+    /// Stellt ältere Daten einmal auf die kürzere Vorgabe um, wenn die Person nichts selbst ausgewählt hatte.
+    private mutating func renewJournal(locked: Set<String>, damaged: Set<String>) {
+        if !tags.contains(where: { $0.id == DefaultTags.morningFeeling.id }) { tags.append(DefaultTags.morningFeeling) }
+        // Eine beschädigte Auswahl beginnt neu. Was beantwortet ist, bleibt dabei sichtbar.
+        if damaged.contains("tags"), !damaged.contains("journal"), !locked.contains("journal") {
+            let answered = Set(journal.map(\.tagID))
+            for index in tags.indices where answered.contains(tags[index].id) { tags[index].isActive = true }
+        }
+        // Ohne Einträge und Antworten lässt sich nicht sagen, was bleiben muss. Was nur gesperrt ist, versucht der nächste Start noch einmal.
+        let needed: Set<String> = ["tags", "journal"]
+        guard !settings.hasNewJournal, locked.isDisjoint(with: needed) else { return }
+        settings.hasNewJournal = true
+        if damaged.isDisjoint(with: needed) { tags = DefaultTags.renewed(tags, answered: Set(journal.map(\.tagID))) }
     }
 }
 
@@ -186,6 +202,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var cycle = CycleSettings()
     /// „Karten vom Assistenten“ auf Übersicht und Fitness. Aus, bis die Person es einschaltet, denn dann fragt die App von selbst.
     public var assistantCards = false
+    /// Das Journal hat schon die kürzere Vorgabe. In älteren Dateien fehlt das, dann stellt `settle` einmal um.
+    var hasNewJournal = true
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -209,6 +227,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         confidentialUsesMemory = try c.decodeIfPresent(Bool.self, forKey: .confidentialUsesMemory) ?? d.confidentialUsesMemory
         cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
         assistantCards = try c.decodeIfPresent(Bool.self, forKey: .assistantCards) ?? d.assistantCards
+        hasNewJournal = try c.decodeIfPresent(Bool.self, forKey: .hasNewJournal) ?? false
     }
 
     /// Fassung 1.0 merkte sich den Namen des Modells. Opus war dort voreingestellt, deshalb zählt es nur, wenn Claude auch gewählt war.

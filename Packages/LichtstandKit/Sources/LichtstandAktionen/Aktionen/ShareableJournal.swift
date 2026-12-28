@@ -23,7 +23,8 @@ public struct ShareableJournal: Sendable {
 
     /// Ein mitgelieferter Eintrag mit geändertem Namen gilt als eigener.
     private static func isOwn(_ tag: JournalTag) -> Bool { tag.isCustom || !DefaultTags.all.contains { $0.id == tag.id && $0.name == tag.name } }
-    static func isHidden(_ tag: JournalTag) -> Bool { isOwn(tag) && PrivateWords.hide(tag) }
+    /// Als hätte es ihn nie gegeben, auch nicht in der Anzahl. „Gefühl am Morgen“ kennt der Vertrag nicht, es bleibt immer hier.
+    static func isHidden(_ tag: JournalTag) -> Bool { tag.id == DefaultTags.morningFeeling.id || (isOwn(tag) && PrivateWords.hide(tag)) }
     /// Eine Kennung in fremder Form ließe der Server nicht durch.
     static func isShared(_ tag: JournalTag) -> Bool { IDForm.tag.fits(tag.id) && (!isOwn(tag) || (tag.isShared && !isHidden(tag))) }
 

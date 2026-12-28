@@ -21,7 +21,7 @@ struct TagebuchZeile: View {
         case .amount(let unit, _):
             row(value.map { "\(TagebuchZahl.text($0)) \(unit)" } ?? "–")
         case .scale:
-            row(value.map { TagebuchSkala.word(Int($0), isMood: tag.id == model.moodTag?.id) } ?? "–")
+            row(value.map { TagebuchSkala.word(Int($0), isMood: model.isMoodScale(tag)) } ?? "–")
         }
     }
 
@@ -38,13 +38,16 @@ struct TagebuchZeile: View {
 /// Blatt für eine Skala von 1 bis 5. Ein Tipp übernimmt und schließt, erneutes Tippen auf die Auswahl löscht die Antwort.
 struct TagebuchSkalaBlatt: View {
     @Environment(\.dismiss) private var dismiss
-    let name: String, day: DayKey, selected: Int?, isMood: Bool
+    let name: String, day: DayKey
+    /// `nil`: die übliche Frage zur Stimmung oder Menge.
+    var question: String?
+    let selected: Int?, isMood: Bool
     let pick: (Int?) -> Void
 
     var body: some View {
         TagebuchBlatt(title: name) {
             VStack(spacing: Theme.Space.xs) {
-                Text.ganz(isMood ? "Wie geht es dir?" : "Wie viel war es?").font(.title3.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+                Text.ganz(question ?? (isMood ? "Wie geht es dir?" : "Wie viel war es?")).font(.title3.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 TagebuchTagHinweis(day: day)
             }
             .padding(.top, Theme.Space.l)

@@ -9,6 +9,8 @@ enum TagebuchDatum {
 
     static func noon(_ day: DayKey) -> Date { day.start().addingTimeInterval(43_200) }
     static func month(_ day: DayKey) -> String { noon(day).formatted(german.month(.abbreviated).year()) }
+    /// „Mo.“, für die Wochenleiste.
+    static func weekday(_ day: DayKey) -> String { noon(day).formatted(german.weekday(.short)) }
     static func short(_ day: DayKey) -> String { noon(day).formatted(german.day().month(.wide)) }
     static func long(_ day: DayKey) -> String { noon(day).formatted(german.weekday(.wide).day().month(.wide)) }
 
@@ -24,12 +26,6 @@ enum TagebuchDatum {
         if day == today { return "heute" }
         if day == today.adding(-1) { return "gestern" }
         return long(day)
-    }
-
-    static func weekStart(_ day: DayKey) -> DayKey {
-        // Calendar zählt Sonntag als 1, die Woche hier beginnt am Montag.
-        let weekday = Calendar.current.component(.weekday, from: noon(day))
-        return day.adding(-((weekday + 5) % 7))
     }
 
     /// Zeitpunkt für einen Eintrag: heute jetzt, an früheren Tagen die angegebene Stunde.
@@ -101,6 +97,9 @@ extension AppModel {
         }
     }
 
+    /// Skala von „Sehr schlecht“ bis „Sehr gut“ statt von wenig bis viel.
+    func isMoodScale(_ tag: JournalTag) -> Bool { tag.id == moodTag?.id || tag.id == DefaultTags.morningFeeling.id }
+
     /// Speichert die Stimmung und legt den Eintrag an, falls er fehlt.
     func saveMood(_ value: Int, on day: DayKey) {
         let tag: JournalTag
@@ -138,12 +137,11 @@ enum TagebuchSkala {
     }
 }
 
-extension JournalTag.Daypart {
+extension JournalTag.Category {
     var title: String {
         switch self {
-        case .morning: "Morgens"
-        case .day: "Tagsüber"
-        case .evening: "Abends"
+        case .everyday: "Alltag"
+        case .night: "Nacht"
         }
     }
 }
