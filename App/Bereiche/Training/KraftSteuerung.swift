@@ -54,7 +54,10 @@ final class KraftSteuerung {
     private(set) var session: StrengthSession
     private(set) var rest: KraftPause?
     private(set) var restEndedCount = 0
+    /// Jeder umgelegte Haken.
     private(set) var checkedCount = 0
+    /// Jeder Haken, dem noch Wiederholungen fehlten.
+    private(set) var refusedCount = 0
     private(set) var notificationsDenied = false
     /// Kurzer Hinweis unter den Übungen, z. B. zum Supersatz.
     private(set) var hint: String?
@@ -137,11 +140,13 @@ final class KraftSteuerung {
         let set = session.blocks[b].sets[s]
         if set.done {
             edit { $0.blocks[b].sets[s].done = false }
+            checkedCount += 1
             return .reopened
         }
         let timed = TrainingSets.isTimed(session.blocks[b], model?.exercise(session.blocks[b].exerciseID))
         guard (timed ? set.seconds ?? 0 : set.reps) > 0 else {
             hint = timed ? "Trag zuerst die Sekunden ein." : "Trag zuerst die Wiederholungen ein."
+            refusedCount += 1
             return .needsAmount(SatzFeld(setID: setID, part: .amount))
         }
         edit { $0.blocks[b].sets[s].done = true }

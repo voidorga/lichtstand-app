@@ -161,6 +161,16 @@ hits=$(grep -rnE '@(ObservationIgnored|State|Binding|Bindable|FocusState|Gesture
   | sed -E -e 's#//.*##' -e ':a' -e 's/\([^()]*\)|\[[^][]*\]|<[^<>]*>|"[^"]*"//g' -e 'ta' | grep -E '\bvar [^{;]*,')
 [ -n "$hits" ] && report "Zwei Werte hinter einem @State, @ObservationIgnored oder ähnlichem, das übersetzt Swift nicht. Lösung: je Wert eine eigene Zeile." "$hits"
 
+# In einer @Observable-Klasse hängt das Makro selbst ein Attribut an jeden gespeicherten Wert, dort gilt dasselbe ohne sichtbares Attribut.
+hits=$(find "${src[@]}" -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
+  next unless /\@Observable\b/;
+  s{"(?:[^"\\\n]|\\.)*"|//[^\n]*}{""}g;
+  while (/\@Observable\b[^{]*(\{(?:[^{}]++|(?1))*\})/g) { my ($body, $line) = ($1, 1 + (substr($_, 0, $-[1]) =~ tr/\n//));
+    $body = substr($body, 1, -1);
+    1 while $body =~ s/(\{[^{}]*\}|\([^()]*\)|\[[^][]*\]|<[^<>\n]*>)/"\n" x ($1 =~ tr#\n##)/e;
+    while ($body =~ /^(?!.*\bstatic\b).*\bvar [^\n;]*,/mg) { print "$ARGV:", $line + (substr($body, 0, $-[0]) =~ tr/\n//), "\n" } }')
+[ -n "$hits" ] && report "Zwei Werte hinter einem var in einer @Observable-Klasse, das übersetzt Swift nicht. Lösung: je Wert eine eigene Zeile." "$hits"
+
 # Jede gespeicherte Messgröße aus DayRecord braucht eine Stelle, die sie zeigt oder rechnet. Gesucht wird der Zugriff auf einen
 # Wert (record.steps, \.steps); gleichnamige enum-Fälle, Trainings (workout., w.) und das Bereinigen mit inRange zählen nicht.
 kit=Packages/LichtstandKit/Sources/LichtstandKit
