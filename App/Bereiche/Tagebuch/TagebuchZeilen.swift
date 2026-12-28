@@ -89,16 +89,25 @@ struct TagebuchSkalaWahl: View {
         }
     }
 
+    /// Nebeneinander nur, wenn beide einzeilig passen, sonst bricht „schlecht“ in großer Schrift mitten im Wort um.
     private var ends: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            Text.ganz(TagebuchSkala.word(1, isMood: isMood))
-            Spacer(minLength: 0)
-            Text.ganz(TagebuchSkala.word(5, isMood: isMood)).multilineTextAlignment(.trailing)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+                end(1)
+                Spacer(minLength: 0)
+                end(5)
+            }
+            VStack(spacing: Theme.Space.xs) {
+                end(1).frame(maxWidth: .infinity, alignment: .leading)
+                end(5).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .font(.footnote)
         .foregroundStyle(Theme.textSoft)
         .accessibilityHidden(true)
     }
+
+    private func end(_ step: Int) -> some View { Text.ganz(TagebuchSkala.word(step, isMood: isMood)) }
 
     private func button(_ step: Int) -> some View {
         let isOn = selected == step
