@@ -120,7 +120,7 @@ final class AblaufTests: XCTestCase {
     func testEigeneFrageOhneSprachmodell() {
         let user = Bediener("assistent")
         let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Frag Lichtstand etwas")).firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        XCTAssertTrue(field.isThere(within: 15))
         user.type("Wie war mein Schlaf?", into: field)
         user.tap("Senden")
         user.expect("Schlafwert")

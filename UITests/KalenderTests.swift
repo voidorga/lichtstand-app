@@ -34,7 +34,7 @@ final class KalenderTests: XCTestCase {
     private func trainings(_ listing: String) -> Int { listing.components(separatedBy: " Minuten").count - listing.components(separatedBy: "2 Minuten,").count }
     private func ask(_ text: String, _ user: Bediener) {
         let field = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-        guard field.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt"); return }
+        guard field.isThere(within: 20) else { XCTFail("Das Eingabefeld fehlt"); return }
         user.type(text, into: field); user.tap("Senden")
     }
     private func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }

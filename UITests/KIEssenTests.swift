@@ -506,7 +506,7 @@ private extension XCTestCase {
     /// `isOpen`: Die Tastatur ist schon da.
     func ask(_ text: String, _ user: Bediener, isOpen: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let target = field(user)
-        guard target.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
+        guard isOpen ? target.waitForExistence(timeout: 20) : target.isThere(within: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
         if isOpen { target.typeText(text) } else { user.type(text, into: target) }
         user.tap("Senden", file: file, line: line)
     }
