@@ -31,14 +31,14 @@ struct EssenMengeView: View {
                 TagebuchZahlFeld(title: "Menge", unit: unit, text: $text)
                 if let slot { MenueFeld(title: "Mahlzeit", selection: slot, options: MealSlot.allCases.map { ($0, $0.name) }) }
             } header: {
-                Text([food.name, food.brand].compactMap { $0 }.joined(separator: " · "))
+                Text.ganz([food.name, food.brand].compactMap { $0 }.joined(separator: " · "))
             }
             .listRowBackground(Theme.card)
-            Section("Nährwerte für diese Menge") {
+            Section(ganz: "Nährwerte für diese Menge") {
                 if let grams {
                     EssenWerteListe(values: food.per100g * (grams / 100))
                 } else {
-                    Text("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
+                    Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                 }
             }
             .listRowBackground(Theme.card)
@@ -65,6 +65,8 @@ struct EssenEigenesView: View {
     let title: String
     let save: (Food) -> Void
     private let id: String?
+    /// Was eine verbundene KI geschrieben hat, bleibt ihres, bis der Name anders lautet.
+    private let textsFromAI: [String]?
     @State private var name: String
     @State private var brand = ""
     @State private var kcal = ""
@@ -80,14 +82,14 @@ struct EssenEigenesView: View {
     init(name: String, save: @escaping (Food) -> Void) {
         title = "Lebensmittel"
         self.save = save
-        id = nil
+        id = nil; textsFromAI = nil
         _name = State(initialValue: name)
     }
 
     init(food: Food, title: String = "Lebensmittel", save: @escaping (Food) -> Void) {
         self.title = title
         self.save = save
-        id = food.id
+        id = food.id; textsFromAI = food.textsFromAI
         let values = food.per100g
         func text(_ path: KeyPath<Nutrients, Double>) -> State<String> {
             State(initialValue: values.known(path).map { TagebuchZahl.input($0, digits: 3) } ?? "")
@@ -127,7 +129,7 @@ struct EssenEigenesView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Lebensmittel") {
+                Section(ganz: "Lebensmittel") {
                     TextField(leise: "Name", text: $name)
                     TextField(leise: "Marke (freiwillig)", text: $brand)
                 }
@@ -144,10 +146,10 @@ struct EssenEigenesView: View {
                 } header: {
                     Text("Je 100 g")
                 } footer: {
-                    Text("Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g. Leere Felder gelten als nicht angegeben.")
+                    Text.ganz("Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g. Leere Felder gelten als nicht angegeben.")
                 }
                 .listRowBackground(Theme.card)
-                Section("Portion (freiwillig)") {
+                Section(ganz: "Portion (freiwillig)") {
                     TagebuchZahlFeld(title: "Gewicht", unit: "g", text: $serving)
                 }
                 .listRowBackground(Theme.card)
@@ -165,7 +167,9 @@ struct EssenEigenesView: View {
     private func create() {
         guard let values, let portion else { return }
         let maker = brand.trimmingCharacters(in: .whitespacesAndNewlines)
-        save(Food(id: id ?? UUID().uuidString, name: trimmedName, brand: maker.isEmpty ? nil : maker, per100g: values, servingGrams: portion))
+        var food = Food(id: id ?? UUID().uuidString, name: trimmedName, brand: maker.isEmpty ? nil : maker, per100g: values, servingGrams: portion)
+        food.textsFromAI = textsFromAI
+        save(food)
         dismiss()
     }
 

@@ -107,11 +107,11 @@ struct DaySwitcher: View {
             arrow("chevron.left", label: "Vorheriger Tag", days: -1, enabled: model.selectedDay > model.firstDay)
             Button { showsCalendar = true } label: {
                 HStack(spacing: 6) {
-                    Text(HeuteText.titledDay(model.selectedDay)).multilineTextAlignment(.center)
+                    Text.ganz(HeuteText.titledDay(model.selectedDay)).multilineTextAlignment(.center)
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
                 .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-                .padding(.horizontal, Theme.Space.xs).frame(minHeight: 44).contentShape(.rect)
+                .padding(.horizontal, Theme.Space.xs).tapArea()
             }
             .buttonStyle(.plain).accessibilityHint("Öffnet den Kalender")
             arrow("chevron.right", label: "Nächster Tag", days: 1, enabled: model.selectedDay < .today)
@@ -126,7 +126,7 @@ struct DaySwitcher: View {
             if reduceMotion { model.selectedDay = next } else { withAnimation(.smooth(duration: 0.35)) { model.selectedDay = next } }
         } label: {
             Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).opacity(enabled ? 1 : 0.3)
-                .frame(width: 44, height: 44).contentShape(.rect)
+                .tapSquare()
         }
         .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(label)
     }
@@ -152,7 +152,7 @@ struct CalendarSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 
     private var selection: Binding<Date> {
@@ -167,8 +167,10 @@ struct LoadFailureNote: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if case .failed(let reason) = model.phase {
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Laden hat nicht geklappt", text: reason, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
+            if model.lacksHealth {
+                EmptyNote(symbol: "heart.slash", title: "Kein Apple Health", text: "Auf diesem Gerät lässt sich Apple Health nicht nutzen. Eintragen kannst du trotzdem. Beispieldaten zeigt der Demo-Modus in den Einstellungen.")
+            } else {
+                EmptyNote(symbol: "exclamationmark.triangle", title: "Laden hat nicht geklappt", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
             }
         }
     }
@@ -182,10 +184,10 @@ struct HealthAccessCard: View {
     var body: some View {
         VStack(spacing: Theme.Space.m) {
             Image(systemName: "heart.text.clipboard").font(.title).foregroundStyle(Theme.accent).accessibilityHidden(true)
-            Text("Apple Health verbinden").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus deine Werte für jeden Tag.")
+            Text.ganz("Apple Health verbinden").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz("Lichtstand liest Schlaf, Puls und Bewegung und berechnet daraus täglich deine Werte.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft)
-            Button("Zugriff erlauben", action: ask).buttonStyle(.main).disabled(isAsking)
+            Button(ganz: "Zugriff erlauben", action: ask).buttonStyle(.main).disabled(isAsking)
             .padding(.top, Theme.Space.xs)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -269,7 +271,7 @@ private struct AboutSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     ForEach(paragraphs, id: \.self) { (text: String) in
-                        Text(text).font(.body).lineSpacing(4).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                        Text.ganz(text).font(.body).lineSpacing(4).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.xl)
@@ -278,7 +280,7 @@ private struct AboutSheet: View {
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 }
 
@@ -298,7 +300,7 @@ struct DetailHero: View {
             ScoreRing(value: value, ramp: ramp).frame(width: min(size, 240), height: min(size, 240)).accessibilityLabel(label)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let sign { Image(systemName: sign).imageScale(.small).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }
-                Text(headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text.ganz(headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .font(.headline)
         }
@@ -348,8 +350,8 @@ struct ChartReadout: View {
     let caption: String, value: String
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(caption).font(.footnote).foregroundStyle(Theme.textSoft)
-            Text(value).scaledFigure(24).foregroundStyle(Theme.text)
+            Text.ganz(caption).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(value).scaledFigure(24).foregroundStyle(Theme.text)
                 .contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

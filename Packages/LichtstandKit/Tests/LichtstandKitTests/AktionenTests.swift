@@ -22,6 +22,10 @@ import Testing
             "create_plan": ["name": "Neu", "start": .string(lastDay.monday.description), "weeks": [["repeat": [2, 3], "units": [["weekday": 1, "title": "Lauf", "kind": "running", "minutes": 30]]]]],
             "change_plan": ["plan_id": .string(running.id.uuidString), "edits": [["type": "move", "unit_id": .string(unit.id.uuidString), "revision": .string(unit.revision(week: 3)), "week": 3, "weekday": 5]]],
             "set_plan_status": ["plan_id": .string(running.id.uuidString), "status": "paused"],
+            "remember": ["entries": ["Ich laufe gern."]],
+            "forget": ["id": "m1"],
+            "save_check_in": ["title": "Abend", "task": "Wie war mein Tag?", "rhythm": ["type": "daily"], "time": "21:00"],
+            "delete_check_in": ["check_in_id": "3c4d5e6f"],
         ]
     }
 
@@ -29,19 +33,22 @@ import Testing
 
     @Test func katalogIstVollstaendigUndEindeutig() {
         let ids = ActionCatalog.all.map(\.id)
-        #expect(Set(ids).count == ids.count && ids.count == 23)
+        #expect(Set(ids).count == ids.count && ids.count == 31)
         #expect(ActionCatalog.all.allSatisfy { !$0.title.isEmpty && !$0.summary.isEmpty && !$0.channels.isEmpty })
         #expect(ActionCatalog.find("get_changes")?.channels == [.mcp])
         #expect(ActionCatalog.all.filter { $0.confirmation == .always }.map(\.id) == ["log_meal", "create_plan", "change_plan", "set_plan_status"])
     }
 
-    @Test func jedeAktionPrueftFelderUndTypen() {
+    @Test func jedeAktionPrueftFelderUndTypen() throws {
+        var world = world
+        try world.own.memories.add("Ich esse vegetarisch.", at: world.now, isOwn: true)
+        let stand = world
         for spec in ActionCatalog.all where !["undo_change", "get_changes"].contains(spec.id) {
-            var good = valid[spec.id] ?? [:]
-            if spec.schema.fields.contains(where: { $0.name == "from" }) { good = period(7) }
-            if spec.id == "search_exercises" { good = ["query": "Kniebeuge"] }
+            let good = valid[spec.id] ?? (spec.kind == .read ? question(spec, days: 7) : [:])
+            // Ein Diagramm braucht Tage mit Werten.
+            let read = spec.id == "show_chart" ? World.shared.read : stand.read
             func run(_ arguments: JSONValue) -> ActionFailure? {
-                spec.kind == .read ? ActionReader.run(spec.id, arguments, channel: .assistant, in: world.read).failure : plan(spec.id, arguments).failure
+                spec.kind == .read ? ActionReader.run(spec.id, arguments, channel: .assistant, in: read).failure : plan(spec.id, arguments, in: stand.edit()).failure
             }
             #expect(run(good) == nil, "\(spec.id): \(String(describing: run(good)))")
             guard case .invalid(let extra) = run(good.with("fremd", 1)) else { Issue.record("\(spec.id) nimmt ein unbekanntes Feld"); continue }
@@ -306,7 +313,7 @@ import Testing
 
     /// Bei zu viel oder zu wenig nennt der Satz die Grenze des Getränks, nicht die der Form.
     @Test func getraenkZuVielFuerMenschen() {
-        let water = "Nicht eingetragen. Auf einmal gehen 10 bis 3000 ml Wasser.", caffeine = "Nicht eingetragen. Auf einmal gehen 1 bis 600 mg Koffein."
+        let water = "Nicht eingetragen. Auf einmal gehen 10 bis 3.000 ml Wasser.", caffeine = "Nicht eingetragen. Auf einmal gehen 1 bis 600 mg Koffein."
         for (text, answer) in [("9000 ml Wasser", water), ("5 l Wasser", water), ("5 ml Wasser", water), ("0 ml Wasser", water), ("900 mg Koffein", caffeine), ("5000 mg Koffein", caffeine),
                                ("3000 ml Wasser", nil), ("10 ml Wasser", nil), ("600 mg Koffein", nil)] as [(String, String?)] {
             #expect(plan("log_drink", DrinkSentence.arguments(text) ?? [:]).failure?.userText == answer, "\(text)")

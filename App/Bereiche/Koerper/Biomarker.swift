@@ -61,7 +61,7 @@ struct BiomarkerGruppeView: View {
                 ForEach(markers) { marker in
                     NavigationLink { MarkerDetailView(marker: marker) } label: { MarkerKarte(marker: marker) }.buttonStyle(.card)
                 }
-                Text("Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen. Überschneiden sich Marker, zählt der schwächere nur teilweise.").font(.footnote).foregroundStyle(Theme.textFaint)
+                Text.ganz("Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen. Überschneiden sich Marker, zählt der schwächere nur teilweise.").font(.footnote).foregroundStyle(Theme.textFaint)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
             }
             .padding(Theme.Space.l)
@@ -78,8 +78,8 @@ struct BiomarkerKopf: View {
     var body: some View {
         VStack(spacing: 2) {
             IconRing(symbol, color: color, parts: ring).frame(width: 116, height: 116).padding(.bottom, Theme.Space.m)
-            Text(title).scaledFigure(26, relativeTo: .title).foregroundStyle(color)
-            Text(note).font(.subheadline).foregroundStyle(Theme.textSoft)
+            Text.ganz(title).scaledFigure(26, relativeTo: .title).foregroundStyle(color)
+            Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
     }
@@ -92,9 +92,9 @@ struct MarkerKarte: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(marker.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                Text(marker.isMeasured ? marker.valueText : "Keine Messwerte").scaledFigure(19, relativeTo: .headline).foregroundStyle(marker.isMeasured ? Theme.text : Theme.textFaint)
-                if marker.isMeasured { Text(marker.koerperEffect).font(.footnote.weight(.semibold)).foregroundStyle(marker.koerperColor) }
+                Text.ganz(marker.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                Text.ganz(marker.isMeasured ? marker.valueText : "Keine Messwerte").scaledFigure(19, relativeTo: .headline).foregroundStyle(marker.isMeasured ? Theme.text : Theme.textFaint)
+                if marker.isMeasured { Text.ganz(marker.koerperEffect).font(.footnote.weight(.semibold)).foregroundStyle(marker.koerperColor) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
@@ -111,14 +111,14 @@ struct VertrauenBlatt: View {
         let missing = report.markers.filter { !$0.isMeasured }, measured = report.markers.filter(\.isMeasured)
         KoerperBlatt(title: "Vertrauen") {
             BiomarkerKopf(symbol: "checkmark.seal.fill", ring: [.init(report.trustColor, report.confidence)], title: Format.percent(report.confidence), note: report.trustNote, color: report.trustColor)
-            Text("Die Zahl sagt, wie vollständig deine Messwerte der vier Wochen vor dem \(KoerperText.date(report.asOf)) sind. Je höher sie ist, desto verlässlicher ist dein biologisches Alter. Die meisten Werte zählen voll, wenn sie an mindestens 20 Tagen gemessen sind.")
+            Text.ganz("Die Zahl sagt, wie vollständig deine Messwerte der vier Wochen vor dem \(KoerperText.date(report.asOf)) sind. Je höher sie ist, desto verlässlicher ist dein biologisches Alter. Die meisten Werte zählen voll, wenn sie an mindestens 20 Tagen gemessen sind.")
                 .font(.subheadline).foregroundStyle(Theme.textSoft)
             if !missing.isEmpty {
                 SectionHeader("Das fehlt noch")
                 VStack(spacing: Theme.Space.s) {
                     ForEach(missing) { marker in
                         NavigationLink { MarkerDetailView(marker: marker) } label: {
-                            HStack { Text(marker.name).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(minLength: Theme.Space.s); ArrowBox() }.rowCard()
+                            HStack { Text.ganz(marker.name).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(minLength: Theme.Space.s); ArrowBox() }.rowCard()
                         }
                         .buttonStyle(.card)
                     }
@@ -128,12 +128,12 @@ struct VertrauenBlatt: View {
                 SectionHeader("Gemessen")
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     ForEach(measured) { marker in
-                        Label { Text(marker.name).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.subheadline)
+                        Label { Text.ganz(marker.name).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.subheadline)
                     }
                 }
                 .glassCard()
             }
-            Text("Eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.").font(.footnote).foregroundStyle(Theme.textFaint)
+            Text.ganz("Eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.").font(.footnote).foregroundStyle(Theme.textFaint)
         }
     }
 }
@@ -154,6 +154,6 @@ struct KoerperBlatt<Content: View>: View {
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
     }
 }

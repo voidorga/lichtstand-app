@@ -19,11 +19,48 @@ public extension ReadContext {
             ShareableBodyAge(ageYears: Int(age.chronological), biological: age.biological, confidence: age.confidence, weekChange: age.weekChange,
                              markers: age.markers, asOf: age.asOf, nextUpdate: age.nextUpdate)
         }
-        self.workouts = (workouts ?? records.values.flatMap(\.workouts)).map(Self.workout).sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
-        meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
+        // Selbst vergebene Namen, die etwas Geschütztes nennen, fallen schon hier heraus. Danach kennt sie kein Weg nach außen mehr.
+        self.workouts = (workouts ?? records.values.flatMap(\.workouts)).map { Self.workout($0, own) }.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+        meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.map(\.shareable).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
-        plans = own.plans; routines = own.routines; self.completed = completed
-        customExercises = own.customExercises; sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+        plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
+        checkIns = own.checkIns; foreign = ForeignTexts(own.foreignTexts)
+        customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+        for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes, tags: own.tags).map(\.id)) }
+        for metric in ChartMetric.allCases {
+            chartDays[metric] = Set(Set(records.keys).union(output.days.keys).filter { Self.hasValue(metric, output.days[$0], records[$0]) })
+        }
+    }
+
+    /// Nur ob es einen Wert gibt. Die Zahlen liest das Diagramm in der App.
+    private static func hasValue(_ metric: ChartMetric, _ report: DayReport?, _ record: DayRecord?) -> Bool {
+        func vital(_ kind: VitalReport.Kind) -> Double? { report?.vitals.first { $0.kind == kind }?.value }
+        let value: Double? = switch metric {
+        case .sleepScore: report?.sleep?.score
+        case .recovery: report?.recovery?.score
+        case .load: report?.load?.score
+        case .energy: report?.energy?.atWake
+        case .stress: report?.stress?.average
+        case .restingHeartRate: vital(.restingHeartRate) ?? record?.restingHeartRate
+        case .hrv: vital(.hrv) ?? record?.overnightHRV
+        case .walkingHeartRate: record?.walkingHeartRate
+        case .vo2Max: record?.vo2Max
+        case .sleepDuration: report?.sleep?.asleepMinutes
+        case .respiratoryRate: record?.respiratoryRate
+        case .oxygenSaturation: record?.oxygenSaturation
+        case .wristTemperature: record?.wristTemperature
+        case .steps: record?.steps
+        case .distance: record?.distanceMeters
+        case .walkingSpeed: record?.walkingSpeed
+        case .exerciseMinutes: record?.exerciseMinutes
+        case .activeEnergy: record?.activeKcal
+        case .standHours: record?.standHours
+        case .daylight: record?.daylightMinutes
+        case .weight: record?.weightKg
+        case .bodyFat: record?.bodyFat
+        case .leanMass: record?.leanMassKg
+        }
+        return value?.isFinite == true
     }
 
     private static func day(_ key: DayKey, _ report: DayReport, _ record: DayRecord?) -> ShareableDay {
@@ -38,18 +75,36 @@ public extension ReadContext {
         return day
     }
 
-    private static func workout(_ workout: Workout) -> ShareableWorkout {
-        ShareableWorkout(id: workout.id, kind: workout.kind, title: workout.title, start: workout.start, minutes: workout.minutes,
+    private static func workout(_ workout: Workout, _ own: UserCollections) -> ShareableWorkout {
+        ShareableWorkout(id: workout.id, kind: workout.kind, title: workout.title?.shareable, start: workout.start, minutes: workout.minutes,
                          energyKcal: workout.energyKcal, distanceMeters: workout.distanceMeters, averageHeartRate: workout.averageHeartRate,
-                         maxHeartRate: workout.maxHeartRate, effort: workout.effort, isManual: workout.isManual)
+                         maxHeartRate: workout.maxHeartRate, effort: workout.effort, isManual: workout.isManual, hasOwnTitle: own.hasOwnTitle(workout))
+    }
+}
+
+public extension ForeignTexts {
+    /// Für Hinweise. `workouts`: alle Trainings, auch die anderer Apps.
+    init(_ own: UserCollections, workouts: [Workout]) { self.init(own.foreignTexts, outside: workouts.filter { !own.hasOwnTitle($0) }) }
+}
+private extension UserCollections {
+    /// Ob der Titel aus Lichtstand stammt: selbst eingetragen, ein Krafttraining der App oder ein Wort der App wie „Laufen“.
+    func hasOwnTitle(_ workout: Workout) -> Bool {
+        guard let title = workout.title, !workout.isManual, !AppWords.contains(title) else { return true }
+        return sessions.contains { $0.id == workout.strengthSessionID && TextKey($0.title) == TextKey(title) }
     }
 }
 
 public extension ChatFacts {
     /// Vom Profil nur das Alter in ganzen Jahren und das Geschlecht.
-    init(_ own: UserCollections, page: ShownPage?, valuesFrom: Date?, gap: HealthGap? = nil) {
+    /// `usesMemory`: ob dieses Gespräch Gemerktes kennt. Ausgeschaltet ist es immer leer.
+    init(_ own: UserCollections, page: ShownPage?, valuesFrom: Date?, gap: HealthGap? = nil, usesMemory: Bool = true, isConfidential: Bool = false) {
         let sex: String? = switch own.profile.sex { case .female: "weiblich"; case .male: "männlich"; case .unspecified: nil }
         self.init(ageYears: own.profile.age().map { Int($0) }, sex: sex, page: page, valuesFrom: valuesFrom, gap: gap)
+        let isOn = usesMemory && own.settings.usesMemory
+        memories = isOn ? own.memories.shareable : []; remembers = isOn && !isConfidential
+        self.isConfidential = isConfidential; foreign = ForeignTexts(own.foreignTexts)
+        let typed = Memory.tidied(String(own.settings.toneWish.prefix(Persona.longestWish)))
+        wish = PrivateWords.hide(memory: typed) ? "" : typed
     }
 }
 
@@ -64,7 +119,8 @@ public extension CoachValues {
                             restingHeartRate: vital(.restingHeartRate) ?? records[key]?.restingHeartRate)
         }
         training = output.training
-        plan = own.plans.first { $0.status == .active }; self.completed = completed
+        // Dieser Text geht ungefragt an das Modell auf dem iPhone.
+        plan = own.plans.first { $0.status == .active }.map { ForeignTexts(own.foreignTexts).neutral($0.shareable) }; self.completed = completed
         insights = ShareableJournal(tags: own.tags, entries: [], insights: output.insights).readable(in: .assistant).insights
         biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
     }
@@ -81,7 +137,9 @@ public extension EditContext {
         self.completed = completed
         customExercises = own.customExercises
         ownFoods = own.foods.filter { $0.origin == .own } + own.recipes.compactMap(\.food)
-        changes = own.changes
+        changes = own.changes; usesMemory = own.settings.usesMemory; foreign = ForeignTexts(own.foreignTexts)
+        // Eine fremde KI kennt weder das Gedächtnis noch die Check-ins.
+        if case .connection = source { data.memories = MemoryBook(); data.checkIns = [] }
         recorded = (workouts + own.manualWorkouts).filter { $0.start <= $0.end }.map { DateInterval(start: $0.start, end: $0.end) }
     }
 }
@@ -100,4 +158,29 @@ private extension ShareableSleep {
 private extension EnergyReport {
     /// Die Schätzung für den Rest des Tages knickt an der Bettzeit ab und verriete sie.
     var withoutAlarm: EnergyReport { var copy = self; copy.forecast = []; return copy }
+}
+
+// MARK: Selbst vergebene Namen
+
+extension String {
+    /// Leer, wenn der Text etwas Geschütztes nennt. Ein leerer Name fehlt in jeder Antwort.
+    var shareable: String { PrivateWords.hide(text: self) ? "" : self }
+}
+extension TrainingPlan {
+    var shareable: TrainingPlan {
+        var copy = self
+        copy.name = name.shareable; copy.goal = goal.shareable
+        for week in copy.weeks.indices { for unit in copy.weeks[week].indices { copy.weeks[week][unit].title = copy.weeks[week][unit].title.shareable } }
+        return copy
+    }
+}
+extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
+private extension Exercise { var shareable: Exercise { var copy = self; copy.name = name.shareable; copy.hint = hint.shareable; return copy } }
+private extension MealEntry { var shareable: MealEntry { var copy = self; copy.food.name = food.name.shareable; copy.food.brand = food.brand?.shareable; return copy } }
+/// Fingerabdruck der Freigaben. Ändert er sich, stammen Werte und Verlauf eines Gesprächs noch von vorher.
+public enum ChatSharing {
+    public static func mark(_ tags: [JournalTag]) -> String {
+        let shared = tags.filter(\.isShared).map { "\($0.id)=\($0.name)" }.joined(separator: ",")
+        return String(Stable.hash(shared), radix: 16)
+    }
 }

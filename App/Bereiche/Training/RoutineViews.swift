@@ -33,35 +33,36 @@ struct RoutinenView: View {
             HStack(alignment: .top, spacing: 14) {
                 TrainingSymbol("figure.strengthtraining.traditional", color: Theme.strength, size: 44)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(routine.name).font(.headline).foregroundStyle(Theme.text)
-                    Text(model.summary(of: routine)).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-                    if !routine.note.isEmpty { Text(routine.note).font(.footnote).foregroundStyle(Theme.textFaint) }
+                    Text.ganz(routine.name).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz(model.summary(of: routine)).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    if !routine.note.isEmpty { Text.ganz(routine.note).font(.footnote).foregroundStyle(Theme.textFaint) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Menu {
                     Button("Bearbeiten", systemImage: "pencil") { editing = routine }
                     Button("Duplizieren", systemImage: "plus.square.on.square") { duplicate(routine) }
                     Button("Löschen", systemImage: "trash", role: .destructive) { toDelete = routine }
-                } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect) }
+                } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).tapSquare() }
                 .accessibilityLabel("Optionen für \(routine.name)")
             }
-            Button("Starten", systemImage: "play.fill") { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
+            Button(ganz: "Starten", systemImage: "play.fill") { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
                 .buttonStyle(.trainingNebenBreit).accessibilityLabel("\(routine.name) starten")
         }
         .glassCard()
-        .confirmationDialog("„\(routine.name)“ löschen?", isPresented: Binding(get: { toDelete?.id == routine.id }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
+        .rueckfrage("„\(routine.name)“ löschen?", isPresented: Binding(get: { toDelete?.id == routine.id }, set: { if !$0 { toDelete = nil } })) {
             Button("Löschen", role: .destructive) { model.update(\.routines) { $0.removeAll { $0.id == routine.id } } }
+            Button("Abbrechen", role: .cancel) { toDelete = nil }
         } message: { Text(deleteMessage(routine)) }
     }
 
     private func deleteMessage(_ routine: Routine) -> String {
         let isPlanned = model.data.plans.contains { plan in plan.status != .finished && plan.trainingUnits.contains { $0.routineID == routine.id } }
-        return isPlanned ? "Ein Plan benutzt sie. Diese Einheiten starten danach ohne Übungen. Gespeicherte Trainings bleiben." : "Gespeicherte Trainings bleiben."
+        return isPlanned ? "Ein Plan benutzt sie. Diese Einheiten starten danach ohne Übungen. Deine Trainings bleiben." : "Deine Trainings bleiben."
     }
 
     private func duplicate(_ routine: Routine) {
         var copy = routine
-        copy.id = UUID(); copy.name = "\(routine.name) (Kopie)"
+        copy.id = UUID(); copy.rename(byApp: "\(routine.name) (Kopie)")
         for b in copy.blocks.indices {
             copy.blocks[b].id = UUID()
             for s in copy.blocks[b].sets.indices { copy.blocks[b].sets[s].id = UUID() }
@@ -108,9 +109,9 @@ struct RoutineEditor: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                TextField(leise: "Name der Routine", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44)
+                TextField(leise: "Name der Routine", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44).tippKasten()
                 Divider().overlay(Theme.line)
-                TextField(leise: "Notiz", text: $draft.note, axis: .vertical).font(.subheadline).frame(minHeight: 44)
+                TextField(leise: "Notiz", text: $draft.note, axis: .vertical).font(.subheadline).frame(minHeight: 44).tippKasten()
             }
             .foregroundStyle(Theme.text).glassCard()
             ForEach(Array(draft.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }
@@ -118,8 +119,8 @@ struct RoutineEditor: View {
                 EmptyNote(symbol: "dumbbell", title: "Noch keine Übung", text: "Wähle die Übungen aus. Sätze, Gewicht und Pause stellst du danach ein.",
                           actionTitle: "Übungen hinzufügen") { sheet = .add }
             } else {
-                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
-                Text("Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").font(.footnote).foregroundStyle(Theme.textSoft)
+                Button(ganz: "Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
+                Text.ganz("Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
         }
     }

@@ -26,31 +26,21 @@ struct TagebuchVerwaltenView: View {
                         if let index = offsets.first, model.data.tags.indices.contains(index) { pendingDelete = model.data.tags[index] }
                     }
                 } footer: {
-                    Text("Ziehe die Griffe, um die Reihenfolge zu ändern. Löschen kannst du nur eigene Einträge.")
+                    Text.ganz("Ziehe die Griffe, um die Reihenfolge zu ändern. Löschen kannst du nur eigene Einträge.")
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Button("Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
+                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
                 }
                 .listRowBackground(Theme.card)
                 if !own.isEmpty {
                     Section {
-                        ForEach(own) { tag in
-                            if PrivateWords.hide(entryNamed: tag.name) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(tag.name).foregroundStyle(Theme.text)
-                                    Text(FreigabeText.never).font(.footnote).foregroundStyle(Theme.textSoft)
-                                }
-                                .accessibilityElement(children: .combine)
-                            } else {
-                                Toggle(tag.name, isOn: shared(tag)).accessibilityLabel("\(tag.name) für KI freigeben")
-                            }
-                        }
-                    } header: { Text("Für KI freigeben") } footer: { Text(FreigabeText.note) }
+                        FreigabeSchalter()
+                    } header: { Text.ganz("Für KI freigeben") } footer: { Text.ganz(FreigabeSchalter.note) }
                     .listRowBackground(Theme.card)
                 }
                 Section {
-                    Button("Zykluskalender", systemImage: "calendar") { showsPeriods = true }
+                    Button(ganz: "Zykluskalender", systemImage: "calendar") { showsPeriods = true }
                 }
                 .listRowBackground(Theme.card)
             }
@@ -75,29 +65,24 @@ struct TagebuchVerwaltenView: View {
 
     private func row(_ tag: JournalTag) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Text(TagebuchEmoji.of(tag)).opacity(tag.isActive ? 1 : 0.45).accessibilityHidden(true)
-            Text(tag.name).foregroundStyle(tag.isActive ? Theme.text : Theme.textFaint)
+            Text.ganz(TagebuchEmoji.of(tag)).opacity(tag.isActive ? 1 : 0.45).accessibilityHidden(true)
+            Text.ganz(tag.name).foregroundStyle(tag.isActive ? Theme.text : Theme.textFaint)
             Spacer(minLength: 0)
             Button {
                 change(tag.id) { $0.isPinned.toggle() }
             } label: {
                 Image(systemName: tag.isPinned ? "pin.fill" : "pin")
                     .foregroundStyle(tag.isPinned ? Theme.accent : Theme.textFaint)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .tapSquare()
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(tag.isPinned ? "\(tag.name) lösen" : "\(tag.name) anheften")
-            Toggle("\(tag.name) anzeigen", isOn: active(tag)).labelsHidden()
+            Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden()
         }
     }
 
     private func active(_ tag: JournalTag) -> Binding<Bool> {
         Binding(get: { tag.isActive }, set: { on in change(tag.id) { $0.isActive = on } })
-    }
-
-    private func shared(_ tag: JournalTag) -> Binding<Bool> {
-        Binding(get: { tag.isShared }, set: { on in change(tag.id) { $0.isShared = on } })
     }
 
     private func change(_ id: String, _ edit: (inout JournalTag) -> Void) {
@@ -111,11 +96,6 @@ struct TagebuchVerwaltenView: View {
         model.update(\.tags) { $0.removeAll { $0.id == tag.id } }
         pendingDelete = nil
     }
-}
-
-private enum FreigabeText {
-    static let note = "Nur freigegebene Einträge kann ein Sprachmodell lesen, auch das auf deinem iPhone. Sonst weiß es nicht, dass es sie gibt."
-    static let never = "Solche Einträge gibt Lichtstand nie weiter."
 }
 
 private enum TagebuchArt: String, CaseIterable, Identifiable {
@@ -136,7 +116,7 @@ struct TagebuchNeuView: View {
     @State private var isShared = false
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var isPrivate: Bool { PrivateWords.hide(entryNamed: trimmedName) }
+    private var isPrivate: Bool { PrivateWords.hide(draft) }
     private var step: Double? { TagebuchZahl.parse(stepText).flatMap { $0 > 0 ? $0 : nil } }
     private var isValid: Bool {
         !trimmedName.isEmpty && (kind != .amount || (step != nil && !unit.trimmingCharacters(in: .whitespaces).isEmpty))
@@ -161,8 +141,8 @@ struct TagebuchNeuView: View {
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    if isPrivate { Text(FreigabeText.never).foregroundStyle(Theme.textSoft) } else { Toggle("Für KI freigeben", isOn: $isShared) }
-                } footer: { if !isPrivate { Text(FreigabeText.note) } }
+                    if isPrivate { Text.ganz(FreigabeSchalter.never).foregroundStyle(Theme.textSoft) } else { Toggle(ganz: "Für KI freigeben", isOn: $isShared) }
+                } footer: { if !isPrivate { Text.ganz(FreigabeSchalter.note) } }
                 .listRowBackground(Theme.card)
             }
             .lichtForm(Theme.accent)
@@ -182,7 +162,7 @@ struct TagebuchNeuView: View {
                 Button {
                     symbol = item.symbol
                 } label: {
-                    Text(item.emoji).font(.title3)
+                    Text.ganz(item.emoji).font(.title3)
                         .frame(width: 46, height: 46)
                         .background(isOn ? Theme.accent.opacity(0.35) : Theme.cardStrong, in: Circle())
                         .overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }
@@ -194,14 +174,17 @@ struct TagebuchNeuView: View {
         }
     }
 
-    private func create() {
-        let input: JournalTag.Input
-        switch kind {
-        case .yesNo: input = .yesNo
-        case .amount: input = .amount(unit: unit.trimmingCharacters(in: .whitespaces), step: step ?? 1)
-        case .scale: input = .scale
+    private var draft: JournalTag {
+        let input: JournalTag.Input = switch kind {
+        case .yesNo: .yesNo
+        case .amount: .amount(unit: unit.trimmingCharacters(in: .whitespaces), step: step ?? 1)
+        case .scale: .scale
         }
-        var tag = JournalTag(id: "custom-\(UUID().uuidString)", name: trimmedName, symbol: symbol, input: input, daypart: daypart, isCustom: true)
+        return JournalTag(id: "custom-\(UUID().uuidString)", name: trimmedName, symbol: symbol, input: input, daypart: daypart, isCustom: true)
+    }
+
+    private func create() {
+        var tag = draft
         tag.isShared = isShared && !isPrivate
         model.update(\.tags, recompute: false) { $0.append(tag) }
         dismiss()

@@ -17,7 +17,7 @@ struct TrainingView: View {
         @Bindable var flow = flow
         return NavigationStack {
             TrainingSeite { content }
-                .refreshable { await model.refresh() }
+                .refreshable { await model.refresh(); Kartenvorrat.shared.refresh(model, isPulled: true) }
                 .trainingScreen()
                 .shownPage(.training)
                 .navigationBarTitleDisplayMode(.inline)
@@ -29,7 +29,7 @@ struct TrainingView: View {
         .sheet(item: $flow.entry) { preset in TrainingEintragenView(vorgabe: preset) }
         .sheet(isPresented: $picksDay) { TrainingTagesauswahl(day: $day) }
         // Hängt an der ganzen Navigation, damit die Frage auch beim Start aus einer Unterseite erscheint.
-        .alert("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
+        .rueckfrage("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
             Button("Weitermachen") { flow.resume(model) }
             Button("Verwerfen und neu beginnen", role: .destructive) { flow.begin(start, model: model) }
             Button("Abbrechen", role: .cancel) { flow.conflict = nil }
@@ -60,8 +60,8 @@ struct TrainingView: View {
         }
         .padding(.bottom, Theme.Space.s)
         notes
-        let briefings = model.trainingBriefings(on: day)
-        if !briefings.isEmpty { HinweisStapel(briefings: briefings).id(day) }
+        FremdeKarten(areas: [.training])
+        HinweisStapel(items: Kartenvorrat.shared.items(model.trainingBriefings(on: day), on: .fitness, day: day, model)).id(day)
         TrainingPlanAbschnitt(day: day)
         TrainingTag(day: day)
         TrainingRoutinen()
@@ -75,10 +75,8 @@ struct TrainingView: View {
 
     @ViewBuilder private var notes: some View {
         if let open = model.openSession { TrainingWeitermachen(session: open) { flow.resume(model) } }
-        if case .failed(let reason) = model.phase {
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Apple Health antwortet nicht", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
-        }
-        if model.needsHealthAccess { TrainingHealthHinweis() }
+        LoadFailureNote()
+        if model.needsHealthAccess, !model.hasFailed { TrainingHealthHinweis() }
     }
 
     private var conflictShown: Binding<Bool> { Binding(get: { flow.conflict != nil }, set: { if !$0 { flow.conflict = nil } }) }
@@ -106,9 +104,9 @@ private struct TrainingWeitermachen: View {
                 MiniRing(sets.isEmpty ? 0 : Double(done) / Double(sets.count), color: Theme.strength).frame(width: 44, height: 44)
                     .overlay { Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Theme.strength).font(.system(size: 18)).accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Läuft gerade").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
-                    Text(session.title).font(.headline).foregroundStyle(Theme.text)
-                    Text("\(done) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Läuft gerade").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
+                    Text.ganz(session.title).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz("\(done) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(session.start, style: .timer).scaledFigure(20, relativeTo: .headline).foregroundStyle(Theme.text).multilineTextAlignment(.trailing).frame(maxWidth: 96, alignment: .trailing)
@@ -198,8 +196,8 @@ private struct TrainingTagKapsel: View {
     private func capsule(_ mark: Mark) -> some View {
         let scale = typeSize.frameScale
         return VStack(spacing: 3 * scale) {
-            Text(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1)).font(.system(size: 13 * scale, weight: .semibold)).foregroundStyle(Theme.textSoft)
-            Text("\(day.day)").font(.system(size: 15.5 * scale, weight: .semibold).monospacedDigit()).foregroundStyle(numberColor).padding(.bottom, 3)
+            Text.ganz(String(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1))).font(.system(size: 13 * scale, weight: .semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz("\(day.day)").font(.system(size: 15.5 * scale, weight: .semibold).monospacedDigit()).foregroundStyle(numberColor).padding(.bottom, 3)
             ActivityDot(dot(mark), size: 32 * scale)
         }
         .frame(width: Self.width * scale, height: 89 * scale)
@@ -260,7 +258,7 @@ private struct TrainingTagesauswahl: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Heute") { day = .today; dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 }
 
@@ -277,6 +275,7 @@ private struct TrainingPlanAbschnitt: View {
         } content: {
             if let plan = model.activePlan {
                 NavigationLink { PlanDetailView(planID: plan.id) } label: { PlanKarte(plan: plan, day: day) }.buttonStyle(.card)
+                GeaendertVon(planID: plan.id)
             } else {
                 NavigationLink { PlaeneView() } label: { choose }.buttonStyle(.card)
             }
@@ -287,8 +286,8 @@ private struct TrainingPlanAbschnitt: View {
         HStack(spacing: 15) {
             SegmentRing(done: 0, total: 3, symbol: "calendar", color: Theme.accent).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Plan wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text("Er sagt dir, was wann dran ist.").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Plan wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz("Er sagt dir, was wann dran ist.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             TrainingPfeil()
@@ -340,8 +339,8 @@ private struct TrainingTag: View {
         HStack(spacing: 14) {
             ActivityDot(day > .today ? .plannedRest : .rest, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                if day <= .today { Text("Ohne Uhr trainiert? Trag es über das Plus ein.").font(.footnote).foregroundStyle(Theme.textFaint) }
+                Text.ganz(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                if day <= .today { Text.ganz("Ohne Uhr trainiert? Trag es über das Plus ein.").font(.footnote).foregroundStyle(Theme.textFaint) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -363,9 +362,9 @@ private struct TrainingTag: View {
             HStack(spacing: 14) {
                 ActivityDot(look.dot, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(look.word).font(.footnote.weight(.semibold)).foregroundStyle(look.color)
-                    Text(unit.title).font(.headline).foregroundStyle(Theme.text)
-                    Text(Format.duration(Double(unit.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz(look.word).font(.footnote.weight(.semibold)).foregroundStyle(look.color)
+                    Text.ganz(unit.title).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz(Format.duration(Double(unit.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted)
@@ -387,8 +386,8 @@ private struct TrainingAktivitaet: View {
             HStack(spacing: 14) {
                 TrainingSymbol(workout.kind.trainingSymbol, color: workout.kind.trainingColor, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(workout.title ?? workout.kind.name).font(.headline).foregroundStyle(Theme.text)
-                    Text("\(Format.time(workout.start)) bis \(Format.time(workout.end)) Uhr").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                    Text.ganz(workout.title ?? workout.kind.name).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz("\(Format.time(workout.start)) bis \(Format.clock(workout.end))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 TrainingPfeil()
@@ -453,7 +452,7 @@ private struct RoutineKachel: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 name.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
+                Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
             }
             .multilineTextAlignment(.leading)
         }
@@ -462,6 +461,6 @@ private struct RoutineKachel: View {
 
     /// Immer zwei Zeilen hoch, damit alle Kacheln gleich groß sind.
     @ViewBuilder private var name: some View {
-        if typeSize.isAccessibilitySize { Text(title) } else { Text(title).lineLimit(2, reservesSpace: true) }
+        if typeSize.isAccessibilitySize { Text.ganz(title) } else { Text.ganz(title).lineLimit(2, reservesSpace: true) }
     }
 }

@@ -14,6 +14,9 @@ public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
     public var valueText: String         // z. B. "6 Std. 25 Min."
     public var comparison: String?       // z. B. "28 Min. unter deinem Bedarf"
     public var standing: Standing
+    /// So beginnt der Vergleich, wenn der Wert kaum vom eigenen Schnitt abweicht oder im üblichen Bereich liegt. So ein Teil bremst nicht, auch wenn Punkte fehlen.
+    static let usual = "wie üblich", inUsualRange = "im üblichen Bereich"
+    public var isUsual: Bool { [Self.usual, Self.inUsualRange].contains { comparison?.hasPrefix($0) == true } }
     public init(id: String, name: String, points: Double, weight: Double, valueText: String, comparison: String? = nil, standing: Standing) {
         self.id = id; self.name = name; self.points = points; self.weight = weight; self.valueText = valueText; self.comparison = comparison; self.standing = standing
     }
@@ -43,6 +46,11 @@ public struct TonightPlan: Codable, Sendable {
 }
 
 public struct RecoveryReport: Codable, Sendable {
+    /// Alle Namen der Bestandteile. Sie stehen als Aufzählung im Vertrag, ein neuer braucht dort die nächste Nummer.
+    public enum PartName: String, Sendable, CaseIterable {
+        case hrv = "Variabilität (HRV)", sleepingHeartRate = "Puls im Schlaf", restingHeartRate = "Ruhepuls", sleep = "Schlaf"
+        case respiration = "Atemfrequenz", temperature = "Handgelenktemperatur", oxygen = "Sauerstoffsättigung"
+    }
     public var score: Double, standing: Standing, headline: String
     public var parts: [ScorePart]
     /// 0…1: wie viel der Vergleichsbasis vorhanden ist (volle Basis = 1).
@@ -123,7 +131,7 @@ public struct VitalReport: Codable, Sendable, Identifiable {
 }
 
 public struct TrainingStatusReport: Codable, Sendable {
-    public enum Phase: String, Codable, Sendable { case building, maintaining, peaking, recovering, overreaching, detraining }
+    public enum Phase: String, Codable, Sendable, CaseIterable { case building, maintaining, peaking, recovering, overreaching, detraining }
     public var fitness: Double           // chronische Last, 42 Tage
     public var fatigue: Double           // akute Last, 7 Tage
     public var form: Double              // fitness − fatigue
@@ -137,6 +145,11 @@ public struct TrainingStatusReport: Codable, Sendable {
 public struct BioAgeReport: Codable, Sendable {
     public struct Marker: Codable, Sendable, Identifiable {
         public enum Group: String, Codable, Sendable, CaseIterable { case sleep, activity, fitness, body, habits }
+        /// Alle Namen, die es gibt. Sie stehen als Aufzählung im Vertrag, ein neuer braucht dort die nächste Nummer.
+        public enum Name: String, Sendable, CaseIterable {
+            case sleepDuration = "Schlafdauer", sleepRegularity = "Schlafregelmäßigkeit", steps = "Schritte", moderateMinutes = "Moderate Bewegung", vigorousMinutes = "Intensive Bewegung"
+            case strengthTraining = "Krafttraining", vo2Max = "VO₂max", restingHeartRate = "Ruhepuls", bodyFat = "Körperfett", leanMass = "Magermasse", alcohol = "Alkohol", smoking = "Rauchen"
+        }
         public var id: String, group: Group, name: String, valueText: String, targetText: String
         public var years: Double         // negativ = verjüngt
         public var isMeasured: Bool
@@ -194,6 +207,8 @@ public struct Briefing: Codable, Sendable, Identifiable {
     public var id: String, topic: Topic, title: String, text: String, date: Date
     /// Zusammenhang, aus dem der Text stammt. Danach richtet sich, ob er an ein Sprachmodell darf.
     public var insight: JournalInsight?
+    /// Rät zur Vorsicht oder bittet um einen Eintrag. So ein Hinweis steht immer da, auch wenn der Assistent zum selben Thema etwas schreibt.
+    public var isWarning = false
 }
 
 /// Alles zu einem Tag.

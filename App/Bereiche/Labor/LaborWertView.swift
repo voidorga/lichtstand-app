@@ -49,12 +49,12 @@ struct LaborWertView: View {
         .sheet(item: $edited) { result in
             if let entry { LaborAendern(result: result, marker: entry.marker) }
         }
-        .alert("Umbenennen", isPresented: $isRenaming) {
+        .rueckfrage("Umbenennen", isPresented: $isRenaming) {
             TextField(leise: "Name", text: $newName)
             Button("Abbrechen", role: .cancel) { isRenaming = false }
             Button("Sichern") { rename() }
         } message: { Text("1 bis 40 Zeichen, noch nicht vergeben.") }
-        .alert("Einheit ändern", isPresented: $isChangingUnit) {
+        .rueckfrage("Einheit ändern", isPresented: $isChangingUnit) {
             TextField(leise: "Einheit", text: $newUnit).textInputAutocapitalization(.never)
             Button("Abbrechen", role: .cancel) { isChangingUnit = false }
             Button("Sichern") {
@@ -85,9 +85,10 @@ struct LaborWertView: View {
     @ViewBuilder private func content(_ entry: LabEntry) -> some View {
         LaborDiagramm(entry: entry, touched: preselects ? entry.points.dropLast().last?.date : nil)
         if let position = entry.latest.position, position != .within {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
+            ZeichenReihe {
                 Image(systemName: "stethoscope").font(.title3).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
-                Text("Dein letzter Wert liegt außerhalb des Bereichs aus deinem Befund. Was das für dich bedeutet, kann dir nur deine Ärztin oder dein Arzt sagen.")
+            } content: {
+                Text.ganz("Dein letzter Wert liegt außerhalb des Bereichs aus deinem Befund. Was das für dich bedeutet, kann dir nur deine Ärztin oder dein Arzt sagen.")
                     .font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             }
             .glassCard()
@@ -100,21 +101,21 @@ struct LaborWertView: View {
         }
         if !entry.marker.note.isEmpty {
             SectionHeader("Was ist das?")
-            Text(entry.marker.note).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
+            Text.ganz(entry.marker.note).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
         }
     }
 
     private func row(_ result: LabResult, _ entry: LabEntry) -> some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(LaborFormat.dayWithYear(result.day)).font(.footnote).foregroundStyle(Theme.textSoft)
-                Text("\(LabText.value(result))\(typeSize.isAccessibilitySize ? "\u{a0}" : " ")\(result.unit)").font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+                Text.ganz(LaborFormat.dayWithYear(result.day)).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("\(LabText.value(result))\(typeSize.isAccessibilitySize ? "\u{a0}" : " ")\(result.unit)").font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
                 if let other = entry.marker.convert(result.value, from: result.unit, to: entry.latest.unit), other != result.value {
-                    Text("= \(result.bound.sign)\(LabText.converted(other)) \(entry.latest.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("= \(result.bound.sign)\(LabText.converted(other)) \(entry.latest.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 LaborLage(result)
                 if let range = LabText.range(low: result.rangeLow, high: result.rangeHigh) {
-                    Text("Bereich \(range)\u{a0}\(result.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Bereich \(range)\u{a0}\(result.unit)").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -145,7 +146,7 @@ private struct LaborDiagramm: View {
                 chart.frame(height: 230)
                 legend
             } else {
-                Text("Ab zwei Einträgen siehst du hier den Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Ab zwei Einträgen siehst du hier den Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).glassCard()
             }
         }
@@ -160,16 +161,16 @@ private struct LaborDiagramm: View {
         return layout {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(figure(result, point)).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
-                    Text(unit).font(.title3.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                    Text.ganz(figure(result, point)).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
+                    Text.ganz(unit).font(.title3.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 }
                 .lineLimit(1).minimumScaleFactor(0.5)
-                Text(LaborFormat.dayWithYear(result.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(LaborFormat.dayWithYear(result.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 LaborLage(result)
-                if let point, let range = rangeText(point, result) { Text("Bereich \(range)").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
+                if let point, let range = rangeText(point, result) { Text.ganz("Bereich \(range)").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
             }
             .accessibilityElement(children: .combine)
         }
@@ -243,7 +244,7 @@ private struct LaborDiagramm: View {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(LabText.converted(number)).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(LabText.converted(number)).foregroundStyle(Theme.textFaint) }
                 }
             }
         }
@@ -263,11 +264,11 @@ private struct LaborDiagramm: View {
             if !bands.isEmpty {
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 3).fill(Theme.accent.opacity(0.12)).strokeBorder(Theme.accent.opacity(0.75), lineWidth: 1).frame(width: 16, height: 10)
-                    Text("Bereich laut Befund")
+                    Text.ganz("Bereich laut Befund")
                 }
                     .accessibilityHidden(true)
             }
-            if isMixed { Text("Alles umgerechnet in \(unit).") }
+            if isMixed { Text.ganz("Alles umgerechnet in \(unit).") }
         }
         .font(.caption).foregroundStyle(Theme.textSoft)
     }

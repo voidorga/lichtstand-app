@@ -15,7 +15,7 @@ struct TrainingHauptknopf: View {
         Button(action: action) {
             HStack(spacing: Theme.Space.s) {
                 if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
-                Text(title)
+                Text.ganz(title)
             }
         }
         .buttonStyle(.main)
@@ -29,7 +29,7 @@ struct TrainingNebenStil: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, 6)
-            .frame(maxWidth: isWide ? .infinity : nil, minHeight: 44)
+            .tapArea(maxWidth: isWide ? .infinity : nil)
             .background(Theme.cardStrong, in: .capsule).contentShape(.capsule)
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
     }
@@ -44,7 +44,7 @@ extension ButtonStyle where Self == TrainingNebenStil {
 struct TrainingPlus: View {
     var body: some View {
         Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
-            .frame(width: 33, height: 33).background(Theme.card, in: .circle).frame(width: 44, height: 44).contentShape(.rect)
+            .frame(width: 33, height: 33).background(Theme.card, in: .circle).tapSquare()
     }
 }
 
@@ -65,13 +65,13 @@ private struct TrainingErklaerung: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text(text).foregroundStyle(Theme.text).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
+                Text.ganz(text).foregroundStyle(Theme.text).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
             }
             .trainingScreen()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 }
 
@@ -123,15 +123,15 @@ struct TrainingZeile<Trailing: View>: View {
         HStack(spacing: 14) {
             TrainingSymbol(symbol, color: color)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                if !detail.isEmpty { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
-            .multilineTextAlignment(.leading)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             // Ein Spacer daneben nähme dem Text die halbe Breite weg.
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
-        .frame(minHeight: 44).contentShape(.rect)
+        .tapArea()
     }
 }
 
@@ -166,8 +166,8 @@ struct TrainingWerte: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.label).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.8)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(item.value).scaledFigure(19, relativeTo: .headline).foregroundStyle(Theme.text)
-                if let unit = item.unit { Text(unit).font(.footnote).foregroundStyle(Theme.textFaint) }
+                Text.ganz(item.value).scaledFigure(19, relativeTo: .headline).foregroundStyle(Theme.text)
+                if let unit = item.unit { Text.ganz(unit).font(.footnote).foregroundStyle(Theme.textFaint) }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -195,8 +195,8 @@ struct TrainingAnstrengung: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(value.map { TrainingEffort.word($0) } ?? "Noch nicht eingeschätzt").font(.headline).foregroundStyle(value == nil ? Theme.textSoft : Theme.text)
-                Text(value.map { TrainingEffort.detail($0) } ?? "Wie hart hat es sich insgesamt angefühlt?").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz(value.map { TrainingEffort.word($0) } ?? "Noch nicht eingeschätzt").font(.headline).foregroundStyle(value == nil ? Theme.textSoft : Theme.text)
+                Text.ganz(value.map { TrainingEffort.detail($0) } ?? "Wie hart hat es sich insgesamt angefühlt?").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityHidden(true)
@@ -213,7 +213,7 @@ struct TrainingAnstrengung: View {
     private func button(_ step: Int) -> some View {
         let isOn = selected == step
         return Button { value = Double(step) } label: {
-            Text("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+            Text.ganz("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
         }
@@ -230,8 +230,8 @@ struct TrainingWahl: View {
     init(_ title: String, isOn: Bool, action: @escaping () -> Void) { self.title = title; self.isOn = isOn; self.action = action }
     var body: some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-                .padding(.horizontal, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 44)
+            Text.ganz(title).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+                .padding(.horizontal, Theme.Space.s).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.selected : Theme.cardStrong, in: .capsule).contentShape(.capsule)
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
@@ -255,6 +255,7 @@ struct TrainingZahlenfeld: View {
             .background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(isFocused ? Theme.strength : Color.clear, lineWidth: 1.5))
             .focused(focus, equals: field)
+            .contentShape(.rect).onTapGesture { focus.wrappedValue = field }
             .accessibilityLabel(label)
             .onAppear { text = shown(value) }
             .onChange(of: text) { _, new in read(new) }
@@ -316,10 +317,10 @@ struct TrainingReihenfolge: View {
             List {
                 ForEach(blocks) { block in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.exerciseName(block.exerciseID)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text(detail(block)).font(.footnote).foregroundStyle(Theme.textSoft)
+                        Text.ganz(model.exerciseName(block.exerciseID)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text.ganz(detail(block)).font(.footnote).foregroundStyle(Theme.textSoft)
                     }
-                    .listRowBackground(Theme.card)
+                    .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
                 }
                 .onMove { from, to in blocks.move(fromOffsets: from, toOffset: to); blocks.normalizeSupersets() }
                 .onDelete { offsets in blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }

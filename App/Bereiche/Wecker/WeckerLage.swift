@@ -49,7 +49,7 @@ extension AppModel {
         #endif
         guard let alert = Wecker.shared.display.alert(now: Date()), Self.toldAboutAlarm != alert.title else { return }
         Self.toldAboutAlarm = alert.title
-        notice = "\(alert.title). \(alert.text)"
+        tell(alert.text, title: alert.title)
     }
 }
 
@@ -60,7 +60,7 @@ struct WeckerLoesung: View {
     @State private var isBusy = false
 
     var body: some View {
-        Button(action: act) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text(fix == .settings ? "Einstellungen öffnen" : "Noch einmal stellen") } }
+        Button(action: act) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text.ganz(fix == .settings ? "Einstellungen öffnen" : "Noch einmal stellen") } }
             .buttonStyle(.main).disabled(isBusy)
     }
 

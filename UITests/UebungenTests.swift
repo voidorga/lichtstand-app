@@ -38,11 +38,11 @@ final class UebungenTests: XCTestCase {
         user.tap("Muskel")
         XCTAssertTrue(user.app.buttons["Waden"].waitForExistence(timeout: 8)); user.settle()
         user.photograph("uebungen-filtermenue", in: self)
-        user.app.buttons["Waden"].tap()
+        user.tap(user.app.buttons["Waden"])
         user.tap("Gerät")
         XCTAssertTrue(user.app.buttons["Kurzhantel"].waitForExistence(timeout: 8)); user.settle()
         user.photograph("uebungen-geraetemenue", in: self)
-        user.app.buttons["Kurzhantel"].tap()
+        user.tap(user.app.buttons["Kurzhantel"])
         user.expect("Auch beteiligt"); user.settle()
         // Jede Überschrift zählt nur ihren Abschnitt: drei mit Waden als Hauptmuskel, vier weitere.
         XCTAssertTrue(user.app.staticTexts["3"].exists && user.app.staticTexts["4"].exists)
@@ -65,7 +65,7 @@ final class UebungenTests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 8) && add.isHittable, "„hinzufügen“ fehlt während der Suche")
         XCTAssertLessThanOrEqual(add.frame.maxY, user.app.keyboards.firstMatch.frame.minY + 1, "Die Tastatur verdeckt „hinzufügen“")
         user.photograph("uebungen-auswahl", in: self)
-        add.tap()
+        user.tap(add)
         user.expect("Trap Bar")
         user.tap("Sichern")
         user.expect("Trap Bar"); user.settle()
@@ -110,13 +110,13 @@ final class UebungenTests: XCTestCase {
     private func search(_ user: Bediener, _ text: String) {
         let field = user.app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
-        field.tap(); field.typeText(text)
+        user.tap(field); field.typeText(text)
     }
 
     /// Leert das Suchfeld über den Knopf von iOS.
     private func clear(_ user: Bediener) {
         let button = user.app.searchFields.firstMatch.buttons.firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 5))
-        button.tap()
+        user.tap(button)
     }
 }

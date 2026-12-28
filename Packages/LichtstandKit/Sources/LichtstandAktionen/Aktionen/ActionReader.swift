@@ -28,6 +28,10 @@ public enum ActionReader {
         case "get_plans": return plans(context)
         case "search_exercises": return search(arguments, context)
         case "get_journal": return try journal(arguments, channel, context)
+        case "show_chart": return try chart(arguments, context).reply
+        case "suggest_research": return ["state": "shown_to_user"]      // zeigt nur eine Karte, ins Netz geht hier nichts
+        case "get_calendar": return try appointments(arguments, context)
+        case "get_check_ins": return checkIns(context)
         default: throw ActionFailure.unknown      // `get_changes` beantwortet der Server selbst
         }
     }
@@ -103,6 +107,21 @@ public enum ActionReader {
             let sum = lists.reduce(0.0) { $0 + $1[index] }
             return .number(Format.rounded(sum / Double(lists.count), 1))
         })
+    }
+
+    // MARK: Diagramm
+
+    /// Ein Diagramm braucht mindestens zwei Tage, sonst wäre es ein Punkt.
+    static func chart(_ arguments: JSONValue, _ context: ReadContext) throws -> (request: ChartRequest, reply: JSONValue) {
+        let period = try period(arguments, context)
+        guard let metric = arguments["metric"]?.text.flatMap(ChartMetric.init) else { throw ActionFailure.unknown }
+        let last = metric.needsFullDay ? min(period.to, context.today.adding(-1)) : period.to
+        let days = (context.chartDays[metric] ?? []).filter { period.from <= $0 && $0 <= last }.count
+        guard days >= ChartMetric.fewestDays else {
+            throw ActionFailure.notFound(.init("In diesem Zeitraum gibt es dafür nur an \(days) Tagen Werte, das reicht für kein Diagramm. Der laufende Tag zählt bei Tagessummen nicht mit.", user: "Für ein Diagramm gibt es in diesem Zeitraum zu wenige Werte."))
+        }
+        let request = ChartRequest(metric: metric, from: period.from, to: period.to)
+        return (request, ["metric": .string(metric.rawValue), "from": .string(period.from.description), "to": .string(period.to.description), "days": .number(Double(days))])
     }
 
     // MARK: Training
@@ -204,6 +223,14 @@ public enum ActionReader {
         }
     }
 
+    // MARK: Check-ins
+
+    /// Einen, dessen Aufgabe etwas Geschütztes nennt, gibt es für das Modell nicht.
+    private static func checkIns(_ context: ReadContext) -> JSONValue {
+        let ids = context.checkIns.map(\.id)
+        return ["check_ins": .array(context.checkIns.filter { $0.shareableTask != nil }.map { CheckInForm.table.object(CheckInRow($0, id: ShortID.text($0.id, among: ids), now: context.now, calendar: context.calendar)) })]
+    }
+
     // MARK: Übersicht
 
     private static func overview(_ channel: ActionSpec.Channel, _ context: ReadContext) -> JSONValue {
@@ -226,9 +253,15 @@ public enum ActionReader {
         case .journal: return Tables.journalToday.object(context.journal.readable(in: channel).entries.filter { $0.day == context.today }.sorted { $0.tagID < $1.tagID })
         case .training:
             let plan = context.plans.first { $0.status == .active }, week = plan?.weekIndex(for: context.today)
-            let units = week.flatMap { index in plan.map { unitRows($0.weeks[index].filter { $0.weekday == context.today.weekday }, week: index + 1, context) } } ?? []
-            let workouts = workoutRows(context, Period(from: context.today, to: context.today))
-            return Tables.trainingToday.object(.init(plan: plan?.name, units: units, workouts: workouts, phase: context.phase))
+            var units = week.flatMap { index in plan.map { unitRows($0.weeks[index].filter { $0.weekday == context.today.weekday }, week: index + 1, context) } } ?? []
+            var workouts = workoutRows(context, Period(from: context.today, to: context.today)), name = plan?.name
+            // Die Übersicht steht ungefragt am Anfang jedes Gesprächs und in der Anfrage für Karten. Namen von einer verbundenen KI nennt erst `get_plans`, Titel anderer Apps erst `get_workouts`.
+            if channel == .assistant {
+                name = name.map { context.foreign.neutral($0, ForeignTexts.plan) }
+                for i in units.indices { units[i].unit.title = context.foreign.neutral(units[i].unit.title, ForeignTexts.unit) }
+                for i in workouts.indices { workouts[i].workout.title = workouts[i].workout.hasOwnTitle ? workouts[i].workout.title.map { context.foreign.neutral($0, ForeignTexts.workout) } : nil }
+            }
+            return Tables.trainingToday.object(.init(plan: name, units: units, workouts: workouts, phase: context.phase))
         }
     }
 }

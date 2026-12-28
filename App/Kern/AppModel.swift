@@ -15,8 +15,16 @@ final class AppModel {
     private(set) var lastRefresh: Date?
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
+    /// Das Laden scheiterte, weil dieses Gerät kein Apple Health hat oder es sperrt. Ein neuer Versuch ändert daran nichts.
+    private(set) var lacksHealth = false
+    var hasFailed: Bool { if case .failed = phase { true } else { false } }
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
-    var notice: String?
+    var notice: String? { didSet { noticeTitle = nil } }
+    /// Überschrift über genau diesem `notice`, sonst „Hinweis“. Nur `tell` setzt sie, jeder weitere Hinweis beginnt ohne.
+    private(set) var noticeTitle: String?
+    func tell(_ text: String, title: String) { notice = text; noticeTitle = title }
+    /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
+    var finishedAnswer: FinishedAnswer?
 
     /// Eigene Daten und Beispieldaten, streng getrennt. Gespeichert werden nur die eigenen.
     private(set) var userData = UserData()
@@ -41,6 +49,8 @@ final class AppModel {
     var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private var isErasing = false
+    @ObservationIgnored private var planReading = PlanReading.none
     @ObservationIgnored private var isServerConnected = false
     @ObservationIgnored private var isSettlingAccess = false
     /// Nummer der letzten Speicherung, damit eine ältere keine neuere überholt.
@@ -99,33 +109,49 @@ final class AppModel {
     /// Beliebig oft aufrufbar: Im Hintergrund geweckt und später geöffnet startet die App im selben Prozess zweimal.
     func start() async {
         guard !isStarting else { return }
-        guard !isLoaded else { await refresh(); return }
+        // Auch ein Lauf im Hintergrund räumt auf.
+        guard !isLoaded else { Gespraeche.shared.prune(self); await refresh(); return }
         isStarting = true; defer { isStarting = false }
         #if DEBUG
+        _ = Zuruf.listens; _ = Zuruf.reportsTouches
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
+        if Pruefansicht.breaksPlans { await store.breakPlans() }
         #endif
         // Der Wecker richtet sich nur nach einer Sammlung, die wirklich gelesen wurde.
         var isComplete = false
-        do { userData = UserData(own: try await store.load()); isLoaded = true; isComplete = true }
-        catch let problem as LocalStore.LoadProblem {
+        do { let (own, plans) = try await store.load(); userData = UserData(own: own); planReading = plans; isLoaded = true; isComplete = true }
+        catch let problem as FileStore.LoadProblem {
             // Gesperrte Dateien liest der nächste Start noch einmal.
-            userData = UserData(own: problem.collections); isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
+            userData = UserData(own: problem.collections); planReading = problem.plans; isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
+        if userData.prune(at: Gespraeche.now), isLoaded { save() }
         let own = userData.own.wakeAlarm
         if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
         #if DEBUG
         if Pruefansicht.current != nil {
-            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
+            userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
             if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
         }
         #endif
         forgetValues()
         connectWatch()
+        // Vor dem Server: Sonst hieße es in einem gespeicherten Gespräch kurz, der Assistent dürfe den Kalender nicht mehr lesen.
+        KalenderZugang.shared.connect(self)
         await connectServer()
-        await actions.recover()
+        await recoverActions()
         await refresh()
         observeHealth()
+    }
+
+    /// Bringt Unterbrochenes zu Ende. Danach kennt jedes Gespräch, was aus seinen Vorschlägen gemerkt wurde.
+    private func recoverActions() async {
+        await actions.recover()
+        var talks = data.talks
+        if talks.catchUp(with: data.changes, memories: data.memories.lines) { update(\.talks, recompute: false) { $0 = talks } }
     }
 
     // MARK: Assistent
@@ -133,7 +159,7 @@ final class AppModel {
     /// Beispieldaten gehen nie an den Server.
     var isServerBlocked: Bool {
         #if DEBUG
-        if NachgestellterServer.isOn { return false }
+        if NachgestellterServer.isOn { return NachgestellterServer.isDemo }
         #endif
         return data.settings.demoMode
     }
@@ -147,6 +173,7 @@ final class AppModel {
         // Gesperrte Dateien heißt meist auch gesperrter Schlüsselbund. Dann entscheidet der nächste Start.
         guard isLoaded else { return }
         await ServerZugang.shared.connect { [weak self] in self?.isServerBlocked ?? true }
+        Abgleich.shared.connect(self)
         #if DEBUG
         // Die Einstellung eines früheren Tests bleibt auf dem Simulator liegen.
         if NachgestellterServer.isOn { userData.change(\.settings) { $0.coach = NachgestellterServer.isSignedIn || NachgestellterServer.isMoved ? .claude : .rules } }
@@ -222,7 +249,7 @@ final class AppModel {
             let cycleTicket = ticket
             do {
                 #if DEBUG
-                if Pruefansicht.failsLoading { throw HealthProblem.unavailable }
+                if let problem = Pruefansicht.loadProblem { throw problem }
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
@@ -237,6 +264,7 @@ final class AppModel {
                     repeat { counted = data.localValues; await recalculation.calculateNow() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
                 }
                 guard cache.isCurrent(ticket) else { return }
+                if case HealthProblem.unavailable = error { lacksHealth = true } else { lacksHealth = false }
                 takeCycle(cycleValues, for: cycleTicket); finishLoading(.failed(error.localizedDescription))
                 if cache.loaded == nil { SnapshotPublisher.clearSample() }
                 return
@@ -267,11 +295,11 @@ final class AppModel {
     private struct Calculation: Sendable {
         var input: EngineInput, output = EngineOutput()
         let manualWorkouts: [Workout], localValues: [LocalValue], efforts: [UUID: Double], isDemo: Bool, now: Date
-        var isSlow = false
+        var isHeld = false
 
         func run() async -> Calculation {
             #if DEBUG
-            if isSlow { try? await Task.sleep(for: .seconds(15)) }
+            if isHeld { await Halt.rechnen.wait() }
             #endif
             var done = self, merged = input.records
             for workout in manualWorkouts {
@@ -300,7 +328,7 @@ final class AppModel {
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
         var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
         #if DEBUG
-        next.isSlow = Pruefansicht.isSlow && phase == .ready
+        next.isHeld = Pruefansicht.isHeld && phase == .ready
         #endif
         return next
     }
@@ -316,6 +344,7 @@ final class AppModel {
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, workouts: allWorkouts, on: done.now))
+        Abgleich.shared.changed()
     }
 
     /// Wartet, bis geladen ist und alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
@@ -328,11 +357,26 @@ final class AppModel {
     /// Jedes Ende des Ladens geht hier durch, sonst wartete `settled()` für immer.
     private func finishLoading(_ result: Phase) { phase = result; recalculation.finishLoading() }
 
-    /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen.
-    func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, _ change: (inout Value) -> Void) {
-        userData.change(path, change)
+    /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen. `isMarked` setzt nur `apply`: Eine Aktion hat die Herkunft ihrer Texte schon vermerkt.
+    func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, isMarked: Bool = false, _ change: (inout Value) -> Void) {
+        let old = data.memories.lines
+        userData.change(path, isMarked: isMarked, change)
         save()
+        let new = data.memories.lines.filter { !old.contains($0) }
+        if !new.isEmpty { Gespraeche.shared.know(new, self) }
         if recompute { recalculation.request(after: .milliseconds(250)) }      // schnelle Eingaben zusammenfassen
+    }
+
+    /// Räumt abgelaufene vertrauliche Gespräche weg, auch die eigenen, während die Beispieldaten zu sehen sind.
+    func pruneTalks(at now: Date, answering: Set<UUID>) {
+        var new = userData      // ohne Fund bleibt alles unberührt, sonst zeichnete sich jede Seite neu
+        if new.prune(at: now, answering: answering) { userData = new; save() }
+    }
+
+    /// Selbst gelöscht: Auch alte Kopien der Datei verschwinden. `keys`: Namen der Sammlungen.
+    func removeCopies(of keys: Set<String>) {
+        guard !userData.isDemo else { return }
+        Task { do { try await store.removeCopies(of: keys) } catch { notice = "Eine alte Kopie ließ sich nicht löschen: \(error.localizedDescription)" } }
     }
 
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
@@ -340,6 +384,8 @@ final class AppModel {
 
     func save() {
         saveNumber += 1
+        Abgleich.shared.changed()      // Pläne und Freigaben im Journal ändern sich, ohne dass neu gerechnet wird.
+        KalenderZugang.shared.dataChanged()      // Hier kommt jede Änderung am Plan vorbei, auch vom Assistenten, von der eigenen KI und nach „Rückgängig“.
         let copy = userData, number = saveNumber
         Task {
             do { try await store.save(copy, number: number) } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)" }
@@ -355,6 +401,10 @@ final class AppModel {
     // MARK: Aktionen
 
     var isFullyLoaded: Bool { isLoaded }
+
+    /// Pläne für den Kalender. `nil`, solange die eigenen nicht zu sehen sind: Beispieldaten kommen nie in den echten Kalender,
+    /// und ungelesene oder gerade gelöschte Pläne räumen ihn nicht aus. Ob beim Lesen etwas fehlte, steht in `OwnPlans`.
+    var calendarPlans: OwnPlans? { isLoaded && !isErasing ? userData.ownPlans(planReading) : nil }
 
     /// Was ein Sprachmodell erfahren darf.
     func coachValues(_ settled: Settled) -> CoachValues {
@@ -402,7 +452,7 @@ final class AppModel {
     func remove(_ value: LocalValue) async throws {
         guard let drink = value.drink else { return }
         #if DEBUG
-        if Pruefansicht.isSlow { try? await Task.sleep(for: .seconds(6)) }
+        if Pruefansicht.isHeld { await Halt.zuruecknehmen.wait() }
         #endif
         let ticket = cache.beginWrite(), entry = Sample(value.date, value.amount), day = DayKey(value.date)
         if userData.isDemo {
@@ -509,13 +559,17 @@ final class AppModel {
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
+        Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
-        if !on { await actions.recover() }
+        if !on { await recoverActions() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
     func eraseAll() async {
+        isErasing = true; defer { isErasing = false }
+        // Zuerst: Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
+        KalenderZugang.shared.forget()
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten

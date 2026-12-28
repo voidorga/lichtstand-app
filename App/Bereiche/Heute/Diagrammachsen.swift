@@ -21,7 +21,7 @@ enum Achsenmarken {
         for step in steps {
             let marks = all.filter { calendar.component(.hour, from: $0) % step == 0 }
             if marks.count >= (isLarge ? 1 : 2) || step == steps.last {
-                return marks.prefix(isLarge ? 2 : 8).map { Achsenmarke(date: $0, text: "\(calendar.component(.hour, from: $0)) Uhr") }
+                return marks.prefix(isLarge ? 2 : 8).map { Achsenmarke(date: $0, text: "\(calendar.component(.hour, from: $0))\u{A0}Uhr") }
             }
         }
         return []
@@ -67,14 +67,17 @@ enum Achsenmarken {
         }
     }
 
-    /// Gleichmäßig über Wochen oder Monate verteilte Daten, erste und letzte Marke an den Rändern.
+    /// Gleichmäßig über Wochen oder Monate verteilte Daten, erste und letzte Marke an den Rändern. Bis fünf Wochen liegt jede Marke genau auf
+    /// einem Tag, sonst läse man den Punkt daneben als den falschen.
     static func dates(_ domain: ClosedRange<Date>, isLarge: Bool) -> [Achsenmarke] {
         let length = domain.upperBound.timeIntervalSince(domain.lowerBound), days = length / 86_400
-        let parts = max(1, min(isLarge ? 1 : 3, Int(days)))
+        let whole = Int(days.rounded()), parts = max(1, min(isLarge ? 1 : 3, whole))
         let base = Date.FormatStyle(locale: german)
         let format = days > 200 ? base.month(.abbreviated).year(.twoDigits) : base.day().month(.abbreviated)
         return (0...parts).map { (part: Int) -> Achsenmarke in
-            let date = domain.lowerBound.addingTimeInterval(length * Double(part) / Double(parts))
+            let share = Double(part) / Double(parts)
+            let day = days <= 35 && part < parts ? Calendar.current.date(byAdding: .day, value: Int((Double(whole) * share).rounded()), to: domain.lowerBound) : nil
+            let date = day ?? domain.lowerBound.addingTimeInterval(length * share)
             return Achsenmarke(date: date, text: date.formatted(format))
         }
     }
@@ -106,13 +109,14 @@ private struct Zeitachse: ViewModifier {
         return list.first { abs($0.date.timeIntervalSince(date)) < 1 }?.text ?? ""
     }
 
-    /// Am linken Rand beginnt die Beschriftung an der Marke, am rechten endet sie dort, sonst steht sie mittig.
+    /// Direkt am linken Rand beginnt die Beschriftung an der Marke, am rechten endet sie dort, sonst steht sie mittig. Der letzte von 14 Tagen zählt
+    /// noch nicht zum Rand, sonst stünde sein Datum unter dem Punkt davor. Rechts ist neben jedem Diagramm Platz für die Werte.
     private func anchor(_ date: Date?) -> UnitPoint {
         let shown = scale ?? domain
         let length = shown.upperBound.timeIntervalSince(shown.lowerBound)
         guard let date, length > 0 else { return .top }
-        let place = date.timeIntervalSince(shown.lowerBound) / length, edge = typeSize.isAccessibilitySize ? 0.2 : 0.1
-        return place < edge ? .topLeading : place > 1 - edge ? .topTrailing : .top
+        let place = date.timeIntervalSince(shown.lowerBound) / length, isLarge = typeSize.isAccessibilitySize
+        return place < (isLarge ? 0.2 : 0.05) ? .topLeading : place > (isLarge ? 0.8 : 0.97) ? .topTrailing : .top
     }
 }
 
@@ -140,7 +144,7 @@ extension View {
             AxisMarks(position: .trailing, values: values) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(label(number)).font(.caption2).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(label(number)).font(.caption2).foregroundStyle(Theme.textFaint) }
                 }
             }
         }

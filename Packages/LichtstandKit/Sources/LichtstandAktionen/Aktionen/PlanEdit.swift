@@ -14,6 +14,14 @@ public struct PlanChange: Sendable, Identifiable, Equatable {
     public let issue: ActionFailure?
 }
 
+public extension [PlanChange] {
+    /// „3 Einheiten“, und „2 Änderungen“, sobald Name oder Woche dabei ist. Auf der Karte, am Knopf und im Verlauf dasselbe Wort.
+    var counted: String {
+        let isUnits = allSatisfy(\.isUnit)
+        return "\(count) " + (count == 1 ? isUnits ? "Einheit" : "Änderung" : isUnits ? "Einheiten" : "Änderungen")
+    }
+}
+
 public struct PlanReview: Sendable {
     public let before: TrainingPlan, after: TrainingPlan, changes: [PlanChange]
     public var issue: ActionFailure? { changes.lazy.compactMap(\.issue).first }
@@ -57,7 +65,7 @@ enum PlanEditor {
                 moved.weekday = weekday
                 plan.weeks[week - 1].append(moved)
                 try checkRoom(week)
-                return "\(moved.title), \(route(found.week + 1, found.unit.weekday, week, weekday))"
+                return "\(title(moved)), \(route(found.week + 1, found.unit.weekday, week, weekday))"
             case "update":
                 let found = try unit(edit)
                 var changed = found.unit, parts: [String] = []
@@ -71,7 +79,7 @@ enum PlanEditor {
                 }
                 guard !parts.isEmpty else { throw ActionFailure.invalid(.init("update braucht title, minutes, kind oder routine_id.", user: "Es fehlt, was sich an der Einheit ändern soll.")) }
                 plan.weeks[found.week][found.index] = changed
-                return "\(found.unit.title), \(place(found.week + 1, found.unit.weekday)): \(parts.joined(separator: ", "))"
+                return "\(title(found.unit)), \(place(found.week + 1, found.unit.weekday)): \(parts.joined(separator: ", "))"
             case "add":
                 try requireOpen(week)
                 let unit = try PlanBuilder.unit(edit, id: Stable.id(context.changeID, "unit-\(index)"), in: context)
@@ -81,12 +89,12 @@ enum PlanEditor {
             case "remove":
                 let found = try unit(edit)
                 plan.weeks[found.week].remove(at: found.index)
-                return "Entfällt: \(found.unit.title), \(place(found.week + 1, found.unit.weekday))"
+                return "Entfällt: \(title(found.unit)), \(place(found.week + 1, found.unit.weekday))"
             case "rename":
                 guard edit["name"] != nil || edit["goal"] != nil else { throw ActionFailure.invalid(.init("rename braucht name oder goal.", user: "Der neue Name fehlt.")) }
                 var parts: [String] = []
-                if let name = edit["name"]?.text { parts.append("Name: „\(name)“"); plan.name = name }
-                if let goal = edit["goal"]?.text { parts.append("Ziel: „\(goal)“"); plan.goal = goal }
+                if let name = edit["name"]?.text { parts.append("Name: \(from(plan.name))„\(name)“"); plan.name = name }
+                if let goal = edit["goal"]?.text { parts.append("Ziel: \(from(plan.goal))„\(goal)“"); plan.goal = goal }
                 return parts.joined(separator: ", ")
             case "add_week":
                 guard plan.weeks.count < PlanLimits.weeks else { throw ActionFailure.invalid(.both("Ein Plan hat höchstens \(PlanLimits.weeks) Wochen.")) }
@@ -101,6 +109,9 @@ enum PlanEditor {
             default: throw ActionFailure.invalid(.both("Unbekannte Änderung."))
             }
         }
+
+        /// „„alt“ → “ nur auf der Karte. Der alte Name kann etwas Geschütztes nennen, das Modell bekommt ihn hier nicht.
+        private func from(_ old: String) -> String { showsDates && !old.isEmpty ? "„\(old)“ → " : "" }
 
         private func isDone(_ unit: PlannedWorkout) -> Bool { unit.isDone || context.completed.contains(unit.id) }
 
@@ -144,6 +155,9 @@ enum PlanEditor {
         }
         private func place(_ week: Int, _ weekday: Int) -> String { "\(name(week)), \(Format.weekday(weekday))" }
 
+        /// Der Name steht hier ohne Anführungszeichen. Nennt er etwas Geschütztes, sieht ihn nur der Nutzer auf der Karte.
+        private func title(_ unit: PlannedWorkout) -> String { showsDates || !unit.title.shareable.isEmpty ? unit.title : "Einheit" }
+
         /// „Woche 4“, auf der Karte „Woche 4 (ab 28.12.)“. Ein angehaltener oder beendeter Plan hat kein festes Datum.
         private func name(_ week: Int) -> String {
             guard showsDates, plan.status == .active || plan.status == .draft else { return "Woche \(week)" }
@@ -151,14 +165,35 @@ enum PlanEditor {
             return "Woche \(week) (ab \(monday.day).\(monday.month).)"
         }
 
+        /// Für die Karte: welche Einheit gemeint ist und was jetzt gilt. Einheiten mit gleichem Namen stehen in mehreren Wochen.
+        /// `nil`: Es geht um keine vorhandene Einheit.
+        private func compared(_ edit: JSONValue, id: String, target: String) -> String? {
+            func isMeant(_ unit: PlannedWorkout) -> Bool { unit.id.uuidString.lowercased().hasPrefix(id) }
+            guard !id.isEmpty, let week = plan.weeks.firstIndex(where: { $0.contains(where: isMeant) }), let unit = plan.weeks[week].first(where: isMeant) else { return nil }
+            let now = place(week + 1, unit.weekday)
+            switch edit["type"]?.text {
+            case "move": return "\(unit.title): jetzt \(now), Vorschlag \(target)"
+            case "remove": return "\(unit.title), \(now): Vorschlag entfernen"
+            case "update":
+                var old: [String] = [], new: [String] = []
+                if let title = edit["title"]?.text { old.append("„\(unit.title)“"); new.append("„\(title)“") }
+                if let minutes = edit["minutes"]?.int { old.append("\(unit.targetMinutes) Min."); new.append("\(minutes) Min.") }
+                if let kind = edit["kind"]?.text.flatMap(WorkoutKind.init) { old.append(unit.kind.name); new.append(kind.name) }
+                if let routine = edit["routine_id"] { old.append(routineName(unit.routineID)); new.append(routineName(routine.text.flatMap { try? self.routine($0) })) }
+                return old.isEmpty ? nil : "\(unit.title), \(now): jetzt \(old.joined(separator: ", ")), Vorschlag \(new.joined(separator: ", "))"
+            default: return nil
+            }
+        }
+
         /// Text einer Zeile, die sich nicht anwenden lässt.
         func describe(_ edit: JSONValue, dated: Bool = false) -> String {
             var editor = self
             editor.showsDates = dated
             let id = edit["unit_id"]?.text?.lowercased() ?? "?"
-            let title = original.trainingUnits.first { $0.id.uuidString.lowercased().hasPrefix(id) }?.title ?? edit["title"]?.text
+            let title = original.trainingUnits.first { $0.id.uuidString.lowercased().hasPrefix(id) }.map(editor.title) ?? edit["title"]?.text
             let week = edit["week"]?.int.map(editor.name), day = edit["weekday"]?.int.map(Format.weekday)
             let target = [week, day].compactMap { $0 }.joined(separator: ", ")
+            if dated, let line = editor.compared(edit, id: id, target: target) { return line }
             switch edit["type"]?.text {
             case "move": return "\(title ?? "Einheit") verschieben auf \(target)"
             case "update":

@@ -31,12 +31,10 @@ struct VerlaufView: View {
 
     @ViewBuilder private var content: some View {
         let series = TrendSeries(metric, days: span.rawValue, model: model)
-        if case .failed(let reason) = model.phase, series.points.isEmpty {
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Daten konnten nicht geladen werden", text: reason, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
-            }
+        if model.hasFailed, series.points.isEmpty {
+            LoadFailureNote()
         } else if series.points.isEmpty, model.isRefreshing {
-            ProgressView("Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 240)
+            ProgressView(ganz: "Daten werden geladen").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 240)
         } else if let last = series.points.last {
             LoadFailureNote()
             VerlaufDiagramm(metric: metric, series: series, last: last, range: metric.usualRange(on: last.day, model: model), span: $span)
@@ -52,9 +50,9 @@ struct VerlaufView: View {
         let isShort = span.rawValue > model.data.settings.historyDays && !model.data.settings.demoMode
         if metric.medicalNote != nil || metric.needsFullDay || isShort {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                if let medical = metric.medicalNote { Text(medical) }
-                if metric.needsFullDay { Text("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
-                if isShort { Text("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.") }
+                if let medical = metric.medicalNote { Text.ganz(medical) }
+                if metric.needsFullDay { Text.ganz("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
+                if isShort { Text.ganz("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.") }
             }
             .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Theme.Space.xs)
@@ -78,8 +76,8 @@ private struct VerlaufErklaerung: View {
 
     private func part(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text(text).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+            Text.ganz(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(text).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
         }
     }
 }
@@ -90,6 +88,7 @@ private struct VerlaufDiagramm: View {
     @Binding var span: VerlaufView.Span
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var touched: Date?
+    @State private var measure = MeanMeasure()
 
     private var selected: TrendPoint? {
         guard let touched else { return nil }
@@ -121,11 +120,11 @@ private struct VerlaufDiagramm: View {
         let shown = metric.parts(point.value, lower: point.lower)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(shown.figure).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
-                if let unit = shown.unit { Text(unit).font(.title3.weight(.semibold)).foregroundStyle(Theme.textSoft) }
+                Text.ganz(shown.figure).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
+                if let unit = shown.unit { Text.ganz(unit).font(.title3.weight(.semibold)).foregroundStyle(Theme.textSoft) }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
-            Text(dayText(point.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(dayText(point.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
@@ -138,7 +137,7 @@ private struct VerlaufDiagramm: View {
             let place = metric.standing(point.value, in: range)
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 StandingLabel(place.text, place.standing)
-                Text("\(metric.parts(range.lowerBound, lower: nil).figure) bis \(metric.text(range.upperBound))").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz("\(metric.parts(range.lowerBound, lower: nil).figure) bis \(metric.text(range.upperBound))").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .accessibilityElement(children: .combine)
         }
@@ -146,8 +145,8 @@ private struct VerlaufDiagramm: View {
 
     private func sideText(_ title: String, _ value: String) -> some View {
         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-            Text(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
-            Text(title).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(value).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+            Text.ganz(title).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
@@ -162,6 +161,8 @@ private struct VerlaufDiagramm: View {
         let room = max((high - low) * 0.12, metric.noticeableDifference)
         return (low >= 0 ? max(0, low - room) : low - room)...(high + room)
     }
+
+    private var scale: AxisScale { metric.axisScale(bounds) }
 
     /// Der ganze gewählte Zeitraum, auch wenn am Anfang Werte fehlen. Mittag, weil die Punkte dort stehen.
     private var period: ClosedRange<Date> {
@@ -189,11 +190,12 @@ private struct VerlaufDiagramm: View {
         .chartYScale(domain: bounds)
         .chartXSelection(value: $touched)
         .dateAxis(period)
+        .measuresMean(mean.map { metric.text($0) }, $measure)
         .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
+            AxisMarks(position: .trailing, values: scale.values) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(metric.axisText(number)).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, scale)).foregroundStyle(Theme.textFaint) }
                 }
             }
         }
@@ -234,14 +236,20 @@ private struct VerlaufDiagramm: View {
         series.points.compactMap { point in point[keyPath: path].map { Mark(date: point.date, value: $0) } }
     }
 
+    private var mean: Double? { hasPair ? nil : series.mean }
+
+    /// Ist im Diagramm kein Platz, bleibt die Linie. Die Zahl steht immer unter dem Diagramm in den Kennzahlen.
+    private func meanPlace(_ mean: Double) -> MeanPlace {
+        func samples(_ marks: [Mark]) -> [MeanMeasure.Sample] { marks.map { .init(date: $0.date, value: $0.value) } }
+        let line: KeyPath<TrendPoint, Double?> = showsDays ? \.shownValue : \.shownAverage
+        return measure.place(mean, in: period, bounds, isLarge: typeSize.isAccessibilitySize, points: samples(marks(\.shownValue)), curves: [samples(marks(line))])
+    }
+
     @ChartContentBuilder private var meanMark: some ChartContent {
-        if !hasPair, let mean = series.mean {
+        if let mean {
             RuleMark(y: .value("Durchschnitt", mean))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(tone(mean))
-                .annotation(position: .overlay, alignment: .center) {
-                    Text("Ø \(metric.text(mean))").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 9).padding(.vertical, 2).background(tone(mean), in: .capsule).fixedSize().opacity(selected == nil ? 1 : 0.35)
-                }
+                .meanCapsule(selected == nil ? meanPlace(mean).spot : nil, metric.text(mean), tone(mean))
         }
     }
 
@@ -280,9 +288,9 @@ private struct VerlaufDiagramm: View {
         let kind = showsDays ? "Tageswert" : "7-Tage-Mittel"
         key(metric.color, hasPair ? "Systolisch, \(kind)" : kind)
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
-        if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text("Üblicher Bereich") } }
+        if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text.ganz("Üblicher Bereich") } }
     }
-    private func key(_ color: Color, _ text: String) -> some View { HStack(spacing: 6) { Capsule().fill(color).frame(width: 16, height: 3); Text(text) } }
+    private func key(_ color: Color, _ text: String) -> some View { HStack(spacing: 6) { Capsule().fill(color).frame(width: 16, height: 3); Text.ganz(text) } }
 }
 
 private extension TrendPoint {
@@ -314,7 +322,7 @@ private struct VerlaufKennzahlen: View {
     private func row(_ label: String, _ value: String, detail: String? = nil, color: Color = Theme.text) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             ValueLine(label, value, color: color).font(.subheadline.weight(.medium))
-            if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textFaint) }
+            if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .accessibilityElement(children: .combine)
     }

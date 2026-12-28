@@ -28,17 +28,16 @@ struct ZyklusView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if isInSheet { Menu("Mehr", systemImage: "ellipsis") { pageActions } } else { MehrMenu { pageActions } }
+                let actions = Group {
+                    Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
+                    Button("Wie wird geschätzt?", systemImage: "function") { showsMath = true }
+                }
+                if isInSheet { Menu("Mehr", systemImage: "ellipsis") { actions } } else { MehrMenu { actions } }
             }
         }
         .navigationDestination(isPresented: $showsSettings) { ZyklusEinstellungenView() }
         .navigationDestination(isPresented: $showsMath) { RechnungView.zyklus() }
         .onChange(of: model.day) { old, new in selected = selected.following(from: old, to: new) }
-    }
-
-    @ViewBuilder private var pageActions: some View {
-        Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
-        Button("Wie wird geschätzt?", systemImage: "function") { showsMath = true }
     }
 
     @ViewBuilder private func content(_ report: CycleReport) -> some View {
@@ -47,13 +46,13 @@ struct ZyklusView: View {
                 Task { await model.refresh() }
             }
         } else if !model.cycle.isLoaded {
-            ProgressView("Einträge werden geladen").frame(maxWidth: .infinity).padding(Theme.Space.l)
+            ProgressView(ganz: "Einträge werden geladen").frame(maxWidth: .infinity).padding(Theme.Space.l)
         }
         // Zum Anfang steht die Anleitung oben, sonst sähe man sie beim Öffnen nicht.
         if report.state == .empty { ZyklusStandKarte(report: report, needsAccess: model.cycle.needsAccess) }
         ZyklusAuswahl(day: selected)
         if report.state != .empty { ZyklusStandKarte(report: report) }
-        Text(ZyklusText.footnote).font(.footnote).foregroundStyle(Theme.textFaint)
+        Text.ganz(ZyklusText.footnote).font(.footnote).foregroundStyle(Theme.textFaint)
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
         access
         if !report.comparison.isEmpty { ZyklusVergleich(comparison: report.comparison) }
@@ -65,10 +64,10 @@ struct ZyklusView: View {
         let waiting = !model.userData.isDemo && !model.userData.own.cycle.isEmpty
         if model.cycle.needsAccess || (waiting && model.cycle.writeDenied) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text(model.cycle.needsAccess ? (waiting ? ZyklusText.localOnly : ZyklusText.notAsked) : ZyklusText.denied)
+                Text.ganz(model.cycle.needsAccess ? (waiting ? ZyklusText.localOnly : ZyklusText.notAsked) : ZyklusText.denied)
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 if model.cycle.needsAccess {
-                    Button("Zugriff anfragen") { Task { await model.requestCycleAccess() } }.buttonStyle(.main)
+                    Button(ganz: "Zugriff anfragen") { Task { await model.requestCycleAccess() } }.buttonStyle(.main)
                 }
             }
             .glassCard()

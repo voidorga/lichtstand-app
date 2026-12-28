@@ -70,7 +70,7 @@ struct RechnungView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 PageTitle("Wie wird gerechnet?")
-                Text("Alles entsteht auf deinem iPhone. Wo die Forschung eine Formel hergibt, benutzt Lichtstand sie. Was wir selbst festgelegt haben, steht bei jedem Thema dabei.")
+                Text.ganz("Alles entsteht auf deinem iPhone. Wo die Forschung eine Formel hergibt, benutzt Lichtstand sie. Was wir selbst festgelegt haben, steht bei jedem Thema dabei.")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.Space.m)
                 ForEach(Self.topics) { topic in
                     NavigationLink { RechnungThema(topic: topic) } label: { row(topic) }.buttonStyle(.card)
@@ -87,10 +87,10 @@ struct RechnungView: View {
             Image(systemName: topic.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(topic.color)
                 .frame(width: 42, height: 42).background(topic.color.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(topic.id).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(topic.short).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(topic.id).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(topic.short).font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
         }
         .glassCard(padding: 14, radius: 22).accessibilityElement(children: .combine)
@@ -108,12 +108,12 @@ private struct RechnungThema: View {
                 PageTitle(topic.id, subtitle: topic.short, alignment: .center)
                 if !topic.shares.isEmpty { shares }
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    ForEach(topic.text.components(separatedBy: "\n\n"), id: \.self) { Text($0) }
+                    ForEach(topic.text.components(separatedBy: "\n\n"), id: \.self) { Text.ganz($0) }
                 }
                 .font(.body).lineSpacing(5).foregroundStyle(Theme.text.opacity(0.92)).padding(.horizontal, Theme.Space.xs)
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Label("Eigene Festlegung", systemImage: "pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text(topic.own).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    Label(ganz: "Eigene Festlegung", systemImage: "pencil").labelStyle(ZeichenUeberText()).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz(topic.own).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .glassCard()
             }
@@ -125,7 +125,7 @@ private struct RechnungThema: View {
 
     private var shares: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("So setzt sich der Wert zusammen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz("So setzt sich der Wert zusammen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             ForEach(topic.shares, id: \.name) { share in
                 VStack(spacing: 6) {
                     ValueLine(share.name, "\(share.percent) %").font(.subheadline.weight(.medium))
@@ -148,7 +148,7 @@ struct QuellenView: View {
             source("Open Food Facts", "Lebensmittel und Nährwerte von den Beitragenden zu Open Food Facts. Die Datenbank steht unter der Open Database License (ODbL). Übertragen werden nur Suchbegriff oder Strichcode. Angaben können Fehler enthalten.",
                    links: [("Open Food Facts", "https://world.openfoodfacts.org/"), ("Lizenz ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")])
             if ServerZugang.shared.isConfigured {
-                source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen, eine Übersicht deines heutigen Tages, die zuletzt geöffnete Seite, Alter und Geschlecht und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
+                source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen, eine Übersicht deines heutigen Tages, die zuletzt geöffnete Seite, Alter und Geschlecht und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto und im Gespräch Fotos, die du anhängst. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
             }
         }
         .lichtForm()
@@ -156,10 +156,10 @@ struct QuellenView: View {
     }
 
     private func source(_ title: String, _ text: String, links: [(name: String, address: String)]) -> some View {
-        Section(title) {
-            Text(text).foregroundStyle(Theme.text)
+        Section(ganz: title) {
+            Text.ganz(text).foregroundStyle(Theme.text)
             ForEach(links, id: \.address) { link in
-                if let url = URL(string: link.address) { Link(link.name, destination: url) }
+                if let url = URL(string: link.address) { Link(destination: url) { Text.ganz(link.name) } }
             }
         }
         .listRowBackground(Theme.card)

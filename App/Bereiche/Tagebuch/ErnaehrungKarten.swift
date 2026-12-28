@@ -4,20 +4,20 @@ import SwiftUI
 
 // Karten der Ernährungsseite: Kalorien, Makros, Energiebilanz, Qualität.
 
-/// Fett, Kohlenhydrate oder Protein mit Menge, Ziel und Anteil an den Kalorien.
+/// Protein, Kohlenhydrate oder Fett mit Menge, Ziel und Anteil an den Kalorien.
 struct ErnaehrungMakro: Identifiable {
     let name: String, grams: Double, goal: Double, share: Double?, color: Color
     var id: String { name }
 
-    /// Anteile gerechnet mit 9 kcal je Gramm Fett und 4 kcal je Gramm Kohlenhydrate und Protein.
+    /// Dieselbe Reihenfolge wie auf der Prüfseite. Anteile gerechnet mit 9 kcal je Gramm Fett und 4 kcal je Gramm Kohlenhydrate und Protein.
     static func all(_ report: NutritionReport) -> [ErnaehrungMakro] {
         let eaten = report.totals, goal = report.goal
         let energy = eaten.fat * 9 + eaten.carbs * 4 + eaten.protein * 4
         func share(_ kcal: Double) -> Double? { energy > 0 ? kcal / energy : nil }
         return [
-            ErnaehrungMakro(name: "Fett", grams: eaten.fat, goal: goal.fat, share: share(eaten.fat * 9), color: Theme.fat),
+            ErnaehrungMakro(name: "Protein", grams: eaten.protein, goal: goal.protein, share: share(eaten.protein * 4), color: Theme.protein),
             ErnaehrungMakro(name: "Kohlenhydrate", grams: eaten.carbs, goal: goal.carbs, share: share(eaten.carbs * 4), color: Theme.carbs),
-            ErnaehrungMakro(name: "Protein", grams: eaten.protein, goal: goal.protein, share: share(eaten.protein * 4), color: Theme.protein)
+            ErnaehrungMakro(name: "Fett", grams: eaten.fat, goal: goal.fat, share: share(eaten.fat * 9), color: Theme.fat)
         ]
     }
     var progress: Double { goal > 0 ? grams / goal : 0 }
@@ -50,12 +50,12 @@ struct ErnaehrungUebersicht: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Kalorien").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(eaten <= goal ? "noch" : "über Ziel").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
-                Text(Format.number(abs(goal - eaten))).scaledFigure(32).foregroundStyle(Theme.text)
+                Text.ganz(eaten <= goal ? "noch" : "über Ziel").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(Format.number(abs(goal - eaten))).scaledFigure(32).foregroundStyle(Theme.text)
                 Text("kcal").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .lineLimit(1).minimumScaleFactor(0.5)
-            Text("\(Format.number(eaten)) von \(Format.number(goal)) kcal gegessen").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+            Text.ganz("\(Format.number(eaten)) von \(Format.number(goal)) kcal gegessen").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
@@ -74,7 +74,7 @@ struct ErnaehrungUebersicht: View {
                 Spacer(minLength: 0)
                 MiniRing(macro.progress, color: macro.color, lineWidth: 4).frame(width: 20, height: 20)
             }
-            Text(left >= 0 ? "übrig" : "über Ziel").font(.caption).foregroundStyle(Theme.textSoft)
+            Text.ganz(left >= 0 ? "übrig" : "über Ziel").font(.caption).foregroundStyle(Theme.textSoft)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +96,7 @@ struct ErnaehrungNaehrwerte: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             columns
-            Text(unit == .percent ? "Anteil an deinen Kalorien. Ein Punkt entspricht 1 %." : "Stand zum Tagesziel. Ein Punkt entspricht 1 %.")
+            Text.ganz(unit == .percent ? "Anteil an deinen Kalorien. Ein Punkt entspricht 1 %." : "Stand zum Tagesziel. Ein Punkt entspricht 1 %.")
                 .font(.footnote).foregroundStyle(Theme.textFaint)
         }
         .glassCard()
@@ -109,7 +109,7 @@ struct ErnaehrungNaehrwerte: View {
             // Der Umschalter von iOS wächst nicht mit der Schrift, das Menü schon.
             if typeSize.isAccessibilitySize { unitPicker.pickerStyle(.menu).tint(Theme.text) } else { unitPicker.pickerStyle(.segmented).frame(width: 92) }
             Button(action: open) {
-                Image(systemName: "arrow.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+                Image(systemName: "arrow.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft).tapSquare()
             }
             .buttonStyle(.card).padding(.trailing, -Theme.Space.m).accessibilityLabel("Alle Nährwerte")
         }
@@ -133,9 +133,9 @@ struct ErnaehrungNaehrwerte: View {
         VStack(alignment: .leading, spacing: 1) {
             Punktmatrix(fraction: unit == .percent ? macro.share ?? 0 : macro.progress, color: macro.color)
                 .frame(maxWidth: 130).padding(.bottom, Theme.Space.s)
-            Text(value(macro)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
-            if unit == .gram { Text("von \(Format.number(macro.goal)) g").font(.caption.monospacedDigit()).foregroundStyle(Theme.textSoft) }
-            Text(macro.name).font(.footnote.weight(.semibold)).foregroundStyle(macro.color)
+            Text.ganz(value(macro)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            if unit == .gram { Text.ganz("von \(Format.number(macro.goal)) g").font(.caption.monospacedDigit()).foregroundStyle(Theme.textSoft) }
+            Text.ganz(macro.name).font(.footnote.weight(.semibold)).foregroundStyle(macro.color)
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,10 +189,10 @@ struct ErnaehrungBilanz: View {
     private var balance: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(Format.signed(net, digits: 0)).scaledFigure(23).foregroundStyle(Theme.text)
+                Text.ganz(Format.signed(net, digits: 0)).scaledFigure(23).foregroundStyle(Theme.text)
                 Text("kcal").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
-            Text("\(word)\(isToday ? " bisher" : "")").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("\(word)\(isToday ? " bisher" : "")").font(.footnote).foregroundStyle(Theme.textSoft)
         }
     }
 
@@ -203,7 +203,7 @@ struct ErnaehrungBilanz: View {
         }
     }
     private func source(_ symbol: String, _ value: Double, _ color: Color) -> some View {
-        HStack(spacing: 4) { Image(systemName: symbol).imageScale(.small); Text(Format.number(value)).monospacedDigit() }
+        HStack(spacing: 4) { Image(systemName: symbol).imageScale(.small); Text.ganz(Format.number(value)).monospacedDigit() }
             .font(.subheadline.weight(.semibold)).foregroundStyle(color).fixedSize()
     }
 
@@ -225,7 +225,7 @@ struct ErnaehrungBeitrag: View {
         TagebuchReihe(emoji: Self.emoji(part.id), title: part.name) {
             HStack(spacing: Theme.Space.s) {
                 bar.frame(width: 60)
-                Text("+\(points)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.good)
+                Text.ganz("+\(points)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.good)
                     .frame(minWidth: 32, alignment: .trailing)
             }
         }
@@ -263,7 +263,7 @@ struct ErnaehrungWerteBlatt: View {
                     more("Zucker", \.sugar, Theme.carbs, isLimit: true)
                     more("Gesättigte Fette", \.saturatedFat, Theme.fat, isLimit: true)
                     more("Salz", \.salt, Theme.textSoft, isLimit: true)
-                    Text("„–“ heißt, dass keine Mahlzeit diesen Wert angibt, „mindestens“, dass er bei einer fehlt.").font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text.ganz("„–“ heißt, dass keine Mahlzeit diesen Wert angibt, „mindestens“, dass er bei einer fehlt.").font(.footnote).foregroundStyle(Theme.textFaint)
                 }
                 .glassCard()
                 .padding(Theme.Space.l)
@@ -299,7 +299,7 @@ struct ErnaehrungQualitaetBlatt: View {
                         ForEach(report.parts) { part in ScorePartRow(Self.neutral(part), color: Theme.good) }
                     }
                     .glassCard()
-                    Text("Bewertet wird die Zusammensetzung im Verhältnis zu dem, was du bisher gegessen hast. Was kein Lebensmittel angibt, zählt nicht mit.")
+                    Text.ganz("Bewertet wird die Zusammensetzung im Verhältnis zu dem, was du bisher gegessen hast. Was kein Lebensmittel angibt, zählt nicht mit.")
                         .font(.footnote).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(Theme.Space.l)

@@ -13,7 +13,7 @@ struct ProfilView: View {
     var body: some View {
         Form {
             if model.data.settings.demoMode {
-                Section { Text("Im Demo-Modus gehört dieses Profil zu den Beispieldaten und lässt sich nicht ändern. Schalte den Demo-Modus in den Einstellungen aus, um dein eigenes einzutragen.").foregroundStyle(Theme.textSoft) }
+                Section { Text.ganz("Im Demo-Modus gehört dieses Profil zu den Beispieldaten und lässt sich nicht ändern. Schalte den Demo-Modus in den Einstellungen aus, um dein eigenes einzutragen.").foregroundStyle(Theme.textSoft) }
                     .listRowBackground(Theme.card)
             }
             if isLoaded { fields.disabled(model.data.settings.demoMode) }
@@ -32,37 +32,38 @@ struct ProfilView: View {
                 Text("Name").foregroundStyle(Theme.text)
                 TextField(leise: "Optional", text: $draft.name).multilineTextAlignment(.trailing).textContentType(.givenName).submitLabel(.done)
             }
+            .blassWennGesperrt()
             GeburtsdatumFeld(date: $draft.birthDate)
             GeschlechtFeld(sex: $draft.sex)
             ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $draft.heightCm)
         } footer: {
-            Text("Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel.")
+            Text.ganz("Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel.")
         }
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle("Maximalpuls automatisch", isOn: automaticPulse)
+            Toggle(isOn: automaticPulse) { Text.ganz("Maximalpuls automatisch").blassWennGesperrt() }
             if let own = draft.maxHeartRateOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.maxHeartRateOverride = $0 }), in: 120...230, step: 1) {
-                    Text("\(Format.number(own)) S/min").monospacedDigit()
+                    Text.ganz("\(Format.number(own)) S/min").monospacedDigit().blassWennGesperrt()
                 }
             } else {
-                LabeledContent(isPulseMeasured ? "Im Training gemessen" : "Geschätzt", value: "\(Format.number(automaticValue)) S/min")
+                LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt").blassWennGesperrt() }
             }
         } footer: {
-            Text("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
+            Text.ganz("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
         }
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle("Schlafbedarf automatisch", isOn: automaticSleep)
+            Toggle(isOn: automaticSleep) { Text.ganz("Schlafbedarf automatisch").blassWennGesperrt() }
             if let own = draft.sleepNeedOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: 300...660, step: 15) {
-                    Text(Format.duration(own)).monospacedDigit()
+                    Text.ganz(Format.duration(own)).monospacedDigit().blassWennGesperrt()
                 }
             }
         } footer: {
-            Text("Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafdefizit kommen in beiden Fällen dazu.")
+            Text.ganz("Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafdefizit kommen in beiden Fällen dazu.")
         }
         .listRowBackground(Theme.card)
     }

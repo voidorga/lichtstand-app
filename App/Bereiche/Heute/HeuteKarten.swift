@@ -30,7 +30,7 @@ private struct StressCard: View {
     private var stamp: String {
         guard let stress else { return "Noch keine Messung" }
         guard !stress.showsAverage, let updated = stress.updated else { return "Mittel des Tages" }
-        return "Zuletzt aktualisiert um \(Format.time(updated))"
+        return "Zuletzt aktualisiert um \(Format.clock(updated))"
     }
 
     var body: some View {
@@ -40,9 +40,9 @@ private struct StressCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: Theme.Space.s) {
                         Circle().fill(value.map { StressLevel($0).color } ?? Theme.textFaint).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text(isToday ? "Heutiger Stress" : "Stress").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text.ganz(isToday ? "Heutiger Stress" : "Stress").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
-                    Text(stamp).font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text.ganz(stamp).font(.footnote).foregroundStyle(Theme.textFaint)
                 }
                 numbers
             }
@@ -68,8 +68,8 @@ private struct StressCard: View {
 
     private func number(_ value: Double?, _ label: String, spoken: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(HeuteText.score(value)).scaledFigure(21).foregroundStyle(value.map { Ramp.stress.color(at: $0 / 100) } ?? Theme.textFaint)
-            Text(label).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(HeuteText.score(value)).scaledFigure(21).foregroundStyle(value.map { Ramp.stress.color(at: $0 / 100) } ?? Theme.textFaint)
+            Text.ganz(label).font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(spoken) \(value.map { Format.number($0) } ?? "keine Daten")")
@@ -82,7 +82,7 @@ private struct EnergyCard: View {
     private var note: String {
         guard let energy else { return "Die Kurve beginnt mit einer aufgezeichneten Nacht." }
         guard isToday, let last = energy.curve.last else { return energy.headline }
-        return "\(energy.headline), Stand \(Format.time(last.date))"
+        return "\(energy.headline), Stand \(Format.clock(last.date))"
     }
 
     var body: some View {
@@ -91,11 +91,11 @@ private struct EnergyCard: View {
                 Image(systemName: "bolt.fill").font(.footnote).foregroundStyle(Theme.energy).accessibilityHidden(true)
                 Text("Energie").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Spacer(minLength: Theme.Space.s)
-                Text(HeuteText.score(energy?.current)).scaledFigure(21).foregroundStyle(Theme.text)
+                Text.ganz(HeuteText.score(energy?.current)).scaledFigure(21).foregroundStyle(Theme.text)
                 Text("von 100").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             TickBar((energy?.current ?? 0) / 100)
-            Text(note).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
         .glassCard()
         .accessibilityElement(children: .combine)
@@ -151,8 +151,8 @@ struct TodayNutrition: View {
                 layout {
                     calories(report)
                     VStack(spacing: Theme.Space.m) {
-                        row("Kohlenhydrate", report.totals.carbs, report.goal.carbs, unit: "g", color: Theme.carbs)
                         row("Protein", report.totals.protein, report.goal.protein, unit: "g", color: Theme.protein)
+                        row("Kohlenhydrate", report.totals.carbs, report.goal.carbs, unit: "g", color: Theme.carbs)
                         row("Fett", report.totals.fat, report.goal.fat, unit: "g", color: Theme.fat)
                     }
                 }
@@ -164,8 +164,8 @@ struct TodayNutrition: View {
             HStack(spacing: Theme.Space.m) {
                 IconRing("fork.knife", color: Theme.food, fraction: 0).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Noch nichts eingetragen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text("Halte hier Mahlzeiten und Wasser fest.").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Noch nichts eingetragen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz("Halte hier Mahlzeiten und Wasser fest.").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
@@ -181,8 +181,8 @@ struct TodayNutrition: View {
         return ZStack {
             MiniRing(goal > 0 ? eaten / goal : 0, color: Theme.food, lineWidth: 9 * scale)
             VStack(spacing: 0) {
-                Text(Format.number(number)).font(.figure(22 * scale)).foregroundStyle(Theme.text)
-                Text(word).font(.system(size: 11.5 * scale, weight: .medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(Format.number(number)).font(.figure(22 * scale)).foregroundStyle(Theme.text)
+                Text.ganz(word).font(.system(size: 11.5 * scale, weight: .medium)).foregroundStyle(Theme.textSoft)
             }
             .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 14 * scale)
         }
@@ -202,8 +202,8 @@ struct TodayNutrition: View {
         }
         .accessibilityElement(children: .combine)
     }
-    private func label(_ text: String) -> some View { Text(text).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
-    private func amount(_ text: String) -> some View { Text(text).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft) }
+    private func label(_ text: String) -> some View { Text.ganz(text).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text) }
+    private func amount(_ text: String) -> some View { Text.ganz(text).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft) }
 }
 
 // MARK: Vitalwerte
@@ -263,9 +263,9 @@ struct VitalColumn: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            Text(vital.compactValue).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(vital.value == nil ? Theme.textFaint : Theme.text)
+            Text.ganz(vital.compactValue).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(vital.value == nil ? Theme.textFaint : Theme.text)
             scale.frame(width: 14, height: 64)
-            Text(vital.tinyName).font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(vital.tinyName).font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(vital.name) \(vital.valueText), \(vital.positionWord)")
@@ -335,8 +335,8 @@ struct TonightSection: View {
 
     private func time(_ symbol: String, _ color: Color, _ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 5) { Image(systemName: symbol).imageScale(.small).foregroundStyle(color).accessibilityHidden(true); Text(label).foregroundStyle(Theme.textSoft) }.font(.footnote)
-            Text(value).scaledFigure(21).foregroundStyle(Theme.text)
+            HStack(spacing: 5) { Image(systemName: symbol).imageScale(.small).foregroundStyle(color).accessibilityHidden(true); Text.ganz(label).foregroundStyle(Theme.textSoft) }.font(.footnote)
+            Text.ganz(value).scaledFigure(21).foregroundStyle(Theme.text)
         }
         .accessibilityElement(children: .combine)
     }

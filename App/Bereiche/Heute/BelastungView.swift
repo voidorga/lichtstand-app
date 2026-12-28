@@ -126,13 +126,13 @@ private struct LoadOverview: View {
                 PillPicker(shown, selection: $metric) { $0.name }
             }
             if series.count > 0 {
-                DayLine(name: metric.name, series: series, ramp: .load, bounds: bounds, marks: marks, surface: Theme.page, height: 236,
+                DayLine(name: metric.name, series: series, ramp: .load, bounds: bounds, marks: marks, surface: Theme.page, height: 236, namesMean: true,
                         text: { metric.text($0) }, selection: $selection)
             } else {
-                Text("In diesen 14 Tagen gibt es dazu keine Werte.").font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 120)
+                Text.ganz("In diesen 14 Tagen gibt es dazu keine Werte.").font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 120)
             }
             NavigationLink { metric.page } label: {
-                HStack(spacing: 6) { Text(metric.trend == nil ? "Verlauf des Tages öffnen" : "Längeren Verlauf öffnen"); Image(systemName: "arrow.right").accessibilityHidden(true) }
+                HStack(spacing: 6) { Text.ganz(metric.trend == nil ? "Verlauf des Tages öffnen" : "Längeren Verlauf öffnen"); Image(systemName: "arrow.right").accessibilityHidden(true) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
             }
             .buttonStyle(TextButtonStyle(alignment: .trailing)).frame(maxWidth: .infinity, alignment: .trailing).padding(.vertical, -Theme.Space.s)
@@ -148,17 +148,17 @@ private struct LoadOverview: View {
         let value = (picked ?? series.points.last)?.value
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value.map { metric.number($0) } ?? "–").scaledFigure(33, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
-                if value != nil, let unit = metric.unit { Text(unit).scaledFigure(20).foregroundStyle(Theme.text) }
+                Text.ganz(value.map { metric.number($0) } ?? "–").scaledFigure(33, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
+                if value != nil, let unit = metric.unit { Text.ganz(unit).scaledFigure(20).foregroundStyle(Theme.text) }
             }
-            Text(stamp).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(stamp).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
     private var stamp: String {
         if let picked { return HeuteText.shortDay(picked.date) }
         guard metric == .load, day == .today, let last = load?.curve.last else { return metric.name }
-        return "Stand \(Format.time(last.date)) Uhr"
+        return "Stand \(Format.clock(last.date))"
     }
 
     /// Rechts das Ziel der Belastung oder der übliche Bereich der Kennzahl.
@@ -166,9 +166,9 @@ private struct LoadOverview: View {
         let position = metric == .load ? loadPosition : series.position(metric)
         return VStack(alignment: side, spacing: 2) {
             if let position {
-                Text(position.text).font(.subheadline.weight(.semibold)).foregroundStyle(position.standing == .okay ? Theme.textSoft : Theme.color(position.standing))
+                Text.ganz(position.text).font(.subheadline.weight(.semibold)).foregroundStyle(position.standing == .okay ? Theme.textSoft : Theme.color(position.standing))
             }
-            if let range { Text(range).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
+            if let range { Text.ganz(range).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -205,7 +205,7 @@ private struct WorkoutLine: View {
     let workout: Workout
 
     private var detail: String {
-        var parts = ["\(Format.time(workout.start)) Uhr", Format.duration(workout.minutes)]
+        var parts = ["\(Format.clock(workout.start))", Format.duration(workout.minutes)]
         if let kcal = workout.energyKcal { parts.append("\(Format.number(kcal)) kcal") }
         return parts.joined(separator: ", ")
     }
@@ -214,8 +214,8 @@ private struct WorkoutLine: View {
         HStack(spacing: Theme.Space.m) {
             ActivityDot(.done(symbol: workout.kind.symbol, color: workout.kind.isStrength ? Theme.strength : Theme.accent), size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(workout.title ?? workout.kind.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(detail).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.ganz(workout.title ?? workout.kind.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(detail).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
@@ -234,13 +234,13 @@ private struct LoadCurve: View {
     var body: some View {
         CardSection(title: "Verlauf des Tages") {
             if load.curve.count < 2 {
-                Text("Die Kurve erscheint, sobald der Tag ein paar Stunden Daten hat.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Die Kurve erscheint, sobald der Tag ein paar Stunden Daten hat.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 let pick = load.curve.nearest(to: selection)
-                ChartReadout(caption: pick.map { "Um \(Format.time($0.date)) Uhr" } ?? (day == .today ? "Stand \(Format.time(load.curve.last?.date ?? day.start())) Uhr" : "Am Tagesende"),
+                ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? (day == .today ? "Stand \(Format.clock(load.curve.last?.date ?? day.start()))" : "Am Tagesende"),
                              value: "\(Format.number(pick?.value ?? load.score)) %")
                 chart(pick)
-                Text(load.isLimitOnly ? "Das helle Band endet an deiner Obergrenze." : "Das helle Band ist dein Zielbereich.").font(.footnote).foregroundStyle(Theme.textFaint)
+                Text.ganz(load.isLimitOnly ? "Das helle Band endet an deiner Obergrenze." : "Das helle Band ist dein Zielbereich.").font(.footnote).foregroundStyle(Theme.textFaint)
             }
         }
     }
@@ -287,7 +287,7 @@ private struct ShareSection: View {
         let total = shares.reduce(0) { $0 + $1.points }
         CardSection(title: "So setzt sich der Wert zusammen") {
             if total <= 0 {
-                Text("Bisher ist noch keine messbare Belastung dazugekommen.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Bisher ist noch keine messbare Belastung dazugekommen.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 bar(total)
                 ForEach(shares) { (share: Share) in row(share, total: total) }
@@ -312,11 +312,11 @@ private struct ShareSection: View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
             Circle().fill(share.color).frame(width: 8, height: 8).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(share.id).font(.subheadline).foregroundStyle(Theme.text)
-                Text(share.note).font(.footnote).foregroundStyle(Theme.textFaint)
+                Text.ganz(share.id).font(.subheadline).foregroundStyle(Theme.text)
+                Text.ganz(share.note).font(.footnote).foregroundStyle(Theme.textFaint)
             }
             Spacer()
-            Text(Format.percent(share.points / total)).font(.body.monospacedDigit()).foregroundStyle(Theme.text)
+            Text.ganz(Format.percent(share.points / total)).font(.body.monospacedDigit()).foregroundStyle(Theme.text)
         }
         .accessibilityElement(children: .combine)
     }
@@ -340,14 +340,14 @@ private struct ZoneSection: View {
         let longest = minutes.max() ?? 0
         CardSection(title: "Zeit in Pulszonen") {
             if longest <= 0 {
-                Text(emptyText).font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz(emptyText).font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 ForEach(Array(minutes.prefix(5).enumerated()), id: \.offset) { (index: Int, value: Double) in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(TrainingText.zone(index + 1)).foregroundStyle(Theme.text)
+                            Text.ganz(TrainingText.zone(index + 1)).foregroundStyle(Theme.text)
                             Spacer()
-                            Text(Format.duration(value)).foregroundStyle(Theme.textSoft)
+                            Text.ganz(Format.duration(value)).foregroundStyle(Theme.textSoft)
                         }
                         .font(.subheadline.monospacedDigit())
                         LevelBar(value: value / longest, color: Theme.zone(index))

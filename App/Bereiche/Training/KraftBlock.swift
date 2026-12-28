@@ -23,7 +23,7 @@ struct KraftBlockKarte: View {
             header
             if showsNote || !block.note.isEmpty { note }
             if block.sets.isEmpty {
-                Text("Noch keine Sätze.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Noch keine Sätze.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 columns
                 ForEach(block.sets) { set in row(set) }
@@ -37,10 +37,10 @@ struct KraftBlockKarte: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 if block.supersetGroup != nil {
-                    Label("Supersatz \(block.supersetGroup ?? 1)", systemImage: "link").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
+                    Label(ganz: "Supersatz \(block.supersetGroup ?? 1)", systemImage: "link").labelStyle(ZeichenUeberText()).font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
                 }
-                Text(exercise?.name ?? TrainingText.unknownExercise).font(.headline).foregroundStyle(Theme.text)
-                Text(subtitle).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(exercise?.name ?? TrainingText.unknownExercise).font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(subtitle).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             Spacer()
             menu
@@ -72,21 +72,21 @@ struct KraftBlockKarte: View {
                 Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) }
             }
         } label: {
-            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).tapSquare()
         }
         .accessibilityLabel("Optionen für \(exercise?.name ?? TrainingText.unknownExercise)")
     }
 
     private var note: some View {
         TextField(leise: "Notiz zur Übung", text: $block.note, axis: .vertical).font(.subheadline).foregroundStyle(Theme.text)
-            .padding(Theme.Space.m).background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
+            .padding(Theme.Space.m).background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track)).tippKasten()
     }
 
     private var columns: some View {
         HStack(spacing: Theme.Space.s) {
             Text("Satz").frame(width: 44)
-            Text(weightTitle).frame(maxWidth: .infinity)
-            Text(isTimed ? "Sekunden" : "Wdh.").frame(maxWidth: .infinity)
+            Text.ganz(weightTitle).frame(maxWidth: .infinity)
+            Text.ganz(isTimed ? "Sekunden" : "Wdh.").frame(maxWidth: .infinity)
             if isLive { Color.clear.frame(width: 44, height: 1) }
         }
         .font(.caption.weight(.medium)).foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, Theme.Space.xs).padding(.bottom, -Theme.Space.xs).accessibilityHidden(true)
@@ -135,7 +135,7 @@ struct KraftBlockKarte: View {
                 ForEach(choices, id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
         } label: {
-            Label(block.restSeconds == 0 ? "Aus" : TrainingText.clock(block.restSeconds), systemImage: "timer").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+            Label(block.restSeconds == 0 ? "Aus" : TrainingText.clock(block.restSeconds), systemImage: "timer").lineLimit(1).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).tapArea(isWide: true)
         }
         .buttonStyle(.plain).accessibilityLabel("Pause nach dem Satz").accessibilityValue(TrainingText.rest(block.restSeconds))
     }
@@ -158,7 +158,7 @@ struct KraftSatzZeile: View {
                 if isLive { check }
             }
             if isLive, let previous {
-                Text("Letztes Mal \(TrainingText.result(previous))").font(.caption.monospacedDigit()).foregroundStyle(set.done ? Theme.textSoft : Theme.textFaint).padding(.leading, 52).padding(.bottom, 3)
+                Text.ganz("Letztes Mal \(TrainingText.result(previous))").font(.caption.monospacedDigit()).foregroundStyle(set.done ? Theme.textSoft : Theme.textFaint).padding(.leading, 52).padding(.bottom, 3)
             }
         }
         .padding(Theme.Space.xs)
@@ -176,8 +176,8 @@ struct KraftSatzZeile: View {
             Picker("Satzart", selection: $set.kind) { ForEach(SetKind.allCases, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
             Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
         } label: {
-            Text(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.strength)
-                .frame(width: 44, height: 44).contentShape(.rect)
+            Text.ganz(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.strength)
+                .tapSquare()
         }
         .accessibilityLabel("Satz \(number), \(set.kind.trainingName)").accessibilityHint("Satzart ändern oder Satz löschen")
     }
@@ -187,7 +187,7 @@ struct KraftSatzZeile: View {
             Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(set.done ? Theme.onAccent : Theme.textSoft)
                 .frame(width: 34, height: 34).background(set.done ? Theme.good : Color.clear, in: .circle)
                 .overlay { Circle().strokeBorder(set.done ? Color.clear : Theme.textFaint, lineWidth: 1.5) }
-                .frame(width: 44, height: 44).contentShape(.rect)
+                .tapSquare()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Satz \(number) erledigt").accessibilityAddTraits(set.done ? .isSelected : [])

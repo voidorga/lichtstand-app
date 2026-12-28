@@ -63,7 +63,7 @@ struct TagebuchTagHinweis: View {
 
     var body: some View {
         if day != model.day {
-            Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
     }
 }
@@ -175,13 +175,13 @@ private struct TagebuchHinweisModifier: ViewModifier {
             .task(id: hint) {
                 guard let current = hint else { return }
                 AccessibilityNotification.Announcement(current.text).post()
-                try? await Task.sleep(for: .seconds(current.isError ? 6 : 4))
+                await Kurzmeldung.wait(.seconds(current.isError ? 6 : 4))
                 if !Task.isCancelled { hint = nil }
             }
     }
 
     private func capsule(_ hint: TagebuchHinweis) -> some View {
-        Label(hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+        Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
             .padding(.horizontal, Theme.Space.l)
@@ -201,18 +201,33 @@ struct TagebuchZahlFeld: View {
     let title: String
     let unit: String
     @Binding var text: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            TextField(leise: "0", text: $text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .frame(minWidth: 60, maxWidth: 110)
-                .accessibilityLabel("\(title) in \(unit)")
-            Text(unit).foregroundStyle(Theme.textFaint)
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Passt der Name nicht daneben, steht die Zahl darunter. Die Wahl hängt nie an der getippten Zahl, sonst verlöre das Feld beim Tippen die Tastatur.
+                ViewThatFits(in: .horizontal) {
+                    row
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) { Text.ganz(title); HStack { field.frame(maxWidth: .infinity); unitText } }
+                }
+            } else { row }
         }
         .formularZeile()
     }
+
+    private var row: some View {
+        HStack {
+            Text.ganz(title)
+            Spacer()
+            field.frame(minWidth: 60, idealWidth: 110, maxWidth: 110)
+            unitText
+        }
+    }
+
+    private var field: some View {
+        TextField(leise: "0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).accessibilityLabel("\(title) in \(unit)")
+    }
+
+    private var unitText: some View { Text.ganz(unit).foregroundStyle(Theme.textFaint) }
 }

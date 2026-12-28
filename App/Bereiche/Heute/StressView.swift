@@ -32,8 +32,8 @@ struct StressView: View {
             TickGauge(value: value, word: StressLevel(value).title).frame(width: 190, height: 190)
                 .accessibilityLabel(stress.showsAverage ? "Stress, Tagesmittel" : "Stress, jetzt")
             VStack(spacing: Theme.Space.xs) {
-                Text(stress.headline).font(.headline).foregroundStyle(Theme.text)
-                Text(stamp(stress)).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(stress.headline).font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(stamp(stress)).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
@@ -41,7 +41,7 @@ struct StressView: View {
     }
     private func stamp(_ stress: StressReport) -> String {
         guard let updated = stress.updated else { return "Mittel des Tages" }
-        return stress.showsAverage ? "Mittel des Tages, letzte Messung um \(Format.time(updated)) Uhr" : "Zuletzt aktualisiert um \(Format.time(updated)) Uhr"
+        return stress.showsAverage ? "Mittel des Tages, letzte Messung um \(Format.clock(updated))" : "Zuletzt aktualisiert um \(Format.clock(updated))"
     }
 
     /// Heute fehlt nur die Messung, zum Vergleich ist schon genug da.
@@ -53,7 +53,7 @@ struct StressView: View {
         let total = stress.minutesLow + stress.minutesMedium + stress.minutesHigh
         return CardSection(title: "Zeit je Stufe") {
             if total <= 0 {
-                Text("Es gibt noch zu wenige Messungen für eine Aufteilung.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Es gibt noch zu wenige Messungen für eine Aufteilung.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 level(.low, stress.minutesLow, total)
                 level(.medium, stress.minutesMedium, total)
@@ -66,9 +66,9 @@ struct StressView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: Theme.Space.s) {
                 Circle().fill(level.color).frame(width: 8, height: 8).accessibilityHidden(true)
-                Text(level.title).foregroundStyle(Theme.text)
+                Text.ganz(level.title).foregroundStyle(Theme.text)
                 Spacer()
-                Text(Format.duration(minutes)).foregroundStyle(Theme.textSoft)
+                Text.ganz(Format.duration(minutes)).foregroundStyle(Theme.textSoft)
             }
             .font(.subheadline.monospacedDigit())
             LevelBar(value: minutes / total, color: level.color)
@@ -84,14 +84,13 @@ private struct StressCurve: View {
     var body: some View {
         CardSection(title: "Verlauf des Tages") {
             if stress.curve.isEmpty {
-                Text("An diesem Tag gibt es noch keine Messpunkte.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("An diesem Tag gibt es noch keine Messpunkte.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 let pick = stress.curve.nearest(to: selection)
-                ChartReadout(caption: pick.map { "Um \(Format.time($0.date)) Uhr" } ?? "Tagesmittel",
+                ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? "Tagesmittel",
                              value: pick.map { "\(Format.number($0.value)), \(StressLevel($0.value).name)" } ?? Format.number(stress.average))
                 chart(pick)
                 TileGrid {
-                    StatTile("Durchschnitt", value: Format.number(stress.average))
                     StatTile("Höchster Wert", value: Format.number(stress.highest), unit: time(of: stress.curve.max { $0.value < $1.value }))
                     StatTile("Tiefster Wert", value: Format.number(stress.lowest), unit: time(of: stress.curve.min { $0.value < $1.value }))
                 }
@@ -99,7 +98,7 @@ private struct StressCurve: View {
         }
     }
 
-    private func time(of sample: Sample?) -> String? { sample.map { "um \(Format.time($0.date))" } }
+    private func time(of sample: Sample?) -> String? { sample.map { "um \(Format.clock($0.date))" } }
 
     private func chart(_ pick: Sample?) -> some View {
         Chart {
@@ -117,7 +116,7 @@ private struct StressCurve: View {
         .chartYAxis {
             AxisMarks(position: .trailing, values: [20.0, 55.0, 85.0]) { value in
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(StressLevel(number).title).font(.caption2).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(StressLevel(number).title).font(.caption2).foregroundStyle(Theme.textFaint) }
                 }
             }
         }

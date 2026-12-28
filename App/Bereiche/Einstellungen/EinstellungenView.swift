@@ -1,3 +1,4 @@
+import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
 import LichtstandUI
@@ -33,13 +34,14 @@ struct EinstellungenView: View {
                 HStack(spacing: Theme.Space.l) {
                     ZStack {
                         Circle().fill(LinearGradient(colors: Ramp.accent.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                        if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 26)) } else { Text(initials).font(.system(size: 23, weight: .semibold)) }
+                        if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 26)) } else { Text.ganz(initials).font(.system(size: 23, weight: .semibold)) }
                     }
                     .foregroundStyle(Theme.onAccent).frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
+                        Text.ganz(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
+                        Text.ganz(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, Theme.Space.s)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Profil, \(model.data.profile.name.isEmpty ? "" : model.data.profile.name + ", ")\(profileText)")
@@ -52,11 +54,21 @@ struct EinstellungenView: View {
         model.data.profile.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
+    /// Klingelt der Wecker nicht, steht es hier in derselben Farbe wie auf seiner Seite.
+    private var alarmLabel: FarbLabel {
+        let display = model.wecker.display, now = model.wecker.now(Date()), isBroken = display.phone(now: now)?.tone == .warn
+        return FarbLabel("Wecker", "alarm.fill", Theme.load, detail: display.settings(now: now), detailColor: isBroken ? WakeTone.warn.color : Theme.textSoft)
+    }
+
     private var personal: some View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
             NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
-            NavigationLink { WeckerView() } label: { FarbLabel("Wecker", "alarm.fill", Theme.load, detail: model.wecker.display.settings(now: model.wecker.now(Date()))) }
+            if Abgleich.shared.isOffered {
+                NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
+            }
+            NavigationLink { WeckerView() } label: { alarmLabel }
+            NavigationLink { KalenderView() } label: { FarbLabel("Kalender", "calendar.badge.clock", Theme.water, detail: KalenderView.summary(model)) }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         }
         .listRowBackground(Theme.card)
@@ -66,9 +78,9 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
             NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
-            LabeledContent { Text(versionText) } label: { FarbLabel("Version", "info", Theme.textFaint) }
-        } header: { Text("Über Lichtstand") } footer: {
-            Text("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
+            LabeledContent { Text.ganz(versionText) } label: { FarbLabel("Version", "info", Theme.textFaint) }
+        } header: { Text.ganz("Über Lichtstand") } footer: {
+            Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
         }
         .listRowBackground(Theme.card)
     }
@@ -89,7 +101,7 @@ struct EinstellungenView: View {
         if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
         if model.needsHealthAccess { return "Noch nicht verbunden" }
         if case .failed = model.phase { return "Letztes Laden fehlgeschlagen" }
-        return model.lastRefresh.map { "Aktualisiert um \(Format.time($0)) Uhr" } ?? "Noch nicht geladen"
+        return model.lastRefresh.map { "Aktualisiert um \(Format.clock($0))" } ?? "Noch nicht geladen"
     }
 }
 
@@ -103,43 +115,76 @@ struct FarbSymbol: View {
 }
 
 /// Zeilentitel mit farbigem Kästchen davor, auf Wunsch mit einer zweiten Zeile.
-/// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts.
+/// Kein `Label`: Bei großer Schrift rückt iOS dessen Text sonst unter das Kästchen oder weit nach rechts. Gesperrt wird es grau.
 struct FarbLabel: View {
-    let title: String, symbol: String, color: Color, detail: String?, titleColor: Color
-    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text) {
-        self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor
+    @Environment(\.isEnabled) private var isEnabled
+    let title: String, symbol: String, color: Color, detail: String?, titleColor: Color, detailColor: Color
+    init(_ title: String, _ symbol: String, _ color: Color, detail: String? = nil, titleColor: Color = Theme.text, detailColor: Color = Theme.textSoft) {
+        self.title = title; self.symbol = symbol; self.color = color; self.detail = detail; self.titleColor = titleColor; self.detailColor = detailColor
     }
     var body: some View {
-        HStack(spacing: 14) {
-            FarbSymbol(symbol: symbol, color: color)
+        ZeichenReihe(alignment: .center, spacing: 14) {
+            FarbSymbol(symbol: symbol, color: isEnabled ? color : Theme.textSoft)
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 // Bei großer Schrift wachsen beide in die Höhe statt mit „…“ zu enden.
-                Text(title).foregroundStyle(titleColor).fixedSize(horizontal: false, vertical: true)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                Text.ganz(title).foregroundStyle(isEnabled ? titleColor : Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(detailColor).fixedSize(horizontal: false, vertical: true) }
             }
             .lineLimit(nil)
         }
     }
 }
 
+/// Zeile, die ein Blatt öffnet. Der Pfeil steht wie bei einem `NavigationLink`, sonst sähe weißer Text wie eine Überschrift aus.
+struct Zielzeile<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            content.frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
+        }
+    }
+}
+
 /// Bei sehr großer Schrift steht der Schalter unter dem Titel: Neben ihm kürzt iOS lange Titel trotz `fixedSize`.
+/// `isShort`: Der Titel ist ein einzelnes Wort. Passt es daneben, bleibt der Schalter auch dann in der Zeile.
 struct SchalterStil: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View { Zeile(configuration: configuration) }
+    var isShort = false
+    func makeBody(configuration: Configuration) -> some View { Zeile(configuration: configuration, isShort: isShort) }
 
     private struct Zeile: View {
         @Environment(\.dynamicTypeSize) private var typeSize
-        let configuration: ToggleStyleConfiguration
+        let configuration: ToggleStyleConfiguration, isShort: Bool
 
         var body: some View {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    configuration.label.accessibilityHidden(true)
-                    Toggle(isOn: configuration.$isOn) { configuration.label }
-                        .labelsHidden().toggleStyle(.switch).frame(maxWidth: .infinity, alignment: .trailing)
-                }
-            } else {
+            if !typeSize.isAccessibilitySize {
                 Toggle(configuration).toggleStyle(.switch)
+            } else if isShort {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Space.m) { configuration.label.lineLimit(1).fixedSize().accessibilityHidden(true); Spacer(minLength: 0); toggle }
+                    stacked
+                }
+            } else { stacked }
+        }
+
+        private var stacked: some View {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                configuration.label.accessibilityHidden(true)
+                toggle.frame(maxWidth: .infinity, alignment: .trailing)
             }
+        }
+        private var toggle: some View { Toggle(isOn: configuration.$isOn) { configuration.label }.labelsHidden().toggleStyle(.switch) }
+    }
+}
+
+extension AppModel {
+    /// Beispieldaten ein oder aus, von jeder Seite der Einstellungen.
+    func switchDemo(_ isOn: Bool, _ router: AppRouter) {
+        router.sheet = nil   // Die App lädt neu, dahinter baut sich alles neu auf.
+        Task {
+            await setDemoMode(isOn)
+            await Reminders.reschedule(settings: data.settings, today: today)
         }
     }
 }
@@ -157,12 +202,12 @@ private struct NachrichtenAbschnitt: View {
             Toggle(isOn: binding(\.notifyMorning)) { FarbLabel("Morgenbericht", "sunrise.fill", Theme.load) }
             Toggle(isOn: binding(\.notifyBedtime)) { FarbLabel("Zeit fürs Bett", "bed.double.fill", Theme.sleep) }
             if isDenied {
-                Text("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
-                Button("iPhone-Einstellungen öffnen") {
+                Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
+                Button(ganz: "iPhone-Einstellungen öffnen") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
-        } header: { Text("Mitteilungen") } footer: { if let note { Text(note) } }
+        } header: { Text.ganz("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
         .listRowBackground(Theme.card)
         .task { isDenied = await Reminders.isDenied() }
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.
@@ -208,10 +253,10 @@ private struct WetterAbschnitt: View {
                 if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() }
             })) { FarbLabel("Wetter anzeigen", "cloud.sun.fill", Theme.water) }
             if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
-                Text(problem).font(.footnote).foregroundStyle(Theme.attention)
+                Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention)
             }
         } header: { Text("Wetter") } footer: {
-            Text(WeatherService.privacy)
+            Text.ganz(WeatherService.privacy)
         }
         .listRowBackground(Theme.card)
     }
@@ -227,20 +272,23 @@ private struct DatenAbschnitt: View {
     @State private var document: JSONDokument?
     @State private var isExporting = false
     @State private var asksToErase = false
+    @State private var isErasing = false
+    /// Der Server ließ sich nicht erreichen: später oder nur hier löschen?
+    @State private var asksForPhoneOnly = false
     @State private var message: String?
 
     var body: some View {
         Section {
-            Toggle(isOn: Binding(get: { model.data.settings.demoMode }, set: switchDemo)) { FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength) }
+            Toggle(isOn: Binding(get: { model.data.settings.demoMode }, set: { model.switchDemo($0, router) })) { FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength) }
         } footer: {
-            Text("Zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.")
+            Text.ganz("Zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.")
         }
         .listRowBackground(Theme.card)
 
         Section {
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { Text("Daten") } footer: {
-            Text("Was der Assistent eingetragen hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
+            Text.ganz("Was der Assistent oder deine eigene KI geändert hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
 
@@ -255,22 +303,29 @@ private struct DatenAbschnitt: View {
                     case .failure(let error): message = "Sichern fehlgeschlagen: \(error.localizedDescription)"
                     }
                 }
-            if let message { Text(message).font(.footnote).foregroundStyle(Theme.textSoft) }
+            if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
         } header: { Text("Export") } footer: {
-            Text(exportNote)
+            Text.ganz(exportNote)
         }
         .listRowBackground(Theme.card)
 
         Section {
             Button(role: .destructive) { asksToErase = true } label: {
-                FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert)
+                HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }
-                .alert("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
-                    Button("Löschen", role: .destructive, action: erase)
+                .disabled(isErasing)
+                .rueckfrage("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
+                    Button("Löschen", role: .destructive) { Task { await erase() } }
                     Button("Abbrechen", role: .cancel) { asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
+                .rueckfrage(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
+                    Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
+                    Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
+                } message: {
+                    Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
+                }
         } footer: {
-            Text("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang auf dem Server" : ""). Was in Apple Health steht, bleibt dort.")
+            Text.ganz("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.\([.on, .left, .noPermission, .notAsked].contains(KalenderZugang.shared.state) ? " Der Kalender „Lichtstand“ bleibt auch stehen. Löschen kannst du ihn unter „Kalender“." : "")")
         }
         .listRowBackground(Theme.card)
     }
@@ -291,16 +346,7 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Änderungen, \(periods)"
-    }
-
-    private func switchDemo(_ isOn: Bool) {
-        router.sheet = nil   // Die App lädt neu, dahinter baut sich alles neu auf.
-        let app = model
-        Task {
-            await app.setDemoMode(isOn)
-            await Reminders.reschedule(settings: app.data.settings, today: app.today)
-        }
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
     }
 
     private func export() {
@@ -315,20 +361,35 @@ private struct DatenAbschnitt: View {
         }
     }
 
-    private func erase() {
-        let app = model
-        CoachGespraech.shared.reset()
+    private var hasCopy: Bool { Abgleich.shared.engine?.hasSomething == true }
+
+    /// Zuerst der Server, dann das iPhone. Andersherum bliebe die Kopie dort liegen, ohne dass hier noch jemand davon weiß.
+    private func erase(onlyHere: Bool = false) async {
+        guard !isErasing else { return }
+        isErasing = true; defer { isErasing = false }
+        let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
+        var rest: String?
+        if onlyHere {
+            // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
+            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
+        } else {
+            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+            if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
+        }
+        Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
-        Task {
-            let server = ServerZugang.shared
-            server.setConsent(false)
-            await app.eraseAll()
-            // Ohne Netz bleibt das Konto auf dem Server. Der Zugang bleibt dann hier, damit es sich später noch löschen lässt.
-            do {
-                if try await !server.deleteAccount() { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. \(ServerZugang.accountRemains)" }
-            } catch { app.notice = "Deine Daten auf diesem iPhone sind gelöscht. Dein Zugang auf dem Server besteht noch, weil er gerade nicht erreichbar ist. Lösche ihn später in den Einstellungen unter „Assistent“." }
+        server.setConsent(false)
+        await app.eraseAll()
+        Kartenvorrat.shared.clear()
+        // Ging es hier schief, steht das schon da.
+        guard app.notice == nil else { return }
+        if let rest {
+            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
+        } else if hadCopy || hadAccess {
+            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht")
         }
     }
 }

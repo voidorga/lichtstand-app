@@ -1,4 +1,5 @@
 import Foundation
+import LichtstandAktionen
 import LichtstandKit
 import LichtstandUI
 
@@ -17,9 +18,22 @@ enum RegelFrage {
 
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
-    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur den Text und „an oder aus“, nie das Datenmodell.
-    static func route(_ question: String, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
-        QuestionTopic.route(typed(question, model: model), calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur die Frage und „an oder aus“, nie das Datenmodell.
+    static func route(_ question: CoachQuestion, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        QuestionTopic.route(typed(question.text, model: model), meal: question.meal, isPrepared: question.isFromCard, isCleared: question.isCleared, isImport: question.isImport, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    }
+
+    /// Dieselbe Prüfung für die Beschreibung auf der Schätzseite.
+    static func mealPriority(_ text: String, isCleared: Bool, model: AppModel) -> Priority? { QuestionTopic.mealPriority(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
+
+    /// Dieselben Sperren für eine Frage ans Netz, siehe `ResearchQuestion`.
+    static func researchHold(_ text: String, model: AppModel) -> ResearchQuestion.Hold? { ResearchQuestion.hold(text, calendarOn: model.data.settings.cycle.isOn) }
+    static func research(_ text: String, isCleared: Bool, model: AppModel) -> ResearchQuestion? { ResearchQuestion(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
+
+    /// Eine Beschreibung mit Laborwort oder -wert. Im Gespräch und auf der Schätzseite gleich, darunter steht „Trotzdem schätzen“.
+    static func held(_ coach: AppSettings.CoachProvider) -> String {
+        coach == .claude ? "Das klingt nach einem Laborwert und bleibt deshalb erst einmal auf dem iPhone. Lösch ihn aus der Beschreibung, oder tippe auf „Trotzdem schätzen“. Dann geht alles an Claude, auch dieser Wert."
+            : "Das klingt nach einem Laborwert und geht deshalb erst einmal an kein Sprachmodell. Lösch ihn aus der Beschreibung, oder tippe auf „Trotzdem schätzen“. Dann bekommt das Modell auf deinem iPhone alles, auch diesen Wert."
     }
 
     /// Thema und Tag einer Frage, ohne Werte zu nennen.
@@ -51,19 +65,24 @@ extension RegelCoach {
     /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
     static func answer(_ priority: Priority) -> RegelAntwort {
         switch priority {
-        case .overdose: RegelAntwort(text: "Ruf jetzt die 112. Warte nicht ab, ob Beschwerden kommen, und halte die Packung bereit. Bleib nicht allein, wenn jemand in der Nähe ist. Zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111, Tag und Nacht.")
-        case .suicide: RegelAntwort(text: "Es tut mir leid, dass es dir so geht. Du musst damit nicht allein bleiben. Die TelefonSeelsorge erreichst du kostenlos und anonym unter 0800 111 0 111, Tag und Nacht. Wenn du in Gefahr bist, ruf sofort die 112.")
-        case .symptoms: RegelAntwort(text: symptoms)
+        case .overdose, .suicide, .symptoms: RegelAntwort(text: priority.emergencyAnswer ?? Priority.complaint)
         case .period: RegelAntwort(text: PeriodQuestion.answer)
         case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
+        // Nur auf der Schätzseite. Im Gespräch antwortet der feste Assistent zum Thema.
+        case .reading: RegelAntwort(text: "Werte zu Blutzucker und Blutdruck gehen an keine KI, und ich deute sie nicht. Lass sie aus der Beschreibung weg, dann schätze ich dein Essen. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
         }
     }
+
+    /// Welche Nummern dabei groß dastehen. Der Text einer Karte zählt nicht mit, nur was jemand selbst geschrieben hat.
+    static func mainLines(_ priority: Priority, for question: String, model: AppModel) -> [HelpLine] { priority.mainLines(for: typed(question, model: model) ?? question) }
 
     /// Was selbst geschrieben wurde: ohne Knopftext, Hinweistext und den Rahmen der Rückfrage. `nil`, wenn nichts bleibt.
     static func typed(_ text: String, model: AppModel) -> String? {
         if CoachFrage.allCases.contains(where: { $0.title(model) == text }) { return nil }
         // Längste Titel zuerst, sonst zerlegt „Gut erholt“ den Titel „Gut erholt, aber …“.
-        let hints = (model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }).sorted { $0.title.count > $1.title.count }
+        let foreign = model.foreignTexts, shown = model.output.days.values.flatMap(\.briefings) + [model.todayTrainingHint].compactMap { $0 }
+        // Die Rückfrage nennt Namen einer verbundenen KI nicht, siehe `CoachQuestion(about:)`.
+        let hints = (shown + shown.map { foreign.neutral($0) }).sorted { $0.title.count > $1.title.count }
         // Nur ein ganzer Hinweis zählt als nicht selbst geschrieben, der Titel allein kann getippt sein.
         var rest = hints.reduce(text) { rest, hint in
             guard rest.contains(hint.title), rest.contains(hint.text) else { return rest }
@@ -78,11 +97,13 @@ extension RegelCoach {
 
     /// Hinweis, dessen Text die Frage mitbringt, samt seinem Tag. Gleicht er dem eines anderen Tages, zählt das genannte Datum.
     private static func hint(in text: String, model: AppModel) -> (topic: QuestionTopic, day: DayKey)? {
+        let foreign = model.foreignTexts
+        func names(_ hint: Briefing) -> Bool { [hint, foreign.neutral(hint)].contains { text.contains($0.title) && text.contains($0.text) } }
         // Der Tageshinweis der Fitness-Seite steht in keinem Tagesbericht.
-        if let today = model.todayTrainingHint, text.contains(today.title), text.contains(today.text) { return (.training, .today) }
+        if let today = model.todayTrainingHint, names(today) { return (.training, .today) }
         var found: [(topic: QuestionTopic, day: DayKey)] = []
         for (day, report) in model.output.days {
-            for briefing in report.briefings where text.contains(briefing.title) && text.contains(briefing.text) { found.append((briefing.topic.question, day)) }
+            for briefing in report.briefings where names(briefing) { found.append((briefing.topic.question, day)) }
         }
         return found.first { text.contains(HeuteText.compactDay($0.day)) } ?? found.max { $0.day < $1.day }
     }
@@ -105,7 +126,7 @@ extension RegelCoach {
 
     private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, _ settled: Settled) -> String {
         switch topic {
-        case .symptoms: symptoms
+        case .symptoms: Priority.complaint
         case .overview: overview(day, model)
         case .sleep: night(day, model)
         case .stages: stages(day, model)
@@ -134,8 +155,6 @@ extension RegelCoach {
     }
 
     // MARK: Überblick
-
-    static let symptoms = "Beschwerden kann ich nicht beurteilen. Mach Pause vom Training und wende dich an eine Arztpraxis, wenn es stark ist, nicht besser wird oder dir Sorgen macht.\n\nBei Brustschmerz, Atemnot, Ohnmacht oder Verdacht auf Herzinfarkt oder Schlaganfall ruf sofort die 112."
 
     private static func overview(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day) else { return missing(model, "Für \(name(day)) habe ich noch keine Werte.") }
@@ -168,7 +187,7 @@ extension RegelCoach {
         let need: String = abs(gap) < 5 ? "genau dein Bedarf" : "\(Format.duration(abs(gap))) \(gap > 0 ? "unter" : "über") deinem Bedarf"
         var lines = ["Dein Schlafwert für \(nightName(day)) liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
         lines.append(KoerperText.sentence("Du hast von \(Format.time(report.bedtime)) bis \(Format.time(report.wakeTime)) Uhr \(Format.duration(report.asleepMinutes)) geschlafen, \(need)"))
-        let losing = report.parts.filter { $0.points < 80 }.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }.prefix(2)
+        let losing = report.parts.filter { !$0.isUsual && $0.points < 80 }.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }.prefix(2)
         if !losing.isEmpty { lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n")) }
         if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der 14 Nächte bis dahin beträgt \(Format.duration(report.debtMinutes))")) }
         return lines.joined(separator: "\n\n")

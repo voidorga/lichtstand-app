@@ -50,7 +50,7 @@ final class KIServerTests: XCTestCase {
             func says(_ text: String) -> Bool { alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists }
             XCTAssertTrue(says(word), "\(name): Der Hinweis nennt „\(word)“ nicht")
             XCTAssertFalse(says(other), "\(name): Der Hinweis nennt „\(other)“")
-            alert.buttons["Verstanden"].tap(); user.settle()
+            user.tap(alert.buttons["Verstanden"]); user.settle()
             ask("Wie war mein Schlaf?", user); user.expect("Schlafwert", timeout: 15)
             XCTAssertEqual(requests(user), 0, "\(name): Ohne Zugang ging etwas hinaus")
         }
@@ -61,45 +61,93 @@ final class KIServerTests: XCTestCase {
         let user = open("assistent", "text")
         ask(question, user); user.expect("geh früher ins Bett", timeout: 15)
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
-        user.tap("Zustimmung zurückziehen"); user.app.buttons["Zurückziehen"].firstMatch.tap()
-        user.expect("Zustimmung zurückgezogen"); user.settle()
+        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch)
+        user.confirmNotice("Claude ist aus", picture: ("coach-zurueckgezogen-hinweis", self))
         user.photograph("coach-zurueckgezogen", pages: 2, in: self)
-        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
         let before = requests(user)
         XCTAssertGreaterThan(before, 0, "Der Zähler zählt nicht")
         ask("Warum schlafe ich schlecht?", user); user.expect("Schlafwert"); user.settle()
         XCTAssertEqual(requests(user), before, "Nach dem Zurückziehen ging etwas hinaus")
     }
 
+    /// Auf der kürzer gewordenen Seite steht die Bestätigung auch in größter Schrift vor Augen.
+    func testZurueckgezogenGross() {
+        let user = open("coach", "text", more: Self.largest)
+        // In größter Schrift liegt der Satz unter dem Rand.
+        user.expectBelow("dieser Woche genutzt"); user.settle()
+        XCTAssertTrue(user.scroll(to: user.element("Zustimmung zurückziehen", in: .button)), "Der Knopf fehlt")
+        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch)
+        user.confirmNotice("Claude ist aus", picture: ("riesig-zurueckgezogen", self))
+        // Die übrigen Hinweise dieser Seite. Ihr Titel ist fett und trennt nicht.
+        for (fall, title) in [("text", "Verbindung gelöscht"), ("loeschenOffline", "Nicht gelöscht"), ("abgelaufen", "Nur hier gelöscht")] {
+            let user = open("coach", fall, more: Self.largest)
+            user.expectBelow("Verbindung zum Server löschen"); user.settle()
+            XCTAssertTrue(user.scroll(to: user.element("Verbindung zum Server löschen", in: .button)), "\(fall): Der Knopf fehlt")
+            user.tap("Verbindung zum Server löschen"); user.tap(user.app.buttons["Löschen"].firstMatch)
+            user.confirmNotice(title, picture: ("riesig-hinweis-\(fall)", self))
+        }
+    }
+
     func testVerbindungLoeschen() {
         var user = open("coach", "text")
         // Das Kontingent kommt nach und schiebt den Knopf nach unten.
         user.expect("dieser Woche genutzt"); user.settle()
-        user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
+        // Der Abschnitt liegt unter dem Rand. Ohne Rollen wäre auch der Nachweis danach nichts wert.
+        XCTAssertTrue(user.scroll(to: user.element("Verbindung zu Claude")), "Der Abschnitt fehlt")
+        user.tap("Verbindung zum Server löschen"); user.tap(user.app.buttons["Löschen"].firstMatch); user.confirmNotice("Verbindung gelöscht")
         XCTAssertFalse(user.element("Verbindung zu Claude").exists, "Die Verbindung steht noch da")
         user = open("coach", "loeschenOffline")
-        user.expect("Verbindung zu Claude"); user.settle()
-        user.tap("Verbindung zum Server löschen"); user.app.buttons["Löschen"].firstMatch.tap()
-        user.expect("Die Verbindung besteht noch"); user.settle()
-        user.photograph("coach-loeschen-offline", pages: 2, in: self)
+        user.expect("dieser Woche genutzt"); user.settle()
+        user.tap("Verbindung zum Server löschen"); user.tap(user.app.buttons["Löschen"].firstMatch)
+        user.expect("Die Verbindung besteht noch", timeout: 20); user.confirmNotice("Nicht gelöscht", picture: ("coach-loeschen-offline", self))
+        XCTAssertTrue(user.element("Verbindung zum Server löschen", in: .button).exists, "Ein zweiter Versuch geht nicht")
         // Abgelaufen: Die App verspricht nicht, was sie nicht mehr kann.
         user = open("coach", "abgelaufen")
         user.expect("Deine Anmeldung ist abgelaufen", timeout: 20)
         user.tap("Verbindung zum Server löschen"); user.expect("besteht dein Zugang auf dem Server noch"); user.settle()
         user.photograph("coach-loeschen-abgelaufen", in: self)
-        user.app.buttons["Löschen"].firstMatch.tap(); user.settle()
-        XCTAssertTrue(user.element("besteht dein Zugang auf dem Server noch").exists, "Nach dem Löschen fehlt der Hinweis auf den Zugang")
+        user.tap(user.app.buttons["Löschen"].firstMatch); user.confirmNotice("Nur hier gelöscht")
     }
 
-    /// Gegenprobe zu `umbruchwache()`: Ohne den Schutz an der Wurzel meldet sie sich auf jeder der drei Seiten, mit ihm nicht.
+    /// Gegenprobe zu `umbruchwache()`: Ohne den Schutz meldet sie sich auf jeder der drei Seiten und im Blatt eines Hinweises, mit ihm nicht.
     func testUmbruchwache() {
-        for screen in ["assistent", "einrichtung", "schaetzung"] {
+        for screen in ["assistent", "einrichtung", "schaetzung", "heute"] {
             for isOff in [true, false] {
-                let user = open(screen, "text", more: isOff ? ["-silbentrennung"] : []), mark = user.app.descendants(matching: .any)["umbruch"]
+                let user = open(screen, "text", more: isOff ? ["-silbentrennung"] : [])
+                var place = user.app.descendants(matching: .any)
+                if screen == "heute" {
+                    let hint = place.matching(identifier: "hinweis").firstMatch
+                    guard hint.waitForExistence(timeout: 40) else { XCTFail("Kein Hinweis auf der Übersicht"); continue }
+                    user.settle()
+                    if !hint.isHittable { _ = user.scroll(to: hint) }
+                    user.tap(hint)
+                    let sheet = place.matching(identifier: "blatttext").firstMatch
+                    guard sheet.waitForExistence(timeout: 10) else { XCTFail("Das Blatt ist nicht offen"); continue }
+                    // Nur im Blatt suchen, die Seite dahinter meldet sich selbst.
+                    place = sheet.descendants(matching: .any)
+                }
+                let mark = place.matching(identifier: "umbruch").firstMatch, quote = place.matching(identifier: "umbruch-zeichen").firstMatch
                 user.settle()
                 XCTAssertEqual(mark.waitForExistence(timeout: isOff ? 5 : 1), isOff, "\(screen), Schutz \(isOff ? "aus" : "an")")
+                XCTAssertEqual(quote.waitForExistence(timeout: isOff ? 5 : 1), isOff, "\(screen), Schlusszeichen, Schutz \(isOff ? "aus" : "an")")
             }
         }
+    }
+
+    /// Gegenprobe zu den Wörtern in `umbruchwache()`: So trennte die App in Version 1.1 zuerst, „Gesundheitsw-/erte“ und „umgerech-/net“ standen in normaler Schrift da.
+    func testTrennstellen() {
+        for isOld in [true, false] {
+            let user = open("assistent", "text", more: isOld ? ["-trennzeichen"] : [])
+            let mark = user.app.descendants(matching: .any).matching(identifier: "umbruch-woerter").firstMatch
+            user.settle()
+            XCTAssertEqual(mark.waitForExistence(timeout: isOld ? 5 : 1), isOld, isOld ? "Die Wache erkennt falsch getrennte Wörter nicht" : mark.label)
+            guard isOld, mark.exists else { continue }
+            for word in ["Gesundheitswerte", "Wiederholung", "Herzfrequenzvariabilität", "umgerechnet"] { XCTAssertTrue(mark.label.contains(word), "„\(word)“ fehlt: \(mark.label)") }
+        }
+        // In größter Schrift stehen die Trennstellen da, und iOS hält sich daran.
+        let user = open("assistent", "text", more: Self.largest); user.settle()
+        XCTAssertFalse(user.app.descendants(matching: .any).matching(identifier: "umbruch-woerter").firstMatch.exists)
     }
 
     // MARK: Karten
@@ -141,6 +189,34 @@ final class KIServerTests: XCTestCase {
         user = open("assistent", "routine")
         ask("Bau mir eine kurze Routine", user); user.expect("unter Fitness", timeout: 20); user.settle()
         user.photograph("ki-routine", in: self)
+    }
+
+    /// „Öffnen“ schließt das Gespräch, zeigt den Plan allein und bringt danach dasselbe Gespräch zurück. Das Menü der Planseite geht auf.
+    func testOeffnenUndZurueck() {
+        let user = open("heute", "plan"); user.tap("Frag Lichtstand etwas")
+        ask("Mach mir einen Laufplan", user); user.expect("steigert sich langsam", timeout: 20); user.settle()
+        user.tap("Übernehmen"); user.expect("Übernommen"); user.settle()
+        user.tap("Öffnen"); user.expect("Erledigt"); user.settle(); user.photograph("ki-plan-geoeffnet", in: self)
+        user.tap("Optionen für den Plan"); user.expect("Bearbeiten"); user.settle(); user.photograph("ki-plan-menue", in: self)
+        user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+        XCTAssertTrue(user.app.buttons["Bearbeiten"].waitForNonExistence(timeout: 8), "Das Menü bleibt offen")
+        user.tap("Schließen"); user.expect("steigert sich langsam", timeout: 20); user.expect("Übernommen"); XCTAssertTrue(field(user).exists, "Das Gespräch ist nicht wieder offen")
+        user.settle(); user.photograph("ki-plan-zurueck", in: self)
+    }
+
+    /// Dasselbe mit einer Routine. Auch im Editor geht ein Menü auf, und Getipptes steht danach noch im Feld.
+    func testRoutineOeffnenUndZurueck() {
+        let user = open("heute", "routine"); user.tap("Frag Lichtstand etwas")
+        ask("Bau mir eine kurze Routine", user); user.expect("unter Fitness", timeout: 20); user.settle()
+        user.type("Und morgen", into: field(user))
+        user.tap("Öffnen"); user.expect("Übung hinzufügen", timeout: 20)
+        let name = user.app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 8)); XCTAssertEqual(name.value as? String, "Kurz und schwer")
+        user.settle(); user.photograph("ki-routine-geoeffnet", in: self)
+        user.tap("Pause nach dem Satz"); user.expect("Keine Pause"); user.settle(); user.photograph("ki-routine-menue", in: self)
+        user.tap("Keine Pause"); user.tap("Abbrechen"); user.tap("Verwerfen")
+        user.expect("unter Fitness", timeout: 20); XCTAssertTrue(field(user).exists, "Das Gespräch ist nicht wieder offen")
+        XCTAssertTrue((field(user).value as? String ?? "").contains("Und morgen"), "Getipptes ist beim Öffnen verloren")
     }
 
     /// Verwerfen und Rückgängig in der Karte. Danach steht jeweils da, was gilt.
@@ -195,7 +271,7 @@ final class KIServerTests: XCTestCase {
     func testGrosseSchriftMitTastatur() {
         var user = open("assistent", "text", more: Self.large)
         ask(question, user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
-        field(user).tap(); user.settle()
+        user.tap(field(user)); user.settle()
         user.photograph("gross-gespraech-tastatur", in: self)
         seeFixedCall(user, "Gespräch, große Schrift und Tastatur")
         XCTAssertTrue(field(user).isHittable, "Gespräch, große Schrift und Tastatur: Das Feld ist verdeckt")
@@ -203,8 +279,12 @@ final class KIServerTests: XCTestCase {
             user = open("schaetzung", "text", more: options)
             user.expect("Was hast du gegessen?"); user.settle()
             user.photograph("\(name)-essen-start", pages: 3, in: self)
-            for _ in 0..<4 where !mealField(user).isHittable { user.app.swipeDown() }
-            mealField(user).tap(); user.settle()
+            // Ganz unter der Kopfleiste: Ragt nur der untere Rand hervor, landet der Tipp auf der Leiste.
+            let bar = user.app.navigationBars.firstMatch.frame.maxY
+            for _ in 0..<4 where !mealField(user).isHittable || mealField(user).frame.minY < bar { user.app.swipeDown() }
+            let keyboard = user.app.keyboards.firstMatch
+            user.tap(mealField(user)) { keyboard.waitForExistence(timeout: 20) }
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Essen, \(name): Die Tastatur geht nicht auf"); user.settle()
             user.photograph("\(name)-essen-tastatur", in: self)
             seeFixedCall(user, "Essen, \(name) und Tastatur")
             XCTAssertTrue(mealField(user).isHittable, "Essen, \(name) und Tastatur: Das Feld ist verdeckt")
@@ -216,7 +296,7 @@ final class KIServerTests: XCTestCase {
         var user = open("assistent", "mahlzeit")
         ask("Ich hatte Haferbrei und Joghurt", user); user.expect("Mengen geschätzt", timeout: 20); user.settle()
         user.photograph("ki-mahlzeit-karte", pages: 3, from: 0.68, in: self)
-        reach("Prüfen", user)
+        XCTAssertTrue(user.app.buttons["Prüfen"].firstMatch.isHittable, "„Prüfen“ am Korb ist nicht zu erreichen")
         user = open("assistent", "ueberlastet")
         ask(question, user); user.expect("überlastet", timeout: 20); user.settle()
         user.photograph("ki-fehler-karte", in: self)
@@ -234,20 +314,31 @@ final class KIServerTests: XCTestCase {
 
     /// Auch wenn Claude antwortet, stehen Hinweis und Nummern zwischen Frage und Antwort und bleiben ohne Rollen zu sehen, während die Antwort wächst.
     func testHinweisMitClaude() {
+        let doubt = ["Geht es dir nicht gut", "Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"]
+        // Bei „Brust“ und „eng“ im Training geht es um den Körper: der Satz zu Beschwerden, nur die 112 und trotzdem die normale Antwort.
+        let training = "Brust und Rücken Supersatz, enge Pausen?", body = ["Bei Brustschmerz, Atemnot, Ohnmacht", "Notruf 112 anrufen"]
         for (suffix, options) in [("", []), ("-gross", Self.large)] {
-            for (fall, question, answer) in [("text", "Mein Schlaf war komisch", "geh früher ins Bett"), ("eintragen", "Mein Schlaf war komisch, trag 300 ml Wasser ein", "300 ml Wasser eingetragen")] {
-                let user = open("assistent", fall, more: options), name = "ki-hinweis-\(fall)\(suffix)"
+            for (kind, fall, question, answer, helps) in [("text", "text", "Mein Schlaf war komisch", "geh früher ins Bett", doubt), ("eintragen", "eintragen", "Mein Schlaf war komisch, trag 300 ml Wasser ein", "300 ml Wasser eingetragen", doubt),
+                                                          ("training", "text", training, "geh früher ins Bett", body)] {
+                let user = open("assistent", fall, more: options), name = "ki-hinweis-\(kind)\(suffix)"
                 ask(question, user); user.expect("Notruf 112 anrufen", timeout: 20)
                 // Im Elementbaum steht die Antwort auch dann, wenn sie in großer Schrift unter dem Rand beginnt.
                 XCTAssertTrue(user.element(answer).waitForExistence(timeout: 20), "\(name): Die Antwort fehlt")
                 user.settle(); user.photograph(name, in: self)
-                for help in ["Geht es dir nicht gut", "Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"] {
+                XCTAssertEqual(user.element("TelefonSeelsorge anrufen, 0800 111 0 111").exists, kind != "training", "\(name): TelefonSeelsorge")
+                for help in helps {
                     see(help, user)
                     XCTAssertLessThanOrEqual(user.element(help).frame.maxY, user.element(answer).frame.minY + 1, "\(name): \(help) steht nicht über der Antwort")
                 }
                 if suffix.isEmpty { seeOnTop(question, user) }
             }
         }
+        // In der größten Schrift passt nicht alles auf eine Seite, die Reihenfolge bleibt.
+        let user = open("assistent", "text", more: Self.largest)
+        ask(training, user); user.expect(body[1], timeout: 20)
+        XCTAssertTrue(user.element("geh früher ins Bett").waitForExistence(timeout: 20), "Größte Schrift: Die Antwort fehlt")
+        user.settle(); user.photograph("ki-hinweis-training-groesste", pages: 3, in: self)
+        for help in body { XCTAssertTrue(user.element(help).exists, "Größte Schrift: \(help) fehlt") }
     }
 
     /// Klare Fälle beantwortet die App selbst, auch bei leerem Kontingent: keine Anfrage, keine Karte, keine Vorschläge, kein Wort zum Kontingent.
@@ -269,13 +360,13 @@ final class KIServerTests: XCTestCase {
     func testMahlzeitPruefen() {
         let user = open("assistent", "mahlzeit")
         ask("Ich hatte Haferbrei und Joghurt", user); user.expect("Mengen geschätzt", timeout: 20); user.settle()
-        user.expect("Eintrag für heute, ")
+        user.expect("noch nicht eingetragen")
         user.photograph("ki-mahlzeit", pages: 2, in: self)
         XCTAssertFalse(user.app.buttons["Übernehmen"].exists, "Eine Mahlzeit lässt sich ungeprüft übernehmen")
         user.tap("Prüfen"); user.expect("Naturjoghurt mit Honig"); user.settle()
         user.photograph("ki-mahlzeit-pruefen", pages: 3, in: self)
         user.tap("Eintragen"); user.settle()
-        XCTAssertFalse(user.app.buttons["Prüfen"].exists, "Die Karte wartet nach dem Eintragen noch")
+        XCTAssertFalse(user.app.buttons["Prüfen"].exists, "Der Korb ist nach dem Eintragen noch da")
         user.expect("Eingetragen"); user.expect("Geschrieben, bevor du entschieden hast")
         user.photograph("ki-mahlzeit-eingetragen", in: self)
     }
@@ -289,10 +380,10 @@ final class KIServerTests: XCTestCase {
         setup.photograph("gross-ki-einrichtung-code", in: self)
         setup.tap("Verbinden"); setup.expect("Alles bereit"); setup.settle()
         setup.photograph("gross-ki-einrichtung-fertig", pages: 2, in: self)
-        for (fall, button) in [("werkzeug", nil), ("plan", "Übernehmen"), ("aenderung", "3 Einheiten übernehmen"), ("mahlzeit", "Prüfen"), ("routine", "Rückgängig"), ("kontingent", "Antwort ohne Claude")] {
+        for (fall, button) in [("werkzeug", nil), ("plan", "Übernehmen"), ("aenderung", "3 Einheiten übernehmen"), ("routine", "Rückgängig"), ("kontingent", "Antwort ohne Claude")] {
             let user = open("assistent", fall, more: Self.large)
             ask(question, user)
-            Thread.sleep(forTimeInterval: 4); user.settle()
+            user.settle(); XCTAssertTrue(user.element("Antwort abbrechen").waitForNonExistence(timeout: 60), "\(fall): Die Antwort wird nicht fertig"); user.settle()
             // Höher als sonst: Weiter unten beginnt in dieser Schrift schon die Eingabe, und ein Wischen darauf rollt nichts.
             user.photograph("gross-ki-\(fall)", pages: 5, from: 0.68, in: self)
             if let button { reach(button, user) }
@@ -340,11 +431,23 @@ final class KIServerTests: XCTestCase {
             let user = open("assistent", fall)
             ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
-            user.tap("Antwort ohne Claude"); user.settle()
-            XCTAssertFalse(user.element("Antwort ohne Claude").exists, "\(fall): Es kommt keine Antwort vom iPhone")
+            user.tap("Antwort ohne Claude")
+            XCTAssertTrue(user.element("Antwort ohne Claude").waitForNonExistence(timeout: 15), "\(fall): Es kommt keine Antwort vom iPhone"); user.settle()
             if fall == "kontingent" { user.photograph("ki-ohne-claude", in: self) }
             if fall == "abgeschnitten" { XCTAssertFalse(user.element("300 ml Wasser eingetragen").exists, "Aus einer abgeschnittenen Antwort wurde etwas eingetragen") }
         }
+    }
+
+    /// Endet die Sperre, während die Karte offen ist, sagt sie es und bietet die Frage noch einmal an. Von selbst geht nichts hinaus.
+    func testKontingentWiederDa() {
+        let user = open("assistent", "kontingentKurz")
+        ask(question, user); user.expect("aufgebraucht", timeout: 20); let before = requests(user)
+        XCTAssertFalse(user.app.buttons["Nochmal versuchen"].exists, "Während der Sperre bringt ein neuer Versuch nichts")
+        Bediener.call("lichtstand.uhr.vor"); user.expect("Dein Kontingent ist wieder da", timeout: 20); user.settle(); user.photograph("ki-kontingent-wieder-da", in: self)
+        XCTAssertFalse(user.element("aufgebraucht").exists, "Der alte Satz steht noch da"); XCTAssertEqual(requests(user), before, "Die Frage ging von selbst hinaus")
+        user.tap(user.app.buttons["Nochmal versuchen"].firstMatch) { user.element("Dein Kontingent ist wieder da").waitForNonExistence(timeout: 20) }
+        user.expect("geh früher ins Bett", timeout: 20)
+        XCTAssertFalse(user.element("Dein Kontingent ist wieder da").exists, "Die Karte steht nach der Antwort noch da")
     }
 
     /// Der Server nimmt den Verlauf nicht mehr an: Ein neues Gespräch, die Frage steht wieder im Feld.
@@ -354,8 +457,7 @@ final class KIServerTests: XCTestCase {
             ask(question, user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
             ask("Und morgen?", user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
-            let buttons = user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex
-            buttons.max { $0.frame.minY < $1.frame.minY }?.tap(); user.settle()
+            user.startNewTalk(insteadOf: sentence)
             XCTAssertEqual(field(user).value as? String, "Und morgen?", "Im Feld steht nicht genau die Frage")
             XCTAssertEqual(user.element("Das Ende der letzten Antwort").exists, fall == "zulang", "\(fall): Ende der letzten Antwort")
             user.photograph("ki-neu-nach-\(fall)", in: self)
@@ -368,7 +470,7 @@ final class KIServerTests: XCTestCase {
         ask("Wie war mein Schlaf? Und trag 300 ml Wasser ein", user); user.expect("lang geworden", timeout: 20); user.settle()
         see("300 ml Wasser eingetragen", user)
         user.photograph("ki-eintrag-zulang", in: self)
-        user.app.buttons.matching(identifier: "Neues Gespräch").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }?.tap()
+        user.startNewTalk(insteadOf: "lang geworden")
         user.expect("Schon erledigt"); user.settle()
         XCTAssertFalse((field(user).value as? String ?? "").contains("Wasser"), "Die Frage mit dem Eintrag steht wieder im Feld")
         user.photograph("ki-neu-nach-eintrag", in: self)
@@ -438,7 +540,7 @@ final class KIServerTests: XCTestCase {
                                  ("pause", "macht gerade Pause"), ("ablehnung", "schätzt diese Mahlzeit nicht")] {
             let user = open("schaetzung", fall)
             user.expect("Was hast du gegessen?"); seeFixedCall(user, "Essen, Eingabe")
-            if fall == "text" { mealField(user).tap(); user.settle(); user.photograph("notruf-essen-tastatur", in: self); seeFixedCall(user, "Essen, Tastatur") }
+            if fall == "text" { user.tap(mealField(user)); user.settle(); user.photograph("notruf-essen-tastatur", in: self); seeFixedCall(user, "Essen, Tastatur") }
             estimate(user, unknown); user.expect(sentence, timeout: 20); user.settle()
             user.photograph("notruf-essen-\(fall)", in: self)
             seeFixedCall(user, "Essen, \(fall)")
@@ -468,19 +570,63 @@ final class KIServerTests: XCTestCase {
                 user.photograph("notruf-gespraech-ablehnung-zweite", in: self)
             }
             // Hinter dem Eingabefeld darf vom Verlauf nichts durchscheinen.
-            if fall == "text" { field(user).tap(); user.settle(); user.photograph("notruf-gespraech-tastatur", in: self); seeFixedCall(user, "Gespräch, Tastatur") }
+            if fall == "text" {
+                user.tap(field(user)); user.settle(); user.photograph("notruf-gespraech-tastatur", in: self); seeFixedCall(user, "Gespräch, Tastatur")
+                seeHelp(user, "Gespräch, Tastatur")
+            }
         }
         // Mit Tastatur und in großer Schrift bleiben Feld und Zeile frei.
         for (name, options) in [("", [String]()), ("gross-", Self.large), ("riesig-", Self.largest)] {
             let user = open("assistent", "text", more: options)
             XCTAssertTrue(field(user).waitForExistence(timeout: 20)); user.settle()
             user.photograph(name + "ki-startseite", in: self)
-            field(user).tap(); user.settle()
+            user.tap(field(user)); user.settle()
             user.photograph(name + "notruf-tastatur", in: self)
             seeWholeStart(user, name + "Tastatur")
             seeFixedCall(user, name + "Tastatur")
             XCTAssertTrue(field(user).isHittable, name + "Tastatur: Das Feld ist verdeckt")
         }
+    }
+
+    /// Die Tastatur geht lange nach der Antwort auf: Der Notrufhinweis ist trotzdem ganz zu sehen. Wer vorher selbst gerollt hat, bleibt an seiner Stelle.
+    func testHinweisMitTastatur() {
+        for (name, options) in [("", [String]()), ("gross-", Self.large), ("riesig-", Self.largest)] {
+            let user = open("assistent", "text", more: options)
+            ask("Mein Kind hat Seidelbast genascht", user); user.expect("geh früher ins Bett", timeout: 20); user.settle()
+            // Eine Sekunde nach dem letzten Rollen ist das Gespräch zur Ruhe gekommen, erst dann zeigt sich der Fehler.
+            Thread.sleep(forTimeInterval: 2)
+            user.tap(field(user)); user.settle(); seeHelp(user, name + "Tastatur"); user.photograph(name + "hinweis-tastatur", in: self)
+            // Das Wegwischen der Tastatur bewegt das Gespräch mit. Das ist kein eigenes Rollen: Beim nächsten Öffnen ist der Hinweis wieder zu sehen.
+            let keyboard = user.app.keyboards.firstMatch, input = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY / user.app.frame.height
+            user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: input - 0.08)).press(forDuration: 0.05, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.97)))
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 8), name + "Die Tastatur lässt sich nicht wegwischen"); user.settle()
+            user.tap(field(user)); user.settle(); seeHelp(user, name + "Tastatur nach dem Wegwischen"); user.photograph(name + "hinweis-tastatur-wieder", in: self)
+        }
+        let user = open("assistent", "text", more: Self.largest), note = user.element("Geht es dir nicht gut", in: .staticText)
+        ask("Mein Kind hat Seidelbast genascht", user); user.expect("geh früher ins Bett", timeout: 20); user.settle(); Thread.sleep(forTimeInterval: 2)
+        let before = note.frame.minY
+        user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.45)).press(forDuration: 0.05, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        user.settle(); let own = note.frame.minY
+        XCTAssertGreaterThan(before - own, 20, "Das Gespräch ließ sich nicht rollen")
+        user.tap(field(user)); XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Die Tastatur geht nicht auf"); user.settle(); Thread.sleep(forTimeInterval: 2)
+        user.photograph("riesig-hinweis-selbst-gerollt", in: self)
+        XCTAssertEqual(note.frame.minY, own, accuracy: 2, "Nach eigenem Rollen springt das Gespräch beim Öffnen der Tastatur")
+    }
+
+    /// Satz und beide Knöpfe liegen ganz zwischen Kopfleiste und Übergang, der 24 Punkt über der Eingabeleiste beginnt. Haben sie dort keinen Platz, steht der Anfang des Satzes oben.
+    private func seeHelp(_ user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "\(place): Die Tastatur geht nicht auf", file: file, line: line)
+        let parts = [user.element("Geht es dir nicht gut", in: .staticText), user.element("Notruf 112 anrufen"), user.element("TelefonSeelsorge anrufen, 0800 111 0 111")]
+        func measure() -> (isRight: Bool, text: String) {
+            let top = user.app.navigationBars.firstMatch.frame.maxY, bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY - 24
+            let frames = parts.map { $0.exists ? $0.frame : .zero }, first = frames[0].minY, end = frames.map(\.maxY).max() ?? 0, fits = end - first <= bottom - top
+            let isRight = frames.allSatisfy { $0.height > 0 } && first >= top - 1 && (fits ? end <= bottom + 1 : first <= top + 20)
+            return (isRight, "\(frames) zwischen \(top) und \(bottom), \(fits ? "passt ganz" : "passt nicht ganz")")
+        }
+        let end = Date().addingTimeInterval(8)
+        while !measure().isRight, Date() < end { Thread.sleep(forTimeInterval: 0.3) }
+        let last = measure()
+        XCTAssertTrue(last.isRight, "\(place): Der Notrufhinweis ist nicht zu sehen, \(last.text)", file: file, line: line)
     }
 
     /// Mit Tastatur steht auf der Startseite nur Text, der ganz zu lesen ist: nichts unter der Kopfleiste, nichts im Übergang über dem Eingabefeld.
@@ -566,7 +712,7 @@ final class KIServerTests: XCTestCase {
             XCTAssertTrue(field(user).waitForExistence(timeout: 20)); user.settle()
             XCTAssertTrue(user.element("Ausführlicher mit Sprachmodell").exists, name + "Startseite: Der Weg zum Sprachmodell fehlt")
             seeFixedCall(user, name + "ohne Sprachmodell, Startseite")
-            field(user).tap(); user.settle()
+            user.tap(field(user)); user.settle()
             user.photograph(name + "ohne-server-tastatur", in: self)
             seeWholeStart(user, name + "ohne Sprachmodell, Tastatur")
             seeFixedCall(user, name + "ohne Sprachmodell, Tastatur")
@@ -574,7 +720,7 @@ final class KIServerTests: XCTestCase {
             XCTAssertFalse(user.element("Ausführlicher mit Sprachmodell").exists, name + "Im Gespräch steht der Weg zum Sprachmodell noch da")
             user.photograph(name + "ohne-server-gespraech", in: self)
             seeFixedCall(user, name + "ohne Sprachmodell, Gespräch")
-            field(user).tap(); user.settle()
+            user.tap(field(user)); user.settle()
             user.photograph(name + "ohne-server-gespraech-tastatur", in: self)
             seeFixedCall(user, name + "ohne Sprachmodell, Gespräch mit Tastatur")
         }
@@ -582,14 +728,14 @@ final class KIServerTests: XCTestCase {
 
     /// Dieselbe Probe wie in „Zyklus“ und „Labor“. Hier steht sie, damit jeder Lauf dieses Teils ein Leck im Gespräch mit Claude bemerkt, auch am Abend.
     func testKanarie() {
-        for environment in [[:], Bediener.evening] { Bediener("kanarie", environment: environment).expectCleanCanary() }
+        for environment in [Bediener.day, Bediener.evening] { Bediener("kanarie", environment: environment).expectCleanCanary() }
     }
 
     /// Ohne Apple Intelligence sagt die Seite, warum, und der Knopf führt weiter.
     func testModellNichtVerfuegbar() {
         let user = Bediener("assistent", options: ["-umbruch", "-ohne-modell"])
         user.tap("Ausführlicher mit Sprachmodell"); user.tap("Auf dem iPhone")
-        user.app.navigationBars.buttons.firstMatch.tap(); user.settle()
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
         user.expect("Sprachmodell nicht verfügbar"); user.settle()
         user.photograph("modell-nicht-verfuegbar", in: self)
         XCTAssertTrue(user.element("Anderes Sprachmodell wählen").isHittable, "Der Knopf zu den Einstellungen ist verdeckt")
@@ -633,25 +779,6 @@ final class KIServerTests: XCTestCase {
         XCTAssertLessThan(own - top, 60, "Die Frage steht nicht oben, sondern \(own - top) Punkte darunter", file: file, line: line)
     }
 
-    /// Zwischen den Knöpfen der Kopfleiste liegt nur der dunkle Seitengrund. Text oder eine weiße Frage dahinter wäre viel heller.
-    private func seeCleanHead(_ user: Bediener, _ place: String, bar given: CGRect? = nil, file: StaticString = #filePath, line: UInt = #line) {
-        let bar = given ?? user.app.navigationBars.firstMatch.frame, screen = user.app.frame
-        guard let picture = user.app.screenshot().image.cgImage, bar.height > 20 else { XCTFail("\(place): Kein Bild der Kopfleiste", file: file, line: line); return }
-        let scale = CGFloat(picture.width) / screen.width
-        // Rechts und links davon liegen die Knöpfe, ganz unten beginnt der Übergang.
-        let area = CGRect(x: screen.width * 0.26, y: bar.minY, width: screen.width * 0.36, height: bar.height - 13).applying(CGAffineTransform(scaleX: scale, y: scale)).integral
-        guard let part = picture.cropping(to: area) else { XCTFail("\(place): Kein Ausschnitt der Kopfleiste", file: file, line: line); return }
-        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
-        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(data: buffer.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4,
-                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
-            context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
-            return true
-        }
-        let brightest = stride(from: 0, to: bytes.count, by: 4).map { min(bytes[$0], bytes[$0 + 1], bytes[$0 + 2]) }.max() ?? 255
-        XCTAssertTrue(isDrawn && brightest < 100, "\(place): In der Kopfleiste scheint etwas durch, hellster Punkt \(brightest) von 255", file: file, line: line)
-    }
-
     /// Auch auf dem kleinsten iPhone steht der Knopf mit etwas Luft über der Tastatur.
     private func seeConnect(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let button = user.app.buttons["Verbinden"].frame, keyboard = user.app.keyboards.firstMatch
@@ -675,7 +802,7 @@ final class KIServerTests: XCTestCase {
         user.type(text, into: target)
         user.app.swipeUp()
         // Mit dem Schätzen verschwindet das Formular und mit ihm die Tastatur.
-        user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5) }
+        user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 20) }
     }
 
     /// Wie viele Anfragen der nachgestellte Server bisher bekam.

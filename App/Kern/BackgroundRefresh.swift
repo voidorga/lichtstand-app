@@ -29,6 +29,9 @@ enum BackgroundRefresh {
         if UIApplication.shared.isProtectedDataAvailable {
             await model.start()
             await Reminders.reschedule(settings: model.data.settings, today: model.today)
+            await CheckInMitteilungen.reschedule(model)
+            // Zuletzt und mit den neuen Werten. Reicht die Zeit nicht, holt es der nächste Lauf nach.
+            await Abgleich.shared.run()
         }
         // Endet auch, wenn iOS die Laufzeit zurücknimmt. Auf den `Task` selbst zu warten, ließe sich nicht abbrechen.
         for await _ in wake {}

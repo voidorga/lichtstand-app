@@ -60,7 +60,7 @@ enum Script {
         return block(index, ["type": "tool_use", "id": .string(id), "name": .string(name), "input": [:]],
                      [["type": "input_json_delta", "partial_json": .string(String(input[..<half]))], ["type": "input_json_delta", "partial_json": .string(String(input[half...]))]])
     }
-    static func answer(_ blocks: [String], _ stop: String, revision: String = "1.1") -> ScriptedServer.Step {
+    static func answer(_ blocks: [String], _ stop: String, revision: String = "2.1") -> ScriptedServer.Step {
         .stream(": start\n\n" + event("message_start", ["type": "message_start", "message": ["role": "assistant"]]) + blocks.joined()
             + event("message_delta", ["type": "message_delta", "delta": ["stop_reason": .string(stop)]]) + event("message_stop", ["type": "message_stop"])
             + event("lichtstand", ["type": "done", "revision": .string(revision), "quota": ["used": 0.42, "resets_at": "2026-06-21T22:00:00Z"]]))
@@ -85,10 +85,11 @@ enum Script {
     @Test func beispielstroeme() throws {
         let expected: [String: Result<ServerAnswer.Stop, ServerProblem>] = [
             "strom-text.sse": .success(.finished), "strom-werkzeug.sse": .success(.tools), "strom-zwei-werkzeuge.sse": .success(.tools), "strom-eintragen.sse": .success(.tools),
+            "strom-diagramm.sse": .success(.tools), "strom-merken.sse": .success(.tools), "strom-vorschlagen.sse": .success(.tools), "strom-kalender.sse": .success(.tools),
             "strom-ablehnung.sse": .success(.refused), "strom-zu-lang.sse": .success(.cut), "strom-schema-verletzt.sse": .success(.schemaFailed),
             "strom-abgerissen.sse": .failure(ServerProblem(.interrupted)), "strom-ueberlastet.sse": .failure(ServerProblem(.overloaded)), "strom-zeitlimit.sse": .failure(ServerProblem(.timeout)),
         ]
-        let names = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { $0.hasSuffix(".sse") }
+        let names = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { $0.hasPrefix("strom-") }
         #expect(Set(names) == Set(expected.keys))
         for name in names {
             let data = try file(name), whole = read([data])
@@ -104,7 +105,7 @@ enum Script {
         #expect(answer.content.map { $0["type"]?.text } == ["thinking", "text", "tool_use"])
         #expect(answer.content[0] == ["type": "thinking", "thinking": "Ich lese zuerst die Nächte dieser Woche.", "signature": "RXJmdW5kZW5lcyBCZWlzcGllbA=="])
         #expect(answer.calls == [ToolCall(id: "toolu_beispiel_1", name: "get_sleep", input: ["from": "2026-06-15", "to": "2026-06-17"])])
-        #expect(answer.revision == "1.1" && answer.quota?.percent == 12)
+        #expect(answer.revision == "3.1" && answer.quota?.percent == 12)
     }
 
     /// Ein Abriss an jeder Stelle: nie eine gültige Antwort.
@@ -175,7 +176,7 @@ enum Script {
         var states: [ChatReply.State] = []
         let reply = await engine.ask(try question("Wie habe ich geschlafen?"), model: .thorough) { states.append($0.state) }
         #expect(reply.state == .done && reply.text == "Du hast gut geschlafen.")
-        let shown = reply.parts.map { part in switch part { case .read(let read): read.title; case .change: "Änderung"; case .text: "Text" } }
+        let shown = reply.parts.map { part in switch part { case .read(let read): read.title; case .change: "Änderung"; case .text: "Text"; case .chart: "Diagramm"; case .research: "Suche" } }
         #expect(shown == ["Schlaf der letzten 3 Tage gelesen", "Erholung der letzten 3 Tage gelesen", "Änderung", "Übersicht von heute gelesen", "Trainingspläne und Routinen gelesen", "Text"], "\(shown)")
         #expect(app.drinks.count == 1 && states.contains(.thinking) && states.contains(.writing))
         #expect(engine.quota?.percent == 42)
@@ -183,7 +184,7 @@ enum Script {
         _ = await engine.ask(try question("Danke!"), model: .thorough) { _ in }
         #expect(server.calls.count == 5 && onlyGrows(server) && Array(engine.log.wire.prefix(before.count)) == before)
         check(server)
-        #expect(server.bodies.first?["revision"] == nil && server.bodies.dropFirst().allSatisfy { $0["revision"] == "1.1" && $0["model"] == "thorough" })
+        #expect(server.bodies.first?["revision"] == nil && server.bodies.dropFirst().allSatisfy { $0["revision"] == "2.1" && $0["model"] == "thorough" })
     }
 
     /// Ein Name, den es nicht gibt oder den nur eine eigene KI benutzen darf, käme im Verlauf nie durch den Server. Die ganze Antwort
@@ -244,13 +245,13 @@ enum Script {
             let text = "Wie war mein Schlaf? Und trag 300 ml Wasser ein."
             let failed = await engine.ask(try question(text), model: .standard) { _ in }
             #expect(failed.state == .failed(ServerProblem(code), isTorn: false) && app.drinks.count == 1)
-            let restart = ChatRestart(question: text, reply: failed, earlier: [first], changes: app.changes, isTooLong: code == .conversationTooLong)
+            let restart = ChatRestart(question: text, reply: failed, earlier: [first], changes: app.changes, isTooLong: code == .conversationTooLong, plan: .normal)
             #expect(restart.draft.isEmpty && restart.note == "Schon erledigt: „300 ml Wasser eingetragen“. Frag nur noch nach dem, was fehlt.", "\(restart)")
             #expect((restart.carry?.text == "Gern.") == (code == .conversationTooLong))
             // Zurückgenommen ist die Frage wieder offen.
             guard case .done = await app.actions.undo(try #require(app.changes.first).id) else { Issue.record("nicht zurückgenommen"); return }
-            let undone = ChatRestart(question: text, reply: failed, earlier: [], changes: app.changes, isTooLong: false)
-            #expect(undone == ChatRestart(question: text, reply: nil, earlier: [], changes: [], isTooLong: false) && undone.draft == text && undone.note == nil)
+            let undone = ChatRestart(question: text, reply: failed, earlier: [], changes: app.changes, isTooLong: false, plan: .normal)
+            #expect(undone == ChatRestart(question: text, reply: nil, earlier: [], changes: [], isTooLong: false, plan: .normal) && undone.draft == text && undone.note == nil)
         }
     }
 
@@ -258,7 +259,7 @@ enum Script {
         let meal = #"{"items":[{"name":"Porridge","grams":250,"kcal":120,"protein":5,"carbs":18,"fat":3}],"slot":"breakfast"}"#
         let (engine, _, app) = engine([Script.calls([("t1", "log_meal", meal)]), .problem(ServerProblem(.conversationTooLong))])
         let failed = await engine.ask(try question("Ich hatte Porridge"), model: .standard) { _ in }
-        let restart = ChatRestart(question: "Ich hatte Porridge", reply: failed, earlier: [], changes: app.changes, isTooLong: true)
+        let restart = ChatRestart(question: "Ich hatte Porridge", reply: failed, earlier: [], changes: app.changes, isTooLong: true, plan: .normal)
         #expect(restart.draft.isEmpty && restart.carry == nil && restart.note?.hasPrefix("Wartet in den Einstellungen") == true, "\(restart)")
     }
 
@@ -266,13 +267,13 @@ enum Script {
     @Test func kurzfassungBleibtGetrennt() async throws {
         let (engine, server, _) = engine([Script.says("Bei **Schmerzen** hör auf. " + String(repeating: "Lauf locker. ", count: 40)), Script.says("Ja.")])
         let reply = await engine.ask(try question("Hallo"), model: .standard) { _ in }
-        let carry = try #require(ChatRestart(question: "Und morgen?", reply: nil, earlier: [reply], changes: [], isTooLong: true).carry)
+        let carry = try #require(ChatRestart(question: "Und morgen?", reply: nil, earlier: [reply], changes: [], isTooLong: true, plan: .normal).carry)
         #expect(carry.text.hasPrefix("Bei Schmerzen hör auf.") && carry.text.count <= 302 && carry.text.hasSuffix(" …"))
         let asked = CoachQuestion(typed: "Und morgen?")
         #expect(QuestionTopic.priority(asked.text, calendarOn: false) == nil)
-        _ = await engine.ask(try #require(asked.outgoing).following(carry), model: .standard) { _ in }
+        _ = await engine.ask(try #require(asked.outgoing).following(carry, in: .normal, sharing: []), model: .standard) { _ in }
         #expect(server.bodies.last?["messages"]?.items?.last?["content"]?.items?.last?["text"]?.text == "Zuletzt hast du geschrieben: „\(carry.text)“\nUnd morgen?")
-        #expect(asked.outgoing?.following(nil) == asked.outgoing)
+        #expect(asked.outgoing?.following(nil, in: .normal, sharing: []) == asked.outgoing)
     }
 
     /// Nach dem Ende hält nichts mehr den Wirt fest, sonst bliebe der ganze Verlauf bis zum Ende der App im Speicher.
@@ -281,8 +282,11 @@ enum Script {
             let chatID = UUID(), app: FakeApp, server: ScriptedServer
             private(set) lazy var engine = ChatEngine(server: server, host: self, runner: app.actions)
             init(_ app: FakeApp, _ server: ScriptedServer) { self.app = app; self.server = server }
+            let isConfidential = false
             var chatFacts: ChatFacts { app.chatFacts }
             func readContext() async throws -> ReadContext { try await app.readContext() }
+            func appointments(in period: CalendarPeriod) async -> CalendarAnswer { await app.appointments(in: period) }
+            var sharedCalendars: Set<String> { app.sharedCalendars }
         }
         weak var left: Host?
         let app = FakeApp(World.shared), asked = try question("Schlaf?")
@@ -297,22 +301,25 @@ enum Script {
     // MARK: Zustimmung
 
     /// Was ein Block einer Anfrage enthält, in den Worten der Zustimmung. `nil`: Dafür gibt es keinen Satz.
-    private func consent(_ block: JSONValue, _ role: String, questions: Set<String>) -> Set<SharedWithClaude>? {
+    private func consent(_ block: JSONValue, _ role: String, isMeal: Bool = false, questions: Set<String>) -> Set<SharedWithClaude>? {
         let areas: Set<String> = ["sleep", "recovery", "load", "stress", "vitals", "nutrition", "body", "journal", "training"]
         guard role == "user" else { return [.talk] }
         switch block["type"]?.text {
         case "tool_result": return [.reads]
-        case "image": return [.food]
+        case "image": return [isMeal ? .food : .photo]
         case "text":
             let text = block["text"]?.text ?? ""
             if questions.contains(text) { return [.talk] }
             if text.hasPrefix("[Hinweis der App: ") { return [.talk] }
+            if CheckInRun.isLead(text) { return [.checkIns] }
             if text.hasPrefix("[Stand: ") { return [.day] }
             if text.hasPrefix("Schätze d") { return [.food] }
+            if text.hasPrefix("[Gedächtnis. ") || text.hasPrefix("[Wunsch zum Ton, ") { return [.memory] }
             if text.hasPrefix("["), text.hasSuffix("]") {
                 let parts = text.dropFirst().dropLast().components(separatedBy: ". ").map { part -> SharedWithClaude? in part.hasPrefix("Person: ") ? .person : part.hasPrefix("Zuletzt geöffnete Seite: ") ? .page : nil }
                 return parts.contains(nil) ? nil : Set(parts.compactMap { $0 })
             }
+            if let value = try? JSONValue(data: Data(text.utf8)), CardBrief(checked: value) != nil { return [.cards] }
             guard let value = try? JSONValue(data: Data(text.utf8)), Set((value.fields ?? [:]).keys) == ["as_of", "today", "is_demo", "areas"] else { return nil }
             return Set((value["areas"]?.fields ?? [:]).keys).isSubset(of: areas) ? [.day] : nil
         default: return nil
@@ -321,25 +328,35 @@ enum Script {
 
     /// Jeder Block einer fertigen Anfrage steht in der Zustimmung, und kein Satz der Zustimmung ist erfunden.
     @Test func zustimmungNenntJedenBlock() async throws {
-        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja.")])
-        let asked: Set<String> = ["Schlaf?", "Und morgen?"]
+        let given = FakeApp(World.shared)
+        try given.world.own.memories.add("Ich trainiere morgens.", at: given.clock, isOwn: true)
+        given.world.own.settings.toneWish = "Bitte kurz."
+        let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja."), Script.says("Gern."), Script.says("Suppe.")], given)
+        let asked: Set<String> = ["Schlaf?", "Und morgen?", "Fass meine Woche zusammen.", "Was ist das?"]
         _ = await engine.ask(try question("Schlaf?"), model: .standard) { _ in }
         engine.note(AppHint(.undone, try #require(app.changes.first)))
         _ = await engine.ask(try question("Und morgen?"), model: .standard) { _ in }
+        _ = await engine.ask(try #require(CoachQuestion(checkIn: "Fass meine Woche zusammen.", term: CheckIn.Term(day: lastDay.adding(-1), hour: 20, minute: 0)).outgoing), model: .standard) { _ in }
+        let brief = try #require(CardBrief(given.world.read)), cards = try #require(ServerCall.cards(brief).content)
         // Das kleinste Bild, das als Foto durchgeht: Anfang, Größe 1 × 1, Bilddaten, Ende.
         let photo = OutgoingPhoto(Data([0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0xFF, 0xD9]))
+        _ = await engine.ask(try #require(CoachQuestion(typed: "Was ist das?", over: nil, photo: photo).outgoing), model: .standard) { _ in }
+        #expect(server.bodies.count == 5)
         let meals = [ServerCall.meal("Brot", photo: nil), ServerCall.meal("", photo: photo), ServerCall.meal("Brot", photo: photo)].compactMap { $0?.content }
         #expect(photo != nil && meals.count == 3)
         var named: Set<SharedWithClaude> = []
-        for body in server.bodies + meals {
+        for body in server.bodies + meals + [cards] {
             for message in body["messages"]?.items ?? [] {
                 for block in message["content"]?.items ?? [] {
-                    let found = consent(block, message["role"]?.text ?? "", questions: asked)
+                    let found = consent(block, message["role"]?.text ?? "", isMeal: body["kind"]?.text == "meal", questions: asked)
                     #expect(found != nil, "Ohne Satz in der Zustimmung: \(block.string.prefix(200))")
                     named.formUnion(found ?? [])
                 }
             }
         }
+        // Die Recherche ist eine eigene Anfrage ohne Gespräch: neben Art und Fassung nur die Frage.
+        #expect(ServerCall.research(try #require(ResearchQuestion("Hilft Magnesium?"))).content?.fields?.keys.sorted() == ["contract", "kind", "question"])
+        named.insert(.research)
         #expect(named == Set(SharedWithClaude.allCases))
         for text in ["[Ort: Berlin]", "[Person: 40 Jahre. Ort: Berlin]", "Noch etwas", #"{"areas":{"lab":{}},"as_of":"","is_demo":false,"today":""}"#] {
             #expect(consent(["type": "text", "text": .string(text)], "user", questions: asked) == nil, "\(text)")
@@ -413,11 +430,11 @@ enum Script {
     }
 
     @Test func neueRegelnAufDemServer() async throws {
-        let changed = ServerProblem(try JSONValue(data: Data(#"{"type":"error","code":"revision_changed","revision":"1.2"}"#.utf8)), status: 409)
+        let changed = ServerProblem(try JSONValue(data: Data(#"{"type":"error","code":"revision_changed","revision":"2.2"}"#.utf8)), status: 409)
         let (engine, server, _) = engine([Script.calls([("t1", "get_sleep", Script.sleep)]), .problem(changed), Script.says("Gut."), .problem(changed), .problem(changed)])
         let reply = await engine.ask(try question("Schlaf?"), model: .standard) { _ in }
         #expect(reply.state == .done && server.calls.count == 3 && reply.parts.count == 2)
-        #expect(server.bodies[1].string.contains("signature") && !server.bodies[2].string.contains("signature") && server.bodies[2]["revision"] == "1.2")
+        #expect(server.bodies[1].string.contains("signature") && !server.bodies[2].string.contains("signature") && server.bodies[2]["revision"] == "2.2")
         check(server)
         // Nur ein stiller Versuch, keine Schleife.
         let again = await engine.ask(try question("Und?"), model: .standard) { _ in }
@@ -678,6 +695,104 @@ enum Script {
         check(server)
     }
 
+    /// Frage A ging ohne Netz zurück ins Feld, für Frage B fehlen gerade die Werte: „Nochmal versuchen“ sendet B, nie A.
+    @Test(arguments: [false, true]) func neuerVersuchSendetDieLetzteFrage(_ hasHistory: Bool) async throws {
+        let app = FakeApp(planWorld())
+        let (engine, server, _) = engine((hasHistory ? [Script.says("Hallo.")] : []) + [.problem(ServerProblem(.offline)), Script.says("Antwort auf B.")], app, patience: .milliseconds(200))
+        if hasHistory { _ = await engine.ask(try question("Guten Morgen"), model: .standard) { _ in } }
+        let a = await engine.ask(try question("Frage Apfel"), id: UUID(), model: .standard) { _ in }
+        #expect(a.state == .failed(ServerProblem(.offline), isTorn: false))
+        app.duringRead = { try? await Task.sleep(for: .seconds(5)) }
+        let b = await engine.ask(try question("Frage Birne"), id: UUID(), model: .standard) { _ in }
+        #expect(b.state == .failed(ServerProblem(.notLoaded), isTorn: false))
+        app.duringRead = nil
+        let again = await engine.retry(model: .standard) { _ in }
+        let sent = server.bodies.last?.string ?? ""
+        #expect(again.state == .done && sent.contains("Frage Birne") && !sent.contains("Frage Apfel"))
+        #expect(!hasHistory || sent.contains("Guten Morgen"))
+    }
+
+    /// Nach leerem Kontingent sendet „Nochmal versuchen“ genau die Frage, die im Gespräch steht.
+    @Test func nachDemKontingentGehtDieFrageHinaus() async throws {
+        let app = FakeApp(planWorld()), id = UUID()
+        let (engine, server, _) = engine([.problem(ServerProblem(.quotaUsed, resetsAt: Date().addingTimeInterval(600))), Script.says("Antwort auf A.")], app)
+        let first = await engine.ask(try question("Frage Apfel"), id: id, model: .standard) { _ in }
+        guard case .failed(let problem, _) = first.state else { Issue.record("\(first.state)"); return }
+        #expect(problem.code == .quotaUsed && engine.openQuestion == id)
+        let sent = server.bodies.count, again = await engine.retry(model: .standard) { _ in }
+        #expect(again.state == .done && server.bodies.count == sent + 1 && server.bodies.last?.string.contains("Frage Apfel") == true)
+    }
+
+    /// Eine zurückgelegte Frage hinterlässt nichts, und was davor war, bleibt.
+    @Test func zurueckgelegteFrageIstWeg() async throws {
+        let app = FakeApp(planWorld()), first = UUID(), a = UUID(), b = UUID()
+        let (engine, server, _) = engine([Script.says("Hallo."), .problem(ServerProblem(.offline)), .problem(ServerProblem(.overloaded)), Script.says("Antwort auf A.")], app, patience: .milliseconds(200))
+        engine.withdraw()      // vor der ersten Frage folgenlos
+        _ = await engine.ask(try question("Guten Morgen"), id: first, model: .standard) { _ in }
+        let before = engine.record
+        engine.withdraw()      // nach einer fertigen Antwort auch
+        #expect(engine.record == before && before.wire.count == 2)
+        _ = await engine.ask(try question("Frage Apfel"), id: a, model: .standard) { _ in }
+        #expect(engine.openQuestion == a)
+        engine.withdraw()
+        #expect(engine.record == before && engine.openQuestion == nil)
+        // A steht gescheitert im Gespräch, B geht zurück ins Feld: Offen ist wieder A.
+        _ = await engine.ask(try question("Frage Apfel"), id: a, model: .standard) { _ in }
+        app.duringRead = { try? await Task.sleep(for: .seconds(5)) }
+        _ = await engine.ask(try question("Frage Birne"), id: b, model: .standard) { _ in }
+        app.duringRead = nil
+        #expect(engine.openQuestion == b)
+        engine.withdraw()
+        #expect(engine.openQuestion == a)
+        let again = await engine.retry(model: .standard) { _ in }
+        let sent = server.bodies.last?.string ?? ""
+        #expect(again.state == .done && sent.contains("Frage Apfel") && !sent.contains("Frage Birne"))
+    }
+
+    /// Ein Vorschlag wartet im Gespräch, einer der eigenen KI daneben, und die nächste Frage kommt ohne Netz zurück: Beide warten unverändert weiter,
+    /// der eigene lässt sich genau einmal übernehmen, und der fremde kommt in diesem Gespräch nicht vor.
+    @Test func zurueckgelegteFrageNebenOffenenVorschlaegen() async throws {
+        let app = FakeApp(planWorld()), plan = app.world.own.plans[0].id.uuidString
+        var foreign = ChangeRecord(id: UUID(), date: app.clock, source: .connection(id: UUID(), name: "Claude"), actionID: "create_plan", summary: "Zwirbelplan", state: .waiting,
+                                   arguments: ["name": "Zwirbelplan"])
+        foreign.outside = .init()
+        app.updateChanges { $0.put(foreign) }
+        let (engine, server, _) = engine([Script.calls([("t1", "set_plan_status", "{\"plan_id\":\"\(plan)\",\"status\":\"paused\"}")]), Script.says("Schau es dir an."),
+                                          .problem(ServerProblem(.offline)), Script.says("Gut.")], app)
+        let first = await engine.ask(try question("Halte den Plan an"), id: UUID(), model: .standard) { _ in }
+        let own = try #require(first.effects(in: app.changes).first), before = app.changes, record = engine.record
+        #expect(first.state == .done && own.state == .waiting && first.effects(in: app.changes).count == 1 && before.count == 2)
+
+        let failed = await engine.ask(try question("Frage Birne"), id: UUID(), model: .standard) { _ in }
+        #expect(failed.state == .failed(ServerProblem(.offline), isTorn: false) && failed.effects(in: app.changes).isEmpty)
+        let restart = ChatRestart(question: "Frage Birne", reply: failed, earlier: [first], changes: app.changes, isTooLong: false, plan: .normal)
+        #expect(restart.draft == "Frage Birne" && restart.note == nil)
+        engine.withdraw()
+        #expect(app.changes == before && engine.record == record && engine.openQuestion == nil)
+
+        guard case .done = await app.actions.accept(own.id) else { Issue.record("nicht übernommen"); return }
+        #expect(app.state(own.id) == .applied && app.world.own.plans[0].status == .paused && app.changes.first { $0.id == foreign.id } == foreign)
+        #expect(await engine.ask(try question("Frage Kirsche"), id: UUID(), model: .standard) { _ in }.state == .done)
+        let sent = server.bodies.last?.string ?? ""
+        #expect(sent.contains("Frage Kirsche") && !sent.contains("Frage Birne") && !server.bodies.contains { $0.string.contains("Zwirbelplan") })
+        check(server)
+    }
+
+    /// Frage A hat etwas eingetragen, das Claude noch nicht bestätigt bekam. Kommt danach Frage B zurück, gehört das Ergebnis nicht zu ihr,
+    /// geht aber mit der nächsten Frage hinaus.
+    @Test func offenesBleibtBeiSeinerFrage() async throws {
+        let app = FakeApp(planWorld())
+        let (engine, server, _) = engine([Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.answer([], "end_turn"), .problem(ServerProblem(.offline)), Script.says("Gut.")], app)
+        #expect(await engine.ask(try question("300 ml Wasser"), id: UUID(), model: .standard) { _ in }.state == .done)
+        #expect(await engine.ask(try question("Frage Birne"), id: UUID(), model: .standard) { _ in }.state == .failed(ServerProblem(.offline), isTorn: false))
+        engine.withdraw()
+        #expect(engine.record.open.count == 1 && engine.record.midway == nil && engine.openQuestion == nil)
+        #expect(await engine.ask(try question("Frage Kirsche"), id: UUID(), model: .standard) { _ in }.state == .done)
+        let sent = server.bodies.last?.string ?? ""
+        #expect(sent.contains("tool_result") && sent.contains("Frage Kirsche") && !sent.contains("Frage Birne") && app.drinks.count == 1)
+        check(server)
+    }
+
     @Test func abbrechen() async throws {
         let (engine, server, app) = engine([.hang, Script.calls([("t1", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut.")])
         let asked = try question("300 ml Wasser")
@@ -710,6 +825,13 @@ enum Script {
         // Ohne Netz und nach einem Abriss kann das iPhone selbst antworten, aber nicht neben etwas, das schon eingetragen ist.
         #expect(ServerProblem(.offline).remedies == [.retry, .withoutClaude] && ServerProblem(.interrupted).remedies == [.retry, .withoutClaude])
         #expect(ServerProblem(.interrupted).remedies(hasEffect: true) == [.retry])
+        // Mit Foto kann das iPhone nicht antworten. Jeder Fehler lässt trotzdem einen Weg offen.
+        #expect(ServerProblem(.photoLimit).remedies == [.describe, .byHand] && ServerProblem(.refused).remedies(hasEffect: false, hasPhoto: true) == [.describe, .byHand])
+        #expect(ServerProblem(.offline).remedies(hasEffect: false, hasPhoto: true) == [.retry, .byHand])
+        for code in ServerProblem.Code.allCases where code != .tooManyTries {
+            let ways = ServerProblem(code).remedies(hasEffect: false, hasPhoto: true)
+            #expect(!ways.isEmpty && !ways.contains(.withoutClaude), "\(code)")
+        }
         #expect(ServerProblem(.invalidRequest).remedies == [.newChat] && ServerProblem(.conversationTooLong).remedies == [.newChat])
         #expect(ServerProblem(["code": "neuer_code"], status: 418).code == .unavailable && ServerProblem(nil, status: 401).code == .unauthorized)
     }

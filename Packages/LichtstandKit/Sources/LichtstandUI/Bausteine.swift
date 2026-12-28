@@ -9,8 +9,7 @@ public struct TextButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .multilineTextAlignment(alignment == .leading ? .leading : alignment == .trailing ? .trailing : .center)
-            .frame(minWidth: 44, minHeight: 44, alignment: alignment)
-            .contentShape(.rect)
+            .tapArea(isWide: true, alignment: alignment)
             .opacity(configuration.isPressed ? 0.55 : 1)
     }
 }
@@ -25,16 +24,18 @@ public struct CardButtonStyle: ButtonStyle {
 }
 public extension ButtonStyle where Self == CardButtonStyle { static var card: CardButtonStyle { CardButtonStyle() } }
 
-/// Kräftige Kapsel für die eine Haupthandlung einer Seite.
+/// Kräftige Kapsel für die eine Haupthandlung einer Seite. Ab zwei Zeilen begrenzt die Rundung sich selbst, sonst ragte die Schrift in großer Schrift über die Ecken.
 public struct MainButtonStyle: ButtonStyle {
     let color: Color
+    /// Einzeilig ist das noch genau die Kapsel: Mehr als die halbe Höhe rundet SwiftUI nicht.
+    public static let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
     @Environment(\.isEnabled) private var isEnabled
     public init(_ color: Color = Theme.selected) { self.color = color }
     public func makeBody(configuration: Configuration) -> some View {
         // Gesperrt wechselt die Farbe, statt durchsichtig zu werden: So bleibt die Schrift lesbar.
         configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.onAccent : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? color : Theme.cardStrong, in: .capsule).contentShape(.capsule)
+            .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? color : Theme.cardStrong, in: Self.shape).contentShape(Self.shape)
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
@@ -50,17 +51,19 @@ public struct PageTitle: View {
     let title: String, subtitle: String?, alignment: HorizontalAlignment
     public init(_ title: String, subtitle: String? = nil, alignment: HorizontalAlignment = .leading) { self.title = title; self.subtitle = subtitle; self.alignment = alignment }
     public var body: some View {
-        VStack(alignment: alignment, spacing: 2) {
-            Text(title).scaledTitle().foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            if let subtitle { Text(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
+        VStack(alignment: alignment, spacing: alignment == .center ? Theme.Space.s : 2) {
+            Text.ganz(title).scaledTitle().foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            if let subtitle { Text.ganz(subtitle).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
         .multilineTextAlignment(alignment == .center ? .center : .leading).fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
     }
 }
 private struct ScaledTitle: ViewModifier {
+    /// Mehr passt nicht: „einverstanden?“ steht damit auch auf dem kleinen iPhone in einer Zeile.
+    private static let largest = 48.0
     @ScaledMetric(relativeTo: .title2) private var size = 24.0
-    func body(content: Content) -> some View { content.font(.system(size: size, weight: .semibold)) }
+    func body(content: Content) -> some View { content.font(.system(size: min(size, Self.largest), weight: .semibold)) }
 }
 private extension View { func scaledTitle() -> some View { modifier(ScaledTitle()) } }
 
@@ -70,7 +73,7 @@ public struct SectionHeader<Trailing: View>: View {
     public init(_ title: String, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) { self.title = title; self.trailing = trailing() }
     public var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            Text.ganz(title).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Spacer()
             // Die Trefferfläche ragt über die Zeile hinaus, damit der Abstand zur Karte gleich bleibt.
             trailing.font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
@@ -83,7 +86,7 @@ public struct SectionHeader<Trailing: View>: View {
 public struct LinkText: View {
     let text: String
     public init(_ text: String) { self.text = text }
-    public var body: some View { Text(text).underline() }
+    public var body: some View { Text.ganz(text).underline() }
 }
 
 // MARK: Zeichen
@@ -138,7 +141,7 @@ public struct StandingLabel: View {
     public var body: some View {
         HStack(spacing: 4) {
             if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
-            Text(text)
+            Text.ganz(text)
         }.font(.footnote.weight(.semibold)).foregroundStyle(standing == .okay ? Theme.textSoft : Theme.color(standing))
     }
     private var symbol: String? {
@@ -153,7 +156,7 @@ public struct PillPicker<Item: Hashable>: View {
     let items: [Item], wraps: Bool, name: (Item) -> String
     @Binding var selection: Item
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// `wraps`: Reicht die Breite nicht, stehen die Kapseln in zwei Reihen, statt seitlich zu laufen.
+    /// `wraps`: Reicht die Breite nicht, stehen die Kapseln in zwei Reihen oder untereinander, statt seitlich zu laufen.
     public init(_ items: [Item], selection: Binding<Item>, wraps: Bool = false, name: @escaping (Item) -> String) {
         self.items = items; self._selection = selection; self.wraps = wraps; self.name = name
     }
@@ -162,7 +165,9 @@ public struct PillPicker<Item: Hashable>: View {
             if wraps {
                 ViewThatFits(in: .horizontal) {
                     row(items).fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? Theme.Space.s : 0) { row(Array(items.prefix((items.count + 1) / 2))); row(Array(items.suffix(items.count / 2))) }
+                    VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? Theme.Space.s : 0) { row(Array(items.prefix((items.count + 1) / 2))); row(Array(items.suffix(items.count / 2))) }.fixedSize(horizontal: true, vertical: false)
+                    // Sehr große Schrift: jede in einer eigenen Reihe, sonst bricht der Name mitten im Wort.
+                    VStack(alignment: .leading, spacing: Theme.Space.s) { ForEach(items, id: \.self) { row([$0]) } }
                 }
             } else {
                 ScrollView(.horizontal) { row(items) }.scrollIndicators(.hidden).scrollClipDisabled()
@@ -176,9 +181,9 @@ public struct PillPicker<Item: Hashable>: View {
             ForEach(items, id: \.self) { item in
                 let isSelected = item == selection
                 Button { withAnimation(.smooth(duration: 0.25)) { selection = item } } label: {
-                    Text(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
+                    Text.ganz(name(item)).font(.footnote.weight(.semibold)).foregroundStyle(isSelected ? Theme.onAccent : Theme.textSoft)
                         .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
-                        .frame(minHeight: 44).contentShape(.rect)
+                        .tapArea()
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
@@ -195,22 +200,24 @@ public struct InsightCard: View {
     @State private var fullHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
     public init(emoji: String, title: String, text: String, stamp: String? = nil) { self.emoji = emoji; self.title = title; self.text = text; self.stamp = stamp }
+    /// „+23 %“ bleibt in einer Zeile.
+    private var glued: Text { Text.ganz(text.replacingOccurrences(of: " %", with: "\u{A0}%")) }
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: 6) { Text(emoji).accessibilityHidden(true); Text(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
+            HStack(spacing: 6) { Text.ganz(emoji).accessibilityHidden(true); Text.ganz(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
                 .font(.headline).foregroundStyle(Theme.text)
             // Der unsichtbare Text gibt vier Zeilen Höhe vor, der sichtbare läuft darin aus, ohne „…“ am Ende.
-            Text(text).lineLimit(4, reservesSpace: true).hidden().frame(maxWidth: .infinity, alignment: .leading)
+            glued.lineLimit(4, reservesSpace: true).hidden().frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
                 .overlay(alignment: .topLeading) {
-                    Text(text).foregroundStyle(Theme.text.opacity(0.92)).fixedSize(horizontal: false, vertical: true)
+                    glued.foregroundStyle(Theme.text.opacity(0.92)).fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
                 }
                 .clipped()
                 .mask { LinearGradient(stops: [.init(color: .black, location: 0.62), .init(color: .black.opacity(isCut ? 0.12 : 1), location: 1)], startPoint: .top, endPoint: .bottom) }
                 .font(.system(.subheadline)).lineSpacing(4)
             HStack {
-                if let stamp { Text(stamp).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint) }
+                if let stamp { Text.ganz(stamp).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint) }
                 Spacer(minLength: 0)
                 ArrowBadge()
             }.padding(.bottom, -Theme.Space.xs)
@@ -233,15 +240,15 @@ public struct MetricCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).accessibilityHidden(true)
-                Text(title).lineLimit(2)
+                Text.ganz(title).lineLimit(2)
                 Spacer(minLength: Theme.Space.s)
                 Image(systemName: "arrow.right").accessibilityHidden(true)
             }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             HStack(alignment: .bottom, spacing: Theme.Space.m) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(value).scaledFigure(23).foregroundStyle(Theme.text)
-                        if let unit { Text(unit).font(.body.weight(.medium)).foregroundStyle(Theme.textSoft) }
+                        Text.ganz(value).scaledFigure(23).foregroundStyle(Theme.text)
+                        if let unit { Text.ganz(unit).font(.body.weight(.medium)).foregroundStyle(Theme.textSoft) }
                     }.lineLimit(1).minimumScaleFactor(0.6)
                     if let status { StandingLabel(status, standing) }
                 }
@@ -263,9 +270,9 @@ public struct EmptyNote: View {
     public var body: some View {
         VStack(spacing: Theme.Space.s) {
             Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
-            Text(title).font(.headline).foregroundStyle(Theme.text)
-            Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            if let actionTitle, let action { Button(actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
+            Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            if let actionTitle, let action { Button(ganz: actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
         }.frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)
     }
 }
@@ -287,10 +294,10 @@ public struct ScorePartRow: View {
             }.font(.footnote).foregroundStyle(Theme.textFaint)
         }.accessibilityElement(children: .combine)
     }
-    private var name: some View { Text(part.name).foregroundStyle(Theme.text) }
-    private var value: some View { Text(part.valueText).font(.body.monospacedDigit()).foregroundStyle(Theme.color(part.standing)) }
-    @ViewBuilder private var comparison: some View { if let c = part.comparison { Text(c) } }
-    private var share: some View { Text("Anteil \(Int((part.weight * 100).rounded())) %") }
+    private var name: some View { Text.ganz(part.name).foregroundStyle(Theme.text) }
+    private var value: some View { Text.ganz(part.valueText).font(.body.monospacedDigit()).foregroundStyle(Theme.color(part.standing)) }
+    @ViewBuilder private var comparison: some View { if let c = part.comparison { Text.ganz(c) } }
+    private var share: some View { Text.ganz("Anteil \(Int((part.weight * 100).rounded())) %") }
 }
 
 /// Kleine Kennzahl: Beschriftung, Wert, Einheit.
@@ -299,7 +306,7 @@ public struct StatTile: View {
     public init(_ label: String, value: String, unit: String? = nil, standing: Standing = .okay) { self.label = label; self.value = value; self.unit = unit; self.standing = standing }
     public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(label).font(.footnote).foregroundStyle(Theme.textSoft)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 3) { figure; note.fixedSize() }
                 VStack(alignment: .leading, spacing: 0) { figure.minimumScaleFactor(0.7); note }
@@ -307,7 +314,7 @@ public struct StatTile: View {
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
     private var figure: some View { Text(value).scaledFigure(24).foregroundStyle(Theme.color(standing)).lineLimit(1) }
-    @ViewBuilder private var note: some View { if let unit { Text(unit).font(.footnote).foregroundStyle(Theme.textFaint) } }
+    @ViewBuilder private var note: some View { if let unit { Text.ganz(unit).font(.footnote).foregroundStyle(Theme.textFaint) } }
 }
 
 /// Beschriftung links, Wert rechts. Reicht die Breite nicht, steht der Wert darunter statt getrennt zu werden.
@@ -320,8 +327,8 @@ public struct ValueLine: View {
             VStack(alignment: .leading, spacing: 2) { name; figure }.frame(maxWidth: .infinity, alignment: .leading)
         }.accessibilityElement(children: .combine)
     }
-    private var name: some View { Text(label).foregroundStyle(Theme.textSoft) }
-    private var figure: some View { Text(value).monospacedDigit().foregroundStyle(color) }
+    private var name: some View { Text.ganz(label).foregroundStyle(Theme.textSoft) }
+    private var figure: some View { Text.ganz(value).monospacedDigit().foregroundStyle(color) }
 }
 
 /// Einheitliche deutsche Zahlen- und Zeitformate.
@@ -337,6 +344,8 @@ public enum Format {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: d)
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
+    /// „07:00 Uhr“ mit festem Leerzeichen, sonst steht „Uhr“ in großer Schrift allein in der nächsten Zeile.
+    public static func clock(_ d: Date) -> String { "\(time(d))\u{A0}Uhr" }
 }
 
 // MARK: Wecker
@@ -349,12 +358,6 @@ public extension WakeTone {
 public struct WeckerText: View {
     let text: String
     public init(_ text: String) { self.text = text }
-    public var body: some View { Text(unbroken).accessibilityLabel(text) }
-
-    private var unbroken: String {
-        ["Lichtstand", "Allgemein", "klingelt", "öffnen"].reduce(text) { $0.replacingOccurrences(of: $1, with: $1.map(String.init).joined(separator: "\u{2060}")) }
-            .replacingOccurrences(of: #"\b(um|ab|für) (\d\d:\d\d)"#, with: "$1\u{00A0}$2", options: .regularExpression)
-            .replacingOccurrences(of: #"(\d) (Std\.|Min\.|Stunden|Minuten|Tage?n?)"#, with: "$1\u{00A0}$2", options: .regularExpression)
-    }
+    public var body: some View { Text.ganz(LineBreaks.wake(text), spoken: text) }
 }
 #endif

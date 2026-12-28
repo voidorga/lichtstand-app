@@ -6,11 +6,14 @@ import SwiftUI
 /// Eine Änderung mit Zeichen, Quelle, Uhrzeit und „Rückgängig“. Im Gespräch und auf der Seite „Änderungen“ dieselbe Zeile.
 struct Aktionszeile: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
     let record: ChangeRecord
     /// Im Gespräch steht unter einer neuen Routine, was darin ist.
     var showsContent = false
+    /// Auf der Seite „Änderungen“ stehen die einzelnen Zeilen erst nach einem Tipp da, sonst gleich. `true`: von Anfang an offen.
+    var unfolds: Bool?
+    @State private var isOpen: Bool?
     @State private var isBusy = false
-    @State private var opened: Geoeffnet?
     /// Das Zurücknehmen dauert so lange, dass der Knopf es sagen muss.
     @State private var isSlow = false
     @State private var asksToReset = false
@@ -20,11 +23,13 @@ struct Aktionszeile: View {
         #if DEBUG
         let _ = RollZaehler.shared.drewLine()
         #endif
-        HStack(alignment: .top, spacing: Theme.Space.m) {
+        ZeichenReihe {
             Aktionssymbol(record: record)
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
-                Text.tidy(record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
+                Text.ganz(memory?.title ?? record.summary).font(.subheadline.weight(.semibold)).foregroundStyle(isPast ? Theme.textSoft : Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+                if let memory { Text.ganz(memory.text).font(.subheadline).foregroundStyle(isPast ? Theme.textSoft : Theme.text) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Theme.Space.m) {
                         origin; Spacer(minLength: 0)
@@ -41,40 +46,80 @@ struct Aktionszeile: View {
                         }
                     }
                 }
+                details
                 if showsContent, record.state == .applied, record.actionID == "save_routine" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
+                if showsContent, record.state == .applied, record.actionID == "save_check_in" { Vorschlagsinhalt(edits: record.edits).padding(.vertical, Theme.Space.xs) }
+                if showsContent, record.state == .applied, remembered.count > 1 {
+                    ForEach(remembered) { Text.ganz($0.text).font(.footnote).foregroundStyle(Theme.textSoft).padding(.vertical, 1) }
+                }
                 if let done = record.doneText {
                     // Ein einzelnes Wort wird in den größten Schriften eher kleiner als getrennt.
-                    Label { Text(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.font(.footnote.weight(.medium))
+                    Label { Text.ganz(done).foregroundStyle(Theme.text).lineLimit(done.contains(" ") ? nil : 1).minimumScaleFactor(0.6) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.footnote.weight(.medium))
                 }
-                if let state = record.stateText { Text(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
+                if let state = record.stateText { Text.ganz(state).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
                 if let note = record.note {
-                    Label { Text(note).foregroundStyle(Theme.textSoft) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
-                        .font(.footnote).padding(.top, 2)
+                    Label { Text.ganz(note).foregroundStyle(Theme.textSoft) } icon: {
+                        Image(systemName: record.isReplaced ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle.fill").foregroundStyle(record.isReplaced ? Theme.textFaint : Theme.attention)
+                    }
+                    .labelStyle(ZeichenUeberText()).font(.footnote).padding(.top, 2)
                 }
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .sheet(item: $opened) { $0.view { opened = nil } }
-        .alert("Du hast das danach selbst geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
+        .rueckfrage("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
             Button("Zurücksetzen", role: .destructive) { undo(force: true) }
             Button("Abbrechen", role: .cancel) { asksToReset = false }
-        } message: { Text("Deine eigene Änderung geht dabei verloren.") }
-        .alert("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+        } message: { Text("Alles, was danach geändert wurde, geht dabei verloren.") }
+        .rueckfrage("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) { problem = nil }
         } message: { Text(problem ?? "") }
     }
 
+    private var remembered: [Memory] { record.edits.compactMap { if case .memory(nil, let memory) = $0 { memory } else { nil } } }
+
+    /// Eine einzelne Zeile fürs Gedächtnis ist bis zu 200 Zeichen lang. In der Überschrift stünde sie ganz fett da.
+    private var memory: (title: String, text: String)? {
+        guard record.edits.count == 1, case .memory(let before, let after) = record.edits[0] else { return nil }
+        switch record.actionID {
+        case "remember": return after.map { ("Gemerkt", $0.text) }
+        case "forget": return before.map { ("Vergessen", $0.text) }
+        default: return nil
+        }
+    }
+
+    /// Was genau geändert wurde. Ohne Nachfrage gab es davor keine Vorschau, und „Öffnen“ zeigt nur den Stand danach.
+    @ViewBuilder private var details: some View {
+        let lines = record.shownLines ?? [], isRoutine = record.actionID == "save_routine" && !showsContent
+        if record.state == .applied || (record.state == .undone && unfolds != nil), !lines.isEmpty || isRoutine {
+            let shows = isOpen ?? unfolds ?? true
+            if unfolds != nil {
+                Button { isOpen = !shows } label: {
+                    Label { Text.ganz("Einzelheiten").font(.footnote.weight(.semibold)).underline() } icon: { Image(systemName: shows ? "chevron.up" : "chevron.down").font(.caption2.weight(.semibold)) }
+                        .labelStyle(ZeichenUeberText()).foregroundStyle(Theme.text)
+                }
+                .buttonStyle(TextButtonStyle(alignment: .leading)).accessibilityLabel("Einzelheiten: \(record.summary)").accessibilityValue(shows ? "Offen" : "Zu")
+            }
+            if shows {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    if isRoutine { Vorschlagsinhalt(edits: record.edits) }
+                    ForEach(lines.indices, id: \.self) { Text.ganz(lines[$0].planLine, spoken: lines[$0]).font(.footnote).foregroundStyle(Theme.textSoft) }
+                }
+                .padding(.vertical, Theme.Space.xs)
+            }
+        }
+    }
+
     private var origin: some View {
-        Text("\(record.authorName) · \(Format.time(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
+        Text.ganz("\(record.authorName) · \(Format.clock(record.date))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
     }
 
     /// Führt zum Plan oder zur Routine, solange es sie gibt.
-    private var target: Geoeffnet? {
+    private var target: AppRouter.Sheet? {
         guard record.state == .applied else { return nil }
         for edit in record.edits {
             switch edit {
             case .plan(_, let plan?) where model.data.plans.contains(where: { $0.id == plan.id }): return .plan(plan.id)
-            case .routine(_, let routine?): return model.data.routines.first { $0.id == routine.id }.map(Geoeffnet.routine)
+            case .routine(_, let routine?): return model.data.routines.first { $0.id == routine.id }.map(AppRouter.Sheet.routine)
             default: break
             }
         }
@@ -83,7 +128,7 @@ struct Aktionszeile: View {
 
     @ViewBuilder private var openButton: some View {
         if let target {
-            Button { opened = target } label: { Text("Öffnen").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text) }
+            Button { router.openAlone(target) } label: { Text("Öffnen").font(.footnote.weight(.semibold)).underline().foregroundStyle(Theme.text) }
                 .buttonStyle(TextButtonStyle(alignment: .trailing)).accessibilityLabel("Öffnen: \(record.summary)")
         }
     }
@@ -122,28 +167,13 @@ struct Aktionszeile: View {
             defer { hint.cancel(); isBusy = false; isSlow = false }
             switch await model.actions.undo(record.id, force: force) {
             case .done:
-                CoachGespraech.shared.noted(.undone, record)
+                Gespraeche.shared.noted(.undone, record, model)
                 // Wer den Anfang gehört hat, hört auch das Ende. Schnelles Zurücknehmen braucht keine Ansage.
                 if isSlow { AccessibilityNotification.Announcement("Zurückgenommen").post() }
             case .waiting: break
             case .changedSince: asksToReset = true
             case .failed(let text, _): problem = text
             }
-        }
-    }
-}
-
-private enum Geoeffnet: Identifiable {
-    case plan(UUID), routine(Routine)
-    var id: UUID { switch self { case .plan(let id): id; case .routine(let routine): routine.id } }
-
-    @MainActor @ViewBuilder func view(close: @escaping () -> Void) -> some View {
-        switch self {
-        case .plan(let id):
-            NavigationStack {
-                PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", action: close) } }
-            }
-        case .routine(let routine): RoutineEditor(routine: routine)
         }
     }
 }
@@ -162,7 +192,9 @@ extension ChangeRecord {
     var look: (symbol: String, color: Color) {
         switch actionID {
         case "log_drink":
+            // Ein Vorschlag hat noch keine `edits`.
             if case .drink(let value, _) = edits.first, value.kind == .caffeine { return ("cup.and.saucer.fill", Theme.goldEdge) }
+            if arguments?["kind"]?.text == "caffeine" { return ("cup.and.saucer.fill", Theme.goldEdge) }
             return ("drop.fill", Theme.water)
         case "log_meal": return ("fork.knife", Theme.food)
         case "set_journal_entry": return ("book.closed.fill", Theme.sleep)
@@ -170,6 +202,10 @@ extension ChangeRecord {
         case "save_routine": return ("dumbbell.fill", Theme.strength)
         case "create_plan", "change_plan", "set_plan_status": return ("calendar", Theme.accent)
         case "undo_change": return ("arrow.uturn.backward", Theme.textSoft)
+        case "remember": return ("brain.head.profile", Theme.accent)
+        case "forget": return ("eraser.fill", Theme.textSoft)
+        case "save_check_in": return ("bell.fill", Theme.load)
+        case "delete_check_in": return ("bell.slash.fill", Theme.textSoft)
         default: return ("sparkles", Theme.accent)
         }
     }
@@ -177,7 +213,10 @@ extension ChangeRecord {
     /// Was aus einem Vorschlag geworden ist. Alles andere sagt es schon in seiner Zeile, etwa „300 ml Wasser eingetragen“.
     var doneText: String? {
         guard state == .applied, isProposal else { return nil }
-        if actionID == "log_meal" { return "Eingetragen" }
+        if ranUnasked == true { return actionID == "create_plan" ? "Ohne Nachfrage angelegt" : "Ohne Nachfrage geändert" }
+        // „Gemerkt“, „Vergessen“ und „300 ml Wasser eingetragen“ sagen es schon.
+        if ["remember", "forget", "log_drink", "set_journal_entry", "log_workout"].contains(actionID) { return nil }
+        if actionID == "log_meal" { return edits.contains { if case .meal(_, let meal?) = $0 { meal.isEstimated } else { false } } ? "Eingetragen, geschätzt" : "Eingetragen" }
         let isDraft = edits.contains { if case .plan(nil, let plan?) = $0 { plan.status == .draft } else { false } }
         return isDraft ? "Als Entwurf gesichert" : "Übernommen"
     }
@@ -187,12 +226,18 @@ extension ChangeRecord {
         switch state {
         case .applied, .waiting: nil
         case .running: "Wird ausgeführt"
-        case .declined: "Verworfen"
+        case .declined: outside?.reason == "not_allowed" ? "Nicht ausgeführt. \(authorName) darf das nicht mehr." : isReplaced ? nil : "Verworfen"
+        case .withdrawn: withdrawnText
         case .undone: "Zurückgenommen"
         case .failed: "Nicht ausgeführt"
         case .expired: "Nach \(Self.waitingDays) Tagen verfallen"
         }
     }
+}
+
+extension String {
+    /// Zeile einer Planänderung: Der Pfeil, die Nummer der Woche und ihr Datum bleiben beim Wort davor.
+    var planLine: String { tidyUnits.replacingOccurrences(of: " →", with: "\u{A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{A0}").replacingOccurrences(of: "(ab ", with: "(ab\u{A0}") }
 }
 
 extension ChangeRecord.Source {

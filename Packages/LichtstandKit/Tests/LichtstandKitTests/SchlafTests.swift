@@ -37,6 +37,14 @@ import Testing
         #expect(night?.valueText == "26 %")
     }
 
+    /// Auch 10 % geben nicht alle Punkte. Im üblichen Bereich steht der Teil trotzdem nicht unter „Das kostet dich am meisten“.
+    @Test func ueblichePulsabsenkungBremstNicht() throws {
+        let dip = try #require(today().sleep?.parts.first { $0.id == "dip" })
+        #expect(dip.isUsual)
+        let low = ScorePart(id: "dip", name: dip.name, points: 60, weight: dip.weight, valueText: "8 %", comparison: "unter den üblichen 10 %", standing: .okay)
+        #expect(!low.isUsual)
+    }
+
     @Test func trainingsZaehlenNichtZumWachpuls() {
         let plain = run(history(3)).days[lastDay]!.sleep!.parts.first { $0.id == "dip" }!.valueText
         let trained = run(history(3) { offset, r in

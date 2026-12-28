@@ -26,12 +26,12 @@ final class UnterseitenTests: XCTestCase {
         XCTAssertTrue(rows.contains { $0.isHittable }, "„Bankdrücken“ fehlt über „Bankdrücken an der Multipresse“")
     }
 
-    func testWeitereBlaetter() { showScreens(["verwalten", "menge", "lebensmittel", "ziele", "mahlzeit", "gericht", "schaetzung", "barcode", "marker", "gemischt", "altersverlauf", "startEnde"], pages: 2) }
+    func testWeitereBlaetter() { showScreens(["verwalten", "menge", "lebensmittel", "ziele", "mahlzeit", "gericht", "schaetzung", "barcode", "marker", "gemischt", "altersverlauf", "verlaufGewicht", "startEnde"], pages: 2) }
 
     /// Blätter, die sich nur über einen Knopf öffnen.
     func testBlaetterHinterKnoepfen() {
         var user = Bediener("heute")
-        let month = Date().formatted(.dateTime.month(.wide).locale(Locale(identifier: "de_DE")))
+        let month = Bediener.written(.dateTime.month(.wide))
         user.tap(month)
         user.settle(); user.photograph("kalender", in: self)
         user = Bediener("eintrag")

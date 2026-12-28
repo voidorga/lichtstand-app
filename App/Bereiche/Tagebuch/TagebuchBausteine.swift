@@ -32,7 +32,7 @@ struct TagebuchGruppe<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityAddTraits(.isHeader)
+            Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityAddTraits(.isHeader)
             content()
         }
     }
@@ -51,8 +51,8 @@ struct TagebuchReihe<Answer: View>: View {
     var body: some View {
         layout {
             HStack(spacing: 10) {
-                Text(emoji).font(.system(size: 19)).accessibilityHidden(true)
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(emoji).font(.system(size: 19)).accessibilityHidden(true)
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,7 +97,7 @@ struct TagebuchDreierschalter: View {
                 .foregroundStyle(isOn ? (answer == .open ? Theme.textSoft : Theme.text) : Theme.textFaint.opacity(0.75))
                 .frame(width: 44, height: 37)
                 .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) } } }
-                .frame(height: 44).contentShape(.rect)
+                .tapArea()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(name): \(Self.word(answer))")
@@ -135,8 +135,8 @@ struct TagebuchKachel: View {
             Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(color)
                 .frame(width: size, height: size).background(color.opacity(0.18), in: .circle).accessibilityHidden(true)
             VStack(spacing: 1) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                if let note { Text(note).font(.caption).foregroundStyle(Theme.textSoft) }
+                Text.ganz(title, isNarrow: true).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                if let note { Text.ganz(note, isNarrow: true).font(.caption).foregroundStyle(Theme.textSoft) }
             }
             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
         }
@@ -186,8 +186,8 @@ struct TagebuchMengenwahl: View {
         HStack(spacing: Theme.Space.m) {
             TagebuchRundknopf(label: "Weniger", symbol: "minus") { change(-step) }.disabled(value <= range.lowerBound)
             VStack(spacing: 0) {
-                Text(TagebuchZahl.text(value)).scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
-                Text(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                Text.ganz(TagebuchZahl.text(value)).scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
+                Text.ganz(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
@@ -215,9 +215,10 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var contentHeight: CGFloat = 0
     @State private var barHeight: CGFloat = 0
+    @State private var actionsHeight: CGFloat = 0
 
     private var activeDetents: Set<PresentationDetent> {
-        fitsContent && !typeSize.isAccessibilitySize && contentHeight > 0 ? [.height(contentHeight + barHeight)] : detents
+        fitsContent && !typeSize.isAccessibilitySize && contentHeight > 0 ? [.height(contentHeight + barHeight + actionsHeight)] : detents
     }
 
     var body: some View {
@@ -228,15 +229,13 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { barHeight = $0 }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: Theme.Space.xs, content: actions).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s)
-            }
+            .scrollDismissesKeyboard(.interactively).unterLeisteAusblenden()
+            .untenFest(actions(), margins: EdgeInsets(top: 0, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l), distance: Theme.Space.s) { actionsHeight = $0 }
             .pageBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents(activeDetents)
+        .blattHoehe(activeDetents)
     }
 }

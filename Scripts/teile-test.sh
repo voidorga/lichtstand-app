@@ -32,6 +32,7 @@ fall workflow_dispatch "" "" '["Ablauf", "Wecker"]' "Ablauf Wecker|false"
 fall workflow_dispatch "" "" '["Ablauf","Ablauf"]' "Ablauf|false"
 fall workflow_dispatch "" "" '["KIServer/testAbbrechen"]' "KIServer/testAbbrechen|false"
 fall workflow_dispatch "" "" '["ZyklusAblehnen/testDialogAbgelehnt"]' "ZyklusAblehnen/testDialogAbgelehnt|false"
+fall workflow_dispatch "" "" '["KalenderEcht/testAmEchtenKalender"]' "KalenderEcht/testAmEchtenKalender|false"
 fall workflow_dispatch "" "" '["Gibtsnicht"]' Fehler
 fall workflow_dispatch "" "" '["ZyklusAblehnen"]' Fehler
 fall workflow_dispatch "" "" '["KIServer/testGibtsNicht"]' Fehler
@@ -57,11 +58,15 @@ gleich "heutiger Stand" "$(Scripts/teile.sh pruefen)" ""
 : >"$tmp/leer.sh"
 got=$(Scripts/teile.sh pruefen UITests "$tmp/leer.sh")
 gleich "uitests.sh ohne Zweige" "$got" "Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KIServerKlein
-Zusatzklasse, die $tmp/leer.sh nicht startet: ZyklusAblehnen"
+Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: EigeneKIKlein
+Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KalenderKlein
+Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: RechercheKlein
+Zusatzklasse, die $tmp/leer.sh nicht startet: ZyklusAblehnen
+Zusatzklasse, die $tmp/leer.sh nicht startet: KalenderEcht"
 printf 'class Basis: XCTestCase {}\nfinal class NeuTests: Basis {}\n' >"$tmp/t/Neu.swift"
 gleich "Klasse mit eigener Basis" "$(Scripts/teile.sh pruefen "$tmp/t")" "Testklasse ohne Teil: NeuTests"
-{ cat Scripts/uitests.sh; echo '  LichtstandUITests/KalenderKleinTests) ;;'; } >"$tmp/zweig.sh"
-gleich "Zweig ohne Teil" "$(Scripts/teile.sh pruefen UITests "$tmp/zweig.sh")" "Teil, den $tmp/zweig.sh kennt, der aber nicht in ALLE steht: KalenderKlein"
+{ cat Scripts/uitests.sh; echo '  LichtstandUITests/ZweigOhneTeilTests) ;;'; } >"$tmp/zweig.sh"
+gleich "Zweig ohne Teil" "$(Scripts/teile.sh pruefen UITests "$tmp/zweig.sh")" "Teil, den $tmp/zweig.sh kennt, der aber nicht in ALLE steht: ZweigOhneTeil"
 
 # Mac-Jobs in den Workflows
 mkdir "$tmp/w"

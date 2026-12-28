@@ -45,8 +45,8 @@ jobs:
     if: needs.kern.outputs.liste != '[]'
     # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
     runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.klasse) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
-    # Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein gut 70 Minuten. Das kleine iPhone hat deshalb einen eigenen Teil.
-    timeout-minutes: ${{ matrix.klasse == 'KIServer' && 90 || 60 }}
+    # Die Zeit zählt mit Bauen und Watch-Bildern, die langen Teile brauchen um die 60 Minuten. Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein schon 79, bei 90 bliebe für einen langsamen Mac zu wenig Luft.
+    timeout-minutes: ${{ matrix.klasse == 'KIServer' && 120 || 90 }}
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
@@ -65,8 +65,22 @@ jobs:
       - name: Watch-Bilder
         if: "(matrix.teil == 'Ablauf' || matrix.teil == 'Wecker') && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/bilder.sh build/Build/Products bilder ${{ matrix.teil == 'Wecker' && 'wecker' || '' }}
+      # Die GitHub-Rechner stehen auf UTC. Ganztägige Einträge und die Zeitumstellung lassen sich nur mit Sommerzeit prüfen.
+      # macOS stellt manchmal erst Sekunden nach „Set TimeZone“ um.
+      - name: Uhr auf deutsche Zeit
+        id: uhr
+        if: "!cancelled() && (matrix.klasse == 'KalenderKlein' || matrix.klasse == 'KalenderEcht')"
+        run: |
+          warte() { for _ in $(seq 40); do if date +%Z | grep -qE '^CES?T$'; then return 0; fi; sleep 0.5; done; return 1; }
+          sudo systemsetup -settimezone Europe/Berlin || true
+          if ! warte; then
+            sudo ln -sfn /var/db/timezone/zoneinfo/Europe/Berlin /etc/localtime
+            warte || { echo "::error::Die Uhr steht auf $(date +%Z) statt auf deutscher Zeit"; exit 1; }
+          fi
+          date
+      # Ohne deutsche Zeit prüft der Kalender-Teil die Sommerzeit nicht und sähe trotzdem grün aus.
       - name: Oberfläche bedienen
-        if: "!cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
+        if: "!cancelled() && steps.uhr.outcome != 'failure' && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/uitests.sh build bilder "${{ matrix.auswahl }}"
       - if: always()
         uses: actions/upload-artifact@v5

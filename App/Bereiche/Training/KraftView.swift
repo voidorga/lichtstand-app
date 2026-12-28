@@ -49,11 +49,11 @@ struct KraftView: View {
                           actionTitle: "Übung hinzufügen") { sheet = .add }
             } else {
                 ForEach(Array(control.session.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }
-                Button("Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit).padding(.vertical, Theme.Space.xs)
+                Button(ganz: "Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit).padding(.vertical, Theme.Space.xs)
             }
             noteField
             TrainingHauptknopf("Training beenden", symbol: "flag.checkered") { focus = nil; sheet = .finish }.padding(.top, Theme.Space.s)
-            Button("Training verwerfen", role: .destructive) { asksDiscard = true }
+            Button(ganz: "Training verwerfen", role: .destructive) { asksDiscard = true }
                 .buttonStyle(TextButtonStyle())
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
                 .confirmationDialog("Training verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
@@ -77,7 +77,7 @@ struct KraftView: View {
 
     private var noteField: some View {
         TextField(leise: "Notiz zum Training", text: Binding(get: { control.session.note }, set: { new in control.edit { $0.note = new } }), axis: .vertical)
-            .foregroundStyle(Theme.text).glassCard()
+            .foregroundStyle(Theme.text).glassCard().tippKasten()
     }
 
     // MARK: Leisten
@@ -214,7 +214,7 @@ private struct KraftPausenleiste: View {
         if let rest = control.rest {
             TimelineView(.periodic(from: .now, by: 1)) { context in timer(rest, now: context.date) }
         } else if let hint = control.hint {
-            Text(hint).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 24)
+            Text.ganz(hint).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 24)
                 .padding(Theme.Space.m).glassEffect(.regular, in: .capsule)
         }
     }
@@ -227,7 +227,7 @@ private struct KraftPausenleiste: View {
                 VStack(spacing: Theme.Space.m) { ring(rest, remaining); buttons }.frame(maxWidth: .infinity)
             }
             if control.notificationsDenied {
-                Text("Mitteilungen sind aus. Das Pausenende siehst du nur hier.").font(.caption).foregroundStyle(Theme.textSoft)
+                Text.ganz("Mitteilungen sind aus. Das Pausenende siehst du nur hier.").font(.caption).foregroundStyle(Theme.textSoft)
             }
         }
         .padding(Theme.Space.m)
@@ -239,7 +239,7 @@ private struct KraftPausenleiste: View {
         return MiniRing(rest.total > 0 ? remaining / rest.total : 0, color: Theme.strength, lineWidth: 6)
             .overlay {
                 VStack(spacing: 0) {
-                    Text(TrainingText.clock(Int(remaining.rounded(.up)))).font(.figure(22 * scale)).foregroundStyle(Theme.text)
+                    Text.ganz(TrainingText.clock(Int(remaining.rounded(.up)))).font(.figure(22 * scale)).foregroundStyle(Theme.text)
                     Text("Pause").font(.system(size: 11 * scale, weight: .medium)).foregroundStyle(Theme.textSoft)
                 }
                 .lineLimit(1).minimumScaleFactor(0.6).padding(9)
@@ -299,7 +299,7 @@ struct KraftAbschluss: View {
         EmptyNote(symbol: "checkmark.circle", title: "Noch kein Satz abgehakt",
                   text: "Gespeichert werden nur erledigte Sätze. Geh zurück und hak sie ab, oder verwirf die Einheit.",
                   actionTitle: "Zurück zum Training") { dismiss() }
-        Button("Einheit verwerfen", role: .destructive) { control.discard(); close() }
+        Button(ganz: "Einheit verwerfen", role: .destructive) { control.discard(); close() }
             .buttonStyle(TextButtonStyle()).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
     }
 
@@ -316,15 +316,15 @@ struct KraftAbschluss: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
                 if openedAt.timeIntervalSince(end) > 60 {
-                    Text("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
             }
             .glassCard()
-            TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard()
+            TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard().tippKasten()
         }
         VStack(spacing: Theme.Space.m) {
             if control.openSets > 0 {
-                Text("\(TrainingText.count(control.openSets, "offener Satz wird", "offene Sätze werden")) nicht gespeichert.").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("\(TrainingText.count(control.openSets, "offener Satz wird", "offene Sätze werden")) nicht gespeichert.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             TrainingHauptknopf("Training sichern", symbol: "checkmark") { control.finish(result); close() }
         }
@@ -378,18 +378,18 @@ struct ScheibenRechner: View {
                                  plates: { focus = nil }, next: { focus = nil }, done: { focus = nil })
             }
         }
-        .presentationDetents([.medium, .large])
+        .blattHoehe([.medium, .large])
     }
 
     private var target: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack {
-                Text("Zielgewicht").foregroundStyle(Theme.text)
+                Text.ganz("Zielgewicht").foregroundStyle(Theme.text)
                 Spacer()
                 TrainingZahlenfeld(value: $weight, decimals: true, maximum: 999, label: "Zielgewicht in Kilogramm", focus: $focus, field: field).frame(width: 110)
                 Text("kg").foregroundStyle(Theme.textSoft)
             }
-            Picker("Stange", selection: $bar) { ForEach(Self.bars, id: \.self) { size in Text("\(TrainingText.weight(size)) kg").tag(size) } }
+            Picker("Stange", selection: $bar) { ForEach(Self.bars, id: \.self) { size in Text.ganz("\(TrainingText.weight(size)) kg").tag(size) } }
                 .pickerStyle(.segmented).accessibilityLabel("Gewicht der Stange")
         }
         .glassCard()
@@ -398,16 +398,16 @@ struct ScheibenRechner: View {
     @ViewBuilder private var result: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             if weight < bar {
-                Text("Das Ziel ist leichter als die Stange.").foregroundStyle(Theme.text)
+                Text.ganz("Das Ziel ist leichter als die Stange.").foregroundStyle(Theme.text)
             } else if plates.isEmpty {
-                Text(weight == bar ? "Nur die Stange, keine Scheiben." : "Mit den gewählten Scheiben geht nur die leere Stange.").foregroundStyle(Theme.text)
+                Text.ganz(weight == bar ? "Nur die Stange, keine Scheiben." : "Mit den gewählten Scheiben geht nur die leere Stange.").foregroundStyle(Theme.text)
             } else {
                 Text("Je Seite").font(.footnote).foregroundStyle(Theme.textSoft)
                 sleeve
-                Text(plates.map { TrainingText.weight($0) }.joined(separator: " + ") + " kg").scaledFigure(24).foregroundStyle(Theme.text)
+                Text.ganz(plates.map { TrainingText.weight($0) }.joined(separator: " + ") + " kg").scaledFigure(24).foregroundStyle(Theme.text)
             }
             if weight > bar, abs(reached - weight) > 0.001 {
-                Text("Genau geht es nicht. Damit kommst du auf \(TrainingText.weight(reached)) kg.").font(.subheadline).foregroundStyle(Theme.attention)
+                Text.ganz("Genau geht es nicht. Damit kommst du auf \(TrainingText.weight(reached)) kg.").font(.subheadline).foregroundStyle(Theme.attention)
             }
         }
         .glassCard()
@@ -426,7 +426,7 @@ struct ScheibenRechner: View {
 
     private var choices: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Vorhandene Scheiben").font(.headline).foregroundStyle(Theme.text)
+            Text.ganz("Vorhandene Scheiben").font(.headline).foregroundStyle(Theme.text)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Self.sizes, id: \.self) { size in plateToggle(size) }
             }

@@ -16,7 +16,9 @@ extension VitalReport {
         switch kind {
         case .sleepDuration: Format.duration(raw)
         case .oxygenSaturation: "\(Format.number(plotted(raw), digits: 0)) %"
-        case .respiratoryRate, .wristTemperature: "\(Format.number(raw, digits: 1)) \(unit)"
+        // „14,6/min“ wie in den Verläufen, ohne Leerzeichen.
+        case .respiratoryRate: "\(Format.number(raw, digits: 1))\(unit)"
+        case .wristTemperature: "\(Format.number(raw, digits: 1)) \(unit)"
         case .restingHeartRate, .hrv: "\(Format.number(raw)) \(unit)"
         }
     }
@@ -105,7 +107,7 @@ struct VitalDetailView: View {
         DetailPage(title: kind.title, look: .glow(color)) {
             if let vital, vital.value != nil || !vital.history.isEmpty {
                 VitalCard(vital: vital, color: color)
-                Text(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+                Text.ganz(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 ZyklusHinweis(vitals: [vital], only: kind)
             } else {
@@ -147,12 +149,12 @@ struct VitalCard: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             if vital.history.count >= 2 { chart } else {
-                Text("Ab zwei gemessenen Tagen erscheint hier dein Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Ab zwei gemessenen Tagen erscheint hier dein Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
             }
             if let range = vital.rangeText {
-                Text(range).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(range).font(.footnote).foregroundStyle(Theme.textSoft)
             } else {
-                Text("Dein persönlicher Bereich entsteht, sobald genug Messungen da sind.").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Dein persönlicher Bereich entsteht, sobald genug Messungen da sind.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
         }
         .glassCard()
@@ -163,9 +165,9 @@ struct VitalCard: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionHeader("Letzte 30 Tage") { TrendLink(metric: vital.trend) }.padding(.bottom, Theme.Space.s)
-            Text(picked.map { vital.text($0.value) } ?? vital.valueText)
+            Text.ganz(picked.map { vital.text($0.value) } ?? vital.valueText)
                 .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
-            Text(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionWord)
+            Text.ganz(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionWord)
                 .font(.footnote).foregroundStyle(picked == nil && vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
         }
     }
@@ -208,7 +210,7 @@ struct VitalCard: View {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(vital.axisText(number)).font(.caption2).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(vital.axisText(number)).font(.caption2).foregroundStyle(Theme.textFaint) }
                 }
             }
         }

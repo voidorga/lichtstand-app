@@ -24,6 +24,8 @@
 	<string>$(SERVER_HOST)</string>
 	<key>LSServerKey</key>
 	<string>$(SERVER_KEY)</string>
+	<key>LSServerPage</key>
+	<string>$(SERVER_PAGE)</string>
 	<key>LSAppGroup</key>
 	<string>group.$(BUNDLE_PREFIX).lichtstand</string>
 	<key>UILaunchScreen</key>
@@ -53,6 +55,8 @@
 	</array>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Lichtstand weckt dich zur eingestellten Zeit, auch wenn das iPhone stumm ist.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Lichtstand trägt auf Wunsch deine geplanten Trainings in einen eigenen Kalender ein. Auch der Assistent kann Termine lesen, um dein Training darum herum zu planen, aber nur, wenn du das einschaltest. Dann gehen Beginn, Ende und Titel aus den Kalendern, die du auswählst, an einen Dienst außerhalb deines iPhones.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -63,6 +67,6 @@
 		<false/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Es werden keine Bilder gespeichert. Ein Foto verlässt dein iPhone nur mit deiner Zustimmung, um dein Essen zu schätzen.</string>
+	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Es werden keine Bilder gespeichert. Ein Foto verlässt dein iPhone nur mit deiner Zustimmung, um dein Essen zu schätzen oder deine Frage im Gespräch zu beantworten.</string>
 </dict>
 </plist>

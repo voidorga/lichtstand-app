@@ -48,8 +48,12 @@ extension ShareableBodyAge {
 }
 
 struct ShareableWorkout: Sendable, Equatable {
-    let id: UUID, kind: WorkoutKind, title: String?, start: Date, minutes: Double
+    let id: UUID, kind: WorkoutKind
+    var title: String?
+    let start: Date, minutes: Double
     let energyKcal: Double?, distanceMeters: Double?, averageHeartRate: Double?, maxHeartRate: Double?, effort: Double?, isManual: Bool
+    /// `false`: Den Titel hat eine andere App geschrieben. In der Übersicht steht dann nur die Art.
+    let hasOwnTitle: Bool
 }
 
 /// Alles, was lesende Aktionen und der Export kennen.
@@ -57,6 +61,10 @@ public struct ReadContext: Sendable {
     public let now: Date, calendar: Calendar, isDemo: Bool
     /// Bereiche, die der Kanal sehen darf.
     public var shared: Set<ShareArea> = Set(ShareArea.allCases)
+    /// Wann Apple Health zuletzt gelesen wurde. Die Kopie darf nicht frischer aussehen als ihre Werte.
+    public var valuesFrom: Date?
+    /// Kennungen dessen, was der Nutzer je Bereich zurückgenommen hat. Gehen nie hinaus.
+    var undone: [ShareArea: Set<UUID>] = [:]
     var days: [DayKey: ShareableDay] = [:]
     var bodyAge: ShareableBodyAge?
     var phase: String?
@@ -64,7 +72,14 @@ public struct ReadContext: Sendable {
     var meals: [MealEntry] = []
     var journal = ShareableJournal(tags: [], entries: [], insights: [])
     var plans: [TrainingPlan] = [], routines: [Routine] = [], completed: Set<UUID> = []
+    /// An welchen Tagen es einen Wert für ein Diagramm gibt, ohne den Wert.
+    var chartDays: [ChartMetric: Set<DayKey>] = [:]
     var customExercises: [Exercise] = [], sessions: [StrengthSession] = [], strength: StrengthReport?
+    /// Termine für genau einen Aufruf von `get_calendar`. Ohne diesen Aufruf bleibt der Kalender ungelesen.
+    var appointments = CalendarAnswer.off
+    var checkIns: [CheckIn] = []
+    /// Was davon eine verbundene KI geschrieben hat. Geht nie als Liste hinaus.
+    var foreign = ForeignTexts.none
 
     init(now: Date, calendar: Calendar, isDemo: Bool) { self.now = now; self.calendar = calendar; self.isDemo = isDemo }
 
@@ -83,6 +98,11 @@ public struct EditContext: Sendable {
     var completed: Set<UUID> = []
     var customExercises: [Exercise] = [], ownFoods: [Food] = []
     var changes: [ChangeRecord] = []
+    var usesMemory = true
+    /// Im Gespräch steht fremder Text. Der könnte versuchen, selbst etwas zu ändern.
+    var asksFirst = false
+    /// Was in eigenen Einträgen von einer verbundenen KI stammt.
+    var foreign = ForeignTexts.none
     /// Wann trainiert wurde, aufgezeichnet oder nachgetragen. Mehr als „da war schon etwas“ erfährt niemand.
     var recorded: [DateInterval] = []
 

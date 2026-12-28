@@ -3,41 +3,60 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Eine wartende Änderung: was sie täte, „Übernehmen“ und „Verwerfen“. Bei Planänderungen lässt sich jede Zeile abwählen, eine Mahlzeit
-/// geht erst auf die Prüfseite. Gezeigt wird immer das Ergebnis der App, nie der Text eines Modells.
+/// Eine wartende Änderung: was sie täte, „Übernehmen“ und „Verwerfen“. Bei Planänderungen und Vorschlägen fürs Gedächtnis lässt sich
+/// jede Zeile abwählen, eine Mahlzeit geht erst auf die Prüfseite. Gezeigt wird immer das Ergebnis der App, nie der Text eines Modells.
 struct PlanVorschlag: View {
     @Environment(AppModel.self) private var model
     let record: ChangeRecord
+    /// Nur im Gespräch bekannt. Termine schreiben oft andere, deshalb kann ein Vorschlag danach von dort kommen.
+    var hasReadCalendar = false
+    /// Auch das weiß nur das Gespräch: An der Frage davor hing ein Foto.
+    var followsPhoto = false
     @State private var skipped: Set<Int> = []
     @State private var isBusy = false
     @State private var problem: String?
     @State private var isChecking = false
 
     var body: some View {
-        let review = model.actions.review(record, skipping: skipped), left = ignored(review)
+        let memory = model.actions.memoryReview(record, skipping: skipped)
+        let review = model.actions.review(record, skipping: skipped), left = ignored(review).union(memory?.rows.filter { $0.problem != nil }.map(\.id) ?? [])
         let preview = model.actions.preview(record, skipping: left)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
+            ZeichenReihe {
                 Aktionssymbol(record: record)
+            } content: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text.tidy(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.time(record.date)) Uhr").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz(title(review, preview)).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    Text.ganz("Vorschlag: \(record.authorName), \(TagebuchDatum.inSentence(DayKey(record.date), today: model.day)), \(Format.clock(record.date))").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let note = record.note { hint(note) }
+            if followsPhoto { hint("Aus der Antwort auf dein Foto, bitte prüfen.") }
+            if hasReadCalendar { hint("Der Assistent hat vorher Termine gelesen. Prüfe, ob du das willst.") }
             if let review { VStack(alignment: .leading, spacing: 0) { ForEach(review.changes) { row($0, isOn: !left.contains($0.id)) } } }
+            if let memory {
+                Text.ganz(memory.rows.allSatisfy { left.contains($0.id) } ? "Noch nichts gemerkt. Alles ist abgewählt." : memory.rows.count > 1 ? "Noch nichts gemerkt. Tippe an, was ich weglassen soll." : "Noch nichts gemerkt.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                VStack(alignment: .leading, spacing: 0) { ForEach(memory.rows) { row in memoryRow(row, isOn: !left.contains(row.id)) } }
+            }
             switch preview {
             case .success(let outcome):
-                if record.target != nil, outcome.needsConfirmation { hint("Du hast das danach selbst geändert. Beim Übernehmen geht das verloren.") }
+                if record.target != nil, outcome.needsConfirmation { hint("Das hat sich danach geändert. Beim Übernehmen geht die jetzige Fassung verloren.") }
                 Vorschlagsinhalt(edits: outcome.edits)
-            case .failure(let failure): if review.map({ left.count < $0.changes.count }) ?? true { hint(failure.userText) }
+            // Ist alles abgewählt, sagt das schon die Liste.
+            case .failure(let failure): if left.count < review?.changes.count ?? memory?.rows.count ?? .max { hint(failure.userText) }
             }
             if let problem { hint(problem) }
             if isMeal {
                 Button("Prüfen") { isChecking = true }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
+            } else if isHopeless(review) {
+                hint("Davon lässt sich nichts mehr übernehmen.")
             } else {
-                Button(acceptTitle(review, left)) { accept(left) }.buttonStyle(.main).disabled(isBusy || preview.isFailure)
+                Button { accept(left) } label: {
+                    // Vor dem Übernehmen fragt Lichtstand den Server, das kann dauern.
+                    if isBusy, record.outside != nil { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text.ganz(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) }
+                }
+                .buttonStyle(.main).disabled(isBusy || preview.isFailure)
                 if startsNewPlan { second("Als Entwurf sichern") { accept(left, asDraft: true) }.disabled(isBusy || preview.isFailure) }
             }
             second("Verwerfen") { decline() }.disabled(isBusy)
@@ -47,6 +66,8 @@ struct PlanVorschlag: View {
         .sheet(isPresented: $isChecking) { EssenSchaetzungView(checking: record, meals: preview.meals) }
     }
 
+    /// Alles daran ist inzwischen anders. Dann bleibt nur „Verwerfen“.
+    private func isHopeless(_ review: PlanReview?) -> Bool { review.map { !$0.changes.isEmpty && $0.changes.allSatisfy { $0.issue?.isUserConflict == true } } ?? false }
     private var isMeal: Bool { record.actionID == "log_meal" }
     /// Ein neuer Plan, der gleich starten soll. Nur dann ist „Als Entwurf sichern“ etwas anderes als „Übernehmen“.
     private var startsNewPlan: Bool { record.actionID == "create_plan" && record.arguments?["active"]?.flag == true }
@@ -54,22 +75,23 @@ struct PlanVorschlag: View {
     /// Von jetzt, denn „gestern“ von vorgestern stimmt nicht mehr.
     private func title(_ review: PlanReview?, _ preview: Result<ActionOutcome, ActionFailure>) -> String {
         if let review { return "Plan „\(review.before.name)“ ändern" }
+        if record.actionID == "remember" { return "Soll ich mir das merken?" }
+        if record.actionID == "forget" { return "Soll ich das vergessen?" }
         return (try? preview.get())?.proposal ?? record.summary
     }
 
     /// „3 Einheiten übernehmen“, die Zahl folgt den Haken.
     private func acceptTitle(_ review: PlanReview?, _ left: Set<Int>) -> String {
         guard let taken = review?.changes.filter({ !left.contains($0.id) }), !taken.isEmpty else { return "Übernehmen" }
-        let isUnits = taken.allSatisfy(\.isUnit)
-        return "\(taken.count) " + (isUnits ? taken.count == 1 ? "Einheit" : "Einheiten" : taken.count == 1 ? "Änderung" : "Änderungen") + " übernehmen"
+        return "\(taken.counted) übernehmen"
     }
 
     private func second(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
+        Button(action: action) { Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }
             .buttonStyle(TextButtonStyle()).padding(.vertical, -Theme.Space.xs)
     }
 
-    /// Was der Nutzer inzwischen selbst geändert hat, ist nie angehakt.
+    /// Was sich inzwischen geändert hat, ist nie angehakt.
     private func ignored(_ review: PlanReview?) -> Set<Int> {
         skipped.union(review?.changes.filter { $0.issue?.isUserConflict == true }.map(\.id) ?? [])
     }
@@ -77,24 +99,54 @@ struct PlanVorschlag: View {
     private func row(_ change: PlanChange, isOn: Bool) -> some View {
         let isBlocked = change.issue?.isUserConflict == true
         return Button { if skipped.remove(change.id) == nil { skipped.insert(change.id) } } label: {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
-                Image(systemName: isOn ? "checkmark.circle.fill" : isBlocked ? "minus.circle" : "circle").font(.title3)
-                    .foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
+            ZeichenReihe {
+                choice(isOn: isOn, isBlocked: isBlocked)
+            } content: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(change.shown.tidyUnits.replacingOccurrences(of: " →", with: "\u{00A0}→").replacingOccurrences(of: "Woche ", with: "Woche\u{00A0}")).accessibilityLabel(change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    if isBlocked { Text("Inzwischen von dir geändert. Deine Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
-                    else if isOn, let issue = change.issue { Text(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
+                    Text.ganz(change.shown.planLine, spoken: change.shown).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    if isBlocked { Text.ganz("Inzwischen geändert. Die jetzige Fassung bleibt.").font(.footnote.weight(.medium)).foregroundStyle(Theme.attention) }
+                    else if isOn, let issue = change.issue { Text.ganz(issue.userText).font(.footnote).foregroundStyle(Theme.attention) }
                 }
                 .multilineTextAlignment(.leading).padding(.top, 2)
             }
-            .padding(.vertical, Theme.Space.s).frame(minHeight: 44).contentShape(.rect)
+            .padding(.vertical, Theme.Space.s).tapArea()
         }
         .buttonStyle(.plain).allowsHitTesting(!isBlocked && !isBusy)
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(isBlocked ? "" : "Doppeltippen zum An- oder Abwählen")
     }
 
+    /// Nur umrandet: Ein voller grüner Haken heißt überall „erledigt“, und hier ist noch nichts geschehen.
+    private func choice(isOn: Bool, isBlocked: Bool) -> some View {
+        Image(systemName: isOn ? "checkmark.circle" : isBlocked ? "minus.circle" : "circle").font(.title3).foregroundStyle(isOn ? Theme.text : Theme.textFaint)
+    }
+
+    private func memoryTitle(_ review: MemoryReview, _ left: Set<Int>) -> String {
+        let count = review.rows.filter { !left.contains($0.id) }.count
+        return count == 0 ? "Übernehmen" : count == 1 ? "1 Zeile übernehmen" : "\(count) Zeilen übernehmen"
+    }
+
+    /// Was nicht geht, steht mit seinem Grund da und lässt sich nicht anhaken.
+    private func memoryRow(_ row: MemoryReview.Row, isOn: Bool) -> some View {
+        let problem = row.problem
+        return Button { if skipped.remove(row.id) == nil { skipped.insert(row.id) } } label: {
+            ZeichenReihe {
+                choice(isOn: isOn, isBlocked: problem != nil)
+            } content: {
+                VStack(alignment: .leading, spacing: 2) {
+                    if !row.text.isEmpty { Text.ganz(row.text).font(.subheadline).foregroundStyle(isOn ? Theme.text : Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                    if let problem { Text.ganz(problem.text).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                }
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+            }
+            .padding(.vertical, Theme.Space.s).tapArea()
+        }
+        .buttonStyle(.plain).allowsHitTesting(problem == nil && !isBusy).accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(problem == nil ? "Doppeltippen zum An- oder Abwählen" : "")
+    }
+
     private func hint(_ text: String) -> some View {
-        Label { Text(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.font(.subheadline)
+        Label { Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+            .labelStyle(ZeichenUeberText()).font(.subheadline)
     }
 
     private func accept(_ left: Set<Int>, asDraft: Bool = false) {
@@ -103,7 +155,7 @@ struct PlanVorschlag: View {
             defer { isBusy = false }
             switch await model.actions.accept(record.id, skipping: left, asDraft: asDraft) {
             case .failed(let text, _): problem = text
-            case .done: CoachGespraech.shared.noted(asDraft ? .savedAsDraft : .accepted, record)
+            case .done(let done): Gespraeche.shared.noted(asDraft ? .savedAsDraft : .accepted, done, model)
             case .waiting, .changedSince: break
             }
         }
@@ -113,7 +165,7 @@ struct PlanVorschlag: View {
         isBusy = true
         Task {
             await model.actions.decline(record.id)
-            CoachGespraech.shared.noted(.declined, record)
+            Gespraeche.shared.noted(.declined, record, model)
             isBusy = false
         }
     }
@@ -139,16 +191,33 @@ struct Vorschlagsinhalt: View {
             switch edits[index] {
             case .plan(nil, let plan?): Planinhalt(plan: plan)
             case .plan(let before?, let after?) where before.status == .active && after.status == .paused && edits.count > 1:
-                Text("„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text(verbatim: "„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
+            // Beim Starten und Fortsetzen verschiebt sich der Plan auf diese Woche.
+            case .plan(let before?, let after?) where after.status == .active && before.status == .paused:
+                note("Geht dann diese Woche mit Woche\u{A0}\(max(0, model.day.days(since: after.start)) / 7 + 1) weiter.")
+            case .plan(let before?, let after?) where after.status == .active && before.status == .draft && before.start != after.start:
+                note("Beginnt dann diese Woche, nicht am \(TrainingText.shortDay(before.start)).")
             case .routine(_, let routine?): Routineninhalt(routine: routine)
+            case .drink(let value, isAdded: true): when(DayKey(value.date), value.date)
+            case .workout(nil, let workout?): when(DayKey(workout.start), workout.start)
+            case .journal(let day, _, let before, _):
+                when(day, nil)
+                if before != nil { Text.ganz("Dafür gibt es schon eine Antwort. Sie wird dabei ersetzt oder geleert.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            case .memory(let before?, nil): Text.ganz(before.text).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            case .checkIn(_, let checkIn?), .checkIn(let checkIn?, nil): CheckInInhalt(checkIn: checkIn)
             default: EmptyView()
             }
         }
         let meals = edits.compactMap { edit -> MealEntry? in if case .meal(nil, let meal) = edit { meal } else { nil } }
         if let first = meals.first {
-            Label("Eintrag für \(TagebuchDatum.inSentence(DayKey(first.date), today: model.day)), \(Format.time(first.date)) Uhr", systemImage: "calendar").font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+            when(DayKey(first.date), first.date)
             Mahlzeitinhalt(meals: meals)
         }
+    }
+
+    private func note(_ text: String) -> some View { Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+    private func when(_ day: DayKey, _ time: Date?) -> some View {
+        Label(ganz: "Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.clock($0))" } ?? "")", systemImage: "calendar").labelStyle(ZeichenUeberText()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
     }
 }
 
@@ -162,13 +231,13 @@ private struct Planinhalt: View {
         let week = plan.weeks.indices.contains(shown) ? plan.weeks[shown] : []
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                if !plan.goal.isEmpty { Text.tidy(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
-                Text.tidy("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
+                if !plan.goal.isEmpty { Text.ganz(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
+                Text.ganz("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             if plan.weeks.count > 1 { weeks }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text.tidy(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                if week.isEmpty { Text("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
+                Text.ganz(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                if week.isEmpty { Text.ganz("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
                 ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in
                     TrainingZeile(symbol: unit.kind.trainingSymbol, title: unit.title.tidyUnits, detail: detail(unit).tidyUnits, color: unit.kind.trainingColor).accessibilityElement(children: .combine)
                 }
@@ -182,14 +251,14 @@ private struct Planinhalt: View {
                 ForEach(plan.weeks.indices, id: \.self) { index in
                     let isOn = index == shown
                     Button { shown = index } label: {
-                        Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-                            .frame(width: 44, height: 44).background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
+                        Text.ganz("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+                            .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
                     }
                     .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
         }
-        .scrollIndicators(.hidden).frame(height: 44).dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: shown)
+        .scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: shown)
     }
 
     private func detail(_ unit: PlannedWorkout) -> String {
@@ -207,15 +276,21 @@ private struct Routineninhalt: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             ForEach(routine.blocks) { block in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.exercise(block.exerciseID)?.name ?? TrainingText.unknownExercise).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
-                    Text.tidy(detail(block)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                    Text.ganz(model.exercise(block.exerciseID)?.name ?? TrainingText.unknownExercise).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
+                    let parts = details(block)
+                    // Passt nicht alles in eine Zeile, bekommt jede Angabe ihre eigene. Sonst stünde ein Punkt allein am Zeilenende.
+                    ViewThatFits(in: .horizontal) {
+                        Text.ganz(TrainingText.joined(parts)).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 0) { ForEach(parts, id: \.self) { Text.ganz($0) } }
+                    }
+                    .font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
     }
 
-    private func detail(_ block: ExerciseBlock) -> String {
+    private func details(_ block: ExerciseBlock) -> [String] {
         let work = block.sets.filter { $0.kind != .warmup }, warmups = block.sets.count - work.count
         let amounts = work.map { set in set.seconds.map { "\($0) Sek." } ?? "\(set.reps)" }, weights = work.map(\.weightKg)
         var parts: [String] = []
@@ -223,7 +298,7 @@ private struct Routineninhalt: View {
         if let low = weights.min(), let high = weights.max(), high > 0 { parts.append((low == high ? "" : "\(TrainingText.weight(low)) bis ") + "\(TrainingText.weight(high)) kg") }
         if warmups > 0 { parts.append(TrainingText.count(warmups, "Aufwärmsatz", "Aufwärmsätze")) }
         parts.append(TrainingText.rest(block.restSeconds))
-        return TrainingText.joined(parts)
+        return parts
     }
 }
 
@@ -239,7 +314,7 @@ private struct Mahlzeitinhalt: View {
                 Divider().overlay(Theme.line)
                 row("Zusammen", "\(Format.number(total.kcal))\u{A0}kcal", isStrong: true)
             }
-            Text("Protein \(Format.number(total.protein))\u{A0}g, Kohlenhydrate \(Format.number(total.carbs))\u{A0}g, Fett \(Format.number(total.fat))\u{A0}g. Alle Werte sind geschätzt.")
+            Text.ganz("Protein \(Format.number(total.protein))\u{A0}g, Kohlenhydrate \(Format.number(total.carbs))\u{A0}g, Fett \(Format.number(total.fat))\u{A0}g. Alle Werte sind geschätzt.")
                 .font(.footnote).foregroundStyle(Theme.textSoft)
         }
     }
@@ -251,6 +326,6 @@ private struct Mahlzeitinhalt: View {
         }
         .accessibilityElement(children: .combine)
     }
-    private func label(_ text: String, _ isStrong: Bool) -> some View { Text(text).font(.subheadline.weight(isStrong ? .semibold : .regular)).foregroundStyle(Theme.text) }
-    private func amount(_ text: String) -> some View { Text(text).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft) }
+    private func label(_ text: String, _ isStrong: Bool) -> some View { Text.ganz(text).font(.subheadline.weight(isStrong ? .semibold : .regular)).foregroundStyle(Theme.text) }
+    private func amount(_ text: String) -> some View { Text.ganz(text).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft) }
 }

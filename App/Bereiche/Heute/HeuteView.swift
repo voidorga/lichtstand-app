@@ -69,13 +69,13 @@ struct HeuteView: View {
 
     private var dayLabel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(HeuteText.dayTitle(model.selectedDay)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(HeuteText.dayTitle(model.selectedDay)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
             HStack(spacing: 6) {
-                Text(HeuteText.compactDay(model.selectedDay)).font(.headline).foregroundStyle(Theme.text)
+                Text.ganz(HeuteText.compactDay(model.selectedDay)).font(.headline).foregroundStyle(Theme.text)
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
             }
         }
-        .lineLimit(1).fixedSize().frame(minHeight: 44).contentShape(.rect).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .lineLimit(1).fixedSize().tapArea().dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private func move(_ days: Int) {
@@ -88,20 +88,17 @@ struct HeuteView: View {
     @ViewBuilder private var content: some View {
         if model.needsHealthAccess {
             // Ohne Zugriff gibt es nur, was selbst eingetragen ist. Leere Karten bleiben weg.
-            HealthAccessCard()
+            // Nach einem Ladefehler steht darüber schon, was zu tun ist.
+            if !model.hasFailed { HealthAccessCard() }
             TodayNutrition(report: model.selected?.nutrition)
         } else if let report = model.selected {
-            HinweisStapel(briefings: report.briefings).id(report.day)
+            HinweisStapel(items: Kartenvorrat.shared.items(report.briefings, on: .overview, day: report.day, model)).id(report.day)
             StressAndEnergy(report: report)
             TodayNutrition(report: report.nutrition)
             TodayVitals(vitals: report.vitals)
             if report.day == .today { TonightSection(plan: report.sleep?.tonight) }
         } else if model.isRefreshing {
-            HStack(spacing: Theme.Space.m) {
-                ProgressView()
-                Text("Lichtstand liest deine Werte …").font(.subheadline).foregroundStyle(Theme.textSoft)
-            }
-            .glassCard()
+            Wartezeile(text: "Lichtstand liest deine Werte …").font(.subheadline).glassCard()
         } else if model.phase == .ready {
             emptyDay
         }
@@ -123,8 +120,8 @@ struct HeuteView: View {
     @ViewBuilder private var credit: some View {
         if weather != nil, let page = URL(string: "https://open-meteo.com/") {
             Link(destination: page) {
-                Text("Wetterdaten von Open-Meteo.com").font(.caption).foregroundStyle(Theme.textFaint)
-                    .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                Text.ganz("Wetterdaten von Open-Meteo.com").font(.caption).foregroundStyle(Theme.textFaint)
+                    .tapArea(maxWidth: .infinity)
             }
         }
     }
@@ -133,6 +130,7 @@ struct HeuteView: View {
     private func reload() async {
         await Task {
             await model.refresh()
+            Kartenvorrat.shared.refresh(model, isPulled: true)
             if model.data.settings.weatherEnabled { await WeatherService.shared.refresh() }
         }.value
     }
@@ -183,7 +181,7 @@ private struct TodayHeader: View {
 
     private func place(_ now: WeatherService.Current) -> some View {
         HStack(spacing: 7) {
-            if let place = now.place { Text("\(place) ·").accessibilityHidden(true) }
+            if let place = now.place { Text.ganz("\(place) ·").accessibilityHidden(true) }
             WetterZeile(now: now)
         }
     }
@@ -191,7 +189,7 @@ private struct TodayHeader: View {
     /// Zeile zum Tippen. Die Trefferfläche ragt über den Text hinaus, der Abstand bleibt wie beim Wetter.
     private func link(_ text: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) { Text(text); Image(systemName: symbol).font(.footnote.weight(.semibold)).accessibilityHidden(true) }
+            HStack(spacing: 6) { Text.ganz(text); Image(systemName: symbol).font(.footnote.weight(.semibold)).accessibilityHidden(true) }
         }
         .buttonStyle(TextButtonStyle(alignment: .leading)).padding(.vertical, -Theme.Space.m)
     }

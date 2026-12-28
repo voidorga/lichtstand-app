@@ -21,7 +21,7 @@ struct StartView: View {
     var body: some View {
         page
             .safeAreaBar(edge: .top, spacing: 0) { header }
-            .safeAreaBar(edge: .bottom, spacing: 0) { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
+            .untenFest { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
             .background { backdrop }
     }
 
@@ -102,23 +102,23 @@ struct StartView: View {
             if HealthGateway.isAvailable {
                 StartPunkt(symbol: "arrow.down", color: Theme.accent, title: "Lesen", text: "Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
                 StartPunkt(symbol: "arrow.up", color: Theme.water, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
-                Text("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
+                Text.ganz("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
                     .font(.footnote).foregroundStyle(Theme.textSoft)
-                if hasAsked { Label("Anfrage abgeschlossen", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good) }
+                if hasAsked { Label(ganz: "Anfrage abgeschlossen", systemImage: "checkmark.circle.fill").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.good) }
             }
-            if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.attention) }
+            if let problem { Label(ganz: problem, systemImage: "exclamationmark.triangle").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.attention) }
         }
     }
 
     private var finishPage: some View {
         StartSeite(title: "Alles bereit", text: "Schlaf und Belastung siehst du sofort, wenn Werte da sind. Erholung und Stress brauchen mindestens zwei Nächte mit der Apple Watch.") {
             VStack(spacing: Theme.Space.l) {
-                HStack(spacing: Theme.Space.m) {
+                HStack(alignment: .top, spacing: Theme.Space.m) {
                     ring(46, .load, "Belastung", target: 45...65)
                     ring(72, .recovery, "Erholung")
                     ring(81, .sleep, "Schlaf")
                 }
-                Text("Beispiel für deine Übersicht").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Beispiel für deine Übersicht").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .frame(maxWidth: .infinity).accessibilityHidden(true)
         } content: {
@@ -131,6 +131,8 @@ struct StartView: View {
         VStack(spacing: Theme.Space.s) {
             ScoreRing(value: value, ramp: ramp, target: target).frame(maxWidth: 109)
             Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+                // Sonst schrumpft nur der längste Name.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 
@@ -162,7 +164,7 @@ struct StartView: View {
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
-                Text(title).opacity(isBusy ? 0 : 1)
+                Text.ganz(title).opacity(isBusy ? 0 : 1)
                 if isBusy { ProgressView().tint(Theme.onAccent) }
             }
         }
@@ -170,7 +172,7 @@ struct StartView: View {
     }
 
     private func secondary(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle()).disabled(isBusy)
+        Button(action: action) { Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle()).disabled(isBusy)
     }
 
     private func go(_ next: Step) {
@@ -207,14 +209,15 @@ private struct StartSeite<Art: View, Content: View>: View {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 art
                 VStack(spacing: Theme.Space.s) {
-                    Text(title).font(.system(.title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    Text(text).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    Text.ganz(title).font(.system(.title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                    Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 10) { content }
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(Theme.Space.l)
+            // Unten so viel, wie der Übergang der festen Knöpfe hoch ist.
+            .padding([.top, .horizontal], Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -231,7 +234,7 @@ private struct StartFeld<Field: View>: View {
             VStack(alignment: .leading, spacing: 0) { field }
                 .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xs)
                 .glassCard(padding: 0)
-            Text(note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.l)
+            Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.l)
         }
     }
 }
@@ -246,12 +249,12 @@ private struct StartWetter: View {
                 HStack(spacing: Theme.Space.m) {
                     Image(systemName: "cloud.sun.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.water)
                         .frame(width: 42, height: 42).background(Theme.water.opacity(0.16), in: .circle).accessibilityHidden(true)
-                    Text("Wetter anzeigen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz("Wetter anzeigen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 }
             }
             .tint(Theme.accent)
-            Text(WeatherService.privacy).font(.footnote).foregroundStyle(Theme.textSoft)
-            if isOn, let problem = WeatherService.shared.problem { Text(problem).font(.footnote).foregroundStyle(Theme.attention) }
+            Text.ganz(WeatherService.privacy).font(.footnote).foregroundStyle(Theme.textSoft)
+            if isOn, let problem = WeatherService.shared.problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention) }
         }
         .glassCard(padding: 14, radius: 22)
         .onChange(of: isOn) { _, isOn in if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() } }
@@ -266,8 +269,8 @@ private struct StartPunkt: View {
             Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(color)
                 .frame(width: 42, height: 42).background(color.opacity(0.16), in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text(text).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(text).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

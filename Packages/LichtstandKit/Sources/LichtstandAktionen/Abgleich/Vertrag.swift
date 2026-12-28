@@ -4,16 +4,17 @@ import LichtstandKit
 /// Die Dateien in `Vertrag/`: was App und Server voneinander wissen. `Scripts/vertrag.sh` schreibt sie, ein Test vergleicht sie mit dem Code.
 enum Contract {
     static var files: [String: JSONValue] {
-        ["aktionen.json": actions, "bereiche.json": areas, "mahlzeit.json": meal, "uebungen.json": exercises]
+        ["aktionen.json": actions, "bereiche.json": areas, "mahlzeit.json": meal, "uebungen.json": exercises, "karten.json": CardContract.json]
     }
 
     static var actions: JSONValue {
-        ["contract": .number(Double(ActionCatalog.contract)), "failure": ActionFailure.form.json, "journal_tags": journalTags, "limits": limits, "actions": .array(ActionCatalog.all.map { spec in
+        ["contract": .number(Double(ActionCatalog.contract)), "failure": ActionFailure.form.json, "journal_tags": journalTags, "limits": limits, "research": ResearchForm.json, "actions": .array(ActionCatalog.all.map { spec in
             var fields: [String: JSONValue] = [
                 "id": .string(spec.id), "title": .string(spec.title), "summary": .string(spec.summary), "kind": .string(spec.kind.rawValue),
                 "channels": .array(ActionSpec.Channel.allCases.filter(spec.channels.contains).map { .string($0.rawValue) }),
                 "confirmation": .string(spec.confirmation.rawValue), "schema": spec.schema.json,
             ]
+            if let note = spec.assistantNote { fields["assistant_note"] = .string(note) }
             if let result = spec.result { fields["result"] = result.json }
             let variants = ActionLimits.variants(spec)
             if !variants.isEmpty { fields["variants"] = .array(variants.map(\.json)) }
@@ -31,7 +32,8 @@ enum Contract {
     /// Grenzen, die ein Schema nicht ausdrücken kann, weil sie vom heutigen Tag oder vom ganzen Aufruf abhängen.
     private static var limits: JSONValue {
         ["oldest_days": .number(Double(ActionLimits.oldestDays)), "longest_period_days": .number(Double(ActionLimits.longestPeriod)), "undo_days": .number(Double(ChangeRecord.undoDays)),
-         "plan_start_days_ahead": .number(Double(PlanLimits.daysAhead)), "plan_units_per_call": .number(Double(PlanLimits.unitsPerCall)), "plan_characters": .number(Double(PlanLimits.characters))]
+         "plan_start_days_ahead": .number(Double(PlanLimits.daysAhead)), "plan_units_per_call": .number(Double(PlanLimits.unitsPerCall)), "plan_characters": .number(Double(PlanLimits.characters)),
+         "calendar_period_days": .number(Double(CalendarLimits.days)), "calendar_days_back": .number(Double(CalendarLimits.daysBack)), "calendar_days_ahead": .number(Double(CalendarLimits.daysAhead))]
     }
 
     /// Mitgelieferte Journal-Einträge. `readable_by` nennt die Kanäle, in deren Antworten die Kennung stehen darf, `value` die Form ihres Werts.

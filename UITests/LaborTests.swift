@@ -80,7 +80,7 @@ final class LaborTests: XCTestCase {
         user.tap("128 mg/dl")
         let field = user.app.textFields["labor-ldl"]
         XCTAssertTrue(field.waitForExistence(timeout: 8))
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        user.tap(field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
         field.typeText(XCUIKeyboardKey.delete.rawValue + "5")
         user.photograph("labor-aendern", in: self)
         user.tap("Sichern")
@@ -149,22 +149,22 @@ final class LaborTests: XCTestCase {
         user.tap("Anlegen")
         let field = user.app.textFields.matching(NSPredicate(format: "label == %@", "Kupfer")).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Der neue Wert fehlt in der Liste")
-        field.tap(); field.typeText("98")
+        user.tap(field); field.typeText("98")
         user.tap("Sichern")
         user.tap("Ja, heute sichern")
         user.tap("Zuletzt am")
         user.tap("Kupfer")
         user.expect("98 µg/dl")
         user.photograph("labor-eigener", in: self)
-        user.app.navigationBars.buttons["Mehr"].tap()
+        user.tap(user.app.navigationBars.buttons["Mehr"])
         user.tap("Umbenennen")
         let name = user.app.alerts.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 8))
-        name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        user.tap(name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
         name.typeText(" im Serum")
         user.tap("Sichern")
         XCTAssertTrue(user.app.navigationBars["Kupfer im Serum"].waitForExistence(timeout: 8), "Umbenennen hat nicht gewirkt")
-        user.app.navigationBars.buttons["Mehr"].tap()
+        user.tap(user.app.navigationBars.buttons["Mehr"])
         user.tap("Wert löschen")
         user.tap("Löschen")
         user.expect("Noch keine Laborwerte")
@@ -197,14 +197,14 @@ final class LaborTests: XCTestCase {
     private func search(_ text: String, _ user: Bediener) {
         let field = user.app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8))
-        field.tap(); field.typeText(text)
+        user.tap(field); field.typeText(text)
     }
 
     private func clearSearch(_ user: Bediener) {
         let field = user.app.searchFields.firstMatch
-        field.tap()
+        user.tap(field)
         let clear = field.buttons.firstMatch
-        if clear.waitForExistence(timeout: 3) { clear.tap() }
+        if clear.waitForExistence(timeout: 3) { user.tap(clear) }
     }
 
     private func enter(_ id: String, _ value: String, search text: String, _ user: Bediener) {
@@ -215,6 +215,6 @@ final class LaborTests: XCTestCase {
     private func type(_ text: String, into identifier: String, _ user: Bediener) {
         let field = user.app.textFields[identifier]
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Feld \(identifier) fehlt")
-        field.tap(); field.typeText(text)
+        user.tap(field); field.typeText(text)
     }
 }

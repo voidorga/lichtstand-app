@@ -182,7 +182,7 @@ enum SleepScore {
         }
         if let dip = night.dip {
             parts.append(ScorePart("dip", "Pulsabsenkung", points: dipPoints(dip), weight: 0.08, value: Text.percent(dip),
-                                   comparison: dip >= 0.1 ? "im üblichen Bereich ab 10 %" : "unter den üblichen 10 %"))
+                                   comparison: dip >= 0.1 ? "\(ScorePart.inUsualRange) ab 10 %" : "unter den üblichen 10 %"))
         }
         if let awake = night.awakeAfterOnset {
             parts.append(ScorePart("efficiency", "Schlafeffizienz", points: efficiencyPoints(night.efficiency), weight: 0.09, value: Text.percent(night.efficiency),

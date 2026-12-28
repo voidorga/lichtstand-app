@@ -29,6 +29,7 @@ struct ErnaehrungView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 PageTitle("Ernährung", subtitle: TagebuchDatum.title(day, today: model.day))
+                FremdeKarten(areas: [.nutrition])
                 content
             }
             .padding(Theme.Space.l)
@@ -58,11 +59,9 @@ struct ErnaehrungView: View {
     @ViewBuilder private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView("Ernährung wird geladen").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
-        case .failed(let message):
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Laden fehlgeschlagen", text: message, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
-            }
+            ProgressView(ganz: "Ernährung wird geladen").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
+        case .failed:
+            LoadFailureNote()
             dayContent
         case .ready:
             dayContent
@@ -87,13 +86,13 @@ struct ErnaehrungView: View {
     @ViewBuilder private var summary: some View {
         if let report {
             ErnaehrungUebersicht(report: report)
-            Button { sheet = .add(TagebuchDatum.currentSlot(), day) } label: { Label("Essen eintragen", systemImage: "plus") }
+            Button { sheet = .add(TagebuchDatum.currentSlot(), day) } label: { Label(ganz: "Essen eintragen", systemImage: "plus").labelStyle(ZeichenUeberText()) }
                 .buttonStyle(.main(Theme.food)).padding(.vertical, 6)
             ErnaehrungNaehrwerte(report: report) { sheet = .values(report) }
             if let burned = report.burnedKcal {
                 ErnaehrungBilanz(eaten: report.totals.kcal, burned: burned, isToday: day == .today)
             } else {
-                Text("Eine Energiebilanz gibt es, sobald Apple Health deinen Verbrauch für diesen Tag kennt.")
+                Text.ganz("Eine Energiebilanz gibt es, sobald Apple Health deinen Verbrauch für diesen Tag kennt.")
                     .font(.footnote).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {
@@ -115,7 +114,7 @@ struct ErnaehrungView: View {
         if let report, let score = report.qualityScore {
             SectionHeader("Qualität") {
                 HStack(spacing: Theme.Space.m) {
-                    Text("\(Format.number(score)) von 100")
+                    Text.ganz("\(Format.number(score)) von 100")
                     Button { sheet = .quality(report) } label: { LinkText("Mehr") }.accessibilityLabel("Mehr zur Qualität")
                 }
             }
@@ -163,16 +162,16 @@ private struct ErnaehrungMahlzeit: View {
 
     private var header: some View {
         HStack(spacing: Theme.Space.m) {
-            Text(TagebuchEmoji.meal(slot)).font(.system(size: 20)).frame(width: 40, height: 40).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
+            Text.ganz(TagebuchEmoji.meal(slot)).font(.system(size: 20)).frame(width: 40, height: 40).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(slot.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text(note).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.ganz(slot.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text.ganz(note).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: 0)
             Button(action: add) {
                 Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
                     .frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
-                    .frame(width: 44, height: 44).contentShape(.rect)
+                    .tapSquare()
             }
             .buttonStyle(.card)
             .accessibilityLabel("\(slot.name): Essen hinzufügen")
@@ -180,29 +179,24 @@ private struct ErnaehrungMahlzeit: View {
     }
 
     private func row(_ meal: MealEntry) -> some View {
-        HStack(spacing: Theme.Space.s) {
+        AktionsReihe(name: meal.food.name) {
             Button {
                 edit(meal)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(meal.food.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                    Text("\(TagebuchZahl.text(meal.grams)) g · \(Format.number(meal.nutrients.kcal)) kcal")
+                    Text.ganz(meal.food.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                    Text.ganz("\(TagebuchZahl.text(meal.grams)) g · \(Format.number(meal.nutrients.kcal)) kcal\(meal.isEstimated ? ", geschätzt" : "")")
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(Theme.textSoft)
                 }
                 .padding(.leading, Theme.Space.xs)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
+                .tapArea(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
             .accessibilityHint("Menge ändern")
-            Menu {
-                Button("Menge ändern", systemImage: "pencil") { edit(meal) }
-                Button("Löschen", systemImage: "trash", role: .destructive) { model.deleteMeal(meal) }
-            } label: {
-                Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
-            }
-            .accessibilityLabel("\(meal.food.name): Aktionen")
+        } actions: {
+            Button("Menge ändern", systemImage: "pencil") { edit(meal) }
+            Button("Löschen", systemImage: "trash", role: .destructive) { model.deleteMeal(meal) }
         }
     }
 }

@@ -26,7 +26,7 @@ struct LaborwerteView: View {
                 } else {
                     content(entries)
                 }
-                Text("Verglichen wird nur mit dem Bereich, den du aus deinem Befund einträgst. Lichtstand stellt keine Diagnose. Was ein Wert für dich bedeutet, sagt dir deine Ärztin oder dein Arzt.\n\nDeine Laborwerte liegen auf deinem iPhone und in dessen Sicherung. Die App gibt sie nicht an den Assistenten. Was du ihm selbst schreibst, wird gesendet.")
+                Text.ganz("Verglichen wird nur mit dem Bereich, den du aus deinem Befund einträgst. Lichtstand stellt keine Diagnose. Was ein Wert für dich bedeutet, sagt dir deine Ärztin oder dein Arzt.\n\nDeine Laborwerte liegen auf deinem iPhone und in dessen Sicherung. Die App gibt sie nicht an den Assistenten. Was du ihm selbst schreibst, wird gesendet.")
                     .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
             }
@@ -55,7 +55,7 @@ struct LaborwerteView: View {
         if chosen == .outside { outsideNote(LabHistory.summary(entries), total: entries.count) }
         ForEach(groups, id: \.self) { group in card(group, shown.filter { $0.marker.group == group }) }
         if model.phenoAge == PhenoAgeState.none {
-            Text("Für das Alter aus Blutwerten braucht es neun bestimmte Werte aus derselben Blutabnahme.")
+            Text.ganz("Für das Alter aus Blutwerten braucht es neun bestimmte Werte aus derselben Blutabnahme.")
                 .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
         }
@@ -72,14 +72,14 @@ struct LaborwerteView: View {
         } else if summary.outside == 0 {
             EmptyNote(symbol: "testtube.2", title: "Nicht alles vergleichbar", text: "Kein verglichener Wert liegt außerhalb. \(missing.joined(separator: ", ")).")
         } else if !missing.isEmpty {
-            Text("Nicht verglichen: \(missing.joined(separator: ", ")).").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("Nicht verglichen: \(missing.joined(separator: ", ")).").font(.footnote).foregroundStyle(Theme.textSoft)
                 .padding(.horizontal, Theme.Space.xs)
         }
     }
 
     @ViewBuilder private func card(_ group: LabMarker.Group, _ entries: [LabEntry]) -> some View {
         if !entries.isEmpty {
-            Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 .padding(.top, Theme.Space.s).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(entries) { entry in

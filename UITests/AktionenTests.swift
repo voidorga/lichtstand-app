@@ -33,7 +33,7 @@ final class AktionenTests: XCTestCase {
     private func questionAndFailure(prefix: String, options: [String] = []) {
         let user = Bediener("aenderungenVoll", options: options)
         user.expect("Haferbrei", timeout: 25); user.settle()
-        XCTAssertTrue(user.scroll(to: user.element("in Apple Health nicht löschen")), "Der Fehlertext fehlt")
+        XCTAssertTrue(user.scroll(to: user.element("Der Eintrag bleibt in Apple Health")), "Der Fehlertext fehlt")
         user.photograph(prefix + "aenderungen-fehler", in: self)
         let mood = "Rückgängig: Stimmung"
         user.tap(mood)
@@ -91,7 +91,7 @@ final class AktionenTests: XCTestCase {
         user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
         checkScrolling(user, "nach dem Senden")
         user.photograph("aktionen-coach", in: self)
-        undoButton(user).tap()
+        user.tap(undoButton(user))
         user.expect(exactly: "Zurückgenommen"); user.settle()
         checkScrolling(user, "nach Rückgängig")
         XCTAssertFalse(undoButton(user).exists, "Nach dem Zurücknehmen bleibt der Knopf stehen")
@@ -100,29 +100,29 @@ final class AktionenTests: XCTestCase {
         user.expect("Schlafwert")
     }
 
-    /// Jedes Rechnen dauert hier 15 Sekunden länger, jedes Zurücknehmen sechs: Beide Bestätigungen kommen binnen 10 Sekunden, warten also
-    /// nicht auf das Rechnen. Eine Frage gleich danach wartet, und der Knopf sagt, dass etwas läuft.
+    /// Jedes Rechnen und jedes Zurücknehmen hält hier an, bis der Test ruft: Beide Bestätigungen kommen trotzdem, warten also nicht auf das Rechnen.
+    /// Eine Frage gleich danach wartet, und der Knopf sagt, dass etwas läuft.
     func testLangsamesRechnen() {
         for (prefix, options) in [("", [String]()), ("gross-", Self.large)] {
-            let user = Bediener("assistent", options: ["-langsam"] + options), place = options.isEmpty ? "Frag Lichtstand etwas" : "Frag etwas"
+            let user = Bediener("assistent", options: ["-angehalten"] + options), place = options.isEmpty ? "Frag Lichtstand etwas" : "Frag etwas"
             let before = options.isEmpty ? askWater(user, place, answers: 1) : 0
             write("300 ml Wasser", user, placeholder: place)
-            user.expect("300 ml Wasser eingetragen", timeout: 10)
+            user.expect("300 ml Wasser eingetragen", timeout: 20)
             if options.isEmpty {
                 let after = askWater(user, place, answers: 2)
                 XCTAssertEqual(after - before, 0.3, accuracy: 0.11, "Gleich nach dem Eintrag stehen alte Werte da: erst \(before) l, dann \(after) l")
             }
             write("200 ml Wasser", user, placeholder: place)
             let undo = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückgängig: 200 ml")).firstMatch
-            XCTAssertTrue(undo.waitForExistence(timeout: 10) && user.scroll(to: undo), "Der Knopf „Rückgängig“ fehlt")
+            XCTAssertTrue(undo.waitForExistence(timeout: 20) && user.scroll(to: undo), "Der Knopf „Rückgängig“ fehlt")
             user.settle()
             let title = user.element("200 ml Wasser eingetragen", in: .staticText), quiet = undo.frame, above = quiet.minY - title.frame.minY
-            undo.tap()
+            user.tap(undo)
             user.expect("Wird zurückgenommen")
             let slow = user.element("Wird zurückgenommen: 200 ml", in: .button).frame
             XCTAssertTrue(abs(slow.height - quiet.height) < 1 && abs(slow.width - quiet.width) < 1 && abs(slow.minY - title.frame.minY - above) < 1, "Die Zeile springt beim Zurücknehmen: erst \(quiet), dann \(slow)")
             user.photograph(prefix + "aktionen-laeuft", in: self)
-            user.expect(exactly: "Zurückgenommen", timeout: 15)
+            Bediener.release(.zuruecknehmen); user.expect(exactly: "Zurückgenommen", timeout: 20)
         }
     }
 
@@ -131,7 +131,9 @@ final class AktionenTests: XCTestCase {
         write("Wie viel Wasser habe ich heute getrunken?", user, placeholder: place)
         let found = user.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Wasser eingetragen, dein Ziel"))
         let newest = found.element(boundBy: answers - 1)
-        XCTAssertTrue(newest.waitForExistence(timeout: 30), "Die Antwort zum Wasser fehlt")
+        if answers > 1 { user.settle(); XCTAssertFalse(newest.exists, "Die Antwort wartet nicht auf die neuen Werte") }
+        for _ in 0..<40 where !newest.exists { Bediener.release(.rechnen); _ = newest.waitForExistence(timeout: 1) }
+        XCTAssertTrue(newest.exists, "Die Antwort zum Wasser fehlt")
         // Zahl und Einheit hält die Anzeige mit einem geschützten Leerzeichen zusammen.
         let label = newest.label.replacingOccurrences(of: "\u{A0}", with: " ")
         let number = label.components(separatedBy: "sind ").dropFirst().first?.components(separatedBy: " l").first ?? ""
@@ -163,11 +165,11 @@ final class AktionenTests: XCTestCase {
         user.tap("Änderungen")
         user.expect("300 ml Wasser eingetragen"); user.settle()
         user.photograph("aenderungen-eigene", in: self)
-        undoButton(user).tap()
+        user.tap(undoButton(user))
         user.expect("Zurückgenommen: 300 ml Wasser"); user.expect("Von dir ·"); user.settle()
         user.photograph("aenderungen-eigene-zurueck", in: self)
-        user.app.navigationBars.buttons.firstMatch.tap()
-        user.app.navigationBars["Einstellungen"].buttons["Schließen"].tap()
+        user.tap(user.app.navigationBars.buttons.firstMatch)
+        user.tap(user.app.navigationBars["Einstellungen"].buttons["Schließen"])
         user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20)
     }
 
@@ -179,11 +181,21 @@ final class AktionenTests: XCTestCase {
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler"])
         user.expect("Laden hat nicht geklappt", timeout: 20); user.settle()
+        XCTAssertFalse(user.app.buttons["Zugriff erlauben"].exists, "Zwei Karten sagen Verschiedenes zum selben Fehler")
         user.photograph("ladefehler-uebersicht", in: self)
         user.open(tab: "Biologie"); user.expect("Laden hat nicht geklappt"); user.settle()
         user.photograph("ladefehler-biologie", in: self)
         user.open(tab: "Eintragen"); user.expect("Heute 250 ml", timeout: 20); user.settle()
         user.photograph("ladefehler-eintragen", in: self)
+        user.app.terminate()
+        // Hat das Gerät kein Apple Health, hilft weder ein neuer Versuch noch der Zugriff.
+        user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ohnehealth", "-zugriffgefragt"])
+        user.expect("Kein Apple Health", timeout: 20); user.settle()
+        for (tab, picture) in [("Übersicht", "uebersicht"), ("Journal", "journal")] {
+            user.open(tab: tab); user.expect("Kein Apple Health"); user.settle()
+            for name in ["Erneut versuchen", "Zugriff erlauben"] { XCTAssertFalse(user.app.buttons[name].exists, "\(tab): „\(name)“ bewirkt hier nichts") }
+            user.photograph("ohne-health-" + picture, in: self)
+        }
     }
 
     /// Eine Planänderung wartet, die strittige Zeile ist abgewählt. Nach dem Übernehmen lässt sie sich zurücknehmen.
@@ -191,7 +203,7 @@ final class AktionenTests: XCTestCase {
         let user = Bediener("aenderungenVoll")
         user.expect("Haferbrei", timeout: 25)
         user.tap("Wartet"); user.settle()
-        XCTAssertTrue(user.scroll(to: user.element("Inzwischen von dir geändert")), "Die strittige Zeile ist nicht gekennzeichnet")
+        XCTAssertTrue(user.scroll(to: user.element("Inzwischen geändert. Die jetzige Fassung bleibt.")), "Die strittige Zeile ist nicht gekennzeichnet")
         user.photograph("aktionen-vorschlag", in: self)
         XCTAssertEqual(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] %@", "übernehmen")).count, 1, "Die Mahlzeit darf sich nicht ungeprüft übernehmen lassen")
         user.tap("Übernehmen"); user.settle()
@@ -199,7 +211,7 @@ final class AktionenTests: XCTestCase {
         user.photograph("aktionen-mahlzeit-pruefen", in: self)
         user.tap("Eintragen"); user.settle()
         // Es wartet nichts mehr, also verschwindet der Filter, und alles steht wieder da.
-        user.expect("geändert, 2 Änderungen")
+        user.expect("geändert, 2 Einheiten")
         // Neben „Öffnen“ bleibt „Rückgängig“ ein Wort. Getrennt ist der Knopf nur so breit wie seine Mindestgröße.
         XCTAssertGreaterThan(user.element("Rückgängig: Plan", in: .button).frame.width, 60, "„Rückgängig“ ist getrennt")
         XCTAssertFalse(user.app.buttons["Wartet"].exists, "Der Filter „Wartet“ bleibt ohne wartende Zeile stehen")

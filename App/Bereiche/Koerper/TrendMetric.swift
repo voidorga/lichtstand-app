@@ -254,7 +254,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .vo2Max: " ml/kg/min"
         case .weight, .leanMass: " kg"
         case .bodyFat, .oxygenSaturation: " %"
-        case .respiratoryRate: " /min"
+        case .respiratoryRate: "/min"
         case .wristTemperature: " °C"
         case .bloodPressure: " mmHg"
         case .distance: " km"
@@ -280,10 +280,14 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         return "\(Format.number(value))/\(Format.number(lower))\(unit)"
     }
 
-    func axisText(_ value: Double) -> String {
-        if self == .sleepDuration { return Format.number(value, digits: 1) + " Std." }
-        if minutesPerUnit != nil { return Format.number(value) + " Min." }
-        return Format.number(value, digits: self == .wristTemperature || self == .distance || self == .walkingSpeed ? 1 : 0)
+    /// Linien der Achse. Minuten gibt es nur ganz.
+    func axisScale(_ bounds: ClosedRange<Double>, maximum: Int = 5) -> AxisScale {
+        AxisScale(bounds, maximum: maximum, wholeSteps: minutesPerUnit == 1)
+    }
+    func axisText(_ value: Double, _ scale: AxisScale) -> String {
+        let number = Format.number(value, digits: scale.digits)
+        if self == .sleepDuration { return number + " Std." }
+        return minutesPerUnit != nil ? number + " Min." : number
     }
 
     func differenceText(_ value: Double) -> String {
@@ -389,6 +393,8 @@ struct TrendPoint: Identifiable, Hashable {
 /// Aufbereiteter Zeitraum eines Werts samt Vergleich mit dem Zeitraum davor.
 struct TrendSeries {
     let points: [TrendPoint]
+    /// Alle Werte des Zeitraums und der sechs Tage davor.
+    let known: [DayKey: Double]
     let mean: Double?, previousMean: Double?
     let lowerMean: Double?, previousLowerMean: Double?
     let highest: TrendPoint?, lowest: TrendPoint?
@@ -396,8 +402,9 @@ struct TrendSeries {
     /// Mindestzahl an Werten, damit ein Vergleich etwas aussagt.
     static let minimumForComparison = 3
 
-    @MainActor init(_ metric: TrendMetric, days: Int, model: AppModel) {
-        let last = metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today
+    /// `until`: letzter Tag des Zeitraums, sonst heute oder bei Tagessummen gestern.
+    @MainActor init(_ metric: TrendMetric, days: Int, until: DayKey? = nil, model: AppModel) {
+        let last = until ?? (metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today)
         var raw: [(day: DayKey, value: Double, lower: Double?)] = []
         for offset in (0..<(days + 6)).reversed() {
             let day = last.adding(-offset)
@@ -413,6 +420,7 @@ struct TrendSeries {
             result.append(TrendPoint(day: item.day, value: item.value, average: average, lower: item.lower, lowerAverage: Self.average(window.compactMap { $0.lower })))
         }
         points = result
+        known = Dictionary(raw.map { ($0.day, $0.value) }) { $1 }
         mean = Self.average(result.map(\.value))
         lowerMean = Self.average(result.compactMap(\.lower))
         highest = result.max { $0.value < $1.value }

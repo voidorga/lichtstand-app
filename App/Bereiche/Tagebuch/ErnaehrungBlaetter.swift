@@ -37,16 +37,16 @@ struct ErnaehrungMengeAendern: View {
                 Section {
                     TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
                     if let grams {
-                        Text("\(Format.number((meal.food.per100g * (grams / 100)).kcal)) kcal").foregroundStyle(Theme.textSoft)
+                        Text.ganz("\(Format.number((meal.food.per100g * (grams / 100)).kcal)) kcal").foregroundStyle(Theme.textSoft)
                     } else {
-                        Text("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
+                        Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                     }
                 } header: {
-                    Text(meal.food.name)
+                    Text.ganz(meal.food.name)
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Button("Eintrag löschen", systemImage: "trash", role: .destructive) {
+                    Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) {
                         model.deleteMeal(meal)
                         dismiss()
                     }
@@ -68,7 +68,7 @@ struct ErnaehrungMengeAendern: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .blattHoehe([.medium])
         .onAppear { text = TagebuchZahl.input(meal.grams) }
     }
 }
@@ -91,13 +91,13 @@ struct ErnaehrungZieleSheet: View {
         NavigationStack {
             Form {
                 Section("Protein") {
-                    Stepper("\(Format.number(protein, digits: 1)) g je kg Körpergewicht", value: $protein, in: 0.8...3.0, step: 0.1)
+                    Stepper(value: $protein, in: 0.8...3.0, step: 0.1) { Text.ganz("\(Format.number(protein, digits: 1)) g je kg Körpergewicht") }
                 }
                 .listRowBackground(Theme.card)
                 Section {
-                    Toggle("Automatisch aus dem Verbrauch", isOn: $automatic)
+                    Toggle(ganz: "Automatisch aus dem Verbrauch", isOn: $automatic)
                     if !automatic {
-                        Stepper("\(Format.number(kcal)) kcal", value: $kcal, in: 1200...6000, step: 50)
+                        Stepper(value: $kcal, in: 1200...6000, step: 50) { Text.ganz("\(Format.number(kcal)) kcal") }
                     }
                 } header: {
                     Text("Kalorien")
@@ -105,7 +105,7 @@ struct ErnaehrungZieleSheet: View {
                 .listRowBackground(Theme.card)
                 weightSection
                 Section("Wasser") {
-                    Stepper("\(Format.number(water)) ml am Tag", value: $water, in: 1000...6000, step: 250)
+                    Stepper(value: $water, in: 1000...6000, step: 250) { Text.ganz("\(Format.number(water)) ml am Tag") }
                 }
                 .listRowBackground(Theme.card)
             }
@@ -122,12 +122,12 @@ struct ErnaehrungZieleSheet: View {
 
     private var weightSection: some View {
         Section {
-            Toggle("Gewichtsziel", isOn: $hasWeightGoal)
+            Toggle(ganz: "Gewichtsziel", isOn: $hasWeightGoal)
             if hasWeightGoal { TagebuchZahlFeld(title: "Zielgewicht", unit: "kg", text: $weight) }
         } header: {
             Text("Gewicht")
         } footer: {
-            Text(weightNote)
+            Text.ganz(weightNote)
         }
         .listRowBackground(Theme.card)
     }
@@ -189,7 +189,7 @@ struct ErnaehrungKoffein: View {
         if curve.contains(where: { $0.value >= 1 }) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 chart.frame(height: 180).padding(.top, bedtime == nil ? 0 : labelSpace)
-                Text(caption).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(caption).font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .glassCard()
         } else {
@@ -206,7 +206,7 @@ struct ErnaehrungKoffein: View {
     private var caption: String {
         var parts = ["Schätzung mit 5 Stunden Halbwertszeit."]
         if let bedtime {
-            parts.append("Zubettgehen um \(Format.time(bedtime)) Uhr" + (atBedtime.map { ", dann noch etwa \(Format.number($0)) mg." } ?? "."))
+            parts.append("Zubettgehen um \(Format.clock(bedtime))" + (atBedtime.map { ", dann noch etwa \(Format.number($0)) mg." } ?? "."))
         }
         return parts.joined(separator: " ")
     }
@@ -223,10 +223,11 @@ struct ErnaehrungKoffein: View {
                 RuleMark(x: .value("Zubettgehen", bedtime))
                     .foregroundStyle(Theme.sleep)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    // Nur über der Zeichenfläche: Weiter rechts klebte sie an der Zahl der Achse.
+                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
                         HStack(spacing: Theme.Space.xs) {
                             Image(systemName: "bed.double.fill")
-                            Text("Bett \(Format.time(bedtime)) Uhr")
+                            Text.ganz("Bett \(Format.clock(bedtime))")
                         }
                         .font(.caption)
                         .foregroundStyle(Theme.sleep)

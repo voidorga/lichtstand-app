@@ -12,19 +12,30 @@ public struct Reason: Equatable, Sendable {
 
 public enum ActionFailure: Error, Equatable, Sendable {
     case unknown, invalid(Reason), notShared, notFound(Reason), conflict(Reason), tooOld
+    /// Der Kalender ist für den Assistenten zu. Anders als `notShared` nennt der Satz, woran es liegt.
+    case closed(Reason)
     /// Die eigene Antwort passt nicht zu ihrer Form. Der Server ließe sie nicht durch, und das Gespräch hinge fest.
     case broken
+    /// Kein Eintrag ging. `reply` hat die Form einer gewöhnlichen Antwort und nennt den Grund je Eintrag.
+    case refused(JSONValue, user: String)
     /// Es ließ sich nicht sichern, es ist nichts geschehen.
     case notSaved
+    /// Apple Health lässt den Eintrag nicht löschen. Es ist nichts geschehen.
+    case notDeleted
+    /// Die verbundene KI ist getrennt, oder ihr fehlt inzwischen das Recht. Es ist nichts geschehen.
+    case notAllowed
 
     private var reason: Reason {
         switch self {
         case .unknown: .both("Diese Aktion gibt es nicht.")
-        case .invalid(let reason), .notFound(let reason), .conflict(let reason): reason
+        case .invalid(let reason), .notFound(let reason), .conflict(let reason), .closed(let reason): reason
         case .notShared: .both("Dieser Bereich ist nicht freigegeben.")
         case .tooOld: .both("Das ist länger als \(ChangeRecord.undoDays) Tage her und lässt sich nicht mehr zurücknehmen.")
         case .broken: .both("Diese Werte lassen sich gerade nicht lesen.")
+        case .refused(_, let user): .both(user)
         case .notSaved: .both("Das ließ sich gerade nicht sichern, es ist nichts geändert.")
+        case .notDeleted: .both("Das ließ sich in Apple Health nicht löschen, es ist nichts geändert.")
+        case .notAllowed: .both("Diese KI darf hier nichts mehr ändern. Es ist nichts geändert.")
         }
     }
     /// Ein Satz für Menschen. Die KI bekommt `reply`.
@@ -34,15 +45,19 @@ public enum ActionFailure: Error, Equatable, Sendable {
         switch self {
         case .unknown: "unknown"
         case .invalid: "invalid"
-        case .notShared: "not_shared"
+        case .notShared, .closed: "not_shared"
         case .notFound: "not_found"
-        case .conflict: "conflict"
+        case .conflict, .refused: "conflict"
         case .tooOld: "too_old"
-        case .broken, .notSaved: "internal"
+        case .broken, .notSaved, .notDeleted: "internal"
+        case .notAllowed: "not_allowed"
         }
     }
     /// Antwort an das Modell, wenn eine Aktion nicht ging.
-    public var reply: JSONValue { ["error": .string(code), "message": .string(Format.outgoing(reason.model, max: Self.longestText) ?? code)] }
+    public var reply: JSONValue {
+        if case .refused(let reply, _) = self { return reply }
+        return ["error": .string(code), "message": .string(Format.sentence(reason.model, max: Self.longestText) ?? code)]
+    }
     static let longestText = 600
     static let form: ActionSchema = {
         let all: [ActionFailure] = [.unknown, .invalid(.both("")), .notShared, .notFound(.both("")), .conflict(.both("")), .tooOld, .broken]
@@ -106,7 +121,7 @@ public indirect enum ActionSchema: Sendable, Equatable {
         case .object(let fields): try Self.check(value, fields: fields, at: path, fail: fail)
         case .oneOf(let key, let variants):
             guard let kind = value[key]?.text, let variant = variants.first(where: { $0.name == kind }) else {
-                throw ActionFailure.invalid(.init("Feld \(Self.join(path, key)): erwartet eines von \(variants.map(\.name).joined(separator: ", ")).", user: "Diese Art der Änderung gibt es nicht."))
+                throw ActionFailure.invalid(.init("Feld \(Self.join(path, key)): erwartet eines von \(variants.map(\.name).joined(separator: ", ")).", user: "Diese Auswahl gibt es nicht."))
             }
             try Self.check(value, fields: [Field(key, .choice([kind]))] + variant.fields, at: path, fail: fail)
         case .nullable(let schema): if value != .null { try schema.check(value, at: path) }

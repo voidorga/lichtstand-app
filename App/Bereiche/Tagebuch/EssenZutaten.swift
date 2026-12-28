@@ -4,6 +4,39 @@ import SwiftUI
 
 // Bausteine für Listen aus mehreren Lebensmitteln: Gerichte und Schätzungen.
 
+/// Name und Angaben darunter, der einzige Weg dazu in einer Listenzeile (`Scripts/pruefe.sh`).
+struct LebensmittelName: View {
+    let name: String, note: String?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text.ganz(name).foregroundStyle(Theme.text)
+            if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
+        }
+        // Der Stapel teilte die Höhe der Zeile sonst zwischen Name und Werten auf, und der Name endete mit „…“, obwohl darunter Platz war.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Ein Eintrag und daneben „…“ mit seinen Aktionen, der einzige Weg dazu im Tagebuch (`Scripts/pruefe.sh`). In sehr großer Schrift steht „…“ darunter:
+/// Daneben fehlte dem Namen auf dem kleinen iPhone die Breite, „Radieschen“ brach vor dem letzten Buchstaben.
+struct AktionsReihe<Inhalt: View, Aktionen: View>: View {
+    let name: String
+    @ViewBuilder let content: () -> Inhalt
+    @ViewBuilder let actions: () -> Aktionen
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        layout {
+            content().frame(maxWidth: .infinity, alignment: .leading)
+            Menu(content: actions) {
+                Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).tapSquare()
+            }
+            .accessibilityLabel("\(name): Aktionen")
+        }
+    }
+}
+
 /// Ein Lebensmittel mit änderbarer Menge. Eine ungültige Eingabe setzt die Menge auf 0, damit sie nicht gespeichert werden kann.
 struct EssenZutatZeile<Actions: View>: View {
     let food: Food
@@ -22,20 +55,9 @@ struct EssenZutatZeile<Actions: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            HStack(spacing: Theme.Space.s) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(food.name).foregroundStyle(Theme.text)
-                    if let note { Text(note).font(.footnote).foregroundStyle(Theme.textSoft) }
-                }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                Menu(content: actions) {
-                    Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
-                }
-                .accessibilityLabel("\(food.name): Aktionen")
-            }
+            AktionsReihe(name: food.name, content: { LebensmittelName(name: food.name, note: note).accessibilityElement(children: .combine) }, actions: actions)
             TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
-            Text(values).font(.footnote.monospacedDigit()).foregroundStyle(grams > 0 ? Theme.textSoft : Theme.attention)
+            Text.ganz(values).font(.footnote.monospacedDigit()).foregroundStyle(grams > 0 ? Theme.textSoft : Theme.attention).fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: text) { grams = TagebuchZahl.grams(text) ?? 0 }
     }
@@ -47,11 +69,13 @@ struct EssenZutatZeile<Actions: View>: View {
 }
 
 enum EssenWerte {
-    /// Einzeiler für Listen.
+    /// Einzeiler für Listen. Kommas statt „·“: Am Zeilenende steht sonst ein Punkt allein.
     static func short(_ values: Nutrients) -> String {
-        let energy = "\(Format.number(values.kcal))\u{A0}kcal", protein = "Protein\u{A0}\(Format.number(values.protein))\u{A0}g"
-        return "\(energy) · \(protein) · Kohlenhydrate\u{A0}\(Format.number(values.carbs))\u{A0}g · Fett\u{A0}\(Format.number(values.fat))\u{A0}g"
+        let parts = [("Protein", values.protein), ("Kohlenhydrate", values.carbs), ("Fett", values.fat)].map { "\($0.0)\u{A0}\(gram($0.1))" }
+        return (["\(Format.number(values.kcal))\u{A0}kcal"] + parts).joined(separator: ", ")
     }
+    /// Je Zutat und in der Summe gleich gerundet, sonst ergeben 7 g und 0 g scheinbar 7,6 g.
+    static func gram(_ value: Double) -> String { "\(Format.number(value, digits: 1))\u{A0}g" }
 }
 
 /// Nährwerte: oben Kalorien und Makros, darunter der Rest. Was keine Zutat angibt, steht als „–“, und fehlt es bei einer, steht „mindestens“ davor.
@@ -71,14 +95,14 @@ struct EssenWerteListe: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.s))
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(Format.number(values.kcal)).scaledFigure(32).foregroundStyle(Theme.text).contentTransition(.numericText())
+                Text.ganz(Format.number(values.kcal)).scaledFigure(32).foregroundStyle(Theme.text).contentTransition(.numericText())
                 Text("kcal").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             .accessibilityElement(children: .combine)
             layout {
-                macro("Fett", values.fat, Theme.fat)
-                macro("Kohlenhydrate", values.carbs, Theme.carbs)
                 macro("Protein", values.protein, Theme.protein)
+                macro("Kohlenhydrate", values.carbs, Theme.carbs)
+                macro("Fett", values.fat, Theme.fat)
             }
         }
         .padding(.vertical, Theme.Space.xs)
@@ -86,13 +110,12 @@ struct EssenWerteListe: View {
 
     private func macro(_ name: String, _ value: Double, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(gram(value)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
-            Text(name).font(.footnote.weight(.semibold)).foregroundStyle(color)
+            Text.ganz(EssenWerte.gram(value)).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            Text.ganz(name).font(.footnote.weight(.semibold)).foregroundStyle(color)
         }
         .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 
-    private func gram(_ value: Double) -> String { "\(Format.number(value, digits: 1)) g" }
     private func extra(_ path: KeyPath<Nutrients, Double>) -> String { values.known(path) == nil ? "–" : "\(values.amount(path, digits: 1)) g" }
 }
 

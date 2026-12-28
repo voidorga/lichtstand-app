@@ -11,8 +11,6 @@ struct CoachEinstellungenView: View {
     @State private var asksToWithdraw = false
     @State private var asksToDelete = false
     @State private var isDeleting = false
-    @State private var message: String?
-    @ScaledMetric private var symbolWidth = 24.0
 
     var body: some View {
         Form {
@@ -21,6 +19,8 @@ struct CoachEinstellungenView: View {
                 modelSection
                 quotaSection
             }
+            talkSection
+            checkInSection
             if server.isConfigured, server.hasConsent || server.access != .none { connectionSection }
         }
         .unterLeisteAusblenden().lichtForm()
@@ -41,15 +41,66 @@ struct CoachEinstellungenView: View {
                     .buttonStyle(.plain).disabled(isBlocked)
                     .accessibilityAddTraits(model.coach == provider ? .isSelected : [])
             }
-        } header: { Text("Wer in Lichtstand antwortet") } footer: { Text("Beim Wechsel beginnt ein neues Gespräch.") }
+        } header: { Text.ganz("Wer in Lichtstand antwortet") } footer: { Text.ganz("Beim Wechsel beginnt ein neues Gespräch.") }
         .listRowBackground(Theme.card)
     }
 
     private func choose(_ provider: AppSettings.CoachProvider) {
-        message = nil
         // Claude wird erst nach Zustimmung und Anmeldung ausgewählt.
         if provider == .claude, !server.isReady { showsSetup = true; return }
         model.update(\.settings, recompute: false) { $0.coach = provider }
+    }
+
+    // MARK: Gespräche
+
+    private var talkSection: some View {
+        Section {
+            if model.coach == .claude {
+                NavigationLink { PersoenlichkeitView() } label: { Einstellwert(title: "Persönlichkeit", value: model.data.settings.persona.name) }.formularZeile()
+            }
+            // Gemerktes lässt sich immer ansehen und löschen, auch wenn gerade ein anderer antwortet.
+            if model.coach == .claude || !model.data.memories.lines.isEmpty {
+                NavigationLink { GedaechtnisView() } label: { Einstellwert(title: "Was ich mir merke", value: remembered) }.formularZeile()
+            }
+            if model.coach == .claude || KalenderZugang.shared.consent.isGiven {
+                NavigationLink { KalenderView() } label: { Einstellwert(title: "Kalender", value: KalenderView.reading(model)) }.formularZeile()
+            }
+            MenueFeld(title: "Vertrauliche verschwinden nach", selection: setting(\.confidentialLifetime), options: Conversation.Lifetime.allCases.map { ($0, $0.title) })
+            if model.coach == .claude, model.data.settings.usesMemory {
+                Toggle(ganz: "Gemerktes in vertraulichen verwenden", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)
+            }
+        } header: { Text("Gespräche") } footer: { Text.ganz("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
+        .listRowBackground(Theme.card)
+    }
+
+    // MARK: Check-ins und Karten
+
+    /// Vorhandene Check-ins lassen sich immer ansehen und löschen, auch wenn gerade ein anderer antwortet.
+    @ViewBuilder private var checkInSection: some View {
+        let isClaude = model.coach == .claude
+        if isClaude || !model.data.checkIns.isEmpty {
+            Section {
+                NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
+                if isClaude { Toggle(ganz: "Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
+            } header: { Text("Regelmäßig") } footer: {
+                if isClaude { Text.ganz("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell oder zu den Beispieldaten, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
+            }
+            .listRowBackground(Theme.card)
+        }
+    }
+
+    private var activeCheckIns: String {
+        let count = model.data.checkIns.filter { $0.isActive(at: Gespraeche.now) }.count
+        return model.data.checkIns.isEmpty ? "Keine" : "\(count) aktiv"
+    }
+
+    private var remembered: String {
+        let count = model.data.memories.lines.count
+        return !model.data.settings.usesMemory ? "Aus" : count == 0 ? "Nichts" : count == 1 ? "1 Zeile" : "\(count) Zeilen"
+    }
+
+    private func setting<Value>(_ path: WritableKeyPath<AppSettings, Value>) -> Binding<Value> {
+        Binding(get: { model.data.settings[keyPath: path] }, set: { new in model.update(\.settings, recompute: false) { $0[keyPath: path] = new } })
     }
 
     // MARK: Claude
@@ -60,7 +111,7 @@ struct CoachEinstellungenView: View {
         if canBeThorough {
             Section {
                 MenueFeld(title: "Antworten", selection: isThorough, options: [(false, "Standard"), (true, "Gründlich")])
-            } footer: { Text("„Gründlich“ denkt länger nach und verbraucht etwa doppelt so viel.") }
+            } footer: { Text.ganz("„Gründlich“ denkt länger nach und verbraucht etwa doppelt so viel.") }
             .listRowBackground(Theme.card)
         }
     }
@@ -72,21 +123,21 @@ struct CoachEinstellungenView: View {
     private var quotaSection: some View {
         Section {
             if server.access == .expired {
-                Text("Deine Anmeldung ist abgelaufen.").foregroundStyle(Theme.text)
-                Button(server.codeTitle) { showsSetup = true }.formularZeile()
+                Text.ganz("Deine Anmeldung ist abgelaufen.").foregroundStyle(Theme.text)
+                Button(ganz: server.codeTitle) { showsSetup = true }.formularZeile()
             } else if let quota = server.quota {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("\(quota.percent)\u{A0}% dieser Woche genutzt").foregroundStyle(Theme.text)
+                    Text.ganz("\(quota.percent)\u{A0}% dieser Woche genutzt").foregroundStyle(Theme.text)
                     LevelBar(value: Double(quota.percent) / 100, color: quota.percent >= 90 ? Theme.attention : Theme.accent, height: 8)
-                    Text("Neu ab \(quota.resetText())").font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("Neu ab \(quota.resetText())").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
-                .padding(.vertical, Theme.Space.xs).accessibilityElement(children: .combine)
-                if let account = server.account { Text.tidy(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
+                .fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.xs).accessibilityElement(children: .combine)
+                if let account = server.account { Text.ganz(photos(account.photosLeft)).font(.subheadline).foregroundStyle(Theme.textSoft) }
             } else if let problem = server.problem {
-                Text(problem.text()).foregroundStyle(Theme.textSoft)
-                Button("Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
+                Text.ganz(problem.text()).foregroundStyle(Theme.textSoft)
+                Button(ganz: "Erneut laden") { Task { await server.loadAccount() } }.formularZeile()
             } else {
-                HStack(spacing: Theme.Space.m) { ProgressView(); Text("Wird geladen").foregroundStyle(Theme.textSoft) }
+                Wartezeile(text: "Wird geladen")
             }
         } header: { Text("Kontingent") }
         .listRowBackground(Theme.card)
@@ -98,57 +149,90 @@ struct CoachEinstellungenView: View {
     private var connectionSection: some View {
         Section {
             if server.hasConsent {
-                Button { asksToWithdraw = true } label: { warned("Zustimmung zurückziehen", "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
-                    .confirmationDialog("Zustimmung zurückziehen?", isPresented: $asksToWithdraw, titleVisibility: .visible) { Button("Zurückziehen", role: .destructive, action: withdraw) } message: {
-                        Text("Ab sofort geht nichts mehr an Claude. Lichtstand antwortet dann ohne Sprachmodell.")
+                Button { asksToWithdraw = true } label: { Warnzeile(title: "Zustimmung zurückziehen", symbol: "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
+                    .rueckfrage("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
+                        Button("Zurückziehen", role: .destructive, action: withdraw)
+                        Button("Abbrechen", role: .cancel) { asksToWithdraw = false }
+                    } message: {
+                        Text("Ab sofort geht nichts mehr an Claude.\(model.coach == .claude ? " Lichtstand antwortet dann ohne Sprachmodell." : "")")
                     }
             }
             if server.access != .none {
-                Button { asksToDelete = true } label: { warned("Verbindung zum Server löschen", "trash.fill") }.disabled(isDeleting).padding(.vertical, Theme.Space.s).formularZeile()
-                    .confirmationDialog("Verbindung löschen?", isPresented: $asksToDelete, titleVisibility: .visible) { Button("Löschen", role: .destructive, action: disconnect) } message: {
-                        Text(server.access == .expired ? "Die Verbindung wird auf diesem iPhone gelöscht. \(ServerZugang.accountRemains)" : "Dein Zugang auf dem Server wird gelöscht. Für einen neuen brauchst du wieder einen Einladungscode.")
+                Button { asksToDelete = true } label: { Warnzeile(title: "Verbindung zum Server löschen", symbol: "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
+                    .rueckfrage("Verbindung löschen?", isPresented: $asksToDelete) {
+                        Button("Löschen", role: .destructive, action: disconnect)
+                        Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                    } message: {
+                        Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
-            if let message { Text(message).font(.footnote).foregroundStyle(Theme.text) }
-        } header: { Text("Verbindung zu Claude") }
+        } header: { Text.ganz("Verbindung zu Claude") }
         .listRowBackground(Theme.card)
     }
 
-    /// Rote Schrift hätte auf der Karte zu wenig Kontrast.
-    private func warned(_ title: String, _ symbol: String) -> some View {
-        // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
-            Image(systemName: symbol).foregroundStyle(Theme.alert).frame(width: symbolWidth).accessibilityHidden(true)
-            Text(title).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-        }
-    }
+    /// Die eigene KI hängt an derselben Anmeldung.
+    private var leftover: String { Abgleich.shared.engine.flatMap { $0.hasSomething ? " Für deine eigene KI gilt: \(SyncText.expired($0.state, now: Date()))" : nil } ?? "" }
 
     private func useRules() {
         if model.data.settings.coach == .claude { model.update(\.settings, recompute: false) { $0.coach = .rules } }
-        CoachGespraech.shared.reset()
+        Gespraeche.shared.forgetAll(keepsPlan: true)
     }
 
+    /// Was geschehen ist, steht in einem Hinweis über der Seite: Hier fallen dabei Abschnitte weg, und die Seite springt nach oben.
     private func withdraw() {
         server.setConsent(false)
         useRules()
-        message = server.access == .none ? nil : "Zustimmung zurückgezogen. Dein Zugang auf dem Server besteht noch."
+        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Claude ist aus")
     }
 
     private func disconnect() {
-        isDeleting = true; message = nil
+        isDeleting = true
+        let hadCopy = Abgleich.shared.engine?.hasSomething == true
         Task {
             defer { isDeleting = false }
             do {
                 let isDeleted = try await server.deleteAccount()
                 server.setConsent(false)
                 useRules()
-                if !isDeleted { model.notice = ServerZugang.accountRemains }
+                if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
+                else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
             } catch {
-                message = "Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())"
+                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht")
             }
         }
     }
+}
+
+/// Rote Schrift hätte auf der Karte zu wenig Kontrast, deshalb ist nur das Zeichen rot. Gesperrt ist beides grau.
+private struct Warnzeile: View {
+    let title: String, symbol: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isEnabled) private var isEnabled
+    @ScaledMetric private var symbolWidth = 24.0
+
+    var body: some View {
+        // Kein `Label`: Das rückt in großer Schrift die zweite Zeile unter das Zeichen.
+        ZeichenReihe(alignment: .firstTextBaseline) {
+            // Gleiche Breite für jedes Zeichen, sonst beginnen die Texte versetzt.
+            Image(systemName: symbol).foregroundStyle(isEnabled ? Theme.alert : Theme.textSoft).frame(width: typeSize.isAccessibilitySize ? nil : symbolWidth).accessibilityHidden(true)
+        } content: {
+            Text.ganz(title).foregroundStyle(isEnabled ? Theme.text : Theme.textSoft).multilineTextAlignment(.leading)
+        }
+    }
+}
+
+/// Titel und Wert nebeneinander, untereinander, wenn es eng wird.
+private struct Einstellwert: View {
+    let title: String, value: String
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.s) { name; Spacer(minLength: Theme.Space.s); detail }
+            VStack(alignment: .leading, spacing: 2) { name; detail }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private var name: some View { Text.ganz(title).foregroundStyle(Theme.text) }
+    private var detail: some View { Text.ganz(value).foregroundStyle(Theme.textSoft) }
 }
 
 private struct ProviderZeile: View {
@@ -156,15 +240,17 @@ private struct ProviderZeile: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            FarbSymbol(symbol: symbol, color: isSelected ? Theme.accent : Theme.textFaint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(provider.coachName).foregroundStyle(Theme.text)
-                Text(note).font(.footnote).foregroundStyle(Theme.textSoft)
+            ZeichenReihe(alignment: .center) { FarbSymbol(symbol: symbol, color: isSelected ? Theme.accent : Theme.textFaint) } content: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text.ganz(provider.coachName).foregroundStyle(Theme.text)
+                    Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Theme.Space.s)
             if isSelected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true) }
         }
-        .frame(minHeight: 44).contentShape(.rect).accessibilityElement(children: .combine)
+        .tapArea().accessibilityElement(children: .combine)
     }
 
     private var symbol: String { switch provider { case .rules: "list.bullet"; case .onDevice: "iphone"; case .claude: "sparkles" } }

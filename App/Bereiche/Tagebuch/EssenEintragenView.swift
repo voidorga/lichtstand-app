@@ -68,7 +68,7 @@ struct EssenEintragenView: View {
                     localSections
                     if !trimmed.isEmpty { onlineSection }
                     Section {
-                        Text("Onlinesuche und Barcodes: Open Food Facts (Open Database License).")
+                        Text.ganz("Onlinesuche und Barcodes: Open Food Facts (Open Database License).")
                             .font(.footnote)
                             .foregroundStyle(Theme.textFaint)
                     }
@@ -143,14 +143,14 @@ struct EssenEintragenView: View {
     @ViewBuilder private var actions: some View {
         if isIngredient {
             Section {
-                Button("Barcode scannen", systemImage: "barcode.viewfinder") { sheet = .scanner }.formularZeile()
-                Button("Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { sheet = .newFood }.formularZeile()
+                Button(ganz: "Barcode scannen", systemImage: "barcode.viewfinder") { sheet = .scanner }.formularZeile()
+                Button(ganz: "Eigenes Lebensmittel anlegen", systemImage: "square.and.pencil") { sheet = .newFood }.formularZeile()
             }
         } else {
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
             } footer: {
-                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
+                Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
             }
             Section {
                 TagebuchRaster(columns: 2) {
@@ -188,15 +188,15 @@ struct EssenEintragenView: View {
 
     @ViewBuilder private var localSections: some View {
         if trimmed.isEmpty {
-            if !recipes.isEmpty { Section("Deine Gerichte") { rows(recipes) } }
-            if !own.isEmpty { Section("Deine Lebensmittel") { rows(own) } }
-            if !recent.isEmpty { Section("Zuletzt benutzt") { rows(Array(recent.prefix(15))) } }
-            Section("Grundlebensmittel") { rows(basics) }
+            if !recipes.isEmpty { Section(ganz: "Deine Gerichte") { rows(recipes) } }
+            if !own.isEmpty { Section(ganz: "Deine Lebensmittel") { rows(own) } }
+            if !recent.isEmpty { Section(ganz: "Zuletzt benutzt") { rows(Array(recent.prefix(15))) } }
+            Section(ganz: "Grundlebensmittel") { rows(basics) }
         } else {
             let found = Array((recipes + own + recent + basics).filter(matches).prefix(30))
-            Section("Auf dem Gerät") {
+            Section(ganz: "Auf dem Gerät") {
                 if found.isEmpty {
-                    Text("Nichts Passendes gespeichert.").foregroundStyle(Theme.textSoft)
+                    Text.ganz("Nichts Passendes gespeichert.").foregroundStyle(Theme.textSoft)
                 } else {
                     rows(found)
                 }
@@ -221,53 +221,45 @@ struct EssenEintragenView: View {
         Section("Online") {
             switch online {
             case .idle:
-                Button("Online suchen", systemImage: "globe") { searchOnline() }
+                Button(ganz: "Online suchen", systemImage: "globe") { searchOnline() }
             case .loading:
-                HStack(spacing: Theme.Space.m) {
-                    ProgressView()
-                    Text("Suche läuft").foregroundStyle(Theme.textSoft)
-                }
+                Wartezeile(text: "Suche läuft")
             case .done(let foods):
                 if foods.isEmpty {
-                    Text("Nichts gefunden. Versuch einen anderen Begriff oder lege das Lebensmittel selbst an.").foregroundStyle(Theme.textSoft)
+                    Text.ganz("Nichts gefunden. Versuch einen anderen Begriff oder lege das Lebensmittel selbst an.").foregroundStyle(Theme.textSoft)
                 } else {
                     rows(foods)
                 }
             case .failed(let message):
-                Text("Suche fehlgeschlagen: \(message)").foregroundStyle(Theme.textSoft)
-                Button("Erneut versuchen", systemImage: "arrow.clockwise") { searchOnline() }
+                Text.ganz("Suche fehlgeschlagen: \(message)").foregroundStyle(Theme.textSoft)
+                Button(ganz: "Erneut versuchen", systemImage: "arrow.clockwise") { searchOnline() }
             }
         }
     }
 
     private func rows(_ foods: [Food]) -> some View {
         ForEach(foods) { food in
-            HStack(spacing: Theme.Space.s) {
-                Button {
-                    picked = food
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(food.name).foregroundStyle(Theme.text)
-                        Text(subtitle(food)).font(.footnote).foregroundStyle(Theme.textSoft)
+            Group {
+                if food.origin == .own || food.origin == .recipe {
+                    AktionsReihe(name: food.name) { pick(food) } actions: {
+                        Button("Bearbeiten", systemImage: "pencil") { edit(food) }
+                        Button("Löschen", systemImage: "trash", role: .destructive) { pendingDelete = food }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(.rect)
+                } else {
+                    pick(food)
                 }
-                .buttonStyle(.plain)
-                if food.origin == .own || food.origin == .recipe { menu(food) }
             }
             .formularZeile()
         }
     }
 
-    private func menu(_ food: Food) -> some View {
-        Menu {
-            Button("Bearbeiten", systemImage: "pencil") { edit(food) }
-            Button("Löschen", systemImage: "trash", role: .destructive) { pendingDelete = food }
+    private func pick(_ food: Food) -> some View {
+        Button {
+            picked = food
         } label: {
-            Image(systemName: "ellipsis").foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).contentShape(.rect)
+            LebensmittelName(name: food.name, note: subtitle(food)).tapArea(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityLabel("\(food.name): Aktionen")
+        .buttonStyle(.plain)
     }
 
     private func subtitle(_ food: Food) -> String {

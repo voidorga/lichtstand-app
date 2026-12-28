@@ -37,6 +37,8 @@ struct EssenSchaetzungView: View {
     /// Ihr Zeitpunkt. Er bleibt, solange die Mahlzeit dieselbe ist.
     private let planned: (slot: MealSlot, date: Date)?
     @State private var slot: MealSlot
+    /// Auf der Prüfseite selbst gewählt.
+    @State private var time: Date?
     @State private var text = ""
     @State private var photo: EssenFoto?
     @State private var picked: PhotosPickerItem?
@@ -45,8 +47,11 @@ struct EssenSchaetzungView: View {
     @State private var dropped = 0
     @State private var isReviewing = false
     @State private var failure: CoachFehler?
-    /// Klarer Notfall in der Beschreibung. Dann schätzt niemand, und die App antwortet selbst.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Notfall, Zyklus oder Messwert in der Beschreibung. Dann schätzt niemand, und die App antwortet selbst.
     @State private var urgent: Priority?
+    /// Dafür hat die Person „Trotzdem schätzen“ gewählt. Ein geänderter Text wird wieder geprüft.
+    @State private var cleared: String?
     /// Ein Mittel ist eingenommen, ohne erkannte gefährliche Menge: Die Nummern stehen dabei, gleich wie die Schätzung ausgeht.
     @State private var hint: String?
     @State private var cameraDenied = false
@@ -87,7 +92,7 @@ struct EssenSchaetzungView: View {
         NavigationStack {
             content
                 // Außerhalb von `content`: Sie steht bei Eingabe, Schätzung, Prüfung und jedem Fehler da.
-                .safeAreaInset(edge: .bottom, spacing: 0) { Notrufzeile.meal.leistenGrund() }
+                .untenFest { Notrufzeile.meal }
                 .umbruchwache()
                 .navigationTitle(!isReviewing ? "Essen schätzen" : isEstimated ? "Schätzung" : "Zutaten")
                 .navigationBarTitleDisplayMode(.inline)
@@ -96,6 +101,7 @@ struct EssenSchaetzungView: View {
         }
         .task(id: request) { await estimate() }
         .task(id: picked) { await loadPicked() }
+        .task(id: failure?.resetsAt) { await waitForEnd() }
         .sheet(item: $sheet) { destination($0) }
         .fullScreenCover(isPresented: $showCamera) {
             EssenFotoKamera { image in
@@ -108,11 +114,19 @@ struct EssenSchaetzungView: View {
     }
 
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            if isReviewing, record == nil { Button("Zurück") { isReviewing = false } } else { Button("Abbrechen") { dismiss() } }
-        }
+        ToolbarItem(placement: .cancellationAction) { leaveButton }
         if isReviewing {
             ToolbarItem(placement: .confirmationAction) { Button("Eintragen") { add() }.disabled(!canAdd) }
+        }
+    }
+
+    /// In sehr großer Schrift ein Zeichen, sonst bleibt vom Titel dazwischen nichts übrig.
+    @ViewBuilder private var leaveButton: some View {
+        let isLarge = typeSize.isAccessibilitySize
+        if isReviewing, record == nil {
+            if isLarge { Button("Zurück", systemImage: "chevron.left") { isReviewing = false } } else { Button("Zurück") { isReviewing = false } }
+        } else {
+            if isLarge { Button("Abbrechen", systemImage: "xmark") { dismiss() } } else { Button("Abbrechen") { dismiss() } }
         }
     }
 
@@ -147,11 +161,12 @@ struct EssenSchaetzungView: View {
     // MARK: Notfall
 
     private func help(_ priority: Priority) -> some View {
-        let answer = RegelCoach.answer(priority).text
+        let isHeld = priority == .report, answer = isHeld ? RegelCoach.held(provider) : RegelCoach.answer(priority).text
         return page {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer))
+                if isHeld { hintBlock } else { Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer), main: RegelCoach.mainLines(priority, for: trimmed, model: model)) }
                 AntwortText(answer)
+                if isHeld { Button(ganz: "Trotzdem schätzen") { cleared = trimmed; start() }.buttonStyle(.main(Theme.food)) }
                 Knopfkarte([("Beschreibung ändern", { urgent = nil }), ("Von Hand eintragen", addByHand)])
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -187,10 +202,10 @@ struct EssenSchaetzungView: View {
         page {
             VStack(spacing: Theme.Space.l) {
                 hintBlock
-                Text(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                if isMain { Button(action, action: open).buttonStyle(.main(Theme.food)) }
+                Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if isMain { Button(ganz: action, action: open).buttonStyle(.main(Theme.food)) }
                 if !items.isEmpty {
-                    if isMain { Knopfkarte([("Zurück zu deinen Zutaten", { isReviewing = true })]) } else { Button("Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
+                    if isMain { Knopfkarte([("Zurück zu deinen Zutaten", { isReviewing = true })]) } else { Button(ganz: "Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
                 }
                 TagebuchRaster(columns: 2) {
                     Button { sheet = .search } label: { TagebuchKachel("Suchen", note: "Lebensmittel", symbol: "magnifyingglass", color: Theme.food) }
@@ -203,7 +218,7 @@ struct EssenSchaetzungView: View {
     }
 
     private func page<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
-        ScrollView { inner().padding(Theme.Space.l) }.pageBackground(Theme.food, strength: 0.14)
+        ScrollView { inner().padding(Theme.Space.l) }.unterLeisteAusblenden().pageBackground(Theme.food, strength: 0.14)
     }
 
     private var form: some View {
@@ -211,35 +226,36 @@ struct EssenSchaetzungView: View {
             hintSection
             if let failure { failureSection(failure) }
             if !items.isEmpty {
-                Section { Button("Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.formularZeile() }
+                Section { Button(ganz: "Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.formularZeile() }
                     .listRowBackground(Theme.card)
             }
             Section {
-                TextField(leise: "Zum Beispiel: zwei Brötchen mit Käse", text: $text, axis: .vertical)
-                    .lineLimit(3...8)
+                TextField(leise: "Zum Beispiel: Brötchen mit Käse", text: $text, axis: .vertical)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4...8 : 3...8)      // sonst endet das Beispiel auf kleinen iPhones mit „…“
                     .onChange(of: text) { if text.count > ServerCall.longestDescription { text = String(text.prefix(ServerCall.longestDescription)) } }
-                    .accessibilityLabel("Beschreibung")
+                    .accessibilityLabel("Beschreibung").schreibzeileSichtbar(text)
+                    .tippZeile()
             } header: {
-                Text("Was hast du gegessen?")
+                Text.ganz("Was hast du gegessen?")
             } footer: {
-                Text("Mengen machen die Schätzung genauer.")
+                Text.ganz("Mengen machen die Schätzung genauer.")
             }
             .listRowBackground(Theme.card)
             photoSection
             Section {
                 if isPaused {
-                    Button("Schätzen", systemImage: "sparkles") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
+                    Button(ganz: "Schätzen", systemImage: "sparkles") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil || isLocked)
                 } else {
-                    Button("Schätzen", systemImage: "sparkles") { start() }
+                    Button(ganz: "Schätzen", systemImage: "sparkles") { start() }
                         .buttonStyle(.main(Theme.food))
-                        .disabled(trimmed.isEmpty && photo == nil)
+                        .disabled(trimmed.isEmpty && photo == nil || isLocked)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
             } footer: {
-                Text(provider == .claude
-                    ? "Claude schätzt über unseren Server. Du prüfst das Ergebnis, bevor etwas eingetragen wird."
-                    : "Apples Sprachmodell schätzt auf deinem iPhone, nichts wird übertragen. Du prüfst das Ergebnis, bevor etwas eingetragen wird.")
+                Text.ganz(provider == .claude
+                    ? "Text und Foto gehen über unseren Server an Claude. Du prüfst alles, erst dann steht es im Tagebuch."
+                    : "Apples Sprachmodell schätzt auf deinem iPhone. Du prüfst alles, erst dann steht es im Tagebuch.")
                     .padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
@@ -247,34 +263,48 @@ struct EssenSchaetzungView: View {
         // Mit dem großen Hinweis rückt alles enger zusammen, sonst läge „Schätzen“ halb im Übergang über der 112.
         .listSectionSpacing(hint == nil ? ListSectionSpacing.default : .compact)
         .contentMargins(.top, hint == nil ? nil : CGFloat(Theme.Space.s), for: .scrollContent)
-        .lichtForm(Theme.food)
+        .unterLeisteAusblenden().lichtForm(Theme.food)
     }
 
     /// Kontingent leer oder Pause: Ein neuer Versuch bringt jetzt nichts, von Hand geht es weiter.
     private var isPaused: Bool { failure?.code.map { [.quotaUsed, .aiOff, .budgetUsed].contains($0) } ?? false }
+
+    /// Ein neuer Versuch brächte sicher nur denselben Satz: Kontingent leer bis zu einem bekannten Zeitpunkt, oder ein Foto, obwohl für heute alle verbraucht sind.
+    /// Klingt der Text nach einem Notfall oder etwas Geschütztem, bleibt der Knopf frei, denn das beantwortet die App selbst.
+    private var isLocked: Bool {
+        guard provider == .claude, let failure, failure.pause(at: Gespraeche.now) != nil || failure.code == .photoLimit && photo != nil else { return false }
+        return RegelCoach.mealPriority(trimmed, isCleared: cleared == trimmed, model: model) == nil && (hint != nil || QuestionTopic.mealHint(trimmed) == nil)
+    }
+
+    /// Die Sperre endet auch bei offener Seite: Satz weg, Knopf frei.
+    private func waitForEnd() async {
+        guard let end = failure?.pause(at: Gespraeche.now) else { return }
+        try? await Task.sleep(for: .seconds(end.timeIntervalSince(Gespraeche.now) + 1))
+        if !Task.isCancelled { failure = nil }
+    }
 
     @ViewBuilder private func failureSection(_ failure: CoachFehler) -> some View {
         Section {
             failureText(failure)
             ForEach(failure.remedies.indices, id: \.self) { index in
                 switch failure.remedies[index] {
-                case .retry: Button("Nochmal versuchen") { start() }.disabled(trimmed.isEmpty && photo == nil).formularZeile()
-                case .signIn: Button(server.codeTitle) { sheet = .setup }.formularZeile()
-                case .settings: Button("Assistent einstellen") { showSettings = true }.formularZeile()
-                case .newChat, .withoutClaude: EmptyView()
+                case .retry: Button(ganz: "Nochmal versuchen") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil)
+                case .signIn: Button(ganz: server.codeTitle) { sheet = .setup }.formularZeile()
+                case .settings: Button(ganz: "Assistent einstellen") { showSettings = true }.formularZeile()
+                case .newChat, .withoutClaude, .describe, .byHand: EmptyView()      // „Von Hand eintragen“ steht immer darunter, das Textfeld auch
                 }
             }
-            if !isPaused { Button("Von Hand eintragen", action: addByHand).formularZeile() }
+            if !isPaused { Button(ganz: "Von Hand eintragen", action: addByHand).formularZeile() }
         }
         .listRowBackground(Theme.card)
         if isPaused {
-            Section { Button("Von Hand eintragen", action: addByHand).buttonStyle(.main(Theme.food)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            Section { Button(ganz: "Von Hand eintragen", action: addByHand).buttonStyle(.main(Theme.food)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
         }
     }
 
     /// Dasselbe Zeichen wie im Gespräch.
     private func failureText(_ failure: CoachFehler) -> some View {
-        Label { Text(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+        Label { Text.ganz(failure.message).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
     }
 
     /// Fotos wertet nur Claude aus. Ist es nicht gewählt, steht davon nichts da.
@@ -283,20 +313,20 @@ struct EssenSchaetzungView: View {
             Section {
                 if let photo { preview(photo) }
                 if EssenFotoKamera.isAvailable {
-                    Button("Foto aufnehmen", systemImage: "camera") { openCamera() }.formularZeile()
+                    Button(ganz: "Foto aufnehmen", systemImage: "camera") { openCamera() }.formularZeile()
                 }
                 if cameraDenied {
-                    Text("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
-                    Button("Einstellungen öffnen") {
+                    Text.ganz("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
+                    Button(ganz: "Einstellungen öffnen") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                     .formularZeile()
                 }
-                PhotosPicker(selection: $picked, matching: .images) { Label("Foto auswählen", systemImage: "photo") }.formularZeile()
+                PhotosPicker(selection: $picked, matching: .images) { Label(ganz: "Foto auswählen", systemImage: "photo") }.labelStyle(ZeichenUeberText()).formularZeile()
             } header: {
                 Text("Foto")
             } footer: {
-                Text("Lichtstand verkleinert das Foto, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
+                Text.ganz("Lichtstand verkleinert das Foto, entfernt Ort und Datum und speichert es nicht. Achte darauf, was sonst zu sehen ist.")
             }
             .listRowBackground(Theme.card)
         }
@@ -309,7 +339,7 @@ struct EssenSchaetzungView: View {
             .frame(maxWidth: .infinity, maxHeight: 220)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
             .accessibilityLabel("Dein Foto")
-        Button("Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
+        Button(ganz: "Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
     }
 
     private func openCamera() {
@@ -340,17 +370,17 @@ struct EssenSchaetzungView: View {
     private var working: some View {
         VStack(spacing: Theme.Space.l) {
             hintBlock.padding(.horizontal, Theme.Space.l)
-            ProgressView("Schätzung läuft")
-            Knopfkarte([("Schätzung abbrechen", { request = nil })]).padding(.horizontal, Theme.Space.l)
+            ProgressView(ganz: "Schätzung läuft")
+            Knopfkarte([("Zurück zur Beschreibung", { request = nil })]).padding(.horizontal, Theme.Space.l)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .pageBackground(Theme.food, strength: 0.14)
     }
 
-    /// Der einzige Weg zu einer Schätzung: erst die Notfallprüfung, dann das Modell, auch das auf dem iPhone.
+    /// Der einzige Weg zu einer Schätzung: erst die Prüfung auf Notfall, Zyklus und Laborwerte, dann das Modell, auch das auf dem iPhone.
     private func start() {
         failure = nil
-        urgent = QuestionTopic.mealPriority(trimmed); hint = QuestionTopic.mealHint(trimmed)
+        urgent = RegelCoach.mealPriority(trimmed, isCleared: cleared == trimmed, model: model); hint = QuestionTopic.mealHint(trimmed)
         guard urgent == nil else { return }
         request = SchaetzAnfrage(text: trimmed, jpeg: provider == .claude ? photo?.jpeg : nil)
     }
@@ -360,7 +390,7 @@ struct EssenSchaetzungView: View {
         do {
             let raw: MealEstimate
             if provider == .claude { raw = try await askClaude(request) }
-            else if request.text.isEmpty { throw CoachFehler(message: "Beschreibe zuerst dein Essen.", remedy: nil) }
+            else if request.text.isEmpty { throw CoachFehler(message: "Beschreib zuerst dein Essen.", remedy: nil) }
             else { raw = try await GeraeteCoach.estimate(request.text) }
             guard !Task.isCancelled else { return }
             show(raw, hadPhoto: request.jpeg != nil)
@@ -368,7 +398,7 @@ struct EssenSchaetzungView: View {
             guard !Task.isCancelled else { return }
             if !(error is CancellationError) { failure = Self.readable(error) }
             // Wie bei „kein Essen“: Was ein Modell nicht schätzen will, hat vielleicht jemand geschluckt.
-            if Self.isRefusal(error) { hint = QuestionTopic.hint }
+            if Self.isRefusal(error) { hint = QuestionTopic.helpNote(afterRefusal: hint) }
         }
         self.request = nil
     }
@@ -386,13 +416,13 @@ struct EssenSchaetzungView: View {
         let result = EstimateCheck.review(raw, own: ownFoods)
         guard raw.isFood else {
             // Wer etwas beschreibt, das kein Essen ist, hat vielleicht genau das geschluckt.
-            hint = QuestionTopic.hint
-            failure = CoachFehler(message: hadPhoto ? "Auf dem Foto ist kein Essen zu erkennen. Nimm ein anderes oder beschreibe die Mahlzeit."
+            hint = QuestionTopic.helpNote(afterRefusal: hint)
+            failure = CoachFehler(message: hadPhoto ? "Auf dem Foto ist kein Essen zu erkennen. Nimm ein anderes oder beschreib dein Essen."
                 : "In der Beschreibung kommt kein Essen vor. Nenne, was du gegessen oder getrunken hast.", remedy: nil)
             return
         }
         guard !result.items.isEmpty else {
-            failure = CoachFehler(message: "Es ließ sich nichts Brauchbares schätzen. Beschreibe die Mahlzeit genauer.", remedy: nil)
+            failure = CoachFehler(message: "Es ließ sich nichts Brauchbares schätzen. Beschreib dein Essen genauer.", remedy: nil)
             return
         }
         items = result.items
@@ -409,14 +439,14 @@ struct EssenSchaetzungView: View {
         if let problem = error as? ServerProblem {
             if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
             switch problem.code {
-            case .refused: return CoachFehler(message: "Claude schätzt diese Mahlzeit nicht. Beschreibe sie anders.", remedy: nil)
+            case .refused: return CoachFehler(message: "Claude schätzt diese Mahlzeit nicht. Beschreib sie anders.", remedy: nil)
             case .invalidRequest, .conversationTooLong: return CoachFehler(message: "Diese Anfrage ging nicht durch. Kürze die Beschreibung oder nimm ein anderes Foto.", remedy: nil)
             case .blocked: return CoachFehler(message: "Dein Zugang ist gesperrt. Trag dein Essen von Hand ein.", remedy: nil)
             default: return CoachFehler(problem)
             }
         }
         guard let problem = error as? CoachFehler else { return CoachFehler(message: error.localizedDescription, remedy: .retry) }
-        return problem == .declined ? CoachFehler(message: "Das Sprachmodell hat diese Schätzung abgelehnt. Beschreibe die Mahlzeit anders.", remedy: nil) : problem
+        return problem == .declined ? CoachFehler(message: "Das Sprachmodell hat diese Schätzung abgelehnt. Beschreib dein Essen anders.", remedy: nil) : problem
     }
 
     // MARK: Prüfen
@@ -428,33 +458,62 @@ struct EssenSchaetzungView: View {
     private var review: some View {
         Form {
             hintSection
+            // Am alten Tag gleich oben: Der Satz unten steht oft außer Sicht.
+            if day != model.day { Section { notice("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))", "calendar") }.listRowBackground(Theme.card) }
+            if !isSaving, let text = changed ?? alreadyEaten {
+                Section { notice(text, "info.circle") }.listRowBackground(Theme.card)
+            }
             if let failure {
                 Section { failureText(failure) }.listRowBackground(Theme.card)
             }
             Section {
                 ForEach($items) { $item in
-                    EssenZutatZeile(food: item.food, note: Self.note(item), grams: $item.grams) {
+                    EssenZutatZeile(food: item.food, note: Self.note(item), grams: $item.grams, actions: {
                         Button("Nährwerte ändern", systemImage: "pencil") { sheet = .edit(item) }
                         Button("Entfernen", systemImage: "trash", role: .destructive) { remove(item.id) }
-                    }
+                    })
                     .id("\(item.id)-\(item.food.id)")
                 }
-                if items.isEmpty { Text("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
-                Button("Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
+                if items.isEmpty { Text.ganz("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
+                Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
             } footer: {
-                if isEstimated || dropped > 0 { Text(reviewNote) }
+                if isEstimated || dropped > 0 { Text.ganz(reviewNote) }
             }
             .listRowBackground(Theme.card)
             Section("Zusammen") { EssenWerteListe(values: total) }.listRowBackground(Theme.card)
             Section {
                 MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
+                DatePicker("Uhrzeit", selection: Binding(get: { date }, set: { time = $0 }), in: day.start()...latest, displayedComponents: .hourAndMinute).foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
             } footer: {
-                // Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
-                Text("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day)), \(Format.time(date))\u{A0}Uhr").padding(.bottom, Theme.Space.xl)
+                // Ohne Uhrzeit, die steht direkt darüber. Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
+                Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
         }
-        .lichtForm(Theme.food)
+        .unterLeisteAusblenden().lichtForm(Theme.food)
+    }
+
+    private func notice(_ text: String, _ symbol: String) -> some View {
+        Label { Text.ganz(text).foregroundStyle(Theme.text) } icon: { Image(systemName: symbol).foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
+    }
+
+    private var standing: BasketStanding {
+        guard let record, let planned else { return .decided }
+        return model.actions.standing(of: record, slot: planned.slot, date: planned.date)
+    }
+    /// Was sich im Gespräch getan hat, während diese Seite offen war. Die Mengen hier bleiben, wie die Person sie berichtigt hat.
+    private var changed: String? {
+        switch standing {
+        case .waiting(let now) where now.id != record?.id: "Claude hat inzwischen andere Mengen geschätzt. Eingetragen wird, was hier steht."
+        case .gone: "Im Gespräch liegt diese Mahlzeit nicht mehr im Korb. „Eintragen“ trägt trotzdem ein, was hier steht."
+        case .waiting, .decided: nil
+        }
+    }
+
+    /// „Doch zwei Brötchen“ nach dem Eintragen legt die Mahlzeit noch einmal ganz in den Korb. Snacks gibt es mehrere am Tag.
+    private var alreadyEaten: String? {
+        guard standing != .decided, slot != .snack, model.meals(on: day).contains(where: { $0.slot == slot }) else { return nil }
+        return "Unter „\(slot.name)“ steht \(TagebuchDatum.inSentence(day, today: model.day)) schon etwas im Tagebuch. Was hier steht, kommt dazu."
     }
 
     private var reviewNote: String {
@@ -479,8 +538,14 @@ struct EssenSchaetzungView: View {
         if let index = items.firstIndex(where: { $0.id == id }) { items[index].replace(with: food) }
     }
 
-    /// Wer eine andere Mahlzeit wählt, bekommt deren übliche Zeit. Die Seite nennt sie.
-    private var date: Date { planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot)) }
+    /// Eine selbst gewählte Uhrzeit bleibt. Sonst bekommt, wer eine andere Mahlzeit wählt, deren übliche Zeit.
+    private var date: Date { time ?? planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot)) }
+
+    /// Bis jetzt, an einem früheren Tag bis 23:59 Uhr. Nennt das Gespräch schon eine spätere Zeit, bleibt sie wählbar, auch nachdem jemand eine frühere gewählt hat.
+    private var latest: Date {
+        let now = min(Date(), day.adding(1).start().addingTimeInterval(-60))
+        return max(date, planned?.date ?? now, now)
+    }
 
     private func add() {
         let date = self.date, meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }
@@ -493,8 +558,17 @@ struct EssenSchaetzungView: View {
         isSaving = true; failure = nil
         Task {
             defer { isSaving = false }
-            if case .failed(let text, _) = await model.actions.accept(record.id, meals: meals) { failure = CoachFehler(message: text, remedy: nil); return }
-            CoachGespraech.shared.noted(.accepted, record)
+            var waiting = record
+            switch standing {
+            case .waiting(let now): waiting = now
+            case .gone:
+                for meal in meals { model.addMeal(meal) }
+                dismiss()
+                return
+            case .decided: break      // `accept` sagt, warum es nicht geht
+            }
+            if case .failed(let text, _) = await model.actions.accept(waiting.id, meals: meals) { failure = CoachFehler(message: text, remedy: nil); return }
+            Gespraeche.shared.noted(.accepted, waiting, model)
             dismiss()
         }
     }
@@ -510,7 +584,7 @@ private struct Knopfkarte: View {
             ForEach(rows.indices, id: \.self) { index in
                 if index > 0 { Divider().overlay(Theme.line).padding(.horizontal, Theme.Space.l) }
                 Button(action: rows[index].action) {
-                    Text(rows[index].title).foregroundStyle(Theme.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text.ganz(rows[index].title).foregroundStyle(Theme.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, Theme.Space.l).contentShape(.rect)
                 }
                 .buttonStyle(.plain)

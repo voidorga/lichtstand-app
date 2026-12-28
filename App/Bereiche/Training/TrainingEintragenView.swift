@@ -22,7 +22,7 @@ struct TrainingEintragenView: View {
     private static let durations = [30, 45, 60, 75, 90, 120]
     private var end: Date { start.addingTimeInterval(Double(minutes) * 60) }
     private var problem: String? {
-        if end > Date().addingTimeInterval(60) { return "Das Training wäre erst um \(Format.time(end)) zu Ende. Prüf Beginn und Dauer." }
+        if end > Date().addingTimeInterval(60) { return "Das Training wäre erst um \(Format.clock(end)) zu Ende. Prüf Beginn und Dauer." }
         return effort == nil ? "Schätz noch die Anstrengung ein. Ohne Puls wird die Belastung daraus berechnet." : nil
     }
     private var overlap: Workout? {
@@ -52,12 +52,12 @@ struct TrainingEintragenView: View {
             HStack(spacing: 14) {
                 TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 44)
                 Picker(selection: $kind) {
-                    ForEach(WorkoutKind.allCases) { item in Label(item.name, systemImage: item.trainingSymbol).tag(item) }
+                    ForEach(WorkoutKind.allCases) { item in Label(ganz: item.name, systemImage: item.trainingSymbol).labelStyle(ZeichenUeberText()).tag(item) }
                 } label: { Text("Sportart").foregroundStyle(Theme.text) }
                     .pickerStyle(.navigationLink).frame(minHeight: 44)
             }
             Divider().overlay(Theme.line)
-            TextField(leise: "Titel oder Notiz, z. B. Abendrunde", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44)
+            TextField(leise: "Titel oder Notiz, z. B. Abendrunde", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44).tippKasten()
         }
         .glassCard()
     }
@@ -68,7 +68,7 @@ struct TrainingEintragenView: View {
                 .foregroundStyle(Theme.text).tint(Theme.accent)
             Divider().overlay(Theme.line)
             Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }), in: 5...600, step: 5) {
-                HStack { Text("Dauer"); Spacer(); Text(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
+                HStack { Text("Dauer"); Spacer(); Text.ganz(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Self.durations, id: \.self) { value in durationButton(value) }
@@ -82,9 +82,9 @@ struct TrainingEintragenView: View {
     }
 
     @ViewBuilder private var notes: some View {
-        if let problem { Label(problem, systemImage: "info.circle").font(.footnote).foregroundStyle(Theme.textSoft) }
+        if let problem { Label(ganz: problem, systemImage: "info.circle").labelStyle(ZeichenUeberText()).font(.footnote).foregroundStyle(Theme.textSoft) }
         if let overlap {
-            Label("In dieser Zeit gibt es schon ein Training: \(overlap.title ?? overlap.kind.name), \(Format.time(overlap.start)). Überschneiden sie sich zum großen Teil, zählt nur eines davon.", systemImage: "square.on.square")
+            Label(ganz: "In dieser Zeit gibt es schon ein Training: \(overlap.title ?? overlap.kind.name), \(Format.time(overlap.start)). Überschneiden sie sich zum großen Teil, zählt nur eines davon.", systemImage: "square.on.square").labelStyle(ZeichenUeberText())
                 .font(.footnote).foregroundStyle(Theme.attention)
         }
     }

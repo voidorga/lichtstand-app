@@ -343,6 +343,8 @@ public struct WakeMachine: Codable, Equatable, Sendable {
 // MARK: Texte
 
 public enum WakeText {
+    /// Die Uhr ist bereit, das iPhone klingelt aber nicht. Steht auf beiden Geräten.
+    static let watchAlone = "Die Uhr ist gestellt. Verlass dich nicht auf sie allein."
     private static let short = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
     public static let dayNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     private static let months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]

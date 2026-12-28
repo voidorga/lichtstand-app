@@ -68,14 +68,14 @@ struct LaborLage: View {
         case .within: StandingLabel("Im Bereich", .good)
         case .above: outside("arrow.up", "Über dem Bereich")
         case .below: outside("arrow.down", "Unter dem Bereich")
-        case nil: Text(hasRange ? "Nicht eindeutig" : "Ohne Bereich").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+        case nil: Text.ganz(hasRange ? "Nicht eindeutig" : "Ohne Bereich").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
         }
     }
 
     private func outside(_ symbol: String, _ text: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
-            Text(text)
+            Text.ganz(text)
         }
         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.attention)
     }
@@ -91,7 +91,7 @@ struct LaborZeile: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 1) {
-                Text([name, code].compactMap { $0 }.joined(separator: "\u{a0}· ")).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                Text.ganz([name, code].compactMap { $0 }.joined(separator: "\u{a0}· ")).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 figure.font(.headline.monospacedDigit()).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.7)
                 LaborLage(result)
             }
@@ -105,7 +105,7 @@ struct LaborZeile: View {
     }
 
     private var figure: Text {
-        Text("\(LabText.value(result))\(typeSize.isAccessibilitySize ? "\u{a0}" : " ")\(result.unit) \(Text(LaborFormat.shortDay(result.day)).font(.footnote).foregroundStyle(Theme.textSoft))")
+        Text("\(LabText.value(result))\(typeSize.isAccessibilitySize ? "\u{a0}" : " ")\(result.unit) \(Text(LaborFormat.shortDay(result.day)).font(.footnote).foregroundStyle(Theme.textSoft))").typesettingLanguage(Umbruchwache.language)
     }
 }
 
@@ -124,7 +124,7 @@ struct LaborAbschnitt: View {
         if entries.isEmpty {
             NavigationLink { LaborwerteView() } label: {
                 HStack(spacing: Theme.Space.m) {
-                    Text("Blutwerte aus deinem Befund").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz("Blutwerte aus deinem Befund").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     ArrowBox()
                 }

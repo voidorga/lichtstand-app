@@ -29,7 +29,7 @@ struct WeckerStellenSheet: View {
                         .frame(maxWidth: .infinity).frame(height: 150).mask { wheelFade }.glassCard(padding: Theme.Space.s)
                     CardSection(title: "Tage") {
                         WeckerTage(selection: bind(\.weekdays))
-                        TimelineView(.everyMinute) { time in Text(daysText(now: time.date)).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+                        TimelineView(.everyMinute) { time in Text.ganz(daysText(now: time.date)).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                     }
                     if model.wecker.display.hasWatch {
                         CardSection(title: "Weckfenster") {
@@ -40,7 +40,7 @@ struct WeckerStellenSheet: View {
                     Toggle(isOn: bind(\.snoozes)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Schlummern").font(.headline).foregroundStyle(Theme.text)
-                            Text("9 Minuten, nur am iPhone").font(.subheadline).foregroundStyle(Theme.textSoft)
+                            Text.ganz("9 Minuten, nur am iPhone").font(.subheadline).foregroundStyle(Theme.textSoft)
                         }
                     }
                     .tint(Theme.accent).glassCard()
@@ -84,7 +84,7 @@ struct WeckerStellenSheet: View {
     private static let fade = 28.0
 
     private var saveButton: some View {
-        Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text("Wecker stellen") } }.disabled(isBusy)
+        Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text.ganz("Wecker stellen") } }.disabled(isBusy)
     }
 
     private func daysText(now: Date) -> String {
@@ -138,7 +138,7 @@ private struct WeckerTage: View {
         return Button { selection = (isOn ? selection.filter { $0 != day } : selection + [day]).sorted() } label: {
             Text(WakeText.shortDay(day)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(isOn ? Theme.onAccent : Theme.textSoft).frame(width: width, height: width)
-                .background(isOn ? Theme.accent : Theme.cardStrong, in: .circle).contentShape(.circle)
+                .background(isOn ? Theme.accent : Theme.cardStrong, in: Circle().inset(by: 2)).contentShape(.circle)
         }
         .buttonStyle(.plain).accessibilityLabel(WakeText.dayNames[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
     }

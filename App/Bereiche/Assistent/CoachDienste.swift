@@ -6,15 +6,37 @@ import LichtstandKit
 /// Warum eine Antwort nicht ging, mit dem, was die App dazu anbietet.
 struct CoachFehler: LocalizedError, Equatable {
     typealias Remedy = ServerProblem.Remedy
-    let message: String, remedies: [Remedy]
+    private(set) var message: String
+    let remedies: [Remedy]
     /// Bei Fehlern des Servers.
     var code: ServerProblem.Code?
+    /// Ende der Sperre bei einem aufgebrauchten Kontingent.
+    var resetsAt: Date?
     var errorDescription: String? { message }
 
-    init(message: String, remedy: Remedy?) { self.message = message; remedies = remedy.map { [$0] } ?? [] }
+    init(message: String, remedy: Remedy?) { self.init(message: message, remedies: remedy.map { [$0] } ?? []) }
+    init(message: String, remedies: [Remedy]) { self.message = message; self.remedies = remedies }
     /// `effects`: was dieselbe Antwort vorher schon eingetragen oder vorgeschlagen hat.
-    init(_ problem: ServerProblem, effects: [ChangeRecord] = []) {
-        message = problem.text(hasEntry: effects.contains { $0.state == .applied }); remedies = problem.remedies(hasEffect: !effects.isEmpty); code = problem.code
+    init(_ problem: ServerProblem, effects: [ChangeRecord] = [], hasPhoto: Bool = false) {
+        message = problem.text(hasEntry: effects.contains { $0.state == .applied }, hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); remedies = problem.remedies(hasEffect: !effects.isEmpty, hasPhoto: hasPhoto); code = problem.code; resetsAt = problem.resetsAt
+    }
+
+    func pause(at now: Date) -> Date? { code.flatMap { ServerProblem($0, resetsAt: resetsAt).pause(at: now) } }
+
+    /// Nach dem Ende einer Kontingentsperre stimmt ihr Satz nicht mehr: Dann geht dieselbe Frage wieder.
+    func updated(at now: Date) -> CoachFehler {
+        guard let code, ServerProblem(code, resetsAt: resetsAt).isOver(at: now) else { return self }
+        var copy = offering([.retry])
+        copy.message = "Dein Kontingent ist wieder da."
+        return copy
+    }
+
+    func without(_ remedy: Remedy) -> CoachFehler { offering(remedies.filter { $0 != remedy }) }
+    func with(_ remedy: Remedy) -> CoachFehler { remedies.contains(remedy) ? self : offering(remedies + [remedy]) }
+    private func offering(_ remedies: [Remedy]) -> CoachFehler {
+        var copy = CoachFehler(message: message, remedies: remedies)
+        copy.code = code; copy.resetsAt = resetsAt
+        return copy
     }
 
     static let declined = CoachFehler(message: "Das Sprachmodell hat diese Frage abgelehnt. Formuliere sie anders.", remedy: nil)

@@ -47,7 +47,7 @@ private struct WaitView: View {
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             ProgressView().tint(Theme.accent).frame(height: 40)
-            Text(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text.ganz(text).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { NightGlow(color: Theme.accent) }
@@ -86,7 +86,7 @@ private struct MainPages: View {
 
 private struct FirstSyncPage: View {
     var body: some View {
-        ScrollView {
+        UhrRollseite {
             VStack(spacing: Theme.Space.s) {
                 LightOrb().frame(width: 52, height: 52)
                 WatchNote(symbol: "iphone", title: "Noch kein Stand", text: "Öffne Lichtstand einmal auf deinem iPhone. Danach erscheinen deine Werte hier von selbst. Training und Wasser gehen schon jetzt.")

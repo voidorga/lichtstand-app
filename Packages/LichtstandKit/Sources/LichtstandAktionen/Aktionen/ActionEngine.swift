@@ -7,13 +7,20 @@ public struct ActionOutcome: Sendable {
     public let summary: String
     /// Dasselbe, solange es noch nicht geschehen ist: „Plan „Laufen“ starten“
     public let proposal: String
-    public let edits: [Edit]
+    public internal(set) var edits: [Edit]
     /// Geht an die KI: ausgeführt mit `change_id`, oder `shown_to_user`, solange die Karte auf Zustimmung wartet.
     public let reply: JSONValue
     /// Mahlzeiten und Änderungen an Plänen und vorhandenen Routinen führt die App nie ohne Zustimmung aus.
     public let needsConfirmation: Bool
     /// Bei einer Rücknahme: die zurückgenommene Änderung.
     public var target: UUID?
+
+    /// Dieselbe Änderung, die aber auf die Person wartet.
+    var asProposal: ActionOutcome {
+        var fields = reply.fields ?? [:]
+        fields["summary"] = nil; fields["change_id"] = nil; fields["state"] = "shown_to_user"
+        return ActionOutcome(summary: summary, proposal: proposal, edits: edits, reply: .object(fields), needsConfirmation: true, target: target)
+    }
 }
 
 /// Rechnet aus einem Aufruf aus, was sich ändern würde. Reine Funktion.
@@ -24,7 +31,9 @@ public enum ActionEngine {
             // Vor der Form: Deren Grenze gilt für ml und mg zugleich und sagte bei zu viel Koffein das Falsche.
             if id == "log_drink" { try checkAmount(arguments) }
             let spec = try ActionCatalog.checked(id, arguments, kind: .write, channel: channel)
-            return .success(try outcome(spec, arguments, skipping, context))
+            let outcome = try outcome(spec, arguments, skipping, context).markingOrigin(in: context)
+            // Mit fremdem Text oder einem Foto im Gespräch wartet jede Änderung auf die Person.
+            return .success(context.asksFirst && !outcome.needsConfirmation ? outcome.asProposal : outcome)
         } catch let failure as ActionFailure { return .failure(failure) } catch { return .failure(.unknown) }
     }
 
@@ -47,13 +56,17 @@ public enum ActionEngine {
         case "change_plan": return try change(arguments, skipping, context)
         case "set_plan_status": return try status(arguments, context)
         case "undo_change": return try undo(arguments, context)
+        case "remember": return try remember(arguments, skipping, context)
+        case "forget": return try forget(arguments, context)
+        case "save_check_in": return try saveCheckIn(arguments, context)
+        case "delete_check_in": return try deleteCheckIn(arguments, context)
         default: throw ActionFailure.unknown
         }
     }
 
     private static func result(_ summary: String, _ edits: [Edit], proposal: String? = nil, confirm: Bool = false, _ extra: [String: JSONValue] = [:], target: UUID? = nil, in context: EditContext) -> ActionOutcome {
         let state: [String: JSONValue] = confirm ? ["state": "shown_to_user"] : [
-            "summary": .string(Format.outgoing(summary, max: ActionResults.longestSummary) ?? "Ausgeführt"),
+            "summary": .string(Format.sentence(summary, max: ActionResults.longestSummary) ?? "Ausgeführt"),
             "change_id": .string(ShortID.text(context.changeID, among: context.changes.map(\.id))),
         ]
         return ActionOutcome(summary: summary, proposal: proposal ?? summary, edits: edits, reply: .object(state.merging(extra) { _, new in new }), needsConfirmation: confirm, target: target)
@@ -91,7 +104,7 @@ public enum ActionEngine {
         guard let kind = arguments["kind"]?.text, let amount = arguments["amount"]?.double,
               let (range, what) = ["water": (ActionLimits.water, "ml Wasser"), "caffeine": (ActionLimits.caffeine, "mg Koffein")][kind] else { return }
         guard range.contains(amount) else {
-            throw ActionFailure.invalid(.init("Auf einmal gehen \(Format.range(range)) \(what).", user: "Nicht eingetragen. Auf einmal gehen \(Format.range(range)) \(what)."))
+            throw ActionFailure.invalid(.init("Auf einmal gehen \(Format.range(range)) \(what).", user: "Nicht eingetragen. Auf einmal gehen \(Format.shownRange(range)) \(what)."))
         }
     }
 
@@ -99,7 +112,8 @@ public enum ActionEngine {
         let isWater = arguments["kind"]?.text == "water", amount = arguments["amount"]?.double ?? 0
         let unit = isWater ? "ml" : "mg"
         let value = LocalValue(id: context.changeID, kind: isWater ? .water : .caffeine, amount: amount, date: try moment(arguments, context))
-        return result("\(Format.number(amount)) \(unit) \(isWater ? "Wasser" : "Koffein")\(when(value.date, context)) eingetragen", [.drink(value, isAdded: true)], in: context)
+        let what = "\(Format.number(amount)) \(unit) \(isWater ? "Wasser" : "Koffein")\(when(value.date, context))"
+        return result("\(what) eingetragen", [.drink(value, isAdded: true)], proposal: "\(what) eintragen", in: context)
     }
 
     private static func meal(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
@@ -114,16 +128,31 @@ public enum ActionEngine {
         return meals(foods.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }, in: context)
     }
 
-    /// Schreibt Tag und Uhrzeit einer Mahlzeit fest. Wer erst morgen zustimmt, trägt sie trotzdem für den Tag des Vorschlags ein.
+    /// Schreibt Tag und Uhrzeit einer Mahlzeit oder eines Getränks fest. Wer erst morgen zustimmt, trägt sie trotzdem für den Tag des Vorschlags ein.
+    /// Von einem Vorschlag fürs Gedächtnis bleibt an der Stelle privater Einträge nur ein Strich: Auch der Verlauf hält sie nicht fest.
     static func dated(_ arguments: JSONValue, _ outcome: ActionOutcome, in context: EditContext) -> JSONValue {
-        guard case .meal(before: nil, after: let meal?) = outcome.edits.first, var fields = arguments.fields else { return arguments }
-        fields["date"] = .string(DayKey(meal.date, calendar: context.calendar).description)
-        fields["time"] = .string(meal.date.clock(context.calendar))
+        if case .memory = outcome.edits.first, let entries = arguments["entries"]?.items {
+            return ["entries": .array(entries.map { PrivateWords.hide(memory: $0.text ?? "") ? .string(Memory.withheld) : $0 })]
+        }
+        let date: Date? = switch outcome.edits.first {
+        case .meal(before: nil, after: let meal?): meal.date
+        case .drink(let value, isAdded: true): value.date
+        default: nil
+        }
+        guard let date, var fields = arguments.fields else { return arguments }
+        fields["date"] = .string(DayKey(date, calendar: context.calendar).description)
+        fields["time"] = .string(date.clock(context.calendar))
         return .object(fields)
     }
 
+    /// Die Mahlzeit aus `arguments`, wie die Person sie auf der Prüfseite berichtigt hat.
+    static func corrected(_ foods: [MealEntry], of arguments: JSONValue?, in context: EditContext) -> ActionOutcome {
+        let typed = (arguments?["items"]?.items ?? []).compactMap { $0["name"]?.text }
+        return meals(foods, in: context).markingOrigin(in: context, typed: typed)
+    }
+
     /// Die Lebensmittel einer Mahlzeit, wie sie vorgeschlagen oder vom Nutzer berichtigt sind.
-    static func meals(_ foods: [MealEntry], in context: EditContext) -> ActionOutcome {
+    private static func meals(_ foods: [MealEntry], in context: EditContext) -> ActionOutcome {
         var meals = foods
         for i in meals.indices { meals[i].id = meals.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(i)") }
         let kcal = meals.reduce(0.0) { $0 + $1.nutrients.kcal }.rounded(), names = meals.map(\.food.name)
@@ -139,7 +168,7 @@ public enum ActionEngine {
         let before = context.data.journal.first { $0.day == day && $0.tagID == id }, on = when(day, context)
         guard let value = arguments["value"]?.double else {
             guard before != nil else { throw ActionFailure.notFound(.both("„\(tag.name)“ ist für den Tag nicht beantwortet.")) }
-            return result("„\(tag.name)“\(on) geleert", [.journal(day: day, tagID: id, before: before, after: nil)], in: context)
+            return result("„\(tag.name)“\(on) geleert", [.journal(day: day, tagID: id, before: before, after: nil)], proposal: "„\(tag.name)“\(on) leeren", in: context)
         }
         let text: String
         switch tag.input {
@@ -153,7 +182,7 @@ public enum ActionEngine {
         }
         let after = JournalEntry(day: day, tagID: id, value: value, updated: context.now)
         // Ohne Doppelpunkt: „Stimmung: 4 von 5 eingetragen“ klänge, als wären vier von fünf Einträgen erledigt.
-        return result("\(tag.name) \(text)\(on) eingetragen", [.journal(day: day, tagID: id, before: before, after: after)], in: context)
+        return result("\(tag.name) \(text)\(on) eingetragen", [.journal(day: day, tagID: id, before: before, after: after)], proposal: "\(tag.name) \(text)\(on) eintragen", in: context)
     }
 
     private static func workout(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
@@ -162,8 +191,10 @@ public enum ActionEngine {
         let workout = Workout(id: context.changeID, kind: arguments["kind"]?.text.flatMap(WorkoutKind.init) ?? .other, start: start, end: end,
                               effort: arguments["effort"]?.double, isManual: true)
         let overlaps = context.recorded.contains { $0.start < end && $0.end > start }
-        return result("\(workout.kind.name), \(minutes) Min.\(when(start, context)) nachgetragen", [.workout(before: nil, after: workout)],
-                      overlaps ? ["hint": "Zu dieser Zeit gab es schon ein Training, jetzt zählen beide zur Belastung. Frag nach, ob es dasselbe war. Dann nimm diesen Eintrag mit undo_change zurück."] : [:], in: context)
+        let what = "\(workout.kind.name), \(minutes) Min.\(when(start, context))"
+        let hint = context.asksFirst ? "Zu dieser Zeit gab es schon ein Training. War es dasselbe, soll die Person den Vorschlag verwerfen, sonst zählen beide zur Belastung."
+            : "Zu dieser Zeit gab es schon ein Training, jetzt zählen beide zur Belastung. Frag nach, ob es dasselbe war. Dann nimm diesen Eintrag mit undo_change zurück."
+        return result("\(what) nachgetragen", [.workout(before: nil, after: workout)], proposal: "\(what) nachtragen", overlaps ? ["hint": .string(hint)] : [:], in: context)
     }
 
     // MARK: Routinen und Pläne
@@ -197,11 +228,12 @@ public enum ActionEngine {
             }
             return block
         }
-        let routine = Routine(id: id, name: arguments["name"]?.text ?? "", blocks: blocks, note: old?.note ?? "")
+        var routine = Routine(id: id, name: arguments["name"]?.text ?? "", blocks: blocks, note: old?.note ?? "")
+        routine.textsFromAI = old?.textsFromAI
         guard routine != old else { throw ActionFailure.invalid(.both("Die Routine ist schon genau so gesichert.")) }
         let exercises = blocks.count == 1 ? "1 Übung" : "\(blocks.count) Übungen"
         return result(old == nil ? "Routine „\(routine.name)“ mit \(exercises) angelegt" : "Routine „\(routine.name)“ geändert, \(exercises)",
-                      [.routine(before: old, after: routine)], proposal: old.map { _ in "Routine „\(routine.name)“ ändern, \(exercises)" }, confirm: old != nil, ["routine_id": .string(ShortID.text(id, among: context.data.routines.map(\.id)))], in: context)
+                      [.routine(before: old, after: routine)], proposal: old == nil ? "Routine „\(routine.name)“ mit \(exercises) anlegen" : "Routine „\(routine.name)“ ändern, \(exercises)", confirm: old != nil, ["routine_id": .string(ShortID.text(id, among: context.data.routines.map(\.id)))], in: context)
     }
 
     private static func trainingPlan(_ arguments: JSONValue, _ context: EditContext) throws -> TrainingPlan {
@@ -228,10 +260,19 @@ public enum ActionEngine {
         let review = PlanEditor.review(arguments["edits"]?.items ?? [], of: try trainingPlan(arguments, context), skipping: skipping, in: context)
         if let issue = review.changes.first(where: { !skipping.contains($0.id) && $0.issue != nil })?.issue { throw issue }
         guard review.after != review.before else { throw ActionFailure.invalid(.both("Am Plan ändert sich dadurch nichts.")) }
-        let count = review.changes.filter { !skipping.contains($0.id) }.count
-        let changes = count == 1 ? "1 Änderung" : "\(count) Änderungen", name = review.after.name
-        return result("Plan „\(name)“ geändert, \(changes)", [.plan(before: review.before, after: review.after)], proposal: "Plan „\(name)“ ändern, \(changes)", confirm: true,
-                      ["changes": .array(review.changes.filter { !skipping.contains($0.id) }.map { .string(Format.outgoing($0.text, max: ActionResults.longestSummary) ?? "Änderung") })], in: context)
+        let taken = review.changes.filter { !skipping.contains($0.id) }
+        let name = review.after.name, words = Self.words(taken.map(\.id), of: arguments["edits"]?.items ?? [], taken.counted, name)
+        return result(words.done, [.plan(before: review.before, after: review.after)], proposal: words.wish, confirm: true,
+                      ["changes": .array(review.changes.filter { !skipping.contains($0.id) }.map { .string(Format.sentence($0.text, max: ActionResults.longestSummary) ?? "Änderung") })], in: context)
+    }
+
+    /// „geändert, 1 Änderung“ sagte dasselbe zweimal. Der alte Name steht nie da: Er kann etwas Geschütztes nennen.
+    private static func words(_ taken: [Int], of edits: [JSONValue], _ counted: String, _ name: String) -> (done: String, wish: String) {
+        let kinds = taken.map { edits[$0]["type"]?.text }
+        if kinds == ["rename"], edits[taken[0]]["name"] != nil, edits[taken[0]]["goal"] == nil { return ("Plan in „\(name)“ umbenannt", "Plan in „\(name)“ umbenennen") }
+        if counted.hasSuffix("Änderung") { return ("Plan „\(name)“ geändert", "Plan „\(name)“ ändern") }
+        if counted.hasSuffix("Änderungen") { return ("Plan „\(name)“ an \(taken.count) Stellen geändert", "Plan „\(name)“ an \(taken.count) Stellen ändern") }
+        return ("Plan „\(name)“ geändert, \(counted)", "Plan „\(name)“ ändern, \(counted)")
     }
 
     private static func status(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
@@ -252,6 +293,87 @@ public enum ActionEngine {
         return result("Plan „\(old.name)“ \(done)", edits(saving: plan, context), proposal: "Plan „\(old.name)“ \(wish)", confirm: true, in: context)
     }
 
+    // MARK: Gedächtnis
+
+    /// Ein Eintrag wirkt gleich, mehrere sind ein Vorschlag, und aus fremdem Text auch ein einzelner. Das entscheidet die App, das Modell kann es nicht verlangen.
+    private static func remember(_ arguments: JSONValue, _ skipping: Set<Int>, _ context: EditContext) throws -> ActionOutcome {
+        guard context.usesMemory else { throw memoryIsOff }
+        let review = MemoryReview(arguments, skipping: skipping, in: context), isProposal = review.rows.count > 1 || context.asksFirst
+        let entries = review.rows.map { row -> JSONValue in
+            switch row.outcome {
+            case .success(let memory): isProposal ? ["status": "shown_to_user"] : ["status": "remembered", "id": .string(memory.code)]
+            case .failure(let problem): refusal(problem)
+            }
+        }
+        let added = review.rows.filter { !skipping.contains($0.id) }.compactMap(\.memory)
+        guard let first = added.first else {
+            let texts = Set(review.rows.compactMap(\.problem?.text)).sorted()
+            throw ActionFailure.refused(["state": "refused", "entries": .array(entries)], user: texts.isEmpty ? "Es ist nichts ausgewählt." : texts.joined(separator: " "))
+        }
+        var reply: [String: JSONValue] = ["state": isProposal ? "shown_to_user" : "remembered", "entries": .array(entries)]
+        if !isProposal { reply["change_id"] = .string(ShortID.text(context.changeID, among: context.changes.map(\.id))) }
+        let what = added.count == 1 ? first.quoted : "\(added.count) Zeilen"
+        return ActionOutcome(summary: "\(what) gemerkt", proposal: "\(what) merken", edits: added.map { .memory(before: nil, after: $0) }, reply: .object(reply), needsConfirmation: isProposal)
+    }
+
+    private static func refusal(_ problem: Memory.Problem) -> JSONValue {
+        switch problem {
+        case .known(let memory): ["status": "refused", "reason": "known", "id": .string(memory.code), "message": "Das steht schon im Gedächtnis."]
+        case .full: ["status": "refused", "reason": "full", "message": "Das Gedächtnis ist voll. Frag, welcher Eintrag weg kann, und benutze dann forget."]
+        case .hidden, .empty, .tooLong: ["status": "refused", "reason": "private", "message": "Das gehört zu den Themen, die Lichtstand sich nie merkt. Versuch es nicht mit anderen Worten."]
+        }
+    }
+
+    private static func forget(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
+        guard context.usesMemory else { throw memoryIsOff }
+        // Einen verborgenen Eintrag gibt es für die KI nicht.
+        let code = arguments["id"]?.text ?? ""
+        guard let memory = context.data.memories.shareable.first(where: { $0.code == code }) else {
+            throw ActionFailure.notFound(.init("Im Gedächtnis gibt es \(code) nicht oder nicht mehr.", user: "Das merke ich mir nicht mehr."))
+        }
+        // Ein Vorschlag nennt die Zeile nicht: Löscht die Person sie vorher selbst, bliebe sie sonst im Verlauf stehen. Die Karte zeigt sie.
+        return result("\(memory.quoted) vergessen", [.memory(before: memory, after: nil)], proposal: "Gemerktes löschen", in: context)
+    }
+    static let memoryIsOff = ActionFailure.conflict(.init("In diesem Gespräch ist das Gedächtnis ausgeschaltet. Sag das kurz, wenn die Person darum gebeten hat.", user: "Das Gedächtnis ist ausgeschaltet."))
+    /// In vertraulichen Gesprächen kann das Gedächtnis eingeschaltet sein, benutzt wird es dort trotzdem nicht zum Ändern.
+    static func memoryIsClosed(_ id: String) -> ActionFailure {
+        id == "forget"
+            ? .conflict(.init("Dieses Gespräch ist vertraulich, hier löscht die App nichts Gemerktes. Sag der Person, dass sie das in den Einstellungen unter „Was ich mir merke“ selbst löschen kann.",
+                              user: "In vertraulichen Gesprächen lösche ich nichts Gemerktes. Das geht in den Einstellungen unter „Was ich mir merke“."))
+            : .conflict(.init("Dieses Gespräch ist vertraulich, hier merkt sich die App nichts. Sag das kurz und behaupte nicht, es sei gemerkt.", user: "In vertraulichen Gesprächen merke ich mir nichts."))
+    }
+
+    // MARK: Check-ins
+
+    private static func checkIn(_ arguments: JSONValue, _ context: EditContext) throws -> CheckIn {
+        // Einen verborgenen gibt es für das Modell nicht.
+        let id = try ShortID.find(arguments["check_in_id"]?.text ?? "", among: context.data.checkIns.filter { $0.shareableTask != nil }.map(\.id), what: .checkIn)
+        guard let found = context.data.checkIns[id: id] else { throw ActionFailure.notFound(.both("Diesen Check-in gibt es nicht.")) }
+        return found
+    }
+
+    private static func saveCheckIn(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
+        let old = try arguments["check_in_id"] == nil ? nil : checkIn(arguments, context)
+        guard let rhythm = CheckInForm.read(rhythm: arguments["rhythm"]), let time = arguments["time"]?.text.flatMap(ClockTime.init) else {
+            throw ActionFailure.invalid(.init("Feld rhythm oder time lässt sich nicht lesen.", user: "Der Zeitpunkt lässt sich nicht lesen."))
+        }
+        let draft = CheckIn(id: old?.id ?? Stable.id(context.changeID, "check-in"), title: arguments["title"]?.text ?? "", task: arguments["task"]?.text ?? "", rhythm: rhythm,
+                            hour: time.hour, minute: time.minute, end: arguments["end"]?.text.flatMap(DayKey.init(isoText:)), isPaused: arguments["paused"]?.flag ?? false)
+        let new: CheckIn
+        do { new = try context.data.checkIns.checked(draft, at: context.now, calendar: context.calendar) } catch {
+            throw ActionFailure.invalid(.init(error == .hiddenTask ? "Die Aufgabe nennt etwas, das Lichtstand nie an dich gibt. Versuch es nicht mit anderen Worten." : error.text, user: error.text))
+        }
+        guard new.settings != old?.settings else { throw ActionFailure.invalid(.both("Der Check-in ist schon genau so gesichert.")) }
+        var extra: [String: JSONValue] = ["check_in_id": .string(ShortID.text(new.id, among: context.data.checkIns.map(\.id)))]
+        if let next = new.next(after: context.now, calendar: context.calendar) { extra["next_date"] = .string(next.day.description) }
+        return result("Check-in „\(new.title)“ \(old == nil ? "angelegt" : "geändert")", [.checkIn(before: old, after: new)], proposal: "Check-in „\(new.title)“ \(old == nil ? "anlegen" : "ändern")", extra, in: context)
+    }
+
+    private static func deleteCheckIn(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
+        let old = try checkIn(arguments, context)
+        return result("Check-in „\(old.title)“ gelöscht", [.checkIn(before: old, after: nil)], proposal: "Check-in „\(old.title)“ löschen", in: context)
+    }
+
     // MARK: Rückgängig
 
     private static func undo(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
@@ -263,7 +385,7 @@ public enum ActionEngine {
         try undo.check(record)
         // Mahlzeiten, Pläne und vorhandene Routinen ändert eine KI nie ohne Zustimmung, auch nicht zurück.
         let needsConsent = record.edits.contains { edit in
-            switch edit { case .meal, .plan, .routine(before: .some, _): true; case .journal, .drink, .workout, .routine: false }
+            switch edit { case .meal, .plan, .routine(before: .some, _): true; case .journal, .drink, .workout, .routine, .memory, .checkIn: false }
         }
         // Ohne Freigabe sieht `context` den Eintrag als leer. Ob die Person ihn seitdem geändert hat, darf die Antwort auch nicht verraten.
         let isHidden = record.edits.contains { edit in if case .journal(_, let tagID, _, _) = edit { !context.tags.contains { $0.id == tagID } } else { false } }
@@ -278,6 +400,37 @@ public enum ActionEngine {
     }
 }
 
+/// Die Einträge eines Vorschlags fürs Gedächtnis, wie sie jetzt gemerkt würden.
+public struct MemoryReview: Sendable {
+    public struct Row: Sendable, Identifiable {
+        /// `text` ist bei einem privaten Eintrag leer.
+        public let id: Int, text: String
+        let outcome: Result<Memory, Memory.Problem>
+        public var problem: Memory.Problem? { if case .failure(let problem) = outcome { problem } else { nil } }
+        var memory: Memory? { try? outcome.get() }
+    }
+    public let rows: [Row]
+
+    /// Der Reihe nach, damit auch zwei gleiche Einträge im selben Aufruf und die Grenze auffallen. Abgewählte zählen nicht mit.
+    init(_ arguments: JSONValue, skipping: Set<Int>, in context: EditContext) {
+        var book = context.data.memories, rows: [Row] = []
+        for (index, value) in (arguments["entries"]?.items ?? []).enumerated() {
+            let text = Memory.tidied(value.text ?? "")
+            var trial = book
+            var outcome: Result<Memory, Memory.Problem>
+            do { outcome = .success(try trial.add(text, at: context.now, isOwn: false)) } catch { outcome = .failure(error) }
+            if case .failure(.empty) = outcome { outcome = .failure(.hidden) }
+            if !skipping.contains(index), case .success = outcome { book = trial }
+            rows.append(Row(id: index, text: outcome.isHidden ? "" : text, outcome: outcome))
+        }
+        self.rows = rows
+    }
+}
+
+private extension Result where Success == Memory, Failure == Memory.Problem {
+    var isHidden: Bool { if case .failure(.hidden) = self { true } else { false } }
+}
+
 /// Der ungefilterte Stand für „Rückgängig“. Damit lässt sich nur zurücknehmen, für alles andere braucht es `EditContext`.
 public struct UndoContext: Sendable {
     let data: EditableData, completed: Set<UUID>, now: Date
@@ -288,12 +441,12 @@ public struct UndoContext: Sendable {
         guard record.target == nil, !record.edits.isEmpty else { throw ActionFailure.invalid(.both("„\(record.summary)“ lässt sich nicht zurücknehmen.")) }
         guard !record.isOlder(than: ChangeRecord.undoDays, at: now) else { throw ActionFailure.tooOld }
     }
-    fileprivate func edits(_ record: ChangeRecord) -> [Edit] { data.undoing(record, completed: completed) }
+    fileprivate func edits(_ record: ChangeRecord) -> [Edit] { data.undoing(record, completed: completed, at: now) }
     fileprivate func summary(_ record: ChangeRecord) -> String { "Zurückgenommen: \(content(record))" }
     fileprivate func proposal(_ record: ChangeRecord) -> String { "Zurücknehmen: \(content(record))" }
     /// „300 ml Wasser“ statt „300 ml Wasser eingetragen“, sonst widersprechen sich die beiden Wörter.
     private func content(_ record: ChangeRecord) -> String {
-        for word in [" eingetragen", " nachgetragen", " angelegt"] where record.summary.hasSuffix(word) { return String(record.summary.dropLast(word.count)) }
+        for word in [" eingetragen", " nachgetragen", " angelegt", " gemerkt"] where record.summary.hasSuffix(word) { return String(record.summary.dropLast(word.count)) }
         return record.summary
     }
 }
@@ -309,6 +462,7 @@ extension ChangeRecord.State {
         case .undone: "ist schon zurückgenommen"
         case .failed: "wurde nicht ausgeführt"
         case .expired: "ist verfallen"
+        case .withdrawn: "gilt nicht mehr"
         }
     }
 }

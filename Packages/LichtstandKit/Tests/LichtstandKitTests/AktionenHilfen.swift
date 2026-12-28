@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import LichtstandAktionen
 @testable import LichtstandKit
 
@@ -26,8 +27,16 @@ struct World: Sendable {
         own.wakeAlarm = own.wakeAlarm.armed(at: now, calendar: berlin)
     }
 
+    /// Kommen Blutdruck, Blutzucker und Laborwert dort an, wo gerechnet und exportiert wird? Sonst wäre eine Probe blind.
+    func carriesMarks(on day: DayKey) -> Bool { records[day]?.carriesMarks(until: now) == true && own.labResults.contains { $0.value == CanaryValue.lab.value } }
+
+    /// Der Kalender des iPhones, wie ihn die App für einen Aufruf gelesen hätte.
+    var appointments = CalendarAnswer.read(sampleAppointments, calendars: ["arbeit"])
+
     var read: ReadContext {
-        ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
+        var context = ReadContext(own, Settled(), records: records, output: output, completed: Set(own.plans.flatMap { Array($0.doneUnits) }), now: now, calendar: berlin, isDemo: false)
+        context.appointments = appointments
+        return context
     }
     func edit(_ id: UUID = UUID(), source: ChangeRecord.Source = .assistant, completed: Set<UUID> = []) -> EditContext {
         EditContext(own, completed: completed, changeID: id, source: source, now: now, calendar: berlin)
@@ -37,7 +46,29 @@ struct World: Sendable {
     }
 }
 
+extension AreaExport {
+    static func data(_ area: ShareArea, in context: ReadContext) -> JSONValue {
+        do { return try content(area, in: context) } catch { Issue.record("Export \(area): \(error)"); return [:] }
+    }
+}
+
+let sampleAppointments = [
+    Appointment(start: at(lastDay, 9), end: at(lastDay, 10), isAllDay: false, title: "Teamrunde"),
+    Appointment(start: at(lastDay, 20), end: at(lastDay, 21), isAllDay: false, title: nil),
+]
+
 func period(_ days: Int) -> JSONValue { ["from": .string(lastDay.adding(1 - days).description), "to": .string(lastDay.description)] }
+
+/// Ein gültiger Aufruf einer lesenden Aktion.
+func question(_ spec: ActionSpec, days: Int) -> JSONValue {
+    switch spec.id {
+    case "search_exercises": ["query": "Kniebeuge"]
+    case "suggest_research": ["question": "Hilft Magnesium beim Einschlafen?"]
+    case "show_chart": period(days).with("metric", "recovery")
+    case "get_calendar": period(min(days, CalendarLimits.days))
+    default: spec.schema.fields.contains { $0.name == "from" } ? period(days) : [:]
+    }
+}
 
 /// Ein kleiner Stand mit einem laufenden und einem entworfenen Plan. Die laufende Woche ist die zweite.
 func planWorld() -> World {
@@ -47,8 +78,10 @@ func planWorld() -> World {
     let weeks = (1...4).map { week in [unit(1, "Lauf \(week)a", done: week == 1), unit(4, "Lauf \(week)b", done: week == 1)] }
     own.plans = [TrainingPlan(name: "Laufplan", goal: "Locker", start: monday.adding(-7), weeks: weeks, status: .active),
                  TrainingPlan(name: "Kraftplan", start: monday, weeks: [[PlannedWorkout(weekday: 2, title: "Ganzkörper", kind: .strength, routineID: StarterRoutines.fullBodyA)]])]
+    own.checkIns = [CheckIn(id: weeklyCheckIn, title: "Wochenrückblick", task: "Fass meine Woche zusammen.", rhythm: .weekly(weekdays: [7]), hour: 19, minute: 0, since: at(monday, 0))]
     return World(own: own, records: [:])
 }
+let weeklyCheckIn = UUID(uuidString: "3C4D5E6F-0000-4000-8000-000000000001")!
 
 extension Result where Failure == ActionFailure {
     var failure: ActionFailure? { if case .failure(let failure) = self { return failure } else { return nil } }
@@ -90,9 +123,11 @@ final class FakeApp: ActionHost, ChatHost {
     var meals: [UUID: MealEntry] = [:], drinks: [UUID: LocalValue] = [:], deletions: [[UUID]] = []
     /// Läuft während des nächsten Sicherns, als tippte der Nutzer gerade.
     var duringSave: ((FakeApp) -> Void)?
+    /// Läuft beim nächsten Lesen, während der Assistent noch auf die Werte wartet.
+    var duringRead: (() async -> Void)?
     var failsToSave = false, failsToRemove = false
     /// Stand auf der Platte, wie ihn ein Neustart fände.
-    var disk: UserCollections?
+    var disk: UserCollections?, saves: [UserCollections] = []
     /// Berichte wie in der App: Messwerte und Getränke, gerechnet erst, wenn `gate` offen ist.
     let gate: Gate
     var shown: [DayKey: DayRecord] = [:], calculations = 0
@@ -124,15 +159,30 @@ final class FakeApp: ActionHost, ChatHost {
         let work = duringSave
         duringSave = nil
         work?(self)
-        disk = world.own
+        disk = world.own; saves.append(world.own)
     }
     func report(_ problem: String) { notices.append(problem) }
-    func enter(_ drink: LocalValue) async { drinks[drink.id] = drink }
+    /// Läuft beim nächsten Eintragen eines Getränks, als wäre Apple Health langsam.
+    var duringEnter: (() async -> Void)?
+    func enter(_ drink: LocalValue) async {
+        let work = duringEnter
+        duringEnter = nil
+        await work?()
+        drinks[drink.id] = drink
+    }
     func remove(_ drink: LocalValue) async throws {
         if failsToRemove { throw Denied() }
         drinks[drink.id] = nil
     }
     func recalculate() { recalculation.request() }
+    /// Was verbundene KIs ändern dürfen, und was der Server vor dem Übernehmen sagt.
+    var rights: (UUID) -> ConnectionRights? = { _ in nil }, askServer: (ChangeRecord) async -> String? = { _ in nil }, outsideChanges = 0
+    /// Beispieldaten: Dann hat der Server hier nichts zu suchen.
+    var isBlocked: () -> Bool = { false }
+    var isServerBlocked: Bool { isBlocked() }
+    func rights(of connection: UUID) -> ConnectionRights? { rights(connection) }
+    func clearance(for record: ChangeRecord) async -> String? { await askServer(record) }
+    func outsideChanged() { outsideChanges += 1 }
     /// Was der Assistent für heute an Wasser liest.
     func water(_ settled: Settled) -> Double {
         let output = World(own: world.own, records: shown).output
@@ -155,15 +205,23 @@ final class FakeApp: ActionHost, ChatHost {
     /// Immer gleich, damit zwei Gespräche mit denselben Aufrufen dieselben Kennungen ergeben.
     let chatID = UUID(uuidString: "10000000-0000-4000-8000-000000000001")!
     var gap: ChatFacts.HealthGap?
-    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080), gap: gap) }
+    /// Wie im Gespräch eingestellt.
+    var usesMemory = true, isConfidential = false
+    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080), gap: gap, usesMemory: usesMemory, isConfidential: isConfidential) }
     /// Wie in der App: erst einrechnen lassen, dann lesen.
     func readContext() async throws -> ReadContext {
+        let work = duringRead
+        duringRead = nil
+        await work?()
         _ = try await recalculation.settled()
         guard !drinks.isEmpty else { return world.read }
         var fresh = world
         fresh.records = shown
         return fresh.read
     }
+    /// Der Kalender des iPhones: was die App las, und was sie gerade lesen darf.
+    var calendarReads: [CalendarPeriod] = [], sharedCalendars: Set<String> = ["arbeit"]
+    func appointments(in period: CalendarPeriod) async -> CalendarAnswer { calendarReads.append(period); return world.appointments }
     func state(_ id: UUID) -> ChangeRecord.State? { changes.first { $0.id == id }?.state }
 }
 

@@ -24,9 +24,11 @@ final class ZyklusTests: XCTestCase {
             XCTAssertTrue(entry.waitForExistence(timeout: 15) && user.scroll(to: entry), "\(screen): „\(text)“ fehlt")
             user.photograph("\(prefix)zyklus-einstieg-\(screen)", in: self)
             guard screen == "tagebuch" else { continue }
-            entry.tap()
+            user.tap(entry)
             user.expect("Blutung eintragen")
             user.photograph("\(prefix)zyklus-blatt", in: self)
+            // Nur in großer Schrift reicht die Karte bis zum unteren Rand.
+            if !prefix.isEmpty { user.settle(); seeUnbrokenCard(user, "\(prefix)zyklus-blatt") }
         }
     }
 
@@ -61,18 +63,18 @@ final class ZyklusTests: XCTestCase {
         // Vor dem Eintragen: Danach gibt es womöglich keine Schätzung mehr und damit keinen nächsten Monat.
         let next = user.app.buttons["Nächster Monat"]
         if next.isEnabled {
-            next.tap()
+            user.tap(next)
             Thread.sleep(forTimeInterval: 1)
             user.photograph("zyklus-kalender-naechster-monat", in: self)
             user.tap("Heute")
             Thread.sleep(forTimeInterval: 1)
         }
         user.tap("Zwischenblutung")
-        let format = Date.FormatStyle(locale: Locale(identifier: "de_DE")).weekday(.wide).day().month(.wide)
-        let yesterday = user.app.buttons[Date.now.addingTimeInterval(-86_400).formatted(format)].firstMatch
-        if yesterday.exists {                                   // am Ersten liegt gestern im Vormonat
-            for _ in 0..<3 where !yesterday.isHittable { user.app.swipeDown() }
-            yesterday.tap()
+        let yesterday = user.app.buttons[Bediener.written(.dateTime.weekday(.wide).day().month(.wide), daysAgo: 1)].firstMatch
+        // Am Ersten liegt gestern im Vormonat, also höchstens neben dem Bildschirm.
+        if Bediener.written(.dateTime.month(.wide)) == Bediener.written(.dateTime.month(.wide), daysAgo: 1), yesterday.exists {
+            for _ in 0..<3 where !user.isReachable(yesterday) { user.app.swipeDown() }
+            user.tap(yesterday)
         }
         user.tap("Stärke offen")
         for _ in 0..<3 { user.app.swipeDown() }
@@ -125,7 +127,7 @@ final class ZyklusTests: XCTestCase {
         user.tap("Periode ab etwa")
         user.tap("Stark")
         XCTAssertTrue(user.app.buttons["Stark"].isSelected)
-        user.app.navigationBars.buttons.firstMatch.tap()
+        user.tap(user.app.navigationBars.buttons.firstMatch)
         user.tap("Einstellungen")
         user.toggle("Demo-Modus")
         XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10))
@@ -174,7 +176,7 @@ private extension XCTestCase {
     }
 
     func close(_ user: Bediener) {
-        user.app.navigationBars.buttons.firstMatch.tap()       // zurück zu den Einstellungen
+        user.tap(user.app.navigationBars.buttons.firstMatch)       // zurück zu den Einstellungen
         user.tap("Schließen")
     }
 }

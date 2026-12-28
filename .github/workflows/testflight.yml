@@ -15,6 +15,9 @@ jobs:
       DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}"
       APPLE_TEAM_ID: "${{ secrets.APPLE_TEAM_ID }}"
       BUNDLE_PREFIX: "${{ secrets.BUNDLE_PREFIX || 'de.voidlesh' }}"      # als Geheimnis, damit er im öffentlichen Protokoll geschwärzt ist
+      SERVER_HOST: "${{ secrets.SERVER_HOST }}"      # ohne diese drei fehlen Claude und die eigene KI in der App
+      SERVER_KEY: "${{ secrets.SERVER_KEY }}"
+      SERVER_PAGE: "${{ secrets.SERVER_PAGE }}"
       BUILD_NUMBER: "${{ github.run_number }}.${{ github.run_attempt }}"      # steigt mit jedem Lauf, das verlangt App Store Connect
     steps:
       - uses: actions/checkout@v5

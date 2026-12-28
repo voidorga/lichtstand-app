@@ -26,11 +26,11 @@ struct EnergieView: View {
     private func hero(_ energy: EnergyReport) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(Format.number(energy.current)).scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
+                Text.ganz(Format.number(energy.current)).scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
                 Text("von 100").font(.headline).foregroundStyle(Theme.textSoft)
             }
             TickBar(energy.current / 100, height: 44)
-            Text(energy.headline).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(energy.headline).font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Theme.Space.s)
         .accessibilityElement(children: .combine)
@@ -46,7 +46,7 @@ struct EnergieView: View {
                 StatTile("Verbraucht", value: Self.change(balance.drained, sign: "−"))
                 StatTile(model.selectedDay == .today ? "Jetzt" : "Am Tagesende", value: "\(balance.current)")
             }
-            Text(model.selected?.sleep == nil ? "Geladen und verbraucht zählen ab Mitternacht."
+            Text.ganz(model.selected?.sleep == nil ? "Geladen und verbraucht zählen ab Mitternacht."
                 : "Geladen und verbraucht zählen ab Mitternacht. Beim Aufwachen lag der Wert bei \(Format.number(energy.atWake)).")
                 .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
         }
@@ -67,21 +67,21 @@ private struct EnergyCurve: View {
     var body: some View {
         CardSection(title: "Verlauf des Tages") {
             if energy.curve.count < 2 {
-                Text("Die Kurve erscheint, sobald nach dem Aufwachen etwas Zeit vergangen ist.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Die Kurve erscheint, sobald nach dem Aufwachen etwas Zeit vergangen ist.").font(.subheadline).foregroundStyle(Theme.textSoft)
             } else {
                 let pick = (isForecast ? energy.forecast : energy.curve).nearest(to: selection)
                 ChartReadout(caption: caption(pick), value: Format.number(pick?.value ?? energy.current))
                 chart(pick)
                 if !energy.forecast.isEmpty {
-                    Text("Gestrichelt: Schätzung für den Rest des Tages.").font(.footnote).foregroundStyle(Theme.textFaint)
+                    Text.ganz("Gestrichelt: Schätzung für den Rest des Tages.").font(.footnote).foregroundStyle(Theme.textFaint)
                 }
             }
         }
     }
 
     private func caption(_ pick: Sample?) -> String {
-        if let pick { return "\(isForecast ? "Schätzung für" : "Um") \(Format.time(pick.date)) Uhr" }
-        return day == .today ? "Stand \(Format.time(energy.curve.last?.date ?? day.start())) Uhr" : "Am Tagesende"
+        if let pick { return "\(isForecast ? "Schätzung für" : "Um") \(Format.clock(pick.date))" }
+        return day == .today ? "Stand \(Format.clock(energy.curve.last?.date ?? day.start()))" : "Am Tagesende"
     }
 
     private func chart(_ pick: Sample?) -> some View {

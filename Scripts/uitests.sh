@@ -5,8 +5,11 @@ data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
-# „KIServerKlein“ sind die Gesprächsseiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
-[ "${3:-}" = LichtstandUITests/KIServerKleinTests ] && runs=()
+# Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
+real=-only-testing:LichtstandUITests/KalenderEchtTests
+[ "${3:-}" = LichtstandUITests/KalenderKleinTests ] && runs=("$real")
+# „KIServerKlein“, „EigeneKIKlein“ und „RechercheKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
+[[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI|Recherche)KleinTests$ ]] && runs=()
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
@@ -27,11 +30,22 @@ PY
 crash_reports() { find "$HOME/Library/Logs/DiagnosticReports" -name 'Lichtstand*' -newer "$start" 2>/dev/null; }
 # Jedes Ergebnis steht sofort im Protokoll: Bricht die Zeitgrenze den Lauf ab, sind die fertigen trotzdem zu sehen.
 live() { tee -a uitests.log | { grep --line-buffered -oE "Test Case .*(passed|failed) \(.*" || true; }; }
+# Kommt die App nicht zur Ruhe, schweigt das Protokoll. Dann zeigt eine Stichprobe, was sie gerade tut, höchstens fünf je Durchgang.
+watch_quiet() {
+  local pid n=0
+  while [ $n -lt 5 ]; do
+    sleep 15; pid=$(pgrep -x Lichtstand | head -1)
+    [ -n "$pid" ] && [ -f durchgang.log ] && [ $(($(date +%s) - $(stat -f %m durchgang.log))) -gt 40 ] || continue
+    n=$((n + 1)); { echo "--- $(date +%T) Protokoll still, letzte Zeile: $(tail -n 1 durchgang.log | cut -c1-200)"; sample "$pid" 3 2>/dev/null | sed -n '/^Call graph:/,/^Total number/p' | head -150; } >> haenger.log
+  done
+}
 run_once() {  # Aufruf: run_once <Vorsilbe> <Testauswahl …>, das Protokoll nur dieses Durchgangs steht in durchgang.log
-  local prefix=$1 code; shift
+  local prefix=$1 code guard; shift
+  watch_quiet & guard=$!
   rm -rf ergebnis.xcresult roh
   xcodebuild test-without-building -xctestrun "$(ls "$data"/Build/Products/*.xctestrun | head -1)" -destination "id=$phone" \
     "$@" -resultBundlePath ergebnis.xcresult 2>&1 | tee durchgang.log | live; code=${PIPESTATUS[0]}
+  kill "$guard" 2>/dev/null; wait "$guard" 2>/dev/null
   export_pictures "$prefix"
   return $code
 }
@@ -39,20 +53,28 @@ run_once() {  # Aufruf: run_once <Vorsilbe> <Testauswahl …>, das Protokoll nur
 geprueft() {
   grep -q "Test Case .* passed" durchgang.log || { echo "::error title=Nichts geprüft::In einem Durchgang hat kein einziger Test bestanden."; result=1; }
 }
-# Konnte der Simulator die App nicht starten, laufen genau diese Tests einmal neu. Ein Fehler oder Absturz der App bleibt sofort rot.
+# Konnte der Simulator die App nicht starten oder hing XCTest, laufen genau diese Tests einmal neu. Ein Fehler oder Absturz der App bleibt sofort rot.
 run_tests() {
-  local prefix=$1 tests; shift
+  local prefix=$1 tests arg options=(); shift
   run_once "$prefix" "$@" && { geprueft; return; }
-  tests=$("$(dirname "$0")/startfehler.sh" durchgang.log)
+  # Andere Vorgaben, etwa dreimal hintereinander, gelten auch für die Wiederholung.
+  for arg in "$@"; do [[ "$arg" == -only-testing:* ]] || options+=("$arg"); done
+  tests=$("$(dirname "$0")/wiederholbar.sh" durchgang.log)
   if [ -z "$tests" ] || [ -n "$(crash_reports)" ]; then result=1; return; fi
-  for t in $tests; do echo "::warning title=Simulator konnte die App nicht starten::$t läuft einmal neu. Häuft sich das, ist der Mac überlastet oder die App startet zu langsam."; done
-  if run_once "$prefix" $(printf -- '-only-testing:%s\n' $tests); then geprueft; else result=1; fi
+  sed -nE -e 's/^START (.*)/::warning title=Simulator konnte die App nicht starten::\1 läuft einmal neu. Häuft sich das, ist der Mac überlastet oder die App startet zu langsam./p' \
+    -e 's/^HAENGER (.*)/::warning title=XCTest hing::\1 läuft einmal neu, weil schon vor dem Fehler jeder Schritt eine Minute dauerte. Scheitert er wieder, liegt es an der App./p' <<<"$tests"
+  if run_once "$prefix" $(awk '{ print "-only-testing:" $2 }' <<<"$tests") ${options[@]+"${options[@]}"}; then geprueft; else result=1; fi
 }
-result=0; : > uitests.log; start=$(mktemp)
+result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
-  [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone" && xcrun simctl erase "$phone"
+  if [ "$n" -gt 0 ] || [[ "${runs[$n]}" == "$real"* ]]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+  if [[ "${runs[$n]}" == "$real"* ]]; then
+    # Auch für einen einzelnen Test daraus. Das Recht vergibt simctl nur an eine App, die schon da ist.
+    app=$(ls -d "$data"/Build/Products/*-iphonesimulator/Lichtstand.app | head -1)
+    xcrun simctl install "$phone" "$app" && xcrun simctl privacy "$phone" grant calendar "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+  fi
   run_tests "" ${runs[$n]}
 done
 # Zyklus-, Labor-, Änderungs-, Wecker- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
@@ -62,8 +84,16 @@ case "${3:-}" in
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
   LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
   LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testHinweisUeberAktionszeile testHinweisBeiAblehnung; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
-  LichtstandUITests/KIServerKleinTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar -only-testing:LichtstandUITests/KIServerTests/testZugangFehlt) ;;
+  LichtstandUITests/KIServerKleinTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht -only-testing:LichtstandUITests/KIServerTests/testHinweisMitTastatur -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar -only-testing:LichtstandUITests/KIServerTests/testZugangFehlt -only-testing:LichtstandUITests/KIServerTests/testZurueckgezogenGross) ;;
+  LichtstandUITests/EigeneKIKleinTests) for t in testEinrichtenUndVerbinden testUebersicht testGrosseSchrift testGroessteSchrift testAnleitungen testAblehnungenDesServers; do pages+=("-only-testing:LichtstandUITests/EigeneKITests/$t"); done ;;
+  LichtstandUITests/FremdeAenderungTests) for t in testPlanUebernehmenUndZurueck testKonflikt testOhneNachfrage testHinweisZurueckgenommen testRechte testRechtNichtBestaetigt testGroessteSchrift; do pages+=("-only-testing:LichtstandUITests/FremdeAenderungTests/$t"); done ;;
+  LichtstandUITests/KIEssenSeitenTests) for t in KIEssenSeitenTests/testBlattGross KIEssenTests/testFotoFehler KIEssenSeitenTests/testSchaetzseite KIEssenSeitenTests/testTrotzdemSchaetzen KIEssenSeitenTests/testLaborwortGeaendert; do pages+=("-only-testing:LichtstandUITests/$t"); done ;;
+  LichtstandUITests/GespraecheTests) for t in testVertraulich testVertraulichOhneNetz testVertraulichBleibt testZurueckgelegtBleibtLesbar testDiagramm testMerken testUngelesen testFremderTextAendertNichts testGedaechtnis; do pages+=("-only-testing:LichtstandUITests/GespraecheTests/$t"); done ;;
+  LichtstandUITests/GespraecheBilderTests) for t in testSeiten testGrosseSchrift testEngeStellen testGespeichert testUnlesbar; do pages+=("-only-testing:LichtstandUITests/GespraecheBilderTests/$t"); done ;;
+  LichtstandUITests/RechercheKleinTests) for t in testSuchen testNotfall testZustaende testGrosseSchrift testTastatur; do pages+=("-only-testing:LichtstandUITests/RechercheTests/$t"); done ;;
+  LichtstandUITests/CheckInTests) for t in testAnlegen testListe testMitteilungAngetippt testOffenerCheckIn testKarten testKnopfVerdecktNichts testGrosseSchrift testGrossImGespraech; do pages+=("-only-testing:LichtstandUITests/CheckInTests/$t"); done ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
+  LichtstandUITests/KalenderKleinTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testFehlt testFehltNebenGleichemNamen testPlaeneUnlesbar testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then
@@ -80,6 +110,8 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
     xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
     xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
     run_tests klein- "${pages[@]}"
+    # Hier kam die App einmal nicht zur Ruhe, die Ursache ist offen. Deshalb dreimal, beim ersten Fehler ist Schluss.
+    [ "${3:-}" = LichtstandUITests/KIEssenSeitenTests ] && run_tests klein- -only-testing:LichtstandUITests/KIEssenSeitenTests/testPlatz -test-iterations 3 -run-tests-until-failure
   else echo "::error::Kein kleines iPhone im Simulator, die Tests dafür liefen nicht"; result=1; fi
 fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
@@ -92,6 +124,7 @@ ls "$out" | wc -l
 if [ $result -ne 0 ]; then
   {
     echo "--- Ende von uitests.log"; tail -n 120 uitests.log
+    [ -f haenger.log ] && { echo "--- Stichproben, während das Protokoll still war"; tail -n 400 haenger.log; }
     pid=$(pgrep -x Lichtstand | head -1)
     if [ -n "$pid" ]; then echo "--- Die App läuft noch, Stichprobe ihrer Aufrufe"; sample "$pid" 3 2>/dev/null | sed -n '/^Call graph:/,/^Total number/p' | head -150; fi
     echo "--- Absturzberichte seit Testbeginn"

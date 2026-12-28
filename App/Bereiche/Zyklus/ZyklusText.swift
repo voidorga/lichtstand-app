@@ -79,9 +79,9 @@ enum ZyklusText {
         glued(day.start().formatted(Date.FormatStyle(locale: KoerperText.german).day().month(.abbreviated)))
     }
 
-    /// „24. und 28. Juni“ oder „30. Dezember und 3. Januar“, passend hinter „zwischen“.
+    /// „24. und 28. Juni“ oder „30. Dezember und dem 3. Januar“, passend hinter „zwischen dem“.
     static func between(_ first: DayKey, _ last: DayKey) -> String {
-        first.month == last.month && first.year == last.year ? "\(first.day). und \(date(last))" : "\(date(first)) und \(date(last))"
+        first.month == last.month && first.year == last.year ? "\(first.day). und \(date(last))" : "\(date(first)) und dem \(date(last))"
     }
 
     static func month(_ day: DayKey) -> String {
@@ -94,11 +94,11 @@ enum ZyklusText {
         let counted = report.cycles.filter { $0.use == .counted }.count
         switch report.state {
         case .estimated(let estimate):
-            return ("Nächste Periode beginnt etwa zwischen \(between(estimate.earliest, estimate.latest))",
+            return ("Nächste Periode beginnt etwa zwischen dem \(between(estimate.earliest, estimate.latest))",
                     "Geschätzt aus deinen letzten \(counted) Zyklen, im Mittel \(glued("\(estimate.length) Tage")). Sie kann auch früher oder später beginnen.")
         case .late(let estimate):
             return ("Später als geschätzt",
-                    "Die Schätzung reichte bis \(date(estimate.latest)). Zyklen schwanken. Trage den ersten Tag ein, sobald deine Periode beginnt.")
+                    "Die Schätzung reichte bis zum \(date(estimate.latest)). Zyklen schwanken. Trage den ersten Tag ein, sobald deine Periode beginnt.")
         case .collecting(let missing):
             // Zu lange Zyklen sind eingetragen, zählen aber nicht: „nachtragen“ hülfe dann nicht.
             if report.cycles.contains(where: { $0.use == .tooLong }) {
@@ -133,7 +133,7 @@ enum ZyklusText {
         case .late: return "Später als geschätzt"
         case .paused, .stale: return "Schätzung pausiert"
         case .estimated(let estimate):
-            let next = report.today >= estimate.earliest ? "Beginn etwa bis \(shortDate(estimate.latest))" : "Periode ab etwa \(shortDate(estimate.earliest))"
+            let next = report.today >= estimate.earliest ? "Beginn bis etwa \(shortDate(estimate.latest))" : "Periode ab etwa \(shortDate(estimate.earliest))"
             return [number.map { glued("Tag \($0)") }, next].compactMap { $0 }.joined(separator: " · ")
         case .off, .collecting, .irregular: return number.map { "Tag \($0)" } ?? "Noch keine Einträge"
         }

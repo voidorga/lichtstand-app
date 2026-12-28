@@ -12,7 +12,7 @@ struct EinblickeView: View {
             VStack(alignment: .leading, spacing: 26) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     PageTitle("Einblicke", subtitle: "Letzte \(InsightProgress.window) Tage")
-                    Text("Das tritt bei dir zusammen auf. Ob es die Ursache ist, zeigen die Zahlen nicht.")
+                    Text.ganz("Das tritt bei dir zusammen auf. Ob es die Ursache ist, zeigen die Zahlen nicht.")
                         .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 content
@@ -26,11 +26,9 @@ struct EinblickeView: View {
     @ViewBuilder private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView("Einblicke werden berechnet").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
-        case .failed(let message):
-            EmptyNote(symbol: "exclamationmark.triangle", title: "Laden fehlgeschlagen", text: message, actionTitle: "Erneut versuchen") {
-                Task { await model.refresh() }
-            }
+            ProgressView(ganz: "Einblicke werden berechnet").frame(maxWidth: .infinity).padding(Theme.Space.xxl)
+        case .failed:
+            LoadFailureNote()
         case .ready:
             if model.needsHealthAccess {
                 HealthZugriffHinweis(text: "Einblicke vergleichen dein Journal mit Schlaf, Puls und Erholung. Dafür braucht Lichtstand Apple Health.")
@@ -65,7 +63,7 @@ struct EinblickeView: View {
         } else {
             section("Gute Einflüsse", helpful, color: Theme.good)
             section("Schlechte Einflüsse", harmful, color: Theme.attention)
-            Text("Balken nach rechts heißt besser, nach links schlechter. Je länger, desto größer der Unterschied.")
+            Text.ganz("Balken nach rechts heißt besser, nach links schlechter. Je länger, desto größer der Unterschied.")
                 .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -120,12 +118,12 @@ private struct EinblickZahl: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             HStack {
-                Text("\(count)").scaledFigure(30).foregroundStyle(Theme.text)
+                Text.ganz("\(count)").scaledFigure(30).foregroundStyle(Theme.text)
                 Spacer(minLength: 0)
                 Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(color)
                     .frame(width: 33, height: 33).background(color.opacity(0.18), in: .circle).accessibilityHidden(true)
             }
-            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .glassCard()
@@ -167,14 +165,14 @@ private struct EinblickKarte: View {
         let shared = sharedEvidence
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             HStack(spacing: 10) {
-                Text(tag.map { TagebuchEmoji.of($0) } ?? "📝").font(.title3).accessibilityHidden(true)
-                Text(group.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text.ganz(tag.map { TagebuchEmoji.of($0) } ?? "📝").font(.title3).accessibilityHidden(true)
+                Text.ganz(group.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             }
             ForEach(group.items) { item in
                 row(item, showsEvidence: shared == nil)
             }
             if let shared {
-                Text(shared).font(.footnote).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
+                Text.ganz(shared).font(.footnote).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
             }
         }
         .glassCard()
@@ -195,7 +193,7 @@ private struct EinblickKarte: View {
             }
             .font(.subheadline)
             EinblickBalken(fraction: abs(item.difference) / Self.full(item.outcome), isHelpful: item.isHelpful, color: color)
-            if showsEvidence { Text(evidence(item)).font(.footnote).foregroundStyle(Theme.textFaint) }
+            if showsEvidence { Text.ganz(evidence(item)).font(.footnote).foregroundStyle(Theme.textFaint) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -208,11 +206,11 @@ private struct EinblickKarte: View {
     }
 
     private func name(_ item: JournalInsight) -> some View {
-        Text(EinblickeView.name(item.outcome)).foregroundStyle(Theme.textSoft)
+        Text.ganz(EinblickeView.name(item.outcome)).foregroundStyle(Theme.textSoft)
     }
 
     private func change(_ item: JournalInsight) -> some View {
-        Text(Self.change(item)).fontWeight(.semibold).monospacedDigit().foregroundStyle(color)
+        Text.ganz(Self.change(item)).fontWeight(.semibold).monospacedDigit().foregroundStyle(color)
     }
 
     private func evidence(_ item: JournalInsight) -> String {
@@ -269,11 +267,11 @@ private struct EinblickeLeer: View {
     private func progressCard(_ item: InsightProgress) -> some View {
         let tag = model.data.tags.first { $0.id == item.id }, done = 2 * needed - item.missing
         return HStack(spacing: Theme.Space.m) {
-            Text(tag.map { TagebuchEmoji.of($0) } ?? "📝").font(.title3).accessibilityHidden(true)
+            Text.ganz(tag.map { TagebuchEmoji.of($0) } ?? "📝").font(.title3).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 LevelBar(value: Double(done) / Double(2 * needed), color: Theme.goldEdge)
-                Text(counts(item)).font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz(counts(item)).font(.footnote).foregroundStyle(Theme.textSoft)
             }
         }
         .glassCard()

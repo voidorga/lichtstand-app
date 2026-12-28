@@ -18,13 +18,148 @@ hits=$(grep -rniE '\bbevel\b|\bwhoop\b|\boura\b' "${src[@]}" --include='*.swift'
 hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' App Watch Widgets* --include='*.swift')
 [ -n "$hits" ] && report "„Coach“ in der Oberfläche. Lösung: „Assistent“ schreiben, zwei Wörter für dasselbe verwirren." "$hits"
 
+hits=$(grep -rnE '"[^"]*Anthropic (kann|löscht|speichert|behält)' App Packages/LichtstandKit/Sources --include='*.swift' | grep -v '/SharedWithClaude.swift:')
+[ -n "$hits" ] && report "Eigener Satz zur Speicherfrist bei Anthropic. Lösung: SharedWithClaude.deletion oder deletionInFull, zwei Fassungen widersprechen sich." "$hits"
+
 hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE 'TextField\(leise:')
 [ -n "$hits" ] && report "Platzhalter zu blass. Lösung: TextField(leise: …) benutzen." "$hits"
 
+# Die Umbruchwache misst nur. Ob gezeichneter Text trennt oder mit „…“ endet, entscheidet allein die Einstellung direkt am Text.
+# Deshalb überall `Text.ganz`, außer der Text ist sicher einzeilig: „… mit 49 bis 69 % Belastung…“ stand so in einem Blatt. Uhr und Widgets zeichnen genauso.
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl 2>&1)
+[ -n "$hits" ] && report "Text mit Silbentrennung, er kann mit „…“ enden. Lösung: Text.ganz(…), Label(ganz: …, systemImage: …), Button(ganz: …) oder Toggle(ganz: …) benutzen, sonst den Titel als Text.ganz in label: { … }. Ist er sicher einzeilig: .lineLimit(1) direkt anhängen." "$hits"
+# Ohne die Meldung bliebe es bei Trennstellen in jeder Schriftgröße, „umgerech-/net“ stand so in normaler Schrift da.
+for file in App/LichtstandApp.swift Watch/LichtstandWatchApp.swift; do
+  grep -q 'RootView()\.schriftgradMelden()' "$file" || report "Die App meldet ihre Schriftgröße nicht. Lösung: RootView().schriftgradMelden()." "$file"
+done
+# `Text.ganz` setzt schon einen Namen für VoiceOver und Bedientests. Welcher von zweien gilt, sagt SwiftUI nicht.
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' -print0 | xargs -0 perl Scripts/mehrzeilig.pl --namen 2>&1)
+[ -n "$hits" ] && report "Zwei Vorlese-Namen am selben Text. Lösung: Text.ganz(…, spoken: …) statt .accessibilityLabel(…) dahinter." "$hits"
+# Der Grund bringt die Umbruchwache mit, ohne ihn meldet sich auf einer Seite niemand.
+grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.swift && grep -q '\.umbruchwache()' App/Bereiche/Assistent/AntwortBausteine.swift \
+  || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground, nightSkyBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"
+# `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
+# „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
+# Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+  BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
+  next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
+  while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
+[ -n "$hits" ] && report "Langes Wort ohne Trennstelle, in größter Schrift bricht es mitten durch. Lösung: in LineBreaks.longWords (Trennstellen.swift) mit „|“ an der Trennstelle eintragen." "$hits"
+
+# Neben einem Zeichen passen in größter Schrift auf dem kleinen iPhone nur acht Buchstaben in eine Zeile.
+hits=$(perl -0777 -ne '
+  if ($ARGV =~ m{/Verbinden/|/(?:Hinausliste|ClaudeEinrichtung|RechercheKarte|PlanVorschlag|Aktionszeile)\.swift}) {
+    while (/HStack(?:\([^\n{]*\))? \{\s*Image\(systemName/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Zeichen vor dem Text\n" } }
+  while (/HStack(?:\([^\n{]*\))? \{\s*(?:ProgressView|FarbSymbol)\b/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n: Zeichen vor dem Text\n" }
+  while (/\bLabel(?: \{[^\n]*Text\.ganz\(|\(ganz:)(?:[^\n]*\n){1,4}/g) { my $s = $&; my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); pos($_) = $-[0] + 6;
+    my $line = substr($_, rindex($_, "\n", $-[0]) + 1, 200);
+    print "$ARGV:$n: Label\n" unless "$line$s" =~ /ZeichenUeberText|isAccessibilitySize|isLarge/ }' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Zeichen neben dem Text, in größter Schrift bleibt dort zu wenig Platz. Lösung: ZeichenReihe { Image(…) } content: { … }, beim Label .labelStyle(ZeichenUeberText())." "$hits"
+# Ein Stapel in einer Listenzeile teilte die Höhe falsch auf, der Name eines Lebensmittels endete mit „…“, obwohl Platz war.
+hits=$(grep -rnF 'Text.ganz(food.name)' App --include='*.swift')
+[ -n "$hits" ] && report "Name eines Lebensmittels von Hand gesetzt, in größter Schrift endet er mit „…“. Lösung: LebensmittelName(name:note:) benutzen." "$hits"
+# Neben „…“ fehlte dem Namen in größter Schrift die Breite, „Radieschen“ brach vor dem letzten Buchstaben.
+hits=$(grep -rnF 'systemName: "ellipsis"' App/Bereiche/Tagebuch --include='*.swift' | grep -v '^App/Bereiche/Tagebuch/EssenZutaten\.swift:')
+[ -n "$hits" ] && report "Menü „…“ von Hand neben einen Eintrag gesetzt. Lösung: AktionsReihe(name:) { … } actions: { … } benutzen." "$hits"
+# Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
+hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
+
+# iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
+hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
+[ -n "$hits" ] && report "Blatt mit eigener Höhe ohne größere Tippflächen. Lösung: .blattHoehe([…]) benutzen." "$hits"
+hits=$(grep -rnE '[hH]eight: 44(, alignment: [^)]*)?\)\.contentShape\(\.rect\)' App Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift')
+[ -n "$hits" ] && report "Feste Tippfläche, in einem niedrigen Blatt ist sie zu klein. Lösung: .tapArea() oder .tapSquare() im Knopf." "$hits"
+
+# In einem gezeichneten Kasten reagiert von allein nur die Textzeile. Zwei Punkt daneben öffnet sich keine Tastatur.
+hits=$(perl -0777 -ne '
+  while (/TextField\(leise:[^\n]*(?:\n\s+(?:\.|\/\/)[^\n]*)*/g) { my $s = $&; my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//);
+    print "$ARGV:$n: ", substr($s, 0, 90) =~ s/\n.*//sr, "\n" if $s =~ /\.(?:background|glassCard|frame\([^)]*minHeight)/ and $s !~ /tipp(?:Kasten|Zeile)|onTapGesture/ }' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Eingabefeld in einem Kasten, dessen Rand nicht reagiert. Lösung: nach Rahmen und Hintergrund .tippKasten(\$fokus) oder .tippKasten() anhängen, in einer Formularzeile .tippZeile()." "$hits"
+
+# Gesperrt zeichnet iOS die mintgrüne Schrift weiß, die Zeile sieht dann bedienbar aus.
+hits=$(grep -rnE '\.disabled\(.*\.formularZeile\(\)|\.formularZeile\(\).*\.disabled\(' App --include='*.swift')
+more=$(perl -ne 'push @l, $_; if (/^\s+\.disabled\(/) { my $s = join "", @l[($#l > 5 ? $#l - 5 : 0) .. $#l]; print "$ARGV:$.: $_" if $s =~ /^\s*Button\b/m and $s !~ /FarbLabel|foregroundStyle|buttonStyle|ToolbarItem/ } if (eof) { @l = (); close ARGV }' $(grep -rlE 'lichtForm\(|formularZeile\(' App --include='*.swift'))
+[ -n "$more" ] && hits="${hits:+$hits
+}$more"
+[ -n "$hits" ] && report "Gesperrte Formularzeile sieht bedienbar aus. Lösung: .formularZeile(isLocked: …) benutzen." "$hits"
+
+# „11:35“ und „Uhr“ standen in großer Schrift in zwei Zeilen. Antworttexte klebt `AntwortText` selbst zusammen.
+hits=$(grep -rnE 'Format\.time\([^"]*\)( |\\u\{A0\})Uhr' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(RegelCoach|FreieAntwort|CoachKontext)\.swift:')
+[ -n "$hits" ] && report "Uhrzeit ohne festes Leerzeichen. Lösung: Format.clock(…) benutzen." "$hits"
+# Eine Animation ohne Ende hält jeden Bedientest 60 Sekunden je Schritt auf und kostet Akku.
+hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift')
+[ -n "$hits" ] && report "Animation ohne Ende. Lösung: ProgressView oder eine Animation, die endet." "$hits"
+
+# Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
+hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
+[ -n "$hits" ] && report "Klammer direkt hinter „…“, das bricht falsch um. Lösung: „…“ oder „…“ schreiben oder ein Wort dazwischensetzen." "$hits"
+
+# Ohne Grund und Abstand liegt ein fester Knopf mitten auf dem Text dahinter. `safeAreaBar` von iOS hat selbst einen. Die Fußzeile der Weckerstellen und die Pausenleiste bringen ihren eigenen Grund mit.
+hits=$(grep -rnE 'safeAreaInset\(edge: *\.bottom' App --include='*.swift' | grep -vE '^App/Bereiche/(Assistent/AntwortBausteine|Wecker/WeckerStellenSheet|Training/KraftView)\.swift:')
+[ -n "$hits" ] && report "Leiste am unteren Rand ohne Grund. Lösung: .untenFest { … } benutzen, für ein Blatt mit Text Textblatt oder TagebuchBlatt." "$hits"
+
+# Übergebene Handlungen dürfen fehlen. Mit eigenem Rand bliebe von der leeren Leiste ein dunkler Block mitten auf der Karte.
+hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n]*content: \w+\)|[A-Z]\w*(?:\([^\n]*\))? \{\s*\w+\(\)|\w+\(\))/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Leiste am unteren Rand mit übergebenen Handlungen, ohne Handlung bleibt ein dunkler Block stehen. Lösung: .untenFest(actions(), margins: …) { … } benutzen, dort steht dann gar nichts." "$hits"
+
+# Auf der Uhr liefe Text sonst unter die Uhrzeit. Eine Liste mit eigenem Titel blendet watchOS selbst aus.
+hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/Seiten/WatchBausteine\.swift:')
+[ -n "$hits" ] && report "Rollende Seite auf der Uhr, ihr Text läuft unter die Uhrzeit. Lösung: UhrRollseite { … } benutzen." "$hits"
+
+# Fest in der Mitte verdeckte der Durchschnitt die Kurve.
+hits=$(grep -rnE 'Text(\.ganz)?\("Ø' App --include='*.swift' | grep -v '^App/Bereiche/Heute/Durchschnittsmarke\.swift:')
+[ -n "$hits" ] && report "Durchschnitt als eigene Beschriftung im Diagramm, sie verdeckt die Kurve. Lösung: MeanMeasure.place und .meanCapsule(…) benutzen." "$hits"
+
+# Die Maske schnitte sonst auch den Seitengrund ab, und hinter der Kopfleiste würde es schwarz.
+hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
+[ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"
+# Jede rollende Seite braucht die Maske, in den Ordnern Assistent und Verbinden und in jeder Datei, die sie schon benutzt. Gesucht wird sie hinter der
+# schließenden Klammer. AssistentView blendet an einer Stelle für alle drei Seiten aus, GespraecheBeispiel gibt es nur beim Entwickeln.
+[ "$(grep -c 'content\.unterLeisteAusblenden()' App/Bereiche/Assistent/AssistentView.swift)" = 1 ] || report "Dem Gespräch fehlt die Maske unter der Kopfleiste. Lösung: content.unterLeisteAusblenden()." App/Bereiche/Assistent/AssistentView.swift
+hits=$({ find App/Bereiche/Assistent App/Bereiche/Verbinden -name '*.swift'; grep -rl 'unterLeisteAusblenden' App --include='*.swift'; } | sort -u | grep -vE '/(AssistentView|GespraecheBeispiel)\.swift$' | while read -r file; do
+  awk '
+    function indent(line) { match(line, /^ */); return RLENGTH }
+    function done() { if (start && !masked) print FILENAME ":" start ": " head; start = 0 }
+    start && ended && indent($0) >= 8 && indent($0) < depth && /^ *}/ { depth = indent($0) }  # die Maske darf auch an der Ansicht darum hängen
+    start && ended && !(indent($0) > depth || (indent($0) == depth && substr($0, depth + 1) ~ /^(\.|}|\/\/|#)/)) && !/^#/ { done() }
+    start && !ended && indent($0) == depth && substr($0, depth + 1, 1) == "}" { ended = 1 }
+    start && ended && /unterLeisteAusblenden\(/ { masked = 1 }
+    !start && /^ *(ScrollView|Form|List)( *\{|\()/ && !/\(\.horizontal/ {
+      start = FNR; head = $0; sub(/^ */, "", head); depth = indent($0); masked = /unterLeisteAusblenden\(/; ended = /} *$|}\./
+    }
+    END { done() }' "$file"
+done)
+[ -n "$hits" ] && report "Rollende Seite ohne Maske: Ihr Text scheint unter Uhrzeit und Kopfleiste durch. Lösung: .unterLeisteAusblenden() hinter die schließende Klammer, vor lichtForm(…) oder pageBackground(…)." "$hits"
+
+# iOS zeigt `confirmationDialog` als schmale Sprechblase ohne „Abbrechen“. Das passt nur zu einem kurzen, festen Satz.
+hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
+  while (/confirmationDialog(\((?:[^()]++|(?1))*\))\s*(\{(?:[^{}]++|(?2))*\})\s*message:\s*(\{(?:[^{}]++|(?3))*\})/g) {
+    my ($line, $text) = (1 + (substr($_, 0, $-[0]) =~ tr/\n//), $3); my @words = $text =~ /"([^"]*)"/g;
+    print "$ARGV:$line\n" if !@words || $text =~ /\\\(/ || grep { length > 80 } @words }')
+[ -n "$hits" ] && report "Lange oder zusammengesetzte Rückfrage als schmale Sprechblase. Lösung: .rueckfrage mit einem Knopf „Abbrechen“ (role: .cancel) und höchstens drei kurzen Sätzen benutzen." "$hits"
+
+# Eine Rückfrage braucht einen Weg zurück, meist „Abbrechen“, einmal „Später nochmal“. Ein reiner Hinweis hat genau einen Knopf „OK“.
+hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
+  while (/\.rueckfrage(?=\()/g) {
+    my ($at, $line) = (pos, 1 + (substr($_, 0, $-[0]) =~ tr/\n//));
+    pos = $at;
+    my $actions = /\G(\((?:[^()]++|(?1))*\))\s*(\{(?:[^{}]++|(?2))*\})/gc ? $2 : ""; pos = $at;
+    my $buttons = () = $actions =~ /\bButton\b/g;
+    print "$ARGV:$line\n" unless $actions =~ /Button\("(?!OK")[^"]+", role: \.cancel\)/ || $buttons == 1 && $actions =~ /Button\("OK"/ }')
+[ -n "$hits" ] && report "Rückfrage ohne Weg zurück. Lösung: Button(\"Abbrechen\", role: .cancel) { … } ergänzen, ein reiner Hinweis bekommt genau einen Knopf „OK“." "$hits"
+
+hits=$(find App -name '*.swift' ! -path App/Kern/Rueckfrage.swift -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
+  while (/\.alert(?=\()/g) { my ($at, $line) = (pos, 1 + (substr($_, 0, $-[0]) =~ tr/\n//));
+    my $inner = /\G(\((?:[^()]++|(?1))*\))/gc ? $1 : ""; pos = $at;
+    print "$ARGV:$line\n" if $inner !~ /^\(now:/ }')
+[ -n "$hits" ] && report "Rückfrage mit der Farbe ihrer Umgebung, „Abbrechen“ wäre mal grün, mal weiß. Lösung: .rueckfrage(…) mit denselben Angaben benutzen." "$hits"
+
 # Das fällt sonst erst beim Bau auf dem Mac auf: `swiftc -parse` lässt es durch. Klammerinhalt zählt nicht, darin stehen auch sonst Kommas.
-hits=$(grep -rnE '@(State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
+hits=$(grep -rnE '@(ObservationIgnored|State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
   | sed -E -e 's#//.*##' -e ':a' -e 's/\([^()]*\)|\[[^][]*\]|<[^<>]*>|"[^"]*"//g' -e 'ta' | grep -E '\bvar [^{;]*,')
-[ -n "$hits" ] && report "Zwei Werte hinter einem @State oder ähnlichem, das übersetzt Swift nicht. Lösung: je Wert eine eigene Zeile." "$hits"
+[ -n "$hits" ] && report "Zwei Werte hinter einem @State, @ObservationIgnored oder ähnlichem, das übersetzt Swift nicht. Lösung: je Wert eine eigene Zeile." "$hits"
 
 # Jede gespeicherte Messgröße aus DayRecord braucht eine Stelle, die sie zeigt oder rechnet. Gesucht wird der Zugriff auf einen
 # Wert (record.steps, \.steps); gleichnamige enum-Fälle, Trainings (workout., w.) und das Bereinigen mit inRange zählen nicht.
@@ -135,8 +270,8 @@ hits=$(sed '/^$/d' <<<"$hits")
 guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
   "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
-  "$kit"/Daten/{EigeneDaten,Ablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
-  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift
+  "$kit"/Daten/{EigeneDaten,Ablage,Dateiablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
+  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift App/Kern/Kalender/KalenderEchtprobe.swift
 
 # Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
@@ -146,7 +281,7 @@ guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." 
 # LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.
 actions=Packages/LichtstandKit/Sources/LichtstandAktionen
 outside=()
-for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden App/Bereiche/Assistent/CoachKontext.swift App/Bereiche/Tagebuch/EssenSchaetzung.swift "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
+for path in "$actions" App/Kern/{ActionHost.swift,Server} App/Bereiche/Verbinden App/Bereiche/Assistent/{CoachKontext,Esskorb,FotoAnhang}.swift App/Bereiche/Tagebuch/EssenSchaetzung.swift "$kit"/Daten/Conversation.swift Vertrag; do [ -e "$path" ] && outside+=("$path"); done
 hits=$(grep -rnE 'bloodGlucose|systolic|diastolic|bloodPressure' "${outside[@]}")
 [ -n "$hits" ] && report "Blutzucker oder Blutdruck an einer Stelle, die nach außen geht. Lösung: weglassen, diese Werte verlassen die App nie." "$hits"
 # Dort ist auch jeder Name mit Wecker oder Weckzeit verboten, und der Plan für die Nacht samt Energie danach: Beides folgt dem Wecker.
@@ -166,25 +301,51 @@ hits=$(grep -rniE 'zyklus|menstru|periode\b|eisprung|schwanger|verhütung|\b(cyc
 hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' "${src[@]}" --include='*.swift')
 [ -n "$hits" ] && report "„Coach“ in einem Text. Lösung: In der Oberfläche heißt er überall „Assistent“." "$hits"
 
-hits=$(grep -rnE 'CoachQuestion\((typed|fixed):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
+hits=$(grep -rnE 'CoachQuestion\((typed|fixed|stored):' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(AssistentView|CoachGespraech|Kanarie)\.swift:')
 [ -n "$hits" ] && report "Vorbereiteter Text als eigene Frage. Lösung: CoachQuestion(about:dated:tags:) benutzen, dann bleiben nicht freigegebene Einträge auf dem iPhone." "$hits"
+
+# Die Aufgabe eines Check-ins geht nur im Lauf hinaus, Karten holt nur der Vorrat: Dort stehen Zustimmung, Beispieldaten und die Grenze je Tag.
+hits=$(grep -rnE 'CoachQuestion\(checkIn:' App --include='*.swift' | grep -vE '^App/Bereiche/Assistent/(CheckInLauf|CoachGespraech|Kanarie)\.swift:'
+  grep -rnE 'CardServer|CardBrief' App --include='*.swift' | grep -vE '^App/(Kern/Server/Kartenvorrat|Bereiche/Assistent/Kanarie)\.swift:')
+[ -n "$hits" ] && report "Check-in oder Karten an der Prüfung vorbei. Lösung: Gespraeche.open(_:_:) oder Kartenvorrat.refresh benutzen." "$hits"
+# Mitteilungen stehen auf dem Sperrbildschirm. Name und Text eines Check-ins kommen fertig geprüft aus CheckInNotice.
+hits=$(grep -nE 'content\.|shareable|\.task([^A-Za-z(]|$)|checkIn\.title' App/Kern/CheckInMitteilungen.swift | grep -vE ':  *content\.title = notice\.title; content\.body = CheckInNotice\.body; content\.sound = \.default$')
+[ -n "$hits" ] && report "Eigener Text in der Mitteilung eines Check-ins. Lösung: nur notice.title und CheckInNotice.body zeigen." "$hits"
 
 # Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.
 hits=$(grep -rnE 'api\.anthropic\.com|x-api-key|anthropic-version|sk-ant-' "${src[@]}" Vertrag Config --include='*' | grep -v 'https://www.anthropic.com/legal')
 [ -n "$hits" ] && report "Direkter Weg zu Anthropic. Lösung: ServerCall benutzen, die App kennt keinen Schlüssel." "$hits"
 hits=$(grep -rnE '[a-z0-9]{8,}\.supabase\.(co|in)|sb_(publishable|secret)_|eyJhbGciOi' . --include='*.swift' --include='*.xcconfig' --include='*.plist' --include='*.yml' --include='*.md' --include='*.json' --exclude='Local.xcconfig' --exclude-dir=build --exclude-dir=.build)
 [ -n "$hits" ] && report "Adresse oder Schlüssel des Servers im Repo. Lösung: nach Config/Local.xcconfig (SERVER_HOST, SERVER_KEY)." "$hits"
-hits=$(grep -rnE 'ServerTransport|URLSession|URLRequest' App/Kern/Server App/Bereiche/Assistent App/Bereiche/Tagebuch/EssenSchaetzung.swift "$actions" --include='*.swift' | grep -vE '^(App/Kern/Server/(ServerClient|NachgestellterServer)|Packages/LichtstandKit/Sources/LichtstandAktionen/Gespraech/ServerSession)\.swift:')
+hits=$(grep -rnE 'ServerTransport|URLSession|URLRequest' App/Kern/Server App/Bereiche/Verbinden App/Bereiche/Assistent App/Bereiche/Tagebuch/EssenSchaetzung.swift "$actions" --include='*.swift' | grep -vE '^(App/Kern/Server/(ServerClient|NachgestellterServer)|Packages/LichtstandKit/Sources/LichtstandAktionen/Gespraech/ServerSession)\.swift:')
 [ -n "$hits" ] && report "Netzzugriff am Server vorbei. Lösung: über ServerZugang.shared.session, dort wird die Zustimmung geprüft." "$hits"
 
-# Eine Fassung des Vertrags, die auf main liegt, ändert sich nie mehr: Ein Server kennt sie schon. Ohne main (Kopie, erster Klon) entfällt das.
+# Suche im Netz: Gefundenes ist fremder Text. Es steht nur auf seiner Karte und kommt in keine Anfrage, deshalb kennen Gespräch und Verlauf die Typen gar nicht.
+guarded "Text aus dem Netz" '(^|[^A-Za-z])Web(Findings|Source|Address|Text)([^A-Za-z]|$)' "Gefundenes bleibt in ResearchCard und erscheint nur in RechercheKarte." \
+  "$kit"/Daten/{WebFindings,ResearchCard}.swift "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/Recherche{Karte,Beispiel}.swift
+guarded "Karte zur Suche im Netz" '(^|[^A-Za-z])ResearchCard([^A-Za-z]|$)' "Aus der Karte geht nur die Frage hinaus, über CoachGespraech.search." \
+  "$kit"/Daten/{ResearchCard,Conversation}.swift "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,RechercheKarte,RechercheBeispiel,CoachGespraech,Gespraeche}.swift
+guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.research|open\(\.research' "CoachGespraech.search benutzen, dort steht auf der Karte, was hinausgeht." \
+  "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
+guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
+  "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
+hits=$(grep -rnE '\.search\((id|message)' App --include='*.swift' | grep -v '^App/Bereiche/Assistent/RechercheKarte\.swift:[0-9]*: *Button {')
+[ -n "$hits" ] && report "Suche im Netz ohne Antippen. Lösung: Nur der Knopf „Suchen“ in RechercheKarte startet sie." "$hits"
+hits=$(grep -nE 'Link\(|markdown|AttributedString|LocalizedStringKey|AsyncImage|URL\(string' App/Bereiche/Assistent/RechercheKarte.swift)
+[ -n "$hits" ] && report "Fremder Text mit Link, Bild oder Auszeichnung. Lösung: Text.ganz mit fertigem String, geöffnet wird nur WebAddress.url." "$hits"
+
+# Eine Fassung des Vertrags, die ein Server kennt oder die auf main liegt, ändert sich nie mehr. Ohne main (Kopie, erster Klon) entfällt der Vergleich damit.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
   IFS=: read -r file key place <<<"$item"
   number() { grep -m1 -E "^  \"$key\" : [0-9]+" | tr -dc 0-9; }
-  # Mit PR 8 kam ein Zwischenstand der Fassung 1 auf main, den kein Server kennt. Solange er dort liegt, gilt statt seiner die Fassung 1 der Server.
-  if [ "$(git -c safe.directory='*' rev-parse -q --verify "origin/main:Vertrag/$file")" = 471c6e161972f800afb4a5ee9cb54cbbadf7dfe7 ]; then
-    [ "$(number <"Vertrag/$file")" = 1 ] && [ "$(git hash-object "Vertrag/$file")" != e228b4e523587779347204b55517d29a101ae3f8 ] \
-      && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh." "Vertrag/$file"
+  # Diese Fassungen kennt ein Server. Sie gelten auch ohne main und solange dort noch eine andere Nummer liegt.
+  case $file:$(number <"Vertrag/$file") in
+    aktionen.json:1) known=e228b4e523587779347204b55517d29a101ae3f8 ;; aktionen.json:8) known=34080492dbeb3c0f5fe859354346eb03dabf0f7c ;;
+    bereiche.json:1) known=48a3c32e428209badf9e25af3f96820682324adc ;; bereiche.json:2) known=a81f59bf295cde6cb3c25db527ab8aff7b4cf0de ;; *) known= ;;
+  esac
+  if [ -n "$known" ]; then
+    [ "$(git hash-object "Vertrag/$file")" != "$known" ] \
+      && report "Vertrag geändert, Nummer nicht. Lösung: \"$key\" in $place erhöhen, dann Scripts/vertrag.sh und die Prüfsumme der neuen Nummer hier eintragen." "Vertrag/$file"
     continue
   fi
   old=$(git -c safe.directory='*' show "origin/main:Vertrag/$file" 2>/dev/null) || continue
@@ -196,7 +357,7 @@ done
 # Kommentare und Zeichenketten zählen nicht. Bringt ein weiteres Framework von Apple Foundation mit, kommt es in `bringt`.
 hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 | xargs -0 awk '
   BEGIN {
-    bringt = " Foundation SwiftUI UIKit WatchKit WidgetKit XCTest HealthKit UserNotifications ActivityKit AlarmKit AppIntents AVFoundation WatchConnectivity CoreLocation CoreMotion Vision VisionKit PhotosUI FoundationModels "
+    bringt = " Foundation SwiftUI UIKit WatchKit WidgetKit XCTest HealthKit UserNotifications ActivityKit AlarmKit AppIntents AVFoundation WatchConnectivity CoreLocation CoreMotion Vision VisionKit PhotosUI FoundationModels EventKit "
     typen = "Date|DateInterval|DateComponents|DateFormatter|Calendar|TimeZone|TimeInterval|Locale|URL|URLComponents|URLRequest|URLSession|Data|UUID|FileManager|JSONEncoder|JSONDecoder|JSONSerialization|UserDefaults|Bundle|ProcessInfo|NotificationCenter|Decimal|CharacterSet|IndexSet|NumberFormatter|LocalizedError|NSError|NSRegularExpression|NSLock"
   }
   function melde() { if (typ != "" && !ok) print datei ":" zeile ": " typ }
@@ -219,6 +380,79 @@ hits=$(find . -name '*.swift' -not -path '*/.*' -not -path './build/*' -print0 |
   END { melde() }')
 [ -n "$hits" ] && report "Typ aus Foundation ohne Import. Lösung: „import Foundation“ in die genannte Datei schreiben." "$hits"
 
+# `minX`, `maxY`, `CGPoint.zero` und Ähnliches bringt auf dem Mac erst CoreGraphics mit, unter Linux schon Foundation. Der Rechenkern baut hier also und dort nicht.
+hits=$(grep -rnE '\bCGRect\b|\.(min|mid|max)[XY]\b|\bCG(Point|Size|Vector)(\.zero\b|\(\))' Packages/LichtstandKit/Sources/{LichtstandKit,LichtstandAktionen} --include='*.swift' || true)
+[ -n "$hits" ] && report "Aus CoreGraphics im Rechenkern, das baut nur unter Linux. Lösung: Kanten und Punkte als Double rechnen, Nullwerte als CGPoint(x: 0, y: 0) oder CGSize(width: 0, height: 0) schreiben." "$hits"
+
+# `#expect(round.roll("a"))` übersetzt nicht, wenn `roll` sein Ziel ändert und der Aufruf allein dasteht. Mit `&&` oder `==` dahinter geht es.
+# Die Namen kommen aus dem Code, gemeldet wird nur ein `var` aus derselben Datei.
+aendernd=$(grep -rhoE 'mutating func [A-Za-z]+' Packages App --include='*.swift' | awk '{ print $3 }' | sort -u | paste -sd'|' -)
+hits=$(find Packages/*/Tests -name '*.swift' -print0 | AENDERND="$aendernd" xargs -0 perl -ne '
+  push @{ $f{$ARGV} }, [$., $_, $1] while /#(?:expect|require)\((?:try )?([a-z]\w*)(?:\.\w+)*\.(?:$ENV{AENDERND})(\((?:[^()]++|(?2))*\))\s*[,)]/g;
+  $var{$ARGV}{$1} = 1 while /\bvar ([a-z]\w*)\b/g;
+  close ARGV if eof;
+  END { for my $d (sort keys %f) { for (@{ $f{$d} }) { my ($n, $z, $name) = @$_; print "$d:$n: $z" if $var{$d}{$name} } } }')
+[ -n "$hits" ] && report "Der Aufruf in #expect ändert sein Ziel, das übersetzt nicht. Lösung: vorher in eine Konstante legen oder eine Funktion im Test darum bauen." "$hits"
+
+# Dasselbe für die Typen aus LichtstandAktionen.
+typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z][A-Za-z]+' "$actions" | grep -oE '[A-Za-z]+$' | sort -u | paste -sd'|' -)
+hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
+[ -n "$hits" ] && report "Typ aus LichtstandAktionen ohne Import. Lösung: „import LichtstandAktionen“ in die genannte Datei schreiben." "$hits"
+
+# Gelöschtes geht nur dann mit keinem alten Gespräch mehr hinaus, wenn die Gespräche von jeder neuen Zeile im Gedächtnis erfahren.
+# Das prüft kein Test im Kern, deshalb muss der Aufruf an der einen Stelle stehen, durch die jede Änderung läuft, und kein Weg daran vorbei führen.
+body() { awk -v name="$1" 'index($0, "func " name) { on = 1 } on { print } on && /^    }/ { exit }' App/Kern/AppModel.swift | grep -vE '^ *//'; }
+grep -q 'Gespraeche\.shared\.know(' <<<"$(body 'update<')" && grep -q 'catchUp(.*memories: data\.memories\.lines' <<<"$(body recoverActions)" \
+  || report "Gespräche erfahren nichts von neuen Zeilen im Gedächtnis. Lösung: Gespraeche.shared.know in AppModel.update und catchUp(with:memories:) in recoverActions aufrufen." App/Kern/AppModel.swift
+hits=$(grep -rnE '(userData\.change|changeUserData).*[.](memories|editable)' App --include='*.swift')
+[ -n "$hits" ] && report "Gedächtnis an AppModel.update vorbei geändert. Lösung: model.update benutzen, sonst erfahren die Gespräche nichts davon." "$hits"
+
+# Der Kalender des iPhones: Nur eine Datei öffnet ihn. Sonst ließe sich an Zustimmung, Beispieldaten und der gespeicherten Kennung vorbei lesen oder löschen.
+# `KalenderEchtprobe` gibt es nur im Debug-Bau für den Simulator: Sie prüft diese Datei am echten Kalender.
+dienst=App/Kern/Kalender/KalenderDienst.swift probe=App/Kern/Kalender/KalenderEchtprobe.swift
+[ -e "$dienst" ] || report "Datei fehlt. Lösung: dienst in Scripts/pruefe.sh anpassen." "$dienst"
+[ "$(head -1 "$probe")" = "#if DEBUG" ] && [ "$(tail -1 "$probe")" = "#endif" ] || report "Die Probe am echten Kalender gehört ganz in „#if DEBUG“." "$probe"
+hits=$(grep -rnE 'import EventKit|(^|[^A-Za-z])EK[A-Z][A-Za-z]+|EventKitDienst\(' . --include='*.swift' --exclude-dir=build --exclude-dir=.build | sed 's#^\./##' | grep -vE "^$dienst:|^$probe:|^App/Kern/Kalender/KalenderZugang\.swift:[0-9]+: *let dienst = EventKitDienst\(\)$")
+[ -n "$hits" ] && report "EventKit außerhalb von $dienst. Lösung: KalenderZugang.shared benutzen, dort werden Zustimmung, Auswahl und Beispieldaten geprüft." "$hits"
+# Ort, Teilnehmer, Notizen und Adresse liest die App nie. Notiz und Link gibt es nur an den eigenen Einträgen, in genau zwei Zeilen.
+hits=$(grep -nE '\.(location|structuredLocation|attendees|organizer|hasNotes|hasAttendees|notes|url|virtualConference|birthdayContactIdentifier)([^A-Za-z]|$)' "$dienst" \
+  | grep -vE '^[0-9]+: *(private static func unit\(_ event: EKEvent\) -> UUID\? \{ PlanEntry\.unit\(link: event\.url\?\.absoluteString, note: event\.notes\) \}|event\.url = URL\(string: entry\.link\); event\.notes = entry\.note)$')
+[ -n "$hits" ] && report "Mehr als Beginn, Ende und Titel aus dem Kalender. Lösung: weglassen, die Zustimmung nennt nur das." "$hits"
+# Der eigene Kalender wird nur an seiner Kennung erkannt. Der Name dient allein dem Hinweis vor dem Anlegen.
+hits=$(grep -rnE '(title|name) *(==|!=)|(==|!=) *(KalenderZugang\.name|Self\.name|"Lichtstand")' App/Kern/Kalender App/Bereiche/Einstellungen/KalenderView.swift "$actions"/Kalender --include='*.swift' --exclude=KalenderEchtprobe.swift \
+  | grep -vE '\$0\.title == "iCloud"|var hasNamesake: Bool|isPlain && day == entry\.day && title == entry\.title')
+[ -n "$hits" ] && report "Kalender am Namen erkannt. Lösung: PlanCalendar.ownCalendar benutzen, sonst trifft das Löschen einen fremden Kalender." "$hits"
+# Was der Kalender „Lichtstand“ bekommt, landet vielleicht in iCloud: nur Pläne, und nie die Beispieldaten.
+grep -qE 'let plans = model\.calendarPlans$' App/Kern/Kalender/KalenderZugang.swift && grep -qE 'var calendarPlans: .*isLoaded && !isErasing \? userData\.ownPlans\(planReading\)' App/Kern/AppModel.swift && grep -q 'KalenderZugang\.shared\.dataChanged()' <<<"$(body 'save()')" \
+  || report "Der Kalender folgt nicht mehr nur den eigenen Plänen. Lösung: AppModel.calendarPlans benutzen und KalenderZugang.shared.dataChanged() in AppModel.save() aufrufen." App/Kern/AppModel.swift
+# Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
+[ "$(grep -oE 'KalenderZugang\.shared\.forget|store\.erase' <<<"$(body 'eraseAll()')" | head -1)" = KalenderZugang.shared.forget ] \
+  || report "Der Kalender erfährt zu spät vom Löschen. Lösung: KalenderZugang.shared.forget() in eraseAll vor store.erase aufrufen." App/Kern/AppModel.swift
+# Den Satz im Rechte-Dialog von iOS sieht auch, wer eine App ohne Server hat.
+grep -q "Claude" App/Info.plist && report "Claude im Rechte-Dialog. Lösung: neutral schreiben und den Dienst außerhalb des iPhones trotzdem nennen." App/Info.plist
+# Ein Bedientest darf nicht davon abhängen, wann der Lauf beginnt: Nachts wäre eine Mahlzeit ein Snack, und um Mitternacht wechselte der Tag.
+hits=$(grep -rnE 'launchEnvironment|environment: *\[[":]|\.formatted\(|Calendar\.current' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:')
+[ -n "$hits" ] && report "Bedientest nach der Uhr des Rechners. Lösung: Bediener ohne environment starten (dann ist es später Vormittag) oder Bediener.noon, evening, beforeMidnight nehmen, ein Datum schreibt Bediener.written." "$hits"
+# Feste Zeiten im Nachgestellten sind eine Wette darauf, wie schnell der Mac bedient. Kurze Takte bis 100 ms sind keine.
+hits=$({ grep -nE 'Task\.sleep|timeIntervalSince\(|asyncAfter|Thread\.sleep' App/Kern/Server/Nachgestellt*.swift App/Kern/Kalender/Nachgestellt*.swift App/Bereiche/Assistent/CheckInBeispiel.swift | grep -vE 'Task\.sleep\(for: \.milliseconds\(([0-9]{1,2}|100)\)\)'
+  grep -nE '(isHeld|isSlow).*Task\.sleep' App/Kern/AppModel.swift | sed 's#^#App/Kern/AppModel.swift:#'
+  grep -rnE 'sleep\(.*(Date\(\)|timeIntervalSince)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:'; })
+[ -n "$hits" ] && report "Feste Dauer im Nachgestellten oder im Test. Lösung: in der App mit Halt.….wait() anhalten, im Test mit Bediener.release(.…) weiterlaufen lassen, Fristen mit „lichtstand.uhr.vor“." "$hits"
+# Einen Tipp, den der Simulator verliert, erkennt nur Bediener.tap. In einem Fenster von iOS (Springboard) sieht die App keine Berührung, dort direkt.
+hits=$(grep -rnE '\.tap\(\)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:' | grep -v 'allow\.tap()')
+[ -n "$hits" ] && report "Tipp ohne Prüfung, ob er ankam. Lösung: user.tap(element) statt element.tap()." "$hits"
+calls() { grep -oE '"lichtstand\.(beruehrt\.[ab]|da|bist\.du\.da)"' "$1" | sort -u; }
+[ "$(calls App/Kern/Zuruf.swift | wc -l)" = 4 ] && [ "$(calls App/Kern/Zuruf.swift)" = "$(calls UITests/Hilfen.swift)" ] || report "Test und App rufen sich mit verschiedenen Namen. Lösung: „lichtstand.beruehrt.a“ und „.b“, „lichtstand.da“ und „lichtstand.bist.du.da“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
+# Eine Meldung, die nach Sekunden verschwindet, verpasst ein Test auf einem langsamen Mac.
+hits=$(perl -0777 -ne '
+  while (/Task\.sleep\(for: \.seconds\((?:[^()\n]*\b(?:[2-9]|\d\d+)|pause\.remaining\(\))\)\)[^\n]*(?:\n[^\n]*){0,2}?\b(?:is[A-Z]\w* = false|\w+ = nil)/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift' ! -name Zuruf.swift))
+[ -n "$hits" ] && report "Kurze Meldung mit fester Dauer. Lösung: await Kurzmeldung.wait(.seconds(…)), im Test nach dem Hinsehen Bediener.release(.meldung)." "$hits"
+halts() { sed -n '/enum Halt: String/,/^ *}$/p' "$1" | grep -oE '^ *case [a-z, ]+' | sed 's/case//' | tr -d ' ' | tr ',' '\n' | sort; }
+[ -n "$(halts App/Kern/Zuruf.swift)" ] && [ "$(halts App/Kern/Zuruf.swift)" = "$(halts UITests/Hilfen.swift)" ] || report "Test und App kennen verschiedene Halte, ein Ruf ginge ins Leere. Lösung: beide Listen „enum Halt“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
+# Ein #require im anderen übersetzt Swift nicht, das zeigt sonst erst der Lauf auf GitHub.
+hits=$(find Packages/LichtstandKit/Tests -name '*.swift' -print0 | xargs -0 perl -ne 'while (/#require(\((?:[^()]++|(?1))*\))/g) { if (index($1, "#require") >= 0) { print "$ARGV:$.: $_"; last } } close ARGV if eof')
+[ -n "$hits" ] && report "Ein #require im anderen. Lösung: das innere vorher in eine Konstante." "$hits"
+
 # Ein Mac läuft nur für Teile aus der Liste in Scripts/teile.sh, eine vergessene Testklasse liefe nie.
 hits=$(Scripts/teile.sh pruefen)
 [ -n "$hits" ] && report "Testklassen und Teile passen nicht zusammen. Lösung: in Scripts/teile.sh in ALLE eintragen; läuft die Klasse in einem anderen Teil mit, in ZUSATZ und in Scripts/uitests.sh starten; hat der Teil keine Klasse, in ALLE, OHNE_KLASSE und in uitests.sh einen Zweig." "$hits"
@@ -226,6 +460,8 @@ hits=$(Scripts/teile.sh jobs)
 [ -n "$hits" ] && report "Mac-Job, der bei jedem Push liefe. Lösung: „needs: kern“ und „if: needs.kern.outputs.liste != '[]'“ (oder die Matrix daraus) ergänzen." "$hits"
 hits=$(Scripts/teile-test.sh)
 [ $? != 0 ] && report "Scripts/teile.sh wählt falsch. Lösung: Skript oder Beispiele in Scripts/teile-test.sh anpassen." "$hits"
+hits=$(Scripts/wiederholbar-test.sh)
+[ $? != 0 ] && report "Scripts/wiederholbar.sh ließe einen Bedientest falsch neu laufen. Lösung: Skript oder Beispiele in Scripts/wiederholbar-test.sh anpassen." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

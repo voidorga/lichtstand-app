@@ -105,7 +105,8 @@ enum FoodSearch {
 
     private static func request(_ parts: URLComponents) -> URLRequest {
         var request = URLRequest(url: parts.url!); request.timeoutInterval = 15
-        request.setValue("Lichtstand/1.0 (iOS)", forHTTPHeaderField: "User-Agent")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        request.setValue("Lichtstand/\(version) (iOS)", forHTTPHeaderField: "User-Agent")
         return request
     }
 
