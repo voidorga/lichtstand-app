@@ -68,8 +68,9 @@ private struct VerlaufErklaerung: View {
             part("7-Tage-Mittel", "Der Schnitt aus dem Tag und den sechs davor. Ab drei Monaten folgt ihm die Linie, damit einzelne Ausreißer nicht ablenken.")
             part("Zum Zeitraum davor", "Dein Durchschnitt im Vergleich zum gleich langen Zeitraum direkt davor.")
             if metric.needsFullDay { part("Heute", "Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
-            if !model.data.settings.demoMode, model.data.settings.historyDays < VerlaufView.Span.year.rawValue {
-                part("Gelesene Tage", "Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.")
+            // Der Vergleich über 12 Monate braucht auch das Jahr davor.
+            if !model.data.settings.demoMode, model.data.settings.historyDays < 2 * VerlaufView.Span.year.rawValue {
+                part("Gelesene Tage", "Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Für längere Vergleiche kannst du in den Einstellungen mehr wählen.")
             }
         }
     }
