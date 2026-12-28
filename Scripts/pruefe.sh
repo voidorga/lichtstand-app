@@ -127,6 +127,7 @@ hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_mask
     function done() { if (start && !masked) print file ":" start ": " head; start = 0 }
     function look(line,  mask, ground, bar) {  # was hinter der Seite steht: zuerst die Maske, dann der Grund
       sub(/\/\/.*/, "", line)
+      while (gsub(/\{[^{}]*\}/, " ", line)) {}  # was in Klammern steht, gehört einer anderen Ansicht, etwa in .overlay { … }
       mask = match(line, /unterLeisteAusblenden\(/) ? RSTART : 0
       ground = match(line, /\.(pageBackground|nightSkyBackground|lichtForm|trainingScreen|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
       bar = match(line, /safeAreaBar\(edge: \.top/) ? RSTART : 0

@@ -10,6 +10,11 @@ final class KopfleisteTests: XCTestCase {
     /// Seiten mit einer eigenen Leiste unter dem Kopf, dazu etwas, das darin steht. Dort beginnt der Übergang erst darunter (`isBelowPills`).
     private static let ownBars = ["uebungen": "Muskel", "katalog": "Muskel", "laborEintrag": "Alle", "start": "Schritt 1 von 4"]
 
+    /// Seiten, die ganz auf den Bildschirm passen und deshalb nicht rollen, je Gerät. Jede andere Seite, die nicht rollt, macht den Test rot.
+    /// `nil`: noch nicht festgelegt, dann steht es nur im Protokoll. Die Namen nennt dort nach dem ersten Lauf jede Zeile „PASST GANZ“, erst ansehen, dann eintragen.
+    private static let fitsLarge: Set<String>? = nil
+    private static let fitsSmall: Set<String>? = nil
+
     /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
     private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }
     /// Vor dem Rollen geöffnet, weil der Knopf oben steht.
@@ -49,7 +54,7 @@ final class KopfleisteTests: XCTestCase {
         for (screen, tab) in Self.tabs {
             if screen != "heute" { user.open(tab: tab) }
             arrive(user, screen)
-            _ = seeCleanWhileScrolling(user, screen, picture: "\(screen)-gross")
+            seeCleanWhileScrolling(user, screen, picture: "\(screen)-gross")
         }
         roll(["einstellungen", "start"], options: Self.large, suffix: "-gross")
     }
@@ -59,7 +64,7 @@ final class KopfleisteTests: XCTestCase {
         let user = Bediener("heute", options: ["-eigene", "-ladefehler", "-zugriffgefragt"])
         user.expect("Laden hat nicht geklappt", timeout: 20); user.settle()
         user.photograph("kopf-ladefehler-ruhe", in: self)
-        _ = seeCleanWhileScrolling(user, "heute", picture: "ladefehler")
+        seeCleanWhileScrolling(user, "heute", picture: "ladefehler")
     }
 
     // MARK: Öffnen
@@ -67,19 +72,18 @@ final class KopfleisteTests: XCTestCase {
     /// Öffnet alle Seiten in einem Start nacheinander.
     private func roll(_ screens: [String], options: [String] = [], suffix: String = "") {
         let user = Bediener("seitenfolge", options: ["-seiten", screens.joined(separator: ",")] + options)
-        var still: [String] = []
+        var rolled = 0
         for (index, screen) in screens.enumerated() {
             if index > 0 { Bediener.call("lichtstand.seite.weiter") }
             guard user.app.descendants(matching: .any)["seite-\(screen)"].firstMatch.waitForExistence(timeout: 20) else { XCTFail("\(screen) erscheint nicht, der Rest bleibt ungeprüft"); return }
             arrive(user, screen)
             seeGroundMoving(user, screen)
             for sheet in Self.sheets[screen] ?? [] { see(sheet, user) }
-            if !seeCleanWhileScrolling(user, screen, picture: screen + suffix) { still.append(screen) }
+            if seeCleanWhileScrolling(user, screen, picture: screen + suffix) { rolled += 1 }
             // Dieser Knopf steht ganz unten.
             if screen == "laborEintrag" { see(Sheet(name: "labor-eigener-wert", button: "Eigenen Wert anlegen", bar: "Eigener Wert", close: "Abbrechen"), user) }
         }
-        XCTContext.runActivity(named: "Passt ganz auf den Bildschirm: \(still.isEmpty ? "keine" : still.joined(separator: ", "))") { _ in }
-        XCTAssertLessThan(still.count, screens.count, "Keine Seite rollt, so prüft der Test nichts")
+        XCTAssertGreaterThan(rolled, 0, "Keine Seite rollt, so prüft der Test nichts")
     }
 
     private func arrive(_ user: Bediener, _ screen: String) {
@@ -114,17 +118,32 @@ final class KopfleisteTests: XCTestCase {
             seeEvenHead(user, "\(screen) nach dem ersten Rollen")
         }
         for step in 1...3 { drag(user, from: 0.7, to: 0.55); user.photograph("kopf-\(screen)-schritt-\(step)", in: self) }
+        // Zurück nach oben: Eine kurze Seite stünde sonst schon am Ende und gälte gleich als eine, die nicht rollt.
+        drag(user, from: 0.3, to: 0.78)
     }
 
     /// Titel und Knöpfe stehen fest. Was sich im Kopf zwischen zwei Stellungen der Seite ändert, scheint durch. Zurück kommt, ob die Seite überhaupt rollt.
+    @discardableResult
     private func seeCleanWhileScrolling(_ user: Bediener, _ screen: String, picture: String? = nil) -> Bool {
         let name = picture ?? screen, size = user.app.frame.size
-        let page = CGRect(x: size.width * 0.05, y: size.height * 0.35, width: size.width * 0.45, height: size.height * 0.2)
-        let rest = pixels(user, in: page)
+        // Endet über der Tastatur: Sie ginge beim Ziehen zu und sähe aus wie eine Seite, die rollt.
+        let page = CGRect(x: size.width * 0.05, y: size.height * 0.3, width: size.width * 0.9, height: size.height * 0.25)
+        let rest = pixels(user, in: page), hasHead = ["tagebuch", "zyklus"].contains(screen), headTone = hasHead ? seeEvenHead(user, "\(name) vor dem Rollen") : 0
         // Himmel und Landschaft sind erst nach zwei Zügen oben hinausgewandert, sonst reicht einer.
         for _ in 0..<(Self.backdrops.contains(screen) ? 2 : 1) { drag(user, from: 0.78, to: 0.18) }
+        // Vielleicht ging der Zug im Simulator verloren, deshalb genau einmal nachziehen.
+        if !hasMoved(rest, pixels(user, in: page)) { note("\(name): Zug ohne Wirkung, zweiter Versuch"); drag(user, from: 0.78, to: 0.18) }
         user.photograph("kopf-\(name)", in: self)
-        guard difference(rest, pixels(user, in: page)) > 60 else { return false }
+        guard hasMoved(rest, pixels(user, in: page)) else {
+            let isLarge = size.height > 800, known = isLarge ? Self.fitsLarge : Self.fitsSmall
+            note("PASST GANZ (\(isLarge ? "großes" : "kleines") iPhone): \(name)")
+            if let known { XCTAssertTrue(known.contains(name), "\(name) rollt nicht, auch nicht beim zweiten Zug, und steht nicht in der Liste der Seiten, die ganz passen") }
+            return false
+        }
+        if hasHead {
+            let tone = seeEvenHead(user, "\(name) weit gerollt")
+            XCTAssertLessThan(tone, headTone - 4, "\(name): Der abgesetzte Kopf ist nicht hinausgerollt, Helligkeit \(tone) statt vorher \(headTone)")
+        }
         let bar = user.app.navigationBars.firstMatch
         // Die Startseite hat keine Kopfleiste, dort zählen die Zeile mit der Uhrzeit und ihre eigene Leiste.
         let frame = bar.exists ? bar.frame : CGRect(x: 0, y: 20, width: size.width, height: 0)
@@ -137,7 +156,15 @@ final class KopfleisteTests: XCTestCase {
         }
         let old = user.app.screenshot().image.cgImage
         drag(user, from: 0.3, to: 0.42)
-        let new = user.app.screenshot().image.cgImage
+        var new = user.app.screenshot().image.cgImage
+        // Steht die Seite noch wie vorher, ging der Zug verloren, und der Vergleich darunter wäre immer grün.
+        let before = pixels(old, user, in: page)
+        if !hasMoved(before, pixels(new, user, in: page)) {
+            note("\(name): Zug zurück ohne Wirkung, zweiter Versuch")
+            drag(user, from: 0.3, to: 0.42)
+            new = user.app.screenshot().image.cgImage
+            guard hasMoved(before, pixels(new, user, in: page)) else { XCTFail("\(name): Die Seite bewegt sich auch beim zweiten Zug nicht, so ist nichts gemessen"); return true }
+        }
         for area in areas {
             let change = difference(pixels(old, user, in: area), pixels(new, user, in: area))
             XCTContext.runActivity(named: "\(name): Unterschied \(change) von 255 ab Höhe \(Int(area.minY))") { _ in }
@@ -148,12 +175,29 @@ final class KopfleisteTests: XCTestCase {
     }
 
     /// Ganz links steht nichts. Von der Kopfleiste bis in die Seite ist der Grund dort überall gleich hell, `Theme.raised` und `Theme.page` liegen 13 auseinander.
-    private func seeEvenHead(_ user: Bediener, _ place: String) {
+    /// Zurück kommt die mittlere Helligkeit, daran ist zu erkennen, welche der beiden Flächen dort liegt.
+    @discardableResult
+    private func seeEvenHead(_ user: Bediener, _ place: String) -> Int {
         let bar = user.app.navigationBars.firstMatch.frame
         let found = pixels(user, in: CGRect(x: 3, y: bar.minY + 2, width: 2, height: bar.height + 12))
         let columns = (0..<3).map { channel in stride(from: channel, to: found.count, by: 4).map { Int(found[$0]) } }
         let spread = columns.map { ($0.max() ?? 0) - ($0.min() ?? 0) }.max() ?? 255
         XCTAssertLessThan(spread, 8, "\(place): Der Kopf hat eine Kante, Unterschied \(spread) von 255")
+        return columns.map { $0.reduce(0, +) / max($0.count, 1) }.reduce(0, +) / 3
+    }
+
+    private func note(_ text: String) { XCTContext.runActivity(named: text) { _ in } }
+
+    /// Ob anderes dasteht: mindestens zwei von tausend Bildpunkten sind deutlich anders. Eine blinkende Schreibmarke allein reicht nicht.
+    private func hasMoved(_ old: [UInt8], _ new: [UInt8]) -> Bool {
+        guard !old.isEmpty, old.count == new.count else { return false }
+        var changed = 0, seen = 0
+        // Jeder vierte Bildpunkt genügt.
+        for i in stride(from: 0, to: old.count - 3, by: 16) {
+            seen += 1
+            if (0..<3).contains(where: { abs(Int(old[i + $0]) - Int(new[i + $0])) > 60 }) { changed += 1 }
+        }
+        return changed * 500 >= seen
     }
 
     private func difference(_ old: [UInt8], _ new: [UInt8]) -> Int {
