@@ -41,6 +41,8 @@ struct BausteineProbe: View {
                 HStack(spacing: Theme.Space.l) {
                     ScoreRing(value: 72, ramp: .nutrition); ScoreRing(value: nil, ramp: .nutrition, isLocked: true); TickGauge(value: 78, word: "Hoch")
                 }
+                // Unter, in und über dem Zielbereich: Neben dem Bogen schaut keine Marke hervor, und die überschrittene Grenze bleibt zu sehen.
+                HStack(spacing: Theme.Space.l) { ForEach([30.0, 64, 90], id: \.self) { (value: Double) in ScoreRing(value: value, ramp: .load, target: 57...77) } }
                 SkeletonCard(lines: 2, chartHeight: 90).skeleton(isLoading) { SkeletonCard(lines: 2, chartHeight: 90) }
                 Button(ganz: "Kleines Blatt") { page = .sheet }.buttonStyle(.main)
                 Button(ganz: "Festes Blatt") { page = .pinned }.buttonStyle(.main)
