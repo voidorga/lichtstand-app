@@ -337,7 +337,7 @@ extension RegelCoach {
             if age < 18 { return "Dein biologisches Alter zeigt Lichtstand erst ab 18 Jahren. Die Vergleichswerte stammen aus Studien mit Erwachsenen." }
             return missing(model, "Für dein biologisches Alter gibt es noch zu wenige Messwerte. Auf der Seite Biologie siehst du, was noch fehlt.")
         }
-        let compared: String = abs(report.delta) < 0.05 ? "genau wie dein Kalenderalter" : "\(KoerperText.difference(report.delta)) als dein Kalenderalter"
+        let compared: String = report.gap.years == 0 ? "genau wie dein Kalenderalter" : "\(KoerperText.difference(report.gap.years)) als dein Kalenderalter"
         var lines = ["Dein biologisches Alter liegt bei \(Format.number(report.biological, digits: 1)) Jahren, \(compared)."]
         let measured = report.markers.filter(\.isMeasured).sorted { $0.years < $1.years }
         let younger = measured.filter { $0.years <= -0.05 }.prefix(2), older = measured.filter { $0.years >= 0.05 }.suffix(2).reversed()

@@ -142,6 +142,18 @@ public struct TrainingStatusReport: Codable, Sendable {
     public var focusLow: Double, focusHigh: Double, focusAnaerobic: Double   // Anteile der letzten 28 Tage, Summe 1
 }
 
+/// Unterschied zum Kalenderalter, wie er dasteht. Er entsteht nur aus den beiden angezeigten Zahlen mit einer Stelle, sonst sähe „36,9“ neben „38,1“ mit „1,1 Jahre jünger“ wie ein Rechenfehler aus.
+public struct AgeGap: Sendable, Equatable {
+    public let years: Double         // negativ = jünger
+
+    public init(_ age: Double, calendar: Double) { years = ((Self.shown(age) - Self.shown(calendar)) * 10).rounded() / 10 }
+
+    /// Rundet mit derselben Formatierung wie die Anzeige.
+    private static func shown(_ age: Double) -> Double {
+        Double(age.formatted(.number.precision(.fractionLength(1)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))) ?? age
+    }
+}
+
 public struct BioAgeReport: Codable, Sendable {
     public struct Marker: Codable, Sendable, Identifiable {
         public enum Group: String, Codable, Sendable, CaseIterable { case sleep, activity, fitness, body, habits }
@@ -157,7 +169,9 @@ public struct BioAgeReport: Codable, Sendable {
         public var missingTrust: Double
     }
     public var chronological: Double, biological: Double
+    /// Zum Rechnen. Die Oberfläche zeigt `gap`.
     public var delta: Double { biological - chronological }
+    public var gap: AgeGap { AgeGap(biological, calendar: chronological) }
     /// Vertrauen ohne Blutwerte, 0 bis 0,62. Nur diese Zahl darf hinausgehen, die Seite Biologie zeigt `BioAgeTrust`.
     public var confidence: Double
     public var confidenceNote: String

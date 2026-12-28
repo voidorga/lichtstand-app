@@ -141,11 +141,11 @@ private struct AltersKopf: View {
             VStack(spacing: 2) {
                 Text(Format.number(report.biological, digits: 1)).tracking(-1.5).scaledFigure(56, relativeTo: .largeTitle).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                     .overlay(alignment: .topTrailing) { if isUncertain { warning } }
-                Text.ganz(AltersText.sentence(report.delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(report.delta)).multilineTextAlignment(.center)
+                Text.ganz(AltersText.sentence(report.gap)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(report.gap)).multilineTextAlignment(.center)
             }
             .padding(.top, Theme.Space.l)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Biologisches Alter \(Format.number(report.biological, digits: 1)), \(AltersText.sentence(report.delta))\(isUncertain ? ", ungenaue Schätzung" : "")")
+            .accessibilityLabel("Biologisches Alter \(Format.number(report.biological, digits: 1)), \(AltersText.sentence(report.gap))\(isUncertain ? ", ungenaue Schätzung" : "")")
             if report.history.count > 1 {
                 NavigationLink { AltersVerlaufView(report: report) } label: { WochenKapsel(change: report.weekChange) }.buttonStyle(.card)
             }
@@ -190,8 +190,8 @@ private struct WochenKapsel: View {
 
 /// Sätze zum Unterschied zwischen biologischem und Kalenderalter.
 enum AltersText {
-    static func sentence(_ delta: Double) -> String { abs(delta) < 0.5 ? "Etwa so alt wie im Kalender" : KoerperText.difference(delta) }
-    static func color(_ delta: Double) -> Color { abs(delta) < 0.5 ? Theme.textSoft : KoerperText.color(delta) }
+    static func sentence(_ gap: AgeGap) -> String { abs(gap.years) < 0.5 ? "Etwa so alt wie im Kalender" : KoerperText.difference(gap.years) }
+    static func color(_ gap: AgeGap) -> Color { abs(gap.years) < 0.5 ? Theme.textSoft : KoerperText.color(gap.years) }
 }
 
 // MARK: Vertrauen

@@ -29,6 +29,21 @@ import Testing
         #expect(b.markers.filter { !$0.isMeasured }.allSatisfy { $0.years == 0 })
     }
 
+    /// Der gezeigte Unterschied passt immer zu den beiden gezeigten Zahlen.
+    @Test func unterschiedPasstZurAnzeige() {
+        #expect(AgeGap(36.94, calendar: 38.07).years == -1.2)      // gezeigt 36,9 und 38,1, ungerundet −1,13
+        #expect(AgeGap(38.07, calendar: 36.94).years == 1.2)
+        #expect(AgeGap(40.04, calendar: 39.96).years == 0)         // beide 40,0
+        #expect(AgeGap(37.6, calendar: 38.1).years == -0.5)        // Grenze zu „Etwa so alt wie im Kalender“
+        for step in 0..<400 {
+            let age = 30 + Double(step) * 0.037, calendar = 38 + Double(step) * 0.0113
+            let shown = [age, calendar].map { Double($0.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE"))).replacingOccurrences(of: ",", with: "."))! }
+            #expect(abs(AgeGap(age, calendar: calendar).years - (shown[0] - shown[1])) < 1e-9)
+        }
+        let b = bio()!
+        #expect(b.gap == AgeGap(b.biological, calendar: b.chronological) && abs(b.gap.years - b.delta) < 0.11)
+    }
+
     @Test func bessereWerteVerjuengen() {
         let base = bio()!.biological
         #expect(bio({ $0.steps = 12_000 })!.biological < base); #expect(bio({ $0.steps = 2500 })!.biological > base)
