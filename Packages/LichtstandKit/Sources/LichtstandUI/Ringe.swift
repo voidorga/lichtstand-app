@@ -21,6 +21,7 @@ public struct RingArc: View {
             Circle().inset(by: lineWidth / 2).trim(from: 0, to: fraction)
                 .stroke(gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90)).opacity(fraction > 0 ? 1 : 0)
+            if let target { TargetMarks(low: target.lowerBound / 100, high: target.upperBound / 100, reached: fraction, lineWidth: lineWidth) }
         }
     }
 
@@ -29,23 +30,35 @@ public struct RingArc: View {
     }
 }
 
-/// Schraffierter Bereich mit zwei hellen Marken. Beginnt er bei null, gibt es nur die obere Marke.
+/// Schraffierter Zielbereich.
 private struct TargetArc: View {
     let low: Double, high: Double, lineWidth: CGFloat
 
     var body: some View {
+        ZStack { Rectangle().fill(Theme.hatch); Hatching(gap: max(lineWidth * 0.55, 3)).stroke(Theme.hatchLight, lineWidth: max(lineWidth * 0.2, 1)) }
+            .mask {
+                Circle().inset(by: lineWidth / 2).trim(from: low, to: high).stroke(style: StrokeStyle(lineWidth: lineWidth)).rotationEffect(.degrees(-90))
+            }
+    }
+}
+
+/// Helle Marken an den Grenzen des Zielbereichs, etwas höher als der Ring. Beginnt er bei null, gibt es nur die obere.
+/// Hat der Bogen eine Grenze erreicht, schaut nichts mehr neben ihm hervor: Die untere fällt weg, die obere liegt als dunkle Kerbe auf dem Bogen
+/// und bleibt so auch über dem Ziel zu sehen. Hell verschwände sie auf dem blassen Anfang des Verlaufs.
+private struct TargetMarks: View {
+    let low: Double, high: Double, reached: Double, lineWidth: CGFloat
+
+    var body: some View {
         ZStack {
-            ZStack { Rectangle().fill(Theme.hatch); Hatching(gap: max(lineWidth * 0.55, 3)).stroke(Theme.hatchLight, lineWidth: max(lineWidth * 0.2, 1)) }
-                .mask {
-                    Circle().inset(by: lineWidth / 2).trim(from: low, to: high).stroke(style: StrokeStyle(lineWidth: lineWidth)).rotationEffect(.degrees(-90))
-                }
-            if low > 0 { mark(low) }
-            mark(high)
+            if low > 0 { mark(low, isTall: true).opacity(isReached(low) ? 0 : 1) }
+            mark(high, isTall: !isReached(high))
         }
     }
-    private func mark(_ place: Double) -> some View {
-        VStack { Capsule().fill(Theme.text).frame(width: max(lineWidth * 0.2, 1.5), height: lineWidth * 1.25); Spacer(minLength: 0) }
-            .padding(.top, -lineWidth * 0.125).rotationEffect(.degrees(360 * place))
+    /// Das runde Ende des Bogens reicht rund zwei Hundertstel über den Stand hinaus.
+    private func isReached(_ place: Double) -> Bool { place <= reached + 0.02 }
+    private func mark(_ place: Double, isTall: Bool) -> some View {
+        VStack { Capsule().fill(isTall ? Theme.text : Theme.track).frame(width: max(lineWidth * 0.2, 1.5), height: lineWidth * (isTall ? 1.25 : 1)); Spacer(minLength: 0) }
+            .padding(.top, isTall ? -lineWidth * 0.125 : 0).rotationEffect(.degrees(360 * place))
     }
 }
 

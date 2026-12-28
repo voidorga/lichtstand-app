@@ -38,8 +38,15 @@ struct BausteineProbe: View {
                 .buttonStyle(.card).accessibilityIdentifier("tippkarte")
                 .onChange(of: tapped) { old, new in if old == nil, new != nil { strokes += 1 } }
                 Text.ganz("Züge \(strokes), geöffnet \(opened)").foregroundStyle(Theme.text)
+                // Das „i“ schließt mit dem Rand der Ringe darunter ab.
+                SectionHeader("Am Rand") { InfoButton("Am Rand", "Das Zeichen steht bündig, antippen lässt es sich so gut wie vorher.") }
                 HStack(spacing: Theme.Space.l) {
                     ScoreRing(value: 72, ramp: .nutrition); ScoreRing(value: nil, ramp: .nutrition, isLocked: true); TickGauge(value: 78, word: "Hoch")
+                }
+                // Unter, in und über dem Zielbereich: Neben dem Bogen schaut keine Marke hervor, und die überschrittene Grenze bleibt zu sehen. Rechts „höchstens 35“.
+                HStack(spacing: Theme.Space.l) {
+                    ForEach([30.0, 64, 90], id: \.self) { (value: Double) in ScoreRing(value: value, ramp: .load, target: 57...77) }
+                    ScoreRing(value: 90, ramp: .load, target: 0...35)
                 }
                 SkeletonCard(lines: 2, chartHeight: 90).skeleton(isLoading) { SkeletonCard(lines: 2, chartHeight: 90) }
                 Button(ganz: "Kleines Blatt") { page = .sheet }.buttonStyle(.main)
