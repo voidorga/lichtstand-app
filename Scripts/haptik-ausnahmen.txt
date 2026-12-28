@@ -9,7 +9,7 @@ App/Bereiche/Heute/EnergieView.swift 1 1 0
 
 App/Bereiche/Heute/PulsView.swift 1 1 0
 
-App/Bereiche/Heute/SchlafView.swift 2 2 1
+App/Bereiche/Heute/SchlafView.swift 2 2 0
 
 App/Bereiche/Heute/StressView.swift 1 1 0
 

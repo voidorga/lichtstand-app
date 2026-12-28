@@ -104,7 +104,7 @@ struct CheckInsView: View {
                         }
                     }
             }
-        } header: { Text.ganz("\(checkIns.filter { $0.isActive(at: now) }.count) von \(CheckIn.most) aktiv") } footer: {
+        } header: { FormTitel("\(checkIns.filter { $0.isActive(at: now) }.count) von \(CheckIn.most) aktiv") } footer: {
             Text.ganz("Die Mitteilung nennt keine Werte. Gefragt wird erst, wenn du sie öffnest. Lichtstand plant etwa eine Woche voraus. Öffnest du die App länger nicht, können Mitteilungen ausbleiben.")
         }
         .listRowBackground(Theme.card)
@@ -152,7 +152,7 @@ struct CheckInsView: View {
                 Haptic.tap.play()
                 edited = Bearbeitet(checkIn: CheckIn(title: "", task: "", rhythm: .daily, hour: 8, minute: 0, since: Gespraeche.now), isNew: true)
             } label: { FarbLabel("Eigener Check-in", "plus", Theme.accent) }.formularZeile()
-        } header: { Text.ganz("Neu anlegen") } footer: { Text.ganz("Du kannst jede Vorlage anpassen, bevor du sie sicherst. Oder sag dem Assistenten, was du möchtest.") }
+        } header: { FormTitel("Neu anlegen") } footer: { Text.ganz("Du kannst jede Vorlage anpassen, bevor du sie sicherst. Oder sag dem Assistenten, was du möchtest.") }
         .disabled(checkIns.count >= CheckIn.mostKept).listRowBackground(Theme.card)
     }
 

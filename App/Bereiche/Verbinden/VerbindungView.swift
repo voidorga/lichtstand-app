@@ -62,7 +62,7 @@ struct VerbindungView: View {
             }
             if areas.isEmpty { Text.ganz("Es ist kein Bereich freigegeben.").foregroundStyle(Theme.textSoft) }
             if isSaving, !isSavingRight { Wartezeile(text: "Wird geändert") } else if let message { Hinweiszeile(text: message) }
-        } header: { Text.ganz("Darf lesen") } footer: { Text.ganz(isDemo ? "Ändern kannst du das erst ohne Demo-Modus. Trennen geht auch jetzt." : engine.state.hasConsent ? "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein." : "Gilt ab der nächsten Frage. Weitere Bereiche wählst du, wenn du neu einrichtest.") }
+        } header: { FormTitel("Darf lesen") } footer: { Text.ganz(isDemo ? "Ändern kannst du das erst ohne Demo-Modus. Trennen geht auch jetzt." : engine.state.hasConsent ? "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein." : "Gilt ab der nächsten Frage. Weitere Bereiche wählst du, wenn du neu einrichtest.") }
         .listRowBackground(Theme.card)
     }
 
@@ -95,7 +95,7 @@ struct VerbindungView: View {
             }
             if connection.isWaitingForServer, !isSaving { Hinweiszeile(text: "Ausgeschaltet. Der Server weiß es noch nicht, aber Lichtstand führt nichts mehr aus.") }
             if isSavingRight { Wartezeile(text: "Wird geändert") } else if let rightMessage { Hinweiszeile(text: rightMessage) }
-        } header: { Text.ganz("Darf ändern") } footer: { if !areas.isEmpty { Text.ganz("\(ChangeRights.note(areas, skipsAsking: connection.skipsAsking && writing.contains(.training))) Schaltest du etwas aus, verschwinden offene Vorschläge dazu.") } }
+        } header: { FormTitel("Darf ändern") } footer: { if !areas.isEmpty { Text.ganz("\(ChangeRights.note(areas, skipsAsking: connection.skipsAsking && writing.contains(.training))) Schaltest du etwas aus, verschwinden offene Vorschläge dazu.") } }
         .listRowBackground(Theme.card)
     }
 

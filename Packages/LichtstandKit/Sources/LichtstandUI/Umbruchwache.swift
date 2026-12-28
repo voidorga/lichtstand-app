@@ -58,8 +58,8 @@ public extension Toggle where Label == Text {
     init(ganz title: String, isOn: Binding<Bool>) { self.init(isOn: isOn) { Text.ganz(title) } }
 }
 
-public extension Section where Parent == Text, Content: View, Footer == EmptyView {
-    init(ganz title: String, @ViewBuilder content: () -> Content) { self.init(content: content, header: { Text.ganz(title) }) }
+public extension Section where Parent == FormTitel, Content: View, Footer == EmptyView {
+    @MainActor init(ganz title: String, @ViewBuilder content: () -> Content) { self.init(content: content, header: { FormTitel(title) }) }
 }
 
 public extension ProgressView where Label == Text, CurrentValueLabel == EmptyView {

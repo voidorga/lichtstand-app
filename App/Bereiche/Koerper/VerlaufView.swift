@@ -65,13 +65,13 @@ private struct VerlaufErklaerung: View {
     let metric: TrendMetric
 
     var body: some View {
-        KoerperBlatt(title: metric.shortName) {
+        CompactSheet(metric.shortName) { VStack(alignment: .leading, spacing: Theme.Space.l) {
             part(metric.name, metric.explanation)
             if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else {
                 part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
             }
             part("7-Tage-Mittel", "Der Schnitt aus dem Tag und den sechs davor. Ab drei Monaten folgt ihm die Linie, damit einzelne Ausreißer nicht ablenken.")
-        }
+        }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s) }
     }
 
     private func part(_ title: String, _ text: String) -> some View {

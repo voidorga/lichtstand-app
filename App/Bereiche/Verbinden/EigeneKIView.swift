@@ -115,7 +115,7 @@ private struct EigeneKIInhalt: View {
         Form {
             if let left = engine.leftover { Section { rest(left) }.listRowBackground(Theme.card) }
             if engine.isStopping { stopping } else {
-                if FremdeZeilen.hasAny(model) { Section { FremdeZeilen(opened: $opened) } header: { Text.ganz("Wartet auf dich") }.listRowBackground(Theme.card) }
+                if FremdeZeilen.hasAny(model) { Section { FremdeZeilen(opened: $opened) } header: { FormTitel("Wartet auf dich") }.listRowBackground(Theme.card) }
                 if isDemo { demo } else if isExpired { expired } else if state.hasConsent { transfer } else { found }
                 // Ohne Anmeldung lässt sich nichts laden, umschalten oder auf dem Server löschen.
                 if !engine.isUnchecked, !isExpired || state.connections?.isEmpty == false { connections }
@@ -136,7 +136,7 @@ private struct EigeneKIInhalt: View {
             Toggle(isOn: Binding(get: { model.data.settings.notifyOwnAI }, set: notify)) { FarbLabel("Mitteilungen", "bell.fill", Theme.accent, detail: "Wenn deine KI etwas ändert oder vorschlägt") }
             if isDenied, model.data.settings.notifyOwnAI { Hinweiszeile(text: "iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.") }
             if engine.problem == nil, let problem = Abgleich.shared.inbox?.problem { Hinweiszeile(text: "Neue Vorschläge ließen sich nicht laden. \(problem.copyText())") }
-        } header: { Text.ganz("Änderungen deiner KI") } footer: { Text.ganz("Lichtstand holt sie, während die App offen ist, und ab und zu im Hintergrund. Die Mitteilung sagt nur, dass es etwas gibt, nie was.") }
+        } header: { FormTitel("Änderungen deiner KI") } footer: { Text.ganz("Lichtstand holt sie, während die App offen ist, und ab und zu im Hintergrund. Die Mitteilung sagt nur, dass es etwas gibt, nie was.") }
         .listRowBackground(Theme.card)
     }
 
@@ -214,7 +214,7 @@ private struct EigeneKIInhalt: View {
                     Text.ganz("Es ist kein Bereich freigegeben. Deine KI bekommt keine Werte.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
-        } header: { Text.ganz("Übertragung") } footer: { Text.ganz(SyncText.schedule) }
+        } header: { FormTitel("Übertragung") } footer: { Text.ganz(SyncText.schedule) }
         .listRowBackground(Theme.card)
     }
 
@@ -249,7 +249,7 @@ private struct EigeneKIInhalt: View {
                     Text.ganz("Schalte zuerst unter „Freigaben“ einen Bereich ein.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
             }
-        } header: { Text.ganz("Verbunden") } footer: {
+        } header: { FormTitel("Verbunden") } footer: {
             if let repeated { Text.ganz("\(repeated) ist mehrfach verbunden. Jede Verbindung gilt weiter, bis du sie trennst.") }
         }
         .listRowBackground(Theme.card)

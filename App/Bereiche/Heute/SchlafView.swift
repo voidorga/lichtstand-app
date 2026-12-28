@@ -87,30 +87,22 @@ struct SchlafView: View {
 /// Bedarf, Schlaf und Defizit der gewählten Nacht zum Nachrechnen.
 private struct SleepNeedSheet: View {
     let sleep: SleepReport
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let gap = sleep.asleepMinutes - sleep.needMinutes
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    VStack(spacing: Theme.Space.m) {
-                        ValueLine("Bedarf", Format.duration(sleep.needMinutes))
-                        ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
-                        ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
-                        ValueLine("Offenes Defizit aus 14 Nächten", sleep.debtMinutes < 1 ? "keines" : Format.duration(sleep.debtMinutes))
-                    }
-                    .font(.subheadline).glassCard()
-                    Text.ganz("Zu deinem Grundbedarf kommen Belastung und Defizit dazu, ein Nickerchen zählt dagegen. Einen festen Grundbedarf stellst du im Profil ein.")
-                        .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+        CompactSheet("Schlafbedarf") {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                VStack(spacing: Theme.Space.m) {
+                    ValueLine("Bedarf", Format.duration(sleep.needMinutes))
+                    ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
+                    ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
+                    ValueLine("Offenes Defizit aus 14 Nächten", sleep.debtMinutes < 1 ? "keines" : Format.duration(sleep.debtMinutes))
                 }
-                .padding(Theme.Space.l)
+                .font(.subheadline).glassCard()
+                Text.ganz("Zu deinem Grundbedarf kommen Belastung und Defizit dazu, ein Nickerchen zählt dagegen. Einen festen Grundbedarf stellst du im Profil ein.")
+                    .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
-            .unterLeisteAusblenden().nightSkyBackground()
-            .navigationTitle("Schlafbedarf").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .blattHoehe([.medium, .large])
     }
 }
 

@@ -321,18 +321,36 @@ struct Bediener {
 
     /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen
     /// iPhone bis unter die Kopfleiste, wo kein Tipp ankommt. Deshalb kleine Schritte, die am Ende halten, und notfalls einer zurück.
+    /// Steht unten eine Leiste fest (`untenFest`), endet die Seite für den Tipp an deren Oberkante.
     private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40) -> Bool {
         for _ in 0..<40 where !Haengewache.shared.isOver {
+            // Der Finger beginnt immer über der Leiste.
+            let bar = topOfBar(), start = min(0.7, bar.map { ($0 - 24) / app.frame.height } ?? 0.7)
             if target.exists {
                 let top = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0, height = place.screenPoint.y
+                if let bar, bar > top + 60 {
+                    // In größter Schrift ist ein Ziel oft höher als das, was über der Leiste frei bleibt. Dann zählt nur die Stelle für den Tipp.
+                    let isBetween = height > top + 16 && height < bar - 8
+                    if isBetween, isReachable(target) || target.frame.height > bar - top { return true }
+                    if isInBar(target) { return true }
+                    if isBetween || height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
+                    // Kein Schritt ist länger als der freie Platz, sonst spränge das Ziel darüber hinweg.
+                    drag(from: start, to: start - min(0.35, (bar - top) * 0.6 / app.frame.height))
+                    continue
+                }
                 if height > top + 16, isFree(target, margin: margin) { return true }
                 if height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
             }
-            drag(from: 0.7, to: 0.35)
+            drag(from: start, to: max(start - 0.35, 0.15))
         }
         // Am Ende der Seite geht es nicht weiter.
         return isReachable(target)
     }
+
+    private var bars: XCUIElementQuery { app.descendants(matching: .any).matching(identifier: "leiste-unten") }
+    /// Oberkante der Leiste, die unten fest steht. `nil`: Die Seite hat keine.
+    private func topOfBar() -> CGFloat? { bars.allElementsBoundByIndex.compactMap { self.place(of: $0) }.filter(app.frame.intersects).map(\.minY).min() }
+    private func isInBar(_ target: XCUIElement) -> Bool { isReachable(target) && bars.descendants(matching: target.elementType).matching(NSPredicate(format: "label == %@", target.label)).firstMatch.exists }
 
     /// Rollt in beide Richtungen, bis die Mitte frei liegt. Für Seiten, auf denen das Ziel auch weiter oben stehen kann.
     func reach(_ target: XCUIElement) -> Bool { reach(target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), margin: app.frame.height > 800 ? 40 : 0) }

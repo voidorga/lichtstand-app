@@ -138,22 +138,19 @@ struct VertrauenBlatt: View {
     }
 }
 
-/// Blatt für Erklärungen: Titel, Schließen, scrollbarer Inhalt.
+/// Seite für Erklärungen mit Verweisen: Titel und scrollbarer Inhalt.
 struct KoerperBlatt<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        RisingPage {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) { content }
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
             }
             .unterLeisteAusblenden().pageBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
-        .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
     }
 }

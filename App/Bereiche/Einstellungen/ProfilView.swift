@@ -37,8 +37,8 @@ struct ProfilView: View {
             GeburtsdatumFeld(date: $draft.birthDate)
             GeschlechtFeld(sex: $draft.sex)
             ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $draft.heightCm)
-        } footer: {
-            Text.ganz("Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel.")
+        } header: {
+            FormTitel("Über dich", info: ["Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel."])
         }
         .listRowBackground(Theme.card)
 
@@ -52,9 +52,9 @@ struct ProfilView: View {
             } else {
                 LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt").blassWennGesperrt() }
             }
-        } footer: {
-            Text.ganz("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
-        }
+        } header: {
+            FormTitel("Puls", info: ["Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute."])
+        } footer: { Text.ganz("Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.") }
         .listRowBackground(Theme.card)
 
         Section {
@@ -64,8 +64,8 @@ struct ProfilView: View {
                     Text.ganz(Format.duration(own)).monospacedDigit().blassWennGesperrt()
                 } onEditingChanged: { if $0 { Haptic.select.play() } }
             }
-        } footer: {
-            Text.ganz("Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafdefizit kommen in beiden Fällen dazu.")
+        } header: {
+            FormTitel("Schlaf", info: ["Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafdefizit kommen in beiden Fällen dazu."])
         }
         .listRowBackground(Theme.card)
     }

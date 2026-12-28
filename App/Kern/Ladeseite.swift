@@ -32,7 +32,7 @@ private struct Platzhalterseite: View {
             case .biology: page.toolbar { knopf }.background { BioHimmel().ignoresSafeArea() }
             case .entry:
                 page.pageBackground().navigationTitle("Eintragen")
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }
             case .journal: page.toolbar { knopf }.pageBackground()
             case .detail: page.toolbar { schliessen }.trainingScreen()
             case .list: page.toolbar { schliessen }.pageBackground(Theme.load, trailing: Theme.sleep)
@@ -48,7 +48,7 @@ private struct Platzhalterseite: View {
 
     /// Plan und Änderungen öffnen sich als Blatt.
     private var schliessen: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
     }
 
     private var weather: String? { model.data.settings.weatherEnabled ? WeatherService.shared.current?.symbol : nil }

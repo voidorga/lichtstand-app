@@ -48,10 +48,10 @@ struct AenderungenView: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    PageTitle("Änderungen", subtitle: records.isEmpty ? nil : "Rückgängig geht \(ChangeRecord.undoDays)\u{A0}Tage lang").padding(.bottom, Theme.Space.s)
                     if records.isEmpty {
                         EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent oder deine eigene KI ändert.")
                     } else {
+                        Text.ganz("Rückgängig geht \(ChangeRecord.undoDays)\u{A0}Tage lang").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                         if filters.count > 1 { PillPicker(filters, selection: Binding(get: { filter }, set: { choice = $0 })) { $0.name } }
                         list(records.filter(filter.includes).sorted { $0.date > $1.date })
                     }
@@ -61,7 +61,7 @@ struct AenderungenView: View {
             .unterLeisteAusblenden().pageBackground(Theme.load, trailing: Theme.sleep)
             .task { if let unfolded { reader.scrollTo(unfolded, anchor: .center) } }
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Änderungen").navigationBarTitleDisplayMode(.inline)
     }
 
     @ViewBuilder private func list(_ records: [ChangeRecord]) -> some View {

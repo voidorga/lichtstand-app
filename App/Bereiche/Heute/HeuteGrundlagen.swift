@@ -137,22 +137,13 @@ struct CalendarSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                DatePicker("Tag", selection: selection.haptic(.select), in: model.firstDay.start()...Date(), displayedComponents: .date)
-                    .datePickerStyle(.graphical).labelsHidden().tint(Theme.accent)
-                    .environment(\.locale, HeuteText.locale)
-                    .padding(.horizontal, Theme.Space.l)
-            }
-            .unterLeisteAusblenden().navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Heute") { Haptic.select.play(); model.selectedDay = .today; dismiss() }
-                }
-            }
+        CompactSheet("Tag wählen") {
+            DatePicker("Tag", selection: selection.haptic(.select), in: model.firstDay.start()...Date(), displayedComponents: .date)
+                .datePickerStyle(.graphical).labelsHidden().tint(Theme.accent)
+                .environment(\.locale, HeuteText.locale)
+        } actions: {
+            Button("Heute") { model.selectedDay = .today; dismiss() }.buttonStyle(.main)
         }
-        .blattHoehe([.medium, .large])
     }
 
     private var selection: Binding<Date> {
@@ -236,7 +227,6 @@ struct DetailPage<Content: View>: View {
     /// Seiten ohne Tagesbezug lassen die Tageswahl weg.
     var showsDay = true
     @ViewBuilder let content: () -> Content
-    @State private var showsAbout = false
 
     var body: some View {
         ScrollView {
@@ -252,35 +242,8 @@ struct DetailPage<Content: View>: View {
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         .shownPage(ShownPage(rawValue: title))
         .toolbar {
-            if !about.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Erklärung", systemImage: "info") { Haptic.tap.play(); showsAbout = true }
-                }
-            }
+            if !about.isEmpty { ToolbarItem(placement: .topBarTrailing) { InfoButton(title, paragraphs: about, isInBar: true) } }
         }
-        .sheet(isPresented: $showsAbout) { AboutSheet(title: title, paragraphs: about) }
-    }
-}
-
-/// Was ein Wert bedeutet, in ganzen Sätzen.
-private struct AboutSheet: View {
-    let title: String, paragraphs: [String]
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    ForEach(paragraphs, id: \.self) { (text: String) in
-                        Text.ganz(text).font(.body).lineSpacing(4).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.xl)
-            }
-            .unterLeisteAusblenden().pageBackground()
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
-        }
-        .blattHoehe([.medium, .large])
     }
 }
 

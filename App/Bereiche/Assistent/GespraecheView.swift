@@ -74,7 +74,7 @@ struct GespraecheView: View {
                             case .runs(let runs): group(found.id, runs)
                             }
                         }
-                    } header: { Text.ganz(section.title) }
+                    } header: { FormTitel(section.title) }
                 }
             }
         }

@@ -101,11 +101,47 @@ hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausli
 
 # Ohne Grund und Abstand liegt ein fester Knopf mitten auf dem Text dahinter. `safeAreaBar` von iOS hat selbst einen. Die Fußzeile der Weckerstellen und die Pausenleiste bringen ihren eigenen Grund mit.
 hits=$(grep -rnE 'safeAreaInset\(edge: *\.bottom' App --include='*.swift' | grep -vE '^App/Bereiche/(Assistent/AntwortBausteine|Wecker/WeckerStellenSheet|Training/KraftView)\.swift:')
-[ -n "$hits" ] && report "Leiste am unteren Rand ohne Grund. Lösung: .untenFest { … } benutzen, für ein Blatt mit Text Textblatt oder TagebuchBlatt." "$hits"
+[ -n "$hits" ] && report "Leiste am unteren Rand ohne Grund. Lösung: .untenFest { … } benutzen, für den Hauptknopf eines Formulars .hauptknopf(…), für ein Blatt mit Text Textblatt." "$hits"
 
 # Übergebene Handlungen dürfen fehlen. Mit eigenem Rand bliebe von der leeren Leiste ein dunkler Block mitten auf der Karte.
 hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n]*content: \w+\)|[A-Z]\w*(?:\([^\n]*\))? \{\s*\w+\(\)|\w+\(\))/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Leiste am unteren Rand mit übergebenen Handlungen, ohne Handlung bleibt ein dunkler Block stehen. Lösung: .untenFest(actions(), margins: …) { … } benutzen, dort steht dann gar nichts." "$hits"
+
+# Blätter und Formulare haben überall denselben Kopf, Hauptknopf und dieselben Überschriften. Je Datei steht hier, wie viele alte Stellen es noch gibt und wo sie umgestellt
+# werden: #30, #45, #50 und #62 bauen einen Teil davon um, der Rest steht in Issue #64. Die Zahl muss genau stimmen, sonst wäre nach dem Umstellen wieder Platz für eine alte Stelle.
+alter_stil='
+Labor/LaborEintragView.swift 8 #64
+Tagebuch/ErnaehrungBlaetter.swift 10 #64
+Tagebuch/ErnaehrungKarten.swift 2 #64
+Tagebuch/EssenBarcode.swift 1 #64
+Tagebuch/EssenEintragenView.swift 3 #64
+Tagebuch/EssenGericht.swift 4 #45 (2), #64
+Tagebuch/EssenMenge.swift 5 #45 (1), #64
+Tagebuch/EssenSchaetzung.swift 5 #64
+Tagebuch/SchnellEintragSheet.swift 1 #64
+Tagebuch/TagebuchTrinken.swift 1 #62
+Training/KraftView.swift 5 #64
+Training/PlanViews.swift 5 #30 (3), #64
+Training/RoutineViews.swift 2 #64
+Training/TrainingBausteine.swift 4 #50 (2), #64
+Training/TrainingEintragenView.swift 1 #64
+Training/TrainingView.swift 3 #64
+Training/UebungViews.swift 5 #64
+Kern/Ladeseite.swift 1 #64, steht für den Kopf von SchnellEintragSheet
+'
+if hits=$(find App -name '*.swift' | sort | xargs perl Scripts/blattstil.pl); then
+  compared=$(awk -F: '
+    NR == FNR { split($0, part, " "); if (part[2]) allowed[(part[1] ~ /^Kern\// ? "App/" : "App/Bereiche/") part[1]] = part[2]; next }
+    { found[$1]++; lines[$1] = lines[$1] "mehr " $0 "\n" }
+    END { for (file in found) if (found[file] > allowed[file] + 0) printf "%s", lines[file]
+          for (file in allowed) if (found[file] + 0 < allowed[file]) print "weniger " file ": " found[file] + 0 " statt " allowed[file] }' <(echo "$alter_stil") <(echo "$hits" | grep .) | sort -V)
+  hits=$(sed -n 's/^mehr //p' <<< "$compared")
+  [ -n "$hits" ] && report "Blatt oder Formular im eigenen Stil. Lösung: kleines Blatt CompactSheet, ganze Seite von unten RisingPage (beide bringen das X mit), sonst Button(…, systemImage: \"xmark\"), Hauptknopf mit .hauptknopf(…), Überschrift mit Section(ganz: …) oder header: { FormTitel(…) }." "$hits"
+  hits=$(sed -n 's/^weniger //p' <<< "$compared")
+  [ -n "$hits" ] && report "Weniger alte Stellen als erlaubt. Lösung: Zahl in der Liste alter_stil in Scripts/pruefe.sh senken, bei 0 die Zeile streichen." "$hits"
+else
+  report "Scripts/blattstil.pl läuft nicht durch, Blätter und Formulare sind ungeprüft. Lösung: Skript reparieren." "$hits"
+fi
 
 # Auf der Uhr liefe Text sonst unter die Uhrzeit. Eine Liste mit eigenem Titel blendet watchOS selbst aus.
 hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/Seiten/WatchBausteine\.swift:')
@@ -121,6 +157,7 @@ ohne_maske=(
   App/Bereiche/Assistent/AssistentView.swift      # blendet an einer Stelle für alle drei Seiten aus, das prüft die nächste Zeile
   App/Bereiche/Assistent/GespraecheBeispiel.swift # Prüfansicht, nur beim Entwickeln
   App/Bereiche/Zyklus/ZyklusFaelle.swift          # Prüfansicht, nur beim Entwickeln
+  App/Kern/Ladeseite.swift                        # Platzhalter, rollt nicht (scrollDisabled)
   App/Kern/BausteineProbe.swift                   # Prüfansicht, nur beim Entwickeln
 )
 [ "$(grep -c 'content\.unterLeisteAusblenden()' App/Bereiche/Assistent/AssistentView.swift)" = 1 ] || report "Dem Gespräch fehlt die Maske unter der Kopfleiste. Lösung: content.unterLeisteAusblenden()." App/Bereiche/Assistent/AssistentView.swift

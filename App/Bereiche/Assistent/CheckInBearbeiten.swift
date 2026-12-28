@@ -65,7 +65,7 @@ struct CheckInBearbeiten: View {
             }
             .unterLeisteAusblenden()
             // Auch hier schreibt jemand frei, was ihm fehlt.
-            .untenFest { Notrufzeile.talk }
+            .hauptknopf("Sichern", action: save) { Notrufzeile.talk }
             .lichtForm()
             .environment(\.locale, KoerperText.german)
             .navigationTitle(isNew ? "Neuer Check-in" : "Check-in ändern").navigationBarTitleDisplayMode(.inline)
@@ -74,7 +74,6 @@ struct CheckInBearbeiten: View {
                     Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); if isChanged { asksToDiscard = true } else { dismiss() } }
                         .confirmationDialog("Änderungen verwerfen?", isPresented: $asksToDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() } }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }) }
                 ToolbarItemGroup(placement: .keyboard) { if isTyping { Spacer(); Button("Fertig") { Haptic.tap.play(); isTyping = false }.fontWeight(.semibold) } }
             }
             .onChange(of: result) { problem = nil }
@@ -87,7 +86,7 @@ struct CheckInBearbeiten: View {
     private var task: some View {
         Section {
             TextField(leise: "Zum Beispiel: Sag mir, wie erholt ich bin.", text: $draft.task, axis: .vertical).lineLimit(3...8).focused($isTyping).accessibilityLabel("Aufgabe").schreibzeileSichtbar(draft.task).tippZeile($isTyping)
-        } header: { Text.ganz("Aufgabe für den Assistenten") } footer: {
+        } header: { FormTitel("Aufgabe für den Assistenten") } footer: {
             Text.ganz("Dieser Text geht Wort für Wort an Claude, jedes Mal, wenn du den Check-in öffnest. Lies ihn vor dem Sichern durch. \(draft.task.contains(where: \.isNewline) ? "Zeilenumbrüche werden dabei zu Leerzeichen. " : "")\(draft.task.unicodeScalars.count) von \(CheckIn.longestTask) Zeichen.")
         }
         .listRowBackground(Theme.card)
@@ -114,7 +113,7 @@ struct CheckInBearbeiten: View {
                         .foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
                 }
             }
-        } header: { Text("Zeitpunkt") } footer: {
+        } header: { FormTitel("Zeitpunkt") } footer: {
             Text.ganz("\(kind == .monthly && (29...30).contains(monthDay) ? "In kürzeren Monaten kommt er am letzten Tag. " : "")Die Uhrzeit gilt dort, wo dein iPhone gerade ist.")
         }
         .listRowBackground(Theme.card)

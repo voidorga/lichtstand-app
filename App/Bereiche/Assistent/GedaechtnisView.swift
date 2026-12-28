@@ -68,7 +68,7 @@ struct GedaechtnisView: View {
                             Button("Löschen", systemImage: "trash") { Haptic.tap.play(); doomed = memory }.tint(Theme.alert)
                         }
                 }
-            } header: { Text.ganz(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
+            } header: { FormTitel(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
                 if book.lines.count >= Memory.most { Text.ganz(Memory.Problem.full.text) }
             }
             .listRowBackground(Theme.card)
@@ -137,12 +137,9 @@ private struct ZeileBearbeiten: View {
                         } message: { Text("Das lässt sich nicht rückgängig machen.") }
                 }
             }
-            .unterLeisteAusblenden().lichtForm()
+            .unterLeisteAusblenden().hauptknopf("Sichern", action: save).lichtForm()
             .navigationTitle(memory == nil ? "Neue Zeile" : "Zeile ändern").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }) }
-            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
             .onAppear { isTyping = memory == nil }
         }
         .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
@@ -185,13 +182,19 @@ struct GedaechtnisImport: View {
             } else {
                 Section {
                     TextField(leise: "Text hier einfügen", text: $text, axis: .vertical).lineLimit(6...12).focused($isTyping).accessibilityLabel("Text aus einer anderen KI").schreibzeileSichtbar(text).tippZeile($isTyping)
-                } header: { Text.ganz("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
+                } header: { FormTitel("Was weiß die andere KI über dich?") } footer: { Text.ganz(note(found)) }
                 .listRowBackground(Theme.card)
                 if !found.kept.isEmpty { sent(found) }
+                // Der Knopf rollt hier mit, statt unten fest zu stehen: Niemand soll ihn antippen, ohne zu sehen, dass der Text hinausgeht. In größter Schrift ist der Satz
+                // für eine feste Leiste zu hoch. In einer Zeile bleiben beide zusammen.
                 Section {
-                    Button(ganz: "Vorschläge holen") { if let question = found.question { router.ask(question, inNewTalk: true) } }
-                        .buttonStyle(.main).disabled(found.question == nil).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                } footer: { Text.ganz("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.") }
+                    VStack(spacing: Theme.Space.m) {
+                        Text.ganz("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.")
+                            .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s)
+                        Button(ganz: "Vorschläge holen") { if let question = found.question { router.ask(question, inNewTalk: true) } }.buttonStyle(.main).disabled(found.question == nil)
+                    }
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                }
             }
         }
         .unterLeisteAusblenden().lichtForm()
@@ -210,7 +213,7 @@ struct GedaechtnisImport: View {
             if found.preview != nil {
                 Button(ganz: showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { Haptic.tap.play(); showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
             }
-        } header: { Text.ganz("Das geht an Claude") } footer: {
+        } header: { FormTitel("Das geht an Claude") } footer: {
             Text.ganz("Erkennt Lichtstand etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, lässt es das und den Rest des Absatzes weg. Alles erkennt es nicht. Lies den Text durch und lösche oben, was nicht mitgehen soll.")
         }
         .listRowBackground(Theme.card)

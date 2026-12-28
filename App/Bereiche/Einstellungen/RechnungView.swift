@@ -69,7 +69,6 @@ struct RechnungView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                PageTitle("Wie wird gerechnet?")
                 Text.ganz("Alles entsteht auf deinem iPhone. Wo die Forschung eine Formel hergibt, benutzt Lichtstand sie. Was wir selbst festgelegt haben, steht bei jedem Thema dabei.")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.Space.m)
                 ForEach(Self.topics) { topic in
@@ -79,7 +78,7 @@ struct RechnungView: View {
             .padding(Theme.Space.l)
         }
         .unterLeisteAusblenden().pageBackground()
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Wie wird gerechnet?").navigationBarTitleDisplayMode(.inline)
     }
 
     private func row(_ topic: Topic) -> some View {
