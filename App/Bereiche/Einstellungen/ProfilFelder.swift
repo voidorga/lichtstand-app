@@ -43,7 +43,7 @@ struct GeburtsdatumFeld: View {
         } else {
             Button { date = Self.suggestion } label: {
                 HStack {
-                    Text.ganz("Geburtsdatum").foregroundStyle(Theme.text)
+                    Text.ganz("Geburtsdatum").foregroundStyle(Theme.text).multilineTextAlignment(.leading)
                     Spacer()
                     Text("Eintragen").foregroundStyle(Theme.accent)
                 }
