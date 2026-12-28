@@ -234,7 +234,7 @@ private struct Planinhalt: View {
                 if !plan.goal.isEmpty { Text.ganz(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
                 Text.ganz("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            if plan.weeks.count > 1 { weeks }
+            if plan.weeks.count > 1 { Wochenwahl(count: plan.weeks.count, selection: $shown) }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text.ganz(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 if week.isEmpty { Text.ganz("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
@@ -243,22 +243,6 @@ private struct Planinhalt: View {
                 }
             }
         }
-    }
-
-    private var weeks: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Theme.Space.s) {
-                ForEach(plan.weeks.indices, id: \.self) { index in
-                    let isOn = index == shown
-                    Button { shown = index } label: {
-                        Text.ganz("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-                            .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
-                    }
-                    .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
-                }
-            }
-        }
-        .scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: shown)
     }
 
     private func detail(_ unit: PlannedWorkout) -> String {
