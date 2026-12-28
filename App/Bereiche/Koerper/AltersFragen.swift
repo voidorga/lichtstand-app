@@ -147,29 +147,48 @@ private struct MengenKreise: View {
     let title: String, unit: String, range: ClosedRange<Int>
     @Binding var value: Int
     @ScaledMetric(relativeTo: .title) private var scaled = 124.0
+    @State private var position = ScrollPosition(idType: Int.self)
+    /// Nur Streichen wählt eine Zahl. Beim Aufbau und bei neuer Schriftgröße richtet sich die Leiste nach der Zahl.
+    @State private var isByHand = false
     private var size: CGFloat { min(scaled, 230) }
+    private var step: CGFloat { size + Theme.Space.m }
+    private var index: Int { min(max(value, range.lowerBound), range.upperBound) - range.lowerBound }
+    /// Der Inhalt ist genau `(Anzahl − 1) · step` breiter als die Leiste. Dieser Anteil stellt deshalb den gewählten Kreis in die Mitte.
+    private var start: UnitPoint { UnitPoint(x: Double(index) / Double(max(range.count - 1, 1)), y: 0.5) }
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             GeometryReader { geo in
-                // Der Rand gehört zum Inhalt. Als `contentMargins` rechnete iOS ihn beim ersten Ausrichten mit, dann stand die Zahl daneben in der Mitte.
+                // Gerechnet wird mit der Strecke statt mit `scrollPosition(id:)`: Das übernimmt keinen Startwert und stellte eine andere Zahl in die Mitte.
                 ScrollView(.horizontal) {
-                    HStack(spacing: Theme.Space.m) { ForEach(Array(range), id: \.self) { circle($0) } }.scrollTargetLayout()
+                    HStack(spacing: Theme.Space.m) { ForEach(Array(range), id: \.self) { circle($0) } }
                         .padding(.horizontal, max(0, (geo.size.width - size) / 2))
                 }
-                .scrollTargetBehavior(KreisRaster(step: size + Theme.Space.m)).scrollIndicators(.hidden)
-                .scrollPosition(id: Binding(get: { value }, set: { if let new = $0 { value = new } }), anchor: .center)
+                .scrollTargetBehavior(KreisRaster(step: step)).scrollIndicators(.hidden)
+                .defaultScrollAnchor(start, for: .initialOffset).scrollPosition($position)
+                .onScrollPhaseChange { _, phase, context in
+                    if phase == .idle, isByHand { choose(at: context.geometry.contentOffset.x) }
+                    isByHand = phase == .tracking || phase == .interacting || phase == .decelerating
+                }
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in if isByHand { choose(at: x) } }
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.width } action: { _, _ in position.scrollTo(x: CGFloat(index) * step) }
             }
             .frame(height: size)
             Image(systemName: "arrowtriangle.up.fill").font(.system(size: 11)).foregroundStyle(Theme.accent).accessibilityHidden(true)
         }
         .padding(.horizontal, -Theme.Space.l)
         .haptic(.select, trigger: value)
-        .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue("\(value)")
+        .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue(String(value))
         .accessibilityAdjustableAction { way in
             switch way { case .increment: value = min(value + 1, range.upperBound); case .decrement: value = max(value - 1, range.lowerBound); @unknown default: break }
+            position.scrollTo(x: CGFloat(index) * step)
         }
+    }
+
+    private func choose(at x: CGFloat) {
+        let new = range.lowerBound + min(max(Int((x / step).rounded()), 0), range.count - 1)
+        if new != value { value = new }
     }
 
     private func circle(_ number: Int) -> some View {

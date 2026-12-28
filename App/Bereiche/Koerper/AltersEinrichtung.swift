@@ -143,7 +143,7 @@ struct AltersEinrichtung: View {
     }
 
     private func close() {
-        // Was schon mit „Weiter“ bestätigt ist, bleibt. Den Rest fragt die App nicht noch einmal.
+        // Beim ersten Mal bleibt, was mit „Weiter“ bestätigt ist, und die App fragt nicht noch einmal. Beim Ändern gilt nur „Sichern“.
         if purpose == .first, model.data.profile.lifestyle?.isDone != true { save() }
         dismiss()
     }
