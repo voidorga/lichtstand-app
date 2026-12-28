@@ -169,7 +169,7 @@ private struct TodayHeader: View {
                 } else { today }
                 if model.data.settings.demoMode { link("Du siehst Beispieldaten", symbol: "arrow.right") { router.sheet = .einstellungen } }
             }
-            .font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.vertical, -Theme.Space.s)
+            .font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.top, -Theme.Space.xs).padding(.bottom, -Theme.Space.s)
         }
         .sheet(item: $page) { page in
             switch page { case .name: NameBlatt(); case .weather: WetterBlatt() }
