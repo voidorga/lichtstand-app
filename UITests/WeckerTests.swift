@@ -25,6 +25,22 @@ final class WeckerTests: XCTestCase {
         showScreens(["weckerStellen"], pages: 2, options: ["-weckerprobe", "bereit"])
     }
 
+    /// Auf der Schlafseite steht nur das Symbol. Es warnt, wenn der Wecker nicht klingeln würde, und führt zur Weckerseite.
+    func testSymbol() {
+        continueAfterFailure = true
+        let cases = [("bereit", "iPhone gestellt, Uhr bereit", false, "Klingelt spätestens"), ("aus", "Aus", false, "Bewegung"), ("leer", "Kein Wecker gestellt", false, "Noch kein Wecker"),
+                     ("abgelehnt", "Klingelt nicht, Erlaubnis fehlt", true, "Die Erlaubnis fehlt"), ("fehler", "Nicht gestellt", true, "Verlass dich nicht auf ihn"),
+                     ("ablauf", "App läuft ab", true, "läuft vorher ab"), ("demo", "Beispiel, klingelt nicht", false, "Du siehst ein Beispiel")]
+        for (state, sentence, warns, page) in cases {
+            let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state]), symbol = user.element("Wecker, ", in: .button)
+            XCTAssertTrue(symbol.waitForExistence(timeout: 20), "\(state): Das Symbol fehlt"); user.settle()
+            XCTAssertTrue(symbol.label.contains(sentence), "\(state): \(symbol.label)")
+            XCTAssertEqual(symbol.label.contains("Achtung"), warns, "\(state): \(symbol.label)")
+            user.photograph("symbol-\(state)", in: self)
+            user.tap(symbol); user.expect(page)
+        }
+    }
+
     /// Die Karte „Heute Nacht“ nennt den Wecker nur dann als Weg aus dem Bett, wenn er klingelt.
     func testHeuteNacht() {
         continueAfterFailure = true
