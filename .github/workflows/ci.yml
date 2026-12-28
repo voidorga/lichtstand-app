@@ -9,10 +9,11 @@ on:
       teile: { description: "[] = nur Linux, alle = alle Mac-Teile, sonst JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]. Einzelne Tests teilen sich einen Mac", default: "[]" }
       archiv: { description: "Zusätzlich zu den Teilen das Archiv für TestFlight bauen und prüfen", type: boolean, default: false }
 # Ein neuer Lauf bricht den überholten ab: am PR je Stand, von Hand je Branch, Mac-Art, Teile und Archiv. Andere Labels und Wieder-Öffnen bekommen eine eigene
-# Gruppe und brechen nichts ab.
+# Gruppe und brechen nichts ab. Der Name einer Gruppe darf nur rund 400 Zeichen haben, sonst startet der Lauf nicht. Eine Liste von Tests steht deshalb nicht darin,
+# dort brechen sich die Mac-Jobs selbst ab, mit einer Prüfsumme der Auswahl.
 concurrency:
   group: >-
-    ci-${{ github.event_name == 'workflow_dispatch' && format('hand-{0}-{1}-{2}-{3}', github.ref, inputs.mac, inputs.teile, inputs.archiv)
+    ci-${{ github.event_name == 'workflow_dispatch' && format('hand-{0}-{1}-{2}-{3}', github.ref, inputs.mac, (inputs.teile == 'alle' || inputs.teile == '[]') && inputs.teile || github.run_id, inputs.archiv)
     || github.event.action == 'reopened' && github.run_id
     || github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && github.run_id || github.ref }}
   cancel-in-progress: true
@@ -22,7 +23,7 @@ jobs:
     # Bei einem anderen Label wird der Job übersprungen, und GitHub zeigt dann den Rohtext des Namens. So verdeckt er am PR nicht das echte Ergebnis.
     name: "Rechenkern (Linux)${{ github.event.action == 'labeled' && github.event.label.name != 'alle-teile' && ', anderes Label' || '' }}"
     if: github.event.action != 'labeled' || github.event.label.name == 'alle-teile'
-    outputs: { liste: "${{ steps.teile.outputs.liste }}", alle: "${{ steps.teile.outputs.alle }}" }
+    outputs: { liste: "${{ steps.teile.outputs.liste }}", alle: "${{ steps.teile.outputs.alle }}", schluessel: "${{ steps.teile.outputs.schluessel }}" }
     runs-on: ubuntu-latest
     container: swift:6.2
     timeout-minutes: 15
@@ -43,6 +44,7 @@ jobs:
     # Ein Mac startet erst, wenn Linux grün ist und Teile gewählt sind.
     needs: kern
     if: needs.kern.outputs.liste != '[]'
+    concurrency: { group: "mac-${{ github.event_name == 'workflow_dispatch' && format('{0}-{1}-{2}', github.ref, inputs.mac, needs.kern.outputs.schluessel) || github.run_id }}-${{ matrix.name }}", cancel-in-progress: true }
     # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
     runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.klasse) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
     # Die Zeit zählt mit Bauen und Watch-Bildern, die langen Teile brauchen um die 60 Minuten. Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein schon 79, bei 90 bliebe für einen langsamen Mac zu wenig Luft.
@@ -101,6 +103,7 @@ jobs:
     # Läuft mit allen Teilen vor dem Merge oder allein von Hand (Eingabe „archiv“).
     needs: kern
     if: needs.kern.outputs.liste != '[]' && needs.kern.outputs.alle == 'true' || inputs.archiv
+    concurrency: { group: "mac-${{ github.event_name == 'workflow_dispatch' && format('{0}-{1}-{2}', github.ref, inputs.mac, needs.kern.outputs.schluessel) || github.run_id }}-archiv", cancel-in-progress: true }
     runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 45
     env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }

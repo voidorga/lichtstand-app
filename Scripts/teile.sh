@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Welche Mac-Teile ein CI-Lauf braucht. Die einzige Liste der Teile steht hier.
-# Aufruf in der CI: Scripts/teile.sh, Eingaben nur über EREIGNIS, AKTION, LABEL und TEILE. Ausgabe: liste=<Matrix als JSON> und alle=true|false.
+# Aufruf in der CI: Scripts/teile.sh, Eingaben nur über EREIGNIS, AKTION, LABEL und TEILE. Ausgabe: liste=<Matrix als JSON>, schluessel=<Prüfsumme der Liste> und alle=true|false.
 # Mehrere einzelne Tests kommen in einen gemeinsamen Mac-Job, die App wird so nur einmal gebaut. „alle“ ist nur mit jedem ganzen Teil true, nie mit einzelnen Tests.
 # Scripts/teile.sh durchgaenge <Auswahl …>         teilt einen solchen Job auf, je Zeile ein Durchgang im eigenen, zurückgesetzten Simulator.
 # Scripts/teile.sh pruefen [Ordner] [uitests.sh]   nennt Testklassen, die in der Liste fehlen, und Teile, die nichts starten.
@@ -147,4 +147,5 @@ done
 alle=true
 for teil in $ALLE; do in_liste "$teil" "$gewaehlt" || alle=false; done
 echo "liste=[$liste]"
+echo "schluessel=$(printf %s "$liste" | cksum | cut -d' ' -f1)"
 echo "alle=$alle"

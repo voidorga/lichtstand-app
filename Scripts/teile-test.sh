@@ -65,6 +65,9 @@ got=$(EREIGNIS=workflow_dispatch TEILE="[$(sed 's/.*/"&"/' <<<"$jeder" | paste -
 [ -z "$(grep -oE '"name":"[^"]*"' <<<"$got" | sort | uniq -d)" ] || { echo "Artefaktname doppelt"; fail=1; }
 grep -oE '"name":"[^"]*"' <<<"$got" | grep -qvE '^"name":"[A-Za-z0-9_-]+"$' && { echo "Artefaktname mit verbotenem Zeichen"; fail=1; }
 
+# Ein Lauf, dessen concurrency-Gruppe rund 400 Zeichen überschreitet, startet nicht. Eine Liste von Tests darf deshalb nicht roh darin stehen.
+sed -n '/^concurrency:/,/^permissions:/p' .github/workflows/ci.yml | grep 'inputs\.teile' | grep -qF "(inputs.teile == 'alle' || inputs.teile == '[]') && inputs.teile || github.run_id" || { echo "ci.yml: Die Gruppe unter „concurrency“ enthält die Liste der Tests und wird zu lang"; fail=1; }
+
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 # Aufruf: gleich <Fall> <bekommen> <erwartet>
 gleich() { [ "$2" = "$3" ] || { echo "$1: erwartet '$3', bekommen '$2'"; fail=1; }; }
