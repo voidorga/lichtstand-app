@@ -7,6 +7,8 @@ struct VitalsModel {
     static let minimumNights = 5
     /// Breite des Normalbereichs in Standardabweichungen (eigene Festlegung, deckt rund 87 % normaler Tage ab).
     static let width = 1.5
+    /// Darunter ist die Sauerstoffsättigung immer auffällig, in Prozent (eigene, vorsichtige Schwelle).
+    static let lowestOxygen = 92.0
 
     static func describe(_ kind: VitalReport.Kind) -> (name: String, unit: String, prior: Double, digits: Int) {
         switch kind {
@@ -30,19 +32,21 @@ struct VitalsModel {
         }
     }
 
+    /// Üblicher Bereich aus den Tagen davor, ab `minimumNights`. Bei `isLog` stammen Mittel und Streuung aus ln-Werten.
+    static func range(_ stats: Stats?, prior: Double, isLog: Bool = false) -> ClosedRange<Double>? {
+        guard let stats, stats.count >= minimumNights else { return nil }
+        let spread = width * stats.shrunkDeviation(prior: prior), low = stats.mean - spread, high = stats.mean + spread
+        return isLog ? Foundation.exp(low)...Foundation.exp(high) : low...high
+    }
+
     /// Trägt den Tag ein und liefert seine Berichte. Leer, wenn es in 60 Tagen gar keinen Vitalwert gab.
     mutating func report(_ day: DayContext) -> [VitalReport] {
         var any = false
         let reports = VitalReport.Kind.allCases.map { kind -> VitalReport in
             let info = Self.describe(kind), value = Self.value(kind, day), log = kind == .hrv
             let stats = baselines[kind, default: Baseline()].stats(before: day.number)
-            var low: Double?, high: Double?
-            if let stats, stats.count >= Self.minimumNights {
-                let spread = Self.width * stats.shrunkDeviation(prior: info.prior)
-                low = stats.mean - spread; high = stats.mean + spread
-                if log { low = low.map { Foundation.exp($0) }; high = high.map { Foundation.exp($0) } }
-                if kind == .oxygenSaturation { high = high.map { min($0, 100) } }
-            }
+            let range = Self.range(stats, prior: info.prior, isLog: log), low = range?.lowerBound
+            let high = kind == .oxygenSaturation ? range.map { min($0.upperBound, 100) } : range?.upperBound
             if let value {
                 baselines[kind, default: Baseline()].add(day.number, log ? Foundation.log(value) : value)
                 history[kind, default: []].append((day.number, Sample(day.start, value)))
@@ -58,7 +62,7 @@ struct VitalsModel {
     static func standing(_ kind: VitalReport.Kind, value: Double?, low: Double?, high: Double?) -> Standing {
         guard let value else { return .unknown }
         // Sehr niedrige Sättigung ist unabhängig vom eigenen Bereich auffällig.
-        if kind == .oxygenSaturation, value < 92 { return .attention }
+        if kind == .oxygenSaturation, value < lowestOxygen { return .attention }
         guard let low, let high else { return .unknown }
         if value >= low && value <= high { return .good }
         switch kind {

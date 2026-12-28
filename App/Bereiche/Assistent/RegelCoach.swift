@@ -134,7 +134,7 @@ enum RegelCoach {
         if losing.isEmpty { lines.append("Kein Bestandteil zieht den Wert deutlich herunter.") } else {
             lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n"))
         }
-        if let best = report.parts.filter({ $0.standing == .good }).max(by: { $0.points * $0.weight < $1.points * $1.weight }) {
+        if let best = report.support {
             lines.append("Das stützt dich:\n" + bullet(best))
         }
         if let unusual { lines.append(unusual) }
