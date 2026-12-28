@@ -86,6 +86,7 @@ struct GespraechsDiagramm: View {
 
     private func chart(_ series: TrendSeries, _ place: MeanPlace) -> some View {
         let period = self.period, bounds = self.bounds(series), line = marks(series), touchedPoint = selected(series)
+        let scale: AxisScale = metric.axisScale(bounds, maximum: 4)
         // Ohne Linie ist der letzte Tageswert das Ende.
         let end = line.last ?? series.points.last.map { Mark(date: $0.date, value: $0.value, part: 0) }
         return Chart {
@@ -96,10 +97,10 @@ struct GespraechsDiagramm: View {
         }
         .chartYScale(domain: bounds).chartXSelection(value: $touched).dateAxis(period)
         .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+            AxisMarks(position: .trailing, values: scale.values) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 // Abstand für den hervorgehobenen letzten Punkt, der sonst eine Zahl verdeckt.
-                AxisValueLabel(horizontalSpacing: 10) { if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) } }
+                AxisValueLabel(horizontalSpacing: 10) { if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, scale)).foregroundStyle(Theme.textFaint) } }
             }
         }
         .measuresMean(series.mean.map { metric.text($0) }, $measure)
