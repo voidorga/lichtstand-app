@@ -245,7 +245,7 @@ private struct StartFeld<Field: View>: View {
             // Die Tippfläche ragt in das Polster der Karte, das Zeichen steht dann bündig.
             if let info { info.padding(typeSize.isAccessibilitySize ? .leading : .trailing, -Theme.Space.m) }
         }
-        .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xs)
+        .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
         .glassCard(padding: 0)
     }
 }
