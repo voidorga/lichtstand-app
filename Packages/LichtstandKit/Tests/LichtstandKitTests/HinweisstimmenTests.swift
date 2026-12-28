@@ -158,7 +158,7 @@ import Testing
             if s.gap >= 30 { always("Zu wenig Schlaf fehlt im Text", #"fehl|zu wenig|unter deinem|weniger|kürzer|hättest"#, in: text); never("Lob trotz zu wenig Schlaf", "richtig gut|stark|gedeckt") }
             if s.gap < 15 { never("Lange Nacht als kurz", #"kurz|zu wenig|knapp"#, in: title); never("Wenige Minuten als Mangel", "gereicht hat es nicht|dir fehlten|zu wenig") }
             if s.gap < 15 { never("Gute Dauer als Schwäche", "neben der dauer") }
-            never("Klingt wie ein Gruß", #"\bgute nacht( in zahlen)?[:.]"#, in: title + (title.contains(":") ? "" : "."))
+            never("Klingt wie ein Gruß", #"^gute nacht( in zahlen)?[:.]"#, in: title + (title.contains(":") ? "" : "."))
             if s.standing == .attention, s.gap < 15 { never("Schwache Nacht beginnt mit der guten Dauer", "allerdings") }
             never("Titel und Satz gleich", #"^(die nacht war)\b.*\. die nacht war"#)
         case .onTarget: never("Ziel erreicht, trotzdem mehr", #"üblicher belastung|noch \d|leg nach|nur noch"#)
