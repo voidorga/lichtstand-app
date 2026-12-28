@@ -132,7 +132,8 @@ Packages/LichtstandKit/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetai
 KANARIE=KIServer/testKanarie
 # Unbekanntes und reine Bau-Fragen: ein kurzer Test, denn jeder baut App, Watch und Widgets.
 BAU=Ablauf/testDetailsVonHeute
-# So viele Tests aus der Zuordnung. Vom PR geänderte Tests und die Kanarienprobe kommen immer dazu, zusammen höchstens ein Mac-Job.
+# So viele Tests aus der Zuordnung. Vom PR geänderte Tests und die Kanarienprobe kommen immer alle dazu, Scripts/teile.sh verteilt sie
+# notfalls auf mehrere Mac-Jobs. Aus der Zuordnung kommt nur hinzu, was noch in den ersten passt.
 HOECHSTENS=6
 
 if [ "${1:-}" = liste ]; then
@@ -198,16 +199,16 @@ echo "Geändert gegen $basis: $(grep -c . <<<"$dateien") Dateien"
 if [ -z "$mac$archiv$uhr" ]; then echo "Kein Mac nötig, Linux prüft alles davon."; exit 0; fi
 
 auswahl="" zahl=0 aus_liste=0 weg="" fehlt=""
-nimm() {  # Aufruf: nimm <Test> <Grenze für alle>
+nimm() {  # Aufruf: nimm <Test> [Grenze für alle]
   if enthaelt "$auswahl" "$1" || enthaelt "$weg" "$1"; then return 1; fi
   if ! gibt_es "$1"; then enthaelt "$fehlt" "$1" || fehlt="$fehlt $1"; return 1; fi
-  if [ $zahl -ge "$2" ]; then weg="$weg $1"; return 1; fi
+  if [ $zahl -ge "${2:-9999}" ]; then weg="$weg $1"; return 1; fi
   auswahl="$auswahl $1"; zahl=$((zahl + 1))
 }
 je_job=$(sed -n 's/^JE_JOB=//p' Scripts/teile.sh)
 # Gespraeche, Labor und Zyklus haben eigene Proben, sie zählen wie die Pflicht.
-for test in $pflicht $(tr ' ' '\n' <<<"$zugeordnet" | grep -E 'Kanarie$'); do nimm "$test" "$je_job"; done
-for test in $eigene; do nimm "$test" "$je_job"; done
+for test in $pflicht $(tr ' ' '\n' <<<"$zugeordnet" | grep -E 'Kanarie$'); do nimm "$test"; done
+for test in $eigene; do nimm "$test"; done
 for test in $zugeordnet; do
   if [ $aus_liste -ge $HOECHSTENS ]; then enthaelt "$auswahl$weg" "$test" || weg="$weg $test"; else nimm "$test" "$je_job" && aus_liste=$((aus_liste + 1)); fi
 done
@@ -222,7 +223,8 @@ done
 if [ -z "$uhr" ] && Scripts/uhrbilder.sh betrifft <<<"$dateien"; then echo "Watch-Bilder: Die Watch-App benutzt etwas davon. Sie kommen in der Vorprobe im Endstand. Ändert sich ihr Aussehen, schon jetzt \"WatchBilder\" in die Liste."; fi
 echo
 if [ $zahl -gt 0 ]; then
-  echo "Vorschlag, $zahl Tests, geschätzt $((8 + zahl * 2)) Mac-Minuten (Annahme: 8 für Start und Bau, 2 je Test):"
+  jobs=$(((zahl + je_job - 1) / je_job))
+  echo "Vorschlag, $zahl Tests in $jobs Mac-Job$([ $jobs = 1 ] || echo s), geschätzt $((jobs * 8 + zahl * 2)) Mac-Minuten (Annahme: 8 je Job für Start und Bau, 2 je Test):"
   for test in $auswahl; do echo "  $test"; done
   [ $zahl = 1 ] || git show "$stand:Scripts/teile.sh" 2>/dev/null | grep -q '^JE_JOB=' || echo "Achtung: Dieser Stand kennt gemeinsame Mac-Jobs noch nicht und baute für jeden Test neu. Erst die Basis mit Scripts/teile.sh hereinholen."
 fi

@@ -195,8 +195,8 @@ cat >"$tmp/bin/gh" <<'SH'
 [ "$2" != --paginate ] || shift
 [ "$2" != -X ] || shift 2
 case "$2" in
-  */statuses/*) echo "$2 $4 $8" >>"$GESETZT" ;;
-  */commits/*) case "$4" in *'select(.creator.login == "github-actions[bot]") | .state'*) echo "$SCHON" ;; *) c=${2#*/commits/}; cat "$API/status-${c%%/*}" 2>/dev/null || true ;; esac ;;
+  */statuses/*) echo "$2 $4 $8 ${10}" >>"$GESETZT" ;;
+  */commits/*) c=${2#*/commits/}; cat "$API/status-${c%%/*}" 2>/dev/null || true ;;
   */jobs*) r=${2#*/runs/}; cat "$API/jobs-${r%%/*}" ;;
   */runs/*) cat "$API/lauf-${2##*/}" ;;
   */pulls*) cat "$API/basis" ;;
@@ -212,10 +212,14 @@ g init -q; echo a >"$tmp/r/README.md"; echo a >"$tmp/r/App/a.swift"; vorher=$(me
 echo b >"$tmp/r/App/a.swift"; gruen=$(merke gruen)
 neuer_zweig() { g checkout -q --detach "${1:-$gruen}"; }
 
-# Aufruf: stand <alle> <Ergebnis der Mac-Teile> <vorhandener Status, leer = keiner> <erwartet, leer = nichts gesetzt> [Text-Ausnahme erlaubt] [Commit]
+# Aufruf: stand <alle> <Ergebnis der Mac-Teile> <vorhandener Status: leer = keiner, ein Wort = vom Bot, sonst Zeilen „Urheber Stand Lauf“, neueste zuerst> <erwartet, leer = nichts gesetzt> [Text-Ausnahme erlaubt] [Commit]
 stand() {
-  : >"$tmp/gesetzt"
-  (cd "$tmp/r" && PATH="$tmp/bin:$PATH" API="$tmp/api" GESETZT="$tmp/gesetzt" SCHON=$3 ALLE=$1 ERGEBNIS=$2 TEXT=${5:-false} REPO=o/r SHA=${6:-abc} LAUF=x sh "$tmp/stand.sh" 2>/dev/null) || { echo "stand $*: Fehler"; fail=1; }
+  local schon=$3; : >"$tmp/gesetzt"
+  case "$schon" in "" | *" "*) ;; *) schon="github-actions[bot] $schon alt" ;; esac
+  printf '%s' "${schon:+$schon
+}" >"$tmp/api/status-${6:-abc}"
+  (cd "$tmp/r" && PATH="$tmp/bin:$PATH" API="$tmp/api" GESETZT="$tmp/gesetzt" ALLE=$1 ERGEBNIS=$2 TEXT=${5:-false} REPO=o/r SHA=${6:-abc} LAUF=x sh "$tmp/stand.sh" 2>/dev/null) || { echo "stand $*: Fehler"; fail=1; }
+  rm "$tmp/api/status-${6:-abc}"
   gleich "stand alle=$1 ergebnis=$2 vorhanden=$3 text=${5:-false}" "$(cut -d' ' -f1,2 "$tmp/gesetzt")" "$4"
 }
 stand false skipped "" "repos/o/r/statuses/abc state=pending"
@@ -227,8 +231,24 @@ stand true success failure "repos/o/r/statuses/abc state=success"
 stand true failure success "repos/o/r/statuses/abc state=failure"
 stand true skipped "" "repos/o/r/statuses/abc state=failure"
 stand true cancelled "" "repos/o/r/statuses/abc state=pending"
-stand true cancelled success ""
+stand true cancelled success "repos/o/r/statuses/abc state=pending"
 stand true cancelled failure ""
+stand true cancelled pending ""
+# Von Hand gesetzt: verdeckt den Stand der CI nicht und gilt allein als keiner.
+hand="jemand success x"
+stand false skipped "$hand" "repos/o/r/statuses/abc state=pending"
+stand false skipped "$hand
+github-actions[bot] failure alt" "repos/o/r/statuses/abc state=failure"
+stand false skipped "$hand
+github-actions[bot] pending alt" "repos/o/r/statuses/abc state=pending"
+stand false skipped "$hand
+github-actions[bot] success alt" "repos/o/r/statuses/abc state=success"
+grep -q ' target_url=alt$' "$tmp/gesetzt" || { echo "stand: der wiederhergestellte Status zeigt nicht auf den alten Lauf"; fail=1; }
+stand false skipped "github-actions[bot] failure neu
+github-actions[bot] success alt" ""
+stand true cancelled "$hand
+github-actions[bot] failure alt" "repos/o/r/statuses/abc state=failure"
+stand true cancelled "$hand" "repos/o/r/statuses/abc state=pending"
 
 # Ausnahme „reine Text-Änderung“. grundstand: „gruen“ ist in Lauf 7 voll getestet, jeder Fall ändert daran eine Sache.
 teile_jobs() { for teil in $alle; do echo "App, Watch und Widgets (macOS, $teil)"; done; echo "Archiv für TestFlight (macOS)"; echo "Rechenkern (Linux)"; }
@@ -252,6 +272,14 @@ echo b >"$tmp/r/README.md"; echo b >"$tmp/r/LICENSE"; nur_text=$(merke text)
 text "README geändert, LICENSE neu" "$gruen"
 stand false skipped pending "repos/o/r/statuses/$nur_text state=success" true "$nur_text"
 stand false skipped failure "" true "$nur_text"
+stand false skipped "$hand
+github-actions[bot] failure alt" "repos/o/r/statuses/$nur_text state=failure" true "$nur_text"
+echo "github-actions[bot] failure https://github.com/o/r/actions/runs/8" >"$tmp/api/status-$nur_text"
+got=$(PATH="$tmp/bin:$PATH" API="$tmp/api" REPO=o/r "$tmp/r/Scripts/textstand.sh" "$nur_text" 2>/dev/null)
+gleich "Text-Ausnahme, der neue Stand selbst ist rot" "$got" ""
+rm "$tmp/api/status-$nur_text"
+echo "$hand" >"$tmp/oben"; cat "$tmp/oben" "$tmp/api/status-$gruen" >"$tmp/api/neu"; mv "$tmp/api/neu" "$tmp/api/status-$gruen"
+text "von Hand gesetzt über echtem Grün" "$gruen" "$nur_text"
 stand false skipped "" "repos/o/r/statuses/$nur_text state=pending" false "$nur_text"
 echo c >"$tmp/r/README.md"; zweiter=$(merke text2)
 echo "github-actions[bot] success https://github.com/o/r/actions/runs/8" >"$tmp/api/status-$nur_text"
@@ -267,6 +295,8 @@ faelscht "status-$gruen" "github-actions[bot] success https://example.com/https:
 faelscht "status-$gruen" "github-actions[bot] success https://github.com/o/r/actions/runs/7/../8" "Lauf-Nummer mit Pfad"
 faelscht "status-$gruen" "github-actions[bot] pending https://github.com/o/r/actions/runs/7" "noch nicht getestet"
 faelscht "status-$gruen" "github-actions[bot] failure https://github.com/o/r/actions/runs/7" "Stand davor rot"
+faelscht "status-$gruen" "$hand
+github-actions[bot] failure https://github.com/o/r/actions/runs/7" "von Hand Grün über Rot"
 faelscht "status-$gruen" "" "kein Status davor"
 faelscht lauf-7 ".github/workflows/anders.yml $gruen o/r o/r pull_request completed success main" "anderer Workflow"
 faelscht lauf-7 ".github/workflows/ci.yml $vorher o/r o/r pull_request completed success main" "Lauf für einen anderen Commit"
@@ -347,6 +377,11 @@ vorschlag "Watch und Labor" "\"Labor/testBefundEintragen\",\"WatchBilder\"]'" Wa
 vorschlag "nur Archiv" "'teile=[]' -f archiv=true" Scripts/testflight.sh
 neuer_zweig "$grund"; perl -0pi -e 's/(func testLeer\(\) \{)/$1 \/\/ neu/' "$tmp/r/UITests/LaborTests.swift"; merke test >/dev/null
 gleich "Vorschlag, geänderter Test" "$("$tmp/r/Scripts/auswahl.sh" "$grund" | grep '^gh ')" "gh workflow run ci.yml --ref DEIN-BRANCH -f 'teile=[\"Labor/testLeer\"]'"
+# Ändert ein PR mehr Tests, als in einen Mac-Job passen, stehen trotzdem alle da.
+neuer_zweig "$grund"; perl -pi -e 's/^( *func test\w+\(\) .*\{)/$1 \/\/ neu/' "$tmp/r/UITests/KIServerTests.swift"; merke viele >/dev/null
+viele=$(g diff "$grund" -- UITests | grep -oE '^\+ *func test[A-Za-z0-9_]+' | sed 's/.*func //' | sort)
+[ "$(wc -l <<<"$viele")" -gt 15 ] || { echo "Beispiel mit vielen geänderten Tests ist zu klein"; fail=1; }
+gleich "Vorschlag, viele geänderte Tests" "$("$tmp/r/Scripts/auswahl.sh" "$grund" | grep '^gh ' | grep -oE 'KIServer/test[A-Za-z0-9_]+' | cut -d/ -f2 | sort)" "$viele"
 g checkout -q -b "x'\$(id)"
 gleich "Vorschlag, Branchname mit Sonderzeichen" "$("$tmp/r/Scripts/auswahl.sh" "$grund" | grep '^gh ' | cut -d' ' -f1-7)" "gh workflow run ci.yml --ref 'x'\\''\$(id)' -f"
 exit $fail

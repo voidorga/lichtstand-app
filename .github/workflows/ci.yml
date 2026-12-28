@@ -140,22 +140,29 @@ jobs:
         run: |
           # >>> stand
           set -eu
-          # Der neueste Stand, aber nur vom Bot. Ein von Hand gesetzter gilt als keiner.
-          vorher=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" --jq '[.[] | select(.context == "Alle Teile")][0] | select(.creator.login == "github-actions[bot]") | .state')
+          # Der neueste Stand vom Bot zählt. Liegt ein von Hand gesetzter darüber, wird der vom Bot wieder gesetzt.
+          alles=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" --jq '.[] | select(.context == "Alle Teile") | [.creator.login, .state, .target_url // ""] | join(" ")')
+          bot=$(printf '%s\n' "$alles" | grep '^github-actions\[bot\] ' | head -n 1) || bot=""
+          vorher=$(printf '%s' "$bot" | cut -d' ' -f2)
+          behalten() {
+            [ "$(printf '%s\n' "$alles" | head -n 1)" != "$bot" ] || exit 0
+            stand=$vorher text="Von Hand gesetzten Status ersetzt, wieder der Stand der CI" LAUF=$(printf '%s' "$bot" | cut -d' ' -f3)
+          }
           if [ "$ALLE" = true ] && [ "$ERGEBNIS" = cancelled ]; then
-            # Abgebrochen heißt weder grün noch rot.
-            [ -z "$vorher" ] || exit 0
-            stand=pending text="Mac-Teile abgebrochen, für diesen Stand noch kein Ergebnis"
+            # Auch die Zeitgrenze eines Jobs meldet GitHub als „cancelled“. Ein altes Grün gilt danach nicht mehr, ein Rot bleibt.
+            if [ "$vorher" = failure ] || [ "$vorher" = pending ]; then behalten
+            else stand=pending text="Mac-Teile abgebrochen oder in der Zeitgrenze, kein Ergebnis"; fi
           elif [ "$ALLE" = true ]; then
             if [ "$ERGEBNIS" = success ]; then stand=success text="Alle Mac-Teile sind gelaufen und grün"
             else stand=failure text="Mac-Teile nicht grün: $ERGEBNIS"; fi
+          elif [ -n "$vorher" ] && [ "$vorher" != pending ]; then
+            # Wieder-Öffnen darf ein echtes Ergebnis desselben Stands nicht überschreiben, auch nicht durch die Text-Ausnahme.
+            behalten
           else
-            # Wieder-Öffnen darf ein echtes Ergebnis desselben Stands nicht überschreiben.
-            [ -z "$vorher" ] || [ "$vorher" = pending ] || exit 0
             getestet=""
             if [ "$TEXT" = true ]; then getestet=$(Scripts/textstand.sh "$SHA") || getestet=""; fi
             if [ -n "$getestet" ]; then stand=success text="Nur README/LICENSE neu, alle Teile grün auf $getestet"
-            elif [ -n "$vorher" ]; then exit 0
+            elif [ -n "$vorher" ]; then behalten
             else stand=pending text="Mac-Teile liefen für diesen Stand noch nicht"; fi
           fi
           gh api "repos/$REPO/statuses/$SHA" -f state="$stand" -f context="Alle Teile" -f description="$text" -f target_url="$LAUF" --silent

@@ -39,10 +39,11 @@ lauf_gilt() {
   done
 }
 
-for commit in $(git rev-list --first-parent --skip=1 --max-count=20 "$kopf"); do
+for commit in $(git rev-list --first-parent --max-count=20 "$kopf"); do
   nur_text "$commit" || nein "Seit $commit sind andere Dateien geändert, und vorher war kein Stand grün."
-  # Der neueste Status zählt: Urheber, Stand und Lauf.
-  status=$(gh api "repos/$REPO/commits/$commit/statuses?per_page=100" --jq '[.[] | select(.context == "Alle Teile")][0] // empty | [.creator.login, .state, .target_url] | join(" ")') || nein "Status von $commit nicht lesbar."
+  # Der neueste Status vom Bot zählt: Urheber, Stand und Lauf. Von Hand gesetzte verdecken ihn nicht.
+  status=$(gh api "repos/$REPO/commits/$commit/statuses?per_page=100" --jq '.[] | select(.context == "Alle Teile") | [.creator.login, .state, .target_url // ""] | join(" ")') || nein "Status von $commit nicht lesbar."
+  status=$(grep '^github-actions\[bot\] ' <<<"$status" | head -n 1)
   case "$status" in
     "github-actions[bot] success https://github.com/$REPO/actions/runs/"*)
       lauf=${status##*/}
