@@ -19,18 +19,18 @@ public struct CompactSheet<Content: View, Actions: View>: View {
     }
 
     private var isFull: Bool { typeSize.isAccessibilitySize }
-    private var detents: Set<PresentationDetent> { isFull ? [.large] : contentHeight > 0 && headHeight > 0 ? [.height(headHeight + contentHeight + actionHeight)] : [.medium] }
+    private var detents: Set<PresentationDetent> { isFull ? [.large] : contentHeight > 0 && headHeight > 0 ? [.height(headHeight + contentHeight + actionHeight)] : SheetTrace.mode == "start300" ? [.height(300)] : [.medium] }
 
     public var body: some View {
         VStack(spacing: 0) {
-            head.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
+            head.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0; SheetTrace.note("Kopf \($0)") }
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     content
                     if !pinsActions { actionRows }
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0; SheetTrace.wanted = headHeight + $0 + actionHeight; SheetTrace.note("Inhalt \($0)") }
             }
             .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
             // Neben dem Rollbereich statt darüber: So liegt nie Text unter den Knöpfen.

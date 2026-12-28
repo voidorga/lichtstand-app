@@ -110,6 +110,30 @@ final class UnterseitenTests: XCTestCase {
         user.app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
+    /// Nur Probe: Jedes Öffnen ist das erste nach einem Neustart.
+    func testProbeBlattVerlauf() {
+        let path = (ProcessInfo.processInfo.environment["SIMULATOR_SHARED_RESOURCES_DIRECTORY"] ?? "/tmp") + "/blattprobe.txt"
+        var report: [String] = []
+        for mode in ["neu", "start300", "nachholen", "uikit"] {
+            var gaps: [Int] = []
+            for turn in 0..<5 {
+                let user = Bediener("tagebuch", options: ["-blattfassung", mode])
+                user.expect("Heutige Einträge", timeout: 30); user.settle()
+                try? FileManager.default.removeItem(atPath: path)
+                user.tap("Alkohol")
+                let main = sheetButton(user, "Sichern")
+                XCTAssertTrue(main.waitForExistence(timeout: 8)); user.settle()
+                gaps.append(Int(user.app.frame.maxY - main.frame.maxY))
+                if turn == 0 { user.photograph("verlauf-\(mode)", in: self) }
+                let lines = (try? String(contentsOfFile: path, encoding: .utf8)) ?? "kein Protokoll"
+                report.append("\(mode) \(turn) Platz \(gaps.last!)\n\(lines)")
+                print("Test Case BLATTVERLAUF \(mode) \(turn) Platz \(gaps.last!) | \(lines.replacingOccurrences(of: "\n", with: " | ")) passed (0")
+            }
+            print("Test Case BLATTPROBE \(mode) \(gaps) passed (0")
+        }
+        let note = XCTAttachment(string: report.joined(separator: "\n")); note.name = "blattverlauf"; note.lifetime = .keepAlways; add(note)
+    }
+
     /// Eigene Menge eintragen und wieder löschen, Erklärung hinter dem „i“, und beim Tippen des Gewichts bleibt „Eintragen“ über der Tastatur.
     func testEintragsblaetterBedienen() {
         let user = Bediener("tagebuch", options: ["-meldung-steht"])
