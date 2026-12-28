@@ -147,8 +147,9 @@ private struct MengenKreise: View {
     let title: String, unit: String, range: ClosedRange<Int>
     @Binding var value: Int
     @ScaledMetric(relativeTo: .title) private var scaled = 124.0
-    @State private var position = ScrollPosition(idType: Int.self)
-    /// Nur Streichen wählt eine Zahl. Beim Aufbau und bei neuer Schriftgröße richtet sich die Leiste nach der Zahl.
+    @State private var position = ScrollPosition()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Nur Streichen wählt eine Zahl, Berühren nicht. Beim Aufbau und bei neuer Schriftgröße richtet sich die Leiste nach der Zahl.
     @State private var isByHand = false
     private var size: CGFloat { min(scaled, 230) }
     private var step: CGFloat { size + Theme.Space.m }
@@ -168,8 +169,12 @@ private struct MengenKreise: View {
                 .scrollTargetBehavior(KreisRaster(step: step)).scrollIndicators(.hidden)
                 .defaultScrollAnchor(start, for: .initialOffset).scrollPosition($position)
                 .onScrollPhaseChange { _, phase, context in
-                    if phase == .idle, isByHand { choose(at: context.geometry.contentOffset.x) }
-                    isByHand = phase == .tracking || phase == .interacting || phase == .decelerating
+                    if phase == .interacting { isByHand = true }
+                    guard phase == .idle, isByHand else { return }
+                    isByHand = false
+                    // Ein abgebrochenes Streichen kann zwischen zwei Kreisen enden.
+                    let x = context.geometry.contentOffset.x, middle = CGFloat(choose(at: x)) * step
+                    if abs(x - middle) > 0.5 { withAnimation(reduceMotion ? nil : .smooth) { position.scrollTo(x: middle) } }
                 }
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in if isByHand { choose(at: x) } }
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.width } action: { _, _ in position.scrollTo(x: CGFloat(index) * step) }
@@ -186,9 +191,11 @@ private struct MengenKreise: View {
         }
     }
 
-    private func choose(at x: CGFloat) {
-        let new = range.lowerBound + min(max(Int((x / step).rounded()), 0), range.count - 1)
-        if new != value { value = new }
+    /// Wählt den Kreis, der der Mitte am nächsten ist, und nennt seinen Platz.
+    @discardableResult private func choose(at x: CGFloat) -> Int {
+        let place = min(max(Int((x / step).rounded()), 0), range.count - 1)
+        if range.lowerBound + place != value { value = range.lowerBound + place }
+        return place
     }
 
     private func circle(_ number: Int) -> some View {
