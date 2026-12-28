@@ -3,6 +3,8 @@
 set -uo pipefail
 data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
+# Nur auf diesem Wegwerf-Branch: „Gespraeche/testKanarie“ startet die ganze Auswahl der Übersicht in einem Mac-Job, die App wird so nur einmal gebaut.
+[ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ] && runs=("-only-testing:LichtstandUITests/GespraecheTests/testKanarie -only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusKnoepfe -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengig -only-testing:LichtstandUITests/AblaufTests/testPlusDoppeltippAufKapsel -only-testing:LichtstandUITests/AblaufTests/testPlusDoppeltippAufPlus -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengigGross -only-testing:LichtstandUITests/AblaufTests/testPlusUeberMitternacht -only-testing:LichtstandUITests/AblaufTests/testWertBlattWeiterUndWischen -only-testing:LichtstandUITests/AblaufTests/testWertBlattNachfragen -only-testing:LichtstandUITests/AblaufTests/testNameNachtragen -only-testing:LichtstandUITests/AblaufTests/testNameNichtJetzt -only-testing:LichtstandUITests/AblaufTests/testKopfOhneUeberlappung -only-testing:LichtstandUITests/AblaufTests/testWetterEinschalten -only-testing:LichtstandUITests/AblaufTests/testWetterFehlt -only-testing:LichtstandUITests/AblaufTests/testWetterAufFitness -only-testing:LichtstandUITests/BilderTests/testHauptseiten -only-testing:LichtstandUITests/BilderTests/testWetter -only-testing:LichtstandUITests/BilderTests/testUebersichtskarten -only-testing:LichtstandUITests/BilderTests/testVitalkachelnFuehrenWeiter -only-testing:LichtstandUITests/GespraecheBilderTests/testHinweiseJePersoenlichkeit -only-testing:LichtstandUITests/SchriftTests/testKopfDerUebersicht -only-testing:LichtstandUITests/SchriftTests/testAngaben")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
@@ -95,6 +97,7 @@ case "${3:-}" in
   LichtstandUITests/CheckInTests) for t in testAnlegen testListe testMitteilungAngetippt testOffenerCheckIn testKarten testKnopfVerdecktNichts testGrosseSchrift testGrossImGespraech; do pages+=("-only-testing:LichtstandUITests/CheckInTests/$t"); done ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   LichtstandUITests/KalenderKleinTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testFehlt testFehltNebenGleichemNamen testPlaeneUnlesbar testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;
+  LichtstandUITests/GespraecheTests/testKanarie) pages=(-only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengig) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then
