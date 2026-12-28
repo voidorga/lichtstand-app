@@ -91,11 +91,18 @@ final class UnterseitenTests: XCTestCase {
                 let small = user.smallTargets()
                 XCTAssertTrue(small.isEmpty, "\(title)\(suffix): Zu kleine Knöpfe: \(small.joined(separator: ", "))")
                 user.photograph("blatt-\(title)\(suffix)", pages: suffix.isEmpty ? 1 : 4, in: self)
+                if suffix.isEmpty { XCTAssertLessThan(gapBelow(user, main), 120, "\(title): Das Blatt ist höher als sein Inhalt") }
                 XCTAssertTrue(user.isReachable(main) || user.scroll(to: main), "\(title)\(suffix): „\(action)“ ist nicht zu erreichen")
                 user.tap(close)
                 XCTAssertTrue(close.waitForNonExistence(timeout: 8), "\(title)\(suffix): Das Blatt bleibt offen"); user.settle()
             }
         }
+    }
+
+    /// Platz zwischen dem untersten Knopf eines Blatts und dem Bildschirmrand, bei passender Höhe rund 56 Punkt.
+    private func gapBelow(_ user: Bediener, _ main: XCUIElement) -> CGFloat {
+        let undo = sheetButton(user, "Letzten Eintrag löschen")
+        return user.app.frame.maxY - (undo.exists ? undo : main).frame.maxY
     }
 
     /// Knopf im rollenden Teil eines Blatts. „Eintragen“ heißt auch das Plus in der Leiste dahinter.
