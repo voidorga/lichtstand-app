@@ -43,7 +43,8 @@ private struct TargetArc: View {
 }
 
 /// Helle Marken an den Grenzen des Zielbereichs, etwas höher als der Ring. Beginnt er bei null, gibt es nur die obere.
-/// Hat der Bogen eine Grenze erreicht, schaut nichts mehr neben ihm hervor: Die untere fällt weg, die obere liegt als Strich auf dem Bogen. So bleibt zu sehen, dass der Wert darüber liegt.
+/// Hat der Bogen eine Grenze erreicht, schaut nichts mehr neben ihm hervor: Die untere fällt weg, die obere liegt als dunkle Kerbe auf dem Bogen
+/// und bleibt so auch über dem Ziel zu sehen. Hell verschwände sie auf dem blassen Anfang des Verlaufs.
 private struct TargetMarks: View {
     let low: Double, high: Double, reached: Double, lineWidth: CGFloat
 
@@ -56,7 +57,7 @@ private struct TargetMarks: View {
     /// Das runde Ende des Bogens reicht rund zwei Hundertstel über den Stand hinaus.
     private func isReached(_ place: Double) -> Bool { place <= reached + 0.02 }
     private func mark(_ place: Double, isTall: Bool) -> some View {
-        VStack { Capsule().fill(Theme.text).frame(width: max(lineWidth * 0.2, 1.5), height: lineWidth * (isTall ? 1.25 : 1)); Spacer(minLength: 0) }
+        VStack { Capsule().fill(isTall ? Theme.text : Theme.track).frame(width: max(lineWidth * 0.2, 1.5), height: lineWidth * (isTall ? 1.25 : 1)); Spacer(minLength: 0) }
             .padding(.top, isTall ? -lineWidth * 0.125 : 0).rotationEffect(.degrees(360 * place))
     }
 }
