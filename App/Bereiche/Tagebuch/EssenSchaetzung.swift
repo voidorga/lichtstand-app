@@ -591,5 +591,6 @@ private struct Knopfkarte: View {
             }
         }
         .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+        .glassRim()
     }
 }

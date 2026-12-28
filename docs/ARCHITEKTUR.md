@@ -26,6 +26,7 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true` |
 | `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
 | `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
+| `glassCard`, `rowCard`, `GlassDisc` (unter `ScoreRing` und `TickGauge`) | Flächen mit Licht von oben auf der Kante. Flächen mit eigenem Grund nehmen `glassRim(radius:)`, eine selbst gezeichnete Kartenlinie meldet `Scripts/pruefe.sh`. `livingGlass()` steht einmal an der Wurzel: Das Glas leuchtet einmal auf, wenn man die App öffnet oder aus dem Hintergrund zurückholt, bewusst nicht bei jeder Seite und nicht beim Rollen. Danach folgt es der Neigung (`GlassTilt` rechnet, `Glaslicht.swift` zeichnet). Ruhig bleibt es bei „Bewegung reduzieren“, „Transparenz reduzieren“, im Energiesparmodus, auf der Uhr und in Widgets. `-neigung 0.3` stellt im Simulator eine feste Neigung ein |
 | `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonBlock` | Platzhalter beim Laden |
 
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.
@@ -172,7 +173,7 @@ Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dor
 ## Eigene Gestaltung
 
 Eigener Name, eigenes Symbol, eigene Texte und Bilder. Keine Namen, Logos, Texte, Figuren oder Bilder anderer Gesundheits-Apps übernehmen.
-- Nur dunkel: Graphit als Grund (`Theme.page`), Karten als mattes Glas mit heller Kante (`glassCard`, `rowCard`), Bedienelemente mit dem `glassEffect` von iOS 26. Die Übersicht liegt vor einem Himmel, der Wetter und Tageszeit zeigt (`SkyBackdrop`).
+- Nur dunkel: Graphit als Grund (`Theme.page`), Karten als mattes Glas, auf dessen Kante Licht von oben fällt (`glassCard`, `rowCard`), Bedienelemente mit dem `glassEffect` von iOS 26. Karten bekommen ihn nicht, Apple rät in der Inhaltsebene davon ab. Die Übersicht liegt vor einem Himmel, der Wetter und Tageszeit zeigt (`SkyBackdrop`).
 - Werte von 0 bis 100 sind Ringe mit Verlauf (`ScoreRing`), Bereiche sind Strichskalen (`TickGauge`, `TickBar`), Verläufe sind Linien mit üblichem Bereich.
 - Farben nur aus `Theme`, Verläufe nur aus `Ramp`. Belastung, Erholung, Schlaf, Stress und Energie haben je eine feste Farbe. Knöpfe in Kopfleisten und der gewählte Bereich sind weiß, Mint (`Theme.accent`) markiert Schalter, Auswahl, Links und Kalender (in Formularen über `lichtForm`). Bedeutung immer zusätzlich als Wort. Die drei Ringe der Übersicht zeigen nur Zahl und Name: Ihre Farbe steht für den Bereich, die Einordnung steht auf der Detailseite und in VoiceOver.
 - Nur Systemschrift. Icons nur SF Symbols, je Bereich überall dasselbe. Der Begleiter ist die Lichtkugel (`LightOrb`).
