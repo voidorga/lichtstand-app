@@ -70,6 +70,13 @@ final class BilderTests: XCTestCase {
 
             user = Bediener("heute", options: options)
             user.tap(Bediener.written(.dateTime.month(.wide))); user.expect("Tag wählen"); user.settle(); user.photograph("\(name)-kalender", in: self)
+
+            user = Bediener("schlaf", options: options)
+            user.tap("Schlafbedarf letzte Nacht"); user.expect("Zu deinem Grundbedarf kommen"); user.settle(); user.photograph("\(name)-schlafbedarf", in: self)
+            user = Bediener("verlauf", options: options)
+            user.tap("Erklärung"); user.expect("Üblicher Bereich"); user.settle(); user.photograph("\(name)-verlauf", in: self)
+            user = Bediener("koerper", options: options)
+            user.tap("Vertrauen"); user.expect("Die Zahl sagt, wie vollständig"); user.settle(); user.photograph("\(name)-vertrauen", pages: 2, in: self)
         }
     }
 }

@@ -130,19 +130,18 @@ struct EigeneKIEinrichtung: View {
                 }
             } header: {
                 HStack(alignment: .firstTextBaseline) {
-                    Text.ganz("Was darf deine KI sehen?").font(.sectionTitle).foregroundStyle(Theme.text)
-                    Spacer(minLength: Theme.Space.s)
+                    FormTitel("Was darf deine KI sehen?")
                     Button(ganz: chosen.count == ShareArea.allCases.count ? "Alle abwählen" : "Alle auswählen") { chosen = chosen.count == ShareArea.allCases.count ? [] : Set(ShareArea.allCases) }
                         .buttonStyle(TextButtonStyle(alignment: .trailing)).foregroundStyle(Theme.accent)
                 }
             } footer: { Text.ganz(SyncText.neverShared) }
             .listRowBackground(Theme.card)
-            Section {
-                Button("Weiter") { step = .consent }.buttonStyle(.main).disabled(chosen.isEmpty)
-            } footer: { if chosen.isEmpty { Text.ganz("Schalte mindestens einen Bereich ein.").padding(.horizontal, Theme.Space.l) } }
-            .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
         }
-        .unterLeisteAusblenden().lichtForm(Theme.sleep)
+        .unterLeisteAusblenden()
+        .hauptknopf("Weiter", isLocked: chosen.isEmpty) { step = .consent } above: {
+            if chosen.isEmpty { Text.ganz("Schalte mindestens einen Bereich ein.").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).padding(.horizontal, Theme.Space.l) }
+        }
+        .lichtForm(Theme.sleep)
         .navigationTitle("Freigaben")
     }
 

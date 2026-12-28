@@ -51,9 +51,8 @@ struct ProfilView: View {
                 LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt").blassWennGesperrt() }
             }
         } header: {
-            FormTitel("Puls", info: ["Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute.",
-                                     "Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen."])
-        }
+            FormTitel("Puls", info: ["Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute."])
+        } footer: { Text.ganz("Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.") }
         .listRowBackground(Theme.card)
 
         Section {

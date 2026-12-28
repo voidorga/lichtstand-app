@@ -27,7 +27,7 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
 | `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet, bringt „Schließen“ mit. Auch für lange Formulare |
 | `FormTitel`, `Section(ganz:)` | Überschrift in Formularen, `info:` setzt ein „i“ daneben |
-| `hauptknopf(_:isLocked:action:)` in `App/Kern/Hauptknopf.swift` | Hauptknopf eines langen Formulars: weiß und fest am unteren Rand, beim Tippen oben rechts |
+| `hauptknopf(_:isLocked:isOnTop:action:)` in `App/Kern/Hauptknopf.swift` | Hauptknopf eines langen Formulars: weiß und fest am unteren Rand, beim Tippen oben rechts |
 | `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonBlock` | Platzhalter beim Laden |
 
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.

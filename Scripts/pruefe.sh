@@ -104,38 +104,40 @@ hits=$(grep -rnE 'safeAreaInset\(edge: *\.bottom' App --include='*.swift' | grep
 hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n]*content: \w+\)|[A-Z]\w*(?:\([^\n]*\))? \{\s*\w+\(\)|\w+\(\))/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Leiste am unteren Rand mit übergebenen Handlungen, ohne Handlung bleibt ein dunkler Block stehen. Lösung: .untenFest(actions(), margins: …) { … } benutzen, dort steht dann gar nichts." "$hits"
 
-# Blätter und Formulare haben überall denselben Kopf, Hauptknopf und dieselben Überschriften. Je Datei steht hier, wie viele alte Stellen es noch gibt. Andere PRs bauen sie
-# gerade um, dahinter steht welcher. Die Zahl darf nur kleiner werden: Wer eine Seite umstellt, streicht ihre Zeile.
+# Blätter und Formulare haben überall denselben Kopf, Hauptknopf und dieselben Überschriften. Je Datei steht hier, wie viele alte Stellen es noch gibt und wo sie umgestellt
+# werden: #30, #45, #50 und #62 bauen einen Teil davon um, der Rest steht in Issue #64. Die Zahl muss genau stimmen, sonst wäre nach dem Umstellen wieder Platz für eine alte Stelle.
 alter_stil='
-Tagebuch/ErnaehrungBlaetter.swift 9 #46
-Tagebuch/ErnaehrungKarten.swift 2 #45
-Tagebuch/EssenBarcode.swift 1 #45
-Tagebuch/EssenEintragenView.swift 3 #45
-Tagebuch/EssenGericht.swift 4 #45
-Tagebuch/EssenMenge.swift 5 #45
-Tagebuch/EssenSchaetzung.swift 5 #45
-Tagebuch/SchnellEintragSheet.swift 1 #40
+Labor/LaborEintragView.swift 8 #64
+Tagebuch/ErnaehrungBlaetter.swift 10 #64
+Tagebuch/ErnaehrungKarten.swift 2 #64
+Tagebuch/EssenBarcode.swift 1 #64
+Tagebuch/EssenEintragenView.swift 3 #64
+Tagebuch/EssenGericht.swift 4 #45 (2), #64
+Tagebuch/EssenMenge.swift 5 #45 (1), #64
+Tagebuch/EssenSchaetzung.swift 5 #64
+Tagebuch/SchnellEintragSheet.swift 1 #64
 Tagebuch/TagebuchTrinken.swift 1 #62
-Labor/LaborEintragView.swift 6 #48
-Training/KraftView.swift 4 #50
-Training/PlanViews.swift 5 #30
-Training/RoutineViews.swift 2 #30
-Training/TrainingBausteine.swift 3 #50
-Training/TrainingEintragenView.swift 1 #50
-Training/TrainingView.swift 2 #50
-Training/UebungViews.swift 5 #50
+Training/KraftView.swift 5 #64
+Training/PlanViews.swift 5 #30 (3), #64
+Training/RoutineViews.swift 2 #64
+Training/TrainingBausteine.swift 4 #50 (2), #64
+Training/TrainingEintragenView.swift 1 #64
+Training/TrainingView.swift 3 #64
+Training/UebungViews.swift 5 #64
 '
-hits=$(ALT="$alter_stil" perl -0777 -ne '
-  BEGIN { for (split /\n/, $ENV{ALT}) { $old{"App/Bereiche/$1"} = $2 if /^(\S+) (\d+)/ } }
-  my @found; my $line = sub { 1 + (substr($_, 0, $_[0]) =~ tr/\n//) };
-  while (/\bplacement: \.(confirm|cancell)ationAction\)\s*(\{(?:[^{}]++|(?2))*\})/g) {
-    my ($kind, $body, $at) = ($1, $2, $-[0]); my ($before) = substr($_, 0, $at) =~ /([^\n]*)\z/;
-    next if $kind eq "confirm" ? $before =~ /if is(?:Typing|KeyboardOpen) \{/ : $body =~ /systemImage: (?:"xmark"|[^\n]*"xmark")/;
-    push @found, [$line->($at), $kind eq "confirm" ? "Hauptknopf oben rechts" : "Schließen ohne X"];
-  }
-  push @found, [$line->($-[0]), "eigene Überschrift"] while /header: \{\s*Text\b|(?<![.\w])Section\("/g;
-  if (@found > ($old{$ARGV} // 0)) { print "$ARGV:$_->[0]: $_->[1]\n" for sort { $a->[0] <=> $b->[0] } @found }' $(find App -name '*.swift'))
-[ -n "$hits" ] && report "Blatt oder Formular im eigenen Stil. Lösung: kleines Blatt CompactSheet, ganze Seite von unten RisingPage (beide bringen das X mit), sonst Button(…, systemImage: \"xmark\"), Hauptknopf mit .hauptknopf(…), Überschrift mit Section(ganz: …) oder header: { FormTitel(…) }." "$hits"
+if hits=$(find App -name '*.swift' | sort | xargs perl Scripts/blattstil.pl); then
+  compared=$(awk -F: '
+    NR == FNR { split($0, part, " "); if (part[2]) allowed["App/Bereiche/" part[1]] = part[2]; next }
+    { found[$1]++; lines[$1] = lines[$1] "mehr " $0 "\n" }
+    END { for (file in found) if (found[file] > allowed[file] + 0) printf "%s", lines[file]
+          for (file in allowed) if (found[file] + 0 < allowed[file]) print "weniger " file ": " found[file] + 0 " statt " allowed[file] }' <(echo "$alter_stil") <(echo "$hits" | grep .) | sort -V)
+  hits=$(sed -n 's/^mehr //p' <<< "$compared")
+  [ -n "$hits" ] && report "Blatt oder Formular im eigenen Stil. Lösung: kleines Blatt CompactSheet, ganze Seite von unten RisingPage (beide bringen das X mit), sonst Button(…, systemImage: \"xmark\"), Hauptknopf mit .hauptknopf(…), Überschrift mit Section(ganz: …) oder header: { FormTitel(…) }." "$hits"
+  hits=$(sed -n 's/^weniger //p' <<< "$compared")
+  [ -n "$hits" ] && report "Weniger alte Stellen als erlaubt. Lösung: Zahl in der Liste alter_stil in Scripts/pruefe.sh senken, bei 0 die Zeile streichen." "$hits"
+else
+  report "Scripts/blattstil.pl läuft nicht durch, Blätter und Formulare sind ungeprüft. Lösung: Skript reparieren." "$hits"
+fi
 
 # Auf der Uhr liefe Text sonst unter die Uhrzeit. Eine Liste mit eigenem Titel blendet watchOS selbst aus.
 hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/Seiten/WatchBausteine\.swift:')
