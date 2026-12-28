@@ -3,19 +3,22 @@ import SwiftUI
 
 /// Kleines Blatt von unten, überall gleich: gläsern, so hoch wie sein Inhalt, oben „Schließen“ und Titel, darunter Inhalt und Handlungen.
 /// Kein `pageBackground` hineinsetzen, das deckte das Glas zu. In sehr großer Schrift nimmt es die ganze Höhe und rollt.
+/// `pinsActions`: Die Handlungen stehen fest unter dem Inhalt, statt mitzurollen. Für Blätter, deren Ausweg immer zu sehen sein muss.
 public struct CompactSheet<Content: View, Actions: View>: View {
-    private let title: String, content: Content, actions: Actions
+    private let title: String, pinsActions: Bool, content: Content, actions: Actions
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var headHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
+    /// Nur fest stehende Handlungen, sonst zählen sie zum Inhalt.
+    @State private var actionHeight: CGFloat = 0
 
-    public init(_ title: String, @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
-        self.title = title; self.content = content(); self.actions = actions()
+    public init(_ title: String, pinsActions: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+        self.title = title; self.pinsActions = pinsActions; self.content = content(); self.actions = actions()
     }
 
     private var isFull: Bool { typeSize.isAccessibilitySize }
-    private var detents: Set<PresentationDetent> { isFull ? [.large] : contentHeight > 0 && headHeight > 0 ? [.height(headHeight + contentHeight)] : [.medium] }
+    private var detents: Set<PresentationDetent> { isFull ? [.large] : contentHeight > 0 && headHeight > 0 ? [.height(headHeight + contentHeight + actionHeight)] : [.medium] }
 
     public var body: some View {
         VStack(spacing: 0) {
@@ -23,18 +26,27 @@ public struct CompactSheet<Content: View, Actions: View>: View {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     content
-                    Group(subviews: actions) { parts in
-                        if !parts.isEmpty { VStack(spacing: Theme.Space.xs) { ForEach(parts) { $0 } } }
-                    }
+                    if !pinsActions { actionRows }
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
+            // Neben dem Rollbereich statt darüber: So liegt nie Text unter den Knöpfen.
+            if pinsActions {
+                actionRows.padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.l)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionHeight = $0 }
+            }
         }
         .umbruchwache()
         .sheetGlass(isFull: isFull)
         .blattHoehe(detents)
+    }
+
+    private var actionRows: some View {
+        Group(subviews: actions) { parts in
+            if !parts.isEmpty { VStack(spacing: Theme.Space.xs) { ForEach(parts) { $0 } } }
+        }
     }
 
     /// Der Titel steht mittig zwischen zwei gleich breiten Seiten und rollt nicht mit.

@@ -29,6 +29,8 @@ final class BilderTests: XCTestCase {
         user.tap("Kleines Blatt"); user.expect("300 ml"); user.settle(); user.photograph("bausteine-blatt", in: self)
         user.tap("Eintragen"); user.settle()
         user.photograph("bausteine-unten", in: self)
+        user.tap("Festes Blatt"); user.expect("Letzte Nacht"); user.settle(); user.photograph("bausteine-fest", in: self)
+        user.tap("Überspringen"); user.settle()
         user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         XCTAssertTrue(user.element("Ganze Seite", in: .button).exists, "Die Seite fährt nicht wieder herunter")
@@ -38,6 +40,9 @@ final class BilderTests: XCTestCase {
             let large = Bediener("bausteine", options: ["-UIPreferredContentSizeCategoryName", size])
             large.settle()
             for part in 1...3 { large.photograph("bausteine-\(name)-\(part)", in: self); large.app.swipeUp(); large.settle() }
+            // Fest stehende Handlungen sind ohne Rollen zu sehen, auch wenn der Inhalt nicht ganz passt.
+            large.tap("Festes Blatt"); large.expect("Letzte Nacht"); large.settle(); large.photograph("bausteine-\(name)-fest", in: self)
+            XCTAssertTrue(large.element("Überspringen", in: .button).isHittable, "„Überspringen“ ist in Größe \(name) nicht zu sehen")
         }
     }
     /// Blätter, Formulare und Einstellungen in einem Stil, in normaler und größter Schrift. Der Hauptknopf steht unten und beim Tippen oben, nie doppelt.
