@@ -24,7 +24,7 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `Haptic.….play()`, `arrivalHaptic()`, `$wert.haptic(_:)` | Haptik für alles, was iOS zeichnet, ohne das Aussehen zu ändern: in der Handlung von Knöpfen in Kopfleiste, Menü, Rückfrage, Formularzeile und bei `.glass`, am Ziel eines `NavigationLink`, an der Auswahl eines `Picker`. `Toggle`, `Slider` und Räder spielen laut Apple selbst |
 | `scrub(_:at:)`, `ScrubPoint` | Streichen im Diagramm mit Strich, Punkt, Wert und Haptik, auch in Lücken und auf Karten zum Antippen |
 | `ValueTile` | große Kachel für einen Messwert mit Skala oder Ring |
-| `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true` |
+| `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true`. Rechts in `SectionHeader` steht es bündig mit der Karte, in einer eigenen Zeile mit `infoAtEdge()` |
 | `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
 | `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet, bringt „Schließen“ mit. Auch für lange Formulare |
 | `FormTitel`, `Section(ganz:)` | Überschrift in Formularen, `info:` setzt ein „i“ daneben |

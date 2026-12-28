@@ -38,6 +38,8 @@ struct BausteineProbe: View {
                 .buttonStyle(.card).accessibilityIdentifier("tippkarte")
                 .onChange(of: tapped) { old, new in if old == nil, new != nil { strokes += 1 } }
                 Text.ganz("Züge \(strokes), geöffnet \(opened)").foregroundStyle(Theme.text)
+                // Das „i“ schließt mit dem Rand der Ringe darunter ab.
+                SectionHeader("Am Rand") { InfoButton("Am Rand", "Das Zeichen steht bündig, antippen lässt es sich so gut wie vorher.") }
                 HStack(spacing: Theme.Space.l) {
                     ScoreRing(value: 72, ramp: .nutrition); ScoreRing(value: nil, ramp: .nutrition, isLocked: true); TickGauge(value: 78, word: "Hoch")
                 }
