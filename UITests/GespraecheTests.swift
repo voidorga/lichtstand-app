@@ -408,16 +408,8 @@ final class GespraecheBilderTests: XCTestCase {
         let user = Bediener("persoenlichkeit", options: ["-umbruch"] + server("text")); user.settle()
         let chosen = user.app.buttons.matching(NSPredicate(format: "isSelected == true AND label CONTAINS 'Ruhig'")).firstMatch
         XCTAssertTrue(chosen.exists && chosen.isHittable && chosen.frame.midX < user.app.frame.maxX, "Die gewählte Karte ist nicht zu sehen")
-        // In der Kartenreihe wischen: Auf der Seite darunter heißt Wischen nach rechts „Zurück“.
-        let row = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 0, dy: chosen.frame.midY)), width = user.app.frame.width
-        func swipe(from start: CGFloat, to end: CGFloat) {
-            row.withOffset(CGVector(dx: width * start, dy: 0)).press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: width * end, dy: 0))); user.settle()
-        }
         for (index, name) in ["Zahlenmensch", "Direkt", "Freundlich"].enumerated() {
-            let card = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-            // Nach der Lage entschieden: `isHittable` bricht bei einer Karte neben dem Bildschirm den Test ab.
-            for _ in 0..<3 where !(card.exists && user.app.frame.contains(CGPoint(x: card.frame.midX, y: card.frame.midY))) { if index == 0 { swipe(from: 0.8, to: 0.3) } else { swipe(from: 0.3, to: 0.8) } }
-            user.tap(card); user.settle()
+            let card = choose(name, isFurtherRight: index == 0, user)
             XCTAssertTrue(user.app.frame.minX <= card.frame.minX && card.frame.maxX <= user.app.frame.maxX, "\(name) liegt nach dem Wählen halb neben dem Bildschirm")
             user.photograph("persoenlichkeit-\(name.lowercased())", in: self)
             XCTAssertTrue(card.isSelected, "\(name) lässt sich nicht wählen")
@@ -426,6 +418,65 @@ final class GespraecheBilderTests: XCTestCase {
         XCTAssertTrue(wish.waitForExistence(timeout: 8), "Das Feld für den Wunsch fehlt")
         user.type("Sprich mich auf meinen Zyklus an", into: wish); user.expect("Dein Wunsch geht nicht mit"); user.settle()
         user.photograph("persoenlichkeit-wunsch", in: self)
+    }
+
+    /// Holt die Karte in der Reihe auf den Bildschirm und wählt sie. Gewischt wird in der Reihe: Auf der Seite darunter heißt Wischen nach rechts „Zurück“.
+    private func choose(_ name: String, isFurtherRight: Bool, _ user: Bediener) -> XCUIElement {
+        let chosen = user.app.buttons.matching(NSPredicate(format: "isSelected == true AND label CONTAINS '„'")).firstMatch, width = user.app.frame.width
+        XCTAssertTrue(chosen.waitForExistence(timeout: 8), "Keine Persönlichkeit ist gewählt")
+        let row = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 0, dy: chosen.frame.midY))
+        let card = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch, way: (CGFloat, CGFloat) = isFurtherRight ? (0.8, 0.3) : (0.3, 0.8)
+        // Nach der Lage entschieden: `isHittable` bricht bei einer Karte neben dem Bildschirm den Test ab.
+        for _ in 0..<3 where !(card.exists && user.app.frame.contains(CGPoint(x: card.frame.midX, y: card.frame.midY))) {
+            row.withOffset(CGVector(dx: width * way.0, dy: 0)).press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: width * way.1, dy: 0))); user.settle()
+        }
+        user.tap(card); user.settle()
+        return card
+    }
+
+    /// Die Hinweise auf der Übersicht klingen sofort nach der gewählten Persönlichkeit. „Dazu nachfragen“ nimmt trotzdem den neutralen Hinweis.
+    func testHinweiseJePersoenlichkeit() {
+        let user = Bediener("heute", options: ["-umbruch"] + server("text")), hint = user.app.buttons["hinweis"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 15), "Auf der Übersicht fehlt der Hinweis"); user.settle()
+        var seen = [hint.label]
+        user.photograph("hinweise-ruhig", in: self)
+        for (index, name) in ["Zahlenmensch", "Direkt", "Freundlich"].enumerated() {
+            user.tap("Einstellungen"); user.tap("Assistent")
+            let row = user.element("Persönlichkeit", in: .button)
+            XCTAssertTrue(user.scroll(to: row), "Die Zeile „Persönlichkeit“ fehlt")
+            user.tap(row); user.settle()
+            XCTAssertTrue(choose(name, isFurtherRight: index == 0, user).isSelected, "\(name) lässt sich nicht wählen")
+            for _ in 0..<2 { user.tap(user.app.navigationBars.buttons.firstMatch); user.settle() }
+            user.tap(user.app.navigationBars["Einstellungen"].buttons["Schließen"]); user.settle()
+            XCTAssertTrue(hint.waitForExistence(timeout: 8), "\(name): Der Hinweis fehlt")
+            XCTAssertFalse(seen.contains(hint.label), "\(name): Der Hinweis klingt wie bei einer anderen Persönlichkeit: \(hint.label)")
+            seen.append(hint.label)
+            user.photograph("hinweise-\(name.lowercased())", in: self)
+        }
+        user.tap(hint); user.settle(); user.photograph("hinweise-freundlich-blatt", in: self)
+        user.tap("Dazu nachfragen"); user.expect("Was bedeutet der Hinweis"); user.settle()
+        user.photograph("hinweise-freundlich-nachfrage", in: self)
+    }
+
+    /// Ohne Sprachmodell lässt sich die Persönlichkeit auch wählen, sie gilt dann nur für die Hinweise. Der Wunsch an Claude fehlt.
+    func testPersoenlichkeitOhneClaude() {
+        let user = Bediener("heute", options: ["-umbruch"]), hint = user.app.buttons["hinweis"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 15), "Auf der Übersicht fehlt der Hinweis"); user.settle()
+        let before = hint.label
+        user.tap("Einstellungen"); user.tap("Assistent"); user.expect("Ohne Sprachmodell")
+        let row = user.element("Persönlichkeit", in: .button)
+        XCTAssertTrue(user.scroll(to: row), "Ohne Claude fehlt die Zeile „Persönlichkeit“")
+        user.tap(row); user.settle()
+        user.expect("So klingen die festen Hinweise")
+        XCTAssertFalse(user.element("So sollst du mit mir reden").exists, "Ohne Claude steht das Feld für den Wunsch da")
+        XCTAssertFalse(user.element("nächsten Gespräch mit Claude").exists, "Ohne Claude ist von Claude die Rede")
+        XCTAssertTrue(choose("Zahlenmensch", isFurtherRight: true, user).isSelected, "Zahlenmensch lässt sich nicht wählen")
+        user.photograph("persoenlichkeit-ohne-claude", in: self)
+        for _ in 0..<2 { user.tap(user.app.navigationBars.buttons.firstMatch); user.settle() }
+        user.tap(user.app.navigationBars["Einstellungen"].buttons["Schließen"]); user.settle()
+        XCTAssertTrue(hint.waitForExistence(timeout: 8), "Der Hinweis fehlt")
+        XCTAssertNotEqual(hint.label, before, "Der Hinweis klingt nach dem Wechsel wie vorher")
+        user.photograph("hinweise-ohne-claude", in: self)
     }
 
     /// Wo es eng wird: Über der Tastatur bleibt in großer Schrift etwas von der Antwort zu lesen, und nichts bricht mitten in einer Angabe um.

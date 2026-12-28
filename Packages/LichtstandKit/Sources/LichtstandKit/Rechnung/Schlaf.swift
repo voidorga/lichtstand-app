@@ -194,12 +194,13 @@ enum SleepScore {
         return parts.balanced()
     }
 
+    /// Der Teil, der die meisten Punkte kostet.
+    static func costliest(_ parts: [ScorePart]) -> String? { parts.map { ($0.weight * (100 - $0.points), $0.id) }.max { $0.0 < $1.0 }?.1 }
+
     static func headline(_ score: Double, parts: [ScorePart]) -> String {
         if score >= good { return "Sehr guter Schlaf" }
-        let costs = parts.map { ($0.weight * (100 - $0.points), $0.id) }
-        let weakest = costs.max { $0.0 < $1.0 }?.1
         let lead = score >= okay ? "Solide Nacht" : "Schwache Nacht"
-        switch weakest {
+        switch costliest(parts) {
         case "duration": return score >= okay ? "Solide Nacht, etwas kurz" : "Zu wenig Schlaf"
         case "deep": return "\(lead), wenig Tiefschlaf"
         case "rem": return "\(lead), wenig REM-Schlaf"
