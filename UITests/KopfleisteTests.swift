@@ -6,7 +6,7 @@ import XCTest
 final class KopfleisteTests: XCTestCase {
     private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     private static let tabs = [(screen: "heute", tab: "Übersicht"), (screen: "tagebuch", tab: "Journal"), (screen: "training", tab: "Fitness"), (screen: "koerper", tab: "Biologie")]
-    private static let backdrops: Set = ["heute", "koerper", "erholung", "schlaf", "start"]
+    private static let backdrops: Set = ["heute", "koerper", "erholung", "schlaf", "start", "zyklus"]
     /// Seiten mit einer eigenen Leiste unter dem Kopf, dazu etwas, das darin steht. Dort beginnt der Übergang erst darunter (`isBelowPills`).
     private static let ownBars = ["uebungen": "Muskel", "katalog": "Muskel", "laborEintrag": "Alle", "start": "Schritt 1 von 4"]
 
@@ -111,6 +111,7 @@ final class KopfleisteTests: XCTestCase {
     private func seeGroundMoving(_ user: Bediener, _ screen: String) {
         guard ["heute", "erholung", "koerper", "tagebuch", "zyklus"].contains(screen) else { return }
         user.photograph("kopf-\(screen)-ruhe", in: self)
+        let rest = pixels(user, in: pageArea(user))
         if ["tagebuch", "zyklus"].contains(screen) {
             seeEvenHead(user, "\(screen) in Ruhe")
             // Nur ein kleines Stück: Der abgesetzte Kopf reicht danach noch bis unter die Leiste.
@@ -120,16 +121,16 @@ final class KopfleisteTests: XCTestCase {
         for step in 1...3 { drag(user, from: 0.7, to: 0.55); user.photograph("kopf-\(screen)-schritt-\(step)", in: self) }
         // Zurück nach oben: Eine kurze Seite stünde sonst schon am Ende und gälte gleich als eine, die nicht rollt.
         drag(user, from: 0.3, to: 0.78)
+        // Noch nicht ganz oben oder der Zug ging verloren: genau einmal nachziehen.
+        if hasMoved(rest, pixels(user, in: pageArea(user))) { note("\(screen): noch nicht wieder oben, zweiter Zug"); drag(user, from: 0.3, to: 0.78) }
     }
 
     /// Titel und Knöpfe stehen fest. Was sich im Kopf zwischen zwei Stellungen der Seite ändert, scheint durch. Zurück kommt, ob die Seite überhaupt rollt.
     @discardableResult
     private func seeCleanWhileScrolling(_ user: Bediener, _ screen: String, picture: String? = nil) -> Bool {
-        let name = picture ?? screen, size = user.app.frame.size
-        // Endet über der Tastatur: Sie ginge beim Ziehen zu und sähe aus wie eine Seite, die rollt.
-        let page = CGRect(x: size.width * 0.05, y: size.height * 0.3, width: size.width * 0.9, height: size.height * 0.25)
+        let name = picture ?? screen, size = user.app.frame.size, page = pageArea(user)
         let rest = pixels(user, in: page), hasHead = ["tagebuch", "zyklus"].contains(screen), headTone = hasHead ? seeEvenHead(user, "\(name) vor dem Rollen") : 0
-        // Himmel und Landschaft sind erst nach zwei Zügen oben hinausgewandert, sonst reicht einer.
+        // Himmel, Landschaft und der hohe Kopf vom Zyklus sind erst nach zwei Zügen oben hinausgewandert, sonst reicht einer.
         for _ in 0..<(Self.backdrops.contains(screen) ? 2 : 1) { drag(user, from: 0.78, to: 0.18) }
         // Vielleicht ging der Zug im Simulator verloren, deshalb genau einmal nachziehen.
         if !hasMoved(rest, pixels(user, in: page)) { note("\(name): Zug ohne Wirkung, zweiter Versuch"); drag(user, from: 0.78, to: 0.18) }
@@ -184,6 +185,12 @@ final class KopfleisteTests: XCTestCase {
         let spread = columns.map { ($0.max() ?? 0) - ($0.min() ?? 0) }.max() ?? 255
         XCTAssertLessThan(spread, 8, "\(place): Der Kopf hat eine Kante, Unterschied \(spread) von 255")
         return columns.map { $0.reduce(0, +) / max($0.count, 1) }.reduce(0, +) / 3
+    }
+
+    /// Endet über der Tastatur: Sie ginge beim Ziehen zu und sähe aus wie eine Seite, die rollt.
+    private func pageArea(_ user: Bediener) -> CGRect {
+        let size = user.app.frame.size
+        return CGRect(x: size.width * 0.05, y: size.height * 0.3, width: size.width * 0.9, height: size.height * 0.25)
     }
 
     private func note(_ text: String) { XCTContext.runActivity(named: text) { _ in } }
