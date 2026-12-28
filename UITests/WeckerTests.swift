@@ -86,9 +86,12 @@ final class WeckerTests: XCTestCase {
         XCTAssertTrue(row.exists || user.scroll(to: row))
         XCTAssertEqual(row.value as? String, "nicht beantwortet", "Die Antwort steht am neuen Tag")
         user.photograph("mitternacht-blatt-heute", in: self)
-        for _ in 0..<6 where !user.element(new, in: .button).isHittable { user.app.swipeDown() }
-        // Heute steht in der Mitte der Leiste, gestern also immer links daneben.
-        user.tap(user.element(old, in: .button)); user.expect("Einträge von gestern")
+        for _ in 0..<6 where !user.isReachable(user.element(new, in: .button)) { user.app.swipeDown() }
+        XCTAssertTrue(user.isReachable(user.element(new, in: .button)), "Die Leiste zeigt den neuen Tag nicht")
+        // Heute steht in der Mitte der Leiste, gestern also immer links daneben, ohne zu blättern.
+        let yesterday = user.element(old, in: .button)
+        XCTAssertTrue(user.isReachable(yesterday), "Gestern steht nicht neben heute")
+        user.tap(yesterday); user.expect("Einträge von gestern")
         XCTAssertEqual(row.value as? String, isBest ? "Sehr schlecht" : "Sehr gut", "Die Antwort fehlt am alten Tag")
     }
 
