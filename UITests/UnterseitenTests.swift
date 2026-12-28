@@ -35,8 +35,8 @@ final class UnterseitenTests: XCTestCase {
         user.tap(month)
         user.settle(); user.photograph("kalender", in: self)
         user = Bediener("eintrag")
-        for title in ["Gewicht", "Stimmung"] {
-            user.tap(title); user.settle(); user.photograph("eintrag-\(title)", in: self); user.tap("Schließen"); user.settle()
+        for (title, close) in [("Gewicht", "Abbrechen"), ("Stimmung", "Schließen")] {
+            user.tap(title); user.settle(); user.photograph("eintrag-\(title)", in: self); user.tap(close); user.settle()
         }
         user = Bediener("verwalten")
         user.tap("Eigenen Eintrag anlegen"); user.settle(); user.photograph("eintrag-neu", in: self)
@@ -82,9 +82,10 @@ final class UnterseitenTests: XCTestCase {
             let user = Bediener("tagebuch", options: options)
             user.expect("Heutige Einträge", timeout: 30); user.settle()
             // In der Reihenfolge der Seite, `tap` rollt nur nach unten.
-            for (title, action) in [("Wasser", "Eintragen"), ("Koffein", "Eintragen"), ("Stimmung", "Stimmung: 5 von 5"), ("Alkohol", "Sichern"), ("Gewicht", "Eintragen")] {
+            // Wo erst ein Knopf speichert, heißt das X „Abbrechen“.
+            for (title, action, cross) in [("Wasser", "Eintragen", "Schließen"), ("Koffein", "Eintragen", "Schließen"), ("Stimmung", "Stimmung: 5 von 5", "Schließen"), ("Alkohol", "Sichern", "Abbrechen"), ("Gewicht", "Eintragen", "Abbrechen")] {
                 user.tap(title)
-                let main = sheetButton(user, action), close = user.app.buttons["Schließen"].firstMatch
+                let main = sheetButton(user, action), close = user.app.buttons[cross].firstMatch
                 XCTAssertTrue(main.waitForExistence(timeout: 8) && close.exists, "\(title)\(suffix): Das Blatt öffnet nicht")
                 user.settle()
                 let small = user.smallTargets()
@@ -122,10 +123,8 @@ final class UnterseitenTests: XCTestCase {
 
         user.tap("Alkohol"); user.settle()
         user.tap("Erklärung zu Alkohol"); user.expect("0 zählt als Tag ohne"); user.settle(); user.photograph("blatt-Alkohol-erklaerung", in: self)
-        // Zwei Blätter übereinander: Tippen lässt sich nur das X des oberen.
-        let closing = user.app.buttons.matching(identifier: "Schließen").allElementsBoundByIndex.last { user.isReachable($0) }
-        XCTAssertNotNil(closing, "Die Erklärung hat kein X")
-        if let closing { user.tap(closing) }
+        // Zwei Blätter übereinander: Nur das X der Erklärung heißt „Schließen“, das darunter „Abbrechen“.
+        user.tap(user.app.buttons["Schließen"].firstMatch)
         XCTAssertTrue(user.element("0 zählt als Tag ohne").waitForNonExistence(timeout: 8), "Die Erklärung bleibt offen"); user.settle()
         user.tap("Sichern")
         XCTAssertTrue(user.element("Sichern", in: .button).waitForNonExistence(timeout: 8), "Das Blatt bleibt offen"); user.settle()

@@ -141,7 +141,7 @@ struct TagebuchMengeSheet: View {
     }
 
     var body: some View {
-        CompactSheet(tag.name) {
+        CompactSheet(tag.name, discards: true) {
             VStack(spacing: Theme.Space.s) {
                 Text.ganz(TagebuchEmoji.of(tag)).font(.system(size: 44)).accessibilityHidden(true)
                 TagebuchTagHinweis(day: day)

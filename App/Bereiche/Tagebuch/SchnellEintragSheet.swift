@@ -150,7 +150,7 @@ struct SchnellGewichtView: View {
     private var weight: Double? { TagebuchZahl.parse(text).flatMap { $0 >= 20 && $0 <= 350 ? $0 : nil } }
 
     var body: some View {
-        CompactSheet("Gewicht") {
+        CompactSheet("Gewicht", discards: true) {
             Text.ganz(TagebuchDatum.title(day, today: model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             HStack(spacing: Theme.Space.m) {
                 TagebuchRundknopf(label: "Weniger", symbol: "minus") { change(-0.1) }.disabled(weight == nil)
