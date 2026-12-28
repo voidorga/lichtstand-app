@@ -195,6 +195,8 @@ struct PlanVorlageView: View {
                     .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { begin() }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
                         Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
                     }
+                    .disabled(model.isWaiting(template))
+                PlanWartet(plan: template)
             }
             PlanWochen(plan: template, isInteractive: false)
         }
@@ -205,6 +207,15 @@ struct PlanVorlageView: View {
     private func begin() {
         model.savePlan(template.trainingCopy(start: start, status: .active))
         dismiss()
+    }
+}
+
+/// Warum die Knöpfe eines Plans gerade gesperrt sind.
+private struct PlanWartet: View {
+    @Environment(AppModel.self) private var model
+    let plan: TrainingPlan
+    var body: some View {
+        if model.isWaiting(plan) { Text.ganz(AppModel.waitsForTrainings).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
     }
 }
 
@@ -314,9 +325,8 @@ struct PlanDetailView: View {
         .glassCard()
         GeaendertVon(planID: plan.id)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            let waits = model.waitingPlans.contains(plan.id)
-            mainAction(plan).disabled(waits)
-            if waits { Text.ganz(AppModel.waitsForTrainings).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            mainAction(plan).disabled(model.isWaiting(plan))
+            PlanWartet(plan: plan)
         }
         PlanWochen(plan: plan, isInteractive: plan.status == .active || plan.status == .paused)
     }

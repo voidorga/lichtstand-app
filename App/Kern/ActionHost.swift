@@ -36,11 +36,11 @@ extension AppModel: ActionHost {
     /// Steht dort, wo eine Planänderung gerade wartet.
     static let waitsForTrainings = "Lichtstand liest gerade noch deine Trainings. Danach geht es von selbst weiter."
 
-    /// Ließ sich Apple Health seit dem Start nie lesen, bleibt nichts gesperrt. Kostet eine Planänderung dadurch vielleicht einen Haken, steht das aber da.
+    /// Ließ sich Apple Health seit dem Start nie mit Zugriff lesen, bleibt nichts gesperrt. Kostet eine Planänderung dadurch vielleicht einen Haken, steht das aber da.
     func tellMissingTicks(_ change: () -> Void) {
         let before = editable
         change()
-        guard hasFailed, cache.loaded == nil, !data.settings.demoMode, !lacksHealth, !needsHealthAccess, let plan = editable.planMissingTicks(since: before, today: day) else { return }
+        guard hasFailed, lacksValues, !lacksHealth, !needsHealthAccess, let plan = editable.planMissingTicks(since: before, today: day) else { return }
         let advice = [.active, .paused].contains(plan.status) ? " Hake sie dort selbst ab." : ""
         tell("Apple\u{A0}Health ließ sich nicht lesen. Einheiten, die nur durch ein Training von dort erledigt waren, stehen in „\(plan.name)“ jetzt als offen.\(advice)", title: "Haken prüfen")
     }

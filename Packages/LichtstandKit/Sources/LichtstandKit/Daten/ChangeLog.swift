@@ -341,17 +341,27 @@ public extension TrainingPlan {
 
     mutating func markDone(_ units: Set<UUID>) { setDone(units, true) }
 
+    /// Derselbe Plan mit neuen Kennungen, wie ihn „Plan starten“ und „Von vorn beginnen“ anlegen. Start, Status und Haken zählen nicht.
+    func isCopy(of other: TrainingPlan) -> Bool {
+        func bare(_ plan: TrainingPlan) -> [[PlannedWorkout]] {
+            plan.weeks.map { week in week.map { PlannedWorkout(id: plan.id, weekday: $0.weekday, title: $0.title, kind: $0.kind, routineID: $0.routineID, targetMinutes: $0.targetMinutes) } }
+        }
+        guard id != other.id, name == other.name, goal == other.goal else { return false }
+        var same = other
+        same.id = id
+        return bare(self) == bare(same)
+    }
+
     /// Das Sichern dieses Plans musste warten: `before` ist sein Stand beim Tippen, `now` der von jetzt. Übernommen wird nur, was der Nutzer
-    /// damit ändern wollte, alles andere bleibt, wie es inzwischen ist, auch jeder Haken. `nil`: Der Plan wurde inzwischen gelöscht.
+    /// damit ändern wollte, je Einheit (`PlanMerge`). Alles andere bleibt, wie es inzwischen ist, auch jeder Haken. `nil`: Der Plan wurde inzwischen gelöscht.
     func waited(since before: TrainingPlan?, now: TrainingPlan?) -> TrainingPlan? {
         guard let before else { return self }
         guard var next = now else { return nil }
-        let new = next.doneUnits.subtracting(before.doneUnits), gone = before.doneUnits.subtracting(next.doneUnits)
         if name != before.name { next.name = name }
         if goal != before.goal { next.goal = goal }
         if start != before.start { next.start = start }
         if status != before.status { next.status = status }
-        if weeks != before.weeks { next.weeks = weeks; next.setDone(new, true); next.setDone(gone, false) }
+        if weeks != before.weeks { next.weeks = PlanMerge.weeks(weeks, since: before.weeks, onto: next.weeks) }
         return next
     }
 

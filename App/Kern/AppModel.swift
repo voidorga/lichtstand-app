@@ -15,8 +15,8 @@ final class AppModel {
     /// Mit Beispieldaten immer `false`, dort bleibt bis zum Ende der Ladebildschirm.
     private(set) var awaitsFirstValues = false
     private(set) var isRefreshing = false
-    /// Pläne, deren Sichern auf die Trainings aus Apple Health wartet (`savePlan`). Ihre Seite sagt es.
-    var waitingPlans: Set<UUID> = []
+    /// Pläne, deren Sichern auf die Trainings aus Apple Health wartet (`savePlan`). Ihre Seite sagt es, siehe `isWaiting`.
+    var waitingPlans: [TrainingPlan] = []
     private(set) var lastRefresh: Date?
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
@@ -244,8 +244,8 @@ final class AppModel {
         recalculation.endReading()
     }
 
-    /// Eigene Daten ohne ein einziges gelesenes Training: Das Lesen ist bisher gescheitert, oder Apple Health wurde noch nie gefragt.
-    private var lacksValues: Bool { !userData.isDemo && data.settings.onboardingDone && (cache.loaded == nil || needsHealthAccess) }
+    /// Eigene Daten, aber Trainings aus Apple Health kennt die App noch nicht.
+    var lacksValues: Bool { !userData.isDemo && data.settings.onboardingDone && cache.lacksValues }
 
     private func load() async {
         var ticket = cache.ticket
@@ -254,7 +254,7 @@ final class AppModel {
             if userData.needsSample(for: .today) {
                 let day = DayKey.today
                 let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
-                guard accept(demo.input.records, for: ticket) else { return }
+                guard accept(demo.input.records, hasAccess: true, for: ticket) else { return }
                 userData.show(sample: UserCollections(demo: demo), for: day)
             }
             await recalculation.calculateNow()
@@ -285,7 +285,7 @@ final class AppModel {
                 let loaded = read
                 #endif
                 Startmessung.mark(.healthRead)
-                guard accept(loaded, for: ticket) else { return }
+                guard accept(loaded, hasAccess: !needsHealthAccess, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
                 await recalculation.calculateNow()
             } catch {
@@ -308,8 +308,8 @@ final class AppModel {
     }
 
     /// Übernimmt ein Ladeergebnis. Kam währenddessen ein Eintrag dazu, bleibt die Anzeige, wie sie ist, und es wird neu geladen.
-    private func accept(_ loaded: [DayKey: DayRecord], for ticket: RecordCache.Ticket) -> Bool {
-        switch cache.take(loaded, for: ticket) {
+    private func accept(_ loaded: [DayKey: DayRecord], hasAccess: Bool, for ticket: RecordCache.Ticket) -> Bool {
+        switch cache.take(loaded, hasAccess: hasAccess, for: ticket) {
         case .taken: return true
         case .outdated: refreshAgain = true; return false
         case .foreign: return false

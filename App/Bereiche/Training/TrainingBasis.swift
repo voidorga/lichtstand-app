@@ -256,10 +256,10 @@ extension AppModel {
     func savePlan(_ plan: TrainingPlan) {
         guard !isReadingFirstValues else {
             let ticket = cache.ticket, before = data.plans.first { $0.id == plan.id }
-            waitingPlans.insert(plan.id)
+            waitingPlans.append(plan)
             Task {
                 await actions.whenUnitsKnown { [self] in
-                    waitingPlans.remove(plan.id)
+                    if let place = waitingPlans.firstIndex(of: plan) { waitingPlans.remove(at: place) }
                     // Nach einem Wechsel der Daten gehört der Plan nicht mehr hierher.
                     guard cache.isCurrent(ticket), let next = plan.waited(since: before, now: data.plans.first { $0.id == plan.id }) else { return }
                     savePlanNow(next)
@@ -269,6 +269,9 @@ extension AppModel {
         }
         savePlanNow(plan)
     }
+
+    /// Wartet ein Sichern dieses Plans oder ein Start mit seinen Einheiten? Sonst ließe sich eine Vorlage zweimal starten, und der Plan stünde doppelt da.
+    func isWaiting(_ plan: TrainingPlan) -> Bool { waitingPlans.contains { $0.id == plan.id || $0.isCopy(of: plan) } }
 
     private func savePlanNow(_ plan: TrainingPlan) {
         let completed = activePlan.map { completedUnits(in: $0) } ?? []
