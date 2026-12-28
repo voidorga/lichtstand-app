@@ -269,6 +269,16 @@ struct Bediener {
         return target.isHittable
     }
 
+    /// Der erste Treffer, der frei liegt, notfalls nach Rollen. Unter einem Blatt steht auch die verdeckte Seite im Baum, `firstMatch` träfe dort oft sie.
+    func front(_ matches: XCUIElementQuery) -> XCUIElement? {
+        _ = matches.firstMatch.waitForExistence(timeout: 8)
+        for _ in 0..<12 where !Haengewache.shared.isOver {
+            if let found = matches.allElementsBoundByIndex.first(where: { isFree($0) }) { return found }
+            timed("Rollen") { app.swipeUp(velocity: .slow) }
+        }
+        return matches.allElementsBoundByIndex.first { isReachable($0) }
+    }
+
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
     func settle() {
         _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)

@@ -188,17 +188,172 @@ final class AblaufTests: XCTestCase {
         user.settle(); user.photograph("einstellungen-rechnung-thema", pages: 2, in: self)
     }
 
+    /// Die drei Werte kommen als Blatt von unten. Dahinter geht alles wie auf einer Seite, und nach dem Schließen steht wieder die Übersicht da.
     func testDetailsVonHeute() {
         let user = Bediener("heute")
         for name in ["Schlaf", "Erholung", "Belastung"] {
-            // Genau der Ring: Auch andere Karten nennen „Schlafdauer“ oder „Erholung“.
-            let rings = user.app.buttons.matching(NSPredicate(format: "label == %@", name))
-            _ = rings.firstMatch.waitForExistence(timeout: 15)
-            // Der Testbaum führt auch die Ringe der Nachbartage, die neben dem Bildschirm liegen und für VoiceOver verborgen sind.
-            guard let ring = rings.allElementsBoundByIndex.first(where: { user.app.frame.contains($0.frame) }) else { return XCTFail("Ring „\(name)“ ist nicht zu sehen") }
-            user.tap(ring)
-            XCTAssertTrue(user.app.navigationBars[name].waitForExistence(timeout: 8), "\(name) öffnet sich nicht")
-            user.tap(user.app.navigationBars.buttons.firstMatch)
+            openRing(name, user); user.settle()
+            user.photograph("blatt-\(name.lowercased())", in: self)
+            closeSheet(name, user)
         }
+        XCTAssertFalse(user.app.staticTexts["Heute Nacht"].exists, "„Heute Nacht“ steht noch auf der Übersicht")
+    }
+
+    /// Weiter in ein Blatt hinein und zurück, dann herunterwischen statt „Schließen“.
+    func testWertBlattWeiterUndWischen() {
+        let user = Bediener("heute")
+        openRing("Erholung", user); user.settle()
+        // Auch die Übersicht darunter nennt den Ruhepuls und hat eine Kopfleiste.
+        let page = user.app.navigationBars["Ruhepuls"]
+        guard let tile = user.front(user.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ruhepuls"))) else { return XCTFail("Die Kachel „Ruhepuls“ liegt nicht frei") }
+        user.tap(tile) { page.waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("blatt-erholung-dahinter", in: self)
+        guard let back = page.buttons.allElementsBoundByIndex.min(by: { $0.frame.minX < $1.frame.minX }) else { return XCTFail("„Zurück“ fehlt") }
+        user.tap(back) { page.waitForNonExistence(timeout: 10) }
+        XCTAssertTrue(user.app.navigationBars["Erholung"].waitForExistence(timeout: 10), "Zurück führt nicht zur Erholung"); user.settle()
+        let bar = user.app.navigationBars["Erholung"], from = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        from.press(forDuration: 0.1, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "Herunterwischen schließt das Blatt nicht")
+        user.expect("Du siehst Beispieldaten")
+    }
+
+    /// „Dazu nachfragen“ aus dem Blatt eines Werts: Es schließt, das Gespräch geht auf, danach ist der Wert wieder da und dann die Übersicht.
+    func testWertBlattNachfragen() {
+        let user = Bediener("heute")
+        guard let name = ["Erholung", "Schlaf"].first(where: { name in
+            openRing(name, user); user.settle()
+            // Die Hinweise der Übersicht darunter zählen nicht.
+            if let hint = user.front(user.app.buttons.matching(identifier: "hinweis")) { user.tap(hint); return true }
+            closeSheet(name, user); return false
+        }) else { return XCTFail("Weder Erholung noch Schlaf haben in den Beispieldaten einen Hinweis") }
+        user.settle(); user.tap("Dazu nachfragen"); user.expect("Was bedeutet der Hinweis", timeout: 20); user.settle()
+        XCTAssertFalse(user.app.navigationBars[name].exists, "Das Gespräch liegt über dem Blatt des Werts")
+        user.photograph("blatt-nachgefragt", in: self)
+        user.tap(user.app.buttons["Schließen"].firstMatch)
+        XCTAssertTrue(user.app.navigationBars[name].waitForExistence(timeout: 15), "Nach dem Gespräch kommt \(name) nicht wieder"); user.settle()
+        closeSheet(name, user)
+    }
+
+    private func openRing(_ name: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        // Genau der Ring: Auch andere Karten nennen „Schlafdauer“ oder „Erholung“.
+        let rings = user.app.buttons.matching(NSPredicate(format: "label == %@", name))
+        _ = rings.firstMatch.waitForExistence(timeout: 15)
+        // Der Testbaum führt auch die Ringe der Nachbartage, die neben dem Bildschirm liegen und für VoiceOver verborgen sind.
+        guard let ring = rings.allElementsBoundByIndex.first(where: { user.app.frame.contains($0.frame) }) else { return XCTFail("Ring „\(name)“ ist nicht zu sehen", file: file, line: line) }
+        user.tap(ring, file: file, line: line) { user.app.navigationBars[name].waitForExistence(timeout: 10) }
+    }
+
+    private func closeSheet(_ name: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        user.tap(user.app.navigationBars[name].buttons["Schließen"], file: file, line: line) { user.app.navigationBars[name].waitForNonExistence(timeout: 10) }
+        user.settle()
+    }
+
+    // MARK: Name
+
+    /// In der Einrichtung ist der Name das erste Feld. Leerraum am Rand zählt nicht.
+    func testNameInDerEinrichtung() {
+        let user = Bediener()
+        user.tap("Los geht")
+        // Getippt wird auf den Rand der Karte, nicht auf das Feld.
+        let name = user.app.textFields["Name"], height = user.app.textFields["Größe in cm"]
+        user.type(" Kim ", into: name, at: cardEdge(beside: name, user))
+        user.photograph("name-einrichtung-tastatur", in: self)
+        user.app.typeText("\n")
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Die Tastatur bleibt offen")
+        user.settle(); user.photograph("name-einrichtung", in: self)
+        let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+        user.tap("Erklärung zu Größe"); user.expect("Für dein Kalorienziel"); user.settle(); user.photograph("angaben-erklaerung", in: self)
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
+        user.type("180", into: height, at: cardEdge(beside: height, user))
+        user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.expect("Guten Tag, Kim!", timeout: 20); user.settle()
+        XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
+        user.photograph("name-begruessung", in: self)
+    }
+
+    /// Das Polster links in der Karte: Sie beginnt 16 Punkt vom Rand, ihr Inhalt weitere 16 daneben.
+    private func cardEdge(beside field: XCUIElement, _ user: Bediener) -> XCUICoordinate {
+        _ = field.waitForExistence(timeout: 8); user.settle()
+        return user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 23, dy: field.frame.midY))
+    }
+
+    /// Ohne Namen fragt die Übersicht. Leerraum lässt sich nicht speichern.
+    func testNameNachtragen() {
+        let user = Bediener("heute", options: ["-frisch", "-eigene"])
+        user.expect("Guten Tag!", timeout: 20); user.settle(); user.photograph("name-fehlt", in: self)
+        user.tap("Wie heißt du?")
+        let field = user.app.textFields["Name"], save = user.app.buttons["Speichern"].firstMatch
+        user.type(" ", into: field)
+        XCTAssertFalse(save.isEnabled, "Leerraum gilt als Name")
+        user.settle(); user.photograph("name-blatt", in: self)
+        field.typeText("Kim")
+        user.tap(save) { save.waitForNonExistence(timeout: 10) }
+        user.expect("Guten Tag, Kim!"); user.settle()
+        XCTAssertFalse(user.element("Wie heißt du?").exists, "Die Frage bleibt stehen")
+    }
+
+    /// „Nicht jetzt“ gilt auch nach dem nächsten Start, und mit Beispieldaten fragt die App nie.
+    func testNameNichtJetzt() {
+        let user = Bediener("heute", options: ["-frisch", "-eigene"])
+        user.tap("Wie heißt du?")
+        let later = user.app.buttons["Nicht jetzt"].firstMatch
+        user.tap(later) { later.waitForNonExistence(timeout: 10) }
+        XCTAssertTrue(user.element("Wie heißt du?").waitForNonExistence(timeout: 5), "Die Frage bleibt stehen")
+        user.settle()
+        let again = Bediener("heute", options: ["-eigene"])
+        again.expect("Guten Tag!", timeout: 20); again.settle()
+        XCTAssertFalse(again.element("Wie heißt du?").exists, "Nach dem nächsten Start fragt die App wieder")
+        let demo = Bediener("heute", options: ["-frisch"])
+        demo.expect("Du siehst Beispieldaten", timeout: 20)
+        XCTAssertFalse(demo.element("Wie heißt du?").exists, "Mit Beispieldaten fragt die App nach dem Namen")
+    }
+
+    /// Unter der Begrüßung hat jede Zeile ihre ganze Tippfläche, keine ragt in die nächste.
+    func testKopfOhneUeberlappung() {
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        let cases = [(["-wetterfall", "aus"], "Wetter einschalten", "Du siehst Beispieldaten"), (["-wetter"], "Bedeckt, 4 Grad in Hamburg", "Du siehst Beispieldaten"),
+                     (["-frisch", "-eigene", "-wetterfall", "aus"], "Wie heißt du?", "Wetter einschalten")]
+        for (options, first, second) in cases {
+            for size in [[], large] {
+                let user = Bediener("heute", options: options + size)
+                user.expect(first, timeout: 20); user.settle()
+                let upper = user.element(first, in: .button).frame, lower = user.element(second, in: .button).frame, shared = upper.intersection(lower)
+                XCTAssertTrue(min(upper.height, lower.height) >= 43.5, "Zu niedrig: „\(first)“ \(upper), „\(second)“ \(lower)")
+                XCTAssertTrue(shared.isNull || shared.height < 0.5 || shared.width < 0.5, "„\(first)“ \(upper) und „\(second)“ \(lower) überlappen")
+            }
+        }
+    }
+
+    // MARK: Wetter
+
+    /// Vor dem Einschalten steht da, was das iPhone verlässt. Danach führt die Temperatur zur Quelle.
+    func testWetterEinschalten() {
+        let user = Bediener("heute", options: ["-wetterfall", "aus"])
+        user.tap("Wetter einschalten"); user.expect("auf etwa einen Kilometer gerundeten Standort"); user.settle()
+        user.photograph("wetter-aus", in: self)
+        let on = user.app.buttons["Einschalten"].firstMatch
+        user.tap(on) { on.waitForNonExistence(timeout: 10) }
+        user.expect("Bedeckt, 4 Grad in Hamburg"); user.settle()
+        XCTAssertFalse(user.element("Wetterdaten von Open-Meteo.com").exists, "Die Quelle steht noch auf der Übersicht")
+        user.tap("Bedeckt, 4 Grad in Hamburg"); user.expect("Wetterdaten von Open-Meteo.com"); user.expect("Lizenz CC BY 4.0"); user.settle()
+        user.photograph("wetter-blatt", in: self)
+    }
+
+    /// Ohne Standort nennt das Blatt den Grund und den Weg, nach einem Ladefehler gibt es einen neuen Versuch.
+    func testWetterFehlt() {
+        let denied = Bediener("heute", options: ["-wetterfall", "gesperrt"])
+        denied.settle(); denied.photograph("wetter-gesperrt", in: self)
+        denied.tap("Standort gesperrt"); denied.expect("fehlt der Standort"); denied.expect("iPhone-Einstellungen öffnen"); denied.settle()
+        denied.photograph("wetter-gesperrt-blatt", in: self)
+        let user = Bediener("heute", options: ["-wetterfall", "fehler"])
+        user.tap("Wetter nicht geladen"); user.expect("Erneut versuchen"); user.settle(); user.photograph("wetter-fehler-blatt", in: self)
+        user.tap("Erneut versuchen"); user.expect("Bedeckt in Hamburg"); user.expect("Lizenz CC BY 4.0")
+    }
+
+    /// Auf Fitness führt die Temperatur auch zur Quelle.
+    func testWetterAufFitness() {
+        let user = Bediener("training", options: ["-wetter"])
+        user.tap("Bedeckt, 4 Grad in Hamburg"); user.expect("Wetterdaten von Open-Meteo.com")
     }
 }

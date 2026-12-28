@@ -8,7 +8,11 @@ final class BilderTests: XCTestCase {
     func testHauptseiten() { showScreens(["heute", "tagebuch", "training", "koerper"], pages: 7) }
     func testTagesdetails() { showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "puls"], pages: 5) }
     func testWeitereSeiten() { showScreens(["ernaehrung", "einblicke", "verlauf", "trainingsdetail", "einstellungen"], pages: 4) }
-    func testWetter() { showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"]) }
+    func testWetter() {
+        showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"])
+        // Die Sonne geht am Ort gleich unter: Der Himmel ist abendlich, die Begrüßung bleibt „Guten Tag“.
+        showScreens(["heute"], pages: 1, prefix: "wetter-abend-", options: ["-wetterfall", "abend"])
+    }
     func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
 
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.

@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import LichtstandKit
 import MapKit
 import Observation
 
@@ -12,9 +13,14 @@ final class WeatherService {
     /// Was für das Wetter das iPhone verlässt. Steht überall, wo man es einschalten kann.
     static let privacy = "Dafür schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Open-Meteo und für den Ortsnamen an Apple. Gesundheitswerte sind nicht dabei."
 
-    struct Current { var temperature: Double, symbol: String, text: String, place: String? }
+    /// Open-Meteo verlangt die Nennung mit Verweis und Lizenz. Steht im `WetterBlatt` und in den Einstellungen.
+    static let source = URL(string: "https://open-meteo.com/"), license = URL(string: "https://creativecommons.org/licenses/by/4.0/deed.de")
+
+    struct Current { var temperature: Double, symbol: String, text: String, place: String?, sun: SunTimes }
     private(set) var current: Current?
     private(set) var problem: String?
+    /// Der Grund für `problem` ist die fehlende Erlaubnis für den Standort.
+    private(set) var lacksLocation = false
 
     @ObservationIgnored private var loaded: Date?
     @ObservationIgnored private var isLoading = false
@@ -26,18 +32,46 @@ final class WeatherService {
     private init() {}
 
     #if DEBUG
-    /// Festes Wetter für die Bilder der CI, dort gibt es keinen Standort.
-    func show(_ sample: Current) { current = sample; loaded = Date() }
+    @ObservationIgnored private var hasRetried = false
+    /// Festes Wetter statt Standort und Netz, siehe `Pruefansicht.WeatherSample`.
+    private func show(_ sample: Pruefansicht.WeatherSample) {
+        lacksLocation = sample == .denied
+        switch sample {
+        case .denied: current = nil; problem = Locator.Problem.denied.localizedDescription
+        case .failed where !hasRetried: current = nil; problem = NetworkText.german(URLError(.notConnectedToInternet))
+        case .evening: finish(Current(temperature: 21, symbol: "sun.max.fill", text: "Klar", place: "Hamburg", sun: SunTimes(sunrises: [Date().addingTimeInterval(-9 * 3600)], sunsets: [Date().addingTimeInterval(1200)], isDay: true)))
+        default: finish(Current(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg", sun: SunTimes(sunrises: [], sunsets: [], isDay: true)))
+        }
+    }
     #endif
 
+    private func finish(_ new: Current) { current = new; problem = nil; lacksLocation = false; loaded = Date() }
+
     /// Nach dem Ausschalten: laufende Abfrage verwerfen, Werte vergessen.
-    func stop() { isWanted = false; current = nil; problem = nil; loaded = nil }
+    func stop() { isWanted = false; current = nil; problem = nil; lacksLocation = false; loaded = nil }
+
+    /// „Erneut versuchen“: Bis zur Antwort steht wieder da, dass geladen wird.
+    func retry() async {
+        problem = nil; lacksLocation = false; loaded = nil
+        #if DEBUG
+        hasRetried = true
+        #endif
+        await refresh()
+    }
 
     func refresh() async {
         isWanted = true
         if let loaded, Date().timeIntervalSince(loaded) < Self.lifetime { return }
         guard !isLoading else { return }
         isLoading = true; defer { isLoading = false }
+        #if DEBUG
+        if let sample = Pruefansicht.weatherSample { show(sample); return }
+        #endif
+        // Eigener Task: Verlässt jemand die Seite, die das Wetter angefragt hat, ist das kein Fehler beim Laden.
+        await Task { await load() }.value
+    }
+
+    private func load() async {
         do {
             let exact = try await locator.locate()
             guard isWanted else { return }
@@ -47,14 +81,13 @@ final class WeatherService {
             let (symbol, text) = Self.describe(answer.current.weather_code, isDay: answer.current.is_day == 1)
             let name = await place
             guard isWanted else { return }
-            current = Current(temperature: answer.current.temperature_2m, symbol: symbol, text: text, place: name)
-            problem = nil; loaded = Date()
+            finish(Current(temperature: answer.current.temperature_2m, symbol: symbol, text: text, place: name, sun: answer.sun))
         } catch is CancellationError {
         } catch {
             guard isWanted else { return }
             // Ein paar Stunden altes Wetter hilft nicht mehr weiter.
             if loaded.map({ Date().timeIntervalSince($0) > 2 * 3600 }) ?? true { current = nil }
-            problem = NetworkText.german(error)
+            problem = NetworkText.german(error); lacksLocation = (error as? Locator.Problem) == .denied
         }
     }
 
@@ -62,7 +95,13 @@ final class WeatherService {
 
     private struct Answer: Decodable, Sendable {
         struct Now: Decodable, Sendable { var temperature_2m: Double, weather_code: Int, is_day: Int }
-        var current: Now
+        /// Unixzeit je Tag am Ort, siehe `SunTimes`.
+        struct Days: Decodable, Sendable { var sunrise: [Double?]?, sunset: [Double?]? }
+        var current: Now, daily: Days?
+        var sun: SunTimes {
+            func dates(_ list: [Double?]?) -> [Date?] { (list ?? []).map { $0.map { Date(timeIntervalSince1970: $0) } } }
+            return SunTimes(sunrises: dates(daily?.sunrise), sunsets: dates(daily?.sunset), isDay: current.is_day == 1)
+        }
     }
 
     private static func fetch(latitude: Double, longitude: Double) async throws -> Answer {
@@ -71,6 +110,10 @@ final class WeatherService {
             URLQueryItem(name: "latitude", value: String(format: "%.2f", latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.2f", longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
+            URLQueryItem(name: "daily", value: "sunrise,sunset"),
+            URLQueryItem(name: "timeformat", value: "unixtime"),
+            // „auto“: Der Dienst schließt vom Ort auf den Tag dort, die Zeitzone des iPhones geht nicht mit. Gestern zählt mit, weil es im Norden erst nach Mitternacht dunkel wird.
+            URLQueryItem(name: "timezone", value: "auto"), URLQueryItem(name: "past_days", value: "1"), URLQueryItem(name: "forecast_days", value: "2"),
         ]
         var request = URLRequest(url: parts.url!); request.timeoutInterval = 15
         let (data, response) = try await URLSession.shared.data(for: request)
