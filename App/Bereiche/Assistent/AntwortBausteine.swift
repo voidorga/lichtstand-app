@@ -115,20 +115,20 @@ extension View {
 
     /// Dasselbe für die Handlungen eines Blatts, die auch fehlen dürfen: Ohne Handlung steht hier nichts, auch kein Grund und kein Abstand. Den Rand setzt deshalb diese
     /// Leiste und nicht der Aufrufer, sonst bliebe von einer leeren Leiste ein dunkler Block mitten auf der Karte. `height` ist dann 0.
+    /// An der Kennung sehen die Bedientests, wo die Leiste beginnt: Ein Tipp dahinter träfe sie statt der Seite. Die Eingabeleiste im Gespräch hat ihre eigene (`eingabe`).
     func untenFest(_ actions: some View, margins: EdgeInsets, distance: CGFloat = 0, height: @escaping (CGFloat) -> Void) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 Group(subviews: actions) { parts in
-                    if !parts.isEmpty { VStack(spacing: Theme.Space.xs) { ForEach(parts) { $0 } }.padding(margins).leistenGrund().padding(.top, distance) }
+                    if !parts.isEmpty { VStack(spacing: Theme.Space.xs) { ForEach(parts) { $0 } }.padding(margins).accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten").leistenGrund().padding(.top, distance) }
                 }
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: height)
         }
     }
 
-    /// An der Kennung sehen die Bedientests, wo die Leiste beginnt: Ein Tipp dahinter träfe sie statt der Seite.
     private func leistenGrund() -> some View {
-        accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten").background {
+        background {
             // Feste Höhe für den Übergang: Die Fläche reicht bis unter die Tastatur, ein Anteil davon läge dann erst hinter dem Eingabefeld.
             VStack(spacing: 0) {
                 LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl)

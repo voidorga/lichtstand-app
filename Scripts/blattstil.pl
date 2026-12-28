@@ -14,11 +14,14 @@ sub hasTextButton {
     my ($body) = @_;
     while ($body =~ /\bButton\s*(?<args>$round)?\s*(?<first>$curly)?(?:\s*label:\s*(?<label>$curly))?/g) {
         my ($args, $first, $label) = ($+{args} // '', $+{first} // '', $+{label});
+        return 1 if $args =~ /\blabel:\s*\{\s*Text\b/;
         if ($args ne '' && $args !~ /^\(\s*(?:action|role):/) { return 1 if $args !~ /\bsystemImage:/; next }
         return 1 if ($label // ($args =~ /\baction:/ ? $first : '')) =~ /^\{\s*Text\b/;
     }
     return 0;
 }
+# Menüs und Rückfragen zeichnet iOS, ihre Knöpfe zählen nicht.
+sub withoutMenus { my ($body) = @_; $body =~ s/\b(?:Menu|MehrMenu|confirmationDialog|rueckfrage)\b\s*(?:$round)?\s*$curly//g; return $body }
 # Gemeinsame Teile und Blätter mit eigener, gemessener Höhe.
 my %ownHeight = map { ("App/$_" => 1) } qw(Bereiche/Assistent/AntwortBausteine.swift Bereiche/Assistent/FotoAnhang.swift Bereiche/Assistent/GedaechtnisView.swift
     Bereiche/Tagebuch/TagebuchBausteine.swift Bereiche/Verbinden/FremdeVorschlaege.swift);
@@ -29,18 +32,18 @@ for my $file (@ARGV) {
     $all =~ s{("(?:\\.|[^"\\\n])*")|//[^\n]*|(/\*.*?\*/)}{ defined $1 ? $1 : defined $2 ? $2 =~ s/[^\n]//gr : '' }gse;
     my @found; my $add = sub { push @found, [1 + (substr($all, 0, $_[0]) =~ tr/\n//), $_[1]] };
 
-    # Kopfleiste: links das X, rechts nur Zeichen. Menüs und Rückfragen darin zeichnet iOS.
+    # Kopfleiste: links das X, rechts nur Zeichen.
     while ($all =~ /\bplacement:\s*(?:ToolbarItemPlacement)?\.(?<p>\w+)\s*(?:\)|,\s*content:)\s*$curly/g) {
         my ($place, $body, $at) = ($+{p}, $+{c}, $-[0]);
         my ($before) = substr($all, 0, $at) =~ /([^\n]*)\z/;
         next if $before =~ /if isTyping \{/ && $body =~ /^\{\s*Button\("Fertig"\) $curly\s*\}$/;     # schließt nur die Tastatur
-        (my $bare = $body) =~ s/\b(?:Menu|MehrMenu|confirmationDialog|rueckfrage)\b\s*(?:$round)?\s*$curly//g;
+        my $bare = withoutMenus($body);
         if ($place eq 'confirmationAction') { $add->($at, 'Hauptknopf oben rechts') }
-        elsif ($place =~ /^(?:primaryAction|topBarTrailing)$/) { $add->($at, 'Hauptknopf oben rechts') if hasTextButton($bare) }
+        elsif ($place =~ /^(?:primaryAction|topBarTrailing|automatic)$/) { $add->($at, 'Hauptknopf oben rechts') if hasTextButton($bare) }
         elsif ($place eq 'cancellationAction') { $add->($at, 'Schließen ohne X') if $body !~ /"xmark"/ }
         elsif ($place eq 'topBarLeading') { $add->($at, 'Schließen ohne X') if hasTextButton($bare) }
     }
-    while ($all =~ /\bToolbarItem\s*(?:\(\s*\))?\s*$curly/g) { my ($body, $at) = ($+{c}, $-[0]); $add->($at, 'Knopf ohne Platz in der Kopfleiste') if hasTextButton($body) }
+    while ($all =~ /\bToolbarItem(?:Group)?\s*(?:\(\s*\))?\s*$curly/g) { my ($body, $at) = ($+{c}, $-[0]); $add->($at, 'Knopf ohne Platz in der Kopfleiste') if hasTextButton(withoutMenus($body)) }
     while ($all =~ /\.toolbar\s*$curly/g) {
         my ($body, $at) = ($+{c}, $-[0]);
         $body =~ s/\bToolbarItem(?:Group)?\s*(?:$round)?\s*(?:$curly)?//g;
