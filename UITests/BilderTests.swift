@@ -30,6 +30,7 @@ final class BilderTests: XCTestCase {
         user.tap("Eintragen"); user.settle()
         user.photograph("bausteine-unten", in: self)
         user.tap("Festes Blatt"); user.expect("Letzte Nacht"); user.settle(); user.photograph("bausteine-fest", in: self)
+        XCTAssertTrue(user.app.buttons["Abbrechen"].firstMatch.exists, "Das X verwirft hier etwas und heißt trotzdem nicht „Abbrechen“")
         user.tap("Überspringen"); user.settle()
         user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
