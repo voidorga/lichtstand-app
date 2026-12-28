@@ -557,6 +557,7 @@ final class AppModel {
     func finishOnboarding(profile: UserProfile, demo: Bool, weather: Bool) async {
         update(\.profile, recompute: false) { $0 = profile }
         update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
+        NachtFrage.skipToday()
         recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
         if demo { phase = .loading }
         await refresh()

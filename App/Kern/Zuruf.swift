@@ -13,12 +13,15 @@ enum Zuruf {
     /// Der nachgestellte Kalender nimmt wieder Einträge an.
     static var fixesCalendar: Bool { lock.withLock { isCalendarFixed } }
 
-    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat.
+    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor, mit `lichtstand.uhr.morgen` fünf Stunden. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat.
     static let listens: Void = {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
             Zuruf.lock.withLock { Zuruf.shift += 15 * 60 }
         }, "lichtstand.uhr.vor" as CFString, nil, .deliverImmediately)
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+            Zuruf.lock.withLock { Zuruf.shift += 5 * 3600 }
+        }, "lichtstand.uhr.morgen" as CFString, nil, .deliverImmediately)
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
             Zuruf.lock.withLock { Zuruf.isCalendarFixed = true }
         }, "lichtstand.kalender.geht" as CFString, nil, .deliverImmediately)

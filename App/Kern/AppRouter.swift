@@ -10,6 +10,8 @@ final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
     enum Sheet: Identifiable {
         case schnellEintrag, assistent, einstellungen, aenderungen, plan(UUID), routine(Routine)
+        /// Frage nach der letzten Nacht, mit dem Tag der Antworten.
+        case nacht(DayKey)
         var id: String {
             switch self {
             case .schnellEintrag: "schnellEintrag"
@@ -18,6 +20,7 @@ final class AppRouter {
             case .aenderungen: "aenderungen"
             case .plan(let id): "plan \(id)"
             case .routine(let routine): "routine \(routine.id)"
+            case .nacht(let day): "nacht \(day)"
             }
         }
     }
@@ -38,6 +41,8 @@ final class AppRouter {
     var checkIn: CheckInNotice.Target?
     /// Karte vom Assistenten, zu der die Frage gehört.
     var card: AssistantCard?
+    /// Zählt, wie oft das letzte Blatt zu war und keines folgte.
+    private(set) var timesClear = 0
     init(section: Section = .heute) { self.section = section }
 
     /// Schließt erst jedes offene Blatt. Über einem zweiten Blatt ginge auf der Planseite kein Menü auf: iOS baut das untere dabei neu,
@@ -49,7 +54,7 @@ final class AppRouter {
         flow.openAlone(wanted, returningTo: origin)
     }
     /// Ein Blatt ist ganz zu. Jetzt kommt das gewünschte, danach das Gespräch, aus dem es kam.
-    func closed() { flow.closed() }
+    func closed() { flow.closed(); if sheet == nil, next == nil { timesClear += 1 } }
     func show(_ wanted: Sheet) { flow.show(wanted) }
 
     /// Öffnet das Gespräch, auf Wunsch gleich mit einer Frage.
