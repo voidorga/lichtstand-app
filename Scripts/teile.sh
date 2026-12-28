@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Welche Mac-Teile ein CI-Lauf braucht. Die einzige Liste der Teile steht hier.
-# Aufruf in der CI: Scripts/teile.sh, Eingaben nur über EREIGNIS, AKTION, LABEL und TEILE. Ausgabe: liste=<Matrix als JSON> und alle=true|false.
+# Aufruf in der CI: Scripts/teile.sh, Eingaben nur über EREIGNIS, AKTION, LABEL, BASIS und TEILE. Ausgabe: liste=<Matrix als JSON>, schluessel=<Prüfsumme der Liste> und alle=true|false.
+# Mehrere einzelne Tests kommen in einen gemeinsamen Mac-Job, die App wird so nur einmal gebaut. „alle“ ist nur mit jedem ganzen Teil true, nie mit einzelnen Tests.
+# Scripts/teile.sh durchgaenge <Auswahl …>         teilt einen solchen Job auf, je Zeile ein Durchgang im eigenen, zurückgesetzten Simulator.
 # Scripts/teile.sh pruefen [Ordner] [uitests.sh]   nennt Testklassen, die in der Liste fehlen, und Teile, die nichts starten.
 # Scripts/teile.sh jobs [Ordner]                   nennt Mac-Jobs in den Workflows, die nicht an „kern“ und der gewählten Liste hängen.
 set -uo pipefail
@@ -12,9 +14,26 @@ ALLE="Ablauf Bilder Schrift Unterseiten Uebungen Zyklus Labor Aktionen KIServer 
 ZUSATZ="ZyklusAblehnen KalenderEcht"
 # Teile ohne eigene Klasse: die Seiten aus KIServerTests, EigeneKITests, KalenderTests und RechercheTests auf dem kleinen iPhone.
 OHNE_KLASSE="KIServerKlein EigeneKIKlein KalenderKlein RechercheKlein"
+# Baut nur und macht die Watch-Bilder. Kein Teil des vollen Laufs, dort machen sie Ablauf und Wecker.
+NUR_BILDER="WatchBilder"
+# So viele einzelne Tests je Mac-Job. Die 15 längsten brauchen zusammen 103 Minuten (gemessen am Lauf für 1.1), die Zeitgrenze des Jobs ist 150.
+JE_JOB=15
+# Den Rechte-Dialog von Apple Health zeigt iOS je Simulator nur einmal, jeder dieser Tests braucht einen eigenen Durchgang.
+DIALOG="AblaufTests/testAppleHealthVerbinden ZyklusTests/testEinschaltenEintragenLoeschen ZyklusAblehnenTests/testDialogAbgelehnt"
 
 in_liste() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 fehler() { echo "::error title=Eingabe teile::$1" >&2; exit 1; }
+
+if [ "${1:-}" = durchgaenge ]; then
+  shift; zusammen="" allein=""
+  for auswahl in $*; do
+    if in_liste "${auswahl#LichtstandUITests/}" "$DIALOG"; then allein="$allein-only-testing:$auswahl"$'\n'
+    else zusammen="$zusammen${zusammen:+ }-only-testing:$auswahl"; fi
+  done
+  [ -z "$zusammen" ] || echo "$zusammen"
+  printf %s "$allein"
+  exit 0
+fi
 
 if [ "${1:-}" = pruefen ]; then
   tests=${2:-UITests} bedienen=${3:-Scripts/uitests.sh}
@@ -78,7 +97,11 @@ fi
 
 wahl=""
 case "${EREIGNIS:-}" in
-  pull_request) [ "${AKTION:-}" = labeled ] && [ "${LABEL:-}" = alle-teile ] && wahl=$ALLE ;;
+  pull_request)
+    if [ "${AKTION:-}" = labeled ] && [ "${LABEL:-}" = alle-teile ]; then
+      [ "${BASIS:-}" = main ] || { echo "::error title=Label alle-teile::Die Basis dieses PR ist „${BASIS:-unbekannt}“, der volle Lauf gehört nur an den PR des Endstands nach main. Lösung: Label entfernen und einzelne Tests starten, Scripts/auswahl.sh nennt den Befehl." >&2; exit 1; }
+      wahl=$ALLE
+    fi ;;
   workflow_dispatch)
     eingabe=$(tr -d ' \t\r\n' <<<"${TEILE:-}")
     # Leer wäre ein grüner Lauf ohne Mac, etwa aus einer leeren Variable.
@@ -92,14 +115,18 @@ case "${EREIGNIS:-}" in
     fi ;;
 esac
 
-liste="" gewaehlt=""
+liste="" gewaehlt="" einzeln=""
+# Aufruf: job <Teil> <Klasse> <Name> <Auswahl>. „Name“ steht in den Artefaktnamen, dort sind Schrägstriche verboten.
+job() { liste="$liste${liste:+,}{\"teil\":\"$1\",\"klasse\":\"$2\",\"name\":\"$3\",\"auswahl\":\"$4\"}"; }
 for eintrag in $wahl; do
   in_liste "$eintrag" "$gewaehlt" && continue
   gewaehlt="$gewaehlt $eintrag"
   klasse=${eintrag%%/*}
-  if [ "$klasse" = "$eintrag" ]; then
-    in_liste "$eintrag" "$ALLE" || fehler "Unbekannter Teil. Erlaubt: $ALLE, je auch als Teil/testName."
-    auswahl="LichtstandUITests/${klasse}Tests"
+  if in_liste "$eintrag" "$NUR_BILDER"; then
+    job "$eintrag" "$eintrag" "$eintrag" ""
+  elif [ "$klasse" = "$eintrag" ]; then
+    in_liste "$eintrag" "$ALLE" || fehler "Unbekannter Teil. Erlaubt: $ALLE $NUR_BILDER, Teile auch als Teil/testName."
+    job "$eintrag" "$klasse" "$eintrag" "LichtstandUITests/${klasse}Tests"
   else
     test=${eintrag#*/}
     in_liste "$klasse" "$ALLE $ZUSATZ" && ! in_liste "$klasse" "$OHNE_KLASSE" || fehler "Einzelne Tests gehen nur als Testklasse/testName, KIServerKlein als KIServer/testName."
@@ -108,13 +135,25 @@ for eintrag in $wahl; do
         /^[^\/]*(class|extension) +[A-Za-z0-9_]+/ { drin = $0 ~ ("(class|extension) +" klasse "([^A-Za-z0-9_]|$)") }
         drin && $0 ~ ("^ *func +" test "\\(\\)") { gefunden = 1 }
         END { exit !gefunden }' UITests/*.swift || fehler "Diesen Test gibt es in ${klasse}Tests nicht."
-    auswahl="LichtstandUITests/${klasse}Tests/$test"
+    # Der echte Kalender braucht die Uhr auf deutscher Zeit, das gälte sonst für alle Tests im selben Job.
+    if [ "$klasse" = KalenderEcht ]; then job "$eintrag" "$klasse" "$klasse-$test" "LichtstandUITests/${klasse}Tests/$test"
+    else einzeln="$einzeln $eintrag"; fi
   fi
-  # „name“ steht in den Artefaktnamen, dort sind Schrägstriche verboten.
-  liste="$liste${liste:+,}{\"teil\":\"$eintrag\",\"klasse\":\"$klasse\",\"name\":\"${eintrag/\//-}\",\"auswahl\":\"$auswahl\"}"
+done
+
+set -- $einzeln
+nummer=0
+while [ $# -gt 0 ]; do
+  nummer=$((nummer + 1)) zahl=0 auswahl="" erster=$1
+  while [ $# -gt 0 ] && [ $zahl -lt $JE_JOB ]; do
+    auswahl="$auswahl${auswahl:+ }LichtstandUITests/${1%%/*}Tests/${1#*/}"; zahl=$((zahl + 1)); shift
+  done
+  if [ $zahl = 1 ]; then job "$erster" "${erster%%/*}" "${erster/\//-}" "$auswahl"
+  else job "Einzeltests $nummer ($zahl)" Einzeltests "Einzeltests-$nummer" "$auswahl"; fi
 done
 
 alle=true
 for teil in $ALLE; do in_liste "$teil" "$gewaehlt" || alle=false; done
 echo "liste=[$liste]"
+echo "schluessel=$(printf %s "$liste" | cksum | cut -d' ' -f1)"
 echo "alle=$alle"

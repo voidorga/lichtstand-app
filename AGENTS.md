@@ -113,14 +113,39 @@
 | `Vertrag/` passt zum Code | Test `vertragIstGleichDemCode`, neu erzeugen mit `Scripts/vertrag.sh` |
 | Eine Fassung von `aktionen.json` oder `bereiche.json`, die ein Server kennt, ändert sich nie mehr | Prüfsummen in `Scripts/pruefe.sh`, für andere Nummern der Vergleich mit `main` |
 | Ein Mac läuft nur auf Ansage, und jede Testklasse steht in der Liste der Teile | `Scripts/teile.sh` (einzige Liste, Beispiele in `Scripts/teile-test.sh`), `Scripts/pruefe.sh` (jeder Mac-Job hängt an `kern` und der Liste), Commit-Status „Alle Teile“ |
+| Jeder einzeln genannte Bedientest hat wirklich bestanden: Vertippt, übersprungen oder nicht gelaufen ist rot | `Scripts/teile.sh` (Name), `Scripts/gelaufen.sh` (Protokoll je Test), Beispiele in `Scripts/teile-test.sh` |
+| „Alle Teile“ wird nie von Hand gesetzt und nur nach einem vollen Lauf auf genau diesem Stand grün. Einzige Ausnahme sind reine Text-Änderungen (siehe unten) | Job „Mac-Stand melden“, `Scripts/textstand.sh`, verbotene Wege in `Scripts/teile-test.sh`. Von Hand gesetzt fällt er nur am Urheber auf, deshalb vor dem Merge den verlinkten Lauf ansehen |
 
 Neue Swift-Dateien einfach in den passenden Ordner legen. Die Ordner sind im Xcode-Projekt synchronisiert, `project.yml` muss dafür nicht geändert werden.
 
 ## Wann ein Mac laufen darf
 
-Alle Läufe teilen sich 5 Macs, ein voller Lauf braucht rund 6 Mac-Stunden. Pushs und `main` laufen deshalb nur unter Linux. Ein Mac darf erst laufen, wenn Linux grün und der Code geprüft ist, und dann nur für den eigenen Teil. Alle Teile laufen genau einmal vor dem Merge, auf dem endgültigen Stand.
+Alle Läufe teilen sich 5 Macs. Ein voller Lauf braucht rund 1.050 Mac-Minuten (17,5 Stunden), das Archiv allein 7 bis 10. Pushs und `main` laufen deshalb nur unter Linux. Ein Mac darf erst laufen, wenn Linux grün und der Code geprüft ist.
 
-- Eigener Teil oder einzelner Test: `gh workflow run ci.yml --ref <Branch> -f 'teile=["Ablauf"]'` oder `-f 'teile=["KIServer/testAbbrechen"]'`. Ein einzelner Test läuft nur auf dem großen iPhone, ohne die Zusatzläufe des Teils.
-- Nur das Archiv für TestFlight (knapp 5 Minuten): `gh workflow run ci.yml --ref <Branch> -f archiv=true`. Bei „alle Teile“ läuft es mit.
-- Alle Teile am PR: Label `alle-teile` setzen (nach dem Öffnen). Nach einem weiteren Push das Label entfernen und neu setzen. Hat der PR einen Konflikt mit `main`, startet GitHub nichts, auch nicht durch das Label. Von Hand: `-f teile=alle` (prüft den Branch allein, ohne `main`).
-- Der Commit-Status „Alle Teile“ steht am PR auf „pending“, bis alle Teile für genau diesen Stand gelaufen sind. Nur dann wird er grün, sonst rot. Ohne grünen Status wird nicht gemergt.
+**Der volle Lauf läuft nur auf dem gemeinsamen Endstand vor dem Merge nach `main`, nie je PR.**
+
+1. **Je PR:** nur der App-Bau und einzelne Tests zum Geänderten samt geänderten Bildern, bei gestapelten PRs nur an der Spitze. Ganze Teile, auch die KI-, Klein- und Schrift-Teile, laufen erst im Endstand. `testKanarie` ist Pflicht, sobald Daten an Claude, Server oder Export berührt sind. Ändert sich das Aussehen der Watch-App, kommt der kleine Teil `WatchBilder` dazu.
+2. **Endstand:** Einzelne PRs gehen nur in den Endstand, nie direkt nach `main`, und nur, wenn der Nutzer den Bereich nach dem Testen freigegeben hat. Was er ablehnt oder noch nicht getestet hat, bleibt draußen.
+3. **Vorprobe auf dem Endstand:** Bau, Ablauf und `testKanarie`: `-f 'teile=["Ablauf","KIServer/testKanarie"]'`. Erst wenn sie grün ist, startet der volle Lauf.
+4. **Rot im vollen Lauf:** auf demselben Stand `gh run rerun --failed <Lauf>`. Einzelne Tests nur zur Fehlersuche. Muss Code geändert werden, erst alle Korrekturen sammeln, denn der neue Stand braucht wieder einen vollen Lauf.
+5. **Nach `main`:** nur mit grünem Commit-Status „Alle Teile“ und nur auf Ansage des Nutzers. Der Status wird nie von Hand gesetzt.
+
+Befehle:
+
+- Vorschlag für die kleinste Auswahl samt fertigem Befehl, startet nichts: `Scripts/auswahl.sh <Basis des PR> [Stand]`, bei gestapelten PRs mit der untersten Basis.
+- Einzelne Tests, auch aus verschiedenen Teilen: `gh workflow run ci.yml --ref <Branch> -f 'teile=["KIServer/testAbbrechen","Labor/testLeer"]'`. Alle aus einer Liste teilen sich einen Mac und einen Bau, bis zu 15 je Job. Deshalb eine Liste statt mehrerer Läufe. Sie laufen nur auf dem großen iPhone, ohne die Zusatzläufe des Teils. `KalenderEcht` bekommt einen eigenen Job. „Alle Teile“ wird davon nie grün.
+- Nur Bau und Watch-Bilder: `-f 'teile=["WatchBilder"]'`, auch zusammen mit einzelnen Tests. Zählt nie zu „Alle Teile“.
+- Ganzer Teil: `-f 'teile=["Ablauf"]'`. Ablauf und Wecker machen auch Watch-Bilder, aber nur im vollen Lauf oder wenn sich gegen die Basis des PR etwas geändert hat, das die Watch-App benutzt (`Scripts/uhrbilder.sh`).
+- Nur das Archiv für TestFlight: `gh workflow run ci.yml --ref <Branch> -f archiv=true`. Bei „alle Teile“ läuft es mit.
+- Alle Teile am PR des Endstands: Label `alle-teile` setzen (nach dem Öffnen). An einem PR, dessen Basis nicht `main` ist, startet es keinen Mac und endet mit einer Meldung. Nach einem weiteren Push das Label entfernen und neu setzen. Hat der PR einen Konflikt mit `main`, startet GitHub nichts, auch nicht durch das Label. Von Hand: `-f teile=alle` (prüft den Branch allein, ohne `main`).
+- Der Commit-Status „Alle Teile“ steht am PR auf „pending“, bis alle Teile für genau diesen Stand gelaufen sind. Nur dann wird er grün, sonst rot.
+
+### Ausnahme: reine Text-Änderungen
+
+Ändern sich nach einem grünen vollen Lauf nur `README.md` oder `LICENSE` im Hauptordner, braucht der neue Stand keinen weiteren vollen Lauf. Die CI setzt „Alle Teile“ dann selbst auf grün und nennt den getesteten Commit in der Beschreibung.
+
+- Die Liste ist fest und steht in `Scripts/textstand.sh`. Keine dieser Dateien geht in die App oder ein Skript ein, das prüft `Scripts/teile-test.sh`. Jede andere Datei braucht einen vollen Lauf, auch `AGENTS.md` und `docs/`.
+- Verglichen wird per `git diff` zwischen dem grün getesteten Commit und dem neuen Stand. Der getestete Commit muss im Verlauf des Branches liegen. Eine gelöschte oder umbenannte Datei zählt nicht als Text-Änderung.
+- Ein Status zählt nur vom Bot `github-actions` und nur, wenn der verlinkte Lauf unsere `ci.yml` für genau diesen Commit war, am PR mit Basis `main` oder von Hand, und darin jeder Teil und das Archiv grün sind. PRs aus Forks sind ausgeschlossen.
+- Bei jedem Zweifel bleibt der Status auf „pending“.
+- Erst pushen, wenn der volle Lauf fertig ist: Ein Push bricht den laufenden Lauf am PR ab.
