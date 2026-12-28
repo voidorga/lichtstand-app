@@ -41,14 +41,16 @@ final class LaborTests: XCTestCase {
         user.tap("Früher")
         user.expect("Zigaretten am Tag damals"); user.settle()
         user.photograph("alter-3-frueher", in: self)
-        // Ein Kreis weiter ist genau eine Zigarette mehr. Stand am Anfang eine andere Zahl in der Mitte, bliebe es bei 10.
-        let circles = user.element("Zigaretten am Tag damals")
-        XCTAssertEqual(circles.value as? String, "10")
-        let middle = circles.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -136, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
-        user.settle()
-        XCTAssertEqual(circles.value as? String, "11", "Der Kreis in der Mitte zeigt eine andere Zahl als die gewählte")
+        XCTAssertEqual(user.element("Zigaretten am Tag damals").value as? String, "10")
+        swipeOneCircle("Aufgehört im Jahr", user)
+        swipeOneCircle("Zigaretten am Tag damals", user)
         user.photograph("alter-3b-gestrichen", in: self)
+        user.tap("Weiter")
+        user.expect("Trinkst du Alkohol oder hast du welchen getrunken?"); user.settle()
+        user.tap("Zurück")
+        user.expect("Zigaretten am Tag damals"); user.settle()
+        XCTAssertEqual(user.element("Zigaretten am Tag damals").value as? String, "11", "Nach „Zurück“ gilt die Menge nicht mehr")
+        swipeOneCircle("Zigaretten am Tag damals", user)
         user.tap("Weiter")
         user.expect("Trinkst du Alkohol oder hast du welchen getrunken?")
         user.tap("Ja", in: .button)
@@ -66,6 +68,16 @@ final class LaborTests: XCTestCase {
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Rauchen und Alkohol")
         user.expect("Rauchst du oder hast du geraucht?"); user.settle()
         XCTAssertTrue(user.element("Zigaretten am Tag damals").exists, "Die Antwort steht nicht mehr da")
+    }
+
+    /// Ein Kreis weiter ist genau eins mehr. Stand vorher eine andere Zahl in der Mitte als die gewählte, kommt etwas anderes heraus.
+    private func swipeOneCircle(_ title: String, _ user: Bediener) {
+        let circles = user.element(title)
+        guard let before = Int(circles.value as? String ?? "") else { return XCTFail("„\(title)“ nennt keine Zahl") }
+        let middle = circles.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -136, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        user.settle()
+        XCTAssertEqual(circles.value as? String, String(before + 1), "„\(title)“: Der Kreis in der Mitte zeigt eine andere Zahl als die gewählte")
     }
 
     /// Dieselben Seiten in großer Schrift, zum Ansehen.
