@@ -23,8 +23,8 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `haptic(_:trigger:)`, `Haptic` | gemeinsames Vokabular für Haptik, neue Stellen nehmen nur dieses. Die Knopfstile `.main`, `.card`, `.tap` und `TextButtonStyle` spielen sie von selbst, `.card(nil)` schaltet sie ab, wo die Auswahl schon eine spielt |
 | `scrub(_:at:)`, `ScrubPoint` | Streichen im Diagramm mit Strich, Punkt, Wert und Haptik, auch in Lücken und auf Karten zum Antippen |
 | `ValueTile` | große Kachel für einen Messwert mit Skala oder Ring |
-| `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true` |
-| `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt |
+| `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true`. Rechts in `SectionHeader` steht es bündig mit der Karte, in einer eigenen Zeile mit `infoAtEdge()` |
+| `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
 | `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
 | `glassCard`, `rowCard`, `GlassDisc` (unter `ScoreRing` und `TickGauge`) | Flächen mit Licht von oben auf der Kante. Flächen mit eigenem Grund nehmen `glassRim(radius:)`, eine selbst gezeichnete Kartenlinie meldet `Scripts/pruefe.sh`. `livingGlass()` steht einmal an der Wurzel: Das Glas leuchtet einmal auf, wenn man die App öffnet oder aus dem Hintergrund zurückholt, bewusst nicht bei jeder Seite und nicht beim Rollen. Danach folgt es der Neigung (`GlassTilt` rechnet, `Glaslicht.swift` zeichnet). Ruhig bleibt es bei „Bewegung reduzieren“, „Transparenz reduzieren“, im Energiesparmodus, auf der Uhr und in Widgets. `-neigung 0.3` stellt im Simulator eine feste Neigung ein |
 | `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonBlock` | Platzhalter beim Laden |
