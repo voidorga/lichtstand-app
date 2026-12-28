@@ -4,11 +4,14 @@ import SwiftUI
 // Tippflächen von mindestens 44 × 44 Punkt, auch in einem niedrigen Blatt.
 
 private struct TapSizeKey: EnvironmentKey { static let defaultValue: CGFloat = 44 }
+private struct InfoAlignmentKey: EnvironmentKey { static let defaultValue = Alignment.center }
 
 public extension EnvironmentValues {
     /// Kleinste Tippfläche. iOS zeichnet ein Blatt, das nicht den ganzen Bildschirm füllt, auf rund 0,957 verkleinert:
     /// Aus 44 Punkt werden dort 42. `blattHoehe` setzt den Wert deshalb höher.
     var tapSize: CGFloat { get { self[TapSizeKey.self] } set { self[TapSizeKey.self] = newValue } }
+    /// Wo das Zeichen eines `InfoButton` in seiner Tippfläche steht. Gesetzt mit `infoAtEdge()`.
+    internal var infoAlignment: Alignment { get { self[InfoAlignmentKey.self] } set { self[InfoAlignmentKey.self] = newValue } }
 }
 
 private struct TapArea: ViewModifier {
@@ -22,17 +25,34 @@ private struct TapArea: ViewModifier {
     }
 }
 
+/// Nennt iOS mit den erlaubten Höhen immer auch die gewählte. Ein Blatt kennt seine Höhe erst nach dem ersten Messen, und ohne Auswahl blieb es manchmal auf der
+/// halben Höhe stehen, wenn der Wechsel mitten ins Hochfahren fiel.
+private struct SheetHeight: ViewModifier {
+    let detents: Set<PresentationDetent>
+    /// Von Hand gezogen. Gilt nur, solange es diese Höhe gibt.
+    @State private var dragged: PresentationDetent?
+
+    /// Wie bei iOS beginnt ein Blatt mit der kleinsten Höhe.
+    private var smallest: PresentationDetent { detents.contains(.medium) ? .medium : detents.first { $0 != .large } ?? .large }
+
+    func body(content: Content) -> some View {
+        content.presentationDetents(detents, selection: Binding { dragged.flatMap { detents.contains($0) ? $0 : nil } ?? smallest } set: { dragged = $0 })
+    }
+}
+
 public extension View {
     /// Mindestens so hoch wie eine Tippfläche, mit `isWide` auch so breit. Gehört in den Knopf hinein, außen vergrößert es nichts.
     func tapArea(isWide: Bool = false, maxWidth: CGFloat? = nil, alignment: Alignment = .center) -> some View {
         modifier(TapArea(isWide: isWide, isSquare: false, maxWidth: maxWidth, alignment: alignment))
     }
     /// Genau eine Tippfläche groß, für Zeichen.
-    func tapSquare() -> some View { modifier(TapArea(isWide: true, isSquare: true, maxWidth: nil, alignment: .center)) }
+    func tapSquare(alignment: Alignment = .center) -> some View { modifier(TapArea(isWide: true, isSquare: true, maxWidth: nil, alignment: alignment)) }
+    /// Für ein „i“ ganz rechts in einer Zeile: Das Zeichen schließt mit dem Rand der Karte ab, die Tippfläche bleibt. `SectionHeader` macht es von selbst.
+    func infoAtEdge() -> some View { environment(\.infoAlignment, .trailing) }
 
     /// Höhe eines Blatts, einziger Weg dorthin. In niedrigen Blättern sind die Tippflächen um so viel höher, wie iOS sie verkleinert.
     func blattHoehe(_ detents: Set<PresentationDetent>) -> some View {
-        environment(\.tapSize, detents == [.large] ? 44 : 47).presentationDetents(detents)
+        environment(\.tapSize, detents == [.large] ? 44 : 47).modifier(SheetHeight(detents: detents))
     }
 }
 #endif
