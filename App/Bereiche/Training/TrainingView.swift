@@ -251,7 +251,7 @@ private struct TrainingTagesauswahl: View {
                 DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }).haptic(.select), in: range, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().environment(\.locale, TrainingText.german).tint(Theme.accent).padding(.horizontal, Theme.Space.l)
             }
-            .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
+            .unterLeisteAusblenden().navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

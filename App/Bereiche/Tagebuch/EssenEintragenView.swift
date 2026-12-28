@@ -75,7 +75,7 @@ struct EssenEintragenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .unterLeisteAusblenden().lichtForm(Theme.food)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")

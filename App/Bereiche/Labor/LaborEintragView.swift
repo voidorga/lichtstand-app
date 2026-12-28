@@ -421,7 +421,7 @@ struct LaborEintragView: View {
             .listRowBackground(Theme.card)
         }
         .listSectionSpacing(Theme.Space.m)
-        .lichtForm(Theme.accent)
+        .unterLeisteAusblenden(isBelowPills: search.isEmpty).lichtForm(Theme.accent)
     }
 
     /// Leerer Entwurf eines Werts, mit übernommenem Bereich, wenn gewünscht.
@@ -568,7 +568,7 @@ private struct LaborNeuerWert: View {
                 }
             }
             .autocorrectionDisabled()
-            .lichtForm(Theme.accent)
+            .unterLeisteAusblenden().lichtForm(Theme.accent)
             .navigationTitle("Eigener Wert").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
@@ -633,7 +633,7 @@ struct LaborAendern: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .unterLeisteAusblenden().lichtForm(Theme.accent)
             .navigationTitle(draft.marker.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 LaborTastatur(showsSigns: focus?.part == .value, sign: { draft.text = LaborTastatur.toggle($0, in: draft.text) },

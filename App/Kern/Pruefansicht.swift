@@ -12,6 +12,8 @@ enum Pruefansicht: String, CaseIterable {
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen
+    /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
+    case seitenfolge
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
@@ -159,6 +161,7 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzungOhneWerte: KanarienSchaetzung(isMarked: false)
         case .schaetzungMitWerten: KanarienSchaetzung(isMarked: true)
         case .weckerStellen: WeckerStellenSheet()
+        case .seitenfolge: Seitenfolge()
         case .laborEintrag: LaborEintragView()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()

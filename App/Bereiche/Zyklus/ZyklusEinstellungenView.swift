@@ -12,7 +12,7 @@ struct ZyklusEinstellungenView: View {
         Form {
             if model.data.settings.cycle.isOn { settings } else { welcome }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Zyklus").navigationBarTitleDisplayMode(.inline)
     }
 

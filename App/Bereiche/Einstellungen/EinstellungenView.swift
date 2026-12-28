@@ -21,7 +21,7 @@ struct EinstellungenView: View {
                 DatenAbschnitt()
                 about
             }
-            .lichtForm()
+            .unterLeisteAusblenden().lichtForm()
             .navigationTitle("Einstellungen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }

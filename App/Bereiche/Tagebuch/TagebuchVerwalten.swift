@@ -45,7 +45,7 @@ struct TagebuchVerwaltenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .unterLeisteAusblenden().lichtForm(Theme.accent)
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Einträge verwalten")
             .navigationBarTitleDisplayMode(.inline)
@@ -146,7 +146,7 @@ struct TagebuchNeuView: View {
                 } footer: { if !isPrivate { Text.ganz(FreigabeSchalter.note) } }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .unterLeisteAusblenden().lichtForm(Theme.accent)
             .navigationTitle("Neuer Eintrag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

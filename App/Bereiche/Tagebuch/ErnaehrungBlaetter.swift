@@ -55,7 +55,7 @@ struct ErnaehrungMengeAendern: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .unterLeisteAusblenden().lichtForm(Theme.food)
             .navigationTitle("Menge ändern")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -110,7 +110,7 @@ struct ErnaehrungZieleSheet: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .unterLeisteAusblenden().lichtForm(Theme.food)
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

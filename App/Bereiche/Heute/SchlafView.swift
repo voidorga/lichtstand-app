@@ -106,7 +106,7 @@ private struct SleepNeedSheet: View {
                 }
                 .padding(Theme.Space.l)
             }
-            .nightSkyBackground()
+            .unterLeisteAusblenden().nightSkyBackground()
             .navigationTitle("Schlafbedarf").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }

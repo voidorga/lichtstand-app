@@ -128,7 +128,7 @@ struct TagebuchTrinkBlatt: View {
                 }
                 .padding(Theme.Space.l)
             }
-            .pageBackground(color)
+            .unterLeisteAusblenden().pageBackground(color)
             .navigationTitle(drink.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }

@@ -43,7 +43,7 @@ struct EssenMengeView: View {
             }
             .listRowBackground(Theme.card)
         }
-        .lichtForm(Theme.food)
+        .unterLeisteAusblenden().lichtForm(Theme.food)
         .navigationTitle(slot == nil ? "Zutat" : "Menge")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -157,7 +157,7 @@ struct EssenEigenesView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .unterLeisteAusblenden().lichtForm(Theme.food)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

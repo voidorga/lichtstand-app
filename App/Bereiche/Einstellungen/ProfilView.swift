@@ -18,7 +18,7 @@ struct ProfilView: View {
             }
             if isLoaded { fields.disabled(model.data.settings.demoMode) }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
         .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
         .onChange(of: draft.birthDate) { updatePulse() }

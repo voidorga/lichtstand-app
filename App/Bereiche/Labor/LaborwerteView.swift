@@ -32,7 +32,7 @@ struct LaborwerteView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle("Laborwerte").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Befund eintragen", systemImage: "plus") { Haptic.tap.play(); enters = true } } }
         .sheet(isPresented: $enters) { LaborEintragView() }

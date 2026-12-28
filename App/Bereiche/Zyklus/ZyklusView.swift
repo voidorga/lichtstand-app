@@ -10,12 +10,13 @@ struct ZyklusView: View {
     @State private var selected = DayKey.today
     @State private var showsSettings = false
     @State private var showsMath = false
+    @State private var headHeight: CGFloat = 0
 
     var body: some View {
         ScrollView {
             if let report = model.cycle.report {
                 VStack(alignment: .leading, spacing: 0) {
-                    ZyklusKalender(report: report, selected: $selected)
+                    ZyklusKalender(report: report, selected: $selected).onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { headHeight = $0 }
                     VStack(alignment: .leading, spacing: Theme.Space.m) { content(report) }
                         .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
                 }
@@ -24,7 +25,7 @@ struct ZyklusView: View {
                     .padding(Theme.Space.l)
             }
         }
-        .pageBackground()
+        .unterLeisteAusblenden().kopfFlaeche(model.cycle.report == nil ? nil : headHeight).pageBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
