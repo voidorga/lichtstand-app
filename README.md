@@ -1,66 +1,15 @@
 # Lichtstand
 
-Eine iPhone- und Apple-Watch-App, die aus deinen Apple-Health-Daten jeden Tag Schlaf, Erholung, Belastung, Stress und Energie berechnet. Lichtstand rechnet auf deinem iPhone, ohne Konto und ohne Werbung. Nur wenn du es einschaltest, gehen deine Fragen, eine Übersicht deines Tages, die zuletzt geöffnete Seite und weitere Werte, die der Assistent dafür braucht, über unseren Server an Claude.
+Privates Projekt. Der Code ist öffentlich einsehbar, gedacht ist er aber nur für den Eigentümer. Er ist nicht zum Mitmachen, Nachbauen oder Weiterverwenden freigegeben, siehe [LICENSE](LICENSE).
 
-**Stand:** Version 1.0, iOS 26 und watchOS 26, Oberfläche auf Deutsch. Lichtstand ist kein Medizinprodukt.
+Lichtstand ist eine App für iPhone und Apple Watch, die aus Apple-Health-Daten Schlaf, Erholung, Belastung, Stress und Energie je Tag berechnet. Die Rechnung läuft auf dem Gerät. Kein Medizinprodukt.
 
-## Was die App kann
+## Dokumentation
 
-| Bereich | Inhalt |
-|---|---|
-| Übersicht | Belastung mit Zielbereich, Erholung und Schlaf als Ringe, Hinweise zum Tag, Stress, Energie, Puls, Vitalwerte |
-| Journal | Einträge wie Alkohol, Koffein oder Stimmung, Essen mit Suche, Barcode, eigenen Gerichten und Schätzung aus Text oder Foto, Wasser und Koffein, Einblicke in Zusammenhänge |
-| Fitness | Trainingsstand, Krafttraining mit Pausentimer und Live-Aktivität auf dem Sperrbildschirm, Routinen, Pläne, Übungen, Muskelverteilung |
-| Biologie | biologisches Alter mit Verlauf, alle Werte und ihr üblicher Bereich, Laborwerte aus deinem Befund mit Verlauf und Alter aus Blutwerten |
-| Lichtstand fragen | beantwortet Fragen zu deinen Werten (Regeln auf dem Gerät, Apple Intelligence oder Claude). Claude trägt auch ein und schlägt Trainingspläne, Routinen und Mahlzeiten vor, übernommen werden Pläne und Mahlzeiten nur von dir. Ohne Sprachmodell trägt „300 ml Wasser“ das Getränk ein. Alle Änderungen stehen in den Einstellungen und lassen sich zurücknehmen |
-| Apple Watch | Stand, Energie, Stress, Nacht, Training mit Puls und Sätzen, Wasser, Komplikationen |
-| Wecker | Die Apple Watch weckt dich kurz vor deiner Zeit, sobald du dich bewegst. Spätestens zur eingestellten Zeit klingelt das iPhone, auch stumm und im Fokus. Mach einen Probelauf, bevor du dich zum ersten Mal darauf verlässt, und stell in den ersten Nächten einen zweiten Wecker |
-| Widgets | Home-Bildschirm und Sperrbildschirm, darunter die drei Ringe |
-| Zyklus (freiwillig) | Kalender für die Periode, geschätzte Spanne der nächsten, eigene Werte je Zyklushälfte. Nicht zur Verhütung geeignet |
-
-Wie jeder Wert entsteht, steht in [docs/BERECHNUNG.md](docs/BERECHNUNG.md), der Aufbau in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
-
-## Auf dein iPhone bringen
-
-Du brauchst einen Mac mit Xcode 26 aus dem App Store, ein iPhone mit iOS 26 samt Kabel und eine Apple-ID. Eine Apple Watch mit watchOS 26 ist optional, ein bezahltes Entwicklerkonto nicht nötig. Mit bezahltem Konto geht es ohne Mac und Kabel über TestFlight: [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md).
-
-**1. Xcode vorbereiten**
-
-- Xcode einmal öffnen und unter „Xcode › Settings › Components“ die Plattformen iOS und watchOS laden. watchOS muss auch ohne Uhr da sein, sonst baut die App nicht.
-- In denselben Einstellungen unter „Accounts“ mit „+“ deine Apple-ID hinzufügen.
-
-**2. Projekt holen**
-
-Im Programm „Terminal“ eingeben. Ersetze `deinname` durch einen eigenen Namen aus Kleinbuchstaben; er macht die App bei Apple eindeutig.
-
-```
-git clone https://github.com/voidorga/lichtstand-app.git
-cd lichtstand-app
-echo "BUNDLE_PREFIX = de.deinname" > Config/Local.xcconfig
-open Lichtstand.xcodeproj
-```
-
-Fragt der Mac nach den Entwicklerwerkzeugen, stimm zu und gib danach den ersten Befehl noch einmal ein.
-
-**3. Team wählen**
-
-Links oben das blaue Projektsymbol „Lichtstand“ anklicken, dann den Reiter „Signing & Capabilities“. Bei jedem der vier Targets `Lichtstand`, `LichtstandWidgets`, `LichtstandWatch` und `LichtstandWatchWidgets` unter „Team“ deinen Namen wählen. Kennst du deine Team-ID, reicht stattdessen eine zweite Zeile `DEVELOPMENT_TEAM = …` in `Config/Local.xcconfig`.
-
-**4. Geräte freigeben**
-
-- iPhone anschließen, entsperren und „Vertrauen“ antippen.
-- Auf dem iPhone unter „Einstellungen › Datenschutz & Sicherheit › Entwicklermodus“ den Entwicklermodus einschalten und neu starten. Der Eintrag erscheint erst, wenn das iPhone einmal mit Xcode verbunden war.
-- Mit Apple Watch: dasselbe auf der Uhr unter „Einstellungen › Datenschutz & Sicherheit › Entwicklermodus“.
-
-**5. Starten**
-
-- Oben in Xcode das Schema „Lichtstand“ und dein iPhone wählen, dann ▶ drücken.
-- Meldet das iPhone einen nicht vertrauenswürdigen Entwickler: „Einstellungen › Allgemein › VPN & Geräteverwaltung“ öffnen, deine Apple-ID antippen und vertrauen. Danach noch einmal ▶.
-- Die Watch-App kommt mit. Fehlt sie, das Schema „LichtstandWatch“ und deine Uhr wählen und ▶ drücken.
-
-Mit einer kostenlosen Apple-ID läuft die App nach 7 Tagen ab. Dann iPhone anschließen und wieder ▶ drücken, die Daten bleiben erhalten. Lösche die App vorher nicht. Verlass dich nach dem Ablauf nicht auf den Wecker: Installiere die App vorher neu.
-
-Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen oder später in den Einstellungen den Demo-Modus einschalten. Beispielwerte sind auch in Widgets und auf der Uhr als „Beispiel“ gekennzeichnet, deine eigenen Einträge bleiben unberührt.
+- [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md): Aufbau der Module
+- [docs/BERECHNUNG.md](docs/BERECHNUNG.md): Formeln
+- [docs/TESTFLIGHT.md](docs/TESTFLIGHT.md): Auslieferung über TestFlight
+- [AGENTS.md](AGENTS.md): Arbeitsregeln und was die CI erzwingt
 
 ## Befehle
 
@@ -70,26 +19,19 @@ Ohne eigene Daten: beim ersten Start „Mit Beispieldaten ansehen“ wählen ode
 | Rechenkern testen (Mac oder Linux) | `Scripts/kern.sh` |
 | App bauen | `xcodebuild build -project Lichtstand.xcodeproj -scheme Lichtstand -destination 'generic/platform=iOS Simulator'` |
 | Oberfläche testen, nur im Simulator | in Xcode ⌘U mit dem Schema „Lichtstand“ |
-| Archiv für TestFlight bauen und prüfen (Mac, ohne Apple-Konto) | `Scripts/testflight.sh archiv` |
+| Archiv für TestFlight bauen und prüfen | `Scripts/testflight.sh archiv` |
 | Zu TestFlight hochladen | `gh workflow run testflight.yml --ref main` |
-| Projektdatei neu erzeugen (nur nach Änderungen an `project.yml`) | `xcodegen generate` |
+| Projektdatei neu erzeugen (nach Änderungen an `project.yml`) | `xcodegen generate` |
 
-Die Oberflächentests legen in der App Daten an und löschen sie. Die Startargumente dafür wirken deshalb nur im Simulator, auf einem echten iPhone bricht der Testlauf ab, ohne deine Daten anzufassen.
+Mac-Jobs laufen nur auf Ansage, siehe `AGENTS.md`.
 
-Die CI prüft bei jedem Pull Request Regeln und Rechenkern unter Linux. Bau, Bedienung und das Archiv für TestFlight laufen auf Ansage (siehe `AGENTS.md`, „Wann ein Mac laufen darf“). Die Bedienung legt Bilder jeder Ansicht als Artefakte „bilder-…“ ab.
+## Fremde Quellen und Dienste
 
-Die Mac-Jobs laufen auf den Maschinen von GitHub. Einzelne Teile lassen sich zusätzlich zu [Blacksmith](https://docs.blacksmith.sh/) geben, damit weniger Jobs auf eine freie Maschine warten. Das geht nur, wenn das Repo einer GitHub-Organisation gehört und dort die Blacksmith-App installiert ist. Bleiben die Jobs trotzdem in der Warteschlange, in der Organisation unter Actions → Runner groups prüfen, ob öffentliche Repos erlaubt sind.
-
-- Einschalten: `gh variable set BLACKSMITH_TEILE --body '["Schrift"]'`
-- Ausschalten, zum Beispiel wenn die Freiminuten verbraucht sind: `gh variable delete BLACKSMITH_TEILE`
-
-## Fremde Dienste
-
-- Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern.
+- Wetter: [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort.
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
-- Claude im Gespräch und beim Schätzen von Essen (nur mit Zustimmung und Einladungscode, und nur, wenn die App mit einer Serveradresse gebaut ist): Anthropic, über unseren Server. Übertragen werden deine Fragen und das laufende Gespräch, eine Übersicht deines heutigen Tages mit Uhrzeit, z. B. Schlaf mit gemessenem Beginn und Ende, Erholung, Training und Journal, die zuletzt geöffnete Seite, weitere Werte, auch von früheren Tagen, die der Assistent für deine Frage liest, und wie viele Journal-Einträge du nicht freigegeben hast, Alter und Geschlecht und beim Schätzen deine Beschreibung oder dein Foto, verkleinert und ohne Ort und Aufnahmedaten. Laborwerte, Zyklus, Blutzucker, Blutdruck, deine gestellten Weckzeiten, Name und Geburtsdatum sind nie dabei, eigene Journal-Einträge nur, wenn du sie freigibst. Was du selbst in den Chat schreibst, wird gesendet. Unser Server speichert keine Inhalte. Beschreibungen schätzt auf Wunsch stattdessen das Sprachmodell von Apple auf dem iPhone, dann verlässt nichts das Gerät.
-- In der Gerätesicherung deines iPhones sind alle eigenen Daten enthalten, auch die Laborwerte.
+- Übungsliste: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), Unlicense. Namen und Hinweise sind eigene Texte, Bilder werden nicht übernommen.
+- Claude: wird nur mit ausdrücklicher Zustimmung angesprochen, über einen eigenen Server. Was dabei übertragen werden darf, legt der Vertrag in `Vertrag/` fest.
 
-## Fremde Daten
+## Lizenz
 
-- Die Bestandsliste der Übungen (welche Übung, welche Muskeln, welches Gerät) stützt sich auf [free-exercise-db](https://github.com/yuhonas/free-exercise-db), Unlicense. Namen und Hinweise sind eigene Texte, Bilder werden nicht übernommen.
+Alle Rechte vorbehalten. Siehe [LICENSE](LICENSE).
