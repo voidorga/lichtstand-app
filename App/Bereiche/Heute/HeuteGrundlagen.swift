@@ -419,6 +419,53 @@ private extension ScorePart {
     }
 }
 
+/// Ein geteilter Balken und darunter je Teil eine Zeile mit Anteil und wahlweise der Menge, z. B. einer Dauer.
+struct SplitRows: View {
+    struct Item: Identifiable { let id: String, amount: Double, color: Color; var detail: String? }
+    /// Reihenfolge der Zeilen. Der Balken beginnt links mit dem letzten, wenn `isReversed`.
+    let items: [Item]
+    var isReversed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let total = max(items.reduce(0) { $0 + $1.amount }, 0.0001)
+        bar(total)
+        ForEach(items) { (item: Item) in row(item, total) }
+    }
+
+    private func bar(_ total: Double) -> some View {
+        let visible = (isReversed ? items.reversed() : items).filter { $0.amount > 0 }
+        return GeometryReader { (geo: GeometryProxy) in
+            let room = geo.size.width - CGFloat(max(visible.count - 1, 0)) * 3
+            HStack(spacing: 3) {
+                ForEach(visible) { (item: Item) in
+                    Capsule().fill(item.color.gradient).frame(width: max(0, room * CGFloat(item.amount / total)))
+                }
+            }
+        }
+        .frame(height: 16).accessibilityHidden(true)
+    }
+
+    private func row(_ item: Item, _ total: Double) -> some View {
+        // In den Bedienungshilfe-Größen steht der Name allein, daneben bliebe ihm kaum Platz.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.s))
+        return layout {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Circle().fill(item.color).frame(width: 10, height: 10).accessibilityHidden(true)
+                Text.ganz(item.id).foregroundStyle(Theme.text)
+            }
+            if !isLarge { Spacer(minLength: Theme.Space.s) }
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Text.ganz(Format.percent(item.amount / total)).fontWeight(.semibold).foregroundStyle(item.amount > 0 ? Theme.text : Theme.textFaint)
+                if let detail = item.detail { Text.ganz(detail).foregroundStyle(Theme.textSoft).frame(minWidth: isLarge ? nil : 84, alignment: .trailing) }
+            }
+        }
+        .font(.subheadline.monospacedDigit())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct TileGrid<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.dynamicTypeSize) private var typeSize
