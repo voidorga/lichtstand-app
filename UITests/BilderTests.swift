@@ -12,6 +12,26 @@ final class BilderTests: XCTestCase {
     func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
 
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
+    /// Nur Probe: zählt, wie oft das Blatt zu hoch stehen bleibt, alte und neue Fassung im selben Lauf.
+    func testBlatthoehe() {
+        var lines: [String] = []
+        for (name, options) in [("alt", ["-altes-blatt"]), ("neu", []), ("alt spaet", ["-altes-blatt", "-spaete-hoehe"]), ("neu spaet", ["-spaete-hoehe"])] {
+            let user = Bediener("bausteine", options: options); user.settle()
+            let open = user.app.buttons["Kleines Blatt"].firstMatch, enter = user.app.buttons["Eintragen"].firstMatch
+            XCTAssertTrue(user.reach(open))
+            var gaps: [Int] = []
+            for turn in 0..<20 {
+                user.tap(open); XCTAssertTrue(enter.waitForExistence(timeout: 8)); Thread.sleep(forTimeInterval: 1.8)
+                let gap = Int(user.app.frame.maxY - enter.frame.maxY); gaps.append(gap)
+                if turn == 0 || gap > 120 { user.photograph("blatt-\(name)-\(turn)", in: self) }
+                user.tap(enter); _ = enter.waitForNonExistence(timeout: 8)
+            }
+            lines.append("BLATTPROBE \(name): \(gaps)")
+            print(lines.last!)
+        }
+        let note = XCTAttachment(string: lines.joined(separator: "\n")); note.lifetime = .keepAlways; add(note)
+    }
+
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)
         user.tap("Erklärung zu Vitalwerte"); user.expect("Der farbige Teil"); user.settle(); user.photograph("bausteine-erklaerung", in: self)

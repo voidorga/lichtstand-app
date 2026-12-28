@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import Foundation
 import SwiftUI
 
 // Tippflächen von mindestens 44 × 44 Punkt, auch in einem niedrigen Blatt.
@@ -36,7 +37,9 @@ private struct SheetHeight: ViewModifier {
     private var smallest: PresentationDetent { detents.contains(.medium) ? .medium : detents.first { $0 != .large } ?? .large }
 
     func body(content: Content) -> some View {
-        content.presentationDetents(detents, selection: Binding { dragged.flatMap { detents.contains($0) ? $0 : nil } ?? smallest } set: { dragged = $0 })
+        if ProcessInfo.processInfo.arguments.contains("-altes-blatt") { content.presentationDetents(detents) } else {
+            content.presentationDetents(detents, selection: Binding { dragged.flatMap { detents.contains($0) ? $0 : nil } ?? smallest } set: { dragged = $0 })
+        }
     }
 }
 

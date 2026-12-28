@@ -1,10 +1,16 @@
 #if canImport(SwiftUI) && os(iOS)
+import Foundation
 import SwiftUI
 
 /// Kleines Blatt von unten, überall gleich: gläsern, so hoch wie sein Inhalt, oben „Schließen“ und Titel, darunter Inhalt und Handlungen.
 /// Kein `pageBackground` hineinsetzen, das deckte das Glas zu. In sehr großer Schrift nimmt es die ganze Höhe und rollt.
 /// `pinsActions`: Die Handlungen stehen fest unter dem Inhalt, statt mitzurollen. Für Blätter, deren Ausweg immer zu sehen sein muss.
 /// `discards`: Das X verwirft Eingetragenes, weil erst eine Handlung speichert. VoiceOver liest dann „Abbrechen“ statt „Schließen“.
+private enum SheetProbe {
+    nonisolated(unsafe) static var opened = 0
+    static func next() -> Int { defer { opened += 1 }; return opened % 20 * 40 }
+}
+
 public struct CompactSheet<Content: View, Actions: View>: View {
     private let title: String, pinsActions: Bool, discards: Bool, content: Content, actions: Actions
     @Environment(\.dismiss) private var dismiss
@@ -30,7 +36,12 @@ public struct CompactSheet<Content: View, Actions: View>: View {
                     if !pinsActions { actionRows }
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    // Nur Probe: Die Höhe kommt bei jedem Öffnen 40 ms später an, von 0 bis 760 ms.
+                    guard ProcessInfo.processInfo.arguments.contains("-spaete-hoehe") else { contentHeight = height; return }
+                    let wait = SheetProbe.next()
+                    Task { @MainActor in try? await Task.sleep(for: .milliseconds(wait)); contentHeight = height }
+                }
             }
             .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
             // Neben dem Rollbereich statt darüber: So liegt nie Text unter den Knöpfen.
