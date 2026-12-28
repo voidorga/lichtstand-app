@@ -115,8 +115,10 @@ struct TagebuchSkalaWahl: View {
             VStack(spacing: Theme.Space.xs) {
                 Text(isMood ? TagebuchSkala.faces[step - 1] : "\(step)").font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
                 if showsWords {
-                    Text.ganz(TagebuchSkala.word(step, isMood: isMood), isNarrow: true).font(.caption2.weight(.medium))
-                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                    let word = TagebuchSkala.word(step, isMood: isMood)
+                    // Ein einzelnes Wort wird kleiner, mit zwei Zeilen bräche es in schmalen Feldern mitten durch.
+                    Text.ganz(word, isNarrow: true).font(.caption2.weight(.medium))
+                        .multilineTextAlignment(.center).lineLimit(word.contains(" ") ? 2 : 1).minimumScaleFactor(0.7)
                 }
             }
             .padding(.horizontal, 2).padding(.vertical, 10)

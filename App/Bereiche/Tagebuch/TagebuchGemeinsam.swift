@@ -179,7 +179,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
     }
 
     /// Über dem Titel bleibt links das X frei und rechts derselbe Platz, damit die Meldung mittig steht. In sehr großer Schrift steht sie unter dem X und
-    /// nutzt die ganze Breite, sonst passten lange Fehler nicht aufs Blatt.
+    /// nutzt die ganze Breite, sonst passten lange Fehler auch auf großen iPhones nicht aufs Blatt.
     private var margins: EdgeInsets {
         let edge = Theme.Space.l, close = Theme.Space.m + 47 + Theme.Space.s
         guard coversTitle else { return EdgeInsets(top: edge, leading: edge, bottom: edge, trailing: edge) }
