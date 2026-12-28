@@ -10,6 +10,8 @@ struct TrainingEintragenView: View {
     @State private var kind: WorkoutKind = .running
     @State private var start = Date()
     @State private var minutes = 60
+    /// Zählt die Schritte am Regler, die Knöpfe darunter spielen ihre Haptik selbst.
+    @State private var steps = 0
     @State private var effort: Double?
     @State private var title = ""
     @State private var startTouched = false
@@ -67,9 +69,10 @@ struct TrainingEintragenView: View {
             DatePicker("Beginn", selection: Binding(get: { start }, set: { start = $0; startTouched = true }), in: ...Date(), displayedComponents: [.date, .hourAndMinute])
                 .foregroundStyle(Theme.text).tint(Theme.accent)
             Divider().overlay(Theme.line)
-            Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }), in: 5...600, step: 5) {
+            Stepper(value: Binding(get: { minutes }, set: { setMinutes($0); steps += 1 }), in: 5...600, step: 5) {
                 HStack { Text("Dauer"); Spacer(); Text.ganz(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
             }
+            .haptic(.select, trigger: steps)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Self.durations, id: \.self) { value in durationButton(value) }
             }

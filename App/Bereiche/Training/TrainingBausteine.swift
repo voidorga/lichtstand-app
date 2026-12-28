@@ -31,7 +31,7 @@ struct TrainingNebenStil: ButtonStyle {
             .padding(.horizontal, Theme.Space.l).padding(.vertical, 6)
             .tapArea(maxWidth: isWide ? .infinity : nil)
             .background(Theme.cardStrong, in: .capsule).contentShape(.capsule)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4).pressHaptic(isPressed: configuration.isPressed)
     }
 }
 
@@ -45,33 +45,6 @@ struct TrainingPlus: View {
     var body: some View {
         Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
             .frame(width: 33, height: 33).background(Theme.card, in: .circle).tapSquare()
-    }
-}
-
-/// „i“ neben einer Überschrift, dahinter die Erklärung in einem kleinen Blatt.
-struct TrainingInfo: View {
-    let title: String, text: String
-    @State private var isShown = false
-    var body: some View {
-        Button { isShown = true } label: { Image(systemName: "info.circle").font(.body) }
-            .accessibilityLabel("Erklärung zu \(title)")
-            .sheet(isPresented: $isShown) { TrainingErklaerung(title: title, text: text) }
-    }
-}
-
-private struct TrainingErklaerung: View {
-    let title: String, text: String
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                Text.ganz(text).foregroundStyle(Theme.text).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
-            }
-            .trainingScreen()
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
-        }
-        .blattHoehe([.medium, .large])
     }
 }
 
@@ -190,6 +163,8 @@ struct TrainingKacheln<Content: View>: View {
 /// Anstrengung 1–10 mit Worten. Ohne Auswahl bleibt der Wert offen.
 struct TrainingAnstrengung: View {
     @Binding var value: Double?
+    /// Zählt die Tipps: Ein nachgeladener Wert spielt keine Haptik.
+    @State private var taps = 0
     private var selected: Int? { value.map { TrainingEffort.index($0) + 1 } }
 
     var body: some View {
@@ -203,7 +178,7 @@ struct TrainingAnstrengung: View {
             row(1...5)
             row(6...10)
         }
-        .sensoryFeedback(.selection, trigger: selected)
+        .haptic(.select, trigger: taps)
     }
 
     private func row(_ range: ClosedRange<Int>) -> some View {
@@ -212,7 +187,7 @@ struct TrainingAnstrengung: View {
 
     private func button(_ step: Int) -> some View {
         let isOn = selected == step
-        return Button { value = Double(step) } label: {
+        return Button { value = Double(step); taps += 1 } label: {
             Text.ganz("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
@@ -234,7 +209,7 @@ struct TrainingWahl: View {
                 .padding(.horizontal, Theme.Space.s).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.selected : Theme.cardStrong, in: .capsule).contentShape(.capsule)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.tap(.select)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -288,12 +263,13 @@ struct TrainingZahlenfeld: View {
 struct TrainingTastatur: ToolbarContent {
     let field: SatzFeld?, stepText: String, showsPlates: Bool
     let step: (Bool) -> Void, plates: () -> Void, next: () -> Void, done: () -> Void
+    @State private var steps = 0
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .keyboard) {
             if field != nil {
-                Button { step(false) } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger")
-                Button { step(true) } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
+                Button { step(false); steps += 1 } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger").haptic(.select, trigger: steps)
+                Button { step(true); steps += 1 } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
                 if showsPlates { Button(action: plates) { Image(systemName: "circle.circle") }.accessibilityLabel("Scheiben berechnen") }
             }
             Spacer()
@@ -344,9 +320,16 @@ struct TrainingReihenfolge: View {
 
 // MARK: Diagramme
 
-/// Linienverlauf mit Datum für einzelne Kennzahlen, der letzte Wert hervorgehoben.
+/// Linienverlauf mit Datum für einzelne Kennzahlen, der letzte Wert hervorgehoben. Hält über sich den Platz für den Wert beim Streichen frei.
 struct TrainingVerlauf: View {
     let samples: [Sample], unit: String, name: String, digits: Int
+    @State private var selection: Date?
+
+    private var point: ScrubPoint? {
+        samples.nearest(to: selection).map { near in
+            ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value, digits: digits)) \(unit)", caption: TrainingText.shortDate(near.date), color: Theme.strength)
+        }
+    }
 
     var body: some View {
         Chart {
@@ -362,6 +345,8 @@ struct TrainingVerlauf: View {
         .chartYScale(domain: .automatic(includesZero: false))
         .dateAxis(period).trainingValueAxis()
         .frame(height: 160)
+        .scrub($selection, at: point)
+        .padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
         .accessibilityLabel("\(name) im Verlauf")
         .accessibilityValue(summary)
     }
