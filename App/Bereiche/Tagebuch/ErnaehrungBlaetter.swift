@@ -155,6 +155,7 @@ struct ErnaehrungZieleSheet: View {
                 Spacer()
                 InfoButton("Gewichtsziel", "Mit einem Ziel passt Lichtstand das automatische Kalorienziel an. Ein festes Kalorienziel bleibt, wie es ist.",
                            "Liegt das Ziel mehr als 1 kg unter deinem Gewicht, sind es 300 kcal weniger, aber nie unter 1.400 kcal.", "Liegt es mehr als 1 kg darüber, sind es 250 kcal mehr.")
+                    .infoAtEdge()
             }
         } footer: {
             if let weightNote { Text.ganz(weightNote) }
