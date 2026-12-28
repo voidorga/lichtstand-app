@@ -1,5 +1,8 @@
 #if canImport(SwiftUI)
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// Einziges Vokabular für Haptik: je Art der Bedienung genau eine. Knopfstile bringen `tap` von selbst mit, alles andere hängt `haptic(_:trigger:)` an.
 /// Schalter und Regler von iOS (`Toggle`, `Slider`) werden dort ergänzt, wo sie nicht schon selbst etwas spielen.
@@ -28,6 +31,21 @@ public enum Haptic: Sendable, CaseIterable {
         case .success: .success
         case .warning: .warning
         }
+    }
+
+    /// Spielt sofort. Für Handlungen von Knöpfen, die iOS selbst zeichnet: Ein eigener Stil änderte dort Aussehen und Tippfläche.
+    /// Dieselben Muster wie in `feedback`, nur ohne Ansicht.
+    @MainActor public func play() {
+        #if os(iOS)
+        switch self {
+        case .tap: UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.8)
+        case .select, .scrub: UISelectionFeedbackGenerator().selectionChanged()
+        case .toggle: UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.8)
+        case .slide: UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.45)
+        case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .warning: UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        }
+        #endif
     }
 }
 
