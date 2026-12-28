@@ -430,7 +430,7 @@ import Testing
         var last = starts[2].plan
         last.status = .active
         let page = last
-        Task { await app.actions.whenUnitsKnown { app.world.own.editable.save(page, completed: app.allCompletedUnits); order.append(page.name) } }
+        Task { await app.actions.whenUnitsKnown { app.world.own.editable.save(page, since: starts[2].plan, completed: app.allCompletedUnits); order.append(page.name) } }
         for _ in 0..<10 { await Task.yield() }
         #expect(order.isEmpty)
         app.recalculation.finishLoading()
@@ -444,20 +444,20 @@ import Testing
         let before = planWorld().own.plans[0], open = before.weeks[1][0].id, other = before.weeks[2][0].id
         var paused = before
         paused.status = .paused
-        #expect(paused.waited(since: before, now: before) == paused)
-        #expect(paused.waited(since: nil, now: nil) == paused, "Ein neuer Plan geht verloren")
-        #expect(paused.waited(since: before, now: nil) == nil, "Ein gelöschter Plan ist wieder da")
+        #expect(paused.merged(since: before, now: before) == paused)
+        #expect(paused.merged(since: nil, now: nil) == paused, "Ein neuer Plan geht verloren")
+        #expect(paused.merged(since: before, now: nil) == nil, "Ein gelöschter Plan ist wieder da")
         var now = before
         now.name = "Umbenannt"; now.markDone([open])
-        let merged = try #require(paused.waited(since: before, now: now))
+        let merged = try #require(paused.merged(since: before, now: now))
         #expect(merged.status == .paused && merged.name == "Umbenannt" && merged.doneUnits == now.doneUnits)
         var edited = before
         edited.weeks[2][0].targetMinutes = 55; edited.weeks[3] = []
-        let kept = try #require(edited.waited(since: before, now: now))
+        let kept = try #require(edited.merged(since: before, now: now))
         #expect(kept.doneUnits.contains(open) && kept.trainingUnits.first { $0.id == other }?.targetMinutes == 55 && kept.weeks[3].isEmpty && kept.status == .active)
         now = before
         for w in now.weeks.indices { for u in now.weeks[w].indices { now.weeks[w][u].isDone = false } }
-        #expect(try #require(edited.waited(since: before, now: now)).doneUnits.isEmpty, "Ein weggenommener Haken ist wieder da")
+        #expect(try #require(edited.merged(since: before, now: now)).doneUnits.isEmpty, "Ein weggenommener Haken ist wieder da")
     }
 
     /// Jede Aktion ist eingeordnet. Eine neue im Bereich Training wartet von selbst und macht den Test rot, bis sie hier steht.

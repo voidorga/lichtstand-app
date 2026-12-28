@@ -11,9 +11,9 @@ import Testing
     private func change(_ edit: (inout TrainingPlan) -> Void) -> TrainingPlan { var plan = before; edit(&plan); return plan }
     /// Beide wurden mit `before` begonnen und laufen danach nacheinander.
     private func after(_ first: TrainingPlan, _ second: TrainingPlan) throws -> TrainingPlan {
-        let now = try #require(first.waited(since: before, now: before))
+        let now = try #require(first.merged(since: before, now: before))
         #expect(now == first)
-        return try #require(second.waited(since: before, now: now))
+        return try #require(second.merged(since: before, now: now))
     }
     private func unit(_ day: Int, _ title: String) -> PlannedWorkout { PlannedWorkout(weekday: day, title: title, kind: .running, targetMinutes: 20) }
     private func titles(_ plan: TrainingPlan) -> [[String]] { plan.weeks.map { $0.map(\.title) } }
@@ -30,7 +30,7 @@ import Testing
         // Ein Haken von dazwischen bleibt auch an einer geänderten Einheit.
         var ticked = b
         ticked.markDone([before.weeks[1][0].id])
-        let merged = try #require(a.waited(since: before, now: ticked))
+        let merged = try #require(a.merged(since: before, now: ticked))
         #expect(merged.weeks[1][0].isDone && merged.weeks[1][0].targetMinutes == 41 && merged.weeks[2][1].title == "Hügel")
     }
 
@@ -77,8 +77,60 @@ import Testing
         // Kam nur ein Haken dazwischen, bleibt die Reihenfolge der Seite.
         var ticked = before
         ticked.markDone([before.weeks[1][0].id])
-        let merged = try #require(a.waited(since: before, now: ticked))
+        let merged = try #require(a.merged(since: before, now: ticked))
         #expect(titles(merged) == titles(a) && merged.weeks[2][0].isDone)
+    }
+
+    /// Zusammen wäre nichts mehr übrig. Dann bleibt, was nach der ersten Löschung da war.
+    @Test func zweiLoeschungenLassenDenPlanNichtLeer() throws {
+        let a = change { $0.weeks.removeFirst(2) }, b = change { $0.weeks.removeLast(2) }
+        #expect(try after(a, b) == a)
+        #expect(try after(b, a) == b)
+    }
+
+    // MARK: Bearbeiten begann vor der Übernahme, gesichert wird danach
+
+    @Test func bearbeitenVorUndSichernNachDerUebernahme() {
+        var data = planWorld().own.editable
+        let plan = data.plans[0]
+        var a = plan, b = plan
+        a.weeks[1][0].targetMinutes = 41; b.weeks[2][1].title = "Hügel"
+        data.save(a, since: plan, completed: [])
+        data.save(b, since: plan, completed: [])
+        #expect(data.plans[0].weeks[1][0].targetMinutes == 41, "Die erste Änderung ist weg")
+        #expect(data.plans[0].weeks[2][1].title == "Hügel")
+    }
+
+    @Test func pausierenBleibtNachDemBearbeiten() {
+        var data = planWorld().own.editable
+        let plan = data.plans[0], matched = plan.weeks[1][0].id
+        var paused = plan, edited = plan
+        #expect(plan.status == .active)
+        paused.status = .paused; edited.weeks[2][1].title = "Hügel"
+        data.save(paused, since: plan, completed: [matched])
+        data.save(edited, since: plan, completed: [])
+        #expect(data.plans[0].status == .paused && data.plans[0].doneUnits.contains(matched), "Das Pausieren oder sein Haken ist weg")
+        #expect(data.plans[0].weeks[2][1].title == "Hügel")
+    }
+
+    @Test func neuerPlanBleibtErhalten() {
+        var data = planWorld().own.editable
+        let plan = data.plans[0]
+        var new = plan
+        new.id = UUID(); new.name = "Neu"
+        data.save(new, since: nil, completed: [])
+        #expect(data.plans.first == new && data.plans.first { $0.id == plan.id }?.status == .paused)
+    }
+
+    @Test func geloeschterPlanKommtNichtZurueck() {
+        var data = planWorld().own.editable
+        let plan = data.plans[0]
+        var other = plan, edited = plan
+        other.id = UUID(); other.name = "Anderer"
+        data.plans = [other]
+        edited.name = "Umbenannt"
+        data.save(edited, since: plan, completed: [])
+        #expect(data.plans == [other], "Der gelöschte Plan ist wieder da oder hat einen anderen angehalten")
     }
 
     /// Daran erkennt die Planseite, dass eine Vorlage schon gestartet ist und nur noch wartet.
@@ -106,8 +158,7 @@ import Testing
         // Wie `AppModel.savePlan`.
         Task {
             await app.actions.whenUnitsKnown {
-                guard let next = page.waited(since: old, now: app.world.own.plans.first { $0.id == old.id }) else { return }
-                app.world.own.editable.save(next, completed: app.allCompletedUnits); done += 1
+                app.world.own.editable.save(page, since: old, completed: app.allCompletedUnits); done += 1
             }
         }
         for _ in 0..<10 { await Task.yield() }

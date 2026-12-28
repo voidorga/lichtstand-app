@@ -43,7 +43,9 @@ enum PlanMerge {
             }
         }
         // Eine Woche verschwindet, wenn eine der beiden sie gelöscht hat und die andere nichts Neues hineingelegt hat.
-        return result.filter { week in !week.units.isEmpty || !(week.wasGone || (week.base != nil && week.mine == nil)) }.map(\.units)
+        let merged = result.filter { week in !week.units.isEmpty || !(week.wasGone || (week.base != nil && week.mine == nil)) }.map(\.units)
+        // Haben beide zusammen alles gelöscht, unterbleibt die spätere Löschung: Einen Plan ohne Einheiten lässt auch die Seite nicht sichern.
+        return merged.allSatisfy { $0.isEmpty } ? now : merged
     }
 
     private static func withoutTicks(_ weeks: [[PlannedWorkout]]) -> [[PlannedWorkout]] {

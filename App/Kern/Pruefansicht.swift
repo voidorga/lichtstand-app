@@ -143,7 +143,7 @@ enum Pruefansicht: String, CaseIterable {
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
         case .nachtragen: TrainingEintragenView()
-        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
+        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan, isNew: false) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
         case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
         case .verwalten: TagebuchVerwaltenView()

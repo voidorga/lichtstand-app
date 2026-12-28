@@ -241,6 +241,14 @@ public struct EditableData: Sendable, Equatable {
 
     // MARK: Pläne
 
+    /// Sichert, was jemand auf einer Seite geändert hat. `before`: Stand des Plans, als diese Änderung begann, bei einem neuen Plan `nil`.
+    /// Seitdem kann eine andere Änderung dazugekommen sein: Übertragen wird nur, was sich gegenüber `before` geändert hat. Ein inzwischen
+    /// gelöschter Plan kommt nicht zurück, und für ihn hält auch kein anderer an.
+    public mutating func save(_ plan: TrainingPlan, since before: TrainingPlan?, completed: Set<UUID>) {
+        guard let next = plan.merged(since: before, now: plans.first { $0.id == plan.id }) else { return }
+        save(next, completed: completed)
+    }
+
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. `completed`: erledigte Einheiten des aktiven Plans,
     /// auch die nur durch ein Training belegten.
     public mutating func save(_ plan: TrainingPlan, completed: Set<UUID>) {
@@ -352,9 +360,9 @@ public extension TrainingPlan {
         return bare(self) == bare(same)
     }
 
-    /// Das Sichern dieses Plans musste warten: `before` ist sein Stand beim Tippen, `now` der von jetzt. Übernommen wird nur, was der Nutzer
+    /// `before` ist der Stand, mit dem diese Änderung begann, `now` der von jetzt. Übernommen wird nur, was der Nutzer
     /// damit ändern wollte, je Einheit (`PlanMerge`). Alles andere bleibt, wie es inzwischen ist, auch jeder Haken. `nil`: Der Plan wurde inzwischen gelöscht.
-    func waited(since before: TrainingPlan?, now: TrainingPlan?) -> TrainingPlan? {
+    func merged(since before: TrainingPlan?, now: TrainingPlan?) -> TrainingPlan? {
         guard let before else { return self }
         guard var next = now else { return nil }
         if name != before.name { next.name = name }
