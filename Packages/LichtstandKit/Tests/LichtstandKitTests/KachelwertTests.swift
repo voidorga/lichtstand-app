@@ -4,7 +4,7 @@ import Testing
 
 struct KachelwertTests {
     @Test(arguments: [("62 ms", "62", "ms"), ("14,2/min", "14,2", "/min"), ("+0,2 °C", "+0,2", "°C"), ("97 %", "97", "%"), ("12 Min. wach", "12", "Min. wach"),
-                      ("6 Std. 47 Min.", "6:47", "Std."), ("1 Std. 5 Min. wach", "1:05", "Std. wach")])
+                      ("6 Std. 47 Min.", "6:47", "Std."), ("1 Std.", "1:00", "Std."), ("1 Std. 5 Min. wach", "1:05", "Std. wach")])
     func zahlUndEinheitGetrennt(text: String, number: String, unit: String) {
         let value = TileValue(text)
         #expect(value.number == number && value.unit == unit)
