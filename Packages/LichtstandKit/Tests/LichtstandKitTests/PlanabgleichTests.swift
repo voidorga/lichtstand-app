@@ -74,6 +74,11 @@ import Testing
             #expect(titles(plan) == [["Lauf 1a", "Lauf 1b"], ["Lauf 2b"], ["Lauf 2a", "Lauf 3a", "Lauf 3b"], ["Lauf 4b", "Lauf 4a"]] || titles(plan) == [["Lauf 1a", "Lauf 1b"], ["Lauf 2b"], ["Lauf 3a", "Lauf 2a", "Lauf 3b"], ["Lauf 4b", "Lauf 4a"]])
             #expect(plan.weeks[3][1].weekday == 5 && plan.doneUnits == before.doneUnits)
         }
+        // Kam nur ein Haken dazwischen, bleibt die Reihenfolge der Seite.
+        var ticked = before
+        ticked.markDone([before.weeks[1][0].id])
+        let merged = try #require(a.waited(since: before, now: ticked))
+        #expect(titles(merged) == titles(a) && merged.weeks[2][0].isDone)
     }
 
     /// Daran erkennt die Planseite, dass eine Vorlage schon gestartet ist und nur noch wartet.

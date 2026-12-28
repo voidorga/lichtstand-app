@@ -8,8 +8,17 @@ enum PlanMerge {
     private typealias Place = (week: Int, unit: PlannedWorkout)
 
     static func weeks(_ mine: [[PlannedWorkout]], since before: [[PlannedWorkout]], onto now: [[PlannedWorkout]]) -> [[PlannedWorkout]] {
-        let mineBase = align(mine, to: before), nowBase = align(now, to: before)
         let old = places(before), kept = places(mine), current = places(now)
+        func keepingTick(_ unit: PlannedWorkout) -> PlannedWorkout {
+            guard let was = old[unit.id], let there = current[unit.id], there.unit.isDone != was.unit.isDone else { return unit }
+            var next = unit
+            next.isDone = there.unit.isDone
+            return next
+        }
+        // Inzwischen kamen höchstens Haken dazu: Dann gilt der Plan genau so, wie er auf der Seite stand, auch in seiner Reihenfolge.
+        if withoutTicks(now) == withoutTicks(before) { return mine.map { $0.map(keepingTick) } }
+
+        let mineBase = align(mine, to: before), nowBase = align(now, to: before)
         var result = now.indices.map { Week(base: nowBase[$0], mine: nil, units: now[$0]) }
 
         for m in mine.indices {
@@ -24,11 +33,8 @@ enum PlanMerge {
         for id in old.keys where kept[id] == nil { remove(id) }
         for m in mine.indices {
             for unit in mine[m] {
-                var next = unit
-                if let was = old[unit.id] {
-                    guard unit != was.unit || mineBase[m] != was.week else { continue }
-                    if let there = current[unit.id], there.unit.isDone != was.unit.isDone { next.isDone = there.unit.isDone }
-                }
+                if let was = old[unit.id], unit == was.unit, mineBase[m] == was.week { continue }
+                let next = keepingTick(unit)
                 guard let i = result.firstIndex(where: { $0.mine == m }) else { continue }
                 if let u = result[i].units.firstIndex(where: { $0.id == unit.id }), result[i].units[u].weekday == next.weekday { result[i].units[u] = next; continue }
                 remove(unit.id)
@@ -38,6 +44,10 @@ enum PlanMerge {
         }
         // Eine Woche verschwindet, wenn eine der beiden sie gelöscht hat und die andere nichts Neues hineingelegt hat.
         return result.filter { week in !week.units.isEmpty || !(week.wasGone || (week.base != nil && week.mine == nil)) }.map(\.units)
+    }
+
+    private static func withoutTicks(_ weeks: [[PlannedWorkout]]) -> [[PlannedWorkout]] {
+        weeks.map { week in week.map { var unit = $0; unit.isDone = false; return unit } }
     }
 
     private static func places(_ weeks: [[PlannedWorkout]]) -> [UUID: Place] {
