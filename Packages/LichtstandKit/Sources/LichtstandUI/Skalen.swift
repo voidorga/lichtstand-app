@@ -1,7 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 
-/// Runde Skala aus feinen Strichen mit Zahl und Wort, z. B. für Stress.
+/// Runde Skala aus feinen Strichen mit Zahl und Wort, z. B. für Stress. Sie liegt in derselben Glasfassung wie `ScoreRing`.
 public struct TickGauge: View {
     let value: Double?, word: String, ramp: Ramp
     public init(value: Double?, word: String, ramp: Ramp = .stress) { self.value = value; self.word = word; self.ramp = ramp }
@@ -12,7 +12,7 @@ public struct TickGauge: View {
         GeometryReader { geo in
             let size = min(geo.size.width, geo.size.height)
             ZStack {
-                Circle().fill(Theme.cardStrong)
+                GlassDisc()
                 TickCircle(place: value == nil ? -1 : place, ramp: ramp).padding(size * 0.045)
                 VStack(spacing: 0) {
                     Text.ganz(value.map { "\(Int($0.rounded()))" } ?? "–").font(.figure(size * 0.23)).foregroundStyle(Theme.text)

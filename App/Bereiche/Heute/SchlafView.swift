@@ -160,7 +160,7 @@ private struct Hypnogram: View {
             }
             .padding(Theme.Space.l)
             .background(Theme.nightTrack, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.nightLine, lineWidth: 1) }
+            .glassRim()
         }
     }
 

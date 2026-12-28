@@ -110,7 +110,7 @@ struct TagebuchSkalaWahl: View {
             .foregroundStyle(isOn ? Theme.onAccent : Theme.text)
             .frame(maxWidth: .infinity, minHeight: 78, maxHeight: .infinity)
             .background(isOn ? Theme.selected : Theme.card, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
+            .glassRim(radius: Theme.Radius.row)
             .contentShape(.rect)
         }
         .buttonStyle(.card)

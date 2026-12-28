@@ -9,6 +9,9 @@ src=(App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten Komplikati
 hits=$(grep -rnE 'Color\((red|hue|white|hex|\.sRGB)|#colorLiteral|\.foregroundStyle\(\.(red|green|blue|orange|yellow|purple|pink|mint|teal|cyan|indigo)\)' "${src[@]}" --include='*.swift' | grep -v 'LichtstandUI/Theme.swift')
 [ -n "$hits" ] && report "Farbe außerhalb von Theme.swift. Lösung: Farbton aus Theme benutzen." "$hits"
 
+hits=$(grep -rnE 'RoundedRectangle\([^)]*\)\.strokeBorder\(Theme\.(line|nightLine), *lineWidth: *1\)' App --include='*.swift')
+[ -n "$hits" ] && report "Eigene Kartenlinie, rundherum gleich hell. Lösung: glassCard, rowCard oder glassRim(radius:), dort kommt das Licht von oben." "$hits"
+
 hits=$(grep -rnEi 'TODO|FIXME|coming soon|bald verfügbar|demnächst|lorem ipsum|Button\([^)]*\) *\{ *\}|action: *\{ *\}' "${src[@]}" --include='*.swift')
 [ -n "$hits" ] && report "Unfertige Stelle. Lösung: fertig bauen oder aus der Oberfläche nehmen." "$hits"
 
