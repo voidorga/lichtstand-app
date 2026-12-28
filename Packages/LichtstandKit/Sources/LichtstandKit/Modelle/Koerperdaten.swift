@@ -103,6 +103,7 @@ public struct DayRecord: Codable, Sendable, Identifiable {
     /// Schritte je Viertelstunde (Datum = Beginn). Trennt Bewegung von Stress; `nil` = nicht geliefert, dann zählt nur der Puls.
     public var stepSamples: [Sample]?
     public var distanceMeters: Double?
+    public var flightsClimbed: Double?
     public var activeKcal: Double?
     public var basalKcal: Double?
     public var exerciseMinutes: Double?

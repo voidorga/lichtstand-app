@@ -124,6 +124,18 @@ func expectSane(_ out: EngineOutput) throws {
         only.bloodGlucose = -3; #expect(only.sanitized(key: lastDay, until: at(lastDay, 22)).bloodGlucose == nil)
     }
 
+    @Test func stockwerke() throws {
+        var r = DayRecord(day: lastDay)
+        let old = try JSONEncoder().encode(r)
+        #expect(try JSONDecoder().decode(DayRecord.self, from: old).flightsClimbed == nil)
+        r.flightsClimbed = 12; #expect(!r.isEmpty)
+        #expect(try JSONDecoder().decode(DayRecord.self, from: JSONEncoder().encode(r)).flightsClimbed == 12)
+        for (value, kept) in [(0.0, true), (1000, true), (-1, false), (1001, false), (.nan, false)] {
+            r.flightsClimbed = value
+            #expect((r.sanitized(key: lastDay, until: at(lastDay, 22)).flightsClimbed != nil) == kept, "\(value)")
+        }
+    }
+
     @Test func langeLueckeInDenDaten() throws {
         var records = history(10); for (k, v) in history(10, until: DayKey(number: lastDay.number - 4000)) { records[k] = v }
         let out = run(records); try expectSane(out); #expect(out.days.count == 20)

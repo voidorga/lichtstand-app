@@ -23,6 +23,7 @@ struct TagebuchAutomatisch: View {
         return [
             Wert("👟", "Schritte", record?.steps ?? -1) { $0 < 0 ? "–" : Format.number($0) },
             Wert("📍", "Strecke", record?.distanceMeters) { "\(Format.number($0 / 1000, digits: 1)) km" },
+            Wert("🪜", "Stockwerke", record?.flightsClimbed) { Format.number($0) },
             Wert("🔥", "Aktive Kalorien", record?.activeKcal) { "\(Format.number($0)) kcal" },
             Wert("⏱️", "Trainingsminuten", record?.exerciseMinutes) { "\(Format.number($0)) Min." },
             Wert("🧍", "Stehstunden", record?.standHours) { "\(Format.number($0)) Std." },
