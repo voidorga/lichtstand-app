@@ -54,6 +54,13 @@ private final class Haengewache: NSObject, XCTestObservation {
     }
 }
 
+extension XCUIElement {
+    /// Wie `waitForExistence`, sieht aber sofort nach. XCTest wartet vor dem ersten Blick rund eine Sekunde, auch wenn das Element längst dasteht.
+    /// Nur, wo danach `Bediener.type`, `Bediener.tap("…")` oder `settle` kommt: Die warten selbst und suchen das Element neu. Vor einem Bild, einem abgelesenen Wert oder
+    /// „ist nicht da“ bleibt `waitForExistence`, sonst zählt noch ein Element der vorigen Seite. Für „verschwindet“ gibt es aus demselben Grund kein Gegenstück.
+    func isThere(within timeout: TimeInterval) -> Bool { exists || waitForExistence(timeout: timeout) }
+}
+
 /// Startet die App deutsch, tippt nach Beschriftung und legt Bilder im Testergebnis ab.
 @MainActor
 struct Bediener {
@@ -283,7 +290,7 @@ struct Bediener {
     /// Tippt; liegt das Element weiter unten, wird vorher gescrollt.
     func tap(_ text: String, in type: XCUIElement.ElementType = .button, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: type)
-        guard target.waitForExistence(timeout: 8) || scroll(to: target) else { XCTFail("„\(text)“ fehlt", file: file, line: line); return }
+        guard target.isThere(within: 8) || scroll(to: target) else { XCTFail("„\(text)“ fehlt", file: file, line: line); return }
         waitForPlace(of: target)
         // Den untersten Rand fängt iOS für die Home-Geste ab, dort kommt kein Tipp an. Das kleine iPhone hat sie nicht.
         if !isReachable(target) || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
@@ -343,7 +350,7 @@ struct Bediener {
     /// Ein Hinweis über der Seite, ohne Rollen zu sehen. `picture`: vor dem Schließen fotografieren.
     func confirmNotice(_ title: String, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let alert = app.alerts[title].firstMatch, button = alert.buttons["Verstanden"].firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 20), "Der Hinweis „\(title)“ fehlt", file: file, line: line)
+        XCTAssertTrue(alert.isThere(within: 20), "Der Hinweis „\(title)“ fehlt", file: file, line: line)
         settle()
         if let picture { photograph(picture.name, in: picture.test) }
         guard button.exists, button.isHittable, app.frame.contains(alert.frame) else { XCTFail("Der Hinweis „\(title)“ ist nicht ganz zu sehen", file: file, line: line); return }
@@ -537,7 +544,7 @@ extension XCTestCase {
     func showScreens(_ screens: [String], pages: Int, prefix: String = "", options: [String] = []) {
         for screen in screens {
             let user = Bediener(screen, options: options)
-            XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "\(screen) bleibt leer")
+            XCTAssertTrue(user.app.staticTexts.firstMatch.isThere(within: 20), "\(screen) bleibt leer")
             user.settle()
             let small = user.smallTargets()
             XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe in \(prefix)\(screen): \(small.joined(separator: ", "))")

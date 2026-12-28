@@ -165,7 +165,7 @@ final class LaborTests: XCTestCase {
         user.tap("Sichern")
         XCTAssertTrue(user.app.navigationBars["Kupfer im Serum"].waitForExistence(timeout: 8), "Umbenennen hat nicht gewirkt")
         user.tap(user.app.navigationBars.buttons["Mehr"])
-        user.tap("Wert löschen")
+        user.tap("Wert löschen"); user.settle()      // Auch „Wert löschen“ im Menü enthält „Löschen“.
         user.tap("Löschen")
         user.expect("Noch keine Laborwerte")
     }

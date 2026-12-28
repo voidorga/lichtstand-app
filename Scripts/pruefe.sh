@@ -441,6 +441,10 @@ hits=$({ grep -nE 'Task\.sleep|timeIntervalSince\(|asyncAfter|Thread\.sleep' App
 # Einen Tipp, den der Simulator verliert, erkennt nur Bediener.tap. In einem Fenster von iOS (Springboard) sieht die App keine Berührung, dort direkt.
 hits=$(grep -rnE '\.tap\(\)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:' | grep -v 'allow\.tap()')
 [ -n "$hits" ] && report "Tipp ohne Prüfung, ob er ankam. Lösung: user.tap(element) statt element.tap()." "$hits"
+# XCTest wartet vor dem ersten Blick rund eine Sekunde, auch wenn alles dasteht. Tippen und Schreiben warten danach ohnehin selbst.
+hits=$(find UITests -name '*.swift' ! -name Hilfen.swift -print0 | xargs -0 perl -0777 -ne '
+  while (/\.waitForExistence\((?![^()\n]*\) \})(?:[^\n]*?\belse \{[^}\n]*\}|[^;\n]*)(?:;|\n)\s*(?:\/\/[^\n]*\n\s*)*\w+\.(?:type\(|tap\(")/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }')
+[ -n "$hits" ] && report "Unnötige Sekunde vor dem Tippen. Lösung: element.isThere(within: …) statt element.waitForExistence(timeout: …). Vor einem Bild, einem abgelesenen Wert oder „ist nicht da“ bleibt waitForExistence." "$hits"
 calls() { grep -oE '"lichtstand\.(beruehrt\.[ab]|da|bist\.du\.da)"' "$1" | sort -u; }
 [ "$(calls App/Kern/Zuruf.swift | wc -l)" = 4 ] && [ "$(calls App/Kern/Zuruf.swift)" = "$(calls UITests/Hilfen.swift)" ] || report "Test und App rufen sich mit verschiedenen Namen. Lösung: „lichtstand.beruehrt.a“ und „.b“, „lichtstand.da“ und „lichtstand.bist.du.da“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
 # Eine Meldung, die nach Sekunden verschwindet, verpasst ein Test auf einem langsamen Mac.

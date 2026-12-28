@@ -423,7 +423,7 @@ final class GespraecheBilderTests: XCTestCase {
             XCTAssertTrue(card.isSelected, "\(name) lässt sich nicht wählen")
         }
         let wish = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'So sollst du mit mir reden' AND elementType IN {49, 52}")).firstMatch
-        XCTAssertTrue(wish.waitForExistence(timeout: 8), "Das Feld für den Wunsch fehlt")
+        XCTAssertTrue(wish.isThere(within: 8), "Das Feld für den Wunsch fehlt")
         user.type("Sprich mich auf meinen Zyklus an", into: wish); user.expect("Dein Wunsch geht nicht mit"); user.settle()
         user.photograph("persoenlichkeit-wunsch", in: self)
     }
@@ -514,7 +514,7 @@ private extension XCTestCase {
 
     func type(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let target = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Zeile' AND elementType IN {49, 52}")).firstMatch
-        guard target.waitForExistence(timeout: 8) else { XCTFail("Das Feld für die Zeile fehlt", file: file, line: line); return }
+        guard target.isThere(within: 8) else { XCTFail("Das Feld für die Zeile fehlt", file: file, line: line); return }
         // Rechts in der ersten Zeile, dann steht die Schreibmarke hinter dem, was schon dasteht.
         user.type(text, into: target, at: target.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: target.frame.width - 12, dy: 12)))
     }
