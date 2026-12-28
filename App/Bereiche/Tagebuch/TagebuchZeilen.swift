@@ -17,7 +17,6 @@ struct TagebuchZeile: View {
             TagebuchReihe(emoji: TagebuchEmoji.of(tag), title: tag.name) {
                 TagebuchDreierschalter(name: tag.name, value: value) { model.setEntry(tag.id, on: day, value: $0) }
             }
-            .sensoryFeedback(.selection, trigger: value)
         case .amount(let unit, _):
             row(value.map { "\(TagebuchZahl.text($0)) \(unit)" } ?? "–")
         case .scale:
@@ -42,26 +41,27 @@ struct TagebuchSkalaBlatt: View {
     /// `nil`: die übliche Frage zur Stimmung oder Menge.
     var question: String?
     let selected: Int?, isMood: Bool
+    /// `nil`, wo eine Meldung nach dem Eintragen schon eine spielt.
+    var haptic: Haptic? = .select
     let pick: (Int?) -> Void
 
     var body: some View {
-        TagebuchBlatt(title: name) {
+        CompactSheet(name) {
             VStack(spacing: Theme.Space.xs) {
-                Text.ganz(question ?? (isMood ? "Wie geht es dir?" : "Wie viel war es?")).font(.title3.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+                Text.ganz(question ?? (isMood ? "Wie geht es dir?" : "Wie viel war es?")).font(.title3.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 TagebuchTagHinweis(day: day)
             }
-            .padding(.top, Theme.Space.l)
-            TagebuchSkalaWahl(name: name, selected: selected, isMood: isMood) { picked in
+            TagebuchSkalaWahl(name: name, selected: selected, isMood: isMood, haptic: haptic) { picked in
                 pick(picked)
                 dismiss()
             }
         } actions: {
             if selected != nil {
-                Button("Antwort löschen", systemImage: "trash") {
+                Button(ganz: "Antwort löschen", systemImage: "trash") {
                     pick(nil)
                     dismiss()
                 }
-                .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                .buttonStyle(TextButtonStyle(haptic: haptic == nil ? nil : .tap)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
         }
     }
@@ -73,6 +73,7 @@ struct TagebuchSkalaWahl: View {
     let name: String
     let selected: Int?
     let isMood: Bool
+    var haptic: Haptic? = .select
     let pick: (Int?) -> Void
 
     /// Ab dieser Schriftgröße passen die Wörter nicht mehr in die Felder und stehen als Enden der Skala darunter.
@@ -116,7 +117,7 @@ struct TagebuchSkalaWahl: View {
             .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
             .contentShape(.rect)
         }
-        .buttonStyle(.card)
+        .buttonStyle(.card(haptic))
         .accessibilityLabel("\(name): \(step) von 5, \(TagebuchSkala.word(step, isMood: isMood))")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -140,24 +141,29 @@ struct TagebuchMengeSheet: View {
     }
 
     var body: some View {
-        TagebuchBlatt(title: tag.name) {
-            Text.ganz(TagebuchEmoji.of(tag)).font(.system(size: 44)).padding(.top, Theme.Space.s).accessibilityHidden(true)
-            TagebuchTagHinweis(day: day)
+        CompactSheet(tag.name) {
+            VStack(spacing: Theme.Space.s) {
+                Text.ganz(TagebuchEmoji.of(tag)).font(.system(size: 44)).accessibilityHidden(true)
+                TagebuchTagHinweis(day: day)
+            }
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) {
+                InfoButton(tag.name, "0 zählt als Tag ohne „\(tag.name)“.", "Ohne Antwort zählt der Tag nicht mit.")
+            }
             TagebuchMengenwahl(unit: unit, range: 0...100_000, step: step, value: $amount)
-            Text.ganz("0 zählt als Tag ohne „\(tag.name)“.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
         } actions: {
+            Button(ganz: "Sichern") {
+                model.setEntry(tag.id, on: day, value: amount)
+                dismiss()
+            }
+            .buttonStyle(.main)
             if model.entry(tag.id, on: day) != nil {
-                Button("Antwort löschen", systemImage: "trash") {
+                Button(ganz: "Antwort löschen", systemImage: "trash") {
                     model.setEntry(tag.id, on: day, value: nil)
                     dismiss()
                 }
                 .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
-            Button("Sichern") {
-                model.setEntry(tag.id, on: day, value: amount)
-                dismiss()
-            }
-            .buttonStyle(.main)
         }
         .onAppear { amount = model.entry(tag.id, on: day)?.value ?? 0 }
     }

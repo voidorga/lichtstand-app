@@ -112,7 +112,7 @@ struct TagebuchDreierschalter: View {
                 .tapArea(isWide: true)
                 .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) }.frame(height: 37) } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.select))
         .accessibilityLabel("\(name): \(Self.word(answer))")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -217,7 +217,8 @@ struct TagebuchMengenwahl: View {
     }
 }
 
-/// Kleines Blatt: Titel, Inhalt und unten die Haupthandlung.
+/// Blatt, dessen Handlungen unten fest stehen, auch wenn der Inhalt rollt, oder in dem es weitere Seiten gibt. Alle anderen nehmen `CompactSheet`.
+/// Antworten darin sind sofort gespeichert, deshalb heißt das X „Schließen“.
 struct TagebuchBlatt<Content: View, Actions: View>: View {
     let title: String
     var detents: Set<PresentationDetent> = [.medium, .large]
@@ -248,7 +249,7 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             .pageBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
         .blattHoehe(activeDetents)
     }

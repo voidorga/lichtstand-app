@@ -96,13 +96,12 @@ struct TagebuchTrinken: View {
 /// Alles zu einem Getränk: Stand im Ring, übliche Mengen, eigene Menge, letzten Eintrag löschen.
 struct TagebuchTrinkBlatt: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let drink: Drink
     let day: DayKey
     @State private var own: Double
     @State private var hint: TagebuchHinweis?
-    @ScaledMetric(relativeTo: .largeTitle) private var ringSize = 176.0
+    @ScaledMetric(relativeTo: .largeTitle) private var ringSize = 140.0
 
     init(drink: Drink, day: DayKey) {
         self.drink = drink
@@ -118,20 +117,17 @@ struct TagebuchTrinkBlatt: View {
     private var step: Double { drink == .water ? 10 : 5 }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: Theme.Space.xl) {
-                    ring
-                    TagebuchSchnellmengen(drink: drink, add: add)
-                    ownAmount
-                    if amount > 0 { undo }
-                }
-                .padding(Theme.Space.l)
+        CompactSheet(drink.title) {
+            ring
+            TagebuchSchnellmengen(drink: drink, add: add)
+            VStack(spacing: Theme.Space.m) {
+                TagebuchMengenwahl(unit: unit, range: range, step: step, value: $own)
+                Slider(value: $own, in: range, step: step).tint(color)
+                    .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
             }
-            .pageBackground(color)
-            .navigationTitle(drink.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+        } actions: {
+            Button(ganz: "Eintragen") { add(own) }.buttonStyle(.main)
+            if amount > 0 { undo }
         }
         .tagebuchHinweis($hint)
     }
@@ -150,33 +146,29 @@ struct TagebuchTrinkBlatt: View {
                 .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.2)
             }
             .frame(width: size, height: size)
-            Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+        // Außerhalb des zusammengefassten Rings, sonst wäre der Knopf für VoiceOver weg.
+        .overlay(alignment: .topTrailing) {
+            if drink == .caffeine {
+                InfoButton("Koffein", "Für gesunde Erwachsene gelten höchstens \(Format.number(goal)) mg am Tag als Orientierung.", "Ein eigenes Ziel ist das nicht.")
+            }
+        }
     }
 
     private var note: String {
-        if drink == .caffeine { return "\(TagebuchDatum.title(day, today: model.day)) · Orientierung für Erwachsene: höchstens \(Format.number(goal)) mg" }
+        if drink == .caffeine { return "\(TagebuchDatum.title(day, today: model.day)) · Orientierung \(Format.number(goal)) mg" }
         let left = goal - amount
         return "\(TagebuchDatum.title(day, today: model.day)) · " + (left > 0 ? "noch \(Format.number(left)) von \(Format.number(goal)) ml" : "Ziel von \(Format.number(goal)) ml erreicht")
-    }
-
-    private var ownAmount: some View {
-        VStack(spacing: Theme.Space.m) {
-            Text.ganz("Andere Menge").font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-            TagebuchMengenwahl(unit: unit, range: range, step: step, value: $own)
-            Slider(value: $own, in: range, step: step).tint(color)
-                .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
-            Button(ganz: "Menge eintragen") { add(own) }.buttonStyle(.main(color))
-        }
-        .glassCard()
     }
 
     private var undo: some View {
         Button(ganz: "Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
             Task { hint = await model.undoDrink(drink, on: day) }
         }
-        .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+        .buttonStyle(TextButtonStyle(haptic: nil)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)     // die Meldung danach spielt
     }
 
     private func add(_ amount: Double) {
@@ -193,7 +185,7 @@ struct TagebuchSchnellmengen: View {
         let choices = TagebuchGetraenk.choices(drink)
         TagebuchRaster(columns: choices.count) {
             ForEach(choices) { item in
-                Button { add(item.amount) } label: { tile(item) }
+                Button { add(item.amount) } label: { tile(item) }.buttonStyle(.card(nil))     // die Meldung danach spielt
             }
         }
     }

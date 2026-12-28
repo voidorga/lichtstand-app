@@ -146,7 +146,7 @@ extension JournalTag.Category {
     }
 }
 
-/// Rückmeldung nach einer Aktion. In Blättern außen am `NavigationStack` anbringen, sonst verschwindet sie beim Seitenwechsel.
+/// Rückmeldung nach einer Aktion. In Blättern außen an `CompactSheet` oder `NavigationStack` anbringen, sonst verschwindet sie beim Seitenwechsel.
 struct TagebuchHinweis: Equatable {
     var text: String
     var isError = false
@@ -166,10 +166,8 @@ private struct TagebuchHinweisModifier: ViewModifier {
                 .animation(reduceMotion ? nil : .smooth, value: hint)
                 .allowsHitTesting(false)
             }
-            .sensoryFeedback(trigger: hint) { _, new in
-                guard let new else { return nil }
-                return new.isError ? .error : .success
-            }
+            .haptic(.success, trigger: hint) { _, new in new?.isError == false }
+            .haptic(.warning, trigger: hint) { _, new in new?.isError == true }
             .task(id: hint) {
                 guard let current = hint else { return }
                 AccessibilityNotification.Announcement(current.text).post()

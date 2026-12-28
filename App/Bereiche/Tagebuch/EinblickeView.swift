@@ -10,18 +10,17 @@ struct EinblickeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                HStack(alignment: .top, spacing: Theme.Space.s) {
                     PageTitle("Einblicke", subtitle: "Letzte \(InsightProgress.window) Tage")
                     if EinblickeStand.hasResults(model) {
-                        Text.ganz("Das tritt bei dir zusammen auf. Ob es die Ursache ist, zeigen die Zahlen nicht.")
-                            .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                        InfoButton("Einblicke", "Das tritt bei dir zusammen auf.", "Ob es die Ursache ist, zeigen die Zahlen nicht.")
                     }
                 }
                 content
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.gold)
+        .pageBackground()
         .navigationBarTitleDisplayMode(.inline)
     }
 

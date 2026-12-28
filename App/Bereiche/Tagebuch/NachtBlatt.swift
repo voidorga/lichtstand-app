@@ -62,6 +62,7 @@ struct NachtBlatt: View {
     private var question: String { day == model.day.adding(-1) ? "Wie war die letzte Nacht?" : "Wie war die Nacht?" }
 
     var body: some View {
+        // Kein `CompactSheet`: „Überspringen“ und „Fertig“ stehen hier auch in größter Schrift und bei vielen Einträgen fest unten.
         TagebuchBlatt(title: JournalTag.Category.night.title, detents: [.large], fitsContent: true) {
             VStack(spacing: Theme.Space.xs) {
                 Text.ganz(question).font(.title2.weight(.bold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
@@ -95,10 +96,6 @@ private struct NachtZeile: View {
     private var value: Double? { model.entry(tag.id, on: day)?.value }
 
     var body: some View {
-        content.sensoryFeedback(.selection, trigger: value)
-    }
-
-    @ViewBuilder private var content: some View {
         switch tag.input {
         case .yesNo:
             TagebuchReihe(emoji: TagebuchEmoji.of(tag), title: tag.name) {
