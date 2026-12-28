@@ -17,7 +17,7 @@ public struct RingArc: View {
     public var body: some View {
         ZStack {
             Circle().inset(by: lineWidth / 2).stroke(track, lineWidth: lineWidth)
-            if let target { TargetArc(low: target.lowerBound / 100, high: target.upperBound / 100, lineWidth: lineWidth) }
+            if let target { TargetArc(low: target.lowerBound / 100, high: target.upperBound / 100, reached: fraction, lineWidth: lineWidth) }
             Circle().inset(by: lineWidth / 2).trim(from: 0, to: fraction)
                 .stroke(gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90)).opacity(fraction > 0 ? 1 : 0)
@@ -30,8 +30,9 @@ public struct RingArc: View {
 }
 
 /// Schraffierter Bereich mit zwei hellen Marken. Beginnt er bei null, gibt es nur die obere Marke.
+/// Eine Marke ist höher als der Ring. Hat der Bogen sie erreicht, fällt sie weg, sonst schauten ihre Enden als zwei Punkte neben ihm hervor.
 private struct TargetArc: View {
-    let low: Double, high: Double, lineWidth: CGFloat
+    let low: Double, high: Double, reached: Double, lineWidth: CGFloat
 
     var body: some View {
         ZStack {
@@ -46,6 +47,8 @@ private struct TargetArc: View {
     private func mark(_ place: Double) -> some View {
         VStack { Capsule().fill(Theme.text).frame(width: max(lineWidth * 0.2, 1.5), height: lineWidth * 1.25); Spacer(minLength: 0) }
             .padding(.top, -lineWidth * 0.125).rotationEffect(.degrees(360 * place))
+            // Das runde Ende reicht rund zwei Hundertstel über den Stand hinaus.
+            .opacity(place > reached + 0.02 ? 1 : 0)
     }
 }
 
