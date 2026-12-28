@@ -92,6 +92,38 @@ final class AblaufTests: XCTestCase {
         }
     }
 
+    /// Nur auf dem Wegwerf-Branch: Das Menü steht zehnmal gleich hoch, und das Blatt mit dem Kalender lässt sich zwischen halber und ganzer Höhe ziehen.
+    func testBlatthoehe() {
+        let user = Bediener("heute"), height = user.app.frame.height
+        let last = user.app.buttons["250 ml Wasser eintragen"].firstMatch
+        var gaps: [CGFloat] = []
+        for _ in 0..<10 {
+            user.open(tab: "Eintragen")
+            XCTAssertTrue(last.waitForExistence(timeout: 10), "Das Menü geht nicht auf"); user.settle()
+            gaps.append(height - last.frame.maxY)
+            user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
+            XCTAssertTrue(last.waitForNonExistence(timeout: 8), "Das Menü schließt nicht"); user.settle()
+        }
+        print("BLATTHOEHE Menü, Abstand unter der Kapsel: \(gaps)")
+        XCTAssertLessThan((gaps.max() ?? 999) - (gaps.min() ?? 0), 2, "Das Menü steht nicht immer gleich hoch: \(gaps)")
+        XCTAssertLessThan(gaps.max() ?? 999, 70, "Unter den Kapseln ist zu viel Platz: \(gaps)")
+
+        openRing("Erholung", user); user.settle()
+        guard let day = user.front(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Heute,"))) else { return XCTFail("Der Tag liegt nicht frei") }
+        let bar = user.app.navigationBars["Tag wählen"]
+        user.tap(day) { bar.waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("blatt-kalender-halb", in: self)
+        var tops = [bar.frame.minY / height]
+        for goal in [0.05, 0.6] {
+            bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(forDuration: 0.1, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: goal)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            user.settle(); tops.append(bar.exists ? bar.frame.minY / height : -1)
+            user.photograph(goal < 0.5 ? "blatt-kalender-ganz" : "blatt-kalender-wieder-halb", in: self)
+        }
+        print("BLATTHOEHE Kalender, Oberkante halb, ganz, wieder halb: \(tops)")
+        XCTAssertGreaterThan(tops[0], 0.35, "Der Kalender beginnt nicht halb hoch"); XCTAssertLessThan(tops[1], 0.2, "Der Kalender lässt sich nicht hochziehen")
+        XCTAssertEqual(tops[2], tops[0], accuracy: 0.03, "Der Kalender geht nicht auf die halbe Höhe zurück")
+    }
+
     /// Jeder Knopf öffnet genau sein Blatt. Danach ist die Seite wieder da, nicht das Menü. Gewicht und Stimmung melden sich über der Seite.
     func testPlusKnoepfe() {
         let user = Bediener("heute", options: ["-meldung-steht"])
