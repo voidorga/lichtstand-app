@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
-      teile: { description: "[] = nur Linux, alle = alle Mac-Teile, sonst JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]", default: "[]" }
+      teile: { description: "[] = nur Linux, alle = alle Mac-Teile, sonst JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]. Einzelne Tests teilen sich einen Mac", default: "[]" }
       archiv: { description: "Zusätzlich zu den Teilen das Archiv für TestFlight bauen und prüfen", type: boolean, default: false }
 # Ein neuer Lauf bricht den überholten ab: am PR je Stand, von Hand je Branch, Mac-Art, Teile und Archiv. Andere Labels und Wieder-Öffnen bekommen eine eigene
 # Gruppe und brechen nichts ab.
@@ -46,7 +46,10 @@ jobs:
     # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
     runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.klasse) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
     # Die Zeit zählt mit Bauen und Watch-Bildern, die langen Teile brauchen um die 60 Minuten. Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein schon 79, bei 90 bliebe für einen langsamen Mac zu wenig Luft.
-    timeout-minutes: ${{ matrix.klasse == 'KIServer' && 120 || 90 }}
+    # Bis zu 25 einzelne Tests in einem Job brauchen ähnlich lange (JE_JOB in Scripts/teile.sh).
+    timeout-minutes: ${{ (matrix.klasse == 'KIServer' || matrix.klasse == 'Einzeltests') && 120 || 90 }}
+    # „pull-requests“ nur, um die Basis des PR zu finden (Scripts/uhrbilder.sh).
+    permissions: { contents: read, pull-requests: read }
     strategy:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
@@ -62,8 +65,13 @@ jobs:
             || { grep -E "error:|\*\*" xcodebuild.log | sort -u | head -200; exit 1; }
           tail -3 xcodebuild.log
           grep -E "\.swift:[0-9]+:[0-9]+: warning:" xcodebuild.log | sed "s#$PWD/##" | sort -u | head -60 || true
+      - name: Watch-Bilder nötig?
+        id: uhrbilder
+        if: matrix.teil == 'Ablauf' || matrix.teil == 'Wecker'
+        env: { GH_TOKEN: "${{ github.token }}", ALLE: "${{ needs.kern.outputs.alle }}", REPO: "${{ github.repository }}", BRANCH: "${{ github.ref_name }}", SHA: "${{ github.sha }}" }
+        run: Scripts/uhrbilder.sh >> "$GITHUB_OUTPUT"
       - name: Watch-Bilder
-        if: "(matrix.teil == 'Ablauf' || matrix.teil == 'Wecker') && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
+        if: "(matrix.teil == 'Ablauf' || matrix.teil == 'Wecker') && steps.uhrbilder.outputs.noetig != 'false' && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/bilder.sh build/Build/Products bilder ${{ matrix.teil == 'Wecker' && 'wecker' || '' }}
       # Die GitHub-Rechner stehen auf UTC. Ganztägige Einträge und die Zeitumstellung lassen sich nur mit Sommerzeit prüfen.
       # macOS stellt manchmal erst Sekunden nach „Set TimeZone“ um.
@@ -100,15 +108,20 @@ jobs:
       - uses: actions/checkout@v5
       - run: Scripts/testflight.sh archiv
   # Am PR zählt der Commit-Status „Alle Teile“, ein übersprungener Job gälte dort als bestanden. Er steht auf „pending“, bis alle Teile für genau
-  # diesen Stand liefen. Ein abgebrochener Lauf setzt nichts. Scripts/teile-test.sh führt das Skript zwischen den Marken mit Beispielen aus.
+  # diesen Stand liefen. Einzige Ausnahme sind reine Text-Änderungen (Scripts/textstand.sh). Ein abgebrochener Lauf setzt nichts. Scripts/teile-test.sh führt das Skript zwischen den Marken mit Beispielen aus.
   stand:
     name: Mac-Stand melden
     needs: [kern, app, archiv]
     if: ${{ !cancelled() && (needs.kern.outputs.alle == 'true' || github.event_name == 'pull_request' && github.event.action != 'labeled') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { statuses: write }
+    permissions: { statuses: write, contents: read, actions: read }
     steps:
+      # Nur für die Ausnahme „reine Text-Änderung“, nie für einen Fork. Geht etwas schief, bleibt es bei „pending“.
+      - uses: actions/checkout@v5
+        if: needs.kern.outputs.alle != 'true' && needs.kern.result == 'success' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        with: { ref: "${{ github.event.pull_request.head.sha }}", fetch-depth: 0, filter: "blob:none" }
       - name: Commit-Status „Alle Teile“
         # Bei einem PR aus einem Fork darf das Token nur lesen.
         continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
@@ -116,6 +129,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ALLE: ${{ needs.kern.outputs.alle }}
           ERGEBNIS: ${{ needs.app.result == 'success' && needs.archiv.result || needs.app.result }}
+          # Text-Ausnahme nur mit grünem Linux und einem Branch aus diesem Repo.
+          TEXT: ${{ needs.kern.result == 'success' && github.event.pull_request.head.repo.full_name == github.repository }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -127,9 +142,13 @@ jobs:
             else stand=failure text="Mac-Teile nicht grün: $ERGEBNIS"; fi
           else
             # Wieder-Öffnen darf ein echtes Ergebnis desselben Stands nicht überschreiben.
-            zahl=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" --jq '[.[] | select(.context == "Alle Teile")] | length')
-            [ "$zahl" = 0 ] || exit 0
-            stand=pending text="Mac-Teile liefen für diesen Stand noch nicht"
+            vorher=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" --jq '[.[] | select(.context == "Alle Teile")][0].state // ""')
+            [ -z "$vorher" ] || [ "$vorher" = pending ] || exit 0
+            getestet=""
+            if [ "$TEXT" = true ]; then getestet=$(Scripts/textstand.sh "$SHA") || getestet=""; fi
+            if [ -n "$getestet" ]; then stand=success text="Nur README/LICENSE neu, alle Teile grün auf $getestet"
+            elif [ -n "$vorher" ]; then exit 0
+            else stand=pending text="Mac-Teile liefen für diesen Stand noch nicht"; fi
           fi
           gh api "repos/$REPO/statuses/$SHA" -f state="$stand" -f context="Alle Teile" -f description="$text" -f target_url="$LAUF" --silent
           # <<< stand
