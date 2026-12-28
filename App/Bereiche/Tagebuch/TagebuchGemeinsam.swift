@@ -54,7 +54,7 @@ struct InfoKopf: View {
         HStack(spacing: Theme.Space.s) {
             Text.ganz(title)
             Spacer(minLength: 0)
-            InfoButton(topic ?? title, paragraphs: paragraphs)
+            InfoButton(topic ?? title, paragraphs: paragraphs).infoAtEdge()
         }
     }
 }
