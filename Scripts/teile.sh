@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Welche Mac-Teile ein CI-Lauf braucht. Die einzige Liste der Teile steht hier.
-# Aufruf in der CI: Scripts/teile.sh, Eingaben nur über EREIGNIS, AKTION, LABEL und TEILE. Ausgabe: liste=<Matrix als JSON>, schluessel=<Prüfsumme der Liste> und alle=true|false.
+# Aufruf in der CI: Scripts/teile.sh, Eingaben nur über EREIGNIS, AKTION, LABEL, BASIS und TEILE. Ausgabe: liste=<Matrix als JSON>, schluessel=<Prüfsumme der Liste> und alle=true|false.
 # Mehrere einzelne Tests kommen in einen gemeinsamen Mac-Job, die App wird so nur einmal gebaut. „alle“ ist nur mit jedem ganzen Teil true, nie mit einzelnen Tests.
 # Scripts/teile.sh durchgaenge <Auswahl …>         teilt einen solchen Job auf, je Zeile ein Durchgang im eigenen, zurückgesetzten Simulator.
 # Scripts/teile.sh pruefen [Ordner] [uitests.sh]   nennt Testklassen, die in der Liste fehlen, und Teile, die nichts starten.
@@ -14,8 +14,10 @@ ALLE="Ablauf Bilder Schrift Unterseiten Uebungen Zyklus Labor Aktionen KIServer 
 ZUSATZ="ZyklusAblehnen KalenderEcht"
 # Teile ohne eigene Klasse: die Seiten aus KIServerTests, EigeneKITests, KalenderTests und RechercheTests auf dem kleinen iPhone.
 OHNE_KLASSE="KIServerKlein EigeneKIKlein KalenderKlein RechercheKlein"
-# So viele einzelne Tests je Mac-Job, im Schnitt dauert einer gut zwei Minuten. Die Zeitgrenze des Jobs ist 120.
-JE_JOB=25
+# Baut nur und macht die Watch-Bilder. Kein Teil des vollen Laufs, dort machen sie Ablauf und Wecker.
+NUR_BILDER="WatchBilder"
+# So viele einzelne Tests je Mac-Job. Die 15 längsten brauchen zusammen 103 Minuten (gemessen am Lauf für 1.1), die Zeitgrenze des Jobs ist 150.
+JE_JOB=15
 # Den Rechte-Dialog von Apple Health zeigt iOS je Simulator nur einmal, jeder dieser Tests braucht einen eigenen Durchgang.
 DIALOG="AblaufTests/testAppleHealthVerbinden ZyklusTests/testEinschaltenEintragenLoeschen ZyklusAblehnenTests/testDialogAbgelehnt"
 
@@ -95,7 +97,11 @@ fi
 
 wahl=""
 case "${EREIGNIS:-}" in
-  pull_request) [ "${AKTION:-}" = labeled ] && [ "${LABEL:-}" = alle-teile ] && wahl=$ALLE ;;
+  pull_request)
+    if [ "${AKTION:-}" = labeled ] && [ "${LABEL:-}" = alle-teile ]; then
+      [ "${BASIS:-}" = main ] || { echo "::error title=Label alle-teile::Die Basis dieses PR ist „${BASIS:-unbekannt}“, der volle Lauf gehört nur an den PR des Endstands nach main. Lösung: Label entfernen und einzelne Tests starten, Scripts/auswahl.sh nennt den Befehl." >&2; exit 1; }
+      wahl=$ALLE
+    fi ;;
   workflow_dispatch)
     eingabe=$(tr -d ' \t\r\n' <<<"${TEILE:-}")
     # Leer wäre ein grüner Lauf ohne Mac, etwa aus einer leeren Variable.
@@ -116,8 +122,10 @@ for eintrag in $wahl; do
   in_liste "$eintrag" "$gewaehlt" && continue
   gewaehlt="$gewaehlt $eintrag"
   klasse=${eintrag%%/*}
-  if [ "$klasse" = "$eintrag" ]; then
-    in_liste "$eintrag" "$ALLE" || fehler "Unbekannter Teil. Erlaubt: $ALLE, je auch als Teil/testName."
+  if in_liste "$eintrag" "$NUR_BILDER"; then
+    job "$eintrag" "$eintrag" "$eintrag" ""
+  elif [ "$klasse" = "$eintrag" ]; then
+    in_liste "$eintrag" "$ALLE" || fehler "Unbekannter Teil. Erlaubt: $ALLE $NUR_BILDER, Teile auch als Teil/testName."
     job "$eintrag" "$klasse" "$eintrag" "LichtstandUITests/${klasse}Tests"
   else
     test=${eintrag#*/}

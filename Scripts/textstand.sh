@@ -23,12 +23,13 @@ nur_text() {
     END { exit schlecht }' <<<"$zeilen"
 }
 
+# Ein Lauf am PR prüft den Merge mit dessen Basis, deshalb zählt nur main.
 # Liefen in diesem Lauf wirklich alle Teile grün, für genau diesen Commit, in unserer ci.yml und aus unserem Repo?
 lauf_gilt() {
   local lauf=$1 commit=$2 angaben jobs teil
-  angaben=$(gh api "repos/$REPO/actions/runs/$lauf" --jq '[.path, .head_sha, .repository.full_name, .head_repository.full_name, .event, .status, .conclusion] | join(" ")') || return 1
+  angaben=$(gh api "repos/$REPO/actions/runs/$lauf" --jq '[.path, .head_sha, .repository.full_name, .head_repository.full_name, .event, .status, .conclusion, ([.pull_requests[].base.ref] | unique | join(","))] | join(" ")') || return 1
   case "$angaben" in
-    ".github/workflows/ci.yml $commit $REPO $REPO pull_request completed success" | ".github/workflows/ci.yml $commit $REPO $REPO workflow_dispatch completed success") ;;
+    ".github/workflows/ci.yml $commit $REPO $REPO pull_request completed success main" | ".github/workflows/ci.yml $commit $REPO $REPO workflow_dispatch completed success "*) ;;
     *) return 1 ;;
   esac
   jobs=$(gh api --paginate "repos/$REPO/actions/runs/$lauf/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || return 1

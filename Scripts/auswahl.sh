@@ -2,13 +2,14 @@
 # Schlägt für die Änderungen gegen eine Basis die kleinste sinnvolle Testauswahl vor und nennt den fertigen Befehl. Startet nichts.
 # Aufruf: Scripts/auswahl.sh <Basis> [Stand, sonst HEAD], z. B. Scripts/auswahl.sh origin/main origin/schlafseite
 # Basis ist die Basis des PR, bei gestapelten PRs die unterste: Dann reicht ein Lauf an der Spitze.
+# Scripts/auswahl.sh merker <Datei …>   nennt je Datei „Datei|Merker“.
 # Scripts/auswahl.sh liste   nennt alle Tests der Zuordnung, Scripts/teile-test.sh prüft, dass es sie gibt.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # Muster | Merker | Tests, der wichtigste zuerst. Die erste passende Zeile gilt, „*“ schließt Unterordner ein. Merker:
 # linux: braucht keinen Mac. gemeinsam: wirkt fast überall, hier nur wenige Tests, der Rest im Endstand.
-# kanarie: Daten an Claude, Server oder Export, testKanarie ist Pflicht. archiv: das Archiv für TestFlight dazu.
+# kanarie: Daten an Claude, Server oder Export, testKanarie ist Pflicht, im Zweifel auch. uhr: Bau und Watch-Bilder (Teil WatchBilder). archiv: das Archiv für TestFlight dazu.
 ZUORDNUNG='
 docs/*|linux|
 *.md|linux|
@@ -29,6 +30,8 @@ Scripts/archiv_pruefen.py|archiv|
 Scripts/upload_fehler.py|linux|
 .github/workflows/testflight.yml|linux|
 .github/workflows/ci.yml||Ablauf/testAssistentAntwortet Ablauf/testDetailsVonHeute
+Scripts/bilder.sh|uhr|
+Scripts/uhrkopf.py|uhr|
 Scripts/*||Ablauf/testAssistentAntwortet Ablauf/testDetailsVonHeute
 UITests/Hilfen.swift|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 UITests/*||
@@ -39,7 +42,7 @@ Lichtstand.xcodeproj/*|archiv gemeinsam|Ablauf/testDetailsVonHeute
 *.entitlements|archiv|Ablauf/testDetailsVonHeute
 *.xcprivacy|archiv|Ablauf/testDetailsVonHeute
 Vertrag/*|kanarie|
-Watch/*||Ablauf/testDetailsVonHeute
+Watch/*|uhr|
 WatchWidgets/*||Unterseiten/testWidgets
 Widgets*||Unterseiten/testWidgets Unterseiten/testLiveAktivitaet
 KomplikationAnsichten/*||Unterseiten/testWidgets
@@ -78,6 +81,7 @@ App/Kern/ActionHost.swift|kanarie|Aktionen/testVorschlagUebernehmenUndZurueckneh
 App/Bereiche/Einstellungen/DatenExport.swift|kanarie|Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Einstellungen/CoachEinstellungenView.swift|kanarie|KIServer/testEinrichtung Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Einstellungen/Aenderungen*||Aktionen/testSeiten Aktionen/testRueckfrageUndFehler
+App/Bereiche/Einstellungen/EinstellungenView.swift|kanarie|Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Heute/HeuteView.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
 App/Bereiche/Heute/HeuteKarten.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
@@ -105,12 +109,23 @@ App/Bereiche/Zyklus/*|kanarie|Zyklus/testKanarie Zyklus/testBilder Zyklus/testEi
 App/Kern/ZyklusStand.swift|kanarie|Zyklus/testKanarie Zyklus/testEinstiege
 App/Kern/FoodSearch.swift||Ablauf/testMahlzeitEintragen
 App/Kern/WeatherService.swift||Bilder/testWetter
+App/Kern/AppModel.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
+App/Kern/LocalStore.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/Kern/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/LichtstandApp.swift|gemeinsam|Ablauf/testErsterStartMitBeispieldaten Ablauf/testDetailsVonHeute
 App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
-*/LichtstandKit/Daten/Trennstellen.swift||KIServer/testTrennstellen
-*/LichtstandKit/*/Zyklus*|kanarie|Zyklus/testKanarie Zyklus/testBilder
-*/LichtstandKit/*/Labor*|kanarie|Labor/testKanarie Labor/testSeiten
+*/Sources/LichtstandKit/Daten/Trennstellen.swift||KIServer/testTrennstellen
+*/Sources/LichtstandKit/Daten/Uebung*||Uebungen/testListeSucheFilterUndDetail
+*/Sources/LichtstandKit/*/Zyklus*|kanarie|Zyklus/testKanarie Zyklus/testBilder
+*/Sources/LichtstandKit/*/Labor*|kanarie|Labor/testKanarie Labor/testSeiten
+*/Sources/LichtstandKit/Daten/Ablage.swift|kanarie|Ablauf/testEinstellungenUnterseiten Ablauf/testMahlzeitEintragen
+*/Sources/LichtstandKit/Daten/Conversation*|kanarie|Gespraeche/testListe
+*/Sources/LichtstandKit/Daten/Gedaechtnis.swift|kanarie|Gespraeche/testKanarie Gespraeche/testGedaechtnis
+*/Sources/LichtstandKit/Daten/CheckIn*|kanarie|CheckIn/testListe
+*/Sources/LichtstandKit/Daten/Essensschaetzung.swift|kanarie|KIServer/testEssenKanarie KIServer/testEssenSchaetzen
+*/Sources/LichtstandKit/Daten/ResearchCard.swift|kanarie|Recherche/testSuchen
+*/Sources/LichtstandKit/Daten/WebFindings.swift|kanarie|Recherche/testSuchen
+*/Sources/LichtstandKit/*|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 */LichtstandHealth/*|gemeinsam|Ablauf/testAppleHealthVerbinden
 Packages/LichtstandKit/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 '
@@ -122,6 +137,19 @@ HOECHSTENS=6
 
 if [ "${1:-}" = liste ]; then
   { echo "$KANARIE $BAU"; cut -d'|' -f3 <<<"$ZUORDNUNG"; } | tr ' ' '\n' | grep . | sort -u; exit 0
+fi
+
+# Setzt muster, merker und tests zu einer Datei, scheitert ohne Treffer.
+zuordnen() {
+  while IFS='|' read -r muster merker tests; do
+    [ -n "$muster" ] || continue
+    # shellcheck disable=SC2254
+    case "$1" in $muster) return 0 ;; esac
+  done <<<"$ZUORDNUNG"
+  return 1
+}
+if [ "${1:-}" = merker ]; then
+  shift; for datei in "$@"; do zuordnen "$datei" || merker=unbekannt; echo "$datei|$merker"; done; exit 0
 fi
 
 ende() { echo "$1" >&2; exit 2; }
@@ -147,18 +175,13 @@ geaenderte_tests() {
 }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
-eigene="" zugeordnet="" pflicht="" gemeinsam="" unbekannt="" archiv="" mac="" ohne_test=""
+eigene="" zugeordnet="" pflicht="" gemeinsam="" unbekannt="" archiv="" uhr="" mac="" ohne_test=""
 while IFS= read -r datei; do
-  treffer=""
-  while IFS='|' read -r muster merker tests; do
-    [ -n "$muster" ] || continue
-    # shellcheck disable=SC2254
-    case "$datei" in $muster) treffer=1; break ;; esac
-  done <<<"$ZUORDNUNG"
-  if [ -z "$treffer" ]; then unbekannt="$unbekannt  $datei"$'\n'; mac=1; continue; fi
+  if ! zuordnen "$datei"; then unbekannt="$unbekannt  $datei"$'\n'; mac=1; continue; fi
   enthaelt "$merker" linux && continue
   enthaelt "$merker" archiv && archiv=1
   [ "$merker" = archiv ] && [ -z "$tests" ] && continue
+  if enthaelt "$merker" uhr; then uhr=1; continue; fi
   mac=1
   enthaelt "$merker" kanarie && pflicht=$KANARIE
   enthaelt "$merker" gemeinsam && gemeinsam="$gemeinsam  $datei"$'\n'
@@ -172,7 +195,7 @@ done <<<"$dateien"
 [ ! -f "$tmp/tests" ] || zugeordnet=$(sort -s -n -k1,1 "$tmp/tests" | cut -d' ' -f2)
 
 echo "Geändert gegen $basis: $(grep -c . <<<"$dateien") Dateien"
-if [ -z "$mac$archiv" ]; then echo "Kein Mac nötig, Linux prüft alles davon."; exit 0; fi
+if [ -z "$mac$archiv$uhr" ]; then echo "Kein Mac nötig, Linux prüft alles davon."; exit 0; fi
 
 auswahl="" zahl=0 aus_liste=0 weg="" fehlt=""
 nimm() {  # Aufruf: nimm <Test> <Grenze für alle>
@@ -196,14 +219,21 @@ done
 [ -z "$ohne_test" ] || printf 'Testdatei ohne erkennbar geänderten Test, etwa nur Hilfsfunktionen. Betroffene Tests selbst wählen:\n%s' "$ohne_test"
 [ -z "$fehlt" ] || echo "Auf diesem Stand nicht vorhanden:$fehlt"
 [ -z "$weg" ] || echo "Erst im Endstand:$weg"
-if [ -n "$mac" ] && Scripts/uhrbilder.sh betrifft <<<"$dateien"; then echo "Watch-Bilder: Die Watch-App benutzt etwas davon. Sie entstehen nur mit den ganzen Teilen Ablauf und Wecker, also in der Vorprobe im Endstand."; fi
+if [ -z "$uhr" ] && Scripts/uhrbilder.sh betrifft <<<"$dateien"; then echo "Watch-Bilder: Die Watch-App benutzt etwas davon. Sie kommen in der Vorprobe im Endstand. Ändert sich ihr Aussehen, schon jetzt \"WatchBilder\" in die Liste."; fi
 echo
 if [ $zahl -gt 0 ]; then
   echo "Vorschlag, $zahl Tests, geschätzt $((8 + zahl * 2)) Mac-Minuten (Annahme: 8 für Start und Bau, 2 je Test):"
   for test in $auswahl; do echo "  $test"; done
   [ $zahl = 1 ] || git show "$stand:Scripts/teile.sh" 2>/dev/null | grep -q '^JE_JOB=' || echo "Achtung: Dieser Stand kennt gemeinsame Mac-Jobs noch nicht und baute für jeden Test neu. Erst die Basis mit Scripts/teile.sh hereinholen."
-else echo "Vorschlag, nur das Archiv (7 bis 10 Mac-Minuten):"; fi
+fi
+[ -z "$uhr" ] || echo "Vorschlag: WatchBilder, nur Bau und Watch-Bilder in einem eigenen Mac-Job, geschätzt 23 Mac-Minuten."
+[ -z "$archiv" ] || echo "Vorschlag: das Archiv, 7 bis 10 Mac-Minuten."
+[ -z "$uhr" ] || git show "$stand:Scripts/teile.sh" 2>/dev/null | grep -q '^NUR_BILDER=' || echo "Achtung: Dieser Stand kennt WatchBilder noch nicht. Erst die Basis mit Scripts/teile.sh hereinholen."
 echo
+[ -z "$uhr" ] || auswahl="$auswahl WatchBilder"
+# Ein Branchname darf Zeichen enthalten, die die Shell deutet.
+ref=${branch:-DEIN-BRANCH}
+[[ $ref =~ ^[A-Za-z0-9._/-]+$ ]] || ref="'$(sed "s/'/'\\\\''/g" <<<"$ref")'"
 teile=$(tr ' ' '\n' <<<"$auswahl" | grep . | sed 's/.*/"&"/' | paste -sd, -)
-echo "gh workflow run ci.yml --ref ${branch:-<Branch>} -f 'teile=[$teile]'${archiv:+ -f archiv=true}"
+echo "gh workflow run ci.yml --ref $ref -f 'teile=[$teile]'${archiv:+ -f archiv=true}"
 echo "Erst starten, wenn Linux grün und der Code geprüft ist."

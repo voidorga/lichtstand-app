@@ -4,10 +4,10 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 fail=0
 
-# Aufruf: fall <Ereignis> <Aktion> <Label> <teile> <erwartet: „Teile|alle“ oder „Fehler“>
+# Aufruf: fall <Ereignis> <Aktion> <Label> <teile> <erwartet: „Teile|alle“ oder „Fehler“> [Basis des PR, sonst main]
 fall() {
   local out got
-  if out=$(EREIGNIS=$1 AKTION=$2 LABEL=$3 TEILE=$4 Scripts/teile.sh 2>/dev/null); then
+  if out=$(EREIGNIS=$1 AKTION=$2 LABEL=$3 TEILE=$4 BASIS=${6-main} Scripts/teile.sh 2>/dev/null); then
     got="$(grep '^liste=' <<<"$out" | grep -o '"teil":"[^"]*"' | cut -d'"' -f4 | tr '\n' ' ' | sed 's/ $//')|$(sed -n 's/^alle=//p' <<<"$out")"
   else got=Fehler; fi
   [ "$got" = "$5" ] || { echo "Ereignis '$1' '$2' '$3' teile='$4': erwartet '$5', bekommen '$got'"; fail=1; }
@@ -21,6 +21,14 @@ fall pull_request synchronize "" "" "|false"
 fall pull_request reopened "" "" "|false"
 fall pull_request labeled alle-teile "" "$alle|true"
 fall pull_request labeled bug "" "|false"
+# Der volle Lauf gehört nur an einen PR nach main. Ohne das Label ist die Basis egal.
+fall pull_request labeled alle-teile "" Fehler endstand
+fall pull_request labeled alle-teile "" Fehler ""
+fall pull_request synchronize "" "" "|false" endstand
+fall pull_request labeled bug "" "|false" endstand
+got=$(EREIGNIS=pull_request AKTION=labeled LABEL=alle-teile BASIS=endstand Scripts/teile.sh 2>&1)
+grep -q '^::error .*„endstand“.*Lösung: ' <<<"$got" || { echo "Label an falscher Basis: Meldung mit Lösung fehlt: $got"; fail=1; }
+grep -qF 'BASIS: "${{ github.base_ref }}"' .github/workflows/ci.yml || { echo "ci.yml übergibt die Basis des PR nicht an Scripts/teile.sh"; fail=1; }
 fall pull_request synchronize alle-teile "" "|false"
 fall pull_request opened "" alle "|false"
 fall workflow_dispatch "" "" "" Fehler
@@ -34,6 +42,10 @@ fall workflow_dispatch "" "" '["KIServer/testAbbrechen"]' "KIServer/testAbbreche
 fall workflow_dispatch "" "" '["ZyklusAblehnen/testDialogAbgelehnt"]' "ZyklusAblehnen/testDialogAbgelehnt|false"
 fall workflow_dispatch "" "" '["KalenderEcht/testAmEchtenKalender"]' "KalenderEcht/testAmEchtenKalender|false"
 fall workflow_dispatch "" "" '["Gibtsnicht"]' Fehler
+fall workflow_dispatch "" "" '["WatchBilder"]' "WatchBilder|false"
+fall workflow_dispatch "" "" '["WatchBilder","Labor/testLeer"]' "WatchBilder Labor/testLeer|false"
+fall workflow_dispatch "" "" '["WatchBilder/testLeer"]' Fehler
+fall workflow_dispatch "" "" "[\"WatchBilder\",\"$(sed 's/ /","/g; s/Ablauf","//' <<<"$alle")\"]" "WatchBilder ${alle#Ablauf }|false"
 fall workflow_dispatch "" "" '["ZyklusAblehnen"]' Fehler
 fall workflow_dispatch "" "" '["KIServer/testGibtsNicht"]' Fehler
 fall workflow_dispatch "" "" '["Ablauf/testAbbrechen"]' Fehler
@@ -111,6 +123,21 @@ gelaufen "ganze Klasse, hier nichts zu prüfen" gut "$U/LaborTests"
 gelaufen "ohne Auswahl" gut ""
 grep -qE '^"\$\(dirname "\$0"\)/gelaufen\.sh" uitests\.log \$\{3:-\} \|\| result=1$' Scripts/uitests.sh || { echo "Scripts/uitests.sh prüft nicht mehr, ob jeder genannte Test lief"; fail=1; }
 
+# WatchBilder hat keinen Bedientest: Der Schritt dafür läuft nur mit Auswahl, der für die Bilder immer.
+grep -A2 'name: Oberfläche bedienen' .github/workflows/ci.yml | grep -qF "matrix.auswahl != ''" && grep -A2 'name: Watch-Bilder$' .github/workflows/ci.yml | grep -qF "(matrix.teil == 'WatchBilder' ||" || { echo "ci.yml: WatchBilder macht keine Bilder oder startet Bedientests"; fail=1; }
+
+# Jede Datei, aus der laut Scripts/pruefe.sh etwas hinausgeht oder die den Export kennt, macht testKanarie zur Pflicht. Gelesen aus den Regeln selbst.
+hinaus=$(
+  eval "$(grep -E '^(kit|actions)=' Scripts/pruefe.sh)"
+  eval "printf '%s\n' $(grep -E '^for path in .*outside\+=' Scripts/pruefe.sh | sed -E 's/^for path in (.*); do \[ -e .*/\1/')"
+  guarded() { shift 3; printf '%s\n' "$@"; }
+  eval "$(awk '/^guarded "Datenexport"/ { f = 1 } f { print; if ($0 !~ /\\$/) exit }' Scripts/pruefe.sh)")
+for datei in "Daten/Conversation.swift" "Daten/Ablage.swift" "Einstellungen/EinstellungenView.swift" "App/Kern/Server"; do
+  grep -qE "$datei\$" <<<"$hinaus" || { echo "Aus Scripts/pruefe.sh nicht gelesen: $datei. Lösung: das Lesen von „outside“ und „Datenexport“ hier anpassen."; fail=1; }
+done
+hits=$(Scripts/auswahl.sh merker $(git -c safe.directory='*' ls-files -- $hinaus) | grep -vE '\|(.* )?kanarie( |$)')
+[ -z "$hits" ] || { echo "Scripts/auswahl.sh verschweigt die Pflicht zu testKanarie, Merker „kanarie“ eintragen: $hits"; fail=1; }
+
 # Vorschläge: Jeder Test der Zuordnung lässt sich starten.
 for test in $(Scripts/auswahl.sh liste); do
   EREIGNIS=workflow_dispatch TEILE="[\"$test\"]" Scripts/teile.sh >/dev/null 2>&1 || { echo "Scripts/auswahl.sh schlägt einen Test vor, den es nicht gibt: $test"; fail=1; }
@@ -166,9 +193,10 @@ mkdir -p "$tmp/r/Scripts" "$tmp/r/App" "$tmp/bin" "$tmp/api"
 cat >"$tmp/bin/gh" <<'SH'
 #!/bin/sh
 [ "$2" != --paginate ] || shift
+[ "$2" != -X ] || shift 2
 case "$2" in
   */statuses/*) echo "$2 $4 $8" >>"$GESETZT" ;;
-  */commits/*) case "$4" in *'[0].state'*) echo "$SCHON" ;; *) c=${2#*/commits/}; cat "$API/status-${c%%/*}" 2>/dev/null || true ;; esac ;;
+  */commits/*) case "$4" in *'select(.creator.login == "github-actions[bot]") | .state'*) echo "$SCHON" ;; *) c=${2#*/commits/}; cat "$API/status-${c%%/*}" 2>/dev/null || true ;; esac ;;
   */jobs*) r=${2#*/runs/}; cat "$API/jobs-${r%%/*}" ;;
   */runs/*) cat "$API/lauf-${2##*/}" ;;
   */pulls*) cat "$API/basis" ;;
@@ -198,14 +226,16 @@ stand true success "" "repos/o/r/statuses/abc state=success"
 stand true success failure "repos/o/r/statuses/abc state=success"
 stand true failure success "repos/o/r/statuses/abc state=failure"
 stand true skipped "" "repos/o/r/statuses/abc state=failure"
-stand true cancelled "" "repos/o/r/statuses/abc state=failure"
+stand true cancelled "" "repos/o/r/statuses/abc state=pending"
+stand true cancelled success ""
+stand true cancelled failure ""
 
 # Ausnahme „reine Text-Änderung“. grundstand: „gruen“ ist in Lauf 7 voll getestet, jeder Fall ändert daran eine Sache.
 teile_jobs() { for teil in $alle; do echo "App, Watch und Widgets (macOS, $teil)"; done; echo "Archiv für TestFlight (macOS)"; echo "Rechenkern (Linux)"; }
 grundstand() {
   rm -f "$tmp/api/"*
   echo "github-actions[bot] success https://github.com/o/r/actions/runs/7" >"$tmp/api/status-$gruen"
-  echo ".github/workflows/ci.yml $gruen o/r o/r pull_request completed success" >"$tmp/api/lauf-7"
+  echo ".github/workflows/ci.yml $gruen o/r o/r pull_request completed success main" >"$tmp/api/lauf-7"
   teile_jobs >"$tmp/api/jobs-7"
 }
 # Aufruf: text <Fall> <erwarteter Commit, leer = keine Ausnahme> [Commit, sonst der letzte]
@@ -225,7 +255,7 @@ stand false skipped failure "" true "$nur_text"
 stand false skipped "" "repos/o/r/statuses/$nur_text state=pending" false "$nur_text"
 echo c >"$tmp/r/README.md"; zweiter=$(merke text2)
 echo "github-actions[bot] success https://github.com/o/r/actions/runs/8" >"$tmp/api/status-$nur_text"
-echo ".github/workflows/ci.yml $nur_text o/r o/r pull_request completed success" >"$tmp/api/lauf-8"; echo "Rechenkern (Linux)" >"$tmp/api/jobs-8"
+echo ".github/workflows/ci.yml $nur_text o/r o/r pull_request completed success main" >"$tmp/api/lauf-8"; echo "Rechenkern (Linux)" >"$tmp/api/jobs-8"
 text "zweite Text-Änderung führt auf den getesteten Stand zurück" "$gruen"
 echo "github-actions[bot] failure https://github.com/o/r/actions/runs/8" >"$tmp/api/status-$nur_text"
 text "dazwischen rot" ""
@@ -238,12 +268,16 @@ faelscht "status-$gruen" "github-actions[bot] success https://github.com/o/r/act
 faelscht "status-$gruen" "github-actions[bot] pending https://github.com/o/r/actions/runs/7" "noch nicht getestet"
 faelscht "status-$gruen" "github-actions[bot] failure https://github.com/o/r/actions/runs/7" "Stand davor rot"
 faelscht "status-$gruen" "" "kein Status davor"
-faelscht lauf-7 ".github/workflows/anders.yml $gruen o/r o/r pull_request completed success" "anderer Workflow"
-faelscht lauf-7 ".github/workflows/ci.yml $vorher o/r o/r pull_request completed success" "Lauf für einen anderen Commit"
-faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r fremd/r pull_request completed success" "Lauf aus einem Fork"
-faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r push completed success" "falsches Ereignis"
-faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r pull_request completed failure" "Lauf rot"
-faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r pull_request in_progress " "Lauf noch nicht fertig"
+faelscht lauf-7 ".github/workflows/anders.yml $gruen o/r o/r pull_request completed success main" "anderer Workflow"
+faelscht lauf-7 ".github/workflows/ci.yml $vorher o/r o/r pull_request completed success main" "Lauf für einen anderen Commit"
+faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r fremd/r pull_request completed success main" "Lauf aus einem Fork"
+faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r push completed success main" "falsches Ereignis"
+faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r pull_request completed failure main" "Lauf rot"
+faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r pull_request in_progress  main" "Lauf noch nicht fertig"
+faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r pull_request completed success endstand" "Lauf an einem PR mit anderer Basis"
+faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r pull_request completed success endstand,main" "Lauf an mehreren PRs, einer nicht nach main"
+faelscht lauf-7 ".github/workflows/ci.yml $gruen o/r o/r pull_request completed success " "Basis unbekannt"
+grundstand; echo ".github/workflows/ci.yml $gruen o/r o/r workflow_dispatch completed success " >"$tmp/api/lauf-7"; text "voller Lauf von Hand" "$gruen" "$nur_text"
 faelscht jobs-7 "$(teile_jobs | grep -v 'macOS, Wecker)')" "ein Teil fehlt"
 faelscht jobs-7 "$(teile_jobs | grep -v Archiv)" "Archiv fehlt"
 faelscht jobs-7 "$(teile_jobs | sed 's/macOS, .*)/macOS, Einzeltests 1 (25))/')" "nur Einzeltests"
@@ -276,7 +310,7 @@ hits=$(grep -rnE 'README\.md|LICENSE' App Watch WatchWidgets Widgets WidgetsAnsi
 
 # Watch-Bilder. Aufruf: uhr <Fall> <erwartet> <alle> <Basis> <Dateien>, „-“ = Anfrage scheitert
 uhr() {
-  rm -f "$tmp/api/"*; [ "$4" = - ] || echo "$4" >"$tmp/api/basis"; [ "$5" = - ] || printf '%s\n' "$5" >"$tmp/api/dateien"
+  rm -f "$tmp/api/"*; [ "$4" = - ] || echo "abc123 $4" >"$tmp/api/basis"; [ "$5" = - ] || printf '%s\n' "$5" >"$tmp/api/dateien"
   gleich "Watch-Bilder, $1" "$(PATH="$tmp/bin:$PATH" API="$tmp/api" ALLE=$3 REPO=o/r BRANCH=b SHA=abc Scripts/uhrbilder.sh 2>/dev/null)" "noetig=$2"
 }
 uhr "nur iPhone" false false main "App/Kern/AppModel.swift
@@ -284,6 +318,8 @@ Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/ActionText.swift"
 uhr "voller Lauf" true true main App/a.swift
 uhr "Watch-Seite" true false main "App/a.swift
 Watch/Seiten/WeckerPage.swift"
+uhr "nur Komplikationen, die bilder.sh nicht zeigt" false "" main "KomplikationAnsichten/KomplikationAnsichten.swift
+WidgetsGemeinsam/Stand.swift"
 uhr "Farben" true false main Packages/LichtstandKit/Sources/LichtstandUI/Theme.swift
 uhr "Rechenkern" true false main Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/Schlaf.swift
 uhr "Bilderskript" true false main Scripts/bilder.sh
@@ -302,10 +338,15 @@ vorschlag() {
 vorschlag "nur Doku" "Kein Mac nötig" docs/x.md README.md
 vorschlag "Labor" "'teile=[\"KIServer/testKanarie\",\"Labor/testKanarie\",\"Labor/testSeiten\",\"Labor/testBefundEintragen\"]'" App/Bereiche/Labor/LaborwerteView.swift
 vorschlag "Server" "testKanarie ist Pflicht" App/Kern/Server/ServerClient.swift
-vorschlag "gemeinsam" "'teile=[\"Ablauf/testMahlzeitEintragen\",\"Ablauf/testDetailsVonHeute\"]'" App/Kern/AppModel.swift Packages/LichtstandKit/Sources/LichtstandUI/Theme.swift
+vorschlag "gemeinsam" "'teile=[\"Ablauf/testMahlzeitEintragen\",\"Ablauf/testDetailsVonHeute\"]'" App/Kern/RootView.swift Packages/LichtstandKit/Sources/LichtstandUI/Theme.swift
 vorschlag "unbekannt" "  App/Bereiche/Neu/NeuView.swift" App/Bereiche/Neu/NeuView.swift
 vorschlag "unbekannt wird gebaut" "'teile=[\"Ablauf/testDetailsVonHeute\"]'" App/Bereiche/Neu/NeuView.swift
+vorschlag "Export" "testKanarie ist Pflicht" App/Bereiche/Einstellungen/EinstellungenView.swift
+vorschlag "nur Watch" "'teile=[\"WatchBilder\"]'" Watch/Seiten/WeckerPage.swift
+vorschlag "Watch und Labor" "\"Labor/testBefundEintragen\",\"WatchBilder\"]'" Watch/Seiten/WeckerPage.swift App/Bereiche/Labor/LaborwerteView.swift
 vorschlag "nur Archiv" "'teile=[]' -f archiv=true" Scripts/testflight.sh
 neuer_zweig "$grund"; perl -0pi -e 's/(func testLeer\(\) \{)/$1 \/\/ neu/' "$tmp/r/UITests/LaborTests.swift"; merke test >/dev/null
-gleich "Vorschlag, geänderter Test" "$("$tmp/r/Scripts/auswahl.sh" "$grund" | grep '^gh ')" "gh workflow run ci.yml --ref <Branch> -f 'teile=[\"Labor/testLeer\"]'"
+gleich "Vorschlag, geänderter Test" "$("$tmp/r/Scripts/auswahl.sh" "$grund" | grep '^gh ')" "gh workflow run ci.yml --ref DEIN-BRANCH -f 'teile=[\"Labor/testLeer\"]'"
+g checkout -q -b "x'\$(id)"
+gleich "Vorschlag, Branchname mit Sonderzeichen" "$("$tmp/r/Scripts/auswahl.sh" "$grund" | grep '^gh ' | cut -d' ' -f1-7)" "gh workflow run ci.yml --ref 'x'\\''\$(id)' -f"
 exit $fail

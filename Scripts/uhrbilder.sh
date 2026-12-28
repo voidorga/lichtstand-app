@@ -6,15 +6,18 @@
 # Scripts/uhrbilder.sh betrifft   liest Dateinamen und endet mit 0, wenn einer davon die Watch-App betrifft.
 set -uo pipefail
 
-# Die Watch-App hängt an LichtstandKit, LichtstandUI und LichtstandHealth (project.yml), nicht an LichtstandAktionen.
+# Die Watch-App hängt an LichtstandKit, LichtstandUI und LichtstandHealth (project.yml), nicht an LichtstandAktionen. WidgetsGemeinsam und KomplikationAnsichten
+# fehlen mit Absicht: Sie stecken nur in den Komplikationen, die Scripts/bilder.sh nicht fotografiert. Ihre Bilder macht Unterseiten/testWidgets.
 betrifft() { grep -qE '^(Watch/|WatchWidgets/|Config/|project\.yml$|Lichtstand\.xcodeproj/|Scripts/(bilder\.sh|uhrkopf\.py)$|Packages/LichtstandKit/(Package\.swift$|Sources/Lichtstand(Kit|UI|Health)/))'; }
 if [ "${1:-}" = betrifft ]; then betrifft; exit; fi
 
 ja() { echo "::notice title=Watch-Bilder::$1" >&2; echo noetig=true; exit 0; }
 [ "${ALLE:-}" != true ] || ja "Voller Lauf."
-basis=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].base.ref // "main"') && [ -n "$basis" ] || ja "Die Basis ließ sich nicht klären."
+# Der Branchname geht als Feld hinaus, gh kodiert ihn. Verglichen wird mit dem Commit der Basis, ihr Name stünde sonst in der Adresse.
+angaben=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="${REPO%%/*}:$BRANCH" --jq '.[0].base | (.sha // "main") + " " + (.ref // "main")') && [ -n "$angaben" ] || ja "Die Basis ließ sich nicht klären."
+commit=${angaben%% *} basis=${angaben#* }
 # GitHub nennt höchstens 300 Dateien.
-dateien=$(gh api "repos/$REPO/compare/$basis...$SHA" --jq '.files[] | .filename, (.previous_filename // empty)') || ja "Der Vergleich mit $basis ging nicht."
+dateien=$(gh api "repos/$REPO/compare/$commit...$SHA" --jq '.files[] | .filename, (.previous_filename // empty)') || ja "Der Vergleich mit $basis ging nicht."
 [ "$(grep -c . <<<"$dateien")" -lt 300 ] || ja "Zu viele Dateien geändert."
 betrifft <<<"$dateien" && ja "Watch-Code gegen $basis geändert."
 echo "::notice title=Watch-Bilder::Übersprungen, gegen $basis ist nichts geändert, was die Watch-App benutzt. Im vollen Lauf kommen sie immer." >&2
