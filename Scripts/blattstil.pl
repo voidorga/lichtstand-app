@@ -36,6 +36,7 @@ for my $file (@ARGV) {
     while ($all =~ /\bplacement:\s*(?:ToolbarItemPlacement)?\.(?<p>\w+)\s*(?:\)|,\s*content:)\s*$curly/g) {
         my ($place, $body, $at) = ($+{p}, $+{c}, $-[0]);
         my ($before) = substr($all, 0, $at) =~ /([^\n]*)\z/;
+        next if $place eq 'automatic' && $before !~ /\bToolbarItem(?:Group)?\(\s*\z/;     # auch `searchable` kennt diesen Platz
         next if $before =~ /if isTyping \{/ && $body =~ /^\{\s*Button\("Fertig"\) $curly\s*\}$/;     # schließt nur die Tastatur
         my $bare = withoutMenus($body);
         if ($place eq 'confirmationAction') { $add->($at, 'Hauptknopf oben rechts') }
