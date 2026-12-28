@@ -46,16 +46,10 @@ struct VerlaufView: View {
         }
     }
 
+    /// Nur der medizinische Hinweis steht offen da, alles andere erklärt das „i“.
     @ViewBuilder private var note: some View {
-        let isShort = span.rawValue > model.data.settings.historyDays && !model.data.settings.demoMode
-        if metric.medicalNote != nil || metric.needsFullDay || isShort {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                if let medical = metric.medicalNote { Text.ganz(medical) }
-                if metric.needsFullDay { Text.ganz("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
-                if isShort { Text.ganz("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.") }
-            }
-            .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Theme.Space.xs)
+        if let medical = metric.medicalNote {
+            Text.ganz(medical).font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
         }
     }
 }
@@ -63,6 +57,7 @@ struct VerlaufView: View {
 /// Was der Wert bedeutet und woher der Bereich kommt.
 private struct VerlaufErklaerung: View {
     let metric: TrendMetric
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         KoerperBlatt(title: metric.shortName) {
@@ -71,6 +66,11 @@ private struct VerlaufErklaerung: View {
                 part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
             }
             part("7-Tage-Mittel", "Der Schnitt aus dem Tag und den sechs davor. Ab drei Monaten folgt ihm die Linie, damit einzelne Ausreißer nicht ablenken.")
+            part("Zum Zeitraum davor", "Dein Durchschnitt im Vergleich zum gleich langen Zeitraum direkt davor.")
+            if metric.needsFullDay { part("Heute", "Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
+            if !model.data.settings.demoMode, model.data.settings.historyDays < VerlaufView.Span.year.rawValue {
+                part("Gelesene Tage", "Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.")
+            }
         }
     }
 
@@ -329,19 +329,20 @@ private struct VerlaufKennzahlen: View {
     }
 
     @ViewBuilder private var changeRow: some View {
-        if let change = series.change, let before = series.previousMean {
+        if let change = series.change {
             let small = max(abs(change), abs(series.lowerChange ?? 0)) < metric.noticeableDifference
             row("Zum Zeitraum davor", small ? "unverändert" : metric.differenceText(change, lower: series.lowerChange),
-                detail: "Davor im Schnitt \(metric.text(before, lower: series.previousLowerMean))" + (small ? "" : judgement(change)), color: small ? Theme.text : changeColor(change))
+                detail: small ? nil : judgement(change), color: small ? Theme.text : changeColor(change))
         } else {
-            row("Zum Zeitraum davor", "–", detail: "Kein Vergleich möglich, dafür gibt es zu wenige Werte.")
+            row("Zum Zeitraum davor", "zu wenige Werte")
         }
     }
 
     private func isBetter(_ change: Double) -> Bool? {
         switch metric.direction { case .higher: change > 0; case .lower: change < 0; case .none: nil }
     }
-    private func judgement(_ change: Double) -> String { isBetter(change).map { $0 ? " · günstigere Richtung" : " · ungünstigere Richtung" } ?? "" }
+    /// Das Wort zur Farbe.
+    private func judgement(_ change: Double) -> String? { isBetter(change).map { $0 ? "günstiger" : "ungünstiger" } }
     private func changeColor(_ change: Double) -> Color { isBetter(change).map { $0 ? Theme.good : Theme.attention } ?? Theme.text }
 
     @ViewBuilder private var extremes: some View {
