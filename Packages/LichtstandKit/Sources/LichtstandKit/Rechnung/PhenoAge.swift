@@ -4,7 +4,9 @@ import Foundation
 /// Ein eigener Wert neben dem biologischen Alter, die beiden werden nie verrechnet.
 public struct PhenoAgeReport: Sendable, Equatable {
     public var day: DayKey, value: Double, age: Double
+    /// Zum Rechnen. Die Oberfläche zeigt `gap`.
     public var delta: Double { value - age }
+    public var gap: AgeGap { AgeGap(value, calendar: age) }
     public var ageGroup: String
     /// 10. und 90. Perzentil von Wert minus Alter in dieser Altersgruppe.
     public var usualLow: Double, usualHigh: Double

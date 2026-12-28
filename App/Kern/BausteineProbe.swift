@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Alle gemeinsamen Bausteine auf einer Seite, nur für die Bedientests und zum Nachsehen. Start: `-pruefansicht bausteine`.
 struct BausteineProbe: View {
-    private enum Page: String, Identifiable { case sheet, rising; var id: String { rawValue } }
+    private enum Page: String, Identifiable { case sheet, pinned, rising; var id: String { rawValue } }
     private static let start = DayKey.today.adding(-13).start().addingTimeInterval(43_200)
     private static let samples: [Sample] = [62, 58, 64, 71, 69, 66, 73, 78, 74, 70, 76, 81, 79, 84].enumerated().map { Sample(start.addingTimeInterval(Double($0.offset) * 86_400), Double($0.element)) }
     /// Der sechste und siebte Tag fehlen.
@@ -38,11 +38,19 @@ struct BausteineProbe: View {
                 .buttonStyle(.card).accessibilityIdentifier("tippkarte")
                 .onChange(of: tapped) { old, new in if old == nil, new != nil { strokes += 1 } }
                 Text.ganz("Züge \(strokes), geöffnet \(opened)").foregroundStyle(Theme.text)
+                // Das „i“ schließt mit dem Rand der Ringe darunter ab.
+                SectionHeader("Am Rand") { InfoButton("Am Rand", "Das Zeichen steht bündig, antippen lässt es sich so gut wie vorher.") }
                 HStack(spacing: Theme.Space.l) {
                     ScoreRing(value: 72, ramp: .nutrition); ScoreRing(value: nil, ramp: .nutrition, isLocked: true); TickGauge(value: 78, word: "Hoch")
                 }
+                // Unter, in und über dem Zielbereich: Neben dem Bogen schaut keine Marke hervor, und die überschrittene Grenze bleibt zu sehen. Rechts „höchstens 35“.
+                HStack(spacing: Theme.Space.l) {
+                    ForEach([30.0, 64, 90], id: \.self) { (value: Double) in ScoreRing(value: value, ramp: .load, target: 57...77) }
+                    ScoreRing(value: 90, ramp: .load, target: 0...35)
+                }
                 SkeletonCard(lines: 2, chartHeight: 90).skeleton(isLoading) { SkeletonCard(lines: 2, chartHeight: 90) }
                 Button(ganz: "Kleines Blatt") { page = .sheet }.buttonStyle(.main)
+                Button(ganz: "Festes Blatt") { page = .pinned }.buttonStyle(.main)
                 Button(ganz: "Ganze Seite") { page = .rising }.buttonStyle(.main)
             }
             .padding(Theme.Space.l)
@@ -52,6 +60,18 @@ struct BausteineProbe: View {
         .sheet(item: $page) { page in
             switch page {
             case .sheet: CompactSheet("Wasser") { Text.ganz("300 ml").scaledFigure(44).foregroundStyle(Theme.text) } actions: { Button(ganz: "Eintragen") { self.page = nil }.buttonStyle(.main) }
+            case .pinned:
+                CompactSheet("Letzte Nacht", pinsActions: true, discards: true) {
+                    VStack(alignment: .leading, spacing: Theme.Space.m) {
+                        ForEach(["Wie hast du geschlafen?", "Wie erholt fühlst du dich?", "Was war gestern anders als sonst?"], id: \.self) { (text: String) in
+                            Text.ganz(text).font(.body).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } actions: {
+                    Button(ganz: "Speichern") { self.page = nil }.buttonStyle(.main(nil))
+                    Button(ganz: "Überspringen") { self.page = nil }.buttonStyle(TextButtonStyle())
+                }
             case .rising: RisingPage { ErholungView() }
             }
         }
@@ -74,8 +94,8 @@ struct BausteineProbe: View {
         }
         .chartYScale(domain: 40...100)
         .dayAxis(DayKey.today.adding(-13).start()...DayKey.today.adding(1).start(), every: 4).valueAxis([40, 70, 100])
-        .scrub(selection, at: point(samples, selection.wrappedValue, lower: lower))
         .frame(height: 150)
+        .scrub(selection, at: point(samples, selection.wrappedValue, lower: lower))
     }
 }
 #endif

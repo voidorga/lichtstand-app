@@ -35,14 +35,14 @@ struct AltersVerlaufView: View {
     }
 
     private func header(_ sample: Sample) -> some View {
-        let delta = sample.value - calendarAge(sample.date)
+        let gap = AgeGap(sample.value, calendar: calendarAge(sample.date))
         return HStack(alignment: .bottom, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 0) {
                 Text.ganz(Format.number(sample.value, digits: 1)).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
                 Text.ganz(KoerperText.date(DayKey(sample.date))).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: 0)
-            Text.ganz(AltersText.sentence(delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(delta)).multilineTextAlignment(.trailing)
+            Text.ganz(AltersText.sentence(gap)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(gap)).multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
     }
@@ -129,7 +129,7 @@ private struct AltersBildKarte: View {
             Text.ganz("Biologisches Alter").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text)
             Text.ganz("Zum \(KoerperText.date(report.asOf))").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textSoft)
             Text.ganz(Format.number(report.biological, digits: 1)).font(.figure(76)).foregroundStyle(Theme.text).padding(.top, 26)
-            Text.ganz(AltersText.sentence(report.delta)).font(.system(size: 18, weight: .semibold)).foregroundStyle(AltersText.color(report.delta))
+            Text.ganz(AltersText.sentence(report.gap)).font(.system(size: 18, weight: .semibold)).foregroundStyle(AltersText.color(report.gap))
             Spacer(minLength: 0)
             Text.ganz(isDemo ? "Lichtstand, Beispieldaten" : "Lichtstand").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft)
         }

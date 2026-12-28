@@ -173,7 +173,7 @@ struct AltersEinrichtung: View {
     private func announce() {
         isRevealed = true
         guard let report = model.output.bioAge else { return }
-        AccessibilityNotification.Announcement("Dein biologisches Alter: \(Format.number(report.biological, digits: 1)). \(AltersText.sentence(report.delta))").post()
+        AccessibilityNotification.Announcement("Dein biologisches Alter: \(Format.number(report.biological, digits: 1)). \(AltersText.sentence(report.gap))").post()
     }
 }
 
@@ -204,7 +204,7 @@ private struct AltersEnthuellung: View, Animatable {
                 if progress < 1 {
                     Image(systemName: "chevron.compact.down").font(.system(size: 34, weight: .medium)).foregroundStyle(Theme.textSoft).opacity(1 - progress).accessibilityHidden(true)
                 } else {
-                    Text.ganz(AltersText.sentence(report.delta)).font(.headline).foregroundStyle(AltersText.color(report.delta))
+                    Text.ganz(AltersText.sentence(report.gap)).font(.headline).foregroundStyle(AltersText.color(report.gap))
                 }
                 AltersBogen(chronological: report.chronological, biological: age, settles: report.biological).padding(.top, typeSize.isAccessibilitySize ? 0 : -Theme.Space.xl)
                     .accessibilityHidden(progress < 1)
@@ -220,7 +220,7 @@ private struct AltersEnthuellung: View, Animatable {
 
     /// Größer als die Seite, damit das Licht unter der Kopfzeile keine Kante bekommt.
     private var glow: some View {
-        RadialGradient(colors: [AltersText.color(report.delta).opacity(0.42), .clear], center: .center, startRadius: 0, endRadius: 300)
+        RadialGradient(colors: [AltersText.color(report.gap).opacity(0.42), .clear], center: .center, startRadius: 0, endRadius: 300)
             .frame(width: 600, height: 600).scaleEffect(0.5 + 0.5 * progress).offset(y: -100).opacity(progress).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
