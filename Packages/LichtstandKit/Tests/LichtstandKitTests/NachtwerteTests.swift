@@ -92,6 +92,12 @@ import Testing
         }
     }
 
+    /// Bekannte Grenze: Bei sehr hoher HRV sind viele echte Unterschiede größer als 250 ms. Die Messreihe zählt dann nicht, statt zu niedrig einzugehen.
+    @Test func sehrHoheVariabilitaetFaelltWeg() {
+        let measure = HeartbeatSeries.measure(breathing(1200, swing: 220))
+        #expect(measure.problem == .tooDisturbed && measure.value == nil)
+    }
+
     @Test func groesstenteilsGestoert() {
         // Jeder vierte Schlag sitzt falsch. Der Rest reichte für einen Wert, ist aber nicht verlässlich.
         for swing in [20.0, 60, 150] {
@@ -178,6 +184,11 @@ import Testing
         func leaning(_ kind: VitalReport.Kind, _ value: Double?, _ low: Double, _ high: Double) -> String? {
             VitalReport(kind: kind, name: "", unit: "", value: value, low: low, high: high, standing: .good, history: []).leaning
         }
+        // Eine Mitte für Satz und Pfeil: 100 liegt über dem Mittel von 48 bis 175, auch wenn die einfache Mitte 111,5 wäre.
+        func usual(_ kind: VitalReport.Kind, _ low: Double?, _ high: Double?) -> Double? {
+            VitalReport(kind: kind, name: "", unit: "", value: 100, low: low, high: high, standing: .good, history: []).usual
+        }
+        #expect(isClose(usual(.hrv, 48, 175), 91.65)); #expect(usual(.restingHeartRate, 48, 56) == 52); #expect(usual(.hrv, nil, 90) == nil)
         // Mitte auf der ln-Skala: √(40 × 90) = 60, merklich ab 3 ms.
         #expect(leaning(.hrv, 56.9, 40, 90) == "unter deinem Mittel"); #expect(leaning(.hrv, 57.1, 40, 90) == nil); #expect(leaning(.hrv, 80, 40, 90) == nil)
         #expect(leaning(.hrv, 39, 40, 90) == nil); #expect(leaning(.hrv, nil, 40, 90) == nil)

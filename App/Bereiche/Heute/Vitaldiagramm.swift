@@ -55,7 +55,7 @@ extension VitalReport {
 
     /// Lage in Worten, passend zur Bewertung aus dem Rechenkern.
     var positionWord: String {
-        guard let value else { return "keine Messung" }
+        guard let value else { return "kein Wert" }
         if let low, value < low { return "darunter" }
         if let high, value > high { return "darüber" }
         switch standing {
@@ -118,7 +118,8 @@ struct VitalDetailView: View {
                 if kind == .hrv { measurementLink }
                 ZyklusHinweis(vitals: [vital], only: kind)
             } else {
-                EmptyNote(symbol: kind.symbol, title: "Keine Messung", text: "Die Apple Watch misst diesen Wert vor allem nachts. Trage sie im Schlaf.")
+                EmptyNote(symbol: kind.symbol, title: kind == .hrv ? "Kein Wert" : "Keine Messung", text: "Die Apple Watch misst diesen Wert vor allem nachts. Trage sie im Schlaf."
+                    + (kind == .hrv ? " Wurde gemessen und es fehlt trotzdem ein Wert, steht der Grund unter „So wurde gemessen“." : ""))
                 if kind == .hrv { measurementLink }
             }
         }

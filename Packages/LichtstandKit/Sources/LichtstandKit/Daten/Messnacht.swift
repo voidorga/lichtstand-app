@@ -33,7 +33,7 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
         public init(sdnn: [Sample] = [], rmssd: [Sample]? = nil) { self.sdnn = sdnn; self.rmssd = rmssd }
     }
     public var day: DayKey
-    /// Derselbe Wert wie überall sonst in der App.
+    /// RMSSD der Nacht, derselbe Wert wie in der Rechnung. Gilt gerade SDNN (`NightBasis`), zeigt die übrige App einen anderen, das sagt die Seite dazu.
     public var value: Double?
     /// Messreihen im Schlaf.
     public var series: [Series]

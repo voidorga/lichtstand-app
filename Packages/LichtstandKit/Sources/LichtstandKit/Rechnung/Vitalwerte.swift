@@ -77,15 +77,18 @@ struct VitalsModel {
 }
 
 public extension VitalReport {
+    /// Dein Mittel: die Mitte des Bereichs, bei der HRV auf der ln-Skala, weil ihr Bereich dort entsteht. Eine Quelle für den Satz und den Pfeil.
+    var usual: Double? {
+        guard let low, let high, high > low else { return nil }
+        return kind == .hrv ? (low * high).squareRoot() : (low + high) / 2
+    }
     /// Merklich ungünstiger als das eigene Mittel, obwohl der Wert im üblichen Bereich liegt. Die Erholung zieht dann schon Punkte ab, die Farbe wechselt
-    /// erst außerhalb des Bereichs. Das Mittel ist die Mitte des Bereichs, bei der HRV auf der ln-Skala.
+    /// erst außerhalb des Bereichs.
     var leaning: String? {
-        guard let value, let low, let high, value >= low, value <= high else { return nil }
+        guard let value, let usual, let low, let high, value >= low, value <= high else { return nil }
         switch kind {
-        case .hrv:
-            let usual = (low * high).squareRoot()
-            return usual - value >= VariabilityStep.noticeable(usual: usual) ? "unter deinem Mittel" : nil
-        case .restingHeartRate: return value - (low + high) / 2 >= 1 ? "über deinem Mittel" : nil
+        case .hrv: return usual - value >= VariabilityStep.noticeable(usual: usual) ? "unter deinem Mittel" : nil
+        case .restingHeartRate: return value - usual >= 1 ? "über deinem Mittel" : nil
         default: return nil
         }
     }

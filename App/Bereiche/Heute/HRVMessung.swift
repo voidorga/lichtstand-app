@@ -12,7 +12,7 @@ struct HRVMessungView: View {
     var body: some View {
         DetailPage(title: "So wurde gemessen", look: .glow(Theme.recovery), about: [
             "Die Apple Watch zeichnet nachts mehrmals etwa eine Minute lang jeden Herzschlag auf. Aus jeder dieser Messreihen entsteht ein Wert (RMSSD).",
-            "Eine Messreihe zählt nicht, wenn zu viele Schläge falsch erkannt wurden oder zu wenige übrig sind. Der Wert der Nacht ist die Mitte (Median) der guten. Unter zwei guten gibt es keinen.",
+            "Eine Messreihe zählt nicht, wenn die Abstände zu oft springen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt, bei sehr hoher HRV können die Sprünge auch echt sein. Der RMSSD der Nacht ist die Mitte (Median) der guten. Unter zwei guten gibt es keinen.",
             "Zum Vergleich steht daneben, was Apple Health für dieselbe Nacht liefert. RMSSD und SDNN sind verschiedene Maße, andere Zahlen sind deshalb normal. Diese Werte gehen in keine Rechnung ein.",
             "Diese Seite bleibt auf deinem iPhone. Auch der Assistent sieht sie nicht.",
         ], showsDay: false) {
@@ -29,13 +29,20 @@ struct HRVMessungView: View {
         .task(id: model.lastRefresh) { await load() }
     }
 
+    /// Dann weicht der Wert auf dieser Seite von dem auf allen anderen ab.
+    private var usesSDNN: Bool { model.output.basis.variability == .sdnn }
+
     private func list(_ nights: [MeasuredNight]) -> some View {
         VStack(spacing: Abstand.card) {
+            if usesSDNN {
+                Text.ganz("Bei der HRV zeigt die App zurzeit SDNN aus Apple Health, weil zu wenige Nächte einen RMSSD haben. Hier steht der RMSSD.")
+                    .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
             ForEach(nights) { (night: MeasuredNight) in
                 NavigationLink { MessnachtView(night: night) } label: {
                     Zielzeile {
                         VStack(alignment: .leading, spacing: 2) {
-                            ValueLine(KoerperText.weekdayDate(night.day), night.valueText).font(.subheadline.weight(.semibold))
+                            ValueLine(KoerperText.weekdayDate(night.day), night.value == nil ? night.valueText : "RMSSD \(night.valueText)").font(.subheadline.weight(.semibold))
                             Text.ganz(night.countText).font(.footnote).foregroundStyle(Theme.textSoft)
                             Text.ganz("SDNN aus Apple Health: \(night.appleSDNN.night.text)").font(.footnote).foregroundStyle(Theme.textFaint)
                         }
@@ -72,7 +79,7 @@ private struct MessnachtView: View {
     var body: some View {
         DetailPage(title: KoerperText.date(night.day), look: .glow(Theme.recovery), showsDay: false) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                ValueLine("HRV der Nacht", night.valueText).font(.subheadline.weight(.semibold))
+                ValueLine("RMSSD der Nacht", night.valueText).font(.subheadline.weight(.semibold))
                 ValueLine("Messreihen im Schlaf", "\(night.series.count)")
                 ValueLine("Davon gezählt", "\(night.counted)")
                 ValueLine("Außerhalb des Schlafs", "\(night.outside)")
@@ -127,12 +134,15 @@ private extension MeasuredNight {
     var valueText: String { value.map { "\(Format.number($0)) ms" } ?? "kein Wert" }
     var countText: String {
         if series.isEmpty { return outside > 0 ? "Keine Messreihe im Schlaf" : "Keine Messreihe" }
+        if isReading { return "Noch nicht alle Messreihen gelesen" }
         return "\(counted) von \(series.count) Messreihen gezählt"
     }
     /// Warum die Nacht keinen Wert hat.
     var missingText: String? {
         if value != nil { return nil }
-        return isReading ? "Es sind noch nicht alle Messreihen gelesen." : "Für einen Wert braucht es mindestens \(NightValues.minimumSeries) gute Messreihen."
+        if isReading { return "Es sind noch nicht alle Messreihen gelesen." }
+        if series.isEmpty { return "In dieser Nacht gibt es keine Messreihe im Schlaf." }
+        return "Für einen Wert braucht es mindestens \(NightValues.minimumSeries) gute Messreihen."
     }
 }
 
@@ -148,7 +158,7 @@ private extension MeasuredNight.Series {
     var reason: String? {
         guard let measure else { return hasFailed ? "Lässt sich zurzeit nicht lesen." : "Noch nicht gelesen." }
         switch measure.problem {
-        case .tooDisturbed: return "Zählt nicht, weil zu viel gestört ist."
+        case .tooDisturbed: return "Zählt nicht: zu viele große Sprünge. Meist ist das eine Störung, bei sehr hoher HRV kann es echt sein."
         case .tooFew: return "Zählt nicht, weil zu wenig übrig ist."
         case nil: return nil
         }

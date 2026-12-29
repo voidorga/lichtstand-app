@@ -13,7 +13,7 @@ public struct Heartbeat: Sendable, Equatable {
 public struct SeriesMeasure: Codable, Sendable, Equatable {
     public enum Problem: String, Codable, Sendable {
         case tooFew
-        /// So viel aussortiert, dass auch der Rest nicht verlässlich ist.
+        /// So viel aussortiert, dass auch der Rest nicht verlässlich ist. Bei sehr hoher HRV können die Sprünge echt sein.
         case tooDisturbed
     }
     /// `gaps`: Lücken, die die Uhr meldet. `rejected`: Sprünge und unmögliche Abstände. `counted`: Unterschiede, aus denen `rmssd` entsteht.
