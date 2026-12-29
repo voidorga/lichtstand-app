@@ -82,21 +82,17 @@ final class AblaufTests: XCTestCase {
                 // In normaler Schrift ist alles auf einen Blick da, in großer rollt es auf dem kleinen iPhone.
                 if suffix.isEmpty { XCTAssertTrue(user.isReachable(button), "„\(name)“ ist nicht zu sehen") }
             }
-            // Das Glas fasst die Leiste ein: rundum 12 Punkt bis zum Rand, oben bleibt die Uhrzeit frei.
-            let glass = user.app.descendants(matching: .any)["Was möchtest du eintragen?"].firstMatch.frame, screen = user.app.frame
-            XCTAssertEqual(screen.maxY - glass.maxY, 12, accuracy: 2, "Das Menü sitzt nicht am unteren Rand\(suffix): \(glass) in \(screen)")
-            XCTAssertEqual(glass.minX, 12, accuracy: 2, "Das Menü sitzt nicht am linken Rand\(suffix): \(glass)")
-            XCTAssertGreaterThanOrEqual(glass.minY, 24, "Das Menü ragt unter die Uhrzeit\(suffix): \(glass)")
-            XCTAssertEqual(first.frame.minY - glass.minY, 24, accuracy: 2, "Der Inhalt sitzt versetzt im Glas\(suffix): \(first.frame) in \(glass)")
             let bar = user.app.tabBars, close = bar.buttons["Schließen"], plus = bar.buttons["Eintragen"]
             XCTAssertTrue(user.isReachable(close), "Das Plus ist kein X\(suffix)"); XCTAssertFalse(plus.exists, "Neben dem X steht noch das Plus\(suffix)")
             XCTAssertTrue(user.isReachable(bar.buttons["Biologie"]), "Die Leiste ist verdeckt\(suffix)")
             XCTAssertFalse(settings.exists, "VoiceOver erreicht die Kopfleiste hinter dem Menü\(suffix)")
             XCTAssertFalse(ring.exists, "VoiceOver erreicht die Seite hinter dem Menü\(suffix)")
+            // Das Glas beginnt 24 Punkt über dem ersten Knopf. Sitzt das Menü zu hoch, ragt es auf dem kleinen iPhone unter die Uhrzeit, auf dem großen klafft unten eine Lücke.
+            XCTAssertGreaterThanOrEqual(first.frame.minY - 24, 24, "Das Menü ragt unter die Uhrzeit\(suffix): \(first.frame)")
+            let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch, gap = close.frame.minY - coffee.frame.maxY
+            XCTAssertLessThan(gap, 25, "Das Menü sitzt zu hoch über der Leiste\(suffix): \(coffee.frame)")
             if suffix.isEmpty {
-                let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
-                XCTAssertLessThanOrEqual(coffee.frame.maxY, close.frame.minY, "Die Kapseln liegen unter der Leiste")
-                XCTAssertLessThan(close.frame.minY - coffee.frame.maxY, 45, "Zwischen Kapseln und Leiste ist zu viel Platz")
+                XCTAssertGreaterThanOrEqual(gap, 0, "Die Kapseln liegen unter der Leiste")
                 user.tap(close) { first.waitForNonExistence(timeout: 8) }
                 XCTAssertTrue(plus.waitForExistence(timeout: 5), "Aus dem X wird kein Plus"); user.settle()
                 XCTAssertTrue(settings.exists, "Nach dem Schließen fehlt VoiceOver die Seite")
