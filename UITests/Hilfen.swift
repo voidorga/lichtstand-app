@@ -313,10 +313,11 @@ struct Bediener {
     }
 
     /// Zieht die Seite am linken Rand, dort liegt kein Knopf, und hält am Ende an. Höhen und Abstand vom Rand als Anteil des Bildschirms.
-    func drag(from start: CGFloat, to end: CGFloat, x: CGFloat = 0.02) {
+    /// `.slow` ohne Schwung, sonst rollt die Seite weiter als der Finger.
+    func drag(from start: CGFloat, to end: CGFloat, x: CGFloat = 0.02, velocity: XCUIGestureVelocity = .default) {
         guard !Haengewache.shared.isOver else { return }
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: end))
-        timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3) }
+        timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: velocity, thenHoldForDuration: 0.3) }
     }
 
     /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen

@@ -114,10 +114,11 @@ final class KopfleisteTests: XCTestCase {
         user.photograph("kopf-\(screen)-ruhe", in: self)
         let rest = pixels(user, in: pageArea(user))
         if ["tagebuch", "zyklus"].contains(screen) {
-            seeEvenHead(user, "\(screen) in Ruhe")
-            // Nur ein kleines Stück: Der abgesetzte Kopf reicht danach noch bis unter die Leiste.
-            drag(user, from: 0.7, to: 0.65); user.photograph("kopf-\(screen)-schritt-0", in: self)
-            seeEvenHead(user, "\(screen) nach dem ersten Rollen")
+            let tone = seeEvenHead(user, "\(screen) in Ruhe")
+            // Nur ein kleines Stück und ohne Schwung: Der abgesetzte Kopf reicht danach noch bis unter die Leiste, sonst wäre hier nichts geprüft.
+            user.drag(from: 0.7, to: 0.65, velocity: .slow); user.settle(); user.photograph("kopf-\(screen)-schritt-0", in: self)
+            let after = seeEvenHead(user, "\(screen) nach dem ersten Rollen")
+            XCTAssertGreaterThan(after, tone - 4, "\(screen): Der abgesetzte Kopf ist nach einem kleinen Zug schon weg, Helligkeit \(after) statt \(tone)")
         }
         for step in 1...3 { drag(user, from: 0.7, to: 0.55); user.photograph("kopf-\(screen)-schritt-\(step)", in: self) }
         // Zurück nach oben: Eine kurze Seite stünde sonst schon am Ende und gälte gleich als eine, die nicht rollt.
