@@ -147,6 +147,8 @@ final class AblaufTests: XCTestCase {
             user.open(tab: "Eintragen"); user.settle(); way.close()
             XCTAssertTrue(first.waitForNonExistence(timeout: 8), "\(way.name): Das Menü schließt nicht"); Thread.sleep(forTimeInterval: 0.5)
             checkClosing(report.label, name: way.name, isPulled: way.isPulled)
+            // Danach ist die Seite wieder da: kein Blatt von einem Knopf unter dem Finger, kein leerer Bereich.
+            guard bar.buttons["Eintragen"].waitForExistence(timeout: 5), user.element("Einstellungen", in: .button).exists else { user.photograph("schliessen-\(way.name)", in: self); return XCTFail("\(way.name): Danach fehlt die Übersicht") }
         }
         // Ein Stück gezogen und losgelassen: Es geht zurück, ohne zu federn.
         user.open(tab: "Eintragen"); user.settle(); let top = first.frame.minY
@@ -157,6 +159,7 @@ final class AblaufTests: XCTestCase {
         // Der zweite Tipp auf das X fällt in die Bewegung.
         bar.buttons["Schließen"].doubleTap()
         XCTAssertTrue(first.waitForNonExistence(timeout: 8), "Ein Doppeltipp auf das X lässt das Menü offen"); user.settle()
+        XCTAssertTrue(user.element("Einstellungen", in: .button).exists, "Nach einem Doppeltipp auf das X fehlt die Übersicht")
         // Gleich nach dem Schließen wieder geöffnet, bleibt es offen. Das Ende der alten Bewegung räumt es nicht weg.
         user.open(tab: "Eintragen"); user.settle()
         user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))); user.open(tab: "Eintragen"); user.settle()

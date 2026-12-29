@@ -37,7 +37,7 @@ private struct EintragMenueEbene: ViewModifier {
     private var way: CGFloat { max(height - frame.bar, 1) }
 
     func body(content: Content) -> some View {
-        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
+        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.background { PlusOhneWechsel { router.toggleEntryMenu() } }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
@@ -60,7 +60,7 @@ private struct EintragMenueEbene: ViewModifier {
             .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
             .accessibilityAction(.escape) { router.closeEntryMenu() }
             .opacity(growth).accessibilityHidden(!isOpen)
-        EintragMenue(bar: frame.bar, room: frame.room)
+        EintragMenue(bar: frame.bar, room: frame.room, isHeld: grip != nil)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
             .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
             .menueMarke()
@@ -195,6 +195,8 @@ private struct EintragMenue: View {
     let bar: CGFloat
     /// Höher darf es nicht werden.
     let room: CGFloat
+    /// Der Finger zieht gerade. Begann er auf einem Knopf, zählt das Loslassen nicht als Tipp.
+    let isHeld: Bool
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -288,12 +290,12 @@ private struct EintragMenue: View {
 
     /// Schließt das Menü schon, zählt ein weiterer Tipp nicht. Sonst trüge ein Doppeltipp zweimal ein.
     private func open(_ item: SchnellBlatt) {
-        guard router.isEntryMenuOpen else { return }
+        guard router.isEntryMenuOpen, !isHeld else { return }
         router.show(.eintrag(SchnellZiel(sheet: item, day: day)))
     }
 
     private func add(_ choice: TagebuchSchnellwahl) {
-        guard router.isEntryMenuOpen else { return }
+        guard router.isEntryMenuOpen, !isHeld else { return }
         let entered = day
         router.closeEntryMenu()
         Task { router.entryHint = await model.addDrink(choice.drink, choice.item.amount, on: entered) }
