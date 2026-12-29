@@ -147,9 +147,9 @@ public enum NightValues {
     }
 
     /// Median der einzelnen SDNN-Messungen von Apple Health.
-    public static func sdnn(_ samples: [Sample], in session: SleepSession) -> Double? {
-        let values = samples.within(session.start, session.end, by: \.date).filter { session.isAsleep(at: $0.date) }.map(\.value)
-        return Maths.quantile(values, 0.5)
+    public static func sdnn(_ samples: [Sample], in session: SleepSession) -> Double? { Maths.quantile(asleep(samples, in: session), 0.5) }
+    static func asleep(_ samples: [Sample], in session: SleepSession) -> [Double] {
+        samples.within(session.start, session.end, by: \.date).filter { session.isAsleep(at: $0.date) }.map(\.value)
     }
 
     /// Median über die Messreihen der Nacht, die zählen. Eine reicht: Die Uhr misst in manchen Nächten nur ein- bis dreimal. Bei einer oder zwei

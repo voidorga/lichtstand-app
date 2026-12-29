@@ -46,7 +46,7 @@ struct VitalsModel {
         var any = false
         let reports = VitalReport.Kind.allCases.map { kind -> VitalReport in
             let info = Self.describe(kind), value = self.value(kind, day), log = kind == .hrv
-            let stats = baselines[kind, default: Baseline()].stats(before: day.number)
+            let stats = baselines[kind, default: Baseline()].usual(before: day.number, prior: info.prior)
             let range = Self.range(stats, prior: info.prior, isLog: log), low = range?.lowerBound
             let high = kind == .oxygenSaturation ? range.map { min($0.upperBound, 100) } : range?.upperBound
             if let value {

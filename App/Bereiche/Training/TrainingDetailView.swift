@@ -30,7 +30,7 @@ struct TrainingDetailView: View {
         .toolbar { if canDelete(workout) { ToolbarItem(placement: .primaryAction) { menu(workout) } } }
         .onAppear {
             effort = workout.effort ?? session?.effort
-            maximum = HeartZones.maxHeartRate(profile: model.data.profile, workouts: model.allWorkouts, on: workout.start)
+            maximum = HeartZones.maxHeartRate(profile: model.data.profile, peaks: model.pulsePeaks, on: workout.start)
         }
     }
 

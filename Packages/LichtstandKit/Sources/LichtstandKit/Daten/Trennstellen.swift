@@ -62,7 +62,7 @@ extension LineBreaks {
         reihen|folge richtungs|wechsel rinder|steak rollschuh|laufen rotations|wurf ruhepuls|werte rumpf|drehen rumpf|training rumä|nisches rutsch|festen
         rücken|lehne rücken|strecken rücken|strecker rückwärts|gang rückwärts|gehen sandsack|stoß satz|zeichen sauerstoff|sättigung scheiben|drücken
         scheiben|lenken schien|beine schien|beinen schiff|schaukel schild|drüse schild|drüsen|hormon schild|drüsen|hormons schlaf|bedarf schlaf|blöcke
-        schlaf|daten schlaf|dauer schlaf|defizit schlaf|effizienz schlafens|zeit schlaf|fokus schlaf|konto schlaf|phasen schlaf|position schlaf|regel|mäßigkeit
+        schlaf|daten schlaf|dauer schlaf|defizit schlaf|effizienz schlafens|zeit schlaf|fokus schlaf|konto schlaf|messung schlaf|phasen schlaf|position schlaf|regel|mäßigkeit
         schlaf|tracking schlaf|verlauf schlaf|wert schlaf|zimmer schlag|anfall schlangen|stütz schlech|terem schlitten|griffe schlitten|zug schluss|zeichen
         schlüssel|bund schnee|schauer schritt|stellung schritt|weite schrägbank|drücken schräg|brust|presse schulter|ablage schulter|blatt schulter|blatt|zug
         schulter|blätter schulter|breit schulter|drücken schulter|heben schulter|höhe schulter|presse schulter|tippen schwanger|schaft schweine|schnitzel
@@ -79,7 +79,7 @@ extension LineBreaks {
         unter|stützung unter|suchung un|ver|schlüsselt un|voll|ständig varia|bilität ver|bindungen ver|bundenen ver|fälschen ver|gangenen ver|gleich|bar
         ver|gleichen ver|gleichs|basis ver|gleichs|tage ver|gleichs|wert ver|gleichs|werte ver|glichener ver|kleinern ver|kleinert ver|kleinertes ver|letzungen
         ver|längerung ver|läss|licher ver|schieben ver|schieden ver|schiedene ver|schlüsselt ver|schobenes ver|schwinden ver|schwindet ver|ständ|lich
-        ver|teilungs|breite ver|traulich ver|trauliche ver|traulichen ver|traulicher ver|trauliches ver|weigerst ver|weigerte ver|änderung ver|öffent|lichte
+        ver|teilungs|breite ver|traulich ver|trauliche ver|traulichen ver|traulicher ver|trauliches ver|weigerst ver|worfene ver|weigerte ver|änderung ver|öffent|lichte
         viertel|stunde vital|werten vollkorn|brot vollkorn|nudeln vollkorn|reis vollmilch|schokolade voll|ständig vorbei|führen vor|bereitet vor|gebeugtes
         vor|genommen vor|geschlagen vor|handenen vor|schlagen vorschlag|hammer vor|sichtige vor|strecken vorwärts|drücken vorüber|gehend waage|rechten
         wach|zustand waden|drücken waden|maschine wahr|scheinlich wande|rungen wasser|gymnastik wasser|haushalt wechsel|griff wechsel|haft wechsel|sprung

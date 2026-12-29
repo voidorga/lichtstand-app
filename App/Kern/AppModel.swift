@@ -98,6 +98,8 @@ final class AppModel {
     func entered(_ day: DayKey) -> DayRecord? { cache.day(day, with: data.localValues) }
     /// Tage aufsteigend, die Daten haben; höchstens `count` bis heute.
     func recentDays(_ count: Int) -> [DayReport] { (0..<count).reversed().compactMap { output.days[DayKey.today.adding(-$0)] } }
+    /// Höchster gehaltener Puls je Training, die gemerkten und die aus den geladenen Trainings.
+    var pulsePeaks: [PulsePeak] { data.pulsePeaks.merged(with: output.pulsePeaks) }
     var allWorkouts: [Workout] { records.values.flatMap(\.workouts).sorted { $0.start > $1.start } }
     var exercises: [Exercise] { ExerciseLibrary.all + data.customExercises }
     func exercise(_ id: String) -> Exercise? { ExerciseLibrary.find(id) ?? data.customExercises.first { $0.id == id } }
@@ -133,6 +135,7 @@ final class AppModel {
         #if DEBUG
         if Pruefansicht.current != nil {
             userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            if let peaks = Pruefansicht.pulsePeaks { userData.change(\.pulsePeaks) { $0 = peaks } }
             // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
             userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
             if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
@@ -341,11 +344,11 @@ final class AppModel {
     private var calculation: Calculation {
         var records = cache.records
         #if DEBUG
-        Pruefansicht.markBlood(&records)
+        Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records)
         #endif
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
-            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
+            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm, pulsePeaks: data.pulsePeaks)
         var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
         #if DEBUG
         next.isHeld = Pruefansicht.isHeld && phase == .ready
@@ -355,6 +358,7 @@ final class AppModel {
 
     private func show(_ done: Calculation) {
         records = done.input.records; output = done.output
+        if isLoaded, !done.isDemo, !userData.isDemo, pulsePeaks != data.pulsePeaks { let peaks = pulsePeaks; update(\.pulsePeaks, recompute: false) { $0 = peaks } }
         refreshCycle()
         // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
         // Kam beim Rechnen etwas dazu, veröffentlicht erst die nächste Rechnung. `settledNow` gibt es beim ersten Laden noch nicht.
@@ -363,7 +367,7 @@ final class AppModel {
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
-                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, workouts: allWorkouts, on: done.now))
+                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now))
         Abgleich.shared.changed()
     }
 

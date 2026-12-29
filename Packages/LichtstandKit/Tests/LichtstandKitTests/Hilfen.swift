@@ -60,8 +60,8 @@ func history(_ count: Int, until day: DayKey = lastDay, _ change: (Int, inout Da
 
 var adult: UserProfile { var p = UserProfile(); p.birthDate = at(DayKey(year: 1996, month: 6, day: 1), 0); p.sex = .male; p.heightCm = 180; return p }
 
-func run(_ records: [DayKey: DayRecord], profile: UserProfile = adult, strength: [StrengthSession] = [], journal: [JournalEntry] = [], meals: [MealEntry] = [], custom: [Exercise] = [], now: Date = at(lastDay, 22)) -> EngineOutput {
-    Engine.run(EngineInput(records: records, profile: profile, strength: strength, journal: journal, tags: DefaultTags.all, meals: meals, customExercises: custom), now: now, calendar: berlin)
+func run(_ records: [DayKey: DayRecord], profile: UserProfile = adult, strength: [StrengthSession] = [], journal: [JournalEntry] = [], meals: [MealEntry] = [], custom: [Exercise] = [], peaks: [PulsePeak] = [], now: Date = at(lastDay, 22)) -> EngineOutput {
+    Engine.run(EngineInput(records: records, profile: profile, strength: strength, journal: journal, tags: DefaultTags.all, meals: meals, customExercises: custom, pulsePeaks: peaks), now: now, calendar: berlin)
 }
 
 /// Bericht des letzten Tages nach einer gleichmäßigen Vorgeschichte.

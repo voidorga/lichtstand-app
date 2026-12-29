@@ -124,11 +124,11 @@ enum RegelCoach {
     static func recovery(_ model: AppModel, on day: DayKey = .today) -> String {
         let unusual = unusual(model.report(day))
         guard let report = model.report(day)?.recovery else {
-            let reason = missing(model, "Für \(name(day)) gibt es keinen Erholungswert. Dafür braucht Lichtstand die Nacht davor mit der Apple Watch und mindestens zwei weitere Nächte als Vergleich.")
+            let reason = missing(model, "Für \(name(day)) gibt es keinen Erholungswert. \((model.report(day)?.recoveryGap ?? .night).text)")
             return [reason, unusual].compactMap { $0 }.joined(separator: "\n\n")
         }
         var lines = ["Deine Erholung für \(name(day)) liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
-        // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 58 Punkte und gilt nicht als Bremse.
+        // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 67 Punkte und gilt nicht als Bremse.
         let sorted = report.parts.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }
         let losing = sorted.filter { !$0.isUsual && $0.points < 55 && (100 - $0.points) * $0.weight >= 3 }.prefix(2)
         if losing.isEmpty { lines.append("Kein Bestandteil zieht den Wert deutlich herunter.") } else {

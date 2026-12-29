@@ -57,6 +57,7 @@ public extension UserCollections {
             CollectionFile("anstrengung", "Anstrengung", "efforts", \.efforts) { efforts in
                 Dictionary(uniqueKeysWithValues: efforts.map { ($0.key.uuidString, $0.value) })
             },
+            CollectionFile("hoechstpuls", "Höchster Puls im Training", "pulsePeaks", \.pulsePeaks),
             CollectionFile("messwerte", "Getränke und Gewicht", "localValues", \.localValues),
             CollectionFile("wecker", "Wecker", "wakeAlarm", \.wakeAlarm),
             CollectionFile("laborwerte", "Laborwerte", "labResults", \.labResults),

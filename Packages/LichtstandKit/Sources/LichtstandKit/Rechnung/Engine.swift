@@ -12,8 +12,10 @@ public struct EngineInput: Sendable {
     public var customExercises: [Exercise]
     /// Gestellter Wecker, er zählt für die Bettzeit der kommenden Nacht.
     public var wakeAlarm: WakeAlarm?
-    public init(records: [DayKey: DayRecord], profile: UserProfile, strength: [StrengthSession] = [], journal: [JournalEntry] = [], tags: [JournalTag] = [], meals: [MealEntry] = [], customExercises: [Exercise] = [], wakeAlarm: WakeAlarm? = nil) {
-        self.records = records; self.profile = profile; self.strength = strength; self.journal = journal; self.tags = tags; self.meals = meals; self.customExercises = customExercises; self.wakeAlarm = wakeAlarm
+    /// Gemerkte Höchstwerte aus Trainings, auch aus solchen, deren Pulsverlauf nicht mehr geladen wird.
+    public var pulsePeaks: [PulsePeak]
+    public init(records: [DayKey: DayRecord], profile: UserProfile, strength: [StrengthSession] = [], journal: [JournalEntry] = [], tags: [JournalTag] = [], meals: [MealEntry] = [], customExercises: [Exercise] = [], wakeAlarm: WakeAlarm? = nil, pulsePeaks: [PulsePeak] = []) {
+        self.records = records; self.profile = profile; self.strength = strength; self.journal = journal; self.tags = tags; self.meals = meals; self.customExercises = customExercises; self.wakeAlarm = wakeAlarm; self.pulsePeaks = pulsePeaks
     }
 }
 
@@ -26,6 +28,8 @@ public struct EngineOutput: Sendable {
     public var strength: StrengthReport?
     /// Welche Größen „HRV“ und „Ruhepuls“ auf allen Tagen meinen. Texte dazu richten sich danach.
     public var basis = NightBasis()
+    /// Die gemerkten Höchstwerte mit denen aus den geladenen Trainings.
+    public var pulsePeaks: [PulsePeak] = []
     public init() {}
 }
 
@@ -46,10 +50,10 @@ public enum Engine {
 
         var sleep = SleepModel(profile: profile), recovery = RecoveryModel(basis: basis), stress = StressModel(), vitals = VitalsModel(basis: basis)
         var resting = Baseline(), scores = Baseline(), burned = Baseline()
-        var bestLifts: [String: Double] = [:], observedMaximum: Double?, weight: Double?
+        var bestLifts: [String: Double] = [:], weight: Double?
 
         // Ältere Trainings haben nur einen Durchschnittspuls. Ihre Zonen sollen dieselben sein wie bei den neueren.
-        let highestPeak = days.flatMap(\.workouts).compactMap(HeartZones.observedPeak).max()
+        let peaks = input.pulsePeaks.merged(with: days.flatMap(\.workouts).compactMap(HeartZones.peak)), highestPeak = peaks.highest()?.bpm
 
         for i in days.indices {
             let previous = i > 0 && days[i - 1].number == days[i].number - 1 ? days[i - 1] : nil
@@ -62,10 +66,13 @@ public enum Engine {
             // Schlaf: Bedarf dieser Nacht aus dem Vortag.
             let need = sleep.need(for: days[i].number, age: age, loadBefore: previous?.load?.score, napBefore: previous?.napMinutes ?? 0)
             days[i].need = need
-            let score = days[i].night.map { SleepScore.parts($0, need: need.total, age: age, sex: profile.sex).score }
+            let sleepParts = days[i].night.map { SleepScore.parts($0, need: need.total, age: age, sex: profile.sex) }
 
             days[i].report.vitals = vitals.report(days[i])
-            if let score { days[i].report.recovery = recovery.report(days[i], sleepScore: score, vitals: days[i].report.vitals) }
+            switch recovery.report(days[i], sleep: sleepParts ?? [], vitals: days[i].report.vitals) {
+            case .success(let report): days[i].report.recovery = report
+            case .failure(let gap): days[i].report.recoveryGap = gap
+            }
             recovery.add(days[i])
 
             let hasUnusualVitals = days[i].report.unusualVitals.count > 1, isTired = days[i].report.recovery?.standing == .attention
@@ -75,7 +82,7 @@ public enum Engine {
             let rest = resting.stats(before: days[i].number + 1)?.mean ?? 60
 
             // Belastung: Maximalpuls aus dem Alter, ein sicher gemessener höherer Wert gewinnt.
-            observedMaximum = ([observedMaximum].compactMap { $0 } + days[i].workouts.compactMap(HeartZones.observedPeak)).max()
+            let observedMaximum = peaks.highest(before: days[i].key.adding(1, calendar: calendar).start(calendar))?.bpm
             let isEstimated = days[i].workouts.contains(where: \.hasOnlyAverageHeartRate)
             let maximum = HeartZones.maximum(profile: profile, age: age, observed: isEstimated ? highestPeak : observedMaximum)
             let load = DayLoad(day: days[i], previous: previous, nextSleep: nextSleep, maximum: maximum, resting: rest, library: library, bestLifts: bestLifts)
@@ -113,7 +120,7 @@ public enum Engine {
         EnergyModel.run(&days, now: now)
 
         var output = EngineOutput()
-        output.basis = basis
+        output.basis = basis; output.pulsePeaks = peaks
         output.training = TrainingStatus.report(days, calendar: calendar)
         output.bioAge = BioAge.report(days, input: input, today: today, now: now, calendar: calendar)
         output.insights = Insights.find(days, input: input, today: today)

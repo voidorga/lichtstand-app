@@ -22,6 +22,7 @@ struct ProfilView: View {
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
         .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
         .onChange(of: draft.birthDate) { updatePulse() }
+        .onChange(of: model.pulsePeaks) { updatePulse() }
         .onDisappear(perform: save)
         .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
     }
@@ -49,9 +50,16 @@ struct ProfilView: View {
                 }
             } else {
                 LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt").blassWennGesperrt() }
+                if isPulseMeasured, let peak = model.pulsePeaks.highest() {
+                    LabeledContent { Text.ganz(peak.date.formatted(Date.FormatStyle(locale: KoerperText.german).day().month(.abbreviated).year())) } label: { Text.ganz("Erreicht am").blassWennGesperrt() }
+                    Button(ganz: "Messwert verwerfen", role: .destructive) { model.update(\.pulsePeaks) { $0.dismiss(peak) } }
+                }
+                if model.pulsePeaks.contains(where: \.isDismissed) {
+                    Button(ganz: "Verworfene wieder zulassen") { model.update(\.pulsePeaks) { $0.restoreDismissed() } }
+                }
             }
         } footer: {
-            Text.ganz("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
+            Text.ganz("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training mindestens eine Minute gehalten hast. Stimmt er nicht, verwirf ihn, dann gilt der nächste. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
         }
         .listRowBackground(Theme.card)
 
@@ -73,11 +81,10 @@ struct ProfilView: View {
     private var automaticValue: Double { computedPulse ?? estimatedPulse }
     private var isPulseMeasured: Bool { automaticValue > estimatedPulse + 0.5 }
 
-    /// Geht alle Trainings durch, deshalb nur beim Öffnen und nach einer Änderung des Geburtsdatums.
     private func updatePulse() {
         var profile = draft
         profile.maxHeartRateOverride = nil
-        computedPulse = HeartZones.maxHeartRate(profile: profile, workouts: model.allWorkouts, on: Date())
+        computedPulse = HeartZones.maxHeartRate(profile: profile, peaks: model.pulsePeaks, on: Date())
     }
 
     private var automaticPulse: Binding<Bool> {

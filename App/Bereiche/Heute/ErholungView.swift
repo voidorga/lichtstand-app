@@ -16,7 +16,7 @@ struct ErholungView: View {
             }
             ZyklusHinweis(vitals: report?.vitals ?? [])
             if report?.recovery == nil {
-                EmptyNote(symbol: "leaf", title: "Keine Erholung berechnet", text: "Dafür braucht Lichtstand Herzwerte aus dieser Nacht und mindestens zwei frühere Nächte zum Vergleich. Trage deine Apple Watch im Schlaf.")
+                EmptyNote(symbol: "leaf", title: "Keine Erholung berechnet", text: (report?.recoveryGap ?? .night).text)
             }
             TwoWeekSection(title: "14 Tage", ramp: .recovery, metric: .recovery, text: { "\(Format.number($0)) %" }) { $0.recovery?.score }
         }

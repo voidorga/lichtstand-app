@@ -155,7 +155,7 @@ private struct DemoMaker {
     /// Gewohnheiten des Vortags, damit die Einblicke nachvollziehbare Zusammenhänge zeigen.
     /// `recovery` in Streuungen, `hours` Schlafdauer, `deep` Anteil am üblichen Tiefschlaf.
     static func habits(_ b: DayPlan) -> (recovery: Double, hours: Double, deep: Double) {
-        var recovery = -0.2, hours = 0.0, deep = 1.0
+        var recovery = -0.33, hours = -0.08, deep = 1.0
         func apply(_ isOn: Bool, _ change: (Double, Double, Double)) {
             guard isOn else { return }
             recovery += change.0; hours += change.1; deep *= change.2
@@ -165,8 +165,8 @@ private struct DemoMaker {
         apply(b.lateCaffeine, (-0.5, -0.45, 0.8))
         apply(b.screen, (-0.35, -0.35, 0.9))
         apply(b.morningLight, (0.45, 0.2, 1.12))
-        apply(b.stretched, (0.4, 0.15, 1.15))
-        apply(b.meditated, (0.4, 0.2, 1.12))
+        apply(b.stretched, (0.55, 0.25, 1.2))
+        apply(b.meditated, (0.55, 0.3, 1.17))
         return (recovery, hours, deep)
     }
     func sleepingPulse(_ p: DayPlan) -> Double { 53 - 3 * p.progress }
@@ -461,4 +461,9 @@ public extension DemoData {
         ["albumin", "g/l", "44", "35", "52"], ["creatinine", "mg/dl", "0,91", "0,70", "1,20"], ["crp", "mg/l", "1,1", "", "5,0"],
         ["ferritin", "µg/l", "74", "30", "400"], ["vitamin-d", "ng/ml", "19", "30", "60"], ["tsh", "mU/l", "1,9", "0,4", "4,0"],
     ]
+}
+
+public extension DayRecord {
+    /// Für Bilder: eine Nacht ohne HRV.
+    mutating func dropVariability() { overnightRMSSD = nil; overnightHRV = nil; hrv = [] }
 }

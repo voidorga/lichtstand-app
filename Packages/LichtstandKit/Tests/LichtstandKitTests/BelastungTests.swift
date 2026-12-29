@@ -62,7 +62,7 @@ import Testing
 
     @Test func obergrenzeStattZielBeiSchlechterErholung() {
         let limited = LoadScore.target(recentScores: [60, 60, 60], recovery: 30, isCautious: true)
-        #expect(limited.low == 0 && limited.high == 48); #expect(LoadScore.target(recentScores: [60, 60, 60], recovery: 80, isCautious: true).high == 54)
+        #expect(limited.low == 0 && abs(limited.high - 46.4) < 0.001); #expect(LoadScore.target(recentScores: [60, 60, 60], recovery: 80, isCautious: true).high == 54)
         // Ein ruhiger Alltag passt immer unter die Obergrenze.
         #expect(LoadScore.target(recentScores: [15, 15, 15], recovery: 5, isCautious: true).high == 25)
         let tired = run(history(40) { if $0 == 0 { $1.overnightHRV = 35; $1.overnightHeartRate = 62; $1.sleep = sleep(until: at($1.day, 7), hours: 4) } }, now: at(lastDay, 9)).days[lastDay]!
@@ -98,14 +98,69 @@ import Testing
         #expect(HeartZones.estimatedMaximum(age: 20) == 194)
     }
 
+    private func maximum(_ profile: UserProfile, _ workouts: [Workout], on day: DayKey = lastDay) -> Double {
+        HeartZones.maxHeartRate(profile: profile, peaks: workouts.compactMap(HeartZones.peak), on: at(day, 12), calendar: berlin)
+    }
+
     @Test func maximalpulsRegel() {
-        let hard = workout(.running, from: 10, minutes: 20, pulse: 199), date = at(lastDay, 12)
-        #expect(HeartZones.maxHeartRate(profile: adult, workouts: [], on: date, calendar: berlin) < 188)
-        #expect(HeartZones.maxHeartRate(profile: adult, workouts: [hard], on: date, calendar: berlin) == 199)
-        #expect(HeartZones.maxHeartRate(profile: max200, workouts: [hard], on: date, calendar: berlin) == 200)
-        #expect(HeartZones.maxHeartRate(profile: adult, workouts: [hard], on: at(DayKey(number: lastDay.number - 1), 12), calendar: berlin) < 188)
-        var spike = workout(.running, from: 10, minutes: 20, pulse: 150); spike.heartRate[5].value = 222
-        #expect(HeartZones.maxHeartRate(profile: adult, workouts: [spike], on: date, calendar: berlin) < 188)
+        let hard = workout(.running, from: 10, minutes: 20, pulse: 199)
+        #expect(maximum(adult, []) < 188); #expect(maximum(adult, [hard]) == 199); #expect(maximum(max200, [hard]) == 200)
+        #expect(maximum(adult, [hard], on: DayKey(number: lastDay.number - 1)) < 188)
+    }
+
+    /// Alle 15 Sekunden ein Wert, wie ihn Apple Health liefert.
+    private func curve(_ values: [Double], step: Double = 15) -> Workout {
+        let start = at(lastDay, 10)
+        return Workout(kind: .running, start: start, end: start.addingTimeInterval(3600), heartRate: values.enumerated().map { Sample(start.addingTimeInterval(Double($0.offset) * step), $0.element) })
+    }
+
+    /// Ein Ausreißer zählt nicht, auch keiner über mehrere Werte. Gehalten sind 60 Sekunden am Stück, eine Lücke unterbricht.
+    @Test func nurGehaltenerPulsZaehlt() {
+        let calm = Array(repeating: 150.0, count: 20)
+        #expect(HeartZones.peak(curve(calm + [222] + calm))?.bpm == 150)
+        #expect(HeartZones.peak(curve(calm + [205, 210, 215, 205] + calm))?.bpm == 150)
+        #expect(HeartZones.peak(curve(calm + [196, 199, 203, 198, 197] + calm))?.bpm == 196)
+        #expect(HeartZones.peak(curve(calm + Array(repeating: 235, count: 20)))?.bpm == 150)       // unmöglich hoch
+        #expect(HeartZones.peak(curve([180, 180, 180], step: 90)) == nil); #expect(HeartZones.peak(curve([180, 180])) == nil); #expect(HeartZones.peak(curve([])) == nil)
+    }
+
+    /// Apple Health liefert den Pulsverlauf nur für 60 Tage. Fiel ein hartes Training aus diesem Fenster, sank der Maximalpuls auf die Schätzung,
+    /// und dasselbe Training zählte plötzlich in höheren Zonen.
+    @Test func maximalpulsBleibtNachSechzigTagen() {
+        let hard = DayKey(number: lastDay.number - 61), id = UUID()
+        func output(curve: Bool, peaks: [PulsePeak] = []) -> EngineOutput {
+            run(history(70) { offset, r in
+                if offset == 0 { r.workouts = [workout(.running, from: 17, minutes: 30, pulse: 172)] }
+                guard r.day == hard else { return }
+                var w = workout(.running, r.day, from: 17, minutes: 20, pulse: 199)
+                w.id = id
+                if !curve { w.heartRate = []; w.recordedAverageHeartRate = 199 }
+                r.workouts = [w]
+            }, peaks: peaks)
+        }
+        func zones(_ output: EngineOutput) -> [Double] { output.days[lastDay]!.load!.zoneMinutes }
+        let before = output(curve: true), after = output(curve: false, peaks: before.pulsePeaks)
+        #expect(before.pulsePeaks.highest()?.bpm == 199); #expect(after.pulsePeaks == before.pulsePeaks.merged(with: after.pulsePeaks))
+        #expect(zones(before) == zones(after)); #expect(zones(before) != zones(output(curve: false)))
+        // Verworfen zählt er nicht mehr, auch wenn der Verlauf noch gelesen wird. Ein späteres Training hebt frühere Tage nicht an.
+        var dismissed = before.pulsePeaks; dismissed.dismiss(dismissed.highest()!)
+        #expect(zones(output(curve: true, peaks: dismissed)) == zones(output(curve: false)))
+        #expect(output(curve: true, peaks: dismissed).pulsePeaks.first { $0.id == id }?.isDismissed == true)
+        dismissed.restoreDismissed(); #expect(dismissed.highest()?.bpm == 199)
+    }
+
+    @Test func gemerkteHoechstwerte() {
+        func peak(_ bpm: Double, _ day: Int) -> PulsePeak { PulsePeak(id: UUID(), date: at(DayKey(number: lastDay.number - day), 10), bpm: bpm) }
+        let many = (0..<300).map { peak(100 + Double($0) / 4, $0) }, gone = PulsePeak(id: UUID(), date: at(lastDay, 9), bpm: 90, isDismissed: true)
+        let kept = ([gone] + many).merged(with: many)
+        #expect(kept.count == 201 && kept.contains(gone) && kept.highest()?.bpm == many.last?.bpm); #expect(kept.merged(with: many) == kept)
+        // Dasselbe Training neu gelesen: Der neue Wert gilt. Unmögliches aus einer Datei zählt nicht.
+        var again = many[299]; again.bpm = 120
+        // Verworfen, und später liefert eine andere App dasselbe Training mit eigener Kennung: Es bleibt verworfen.
+        var wrong = many[10]; wrong.isDismissed = true
+        let copy = PulsePeak(id: UUID(), date: wrong.date.addingTimeInterval(60), bpm: wrong.bpm)
+        #expect([wrong].merged(with: [copy]).highest() == nil)
+        #expect([many[299]].merged(with: [again]) == [again]); #expect([peak(400, 1), peak(180, 2)].highest()?.bpm == 180)
     }
 
     @Test func fussballOhnePulsZaehltUeberAnstrengung() {
