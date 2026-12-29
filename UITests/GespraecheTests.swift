@@ -364,6 +364,8 @@ final class GespraecheBilderTests: XCTestCase {
         let user = Bediener("textLang", options: ["-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] + server("text"))
         user.expect("Was weiß die andere KI über dich?", timeout: 20); user.settle()
         let words = "Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst."
+        // In größter Schrift füllt das Feld den Bildschirm und rollt selbst. Ein Wisch in der Mitte bewegt nur den Text darin, deshalb am Rand daran vorbei.
+        XCTAssertTrue(user.creep(to: user.element("Ganzen Text zeigen", in: .button)), "Am Feld geht es nicht vorbei")
         user.expectBelow(words)
         let sentence = user.element(words, in: .staticText), button = user.element("Vorschläge holen", in: .button)
         XCTAssertTrue(user.scroll(to: button), "„Vorschläge holen“ ist nicht zu erreichen")
