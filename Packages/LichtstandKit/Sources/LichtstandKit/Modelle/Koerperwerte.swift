@@ -113,8 +113,8 @@ public struct BodyEntry: Sendable, Identifiable, Hashable {
 public extension [DayKey: DayRecord] {
     /// Rechnet Werte ein, die Apple Health noch fehlen. Was es für den Tagesverlauf nicht gibt, bleibt in der Liste.
     mutating func add(_ results: [BodyResult]) {
-        for (day, all) in Dictionary(grouping: results, by: \.day) {
-            for (kind, same) in Dictionary(grouping: all.map(\.standard), by: \.kind) {
+        for (day, all) in [DayKey: [BodyResult]](grouping: results, by: \.day) {
+            for (kind, same) in [BodyKind: [BodyResult]](grouping: all.map(\.standard), by: \.kind) {
                 guard let last = same.max(by: { $0.date < $1.date }) else { continue }
                 let mean = same.reduce(0) { $0 + $1.value } / Double(same.count)
                 switch kind {
