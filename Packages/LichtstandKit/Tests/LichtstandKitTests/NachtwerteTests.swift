@@ -448,7 +448,7 @@ import Testing
         cache.setMeasure(result(50), series: new[0].id); cache.setMeasure(result(nil), series: new[1].id)      // auch „kein Wert“ ist fertig
         cache.setMeasure(result(30), series: before.id); _ = cache.setPulse(51, night: old, at: now)
         #expect(work(cache) == .init())
-        #expect(cache.variability(in: night, series: series, at: now) == nil); #expect(cache.pulse(in: old) == 51)      // nur eine zählt
+        #expect(cache.variability(in: night, series: series, at: now) == 50 && cache.measurements(in: night, series: series, at: now) == 1); #expect(cache.pulse(in: old) == 51)      // eine von zweien zählt, sie reicht
         _ = cache.setFailure(series: UUID(), at: now)
         let saved = try JSONEncoder().encode(cache)
         #expect(NightCache(saved: saved) == cache)
