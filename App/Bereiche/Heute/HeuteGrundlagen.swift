@@ -221,8 +221,8 @@ private struct PageLookBackground: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         switch look {
         case .glow(let color): content.scrollingBackdrop(tint: color.opacity(0.86), pattern: .bands) { VeilBackdrop(color: color) }.umbruchwache()
-        case .night: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4, pattern: .stars) { StarryBackdrop() }.umbruchwache()
-        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4, pattern: .stars) { NightLakeBackdrop() }.umbruchwache()
+        case .night: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4, pattern: .stars(from: 120)) { StarryBackdrop() }.umbruchwache()
+        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4, pattern: .stars(from: 320)) { NightLakeBackdrop() }.umbruchwache()
         case .landscape: content.scrollingBackdrop(tint: Theme.accent.opacity(0.7), pattern: .hills) { LandscapeBackdrop() }.umbruchwache()
         case .peaks(let color): content.scrollingBackdrop(tint: color, pattern: .peaks) { PeakBackdrop() }.umbruchwache()
         case .dunes: content.scrollingBackdrop(tint: Theme.load.opacity(0.8), pattern: .dunes) { DuneBackdrop() }.umbruchwache()
