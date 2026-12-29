@@ -47,13 +47,13 @@ struct FrageSeite<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Theme.Space.l) {
+            VStack(spacing: Theme.Space.xxl) {
                 VStack(spacing: Theme.Space.s) {
                     Text.ganz(title).font(.title2.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                     Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.center).padding(.horizontal, Theme.Space.l)
-                content.padding(.horizontal, Theme.Space.l)
+                VStack(spacing: Theme.Space.m) { content }.padding(.horizontal, Theme.Space.l)
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
@@ -69,20 +69,38 @@ private struct JournalVorrang: View {
     }
 }
 
+/// Je Seite genau eine Frage. Jahr und Menge kommen erst danach.
 struct FrageRauchen: View {
     @Binding var draft: AntwortEntwurf
     let hasJournal: Bool
 
     var body: some View {
         FrageSeite(title: "Rauchst du oder hast du geraucht?", text: "Nach dem Aufhören sinkt das Risiko Jahr für Jahr.") {
-            AntwortKarten(options: [(.never, "Nie", "nosign"), (.former, "Früher", "clock.arrow.circlepath"), (.current, "Ja", "smoke.fill")], selection: $draft.smokes)
-            if draft.smokes == .former {
-                MengenKreise(title: "Aufgehört im Jahr", unit: "aufgehört", range: 1960...DayKey.today.year, value: $draft.stopped)
-            }
-            if let habit = draft.smokes, habit != .never {
-                MengenKreise(title: habit == .former ? "Zigaretten am Tag damals" : "Zigaretten am Tag", unit: "am Tag", range: 1...60, value: $draft.cigarettes)
-            }
+            AntwortKarten(options: [.init(habit: .never, name: "Nie", text: "Ich habe nie geraucht.", symbol: "leaf.fill"),
+                                    .init(habit: .former, name: "Früher", text: "Ich habe aufgehört.", symbol: "clock.arrow.circlepath"),
+                                    .init(habit: .current, name: "Ja", text: "Ich rauche zurzeit.", symbol: "flame.fill")], selection: $draft.smokes)
             if hasJournal { JournalVorrang() }
+        }
+    }
+}
+
+struct FrageRauchstopp: View {
+    @Binding var draft: AntwortEntwurf
+
+    var body: some View {
+        FrageSeite(title: "Wann hast du aufgehört?", text: "Das Jahr reicht.") {
+            MengenKreise(title: "Aufgehört im Jahr", unit: "aufgehört", range: 1960...DayKey.today.year, value: $draft.stopped)
+        }
+    }
+}
+
+struct FrageZigaretten: View {
+    @Binding var draft: AntwortEntwurf
+
+    var body: some View {
+        let isFormer = draft.smokes == .former
+        FrageSeite(title: isFormer ? "Wie viel hast du damals geraucht?" : "Wie viel rauchst du?", text: "Zigaretten am Tag, grob geschätzt.") {
+            MengenKreise(title: isFormer ? "Zigaretten am Tag damals" : "Zigaretten am Tag", unit: "am Tag", range: 1...60, value: $draft.cigarettes)
         }
     }
 }
@@ -92,45 +110,66 @@ struct FrageAlkohol: View {
     let hasJournal: Bool
 
     var body: some View {
-        FrageSeite(title: "Trinkst du Alkohol oder hast du welchen getrunken?", text: "Eine grobe Schätzung reicht.") {
-            AntwortKarten(options: [(.never, "Nie", "nosign"), (.former, "Früher", "clock.arrow.circlepath"), (.current, "Ja", "wineglass.fill")], selection: $draft.drinks)
+        FrageSeite(title: "Trinkst du Alkohol oder hast du welchen getrunken?", text: "Gemeint ist alles, von Bier bis Schnaps.") {
+            AntwortKarten(options: [.init(habit: .never, name: "Nie", text: "Ich trinke keinen Alkohol.", symbol: "drop.fill"),
+                                    .init(habit: .former, name: "Früher", text: "Ich trinke keinen mehr.", symbol: "clock.arrow.circlepath"),
+                                    .init(habit: .current, name: "Ja", text: "Ich trinke ab und zu oder öfter.", symbol: "wineglass.fill")], selection: $draft.drinks)
             if draft.drinks == .former {
                 Text.ganz("Früherer Alkohol ändert dein Alter nicht. Studien können nicht sicher sagen, wie viel davon bleibt.")
-                    .font(.subheadline).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading).glassCard()
+                    .font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s)
             }
-            if draft.drinks == .current { MengenKreise(title: "Gläser je Woche", unit: "je Woche", range: 1...50, value: $draft.glasses) }
             if hasJournal { JournalVorrang() }
         }
     }
 }
 
-/// Große Karten zur Auswahl, die gewählte mit Rand und Haken.
-private struct AntwortKarten: View {
-    let options: [(habit: AntwortEntwurf.Habit, name: String, symbol: String)]
-    @Binding var selection: AntwortEntwurf.Habit?
-    @Environment(\.dynamicTypeSize) private var typeSize
+struct FrageGlaeser: View {
+    @Binding var draft: AntwortEntwurf
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
-        layout { ForEach(options, id: \.habit) { option in card(option.name, option.symbol, isOn: selection == option.habit) { selection = option.habit } } }
-            .haptic(.select, trigger: selection)
+        FrageSeite(title: "Wie viel trinkst du?", text: "Gläser in einer Woche, grob geschätzt.") {
+            MengenKreise(title: "Gläser je Woche", unit: "je Woche", range: 1...50, value: $draft.glasses)
+        }
+    }
+}
+
+/// Breite Karten untereinander. Die Auswahl wechselt sofort, ohne Bewegung (Wunsch aus dem Test von 16.1).
+private struct AntwortKarten: View {
+    struct Option { let habit: AntwortEntwurf.Habit, name: String, text: String, symbol: String }
+    let options: [Option]
+    @Binding var selection: AntwortEntwurf.Habit?
+
+    var body: some View {
+        VStack(spacing: Theme.Space.m) { ForEach(options, id: \.habit) { card($0) } }.haptic(.select, trigger: selection)
     }
 
-    private func card(_ name: String, _ symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-        return Button { withAnimation(.smooth(duration: 0.25)) { action() } } label: {
-            VStack(spacing: Theme.Space.m) {
-                Image(systemName: symbol).font(.system(size: 26, weight: .medium)).foregroundStyle(isOn ? Theme.accent : Theme.textSoft).frame(height: 32).accessibilityHidden(true)
-                Text.ganz(name).font(.headline).foregroundStyle(Theme.text)
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous) }
+
+    private func card(_ option: Option) -> some View {
+        let isOn = selection == option.habit
+        return Button { selection = option.habit } label: {
+            HStack(spacing: Theme.Space.m) {
+                ZeichenReihe(alignment: .center, spacing: Theme.Space.l) {
+                    Image(systemName: option.symbol).font(.system(size: 21, weight: .medium)).foregroundStyle(isOn ? Theme.onAccent : Theme.textSoft)
+                        .frame(width: 50, height: 50).background(isOn ? Theme.accent : Theme.cardStrong, in: .circle).accessibilityHidden(true)
+                } content: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text.ganz(option.name).font(.headline).foregroundStyle(Theme.text)
+                        Text.ganz(option.text).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, minHeight: 124).background(Theme.card, in: shape)
-            .overlay { shape.strokeBorder(isOn ? Theme.accent : Theme.line, lineWidth: isOn ? 2 : 1) }
-            .overlay(alignment: .topTrailing) {
-                if isOn { Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(Theme.accent).padding(10).accessibilityHidden(true) }
-            }
+            .padding(Theme.Space.l).frame(maxWidth: .infinity, minHeight: 86).background(Theme.card, in: shape)
+            .overlay { if isOn { shape.fill(Theme.accent.opacity(0.1)).strokeBorder(Theme.accent, lineWidth: 2) } }
             .contentShape(shape)
+            // Der Knopfstil blendet beim Loslassen, die Auswahl soll einfach wechseln.
+            .animation(nil, value: isOn)
         }
-        .buttonStyle(.card(nil)).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.card(nil)).accessibilityLabel("\(option.name), \(option.text)").accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -146,20 +185,19 @@ private struct KreisRaster: ScrollTargetBehavior {
 private struct MengenKreise: View {
     let title: String, unit: String, range: ClosedRange<Int>
     @Binding var value: Int
-    @ScaledMetric(relativeTo: .title) private var scaled = 124.0
+    @ScaledMetric(relativeTo: .title) private var scaled = 160.0
     @State private var position = ScrollPosition()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nur Streichen wählt eine Zahl, Berühren nicht. Beim Aufbau und bei neuer Schriftgröße richtet sich die Leiste nach der Zahl.
     @State private var isByHand = false
-    private var size: CGFloat { min(scaled, 230) }
+    private var size: CGFloat { min(scaled, 240) }
     private var step: CGFloat { size + Theme.Space.m }
     private var index: Int { min(max(value, range.lowerBound), range.upperBound) - range.lowerBound }
     /// Der Inhalt ist genau `(Anzahl − 1) · step` breiter als die Leiste. Dieser Anteil stellt deshalb den gewählten Kreis in die Mitte.
     private var start: UnitPoint { UnitPoint(x: Double(index) / Double(max(range.count - 1, 1)), y: 0.5) }
 
     var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+        VStack(spacing: Theme.Space.xl) {
             GeometryReader { geo in
                 // Gerechnet wird mit der Strecke statt mit `scrollPosition(id:)`: Das übernimmt keinen Startwert und stellte eine andere Zahl in die Mitte.
                 ScrollView(.horizontal) {
@@ -180,9 +218,9 @@ private struct MengenKreise: View {
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.width } action: { _, _ in position.scrollTo(x: CGFloat(index) * step) }
             }
             .frame(height: size)
-            Image(systemName: "arrowtriangle.up.fill").font(.system(size: 11)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+            ruler
         }
-        .padding(.horizontal, -Theme.Space.l)
+        .padding(.horizontal, -Theme.Space.l).padding(.top, Theme.Space.xxl)
         .haptic(.select, trigger: value)
         .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue(String(value))
         .accessibilityAdjustableAction { way in
@@ -198,13 +236,28 @@ private struct MengenKreise: View {
         return place
     }
 
+    /// Feste Skala mit dem Zeiger in der Mitte.
+    private var ruler: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<11, id: \.self) { place in
+                if place > 0 { Spacer(minLength: 0) }
+                if place == 5 { Image(systemName: "arrowtriangle.up.fill").font(.system(size: 13)).foregroundStyle(Theme.accent) }
+                else { Capsule().fill(Theme.textFaint.opacity(0.55)).frame(width: 4, height: place == 0 || place == 10 ? 10 : 4) }
+            }
+        }
+        .padding(.horizontal, Theme.Space.xl).accessibilityHidden(true)
+    }
+
     private func circle(_ number: Int) -> some View {
-        VStack(spacing: 2) {
-            Text(verbatim: "\(number)").scaledFigure(38, relativeTo: .title).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Theme.text)
+        let isOn = number == value
+        return VStack(spacing: 2) {
+            Text(verbatim: "\(number)").scaledFigure(50, relativeTo: .title).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Theme.text)
             Text.ganz(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
         }
-        .padding(Theme.Space.s).frame(width: size, height: size).background(Theme.cardStrong, in: .circle)
-        .overlay { Circle().strokeBorder(number == value ? Theme.accent.opacity(0.7) : Theme.line, lineWidth: 1.5) }
-        .scrollTransition { content, phase in content.opacity(phase.isIdentity ? 1 : 0.45).scaleEffect(phase.isIdentity ? 1 : 0.88) }
+        .padding(Theme.Space.m).frame(width: size, height: size)
+        .background { Circle().fill(Theme.cardStrong).overlay { Circle().fill(Theme.accent.opacity(isOn ? 0.16 : 0)) } }
+        .overlay { Circle().strokeBorder(isOn ? Theme.accent : Theme.line, lineWidth: isOn ? 2 : 1) }
+        .opacity(isOn ? 1 : 0.5).scaleEffect(isOn || reduceMotion ? 1 : 0.88)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: isOn)
     }
 }

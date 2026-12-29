@@ -6,14 +6,22 @@ import SwiftUI
 /// Was das Journal schon weiß, fragt sie nicht noch einmal.
 struct AltersEinrichtung: View {
     enum Purpose: String, Identifiable { case first, edit; var id: String { rawValue } }
-    private enum Step: Hashable { case welcome, smoking, drinking, reveal }
+    private enum Step: Hashable {
+        case welcome, smoking, stopped, cigarettes, drinking, glasses, reveal
+        /// Jahr und Mengen gehören zur Frage davor und werden mit ihr zusammen bestätigt.
+        var question: Step? {
+            switch self { case .smoking, .stopped, .cigarettes: .smoking; case .drinking, .glasses: .drinking; case .welcome, .reveal: nil }
+        }
+    }
 
     let purpose: Purpose
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var place = 0
-    @State private var steps: [Step] = []
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var step: Step
+    /// Was gefragt wird, steht beim Öffnen fest.
+    @State private var questions: Set<Step> = []
     @State private var draft = AntwortEntwurf()
     /// Nur was mit „Weiter“ oder „Keine Angabe“ abgeschlossen ist. „X“ sichert keine halb beantwortete Frage.
     @State private var confirmed = Lifestyle()
@@ -25,12 +33,32 @@ struct AltersEinrichtung: View {
     @State private var isRevealed = false
     private var known: KnownHabits { KnownHabits(model.data.journal, today: model.day) }
 
-    private var step: Step { steps.indices.contains(place) ? steps[place] : .welcome }
+    init(purpose: Purpose) {
+        self.purpose = purpose
+        _step = State(initialValue: purpose == .first ? .welcome : .smoking)
+    }
+
+    /// Alle Seiten in ihrer Reihenfolge. Wer „Nie“ wählt, sieht keine weitere Seite zu dieser Frage.
+    private var steps: [Step] {
+        var all: [Step] = purpose == .first ? [.welcome] : []
+        if questions.contains(.smoking) {
+            all.append(.smoking)
+            if draft.smokes == .former { all.append(.stopped) }
+            if let habit = draft.smokes, habit != .never { all.append(.cigarettes) }
+        }
+        if questions.contains(.drinking) {
+            all.append(.drinking)
+            if draft.drinks == .current { all.append(.glasses) }
+        }
+        return purpose == .first ? all + [.reveal] : all
+    }
+    private var following: Step? { steps.firstIndex(of: step).flatMap { steps.indices.contains($0 + 1) ? steps[$0 + 1] : nil } }
+    private var previous: Step? { steps.firstIndex(of: step).flatMap { $0 > 0 ? steps[$0 - 1] : nil } }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            page.frame(maxWidth: .infinity, maxHeight: .infinity)
+            page.id(step).transition(reduceMotion ? .opacity : AnyTransition(.blurReplace)).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .untenFest { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
         .background { BioHimmel().ignoresSafeArea() }
@@ -40,14 +68,10 @@ struct AltersEinrichtung: View {
     }
 
     private func prepare() {
-        guard steps.isEmpty else { return }
+        guard questions.isEmpty else { return }
         draft = AntwortEntwurf(model.data.profile.lifestyle)
         confirmed = model.data.profile.lifestyle ?? Lifestyle()
-        let known = known
-        switch purpose {
-        case .first: steps = [.welcome] + (known.asksSmoking ? [.smoking] : []) + (known.asksDrinking ? [.drinking] : []) + [.reveal]
-        case .edit: steps = [.smoking, .drinking]
-        }
+        questions = purpose == .edit ? [.smoking, .drinking] : Set((known.asksSmoking ? [.smoking] : []) + (known.asksDrinking ? [.drinking] : []))
     }
 
     // MARK: Kopf
@@ -59,8 +83,18 @@ struct AltersEinrichtung: View {
             }
             .buttonStyle(.tap).accessibilityLabel(purpose == .first && step != .reveal ? "Überspringen" : "Schließen")
             Spacer()
+            if step.question != nil { Button { skip() } label: { Text.ganz("Keine Angabe") }.buttonStyle(TextButtonStyle(alignment: .trailing)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }
         }
+        .overlay { if step.question != nil, typeSize < .xxLarge { Fortschritt(share: share) } }
         .padding(.horizontal, Theme.Space.m).padding(.top, Theme.Space.s)
+    }
+
+    /// Anteil der Fragen, die schon dran waren. Jede Frage zählt mit all ihren möglichen Seiten, so springt der Balken beim Wählen nicht zurück.
+    private var share: Double {
+        guard let question = step.question else { return 0 }
+        let asked = [Step.smoking, .drinking].filter(questions.contains), group = steps.filter { $0.question == question }
+        guard let first = asked.firstIndex(of: question), let place = group.firstIndex(of: step) else { return 0 }
+        return (Double(first) + Double(place + 1) / (question == .smoking ? 3 : 2)) / Double(asked.count)
     }
 
     // MARK: Seiten
@@ -69,13 +103,16 @@ struct AltersEinrichtung: View {
         switch step {
         case .welcome: welcome
         case .smoking: FrageRauchen(draft: $draft, hasJournal: known.cigarettes != nil)
+        case .stopped: FrageRauchstopp(draft: $draft)
+        case .cigarettes: FrageZigaretten(draft: $draft)
         case .drinking: FrageAlkohol(draft: $draft, hasJournal: known.drinks != nil)
+        case .glasses: FrageGlaeser(draft: $draft)
         case .reveal: reveal
         }
     }
 
     private var welcome: some View {
-        FrageSeite(title: "Dein biologisches Alter", text: steps.count > 2 ? "Beantworte kurz, was deine Uhr nicht messen kann. Danach siehst du dein Ergebnis." : "Dein Journal weiß schon alles Nötige. Gleich siehst du dein Ergebnis.") {
+        FrageSeite(title: "Dein biologisches Alter", text: !questions.isEmpty ? "Beantworte kurz, was deine Uhr nicht messen kann. Danach siehst du dein Ergebnis." : "Dein Journal weiß schon alles Nötige. Gleich siehst du dein Ergebnis.") {
             IconRing("hourglass", color: Theme.accent, parts: [.init(Theme.accent, 0.72)]).frame(width: 148, height: 148).padding(.vertical, Theme.Space.xl)
             Label(ganz: "Deine Antworten bleiben in der App. Claude und verbundene KIs bekommen sie nie.", systemImage: "lock.fill")
                 .labelStyle(ZeichenUeberText()).font(.subheadline).foregroundStyle(Theme.textSoft).glassCard()
@@ -105,42 +142,48 @@ struct AltersEinrichtung: View {
 
     @ViewBuilder private var buttons: some View {
         switch step {
-        case .welcome: Button(ganz: "Weiter") { go(1) }.buttonStyle(.main)
-        case .smoking: questionButtons(isAnswered: draft.smokes != nil) { draft.smokes = nil }
-        case .drinking: questionButtons(isAnswered: draft.drinks != nil) { draft.drinks = nil }
+        case .welcome: Button(ganz: "Weiter") { next() }.buttonStyle(.main)
+        case .smoking: questionButtons(isAnswered: draft.smokes != nil)
+        case .drinking: questionButtons(isAnswered: draft.drinks != nil)
+        case .stopped, .cigarettes, .glasses: questionButtons(isAnswered: true)
         case .reveal:
             if isRevealed { Button(ganz: "Fertig") { dismiss() }.buttonStyle(.main) }
             else if isReady { Button(ganz: "Alter zeigen") { finishReveal() }.buttonStyle(.main).disabled(isRevealing) }
         }
     }
 
-    private func questionButtons(isAnswered: Bool, skip: @escaping () -> Void) -> some View {
-        VStack(spacing: Theme.Space.xs) {
-            Button(ganz: isLastQuestion && purpose == .edit ? "Sichern" : "Weiter") { next() }.buttonStyle(.main).disabled(!isAnswered)
-            HStack(spacing: Theme.Space.xl) {
-                if place > 0 { Button { go(-1) } label: { Text.ganz("Zurück") }.buttonStyle(TextButtonStyle()) }
-                Button { skip(); next() } label: { Text.ganz("Keine Angabe") }.buttonStyle(TextButtonStyle())
+    private func questionButtons(isAnswered: Bool) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            if let previous {
+                Button { go(to: previous) } label: {
+                    Image(systemName: "arrow.left").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text).frame(width: 50, height: 50).background(Theme.cardStrong, in: .circle).tapSquare()
+                }
+                .buttonStyle(.tap).accessibilityLabel("Zurück")
             }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+            Button(ganz: following == nil ? "Sichern" : "Weiter") { next() }.buttonStyle(.main).disabled(!isAnswered)
         }
     }
 
-    private var isLastQuestion: Bool { place == (steps.lastIndex { $0 == .smoking || $0 == .drinking } ?? 0) }
+    private func next() { leave(for: following) }
 
-    private func next() {
-        switch step {
-        case .smoking: confirmed.smoking = draft.answers.smoking
-        case .drinking: confirmed.drinking = draft.answers.drinking
-        case .welcome, .reveal: break
+    /// Lässt die ganze Frage offen, auch von der Seite für Jahr oder Menge aus.
+    private func skip() {
+        guard let question = step.question, let last = steps.last(where: { $0.question == question }), let index = steps.firstIndex(of: last) else { return }
+        let target = steps.indices.contains(index + 1) ? steps[index + 1] : nil
+        if question == .smoking { draft.smokes = nil } else { draft.drinks = nil }
+        leave(for: target)
+    }
+
+    /// Bestätigt die Antwort, sobald die letzte Seite ihrer Frage verlassen ist.
+    private func leave(for target: Step?) {
+        if let question = step.question, target?.question != question {
+            if question == .smoking { confirmed.smoking = draft.answers.smoking } else { confirmed.drinking = draft.answers.drinking }
+            if target?.question == nil { save() }
         }
-        if isLastQuestion { save() }
-        if isLastQuestion, purpose == .edit { dismiss() } else { go(1) }
+        if let target { go(to: target) } else { dismiss() }
     }
 
-    private func go(_ way: Int) {
-        let new = min(max(place + way, 0), steps.count - 1)
-        if reduceMotion { place = new } else { withAnimation(.smooth(duration: 0.35)) { place = new } }
-    }
+    private func go(to target: Step) { withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.4)) { step = target } }
 
     private func close() {
         // Beim ersten Mal bleibt, was mit „Weiter“ bestätigt ist, und die App fragt nicht noch einmal. Beim Ändern gilt nur „Sichern“.
@@ -174,6 +217,16 @@ struct AltersEinrichtung: View {
         isRevealed = true
         guard let report = model.output.bioAge else { return }
         AccessibilityNotification.Announcement("Dein biologisches Alter: \(Format.number(report.biological, digits: 1)). \(AltersText.sentence(report.gap))").post()
+    }
+}
+
+/// Schmaler Balken oben in der Mitte.
+private struct Fortschritt: View {
+    let share: Double
+
+    var body: some View {
+        Capsule().fill(Theme.cardStrong).overlay(alignment: .leading) { GeometryReader { geo in Capsule().fill(Theme.accent).frame(width: geo.size.width * share) } }
+            .frame(width: 80, height: 5).accessibilityHidden(true)
     }
 }
 

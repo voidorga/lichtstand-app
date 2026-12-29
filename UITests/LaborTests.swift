@@ -38,13 +38,17 @@ final class LaborTests: XCTestCase {
         user.tap("Weiter")
         user.expect("Rauchst du oder hast du geraucht?"); user.settle()
         user.photograph("alter-2-rauchen", in: self)
-        user.tap("Früher")
-        user.expect("Zigaretten am Tag damals"); user.settle()
-        user.photograph("alter-3-frueher", in: self)
-        XCTAssertEqual(user.element("Zigaretten am Tag damals").value as? String, "10")
+        user.tap("Früher"); user.settle()
+        user.photograph("alter-2b-gewaehlt", in: self)
+        user.tap("Weiter")
+        user.expect("Wann hast du aufgehört?"); user.settle()
         swipeOneCircle("Aufgehört im Jahr", user)
+        user.photograph("alter-3-jahr", in: self)
+        user.tap("Weiter")
+        user.expect("Wie viel hast du damals geraucht?"); user.settle()
+        XCTAssertEqual(user.element("Zigaretten am Tag damals").value as? String, "10")
         swipeOneCircle("Zigaretten am Tag damals", user)
-        user.photograph("alter-3b-gestrichen", in: self)
+        user.photograph("alter-3b-menge", in: self)
         user.tap("Weiter")
         user.expect("Trinkst du Alkohol oder hast du welchen getrunken?"); user.settle()
         user.tap("Zurück")
@@ -53,9 +57,11 @@ final class LaborTests: XCTestCase {
         swipeOneCircle("Zigaretten am Tag damals", user)
         user.tap("Weiter")
         user.expect("Trinkst du Alkohol oder hast du welchen getrunken?")
-        user.tap("Ja", in: .button)
+        user.tap("Ja", in: .button); user.settle()
+        user.photograph("alter-4-trinken", in: self)
+        user.tap("Weiter")
         user.expect("Gläser je Woche"); user.settle()
-        user.photograph("alter-4-alkohol", in: self)
+        user.photograph("alter-4b-glaeser", in: self)
         user.tap("Weiter")
         user.expect("Alter zeigen", timeout: 20); user.settle()
         user.photograph("alter-5-bereit", in: self)
@@ -67,7 +73,7 @@ final class LaborTests: XCTestCase {
         user.photograph("alter-7-seite", in: self)
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Rauchen und Alkohol")
         user.expect("Rauchst du oder hast du geraucht?"); user.settle()
-        XCTAssertTrue(user.element("Zigaretten am Tag damals").exists, "Die Antwort steht nicht mehr da")
+        XCTAssertTrue(user.element("Früher", in: .button).isSelected, "Die Antwort steht nicht mehr da")
     }
 
     /// Ein Kreis weiter ist genau eins mehr. Stand vorher eine andere Zahl in der Mitte als die gewählte, kommt etwas anderes heraus.
@@ -75,7 +81,7 @@ final class LaborTests: XCTestCase {
         let circles = user.element(title)
         guard let before = Int(circles.value as? String ?? "") else { return XCTFail("„\(title)“ nennt keine Zahl") }
         let middle = circles.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -136, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -172, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
         user.settle()
         XCTAssertEqual(circles.value as? String, String(before + 1), "„\(title)“: Der Kreis in der Mitte zeigt eine andere Zahl als die gewählte")
     }
@@ -89,6 +95,10 @@ final class LaborTests: XCTestCase {
         user.expect("Rauchst du oder hast du geraucht?")
         user.tap("Früher"); user.settle()
         user.photograph("alter-gross-2-frueher", in: self)
+        user.tap("Weiter")
+        user.expect("Wann hast du aufgehört?"); user.settle()
+        user.tap("Weiter")
+        user.expect("Wie viel hast du damals geraucht?"); user.settle()
         XCTAssertTrue(user.scroll(to: user.element("Zigaretten am Tag damals")), "Die Menge ist nicht zu erreichen"); user.settle()
         user.photograph("alter-gross-3-menge", in: self)
         user.tap("Keine Angabe")
@@ -107,13 +117,14 @@ final class LaborTests: XCTestCase {
         user.tap("Weiter")
         user.expect("Rauchst du oder hast du geraucht?")
         user.tap("Früher")
-        user.expect("Zigaretten am Tag damals")
-        // Ohne „Weiter“ ist die Antwort nicht bestätigt und wird nicht gesichert.
+        user.tap("Weiter")
+        user.expect("Wann hast du aufgehört?")
+        // Bestätigt ist eine Antwort erst mit „Weiter“ auf der letzten Seite ihrer Frage.
         user.tap("Überspringen")
         user.expect("Vertrauen, ungenau")
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Rauchen und Alkohol")
         user.expect("Rauchst du oder hast du geraucht?"); user.settle()
-        XCTAssertFalse(user.element("Zigaretten am Tag damals").exists, "Eine unbestätigte Antwort wurde gesichert")
+        XCTAssertFalse(user.element("Früher", in: .button).isSelected, "Eine unbestätigte Antwort wurde gesichert")
     }
 
     func testAusserhalb() {
