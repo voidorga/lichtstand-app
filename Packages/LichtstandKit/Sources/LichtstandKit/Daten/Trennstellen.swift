@@ -123,6 +123,6 @@ extension LineBreaks {
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
         wach|phase um|benannt mes|sungen magne|sium an|meldung auf|wärmen
-        ge|trocknetes hülsen|früchte hülsen|früchten pflanzen|öle unge|sättigten ver|arbeitetes zu|gesetzter ab|geleitet gesamt|zucker unbe|denklich dokumen|tation zu|gesetzten
+        ge|trocknetes hülsen|früchte hülsen|früchten pflanzen|öle un|gesät|tigten ver|arbeitetes zu|gesetzter ab|geleitet gesamt|zucker un|bedenk|lich dokumen|tation zu|gesetzten
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

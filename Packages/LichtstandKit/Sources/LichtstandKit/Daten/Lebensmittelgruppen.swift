@@ -183,7 +183,7 @@ enum FoodCategories {
     private static let groups: [(FoodKind, String)] = [
         (.extra, "non-alcoholic-beers alcohol-free-beers beers-without-alcohol non-alcoholic-wines"),
         (.beer, "beers"), (.sparkling, "sparkling-wines champagnes proseccos"), (.wine, "wines"), (.spirits, "hard-liquors spirits distilled-beverages liqueurs"),
-        (.nuts, "nut-butters peanut-butters almond-butters"),
+        (.nuts, "nut-butters peanut-butters almond-butters mixed-nuts-and-dried-fruits"),
         (.sugary, """
             chocolates cocoa-and-its-products confectioneries candies biscuits-and-cakes biscuits cakes sweet-pastries-and-pies viennoiseries ice-creams-and-sorbets ice-creams
             frozen-desserts bars cereal-bars sweet-spreads chocolate-spreads jams fruit-preserves honeys syrups sweetened-beverages sodas soft-drinks juices-and-nectars fruit-juices
@@ -197,8 +197,10 @@ enum FoodCategories {
             soups meals pizzas sandwiches sauces prepared-salads condiments compotes fruit-compotes fruit-purees apple-compotes tomato-pastes tomato-purees
             """),
         (.processedMeat, "prepared-meats sausages hams bacons cured-meats"),
-        (.fishFingers, "fish-fingers breaded-fishes breaded-fish"), (.fattyFish, "fatty-fishes salmons smoked-salmons herrings mackerels sardines trouts"),
-        (.fish, "fishes tunas cods"),
+        (.fishFingers, "fish-fingers breaded-fishes breaded-fish"),
+        // Thunfisch führt die Datenbank auch unter „fatty-fishes“, aus der Dose hat er wenig Omega-3.
+        (.fish, "tunas"), (.fattyFish, "fatty-fishes salmons smoked-salmons herrings mackerels sardines trouts"),
+        (.fish, "fishes cods"),
         (.plain, "poultries chickens turkeys poultry eggs seafood"),
         (.redMeat, "beef beef-and-its-products pork pork-and-its-products lamb lamb-meat veal ground-beef minced-beef game-meat"),
         (.extra, "beverages waters coffees teas"),

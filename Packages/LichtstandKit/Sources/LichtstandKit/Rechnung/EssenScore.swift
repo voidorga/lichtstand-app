@@ -214,7 +214,7 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
 
         public func text(isToday: Bool) -> String {
             switch self {
-            case .full(let factor): "\(factor.name) \(isToday ? "für heute" : "schon") voll"
+            case .full(let factor): "\(factor.name)\(factor.isGood ? "" : ": Abzug") \(isToday ? "für heute" : "schon") voll"
             case .edge(let score): "Der Score steht schon bei \(score)"
             case .noGroup: "Keine Angabe, was darin steckt"
             case .neutral: "Zählt nicht zum Score"
@@ -224,11 +224,11 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
     /// `nil`, sobald der Eintrag Punkte bewegt.
     public var reason: Reason? {
         guard points == 0 else { return nil }
-        guard !parts.contains(where: \.isVisible) else {
-            let sum = parts.reduce(0) { $0 + $1.change }
-            return abs(sum) >= 1 ? .edge(sum > 0 ? 100 : 0) : nil
-        }
+        let sum = parts.reduce(0) { $0 + $1.change }
+        if abs(sum) >= 1 { return .edge(sum > 0 ? 100 : 0) }
         if let full = parts.first(where: \.wasFull) { return .full(full.factor) }
+        // Kleine Veränderungen stehen im Blatt des Eintrags.
+        guard !parts.contains(where: \.isVisible) else { return nil }
         return lacksGroup || missing.contains { $0 != .salt } ? .noGroup : .neutral
     }
 }

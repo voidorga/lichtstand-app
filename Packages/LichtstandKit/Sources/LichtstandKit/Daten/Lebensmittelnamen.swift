@@ -135,7 +135,7 @@ enum FoodNames {
     /// Nur als ganzes Wort, im Inneren wären sie zu häufig.
     private static let whole: [String: FoodKind] = table([
         (.plain, "ei eier egg eggs ente enten gans gaense cheese butter rinderbruehe"), (.vegetables, "salat bete butternut lauch leek kale kohl mangold"), (.sugary, "eis pie sugar honey jam cookie cookies candy muffin limo"),
-        (.extra, "tee tea coffee espresso chips crisps popcorn water"), (.spirits, "gin rum ouzo grappa cognac tequila"), (.beer, "ale ipa pils pilsener pilsner stout lager"),
+        (.extra, "tee tea coffee espresso chips crisps popcorn water"), (.spirits, "gin rum ouzo grappa cognac tequila"), (.beer, "beer beers ale ipa pils pilsener pilsner stout lager"),
         (.sparkling, "sekt cava cremant"), (.wine, "wine spritz cocktail"), (.processedMeat, "ham wiener wienerle bacon"), (.oil, "oil"), (.grains, "oats"),
         (.redMeat, "rind rinder rinds kalb kalbs schweine schweins lamm reh hirsch beef pork lamb veal"), (.starch, "corn rice bread pasta potato"), (.fish, "cod fish tuna"),
         (.legumes, "bean pea lentil soja"), (.milk, "milch milk sahne cappuccino latte"), (.dish, "wrap bowl curry sushi ramen gyros kebab"),
@@ -143,7 +143,7 @@ enum FoodNames {
 
     private static let ends: [String: FoodKind] = table([
         (.fruit, """
-            apfel aepfel birne banane orange apfelsine mandarine clementine zitrone limette grapefruit pampelmuse beere kirsche pflaume zwetschge pfirsich nektarine aprikose mango ananas kiwi melone
+            apfel aepfel birne banane orange apfelsine mandarine clementine zitrone limette grapefruit pampelmuse beere beer kirsche pflaume zwetschge pfirsich nektarine aprikose mango ananas kiwi melone
             traube feige papaya physalis litschi maracuja drachenfrucht passionsfrucht obst obstsalat fruchtsalat fruechte apple banana berry berries cherry cherries grape peach pear plum strawberry
             mandarin fruit
             """),
@@ -169,7 +169,7 @@ enum FoodNames {
         (.processedMeat, """
             wurst wuerste wuerstchen salami schinken speck leberkaese fleischkaese chorizo aufschnitt mortadella kassler lyoner cabanossi landjaeger krakauer frankfurter pastrami leberpastete sausage
             """),
-        (.beer, "bier beer weinschorle"), (.radler, "radler alsterwasser"), (.wine, "wein riesling merlot chardonnay"), (.sparkling, "prosecco champagner champagne"),
+        (.beer, "bier weinschorle"), (.radler, "radler alsterwasser"), (.wine, "wein riesling merlot chardonnay"), (.sparkling, "prosecco champagner champagne"),
         (.spirits, "schnaps wodka vodka whisky whiskey weinbrand likoer obstler"),
         (.starch, """
             reis mais kartoffel erdapfel erdaepfel suesskartoffel nudel spaghetti pasta couscous bulgur brot broetchen toast baguette semmel knoedel kloss gnocchi spaetzle mehl griess reiswaffel maiswaffel
@@ -192,7 +192,7 @@ enum FoodNames {
         (.sugary, """
             eis kuchen torte keks saft juice nektar smoothie limonade cola schorle sirup marmelade konfituere gelee praline bonbon gummibaerchen fruchtgummi lakritz riegel waffel strudel schnecke nussecke
             krapfen berliner donut doughnut muffins brownie croissant plaetzchen lebkuchen stollen creme mousse tiramisu dessert eistee energydrink zucker honig bananenbrot fruechtebrot cake chocolate cookie
-            biscuit rumkugel popsicle wackelpudding pflaumenmus schnitte franzbroetchen zimtschnecke
+            biscuit rumkugel popsicle wackelpudding pflaumenmus gingerbeer rootbeer schnitte franzbroetchen zimtschnecke
             """),
         (.other, "cornflakes malzbier rosinenbroetchen milchbroetchen"),
     ])

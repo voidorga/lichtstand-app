@@ -176,6 +176,9 @@ import Testing
         let entry = try #require(score([first, second]).entries[second.id]), part = try #require(entry.shownParts.first)
         #expect(entry.points == 0 && entry.reason == .full(.fruit) && part.wasFull && part.change == 0 && part.before == 10)
         #expect(entry.reason?.text(isToday: true) == "Obst für heute voll" && entry.reason?.text(isToday: false) == "Obst schon voll")
+        // Auch neben etwas Salz, und beim Zucker geht es um den Abzug.
+        let sweet = try basic("schokolade-vollmilch", 50, at: 13), afterCola = score([try basic("cola", 500, at: 9), try basic("weissbrot", 310, at: 12), sweet]).entries[sweet.id]
+        #expect(afterCola?.points == 0 && afterCola?.reason?.text(isToday: true) == "Zugesetzter Zucker: Abzug für heute voll")
         let report = run(history(5), profile: p, meals: [first]).days[lastDay]?.nutrition
         #expect(FoodScoreChange(from: report, meals: [first, second], goal: goal).reason == .full(.fruit))
         #expect(try FoodScoreChange(from: report, meals: [first, try basic("cola", 200, at: 10)], goal: goal).reason == nil)
