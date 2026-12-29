@@ -41,7 +41,8 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(user.app.navigationBars["Atemfrequenz"].waitForExistence(timeout: 8), "Die Seite Atemfrequenz öffnet sich nicht")
     }
 
-    /// Ein Blatt mit gemessener Höhe ist schon beim ersten Öffnen nach dem Start so hoch wie sein Inhalt und bleibt nicht auf der Starthöhe stehen.
+    /// Die gemessene Höhe kommt an: Beide Blätter sind beim ersten Öffnen nach dem Start so hoch wie ihr Inhalt.
+    /// Den früheren Fehler zeigt das nicht, an diesen beiden passte es auch mit dem alten Code. Er trat am Blatt „Alkohol“ im Journal auf.
     func testBlatthoehe() {
         for turn in 1...2 {
             let user = Bediener("heute"), card = user.app.descendants(matching: .any)["hinweis"].firstMatch
@@ -50,7 +51,7 @@ final class BilderTests: XCTestCase {
             user.tap(card) { text.waitForExistence(timeout: 10) && ask.waitForExistence(timeout: 10) }
             user.settle(); user.photograph("blatthoehe-hinweis-\(turn)", in: self)
             let space = ask.frame.minY - text.frame.maxY
-            XCTAssertTrue((0..<60).contains(space), "Hinweis: \(Int(space)) Punkt zwischen Text und Knopf, das Blatt passt nicht zum Inhalt")
+            XCTAssertTrue((0..<45).contains(space), "Hinweis: \(Int(space)) Punkt zwischen Text und Knopf, das Blatt passt nicht zum Inhalt")
 
             let journal = Bediener("tagebuch", options: ["-zyklus"]); journal.settle()
             journal.tap("Periode"); journal.expect("Blutung eintragen"); journal.settle(); journal.photograph("blatthoehe-periode-\(turn)", in: self)
