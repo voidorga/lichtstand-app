@@ -122,6 +122,8 @@ struct RootView: View {
             Tab("Eintragen", systemImage: "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
         .tabViewBottomAccessory { FrageLeiste { router.ask() } }
+        // Ab iOS 27 läuft der Inhalt sonst fast ungedämpft hinter Frageleiste und Tab-Leiste durch.
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section
