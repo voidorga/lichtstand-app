@@ -129,7 +129,7 @@ struct BestandteilLegende: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             if showsBefore { line("schon davor gegessen") { Capsule().fill(Theme.textSoft.opacity(0.45)).frame(width: 20, height: 6) } }
-            if showsHarmless { line("bis hierhin unbedenklich") { HStack(spacing: 0) { Capsule().fill(Theme.textSoft).frame(width: 18, height: 6); UnbedenklichMarke() } } }
+            if showsHarmless { line("bis hierhin ohne Abzug") { HStack(spacing: 0) { Capsule().fill(Theme.textSoft).frame(width: 18, height: 6); UnbedenklichMarke() } } }
         }
         .padding(.horizontal, Theme.Space.s)
     }

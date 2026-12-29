@@ -111,15 +111,15 @@ final class AblaufTests: XCTestCase {
         user.expect("kcal bis zum Score"); user.settle()
         user.photograph("ablauf-essen-score-schloss", in: self)
         eat("Banane", "1", user)
-        user.expect("3 Punkte für den Essen-Score"); user.photograph("ablauf-essen-score-davor", in: self)
+        user.expect("6 Punkte für den Essen-Score"); user.photograph("ablauf-essen-score-davor", in: self)
         user.tap("Fertig")
         user.expect("kcal bis zum Score")
-        user.expectBelow("3 Punkte für den Essen-Score")
+        user.expectBelow("6 Punkte für den Essen-Score")
         user.app.swipeDown(velocity: .fast)
         eat("Haferflocken", "6", user)
         user.expect("Haferflocken eingetragen"); user.photograph("ablauf-essen-score-erster", in: self)
         user.tap("Fertig")
-        user.expectBelow("17 Punkte für den Essen-Score")
+        user.expectBelow("12 Punkte für den Essen-Score")
         XCTAssertFalse(user.element("kcal bis zum Score").exists, "Genug eingetragen, aber noch kein Score")
         user.app.swipeDown(velocity: .fast)
         eat("Cola", "2", user)
@@ -129,7 +129,7 @@ final class AblaufTests: XCTestCase {
         user.expect("gesunken"); user.photograph("ablauf-essen-score-skala", pages: 2, in: self)
         // Der Eintrag nennt seine Bestandteile.
         user.tap("Cola")
-        user.expectBelow("Gesüßte Getränke: −9,9 Punkte"); user.settle()
+        user.expectBelow("Gesüßte Getränke: −8,6 Punkte"); user.settle()
         user.photograph("ablauf-essen-score-eintrag", in: self)
         // Wofür er zählt, lässt sich von Hand wählen. Das steht danach am Eintrag.
         // „Obst“ steht oben im Menü, „Nichts davon“ läge auf kleinen Bildschirmen unter dem Rand.

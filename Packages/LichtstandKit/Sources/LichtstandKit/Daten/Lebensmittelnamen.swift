@@ -468,7 +468,7 @@ enum FoodNames {
         (.extra, "tee espresso chips"), (.spirits, "gin rum ouzo grappa cognac tequila raki korn"), (.beer, "ipa pils pilsener pilsner helles koelsch"),
         (.sparkling, "sekt cava cremant"), (.wine, "spritz"), (.mixedDrink, "cidre most hugo mojito caipirinha margarita cocktail"), (.processedMeat, "wiener wienerle"), (.nuts, "chia"),
         (.redMeat, "rind rinder rinds kalb kalbs schweine schweins lamm reh hirsch"), (.starch, "pasta"),
-        (.legumes, "soja"), (.grains, "hafer"), (.milk, "milch sahne cappuccino latte"), (.dish, "sushi ramen"), (.doener, "gyros kebab kebap duerum yufka"),
+        (.legumes, "soja"), (.grains, "hafer"), (.milk, "milch sahne cappuccino latte"), (.dish, "sushi ramen"), (.doener, "gyros kebab kebap dueruem duerum yufka"),
     ])
 
     private static let ends: [String: FoodKind] = table([
@@ -520,7 +520,7 @@ enum FoodNames {
             suppe sosse sauce dressing dip pesto ketchup mayonnaise mayo senf aioli aufstrich bruehe auflauf eintopf pfanne pizza sandwich risotto gratin quiche salat pueree brei
             tomatenmark passata burrito taco nugget fruehlingsrolle maultasche ravioli tortellini erdnussbutterbrot nussmusbrot schmalzbrot pfannkuchen palatschinken eierkuchen flammkuchen zwiebelkuchen chili kartoffelsalat nudelsalat reissalat
             """),
-        (.doener, "doener doenerkebab doenerkebap doenerteller gyrosteller kebabteller kebapteller burger hamburger cheeseburger"), (.minced, "bolognese lasagne lasagna moussaka chiliconcarne"),
+        (.doener, "doener doenerkebab doenerkebap doenerteller gyrosteller kebabteller kebapteller burger hamburger cheeseburger"), (.minced, "bolognese bolognesesosse bolognesesauce lasagne lasagna moussaka chiliconcarne"),
         (.currywurst, "currywurst"), (.hotDog, "hotdog"), (.carbonara, "carbonara"),
         (.mash, "mus kompott smoothie fruchtpueree obstpueree apfelpueree"),
         (.juice, "saft schorle"),

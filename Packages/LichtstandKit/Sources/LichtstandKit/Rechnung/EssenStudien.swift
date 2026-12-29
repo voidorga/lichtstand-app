@@ -30,7 +30,7 @@ struct FoodBasis: Sendable {
 
     /// Wie sicher der Beleg ist. Ohne Einstufung zählt er wie ein niedriger.
     enum Evidence: Sendable {
-        /// Starke Empfehlung einer Leitlinie, die ihre Belege einstuft.
+        /// Starke Empfehlung der WHO oder „strong evidence“ beim World Cancer Research Fund (WCRF).
         case recommended
         case high, moderate, low, ungraded
         /// Eigene Festlegung, kein Studienergebnis.
@@ -57,12 +57,12 @@ struct FoodBasis: Sendable {
     static let fullFactor = 2.0
 
     let kind: Kind
-    /// Leitlinie hinter Beginn, voller Menge oder Sicherheit, wenn es eine gibt.
-    var guideline: FoodSource?
+    /// Leitlinien hinter Beginn, voller Menge oder Sicherheit.
+    var guidelines: [FoodSource] = []
 
     var sources: [FoodSource] {
         switch kind {
-        case .study(let curves, _, _, _, _): curves.map(\.source) + (guideline.map { [$0] } ?? [])
+        case .study(let curves, _, _, _, _): curves.map(\.source) + guidelines
         case .limit(let source, _), .energyLimit(let source, _, _): [source]
         }
     }
@@ -80,9 +80,22 @@ public struct FoodSource: Sendable, Hashable, Identifiable {
     public var id: String { address }
 
     static let schwingshackl = FoodSource(name: "Schwingshackl 2017", address: "https://doi.org/10.3945/ajcn.117.153148")
+    static let auneGrains = FoodSource(name: "Aune 2016", address: "https://doi.org/10.1136/bmj.i2716")
+    static let auneNuts = FoodSource(name: "Aune 2016", address: "https://doi.org/10.1186/s12916-016-0730-3")
+    static let auneFruit = FoodSource(name: "Aune 2017", address: "https://doi.org/10.1093/ije/dyw319")
+    static let zargarzadeh = FoodSource(name: "Zargarzadeh 2023", address: "https://doi.org/10.1016/j.advnut.2022.10.009")
+    static let zhaoFish = FoodSource(name: "Zhao 2016", address: "https://doi.org/10.1038/ejcn.2015.72")
     static let xia = FoodSource(name: "Xia 2022", address: "https://doi.org/10.3389/fnut.2022.1041203")
+    static let ke = FoodSource(name: "Ke 2024", address: "https://doi.org/10.1039/d3fo05246j")
+    static let abete = FoodSource(name: "Abete 2014", address: "https://doi.org/10.1017/S000711451400124X")
+    static let wangMeat = FoodSource(name: "Wang 2016", address: "https://doi.org/10.1017/S1368980015002062")
     static let li = FoodSource(name: "Li 2023", address: "https://doi.org/10.3389/fnut.2023.1019534")
-    static let zhao = FoodSource(name: "Zhao 2023", address: "https://doi.org/10.1001/jamanetworkopen.2023.6185")
+    static let wangDrinks = FoodSource(name: "Wang 2022", address: "https://doi.org/10.3390/nu14040777")
+    static let zhaoAlcohol = FoodSource(name: "Zhao 2023", address: "https://doi.org/10.1001/jamanetworkopen.2023.6185")
+    static let wood = FoodSource(name: "Wood 2018", address: "https://doi.org/10.1016/S0140-6736(18)30134-X")
+    static let whoCarbs = FoodSource(name: "WHO 2023", address: "https://www.who.int/publications/i/item/9789240073593")
+    static let wcrf = FoodSource(name: "WCRF 2018", address: "https://www.wcrf.org/research-policy/evidence-for-our-recommendations/")
+    static let dgeAlcohol = FoodSource(name: "DGE 2024", address: "https://doi.org/10.4455/eu.2024.033")
     static let whoSugar = FoodSource(name: "WHO 2015", address: "https://www.who.int/publications/i/item/9789241549028")
     static let whoSalt = FoodSource(name: "WHO 2012", address: "https://www.who.int/publications/i/item/9789241504836")
     static let whoFat = FoodSource(name: "WHO 2023", address: "https://www.who.int/publications/i/item/9789240073630")
@@ -99,27 +112,29 @@ extension FoodBasis {
     private static func curve(_ source: FoodSource, _ steps: [(Double, Double)], isRate: Bool = false) -> Curve {
         Curve(source: source, steps: steps.map { Step(amount: $0.0, risk: $0.1) }, isRate: isRate)
     }
-    private static func study(_ curves: [Curve], _ evidence: Evidence, from start: Double = 0, full: Double, isStraight: Bool = false, guideline: FoodSource? = nil) -> FoodBasis {
-        FoodBasis(kind: .study(curves, evidence, start: start, full: full, isStraight: isStraight), guideline: guideline)
+    private static func study(_ curves: [Curve], _ evidence: Evidence, from start: Double = 0, full: Double, isStraight: Bool = false, _ guidelines: [FoodSource] = []) -> FoodBasis {
+        FoodBasis(kind: .study(curves, evidence, start: start, full: full, isStraight: isStraight), guidelines: guidelines)
     }
 
     /// Mengen in Gramm am Tag, bei gesüßten Getränken Milliliter, bei Alkohol reiner Alkohol.
     static let all: [FoodFactor: FoodBasis] = [
-        .grains: study([curve(.schwingshackl, [(30, 0.91), (60, 0.84), (90, 0.79)])], .high, full: 90),
-        // Laut der Arbeit kein weiterer Nutzen ab etwa 15 g, 0,85 gilt für 28 g.
-        .nuts: study([curve(.schwingshackl, [(15, 0.85)])], .moderate, full: 15),
-        .legumes: study([curve(.schwingshackl, [(100, 0.90)])], .moderate, full: 100),
-        .fish: study([curve(.schwingshackl, [(100, 0.93), (200, 0.90)])], .moderate, full: 200),
-        // Olivenöl, aus der Abbildung abgelesen. Danach kein weiterer Nutzen.
-        .oil: study([curve(.xia, [(5, 0.90), (10, 0.85)])], .ungraded, full: 10),
-        .vegetables: study([curve(.schwingshackl, [(80, 0.94), (160, 0.91), (240, 0.89)])], .low, full: 240),
-        .fruit: study([curve(.schwingshackl, [(80, 0.94), (160, 0.91), (240, 0.90)])], .low, full: 240),
-        .redMeat: study([curve(.schwingshackl, [(85, 1.16), (170, 1.35)])], .moderate, full: 170),
-        .processed: study([curve(.schwingshackl, [(30, 1.12), (60, 1.20), (90, 1.28), (120, 1.35)])], .moderate, full: 120),
-        // Aus der Abbildung abgelesen, die Kurve ist nahezu gerade.
-        .sweetDrinks: study([curve(.li, [(1000, 1.23)])], .high, full: 1000),
-        // Mitten der Klassen 25 bis 45 g und 45 bis 65 g, die letzte ab ihrem Anfang.
-        .alcohol: study([curve(.zhao, [(35, 1.05), (55, 1.19), (65, 1.35)])], .ungraded, full: 65),
+        .grains: study([curve(.schwingshackl, [(30, 0.91), (60, 0.84), (90, 0.79)]), curve(.auneGrains, [(30, 0.90), (60, 0.85), (90, 0.81)])], .recommended, full: 90, [.whoCarbs]),
+        // Laut Schwingshackl kein weiterer Nutzen ab etwa 15 g, 0,85 gilt für 28 g.
+        .nuts: study([curve(.schwingshackl, [(15, 0.85)]), curve(.auneNuts, [(5, 0.89), (10, 0.84), (15, 0.82)])], .moderate, full: 15),
+        .legumes: study([curve(.schwingshackl, [(100, 0.90)]), curve(.zargarzadeh, [(50, 0.94)], isRate: true)], .recommended, full: 100, [.whoCarbs]),
+        .fish: study([curve(.schwingshackl, [(100, 0.93), (200, 0.90)]), curve(.zhaoFish, [(60, 0.88)])], .moderate, full: 60),
+        // Olivenöl, bei Xia aus der Abbildung abgelesen. Danach kein weiterer Nutzen.
+        .oil: study([curve(.xia, [(5, 0.90), (10, 0.85)]), curve(.ke, [(10, 0.92)], isRate: true)], .ungraded, full: 10),
+        // Die WHO nennt 400 g Obst und Gemüse, hier je zur Hälfte.
+        .vegetables: study([curve(.schwingshackl, [(80, 0.94), (160, 0.91), (240, 0.89)]), curve(.auneFruit, [(50, 0.93), (100, 0.87), (150, 0.83), (200, 0.80)])], .recommended, full: 200, [.whoCarbs]),
+        .fruit: study([curve(.schwingshackl, [(80, 0.94), (160, 0.91), (240, 0.90)]), curve(.auneFruit, [(50, 0.94), (100, 0.89), (150, 0.86), (200, 0.84)])], .recommended, full: 200, [.whoCarbs]),
+        // Der WCRF nennt höchstens 350 bis 500 g in der Woche, der strengere Wert sind 50 g am Tag. Bei Abete das Mittel aus Männern und Frauen.
+        .redMeat: study([curve(.schwingshackl, [(85, 1.16), (170, 1.35)]), curve(.abete, [(100, 1.15)], isRate: true)], .recommended, from: 50, full: 170, [.wcrf]),
+        .processed: study([curve(.schwingshackl, [(30, 1.12), (60, 1.20), (90, 1.28), (120, 1.35)]), curve(.wangMeat, [(50, 1.11), (100, 1.19), (150, 1.27)])], .recommended, full: 120, [.wcrf]),
+        // Bei Li aus der Abbildung abgelesen, die Kurve ist nahezu gerade.
+        .sweetDrinks: study([curve(.li, [(1000, 1.23)]), curve(.wangDrinks, [(250, 1.07)], isRate: true)], .recommended, full: 1000, [.wcrf]),
+        // Bei Zhao die Mitten der Klassen, bei Wood aus der Abbildung und gegen wenig Trinkende. Darunter ist die Kurve ungesichert, deshalb gerade ab dem ersten Gramm.
+        .alcohol: study([curve(.zhaoAlcohol, [(35, 1.05), (55, 1.19)]), curve(.wood, [(30, 1.19), (49, 1.46)])], .recommended, full: 49, isStraight: true, [.wcrf, .dgeAlcohol]),
         // Starke Empfehlung mit Grenzwert, aber keine gesicherte Kurve zur Sterblichkeit.
         .sugar: FoodBasis(kind: .energyLimit(.whoSugar, share: 0.1, kcalPerGram: 4)),
         .saturatedFat: FoodBasis(kind: .energyLimit(.whoFat, share: 0.1, kcalPerGram: 9)),
@@ -127,7 +142,7 @@ extension FoodBasis {
     ]
 }
 
-/// Höchstpunkte, berechnet aus `FoodBasis.all`: Belegstärke mal Logarithmus des Risikos bei der vollen Menge, für alle mit demselben Faktor.
+/// Höchstpunkte, berechnet aus `FoodBasis.all`: Belegstärke mal Logarithmus des Risikos von `start` bis zur vollen Menge, für alle mit demselben Faktor.
 /// Der Faktor ist so gewählt, dass alles Gute zusammen genau `goodSum` ergibt. Leitlinien ohne Kurve bekommen das kleinste Gewicht der anderen.
 enum FoodPoints {
     static let goodSum = 50
@@ -135,8 +150,8 @@ enum FoodPoints {
     static let most: [FoodFactor: Int] = {
         var weights: [(factor: FoodFactor, weight: Double, isGood: Bool)] = []
         for factor in FoodFactor.allCases {
-            guard case .study(let curves, let evidence, _, let full, _) = factor.basis.kind else { continue }
-            let change: Double = FoodBasis.logRisk(curves, full)
+            guard case .study(let curves, let evidence, let start, let full, _) = factor.basis.kind else { continue }
+            let change: Double = FoodBasis.logRisk(curves, full) - FoodBasis.logRisk(curves, start)
             weights.append((factor: factor, weight: abs(change) * evidence.weight, isGood: change < 0))
         }
         let good = weights.filter(\.isGood)
@@ -191,11 +206,16 @@ public extension FoodFactor {
     /// Was hinter dem „i“ steht: worauf die Menge beruht, Quelle und Sicherheit, und was davon unsere Umrechnung ist. Höchstens drei Sätze.
     var background: [String] {
         switch basis.kind {
-        case .study(_, let evidence, _, _, _):
-            let amount = text(amount: fullAmount(need: FoodScore.lowestGoal)), names = basis.sources.map(\.name)
-            let sources = names.count == 1 ? "Die Quelle ist \(names[0])" : "Die Quellen sind \(names.dropLast().joined(separator: ", ")) und \(names.last ?? "")"
+        case .study(let curves, let evidence, _, _, _):
+            let amount = text(amount: fullAmount(need: FoodScore.lowestGoal)), studies = curves.map(\.source.name), guides = basis.guidelines.map(\.name).joined(separator: " und ")
+            if self == .alcohol {
+                return ["\(amount) \(studied) am Tag hängen in Beobachtungsstudien mit einer höheren Sterblichkeit zusammen, bei kleinen Mengen ist das nicht gesichert.",
+                        "Er zählt trotzdem ab dem ersten Gramm, weil DGE 2024 keine Menge für unbedenklich hält und WCRF 2018 rät, gar nicht zu trinken.",
+                        "Die Quellen sind \(studies.joined(separator: " und ")), die Punkte sind unsere eigene Umrechnung."]
+            }
+            let sources = studies.count == 1 ? "Die Quelle ist \(studies[0])" : "Die Quellen sind \(studies.joined(separator: " und "))"
             let rating = switch evidence {
-            case .recommended: "eine Leitlinie empfiehlt es ausdrücklich"
+            case .recommended: isGood ? "\(guides) empfiehlt das ausdrücklich" : self == .redMeat ? "\(guides) rät zu höchstens 350 bis 500 g in der Woche" : "\(guides) rät zu möglichst wenig davon"
             case .high: "der Beleg gilt als hoch"
             case .moderate: "der Beleg gilt als mittel"
             case .low: "der Beleg gilt als niedrig"
