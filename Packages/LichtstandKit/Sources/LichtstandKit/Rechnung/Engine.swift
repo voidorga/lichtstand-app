@@ -98,6 +98,7 @@ public enum Engine {
             if let bins = stress.bins(days[i], quiet: quiet) {
                 days[i].stressBins = bins
                 days[i].report.stress = StressModel.report(days[i], now: now, isToday: isToday)
+                days[i].report.stressCourse = stress.course(days[i], previous: previous, nextSleep: nextSleep, resting: rest, maximum: maximum)
             }
             stress.add(days[i], quiet: quiet)
 

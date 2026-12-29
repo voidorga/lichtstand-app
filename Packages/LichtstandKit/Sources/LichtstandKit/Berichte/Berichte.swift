@@ -95,7 +95,7 @@ public struct StressReport: Codable, Sendable {
     public var current: Double?, average: Double, highest: Double, lowest: Double   // 0…100
     public var standing: Standing, headline: String
     public var updated: Date?
-    public var curve: [Sample]           // je 15 Minuten; Trainings sind ausgelassen
+    public var curve: [Sample]           // je 15 Minuten; Schlaf, Trainings und viel Bewegung sind ausgelassen, siehe `StressCourse`
     public var minutesLow: Double, minutesMedium: Double, minutesHigh: Double
     /// Der Wert, den alle Oberflächen zeigen: die frische Messung, sonst das Tagesmittel.
     public var shown: Double { current ?? average }
@@ -218,6 +218,8 @@ public struct DayReport: Codable, Sendable, Identifiable {
     public var day: DayKey
     public var sleep: SleepReport?, recovery: RecoveryReport?, load: LoadReport?
     public var stress: StressReport?, energy: EnergyReport?
+    /// Der ganze Tag fürs Stressdiagramm, auch Schlaf und Training. Nur für die Anzeige: Kennzahlen, Assistent und Widgets nehmen `stress`.
+    public var stressCourse: StressCourse?
     public var vitals: [VitalReport]
     public var nutrition: NutritionReport?
     public var briefings: [Briefing]

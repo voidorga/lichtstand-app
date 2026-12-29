@@ -48,6 +48,7 @@ struct DayContext {
         return result
     }
     var sleepSpans: [Span] { ([record.sleep].compactMap { $0 } + record.naps).map(Span.init) }
+    func middle(ofBin b: Int) -> Date { start.addingTimeInterval((Double(b) + 0.5) * Self.binSeconds) }
     func bin(_ date: Date) -> Int { min(max(Int(date.timeIntervalSince(start) / Self.binSeconds), 0), binCount - 1) }
 }
 
@@ -154,6 +155,8 @@ extension StrengthSession {
 }
 
 extension Workout {
+    /// Uhr und App haben dieselbe Krafteinheit festgehalten.
+    func covers(_ s: StrengthSession) -> Bool { strengthSessionID == s.id || (kind.isStrength && s.start < end && s.plausibleEnd > start) }
     var hasOnlyAverageHeartRate: Bool { heartRate.isEmpty && recordedAverageHeartRate != nil }
 }
 
