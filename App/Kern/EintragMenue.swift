@@ -43,11 +43,12 @@ private struct EintragMenueEbene: ViewModifier {
         }
     }
 
+    /// Bis zum Ende der Bewegung fängt es Tipps ab. Sonst träfe der zweite eines Doppeltipps die Seite dahinter.
     @ViewBuilder private func menu(_ frame: Frame) -> some View {
         Theme.page.opacity(0.55).contentShape(.rect).onTapGesture { router.closeEntryMenu() }
             .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
             .accessibilityAction(.escape) { router.closeEntryMenu() }
-            .opacity(growth).allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+            .opacity(growth).accessibilityHidden(!isOpen)
         EintragMenue(bar: frame.bar, room: frame.room)
             .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
             // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
@@ -56,7 +57,7 @@ private struct EintragMenueEbene: ViewModifier {
             // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
             .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
             .padding(Self.margin)
-            .allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+            .accessibilityHidden(!isOpen)
             .onAppear { if isOpen { grow() } }
     }
 
