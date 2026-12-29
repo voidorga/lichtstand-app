@@ -35,9 +35,7 @@ struct DayLoad {
 
         for w in day.workouts {
             hasData = true
-            let session = day.sessions.first { s in
-                w.strengthSessionID == s.id || (w.kind.isStrength && s.start < w.end && s.plausibleEnd > w.start)
-            }
+            let session = day.sessions.first { w.covers($0) }
             var points = 0.0, muscle = 0.0
             let measured = HeartZones.measure(w, maximum: maximum, resting: resting)
             if measured.coverage >= 0.5 || (measured.coverage > 0 && w.effort == nil) {

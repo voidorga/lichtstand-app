@@ -27,8 +27,6 @@ public struct StressCourse: Codable, Sendable {
 
         public var isSleep: Bool { kind == .sleep || kind == .nap }
         func contains(_ date: Date) -> Bool { date >= start && date < end }
-        /// Ein Training hebt den Puls noch eine halbe Stunde danach.
-        func reaches(_ date: Date) -> Bool { date >= start && date < (kind == .walking ? end : end.addingTimeInterval(1800)) }
     }
 
     /// Je Viertelstunde mit Puls ein Wert, 0…100, mit dem Beginn der Viertelstunde.
