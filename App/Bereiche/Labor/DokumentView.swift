@@ -163,7 +163,8 @@ private struct DokumentSeiten: View {
     let title: String, pdf: Data?
 
     var body: some View {
-        Group { if let pdf { Seitenansicht(pdf: pdf).ignoresSafeArea(edges: .bottom) } }
+        // Endet über der unteren Leiste: Über weißen Seiten würde ihr Glas hell und „Biologie“ unlesbar.
+        Group { if let pdf { Seitenansicht(pdf: pdf) } }
             .background(Theme.page).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 
