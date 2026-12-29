@@ -49,7 +49,6 @@ final class AppRouter {
 
     /// Das Plus öffnet das Menü und schließt es als X. So kurz danach gilt ein Tipp als zweiter eines Doppeltipps.
     func toggleEntryMenu() {
-        if let menuChanged, menuChanged.duration(to: .now) < .milliseconds(500) { return }
         menuChanged = .now
         // Eine Meldung vom letzten Eintrag läge sonst über den Knöpfen.
         if !isEntryMenuOpen { entryHint = nil }

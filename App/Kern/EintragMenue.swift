@@ -245,7 +245,6 @@ private struct EintragMenue: View {
     }
 
     private func add(_ choice: TagebuchSchnellwahl) {
-        guard router.isEntryMenuOpen else { return }
         let entered = day
         router.closeEntryMenu()
         Task { router.entryHint = await model.addDrink(choice.drink, choice.item.amount, on: entered) }
