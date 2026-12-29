@@ -11,6 +11,25 @@ final class BilderTests: XCTestCase {
     func testWetter() { showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"]) }
     func testBlaetter() { showScreens(["start", "assistent", "essen", "nachtragen"], pages: 2) }
 
+    /// Die gemessene Höhe kommt an: Beide Blätter sind beim ersten Öffnen nach dem Start so hoch wie ihr Inhalt.
+    /// Den früheren Fehler zeigt das nicht, an diesen beiden passte es auch mit dem alten Code. Er trat am Blatt „Alkohol“ im Journal auf.
+    func testBlatthoehe() {
+        for turn in 1...2 {
+            let user = Bediener("heute"), card = user.app.descendants(matching: .any)["hinweis"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 40), "Kein Hinweis auf der Übersicht"); user.settle()
+            let text = user.app.descendants(matching: .any)["blatttext"].firstMatch, ask = user.element("Dazu nachfragen", in: .button)
+            user.tap(card) { text.waitForExistence(timeout: 10) && ask.waitForExistence(timeout: 10) }
+            user.settle(); user.photograph("blatthoehe-hinweis-\(turn)", in: self)
+            let space = ask.frame.minY - text.frame.maxY
+            XCTAssertTrue((0..<45).contains(space), "Hinweis: \(Int(space)) Punkt zwischen Text und Knopf, das Blatt passt nicht zum Inhalt")
+
+            let journal = Bediener("tagebuch", options: ["-zyklus"]); journal.settle()
+            journal.tap("Periode"); journal.expect("Blutung eintragen"); journal.settle(); journal.photograph("blatthoehe-periode-\(turn)", in: self)
+            let rest = journal.app.frame.maxY - journal.element("Zum Kalender", in: .button).frame.maxY
+            XCTAssertTrue((0..<120).contains(rest), "Periode: \(Int(rest)) Punkt unter der letzten Zeile, das Blatt passt nicht zum Inhalt")
+        }
+    }
+
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)
@@ -29,8 +48,21 @@ final class BilderTests: XCTestCase {
         user.tap("Kleines Blatt"); user.expect("300 ml"); user.settle(); user.photograph("bausteine-blatt", in: self)
         user.tap("Eintragen"); user.settle()
         user.photograph("bausteine-unten", in: self)
+        user.tap("Festes Blatt"); user.expect("Letzte Nacht"); user.settle(); user.photograph("bausteine-fest", in: self)
+        XCTAssertTrue(user.app.buttons["Abbrechen"].firstMatch.exists, "Das X verwirft hier etwas und heißt trotzdem nicht „Abbrechen“")
+        user.tap("Überspringen"); user.settle()
         user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         XCTAssertTrue(user.element("Ganze Seite", in: .button).exists, "Die Seite fährt nicht wieder herunter")
+
+        // In großer Schrift braucht der Wert über dem Diagramm mehr Platz, und in den Kacheln darf nichts mit „…“ enden.
+        for (size, name) in [("UICTContentSizeCategoryXXXL", "gross"), ("UICTContentSizeCategoryAccessibilityXXXL", "groesste")] {
+            let large = Bediener("bausteine", options: ["-UIPreferredContentSizeCategoryName", size])
+            large.settle()
+            for part in 1...3 { large.photograph("bausteine-\(name)-\(part)", in: self); large.app.swipeUp(); large.settle() }
+            // Fest stehende Handlungen sind ohne Rollen zu sehen, auch wenn der Inhalt nicht ganz passt.
+            large.tap("Festes Blatt"); large.expect("Letzte Nacht"); large.settle(); large.photograph("bausteine-\(name)-fest", in: self)
+            XCTAssertTrue(large.element("Überspringen", in: .button).isHittable, "„Überspringen“ ist in Größe \(name) nicht zu sehen")
+        }
     }
 }
