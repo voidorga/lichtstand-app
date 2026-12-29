@@ -150,6 +150,6 @@ import Testing
         func report(_ grams: Double) -> NutritionReport {
             run(history(5), profile: p, meals: [MealEntry(date: at(lastDay, 12), slot: .lunch, food: food, grams: grams)]).days[lastDay]!.nutrition!
         }
-        #expect(abs(report(200).kcalUntilQuality - 40) < 1e-9 && report(200).qualityScore == nil); #expect(report(241).kcalUntilQuality == 0 && report(241).qualityScore != nil)
+        #expect(abs(report(700).kcalUntilQuality - 100) < 1e-9 && report(700).qualityScore == nil && report(700).mealPoints.isEmpty); #expect(report(800).kcalUntilQuality == 0 && report(800).qualityScore != nil)
     }
 }

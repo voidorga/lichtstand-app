@@ -318,7 +318,8 @@ struct ErnaehrungScoreBlatt: View {
     }
 
     static let about = [
-        "Jeder Tag beginnt bei \(NutritionReport.scoreBase) Punkten. Jeder Eintrag hebt oder senkt den Score.",
+        "Jeder Tag bekommt seinen eigenen Score, sobald etwa ein Drittel deines Kalorienziels eingetragen ist.",
+        "Er beginnt bei \(NutritionReport.scoreBase) Punkten. Am Eintrag steht, um wie viel er ihn verändert hat, der Uhrzeit nach.",
         "Protein und Ballaststoffe heben ihn. Viel Zucker, gesättigte Fette und Salz senken ihn.",
         "Weniger vom Gleichen macht ihn nicht besser. Ob es genug war, zählt mit.",
         "Fehlt bei einem Eintrag eine Angabe, zählt sie nicht als 0.",

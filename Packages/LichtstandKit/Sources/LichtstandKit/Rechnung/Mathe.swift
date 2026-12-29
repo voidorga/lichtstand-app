@@ -11,15 +11,6 @@ public enum WholeShares {
         for index in byRest.prefix(max(total - whole.reduce(0, +), 0)) { whole[index] += 1 }
         return whole
     }
-
-    /// Wie `split`, auch für negative Werte. `total` ist ihre gerundete Summe.
-    public static func signed(_ values: [Double], total: Int) -> [Int] {
-        let exact = values.map { $0.isFinite ? $0 : 0 }
-        var whole = exact.map { Int($0.rounded(.down)) }
-        let byRest = exact.indices.sorted { (exact[$0] - Double(whole[$0]), $1) > (exact[$1] - Double(whole[$1]), $0) }
-        for index in byRest.prefix(max(total - whole.reduce(0, +), 0)) { whole[index] += 1 }
-        return whole
-    }
 }
 
 /// Kleine Rechenhilfen. Nichts hiervon darf NaN oder unendlich liefern.

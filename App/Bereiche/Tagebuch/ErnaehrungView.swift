@@ -53,9 +53,9 @@ struct ErnaehrungView: View {
         case .add(let day): EssenEintragenView(day: day)
         case .scan(let day): EssenEintragenView(day: day, scans: true)
         case .describe(let day):
-            EssenSchaetzungView(day: day) { count in hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen") }
+            EssenSchaetzungView(day: day) { count in hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen", score: model.scoreChange(on: day)) }
         case .edit(let meal):
-            ErnaehrungMengeAendern(meal: meal, points: points[meal.id]) { text in hint = TagebuchHinweis(text: text) }
+            ErnaehrungMengeAendern(meal: meal, points: report?.mealPoints[meal.id]) { text in hint = TagebuchHinweis(text: text, score: model.scoreChange(on: DayKey(meal.date))) }
         case .goals: ErnaehrungZieleSheet { hint = TagebuchHinweis(text: "Ziele gesichert") }
         case .values(let report): ErnaehrungWerteBlatt(report: report)
         case .score(let report): ErnaehrungScoreBlatt(report: report)
@@ -76,14 +76,14 @@ struct ErnaehrungView: View {
 
     /// Essen liegt in Lichtstand selbst und bleibt auch nach einem Ladefehler benutzbar.
     @ViewBuilder private var dayContent: some View {
-        ErnaehrungScore(report: report) { sheet = .score($0) }
+        ErnaehrungScore(day: day, report: report, isCovered: sheet != nil) { sheet = .score($0) }
         ways
         if let report { ErnaehrungUebersicht(report: report) }
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader("Gegessen")
-            ErnaehrungListe(entries: model.meals(on: day), points: points, edit: { sheet = .edit($0) }, delete: { meal in
+            ErnaehrungListe(entries: model.meals(on: day), points: report?.mealPoints ?? [:], edit: { sheet = .edit($0) }, delete: { meal in
                 model.deleteMeal(meal)
-                hint = TagebuchHinweis(text: "\(meal.food.name) gelöscht")
+                hint = TagebuchHinweis(text: "\(meal.food.name) gelöscht", score: model.scoreChange(on: day))
             })
         }
         if let report {
@@ -98,7 +98,7 @@ struct ErnaehrungView: View {
             TagebuchTrinken(day: day, hint: $hint)
         }
         VStack(alignment: .leading, spacing: 11) { ErnaehrungKoffein(day: day) }
-        if lock.isOpen { TwoWeekSection(title: "Essen-Score, 14 Tage", ramp: .nutrition, grows: true, text: { "\(Format.number($0)) %" }) { $0.nutrition?.qualityScore } }
+        TwoWeekSection(title: "Essen-Score, 14 Tage", ramp: .nutrition, grows: true, text: { "\(Format.number($0)) %" }) { $0.nutrition?.qualityScore }
     }
 
     /// Drei Wege, Essen einzutragen.
@@ -110,16 +110,8 @@ struct ErnaehrungView: View {
         }
     }
 
-    private var lock: FoodScoreLock { FoodScoreLock(model.data.meals) }
-
-    /// Punkte je Eintrag, erst wenn das Schloss offen ist.
-    private var points: [UUID: Int] {
-        guard let report, lock.isOpen else { return [:] }
-        return report.wholePoints(model.meals(on: day))
-    }
-
     @ViewBuilder private func parts(_ report: NutritionReport) -> some View {
-        if lock.isOpen, let score = report.qualityScore {
+        if let score = report.qualityScore {
             VStack(alignment: .leading, spacing: 10) {
                 SectionHeader("Was zum Score zählt") {
                     Button { sheet = .score(report) } label: { LinkText("Mehr") }.accessibilityLabel("Mehr zum Essen-Score")

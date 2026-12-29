@@ -317,7 +317,7 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 
-**Essen-Score:** Jeder Tag beginnt bei 40 Punkten. Jeder Eintrag hebt oder senkt ihn, 40 plus alle Einträge ergibt genau den Score. Es gibt ihn ab einem Zehntel des Kalorienziels, wenn mindestens zwei Nährwerte genug Angaben haben. In der App liegt ein Schloss darüber, bis an 3 Tagen Essen eingetragen ist.
+**Essen-Score:** Jeder Tag hat seinen eigenen. Es gibt ihn, sobald ein Drittel des Kalorienziels eingetragen ist, gerechnet mit mindestens 1400 kcal Ziel (also ab rund 470 kcal), und wenn mindestens zwei Nährwerte genug Angaben haben. Tage darunter bleiben ohne Score. Er beginnt bei 40 Punkten, jeder Eintrag hebt oder senkt ihn, 40 plus alle Einträge ergibt genau den gerundeten Score.
 
 | Teil | Gewicht | Kurve |
 |---|---|---|
@@ -329,7 +329,8 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 - **Zusammensetzung (80 %):** gemessen am bisher gegessenen Anteil des Kalorienziels. Gleiche Kost in anderer Menge ergibt dieselben Punkte.
 - **Genug gegessen (20 %):** gemessen am Kalorienziel, mindestens aber an 1400 kcal. Zusammen mit der ersten Regel gilt: Von derselben Kost weniger zu essen, verbessert den Score nie. Mehr zu essen kostet bei der Menge nichts.
 - **Fehlende Angaben:** Jeder Nährwert wird nur an den Kalorien gemessen, für die er angegeben ist, und zählt erst, wenn das mindestens die Hälfte ist. Fehlt ein Teil, verteilt sich sein Gewicht auf die übrigen Nährwerte. Eine angegebene 0 ist eine Angabe. Bei Einträgen aus älteren Fassungen heißt 0 „nicht angegeben“. Protein gilt als nicht angegeben, wenn trotz Kalorien Protein, Kohlenhydrate und Fett alle 0 sind.
-- **Punkte je Eintrag:** Für jeden Nährwert ist `k = (Punkte − 50) ÷ (r − m)`. `r` ist das Verhältnis des Tages zum Ziel, `m` die Stelle, an der die Kurve 50 Punkte gibt (0,5 bei Zielen, 1,375 bei Obergrenzen). Ein Eintrag bekommt `Gewicht × k × (Menge ÷ Ziel − m × Kalorien ÷ Kalorienziel) ÷ gegessener Anteil`. Liegt er auf der besseren Seite von `m`, hebt er den Score, sonst senkt er ihn. Dazu kommt sein Anteil an den Kalorien mal die Punkte für „Genug gegessen“. Die Reihenfolge der Einträge spielt keine Rolle. Kommt etwas dazu, ändern sich auch die Punkte der anderen Einträge.
+- **Punkte je Eintrag:** Die Einträge zählen der Uhrzeit nach. Jeder bekommt die Differenz zwischen dem gerundeten Score mit ihm und dem davor, der erste gegenüber 40. Haben die Einträge bis dahin zu wenige Angaben, bleibt der Stand gleich. Die Schwelle spielt dabei keine Rolle. Was später am Tag dazukommt, ändert die Punkte früherer Einträge nicht. Wird etwas geändert, gelöscht oder davor eingetragen, rechnet die App alle neu.
+- **Meldung beim Eintragen:** Sie zeigt den Unterschied zwischen dem Score vor und nach der Änderung. Kommt der Eintrag zeitlich zuletzt, sind das genau seine Punkte.
 
 Gewichte, Kurven, Startwert und Schwellen sind eigene Festlegungen.
 

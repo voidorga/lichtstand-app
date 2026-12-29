@@ -1,11 +1,11 @@
 import Foundation
 
-/// Essen-Score eines Tages. Jeder Tag beginnt bei `base`, jeder Eintrag hebt oder senkt ihn, zusammen ergibt das genau den Wert.
+/// Essen-Score eines Tages. Jeder Tag beginnt bei `base`, jeder Eintrag hebt oder senkt ihn der Uhrzeit nach, zusammen ergibt das genau den gerundeten Wert.
 /// 80 % zählt die Zusammensetzung im Verhältnis zu den gegessenen Kalorien, 20 %, ob es genug war. Dieselbe Kost in kleinerer Menge
 /// kann den Score deshalb nie verbessern, mehr zu essen zieht nie Punkte für die Menge ab.
 struct FoodScore {
-    /// Anteil des Kalorienziels, ab dem es einen Score gibt. Darunter entschiede ein einzelner Schluck Saft.
-    static let from = 0.1
+    /// Anteil des Kalorienziels, ab dem ein Tag einen Score bekommt. Darunter entschiede ein einzelner Snack über den ganzen Tag.
+    static let from = 1.0 / 3
     /// Ein Nährwert zählt erst, wenn er für mindestens diesen Anteil der gegessenen Kalorien angegeben ist.
     static let coverage = 0.5
     static let supplyWeight = 0.2
@@ -13,18 +13,19 @@ struct FoodScore {
     /// Auch mit einem niedrigeren eigenen Ziel gilt weniger nicht als genug.
     static let lowestGoal = 1400.0
 
-    let value: Double, parts: [ScorePart], points: [UUID: Double]
+    /// `points`: um wie viel jeder Eintrag den gerundeten Score verändert hat, als er der Uhrzeit nach dazukam.
+    let value: Double, parts: [ScorePart], points: [UUID: Int]
+
+    /// So viele Kalorien braucht ein Tag. Ein niedriges eigenes Ziel senkt die Schwelle nicht beliebig, sonst gäbe es für sehr wenig Essen schon einen Score.
+    static func neededKcal(_ goal: Nutrients) -> Double { max(goal.kcal, lowestGoal) * from }
 
     private typealias Curve = [(x: Double, y: Double)]
-    /// `middle`: Verhältnis, bei dem die Kurve 50 Punkte gibt. Darüber oder darunter hebt oder senkt ein Eintrag den Score. `slope`: Steigung an dieser Stelle.
-    private struct Scale { let curve: Curve, middle: Double, slope: Double }
-    private static let more = Scale(curve: [(0, 0), (0.5, 50), (0.8, 85), (1, 100)], middle: 0.5, slope: 100)
-    private static let less = Scale(curve: [(0.7, 100), (1, 80), (1.5, 40), (2.5, 0)], middle: 1.375, slope: -80)
+    private static let more: Curve = [(0, 0), (0.5, 50), (0.8, 85), (1, 100)]
+    private static let less: Curve = [(0.7, 100), (1, 80), (1.5, 40), (2.5, 0)]
     private static let supply: Curve = [(0, 0), (0.8, 100)]
 
     private struct Nutrient {
         let id: String, name: String, path: KeyPath<Nutrients, Double>, weight: Double, isLimit: Bool
-        var scale: Scale { isLimit ? FoodScore.less : FoodScore.more }
         func isStated(in food: Nutrients) -> Bool {
             if let extra = Nutrients.Extra.allCases.first(where: { $0.path == path }) { return !food.lacks(extra) }
             // Protein hat kein eigenes Kennzeichen. Fehlen alle drei Makros trotz Kalorien, ist auch das Protein nicht angegeben.
@@ -41,66 +42,75 @@ struct FoodScore {
         ]
     }
 
-    /// Ein Nährwert mit dem, was jeder Eintrag zu seinen Punkten beiträgt (Summe = Punkte − 50).
-    private struct Rated { let part: ScorePart, shares: [Double] }
+    /// Punkte eines Nährwerts. `known`: Kalorien, für die er angegeben ist.
+    private struct Rated { let nutrient: Nutrient, points: Double, amount: Double, known: Double }
 
-    /// `nil`, solange zu wenig gegessen ist oder weniger als zwei Nährwerte genug Angaben haben.
+    /// `nil`, solange zu wenig eingetragen ist oder weniger als zwei Nährwerte genug Angaben haben.
     init?(_ meals: [MealEntry], goal: Nutrients) {
         let foods = meals.map(\.nutrients), kcal = foods.reduce(0.0) { $0 + $1.kcal }
-        guard goal.kcal > 0, kcal > 0, kcal >= goal.kcal * Self.from else { return nil }
-        let rated = Self.nutrients.compactMap { Self.rate($0, foods, kcal: kcal, goal: goal) }
+        guard goal.kcal > 0, kcal > 0, kcal >= Self.neededKcal(goal) - 1e-6 else { return nil }
+        let rated = Self.rate(foods, goal: goal)
         guard rated.count >= 2 else { return nil }
 
-        var parts = rated.map(\.part).balanced()
-        for i in parts.indices { parts[i].weight *= 1 - Self.supplyWeight }
-        let enough = Maths.curve(kcal / max(goal.kcal, Self.lowestGoal), Self.supply)
-        var points: [UUID: Double] = [:]
-        for (i, meal) in meals.enumerated() {
-            var sum = Self.supplyWeight * enough * foods[i].kcal / kcal
-            for (part, one) in zip(parts, rated) { sum += part.weight * one.shares[i] }
-            points[meal.id, default: 0] += sum
+        let sum = rated.reduce(0.0) { $0 + $1.nutrient.weight }
+        parts = rated.map { Self.part($0, share: $0.nutrient.weight / sum * (1 - Self.supplyWeight), kcal: kcal, goal: goal) }
+            + [ScorePart("supply", "Genug gegessen", points: Self.enough(kcal, goal), weight: Self.supplyWeight,
+                         value: "\(Text.number(kcal)) kcal", comparison: "Ziel \(Text.number(goal.kcal)) kcal am Tag")]
+        value = parts.score
+
+        // Der Uhrzeit nach, bei gleicher Zeit in der Reihenfolge des Eintragens. Die Schwelle zählt hier nicht, sonst trüge der Eintrag, der sie erreicht, alles davor.
+        let order = meals.indices.sorted { (meals[$0].date, $0) < (meals[$1].date, $1) }
+        var points: [UUID: Int] = [:], eaten: [Nutrients] = [], last = Int(Self.base)
+        for index in order {
+            eaten.append(foods[index])
+            let now = eaten.count == foods.count ? Int(value.rounded()) : Self.standing(eaten, goal: goal).map { Int($0.rounded()) } ?? last
+            points[meals[index].id, default: 0] += now - last
+            last = now
         }
-        parts.append(ScorePart("supply", "Genug gegessen", points: enough, weight: Self.supplyWeight,
-                               value: "\(Text.number(kcal)) kcal", comparison: "Ziel \(Text.number(goal.kcal)) kcal am Tag"))
-        self.parts = parts; self.points = points; value = parts.score
+        self.points = points
     }
 
-    private static func rate(_ nutrient: Nutrient, _ foods: [Nutrients], kcal: Double, goal: Nutrients) -> Rated? {
-        let target = goal[keyPath: nutrient.path], scale = nutrient.scale
-        let isStated = foods.map { nutrient.isStated(in: $0) }
-        var known = 0.0, amount = 0.0
-        for (food, stated) in zip(foods, isStated) where stated { known += food.kcal; amount += food[keyPath: nutrient.path] }
-        guard target > 0, known > 0, known >= kcal * coverage else { return nil }
+    /// Derselbe Wert ohne Schwelle und ohne Texte.
+    private static func standing(_ foods: [Nutrients], goal: Nutrients) -> Double? {
+        let rated = rate(foods, goal: goal), sum = rated.reduce(0.0) { $0 + $1.nutrient.weight }
+        guard rated.count >= 2 else { return nil }
+        let kcal = foods.reduce(0.0) { $0 + $1.kcal }
+        return rated.reduce(0.0) { $0 + $1.points * $1.nutrient.weight } / sum * (1 - supplyWeight) + enough(kcal, goal) * supplyWeight
+    }
 
-        // Gemessen wird nur an den Kalorien, für die es die Angabe gibt.
-        let eaten = known / goal.kcal, ratio = amount / target / eaten, points = Maths.curve(ratio, scale.curve)
-        let distance = ratio - scale.middle, factor = abs(distance) > 1e-9 ? (points - 50) / distance : scale.slope
-        let shares = zip(foods, isStated).map { food, stated -> Double in
-            guard stated else { return 0 }
-            let own = food[keyPath: nutrient.path] / target, usual = scale.middle * food.kcal / goal.kcal
-            return factor * (own - usual) / eaten
+    private static func enough(_ kcal: Double, _ goal: Nutrients) -> Double { Maths.curve(kcal / max(goal.kcal, lowestGoal), supply) }
+
+    private static func rate(_ foods: [Nutrients], goal: Nutrients) -> [Rated] {
+        let kcal = foods.reduce(0.0) { $0 + $1.kcal }
+        return nutrients.compactMap { nutrient in
+            let target = goal[keyPath: nutrient.path]
+            var known = 0.0, amount = 0.0
+            for food in foods where nutrient.isStated(in: food) { known += food.kcal; amount += food[keyPath: nutrient.path] }
+            guard target > 0, known > 0, known >= kcal * coverage else { return nil }
+            // Gemessen wird nur an den Kalorien, für die es die Angabe gibt.
+            let ratio = amount / target / (known / goal.kcal)
+            return Rated(nutrient: nutrient, points: Maths.curve(ratio, nutrient.isLimit ? less : more), amount: amount, known: known)
         }
-        let digits = nutrient.id == "salt" ? 1 : 0, isPartial = known < kcal - 1e-6
-        let limit = "\(nutrient.isLimit ? "höchstens" : "Ziel") \(Text.number(target, digits)) g am Tag"
+    }
+
+    private static func part(_ rated: Rated, share: Double, kcal: Double, goal: Nutrients) -> ScorePart {
+        let nutrient = rated.nutrient, digits = nutrient.id == "salt" ? 1 : 0, isPartial = rated.known < kcal - 1e-6
+        let limit = "\(nutrient.isLimit ? "höchstens" : "Ziel") \(Text.number(goal[keyPath: nutrient.path], digits)) g am Tag"
         // Abgerundet, damit nie 100 % dasteht, wenn etwas fehlt.
-        let note = isPartial ? ", angegeben für \(Int(known / kcal * 100)) % der Kalorien" : ""
-        let part = ScorePart(nutrient.id, nutrient.name, points: points, weight: nutrient.weight,
-                             value: "\(isPartial ? "mindestens " : "")\(Text.number(amount, digits)) g", comparison: limit + note)
-        return Rated(part: part, shares: shares)
+        let note = isPartial ? ", angegeben für \(Int(rated.known / kcal * 100)) % der Kalorien" : ""
+        return ScorePart(nutrient.id, nutrient.name, points: rated.points, weight: share,
+                         value: "\(isPartial ? "mindestens " : "")\(Text.number(rated.amount, digits)) g", comparison: limit + note)
     }
 }
 
-/// Das Schloss vor dem Essen-Score: Es geht einmal auf und bleibt offen, solange die Einträge da sind.
-public struct FoodScoreLock: Sendable, Equatable {
-    /// So viele Tage mit Essen braucht es.
-    public static let neededDays = 3
-    public let days: Int
-    public var missing: Int { max(0, Self.neededDays - days) }
-    public var isOpen: Bool { missing == 0 }
+/// Was eine Änderung am Essen eines Tages mit dem Score gemacht hat. `nil`: Den Score gab es davor oder gibt es danach nicht.
+public struct FoodScoreChange: Sendable, Equatable {
+    public let before: Int?, after: Int?
+    public var difference: Int? { before.flatMap { old in after.map { $0 - old } } }
 
-    public init(_ meals: [MealEntry], calendar: Calendar = .current) {
-        var seen: Set<DayKey> = []
-        for meal in meals where seen.count < Self.neededDays { seen.insert(DayKey(meal.date, calendar: calendar)) }
-        days = seen.count
+    /// `before`: der Score vor der Änderung, `meals`: alles, was jetzt an dem Tag steht.
+    public init(before: Double?, meals: [MealEntry], goal: Nutrients) {
+        self.before = before.map { Int($0.rounded()) }
+        after = FoodScore(meals, goal: goal).map { Int($0.value.rounded()) }
     }
 }

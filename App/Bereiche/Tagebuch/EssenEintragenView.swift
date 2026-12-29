@@ -133,7 +133,7 @@ struct EssenEintragenView: View {
             EssenGerichtView(recipe: recipe) { changed in hint = TagebuchHinweis(text: "\(changed.name) geändert") }
         case .estimate:
             EssenSchaetzungView(day: day) { count in
-                hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen")
+                hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen", score: model.scoreChange(on: day))
             }
         }
     }
@@ -302,6 +302,6 @@ struct EssenEintragenView: View {
         }
         model.addMeal(MealEntry(date: date.wrappedValue, food: food, grams: grams))
         picked = nil
-        hint = TagebuchHinweis(text: "\(food.name) eingetragen")
+        hint = TagebuchHinweis(text: "\(food.name) eingetragen", score: model.scoreChange(on: day))
     }
 }
