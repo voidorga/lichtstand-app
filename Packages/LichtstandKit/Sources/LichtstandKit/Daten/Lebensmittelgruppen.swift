@@ -1,0 +1,215 @@
+import Foundation
+
+/// Bestandteile des Essen-Scores. Mengen je Tag: Gramm, bei Vollkorn Kilokalorien. Bei Nüssen zählt ein Gramm gekochte Hülsenfrüchte ein Drittel.
+public enum FoodFactor: String, Codable, Sendable, CaseIterable, CodingKeyRepresentable, Identifiable {
+    case oils, omega3, fruit, vegetables, nuts, grains, sugar, salt, redMeat, processed, alcohol
+    public var id: String { rawValue }
+}
+
+/// Was in einem Lebensmittel steckt, soweit es sich aus Tabelle, Kategorie oder Name ergibt.
+enum FoodKind: Sendable, CaseIterable {
+    case fruit, driedFruit, vegetables, avocado, nuts, legumes, grains, muesli, oil, fattyFish, fish, fishFingers, redMeat, breadedMeat, processedMeat
+    case beer, radler, wine, sparkling, spirits
+    /// Ohne Gruppe: Beilage, sonstiges Neutrales (Geflügel, Ei, Käse), Milch, Milchprodukt, Fertiges mit unbekannten Zutaten, Getränk oder Knabberei, Süßes, Übriges.
+    case starch, plain, milk, dairy, dish, extra, sugary, other
+
+    /// Mengen je 100 g. Öle, Vollkorn und Zucker hängen an den Nährwerten.
+    var grams: [FoodFactor: Double] {
+        switch self {
+        case .fruit, .avocado: [.fruit: 100]
+        case .driedFruit: [.fruit: 400]
+        case .vegetables: [.vegetables: 100]
+        case .nuts: [.nuts: 100]
+        case .legumes: [.nuts: 100.0 / 3]
+        case .fattyFish: [.omega3: 1.8]
+        case .fish: [.omega3: 0.3]
+        // Mindestens 65 % Fisch, höchstens 30 % Panade am Schnitzel (Leitsätze des Deutschen Lebensmittelbuchs).
+        case .fishFingers: [.omega3: 0.2]
+        case .redMeat: [.redMeat: 100]
+        case .breadedMeat: [.redMeat: 70]
+        case .processedMeat: [.processed: 100]
+        case .beer: [.alcohol: 4]
+        case .radler: [.alcohol: 2]
+        case .wine: [.alcohol: 10]
+        case .sparkling: [.alcohol: 9]
+        case .spirits: [.alcohol: 32]
+        default: [:]
+        }
+    }
+    var hasOils: Bool { [.oil, .avocado, .nuts, .fattyFish].contains(self) }
+    var isWholeGrain: Bool { self == .grains || self == .muesli }
+    var isAlcohol: Bool { [.beer, .radler, .wine, .sparkling, .spirits].contains(self) }
+    /// Fertiges, dessen Zutat nur ein Geschmack sein kann. Die Reihenfolge entscheidet, was bei mehreren gilt.
+    static let made: [FoodKind] = [.beer, .radler, .wine, .sparkling, .spirits, .sugary, .dish, .dairy, .extra]
+    var isPlant: Bool { [.fruit, .driedFruit, .vegetables, .avocado].contains(self) }
+
+    /// Wie viel vom Gesamtzucker als zugesetzt gilt. Bei Milch und Fertigem bleiben 5 g je 100 g frei, das entspricht dem Milchzucker.
+    func addedSugar(of total: Double) -> Double {
+        switch self {
+        case .milk, .dairy, .dish: max(0, total - 5)
+        case .muesli, .extra, .sugary, .other, .beer, .radler, .wine, .sparkling, .spirits: total
+        default: 0
+        }
+    }
+}
+
+/// Was 100 g eines Lebensmittels zum Essen-Score beitragen, ohne Salz. Das steht schon in den Nährwerten.
+public struct FoodContent: Codable, Sendable, Hashable {
+    /// Woher die Zuordnung kommt.
+    public enum Basis: String, Codable, Sendable { case table, category, name, ingredients, unknown }
+
+    public var basis: Basis, amounts: [FoodFactor: Double]
+    /// Nicht vom Hersteller oder aus der Tabelle, sondern abgeleitet.
+    public var estimated: [FoodFactor]
+    /// Dafür fehlt eine Angabe. Zählt nie als 0, der Bestandteil bekommt nur keine Punkte.
+    public var missing: [FoodFactor]
+    /// Mindestens ein Teil ließ sich keiner Gruppe zuordnen.
+    public var lacksGroup: Bool
+
+    /// Zusätzliche Angaben einer Datenbank je 100 g. `addedSugar` rechnet Open Food Facts meist selbst aus den Zutaten aus und liegt oft falsch,
+    /// bei Cola steht dort auch einmal 0. Deshalb gilt es nie für Süßes und immer als geschätzt.
+    public struct Label: Sendable {
+        public var addedSugar: Double?, omega3: Double?, unsaturatedFat: Double?
+        public init(addedSugar: Double? = nil, omega3: Double? = nil, unsaturatedFat: Double? = nil) { self.addedSugar = addedSugar; self.omega3 = omega3; self.unsaturatedFat = unsaturatedFat }
+    }
+
+    /// Mehrere `kinds` teilen sich die Menge gleichmäßig.
+    init(_ kinds: [FoodKind], basis: Basis, per100g values: Nutrients, label: Label = Label()) {
+        let share = 1 / Double(max(kinds.count, 1))
+        var amounts: [FoodFactor: Double] = [:], estimated: Set<FoodFactor> = [], missing: Set<FoodFactor> = []
+        for kind in kinds { for (factor, grams) in kind.grams { amounts[factor, default: 0] += grams * share } }
+        if basis == .category, amounts[.omega3] != nil { estimated.insert(.omega3) }
+        if let omega3 = label.omega3, !kinds.contains(.sugary) { amounts[.omega3] = omega3; estimated.remove(.omega3) }
+
+        let oils = kinds.filter(\.hasOils).count
+        if oils > 0 {
+            if let stated = label.unsaturatedFat { amounts[.oils] = stated } else if values.lacks(.saturatedFat) { missing.insert(.oils) } else {
+                amounts[.oils] = max(0, values.fat - values.saturatedFat) * Double(oils) * share
+            }
+        }
+
+        let sugar = values.lacks(.sugar) ? nil : values.sugar
+        var added = 0.0
+        if let guess = label.addedSugar, !kinds.contains(.sugary), !kinds.isEmpty || guess > 0 {
+            added = min(guess, sugar ?? guess)
+        } else {
+            // Ohne Zuordnung zählt der ganze Zucker, sonst kostete Süßes mit unbekanntem Namen nichts.
+            let counted = kinds.isEmpty ? [FoodKind.other] : kinds
+            if let sugar { added = counted.map { $0.addedSugar(of: sugar) }.max() ?? 0 } else if counted.contains(where: { $0.addedSugar(of: 100) > 0 }) { missing.insert(.sugar) }
+        }
+        if added > 0 { amounts[.sugar] = added; estimated.insert(.sugar) }
+
+        let grains = kinds.filter(\.isWholeGrain).count
+        if grains > 0 { amounts[.grains] = max(0, values.kcal - 4 * added) * Double(grains) * share }
+
+        amounts = amounts.filter { $0.value > 0 && $0.value.isFinite }
+        if basis == .name { estimated.formUnion(amounts.keys) }
+        self.basis = kinds.isEmpty ? .unknown : basis
+        self.amounts = amounts
+        self.estimated = FoodFactor.allCases.filter(estimated.contains)
+        self.missing = FoodFactor.allCases.filter(missing.contains)
+        lacksGroup = kinds.isEmpty || kinds.contains(.dish)
+    }
+
+    /// Ein Gericht aus seinen Zutaten.
+    init(ingredients: [Recipe.Ingredient]) {
+        let total = ingredients.reduce(0) { $0 + $1.weight }, parts = ingredients.filter { $0.weight > 0 }.map { (content: $0.food.scoreContent, share: $0.weight / max(total, 1e-9)) }
+        var amounts: [FoodFactor: Double] = [:]
+        for part in parts { for (factor, value) in part.content.amounts { amounts[factor, default: 0] += value * part.share } }
+        basis = .ingredients
+        self.amounts = amounts
+        estimated = FoodFactor.allCases.filter { factor in parts.contains { $0.content.estimated.contains(factor) } }
+        missing = FoodFactor.allCases.filter { factor in parts.contains { $0.content.missing.contains(factor) } }
+        lacksGroup = parts.contains { $0.content.lacksGroup }
+    }
+
+    /// Aus den Kategorien einer Datenbank, wo sie nichts hergeben aus dem Namen.
+    public init(categories: [String], name: String, per100g: Nutrients, label: Label = Label()) {
+        let named = FoodNames.kinds(name)
+        guard let kind = FoodCategories.kind(categories) else { self.init(named, basis: .name, per100g: per100g, label: label); return }
+        // Die Kategorie sagt oft nur „Brot“ oder „Frühstücksflocken“, der Name „Vollkorn“.
+        if [.starch, .other].contains(kind), named == [.grains] { self.init(named, basis: .name, per100g: per100g, label: label); return }
+        self.init([kind], basis: .category, per100g: per100g, label: label)
+    }
+}
+
+extension Food {
+    /// Gespeicherte Angaben gehen vor, dann die feste Tabelle, dann der Name.
+    var scoreContent: FoodContent {
+        if let content { return content }
+        if let kind = FoodTable.kinds[id] { return FoodContent([kind], basis: .table, per100g: per100g) }
+        return FoodContent(FoodNames.kinds(name), basis: .name, per100g: per100g)
+    }
+}
+
+/// Feste Zuordnung für `BasicFoods`. Ein Test verlangt für jede Kennung einen Eintrag.
+enum FoodTable {
+    static let kinds: [String: FoodKind] = {
+        let groups: [(FoodKind, String)] = [
+            (.grains, "haferflocken vollkornbrot knaeckebrot vollkornreis-gekocht vollkornnudeln-gekocht quinoa-gekocht"),
+            (.muesli, "muesli"),
+            (.starch, "mischbrot weissbrot broetchen reis-gekocht nudeln-gekocht kartoffeln-gekocht suesskartoffel couscous-gekocht mais"),
+            (.plain, "haehnchenbrust putenbrust ei ruehrei gouda mozzarella feta butter"),
+            (.redMeat, "rinderhack rindersteak"), (.breadedMeat, "schweineschnitzel"), (.processedMeat, "kochschinken salami bratwurst"),
+            (.fattyFish, "lachs"), (.fish, "thunfisch-dose seelachs"), (.fishFingers, "fischstaebchen"),
+            (.milk, "milch-15 vollmilch"), (.dairy, "magerquark skyr naturjoghurt griechischer-joghurt fruchtjoghurt huettenkaese frischkaese proteinpulver"),
+            (.oil, "olivenoel rapsoel"), (.nuts, "mandeln walnuesse erdnussmus"), (.avocado, "avocado"),
+            (.legumes, "linsen-gekocht kichererbsen kidneybohnen tofu hummus"),
+            (.fruit, "apfel banane orange beeren weintrauben"), (.driedFruit, "trockenfruechte"),
+            (.vegetables, "tomaten gurke paprika karotten brokkoli spinat salat champignons"),
+            (.sugary, "proteinriegel schokolade-vollmilch schokolade-dunkel gummibaerchen marmelade honig orangensaft cola"),
+            (.extra, "pommes kartoffelchips haferdrink"), (.other, "cornflakes"),
+            (.dish, "pizza-margherita doener nudeln-bolognese gemuesesuppe"),
+        ]
+        return Dictionary(groups.flatMap { group in group.1.split(separator: " ").map { ("basic-" + $0, group.0) } }) { first, _ in first }
+    }()
+}
+
+/// Kategorien von Open Food Facts. Der erste Treffer gilt, deshalb steht Verarbeitetes vor dem, woraus es gemacht ist.
+enum FoodCategories {
+    static func kind(_ tags: [String]) -> FoodKind? {
+        let known = Set(tags.compactMap { $0.hasPrefix("en:") ? String($0.dropFirst(3)) : nil })
+        guard !known.isEmpty else { return nil }
+        for group in order where !known.isDisjoint(with: group.tags) {
+            // „Brot“ und „Nudeln“ gibt es auch als Vollkorn, das steht in einer eigenen Kategorie.
+            if [.starch, .other].contains(group.kind), known.contains(where: { tag in ["wholemeal", "whole-grain", "wholegrain", "whole-wheat", "brown-rice"].contains(where: tag.contains) }) { return .grains }
+            return group.kind
+        }
+        return nil
+    }
+
+    private static let order: [(kind: FoodKind, tags: Set<String>)] = groups.map { (kind: $0.0, tags: Set($0.1.split(whereSeparator: \.isWhitespace).map(String.init))) }
+
+    private static let groups: [(FoodKind, String)] = [
+        (.extra, "non-alcoholic-beers alcohol-free-beers beers-without-alcohol non-alcoholic-wines"),
+        (.beer, "beers"), (.sparkling, "sparkling-wines champagnes proseccos"), (.wine, "wines"), (.spirits, "hard-liquors spirits distilled-beverages liqueurs"),
+        (.nuts, "nut-butters peanut-butters almond-butters"),
+        (.sugary, """
+            chocolates cocoa-and-its-products confectioneries candies biscuits-and-cakes biscuits cakes sweet-pastries-and-pies viennoiseries ice-creams-and-sorbets ice-creams
+            frozen-desserts bars cereal-bars sweet-spreads chocolate-spreads jams fruit-preserves honeys syrups sweetened-beverages sodas soft-drinks juices-and-nectars fruit-juices
+            fruit-nectars smoothies squeezed-juices energy-drinks iced-teas sugars sweeteners fruits-in-syrup chocolate-covered-nuts
+            """),
+        (.legumes, "tofu hummus tempeh falafels"),
+        (.dish, "meat-analogues meat-alternatives fish-analogues"),
+        (.plain, "cheeses"), (.milk, "milks"), (.dairy, "dairies yogurts"),
+        (.extra, "dairy-substitutes milk-substitutes plant-based-milk-alternatives"),
+        (.dish, """
+            soups meals pizzas sandwiches sauces prepared-salads condiments compotes fruit-compotes fruit-purees apple-compotes tomato-pastes tomato-purees
+            """),
+        (.processedMeat, "prepared-meats sausages hams bacons cured-meats"),
+        (.fishFingers, "fish-fingers breaded-fishes breaded-fish"), (.fattyFish, "fatty-fishes salmons smoked-salmons herrings mackerels sardines trouts"),
+        (.fish, "fishes tunas cods"),
+        (.plain, "poultries chickens turkeys poultry eggs seafood"),
+        (.redMeat, "beef beef-and-its-products pork pork-and-its-products lamb lamb-meat veal ground-beef minced-beef game-meat"),
+        (.extra, "beverages waters coffees teas"),
+        (.nuts, "nuts mixed-nuts sunflower-seeds pumpkin-seeds chia-seeds flax-seeds sesame-seeds hemp-seeds pine-nuts"),
+        (.extra, "crisps salty-snacks popcorn chips-and-fries"),
+        (.legumes, "legumes pulses lentils chickpeas"),
+        (.plain, "coconut-oils palm-oils"), (.oil, "olive-oils vegetable-oils rapeseed-oils sunflower-oils linseed-oils olives"),
+        (.muesli, "mueslis granolas"), (.grains, "rolled-oats oat-flakes oats rolled-flakes quinoa brown-rices"), (.other, "breakfast-cereals"),
+        (.avocado, "avocados"), (.driedFruit, "dried-fruits"), (.fruit, "fruits fresh-fruits frozen-fruits"),
+        (.starch, "potatoes sweet-potatoes sweet-corn breads pastas rices flours"),
+        (.vegetables, "vegetables fresh-vegetables frozen-vegetables canned-vegetables mushrooms"),
+        (.sugary, "sweet-snacks desserts"),
+    ]
+}

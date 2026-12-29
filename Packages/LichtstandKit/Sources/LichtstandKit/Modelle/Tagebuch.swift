@@ -51,8 +51,10 @@ public struct Nutrients: Codable, Sendable, Hashable {
 public struct Food: Codable, Sendable, Identifiable, Hashable {
     public var id: String, name: String, brand: String?, per100g: Nutrients, servingGrams: Double?
     public var textsFromAI: [String]?
-    public init(id: String = UUID().uuidString, name: String, brand: String? = nil, per100g: Nutrients, servingGrams: Double? = nil) {
-        self.id = id; self.name = name; self.brand = brand; self.per100g = per100g; self.servingGrams = servingGrams
+    /// Beitrag zum Essen-Score, wenn ihn Zutaten oder eine Datenbank nennen. `nil` auch bei älteren Einträgen: Dann gilt die Tabelle oder der Name.
+    public var content: FoodContent?
+    public init(id: String = UUID().uuidString, name: String, brand: String? = nil, per100g: Nutrients, servingGrams: Double? = nil, content: FoodContent? = nil) {
+        self.id = id; self.name = name; self.brand = brand; self.per100g = per100g; self.servingGrams = servingGrams; self.content = content
     }
 }
 

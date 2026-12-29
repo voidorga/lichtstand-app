@@ -35,7 +35,7 @@ enum NutritionModel {
         let totals = day.meals.reduce(Nutrients()) { $0 + $1.nutrients }
         let score = FoodScore(day.meals, goal: goal)
         let burned: Double? = day.record.activeKcal.flatMap { a in day.record.basalKcal.map { a + $0 } }
-        return NutritionReport(totals: totals, goal: goal, burnedKcal: burned, qualityScore: score?.value, parts: score?.parts ?? [], mealPoints: score?.points ?? [:],
+        return NutritionReport(totals: totals, goal: goal, burnedKcal: burned, qualityScore: score.shown, scoreStanding: score.value, parts: score.parts, entries: score.entries,
                                waterMl: day.record.waterMl ?? 0, waterGoalMl: profile.waterGoalMl,
                                caffeineMg: day.record.caffeineMg ?? day.intakes.reduce(0) { $0 + $1.value },
                                caffeineCurve: caffeineCurve(day.intakes, before: context.previousCaffeine, day: day))

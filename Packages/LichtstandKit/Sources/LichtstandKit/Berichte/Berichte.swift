@@ -178,11 +178,16 @@ public struct JournalInsight: Codable, Sendable, Identifiable {
 public struct NutritionReport: Codable, Sendable {
     public var totals: Nutrients, goal: Nutrients
     public var burnedKcal: Double?       // aktiv + Grundumsatz
-    /// Essen-Score, 0…100. `nil`, solange es zu wenig oder zu ungenaue Einträge gibt.
+    /// Essen-Score, 0…100. `nil`, solange zu wenig eingetragen ist.
     public var qualityScore: Double?
-    public var parts: [ScorePart]
-    /// Um wie viel jeder Eintrag den Score verändert hat. Mit `scoreBase` ergibt die Summe genau den gerundeten `qualityScore`. Leer ohne Score.
-    public var mealPoints: [UUID: Int]
+    /// Derselbe Stand ohne Schwelle. Daran misst sich, was ein Eintrag verändert.
+    public var scoreStanding: Double
+    /// Alle Bestandteile des Scores, die mit den meisten Punkten zuerst.
+    public var parts: [FoodScorePart]
+    /// Was jeder Eintrag beigetragen hat, auch vor der Schwelle.
+    public var entries: [UUID: FoodEntryScore]
+    /// Um wie viel jeder Eintrag den Score verändert hat. Mit `scoreBase` ergibt die Summe genau den gerundeten Stand.
+    public var mealPoints: [UUID: Int] { entries.mapValues(\.points) }
     public var waterMl: Double, waterGoalMl: Double, caffeineMg: Double
     /// Geschätztes Koffein im Körper im Tagesverlauf (Halbwertszeit 5 h).
     public var caffeineCurve: [Sample]
