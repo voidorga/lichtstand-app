@@ -462,3 +462,8 @@ public extension DemoData {
         ["ferritin", "µg/l", "74", "30", "400"], ["vitamin-d", "ng/ml", "19", "30", "60"], ["tsh", "mU/l", "1,9", "0,4", "4,0"],
     ]
 }
+
+public extension DayRecord {
+    /// Für Bilder: eine Nacht ohne HRV.
+    mutating func dropVariability() { overnightRMSSD = nil; overnightHRV = nil; hrv = [] }
+}

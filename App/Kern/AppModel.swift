@@ -135,6 +135,7 @@ final class AppModel {
         #if DEBUG
         if Pruefansicht.current != nil {
             userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            if let peaks = Pruefansicht.pulsePeaks { userData.change(\.pulsePeaks) { $0 = peaks } }
             // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
             userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
             if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
@@ -343,7 +344,7 @@ final class AppModel {
     private var calculation: Calculation {
         var records = cache.records
         #if DEBUG
-        Pruefansicht.markBlood(&records)
+        Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records)
         #endif
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
@@ -357,7 +358,7 @@ final class AppModel {
 
     private func show(_ done: Calculation) {
         records = done.input.records; output = done.output
-        if !done.isDemo, !userData.isDemo, pulsePeaks != data.pulsePeaks { let peaks = pulsePeaks; update(\.pulsePeaks, recompute: false) { $0 = peaks } }
+        if isLoaded, !done.isDemo, !userData.isDemo, pulsePeaks != data.pulsePeaks { let peaks = pulsePeaks; update(\.pulsePeaks, recompute: false) { $0 = peaks } }
         refreshCycle()
         // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
         // Kam beim Rechnen etwas dazu, veröffentlicht erst die nächste Rechnung. `settledNow` gibt es beim ersten Laden noch nicht.

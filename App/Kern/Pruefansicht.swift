@@ -119,6 +119,15 @@ enum Pruefansicht: String, CaseIterable {
         for day in records.keys { records[day]?.markBlood(isMarked) }
     }
 
+    /// `-ohne-hrv`: Die letzte Nacht der Beispieldaten hat keine HRV.
+    @MainActor static func dropVariability(_ records: inout [DayKey: DayRecord]) {
+        if arguments.contains("-ohne-hrv"), let last = records.keys.max() { records[last]?.dropVariability() }
+    }
+    /// `-hoechstpuls`: zwei gemerkte Höchstwerte aus älteren Trainings.
+    static let pulsePeaks: [PulsePeak]? = arguments.contains("-hoechstpuls") ? [204.0, 199].enumerated().map { index, bpm in
+        PulsePeak(id: UUID(), date: DayKey.today.adding(-80 - 7 * index).start().addingTimeInterval(18 * 3600), bpm: bpm)
+    } : nil
+
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
     }

@@ -188,6 +188,22 @@ final class AblaufTests: XCTestCase {
         user.settle(); user.photograph("einstellungen-rechnung-thema", pages: 2, in: self)
     }
 
+    /// Der gemerkte Maximalpuls steht mit Datum im Profil. Verworfen gilt der nächste, dann die Schätzung, und alles lässt sich zurückholen.
+    func testMaximalpuls() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-hoechstpuls"])
+        user.tap("Profil"); user.expect("204 S/min"); user.expect("Erreicht am"); user.settle(); user.photograph("maximalpuls", in: self)
+        user.tap("Messwert verwerfen"); user.expect("199 S/min")
+        user.tap("Messwert verwerfen"); user.expect("Geschätzt"); user.settle(); user.photograph("maximalpuls-verworfen", in: self)
+        user.tap("Verworfene wieder zulassen"); user.expect("204 S/min")
+    }
+
+    /// Ohne HRV gibt es keine Erholung, aber auch keine leere Seite: Der Grund steht auf der Übersicht und auf der Seite.
+    func testErholungOhneHRV() {
+        let start = Bediener("heute", options: ["-ohne-hrv"]); start.expect("HRV fehlt", timeout: 20); start.settle(); start.photograph("heute-ohne-hrv", in: self)
+        let page = Bediener("erholung", options: ["-ohne-hrv"]); page.expect("Keine Erholung berechnet", timeout: 20); page.expect("eine gute Messung der HRV"); page.settle()
+        page.photograph("erholung-ohne-hrv", pages: 3, in: self)
+    }
+
     func testDetailsVonHeute() {
         let user = Bediener("heute")
         for name in ["Schlaf", "Erholung", "Belastung"] {
