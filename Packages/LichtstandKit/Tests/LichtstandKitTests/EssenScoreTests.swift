@@ -226,6 +226,23 @@ import Testing
         #expect(try part(.fruit).amountText == "140 g" && isNear(part(.fruit).points, 260.0 / 37.5))
     }
 
+    /// In der Kurzmeldung steht nur ein Grund, der zum Vorzeichen passt.
+    @Test func grundPasstZumVorzeichen() throws {
+        var p = adult; p.kcalGoal = 2400
+        func change(_ before: [MealEntry], _ added: [MealEntry]) -> FoodScoreChange {
+            FoodScoreChange(from: run(history(5), profile: p, meals: before).days[lastDay]?.nutrition, meals: before + added, goal: goal)
+        }
+        // Tomaten bringen eine Spur, das Hähnchen daneben zählt nicht.
+        let several = change([], [try basic("haehnchenbrust", 150), try basic("tomaten", 15)])
+        #expect(several.difference == 0 && several.sign == .plus && several.reason == nil)
+        // Obst ist voll, das Salz kostet eine Spur.
+        let salty = meal("Brühe", Nutrients(kcal: 10, salt: 4.5, gaps: [])), banana = MealEntry(date: at(lastDay, 13), slot: .lunch, food: Food(name: "Banane", per100g: Nutrients(kcal: 90, salt: 0.2, gaps: [])), grams: 100)
+        let mixed = change([try basic("apfel", 400, at: 8), salty], [banana])
+        #expect(mixed.difference == 0 && mixed.sign == .minus && mixed.reason == nil)
+        let plain = change([], [try basic("haehnchenbrust", 150)])
+        #expect(plain.difference == 0 && plain.sign == .neutral && plain.reason == .neutral)
+    }
+
     // MARK: Texte
 
     /// Bei 0 zeigt das Vorzeichen, wohin ein Bestandteil zählt. Vorher stand auch bei Zucker „+0“.
@@ -261,6 +278,10 @@ import Testing
         }
         let mixed = FoodEntryScore(points: 0, parts: [part(.fruit, 10, 10), part(.sugar, 0, -0.3)], missing: [], basis: .table, lacksGroup: false)
         #expect(mixed.sign.text(0) == "−0" && mixed.reason == nil)
+        // Cola bei vollem Score kostet nichts Sichtbares, der Score steht dann bei 100.
+        #expect(FoodEntryScore(points: 0, parts: [part(.sugar, 0, -10)], missing: [], basis: .table, lacksGroup: false).reason == .edge(100))
+        // Zwei Spuren, die erst zusammen zu sehen sind, sind nicht „Zählt nicht zum Score“.
+        #expect(FoodEntryScore(points: 0, parts: [part(.fruit, 0, 0.04), part(.oils, 0, 0.035)], missing: [], basis: .table, lacksGroup: false).reason == nil)
         #expect(FoodSign.minus.spoken(0) == "0 Punkte für den Essen-Score, zählt als Abzug" && FoodSign.neutral.spoken(3) == "3 Punkte für den Essen-Score")
     }
 

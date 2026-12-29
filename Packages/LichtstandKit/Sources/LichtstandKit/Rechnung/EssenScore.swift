@@ -327,11 +327,12 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
     /// `nil`, sobald der Eintrag Punkte bewegt.
     public var reason: Reason? {
         guard points == 0 else { return nil }
-        if abs(change) >= 1 { return .edge(change > 0 ? 100 : 0) }
+        // Nur oben: Alle Abzüge zusammen kosten 40, unter 10 kommt der Score nie.
+        if abs(change) >= 1 { return .edge(100) }
         // Nur was zum Vorzeichen passt, sonst stünde „Obst für heute voll“ neben „−0“.
         if let full = parts.first(where: { $0.isSpent && FoodSign($0.factor) == sign }) { return .full(full.factor) }
         // Kleine Veränderungen stehen im Blatt des Eintrags.
-        guard !parts.contains(where: \.isVisible) else { return nil }
+        guard sign == .neutral, !parts.contains(where: \.isVisible) else { return nil }
         if lacksGroup { return .noGroup }
         return missing.first { $0 != .salt }.map(Reason.missing) ?? .neutral
     }
@@ -384,9 +385,12 @@ public struct FoodScoreChange: Sendable, Equatable {
         difference = now - before
         self.isToday = isToday
         let added = meals.filter { report?.entries[$0.id] == nil }.compactMap { score.entries[$0.id] }
-        let full = added.first { if case .full? = $0.reason { true } else { false } }
-        reason = difference == 0 ? (full ?? added.first { $0.reason != nil })?.reason : nil
+        func full(_ entries: [FoodEntryScore]) -> FoodEntryScore? { entries.first { if case .full? = $0.reason { true } else { false } } }
         let exact = FoodSign(exact: score.value - (report?.scoreStanding ?? FoodScore.base))
-        sign = exact != .neutral ? exact : (full ?? added.first)?.sign ?? .neutral
+        let sign = exact != .neutral ? exact : (full(added) ?? added.first)?.sign ?? .neutral
+        self.sign = sign
+        // Nur ein Grund, der zum Vorzeichen passt.
+        let fitting = added.filter { $0.sign == sign }
+        reason = difference == 0 ? full(fitting)?.reason ?? fitting.lazy.compactMap(\.reason).first : nil
     }
 }
