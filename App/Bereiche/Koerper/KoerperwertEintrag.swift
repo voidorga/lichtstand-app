@@ -54,8 +54,8 @@ struct KoerperwertEintrag: View {
                 }
             }
             .listSectionSpacing(Theme.Space.m)
-            .lichtForm(Theme.strength)
-            .navigationTitle(entry?.result.kind.title ?? (kinds.count == 1 ? kinds[0].title : "Körperwerte")).navigationBarTitleDisplayMode(.inline)
+            .unterLeisteAusblenden().lichtForm(Theme.strength)
+            .navigationTitle(entry?.result.kind.title ?? (kinds.count == 1 ? kinds[0].title : "Werte")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
