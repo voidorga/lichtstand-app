@@ -25,9 +25,15 @@ public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
 public struct SleepReport: Codable, Sendable {
     public var score: Double             // 0…100
     public var standing: Standing, headline: String
+    /// Ohne die Regelmäßigkeit. Ihr Gewicht fehlt dann in der Summe.
     public var parts: [ScorePart]
+    /// Zählt im Wert mit, steht aber nur auf der Schlafseite: Sie erzählt von den üblichen Schlafzeiten und geht an keine KI.
+    public var regularity: ScorePart?
+    /// Für die Schlafseite, Summe der Gewichte = 1.
+    public var allParts: [ScorePart] { parts + [regularity].compactMap { $0 } }
     public var asleepMinutes: Double, inBedMinutes: Double, needMinutes: Double
-    public var accountMinutes: Double    // gewichtetes Schlafkonto der letzten 14 Nächte, unter 0 fehlt Schlaf
+    public var goalMinutes: Double       // Schlafziel, ohne Wahl die Empfehlung für das Alter
+    public var accountMinutes: Double    // gewichtetes Schlafkonto der letzten 7 Tage, unter 0 fehlt Schlaf
     public var debtMinutes: Double { max(0, -accountMinutes) }
     public var napMinutes: Double
     public var efficiency: Double        // 0…1

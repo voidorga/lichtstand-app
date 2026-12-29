@@ -26,6 +26,8 @@ public struct EngineOutput: Sendable {
     public var bioAge: BioAgeReport?
     public var insights: [JournalInsight] = []
     public var strength: StrengthReport?
+    /// Vorschlag für das Schlafziel aus den letzten 90 Tagen. Er ändert nichts, bis ihn jemand übernimmt.
+    public var suggestedSleepGoal: Double?
     /// Welche Größen „HRV“ und „Ruhepuls“ auf allen Tagen meinen. Texte dazu richten sich danach.
     public var basis = NightBasis()
     /// Die gemerkten Höchstwerte mit denen aus den geladenen Trainings.
@@ -64,12 +66,14 @@ public enum Engine {
             days[i].night = Night(day: days[i], previous: previous, basis: basis)
 
             // Schlaf: Bedarf dieser Nacht aus dem Vortag.
-            let need = sleep.need(for: days[i].number, age: age, loadBefore: previous?.load?.score, napBefore: previous?.napMinutes ?? 0)
+            let need = sleep.need(for: days[i].number, age: age, loadBefore: previous?.load?.score)
             days[i].need = need
-            let sleepParts = days[i].night.map { SleepScore.parts($0, need: need.total, age: age, sex: profile.sex) }
+            let parts = days[i].night.map { (night: Night) -> [ScorePart] in
+                SleepScore.parts(night, need: need.total, shift: sleep.shift(of: night, on: days[i].number, calendar: calendar), age: age, sex: profile.sex)
+            }
 
             days[i].report.vitals = vitals.report(days[i])
-            switch recovery.report(days[i], sleep: sleepParts ?? [], vitals: days[i].report.vitals) {
+            switch recovery.report(days[i], sleep: parts ?? [], vitals: days[i].report.vitals) {
             case .success(let report): days[i].report.recovery = report
             case .failure(let gap): days[i].report.recoveryGap = gap
             }
@@ -95,12 +99,12 @@ public enum Engine {
                 scores.add(days[i].number, load.score)
             }
 
-            sleep.add(days[i], base: need.base, calendar: calendar)
-            if let night = days[i].night {
+            sleep.add(days[i], goal: need.goal, calendar: calendar)
+            if let night = days[i].night, let parts {
                 let after = days[i].number + 1
-                let coming = sleep.need(for: after, age: age, loadBefore: load.score, napBefore: days[i].napMinutes)
-                days[i].report.sleep = SleepScore.report(night, day: days[i], need: need, account: sleep.account(before: after),
-                                                         tonight: sleep.tonight(after: days[i], need: coming, alarm: isToday ? input.wakeAlarm : nil, calendar: calendar), age: age, sex: profile.sex)
+                let coming = sleep.need(for: after, age: age, loadBefore: load.score)
+                days[i].report.sleep = SleepScore.report(night, day: days[i], parts: parts, need: need, account: sleep.account(before: after),
+                                                         tonight: sleep.tonight(after: days[i], need: coming, alarm: isToday ? input.wakeAlarm : nil, calendar: calendar))
             }
 
             // Stress: Ruhewert nur aus der Vergangenheit.
@@ -121,6 +125,7 @@ public enum Engine {
 
         var output = EngineOutput()
         output.basis = basis; output.pulsePeaks = peaks
+        output.suggestedSleepGoal = SleepGoal(age: HeartZones.plausibleAge(profile, on: now, calendar: calendar)).suggestion(from: days.filter { $0.number > today.number - 90 })
         output.training = TrainingStatus.report(days, calendar: calendar)
         output.bioAge = BioAge.report(days, input: input, today: today, now: now, calendar: calendar)
         output.insights = Insights.find(days, input: input, today: today)

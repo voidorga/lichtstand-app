@@ -157,7 +157,7 @@ public struct UserProfile: Codable, Sendable, Equatable {
     public var sex: Sex = .unspecified
     public var heightCm: Double?
     public var maxHeartRateOverride: Double?
-    /// Persönlicher Schlafbedarf in Minuten; `nil` = automatisch nach Alter und Verlauf.
+    /// Persönlicher Schlafbedarf in Minuten; `nil` = Empfehlung für das Alter.
     public var sleepNeedOverride: Double?
     public var waterGoalMl: Double = 2500
     public var kcalGoal: Double?             // nil = automatisch aus Verbrauch

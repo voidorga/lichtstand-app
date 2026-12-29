@@ -6,6 +6,7 @@ import SwiftUI
 struct SchlafView: View {
     @Environment(AppModel.self) private var model
     @State private var showsNeed = false
+    @State private var showsGoal = false
 
     var body: some View {
         let record = model.record(model.selectedDay)
@@ -16,11 +17,13 @@ struct SchlafView: View {
                     if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) { Hypnogram(session: session) }
                     StageTiles(report: sleep)
                     needRow(sleep)
+                    if asksForGoal { goalRow }
                 }
                 facts(sleep)
-                PartsSection(parts: sleep.parts, color: Theme.sleep)
+                PartsSection(parts: sleep.allParts, color: Theme.sleep)
             } else {
                 EmptyNote(symbol: "moon.zzz", title: "Keine Nacht aufgezeichnet", text: "Trage deine Apple Watch im Schlaf und schalte in der Health-App den Schlaffokus ein.")
+                if asksForGoal { goalRow }
             }
             if let naps = record?.naps, !naps.isEmpty { napSection(naps) }
             SleepAccountSection()
@@ -30,15 +33,16 @@ struct SchlafView: View {
         // Die Uhr verweist für den Wecker hierher.
         .toolbar { ToolbarItem(placement: .topBarTrailing) { WeckerSymbol() } }
         .sheet(isPresented: $showsNeed) { if let sleep = model.selected?.sleep { SleepNeedSheet(sleep: sleep) } }
+        .sheet(isPresented: $showsGoal) { SchlafzielBlatt() }
     }
 
     private var about: [String] {
         var text = ["Der Wert fasst zusammen, wie gut deine Nacht zu deinem Bedarf gepasst hat."]
-        if let sleep = model.selected?.sleep, let shares = HeuteText.shares(sleep.parts) { text.append(shares) }
+        if let sleep = model.selected?.sleep, let shares = HeuteText.shares(sleep.allParts) { text.append(shares) }
         return text + [
          "Schlafphasen schätzt die Uhr aus Bewegung und Puls. Einzelne Minuten sind ungenau, der Trend über mehrere Nächte ist verlässlicher.",
          "Die Anteile der Phasen beziehen sich auf die ganze Nacht mit der wachen Zeit. Zusammen ergeben sie 100 %.",
-         "Das Schlafkonto vergleicht die letzten 14 Nächte mit deinem Grundbedarf. Unter der Null fehlt dir Schlaf, darüber hattest du mehr. Jüngere Nächte zählen stärker."]
+         "Das Schlafkonto vergleicht die letzten 7 Tage mit deinem Schlafziel. Unter der Null fehlt dir Schlaf, darüber hattest du mehr. Jüngere Nächte zählen stärker."]
     }
 
     /// Der Bedarf der kommenden Nacht steht weiter unten auf der Seite.
@@ -52,6 +56,20 @@ struct SchlafView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true).lineLimit(1)
                 VStack(alignment: .leading, spacing: 2) { Text.ganz(needTitle); HStack { Text.ganz(Format.duration(sleep.needMinutes)); arrow } }
+            }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(minHeight: 22).glassCard(padding: 14, radius: 22)
+        }
+        .buttonStyle(.card)
+    }
+    /// Steht nur da, bis jemand ein Ziel wählt. Danach lässt es sich hinter „Schlafbedarf“ und im Profil ändern.
+    private var asksForGoal: Bool { model.data.profile.ownSleepGoal == nil && !model.data.settings.demoMode && model.selectedDay == .today }
+
+    private var goalRow: some View {
+        Button { showsGoal = true } label: {
+            HStack(spacing: Theme.Space.s) {
+                Image(systemName: "target").foregroundStyle(Theme.sleep).accessibilityHidden(true)
+                Text.ganz("Schlafziel festlegen").fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Theme.Space.s); arrow
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(minHeight: 22).glassCard(padding: 14, radius: 22)
         }
@@ -85,7 +103,9 @@ struct SchlafView: View {
 /// Bedarf, Schlaf und Schlafkonto der gewählten Nacht zum Nachrechnen.
 private struct SleepNeedSheet: View {
     let sleep: SleepReport
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var showsGoal = false
 
     var body: some View {
         let gap = sleep.asleepMinutes - sleep.needMinutes
@@ -93,23 +113,30 @@ private struct SleepNeedSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     VStack(spacing: Theme.Space.m) {
+                        ValueLine(isOwn ? "Schlafziel" : "Empfehlung", Format.duration(sleep.goalMinutes))
                         ValueLine("Bedarf", Format.duration(sleep.needMinutes))
                         ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
                         ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
-                        ValueLine("Schlafkonto aus 14 Nächten", TrendMetric.accountText(sleep.accountMinutes))
+                        ValueLine("Schlafkonto aus 7 Tagen", TrendMetric.accountText(sleep.accountMinutes))
                     }
                     .font(.subheadline).glassCard()
-                    Text.ganz("Zu deinem Grundbedarf kommen Belastung und Defizit dazu, ein Nickerchen zählt dagegen. Einen festen Grundbedarf stellst du im Profil ein.")
+                    Text.ganz("Zu \(isOwn ? "deinem Schlafziel" : "der Empfehlung") kommen Belastung und Schlafdefizit dazu. Ein Nickerchen senkt das Defizit.")
                         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                    if !model.data.settings.demoMode {
+                        Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
+                    }
                 }
                 .padding(Theme.Space.l)
             }
             .starrySheetBackground()
+            .sheet(isPresented: $showsGoal) { SchlafzielBlatt() }
             .navigationTitle("Schlafbedarf").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
         .blattHoehe([.medium, .large])
     }
+
+    private var isOwn: Bool { model.data.profile.ownSleepGoal != nil }
 }
 
 /// Phasen der Nacht als Treppe, senkrecht verbunden. Streichen zeigt die Phase am Finger.
@@ -234,7 +261,7 @@ private struct StageTiles: View {
     }
 }
 
-/// Fehlender oder zusätzlicher Schlaf aus 14 Nächten als Verlauf um die Null: darüber grün, darunter dunkelorange.
+/// Fehlender oder zusätzlicher Schlaf aus jeweils 7 Tagen als Verlauf über 14 Tage um die Null: darüber grün, darunter dunkelorange.
 private struct SleepAccountSection: View {
     @Environment(AppModel.self) private var model
     @State private var selection: Date?
@@ -309,6 +336,6 @@ private struct SleepAccountSection: View {
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = nights[nights.count / 2].date } }
         #endif
-        .chartSummary("Schlafkonto der letzten 14 Nächte, zuletzt \(TrendMetric.accountText((nights.last?.hours ?? 0) * 60))")
+        .chartSummary("Schlafkonto der letzten 14 Tage, zuletzt \(TrendMetric.accountText((nights.last?.hours ?? 0) * 60))")
     }
 }

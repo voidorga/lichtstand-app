@@ -21,7 +21,7 @@ struct TonightSection: View {
         let lage = model.wecker
         return TimelineView(.everyMinute) { time in
             let alarm = lage.display.tonight(plan, now: lage.now(time.date)).map { [$0.text] } ?? []
-            InfoButton("Heute Nacht", paragraphs: ["Zu deinem Grundbedarf kommen Belastung und Schlafdefizit dazu, ein Nickerchen zählt dagegen."] + plan.reasons + alarm)
+            InfoButton("Heute Nacht", paragraphs: ["Dein Bedarf besteht aus Schlafziel, Belastung und Schlafdefizit. Ein Nickerchen senkt das Defizit."] + plan.reasons + alarm)
         }
     }
 
