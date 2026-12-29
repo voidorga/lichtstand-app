@@ -178,7 +178,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
             ? "Dein Durchschnittspuls im Schlaf, in Schlägen pro Minute (S/min). Apple Health berechnet den Ruhepuls anders. Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
             : "Dein Ruhepuls aus Apple Health, in Schlägen pro Minute (S/min). Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
         case .sleepDuration: "Die Zeit, die du im Hauptschlaf wirklich geschlafen hast, ohne Wachphasen."
-        case .sleepAccount: "Wie viel Schlaf dir aus den letzten 14 Nächten fehlt oder wie viel du über deinem Grundbedarf liegst. Nickerchen zählen mit, ältere Nächte immer weniger."
+        case .sleepAccount: "Wie viel Schlaf dir aus den 7 Tagen bis dahin fehlt oder wie viel du über deinem Schlafziel liegst. Nickerchen zählen mit, ältere Tage immer weniger."
         case .steps: "Schritte pro Tag von iPhone und Apple Watch."
         case .vo2Max: "Schätzung deiner Ausdauer durch die Apple Watch. Sie entsteht bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case .weight: "Dein Gewicht aus Apple Health. Einzelne Tage schwanken durch Wasser und Essen, achte auf die Linie."

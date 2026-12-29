@@ -155,7 +155,7 @@ private struct DemoMaker {
     /// Gewohnheiten des Vortags, damit die Einblicke nachvollziehbare Zusammenhänge zeigen.
     /// `recovery` in Streuungen, `hours` Schlafdauer, `deep` Anteil am üblichen Tiefschlaf.
     static func habits(_ b: DayPlan) -> (recovery: Double, hours: Double, deep: Double) {
-        var recovery = -0.2, hours = 0.0, deep = 1.0
+        var recovery = -0.33, hours = -0.08, deep = 1.0
         func apply(_ isOn: Bool, _ change: (Double, Double, Double)) {
             guard isOn else { return }
             recovery += change.0; hours += change.1; deep *= change.2
@@ -163,10 +163,10 @@ private struct DemoMaker {
         apply(b.alcohol > 0, (-0.9, -0.5, 0.6))
         apply(b.isStressful, (-0.4, -0.25, 0.88))
         apply(b.lateCaffeine, (-0.5, -0.45, 0.8))
-        apply(b.screen, (-0.35, -0.35, 0.9))
+        apply(b.screen, (-0.45, -0.45, 0.85))
         apply(b.morningLight, (0.45, 0.2, 1.12))
-        apply(b.stretched, (0.4, 0.15, 1.15))
-        apply(b.meditated, (0.4, 0.2, 1.12))
+        apply(b.stretched, (0.55, 0.25, 1.2))
+        apply(b.meditated, (0.55, 0.3, 1.17))
         return (recovery, hours, deep)
     }
     func sleepingPulse(_ p: DayPlan) -> Double { 53 - 3 * p.progress }

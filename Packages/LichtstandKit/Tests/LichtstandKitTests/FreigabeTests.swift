@@ -141,6 +141,25 @@ import Testing
         #expect(!read.isEmpty && !coach.isEmpty); #expect((read + coach).allSatisfy { $0.measurements == nil })
     }
 
+    /// Die Regelmäßigkeit erzählt von den üblichen Schlafzeiten. Sie steht nur auf der Schlafseite.
+    @Test func regelmaessigkeitBleibtHier() throws {
+        func changed(_ part: ScorePart?) -> World {
+            var world = world
+            for day in world.output.days.keys { world.output.days[day]?.sleep?.regularity = part }
+            return world
+        }
+        let shown = try #require(world.output.days[lastDay]?.sleep)
+        #expect(shown.regularity != nil)
+        let secret = ScorePart(id: "regularity", name: "Zwirbelzeit", points: 1, weight: 0.11, valueText: "Zwirbelzeit", standing: .attention)
+        let none = changed(nil), marked = changed(secret)
+        #expect(outputs(none) == outputs(marked) && outputs(none) == outputs(world))
+        for world in [world, none, marked] {
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            let text = rendered(world.read.days) + rendered(coach.days)
+            #expect(text.count > 10_000 && !text.contains("Zwirbelzeit") && !text.contains("Regelmäßigkeit"))
+        }
+    }
+
     /// Was der Assistent liest, der Export für die eigene KI und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.
     @MainActor private func everything(_ world: World, on day: DayKey) async throws -> [String] {
         let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)

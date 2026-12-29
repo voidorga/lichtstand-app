@@ -189,7 +189,7 @@ extension RegelCoach {
         lines.append(KoerperText.sentence("Du hast von \(Format.time(report.bedtime)) bis \(Format.time(report.wakeTime)) Uhr \(Format.duration(report.asleepMinutes)) geschlafen, \(need)"))
         let losing = report.parts.filter { !$0.isUsual && $0.points < 80 }.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }.prefix(2)
         if !losing.isEmpty { lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n")) }
-        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der 14 Nächte bis dahin beträgt \(Format.duration(report.debtMinutes))")) }
+        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der 7 Tage bis dahin beträgt \(Format.duration(report.debtMinutes))")) }
         return lines.joined(separator: "\n\n")
     }
 

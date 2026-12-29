@@ -429,6 +429,7 @@ private extension ScorePart {
         case "dip": "arrow.down.heart.fill"
         case "efficiency": "bed.double.fill"
         case "continuity": "powersleep"
+        case "regularity": "clock.arrow.2.circlepath"
         default: "circle.fill"
         }
     }
