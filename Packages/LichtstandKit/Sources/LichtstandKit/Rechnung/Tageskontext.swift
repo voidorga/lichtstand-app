@@ -112,6 +112,7 @@ extension DayRecord {
             return w
         }
         r.overnightHRV = inRange(overnightHRV, 4, 300)
+        r.overnightRMSSD = inRange(overnightRMSSD, 4, 300)
         r.overnightHeartRate = inRange(overnightHeartRate, 25, 180)
         r.restingHeartRate = inRange(restingHeartRate, 25, 150)
         r.respiratoryRate = inRange(respiratoryRate, 4, 45)
@@ -132,7 +133,7 @@ extension DayRecord {
 
     var isEmpty: Bool {
         sleep == nil && naps.isEmpty && workouts.isEmpty && heartRate.isEmpty && hrv.isEmpty
-            && [overnightHRV, overnightHeartRate, restingHeartRate, respiratoryRate, oxygenSaturation, wristTemperature, steps, distanceMeters,
+            && [overnightHRV, overnightRMSSD, overnightHeartRate, restingHeartRate, respiratoryRate, oxygenSaturation, wristTemperature, steps, distanceMeters,
                 activeKcal, basalKcal, exerciseMinutes, standHours, daylightMinutes, vo2Max, walkingHeartRate, walkingSpeed, weightKg, bodyFat,
                 leanMassKg, systolic, diastolic, bloodGlucose, waterMl, caffeineMg].allSatisfy { $0 == nil }
     }

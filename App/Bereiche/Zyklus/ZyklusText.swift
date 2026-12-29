@@ -150,15 +150,13 @@ enum ZyklusText {
         }
     }
 
-    static func difference(_ value: Double, _ kind: VitalReport.Kind) -> String {
-        let (digits, unit): (Int, String) = switch kind {
+    static func difference(_ own: CycleReport.Comparison) -> String {
+        guard own.isNoticeable else { return "kaum Unterschied" }
+        let (digits, unit): (Int, String) = switch own.kind {
         case .wristTemperature: (1, "°C")
         case .restingHeartRate: (0, "S/min")
         default: (0, "ms")
         }
-        // Kleinere Unterschiede sind Rauschen.
-        let noticeable = switch kind { case .wristTemperature: 0.05; case .hrv: 3.0; default: 1.0 }
-        guard abs(value) >= noticeable else { return "kaum Unterschied" }
-        return glued("\(Format.signed(value, digits: digits)) \(unit)")
+        return glued("\(Format.signed(own.difference, digits: digits)) \(unit)")
     }
 }

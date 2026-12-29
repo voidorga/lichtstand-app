@@ -80,7 +80,7 @@ private struct HeartTile: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: 6) {
                 Image(systemName: vital.kind.symbol).imageScale(.small).accessibilityHidden(true)
-                Text(vital.kind == .hrv ? "Ruhe-HRV" : "Ruhepuls").lineLimit(1).minimumScaleFactor(0.8)
+                Text(vital.kind == .hrv ? "HRV im Schlaf" : "Ruhepuls").lineLimit(1).minimumScaleFactor(0.8)
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
             Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, -Theme.Space.l)

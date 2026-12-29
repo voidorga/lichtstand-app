@@ -19,7 +19,7 @@ struct MarkerDetailView: View {
             .padding(Theme.Space.l)
         }
         .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
-        .navigationTitle(marker.name).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(marker.title(model.output.basis)).navigationBarTitleDisplayMode(.inline)
     }
 
     private var headline: String {
@@ -67,7 +67,8 @@ struct MarkerDetailView: View {
         case "sleepDuration": .sleepDuration
         case "steps": .steps
         case "vo2Max": .vo2Max
-        case "restingHeartRate": .restingHeartRate
+        // Hier zählt der Ruhepuls aus Apple Health. Zeigt der Verlauf den Puls im Schlaf, wäre das eine andere Größe.
+        case "restingHeartRate": model.output.basis.pulse == .appleHealth ? .restingHeartRate : nil
         case "bodyFat": .bodyFat
         default: nil
         }
@@ -82,7 +83,7 @@ struct MarkerDetailView: View {
         case "vigorousMinutes": "Bewegung mit hohem Puls, zum Beispiel Intervalle oder schnelle Spiele. Im Training zählen Zone 4 und 5, im Alltag ab 70 Prozent deiner Pulsreserve. Schon wenige Minuten je Woche machen in Studien einen Unterschied."
         case "strengthTraining": "Krafttraining erhält Muskeln und Knochen. Der größte Nutzen liegt in Studien bei etwa 30 bis 60 Minuten je Woche."
         case "vo2Max": "Die VO₂max beschreibt, wie viel Sauerstoff dein Körper unter Last nutzen kann. Verglichen wird mit dem mittleren Wert deiner Altersgruppe und deines Geschlechts."
-        case "restingHeartRate": "Ein niedriger Ruhepuls ist oft ein Zeichen für ein gut trainiertes Herz. Jeweils zehn Schläge mehr hängen in Studien mit einem etwa neun Prozent höheren Risiko zusammen."
+        case "restingHeartRate": "Ein niedriger Ruhepuls ist oft ein Zeichen für ein gut trainiertes Herz. Hier zählt der Ruhepuls aus Apple Health, nicht dein Puls im Schlaf. Jeweils zehn Schläge mehr hängen in Studien mit einem etwa neun Prozent höheren Risiko zusammen."
         case "bodyFat": "Ein hoher Körperfettanteil hängt mit einem höheren Risiko zusammen, ein sehr niedriger ebenfalls. Waagen schätzen den Wert nur grob."
         case "leanMass": "Magermasse im Verhältnis zu deiner Körpergröße. Nur deutlich zu wenig zählt hier dagegen, zusätzliche Muskeln geben keinen Bonus."
         case "alcohol": "Ab ungefähr 100 Gramm reinem Alkohol je Woche sinkt in Studien die Lebenserwartung. Lichtstand rechnet mit 12 Gramm je Glas."

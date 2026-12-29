@@ -93,7 +93,7 @@ struct ZyklusVergleich: View {
         SectionHeader("Deine Werte im Zyklus")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             ForEach(comparison) { item in
-                ValueLine(ZyklusText.name(item.kind), ZyklusText.difference(item.difference, item.kind))
+                ValueLine(ZyklusText.name(item.kind), ZyklusText.difference(item))
             }
             Text.ganz(footer).font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
         }

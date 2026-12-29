@@ -25,7 +25,7 @@ struct VerlaufView: View {
         .pageBackground(metric.color)
         .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
-        .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric) }
+        .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric, basis: model.output.basis) }
         .refreshable { await model.refresh() }
     }
 
@@ -62,11 +62,11 @@ struct VerlaufView: View {
 
 /// Was der Wert bedeutet und woher der Bereich kommt.
 private struct VerlaufErklaerung: View {
-    let metric: TrendMetric
+    let metric: TrendMetric, basis: NightBasis
 
     var body: some View {
         KoerperBlatt(title: metric.shortName) {
-            part(metric.name, metric.explanation)
+            part(metric.name, metric.explanation(basis))
             if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else {
                 part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
             }
@@ -329,8 +329,8 @@ private struct VerlaufKennzahlen: View {
 
     @ViewBuilder private var changeRow: some View {
         if let change = series.change, let before = series.previousMean {
-            let small = max(abs(change), abs(series.lowerChange ?? 0)) < metric.noticeableDifference
-            row("Zum Zeitraum davor", small ? "unverändert" : metric.differenceText(change, lower: series.lowerChange),
+            let small = !metric.isNoticeable(max(abs(change), abs(series.lowerChange ?? 0)), from: before)
+            row("Zum Zeitraum davor", small ? "kaum verändert" : metric.differenceText(change, lower: series.lowerChange),
                 detail: "Davor im Schnitt \(metric.text(before, lower: series.previousLowerMean))" + (small ? "" : judgement(change)), color: small ? Theme.text : changeColor(change))
         } else {
             row("Zum Zeitraum davor", "–", detail: "Kein Vergleich möglich, dafür gibt es zu wenige Werte.")

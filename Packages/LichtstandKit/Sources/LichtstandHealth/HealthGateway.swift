@@ -6,6 +6,8 @@ import LichtstandKit
 /// Einziger Zugang zu Apple Health. Lesen: `HealthRead`, Schreiben: `HealthWrite`, Beobachten: `HealthChanges`.
 public final class HealthGateway: @unchecked Sendable {
     let store = HKHealthStore()
+    /// Fertige Werte einzelner Nächte, siehe `HealthNights`.
+    let nights = NightMemory(file: URL.cachesDirectory.appending(path: "nachtwerte.json")), news = NightNews()
     public init() {}
 
     public static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -115,6 +117,10 @@ enum HealthTypes {
         ]
         var types: Set<HKObjectType> = [HKCategoryType(.sleepAnalysis), HKCategoryType(.appleStandHour), HKObjectType.workoutType()]
         for id in quantities { types.insert(HKQuantityType(id)) }
+        #if !os(watchOS)
+        // Einzelne Herzschläge für die HRV im Schlaf. Die Uhr rechnet sie nicht und fragt deshalb nicht danach.
+        types.insert(HKSeriesType.heartbeat())
+        #endif
         return types
     }
 }

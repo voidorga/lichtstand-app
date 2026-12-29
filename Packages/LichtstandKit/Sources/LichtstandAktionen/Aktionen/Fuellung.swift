@@ -41,8 +41,8 @@ public extension ReadContext {
         case .load: report?.load?.score
         case .energy: report?.energy?.atWake
         case .stress: report?.stress?.average
-        case .restingHeartRate: vital(.restingHeartRate) ?? record?.restingHeartRate
-        case .hrv: vital(.hrv) ?? record?.overnightHRV
+        case .restingHeartRate: vital(.restingHeartRate)      // nie roh aus `record`: Das kann die andere Größe sein (`NightBasis`)
+        case .hrv: vital(.hrv)
         case .walkingHeartRate: record?.walkingHeartRate
         case .vo2Max: record?.vo2Max
         case .sleepDuration: report?.sleep?.asleepMinutes
@@ -115,8 +115,8 @@ public extension CoachValues {
         for (key, report) in output.days {
             func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }
             days[key] = Day(day: key, sleep: report.sleep.map { ShareableSleep($0) }, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy?.withoutAlarm,
-                            vitals: report.vitals, nutrition: report.nutrition, hrv: vital(.hrv) ?? records[key]?.overnightHRV,
-                            restingHeartRate: vital(.restingHeartRate) ?? records[key]?.restingHeartRate)
+                            vitals: report.vitals, nutrition: report.nutrition, hrv: vital(.hrv),
+                            restingHeartRate: vital(.restingHeartRate))
         }
         training = output.training
         // Dieser Text geht ungefragt an das Modell auf dem iPhone.

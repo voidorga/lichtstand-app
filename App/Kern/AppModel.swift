@@ -247,12 +247,14 @@ final class AppModel {
             ticket = cache.ticket
             let cycleValues = await loadCycle()
             let cycleTicket = ticket
+            // Wurde inzwischen alles gelöscht, darf dieses Laden nichts mehr merken. Von hier bis zum Aufruf unten wartet nichts.
+            guard cache.isCurrent(ticket) else { return }
             do {
                 #if DEBUG
                 if let problem = Pruefansicht.loadProblem { throw problem }
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
-                let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
+                let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile, nightRound: health.nightRound)
                 guard accept(loaded, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
                 await recalculation.calculateNow()
@@ -573,6 +575,7 @@ final class AppModel {
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
+        await health.forgetNights()
         saveNumber += 1
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {

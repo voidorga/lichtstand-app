@@ -5,11 +5,15 @@ enum Insights {
     static let window = 90, minimumDays = 5
     static let certainty = 0.95, falseDiscoveryRate = 0.10
 
-    struct Rule { var outcome: JournalInsight.Outcome, name: String, unit: (one: String, many: String), digits: Int, minimum: Double, higherIsBetter: Bool }
+    struct Rule {
+        var outcome: JournalInsight.Outcome, name: String, unit: (one: String, many: String), digits: Int, minimum: Double, higherIsBetter: Bool
+        /// Kleinster Unterschied, der zählt. Bei der HRV richtet er sich nach dem eigenen Mittel ohne die Gewohnheit.
+        func minimum(usual: Double) -> Double { outcome == .hrv ? VariabilityStep.noticeable(usual: usual) : minimum }
+    }
     static let rules: [Rule] = [
         Rule(outcome: .recovery, name: "deine Erholung", unit: ("Punkt", "Punkte"), digits: 0, minimum: 3, higherIsBetter: true),
         Rule(outcome: .sleep, name: "dein Schlafwert", unit: ("Punkt", "Punkte"), digits: 0, minimum: 3, higherIsBetter: true),
-        Rule(outcome: .hrv, name: "deine Herzfrequenzvariabilität", unit: ("ms", "ms"), digits: 0, minimum: 2.5, higherIsBetter: true),
+        Rule(outcome: .hrv, name: "deine Herzfrequenzvariabilität", unit: ("ms", "ms"), digits: 0, minimum: VariabilityStep.smallest, higherIsBetter: true),
         Rule(outcome: .restingHeartRate, name: "dein Puls im Schlaf", unit: ("S/min", "S/min"), digits: 1, minimum: 1, higherIsBetter: false),
         Rule(outcome: .deepSleep, name: "dein Tiefschlaf", unit: ("Min.", "Min."), digits: 0, minimum: 5, higherIsBetter: true),
     ]
@@ -57,10 +61,11 @@ enum Insights {
                     guard let answer = entries[day], let isWith = isWith(answer, input: tag.input), let d = next[day], let v = value(rule.outcome, d) else { continue }
                     if isWith { with.append(v) } else { without.append(v) }
                 }
-                guard with.count >= minimumDays, without.count >= minimumDays,
-                      let test = Maths.welch(with, without, minimumDeviation: rule.minimum / 4) else { continue }
+                guard with.count >= minimumDays, without.count >= minimumDays, let usual = Maths.mean(without) else { continue }
+                let minimum = rule.minimum(usual: usual)
+                guard let test = Maths.welch(with, without, minimumDeviation: minimum / 4) else { continue }
                 tested += 1
-                guard abs(test.difference) >= rule.minimum, 1 - test.pValue >= certainty else { continue }
+                guard abs(test.difference) >= minimum, 1 - test.pValue >= certainty else { continue }
                 let helpful = (test.difference > 0) == rule.higherIsBetter
                 found.append((JournalInsight(tagID: id, tagName: tag.name, outcome: rule.outcome, difference: test.difference, differenceText: text(tag, rule, test.difference),
                                              daysWith: with.count, daysWithout: without.count, certainty: min(0.99, 1 - test.pValue), isHelpful: helpful), test.pValue))

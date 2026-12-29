@@ -2,9 +2,11 @@ import Foundation
 
 /// Persönliche Vergleichswerte der Nächte.
 struct RecoveryModel {
+    let basis: NightBasis
     var hrv = Baseline()              // ln(ms)
-    var sleepingHeartRate = Baseline(), restingHeartRate = Baseline()
+    var heartRate = Baseline()
     var respiration = Baseline(), temperature = Baseline()
+    init(basis: NightBasis) { self.basis = basis }
 
     /// Typische Nacht-zu-Nacht-Streuung, stützt die Rechnung, solange wenige Nächte vorliegen (eigene Annahme).
     enum Prior { static let hrv = 0.18, heartRate = 3.0, respiration = 0.6, temperature = 0.25 }
@@ -12,11 +14,13 @@ struct RecoveryModel {
     mutating func add(_ day: DayContext) {
         guard let night = day.night else { return }
         hrv.add(day.number, night.hrv.map { log($0) })
-        sleepingHeartRate.add(day.number, night.heartRate)
-        restingHeartRate.add(day.number, day.record.restingHeartRate)
+        heartRate.add(day.number, pulse(day, night))
         respiration.add(day.number, day.record.respiratoryRate)
         temperature.add(day.number, day.record.wristTemperature)
     }
+
+    /// Der Puls zählt einmal, und zwar derselbe wie unter „Ruhepuls“ bei den Vitalwerten.
+    private func pulse(_ day: DayContext, _ night: Night) -> Double? { basis.pulse == .sleep ? night.heartRate : basis.pulse(of: day.record) }
 
     /// Punkte für einen Wert, bei dem „höher“ besser ist. Ein ganz normaler Tag liegt bei 58.
     static func points(z: Double) -> Double {
@@ -27,29 +31,20 @@ struct RecoveryModel {
     func report(_ day: DayContext, sleepScore: Double, vitals: [VitalReport]) -> RecoveryReport? {
         guard let night = day.night else { return nil }
         func standing(_ kind: VitalReport.Kind) -> Standing { vitals.first { $0.kind == kind }?.standing ?? .unknown }
-        var parts: [ScorePart] = [], basis = 0
+        var parts: [ScorePart] = [], nights = 0
 
         if let value = night.hrv, let s = hrv.stats(before: day.number, minimum: 2) {
-            basis = max(basis, s.count)
+            nights = max(nights, s.count)
             let usual = exp(s.mean), change = (value / usual - 1) * 100, points = Self.points(z: s.z(log(value), prior: Prior.hrv))
             parts.append(ScorePart("hrv", RecoveryReport.PartName.hrv.rawValue, points: points, weight: 0.40, value: "\(Text.number(value)) ms",
                                    comparison: Self.compare(change, usual: "\(Text.number(usual)) ms", unit: "%", threshold: 3), standing: standing(.hrv)))
         }
-        // Der Schlafpuls steht am Morgen fest. Der Ruhepuls aus Health ändert sich tagsüber und dient nur als Ersatz.
-        let pulse: (value: Double, stats: Stats, name: RecoveryReport.PartName)? = {
-            if let v = night.heartRate, let s = sleepingHeartRate.stats(before: day.number, minimum: 2) { return (v, s, .sleepingHeartRate) }
-            if let v = day.record.restingHeartRate, let s = restingHeartRate.stats(before: day.number, minimum: 2) { return (v, s, .restingHeartRate) }
-            return nil
-        }()
-        if let pulse {
-            basis = max(basis, pulse.stats.count)
-            let change = pulse.value - pulse.stats.mean, points = Self.points(z: -pulse.stats.z(pulse.value, prior: Prior.heartRate))
-            // Der Puls im Schlaf ist kein eigener Vitalwert. Für ihn gilt dieselbe Regel wie für den Ruhepuls.
-            let range = VitalsModel.range(pulse.stats, prior: Prior.heartRate)
-            let judged = pulse.name == .restingHeartRate ? standing(.restingHeartRate)
-                : VitalsModel.standing(.restingHeartRate, value: pulse.value, low: range?.lowerBound, high: range?.upperBound)
-            parts.append(ScorePart("heartRate", pulse.name.rawValue, points: points, weight: 0.20, value: "\(Text.number(pulse.value)) S/min",
-                                   comparison: Self.compare(change, usual: "\(Text.number(pulse.stats.mean)) S/min", unit: "S/min", threshold: 1), standing: judged))
+        // Der Puls im Schlaf steht am Morgen fest. Den Ruhepuls aus Apple Health, der sich tagsüber ändert, gibt es nur ohne Nächte mit Uhr.
+        if let value = pulse(day, night), let s = heartRate.stats(before: day.number, minimum: 2) {
+            nights = max(nights, s.count)
+            let change = value - s.mean, points = Self.points(z: -s.z(value, prior: Prior.heartRate))
+            parts.append(ScorePart("heartRate", RecoveryReport.PartName.restingHeartRate.rawValue, points: points, weight: 0.20, value: "\(Text.number(value)) S/min",
+                                   comparison: Self.compare(change, usual: "\(Text.number(s.mean)) S/min", unit: "S/min", threshold: 1), standing: standing(.restingHeartRate)))
         }
         guard !parts.isEmpty else { return nil }
 
@@ -75,7 +70,7 @@ struct RecoveryModel {
         let score = parts.score
         return RecoveryReport(score: score, standing: score >= 70 ? .good : score >= 45 ? .okay : .attention,
                               headline: score >= 85 ? "Bereit für einen starken Tag" : score >= 70 ? "Gut erholt" : score >= 45 ? "Teilweise erholt" : "Dein Körper braucht Ruhe",
-                              parts: parts, baselineCoverage: min(1, Double(basis) / 30))
+                              parts: parts, baselineCoverage: min(1, Double(nights) / 30))
     }
 
     private static func compare(_ change: Double, usual: String, unit: String, threshold: Double) -> String {

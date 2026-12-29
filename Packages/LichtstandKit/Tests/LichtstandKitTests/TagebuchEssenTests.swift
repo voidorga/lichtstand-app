@@ -4,11 +4,11 @@ import Testing
 
 @Suite struct TagebuchEssenTests {
     /// Alkohol an jedem dritten Tag, die folgende Nacht hat niedrigere HRV.
-    func insights(effect: Double, days: Int = 80, every: Int = 3) -> [JournalInsight] {
+    func insights(effect: Double, days: Int = 80, every: Int = 3, usual: Double = 60, _ field: WritableKeyPath<DayRecord, Double?> = \.overnightHRV) -> [JournalInsight] {
         let isWith: (Int) -> Bool = { $0 % every == 0 }
         let records = history(days) { _, r in
             let noise = Double((r.day.number * 37) % 11) - 5
-            r.overnightHRV = 60 + noise * 0.8 - (isWith(r.day.number - 1) ? effect : 0)
+            r[keyPath: field] = usual + noise * 0.8 * usual / 60 - (isWith(r.day.number - 1) ? effect : 0)
         }
         let journal = (1..<days).map { offset -> JournalEntry in let d = DayKey(number: lastDay.number - offset); return JournalEntry(day: d, tagID: "alcohol", value: isWith(d.number) ? 2 : 0) }
         return run(records, journal: journal).insights
@@ -24,6 +24,17 @@ import Testing
     @Test func kleineEffekteUndWenigeTageNicht() {
         #expect(insights(effect: 0).isEmpty); #expect(insights(effect: 1).isEmpty)
         #expect(insights(effect: 12, days: 12).isEmpty)
+    }
+
+    /// Der Mindestunterschied der HRV ist ein Anteil am eigenen Wert: 2 ms zählen bei 25 ms, 4 ms bei 120 ms nicht.
+    @Test func mindestunterschiedDerHRVIstRelativ() {
+        for field in [\DayRecord.overnightRMSSD, \DayRecord.overnightHRV] {
+            let low = insights(effect: 2, usual: 25, field).first { $0.outcome == .hrv }
+            #expect(low.map { abs($0.difference + 2) < 0.5 } == true)
+            #expect(!insights(effect: 4, usual: 120, field).contains { $0.outcome == .hrv })
+            #expect(insights(effect: 12, usual: 120, field).contains { $0.outcome == .hrv })
+        }
+        #expect(VariabilityStep.noticeable(usual: 60) == 3 && VariabilityStep.noticeable(usual: 12) == 1)
     }
 
     @Test func skalaUndMengen() {

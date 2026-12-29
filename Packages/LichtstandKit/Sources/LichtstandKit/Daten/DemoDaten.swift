@@ -195,6 +195,7 @@ private struct DemoMaker {
 
         let pulse = sleepingPulse(p) - 2.6 * state
         r.overnightHRV = (72 + 10 * p.progress) * exp(0.17 * state)
+        r.overnightRMSSD = r.overnightHRV
         r.overnightHeartRate = pulse
         r.restingHeartRate = (pulse + normal(1.5, 0.6)).rounded()
         r.respiratoryRate = 14.2 + (p.isIll ? 1.8 : 0) + normal(0, 0.25)
