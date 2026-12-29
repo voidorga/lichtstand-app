@@ -43,11 +43,12 @@ private struct EintragMenueEbene: ViewModifier {
         }
     }
 
+    /// Bis zum Ende der Bewegung fängt es Tipps ab. Sonst träfe der zweite eines Doppeltipps die Seite dahinter.
     @ViewBuilder private func menu(_ frame: Frame) -> some View {
         Theme.page.opacity(0.55).contentShape(.rect).onTapGesture { router.closeEntryMenu() }
             .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
             .accessibilityAction(.escape) { router.closeEntryMenu() }
-            .opacity(growth).allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+            .opacity(growth).accessibilityHidden(!isOpen)
         EintragMenue(bar: frame.bar, room: frame.room)
             .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
             // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
@@ -56,7 +57,7 @@ private struct EintragMenueEbene: ViewModifier {
             // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
             .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
             .padding(Self.margin)
-            .allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+            .accessibilityHidden(!isOpen)
             .onAppear { if isOpen { grow() } }
     }
 
@@ -70,7 +71,8 @@ private struct EintragMenueEbene: ViewModifier {
     }
 }
 
-/// Nimmt die Seite hinter dem Menü für VoiceOver weg, mit ihrer Kopfleiste. `accessibilityHidden` reicht nicht: Die Kopfleiste zeichnet UIKit, sie bliebe erreichbar.
+/// Nimmt die Seite hinter dem Menü für VoiceOver weg, mit ihrer Kopfleiste. Gemessen am Simulator: `accessibilityHidden` am `NavigationStack` verbirgt
+/// weder Kopfleiste noch Inhalt, und an der Ansicht der Navigation selbst nimmt SwiftUI den Wert nicht an. Er wirkt nur an der Kopfleiste und an den Seiten darin.
 private struct SeiteOhneVoiceOver: UIViewRepresentable {
     let isHidden: Bool
 
@@ -79,19 +81,23 @@ private struct SeiteOhneVoiceOver: UIViewRepresentable {
         view.isUserInteractionEnabled = false; view.isAccessibilityElement = false
         return view
     }
-    func updateUIView(_ view: UIView, context: Context) { page(near: view)?.accessibilityElementsHidden = isHidden }
+    func updateUIView(_ view: UIView, context: Context) {
+        guard let page = navigation(near: view) else { return }
+        page.navigationBar.accessibilityElementsHidden = isHidden
+        for shown in page.viewControllers { shown.view.accessibilityElementsHidden = isHidden }
+    }
 
     /// Der `NavigationStack` der Seite liegt neben dieser Ansicht, das Menü und die Leiste liegen außerhalb davon.
-    private func page(near view: UIView) -> UIView? {
+    private func navigation(near view: UIView) -> UINavigationController? {
         var parent = view.superview
         while let current = parent {
-            if let found = navigation(in: current), !view.isDescendant(of: found) { return found }
+            if let found = navigation(in: current), !view.isDescendant(of: found.view) { return found }
             parent = current.superview
         }
         return nil
     }
-    private func navigation(in view: UIView) -> UIView? {
-        if let controller = view.next as? UINavigationController, controller.view === view { return view }
+    private func navigation(in view: UIView) -> UINavigationController? {
+        if let controller = view.next as? UINavigationController, controller.view === view { return controller }
         for child in view.subviews { if let found = navigation(in: child) { return found } }
         return nil
     }
