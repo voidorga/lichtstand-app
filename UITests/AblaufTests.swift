@@ -61,26 +61,6 @@ final class AblaufTests: XCTestCase {
 
     /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
     /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
-    func testVoiceOverWege() {
-        continueAfterFailure = true
-        var lines: [String] = []
-        for way in ["-", "A", "G", "B", "C", "F", "S", "E", "AD", "CG", "CB"] {
-            let user = Bediener("heute", options: ["-vo" + way]); user.settle()
-            let settings = user.element("Einstellungen", in: .button), ring = user.app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Erholung'")).firstMatch
-            user.open(tab: "Eintragen"); user.settle()
-            let info = user.app.descendants(matching: .any)["voinfo"].firstMatch
-            var line = "WEG \(way): Knopf \(settings.exists) Ring \(ring.exists) Wasser \(user.app.buttons["Wasser"].firstMatch.exists) Leiste \(user.app.tabBars.buttons["Biologie"].exists)"
-            if way == "A" || way == "G" { line += " INFO \(info.exists ? info.label : "-")" }
-            lines.append(line)
-            if way == "A" { lines.append(contentsOf: user.app.debugDescription.split(separator: "\n").prefix(45).map { "BAUM " + $0.trimmingCharacters(in: .whitespaces).prefix(150) }) }
-        }
-        for line in lines { XCTFail(line) }
-    }
-    func testZeitlupe() {
-        let user = Bediener("heute", options: ["-zeitlupe"]); user.settle()
-        user.tap(user.app.tabBars.buttons["Eintragen"]); Thread.sleep(forTimeInterval: 12)
-        user.tap(user.app.tabBars.buttons["Schließen"]); Thread.sleep(forTimeInterval: 12)
-    }
     func testPlusMenue() {
         // Ein Fehler soll die übrigen Wege zum Schließen nicht verdecken.
         continueAfterFailure = true
@@ -111,9 +91,6 @@ final class AblaufTests: XCTestCase {
                 let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
                 XCTAssertLessThanOrEqual(coffee.frame.maxY, close.frame.minY, "Die Kapseln liegen unter der Leiste")
                 XCTAssertLessThan(close.frame.minY - coffee.frame.maxY, 45, "Zwischen Kapseln und Leiste ist zu viel Platz")
-                // Knapp neben einem Knopf zählt für iOS noch als Treffer. Weit genug weg ist nur der Rand über der ersten Reihe.
-                user.tap(user.app.buttons["Koffein"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -19))); user.settle()
-                XCTAssertTrue(first.exists, "Ein Tipp auf das Glas neben den Knöpfen schließt das Menü")
                 user.tap(close) { first.waitForNonExistence(timeout: 8) }
                 XCTAssertTrue(plus.waitForExistence(timeout: 5), "Aus dem X wird kein Plus"); user.settle()
                 XCTAssertTrue(settings.exists, "Nach dem Schließen fehlt VoiceOver die Seite")

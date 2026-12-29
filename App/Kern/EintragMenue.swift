@@ -1,6 +1,5 @@
 import LichtstandKit
 import LichtstandUI
-import Foundation
 import SwiftUI
 
 /// Das Menü hinter dem Plus. Es liegt auf der Seite, aber unter der Leiste von iOS: Die Leiste bleibt vorn und bedienbar, das Glas wächst aus ihr heraus.
@@ -24,10 +23,10 @@ private struct EintragMenueEbene: ViewModifier {
     /// Abstand zum Rand des Bildschirms. Die Leiste liegt etwas weiter innen, das Glas fasst sie ein.
     private static let margin: CGFloat = 12
     private var isOpen: Bool { router.isEntryMenuOpen && router.section == section }
-    private var motion: Animation { ProcessInfo.processInfo.arguments.contains("-zeitlupe") ? .spring(duration: 6, bounce: 0.16) : reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.16) }
+    private var motion: Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.16) }
 
     func body(content: Content) -> some View {
-        content.accessibilityHidden(isOpen && VO.has("C")).background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
+        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
@@ -44,11 +43,12 @@ private struct EintragMenueEbene: ViewModifier {
         }
     }
 
+    /// Bis zum Ende der Bewegung fängt es Tipps ab. Sonst träfe der zweite eines Doppeltipps die Seite dahinter.
     @ViewBuilder private func menu(_ frame: Frame) -> some View {
         Theme.page.opacity(0.55).contentShape(.rect).onTapGesture { router.closeEntryMenu() }
             .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
             .accessibilityAction(.escape) { router.closeEntryMenu() }
-            .opacity(growth).allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+            .opacity(growth).accessibilityHidden(!isOpen)
         EintragMenue(bar: frame.bar, room: frame.room)
             .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
             // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
@@ -57,8 +57,7 @@ private struct EintragMenueEbene: ViewModifier {
             // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
             .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
             .padding(Self.margin)
-            .accessibilityAddTraits(VO.has("E") ? .isModal : [])
-            .allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+            .accessibilityHidden(!isOpen)
             .onAppear { if isOpen { grow() } }
     }
 
@@ -72,7 +71,8 @@ private struct EintragMenueEbene: ViewModifier {
     }
 }
 
-/// Nimmt die Seite hinter dem Menü für VoiceOver weg, mit ihrer Kopfleiste. `accessibilityHidden` reicht nicht: Die Kopfleiste zeichnet UIKit, sie bliebe erreichbar.
+/// Nimmt die Seite hinter dem Menü für VoiceOver weg, mit ihrer Kopfleiste. Gemessen am Simulator: `accessibilityHidden` am `NavigationStack` verbirgt
+/// weder Kopfleiste noch Inhalt, und an der Ansicht der Navigation selbst nimmt SwiftUI den Wert nicht an. Er wirkt nur an der Kopfleiste und an den Seiten darin.
 private struct SeiteOhneVoiceOver: UIViewRepresentable {
     let isHidden: Bool
 
@@ -82,45 +82,25 @@ private struct SeiteOhneVoiceOver: UIViewRepresentable {
         return view
     }
     func updateUIView(_ view: UIView, context: Context) {
-        apply(view)
-        if VO.has("D") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { apply(view) } }
+        guard let page = navigation(near: view) else { return }
+        page.navigationBar.accessibilityElementsHidden = isHidden
+        for shown in page.viewControllers { shown.view.accessibilityElementsHidden = isHidden }
     }
-    private func apply(_ view: UIView) {
-        let found = page(near: view)
-        let nav = found?.next as? UINavigationController
-        if VO.has("A") { found?.accessibilityElementsHidden = isHidden }
-        if VO.has("G") { nav?.navigationBar.accessibilityElementsHidden = isHidden; nav?.viewControllers.forEach { $0.view.accessibilityElementsHidden = isHidden } }
-        if VO.has("B") { all(found) { $0.accessibilityElementsHidden = isHidden } }
-        if VO.has("F") { found?.accessibilityElements = isHidden ? [] : nil }
-        if VO.has("S") { found?.superview?.accessibilityElementsHidden = isHidden }
-        guard isHidden else { return }
-        var chain: [String] = [], up = view.superview
-        while let one = up { chain.append("\(String(describing: type(of: one)).prefix(28))/\(one.subviews.count)"); up = one.superview }
-        let around = found?.superview?.superview?.subviews.map { String(describing: type(of: $0)).prefix(28) }.joined(separator: ",") ?? "-"
-        VO.info = "gefunden \(found.map { String(describing: type(of: $0)) } ?? "nichts") verborgen \(found?.accessibilityElementsHidden ?? false) Leiste \(nav?.navigationBar.accessibilityElementsHidden ?? false) neben \(around) Kette \(chain.joined(separator: " < "))"
-        view.isAccessibilityElement = true; view.accessibilityIdentifier = "voinfo"; view.accessibilityLabel = VO.info
-    }
-    private func all(_ view: UIView?, _ change: (UIView) -> Void) { guard let view else { return }; change(view); view.subviews.forEach { all($0, change) } }
 
     /// Der `NavigationStack` der Seite liegt neben dieser Ansicht, das Menü und die Leiste liegen außerhalb davon.
-    private func page(near view: UIView) -> UIView? {
+    private func navigation(near view: UIView) -> UINavigationController? {
         var parent = view.superview
         while let current = parent {
-            if let found = navigation(in: current), !view.isDescendant(of: found) { return found }
+            if let found = navigation(in: current), !view.isDescendant(of: found.view) { return found }
             parent = current.superview
         }
         return nil
     }
-    private func navigation(in view: UIView) -> UIView? {
-        if let controller = view.next as? UINavigationController, controller.view === view { return view }
+    private func navigation(in view: UIView) -> UINavigationController? {
+        if let controller = view.next as? UINavigationController, controller.view === view { return controller }
         for child in view.subviews { if let found = navigation(in: child) { return found } }
         return nil
     }
-}
-
-@MainActor enum VO {
-    static var info = ""
-    static func has(_ letter: String) -> Bool { ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-vo") && $0.contains(letter) } }
 }
 
 extension View {

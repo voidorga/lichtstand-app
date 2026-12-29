@@ -4,7 +4,7 @@ set -uo pipefail
 data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
 # Nur auf diesem Wegwerf-Branch: „Gespraeche/testKanarie“ startet die ganze Auswahl der Übersicht in einem Mac-Job, die App wird so nur einmal gebaut.
-[ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ] && runs=("-only-testing:LichtstandUITests/GespraecheTests/testKanarie -only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengig -only-testing:LichtstandUITests/AblaufTests/testVoiceOverWege")
+[ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ] && runs=("-only-testing:LichtstandUITests/GespraecheTests/testKanarie -only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusKnoepfe -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengig -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengigGross -only-testing:LichtstandUITests/AblaufTests/testPlusDoppeltippAufKapsel -only-testing:LichtstandUITests/AblaufTests/testPlusDoppeltippAufPlus -only-testing:LichtstandUITests/AblaufTests/testPlusUeberMitternacht")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
@@ -81,7 +81,7 @@ for ((n = 0; n < ${#runs[@]}; n++)); do
 done
 # Nur auf diesem Wegwerf-Branch: dasselbe Menü mit Video, danach mit „Bewegung reduzieren“ und „Transparenz reduzieren“.
 if [ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ]; then
-  for art in film ruhig; do
+  for art in ruhig; do
     if [ $art = ruhig ]; then
       xcrun simctl spawn "$phone" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
       xcrun simctl spawn "$phone" defaults write com.apple.Accessibility EnhancedBackgroundContrastEnabled -bool true
@@ -111,7 +111,7 @@ case "${3:-}" in
   LichtstandUITests/CheckInTests) for t in testAnlegen testListe testMitteilungAngetippt testOffenerCheckIn testKarten testKnopfVerdecktNichts testGrosseSchrift testGrossImGespraech; do pages+=("-only-testing:LichtstandUITests/CheckInTests/$t"); done ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   LichtstandUITests/KalenderKleinTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testFehlt testFehltNebenGleichemNamen testPlaeneUnlesbar testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;
-  LichtstandUITests/GespraecheTests/testKanarie) pages=(-only-testing:LichtstandUITests/AblaufTests/testPlusMenue) ;;
+  LichtstandUITests/GespraecheTests/testKanarie) pages=(-only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengigGross) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then
