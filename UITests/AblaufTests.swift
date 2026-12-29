@@ -128,15 +128,16 @@ final class AblaufTests: XCTestCase {
         user.expectBelow("Punkte für den Essen-Score")
     }
 
-    /// In größter Schrift steht die Veränderung unter dem Namen des Scores, kein Wort bricht mittendrin.
+    /// Bild zum Ansehen: In größter Schrift steht die Veränderung unter dem Namen des Scores.
     func testEssenScoreGross() {
-        let user = Bediener("essen", options: ["-meldung-steht", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let user = Bediener("essen", options: ["-meldung-steht", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let search = user.app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         user.tap(search); search.typeText("Banane")
+        user.creep(to: user.element("Banane", in: .button))
         user.tap("Banane")
         user.tap(user.app.navigationBars.buttons["Eintragen"])
-        user.expect("Banane eingetragen"); user.photograph("riesig-essen-score", in: self)
+        user.expect("Banane eingetragen"); user.settle(); user.photograph("riesig-essen-score", in: self)
     }
 
     private func eat(_ name: String, _ portions: String, _ user: Bediener) {

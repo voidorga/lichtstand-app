@@ -23,7 +23,7 @@ struct ErnaehrungScore: View {
     @State private var seenReport: NutritionReport?
     @State private var change: Int?
 
-    private struct Stand: Equatable { let day: DayKey, score: Double?, kcal: Double?, isCovered: Bool }
+    private struct Stand: Equatable { let day: DayKey, score: Double?, kcal: Double?, goal: Double?, isCovered: Bool }
 
     /// Hinter dem Blatt bleibt alles, wie es zuletzt zu sehen war, Score und Fortschritt zusammen.
     private var shown: NutritionReport? { isCovered && seen?.day == day ? seenReport : report }
@@ -51,14 +51,14 @@ struct ErnaehrungScore: View {
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity).contentShape(.rect)
-        .task(id: Stand(day: day, score: report?.qualityScore, kcal: report?.totals.kcal, isCovered: isCovered)) { await follow() }
+        .task(id: Stand(day: day, score: report?.qualityScore, kcal: report?.totals.kcal, goal: report?.goal.kcal, isCovered: isCovered)) { await follow() }
     }
 
     /// Zeigt kurz, um wie viel sich der Score desselben Tages verändert hat.
     private func follow() async {
         guard !isCovered else { return }
         let old = seen, new = report?.qualityScore
-        seen = Stand(day: day, score: new, kcal: report?.totals.kcal, isCovered: false)
+        seen = Stand(day: day, score: new, kcal: report?.totals.kcal, goal: report?.goal.kcal, isCovered: false)
         seenReport = report
         guard old?.day == day, let before = old?.score, let new, Int(before.rounded()) != Int(new.rounded()) else { change = nil; return }
         withAnimation(reduceMotion ? nil : .bouncy) { change = Int(new.rounded()) - Int(before.rounded()) }
