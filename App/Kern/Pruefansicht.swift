@@ -14,6 +14,7 @@ enum Pruefansicht: String, CaseIterable {
     case wecker, weckerStellen
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case dokumente, dokument
+    case koerperwerte, koerperwertEintrag
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
     case fotospuren
@@ -114,6 +115,7 @@ enum Pruefansicht: String, CaseIterable {
         data.change(\.journal) { $0 = [] }
         if arguments.contains("-ohne-antworten") { data.change(\.profile) { $0.lifestyle = nil } }
         data.change(\.labResults) { $0 = [] }
+        data.change(\.bodyResults) { $0 = [] }
     }
 
     /// `-probedokument`: Unter „Dokument hinzufügen“ steht ein selbst gezeichnetes PDF, die Auswahl von iOS lässt sich im Test nicht sicher bedienen.
@@ -171,6 +173,7 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzungMitWerten: KanarienSchaetzung(isMarked: true)
         case .weckerStellen: WeckerStellenSheet()
         case .laborEintrag: LaborEintragView()
+        case .koerperwertEintrag: KoerperwertEintrag()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()
         case .kalenderZustimmung: KalenderZustimmung {}
@@ -193,6 +196,7 @@ enum Pruefansicht: String, CaseIterable {
         case .verlauf: VerlaufView(metric: .hrv)
         // Kleine Spanne: Jede Linie der Achse braucht eine andere Zahl.
         case .verlaufGewicht: VerlaufView(metric: .weight)
+        case .koerperwerte: KoerperwerteView()
         case .trainingsdetail:
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .plaene: PlaeneView()

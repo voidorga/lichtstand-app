@@ -450,6 +450,106 @@ final class LaborTests: XCTestCase {
 
     // MARK: Hilfen
 
+    /// Eigene Körperwerte im Beispiel: Liste, vergessenes Komma, Eintragen, Ändern, Löschen, Blutdruck.
+    func testKoerperwerte() {
+        let user = Bediener("koerper")
+        user.expect("Biologisches Alter", timeout: 20)
+        openMenu("Eigene Körperwerte", user)
+        user.expect("Muskelmasse"); user.settle()
+        user.photograph("koerperwerte-liste", pages: 2, in: self)
+
+        // Das Bild endet unten auf der Seite, der neue Tag steht ganz oben.
+        user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.settle()
+        user.tap(user.app.navigationBars.buttons["Eintragen"].firstMatch)
+        user.expect("Wann gemessen wurde"); user.photograph("koerperwerte-eintragen", pages: 2, in: self)
+        fill("185", "koerper-bodyFat", user)
+        user.expect("Fehlt ein Komma?")
+        XCTAssertFalse(user.app.navigationBars.buttons["Sichern"].isEnabled, "185 % Körperfett lässt sich sichern")
+        user.photograph("koerperwerte-komma", in: self)
+        user.tap("18,5 nehmen"); fill("38,9", "koerper-muscleMass", user)
+        user.photograph("koerperwerte-zwei", in: self)
+        user.tap("Sichern (2)")
+        user.expect("18,5"); user.settle()
+        user.photograph("koerperwerte-neu", in: self)
+
+        user.tap("18,5"); user.expect("Eintrag löschen"); user.photograph("koerperwert-aendern", in: self)
+        user.tap("Eintrag löschen"); user.expect("Eintrag löschen?")
+        user.tap(user.app.buttons["Löschen"].firstMatch)
+        XCTAssertTrue(user.element("18,5").waitForNonExistence(timeout: 15), "Der gelöschte Wert steht noch da")
+        user.expect("38,9")
+    }
+
+    func testKoerperwerteGross() {
+        showScreens(["koerperwerte", "koerperwertEintrag"], pages: 3, prefix: "gross-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
+
+    /// Mit dem echten Apple Health des Simulators: Gefragt wird erst beim Sichern. Abgelehnt bleibt der Wert in Lichtstand, erlaubt liegt er nur dort,
+    /// übersteht einen Neustart, und Ändern und Löschen ziehen nach.
+    func testKoerperwertInHealth() {
+        var user = start()
+        openMenu("Eigene Körperwerte", user)
+        user.expect("Noch nichts eingetragen"); user.photograph("koerperwerte-leer", in: self)
+        user.tap(user.app.navigationBars.buttons["Eintragen"].firstMatch)
+        fill("104", "koerper-bloodGlucose", user); user.tap("Sichern")
+        answerHealth(user, allows: false)
+        user.expect("nur in Lichtstand", timeout: 20); user.photograph("koerperwerte-abgelehnt", in: self)
+        user.confirmNotice("Hinweis")
+        user.expect("104")
+
+        user.tap(user.app.navigationBars.buttons["Eintragen"].firstMatch)
+        fill("80,4", "koerper-weight", user); fill("120", "koerper-bloodPressure", user); fill("80", "koerper-bloodPressure-unten", user)
+        user.tap("Sichern (2)")
+        answerHealth(user, allows: true)
+        user.expect("120/80", timeout: 20); user.expect("80,4"); user.settle()
+        // Erst stehen sie in Lichtstand, dann in Apple Health. Übrig bleibt nur der abgelehnte Blutzucker.
+        let left = user.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "nur in Lichtstand"))
+        let isMoved = expectation(for: NSPredicate { _, _ in left.count == 1 }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [isMoved], timeout: 30), .completed, "Erlaubte Werte liegen noch in Lichtstand")
+        user.photograph("koerperwerte-health", in: self)
+
+        user = restart()
+        user.open(tab: "Biologie"); openMenu("Eigene Körperwerte", user)
+        user.expect("120/80", timeout: 20)
+        user.tap("120/80")
+        let upper = user.app.textFields["koerper-bloodPressure"]
+        XCTAssertTrue(upper.waitForExistence(timeout: 8))
+        XCTAssertEqual(upper.value as? String, "120")
+        user.type(XCUIKeyboardKey.delete.rawValue + "8", into: upper, at: upper.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
+        user.tap("Sichern")
+        user.expect("128/80", timeout: 20)
+        XCTAssertFalse(user.element("120/80").exists, "Nach dem Ändern steht der alte Wert noch da")
+        // Im Verlauf zählt nur der neue: Blieben die alten Einzelwerte liegen, stünde dort 124.
+        user.tap(user.app.navigationBars.buttons.firstMatch)
+        user.tap("Blutdruck"); user.expect("128/80"); user.photograph("koerperwerte-verlauf", in: self)
+        user.tap(user.app.navigationBars.buttons.firstMatch); openMenu("Eigene Körperwerte", user)
+
+        for value in ["128/80", "80,4", "104"] {
+            user.expect(value, timeout: 20); user.tap(value)
+            user.tap("Eintrag löschen"); user.tap(user.app.buttons["Löschen"].firstMatch)
+            XCTAssertTrue(user.element(value).waitForNonExistence(timeout: 20), "\(value) steht nach dem Löschen noch da")
+        }
+        user.expect("Noch nichts eingetragen", timeout: 20)
+    }
+
+    private func openMenu(_ title: String, _ user: Bediener) {
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap(title)
+    }
+
+    /// Rollt hin, füllt aus und schließt die Tastatur, sonst läge das nächste Feld darunter.
+    private func fill(_ text: String, _ identifier: String, _ user: Bediener) {
+        let field = user.app.textFields[identifier]
+        XCTAssertTrue(field.waitForExistence(timeout: 8) || user.scroll(to: field), "Feld \(identifier) fehlt")
+        XCTAssertTrue(user.reach(field), "Feld \(identifier) ist verdeckt")
+        type(text, into: identifier, user); user.tap("Fertig"); user.settle()
+    }
+
+    private func answerHealth(_ user: Bediener, allows: Bool) {
+        if allows { user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-fragt-koerper", self)) }
+        user.tapFirst(allows ? ["Allow", "Erlauben"] : ["Don’t Allow", "Don't Allow", "Nicht erlauben"], timeout: Bediener.healthDialog)
+        // Nach dem Ablehnen sagt iOS noch, dass es später in Health geht.
+        if !allows { user.tapFirst(["OK"], timeout: Bediener.healthDialog) }
+    }
+
     private func openDocuments(_ user: Bediener) {
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Dokumente")
         XCTAssertTrue(user.app.navigationBars["Dokumente"].waitForExistence(timeout: 8))

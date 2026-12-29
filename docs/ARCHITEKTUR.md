@@ -30,7 +30,7 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.
 
-Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke und Gewicht liegen dann in `UserCollections.localValues` und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.
+Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke liegen dann in `UserCollections.localValues`, Körperwerte in `bodyResults`, und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.
 
 ## Datenhaltung
 
@@ -63,6 +63,10 @@ Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem A
 ### Aufbewahrung
 
 Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten. Ein angefangener Befund liegt in den Einstellungen der App (`UserDefaults`), bis er gesichert oder verworfen ist. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
+
+## Körperwerte
+
+Körperwerte (`BodyKind`) trägt man auf der Seite Biologie ein. `BodyBook` (`Rechnung/Koerperspeicher.swift`) fragt beim ersten Eintrag einer Art nach dem Recht, solange das Blatt offen ist, sichert dann sofort in Lichtstand, vergleicht mit Apple Health und schreibt dorthin (`HealthBody`). Danach liegt der Wert nur noch dort, deshalb liest die Liste „Eigene Körperwerte“ ihn von da. Für Muskelmasse, Körperwasser, Knochenmasse und Viszeralfett hat Apple Health keine Datenart, sie bleiben in Lichtstand, ebenso alle Laborwerte: Dafür gibt es dort außer Blutzucker nichts Passendes.
 
 ## Zyklus
 

@@ -21,6 +21,7 @@ public struct UserCollections: Sendable {
     public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
     public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
     public var documents: [HealthDocument] = []   // Angaben zu abgelegten Dokumenten, die Dateien liegen daneben
+    public var bodyResults: [BodyResult] = []     // Körperwerte, die Apple Health nicht kennt oder noch nicht hat
     public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
     public var memories = MemoryBook()            // was der Assistent sich merkt
     public var conversations = ConversationList() // Gespräche mit dem Assistenten
@@ -118,7 +119,7 @@ public extension UserCollections {
     }
 }
 
-/// Getränk oder Gewicht, das nur in der App liegt. Sobald Apple Health es annimmt, zieht es dorthin um.
+/// Getränk, das nur in der App liegt, in älteren Dateien auch ein Gewicht. Sobald Apple Health es annimmt, zieht es dorthin um.
 public struct LocalValue: Codable, Sendable, Identifiable, Hashable {
     public enum Kind: String, Codable, Sendable { case water, caffeine, weight }
     public var id: UUID, kind: Kind, amount: Double, date: Date
@@ -151,6 +152,7 @@ public extension UserCollections {
         wakeAlarm.weekdays = Array(1...7); wakeAlarm = wakeAlarm.armed(at: Date())
         (labResults, labMarkers) = DemoData.labResults(today: demo.input.records.keys.max() ?? .today)
         documents = HealthDocument.samples(today: demo.input.records.keys.max() ?? .today)
+        bodyResults = DemoData.bodyResults(demo.input.records)
         if let last = demo.input.records.keys.max() { cycle = DemoCycle.entries(today: last) }
     }
 }
@@ -248,6 +250,13 @@ public struct UserData: Sendable {
 
     /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
     public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
+    /// Ältere Versionen legten ein Gewicht, das Apple Health nicht annahm, zu den Getränken. Hier kommt es zu den Körperwerten, mit derselben Kennung.
+    /// Der Aufrufer sichert und entfernt es erst danach mit `handedOver`, sonst ginge es bei einem Abbruch zwischen den beiden Dateien verloren.
+    public mutating func copyOldWeights() -> [UUID] {
+        let old = own.localValues.filter { $0.kind == .weight }
+        own.bodyResults += old.filter { value in !own.bodyResults.contains { $0.id == value.id } }.map { BodyResult(id: $0.id, kind: .weight, value: $0.amount, date: $0.date, changed: $0.date) }
+        return old.map(\.id)
+    }
     /// Dateien, deren Eintrag fehlte. Sie gehören immer zu den eigenen Daten.
     public mutating func recover(_ found: [HealthDocument]) { own.documents += found.filter { new in !own.documents.contains { $0.id == new.id } } }
     /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.

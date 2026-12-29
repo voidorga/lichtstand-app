@@ -8,6 +8,8 @@ struct KoerperView: View {
     @State private var showsProfile = false
     @State private var showsMath = false
     @State private var showsDocuments = false
+    @State private var showsBody = false
+    @State private var entersBody = false
     @State private var entersLab = false
     @State private var entersBlood = false
     @State private var setup: AltersEinrichtung.Purpose?
@@ -32,6 +34,8 @@ struct KoerperView: View {
                 .navigationDestination(isPresented: $showsProfile) { ProfilView() }
                 .navigationDestination(isPresented: $showsMath) { RechnungView() }
                 .navigationDestination(isPresented: $showsDocuments) { DokumenteView() }
+                .navigationDestination(isPresented: $showsBody) { KoerperwerteView() }
+                .sheet(isPresented: $entersBody) { KoerperwertEintrag() }
                 .sheet(isPresented: $entersLab) { LaborEintragView() }
                 .fullScreenCover(item: $setup) { AltersEinrichtung(purpose: $0) }
                 .onChange(of: opensSetup, initial: true) { if opensSetup { setup = .first } }
@@ -46,7 +50,7 @@ struct KoerperView: View {
     private var awaitsSetup: Bool { report != nil && model.data.profile.lifestyle?.isDone != true }
     /// Jeden Montag liegt das neue Alter verdeckt bereit, bis es jemand aufdeckt.
     private var isCovered: Bool { report?.isNew(after: model.data.profile.seenAgeWeek) == true && !awaitsSetup }
-    private var isFree: Bool { isAtRoot && !model.needsHealthAccess && router.section == .koerper && router.sheet == nil && !entersLab && !entersBlood }
+    private var isFree: Bool { isAtRoot && !model.needsHealthAccess && router.section == .koerper && router.sheet == nil && !entersLab && !entersBlood && !entersBody }
     private var opensSetup: Bool { awaitsSetup && isFree }
     private var opensReveal: Bool { isCovered && isFree && setup == nil && offered != report?.asOf }
     /// Auch die Blätter der Abschnitte darunter. Dann öffnet sich nichts von selbst, die Karte „Ansehen“ steht auf der Seite.
@@ -69,8 +73,10 @@ struct KoerperView: View {
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
             MehrMenu {
+                Button("Körperwerte eintragen", systemImage: "scalemass") { entersBody = true }
                 Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
                 Button("Dokumente", systemImage: "doc.text") { showsDocuments = true }
+                Button("Eigene Körperwerte", systemImage: "list.bullet") { showsBody = true }
                 if report != nil { Button("Rauchen und Alkohol", systemImage: "leaf") { setup = awaitsSetup ? .first : .edit } }
                 if report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess { Button("Enthüllung noch einmal ansehen", systemImage: "sparkles") { setup = .again } }
                 Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }

@@ -15,6 +15,7 @@ struct VerlaufView: View {
     @Environment(AppModel.self) private var model
     @State private var span: Span = .month
     @State private var showsInfo = false
+    @State private var enters = false
 
     init(metric: TrendMetric) { self.metric = metric }
 
@@ -26,7 +27,9 @@ struct VerlaufView: View {
         .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
         .haptic(.tap, trigger: showsInfo) { _, new in new }
+        .haptic(.tap, trigger: enters) { _, new in new }
         .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric) }
+        .sheet(isPresented: $enters) { if let kind = metric.bodyKind { KoerperwertEintrag([kind]) } }
         .refreshable { await model.refresh() }
     }
 
@@ -40,10 +43,22 @@ struct VerlaufView: View {
             LoadFailureNote()
             VerlaufDiagramm(metric: metric, series: series, last: last, range: metric.usualRange(on: last.day, model: model), span: $span)
             VerlaufKennzahlen(metric: metric, series: series)
+            own
             note
         } else {
             PillPicker(Span.allCases, selection: $span) { $0.label }
             EmptyNote(symbol: metric.symbol, title: "Keine Werte in diesem Zeitraum", text: metric.missingHint)
+            own
+        }
+    }
+
+    /// Was sich selbst eintragen lässt, geht auch von hier.
+    @ViewBuilder private var own: some View {
+        if let kind = metric.bodyKind {
+            VStack(spacing: Theme.Space.s) {
+                Button(ganz: "Eintragen", systemImage: "plus") { enters = true }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
+                NavigationLink { KoerperwerteView(kind: kind) } label: { LinkText("Eigene Einträge").tapArea(isWide: true) }.buttonStyle(.tap)
+            }
         }
     }
 
