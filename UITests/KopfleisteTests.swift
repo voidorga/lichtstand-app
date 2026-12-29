@@ -171,7 +171,11 @@ final class KopfleisteTests: XCTestCase {
         if let label = Self.ownBars[screen] {
             // Die eigene Leiste steht fest, auch zwischen und neben ihren Kapseln darf sich nichts bewegen.
             let own = user.app.descendants(matching: .any)[label].firstMatch
-            if own.exists, own.frame.maxY > frame.maxY { areas.append(CGRect(x: 0, y: frame.maxY, width: size.width, height: own.frame.maxY - frame.maxY)) } else { XCTFail("\(name): Die eigene Leiste mit „\(label)“ fehlt") }
+            if own.exists, own.frame.maxY > frame.maxY {
+                // Mit eigener Leiste reicht der Übergang von iOS bis unter sie.
+                if bar.exists { seeNoEdge(user, own.frame.maxY, "\(name), eigene Leiste") }
+                areas.append(CGRect(x: 0, y: frame.maxY, width: size.width, height: own.frame.maxY - frame.maxY))
+            } else { XCTFail("\(name): Die eigene Leiste mit „\(label)“ fehlt") }
         }
         let old = user.app.screenshot().image.cgImage
         drag(user, from: 0.3, to: 0.42)
@@ -208,7 +212,7 @@ final class KopfleisteTests: XCTestCase {
     /// Eine Fläche, die unter der Kopfleiste fest steht, sieht in jeder Stellung gleich aus, der Vergleich oben bemerkt sie nicht. Deshalb darf der Grund ganz links
     /// am unteren Rand der Leiste keine Stufe haben. Ab iOS 27 legt iOS dort ohne `scrollEdgeEffectHidden` eine an: gemessen 10 bis 14 Helligkeitsstufen, sonst höchstens 3.
     private func seeNoEdge(_ user: Bediener, _ end: CGFloat, _ place: String) {
-        let rows = 24, found = pixels(user, in: CGRect(x: 3, y: end - 12, width: 2, height: CGFloat(rows)))
+        let rows = 24, found = pixels(user, in: CGRect(x: 3, y: end.rounded() - 12, width: 2, height: CGFloat(rows)))
         let scale = found.count / 4 / rows
         guard scale > 0, found.count == rows * scale * 4 else { XCTFail("\(place): Der Rand unter der Kopfleiste ist nicht zu messen"); return }
         let tones = (0..<rows).map { row -> Double in
