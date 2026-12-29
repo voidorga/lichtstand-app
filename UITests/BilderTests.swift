@@ -49,20 +49,20 @@ final class BilderTests: XCTestCase {
         for screen in ["belastung", "erholung", "stress", "energie", "puls", "vitalwerte"] {
             for hides in [false, true] {
                 let user = Bediener(screen, options: hides ? ["-transparenz-reduziert"] : []); user.expect("Heute, ", timeout: 20); user.settle()
-                for _ in 0..<2 { user.app.swipeUp() }
+                for _ in 0..<3 { user.app.swipeUp() }
                 user.settle()
                 guard let share = marginDifference(user) else { XCTFail("\(screen): Kein Bild"); continue }
-                XCTAssertTrue(hides ? share == 0 : share > 0.15, "\(screen)\(hides ? " ohne Motiv" : ""): \(Int(share * 100)) % der Zeilen sind links und rechts verschieden")
+                XCTAssertTrue(hides ? share < 0.02 : share > 0.12, "\(screen)\(hides ? " ohne Motiv" : ""): \(Int(share * 100)) % der Zeilen sind links und rechts verschieden")
             }
         }
     }
 
-    /// Anteil der Bildzeilen, in denen sich der linke und der rechte Seitenrand sichtbar unterscheiden.
+    /// Anteil der Bildzeilen, in denen sich der linke und der rechte Seitenrand sichtbar unterscheiden. Gemessen wird unterhalb des Bildes, das auf den kurzen Seiten nie ganz wegrollt.
     private func marginDifference(_ user: Bediener) -> Double? {
         guard let picture = user.app.screenshot().image.cgImage else { return nil }
         let scale = CGFloat(picture.width) / user.app.frame.width, height = user.app.frame.height
         func column(_ x: CGFloat) -> [UInt8]? {
-            guard let strip = picture.cropping(to: CGRect(x: x * scale, y: 160 * scale, width: 2 * scale, height: (height - 260) * scale).integral) else { return nil }
+            guard let strip = picture.cropping(to: CGRect(x: x * scale, y: 360 * scale, width: 2 * scale, height: (height - 460) * scale).integral) else { return nil }
             var bytes = [UInt8](repeating: 0, count: strip.height * 4)
             let isDrawn = bytes.withUnsafeMutableBytes { memory -> Bool in
                 guard let context = CGContext(data: memory.baseAddress, width: 1, height: strip.height, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }

@@ -35,16 +35,16 @@ enum PagePattern {
 
     func draw(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
         switch self {
-        case .stars: Self.stars(piece, in: context, size: size)
-        case .dunes: Self.dunes(piece, in: context, size: size, color: color)
-        case .hills: Self.hills(piece, in: context, size: size, color: color)
-        case .peaks: Self.peaks(piece, in: context, size: size, color: color)
-        case .bands: Self.bands(piece, in: context, size: size, color: color)
+        case .stars: Self.drawStars(piece, in: context, size: size)
+        case .dunes: Self.drawDunes(piece, in: context, size: size, color: color)
+        case .hills: Self.drawHills(piece, in: context, size: size, color: color)
+        case .peaks: Self.drawPeaks(piece, in: context, size: size, color: color)
+        case .bands: Self.drawBands(piece, in: context, size: size, color: color)
         }
     }
 
     /// Kleine, matte Sterne. Menge, Größe und Helligkeit stehen nur hier.
-    private static func stars(_ piece: Int, in context: GraphicsContext, size: CGSize) {
+    private static func drawStars(_ piece: Int, in context: GraphicsContext, size: CGSize) {
         var dice = Dice(piece, salt: 5)
         for _ in 0..<26 {
             let x = dice.roll(0, size.width), y = dice.roll(4, size.height - 4), light = pow(dice.roll(0, 1), 4), radius = 0.45 + 0.75 * light
@@ -53,10 +53,13 @@ enum PagePattern {
     }
 
     /// Weiche Kämme mit einer Schattenseite, deren Grenze schräg den Hang hinabläuft.
-    private static func dunes(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func drawDunes(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
         var dice = Dice(piece, salt: 1); let width = Double(size.width)
         let first = dice.roll(0, 2 * .pi), second = dice.roll(0, 2 * .pi), swing = dice.roll(0.9, 1.3), lift = dice.roll(26, 40)
-        func crest(_ x: Double) -> Double { 74 + lift * sin(x / 390 * .pi * swing + first) + 11 * sin(x / 390 * .pi * 2.3 * swing + second) }
+        func crest(_ x: Double) -> Double {
+            let u: Double = x / 390 * .pi * swing
+            return 74 + lift * sin(u + first) + 11 * sin(u * 2.3 + second)
+        }
         fill(under: crest, every: 4, in: context, size: size, shade: Shade(color: color, from: 0.25, dark: 0.26, start: 34, end: 250, blur: 0.8))
         let ridge = dice.roll(0.2, 0.8) * width, isRight = dice.roll(0, 1) >= 0.5, side: Double = isRight ? -1 : 1, edge = isRight ? width + 8 : -8
         var shadow = [CGPoint(x: edge, y: Double(size.height) - 20)]
@@ -67,20 +70,23 @@ enum PagePattern {
     }
 
     /// Bewaldete Hänge, die mal von links und mal von rechts ins Tal fallen.
-    private static func hills(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func drawHills(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
         var dice = Dice(piece, salt: 2); let width = Double(size.width)
         let isLeft = piece.isMultiple(of: 2) == (dice.roll(0, 1) < 0.8), waves = [dice.roll(0, 2 * .pi), dice.roll(0, 2 * .pi), dice.roll(0, 2 * .pi)]
         let reach = dice.roll(0.55, 0.85), lift = dice.roll(70, 100), wide = width / 390
         func crest(_ x: Double) -> Double {
-            let u = x / 390, away = (isLeft ? u : wide - u) / reach
-            let rough = 9 * sin(u * 8 + waves[0]) + 4 * sin(u * 21 + waves[1]) + 1.6 * sin(u * 57 + waves[2])
-            return 130 - lift * exp(-away * away) + rough
+            let u: Double = x / 390, away: Double = (isLeft ? u : wide - u) / reach
+            var y: Double = 130 - lift * exp(-away * away)
+            y += 9 * sin(u * 8 + waves[0])
+            y += 4 * sin(u * 21 + waves[1])
+            y += 1.6 * sin(u * 57 + waves[2])
+            return y
         }
         fill(under: crest, every: 3, in: context, size: size, shade: Shade(color: color, from: 0.3, dark: 0.3, start: 34, end: 250, blur: 0.9))
     }
 
     /// Ein Bergkamm mit zwei oder drei Gipfeln, die beiden großen mit einer hellen Schneeflanke.
-    private static func peaks(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func drawPeaks(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
         struct Summit { let x, y, left, right: Double }
         var dice = Dice(piece, salt: 3); let width = Double(size.width)
         let start = dice.roll(-0.1, 0.35)
@@ -95,8 +101,10 @@ enum PagePattern {
         }
         func slope(_ x: Double) -> Double { all.map { $0.y + ($0.x - x) * (x < $0.x ? $0.left : -$0.right) }.min() ?? 0 }
         func crest(_ x: Double) -> Double {
-            let calm = min(1, (all.map { abs(x - $0.x) }.min() ?? 0) / 14), rough = noise(coarse, (x + 20) / 21) * 8 + noise(fine, (x + 20) / 8) * 2.6
-            return min(slope(x), 215 + noise(coarse, (x + 20) / 34) * 8) + rough * calm
+            let nearest: Double = all.map { abs(x - $0.x) }.min() ?? 0, calm: Double = min(1, nearest / 14)
+            let rough: Double = noise(coarse, (x + 20) / 21) * 8 + noise(fine, (x + 20) / 8) * 2.6
+            let floor: Double = 215 + noise(coarse, (x + 20) / 34) * 8
+            return min(slope(x), floor) + rough * calm
         }
         fill(under: crest, every: 2, in: context, size: size, shade: Shade(color: color, from: 0.15, dark: 0.34, start: 24, end: 290, blur: 0.8))
         for summit in main where summit.y <= slope(summit.x) + 1 {
@@ -111,10 +119,13 @@ enum PagePattern {
     }
 
     /// Weiche Lichtbänder wie im `Schleier` darüber.
-    private static func bands(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func drawBands(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
         var dice = Dice(piece, salt: 4)
         let first = dice.roll(0, 2 * .pi), second = dice.roll(0, 2 * .pi), swing = dice.roll(1, 1.5), tilt = dice.roll(-50, 50)
-        func crest(_ x: Double) -> Double { let u = x / 390; return 100 + 42 * sin(u * .pi * swing + first) + 14 * sin(u * .pi * 2.9 + second) + tilt * (u - 0.5) }
+        func crest(_ x: Double) -> Double {
+            let u: Double = x / 390, wave: Double = 42 * sin(u * .pi * swing + first), ripple: Double = 14 * sin(u * .pi * 2.9 + second)
+            return 100 + wave + ripple + tilt * (u - 0.5)
+        }
         fill(under: crest, every: 6, in: context, size: size, shade: Shade(color: color, from: 0.23, dark: 0.3, start: 50, end: 300, blur: 9))
     }
 

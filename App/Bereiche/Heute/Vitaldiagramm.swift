@@ -107,7 +107,7 @@ struct VitalDetailView: View {
         DetailPage(title: kind.title, look: .glow(color)) {
             if let vital, vital.value != nil || !vital.history.isEmpty {
                 VitalCard(vital: vital, color: color)
-                Text.ganz(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+                Text.ganz(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 ZyklusHinweis(vitals: [vital], only: kind)
             } else {
