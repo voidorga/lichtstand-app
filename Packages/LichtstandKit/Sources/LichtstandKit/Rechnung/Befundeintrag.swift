@@ -73,10 +73,14 @@ public struct ReportEntry: Sendable, Identifiable {
     /// „18,5 nehmen“.
     public mutating func take(_ number: String) {
         switch draft {
-        case .lab(var new): new.text = number; draft = .lab(new)
+        case .lab(var new):
+            new.text = number
+            // „1,050“ als 1050: Dann sind auch „1,000 - 2,000“ Tausender.
+            if doubts.contains(.grouping(number)), !number.contains(",") { new.lowText = ReportComma.joined(new.lowText); new.highText = ReportComma.joined(new.highText) }
+            draft = .lab(new)
         case .body(var new): new.text = number; draft = .body(new)
         }
-        doubts.removeAll { if case .comma = $0 { true } else { false } }
+        doubts.removeAll { switch $0 { case .comma, .grouping: true; default: false } }
         choice = true
     }
 
@@ -95,9 +99,15 @@ public struct ReportEntry: Sendable, Identifiable {
         }
     }
 
+    /// Eine Rückfrage aus dem Eingabefeld, die sich mit „Stimmt so“ bestätigen lässt, etwa zur Einheit.
+    public func question(last: LabResult?) -> LabIssue? {
+        guard case .lab(let draft) = draft, let issue = draft.issue(last: last), issue.canKeep else { return nil }
+        return issue
+    }
+
     /// Mit Komma, wenn das besser passt.
     public var suggestion: String? {
-        for doubt in doubts { if case .comma(let number) = doubt { return number } }
+        for doubt in doubts { switch doubt { case .comma(let number), .grouping(let number): return number; default: break } }
         guard case .body(let draft) = self.draft else { return nil }
         return draft.issue?.maybe ?? (choice == nil ? draft.doubt : nil)
     }

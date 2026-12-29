@@ -503,7 +503,7 @@ final class LaborTests: XCTestCase {
     /// Körperscan im Beispiel: Beim Körperfett fehlt das Komma, es ist nicht angekreuzt. Blutdruck bekommt eine Uhrzeit.
     func testScanAuslesen() {
         let user = openReport("scan"); user.tap("Werte auslesen")
-        user.expect("Fehlt ein Komma? Gemeint ist vielleicht 18,5.", timeout: 60); user.expect("Uhrzeit"); user.settle()
+        user.expect("Stimmt das Komma?", timeout: 60); user.expect("18,5 nehmen"); user.expect("Uhrzeit"); user.settle()
         XCTAssertFalse(user.app.buttons["befund-body.bodyFat"].isSelected, "185 % ist angekreuzt")
         user.photograph("auslesen-komma", in: self)
         user.tap("18,5 nehmen")
@@ -535,7 +535,8 @@ final class LaborTests: XCTestCase {
             let user = openReport(kind, options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
             user.expect("Werte übernehmen?"); user.photograph("gross-auslesen-angebot-\(kind)", in: self)
             user.tap("Werte auslesen")
-            user.expect(kind == "leer" ? "Keine Werte gefunden" : "Datum", timeout: 60); user.settle()
+            // „Datum“ stünde auch schon auf der Seite darunter.
+            user.expect(["leer": "Keine Werte gefunden", "eingang": "Datum wählen"][kind] ?? "So steht es im Dokument", timeout: 60); user.settle()
             let small = user.smallTargets()
             XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
             user.photograph("gross-auslesen-\(kind)", pages: 6, in: self)

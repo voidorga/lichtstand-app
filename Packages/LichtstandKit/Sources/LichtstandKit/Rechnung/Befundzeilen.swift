@@ -14,6 +14,8 @@ struct ReportRow: Sendable {
 
     var text: String { cells.map(\.text).joined(separator: " ") }
     var isFaint: Bool { cells.contains(where: \.isFaint) }
+    /// Dieselbe Reihe, schlecht zu lesen.
+    var faded: ReportRow { ReportRow(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true) }) }
 
     /// Aus einer erkannten Tabelle. Hat Vision zwei Reihen zu einer verschmolzen, ist unklar, was zusammengehört, dann zählt nur die Lage der Zeilen.
     static func table(_ rows: [[String]]) -> [ReportRow] {
@@ -87,11 +89,13 @@ struct ReportRow: Sendable {
     private static let resultWords: Set<String> = ["ergebnis", "ergebnisse", "wert", "resultat", "messwert", "result", "results", "value", "aktuell", "istwert"]
     private static let otherWords: Set<String> = ["einheit", "einheiten", "unit", "units", "untersuchung", "untersuchungen", "parameter", "analyse", "analyt", "test", "bezeichnung", "messung", "name", "material", "flag", "kommentar", "korperzusammensetzung"]
 
-    /// `nil`, wenn es keine Kopfzeile ist.
+    /// `nil`, wenn es keine Kopfzeile ist. „Vorwert 12.01.26“ gehört dazu, dann müssen aber drei Spalten bekannt sein.
     var columns: Columns? {
-        guard cells.count > 1, !text.contains(where: \.isNumber) else { return nil }
-        let all = cells.map { cell in (kind: Self.kind(ReportNames.words(cell.text)), x: cell.x) }
-        guard all.contains(where: { $0.kind == .result }), all.filter({ $0.kind != nil }).count > 1 else { return nil }
+        guard cells.count > 1 else { return nil }
+        let isDated = text.contains(where: \.isNumber), bare = isDated ? cells.map { ReportDates.without($0.text) } : cells.map(\.text)
+        guard !bare.contains(where: { $0.contains(where: \.isNumber) }) else { return nil }
+        let all = zip(cells, bare).map { cell, text in (kind: Self.kind(ReportNames.words(text)), x: cell.x) }
+        guard all.contains(where: { $0.kind == .result }), all.filter({ $0.kind != nil }).count > (isDated ? 2 : 1) else { return nil }
         return Columns(all: all.map { (kind: $0.kind ?? .other, x: $0.x) })
     }
 
@@ -109,16 +113,23 @@ struct ReportRow: Sendable {
         cells.enumerated().flatMap { index, cell in cell.text.split(whereSeparator: \.isWhitespace).map { Token(text: String($0), cell: index) } }
     }
 
+    /// Wie das Labor einen Wert auszeichnet. Ein Stern kann auch eine Fußnote sein.
+    enum Mark: Sendable, Equatable { case high, low, other }
+
     struct Item: Sendable, Equatable {
-        enum Kind: Sendable, Equatable { case number(String), range(String, String), pair(String, String), unit(String), dash, mark, word(String), other }
+        enum Kind: Sendable, Equatable { case number(String), range(String, String), pair(String, String), unit(String), dash, upTo, mark(Mark), word(String), other }
         var kind: Kind
         let cell: Int
         var isUnclear = false
         var number: String? { if case .number(let text) = kind { text } else { nil } }
+        var unit: String? { if case .unit(let form) = kind { form } else { nil } }
+        var isMeasure: Bool { switch kind { case .number, .range, .unit: true; default: false } }
     }
 
-    private static let dashes: Set<String> = ["-", "–", "—", "−", "‐", "~", "bis", "to"]
-    private static let marks: Set<String> = ["+", "++", "+++", "--", "*", "**", "!", "h", "hh", "l", "ll", "↑", "↓", "▲", "▼", "hoch", "niedrig", "high", "low", "(+)", "(-)", "+)", "-)"]
+    private static let dashes: Set<String> = ["-", "–", "—", "−", "‐", "~"], until: Set<String> = ["bis", "to"]
+    private static let highMarks: Set<String> = ["+", "++", "+++", "h", "hh", "↑", "▲", "hoch", "high", "(+)", "+)"]
+    private static let lowMarks: Set<String> = ["--", "l", "ll", "↓", "▼", "niedrig", "low", "(-)", "-)"]
+    private static func mark(_ text: String) -> Mark? { highMarks.contains(text) ? .high : lowMarks.contains(text) ? .low : ["*", "**", "!"].contains(text) ? .other : nil }
     private static let upTo: Set<String> = ["unter", "kleiner", "under", "below"], from: Set<String> = ["ab", "über", "größer", "over", "above"]
 
     /// Eine alleinstehende Zahl, auf Wunsch mit „<“ davor. Sonst `nil`.
@@ -158,7 +169,8 @@ struct ReportRow: Sendable {
     private static func single(_ token: Token, unit: (String) -> String?) -> [Item] {
         let cell = token.cell, bare = token.text.trimmingCharacters(in: CharacterSet(charactersIn: "()[]{};:"))
         func item(_ kind: Item.Kind) -> Item { Item(kind: kind, cell: cell) }
-        if marks.contains(token.text.lowercased()) { return [item(.mark)] }
+        if let mark = mark(token.text.lowercased()) { return [item(.mark(mark))] }
+        if until.contains(token.text.lowercased()) { return [item(.upTo)] }
         if dashes.contains(token.text.lowercased()) { return [item(.dash)] }
         if let found = number(token.text) {
             // Ein Datum ist keine Zahl.
@@ -176,7 +188,7 @@ struct ReportRow: Sendable {
         let figures = bare.prefix { "<≤>≥0123456789.,".contains($0) }, rest = String(bare.dropFirst(figures.count))
         if !rest.isEmpty, let found = number(String(figures)) {
             if let form = unit(rest) { return [item(.number(found)), item(.unit(form))] }
-            if marks.contains(rest.lowercased()) || rest == "-" { return [item(.number(found)), item(.mark)] }
+            if let mark = rest == "-" ? Mark.low : mark(rest.lowercased()) { return [item(.number(found)), item(.mark(mark))] }
         }
         // „09:41“ und Befundnummern
         return [item(bare.contains(where: isFigure) && !bare.contains(where: \.isLetter) ? .other : .word(bare))]
@@ -190,9 +202,10 @@ struct ReportRow: Sendable {
                 if case .word(let word) = last.kind, let sign = bound(word), !isBounded(text) { item.kind = .number(sign + text); merged.removeLast() }
                 else if let before = last.number, last.cell == item.cell, before.hasSuffix(",") || before.hasSuffix(".") || text.hasPrefix(",") || text.hasPrefix(".") {
                     item.kind = .number(before + text); item.isUnclear = true; merged.removeLast()
-                } else if last.kind == .dash, last.cell == item.cell, merged.dropLast().last?.number == nil, !isBounded(text) {
-                    // „bis 5,0“ und „- 5,0“ ohne Zahl davor.
-                    item.kind = .number("≤" + text); merged.removeLast()
+                } else if last.kind == .dash || last.kind == .upTo, last.cell == item.cell, merged.dropLast().last?.number == nil, !isBounded(text) {
+                    // „bis 5,0“ und „1,2 mg/l - 5,0“ sind Grenzen. „Ferritin – 88“ ist ein Gedankenstrich.
+                    if last.kind == .upTo || merged.dropLast().contains(where: \.isMeasure) { item.kind = .number("≤" + text) }
+                    merged.removeLast()
                 }
             }
             merged.append(item)
@@ -204,15 +217,15 @@ struct ReportRow: Sendable {
         }
         // Bereiche. „12 - 30 - 400“ ist ein Wert mit der Markierung „zu niedrig“ und sein Bereich.
         var result: [Item] = [], index = 0
-        func isDash(_ at: Int) -> Bool { merged.indices.contains(at) && merged[at].kind == .dash }
+        func isDash(_ at: Int) -> Bool { merged.indices.contains(at) && (merged[at].kind == .dash || merged[at].kind == .upTo) }
         func figure(_ at: Int) -> String? { merged.indices.contains(at) ? merged[at].number : nil }
         while index < merged.count {
             if let one = figure(index), isDash(index + 1), let two = figure(index + 2), !isBounded(two) {
-                if isDash(index + 3), figure(index + 4) != nil { result += [merged[index], Item(kind: .mark, cell: merged[index].cell)]; index += 2; continue }
+                if isDash(index + 3), figure(index + 4) != nil { result += [merged[index], Item(kind: .mark(.low), cell: merged[index].cell)]; index += 2; continue }
                 result.append(range(one, two, cell: merged[index].cell)); index += 3; continue
             }
             // Ein Strich hinter der Zahl ohne zweite Zahl heißt „zu niedrig“.
-            result.append(isDash(index) ? Item(kind: .mark, cell: merged[index].cell) : merged[index]); index += 1
+            result.append(isDash(index) ? Item(kind: merged[index].kind == .dash ? .mark(.low) : .other, cell: merged[index].cell) : merged[index]); index += 1
         }
         return result
     }
@@ -241,53 +254,57 @@ struct ReportRow: Sendable {
     // MARK: Wert, Einheit und Bereich
 
     struct Reading: Sendable, Equatable {
-        var text = "", lower = "", unit: String?, low = "", high = "", isMarked = false, doubts: [ReportDoubt] = []
+        var text = "", lower = "", unit: String?, low = "", high = "", isHigh = false, isLow = false, doubts: [ReportDoubt] = []
     }
 
     /// `nil`, wenn in der Reihe kein Wert steht. Der Bereich allein ist nie einer.
-    static func reading(_ items: [Item], columns: Columns?, nameCell: Int, isPressure: Bool, cells: [Cell]) -> Reading? {
+    /// `isSame`: Zwei Zahlen mit ihren Einheiten meinen dasselbe, etwa HbA1c in % und mmol/mol.
+    static func reading(_ items: [Item], columns: Columns?, nameCell: Int, isPressure: Bool, cells: [Cell], isSame: (Item, Item, Item, Item) -> Bool = { _, _, _, _ in false }) -> Reading? {
         var reading = Reading()
-        reading.isMarked = items.contains { $0.kind == .mark }
+        reading.isHigh = items.contains { $0.kind == .mark(.high) }; reading.isLow = items.contains { $0.kind == .mark(.low) }
         if isPressure { return pressure(items, reading) }
 
         let numbers = items.indices.filter { items[$0].number != nil }
-        let exact = numbers.filter { !isBounded(items[$0].number ?? "") }, bounded = numbers.filter { isBounded(items[$0].number ?? "") }
         var limits: (low: String, high: String)?
         for item in items { if limits == nil, case .range(let low, let high) = item.kind { limits = (low: low, high: high) } }
-        let isUnit = { (item: Item) -> Bool in if case .unit = item.kind { true } else { false } }
+        func kind(_ index: Int) -> Columns.Kind? { columns?.kind(at: cells[items[index].cell].x) }
+        func isBound(_ index: Int) -> Bool { isBounded(items[index].number ?? "") }
 
-        let place: Int
-        if let first = exact.first {
-            place = pick(exact, items, columns, cells) ?? first
-            if exact.count > 1, pick(exact, items, columns, cells) == nil { reading.doubts.append(.severalNumbers) }
-            if exact.count == 1, let columns, let kind = columns.kind(at: cells[items[first].cell].x), kind == .reference || kind == .earlier, cells.count > 2 { reading.doubts.append(.unclear) }
-        } else if let first = bounded.first {
-            place = first
-            if bounded.count == 1, limits == nil {
-                // „mg/l < 5,0“: Hinter der Einheit steht der Bereich, die Zahl davor fehlt.
-                if items[..<first].contains(where: { isUnit($0) && $0.cell != nameCell }) { return nil }
-                reading.doubts.append(.unclear)
-            }
-        } else { return nil }
+        // Was in der Spalte „Ergebnis“ steht, sonst alles.
+        let under = numbers.filter { kind($0) == .result }, pool = under.isEmpty ? numbers : under
+        guard var place = pool.first else { return nil }
+        if isBound(place), under.isEmpty, items[..<place].contains(where: { $0.unit != nil && $0.cell != nameCell }) {
+            // „mg/l < 5,0“: Hinter der Einheit steht der Bereich, die Zahl davor fehlt.
+            if let exact = pool.first(where: { !isBound($0) }) { place = exact } else if pool.count == 1, limits == nil { return nil }
+        }
+        // Dieselbe Messung in einer zweiten Einheit.
+        func isTwin(_ index: Int) -> Bool {
+            guard index != place, items.indices.contains(place + 1), items.indices.contains(index + 1) else { return false }
+            return isSame(items[place], items[place + 1], items[index], items[index + 1])
+        }
+        let others = pool.filter { $0 != place && !isTwin($0) }
+        // Eine einzelne Schranke hinter der Einheit oder in ihrer Spalte ist der Bereich. Alles andere könnte auch der Wert sein.
+        var isRange = false
+        if others.count == 1, limits == nil, isBound(others[0]), others[0] > place { isRange = kind(others[0]) == .reference || items[..<others[0]].contains { $0.unit != nil } }
+        if !others.isEmpty, !isRange { reading.doubts.append(.severalNumbers) }
+        else if under.isEmpty, cells.count > 2, let kind = kind(place), kind == .reference || kind == .earlier { reading.doubts.append(.unclear) }
+        else if under.isEmpty, numbers.count == 1, isBound(place), limits == nil { reading.doubts.append(.unclear) }
 
-        if limits == nil, let limit = bounded.first(where: { $0 != place }), let text = items[limit].number {
+        func isLimit(_ index: Int) -> Bool {
+            guard index != place, isBound(index) else { return false }
+            return switch kind(index) { case .reference: true; case .earlier, .result: false; case .other, nil: index > place }
+        }
+        if limits == nil, let limit = isRange ? others[0] : numbers.first(where: isLimit), let text = items[limit].number {
             let bare = written(String(text.dropFirst()))
             limits = "<≤".contains(text.first ?? " ") ? (low: "", high: bare) : (low: bare, high: "")
         }
-        reading.text = written(items[place].number ?? "")
-        if items[place].isUnclear { reading.doubts.append(.unclear) }
+        let printed = items[place].number ?? ""
+        // „03“ hat sein Komma verloren. Als 3 geschrieben fiele das nicht mehr auf.
+        reading.text = ReportComma.isLost(printed) ? printed : written(printed)
+        if items[place].isUnclear, !reading.doubts.contains(.unclear) { reading.doubts.append(.unclear) }
         reading.low = limits?.low ?? ""; reading.high = limits?.high ?? ""
-        let after = items[place...].first(where: isUnit) ?? items.first(where: isUnit)
-        if case .unit(let form)? = after?.kind { reading.unit = form }
+        reading.unit = items[place...].compactMap(\.unit).first ?? items.compactMap(\.unit).first
         return reading
-    }
-
-    /// Die eine Zahl in der Spalte „Ergebnis“.
-    private static func pick(_ numbers: [Int], _ items: [Item], _ columns: Columns?, _ cells: [Cell]) -> Int? {
-        guard numbers.count > 1 else { return numbers.first }
-        guard let columns else { return nil }
-        let under = numbers.filter { columns.kind(at: cells[items[$0].cell].x) == .result }
-        return under.count == 1 ? under[0] : nil
     }
 
     private static func pressure(_ items: [Item], _ start: Reading) -> Reading? {
@@ -307,25 +324,26 @@ struct ReportRow: Sendable {
 
 /// Sucht das Datum der Entnahme oder Messung. Im Zweifel bleibt es leer, heute wird nie angenommen.
 enum ReportDates {
-    private enum Label: Int { case born, drawn, received, printed }
+    /// `other`: die letzte oder nächste Messung, nicht diese.
+    private enum Label { case born, drawn, received, printed, other }
     /// Mehrere Tage: „03/04/2026“ kann beides sein. Keiner: Den Tag gibt es nicht.
     private struct Stamp { var days: [DayKey], minutes: Int?, label: Label? }
 
     static func find(_ rows: [ReportRow], today: DayKey) -> (ReportDate?, [ReportSuggestion]) {
         var stamps: [Stamp] = [], waiting: [Label] = []
         for row in rows {
-            let (found, labels) = read(row.text)
+            let (found, labels) = read(row.cells.map(\.text).joined(separator: " | "))
             var here = found
             // Beschriftung in der Reihe darüber.
-            if labels.isEmpty, !here.isEmpty, waiting.count == here.count { for index in here.indices { here[index].label = waiting[index] } }
+            if labels?.isEmpty == true, !here.isEmpty, waiting.count == here.count { for index in here.indices { here[index].label = waiting[index] } }
             // „Untersuchung 12.01.2026 03.02.2026“: Die Überschrift gilt nicht nur für das erste.
-            if here.contains(where: { $0.label == nil }) { for index in here.indices where here[index].label != .born { here[index].label = nil } }
-            waiting = here.isEmpty ? labels : []
+            if here.contains(where: { $0.label == nil }) { for index in here.indices where here[index].label != .born && here[index].label != .other { here[index].label = nil } }
+            waiting = here.isEmpty ? labels ?? [] : []
             stamps += here
         }
         let first = DayKey(year: 1950, month: 1, day: 1)
         for index in stamps.indices { stamps[index].days.removeAll { $0 > today || $0 < first } }
-        let useful = stamps.filter { $0.label != .born }
+        let useful = stamps.filter { $0.label != .born && $0.label != .other }
         // Ein Geburtsdatum ohne Beschriftung steht oft ein zweites Mal mit da.
         let born = Set(stamps.filter { $0.label == .born }.flatMap(\.days))
         let suggestions = suggested(useful, without: born)
@@ -348,30 +366,106 @@ enum ReportDates {
         return Array(found.prefix(3))
     }
 
-    private static func label(_ words: [String]) -> Label? {
-        words.compactMap { word -> Label? in
-            if word.hasPrefix("geb") || ["dob", "birth", "born", "birthdate", "birthday"].contains(word) { return .born }
-            if word.contains("entnahme") || word.contains("abnahme") || word.hasPrefix("collect") || drawn.contains(word) { return .drawn }
-            if word.contains("eingang") || word.contains("eingegangen") || word == "received" || word.hasPrefix("auftrag") { return .received }
-            if printed.contains(word) || word.contains("ausdruck") || word.hasPrefix("gedruckt") || word.hasPrefix("befund") || word.hasPrefix("bericht") { return .printed }
-            return nil
-        }.min { $0.rawValue < $1.rawValue }
-    }
-    private static let drawn: Set<String> = ["drawn", "messung", "messdatum", "messzeit", "gemessen", "measured", "measurement", "testdatum", "test", "specimen", "sampled", "probendatum", "untersuchungsdatum"]
+    // MARK: Beschriftung
+
+    private struct Word { let text: String, label: Label?, isGeneric: Bool, isGlue: Bool, isSeparated: Bool }
+
+    private static let drawn: Set<String> = ["drawn", "messung", "messdatum", "messzeit", "gemessen", "measured", "measurement", "testdatum", "testzeit", "test", "specimen", "sampled", "probendatum", "probenahme", "probennahme", "untersuchungsdatum"]
     private static let printed: Set<String> = ["datum", "date", "druckdatum", "druck", "printed", "ausgang", "report", "reported"]
+    private static let born: Set<String> = ["dob", "birth", "born", "birthdate", "birthday"]
+    private static let apart: [String] = ["letzt", "nachst", "vorherig", "vorig", "vorbefund", "vorwert", "fruher", "last", "next", "previous", "prior"]
+    /// Darf zwischen Beschriftung und Datum stehen.
+    private static let glue: Set<String> = Set("am vom der des den die of on at the zeit uhrzeit time uhr zeitpunkt tag probe proben blut blood sample material und and mo di mi do fr sa so mon tue wed thu fri sat sun montag dienstag mittwoch donnerstag freitag samstag sonntag monday tuesday wednesday thursday friday saturday sunday pm".split(separator: " ").map(String.init))
+
+    private static func label(_ word: String) -> Label? {
+        if word.hasPrefix("geb") || born.contains(word) { return .born }
+        if apart.contains(where: { word.hasPrefix($0) }) { return .other }
+        if word.contains("entnahme") || word.contains("abnahme") && !word.contains("gewicht") || word.hasPrefix("collect") || drawn.contains(word) { return .drawn }
+        if word.contains("eingang") || word.contains("eingegangen") || word == "received" || word.hasPrefix("auftrag") { return .received }
+        if printed.contains(word) || word.contains("ausdruck") || word.hasPrefix("gedruckt") || word.hasPrefix("befund") || word.hasPrefix("bericht") { return .printed }
+        return nil
+    }
+
+    private static func words(_ text: String) -> [Word] {
+        var words: [Word] = [], current = "", isSeparated = false, spaces = 0
+        func close() {
+            guard !current.isEmpty else { return }
+            let isGeneric = current == "datum" || current == "date"
+            words.append(Word(text: current, label: label(current), isGeneric: isGeneric, isGlue: isGeneric || glue.contains(current) || current.count <= 2 && current.allSatisfy(\.isNumber), isSeparated: isSeparated))
+            current = ""; isSeparated = false
+        }
+        for character in ReportNames.fold(text) {
+            if character.isLetter || character.isNumber { current.append(character); spaces = 0; continue }
+            close()
+            spaces = character.isWhitespace ? spaces + 1 : 0
+            if spaces > 1 || ":;,|/·•()".contains(character) { isSeparated = true }
+        }
+        close()
+        return words
+    }
+
+    /// Was unmittelbar vor `index` steht und zum selben Ausdruck gehört, höchstens zwei Wörter davor.
+    private static func partner(of index: Int, in words: [Word]) -> Int? {
+        var at = index
+        while at > 0, index - at < 2, !words[at].isSeparated {
+            at -= 1
+            if words[at].label != nil, !words[at].isGeneric { return at }
+        }
+        return nil
+    }
+
+    /// Beschriftung eines Datums: die letzte davor. Im Zweifel keine.
+    private static func label(before text: String) -> Label? {
+        let words = words(text)
+        guard var index = words.lastIndex(where: { $0.label != nil }), var label = words[index].label else { return nil }
+        // „Bitte zur Entnahme nüchtern erscheinen“ und „Entnahme: unbekannt“.
+        if label != .born, label != .other, !words[(index + 1)...].allSatisfy(\.isGlue) { return nil }
+        // „Entnahme Datum“
+        if words[index].isGeneric, let before = partner(of: index, in: words), let better = words[before].label { index = before; label = better }
+        // „letzte Messung“, „Ausdruck der Messung“
+        if let before = partner(of: index, in: words), let other = words[before].label, other != label {
+            if other == .other { return .other }
+            if label == .drawn { return nil }
+        }
+        return label
+    }
+
+    /// Beschriftungen einer Reihe, in der sonst nichts steht: „Entnahme Eingang Ausdruck“.
+    private static func labels(_ text: String) -> [Label] {
+        let words = words(text)
+        guard words.allSatisfy({ $0.label != nil || $0.isGlue }) else { return [] }
+        var labels: [Label] = []
+        for index in words.indices {
+            guard let label = words[index].label else { continue }
+            if words[index].isGeneric {
+                let next = words.indices.first { $0 > index && words[$0].label != nil }
+                if partner(of: index, in: words) != nil || next.map({ partner(of: $0, in: words) == nil && !words[(index + 1)...$0].contains(where: \.isSeparated) }) == true { continue }
+            }
+            if let before = partner(of: index, in: words), words[before].label == .other { continue }
+            labels.append(label)
+        }
+        return labels
+    }
 
     /// Alle Daten einer Reihe mit der Beschriftung davor. `labels`: Beschriftungen, zu denen in der Reihe kein Datum steht.
-    private static func read(_ text: String) -> (stamps: [Stamp], labels: [Label]) {
+    private static func read(_ text: String) -> (stamps: [Stamp], labels: [Label]?) {
         let found = dates(in: text)
-        guard !found.isEmpty else { return ([], text.split(whereSeparator: \.isWhitespace).compactMap { label(ReportNames.words(String($0))) }) }
-        var stamps: [Stamp] = [], start = text.startIndex, labels: [Label] = []
+        guard !found.isEmpty else { return ([], labels(text)) }
+        var stamps: [Stamp] = [], start = text.startIndex
         for item in found {
-            let before = item.range.lowerBound > start ? label(ReportNames.words(String(text[start..<item.range.lowerBound]))) : nil
-            if let before { labels.append(before) }
+            let before = item.range.lowerBound > start ? label(before: String(text[start..<item.range.lowerBound])) : nil
             stamps.append(Stamp(days: item.days, minutes: minutes(after: text[item.range.upperBound...]), label: before))
             start = item.range.upperBound
         }
-        return (stamps, labels)
+        // Nur unter einer Reihe aus lauter Daten gilt die Beschriftung darüber.
+        return (stamps, words(without(text)).allSatisfy { $0.isGlue && !$0.isGeneric } ? [] : nil)
+    }
+
+    /// Der Text ohne Daten und Uhrzeiten, auch ohne „12.01.“.
+    static func without(_ text: String) -> String {
+        var rest = text
+        for item in dates(in: text).reversed() { rest.replaceSubrange(item.range, with: " ") }
+        return rest.replacing(#/\d{1,2}:\d{2}(?::\d{2})?|\d{1,2}\.\d{1,2}\.(?!\d)/#, with: " ")
     }
 
     private static func dates(in text: String) -> [(range: Range<String.Index>, days: [DayKey])] {

@@ -259,6 +259,9 @@ hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPast
 # Apples Modell sieht nur Namen von Zeilen, nie Wert, Datum oder den Rest der Seite.
 hits=$(grep -HnE '\.(source|page|row|findings|suggestions|pieces|tables|text)([^A-Za-z]|$)' App/Bereiche/Labor/BefundModell.swift)
 [ -n "$hits" ] && report "Mehr als der Name einer Zeile für Apples Modell. Lösung: nur row.name fragen, Werte lesen die festen Regeln." "$hits"
+# „\(row)“ oder String(describing: row) gäbe die ganze Zeile samt Wert mit.
+hits=$(grep -HnE '(^|[^A-Za-z.])(row|rows|unknown)([^A-Za-z.(:]|$)' App/Bereiche/Labor/BefundModell.swift | grep -vE 'for row in rows|let rows = unknown\.|guard !rows\.isEmpty')
+[ -n "$hits" ] && report "Eine ganze Zeile für Apples Modell. Lösung: nur row.name in den Text setzen." "$hits"
 
 # Apples Modell läuft nur auf dem iPhone. Ein anderes Modell oder Apples Server wäre ein Weg hinaus.
 guarded "Apples Sprachmodell" 'import FoundationModels' "GeraeteCoach benutzen, Dokumente kennt nur BefundModell." \

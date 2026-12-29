@@ -46,6 +46,9 @@ private struct BefundPruefung: View {
     @State private var stage = Stage.reading
     @State private var page = 1
     @State private var pages = 1
+    @State private var unread: [Int] = []
+    /// Apples Modell ordnet gerade Namen zu.
+    @State private var isNaming = false
     @State private var entries: [ReportEntry] = []
     @State private var skipped: [ReportUnknown] = []
     @State private var printed: ReportDate?
@@ -96,6 +99,7 @@ private struct BefundPruefung: View {
                 LaborTastatur(showsSigns: labFocus?.part == .value, sign: sign, next: nil) { labFocus = nil; bodyFocus = nil }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(stage == .reading || stage == .review ? "Abbrechen" : "Schließen") { if entries.contains(where: { $0.choice == true }) { asksDiscard = true } else { closings += 1; dismiss() } }
+                        .disabled(isSaving)
                         .confirmationDialog("Nichts eintragen?", isPresented: $asksDiscard, titleVisibility: .visible) {
                             Button("Verwerfen", role: .destructive) { dismiss() }
                             Button("Weiter prüfen", role: .cancel) { asksDiscard = false }
@@ -127,7 +131,7 @@ private struct BefundPruefung: View {
 
     private var reading: some View {
         VStack(spacing: Theme.Space.m) {
-            ProgressView(ganz: pages > 1 ? "Seite \(page) von \(pages) wird gelesen" : "Dokument wird gelesen").foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            ProgressView(ganz: isNaming ? "Unbekannte Namen werden geprüft" : pages > 1 ? "Seite \(page) von \(pages) wird gelesen" : "Dokument wird gelesen").foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             Text.ganz("Alles passiert auf deinem iPhone.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
         }
         .padding(Theme.Space.xl).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -138,6 +142,7 @@ private struct BefundPruefung: View {
         ScrollView {
             VStack(spacing: Theme.Space.l) {
                 EmptyNote(symbol: symbol, title: title, text: text)
+                if let unreadNote { Text.ganz(unreadNote).font(.footnote).foregroundStyle(Theme.attention).multilineTextAlignment(.center) }
                 switch document.kind {
                 case .blood: handButton("Von Hand eintragen", .lab)
                 case .body: handButton("Von Hand eintragen", .body)
@@ -161,13 +166,15 @@ private struct BefundPruefung: View {
         generation = model.dataGeneration
         do {
             let data = try await Dokumentmappe.shared.pdf(document, model)
-            let text = try await BefundErkennung.pages(data) { number, count in page = number; pages = count }
+            let (text, missing) = try await BefundErkennung.pages(data) { number, count in page = number; pages = count }
             let reader = ReportReader(own: model.data.labMarkers, today: model.day)
             var found = await Task.detached(priority: .userInitiated) { reader.read(text) }.value
+            isNaming = found.unknown.contains(where: \.mayAssign)
             found = reader.assign(await BefundModell.targets(for: found.unknown), in: found)
             let own = await model.body.entries().entries
             try Task.checkCancellation()
             guard model.dataGeneration == generation else { return outdated() }
+            unread = missing
             show(found, own)
         } catch is CancellationError {
         } catch { stage = .failed((error as? DokumentFehler)?.errorDescription ?? "Das Auslesen ging nicht. Versuch es noch einmal oder trag die Werte selbst ein.") }
@@ -194,6 +201,10 @@ private struct BefundPruefung: View {
 
     private var review: some View {
         Form {
+            if let unreadNote {
+                Section { Text.ganz(unreadNote).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
+                    .listRowBackground(Theme.card)
+            }
             dateSection
             rows("Laborwerte", isLab: true)
             rows("Körperwerte", isLab: false)
@@ -205,13 +216,20 @@ private struct BefundPruefung: View {
                         }
                     } label: { Text.ganz("Nicht übernommen (\(skipped.count))").foregroundStyle(Theme.text) }
                 } footer: {
-                    Text.ganz("Diese Zeilen kennt Lichtstand nicht, oder die Einheit passt nicht.")
+                    Text.ganz("Diese Zeilen kennt Lichtstand nicht, oder die Einheit passt nicht. Unter „Laborwerte“ und „Körperwerte“ kannst du Werte auch selbst eintragen.")
                 }
                 .listRowBackground(Theme.card)
             }
         }
         .listSectionSpacing(Theme.Space.m)
         .lichtForm(Theme.accent)
+    }
+
+    /// „Seite 2 ließ sich nicht lesen.“
+    private var unreadNote: String? {
+        guard let last = unread.last else { return nil }
+        let others = unread.dropLast().map(String.init).joined(separator: ", ")
+        return others.isEmpty ? "Seite \(last) ließ sich nicht lesen." : "Seiten \(others) und \(last) ließen sich nicht lesen."
     }
 
     private var info: some View {
@@ -292,7 +310,7 @@ private struct BefundPruefung: View {
     private func row(_ entry: ReportEntry) -> some View {
         let standing = standing(entry), isSelected = entry.isSelected(standing, last: last(entry))
         return VStack(alignment: .leading, spacing: 0) {
-            BefundZeile(entry: entry, standing: standing, isSelected: isSelected, isBlocked: entry.isBlocked(last: last(entry)), isOpen: opened == entry.id) {
+            BefundZeile(entry: entry, standing: standing, isSelected: isSelected, isBlocked: entry.isBlocked(last: last(entry)), question: entry.question(last: last(entry)), isOpen: opened == entry.id) {
                 toggle(entry, isSelected: isSelected)
             } edit: {
                 labFocus = nil; bodyFocus = nil
@@ -370,7 +388,10 @@ private struct BefundPruefung: View {
 /// Ein gefundener Wert: Haken, Name, Zahl, Bereich, darunter die gedruckte Zeile und was daran unsicher ist.
 private struct BefundZeile: View {
     let entry: ReportEntry, standing: ReportEntry.Standing
-    let isSelected: Bool, isBlocked: Bool, isOpen: Bool
+    let isSelected: Bool, isBlocked: Bool
+    /// Was das Eingabefeld fragen würde, etwa nach der Einheit.
+    let question: LabIssue?
+    let isOpen: Bool
     let toggle: () -> Void, edit: () -> Void
     let take: (String) -> Void, choose: (ReportTarget) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -448,22 +469,26 @@ private struct BefundZeile: View {
         guard !hasOwnAdvice else { return [] }
         var texts: [String] = []
         for doubt in entry.doubts {
-            if case .comma(let number) = doubt { texts.append("Fehlt ein Komma? Gemeint ist vielleicht \(number).") } else if entry.choice != true { texts.append(Self.text(doubt)) }
+            let isNumber = switch doubt { case .comma, .grouping: true; default: false }
+            if isNumber || entry.choice != true { texts.append(Self.text(doubt)) }
         }
         if texts.isEmpty, entry.suggestion != nil { texts.append("Das ist ungewöhnlich viel. Fehlt ein Komma?") }
+        else if let question, !isOpen { texts.append(LaborFeld.text(question)) }
         else if texts.isEmpty, isBlocked, !isOpen { texts.append("Das kann so nicht stimmen. Prüfe Zahl und Einheit.") }
         return texts
     }
 
     private static func text(_ doubt: ReportDoubt) -> String {
         switch doubt {
-        case .comma: ""
+        case .comma: "Stimmt das Komma? Vergleiche die Zahl mit dem Dokument."
+        case .grouping: "Trennt das Zeichen Tausender oder ist es ein Komma? Vergleiche mit dem Dokument."
         case .unclear: "Schlecht zu lesen. Vergleiche mit dem Dokument."
         case .severalNumbers: "In dieser Zeile stehen mehrere Zahlen. Ist es die richtige?"
         case .severalRows: "Dieser Wert steht mehrmals im Dokument. Welcher gilt?"
         case .noUnit: "Die Einheit steht nicht dabei. Prüfe sie."
         case .name: "Im Dokument heißt der Wert etwas anders. Passt er?"
         case .meaning: "Welcher Wert ist gemeint?"
+        case .sample: "Auf der Seite stehen auch Werte aus dem Urin. Ist dieser aus dem Blut?"
         }
     }
 

@@ -9,19 +9,20 @@ enum BefundErkennung {
     private static let side: CGFloat = 2400
 
     /// `progress`: welche Seite gerade an der Reihe ist und wie viele es sind. Wirft beim Abbrechen und wenn sich keine Seite lesen lässt.
-    static func pages(_ data: Data, progress: @MainActor @Sendable (Int, Int) -> Void) async throws -> [ReportPage] {
+    /// `unread`: Seiten, bei denen es nicht ging, ab 1. Eine leere Rückseite zählt nicht.
+    static func pages(_ data: Data, progress: @MainActor @Sendable (Int, Int) -> Void) async throws -> (pages: [ReportPage], unread: [Int]) {
         guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 else { throw DokumentFehler.unreadable }
         let count = pdf.pageCount
-        var pages: [ReportPage] = [], problem: (any Error)?
+        var pages: [ReportPage] = [], unread: [Int] = [], problem: (any Error)?
         for index in 0..<count {
             try Task.checkCancellation()
             await progress(index + 1, count)
-            guard let picture = autoreleasepool(invoking: { drawn(pdf, index) }) else { pages.append(ReportPage()); continue }
-            do { pages.append(try await read(picture)) } catch is CancellationError { throw CancellationError() } catch { problem = error; pages.append(ReportPage()) }
+            guard let picture = autoreleasepool(invoking: { drawn(pdf, index) }) else { pages.append(ReportPage()); unread.append(index + 1); continue }
+            do { pages.append(try await read(picture)) } catch is CancellationError { throw CancellationError() } catch { problem = error; pages.append(ReportPage()); unread.append(index + 1) }
         }
         try Task.checkCancellation()
-        if let problem, pages.allSatisfy({ $0.pieces.isEmpty && $0.tables.isEmpty }) { throw problem }
-        return pages
+        if unread.count == count { throw problem ?? DokumentFehler.unreadable }
+        return (pages: pages, unread: unread)
     }
 
     private static func drawn(_ pdf: PDFDocument, _ index: Int) -> CGImage? {
@@ -55,9 +56,10 @@ enum BefundErkennung {
     private static func piece(_ line: RecognizedTextObservation, ratio: Double) -> ReportPiece {
         func place(_ point: NormalizedPoint) -> (x: Double, y: Double) { (x: Double(point.x), y: (1 - Double(point.y)) * ratio) }
         let topLeft = place(line.topLeft), bottomLeft = place(line.bottomLeft), topRight = place(line.topRight), bottomRight = place(line.bottomRight)
+        // Apple nennt nur 0 bis 1. Beobachtet sind drei Stufen: 1, 0,5 und selten 0,3.
         let confidence: Float = line.topCandidates(1).first?.confidence ?? 1
         return ReportPiece(line.transcript, left: (topLeft.x + bottomLeft.x) / 2, leftY: (topLeft.y + bottomLeft.y) / 2,
                            right: (topRight.x + bottomRight.x) / 2, rightY: (topRight.y + bottomRight.y) / 2,
-                           height: hypot(bottomLeft.x - topLeft.x, bottomLeft.y - topLeft.y), isFaint: confidence < 0.3)
+                           height: hypot(bottomLeft.x - topLeft.x, bottomLeft.y - topLeft.y), isFaint: confidence < 0.5)
     }
 }

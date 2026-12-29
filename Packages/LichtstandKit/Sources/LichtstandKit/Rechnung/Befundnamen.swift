@@ -35,7 +35,7 @@ enum ReportNames {
         "urea": "Urea", "uric-acid": "Uric acid,Urat", "sodium": "Sodium", "potassium": "Potassium", "chloride": "Chloride", "calcium": "Calcium,Calcium gesamt",
         "phosphate": "PO4,Phosphat anorganisch,Anorganisches Phosphat,Phosphor,Phosphate,Phosphorus", "iron": "Iron", "transferrin-saturation": "Transferrin-Sättigung,Transferrin saturation,Tf-Sättigung",
         "zinc": "Zinc", "vitamin-b12": "Vit B12,Vit. B 12,Cobalamin", "holo-tc": "Holo-Transcobalamin,HoloTC,Aktives Vitamin B12", "folate": "Folat,Folate,Folic acid,Vitamin B9",
-        "vitamin-d": "Vit D,Vitamin D3,Vitamin D3 25-OH,Vitamin D 25-OH,25-OH-Vitamin D,25-OH-Vitamin D3,25-Hydroxy-Vitamin D,25-Hydroxyvitamin D,25-Hydroxy Vitamin D3,Vitamin D 25-Hydroxy,Calcidiol",
+        "vitamin-d": "Vitamin D,Vit D,Vitamin D3,Vitamin D3 25-OH,Vitamin D 25-OH,25-OH-Vitamin D,25-OH-Vitamin D3,25-Hydroxy-Vitamin D,25-Hydroxyvitamin D,25-Hydroxy Vitamin D3,Vitamin D 25-Hydroxy,Calcidiol",
         "homocysteine": "Homocysteine", "crp": "hs-CRP,CRP hochsensitiv,CRP ultrasensitiv,C-reactive protein", "esr": "BKS,BSG 1h,BSG 1 Stunde,Blutsenkung,Blutsenkung 1h,ESR",
         "tsh": "TSH basal,Thyreotropin,Thyroid stimulating hormone", "ft3": "Freies Trijodthyronin,T3 frei,Free T3", "ft4": "Freies Thyroxin,T4 frei,Free T4",
         "testosterone": "Testosteron gesamt,Testosterone,Total testosterone", "estradiol": "Estradiol,17-beta-Estradiol,17-beta-Östradiol", "cortisol": "Cortisol",
@@ -56,10 +56,17 @@ enum ReportNames {
     ]
 
     /// Zusätze, die am Wert nichts ändern: Material, Verfahren, Formel.
-    static let filler: Set<String> = Set("i im in s p se pl hp eb vb serum plasma blut vollblut edta venos kapillar hplc ifcc gesamt total berechnet calc calculated nach friedewald martin hopkins quantitativ quant enzymatisch photometrisch jaffe ckd epi ckdepi 2009 2021".split(separator: " ").map(String.init))
+    static let filler: Set<String> = Set("i im in s p se pl hp eb vb serum plasma blut vollblut edta venos kapillar hplc ifcc gesamt total berechnet calc calculated nach friedewald martin hopkins quantitativ quant enzymatisch photometrisch jaffe ckd epi ckdepi 2009 2021 clia eclia cmia elisa ise ecl immunturb immunturbidimetrisch turbidimetrisch nephelometrisch kolorimetrisch hexokinase".split(separator: " ").map(String.init))
+    /// Heißt fast wie ein bekannter Wert und ist ein anderer. Gilt nie als falsch gelesen und geht nicht an Apples Modell.
+    static func isOther(_ name: String) -> Bool {
+        name.contains("vldl") || name == "bun" || ["harnstoffn", "harnstoffs", "cortison", "kortison", "125oh", "125dihydroxy"].contains { name.hasPrefix($0) }
+    }
     /// Diese Werte hat eine Blutprobe nicht.
-    private static let otherSamples: Set<String> = ["u", "su", "harn", "harnstatus", "harnsediment", "harnanalyse", "stuhl", "stool", "liquor", "speichel", "saliva"]
-    static func isUrine(_ words: [String]) -> Bool { words.contains { otherSamples.contains($0) || $0.hasPrefix("urin") || $0.hasSuffix("urin") } }
+    private static let otherSamples: Set<String> = ["harn", "harnstatus", "harnsediment", "harnanalyse", "stuhl", "stool", "liquor", "speichel", "saliva"]
+    /// „i.U.“ zählt nur am Namen eines Werts. In einer Überschrift ist es „Leber u. Niere“ oder „Dr. U. Muster“.
+    static func isUrine(_ words: [String], isName: Bool) -> Bool {
+        words.contains { otherSamples.contains($0) || $0.hasPrefix("urin") || $0.hasSuffix("urin") || isName && ($0 == "u" || $0 == "su") }
+    }
     private static let bloodWords: [String] = ["blut", "serum", "plasma", "chemie", "hamatologie", "gerinnung", "schilddruse", "vitamin", "hormon", "lipid", "elektrolyt", "enzym", "leber", "blood", "chemistry", "hematology"]
     static func isBloodHeading(_ words: [String]) -> Bool {
         words.contains { word in bloodWords.contains { word.hasPrefix($0) || word.hasSuffix($0) } }

@@ -1,23 +1,13 @@
 #if DEBUG
 import CoreImage
+import LichtstandKit
 import LichtstandUI
 import UIKit
 
-/// Erfundene Befunde für die Bedientests, erst beim Test gezeichnet. Namen, Anschrift und Werte gibt es nicht.
-enum Probebefund: String {
-    /// Zwei Seiten als PDF, Tabelle mit Linien.
-    case linien
-    /// Eine Seite wie `linien`, aber nur mit Eingang und Ausdruck.
-    case eingang
-    /// Foto ohne Linien, das Blatt liegt schief.
-    case schief
-    /// Foto eines Ausdrucks: Perspektive, Schatten, Falten, Unschärfe, Rauschen.
-    case papier
-    /// Körperscan mit verlorenem Komma und Blutdruck.
-    case scan
-    /// Brief ohne Werte, aber mit Anschrift, Telefon und Aktenzeichen.
-    case leer
+/// Zeichnet die erfundenen Befunde für die Bedientests, erst beim Test. Was darin steht, kennt `ReportSample` und prüft auch der Rechenkern.
+typealias Probebefund = ReportSample
 
+extension ReportSample {
     private static let page = CGRect(x: 0, y: 0, width: 595, height: 842)
 
     func document() throws -> NeuesDokument {
@@ -25,35 +15,10 @@ enum Probebefund: String {
             guard let data = photo().jpegData(compressionQuality: 0.6) else { throw DokumentFehler.unreadable }
             return try Dokumentleser.photos([data], title: "Probebefund")
         }
-        let pages = self == .linien ? 2 : 1
         let pdf = UIGraphicsPDFRenderer(bounds: Self.page).pdfData { context in
             for number in 0..<pages { context.beginPage(); draw(number, in: context.cgContext) }
         }
         return NeuesDokument(pdf: pdf, pages: pages, title: "Probebefund", checksum: "probebefund")
-    }
-
-    // MARK: Text
-
-    private static let head = ["Untersuchung", "Ergebnis", "Einheit", "Referenzbereich"]
-    private static let blood = [head, ["Leukozyten", "6,2", "Tsd/µl", "4,0 - 10,0"], ["Hämoglobin", "15,1", "g/dl", "13,5 - 17,5"], ["Ferritin", "88", "µg/l", "30 - 400"],
-                                ["CRP", "<0,6", "mg/l", "< 5,0"], ["LDL-Cholesterin", "128 +", "mg/dl", "< 116"], ["TSH", "1,84", "mU/l", "0,40 - 4,00"]]
-
-    private var lines: [String] {
-        switch self {
-        case .linien, .schief, .papier: ["Musterlabor, Musterweg 12, 01234 Musterstadt", "Telefon 01234 567890   Befundnummer 4711-0815", "Entnahme: 14.11.2025 08:15   Eingang: 14.11.2025   Ausdruck: 17.11.2025"]
-        case .eingang: ["Musterlabor, Musterweg 12, 01234 Musterstadt", "Eingang: 14.11.2025   Ausdruck: 17.11.2025"]
-        case .scan: ["Musterstudio, Musterweg 12, 01234 Musterstadt", "Messung: 14.11.2025 09:41"]
-        case .leer: ["Musterpraxis, Musterweg 12, 01234 Musterstadt", "Telefon 01234 567890   Aktenzeichen 4711", "17.11.2025"]
-        }
-    }
-
-    private func rows(_ number: Int) -> [[String]] {
-        switch self {
-        case .linien where number == 1: [Self.head, ["Vitamin D", "24", "ng/ml", "30 - 60"], ["Mustermarker", "34", "U/l", "13 - 60"]]
-        case .linien, .eingang, .schief, .papier: Self.blood
-        case .scan: [["Messung", "Ergebnis", "Einheit", "Normbereich"], ["Gewicht", "82,4", "kg", "62 - 84"], ["Körperfettanteil", "185", "%", "10 - 20"], ["Muskelmasse", "38,9", "kg", "31 - 40"], ["Blutdruck", "128/82", "mmHg", ""]]
-        case .leer: [["Guten Tag,"], ["Ihre Kontrolle war ohne Auffälligkeiten."], ["Kommen Sie in 6 Monaten wieder."]]
-        }
     }
 
     private func draw(_ number: Int, in context: CGContext) {

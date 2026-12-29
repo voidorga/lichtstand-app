@@ -142,7 +142,7 @@ struct LaborFeld: View {
         return choices
     }
 
-    private static func text(_ issue: LabIssue) -> String {
+    static func text(_ issue: LabIssue) -> String {
         switch issue {
         case .number(let problem): number(problem)
         case .range(let part, let problem):

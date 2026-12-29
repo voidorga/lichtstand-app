@@ -98,8 +98,8 @@ private extension ReportReading {
         #expect(table([["Hämoglobin", "151", "g/l", "135 - 175"]]).only(.lab("hemoglobin"))?.doubts == [])
         #expect(table([["Ferritin", "962", "µg/l", "30 - 400"]]).only(ferritin)?.doubts == [.comma("96,2")])
         #expect(table([["TSH", "184", "mU/l", "0,40 - 4,00"]]).only(.lab("tsh"))?.doubts == [.comma("1,84")])
-        // Knapp darüber kommt oft vor und ist kein Lesefehler.
-        #expect(table([["Ferritin", "420", "µg/l", "30 - 400"]]).only(ferritin)?.doubts == [])
+        // Auch knapp darüber: Einmal zu oft nachsehen ist besser als ein zehnfach falscher Wert.
+        #expect(table([["Ferritin", "420", "µg/l", "30 - 400"]]).only(ferritin)?.doubts == [.comma("42,0")])
         // Das Labor selbst hat den Wert als erhöht markiert.
         #expect(table([["Ferritin", "962 +", "µg/l", "30 - 400"]]).only(ferritin)?.doubts == [])
     }
@@ -211,6 +211,185 @@ private extension ReportReading {
         #expect(date("Musterstadt, 11.03.2026").date == nil)
         let born = date("Geb. 01.02.1990", "Ferritin 88 µg/l")
         #expect(born.date == nil && born.suggestions.isEmpty)
+    }
+}
+
+/// Zeilen, an denen die Prüfung Fehler gefunden hat. „|“ trennt Spalten.
+@Suite struct BefundzeilenTests {
+    private func cells(_ line: String) -> [String] { line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) } }
+    private func lines(_ lines: String...) -> ReportReading { table(lines.map(cells)) }
+    private func first(_ line: String) -> ReportFinding? { lines(line).findings.first }
+    private func chosen(_ reading: ReportReading) -> [ReportTarget] { reading.findings.compactMap { ReportEntry($0, own: []) }.filter { $0.isSelected(.new, last: nil) }.map(\.target) }
+
+    /// Dieselben Befunde, die der Bedientest zeichnet: Was hier angekreuzt ist, zählt dort „Sichern (7)“.
+    @Test func probebefunde() {
+        let expected: [ReportSample: (chosen: Int, all: Int, unknown: Int)] = [.linien: (7, 7, 1), .eingang: (6, 6, 0), .schief: (6, 6, 0), .papier: (6, 6, 0), .scan: (3, 4, 0), .leer: (0, 0, 0)]
+        for sample in ReportSample.allCases {
+            let head = sample.lines.map { [$0] }
+            // Als Tabelle mit Zeilen, nur als Zeilen und nur als Tabelle.
+            for way in 0..<3 {
+                let reading = read((0..<sample.pages).map { number in
+                    var one = way == 2 ? ReportPage() : page(head + sample.rows(number))
+                    if way != 1 { one.tables = way == 2 ? [head + sample.rows(number)] : [sample.rows(number)] }
+                    return one
+                })
+                #expect(chosen(reading).count == expected[sample]?.chosen, "\(sample) \(way): \(reading.findings.map { ($0.source, $0.doubts) })")
+                #expect(reading.findings.count == expected[sample]?.all && reading.unknown.count == expected[sample]?.unknown, "\(sample) \(way)")
+                #expect((reading.date == nil) == (sample == .eingang || sample == .leer), "\(sample) \(way)")
+            }
+        }
+        #expect(first("Vitamin D | 24 | ng/ml | 30 - 60")?.doubts == [])
+    }
+
+    // MARK: Schranken
+
+    /// Eine Schranke vor der genauen Zahl ist das Ergebnis. Der Vorwert gewinnt nie.
+    @Test(arguments: ["Ferritin | <5 | µg/l | 30 - 400 | 12": "<5", "TSH | <0,01 | mU/l | 0,40-4,00 | 0,02": "<0,01", "eGFR | >90 | ml/min | >60 | 85": ">90", "TSH | <0,01 | mU/l | 4,0": "<0,01",
+                      "CRP | mg/l | < 5,0 | 1,2": "1,2", "CRP 1,2 mg/l < 5,0 < 0,6": "1,2"])
+    func schrankeOderVorwert(line: String, value: String) {
+        let found = first(line)
+        #expect(found?.text == value && found?.doubts.contains(.severalNumbers) == true, "\(line): \(String(describing: found))")
+    }
+
+    @Test(arguments: ["CRP 1,2 mg/l < 5,0": "1,2", "CRP | 1,2 | mg/l | < 5,0": "1,2", "CRP | <0,6 | mg/l | < 5,0": "<0,6", "eGFR | >90 | ml/min | >60": ">90", "LDL-Cholesterin 128 mg/dl < 116 +": "128", "HbA1c | 5,4 % (36 mmol/mol) | | < 5,7": "5,4"])
+    func schrankeAlsBereich(line: String, value: String) {
+        let found = first(line)
+        #expect(found?.text == value && found?.doubts == [] && found?.range != nil, "\(line): \(String(describing: found))")
+    }
+
+    @Test func kopfzeileMitDatum() {
+        let reading = lines("Untersuchung | Ergebnis | Einheit | Referenzbereich | Vorwert 12.01.26", "Ferritin | 88 | µg/l | 30 - 400 | 74", "TSH | <0,01 | mU/l | 0,40-4,00 | 0,02", "CRP | <0,6 | mg/l | < 5,0 | < 0,3")
+        #expect(reading.findings.map(\.text) == ["88", "<0,01", "<0,6"] && reading.findings.allSatisfy { $0.doubts.isEmpty })
+        #expect(reading.only(.lab("crp"))?.high == "5,0" && reading.suggestions.isEmpty)
+    }
+
+    /// Ein Gedankenstrich ist keine Grenze.
+    @Test func strichVorDerZahl() {
+        for line in ["Ferritin – 88 µg/l (30–400)", "Ferritin - 88 µg/l (30-400)"] { #expect(first(line)?.text == "88" && first(line)?.doubts == [], "\(line)") }
+        #expect(first("Eisen - 45 µg/dl 59 - 158")?.text == "45")
+        #expect(first("Ferritin | - 12 | µg/l | 30-400")?.text == "12")
+        #expect(first("CRP 1,2 mg/l - 5,0")?.high == "5,0" && first("CRP 1,2 mg/l bis 5,0")?.high == "5,0")
+        #expect(first("Ferritin bis 400 µg/l")?.doubts.isEmpty != true)
+    }
+
+    // MARK: Tausender und Komma
+
+    @Test(arguments: ["Testosterone, Total 1,050 ng/dL 264-916": "1050", "Ferritin 1,250 ng/mL 30-400": "1250", "Estradiol 1,250 pg/mL": "1250", "Platelets | 245,000 | /uL | 150,000-400,000": "245000",
+                      "Ferritin 1.250 µg/l 30 - 400": "1250", "Triglyceride 1.250 mg/dl < 150": "1250", "Ferritin | 1.050 | µg/l": "1050", "TSH 1.234 mU/l 0.270-4.200": "1,234"])
+    func tausender(line: String, better: String) throws {
+        let found = try #require(first(line))
+        #expect(found.doubts == [.grouping(better)], "\(line): \(found.doubts)")
+        var entry = try #require(ReportEntry(found, own: []))
+        #expect(!entry.isSelected(.new, last: nil) && entry.suggestion == better)
+        entry.take(better)
+        #expect(entry.isSelected(.new, last: nil), "\(line)")
+    }
+
+    @Test(arguments: ["TSH 1,234 mU/l 0,270-4,200", "Kreatinin 1,050 mg/dl 0,7 - 1,2", "Kreatinin 1,050 mg/dl"]) func dreiStellenHinterDemKomma(line: String) {
+        #expect(first(line)?.doubts == [], "\(line)")
+    }
+
+    /// `nil`: angekreuzt.
+    @Test(arguments: [("Bilirubin gesamt | 03 | mg/dl | < 1,2", "0,3"), ("Eosinophile | 03 | % | 0,0 - 5,0", "0,3"), ("Basophile | 09 | % | 0 - 2", "0,9"), ("CRP | <06 | mg/l | < 5,0", "<0,6"),
+                      ("CRP 12 mg/l < 5,0", "1,2"), ("Ferritin | 485 | µg/l | 30 - 400", "48,5"), ("LDL 1284 mg/dl < 116", "128,4"), ("LDL 1284 mg/dl", "128,4"), ("fT3 32 pg/ml", "3,2"), ("TSH | 184 | mU/l | 0,40 - 4,00", "1,84"),
+                      ("TSH | 52 + | mU/l | 0,4 - 4,0", "5,2"), ("Hämoglobin | 151 | g/dl | 13,5 - 17,5", "15,1"), ("Leukozyten | 62 | /nl | 3,9-10,2", "6,2"),
+                      ("CRP 12 + mg/l < 5,0", nil), ("Ferritin | 962 H | µg/l | 30 - 400", nil), ("Kreatinin | 1,3 | mg/dl | < 1,2", nil), ("LDL 128 mg/dl", nil), ("Vitamin D | 31 | ng/ml | 30,0 - 100,0", nil), ("Gamma-GT | 28 | U/l | < 60,0", nil)] as [(String, String?)])
+    func komma(line: String, better: String?) {
+        let found = first(line)
+        #expect(found?.doubts == better.map { [.comma($0)] } ?? [], "\(line): \(String(describing: found?.doubts))")
+    }
+
+    // MARK: Namen
+
+    @Test func aehnlicheNamen() {
+        for line in ["VLDL-Cholesterin | 18 | mg/dl", "Harnstoff-N | 14 | mg/dl", "BUN | 14 | mg/dl", "Vitamin B6 | 24 | µg/l", "Vitamin B1 | 50 | ng/l", "Vitamin K | 24 | ng/ml", "Cortison | 12 | ng/ml", "1,25-OH-Vitamin D | 45 | ng/ml"] { #expect(lines(line).findings.isEmpty, "\(line)") }
+        #expect(lines("VLDL-Cholesterin | 18 | mg/dl").unknown.map(\.mayAssign) == [false])
+        #expect(first("Vltamin D | 24 | ng/ml")?.doubts == [.name])
+        #expect(chosen(lines("VLDL-Cholesterin | 18 | mg/dl | <30", "LDL-Cholesterin | 102 | mg/dl | <116")) == [.lab("ldl")])
+        #expect(chosen(lines("Harnstoff | 30 | mg/dl | 17-43", "Harnstoff-N | 14 | mg/dl | 8-20")) == [.lab("urea")])
+        // Ein falsch gelesener Name macht den richtigen nicht unsicher.
+        #expect(chosen(lines("Ferritln | 96 | µg/l", "Ferritin | 88 | µg/l")) == [ferritin])
+    }
+
+    @Test func methodeInKlammern() {
+        for line in ["Ferritin (CLIA) | 88 | µg/l", "Kalium (ISE) | 4,2 | mmol/l", "GOT (ASAT) 37°C | 28 | U/l", "GOT 37 °C 28 U/l", "Apolipoprotein B | 100 | mg/dl", "Apolipoprotein B 100 mg/dl", "Vitamin B 12 | 400 | ng/l"] {
+            #expect(first(line)?.doubts == [], "\(line): \(String(describing: first(line)))")
+        }
+        #expect(first("Apolipoprotein B | 100 | mg/dl")?.text == "100" && first("Vitamin B 12 400 ng/l")?.text == "400")
+    }
+
+    /// HbA1c steht oft in zwei Einheiten da. Dasselbe zählt einmal, Verschiedenes bleibt unsicher.
+    @Test func zweiEinheiten() {
+        let same = lines("HbA1c | 5,4 | %", "HbA1c (IFCC) | 36 | mmol/mol")
+        #expect(same.findings.map(\.text) == ["5,4"] && same.findings[0].doubts == [])
+        #expect(lines("HbA1c | 5,4 | %", "HbA1c (IFCC) | 46 | mmol/mol").findings.map(\.doubts) == [[.severalRows], [.severalRows]])
+    }
+
+    @Test func blutzuckerUndGlukose() throws {
+        let reading = lines("Blutzucker | 91 | mg/dl", "Glukose | 95 | mg/dl", "Ferritin | 88 | µg/l", "CRP | 1,2 | mg/l")
+        let sugar = reading.findings.filter { $0.choices.contains(.lab("glucose")) }
+        #expect(sugar.count == 2 && Set(sugar.map(\.number)).count == 2)
+    }
+
+    /// Das Feld fragt nach der Einheit, unmöglich ist der Wert nicht.
+    @Test func echteRueckfrage() throws {
+        let entry = try #require(first("CRP 0,3 mg/l < 5,0").flatMap { ReportEntry($0, own: []) })
+        #expect(entry.isBlocked(last: nil) && entry.question(last: nil) == .maybeUnit(["mg/dl"], canKeep: true))
+    }
+
+    // MARK: Urin und Unsicherheit
+
+    private let urine = ["Kreatinin", "88", "mg/dl", "20 - 320"]
+
+    /// Die Überschrift steht über der erkannten Tabelle, nicht darin.
+    @Test(arguments: ["Urinstatus", "Urin-Status 11.03.2026", "Urin-Status vom 11.03.26"]) func urinUeberDerTabelle(title: String) {
+        var one = page([[title], urine, ["Klinische Chemie"], ["Ferritin", "88", "µg/l", "30 - 400"]])
+        one.tables = [[urine], [["Ferritin", "88", "µg/l", "30 - 400"]]]
+        #expect(read([one]).findings.map(\.target) == [ferritin] && chosen(read([one])) == [ferritin], "\(title)")
+        // Ohne passende Zeile und auf der nächsten Seite ist es unsicher.
+        one.tables = [[["Kreatinin", "89", "mg/dl", "20 - 320"]]]
+        #expect(!chosen(read([one])).contains(.lab("creatinine")))
+        #expect(chosen(read([page([[title]]), page([["Ferritin", "88", "µg/l", "30 - 400"]])])).isEmpty)
+        #expect(lines(title, "Kreatinin | 88 | mg/dl").findings.isEmpty, "\(title)")
+    }
+
+    @Test func keineUeberschriftUrin() {
+        for title in ["Dr. med. U. Muster", "Leber u. Niere"] { #expect(chosen(lines(title, "Ferritin | 88 | µg/l | 30 - 400")) == [ferritin], "\(title)") }
+        #expect(lines("U-Kreatinin | 88 | mg/dl").findings.isEmpty)
+    }
+
+    /// Wie sicher die Texterkennung war, steht nur an den Zeilen, gilt aber auch für die Tabelle.
+    @Test func unsichereZeileGiltFuerDieTabelle() {
+        let rows = [["Ferritin", "88", "µg/l", "30 - 400"], ["CRP", "1,2", "mg/l", "< 5,0"]]
+        var one = page(rows)
+        one.pieces = one.pieces.map { $0.text == "88" ? ReportPiece($0.text, left: $0.left, leftY: $0.leftY, right: $0.right, rightY: $0.rightY, height: $0.height, isFaint: true) : $0 }
+        one.tables = [rows]
+        #expect(read([one]).only(ferritin)?.doubts == [.unclear] && read([one]).only(.lab("crp"))?.doubts == [])
+    }
+
+    // MARK: Beschriftung des Datums
+
+    private func date(_ lines: String...) -> ReportReading { table(lines.map { [$0] }) }
+
+    @Test(arguments: ["Entnahme:   Eingang: 12.03.2026 08:15   Ausdruck: 14.03.2026", "Entnahme: unbekannt  Eingang: 12.03.2026", "Collected:   Received: 03/14/2026", "Entnahme: unbekannt 12.03.2026", "Letzte Messung 12.01.2026", "Nächste Messung: 14.05.2026",
+                      "vorherige Messung: 12.01.2026", "Last test: 03/14/2026", "Next measurement 03/14/2026", "Previous collection 03/14/2026", "Vorbefund Entnahme: 11.01.2026", "Ausdruck der Messung 14.03.2026", "Entnahme:    Datum: 14.03.2026"])
+    func keineEntnahme(line: String) { #expect(date(line).date == nil, "\(line)") }
+
+    @Test(arguments: ["Entnahmedatum 11.03.2026 Eingangsdatum 12.03.2026 Befunddatum 13.03.2026", "Datum der Entnahme: 11.03.2026", "Entnahme Datum: 11.03.2026", "Date collected: 03/11/2026 Received: 03/14/2026", "Entnahme am 11.03.2026", "Entnahme: Mi, 11.03.2026 08:15 Uhr", "Geb. 01.02.1990 Entnahme: 11.3.2026", "Probenahme 11.03.26"])
+    func entnahme(line: String) {
+        // 03/11 kann auch November sein, der liegt in der Zukunft.
+        #expect(date(line).date?.day == DayKey(year: 2026, month: 3, day: 11), "\(line)")
+    }
+
+    @Test func beschriftungDarueber() {
+        let drawn = DayKey(year: 2026, month: 3, day: 11)
+        #expect(date("Entnahme:", "11.03.2026 08:15 Uhr").date == ReportDate(day: drawn, minutes: 495))
+        #expect(date("Datum der Entnahme", "11.03.2026").date?.day == drawn)
+        #expect(date("Entnahme:", "Muster, Max 01.02.1990").date == nil)
+        #expect(date("Bitte zur Blutentnahme nüchtern erscheinen.", "14.03.2026").date == nil)
+        #expect(date("Test: Belastung", "14.03.2026").date == nil)
+        #expect(date("Letzte Messung 12.01.2026", "Messung 11.03.2026").date?.day == drawn)
+        #expect(date("Eingang: 12.03.2026", "Letzte Messung 12.01.2026").suggestions == [ReportSuggestion(day: DayKey(year: 2026, month: 3, day: 12), source: .received)])
     }
 }
 
