@@ -12,7 +12,7 @@ struct HRVMessungView: View {
     var body: some View {
         DetailPage(title: "So wurde gemessen", look: .glow(Theme.recovery), about: [
             "Die Apple Watch zeichnet nachts mehrmals etwa eine Minute lang jeden Herzschlag auf. Aus jeder dieser Messreihen entsteht ein Wert (RMSSD).",
-            "Eine Messreihe zählt nicht, wenn zu viele Abstände aus der Reihe fallen, hin und her springen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt. Der RMSSD der Nacht ist die Mitte (Median) der guten. Eine gute reicht, dann ist der Wert aber weniger sicher.",
+            "Eine Messreihe zählt nicht, wenn zu viele Abstände aus der Reihe fallen, hin und her springen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt. Der RMSSD der Nacht ist das Mittel der guten. Ab drei guten fallen auch die weg, die mehr als doppelt oder weniger als halb so hoch sind wie deren Median. Bleibt nur eine, ist der Wert weniger sicher.",
             "Zum Vergleich steht daneben, was Apple Health für dieselbe Nacht liefert. RMSSD und SDNN sind verschiedene Maße, andere Zahlen sind deshalb normal. Diese Werte gehen in keine Rechnung ein.",
             "Diese Seite bleibt auf deinem iPhone. Auch der Assistent sieht sie nicht.",
         ], showsDay: false) {
@@ -105,7 +105,7 @@ private struct MessnachtView: View {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     ForEach(night.series) { (series: MeasuredNight.Series) in
                         if series.id != night.series.first?.id { Divider().overlay(Theme.line) }
-                        row(series)
+                        row(series, isOutlier: night.isOutlier(series))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).glassCard()
@@ -122,14 +122,14 @@ private struct MessnachtView: View {
         .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
 
-    private func row(_ series: MeasuredNight.Series) -> some View {
-        let isCounted = series.measure?.value != nil
+    private func row(_ series: MeasuredNight.Series, isOutlier: Bool) -> some View {
+        let isCounted = series.measure?.value != nil && !isOutlier
         return VStack(alignment: .leading, spacing: 2) {
             ValueLine(series.title, series.measure?.rmssd.map { "RMSSD \(Format.number($0)) ms" } ?? "–", color: isCounted ? Theme.text : Theme.textFaint)
                 .font(.subheadline.weight(.semibold))
             if let sdnn = series.measure?.sdnn { Text.ganz("SDNN derselben Schläge: \(Format.number(sdnn)) ms").font(.footnote).foregroundStyle(Theme.textSoft) }
             if let measure = series.measure { Text.ganz(measure.detail).font(.footnote).foregroundStyle(Theme.textSoft) }
-            if let reason = series.reason { Text.ganz(reason).font(.footnote).foregroundStyle(Theme.attention) }
+            if let reason = isOutlier ? "Zählt nicht: Weicht zu stark von den anderen dieser Nacht ab." : series.reason { Text.ganz(reason).font(.footnote).foregroundStyle(Theme.attention) }
         }
         .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
@@ -191,12 +191,12 @@ private extension SeriesMeasure {
 }
 
 #if DEBUG
-/// Für die Bilder der CI: die jüngste Nacht der Beispieldaten, in der eine Messreihe nicht zählt und nur eine übrig bleibt.
+/// Für die Bilder der CI: die jüngste Nacht der Beispieldaten, in der eine Messreihe gestört ist und eine zu weit weg von den anderen liegt.
 struct MessnachtBeispiel: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         let nights = (0..<30).compactMap { HRVMessungView.demo(model.day.adding(-$0), model) }
-        if let night = nights.first(where: { $0.outside > 0 && $0.counted == 1 }) { MessnachtView(night: night) }
+        if let night = nights.first(where: { night in night.series.contains(where: night.isOutlier) }) { MessnachtView(night: night) }
     }
 }
 #endif

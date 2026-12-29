@@ -147,10 +147,16 @@ import Testing
 
     // MARK: Nacht
 
-    @Test func medianDerMessreihen() {
-        // Eine schlechte unter guten verschiebt den Wert kaum, das Mittel läge bei 84.
-        #expect(NightValues.rmssd([48, 52, 50, 186]) == 51); #expect(NightValues.rmssd([48, 52, 50]) == 50)
-        #expect(NightValues.rmssd([48, nil, 52]) == 50)
+    @Test func mittelDerMessreihen() {
+        #expect(NightValues.rmssd([40, 50, 63]) == 51); #expect(NightValues.rmssd([48, nil, 52]) == 50)
+        // Eine schlechte unter guten fällt weg, das Mittel aller läge bei 84.
+        #expect(NightValues.rmssd([48, 52, 50, 186]) == 50); #expect(NightValues.rmssd([48, 52, 50, 12]) == 50)
+        // Bei zweien ist unklar, welche die falsche ist: Beide zählen, auch wenn sie weit auseinanderliegen.
+        #expect(NightValues.rmssd([20, 100]) == 60); #expect(NightValues.rmssd([20, 100, nil]) == 60)
+        // Genau das Doppelte und genau die Hälfte zählen noch, knapp daneben nicht mehr.
+        #expect(NightValues.rmssd([25, 50, 100]) == 175.0 / 3); #expect(NightValues.rmssd([50, 50, 100.1]) == 50); #expect(NightValues.rmssd([24.9, 50, 50]) == 50)
+        // Liegen zwei von dreien zu weit weg, bleibt die mittlere.
+        #expect(NightValues.rmssd([20, 50, 120]) == 50); #expect(NightValues.rmssd([10, 11, 100, 250]) == 100)
         // Eine gute reicht, ohne gute gibt es keinen Wert.
         #expect(NightValues.rmssd([50]) == 50); #expect(NightValues.rmssd([50, nil]) == 50); #expect(NightValues.rmssd([nil, nil]) == nil); #expect(NightValues.rmssd([]) == nil)
     }
@@ -188,7 +194,29 @@ import Testing
         _ = cache.setFailure(series: series[5].id, at: at(lastDay, 6.5))
         #expect(shown().value == 50 && !shown().isReading && shown().counted == 2 && shown().outside == 1)
         #expect(shown().series.map(\.measure) == [result(40), result(60), bad, nil]); #expect(shown().series.map(\.hasFailed) == [false, false, false, true])
-        for number in 0..<3 { #expect(MeasuredNight.demo(DayKey(number: lastDay.number + number), value: 72, from: at(lastDay, 0)).value == NightValues.rmssd(MeasuredNight.demo(DayKey(number: lastDay.number + number), value: 72, from: at(lastDay, 0)).series.map { $0.measure?.value })) }
+        for number in 0..<6 {
+            let demo = MeasuredNight.demo(DayKey(number: lastDay.number + number), value: 72, from: at(lastDay, 0))
+            #expect(isClose(NightValues.rmssd(demo.series.map { $0.measure?.value }), 72) && isClose(demo.ownRMSSD.night.mean, 72), "\(number)")
+        }
+    }
+
+    /// Was zu weit weg liegt, bleibt auf der Seite sichtbar, zählt aber nirgends mit. Wert, Anzahl und Seite nennen immer dasselbe.
+    @Test func ausreisserStehtDaUndZaehltNicht() {
+        let night = SleepSession(segments: [segment(0, 2, .deep), segment(2, 7)]), series = [stamp(1), stamp(3), stamp(5)]
+        func shown(_ values: [Double?]) -> (night: MeasuredNight, count: Int?) {
+            var cache = NightCache()
+            for (item, value) in zip(series, values) { cache.setMeasure(result(value), series: item.id) }
+            return (MeasuredNight(day: lastDay, night: night, series: series, cache: cache, at: at(lastDay, 8)), cache.measurements(in: night, series: series, at: at(lastDay, 8)))
+        }
+        let one = shown([120, 50, 48])
+        #expect(one.night.value == 49 && one.night.counted == 2 && one.count == 2); #expect(one.night.series.count == 3 && one.night.series.map(one.night.isOutlier) == [true, false, false])
+        #expect(one.night.ownRMSSD == .init(night: [50, 48], deep: []))
+        // Es bleibt nur eine: Dann steht überall „aus 1 Messung“ und „weniger sicher“.
+        let two = shown([120, 50, 20])
+        #expect(two.night.value == 50 && two.night.counted == 1 && two.count == 1); #expect(two.night.series.map(two.night.isOutlier) == [true, false, true])
+        // Eine gestörte ist kein Ausreißer, und mit nur zwei guten gibt es keinen.
+        let pair = shown([120, 50, nil])
+        #expect(pair.night.value == 85 && pair.night.counted == 2 && pair.count == 2); #expect(!pair.night.series.contains(where: pair.night.isOutlier))
     }
 
     /// SDNN und RMSSD derselben Schläge, von Hand: Die Hälfte der 60 Abstände liegt bei 1000 ms, die andere bei 1050.
@@ -208,7 +236,7 @@ import Testing
         func shown(_ apple: MeasuredNight.AppleSamples) -> MeasuredNight { MeasuredNight(day: lastDay, night: night, series: series, cache: cache, apple: apple, at: at(lastDay, 8)) }
         let found = shown(.init(sdnn: sdnn, rmssd: []))
         #expect(found.appleSDNN == .init(night: [50, 70, 120], deep: [50, 70])); #expect(found.appleSDNN.night.median == 70 && found.appleSDNN.night.mean == 80 && found.appleSDNN.deep.mean == 60)
-        #expect(found.ownRMSSD == .init(night: [40, 60, 110], deep: [40])); #expect(found.value == found.ownRMSSD.night.median)
+        #expect(found.ownRMSSD == .init(night: [40, 60, 110], deep: [40])); #expect(found.value == 70 && found.value == found.ownRMSSD.night.mean)
         // Die Seite unterscheidet: Datenart unbekannt, da ohne Werte, da mit Werten, nicht lesbar.
         var broken = MeasuredNight.AppleSamples(sdnn: sdnn); broken.hasFailed = true
         #expect(shown(.init(sdnn: sdnn)).appleSource == .unknown); #expect(shown(.init(sdnn: sdnn, rmssd: [])).appleSource == .empty)
