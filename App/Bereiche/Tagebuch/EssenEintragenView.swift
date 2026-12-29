@@ -82,6 +82,8 @@ struct EssenEintragenView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")
+            // „Fertig“ bleibt auch während der Suche erreichbar.
+            .searchPresentationToolbarBehavior(.avoidHidingContent)
             .onSubmit(of: .search) { searchOnline() }
             .onChange(of: query) {
                 request = nil

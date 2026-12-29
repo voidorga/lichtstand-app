@@ -20,13 +20,16 @@ struct ErnaehrungScore: View {
     let open: (NutritionReport) -> Void
     @ScaledMetric(relativeTo: .title2) private var size = 188.0
     @State private var seen: Stand?
+    @State private var seenReport: NutritionReport?
     @State private var change: Int?
 
-    private struct Stand: Equatable { let day: DayKey, score: Double?, isCovered: Bool }
+    private struct Stand: Equatable { let day: DayKey, score: Double?, kcal: Double?, isCovered: Bool }
 
-    private var score: Double? { isCovered && seen?.day == day ? seen?.score : report?.qualityScore }
+    /// Hinter dem Blatt bleibt alles, wie es zuletzt zu sehen war, Score und Fortschritt zusammen.
+    private var shown: NutritionReport? { isCovered && seen?.day == day ? seenReport : report }
+    private var score: Double? { shown?.qualityScore }
     private var needed: Double { NutritionReport.scoreKcal(model.foodGoal(on: day)) }
-    private var missing: Double { report?.kcalUntilQuality ?? needed }
+    private var missing: Double { shown?.kcalUntilQuality ?? needed }
 
     var body: some View {
         if let report, score != nil {
@@ -48,14 +51,15 @@ struct ErnaehrungScore: View {
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity).contentShape(.rect)
-        .task(id: Stand(day: day, score: report?.qualityScore, isCovered: isCovered)) { await follow() }
+        .task(id: Stand(day: day, score: report?.qualityScore, kcal: report?.totals.kcal, isCovered: isCovered)) { await follow() }
     }
 
     /// Zeigt kurz, um wie viel sich der Score desselben Tages verändert hat.
     private func follow() async {
         guard !isCovered else { return }
         let old = seen, new = report?.qualityScore
-        seen = Stand(day: day, score: new, isCovered: false)
+        seen = Stand(day: day, score: new, kcal: report?.totals.kcal, isCovered: false)
+        seenReport = report
         guard old?.day == day, let before = old?.score, let new, Int(before.rounded()) != Int(new.rounded()) else { change = nil; return }
         withAnimation(reduceMotion ? nil : .bouncy) { change = Int(new.rounded()) - Int(before.rounded()) }
         await Kurzmeldung.wait(.seconds(4))
@@ -64,9 +68,9 @@ struct ErnaehrungScore: View {
 
     private var progress: some View {
         VStack(spacing: Theme.Space.xs) {
-            LevelBar(value: min((report?.totals.kcal ?? 0) / needed, 1), color: Theme.nutrition).frame(maxWidth: 200)
+            LevelBar(value: min((shown?.totals.kcal ?? 0) / needed, 1), color: Theme.nutrition).frame(maxWidth: 200)
             HStack(spacing: Theme.Space.xs) {
-                Text.ganz("\(Format.number(report?.totals.kcal ?? 0)) von \(Format.number(needed)) kcal eingetragen").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft)
+                Text.ganz("\(Format.number(shown?.totals.kcal ?? 0)) von \(Format.number(needed)) kcal eingetragen").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft)
                 InfoButton("Essen-Score", "Jeder Tag bekommt seinen eigenen Score, sobald etwa ein Drittel deines Kalorienziels eingetragen ist. Davor sagt er zu wenig aus.",
                            "Du musst dafür nicht mehr essen. Es zählt nur, was du ohnehin isst und einträgst.")
             }
@@ -83,16 +87,21 @@ struct ErnaehrungScore: View {
 /// Zeile in der Kurzmeldung: Der Score zählt vom alten auf den neuen Wert, dann springt die Veränderung auf.
 struct ScoreAenderung: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let change: FoodScoreChange
     @State private var isShown = false
 
     var body: some View {
         if let after = change.after {
-            HStack(spacing: Theme.Space.s) {
+            // In den Bedienungshilfe-Größen steht der Name darüber, daneben bräche er mitten im Wort.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+            layout {
                 Text.ganz("Essen-Score").foregroundStyle(Theme.textSoft)
-                Text.ganz("\(isShown ? after : change.before ?? after)").foregroundStyle(Theme.text).monospacedDigit().contentTransition(.numericText())
-                if let difference = change.difference {
-                    ErnaehrungPunkte(value: difference, isChange: true).scaleEffect(isShown || reduceMotion ? 1 : 0.4).opacity(isShown ? 1 : 0)
+                HStack(spacing: Theme.Space.s) {
+                    Text.ganz("\(isShown ? after : change.before ?? after)").foregroundStyle(Theme.text).monospacedDigit().contentTransition(.numericText())
+                    if let difference = change.difference {
+                        ErnaehrungPunkte(value: difference, isChange: true).scaleEffect(isShown || reduceMotion ? 1 : 0.4).opacity(isShown ? 1 : 0)
+                    }
                 }
             }
             .haptic((change.difference ?? 0) < 0 ? .tap : .toggle, trigger: isShown) { _, new in new }

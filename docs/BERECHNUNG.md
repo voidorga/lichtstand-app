@@ -317,7 +317,7 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 
-**Essen-Score:** Jeder Tag hat seinen eigenen. Es gibt ihn, sobald ein Drittel des Kalorienziels eingetragen ist, gerechnet mit mindestens 1400 kcal Ziel (also ab rund 470 kcal), und wenn mindestens zwei Nährwerte genug Angaben haben. Tage darunter bleiben ohne Score. Er beginnt bei 40 Punkten, jeder Eintrag hebt oder senkt ihn, 40 plus alle Einträge ergibt genau den gerundeten Score.
+**Essen-Score:** Jeder Tag hat seinen eigenen. Es gibt ihn, sobald ein Drittel des Kalorienziels eingetragen ist, gerechnet mit mindestens 1400 kcal Ziel (also ab rund 470 kcal), und wenn mindestens zwei Nährwerte genug Angaben haben. Tage darunter bleiben ohne Score. Er beginnt bei 40 Punkten, jeder Eintrag hebt oder senkt ihn, 40 plus alle Einträge ergibt genau den gerundeten Score. Die Punkte eines Eintrags sind die Veränderung gegenüber dem, was davor gegessen wurde: Nach einem sehr guten Frühstück kann auch Obst den Score leicht senken, nach Cola auch Schokolade ihn leicht heben.
 
 | Teil | Gewicht | Kurve |
 |---|---|---|

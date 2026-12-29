@@ -321,6 +321,7 @@ struct ErnaehrungScoreBlatt: View {
         "Jeder Tag bekommt seinen eigenen Score, sobald etwa ein Drittel deines Kalorienziels eingetragen ist.",
         "Er beginnt bei \(NutritionReport.scoreBase) Punkten. Am Eintrag steht, um wie viel er ihn verändert hat, der Uhrzeit nach.",
         "Protein und Ballaststoffe heben ihn. Viel Zucker, gesättigte Fette und Salz senken ihn.",
+        "Die Punkte vergleichen immer mit dem, was du davor gegessen hast. Nach einem sehr guten Frühstück kann auch Obst den Score leicht senken.",
         "Weniger vom Gleichen macht ihn nicht besser. Ob es genug war, zählt mit.",
         "Fehlt bei einem Eintrag eine Angabe, zählt sie nicht als 0.",
     ]
