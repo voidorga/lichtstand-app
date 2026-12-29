@@ -242,7 +242,7 @@ struct ErnaehrungBeitrag: View {
     }
 
     private static func emoji(_ id: String) -> String {
-        switch id { case "protein": "🍗"; case "fiber": "🌾"; case "sugar": "🍬"; case "saturatedFat": "🧈"; case "salt": "🧂"; default: "🥗" }
+        switch id { case "protein": "🍗"; case "fiber": "🌾"; case "sugar": "🍬"; case "saturatedFat": "🧈"; case "salt": "🧂"; case "supply": "🍽️"; default: "🥗" }
     }
 }
 
@@ -299,7 +299,7 @@ struct ErnaehrungQualitaetBlatt: View {
                         ForEach(report.parts) { part in ScorePartRow(Self.neutral(part), color: Theme.good) }
                     }
                     .glassCard()
-                    Text.ganz("Bewertet wird die Zusammensetzung im Verhältnis zu dem, was du bisher gegessen hast. Was kein Lebensmittel angibt, zählt nicht mit.")
+                    Text.ganz("Bewertet wird die Zusammensetzung im Verhältnis zu dem, was du bisher gegessen hast, und ob es genug war. Eine fehlende Angabe zählt nicht als 0.")
                         .font(.footnote).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(Theme.Space.l)
