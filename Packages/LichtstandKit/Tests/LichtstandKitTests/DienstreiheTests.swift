@@ -5,18 +5,22 @@ import LichtstandKit
 /// Ersatz für den Mitteilungsdienst von iOS. Entfernen kehrt wie dort erst mit der Antwort zurück.
 private final class FakeNotices: @unchecked Sendable {
     private let lock = NSLock(), answer = DispatchSemaphore(value: 0)
-    private var stuck: Bool, asked = false, ids: Set<String> = [], removals = 0
+    private var stuck: Bool, asked = false, held = false, ids: Set<String> = [], removals = 0
+    private static let isMain = DispatchSpecificKey<Bool>()
 
-    init(isStuck: Bool = false) { stuck = isStuck }
+    init(isStuck: Bool = false) { stuck = isStuck; DispatchQueue.main.setSpecific(key: Self.isMain, value: true) }
     private func locked<Value>(_ read: () -> Value) -> Value { lock.lock(); defer { lock.unlock() }; return read() }
     var isAsked: Bool { locked { asked } }
+    /// Ein Aufruf kam auf dem Hauptthread an und hätte ihn angehalten.
+    var hasHeldMain: Bool { locked { held } }
     var finishedRemovals: Int { locked { removals } }
     var pending: Set<String> { locked { ids } }
 
     func remove(_ old: [String]) {
-        let waits = locked { asked = true; return stuck }
-        // Begrenzt, damit ein Fehler den Test rot macht statt ihn hängen zu lassen.
-        if waits { _ = answer.wait(timeout: .now() + 2) }
+        let isMain = DispatchQueue.getSpecific(key: Self.isMain) == true
+        let waits = locked { asked = true; held = held || isMain; return stuck && !isMain }
+        // Die Grenze ist nur die Notbremse. Neben allen anderen Tests kommt der Hauptthread manchmal erst nach Minuten wieder dran.
+        if waits { _ = answer.wait(timeout: .now() + 300) }
         locked { ids.subtract(old); removals += 1 }
     }
     func add(_ id: String, _ done: @escaping @Sendable (Bool) -> Void) { locked { _ = ids.insert(id) }; done(true) }
@@ -43,6 +47,7 @@ struct DienstreiheTests {
         let planned = plan(["abend"], line, service)
         while !service.isAsked { try await Task.sleep(for: .milliseconds(1)) }
         // Hier ist der Hauptthread schon wieder frei, der Aufruf hängt noch.
+        #expect(!service.hasHeldMain)
         #expect(service.finishedRemovals == 0)
         service.recover()
         await planned.value
