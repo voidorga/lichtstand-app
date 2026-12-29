@@ -25,7 +25,7 @@ public struct ValueTile: View {
         HStack(spacing: Theme.Space.s) {
             VStack(alignment: .leading, spacing: 6) {
                 ZeichenReihe(alignment: .center, spacing: 6) { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) } content: {
-                    Text.ganz(title, isNarrow: true).lineLimit(2).minimumScaleFactor(0.8)
+                    Text.ganz(title, isNarrow: true).fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 Spacer(minLength: 0)
@@ -52,14 +52,14 @@ public struct ValueTile: View {
             Text.ganz(value).scaledFigure(26).foregroundStyle(Theme.text).contentTransition(.numericText())
             if let unit { Text.ganz(unit).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft) }
         }
-        .lineLimit(1).minimumScaleFactor(0.6)
+        .lineLimit(unit == nil ? 2 : 1).minimumScaleFactor(0.6)
     }
 
     private func word(_ status: String) -> some View {
         ZeichenReihe(alignment: .center, spacing: 4) { if let sign { Image(systemName: sign).imageScale(.small).accessibilityHidden(true) } } content: {
             Text.ganz(status, isNarrow: true)
         }
-        .font(.subheadline.weight(.semibold)).foregroundStyle(tone).lineLimit(2).minimumScaleFactor(0.8)
+        .font(.subheadline.weight(.semibold)).foregroundStyle(tone).fixedSize(horizontal: false, vertical: true)
     }
 
     /// Über oder unter dem üblichen Bereich zeigt ein Pfeil die Richtung.
