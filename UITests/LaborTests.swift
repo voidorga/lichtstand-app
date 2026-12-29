@@ -461,7 +461,7 @@ final class LaborTests: XCTestCase {
         user.expect("So steht es im Dokument", timeout: 60); user.settle()
         user.photograph("auslesen-pruefseite", pages: 3, in: self)
         user.expectBelow("Nicht übernommen (1)")
-        user.tap("Nicht übernommen (1)"); user.settle(); user.photograph("auslesen-nicht-uebernommen", in: self)
+        user.tap("Nicht übernommen (1)", in: .any); user.settle(); user.photograph("auslesen-nicht-uebernommen", in: self)
         user.tap("Sichern (7)")
         XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15), "Die Prüfseite schließt nicht")
 

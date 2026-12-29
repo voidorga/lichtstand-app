@@ -253,24 +253,30 @@ private extension ReportReading {
         #expect(albumin?.text == "4" && albumin?.unit == "g/dl")
         #expect(first("Albumin | 3,9 | 3,5 - 4g/dl")?.text == "3,9")
         // Unsicher war nur die Einheit, dann bleibt der Wert ausgewählt. Eine unsichere Zahl nicht.
-        func faint(_ column: Int) -> [ReportDoubt]? {
-            let cells = ["Ferritin", "88", "49/l", "30 - 400"]
+        func faint(_ column: Int, unit: String = "49/l") -> [ReportDoubt]? {
+            let cells = ["Ferritin", "88", unit, "30 - 400"]
             let pieces = cells.enumerated().map { index, text in
                 ReportPiece(text, left: 0.1 + Double(index) * 0.2, leftY: 0.2, right: 0.18 + Double(index) * 0.2, rightY: 0.2, height: 0.016, isFaint: index == column)
             }
             return read([ReportPage(tables: [[cells]], pieces: pieces)]).findings.first?.doubts
         }
-        #expect(faint(2) == [] && faint(1) == [.unclear] && faint(3) == [.unclear])
+        #expect(faint(2) == [] && faint(2, unit: "4g/l") == [] && faint(1) == [.unclear] && faint(3) == [.unclear])
     }
 
     /// Eine Tabellenzeile mit unlesbarer Einheit verschwindet nicht still.
     @Test func unlesbareEinheitStehtDa() {
-        let head = ["Untersuchung", "Ergebnis", "Einheit", "Referenzbereich"], row = ["Mustermarker", "34", "?/?", "13 - 60"]
-        for reading in [table([head, row]), read([page([head, row])])] {
-            #expect(reading.findings.isEmpty && reading.unknown.map(\.name).first?.hasPrefix("Mustermarker") == true && reading.unknown.count == 1)
+        for value in ["34", "34 +", "34 H", "34*", "+ 34", "34 ?/?"] {
+            let row = ["Mustermarker", value, value.contains("?") ? "" : "?/?", "13 - 60"]
+            for reading in [table([head, row]), read([page([head, row])])] {
+                // Ohne Einheit lehnt `assign` immer ab, Apples Modell wird gar nicht erst gefragt.
+                #expect(reading.findings.isEmpty && reading.unknown.map(\.mayAssign) == [false], "\(value)")
+                #expect(reading.unknown.first?.name.hasPrefix("Mustermarker") == true, "\(value)")
+            }
         }
-        #expect(table([row]).unknown.isEmpty)
-        #expect(read([page([head, ["Telefon 01234 567890"]])]).unknown.isEmpty)
+        // Was unter der Tabelle steht, gehört nicht dazu, auch wenn die Nummer unter „Ergebnis“ liegt.
+        for row in [["Telefon 01234 567890"], ["Telefon", "01234567890"], ["Fax:", "0123456789"], ["Befundnummer", "4711"], ["Musterstadt", "01234"], ["Seite", "2", "von", "3"]] {
+            for reading in [table([head, row]), read([page([head, row])])] { #expect(reading.unknown.isEmpty && reading.findings.isEmpty, "\(row)") }
+        }
     }
 
     /// Ein erfundener unauffälliger Befund. Alles darin ist ohne Zweifel, mit und ohne gedruckten Bereich: So fällt auf, wenn eine Regel zu streng wird.

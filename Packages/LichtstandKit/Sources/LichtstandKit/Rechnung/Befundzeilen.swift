@@ -13,7 +13,12 @@ struct ReportRow: Sendable {
     init(_ cells: [Cell]) { self.cells = cells }
 
     var text: String { cells.map(\.text).joined(separator: " ") }
-    var isFaint: Bool { cells.contains { $0.isFaint && !ReportNames.isMisreadUnit($0.text) } }
+    var isFaint: Bool { cells.indices.contains { cells[$0].isFaint && !isMisreadUnit($0) } }
+    /// „49/l“ gleich hinter dem Wert: Dass die Texterkennung hier unsicher war, sagt über die Zeile nichts.
+    func isMisreadUnit(_ index: Int) -> Bool {
+        guard index > 1, ReportNames.microgram(cells[index].text) != nil else { return false }
+        return cells[index - 1].text.split(whereSeparator: \.isWhitespace).first.map { Self.number(String($0)) != nil } == true && !cells[index - 1].text.contains { "-–—−".contains($0) }
+    }
     /// Dieselbe Reihe, schlecht zu lesen.
     var faded: ReportRow { ReportRow(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true) }) }
 
