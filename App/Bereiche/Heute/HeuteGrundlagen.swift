@@ -214,25 +214,24 @@ struct HealthAccessCard: View {
 }
 
 /// Hintergrund einer Unterseite.
-enum PageLook { case glow(Color), night, nightLake, landscape, lake, rock }
+enum PageLook { case glow(Color), night, nightLake, landscape, dunes }
 
 private struct PageLookBackground: ViewModifier {
     let look: PageLook
     @ViewBuilder func body(content: Content) -> some View {
         switch look {
-        case .glow(let color): content.pageBackground(color, strength: 0.26)
+        case .glow(let color): content.scrollingBackdrop(ground: PageTint(color: color)) { VeilBackdrop(color: color) }.umbruchwache()
         case .night: content.nightSkyBackground()
         case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage) { NightLakeBackdrop() }.umbruchwache()
-        case .landscape: content.scrollingBackdrop { LandscapeBackdrop() }.umbruchwache()
-        case .lake: content.scrollingBackdrop { LakeBackdrop() }.umbruchwache()
-        case .rock: content.scrollingBackdrop { RockBackdrop() }.umbruchwache()
+        case .landscape: content.scrollingBackdrop(ground: PageTint(color: Theme.recovery)) { LandscapeBackdrop() }.umbruchwache()
+        case .dunes: content.scrollingBackdrop(ground: PageTint(color: Theme.load)) { DuneBackdrop() }.umbruchwache()
         }
     }
 }
 
 /// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt die Farbe der Seite stehen.
-private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
-    let ground: Color
+private struct ScrollingBackdrop<Backdrop: View, Ground: View>: ViewModifier {
+    let ground: Ground
     @ViewBuilder let backdrop: () -> Backdrop
     @State private var offset: CGFloat = 0
     func body(content: Content) -> some View {
@@ -242,7 +241,9 @@ private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
     }
 }
 extension View {
-    func scrollingBackdrop<Backdrop: View>(ground: Color = Theme.page, @ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(ground: ground, backdrop: backdrop)) }
+    func scrollingBackdrop<Backdrop: View>(@ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { scrollingBackdrop(ground: Theme.page, backdrop) }
+    /// `ground` steht fest hinter dem Bild, während es wegrollt: eine Farbe oder ein Verlauf.
+    func scrollingBackdrop<Backdrop: View, Ground: View>(ground: Ground, @ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(ground: ground, backdrop: backdrop)) }
 }
 
 /// Gerüst jeder Unterseite: Titel, Tag darunter, Inhalt, Erklärung hinter dem „i“.

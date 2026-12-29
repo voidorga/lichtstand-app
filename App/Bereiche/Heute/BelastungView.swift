@@ -13,7 +13,7 @@ struct BelastungView: View {
         let hasValues = series.values.contains { $0.count > 0 }
         // Zur Auswahl steht nur, was es in den Daten gibt, dazu immer die gewählte Kennzahl.
         let shown = LoadMetric.allCases.filter { $0 == metric || (series[$0]?.count ?? 0) > 0 }
-        DetailPage(title: "Belastung", look: .rock, about: about) {
+        DetailPage(title: "Belastung", look: .dunes, about: about) {
             if let load = model.selected?.load {
                 DetailHero(label: "Belastung", value: load.score, ramp: .load, headline: HeuteText.title(HeuteText.loadWord(load)), standing: load.standing, target: load.target.range)
             }

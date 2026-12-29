@@ -7,7 +7,7 @@ struct StressView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        DetailPage(title: "Stress", look: .lake, about: [
+        DetailPage(title: "Stress", look: .glow(tone), about: [
             "Gemeint ist körperliche Anspannung, abgelesen an Puls und Herzfrequenzvariabilität. Über deine Gefühle sagt der Wert nichts aus.",
             "Auch Kaffee, Hitze, eine Mahlzeit oder Vorfreude können ihn heben.",
             "Die Kurve läuft auch durch Schlaf, Training und Zeiten mit viel Bewegung, dort farbig markiert. In den Zahlen unter „Im Alltag“ zählen diese Zeiten nicht mit, weil der Puls dort aus anderen Gründen anders ist.",
@@ -27,9 +27,12 @@ struct StressView: View {
         }
     }
 
+    /// Die Seite trägt die Farbe des Werts, von oben bis unten.
+    private var tone: Color { model.selected?.stress.map { Ramp.stress.color(at: $0.shown / 100) } ?? Theme.stress }
+
     /// Ohne frische Messung steht hier das Tagesmittel statt eines veralteten Werts.
     private func hero(_ stress: StressReport) -> some View {
-        let value = stress.shown, tone = Ramp.stress.color(at: value / 100)
+        let value = stress.shown
         return VStack(spacing: Theme.Space.l) {
             TickGauge(value: value, word: StressZone(value).name).frame(width: 190, height: 190)
                 .background { Circle().fill(tone.opacity(0.55)).blur(radius: 34).accessibilityHidden(true) }
