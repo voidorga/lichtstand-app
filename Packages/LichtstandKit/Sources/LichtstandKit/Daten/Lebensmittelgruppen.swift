@@ -153,20 +153,23 @@ public struct FoodContent: Codable, Sendable, Hashable {
     }
 
     /// Zugesetzter Zucker je 100 g, `nil` ohne Angabe. Ist Obst neben etwas dabei, das Zucker enthalten kann, lässt sich der Anteil nicht trennen.
+    /// Neben Süßem zählt deshalb ein Freibetrag, sonst kostete „Schokolade und Banane“ nichts.
     private static func addedSugar(_ all: [FoodKind], total: Double?) -> Double? {
         if total == 0 || all.contains(.unsweetened) { return 0 }
         // Süßes kostet auch neben Unbekanntem.
         let kinds = all.contains(.sugary) ? all.filter { $0 != .unknown } : all
         guard !kinds.isEmpty else { return nil }
-        if kinds.contains(where: \.hasFruitSugar) { return kinds.contains { $0 != .milk && $0.addedSugar(of: 100) != 0 } ? nil : 0 }
+        let isTreat = all.contains(.sugary) && all.allSatisfy { [.sugary, .fruit, .fruitSugar, .extra].contains($0) || $0.hasMilkSugar }
+        if !isTreat, kinds.contains(where: \.hasFruitSugar) { return kinds.contains { $0 != .milk && $0.addedSugar(of: 100) != 0 } ? nil : 0 }
         guard let total else { return kinds.allSatisfy { $0.addedSugar(of: 100) == 0 } ? 0 : nil }
         // Neben Milch bleibt der Milchzucker auch dann frei, wenn das andere süß ist.
         // Neben Süßem gilt das bei Milch und Fertigem nur für deren Anteil: „Pizza und Cola“, „Kaffee mit Milch und Zucker“.
         let isPartial = kinds.contains(.sugary) && !kinds.contains { [.dairy, .porridge].contains($0) }
         let milk = shares(all).reduce(0) { $0 + ($1.kind.hasMilkSugar ? $1.share : 0) }
-        let free: Double = milk == 0 ? 0 : isPartial ? 5 * milk : 5
+        let fruit = isTreat ? shares(all).reduce(0) { $0 + ($1.kind == .fruit ? $1.share : 0) } : 0
+        let free: Double = (milk == 0 ? 0 : isPartial ? 5 * milk : 5) + 15 * fruit
         let counted = max(0, total - free)
-        let shares = kinds.map { $0.hasMilkSugar ? counted : $0.addedSugar(of: counted) }
+        let shares = kinds.filter { !isTreat || $0 != .fruitSugar }.map { $0.hasMilkSugar ? counted : $0.addedSugar(of: counted) }
         return shares.contains(nil) ? nil : shares.compactMap { $0 }.max()
     }
 
