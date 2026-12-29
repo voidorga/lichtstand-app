@@ -233,7 +233,10 @@ private struct BiomarkerListe: View {
     let report: BioAgeReport
 
     var body: some View {
-        SectionHeader("Alters-Biomarker").padding(.top, Theme.Space.l)
+        SectionHeader("Alters-Biomarker") {
+            InfoButton("Alters-Biomarker", "Jeder Bereich zeigt, wie stark er dich jünger oder älter macht.", "Das Ergebnis ist eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.")
+        }
+        .padding(.top, Theme.Space.l)
         ForEach(BioAgeReport.Marker.Group.allCases, id: \.self) { group in
             let markers = report.markers.filter { $0.group == group }
             if !markers.isEmpty {
@@ -246,8 +249,6 @@ private struct BiomarkerListe: View {
                 .buttonStyle(.card)
             }
         }
-        Text.ganz("Eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.").font(.footnote).foregroundStyle(Theme.textFaint)
-            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).padding(.top, 2)
     }
 }
 
@@ -355,7 +356,7 @@ private struct VerlaufListe: View {
                 }
                 .padding(.horizontal, Theme.Space.l).frame(minHeight: 50).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityValue(showsEmpty ? "aufgeklappt" : "zugeklappt")
+            .buttonStyle(.tap).accessibilityValue(showsEmpty ? "aufgeklappt" : "zugeklappt")
             if showsEmpty { rows(entries) }
         }
         .glassCard(padding: 0).padding(.top, Theme.Space.s)

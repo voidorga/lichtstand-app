@@ -75,13 +75,16 @@ struct BiomarkerGruppeView: View {
                 ForEach(markers) { marker in
                     NavigationLink { MarkerDetailView(marker: marker) } label: { MarkerKarte(marker: marker) }.buttonStyle(.card)
                 }
-                Text.ganz("Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen. Überschneiden sich Marker, zählt der schwächere nur teilweise.").font(.footnote).foregroundStyle(Theme.textFaint)
-                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
             }
             .padding(Theme.Space.l)
         }
         .pageBackground(summary.color)
         .navigationTitle(group.koerperName).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                InfoButton(group.koerperName, "Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen.", "Überschneiden sich Marker, zählt der schwächere nur teilweise.", isInBar: true)
+            }
+        }
     }
 }
 
@@ -200,6 +203,7 @@ struct KoerperBlatt<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
+    @State private var closings = 0
 
     var body: some View {
         NavigationStack {
@@ -209,8 +213,9 @@ struct KoerperBlatt<Content: View>: View {
             }
             .pageBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { closings += 1; dismiss() } } }
         }
+        .haptic(.tap, trigger: closings)
         .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
     }
 }
