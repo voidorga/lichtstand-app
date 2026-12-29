@@ -63,8 +63,8 @@ final class AblaufTests: XCTestCase {
     /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
     func testZeitlupe() {
         let user = Bediener("heute", options: ["-zeitlupe"]); user.settle()
-        user.app.tabBars.buttons["Eintragen"].tap(); Thread.sleep(forTimeInterval: 12)
-        user.app.tabBars.buttons["Schließen"].tap(); Thread.sleep(forTimeInterval: 12)
+        user.tap(user.app.tabBars.buttons["Eintragen"]); Thread.sleep(forTimeInterval: 12)
+        user.tap(user.app.tabBars.buttons["Schließen"]); Thread.sleep(forTimeInterval: 12)
     }
     func testPlusMenue() {
         // Ein Fehler soll die übrigen Wege zum Schließen nicht verdecken.
