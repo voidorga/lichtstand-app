@@ -13,13 +13,19 @@ real=-only-testing:LichtstandUITests/KalenderEchtTests
 [ "${3:-}" = LichtstandUITests/KalenderKleinTests ] && runs=("$real")
 # „KopfleisteKlein“, „KIServerKlein“, „EigeneKIKlein“ und „RechercheKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
 [[ "${3:-}" =~ ^LichtstandUITests/(Kopfleiste|KIServer|EigeneKI|Recherche)KleinTests$ ]] && runs=()
-phone=$(xcrun simctl list devices available -j | python3 -c "
+# Nur Wegwerf-Branch: iPhone 17 mit iOS 27.0 und 27.1. Fehlt es in einer Fassung, wird es angelegt.
+device() { xcrun simctl list devices available -j | python3 -c "
 import json,sys
-d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
-for want in ('iPhone 17 Pro','iPhone 17','iPhone 16 Pro'):
-    for name,udid in reversed(d):
-        if name==want: print(udid); raise SystemExit
-raise SystemExit('Kein iPhone-Simulator')") || exit 1
+d=json.load(sys.stdin)['devices'].get('com.apple.CoreSimulator.SimRuntime.iOS-'+sys.argv[1],[])
+print(next((x['udid'] for x in d if x['name']=='iPhone 17'),''))" "$1"; }
+versions=(); phones=()
+for v in 27-0 27-1; do
+  id=$(device $v); [ -n "$id" ] || id=$(xcrun simctl create "iPhone 17" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-$v)
+  [ -n "$id" ] && { versions+=($v); phones+=("$id"); echo "iOS $v: $id"; } || echo "::warning::Kein iPhone 17 mit iOS $v"
+done
+[ ${#phones[@]} -gt 0 ] || { echo "::error::Kein iOS 27.0 oder 27.1"; exit 1; }
+runs=(); for v in "${versions[@]}"; do runs+=("$k/testHauptseiten"); done
+phone=${phones[0]}
 export_pictures() {  # Bilder aus ergebnis.xcresult, Aufruf: export_pictures <Vorsilbe>
   xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" "${1:-}" <<'PY'
 import json, re, shutil, sys
@@ -70,18 +76,17 @@ run_tests() {
 }
 result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
-  if [[ "${runs[$n]}" == "$real"* ]]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
-  xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
-  xcrun simctl list devices | grep -B99 "$phone" | grep -E "^-- |$phone" | tail -2; xcrun simctl list devices -j | python3 -c "import json,sys; sys.exit(0 if any('iOS-27' in r and any(x['udid']=='$phone' for x in l) for r,l in json.load(sys.stdin)['devices'].items()) else 1)" || { echo "::error::Kein iOS 27"; exit 1; }
+  [ "$n" -gt 0 ] && xcrun simctl shutdown "$phone"
+  phone=${phones[$n]}; xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   # Direkt nach dem Hochfahren ist der Mac überlastet, dann hängt der erste Start.
-  if [ "$n" = 0 ]; then for _ in $(seq 100); do sysctl -n vm.loadavg | tr , . | awk '{ exit !($2 < 8) }' && break; sleep 15; done; echo "Tests beginnen, Last $(sysctl -n vm.loadavg)"; fi
+  for _ in $(seq 100); do sysctl -n vm.loadavg | tr , . | awk '{ exit !($2 < 8) }' && break; sleep 15; done; echo "Tests beginnen auf iOS ${versions[$n]}, Last $(sysctl -n vm.loadavg)"
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   if [[ "${runs[$n]}" == "$real"* ]]; then
     # Auch für einen einzelnen Test daraus. Das Recht vergibt simctl nur an eine App, die schon da ist.
     app=$(ls -d "$data"/Build/Products/*-iphonesimulator/Lichtstand.app | head -1)
     xcrun simctl install "$phone" "$app" && xcrun simctl privacy "$phone" grant calendar "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
   fi
-  run_tests "" ${runs[$n]}
+  run_tests "ios${versions[$n]}-" ${runs[$n]}
 done
 # Zyklus-, Labor-, Änderungs-, Wecker- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
 pages=()
