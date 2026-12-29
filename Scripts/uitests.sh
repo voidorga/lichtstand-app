@@ -3,6 +3,8 @@
 set -uo pipefail
 data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
+# Nur Probe, nie mergen: alle geänderten Blätter in einem Mac-Job.
+runs=("-only-testing:LichtstandUITests/UnterseitenTests/testEintragsblaetter -only-testing:LichtstandUITests/UnterseitenTests/testEintragsblaetterBedienen -only-testing:LichtstandUITests/UnterseitenTests/testBlaetterHinterKnoepfen -only-testing:LichtstandUITests/UnterseitenTests/testEinblickeOhneErgebnisse -only-testing:LichtstandUITests/UnterseitenTests/testEinblickeKommenImBlatt -only-testing:LichtstandUITests/WeckerTests/testNachtblatt -only-testing:LichtstandUITests/WeckerTests/testNachtblattUeberspringen")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
@@ -80,6 +82,7 @@ done
 # Zyklus-, Labor-, Änderungs-, Wecker- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
 pages=()
 case "${3:-}" in
+  LichtstandUITests/UnterseitenTests/testEintragsblaetter) pages=(-only-testing:LichtstandUITests/UnterseitenTests/testEintragsblaetter -only-testing:LichtstandUITests/UnterseitenTests/testEinblickeOhneErgebnisse -only-testing:LichtstandUITests/WeckerTests/testNachtblattUeberspringen) ;;
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
   LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
