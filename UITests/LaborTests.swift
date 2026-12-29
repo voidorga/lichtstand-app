@@ -382,7 +382,7 @@ final class LaborTests: XCTestCase {
         user.tap(user.app.buttons["Dokument hinzufügen"].firstMatch)
         user.expect("Datei auswählen"); user.photograph("dokumente-quellen", in: self)
         user.tap(user.app.buttons["Probedokument"].firstMatch)
-        user.expect("Seiten ansehen")
+        closeEmptyReview(user)
         // Unbekannt bleibt leer.
         user.expect("Datum eintragen")
         let title = user.app.textFields.firstMatch
@@ -432,7 +432,7 @@ final class LaborTests: XCTestCase {
         var user = start(options: ["-probedokument"])
         openDocuments(user)
         user.tap(user.app.buttons["Dokument hinzufügen"].firstMatch); user.tap(user.app.buttons["Probedokument"].firstMatch)
-        user.expect("Seiten ansehen")
+        closeEmptyReview(user)
         openSettings(user)
         user.toggle("Mit deinen Dokumenten", turnsOn: true)
         user.tap("Daten als JSON sichern")
@@ -455,8 +455,7 @@ final class LaborTests: XCTestCase {
         let user = start(options: ["-probebefund", "linien", "-ohne-modell"])
         openDocuments(user)
         file(user)
-        user.expect("Werte übernehmen?"); user.photograph("auslesen-angebot", in: self)
-        user.tap("Werte auslesen")
+        // Das Auslesen beginnt nach dem Ablegen von selbst.
         // Entnahme vor Eingang und Ausdruck, und die erfundene Zeile steht nur bei „Nicht übernommen“.
         user.expect("So steht es im Dokument", timeout: 60); user.settle()
         user.photograph("auslesen-pruefseite", pages: 3, in: self)
@@ -477,9 +476,7 @@ final class LaborTests: XCTestCase {
     /// Foto ohne Linien und schief, danach ein Ausdruck mit Schatten, Falten, Unschärfe und Rauschen.
     func testBefundAufPapier() {
         for kind in ["schief", "papier"] {
-            let user = openReport(kind); user.expect("Werte übernehmen?")
-            user.photograph("auslesen-foto-\(kind)", in: self)
-            user.tap("Werte auslesen")
+            let user = openReport(kind)
             user.expect("So steht es im Dokument", timeout: 60); user.settle()
             user.photograph("auslesen-\(kind)", in: self)
             for id in ["leukocytes", "hemoglobin", "ferritin", "crp", "ldl", "tsh"] { XCTAssertTrue(isFound("lab.\(id)", user), "\(kind): \(id) fehlt") }
@@ -488,7 +485,7 @@ final class LaborTests: XCTestCase {
 
     /// Ohne Entnahme bleibt das Datum leer. Eingang und Ausdruck sind nur Vorschläge, gesichert wird erst mit Datum.
     func testDatumVorschlag() {
-        let user = openReport("eingang"); user.tap("Werte auslesen")
+        let user = openReport("eingang")
         user.expect("Datum wählen", timeout: 60); user.settle()
         user.photograph("auslesen-ohne-datum", in: self)
         let save = user.element("Sichern (6)", in: .button)
@@ -504,7 +501,7 @@ final class LaborTests: XCTestCase {
 
     /// Körperscan im Beispiel: Beim Körperfett fehlt das Komma, es ist nicht angekreuzt. Blutdruck bekommt eine Uhrzeit.
     func testScanAuslesen() {
-        let user = openReport("scan"); user.tap("Werte auslesen")
+        let user = openReport("scan")
         user.expect("Stimmt das Komma?", timeout: 60); user.expect("18,5 nehmen"); user.expect("Uhrzeit"); user.settle()
         XCTAssertFalse(user.app.buttons["befund-body.bodyFat"].isSelected, "185 % ist angekreuzt")
         user.photograph("auslesen-komma", in: self)
@@ -525,18 +522,52 @@ final class LaborTests: XCTestCase {
 
     /// Anschrift, Telefon und Aktenzeichen sind keine Werte. Dann geht es von Hand weiter.
     func testNichtsGefunden() {
-        let user = openReport("leer"); user.tap("Werte auslesen")
+        let user = openReport("leer")
         user.expect("Keine Werte gefunden", timeout: 60); user.settle()
         user.photograph("auslesen-nichts", in: self)
         user.tap("Laborwerte von Hand eintragen")
         XCTAssertTrue(user.app.navigationBars["Befund"].waitForExistence(timeout: 15))
     }
 
+    /// Von „Körperwerte eintragen“ und „Befund eintragen“ aus: neues, schon abgelegtes und leeres Dokument.
+    func testAusDokument() {
+        var user = Bediener("koerper", options: ["-probebefund", "scan", "-ohne-modell"])
+        user.expect("Biologisches Alter", timeout: 20)
+        openMenu("Körperwerte eintragen", user)
+        user.expect("Aus Dokument"); user.settle(); user.photograph("aus-dokument-koerper", in: self)
+        user.tap(user.app.buttons["Aus Dokument"].firstMatch)
+        user.expect("Abgelegtes Dokument"); user.photograph("aus-dokument-quellen", in: self)
+        user.tap(user.app.buttons["Probedokument"].firstMatch)
+        user.expect("Stimmt das Komma?", timeout: 60)
+        user.tap("Sichern (3)")
+        // Von Hand war nichts eingetippt: Beide Blätter schließen.
+        XCTAssertTrue(user.app.navigationBars["Werte"].waitForNonExistence(timeout: 15) && user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15), "Ein Blatt bleibt offen")
+
+        openMenu("Befund eintragen", user)
+        user.expect("Aus Dokument"); user.settle(); user.photograph("aus-dokument-befund", in: self)
+        // Dasselbe Dokument noch einmal: kein Hinweis, sondern gleich die Prüfseite.
+        fromDocument("Probedokument", user)
+        user.expect("Schon eingetragen", timeout: 60)
+        user.tap("Abbrechen")
+        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15))
+        XCTAssertTrue(user.app.navigationBars["Befund"].exists, "Ohne Sichern bleibt das Eintragsblatt offen")
+        fromDocument("Abgelegtes Dokument", user)
+        user.expect("Probebefund"); user.settle(); user.photograph("aus-dokument-auswahl", in: self)
+        user.tap("Probebefund")
+        user.expect("Schon eingetragen", timeout: 60)
+
+        user = Bediener("koerper", options: ["-probebefund", "leer", "-ohne-modell"])
+        user.expect("Biologisches Alter", timeout: 20)
+        openMenu("Befund eintragen", user)
+        fromDocument("Probedokument", user)
+        user.expect("Keine Werte gefunden", timeout: 60); user.settle(); user.photograph("aus-dokument-nichts", in: self)
+        user.tap("Von Hand eintragen")
+        XCTAssertTrue(user.app.navigationBars["Befund"].waitForExistence(timeout: 15), "„Von Hand“ führt nicht zurück")
+    }
+
     func testAuslesenGross() {
         for kind in ["scan", "eingang", "leer"] {
             let user = openReport(kind, options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-            user.expect("Werte übernehmen?"); user.photograph("gross-auslesen-angebot-\(kind)", in: self)
-            user.tap("Werte auslesen")
             // „Datum“ stünde auch schon auf der Seite darunter.
             user.expect(["leer": "Keine Werte gefunden", "eingang": "Datum wählen"][kind] ?? "Messung", timeout: 60); user.settle()
             let small = user.smallTargets()
@@ -556,7 +587,17 @@ final class LaborTests: XCTestCase {
     private func file(_ user: Bediener) {
         user.tap(user.app.navigationBars.buttons["Dokument hinzufügen"].firstMatch)
         user.tap(user.app.buttons["Probedokument"].firstMatch)
-        XCTAssertTrue(user.app.navigationBars["Dokument"].waitForExistence(timeout: 20))
+        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForExistence(timeout: 20), "Das Auslesen beginnt nicht von selbst")
+    }
+
+    /// Der Musterbrief hat keine Werte. Danach liegt seine Seite offen da.
+    private func closeEmptyReview(_ user: Bediener) {
+        user.expect("Keine Werte gefunden", timeout: 60); user.tap("Schließen")
+        user.expect("Seiten ansehen")
+    }
+
+    private func fromDocument(_ choice: String, _ user: Bediener) {
+        user.tap(user.app.buttons["Aus Dokument"].firstMatch); user.tap(user.app.buttons[choice].firstMatch)
     }
 
     private func isFound(_ key: String, _ user: Bediener) -> Bool {

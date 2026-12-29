@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Ein Dokument: erste Seite, darunter Titel, Art und Datum zum Ändern.
 struct DokumentView: View {
     let id: UUID
-    /// Gerade abgelegt: Dann steht das Auslesen als Angebot oben.
+    /// Gerade abgelegt: Dann beginnt das Auslesen von selbst.
     var isNew = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -20,6 +20,8 @@ struct DokumentView: View {
     @State private var asksToDelete = false
     /// Wird gerade ausgelesen und geprüft.
     @State private var examined: HealthDocument?
+    /// Von selbst nur einmal, nicht noch einmal nach dem Blättern in den Seiten.
+    @State private var hasStarted = false
 
     private var document: HealthDocument? { model.data.documents.first { $0.id == id } }
 
@@ -38,7 +40,10 @@ struct DokumentView: View {
         .befundPruefung($examined)
         .haptic(.tap, trigger: asksToDelete) { _, new in new }
         .haptic(.warning, trigger: problem != nil) { _, new in new }
-        .task { await load() }
+        .task {
+            await load()
+            if isNew, !hasStarted, problem == nil, let document { hasStarted = true; examined = document }
+        }
         .onChange(of: isNaming) { if !isNaming { rename() } }
         // Auch wer mitten im Tippen zurückgeht oder die App verlässt, behält den Titel.
         .onChange(of: scenePhase) { _, phase in if phase != .active { rename() } }
@@ -47,15 +52,14 @@ struct DokumentView: View {
 
     private func content(_ document: HealthDocument) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            if isNew, problem == nil { offer(document) }
             if let problem {
                 EmptyNote(symbol: "doc.questionmark", title: "Nicht lesbar", text: problem)
             } else {
                 NavigationLink { DokumentSeiten(title: document.title, pdf: pdf) } label: {
-                    DokumentSeite(document: document, isCropped: false).frame(maxWidth: .infinity, maxHeight: isNew ? 240 : 420)
+                    DokumentSeite(document: document, isCropped: false).frame(maxWidth: .infinity, maxHeight: 420)
                 }
                 .buttonStyle(.card).disabled(pdf == nil).accessibilityLabel("Seiten ansehen")
-                if !isNew { examine(document) }
+                examine(document)
             }
             VStack(spacing: 0) {
                 row("Titel") {
@@ -79,16 +83,6 @@ struct DokumentView: View {
             Text.ganz([DokumentText.added(document), document.pages.map(DokumentText.pages)].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(Theme.textFaint).padding(.horizontal, Theme.Space.xs)
         }
-    }
-
-    private func offer(_ document: HealthDocument) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text.ganz("Werte übernehmen?").font(.headline).foregroundStyle(Theme.text)
-            Text.ganz("Lichtstand sucht Laborwerte und Körperwerte heraus, nur auf deinem iPhone. Du prüfst sie, bevor etwas eingetragen wird.")
-                .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            examine(document)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading).glassCard(featured: true)
     }
 
     private func examine(_ document: HealthDocument) -> some View {

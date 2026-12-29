@@ -10,19 +10,22 @@ private enum VonHand: String, Identifiable {
 
 extension View {
     /// Liest das Dokument aus und zeigt die Prüfseite, sobald eines gesetzt ist.
-    func befundPruefung(_ document: Binding<HealthDocument?>) -> some View { modifier(BefundBlatt(document: document)) }
+    /// `saved`: nur in einem Eintragsblatt. Es läuft, wenn die Prüfseite nach dem Sichern zu ist, und „Von Hand eintragen“ führt dorthin zurück.
+    func befundPruefung(_ document: Binding<HealthDocument?>, saved: (() -> Void)? = nil) -> some View { modifier(BefundBlatt(document: document, saved: saved)) }
 }
 
 private struct BefundBlatt: ViewModifier {
     @Binding var document: HealthDocument?
+    let saved: (() -> Void)?
+    @State private var hasSaved = false
     /// Geöffnet wird erst, wenn die Prüfseite zu ist.
     @State private var next: VonHand?
     @State private var byHand: VonHand?
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $document, onDismiss: { byHand = next; next = nil }) { document in
-                BefundPruefung(document: document) { next = $0 }
+            .sheet(item: $document, onDismiss: { byHand = next; next = nil; if hasSaved { hasSaved = false; saved?() } }) { document in
+                BefundPruefung(document: document, isInEntry: saved != nil) { next = $0 } saved: { hasSaved = true }
             }
             .background {
                 Color.clear.sheet(item: $byHand) { choice in
@@ -40,7 +43,9 @@ private struct BefundPruefung: View {
     private enum Stage: Equatable { case reading, nothing, failed(String), review }
 
     let document: HealthDocument
-    let byHand: (VonHand) -> Void
+    /// Darunter liegt schon ein Eintragsblatt.
+    let isInEntry: Bool
+    let byHand: (VonHand) -> Void, saved: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var stage = Stage.reading
@@ -89,7 +94,7 @@ private struct BefundPruefung: View {
             Group {
                 switch stage {
                 case .reading: reading
-                case .nothing: note("text.magnifyingglass", "Keine Werte gefunden", "Auf diesem Dokument steht nichts, was Lichtstand kennt, oder es ist schlecht zu lesen. Ein Scan bei gutem Licht hilft oft.")
+                case .nothing: note("text.magnifyingglass", "Keine Werte gefunden", "Auf diesem Dokument steht nichts, was Lichtstand kennt, oder es ist schlecht zu lesen. Ein Scan bei gutem Licht hilft oft. Abgelegt ist es trotzdem.")
                 case .failed(let problem): note("doc.questionmark", "Nicht lesbar", problem)
                 case .review: review
                 }
@@ -143,21 +148,27 @@ private struct BefundPruefung: View {
             VStack(spacing: Theme.Space.l) {
                 EmptyNote(symbol: symbol, title: title, text: text)
                 if let unreadNote { Text.ganz(unreadNote).font(.footnote).foregroundStyle(Theme.attention).multilineTextAlignment(.center) }
-                switch document.kind {
-                case .blood: handButton("Von Hand eintragen", .lab)
-                case .body: handButton("Von Hand eintragen", .body)
-                case .letter, .other:
-                    handButton("Laborwerte von Hand eintragen", .lab)
-                    handButton("Körperwerte von Hand eintragen", .body)
-                }
+                handButtons
             }
             .padding(Theme.Space.l)
         }
         .unterLeisteAusblenden().pageBackground(Theme.accent)
     }
 
-    private func handButton(_ title: String, _ choice: VonHand) -> some View {
-        Button { byHand(choice); closings += 1; dismiss() } label: { Text.ganz(title).multilineTextAlignment(.center).tapArea(isWide: true) }
+    @ViewBuilder private var handButtons: some View {
+        switch document.kind {
+        // Das Eintragsblatt liegt schon darunter.
+        case _ where isInEntry: handButton("Von Hand eintragen", nil)
+        case .blood: handButton("Von Hand eintragen", .lab)
+        case .body: handButton("Von Hand eintragen", .body)
+        case .letter, .other:
+            handButton("Laborwerte von Hand eintragen", .lab)
+            handButton("Körperwerte von Hand eintragen", .body)
+        }
+    }
+
+    private func handButton(_ title: String, _ choice: VonHand?) -> some View {
+        Button { if let choice { byHand(choice) }; closings += 1; dismiss() } label: { Text.ganz(title).multilineTextAlignment(.center).tapArea(isWide: true) }
             .buttonStyle(.glass).controlSize(.large)
     }
 
@@ -379,7 +390,7 @@ private struct BefundPruefung: View {
             if !body.isEmpty { refusal = await model.body.ask(for: body) }
             guard model.dataGeneration == generation else { return outdated() }
             if !lab.isEmpty { model.saveLab(lab) }
-            savings += 1; dismiss()
+            savings += 1; saved(); dismiss()
             if !body.isEmpty { await model.enterBody(body, refusal: refusal) }
         }
     }
@@ -398,7 +409,8 @@ private struct BefundZeile: View {
 
     var body: some View {
         ZeichenReihe(alignment: .top, spacing: Theme.Space.xs) {
-            check.padding(.top, Theme.Space.s)
+            // Auf Höhe des Namens. Mit dem Stift daneben ist dessen Zeile höher als ohne.
+            check.padding(.top, standing == .known ? 0 : Theme.Space.s)
         } content: {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 head

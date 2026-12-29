@@ -63,7 +63,7 @@ struct DokumenteView: View {
     }
 }
 
-private struct DokumentZeile: View {
+struct DokumentZeile: View {
     let document: HealthDocument
 
     var body: some View {

@@ -18,6 +18,7 @@ struct KoerperwertEintrag: View {
     @State private var savings = 0
     /// iOS fragt gerade nach dem Recht. Das Blatt bleibt so lange offen.
     @State private var isSaving = false
+    @State private var way = DokumentWeg()
     @FocusState private var focus: WertFokus?
 
     init(_ kinds: [BodyKind] = BodyKind.allCases) {
@@ -40,6 +41,7 @@ struct KoerperwertEintrag: View {
     var body: some View {
         NavigationStack {
             Form {
+                if entry == nil { DokumentWegZeile(way: $way) }
                 Section {
                     KoerperwertDatum(date: $date)
                 } footer: {
@@ -74,6 +76,7 @@ struct KoerperwertEintrag: View {
                 }
             }
         }
+        .dokumentWeg($way) { if !isChanged { dismiss() } }
         .interactiveDismissDisabled(isChanged)
         .haptic(.tap, trigger: closings)
         .haptic(.tap, trigger: asksDiscard || asksDelete) { _, new in new }
