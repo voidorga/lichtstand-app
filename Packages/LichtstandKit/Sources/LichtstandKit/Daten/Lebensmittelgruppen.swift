@@ -163,8 +163,8 @@ public struct FoodContent: Codable, Sendable, Hashable {
         if !isTreat, kinds.contains(where: \.hasFruitSugar) { return kinds.contains { $0 != .milk && $0.addedSugar(of: 100) != 0 } ? nil : 0 }
         guard let total else { return kinds.allSatisfy { $0.addedSugar(of: 100) == 0 } ? 0 : nil }
         // Neben Milch bleibt der Milchzucker auch dann frei, wenn das andere süß ist.
-        // Neben Süßem gilt das bei Milch und Fertigem nur für deren Anteil: „Pizza und Cola“, „Kaffee mit Milch und Zucker“.
-        let isPartial = kinds.contains(.sugary) && !kinds.contains { [.dairy, .porridge].contains($0) }
+        // Neben Süßem gilt das nur für deren Anteil: „Pizza und Cola“, „Kaffee mit Milch und Zucker“, „Joghurt mit Honig“.
+        let isPartial = kinds.contains(.sugary)
         let milk = shares(all).reduce(0) { $0 + ($1.kind.hasMilkSugar ? $1.share : 0) }
         let fruit = isTreat ? shares(all).reduce(0) { $0 + ($1.kind == .fruit ? $1.share : 0) } : 0
         let free: Double = (milk == 0 ? 0 : isPartial ? 5 * milk : 5) + 15 * fruit

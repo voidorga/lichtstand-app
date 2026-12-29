@@ -19,6 +19,8 @@ enum FoodNames {
             return read(part, isAlcoholFree: isAlcoholFree, isVegan: isVegan)
         }
         let isSugarFree = isUnsweetened(parts)
+        // Vor dem Aussortieren gemerkt: In „Banane mit Zimt und Honig“ hängt das „mit“ am Zimt.
+        if let first = parts.indices.dropFirst().first(where: { parts[$0].joint == .with }) { for index in first..<parts.count { parts[index].isAfterWith = true } }
         parts.removeAll { $0.kinds.isEmpty && !$0.hasUnknown && !$0.isWater }
         var (foods, garnish, hasFruitSugar) = combined(parts)
         // „Pizza mit Salami“ ist ein Gericht, kein Teller mit zweien.
@@ -53,6 +55,7 @@ enum FoodNames {
     /// Ein Teil des Namens mit dem, was er nennt.
     private struct Part {
         let words: [String], joint: Joint, kinds: [FoodKind], hasUnknown: Bool, isWater: Bool
+        var isAfterWith = false
         init(_ segment: Segment, _ kinds: [FoodKind], hasUnknown: Bool = false, isWater: Bool = false) {
             words = segment.words; joint = segment.joint; self.kinds = kinds; self.hasUnknown = hasUnknown; self.isWater = isWater
         }
@@ -81,11 +84,10 @@ enum FoodNames {
     /// Alle Lebensmittel zusammen und getrennt davon kleine Beigaben hinter „mit“. Die Reihenfolge ist egal, außer etwas hängt mit „mit“ an einem Getränk oder Süßem
     /// und ist nur ein Geschmack. Mit „und“ beginnt ein neues Lebensmittel, außer es zählt weiteren Geschmack auf: „Tee mit Zitrone und Ingwer“.
     private static func combined(_ parts: [Part]) -> (foods: [FoodKind], garnish: [FoodKind], hasFruitSugar: Bool) {
-        var foods: [FoodKind] = [], garnish: [FoodKind] = [], head: Part?, hasFruitSugar = false, wasFlavor = false, isAfterWith = false
-        for (index, part) in parts.enumerated() {
+        var foods: [FoodKind] = [], garnish: [FoodKind] = [], head: Part?, hasFruitSugar = false, wasFlavor = false
+        for part in parts {
             var found = part.kinds
             let flavors = found.filter { $0.isPlant || $0.isWholeGrain }
-            if index > 0, part.joint == .with { isAfterWith = true }
             if let current = head {
                 // „Whisky mit Eis“.
                 if part.joint == .with, part.isIce, current.isDrink { continue }
@@ -100,12 +102,12 @@ enum FoodNames {
                     if part.joint != .with, !found.isEmpty || part.isWater { head = part }
                 }
             } else if !found.isEmpty || part.isWater { head = part }
-            if isAfterWith, isGarnish(part) { garnish += found.filter { !garnish.contains($0) } } else { foods += found.filter { !foods.contains($0) } }
+            if part.isAfterWith, isGarnish(part) { garnish += found.filter { !garnish.contains($0) } } else { foods += found.filter { !foods.contains($0) } }
         }
         garnish.removeAll(where: foods.contains)
+        // Wasser zählt nur, wenn sonst höchstens Beigaben dabei sind: „Heißes Wasser mit Honig und Zitrone“.
+        if foods.isEmpty, parts.contains(where: \.isWater) { foods = [.extra] }
         if foods.isEmpty, !parts.contains(where: \.hasUnknown) { foods = garnish; garnish = [] }
-        // Wasser zählt nur, wenn sonst nichts dabei ist.
-        if foods.isEmpty, garnish.isEmpty, parts.contains(where: \.isWater) { foods = [.extra] }
         return (foods, garnish, hasFruitSugar)
     }
 

@@ -349,7 +349,7 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 - Zwei Teile nur mit Komma sind eine Sorte: „Joghurt, Erdbeere“ rechnet wie „Joghurt Erdbeere“. Bei drei oder mehr Teilen gilt es als Aufzählung.
 - Bei reinem Saft und Saftschorle zählt keiner, als Obst zählen sie aber auch nicht. Nektar, Fruchtsaftgetränk, Limonade und Sirup sind Süßes.
 - Bei Obst, Gemüse, Hülsenfrüchten, Nüssen, Getreide, Brot, Fleisch, Fisch und Käse zählt keiner.
-- Bei Milch, Milchprodukten, Porridge und Fertiggerichten zählt nur, was über 5 g je 100 g liegt. So viel ist etwa Milchzucker. Das gilt auch für alles, was daneben steht („Müsli mit Joghurt“). Steht Süßes neben Milch oder Fertigem, bleiben nur 5 g je 100 g von deren Anteil frei („Kaffee mit Milch und Zucker“, „Pizza und Cola“), bei Milchprodukten und Porridge weiter die ganzen 5 g („Joghurt mit Honig“).
+- Bei Milch, Milchprodukten, Porridge und Fertiggerichten zählt nur, was über 5 g je 100 g liegt. So viel ist etwa Milchzucker. Das gilt auch für alles, was daneben steht („Müsli mit Joghurt“). Steht Süßes daneben, bleiben nur 5 g je 100 g von ihrem Anteil frei („Kaffee mit Milch und Zucker“, „Pizza und Cola“, „Joghurt mit Honig“).
 - „Ungesüßt“, „zuckerfrei“ und „ohne Zuckerzusatz“ im Namen heißen: kein zugesetzter Zucker, auch bei Müsli und Haferdrink.
 - Bei Süßem, Honig, Limonade und Müsli zählt der ganze Zucker, bei Süßem auch neben Unbekanntem („Brot mit Nutella und …“). Müsli mit getrocknetem Obst kommt dabei etwas zu schlecht weg.
 - Den von Open Food Facts errechneten Wert nimmt die App nicht für Süßes, dort stand in einer Stichprobe bei Cola auch 0. Sonst gilt er höchstens bis zum Gesamtzucker. Wo die Gruppe den Zucker offenlässt, zählt er nur, wenn er über 0 liegt.
