@@ -113,25 +113,29 @@ struct RootView: View {
 
     private var tabs: some View {
         @Bindable var router = router
-        return TabView(selection: $place) {
-            Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { HeuteView() }
-            Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { TagebuchView() }
-            Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { TrainingView() }
-            Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { KoerperView() }
-            // iOS stellt diese Rolle als eigenen runden Knopf neben die Leiste. Sie öffnet nur das Blatt, siehe `onChange`.
-            Tab("Eintragen", systemImage: "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
+        // Ein Tipp auf einen Bereich schließt das Menü, auch auf den offenen.
+        let shown = Binding { place } set: { if $0 != .add { router.closeEntryMenu() }; place = $0 }
+        return TabView(selection: shown) {
+            Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { HeuteView().eintragMenue(.heute) }
+            Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { TagebuchView().eintragMenue(.tagebuch) }
+            Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { TrainingView().eintragMenue(.training) }
+            Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { KoerperView().eintragMenue(.koerper) }
+            // iOS stellt diese Rolle als eigenen runden Knopf neben die Leiste. Sie öffnet und schließt nur das Menü, siehe `onChange`.
+            Tab(router.isEntryMenuOpen ? "Schließen" : "Eintragen", systemImage: router.isEntryMenuOpen ? "xmark" : "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
-        .tabViewBottomAccessory { FrageLeiste { router.ask() } }
+        .modifier(FrageUeberDerLeiste(isShown: !router.isEntryMenuOpen) { router.ask() })
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section
-            case .add: place = old; router.sheet = .schnellEintrag
+            case .add: place = old; router.toggleEntryMenu()
             }
         }
-        .onChange(of: router.section, initial: true) { _, section in place = .section(section) }
+        .onChange(of: router.section, initial: true) { old, section in
+            place = .section(section)
+            if old != section { router.closeEntryMenu() }
+        }
         .sheet(item: $router.sheet, onDismiss: { router.closed() }) { sheet in
             switch sheet {
-            case .schnellEintrag: SchnellEintragSheet()
             case .eintrag(let target): SchnellEintragBlatt(target: target)
             case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
@@ -143,6 +147,14 @@ struct RootView: View {
             case .routine(let routine): RoutineEditor(routine: routine)
             }
         }
+    }
+}
+
+/// Die Frageleiste macht dem Menü hinter dem Plus Platz. iOS 26.0 kann sie nicht ausblenden, dort beginnt das Menü darüber.
+private struct FrageUeberDerLeiste: ViewModifier {
+    let isShown: Bool, open: () -> Void
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isShown) { FrageLeiste(open: open) } } else { content.tabViewBottomAccessory { FrageLeiste(open: open) } }
     }
 }
 

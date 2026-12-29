@@ -475,7 +475,7 @@ struct Bediener {
         for _ in 0..<4 where !button.exists { app.swipeDown(velocity: .fast) }
         guard button.waitForExistence(timeout: 5) else { XCTFail("Bereich „\(tab)“ fehlt", file: file, line: line); return }
         touch(button)
-        // Das Menü hinter dem Plus nimmt Tipps erst an, wenn es aufgegangen ist.
+        // Das Menü wächst erst aus der Leiste.
         if tab == "Eintragen" { _ = Rueckruf.wait(5) { isReachable(app.buttons["Wasser"].firstMatch) } }
     }
 
