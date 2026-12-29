@@ -27,11 +27,11 @@ import Testing
     @Test func punkteAusDenStudien() {
         let expected: [FoodFactor: Double] = [
             .grains: 12, .nuts: 8, .legumes: 6, .fish: 4, .oil: 3, .vegetables: 9, .fruit: 8,
-            .redMeat: -11, .processed: -14, .sweetDrinks: -13, .alcohol: -14, .sugar: -3, .saturatedFat: -3, .salt: -3,
+            .redMeat: -7, .processed: -14, .sweetDrinks: -10, .alcohol: -14, .sugar: -3, .saturatedFat: -3, .salt: -3,
         ]
         #expect(FoodFactor.allCases.allSatisfy { FoodBasis.all[$0] != nil } && expected.count == FoodFactor.allCases.count)
         for factor in FoodFactor.allCases { #expect(factor.most == expected[factor], "\(factor): \(factor.most)") }
-        #expect(FoodFactor.allCases.filter(\.isGood).reduce(0) { $0 + $1.most } == 50 && FoodFactor.allCases.filter { !$0.isGood }.reduce(0) { $0 + $1.most } == -61)
+        #expect(FoodFactor.allCases.filter(\.isGood).reduce(0) { $0 + $1.most } == 50 && FoodFactor.allCases.filter { !$0.isGood }.reduce(0) { $0 + $1.most } == -54)
         // Die vollen Mengen bei 2400 kcal: 10 % sind 60 g Zucker und 26,7 g Fett.
         let full: [(FoodFactor, Double)] = [
             (.grains, 90), (.nuts, 15), (.legumes, 100), (.fish, 60), (.oil, 10), (.vegetables, 200), (.fruit, 200), (.redMeat, 170), (.processed, 120), (.sweetDrinks, 1000), (.alcohol, 49),
@@ -53,11 +53,11 @@ import Testing
     @Test func vonHandGerechnet() throws {
         func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 6e-4 }
         #expect(try near(points(.grains, [try basic("haferflocken", 50)]), 7.8255) && near(points(.fruit, [try basic("apfel", 150)]), 7.034) && near(points(.vegetables, [try basic("tomaten", 80)]), 4.7788))
-        #expect(try near(points(.redMeat, [try basic("rindersteak", 85)]), -3.1808) && near(points(.processed, [try basic("kochschinken", 30)]), -4.9256))
+        #expect(try near(points(.redMeat, [try basic("rindersteak", 85)]), -2.016) && near(points(.processed, [try basic("kochschinken", 30)]), -4.9256))
         #expect(try near(points(.fish, [try basic("lachs", 30)]), 2) && near(points(.oil, [try basic("olivenoel", 10)]), 2.807) && near(points(.legumes, [try basic("linsen-gekocht", 50)]), 3) && near(points(.nuts, [try basic("mandeln", 7.5)]), 5.0243))
         // Gesüßte Getränke zählen nach Millilitern, ihr Zucker nicht noch einmal.
-        #expect(try near(points(.sweetDrinks, [try basic("cola", 330)]), -4.29) && points(.sugar, [try basic("cola", 3000)]) == 0)
-        #expect(try near(score([try basic("haferflocken", 50), try basic("apfel", 150), try basic("cola", 150)]).value, 50 + 7.8255 + 7.034 - 1.95))
+        #expect(try near(points(.sweetDrinks, [try basic("cola", 330)]), -3.3) && points(.sugar, [try basic("cola", 3000)]) == 0)
+        #expect(try near(score([try basic("haferflocken", 50), try basic("apfel", 150), try basic("cola", 150)]).value, 50 + 7.8255 + 7.034 - 1.5))
         // Salz: 2,4 g sind frei, 7,5 g liegen halb zwischen 5 und 10.
         let bread = Nutrients(kcal: 200, salt: 1.25, gaps: [])
         #expect(points(.salt, [meal("Weißbrot", bread, 200)]) == 0 && near(points(.salt, [meal("Weißbrot", bread, 600)]), -1.5) && points(.salt, [meal("Weißbrot", bread, 900)]) == -3)
@@ -91,7 +91,7 @@ import Testing
                               ("mischbrot", 100), ("frischkaese", 30), ("naturjoghurt", 150), ("ei", 58)])
         let beers = try day([("mischbrot", 100), ("butter", 10), ("kochschinken", 30), ("gouda", 30), ("nudeln-gekocht", 250), ("rinderhack", 80), ("tomaten", 150), ("olivenoel", 10), ("banane", 120),
                              ("schokolade-vollmilch", 40), ("naturjoghurt", 150), ("broetchen", 60), ("ei", 58), ("bier", 1000)])
-        for (value, expected) in [(good, 94.0), (fair, 57.9), (bad, 29.2), (vegetarian, 96.0), (meat, 21.6), (little, 58.0), (greens, 67.0), (beers, 46.5)] { #expect(abs(value - expected) < 0.051, "\(value) statt \(expected)") }
+        for (value, expected) in [(good, 94.0), (fair, 58.9), (bad, 32.2), (vegetarian, 96.0), (meat, 25.6), (little, 58.0), (greens, 67.0), (beers, 47.5)] { #expect(abs(value - expected) < 0.051, "\(value) statt \(expected)") }
         #expect(good > fair && fair > meat)
     }
 
@@ -102,7 +102,7 @@ import Testing
         #expect(score(all).value <= 100)
         // Alle Abzüge zusammen kosten mehr als 50, der Score endet trotzdem bei 0.
         let worst = [try basic("salami", 500), try basic("rindersteak", 500), try basic("cola", 3000), try basic("gummibaerchen", 400), meal("Rotwein", Nutrients(kcal: 80, gaps: []), 1000)]
-        #expect(score(worst).value == 0 && isNear(score(worst).parts.reduce(0) { $0 + $1.points }, -61))
+        #expect(score(worst).value == 0 && isNear(score(worst).parts.reduce(0) { $0 + $1.points }, -54))
         for part in score(worst).parts { #expect(abs(part.points) <= abs(part.factor.most) && (0...1).contains(part.fraction)) }
     }
 
@@ -229,7 +229,7 @@ import Testing
             let change = FoodScoreChange(from: before, meals: now, goal: goal)
             #expect(change.difference == score(now).entries[day[count - 1].id]?.points && (change.after == nil) == (count == 1))
         }
-        #expect(FoodScoreChange(from: nil, meals: [day[2]], goal: goal).difference == -6)
+        #expect(FoodScoreChange(from: nil, meals: [day[2]], goal: goal).difference == -5)
     }
 
     /// Ist der Bestandteil voll, steht der Grund dabei.
@@ -257,13 +257,13 @@ import Testing
         #expect(score(day).value == 100)
         let sum = FoodEntryScore(points: 0, standing: 100, parts: [FoodEntryPart(factor: .fruit, amount: 100, before: 0, after: 3, fractionBefore: 0, fraction: 0.3, isEstimated: false)], missing: [], basis: .table, lacksGroup: false)
         #expect(sum.reason == .edge(100))
-        // Unten: Volle 58 Punkte Abzug sind mehr als 50. Dort ändern weder weiterer Zucker noch Obst die Zahl, und beide nennen die 0.
+        // Unten: Volle 51 Punkte Abzug sind mehr als 50. Dort ändern weder weiterer Zucker noch Obst die Zahl, und beide nennen die 0.
         let stew = meal("Zaubertopf Spezial", Nutrients(kcal: 700, fat: 70, saturatedFat: 60, salt: 12, gaps: []))
         let low = [try basic("salami", 200, at: 8), try basic("rindersteak", 300, at: 9), try basic("cola", 1000, at: 10), meal("Rotwein", Nutrients(kcal: 80, gaps: []), 800), stew]
-        #expect(score(low).value == 0 && isNear(score(low).parts.reduce(0) { $0 + $1.points }, -58))
-        let sweets = try basic("gummibaerchen", 300, at: 20), apple = try basic("apfel", 150, at: 20)
-        for (entry, sign) in [(sweets, "−0"), (apple, "+0")] {
-            let result = try #require(score(low + [entry]).entries[entry.id])
+        #expect(score(low).value == 0 && isNear(score(low).parts.reduce(0) { $0 + $1.points }, -51))
+        let sweets = try basic("gummibaerchen", 300, at: 20), apple = try basic("apfel", 50, at: 21)
+        for (before, entry, sign) in [(low, sweets, "−0"), (low + [sweets], apple, "+0")] {
+            let result = try #require(score(before + [entry]).entries[entry.id])
             #expect(result.points == 0 && result.sign.text(0) == sign && result.reason == .edge(0) && result.reason?.text(isToday: true) == "Der Score steht schon bei 0")
         }
     }
@@ -344,8 +344,8 @@ import Testing
         #expect(try text([basic("apfel", 400, at: 8)], basic("banane", 120, at: 10)) == "+0")
         #expect(try text([basic("cola", 1000, at: 9)], basic("cola", 330, at: 12)) == "−0")
         // Zu wenig für einen ganzen Punkt.
-        #expect(try text([], basic("apfel", 5)) == "+0" && text([], basic("cola", 5)) == "−0")
-        #expect(try text([], basic("banane", 120)) == "+6" && text([], basic("cola", 500)) == "−6")
+        #expect(try text([], basic("apfel", 5)) == "+0" && text([], basic("cola", 10)) == "−0")
+        #expect(try text([], basic("banane", 120)) == "+6" && text([], basic("cola", 500)) == "−5")
         // Die genaue Wirkung geht vor: Ist Obst voll und kostet der Eintrag etwas, steht dort nie „+0“, und der Grund widerspricht nicht.
         func part(_ factor: FoodFactor, _ before: Double, _ after: Double) -> FoodEntryPart {
             FoodEntryPart(factor: factor, amount: 5, before: before, after: after, fractionBefore: 0, fraction: 1, isEstimated: false)
@@ -361,7 +361,7 @@ import Testing
         let day = score([try basic("lachs", 25), try basic("apfel", 150)])
         func part(_ factor: FoodFactor) throws -> FoodScorePart { try #require(day.parts.first { $0.factor == factor }) }
         #expect(try part(.fish).amountText == "25 g" && part(.fruit).amountText == "150 g" && part(.sugar).rule.hasPrefix("Bis 60 g kostet Zucker nichts. Volle −3 Punkte ab 120 g."))
-        #expect(try part(.salt).rule == "Bis 5 g kostet Salz nichts. Volle −3 Punkte ab 10 g." && part(.redMeat).rule.hasPrefix("Bis 50 g kostet rotes Fleisch nichts. Volle −11 Punkte ab 170 g") && part(.oil).rule.hasPrefix("Volle +3 Punkte ab 10 g") && part(.saturatedFat).rule.contains("ab 53,3 g"))
+        #expect(try part(.salt).rule == "Bis 5 g kostet Salz nichts. Volle −3 Punkte ab 10 g." && part(.redMeat).rule.hasPrefix("Bis 50 g kostet rotes Fleisch nichts. Volle −7 Punkte ab 170 g") && part(.oil).rule.hasPrefix("Volle +3 Punkte ab 10 g") && part(.saturatedFat).rule.contains("ab 53,3 g"))
         #expect(FoodFactor.sweetDrinks.text(amount: 330) == "330 ml")
         #expect(day.parts.first?.factor == .fruit && day.parts.count == FoodFactor.allCases.count)
     }

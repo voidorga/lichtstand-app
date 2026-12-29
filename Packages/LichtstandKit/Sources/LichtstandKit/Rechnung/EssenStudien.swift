@@ -28,7 +28,7 @@ struct FoodBasis: Sendable {
         }
     }
 
-    /// Wie sicher der Beleg ist. Ohne Einstufung zählt er wie ein niedriger.
+    /// Gewicht des Belegs: Leitlinie oder Einstufung in der Arbeit. Das heißt nicht, dass die Sterblichkeit gesichert ist. Ohne Einstufung zählt er wie ein niedriger.
     enum Evidence: Sendable {
         /// Starke Empfehlung der WHO oder „strong evidence“ beim World Cancer Research Fund (WCRF).
         case recommended
@@ -57,7 +57,7 @@ struct FoodBasis: Sendable {
     static let fullFactor = 2.0
 
     let kind: Kind
-    /// Leitlinien hinter Beginn, voller Menge oder Sicherheit.
+    /// Leitlinien hinter Beginn, voller Menge oder Gewicht.
     var guidelines: [FoodSource] = []
 
     var sources: [FoodSource] {
@@ -90,7 +90,7 @@ public struct FoodSource: Sendable, Hashable, Identifiable {
     static let abete = FoodSource(name: "Abete 2014", address: "https://doi.org/10.1017/S000711451400124X")
     static let wangMeat = FoodSource(name: "Wang 2016", address: "https://doi.org/10.1017/S1368980015002062")
     static let li = FoodSource(name: "Li 2023", address: "https://doi.org/10.3389/fnut.2023.1019534")
-    static let wangDrinks = FoodSource(name: "Wang 2022", address: "https://doi.org/10.3390/nu14040777")
+    static let pan = FoodSource(name: "Pan 2022", address: "https://doi.org/10.1080/10408398.2021.1937040")
     static let zhaoAlcohol = FoodSource(name: "Zhao 2023", address: "https://doi.org/10.1001/jamanetworkopen.2023.6185")
     static let wood = FoodSource(name: "Wood 2018", address: "https://doi.org/10.1016/S0140-6736(18)30134-X")
     static let whoCarbs = FoodSource(name: "WHO 2023", address: "https://www.who.int/publications/i/item/9789240073593")
@@ -128,11 +128,11 @@ extension FoodBasis {
         // Die WHO nennt 400 g Obst und Gemüse, hier je zur Hälfte.
         .vegetables: study([curve(.schwingshackl, [(80, 0.94), (160, 0.91), (240, 0.89)]), curve(.auneFruit, [(50, 0.93), (100, 0.87), (150, 0.83), (200, 0.80)])], .recommended, full: 200, [.whoCarbs]),
         .fruit: study([curve(.schwingshackl, [(80, 0.94), (160, 0.91), (240, 0.90)]), curve(.auneFruit, [(50, 0.94), (100, 0.89), (150, 0.86), (200, 0.84)])], .recommended, full: 200, [.whoCarbs]),
-        // Der WCRF nennt höchstens 350 bis 500 g in der Woche, der strengere Wert sind 50 g am Tag. Bei Abete das Mittel aus Männern und Frauen.
-        .redMeat: study([curve(.schwingshackl, [(85, 1.16), (170, 1.35)]), curve(.abete, [(100, 1.15)], isRate: true)], .recommended, from: 50, full: 170, [.wcrf]),
+        // Der WCRF nennt höchstens 350 bis 500 g in der Woche, der strengere Wert sind 50 g am Tag. Bei Abete ist der Wert für alle zusammen nicht gesichert.
+        .redMeat: study([curve(.schwingshackl, [(85, 1.16), (170, 1.35)]), curve(.abete, [(100, 1.04)], isRate: true)], .recommended, from: 50, full: 170, [.wcrf]),
         .processed: study([curve(.schwingshackl, [(30, 1.12), (60, 1.20), (90, 1.28), (120, 1.35)]), curve(.wangMeat, [(50, 1.11), (100, 1.19), (150, 1.27)])], .recommended, full: 120, [.wcrf]),
         // Bei Li aus der Abbildung abgelesen, die Kurve ist nahezu gerade.
-        .sweetDrinks: study([curve(.li, [(1000, 1.23)]), curve(.wangDrinks, [(250, 1.07)], isRate: true)], .recommended, full: 1000, [.wcrf]),
+        .sweetDrinks: study([curve(.li, [(1000, 1.23)]), curve(.pan, [(250, 1.04)], isRate: true)], .recommended, full: 1000, [.wcrf]),
         // Bei Zhao die Mitten der Klassen, bei Wood aus der Abbildung und gegen wenig Trinkende. Darunter ist die Kurve ungesichert, deshalb gerade ab dem ersten Gramm.
         .alcohol: study([curve(.zhaoAlcohol, [(35, 1.05), (55, 1.19)]), curve(.wood, [(30, 1.19), (49, 1.46)])], .recommended, full: 49, isStraight: true, [.wcrf, .dgeAlcohol]),
         // Starke Empfehlung mit Grenzwert, aber keine gesicherte Kurve zur Sterblichkeit.
@@ -203,7 +203,7 @@ extension FoodFactor {
 }
 
 public extension FoodFactor {
-    /// Was hinter dem „i“ steht: worauf die Menge beruht, Quelle und Sicherheit, und was davon unsere Umrechnung ist. Höchstens drei Sätze.
+    /// Was hinter dem „i“ steht: worauf die Menge beruht, Quelle und Beleg, und was davon unsere Umrechnung ist. Höchstens drei Sätze.
     var background: [String] {
         switch basis.kind {
         case .study(let curves, let evidence, _, _, _):
@@ -216,12 +216,12 @@ public extension FoodFactor {
             let sources = studies.count == 1 ? "Die Quelle ist \(studies[0])" : "Die Quellen sind \(studies.joined(separator: " und "))"
             let rating = switch evidence {
             case .recommended: isGood ? "\(guides) empfiehlt das ausdrücklich" : self == .redMeat ? "\(guides) rät zu höchstens 350 bis 500 g in der Woche" : "\(guides) rät zu möglichst wenig davon"
-            case .high: "der Beleg gilt als hoch"
-            case .moderate: "der Beleg gilt als mittel"
-            case .low: "der Beleg gilt als niedrig"
+            case .high: "\(studies[0]) stuft den Beleg als hoch ein"
+            case .moderate: "\(studies[0]) stuft den Beleg als mittel ein"
+            case .low: "\(studies[0]) stuft den Beleg als niedrig ein"
             case .ungraded: "eine Einstufung des Belegs fehlt dort"
             }
-            return ["\(amount) \(studied) am Tag hängen in Beobachtungsstudien mit einer \(isGood ? "niedrigeren" : "höheren") Sterblichkeit zusammen, eine Ursache belegt das nicht.",
+            return ["\(amount) \(studied) am Tag hängen in Beobachtungsstudien mit einer \(isGood ? "niedrigeren" : "höheren") Sterblichkeit zusammen, \(self == .redMeat ? "gesichert ist das aber nicht in jeder Arbeit" : "eine Ursache belegt das nicht").",
                     "\(sources), \(rating).", "Die Punkte sind unsere eigene Umrechnung."]
         case .limit(let source, let grams): return guideline("\(text(amount: grams)) \(studied) am Tag", source)
         case .energyLimit(let source, let share, _): return guideline("\(Text.number(share * 100)) % der Kalorien aus \(studied)", source)

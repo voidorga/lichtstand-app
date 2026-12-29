@@ -317,21 +317,21 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 
-**Essen-Score:** Jeder Tag hat seinen eigenen. Er beginnt bei 50, jeder Bestandteil hebt oder senkt ihn, das Ergebnis liegt zwischen 0 und 100. Alles Gute zusammen bringt höchstens 50 Punkte, alle Abzüge zusammen kosten höchstens 61. Mengen und Risiken stehen im Code nur in `FoodBasis.all`, die Punkte berechnet `FoodPoints` daraus.
+**Essen-Score:** Jeder Tag hat seinen eigenen. Er beginnt bei 50, jeder Bestandteil hebt oder senkt ihn, das Ergebnis liegt zwischen 0 und 100. Alles Gute zusammen bringt höchstens 50 Punkte, alle Abzüge zusammen kosten höchstens 54. Mengen und Risiken stehen im Code nur in `FoodBasis.all`, die Punkte berechnet `FoodPoints` daraus.
 
 **So entstehen Mengen und Punkte.** Leitlinie heißt: Weltgesundheitsorganisation (WHO), wo sie nichts nennt World Cancer Research Fund (WCRF), dann Deutsche Gesellschaft für Ernährung (DGE).
 
 1. **Maß:** relatives Risiko (RR) für die Gesamtsterblichkeit aus Auswertungen vieler Beobachtungsstudien, die Mengen vergleichen.
-2. **Zwei Quellen je Bestandteil:** Schwingshackl 2017 und eine zweite große Auswertung mit Mengen. Gerechnet wird mit dem Mittel ihrer Logarithmen. Enthält Schwingshackl die Gruppe nicht (Öl, Alkohol) oder endet dort bei einem Glas (gesüßte Getränke), gelten zwei andere.
+2. **Zwei Quellen je Bestandteil:** Schwingshackl 2017 und eine zweite große Auswertung mit Mengen. Gerechnet wird mit dem Mittel ihrer Logarithmen. Enthält Schwingshackl die Gruppe nicht (Öl, Alkohol) oder endet dort bei einem Glas (gesüßte Getränke), gelten zwei andere. Voraussetzung: Vergleich gegen gar nichts davon, lesbare Mengenwerte und keine widersprüchlichen Zahlen in der Arbeit. Deshalb fehlen Hu 2023 beim Vollkorn (Kurve nicht zugänglich), Wang 2021 bei Obst und Gemüse (Vergleich gegen 2 Portionen) und [Wu 2023](https://doi.org/10.3390/nu15153373) beim Fleisch (widersprüchliche Zahlen, Beleg laut Arbeit sehr niedrig). Danach geht vor: Werte für alle Menschen zusammen, dann eine Kurve vor „je 100 g“, dann die meisten Teilnehmenden.
 3. **Beginn:** die Menge, die eine Leitlinie als vertretbar nennt, sonst 0. Das betrifft nur rotes Fleisch: Der WCRF nennt höchstens 350 bis 500 g gegart in der Woche, genommen ist der strengere Wert, 50 g am Tag.
-4. **Volle Menge:** bei Nützlichem das Tagesziel der Leitlinie (WHO 400 g Obst und Gemüse, je zur Hälfte, DGE 10 g Öl), aber nie mehr als die Menge, ab der die Kurve keinen weiteren Nutzen zeigt. Sonst die letzte Menge, für die beide Quellen einen Wert haben.
+4. **Volle Menge:** bei Nützlichem das Tagesziel der Leitlinie (WHO 400 g Obst und Gemüse, je zur Hälfte, DGE 10 g Öl), aber nie mehr als die Menge, ab der die Kurve keinen weiteren Nutzen zeigt. Sonst die letzte Menge, die beide Quellen abdecken. Wochenempfehlungen der DGE (Hülsenfrüchte mindestens einmal, Fisch ein- bis zweimal) sind kein Tagesziel. Bei Vollkorn nennt die DGE rund 100 g am Tag, die Werte beider Arbeiten reichen bis 90 g.
 5. **Verlauf:** Anteil = ln RR(Menge) ÷ ln RR(volle Menge), jeweils ab dem Beginn und zwischen den Werten der Quellen gerade. Nur Alkohol zählt durchgehend gerade ab dem ersten Gramm, weil keine Leitlinie eine unbedenkliche Menge nennt und die Kurve am Anfang ungesichert ist.
-6. **Sicherheit:** × 1 bei starker Empfehlung der WHO oder „strong evidence“ des WCRF, sonst nach der Einstufung in den Arbeiten: hoch × 1, mittel × 0,75, niedrig oder keine × 0,5.
-7. **Punkte** = k × |ln RR| × Sicherheit. k ist für alle gleich (55,54), so dass alles Gute zusammen 50 ergibt. Ganze Punkte, bei den guten nach dem größten Rest.
+6. **Gewicht des Belegs:** × 1, wenn eine starke Empfehlung der WHO dahintersteht oder der WCRF den Beleg „convincing“ oder „probable“ nennt. Das misst die Leitlinie, nicht wie gesichert der Zusammenhang mit der Sterblichkeit ist: Die WHO stuft diesen Beleg bei Vollkorn, Obst und Gemüse selbst als niedrig ein, und beim WCRF geht es um Krebs (Fleisch, Alkohol) und Gewicht (gesüßte Getränke). Sonst zählt die Einstufung in den Arbeiten: hoch × 1, mittel × 0,75, niedrig oder keine × 0,5, sehr niedrig × 0.
+7. **Punkte** = k × |ln RR| × Gewicht des Belegs. k ist für alle gleich (55,54), so dass alles Gute zusammen 50 ergibt. Ganze Punkte, bei den guten nach dem größten Rest.
 8. Jedes Gramm Lebensmittel zählt nur in einer Gruppe.
 9. **Grenzwerte der WHO** für Zucker, Salz und gesättigte Fette: Es gibt starke Empfehlungen, aber keine gesicherte Kurve zur Sterblichkeit. Bis zum Grenzwert kostet es nichts, beim Doppelten alle Punkte, dazwischen gerade. Das Gewicht ist der kleinste Höchstwert der anderen (3). Die Grenzen gelten für das ganze Essen, deshalb zählt Wurst zusätzlich mit ihrem Salz und Fett.
 
-| Bestandteil | Punkte | Beginn und volle Menge am Tag | Quellen | Sicherheit |
+| Bestandteil | Punkte | Beginn und volle Menge am Tag | Quellen | Gewicht des Belegs |
 |---|---|---|---|---|
 | Vollkorn | 0 bis +12 | 90 g | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 30/60/90 g 0,91/0,84/0,79. [Aune 2016](https://doi.org/10.1136/bmj.i2716): 0,90/0,85/0,81 | × 1, [WHO 2023](https://www.who.int/publications/i/item/9789240073593) |
 | Gemüse | 0 bis +9 | 200 g, ohne Kartoffeln, Süßkartoffeln, Mais, Saft und Soße | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 80/160/240 g 0,94/0,91/0,89. [Aune 2017](https://doi.org/10.1093/ije/dyw319): 50/100/150/200 g 0,93/0,87/0,83/0,80 | × 1, WHO 2023 |
@@ -340,27 +340,31 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 | Hülsenfrüchte | 0 bis +6 | 100 g | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 100 g 0,90. [Zargarzadeh 2023](https://doi.org/10.1016/j.advnut.2022.10.009): 0,94 je 50 g | × 1, WHO 2023 |
 | Fisch | 0 bis +4 | 60 g. Fischstäbchen zählen zu 65 % | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 100 g 0,93. [Zhao 2016](https://doi.org/10.1038/ejcn.2015.72): 60 g 0,88 | × 0,75, mittel |
 | Pflanzenöl | 0 bis +3 | 10 g Fett aus Öl oder Oliven, ohne Kokos und Palm | [Xia 2022](https://doi.org/10.3389/fnut.2022.1041203): 5/10 g 0,90/0,85. [Ke 2024](https://doi.org/10.1039/d3fo05246j): 0,92 je 10 g. Beide für Olivenöl | × 0,5, keine Einstufung |
-| Rotes Fleisch | 0 bis −11 | ab 50 g, voll bei 170 g | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 85/170 g 1,16/1,35. [Abete 2014](https://doi.org/10.1017/S000711451400124X): 1,15 je 100 g, Mittel aus Männern (1,17) und Frauen (1,13) | × 1, [WCRF 2018](https://www.wcrf.org/research-policy/evidence-for-our-recommendations/) |
+| Rotes Fleisch | 0 bis −7 | ab 50 g, voll bei 170 g | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 85/170 g 1,16/1,35. [Abete 2014](https://doi.org/10.1017/S000711451400124X): 1,04 (0,92 bis 1,17) je 100 g, nicht gesichert | × 1, [WCRF 2018](https://www.wcrf.org/research-policy/evidence-for-our-recommendations/) |
 | Verarbeitetes Fleisch | 0 bis −14 | 120 g. Zählt nicht zusätzlich als rotes | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 30/60/90/120 g 1,12/1,20/1,28/1,35. [Wang 2016](https://doi.org/10.1017/S1368980015002062): 50/100/150 g 1,11/1,19/1,27 | × 1, WCRF 2018 |
-| Gesüßte Getränke | 0 bis −13 | 1000 ml | [Li 2023](https://doi.org/10.3389/fnut.2023.1019534): 1000 ml 1,23. [Wang 2022](https://doi.org/10.3390/nu14040777): 1,07 je 250 ml | × 1, WCRF 2018 |
+| Gesüßte Getränke | 0 bis −10 | 1000 ml | [Li 2023](https://doi.org/10.3389/fnut.2023.1019534): 1000 ml 1,23. [Pan 2022](https://doi.org/10.1080/10408398.2021.1937040): 1,04 je 250 ml, ebenso [Qin 2020](https://doi.org/10.1007/s10654-020-00655-y) | × 1, WCRF 2018 |
 | Alkohol | 0 bis −14 | 49 g reiner Alkohol, gerade ab dem ersten Gramm | [Zhao 2023](https://doi.org/10.1001/jamanetworkopen.2023.6185): 35/55 g 1,05/1,19. [Wood 2018](https://doi.org/10.1016/S0140-6736%2818%2930134-X): 30/49 g 1,19/1,46, gegen wenig Trinkende | × 1, WCRF 2018 |
 | Zucker im Essen | 0 bis −3 | ab 10 % des Tagesbedarfs (÷ 4 g), voll bei 20 % | [WHO 2015](https://www.who.int/publications/i/item/9789241549028). Zugesetzter Zucker ohne Zusammenhang mit der Sterblichkeit: [Huang 2023](https://doi.org/10.1016/j.nut.2023.112032) | Regel 9 |
 | Gesättigte Fette | 0 bis −3 | ab 10 % des Tagesbedarfs (÷ 9 g), voll bei 20 % | [WHO 2023](https://www.who.int/publications/i/item/9789240073630). Über gegen unter 10 %: 1,09 (Reynolds 2022, ISBN 978-92-4-006166-8) | Regel 9 |
 | Zu viel Salz | 0 bis −3 | ab 5 g, voll bei 10 g | [WHO 2012](https://www.who.int/publications/i/item/9789241504836). Sterblichkeit nicht gesichert: [Milajerdi 2019](https://doi.org/10.1017/S1368980018002112) | Regel 9 |
 
-**Alkohol:** Der Abzug ab dem ersten Gramm folgt aus den Leitlinien und dem Krebsrisiko, nicht aus der Sterblichkeit. Bis etwa 25 g am Tag zeigt sie weder einen gesicherten Nutzen noch einen gesicherten Schaden. Die [DGE 2024](https://doi.org/10.4455/eu.2024.033) hält keine Menge für unbedenklich.
+**Alkohol:** Der Abzug ab dem ersten Gramm folgt aus den Leitlinien und dem Krebsrisiko, nicht aus der Sterblichkeit. Bei Zhao ist das Risiko für alle zusammen erst ab 45 g am Tag gesichert höher, bei Frauen schon ab 25 g. Bei Wood ist es bis etwa 100 g in der Woche am niedrigsten. Krebs ist aber schon bei höchstens 12,5 g am Tag häufiger, etwa in Speiseröhre (1,26) und Brust (1,04): [Bagnardi 2015](https://doi.org/10.1038/bjc.2014.579). Die [DGE 2024](https://doi.org/10.4455/eu.2024.033) hält keine Menge für unbedenklich.
 
-**Eigene Festlegungen, keine Studienergebnisse:** Punkte statt Risiko, der Start bei 50, k, die Faktoren für die Sicherheit, das Mittel aus zwei Arbeiten, die 400 g der WHO je zur Hälfte auf Obst und Gemüse, die Mitten der Klassen bei Alkohol, die gerade Verlängerung, wo eine Arbeit nur „je 50 g“ oder „je 250 ml“ nennt, Verdopplung und Gewicht in Regel 9, alle Pflanzenöle wie Olivenöl, Samen wie Nüsse, Avocado als Obst, dazu alles unten zur Zuordnung.
+**Rotes Fleisch:** Der Beleg schwankt. Für alle Menschen zusammen ist der Zusammenhang bei Abete und Wang 2016 nicht gesichert, nur in Teilgruppen. Deshalb wiegt es deutlich weniger als verarbeitetes. Mit Wu 2023 wären es −9 bis −12 statt −7.
+
+**Gesüßte Getränke:** Pan stuft den Beleg zur Sterblichkeit als niedrig ein, Li als hoch.
+
+**Eigene Festlegungen, keine Studienergebnisse:** Punkte statt Risiko, der Start bei 50, k, die Faktoren für den Beleg, das Mittel aus zwei Arbeiten, bei Alkohol auch mit verschiedenen Vergleichsgruppen, die 400 g der WHO je zur Hälfte auf Obst und Gemüse, die Mitten der Klassen bei Alkohol, die gerade Verlängerung, wo eine Arbeit nur einen Wert je Menge nennt, Verdopplung und Gewicht in Regel 9, alle Pflanzenöle wie Olivenöl, Samen wie Nüsse, Avocado als Obst, dazu alles unten zur Zuordnung.
 
 **Grenzen der Studien:**
 
 - Beobachtungsstudien zeigen Zusammenhänge, keine Ursachen.
 - Sie messen Gewohnheiten über Jahre, keine einzelnen Tage. Eine Prüfung, ob ein Tageswert daraus etwas aussagt, haben wir nicht gefunden.
 - Ob Vollkorn, Hülsenfrüchte und Fleisch roh oder gegart gemeint sind, steht bei Schwingshackl nicht dabei.
-- Bei Hülsenfrüchten ist dort nur die gekrümmte Rechnung gesichert, bei Fisch in Europa kein Zusammenhang. Bei rotem Fleisch schwankt der Beleg, bei Abete ist er nur für Männer gesichert.
+- Bei Hülsenfrüchten ist dort nur die gekrümmte Rechnung gesichert, bei Fisch in Europa kein Zusammenhang.
 - Die Werte für Öl bei Xia, gesüßte Getränke bei Li und Alkohol bei Wood sind aus Abbildungen abgelesen.
 - Obst und Gemüse sind einzeln gemessen. Zusammen ist der Nutzen kleiner (Aune 2017: 400 g zusammen 0,76, einzeln malgenommen 0,67).
-- Geprüfte Indizes wie AHEI-2010 und HEI-2020 gewichten Gemüse, Obst und Vollkorn gleich, hier sind es 9, 8 und 12. Die Gleichgewichtung ist beim HEI ausdrücklich eine Annahme, kein Messergebnis.
+- Geprüfte Indizes (AHEI-2010, HEI-2020, Planetary Health Diet Index) gewichten Gemüse, Obst und Vollkorn gleich, hier sind es 9, 8 und 12.
 
 **Nicht gezählt:** Omega-3 extra (steckt im Fisch, Kapseln ohne gesicherte Wirkung auf die Sterblichkeit: [Abdelhamid 2020](https://doi.org/10.1002/14651858.CD003177.pub5)), Ballaststoffe (stecken in Vollkorn, Gemüse, Obst und Hülsenfrüchten), Transfette (die Angabe fehlt in den Nährwerten), Milch, helles Getreide und Eier (kein klarer Zusammenhang oder sehr niedriger Beleg, Schwingshackl 2017), Geflügel ([Onni 2025](https://doi.org/10.1016/j.advnut.2025.100393)), Kartoffeln ([Schwingshackl 2019](https://doi.org/10.1007/s00394-018-1774-2)), Saft (unklar, [Pan 2022](https://doi.org/10.1080/10408398.2021.1937040)) und Getränke mit Süßstoff (Kurve erst ab etwa 600 ml über 1, schwächerer Beleg, Li 2023).
 

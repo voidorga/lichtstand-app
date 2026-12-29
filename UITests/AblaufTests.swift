@@ -129,7 +129,7 @@ final class AblaufTests: XCTestCase {
         user.expect("gesunken"); user.photograph("ablauf-essen-score-skala", pages: 2, in: self)
         // Der Eintrag nennt seine Bestandteile.
         user.tap("Cola")
-        user.expectBelow("Gesüßte Getränke: −8,6 Punkte"); user.settle()
+        user.expectBelow("Gesüßte Getränke: −6,6 Punkte"); user.settle()
         user.photograph("ablauf-essen-score-eintrag", in: self)
         // Wofür er zählt, lässt sich von Hand wählen. Das steht danach am Eintrag.
         // „Obst“ steht oben im Menü, „Nichts davon“ läge auf kleinen Bildschirmen unter dem Rand.
