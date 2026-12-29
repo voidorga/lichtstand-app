@@ -272,7 +272,7 @@ final class AppModel {
         }
         guard cache.isCurrent(ticket) else { return }
         lastRefresh = Date(); finishLoading(.ready)
-        await Reminders.reschedule(settings: data.settings, today: today)
+        Reminders.reschedule(settings: data.settings, today: today)
     }
 
     /// Übernimmt ein Ladeergebnis. Kam währenddessen ein Eintrag dazu, bleibt die Anzeige, wie sie ist, und es wird neu geladen.

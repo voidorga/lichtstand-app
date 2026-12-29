@@ -81,6 +81,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")
 
+    /// `-mitteilungen-haengen`: Der Mitteilungsdienst von iOS antwortet nie.
+    static let blocksNotices = arguments.contains("-mitteilungen-haengen")
+
     /// `-weckerprobe <zustand>`: ersetzt die Wecker des Systems, siehe `WeckerProbe`.
     static let alarmProbe: String? = {
         guard let i = arguments.firstIndex(of: "-weckerprobe"), arguments.indices.contains(i + 1) else { return nil }

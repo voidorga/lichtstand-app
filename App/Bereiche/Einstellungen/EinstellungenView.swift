@@ -184,7 +184,7 @@ extension AppModel {
         router.sheet = nil   // Die App lädt neu, dahinter baut sich alles neu auf.
         Task {
             await setDemoMode(isOn)
-            await Reminders.reschedule(settings: data.settings, today: today)
+            Reminders.reschedule(settings: data.settings, today: today)
         }
     }
 }
@@ -224,7 +224,7 @@ private struct NachrichtenAbschnitt: View {
     private func checkAgain() async {
         let wasDenied = isDenied
         isDenied = await Reminders.isDenied()
-        if wasDenied && !isDenied { await Reminders.reschedule(settings: model.data.settings, today: model.today) }
+        if wasDenied && !isDenied { Reminders.reschedule(settings: model.data.settings, today: model.today) }
     }
 
     private func binding(_ path: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {
@@ -237,7 +237,7 @@ private struct NachrichtenAbschnitt: View {
         }
         isDenied = false
         model.update(\.settings, recompute: false) { $0[keyPath: path] = isOn }
-        await Reminders.reschedule(settings: model.data.settings, today: model.today)
+        Reminders.reschedule(settings: model.data.settings, today: model.today)
     }
 }
 

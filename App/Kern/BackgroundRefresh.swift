@@ -22,19 +22,24 @@ enum BackgroundRefresh {
 
     static func run(_ model: AppModel) async {
         schedule()
-        // Hängt der Abgleich mit iOS, bekommen Widgets und Uhr trotzdem neue Werte.
-        let (wake, end) = AsyncStream<Void>.makeStream()
-        Task { await Wecker.shared.refresh(); end.finish() }
+        // Hängt der Abgleich mit iOS oder der Mitteilungsdienst, bekommen Widgets und Uhr trotzdem neue Werte.
+        let wake = started { await Wecker.shared.refresh() }
         // Bei gesperrtem Gerät ist Apple Health verschlüsselt; der nächste Lauf versucht es wieder.
         if UIApplication.shared.isProtectedDataAvailable {
             await model.start()
-            await Reminders.reschedule(settings: model.data.settings, today: model.today)
-            await CheckInMitteilungen.reschedule(model)
-            // Zuletzt und mit den neuen Werten. Reicht die Zeit nicht, holt es der nächste Lauf nach.
+            let notices = started { await Reminders.reschedule(settings: model.data.settings, today: model.today).value; await CheckInMitteilungen.reschedule(model) }
+            // Mit den neuen Werten. Reicht die Zeit nicht, holt es der nächste Lauf nach.
             await Abgleich.shared.run()
+            for await _ in notices {}
         }
-        // Endet auch, wenn iOS die Laufzeit zurücknimmt. Auf den `Task` selbst zu warten, ließe sich nicht abbrechen.
         for await _ in wake {}
+    }
+
+    /// Beginnt die Arbeit und endet mit ihr, aber auch, wenn iOS die Laufzeit zurücknimmt. Auf den `Task` selbst zu warten, ließe sich nicht abbrechen.
+    private static func started(_ work: @escaping @MainActor () async -> Void) -> AsyncStream<Void> {
+        let (stream, end) = AsyncStream<Void>.makeStream()
+        Task { await work(); end.finish() }
+        return stream
     }
 
     private static func schedule() {

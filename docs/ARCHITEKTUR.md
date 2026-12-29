@@ -147,6 +147,15 @@ Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dor
 - **Stand:** Er liegt zusätzlich in `wecker-stand.json`, weil iOS die App für die Uhr ohne Oberfläche weckt. Im Demo-Modus bleibt der echte Wecker, wie er ist.
 - **Bilder:** `-weckerprobe <zustand>` ersetzt AlarmKit im Simulator, die Zustände stehen in `WeckerProbe`. Was auf der Uhr ohne Scrollen zu sehen sein muss, trägt `staysVisible`: Liegt es außerhalb des Bildschirms, scheitert `Scripts/bilder.sh`.
 
+## Mitteilungen
+
+Nur `Mitteilungsdienst` spricht mit dem Mitteilungsdienst von iOS. Laut Apples Doku kehrt das Entfernen sofort zurück, in Stichproben wartete es aber auf die Antwort des Dienstes. So lange hält es auch jeden anderen Aufruf auf, deshalb läuft keiner auf dem Hauptthread. Einzige Ausnahme ist das Anmelden des `delegate`, das vor dem Ende des Starts stehen muss.
+
+- **Reihenfolge:** `ServiceLine` im Rechenkern arbeitet die Aufrufe nacheinander ab. Was zusammengehört, steht in einem `inOrder`: Der nächste Auftrag beginnt erst danach, der letzte gilt. So stellt ein älterer nichts wieder her, was ein neuerer abgeschaltet oder gelöscht hat.
+- **Start:** `Reminders.reschedule` ist nicht `async`. Nur der Lauf im Hintergrund wartet auf das Ende, sonst nähme iOS der App vorher die Zeit.
+- **Antwortet der Dienst nicht,** bleiben Erinnerungen auf dem letzten Stand, bis er wieder antwortet oder die App neu startet. Der Wecker läuft über AlarmKit und hängt nicht daran.
+- **Prüfen:** `-mitteilungen-haengen` lässt im Simulator jeden Aufruf hängen.
+
 ## Verteilen
 
 `Scripts/testflight.sh` baut das Archiv und lädt es hoch, die CI und der Workflow „TestFlight“ benutzen dasselbe Skript. Version steht in `project.yml`, die Build-Nummer kommt vom Workflow. `App/PrivacyInfo.xcprivacy` nennt Apple die benutzten Schnittstellen und alle Daten, die ein fremder Dienst länger als für die Anfrage behalten kann: was an Claude geht (auch die geöffnete Seite, Alter und Geschlecht, Termine und Fragen für die Suche im Netz), was für die eigene KI auf unserem Server liegt, die Kennung des Kontos dort, den gerundeten Standort (Open-Meteo) und vorsichtshalber Suchbegriffe (Open Food Facts); ändert sich, was die App sendet, ändert sich diese Datei mit. Einrichtung: [TESTFLIGHT.md](TESTFLIGHT.md).

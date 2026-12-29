@@ -46,6 +46,15 @@ final class AblaufTests: XCTestCase {
         user.expect("Erholung", timeout: 20)
     }
 
+    /// Der Mitteilungsdienst von iOS antwortet nie. Start und Bedienung warten nicht darauf.
+    func testStartOhneMitteilungsdienst() {
+        let user = Bediener("heute", options: ["-mitteilungen-haengen", "-meldung-steht"])
+        user.expect("Erholung", timeout: 20)
+        user.open(tab: "Eintragen")
+        user.tap("250 ml")
+        user.expect("250 ml Wasser eingetragen")
+    }
+
     func testWasserEintragenUndZuruecknehmen() {
         let user = Bediener("heute", options: ["-meldung-steht"])
         user.open(tab: "Eintragen")

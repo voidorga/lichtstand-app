@@ -17,35 +17,40 @@ enum Reminders {
     private static let daysAhead = 3
     private static var defaults: UserDefaults { .standard }
 
-    static func requestPermission() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
-    }
+    static func requestPermission() async -> Bool { await Mitteilungsdienst.requestPermission() }
 
     /// In den iOS-Einstellungen abgelehnt oder ausgeschaltet. Noch nie gefragt zählt nicht dazu.
     static func isDenied() async -> Bool {
-        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+        await Mitteilungsdienst.status() == .denied
     }
 
     /// Ohne ausgewertete Nacht gibt es noch keine Uhrzeit, zu der erinnert werden könnte.
     static func knowsTimes(today: DayReport?) -> Bool { today?.sleep != nil || defaults.object(forKey: Key.bed) != nil }
 
-    /// Plant alles neu. Beliebig oft aufrufbar: Jede Erinnerung hat je Tag eine feste Kennung.
-    static func reschedule(settings: AppSettings, today: DayReport?) async {
-        guard !settings.demoMode else { removePending(Kind.allCases); return }
-        if let plan = today?.sleep?.tonight {
+    /// Plant alles neu. Beliebig oft aufrufbar: Jede Erinnerung hat je Tag eine feste Kennung, und der letzte Aufruf gilt.
+    /// Ohne `async`, damit der Start der App nie auf iOS wartet. Wer das Ende braucht, wartet auf den `Task`.
+    @discardableResult
+    static func reschedule(settings: AppSettings, today: DayReport?) -> Task<Void, Never> {
+        if !settings.demoMode, let plan = today?.sleep?.tonight {
             defaults.set(plan.wakeTime, forKey: Key.wake); defaults.set(plan.bedtime, forKey: Key.bed); defaults.set(plan.needMinutes, forKey: Key.need)
         }
-        removePending(Kind.allCases)
-        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        guard status == .authorized || status == .provisional || status == .ephemeral else { return }
-        if settings.notifyBedtime { await planBedtime() }
-        if settings.notifyMorning { await planMorning(today) }
+        return Mitteilungsdienst.inOrder {
+            removePending(Kind.allCases)
+            guard !settings.demoMode else { return }
+            let status = await Mitteilungsdienst.status()
+            guard status == .authorized || status == .provisional || status == .ephemeral else { return }
+            if settings.notifyBedtime { await planBedtime() }
+            if settings.notifyMorning { await planMorning(today) }
+        }
     }
 
     static func cancelAll() {
-        let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests(); center.removeAllDeliveredNotifications()
         for key in [Key.wake, Key.bed, Key.need, Key.done] { defaults.removeObject(forKey: key) }
+        Mitteilungsdienst.inOrder {
+            // Ein Auftrag von davor kann ihn noch gesetzt haben.
+            defaults.removeObject(forKey: Key.done)
+            Mitteilungsdienst.removeEverything()
+        }
     }
 
     // MARK: Deine eigene KI
@@ -63,9 +68,9 @@ enum Reminders {
         else { return }
         content.body = "Tippe hier, um es anzusehen."
         content.sound = .default
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: ownAI, content: content, trigger: nil))
+        try? await Mitteilungsdienst.add(UNNotificationRequest(identifier: ownAI, content: content, trigger: nil))
     }
-    static func clearOwnAI() { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [ownAI]) }
+    static func clearOwnAI() { Mitteilungsdienst.removeDelivered([ownAI]) }
 
     // MARK: Schlafenszeit
 
@@ -97,7 +102,7 @@ enum Reminders {
         if !isDone, let today, today.day == day, let sleep = today.sleep, nightIsOver(sleep, usualWake: usualWake, now: now) {
             if UIApplication.shared.applicationState == .active {
                 // Er schaut gerade selbst hinein.
-                UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id(.morning, day)])
+                Mitteilungsdienst.removeDelivered([id(.morning, day)])
             } else if now.timeIntervalSince(sleep.wakeTime) < 5 * 3600 {
                 let content = UNMutableNotificationContent()
                 content.title = "Deine Nacht ist ausgewertet"
@@ -146,11 +151,11 @@ enum Reminders {
 
     private static func removePending(_ kinds: [Kind]) {
         let days = (-1...(daysAhead + 2)).map { DayKey.today.adding($0) }
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: kinds.flatMap { kind in days.map { id(kind, $0) } })
+        Mitteilungsdienst.removePending(kinds.flatMap { kind in days.map { id(kind, $0) } })
     }
 
     private static func add(_ content: UNMutableNotificationContent, _ kind: Kind, day: DayKey, at date: Date?) async {
         let trigger = date.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id(kind, day), content: content, trigger: trigger))
+        try? await Mitteilungsdienst.add(UNNotificationRequest(identifier: id(kind, day), content: content, trigger: trigger))
     }
 }

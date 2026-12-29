@@ -26,14 +26,14 @@ struct KraftMerker: Codable {
 }
 
 /// Lokale Mitteilung am Ende der Pause. Ist das Training sichtbar, übernimmt das haptische Signal.
+@MainActor
 enum KraftMitteilung {
-    static let identifier = "training.pause"
-    @MainActor static var isTrainingVisible = false
+    nonisolated static let identifier = "training.pause"
+    static var isTrainingVisible = false
 
     /// `false`, wenn der Nutzer Mitteilungen abgelehnt hat.
     static func schedule(at end: Date, text: String) async -> Bool {
-        let center = UNUserNotificationCenter.current()
-        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
+        guard await Mitteilungsdienst.requestPermission() else { return false }
         let seconds = end.timeIntervalSinceNow
         guard seconds > 1, !Task.isCancelled else { return true }
         let content = UNMutableNotificationContent()
@@ -42,10 +42,10 @@ enum KraftMitteilung {
         content.sound = .default
         content.interruptionLevel = .active
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        try? await Mitteilungsdienst.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
         return true
     }
-    static func cancel() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier]) }
+    static func cancel() { Mitteilungsdienst.removePending([identifier]) }
 }
 
 /// Zustand eines laufenden Krafttrainings: Sätze, Pause, Sicherung.
