@@ -577,7 +577,8 @@ final class AppModel {
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
-    func eraseAll() async {
+    /// Ob es geklappt hat. Wenn nicht, steht der Grund schon in `notice`.
+    @discardableResult func eraseAll() async -> Bool {
         isErasing = true; defer { isErasing = false }
         dataGeneration += 1
         // Zuerst: Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
@@ -586,11 +587,12 @@ final class AppModel {
         userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
         saveNumber += 1
-        do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
+        do { try await store.erase(number: saveNumber); WeatherService.shared.stop(); return true }
         catch {
             userData = before; save(); recalculation.discard()
             await refresh()
             notice = "Löschen fehlgeschlagen: \(error.localizedDescription)"
+            return false
         }
     }
 }

@@ -390,10 +390,10 @@ private struct DatenAbschnitt: View {
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
         server.setConsent(false)
-        await app.eraseAll()
+        let isErased = await app.eraseAll()
         Kartenvorrat.shared.clear()
         // Ging es hier schief, steht das schon da.
-        guard app.notice == nil else { return }
+        guard isErased else { return }
         if let rest {
             app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
         } else if hadCopy || hadAccess {

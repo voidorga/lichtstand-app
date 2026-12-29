@@ -368,7 +368,7 @@ final class LaborTests: XCTestCase {
         user.expect("Probedokument vom Arzt mit allen Werten aus dem Frühjahr")
         user.photograph("dokumente-langer-titel", in: self)
         user.tap(user.app.navigationBars.buttons["Dokument hinzufügen"].firstMatch); user.tap(user.app.buttons["Probedokument"].firstMatch)
-        user.confirmNotice("Nicht abgelegt")
+        user.expect("liegt schon da"); user.confirmNotice("Nicht abgelegt")
 
         user.tap("Probedokument vom Arzt"); user.expect("Seiten ansehen")
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Löschen")
@@ -385,8 +385,15 @@ final class LaborTests: XCTestCase {
         var user = start(options: ["-dokument-ohne-eintrag"])
         openDocuments(user)
         user.expect("Wiedergefundenes Dokument")
+        // Mit neuem Namen: Sonst fände der nächste Start dieselbe Datei einfach noch einmal.
+        user.tap("Wiedergefundenes Dokument")
+        let title = user.app.textFields.firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        user.type(" Zwei\n", into: title, at: title.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        user.settle()
         user = restart()
         user.open(tab: "Biologie"); openDocuments(user)
+        user.expect("Wiedergefundenes Dokument Zwei")
         XCTAssertEqual(user.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wiedergefundenes")).count, 1)
     }
 
