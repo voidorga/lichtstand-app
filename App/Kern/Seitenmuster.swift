@@ -59,7 +59,8 @@ enum PagePattern: Equatable {
 /// Wie weit eine Seite gerollt ist. Eigener Typ, damit beim Rollen nur der Hintergrund neu entsteht und nicht die Seite.
 @Observable @MainActor final class ScrollPlace { var y: CGFloat = 0 }
 
-/// Das Motiv unter dem Bild. Jedes Stück wird einmal gezeichnet und beim Rollen nur verschoben. Fehlt bei „Transparenz reduzieren“ und erhöhtem Kontrast.
+/// Das Motiv unter dem Bild, in Blöcken fester Höhe. Jeder Block wird einmal gezeichnet und beim Rollen nur verschoben. Fehlt bei „Transparenz reduzieren“ und erhöhtem Kontrast.
+/// Vier feste Plätze statt `ForEach` und `GeometryReader`: Damit hing die Schlafseite, SwiftUI rechnete neben dem `TimelineView` der funkelnden Sterne endlos. Das prüft `testRechenzeit`.
 struct PagePatternLayer: View {
     let pattern: PagePattern, color: Color, place: ScrollPlace
     @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
@@ -74,25 +75,41 @@ struct PagePatternLayer: View {
 
     var body: some View {
         if !isHidden {
-            GeometryReader { area in
-                ZStack(alignment: .topLeading) {
-                    ForEach(Array(pattern.pieces(from: place.y, height: area.size.height)), id: \.self) { piece in
-                        PatternPiece(pattern: pattern, piece: piece, color: color).equatable()
-                            .frame(width: area.size.width, height: pattern.height)
-                            .offset(y: pattern.top(of: piece) - place.y)
-                    }
+            Color.clear
+                .overlay(alignment: .top) {
+                    ZStack(alignment: .top) { block(at: 0); block(at: 1); block(at: 2); block(at: 3) }
                 }
-            }
-            .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+                .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
         }
+    }
+
+    /// Der Block, der gerade auf diesem Platz liegt. Verlässt einer oben den Bildschirm, rückt sein Platz unten nach.
+    private func block(at slot: Int) -> some View {
+        let first = Int((place.y / PatternBlock.height).rounded(.down)), number = first + ((slot - first) % 4 + 4) % 4
+        return PatternBlock(pattern: pattern, number: number, color: color).equatable()
+            .frame(height: PatternBlock.height)
+            .offset(y: CGFloat(number) * PatternBlock.height - place.y)
+            // Ein Block, der unten nachrückt, fliegt nie sichtbar durchs Bild.
+            .animation(nil, value: number)
     }
 }
 
-/// Ein Stück Motiv. Gleich, solange Nummer und Farbe gleich sind, dann zeichnet SwiftUI es nicht neu.
-private struct PatternPiece: View, Equatable {
-    let pattern: PagePattern, piece: Int, color: Color
+/// Ein Block der Seite mit allen Stücken, die hineinragen. Gleich, solange Nummer und Farbe gleich sind, dann zeichnet SwiftUI ihn nicht neu.
+private struct PatternBlock: View, Equatable {
+    /// Drei Blöcke sind höher als jedes iPhone, der vierte ist der angeschnittene am Rand.
+    static let height: CGFloat = 340
+    let pattern: PagePattern, number: Int, color: Color
     var body: some View {
-        Canvas { context, size in pattern.draw(piece, in: context, size: size, color: color) }
-            .opacity(pattern.strength(of: piece))
+        Canvas { context, size in
+            let top = CGFloat(number) * Self.height
+            for piece in pattern.pieces(from: top, height: Self.height) {
+                let y = pattern.top(of: piece) - top
+                guard y < Self.height, y + pattern.height > 0 else { continue }
+                var part = context
+                part.opacity = pattern.strength(of: piece)
+                part.translateBy(x: 0, y: y)
+                pattern.draw(piece, in: part, size: CGSize(width: size.width, height: pattern.height), color: color)
+            }
+        }
     }
 }

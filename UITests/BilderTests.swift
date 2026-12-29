@@ -42,6 +42,23 @@ final class BilderTests: XCTestCase {
         let sheet = Bediener("weckerStellen", options: ["-weckerprobe", "bereit"]); sheet.expect("Schlummern", timeout: 20); sheet.settle(); sheet.photograph("wecker-stellen", in: self)
     }
 
+    /// Neben funkelnden Sternen darf das Motiv die App nicht dauernd rechnen lassen, das kostet auf dem iPhone Akku. Verglichen mit derselben Seite ohne Motiv, oben, weggerollt und hinter dem Blatt.
+    func testRechenzeit() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("wecker", "Bereitschaft"), ("weckerStellen", "Schlummern")] {
+            var plain: [String: Double] = [:]
+            for hides in [true, false] {
+                let user = Bediener(screen, options: ["-weckerprobe", "bereit", "-funkeln"] + (hides ? ["-transparenz-reduziert"] : [])); user.expect(sign, timeout: 20); user.settle()
+                for place in screen == "weckerStellen" ? ["oben"] : ["oben", "gerollt"] {
+                    if place == "gerollt" { user.app.swipeUp(); user.settle() }
+                    guard let load = user.load() else { XCTFail("\(screen) \(place): Die App antwortet nicht"); continue }
+                    XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) \(hides ? "ohne" : "mit") Motiv: \(Int(load * 100)) %") { _ in }
+                    XCTAssertLessThan(load, 0.5, "\(screen) \(place): Die App rechnet dauernd")
+                    if hides { plain[place] = load } else if let before = plain[place] { XCTAssertLessThan(load - before, 0.15, "\(screen) \(place): Das Motiv kostet dauernd Rechenzeit") }
+                }
+            }
+        }
+    }
+
     /// Die Sterne laufen bis ans Seitenende weiter und fehlen bei „Transparenz reduzieren“. Gemessen am linken Rand neben den Karten, dort steht nie Text.
     /// Nur für das große iPhone: Auf 375 Punkt Breite liegt an wenigen Stellen gerade kein Stern im Streifen.
     func testSternmuster() {

@@ -129,6 +129,8 @@ enum Bewegungsmelder {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first else { return }
         let text = report(scenes.flatMap(\.windows).filter { $0 !== window })
+        // Das vorige verschwindet sofort, sonst läse ein Test bei zwei schnellen Rufen die alte Meldung.
+        window?.isHidden = true; window = nil
         // Ein eigenes Fenster: Hinter einem offenen Blatt sieht ein Test sonst nichts.
         let new = UIWindow(windowScene: scene)
         new.frame = CGRect(x: 0, y: 0, width: 1, height: 1); new.windowLevel = .alert + 1; new.isUserInteractionEnabled = false
@@ -150,7 +152,15 @@ enum Bewegungsmelder {
         }
         let known = Set(lines)
         let moving = known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(25).joined(separator: " | ")
-        return "\(moving). Zuletzt berührt: \(Zuruf.touches)"
+        return "\(moving). Zuletzt berührt: \(Zuruf.touches). Prozessor \(workingTime) von \(String(format: "%.2f", CACurrentMediaTime())) s"
+    }
+
+    /// Sekunden, die der Prozessor bisher für die App gerechnet hat, siehe `BilderTests.testRechenzeit`.
+    private static var workingTime: String {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        let seconds = Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1_000_000
+        return String(format: "%.2f", seconds)
     }
 
     private static func collect(_ layer: CALayer, isHidden: Bool, into lines: inout [String]) {
