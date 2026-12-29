@@ -545,6 +545,8 @@ final class LaborTests: XCTestCase {
     private func answerHealth(_ user: Bediener, allows: Bool) {
         if allows { user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-fragt-koerper", self)) }
         user.tapFirst(allows ? ["Allow", "Erlauben"] : ["Don’t Allow", "Don't Allow", "Nicht erlauben"], timeout: Bediener.healthDialog)
+        // Nach dem Ablehnen sagt iOS noch, dass es später in Health geht.
+        if !allows { user.tapFirst(["OK"], timeout: Bediener.healthDialog) }
     }
 
     private func openDocuments(_ user: Bediener) {
