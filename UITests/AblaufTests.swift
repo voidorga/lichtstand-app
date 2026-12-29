@@ -96,9 +96,9 @@ final class AblaufTests: XCTestCase {
                 let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
                 XCTAssertLessThanOrEqual(coffee.frame.maxY, close.frame.minY, "Die Kapseln liegen unter der Leiste")
                 XCTAssertLessThan(close.frame.minY - coffee.frame.maxY, 45, "Zwischen Kapseln und Leiste ist zu viel Platz")
-                let water = user.app.buttons["250 ml Wasser eintragen"].firstMatch
-                user.tap(water.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -7))); user.settle()
-                XCTAssertTrue(first.exists, "Ein Tipp zwischen die Knöpfe schließt das Menü")
+                // Knapp neben einem Knopf zählt für iOS noch als Treffer. Weit genug weg ist nur der Rand über der ersten Reihe.
+                user.tap(user.app.buttons["Koffein"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -19))); user.settle()
+                XCTAssertTrue(first.exists, "Ein Tipp auf das Glas neben den Knöpfen schließt das Menü")
                 user.tap(close) { first.waitForNonExistence(timeout: 8) }
                 XCTAssertTrue(plus.waitForExistence(timeout: 5), "Aus dem X wird kein Plus"); user.settle()
                 XCTAssertTrue(settings.exists, "Nach dem Schließen fehlt VoiceOver die Seite")

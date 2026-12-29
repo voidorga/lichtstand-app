@@ -12,6 +12,14 @@ private struct EintragMenueEbene: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// So weit ist das Menü gerade nach unten gezogen. Bricht iOS die Geste ab, geht es von selbst auf null zurück.
     @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.3))) private var drag: CGFloat = 0
+    /// Das Menü ist gebaut. Es bleibt es, bis es ganz in der Leiste verschwunden ist.
+    @State private var isBuilt = false
+    /// 0 steckt es in der Leiste, 1 steht es ganz.
+    @State private var growth: CGFloat = 0
+    /// Maße beim Öffnen. Beim Schließen kommt die Frageleiste zurück und schöbe es sonst nach oben.
+    @State private var frame = Frame()
+
+    private struct Frame: Equatable { var bar: CGFloat = 0, room: CGFloat = 0 }
 
     /// Abstand zum Rand des Bildschirms. Die Leiste liegt etwas weiter innen, das Glas fasst sie ein.
     private static let margin: CGFloat = 12
@@ -22,32 +30,39 @@ private struct EintragMenueEbene: ViewModifier {
         content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
-                let bar = max(space.safeAreaInsets.bottom - Self.margin, 0)
+                let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
                 ZStack(alignment: .bottom) {
-                    if isOpen {
-                        Theme.page.opacity(0.55).contentShape(.rect).onTapGesture { router.closeEntryMenu() }
-                            .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
-                            .accessibilityAction(.escape) { router.closeEntryMenu() }
-                            .transition(.opacity)
-                    }
-                    ZStack {
-                        if isOpen {
-                            EintragMenue(bar: bar, room: space.size.height + bar - Theme.Space.l).transition(AusDerLeiste(bar: bar, isCalm: reduceMotion))
-                        }
-                    }
-                    // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
-                    .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
-                    .offset(y: drag)
-                    // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
-                    .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
-                    .padding(Self.margin)
+                    if isBuilt { menu(isOpen ? now : frame) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea()
-                .animation(motion, value: isOpen)
+                .onChange(of: now, initial: true) { if isOpen { frame = now } }
+                .onChange(of: isOpen, initial: true) { _, opens in
+                    if opens { frame = now; if isBuilt { grow() } else { isBuilt = true } } else if isBuilt { shrink() }
+                }
             }
         }
     }
+
+    @ViewBuilder private func menu(_ frame: Frame) -> some View {
+        Theme.page.opacity(0.55).contentShape(.rect).onTapGesture { router.closeEntryMenu() }
+            .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
+            .accessibilityAction(.escape) { router.closeEntryMenu() }
+            .opacity(growth).allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+        EintragMenue(bar: frame.bar, room: frame.room)
+            .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
+            // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
+            .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
+            .offset(y: drag)
+            // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
+            .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
+            .padding(Self.margin)
+            .allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
+            .onAppear { if isOpen { grow() } }
+    }
+
+    private func grow() { withAnimation(motion) { growth = 1 } }
+    private func shrink() { withAnimation(motion) { growth = 0 } completion: { if !isOpen { isBuilt = false } } }
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 10)
@@ -88,28 +103,28 @@ extension View {
 }
 
 /// Lässt das Glas aus der Leiste nach oben wachsen und beim Schließen dorthin zurück. Mit „Bewegung reduzieren“ blendet es nur ein und aus.
-private struct AusDerLeiste: Transition {
+/// Kein `Transition`: Dort steht die Höhe beim Verschwinden still, das Glas blendete nur aus.
+private struct AusDerLeiste: ViewModifier, Animatable {
+    var growth: CGFloat
     let bar: CGFloat, isCalm: Bool
-    /// Sonst ersetzt iOS den ganzen Übergang mit „Bewegung reduzieren“ durch ein Einblenden, und das Glas fehlt. Darum kümmert sich `isCalm`.
-    static let properties = TransitionProperties(hasMotion: false)
+    var animatableData: CGFloat {
+        get { growth }
+        set { growth = newValue }
+    }
 
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        let isThere = phase.isIdentity, shape = RoundedRectangle(cornerRadius: 40, style: .continuous)
-        Wachstum(progress: isThere || isCalm ? 1 : 0, start: bar) { content.opacity(isThere ? 1 : 0) }
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 40, style: .continuous), shown = min(max(growth, 0), 1)
+        Wachstum(progress: isCalm ? 1 : max(growth, 0), start: bar) { content.opacity(shown) }
             .clipShape(shape)
             .glassEffect(.regular.tint(Theme.page.opacity(0.6)), in: shape)
-            .opacity(isThere ? 1 : 0)
+            // Das Glas ist früh dicht, sonst läse man die Seite durch die Knöpfe.
+            .opacity(isCalm ? shown : min(shown * 4, 1))
     }
 }
 
 /// Höhe zwischen `start` und der vollen Höhe des Inhalts. Der Inhalt hängt an der Oberkante und kommt so mit ihr hinter der Leiste hervor.
 private struct Wachstum: Layout {
-    var progress: CGFloat
-    let start: CGFloat
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
+    let progress: CGFloat, start: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let full = subviews.first?.sizeThatFits(proposal) else { return .zero }
