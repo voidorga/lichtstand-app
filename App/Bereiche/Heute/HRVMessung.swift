@@ -12,7 +12,7 @@ struct HRVMessungView: View {
     var body: some View {
         DetailPage(title: "So wurde gemessen", look: .glow(Theme.recovery), about: [
             "Die Apple Watch zeichnet nachts mehrmals etwa eine Minute lang jeden Herzschlag auf. Aus jeder dieser Messreihen entsteht ein Wert (RMSSD).",
-            "Eine Messreihe zählt nicht, wenn zu viele Abstände aus der Reihe fallen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt. Der RMSSD der Nacht ist die Mitte (Median) der guten. Eine gute reicht, dann ist der Wert aber weniger sicher.",
+            "Eine Messreihe zählt nicht, wenn zu viele Abstände aus der Reihe fallen, hin und her springen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt. Der RMSSD der Nacht ist die Mitte (Median) der guten. Eine gute reicht, dann ist der Wert aber weniger sicher.",
             "Zum Vergleich steht daneben, was Apple Health für dieselbe Nacht liefert. RMSSD und SDNN sind verschiedene Maße, andere Zahlen sind deshalb normal. Diese Werte gehen in keine Rechnung ein.",
             "Diese Seite bleibt auf deinem iPhone. Auch der Assistent sieht sie nicht.",
         ], showsDay: false) {
@@ -174,6 +174,7 @@ private extension MeasuredNight.Series {
         guard let measure else { return hasFailed ? "Lässt sich zurzeit nicht lesen." : "Noch nicht gelesen." }
         switch measure.problem {
         case .tooDisturbed: return "Zählt nicht: Zu viele Abstände fallen aus der Reihe. Meist ist das eine Störung."
+        case .erratic: return "Zählt nicht: Die Abstände springen hin und her, wie bei vielen falsch erkannten Schlägen."
         case .tooFew: return "Zählt nicht, weil zu wenig übrig ist."
         case nil: return nil
         }

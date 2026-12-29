@@ -61,7 +61,7 @@ Beide zählen nur in Abschnitten mit Schlaf im Hauptschlaf: nicht wach, nicht �
 2. Es zählen nur Abstände von 300 bis 2000 ms (30 bis 200 Schläge pro Minute).
 3. Ein Abstand gilt als gestört, wenn er vom örtlichen Median (je 5 Abstände davor und danach) weiter abweicht als `3,5 × Median aller dieser Abweichungen in der Messreihe + 10 ms` oder als 45 %. Unterschied = Abstand minus voriger Abstand, nur wenn beide gültig sind. Bleibt der Puls beim neuen Abstand, zählt er danach weiter.
 4. `RMSSD = √(Mittel der quadrierten Unterschiede)`, in Millisekunden.
-5. Eine Messreihe zählt nur mit mindestens 20 gültigen Unterschieden und höchstens 15 % gestörten und unmöglichen Abständen. Lücken, die die Uhr selbst meldet, sind keine Störung.
+5. Eine Messreihe zählt nur mit mindestens 20 gültigen Unterschieden und höchstens 15 % gestörten und unmöglichen Abständen. Lücken, die die Uhr selbst meldet, sind keine Störung. Auch der Rest darf nicht sprunghaft sein: Sind die größten Unterschiede (90 %) mehr als `3,5 × (die kleineren (35 %) + 4 ms)` und zugleich aufeinanderfolgende gegenläufig (Autokorrelation unter −0,3), zählt die Messreihe nicht.
 6. Wert der Nacht = Median der Messreihen, die ganz im Schlaf liegen und zählen. Eine reicht, dann steht auf der Seite des Werts „aus 1 Messung“. Ohne eine gute hat die Nacht keinen Wert, und bei der Erholung verteilt sich der Anteil der HRV auf die übrigen Teile.
 7. Der Wert erscheint erst, wenn alle Messreihen der Nacht gelesen sind. Auf eine, die sich nicht lesen lässt, wartet die Nacht eine Stunde, eine ältere Nacht gar nicht.
 
@@ -73,15 +73,16 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 
 | Abstand, wahre RMSSD | verschobene Schläge | vorher | jetzt |
 |---|---|---|---|
-| 1150 ms, 50 ms | keine | 0 % (100 %) | 0 % (100 %) |
-| 1150 ms, 130 ms | keine | −10 % (100 %) | 0 % (100 %) |
+| 1150 ms, 50 ms | keine | 0 % (100 %) | 0 % (99 %) |
+| 1150 ms, 130 ms | keine | −10 % (100 %) | 0 % (98 %) |
 | 850 ms, 130 ms | keine | −16 % (99 %) | 0 % (100 %) |
-| 1150 ms, 180 ms | keine | −23 % (24 %) | 0 % (100 %) |
-| 1150 ms, 50 ms | 3 % | +1 % (99 %) | +1 % (100 %) |
-| 1150 ms, 130 ms | 3 % | −10 % (96 %) | +2 % (100 %) |
-| 1150 ms, 50 ms | 10 % | +26 % (89 %) | +22 % (91 %) |
-| 1150 ms, 90 ms | 10 % | +4 % (82 %) | +18 % (100 %) |
-| 1150 ms, 50 ms | 25 % | +68 % (19 %) | +167 % (77 %) |
+| 1150 ms, 180 ms | keine | −23 % (24 %) | 0 % (97 %) |
+| 1150 ms, 50 ms | 3 % | +1 % (99 %) | +1 % (96 %) |
+| 1150 ms, 130 ms | 3 % | −10 % (96 %) | +2 % (97 %) |
+| 1150 ms, 50 ms | 10 % | +26 % (89 %) | +17 % (78 %) |
+| 1150 ms, 90 ms | 10 % | +4 % (82 %) | +15 % (84 %) |
+| 1150 ms, 50 ms | 25 % | +68 % (19 %) | +104 % (18 %) |
+| 1150 ms, 90 ms | 25 % | +18 % (14 %) | +69 % (46 %) |
 
 **Warum der Median:** Bei einer oder zwei Messreihen ist er gleich dem Mittel. Bei dreien ist das Mittel im Normalfall etwas genauer (Abweichung 5 statt 8 %), der Median begrenzt dafür den Schaden einer schlechten (in 9 von 10 Nächten höchstens 26 statt 59 %, bei wahren 50 ms).
 
@@ -89,7 +90,7 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 
 **Grenzen:** Alle Zahlen hier stammen aus nachgestellten Schlagfolgen. Wie die Uhr wirklich stört, ist nicht bekannt.
 
-- **Viele verschobene Schläge sehen aus wie eine hohe HRV,** weil sie den Maßstab selbst anheben. Sitzt jeder vierte Schlag falsch, zählen von solchen Messreihen jetzt mehr als vorher, und der Wert ist viel zu hoch. Hat die Nacht nur diese eine oder sind die meisten so, ist es auch ihr Wert. Ein Merkmal, das solche Reihen sicher von langsamem Puls mit schneller Atmung trennt, haben wir nicht gefunden.
+- **Viele verschobene Schläge sehen aus wie eine hohe HRV,** weil sie den Maßstab selbst anheben. Dagegen hilft die Regel gegen sprunghafte Messreihen, aber nicht immer. Ist jeder vierte Schlag falsch, ergeben sich bei wahren 25 ms aus 2 % der Messreihen Werte über dem 1,5-Fachen (ohne die Regel 19 %), bei 50 ms aus 13 % (71 %), bei 90 ms aus 33 % (82 %). Ist es jeder zehnte, sind es 5 bis 10 %. Hat die Nacht nur diese eine Messreihe, ist es auch ihr Wert, deshalb steht dann „aus 1 Messung“ dabei. Von sauberen Messreihen verwirft die Regel höchstens 3 %.
 - **Leicht verschobene Schläge bleiben unerkannt.** Sitzen 15 % der Schläge um 30 bis 60 ms falsch, wird aus wahren 25 ms rund das 1,9-Fache.
 
 Welche Messreihen einer Nacht zählten, steht in der App bei der HRV unter „So wurde gemessen“. Dort stehen zum Vergleich auch die SDNN derselben Schläge (Standardabweichung der gültigen Abstände) und die Werte aus Apple Health, jeweils mit Median und Mittel für die ganze Nacht und den Tiefschlaf. Sie gehen in keine Rechnung ein.

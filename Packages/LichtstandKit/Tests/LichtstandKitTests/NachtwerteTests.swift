@@ -106,7 +106,7 @@ import Testing
         // Jeder vierte Schlag sitzt falsch. Der Rest ist nicht verlässlich.
         let measure = HeartbeatSeries.measure(move(breathing(1200, swing: 20), Array(stride(from: 4, to: 58, by: 4)), by: 180))
         #expect(measure.problem == .tooDisturbed && measure.value == nil)
-        // Bekannte Grenze: Bei mittlerer HRV hebt dieselbe Störung den Maßstab so weit an, dass sie als hohe HRV durchgeht.
+        // Bekannte Grenze: Sitzt jeder vierte Schlag genau gleich weit daneben, geht es bei mittlerer HRV als hohe HRV durch.
         #expect(HeartbeatSeries.measure(move(breathing(1200, swing: 60), Array(stride(from: 4, to: 58, by: 4)), by: 180)).problem == nil)
         // Lücken, die die Uhr selbst meldet, sind keine Störung.
         var gaps = breathing(1200, swing: 20)
@@ -114,6 +114,21 @@ import Testing
         let split = HeartbeatSeries.measure(gaps)
         #expect(split.problem == nil && split.gaps == 8 && split.rejected == 0)
         #expect(HeartbeatSeries.measure(beats(steady(5))).problem == .tooFew)
+    }
+
+    /// Jeder vierte Schlag sitzt verschieden weit daneben. Als einzige Messreihe der Nacht ergäbe das mehr als das Doppelte, also zählt sie nicht.
+    @Test func sprunghafteMessreiheBestimmtKeineNacht() {
+        for (base, swing) in [(1200.0, 40.0), (1100, 60), (1000, 60)] {
+            var series = breathing(base, swing: swing)
+            for (number, index) in stride(from: 4, to: 58, by: 4).enumerated() { series[index].time += [0.18, -0.09, 0.24, -0.14, 0.06][number % 5] }
+            let measure = HeartbeatSeries.measure(series)
+            #expect(measure.problem == .erratic && measure.rmssd! > 2 * HeartbeatSeries.measure(breathing(base, swing: swing)).rmssd!, "\(base)")
+            #expect(NightValues.rmssd([measure.value]) == nil)
+        }
+        // Gegenprobe: hohe HRV mit starker Atmung als einzige Messreihe, auch bei langsamem Puls, wo aufeinanderfolgende Unterschiede gegenläufig sind.
+        for (base, swing, expected) in [(1400.0, 150.0, 189.95), (1200, 220, 252.37), (800, 180, 149.23)] {
+            #expect(isClose(NightValues.rmssd([HeartbeatSeries.measure(breathing(base, swing: swing)).value]), expected), "\(base)")
+        }
     }
 
     // MARK: Nacht
