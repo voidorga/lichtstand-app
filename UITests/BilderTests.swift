@@ -52,9 +52,9 @@ final class BilderTests: XCTestCase {
             showScreens(["einstellungen", "verwalten", "coach", "aenderungen", "checkIns", "gedaechtnis", "zyklusEinstellungen"], pages: 2, prefix: "\(name)-", options: options)
 
             var user = Bediener("verwalten", options: options)
-            user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag"); user.settle(); user.photograph("\(name)-eintrag-neu", pages: 2, in: self)
+            user.expectBelow("Eigenen Eintrag anlegen"); user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag"); user.settle(); user.photograph("\(name)-eintrag-neu", pages: 2, in: self)
             user = Bediener("verwalten", options: options)
-            user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag"); user.settle()
+            user.expectBelow("Eigenen Eintrag anlegen"); user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag"); user.settle()
             let create = user.app.buttons.matching(NSPredicate(format: "label == 'Anlegen'"))
             XCTAssertEqual(create.count, 1); XCTAssertFalse(create.firstMatch.isEnabled, "Ohne Namen lässt sich etwas anlegen")
             XCTAssertGreaterThan(create.firstMatch.frame.midY, user.app.frame.midY, "Der Hauptknopf steht nicht unten")

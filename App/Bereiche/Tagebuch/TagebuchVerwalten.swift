@@ -75,7 +75,8 @@ struct TagebuchVerwaltenView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(tag.isPinned ? "\(tag.name) lösen" : "\(tag.name) anheften")
-            Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden()
+            // `SchalterStil` zeigt die Beschriftung in größter Schrift trotz `labelsHidden`, der Name stünde doppelt da.
+            Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden().toggleStyle(.switch)
         }
     }
 
