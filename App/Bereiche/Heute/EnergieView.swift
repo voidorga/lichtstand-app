@@ -28,7 +28,7 @@ struct EnergieView: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text.ganz(Format.number(energy.current)).scaledFigure(44, relativeTo: .largeTitle).foregroundStyle(Theme.text).contentTransition(.numericText())
-                Text("von 100").font(.headline).foregroundStyle(Theme.textSoft)
+                Text("von 100").font(.headline).foregroundStyle(Theme.text)
             }
             TickBar(energy.current / 100, height: 44)
         }
