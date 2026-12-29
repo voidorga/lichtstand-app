@@ -45,6 +45,24 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(user.app.navigationBars["Atemfrequenz"].waitForExistence(timeout: 8), "Die Seite Atemfrequenz öffnet sich nicht")
     }
 
+    /// Ein Blatt mit gemessener Höhe ist schon beim ersten Öffnen nach dem Start so hoch wie sein Inhalt und bleibt nicht auf der Starthöhe stehen.
+    func testBlatthoehe() {
+        for turn in 1...2 {
+            let user = Bediener("heute"), card = user.app.descendants(matching: .any)["hinweis"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 40), "Kein Hinweis auf der Übersicht"); user.settle()
+            let text = user.app.descendants(matching: .any)["blatttext"].firstMatch, ask = user.element("Dazu nachfragen", in: .button)
+            user.tap(card) { text.waitForExistence(timeout: 10) && ask.waitForExistence(timeout: 10) }
+            user.settle(); user.photograph("blatthoehe-hinweis-\(turn)", in: self)
+            let space = ask.frame.minY - text.frame.maxY
+            XCTAssertTrue((0..<60).contains(space), "Hinweis: \(Int(space)) Punkt zwischen Text und Knopf, das Blatt passt nicht zum Inhalt")
+
+            let journal = Bediener("tagebuch", options: ["-zyklus"]); journal.settle()
+            journal.tap("Periode"); journal.expect("Blutung eintragen"); journal.settle(); journal.photograph("blatthoehe-periode-\(turn)", in: self)
+            let rest = journal.app.frame.maxY - journal.element("Zum Kalender", in: .button).frame.maxY
+            XCTAssertTrue((0..<120).contains(rest), "Periode: \(Int(rest)) Punkt unter der letzten Zeile, das Blatt passt nicht zum Inhalt")
+        }
+    }
+
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)
