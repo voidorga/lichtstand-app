@@ -61,6 +61,29 @@ final class AblaufTests: XCTestCase {
 
     /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
     /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
+    func testMenueWege() {
+        continueAfterFailure = true
+        var lines: [String] = []
+        let user = Bediener("heute", options: ["-menue-weg"]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars
+        user.settle()
+        func center(_ y: CGFloat) -> XCUICoordinate { user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)) }
+        let ways: [(String, () -> Void)] = [
+            ("X", { user.tap(bar.buttons["Schließen"]) }),
+            ("daneben", { user.tap(center(0.15)) }),
+            ("Journal", { user.tap(bar.buttons["Journal"]) }),
+            ("X im Journal", { user.tap(bar.buttons["Schließen"]) }),
+            ("ziehen", { center(0.66).press(forDuration: 0.05, thenDragTo: center(0.84), withVelocity: XCUIGestureVelocity(rawValue: 300), thenHoldForDuration: 0) }),
+            ("ziehen und halten", { center(0.66).press(forDuration: 0.05, thenDragTo: center(0.84), withVelocity: XCUIGestureVelocity(rawValue: 300), thenHoldForDuration: 0.4) }),
+            ("wischen", { center(0.66).press(forDuration: 0.02, thenDragTo: center(0.95), withVelocity: XCUIGestureVelocity(rawValue: 2500), thenHoldForDuration: 0) }),
+            ("Kapsel", { user.tap(user.app.buttons["250 ml Wasser eintragen"].firstMatch) }),
+            ("halb", { center(0.66).press(forDuration: 0.05, thenDragTo: center(0.7), withVelocity: XCUIGestureVelocity(rawValue: 100), thenHoldForDuration: 0.4) }),
+        ]
+        for (name, close) in ways {
+            user.open(tab: "Eintragen"); user.settle(); close(); _ = first.waitForNonExistence(timeout: 3); Thread.sleep(forTimeInterval: 0.5)
+            lines.append("WEG \(name): offen \(first.exists) | " + user.app.descendants(matching: .any)["menueweg"].firstMatch.label)
+        }
+        for line in lines { XCTFail(line) }
+    }
     func testPlusMenue() {
         // Ein Fehler soll die übrigen Wege zum Schließen nicht verdecken.
         continueAfterFailure = true

@@ -62,6 +62,9 @@ jobs:
             || { grep -E "error:|\*\*" xcodebuild.log | sort -u | head -200; exit 1; }
           tail -3 xcodebuild.log
           grep -E "\.swift:[0-9]+:[0-9]+: warning:" xcodebuild.log | sed "s#$PWD/##" | sort -u | head -60 || true
+      - run: tar -czf produkte.tgz build/Build/Products
+      - uses: actions/upload-artifact@v5
+        with: { name: produkte, path: produkte.tgz, retention-days: 1 }
       - name: Watch-Bilder
         if: "(matrix.teil == 'Ablauf' || matrix.teil == 'Wecker') && !cancelled() && hashFiles('build/Build/Products/*.xctestrun') != ''"
         run: Scripts/bilder.sh build/Build/Products bilder ${{ matrix.teil == 'Wecker' && 'wecker' || '' }}
@@ -88,6 +91,23 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: "projekt-${{ matrix.name }}", path: "xcodebuild.log\nuitests.log", retention-days: 3 }
+  # Nur Wegwerf-Branch: dasselbe Paket aus Xcode 26 auf einem Simulator mit iOS 27.
+  ios27:
+    name: App auf iOS 27
+    needs: [kern, app]
+    if: "!cancelled() && needs.kern.outputs.liste != '[]' && needs.app.result != 'skipped'"
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env: { DEVELOPER_DIR: "/Applications/Xcode_27.2.app/Contents/Developer" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: produkte }
+      - run: tar -xzf produkte.tgz && xcodebuild -version && xcrun simctl list runtimes
+      - run: Scripts/uitests.sh build bilder "${{ fromJSON(needs.kern.outputs.liste)[0].auswahl }}"
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: bilder-ios27, path: "bilder\nuitests.log", retention-days: 7, if-no-files-found: ignore }
   archiv:
     name: Archiv für TestFlight (macOS)
     # Läuft mit allen Teilen vor dem Merge oder allein von Hand (Eingabe „archiv“).

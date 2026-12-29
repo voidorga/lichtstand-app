@@ -21,6 +21,7 @@ struct RootView: View {
             .livingGlass()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
+            .overlay(alignment: .topLeading) { MenueWegAnzeige() }
             .overlay(alignment: .topTrailing) { KalenderProbeZeile() }
             #endif
             .task { await model.start() }
@@ -128,7 +129,7 @@ struct RootView: View {
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section
-            case .add: place = old; router.toggleEntryMenu()
+            case .add: MenueWeg.shared.note("plus"); place = old; router.toggleEntryMenu()
             }
         }
         .onChange(of: router.section, initial: true) { old, section in

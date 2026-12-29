@@ -53,16 +53,18 @@ private struct EintragMenueEbene: ViewModifier {
             .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
             // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
             .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
+            .overlay(alignment: .top) { if MenueWeg.isOn { MenueMarke().frame(height: 1) } }
             .offset(y: drag)
             // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
             .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
             .padding(Self.margin)
             .accessibilityHidden(!isOpen)
-            .onAppear { if isOpen { grow() } }
+            .onAppear { MenueWeg.shared.note("erscheint"); if isOpen { grow() } }
+            .onDisappear { MenueWeg.shared.note("verschwindet") }
     }
 
-    private func grow() { withAnimation(motion) { growth = 1 } }
-    private func shrink() { withAnimation(motion) { growth = 0 } completion: { if !isOpen { isBuilt = false } } }
+    private func grow() { MenueWeg.shared.note("auf"); withAnimation(motion) { growth = 1 } }
+    private func shrink() { MenueWeg.shared.note("zu\(UIView.areAnimationsEnabled ? "" : "-ohne")"); withAnimation(motion) { growth = 0 } completion: { MenueWeg.shared.note("fertig"); if !isOpen { isBuilt = false } } }
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 10)

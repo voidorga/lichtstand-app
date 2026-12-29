@@ -13,7 +13,7 @@ real=-only-testing:LichtstandUITests/KalenderEchtTests
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
-for want in ('iPhone 17 Pro','iPhone 17','iPhone 16 Pro'):
+for want in ('iPhone 18 Pro','iPhone 17 Pro','iPhone 17','iPhone 16 Pro'):
     for name,udid in reversed(d):
         if name==want: print(udid); raise SystemExit
 raise SystemExit('Kein iPhone-Simulator')") || exit 1
