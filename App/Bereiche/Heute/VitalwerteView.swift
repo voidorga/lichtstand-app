@@ -48,7 +48,7 @@ struct VitalwerteView: View {
 private extension VitalReport {
     /// Einordnung für die Karte, ausgeschrieben.
     var statusText: String {
-        guard let value else { return "Keine Messung" }
+        guard let value else { return "Kein Wert" }
         if let low, value < low { return "Unter deinem Bereich" }
         if let high, value > high { return "Über deinem Bereich" }
         switch standing {
