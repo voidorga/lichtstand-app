@@ -20,6 +20,7 @@ struct RootView: View {
             .ohneSilbentrennung()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
+            .overlay(alignment: .topLeading) { MenueWegAnzeige() }
             .overlay(alignment: .topTrailing) { KalenderProbeZeile() }
             #endif
             .task { await model.start() }
