@@ -87,6 +87,7 @@ final class AblaufTests: XCTestCase {
             XCTAssertEqual(screen.maxY - glass.maxY, 12, accuracy: 2, "Das Menü sitzt nicht am unteren Rand\(suffix): \(glass) in \(screen)")
             XCTAssertEqual(glass.minX, 12, accuracy: 2, "Das Menü sitzt nicht am linken Rand\(suffix): \(glass)")
             XCTAssertGreaterThanOrEqual(glass.minY, 24, "Das Menü ragt unter die Uhrzeit\(suffix): \(glass)")
+            XCTAssertEqual(first.frame.minY - glass.minY, 24, accuracy: 2, "Der Inhalt sitzt versetzt im Glas\(suffix): \(first.frame) in \(glass)")
             let bar = user.app.tabBars, close = bar.buttons["Schließen"], plus = bar.buttons["Eintragen"]
             XCTAssertTrue(user.isReachable(close), "Das Plus ist kein X\(suffix)"); XCTAssertFalse(plus.exists, "Neben dem X steht noch das Plus\(suffix)")
             XCTAssertTrue(user.isReachable(bar.buttons["Biologie"]), "Die Leiste ist verdeckt\(suffix)")
