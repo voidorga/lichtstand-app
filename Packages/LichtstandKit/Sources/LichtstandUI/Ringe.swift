@@ -21,6 +21,7 @@ public struct RingArc: View {
             Circle().inset(by: lineWidth / 2).trim(from: 0, to: fraction)
                 .stroke(gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90)).opacity(fraction > 0 ? 1 : 0)
+            if let target { TargetMarks(low: target.lowerBound / 100, high: target.upperBound / 100, reached: fraction, lineWidth: lineWidth) }
         }
     }
 
@@ -29,23 +30,35 @@ public struct RingArc: View {
     }
 }
 
-/// Schraffierter Bereich mit zwei hellen Marken. Beginnt er bei null, gibt es nur die obere Marke.
+/// Schraffierter Zielbereich.
 private struct TargetArc: View {
     let low: Double, high: Double, lineWidth: CGFloat
 
     var body: some View {
+        ZStack { Rectangle().fill(Theme.hatch); Hatching(gap: max(lineWidth * 0.55, 3)).stroke(Theme.hatchLight, lineWidth: max(lineWidth * 0.2, 1)) }
+            .mask {
+                Circle().inset(by: lineWidth / 2).trim(from: low, to: high).stroke(style: StrokeStyle(lineWidth: lineWidth)).rotationEffect(.degrees(-90))
+            }
+    }
+}
+
+/// Helle Marken an den Grenzen des Zielbereichs, etwas höher als der Ring. Beginnt er bei null, gibt es nur die obere.
+/// Hat der Bogen eine Grenze erreicht, schaut nichts mehr neben ihm hervor: Die untere fällt weg, die obere liegt als dunkle Kerbe auf dem Bogen
+/// und bleibt so auch über dem Ziel zu sehen. Hell verschwände sie auf dem blassen Anfang des Verlaufs.
+private struct TargetMarks: View {
+    let low: Double, high: Double, reached: Double, lineWidth: CGFloat
+
+    var body: some View {
         ZStack {
-            ZStack { Rectangle().fill(Theme.hatch); Hatching(gap: max(lineWidth * 0.55, 3)).stroke(Theme.hatchLight, lineWidth: max(lineWidth * 0.2, 1)) }
-                .mask {
-                    Circle().inset(by: lineWidth / 2).trim(from: low, to: high).stroke(style: StrokeStyle(lineWidth: lineWidth)).rotationEffect(.degrees(-90))
-                }
-            if low > 0 { mark(low) }
-            mark(high)
+            if low > 0 { mark(low, isTall: true).opacity(isReached(low) ? 0 : 1) }
+            mark(high, isTall: !isReached(high))
         }
     }
-    private func mark(_ place: Double) -> some View {
-        VStack { Capsule().fill(Theme.text).frame(width: max(lineWidth * 0.2, 1.5), height: lineWidth * 1.25); Spacer(minLength: 0) }
-            .padding(.top, -lineWidth * 0.125).rotationEffect(.degrees(360 * place))
+    /// Das runde Ende des Bogens reicht rund zwei Hundertstel über den Stand hinaus.
+    private func isReached(_ place: Double) -> Bool { place <= reached + 0.02 }
+    private func mark(_ place: Double, isTall: Bool) -> some View {
+        VStack { Capsule().fill(isTall ? Theme.text : Theme.track).frame(width: max(lineWidth * 0.2, 1.5), height: lineWidth * (isTall ? 1.25 : 1)); Spacer(minLength: 0) }
+            .padding(.top, isTall ? -lineWidth * 0.125 : 0).rotationEffect(.degrees(360 * place))
     }
 }
 
@@ -63,13 +76,13 @@ struct Hatching: Shape {
 
 /// Glasring mit einem Wert 0…100 in der Mitte. `target` schraffiert den Zielbereich.
 public struct ScoreRing: View {
-    let value: Double?, ramp: Ramp, target: ClosedRange<Double>?, showsNumber: Bool, showsBezel: Bool
+    let value: Double?, ramp: Ramp, target: ClosedRange<Double>?, showsNumber: Bool, showsBezel: Bool, isLocked: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = 0.0
 
-    /// `showsBezel: false` lässt die Glasfassung weg, z. B. auf der Uhr.
-    public init(value: Double?, ramp: Ramp, target: ClosedRange<Double>? = nil, showsNumber: Bool = true, showsBezel: Bool = true) {
-        self.value = value; self.ramp = ramp; self.target = target; self.showsNumber = showsNumber; self.showsBezel = showsBezel
+    /// `showsBezel: false` lässt die Glasfassung weg, z. B. auf der Uhr. `isLocked`: Der Wert braucht noch Einträge, statt der Zahl steht ein Schloss.
+    public init(value: Double?, ramp: Ramp, target: ClosedRange<Double>? = nil, showsNumber: Bool = true, showsBezel: Bool = true, isLocked: Bool = false) {
+        self.isLocked = isLocked; self.value = isLocked ? nil : value; self.ramp = ramp; self.target = target; self.showsNumber = showsNumber; self.showsBezel = showsBezel
     }
 
     private var goal: Double { min(max((value ?? 0) / 100, 0), 1) }
@@ -80,7 +93,7 @@ public struct ScoreRing: View {
             ZStack {
                 if showsBezel { GlassDisc() }
                 RingArc(shown, goal: goal, ramp: ramp, lineWidth: size * (showsBezel ? 0.08 : 0.11), target: target).padding(showsBezel ? size * 0.076 : 0)
-                if showsNumber { number(size) }
+                if isLocked { Image(systemName: "lock.fill").font(.system(size: size * 0.2, weight: .semibold)).foregroundStyle(Theme.textSoft) } else if showsNumber { number(size) }
             }
             .frame(width: size, height: size).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -88,7 +101,7 @@ public struct ScoreRing: View {
         .onAppear(perform: update)
         .onChange(of: value) { update() }
         .accessibilityElement(children: .ignore)
-        .accessibilityValue(value.map { "\(Int($0.rounded())) Prozent" } ?? "keine Daten")
+        .accessibilityValue(value.map { "\(Int($0.rounded())) Prozent" } ?? (isLocked ? "noch gesperrt" : "keine Daten"))
     }
 
     private func number(_ size: CGFloat) -> some View {
