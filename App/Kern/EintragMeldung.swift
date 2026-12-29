@@ -9,9 +9,10 @@ private struct EintragMeldung: ViewModifier {
     @Environment(AppRouter.self) private var router
 
     func body(content: Content) -> some View {
-        @Bindable var router = router
+        // Über dem offenen Menü läge sie auf den Knöpfen. Kommt sie erst dann, wartet sie, bis es zu ist.
+        let hint = Binding { router.isEntryMenuOpen ? nil : router.entryHint } set: { router.entryHint = $0 }
         return content
-            .tagebuchHinweis($router.entryHint, undo: undo)
+            .tagebuchHinweis(hint, undo: undo)
             .haptic(.tap, trigger: router.isEntryMenuOpen) { _, isOpen in isOpen }
             // Der Eintrag gehört zu den Daten, die eben noch zu sehen waren.
             .onChange(of: model.data.settings.demoMode) { router.entryHint = nil }

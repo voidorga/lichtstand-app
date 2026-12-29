@@ -30,7 +30,7 @@ final class AppRouter {
     }
     /// Das Menü hinter dem Plus ist offen. Kein Blatt: Es gehört zur Leiste, siehe `eintragMenue`. Jedes Blatt schließt es, siehe `flow`.
     private(set) var isEntryMenuOpen = false
-    private var menuOpened = ContinuousClock.now
+    private var menuChanged: ContinuousClock.Instant?
     /// Rückmeldung nach einem Eintrag über das Plus, siehe `eintragMeldung`.
     var entryHint: TagebuchHinweis?
     /// Kommt, sobald das offene Blatt zu ist.
@@ -45,10 +45,16 @@ final class AppRouter {
     var card: AssistantCard?
     init(section: Section = .heute) { self.section = section }
 
-    /// Das Plus öffnet das Menü und schließt es als X. So kurz nach dem Öffnen gilt ein Tipp als zweiter eines Doppeltipps.
+    /// Das Plus öffnet das Menü und schließt es als X. So kurz danach gilt ein Tipp als zweiter eines Doppeltipps.
     func toggleEntryMenu() {
-        if !isEntryMenuOpen { isEntryMenuOpen = true; menuOpened = .now } else if menuOpened.duration(to: .now) > .milliseconds(500) { closeEntryMenu() }
+        if let menuChanged, menuChanged.duration(to: .now) < .milliseconds(500) { return }
+        menuChanged = .now
+        // Eine Meldung vom letzten Eintrag läge sonst über den Knöpfen.
+        if !isEntryMenuOpen { entryHint = nil }
+        isEntryMenuOpen.toggle()
     }
+    /// Die halbe Sekunde zählt erst, wenn das Menü zu sehen ist, auch wenn die App beim Aufbau hängt.
+    func entryMenuAppeared() { menuChanged = .now }
     func closeEntryMenu() { isEntryMenuOpen = false }
 
     /// Schließt erst jedes offene Blatt. Über einem zweiten Blatt ginge auf der Planseite kein Menü auf: iOS baut das untere dabei neu,
