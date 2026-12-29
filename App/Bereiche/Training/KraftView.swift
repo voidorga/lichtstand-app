@@ -227,7 +227,7 @@ private struct KraftPausenleiste: View {
                 VStack(spacing: Theme.Space.m) { ring(rest, remaining); buttons }.frame(maxWidth: .infinity)
             }
             if control.notificationsDenied {
-                Text.ganz("Es kommt keine Mitteilung. Das Pausenende siehst du nur hier.").font(.caption).foregroundStyle(Theme.textSoft)
+                Text.ganz("Es kommt keine Mitteilung, das Pausenende siehst du nur hier. Sind Mitteilungen erlaubt?").font(.caption).foregroundStyle(Theme.textSoft)
             }
         }
         .padding(Theme.Space.m)
