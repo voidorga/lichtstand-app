@@ -110,6 +110,70 @@ final class LaborTests: XCTestCase {
         user.photograph("alter-gross-4-enthuellt", in: self)
     }
 
+    /// Eine neue Woche liegt verdeckt bereit, auch nach „Schließen“. Aufgedeckt wird sie genau einmal.
+    func testNeueWoche() {
+        let user = Bediener("koerper", options: ["-neue-woche"])
+        user.expect("Deine neue Woche ist da", timeout: 20); user.settle()
+        user.photograph("woche-1-verdeckt", in: self)
+        user.tap("Schließen")
+        user.expect("Dein neues biologisches Alter ist da"); user.settle()
+        user.photograph("woche-2-seite-verdeckt", in: self)
+        XCTAssertFalse(user.element("Nächstes Update").exists, "Die Zahl steht schon vor dem Aufdecken da")
+        for word in ["jünger", "älter"] { XCTAssertFalse(user.element(word).exists, "„\(word)“ verrät das Ergebnis vor dem Aufdecken") }
+        user.tap("Ansehen")
+        user.expect("Deine neue Woche ist da"); user.settle()
+        let page = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        page.press(forDuration: 0.05, thenDragTo: page.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        user.expect("Fertig"); user.settle()
+        user.photograph("woche-3-aufgedeckt", in: self)
+        XCTAssertTrue(user.element("letzte").exists, "Die Änderung zur Vorwoche fehlt")
+        user.tap("Fertig")
+        user.expect("Nächstes Update"); user.settle()
+        user.photograph("woche-4-seite-offen", in: self)
+        XCTAssertFalse(user.element("Dein neues biologisches Alter ist da").exists, "Die Woche ist nach dem Aufdecken wieder verdeckt")
+    }
+
+    /// Nach einem guten Ergebnis fliegt Konfetti. Hier steht es still, damit es auf dem Bild ist.
+    func testKonfetti() {
+        let user = Bediener("koerper", options: ["-neue-woche", "-konfetti-steht"])
+        user.expect("Deine neue Woche ist da", timeout: 20); user.settle()
+        user.tap("Alter zeigen")
+        user.expect("Fertig"); user.settle()
+        user.expect("Konfetti fliegt")
+        user.photograph("woche-5-konfetti", in: self)
+        user.tap("Fertig")
+        user.expect("Nächstes Update")
+    }
+
+    /// Erst nach dem Aufdecken lässt sich die Enthüllung noch einmal ansehen. Auch wer sie dabei abbricht, findet das Alter weiter offen vor.
+    func testNochEinmalAnsehen() {
+        let user = Bediener("koerper", options: ["-neue-woche", "-konfetti-steht"])
+        func openMenu() { user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.expect("Wie wird gerechnet?") }
+        user.expect("Deine neue Woche ist da", timeout: 20); user.settle()
+        user.tap("Schließen")
+        user.expect("Dein neues biologisches Alter ist da"); user.settle()
+        openMenu()
+        XCTAssertFalse(user.element("Enthüllung noch einmal ansehen").exists, "Vor dem Aufdecken gibt es nichts noch einmal anzusehen")
+        user.tap("Rauchen und Alkohol"); user.expect("Rauchst du oder hast du geraucht?"); user.settle()
+        user.tap("Schließen"); user.expect("Dein neues biologisches Alter ist da"); user.settle()
+        user.tap("Ansehen"); user.expect("Deine neue Woche ist da"); user.settle()
+        user.tap("Alter zeigen"); user.expect("Fertig"); user.settle()
+        user.tap("Fertig"); user.expect("Nächstes Update"); user.settle()
+
+        openMenu(); user.photograph("woche-6-menue", in: self)
+        user.tap("Enthüllung noch einmal ansehen")
+        user.expect("Dein Ergebnis ist da"); user.settle()
+        user.photograph("woche-7-noch-einmal", in: self)
+        user.tap("Schließen"); user.expect("Nächstes Update"); user.settle()
+        XCTAssertFalse(user.element("Dein neues biologisches Alter ist da").exists, "Das Abbrechen hat die Woche wieder verdeckt")
+
+        openMenu(); user.tap("Enthüllung noch einmal ansehen")
+        user.expect("Dein Ergebnis ist da"); user.settle()
+        user.tap("Alter zeigen"); user.expect("Fertig"); user.settle()
+        user.expect("Konfetti fliegt")
+        user.tap("Fertig"); user.expect("Nächstes Update")
+    }
+
     /// Schließen heißt überspringen: Das Alter steht trotzdem da, und eine nicht bestätigte Antwort zählt nicht.
     func testEinrichtungUeberspringen() {
         let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])

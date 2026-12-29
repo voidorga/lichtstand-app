@@ -192,7 +192,7 @@ Die Grenzen 0,8 und 1,5 orientieren sich an [Gabbett 2016](https://pubmed.ncbi.n
 
 ## Biologisches Alter
 
-Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jahre, 20 Messtage, 4 Marker.
+Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jahre, 20 Messtage, 4 Marker. Jede neue Rechnung liegt auf der Seite Biologie einmal verdeckt bereit (`UserProfile.seenAgeWeek`), ohne Ergebnis erscheint nichts. Die Walzen beim Aufdecken rechnet `DigitReel`, sie enden immer auf der angezeigten Zahl.
 
 **Rechenweg:** Studien nennen für jede Gewohnheit ein relatives Sterberisiko (HR). Das Risiko verdoppelt sich etwa alle 8 Lebensjahre ([Gompertz-Gesetz](https://en.wikipedia.org/wiki/Gompertz%E2%80%93Makeham_law_of_mortality)) [Q]. Daraus folgt `Jahre = ln(HR) ÷ (ln 2 ÷ 8)`. HR 1,09 entspricht etwa einem Jahr. Jede Kurve wird durch ihren Wert am neutralen Punkt geteilt, dort ist der Einfluss null.
 

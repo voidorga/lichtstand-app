@@ -203,12 +203,44 @@ import Testing
     /// Profile aus früheren Fassungen kennen das Feld nicht.
     @Test func altesProfilBleibtLesbar() throws {
         var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(adult)) as? [String: Any])
-        #expect(old["lifestyle"] == nil)
+        #expect(old["lifestyle"] == nil && old["seenAgeWeek"] == nil)
         old["name"] = "Alt"
         let read = try JSONDecoder().decode(UserProfile.self, from: JSONSerialization.data(withJSONObject: old))
-        #expect(read.lifestyle == nil && read.name == "Alt")
-        var new = adult; new.lifestyle = Lifestyle(smoking: .former(stopped: 2010, perDay: 8), drinking: .former, isDone: true)
+        #expect(read.lifestyle == nil && read.seenAgeWeek == nil && read.name == "Alt")
+        var new = adult; new.lifestyle = Lifestyle(smoking: .former(stopped: 2010, perDay: 8), drinking: .former, isDone: true); new.seenAgeWeek = lastDay.monday
         #expect(try JSONDecoder().decode(UserProfile.self, from: JSONEncoder().encode(new)) == new)
+    }
+
+    /// Verdeckt ist jede Wochenrechnung genau einmal, auch beim ersten Start nach dem Update.
+    @Test func neueWocheGenauEinmal() {
+        let b = bio()!
+        #expect(b.isNew(after: nil) && b.isNew(after: b.asOf.adding(-7)))
+        #expect(!b.isNew(after: b.asOf) && !b.isNew(after: b.nextUpdate))
+        #expect(run(history(60), now: at(lastDay, 8)).bioAge!.isNew(after: b.asOf) == false)
+    }
+
+    /// Gefeiert wird nur, was auf der Seite auch als jünger dasteht.
+    @Test func guteNachricht() {
+        func report(_ age: Double, before: Double?) -> BioAgeReport {
+            var b = bio()!
+            b.chronological = 38; b.biological = age; b.weekChange = before.map { age - $0 }
+            b.history = [before, age].compactMap { $0 }.map { Sample(Date(timeIntervalSince1970: 0), $0) }
+            return b
+        }
+        #expect(report(36, before: 35).isGoodNews && report(37.5, before: nil).isGoodNews)
+        #expect(report(40, before: 40.3).isGoodNews)
+        #expect(!report(40, before: 39).isGoodNews && !report(40, before: 40).isGoodNews && !report(37.8, before: nil).isGoodNews)
+        // Beide Zahlen lauten 40,1: Auf der Seite steht „Wie letzte Woche“.
+        #expect(!report(40.06, before: 40.14).isGoodNews)
+    }
+
+    /// Die Änderung passt zu den beiden Zahlen, die im Verlauf stehen.
+    @Test func wochenaenderungPasstZurAnzeige() {
+        var b = bio()!
+        b.biological = 36.94; b.history[b.history.count - 1].value = 36.94; b.history[b.history.count - 2].value = 37.06; b.weekChange = -0.12
+        #expect(b.weekGap?.years == -0.2)
+        b.weekChange = nil
+        #expect(b.weekGap == nil)
     }
 
     private func complete() -> BioAgeReport? {

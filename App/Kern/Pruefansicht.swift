@@ -115,6 +115,14 @@ enum Pruefansicht: String, CaseIterable {
         data.change(\.labResults) { $0 = [] }
     }
 
+    /// `-konfetti-steht`: Das Konfetti nach der Enthüllung bleibt mitten im Flug stehen, sonst wäre es auf keinem Bild.
+    static let holdsConfetti = arguments.contains("-konfetti-steht")
+
+    /// `-neue-woche`: Die aktuelle Rechnung des biologischen Alters ist noch verdeckt.
+    @MainActor static func coverAge(_ data: inout UserData) {
+        if data.isDemo, arguments.contains("-neue-woche") { data.change(\.profile) { $0.seenAgeWeek = nil } }
+    }
+
     @MainActor static func markBlood(_ records: inout [DayKey: DayRecord]) {
         if hasOnlyWatch { for day in records.keys { records[day]?.bodyFat = nil; records[day]?.leanMassKg = nil } }
         guard let isMarked = blood else { return }
