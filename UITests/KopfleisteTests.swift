@@ -215,11 +215,19 @@ final class KopfleisteTests: XCTestCase {
         let rows = 24, found = pixels(user, in: CGRect(x: 3, y: end.rounded() - 12, width: 2, height: CGFloat(rows)))
         let scale = found.count / 4 / rows
         guard scale > 0, found.count == rows * scale * 4 else { XCTFail("\(place): Der Rand unter der Kopfleiste ist nicht zu messen"); return }
-        let tones = (0..<rows).map { row -> Double in
-            let points = found[(row * scale * 4)..<((row + 1) * scale * 4)]
-            return Double(points.enumerated().reduce(0) { $1.offset % 4 == 3 ? $0 : $0 + Int($1.element) }) / Double(scale * 3)
+        // Ausgeschrieben, als eine Zeile braucht der Compiler dafür zu lange.
+        var tones: [Double] = []
+        for row in 0..<rows {
+            var sum = 0
+            for point in (row * scale)..<((row + 1) * scale) { sum += Int(found[point * 4]) + Int(found[point * 4 + 1]) + Int(found[point * 4 + 2]) }
+            tones.append(Double(sum) / Double(scale * 3))
         }
-        let step = (4..<(rows - 4)).map { row in abs(tones[(row - 4)..<(row - 1)].reduce(0, +) - tones[(row + 1)..<(row + 4)].reduce(0, +)) / 3 }.max() ?? 255
+        var step = 0.0
+        for row in 4..<(rows - 4) {
+            let above: Double = tones[row - 4] + tones[row - 3] + tones[row - 2]
+            let below: Double = tones[row + 1] + tones[row + 2] + tones[row + 3]
+            step = max(step, abs(above - below) / 3)
+        }
         note("\(place): Stufe \(step) am unteren Rand der Kopfleiste")
         XCTAssertLessThan(step, 6, "\(place): Unter der Kopfleiste liegt eine Fläche mit Kante, Stufe \(step) von 255")
     }
