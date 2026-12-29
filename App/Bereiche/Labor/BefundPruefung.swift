@@ -1,0 +1,467 @@
+import LichtstandKit
+import LichtstandUI
+import SwiftUI
+
+/// Was jemand selbst einträgt, wenn sich im Dokument nichts findet.
+private enum VonHand: String, Identifiable {
+    case lab, body
+    var id: String { rawValue }
+}
+
+extension View {
+    /// Liest das Dokument aus und zeigt die Prüfseite, sobald eines gesetzt ist.
+    func befundPruefung(_ document: Binding<HealthDocument?>) -> some View { modifier(BefundBlatt(document: document)) }
+}
+
+private struct BefundBlatt: ViewModifier {
+    @Binding var document: HealthDocument?
+    /// Geöffnet wird erst, wenn die Prüfseite zu ist.
+    @State private var next: VonHand?
+    @State private var byHand: VonHand?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $document, onDismiss: { byHand = next; next = nil }) { document in
+                BefundPruefung(document: document) { next = $0 }
+            }
+            .background {
+                Color.clear.sheet(item: $byHand) { choice in
+                    switch choice {
+                    case .lab: LaborEintragView()
+                    case .body: KoerperwertEintrag()
+                    }
+                }
+            }
+    }
+}
+
+/// Liest ein Dokument auf dem iPhone aus und zeigt jeden gefundenen Wert neben der gedruckten Zeile. Eingetragen wird erst mit „Sichern“.
+private struct BefundPruefung: View {
+    private enum Stage: Equatable { case reading, nothing, failed(String), review }
+
+    let document: HealthDocument
+    let byHand: (VonHand) -> Void
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var stage = Stage.reading
+    @State private var page = 1
+    @State private var pages = 1
+    @State private var entries: [ReportEntry] = []
+    @State private var skipped: [ReportUnknown] = []
+    @State private var printed: ReportDate?
+    @State private var suggestions: [DayKey] = []
+    /// `nil`, solange kein Datum feststeht. Heute wird nie angenommen.
+    @State private var day: Date?
+    /// Minuten seit Mitternacht, nur für Blutdruck und Blutzucker.
+    @State private var minutes = 720
+    /// Die Person hat das Datum selbst gewählt, oder es steht im Dokument.
+    @State private var isDayKnown = false
+    @State private var bodyEntries: [BodyEntry] = []
+    @State private var opened: Int?
+    @State private var generation = 0
+    @State private var asksToday = false
+    @State private var asksDiscard = false
+    @State private var isSaving = false
+    @State private var closings = 0
+    @State private var toggles = 0
+    @State private var picks = 0
+    @State private var savings = 0
+    @FocusState private var labFocus: LaborFocus?
+    @FocusState private var bodyFocus: WertFokus?
+
+    /// Tag und Uhrzeit der Messung, nie in der Zukunft.
+    private var date: Date? { day.map { min($0.addingTimeInterval(Double(minutes) * 60), Date()) } }
+    private var chosen: [ReportEntry] { entries.filter { $0.isSelected(standing($0), last: last($0)) } }
+    private var isMomentary: Bool { chosen.contains { $0.target.isMomentary } }
+
+    private func last(_ entry: ReportEntry) -> LabResult? {
+        if case .lab(let draft) = entry.draft { model.lastLab(draft.marker.id, exact: true) } else { nil }
+    }
+    private func standing(_ entry: ReportEntry) -> ReportEntry.Standing {
+        entry.standing(document: document.id, date: date, results: model.data.labResults, body: bodyEntries)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch stage {
+                case .reading: reading
+                case .nothing: note("text.magnifyingglass", "Keine Werte gefunden", "Auf diesem Dokument steht nichts, was Lichtstand kennt, oder es ist schlecht zu lesen. Ein Scan bei gutem Licht hilft oft.")
+                case .failed(let problem): note("doc.questionmark", "Nicht lesbar", problem)
+                case .review: review
+                }
+            }
+            .navigationTitle("Werte prüfen").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                LaborTastatur(showsSigns: labFocus?.part == .value, sign: sign, next: nil) { labFocus = nil; bodyFocus = nil }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(stage == .reading || stage == .review ? "Abbrechen" : "Schließen") { if entries.contains(where: { $0.choice == true }) { asksDiscard = true } else { closings += 1; dismiss() } }
+                        .confirmationDialog("Nichts eintragen?", isPresented: $asksDiscard, titleVisibility: .visible) {
+                            Button("Verwerfen", role: .destructive) { dismiss() }
+                            Button("Weiter prüfen", role: .cancel) { asksDiscard = false }
+                        }
+                }
+                if stage == .review {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(chosen.isEmpty ? "Sichern" : "Sichern (\(chosen.count))") { save() }.disabled(chosen.isEmpty || date == nil || isSaving)
+                            .confirmationDialog("War die Messung heute?", isPresented: $asksToday, titleVisibility: .visible) {
+                                Button("Ja, heute sichern") { commit() }
+                                Button("Datum ändern", role: .cancel) { asksToday = false }
+                            }
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(entries.contains { $0.choice == true } || isSaving)
+        .haptic(.tap, trigger: closings)
+        .haptic(.tap, trigger: asksToday || asksDiscard) { _, new in new }
+        .haptic(.toggle, trigger: toggles)
+        .haptic(.select, trigger: picks)
+        .haptic(.warning, trigger: stage) { _, new in new != .review && new != .reading }
+        .haptic(.success, trigger: savings)
+        .blattHoehe([.large])
+        .task { if stage == .reading { await read() } }
+    }
+
+    // MARK: Lesen
+
+    private var reading: some View {
+        VStack(spacing: Theme.Space.m) {
+            ProgressView(ganz: pages > 1 ? "Seite \(page) von \(pages) wird gelesen" : "Dokument wird gelesen").foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text.ganz("Alles passiert auf deinem iPhone.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
+        }
+        .padding(Theme.Space.xl).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .pageBackground(Theme.accent)
+    }
+
+    private func note(_ symbol: String, _ title: String, _ text: String) -> some View {
+        ScrollView {
+            VStack(spacing: Theme.Space.l) {
+                EmptyNote(symbol: symbol, title: title, text: text)
+                switch document.kind {
+                case .blood: handButton("Von Hand eintragen", .lab)
+                case .body: handButton("Von Hand eintragen", .body)
+                case .letter, .other:
+                    handButton("Laborwerte von Hand eintragen", .lab)
+                    handButton("Körperwerte von Hand eintragen", .body)
+                }
+            }
+            .padding(Theme.Space.l)
+        }
+        .pageBackground(Theme.accent)
+    }
+
+    private func handButton(_ title: String, _ choice: VonHand) -> some View {
+        Button { byHand(choice); closings += 1; dismiss() } label: { Text.ganz(title).multilineTextAlignment(.center).tapArea(isWide: true) }
+            .buttonStyle(.glass).controlSize(.large)
+    }
+
+    /// Endet mit der Seite: Wer abbricht, bricht auch das Lesen ab.
+    private func read() async {
+        generation = model.dataGeneration
+        do {
+            let data = try await Dokumentmappe.shared.pdf(document, model)
+            let text = try await BefundErkennung.pages(data) { number, count in page = number; pages = count }
+            let reader = ReportReader(own: model.data.labMarkers, today: model.day)
+            var found = await Task.detached(priority: .userInitiated) { reader.read(text) }.value
+            found = reader.assign(await BefundModell.targets(for: found.unknown), in: found)
+            let own = await model.body.entries().entries
+            try Task.checkCancellation()
+            guard model.dataGeneration == generation else { return outdated() }
+            show(found, own)
+        } catch is CancellationError {
+        } catch { stage = .failed((error as? DokumentFehler)?.errorDescription ?? "Das Auslesen ging nicht. Versuch es noch einmal oder trag die Werte selbst ein.") }
+    }
+
+    private func show(_ found: ReportReading, _ own: [BodyEntry]) {
+        bodyEntries = own
+        entries = found.findings.compactMap { ReportEntry($0, own: model.data.labMarkers) }
+        skipped = found.unknown
+        printed = found.date
+        if let date = found.date { day = date.day.start(); isDayKnown = true; minutes = date.minutes ?? 720 }
+        // Was die Person selbst am Dokument eingetragen hat, ist ein Vorschlag. Es kann auch der Tag des Ausdrucks sein.
+        suggestions = found.date == nil ? ([document.day].compactMap { $0 } + found.suggestions.filter { $0 != document.day }) : []
+        stage = entries.isEmpty ? .nothing : .review
+    }
+
+    private func outdated() {
+        model.tell("Es wurde nichts eingetragen, weil du inzwischen die Daten gewechselt oder gelöscht hast.", title: "Nicht eingetragen")
+        dismiss()
+    }
+
+    // MARK: Prüfen
+
+    private var review: some View {
+        Form {
+            dateSection
+            rows("Laborwerte", isLab: true)
+            rows("Körperwerte", isLab: false)
+            if !skipped.isEmpty {
+                Section {
+                    DisclosureGroup {
+                        ForEach(skipped) { row in
+                            Text.ganz("„\(row.source)“").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                        }
+                    } label: { Text.ganz("Nicht übernommen (\(skipped.count))").foregroundStyle(Theme.text) }
+                } footer: {
+                    Text.ganz("Diese Zeilen kennt Lichtstand nicht, oder die Einheit passt nicht.")
+                }
+                .listRowBackground(Theme.card)
+            }
+        }
+        .listSectionSpacing(Theme.Space.m)
+        .lichtForm(Theme.accent)
+    }
+
+    private var info: some View {
+        InfoButton("Werte prüfen", "Lichtstand liest das Dokument auf deinem iPhone. Dabei geht nichts ins Netz.",
+                   "Unter jedem Wert steht die gedruckte Zeile. Vergleiche beides, vor allem das Komma.",
+                   "Was unsicher ist, ist nicht angekreuzt. Eingetragen wird nur, was einen Haken hat.",
+                   "Laborwerte bleiben in Lichtstand. Was Apple Health von den Körperwerten kennt, steht danach auch dort, wenn du es erlaubst.")
+    }
+
+    private var dateSection: some View {
+        Section {
+            if let day {
+                DatePicker(selection: Binding(get: { day }, set: { self.day = DayKey($0).start(); isDayKnown = true }), in: ...Date(), displayedComponents: .date) { Text.ganz("Messung") }
+                    .environment(\.locale, KoerperText.german).padding(.vertical, Theme.Space.xs).formularZeile()
+                if isMomentary {
+                    DatePicker(selection: time(on: day), displayedComponents: .hourAndMinute) { Text.ganz("Uhrzeit") }
+                        .environment(\.locale, KoerperText.german).padding(.vertical, Theme.Space.xs).formularZeile()
+                }
+            } else {
+                ForEach(suggestions, id: \.self) { suggestion in
+                    Button { day = suggestion.start(); isDayKnown = true; picks += 1 } label: { Text.ganz("\(LaborFormat.dayWithYear(suggestion)) nehmen").tapArea(maxWidth: .infinity, alignment: .leading) }
+                        .buttonStyle(.tap(nil)).foregroundStyle(Theme.accent).formularZeile()
+                }
+                Button { day = model.day.start(); isDayKnown = false; picks += 1 } label: { Text.ganz("Datum wählen").tapArea(maxWidth: .infinity, alignment: .leading) }
+                    .buttonStyle(.tap(nil)).foregroundStyle(Theme.accent).formularZeile()
+            }
+        } header: {
+            HStack { Text.ganz("Datum"); Spacer(); info.infoAtEdge() }
+        } footer: {
+            Text.ganz(dateNote).foregroundStyle(day == nil ? Theme.attention : Theme.textSoft)
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private var dateNote: String {
+        guard let day else { return "Wann wurde gemessen? Das Datum ist im Dokument nicht eindeutig. Ohne Datum lässt sich nichts sichern." }
+        var note = "Der Tag der Blutabnahme oder Messung."
+        if let printed, printed.day == DayKey(day) {
+            switch printed.source {
+            case .drawn: note = "So steht es im Dokument."
+            case .received: note = "Das ist der Eingang im Labor. Eine Abnahme steht nicht dabei."
+            case .printed: note = "Das ist das Datum des Berichts. Wann gemessen wurde, steht nicht dabei."
+            }
+        }
+        if isMomentary, printed?.minutes == nil { note += " Die Uhrzeit steht nicht dabei. Prüfe sie." }
+        return note
+    }
+
+    private func time(on day: Date) -> Binding<Date> {
+        Binding(get: { day.addingTimeInterval(Double(minutes) * 60) }, set: { new in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: new)
+            minutes = (parts.hour ?? 12) * 60 + (parts.minute ?? 0)
+        })
+    }
+
+    @ViewBuilder private func rows(_ title: String, isLab: Bool) -> some View {
+        let shown = entries.filter { entry in if case .lab = entry.draft { isLab } else { !isLab } }
+        if !shown.isEmpty {
+            Section {
+                ForEach(shown) { entry in row(entry) }
+            } header: {
+                Text.ganz(title)
+            }
+            .listRowBackground(Theme.card)
+        }
+    }
+
+    private func row(_ entry: ReportEntry) -> some View {
+        let standing = standing(entry), isSelected = entry.isSelected(standing, last: last(entry))
+        return VStack(alignment: .leading, spacing: 0) {
+            BefundZeile(entry: entry, standing: standing, isSelected: isSelected, isBlocked: entry.isBlocked(last: last(entry)), isOpen: opened == entry.id) {
+                toggle(entry, isSelected: isSelected)
+            } edit: {
+                labFocus = nil; bodyFocus = nil
+                opened = opened == entry.id ? nil : entry.id
+            } take: { number in
+                picks += 1; change(entry.id) { $0.take(number) }
+            } choose: { target in
+                picks += 1; change(entry.id) { $0.choose(target) }
+            }
+            // Immer nur eines, zwei Messungen derselben Art teilten sich sonst ein Eingabefeld.
+            if opened == entry.id { field(entry) }
+        }
+        .formularZeile()
+    }
+
+    @ViewBuilder private func field(_ entry: ReportEntry) -> some View {
+        switch entry.draft {
+        case .lab(let draft):
+            LaborFeld(draft: Binding(get: { draft }, set: { new in change(entry.id) { $0.edit(.lab(new)) } }), last: last(entry), focus: $labFocus)
+        case .body(let draft):
+            KoerperwertFeld(draft: Binding(get: { draft }, set: { new in change(entry.id) { $0.edit(.body(new)) } }), focus: $bodyFocus)
+        }
+    }
+
+    /// Von mehreren Zeilen mit demselben Wert bleibt höchstens eine angekreuzt, es gibt ihn nur einmal am Tag.
+    private func change(_ id: Int, _ change: (inout ReportEntry) -> Void) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        change(&entries[index])
+        let target = entries[index].target
+        guard entries[index].choice == true, !target.isMomentary else { return }
+        for other in entries.indices where other != index && entries[other].target == target { entries[other].choice = false }
+    }
+
+    private func toggle(_ entry: ReportEntry, isSelected: Bool) {
+        toggles += 1
+        change(entry.id) { $0.choice = !isSelected }
+        // So lässt er sich nicht sichern: Das Feld zeigt, was nicht stimmt.
+        if !isSelected, entry.isBlocked(last: last(entry)) { opened = entry.id }
+    }
+
+    private func sign(_ sign: String) {
+        guard let opened, let entry = entries.first(where: { $0.id == opened }), case .lab(var draft) = entry.draft else { return }
+        draft.text = LaborTastatur.toggle(sign, in: draft.text)
+        change(opened) { $0.edit(.lab(draft)) }
+    }
+
+    // MARK: Sichern
+
+    private func save() {
+        labFocus = nil; bodyFocus = nil
+        guard !isSaving, let day, !chosen.isEmpty else { return }
+        // Das Datum kam nicht aus dem Dokument, und niemand hat es angefasst.
+        if !isDayKnown, DayKey(day) == model.day { asksToday = true } else { commit() }
+    }
+
+    private func commit() {
+        guard !isSaving, let date else { return }
+        guard model.dataGeneration == generation else { return outdated() }
+        let results = chosen.map { $0.result(document: document.id, date: date, last: last($0)) }
+        let lab = results.compactMap(\.lab), body = results.compactMap(\.body)
+        guard lab.count + body.count == results.count, !results.isEmpty else { return }
+        isSaving = true
+        Task {
+            // iOS fragt nach dem Recht, solange dieses Blatt offen ist.
+            let refusal: (any Error)? = body.isEmpty ? nil : await model.body.ask(for: body)
+            guard model.dataGeneration == generation else { return outdated() }
+            if !lab.isEmpty { model.saveLab(lab) }
+            savings += 1; dismiss()
+            if !body.isEmpty { await model.enterBody(body, refusal: refusal) }
+        }
+    }
+}
+
+/// Ein gefundener Wert: Haken, Name, Zahl, Bereich, darunter die gedruckte Zeile und was daran unsicher ist.
+private struct BefundZeile: View {
+    let entry: ReportEntry, standing: ReportEntry.Standing
+    let isSelected: Bool, isBlocked: Bool, isOpen: Bool
+    let toggle: () -> Void, edit: () -> Void
+    let take: (String) -> Void, choose: (ReportTarget) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        ZeichenReihe(alignment: .top, spacing: Theme.Space.xs) {
+            check
+        } content: {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                head
+                if let range = entry.finding.range { Text.ganz("Bereich \(range)").font(.footnote).foregroundStyle(Theme.textSoft) }
+                Text.ganz("Gedruckt: \(entry.finding.source)").font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
+                notes
+            }
+            .padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var check: some View {
+        Button(action: toggle) {
+            Image(systemName: standing == .known ? "checkmark" : isSelected ? "checkmark.circle.fill" : "circle").font(.title3)
+                .foregroundStyle(isSelected ? Theme.accent : Theme.textFaint).tapSquare(alignment: .leading)
+        }
+        .buttonStyle(.tap(nil)).disabled(standing == .known)
+        .accessibilityLabel("\(entry.title) eintragen").accessibilityAddTraits(isSelected ? .isSelected : []).accessibilityIdentifier("befund-\(entry.finding.target.key)")
+    }
+
+    private var head: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.s))
+        return layout {
+            Text.ganz(entry.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Text.ganz(value).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            if standing != .known {
+                Button(action: edit) { Image(systemName: isOpen ? "chevron.up" : "pencil").font(.body.weight(.medium)).foregroundStyle(Theme.accent).tapSquare(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) }
+                    .buttonStyle(.tap).accessibilityLabel("\(entry.title) ändern").accessibilityValue(isOpen ? "geöffnet" : "")
+            }
+        }
+    }
+
+    /// Wie im Eingabefeld, auch wenn die Zahl noch nicht stimmt.
+    private var value: String {
+        switch entry.draft {
+        case .lab(let draft): return with(draft.unit, draft.text)
+        case .body(let draft): return with(draft.unit, draft.kind == .bloodPressure ? "\(draft.text)/\(draft.lowerText)" : draft.text)
+        }
+    }
+    private func with(_ unit: String, _ number: String) -> String {
+        let shown = number.isEmpty ? "–" : number
+        return unit.isEmpty ? shown : "\(shown)\u{a0}\(unit)"
+    }
+
+    @ViewBuilder private var notes: some View {
+        switch standing {
+        case .known: text("Schon eingetragen.", Theme.textSoft)
+        case .replaces(let old): text("Ersetzt \(old) vom selben Tag.", Theme.textSoft)
+        case .similar: text("Derselbe Wert steht an diesem Tag schon mit anderer Uhrzeit da.", Theme.attention)
+        case .new: EmptyView()
+        }
+        if standing != .known {
+            ForEach(reasons, id: \.self) { text($0, Theme.attention) }
+            if let suggestion = entry.suggestion { button("\(suggestion) nehmen") { take(suggestion) } }
+            if entry.doubts.contains(.meaning) {
+                ForEach(entry.finding.choices, id: \.self) { target in button("\(name(target)) nehmen") { choose(target) } }
+            }
+        }
+    }
+
+    /// Wer den Haken selbst gesetzt hat, hat verglichen. Nur eine unmögliche Zahl und das Komma bleiben stehen.
+    private var reasons: [String] {
+        var texts: [String] = []
+        for doubt in entry.doubts {
+            if case .comma(let number) = doubt { texts.append("Fehlt ein Komma? Gemeint ist vielleicht \(number).") } else if entry.choice != true { texts.append(Self.text(doubt)) }
+        }
+        if texts.isEmpty, entry.suggestion != nil { texts.append("Das ist ungewöhnlich viel. Fehlt ein Komma?") }
+        else if texts.isEmpty, isBlocked, !isOpen { texts.append("Das kann so nicht stimmen. Prüfe Zahl und Einheit.") }
+        return texts
+    }
+
+    private static func text(_ doubt: ReportDoubt) -> String {
+        switch doubt {
+        case .comma: ""
+        case .unclear: "Schlecht zu lesen. Vergleiche mit dem Dokument."
+        case .severalNumbers: "In dieser Zeile stehen mehrere Zahlen. Ist es die richtige?"
+        case .severalRows: "Dieser Wert steht mehrmals im Dokument. Welcher gilt?"
+        case .noUnit: "Die Einheit steht nicht dabei. Prüfe sie."
+        case .name: "Im Dokument heißt der Wert etwas anders. Passt er?"
+        case .meaning: "Welcher Wert ist gemeint?"
+        }
+    }
+
+    private func name(_ target: ReportTarget) -> String {
+        switch target {
+        case .lab(let id): LabCatalog.find(id)?.name ?? entry.title
+        case .body(let kind): kind.title
+        }
+    }
+
+    private func text(_ text: String, _ color: Color) -> some View {
+        Text.ganz(text).font(.footnote).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func button(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text.ganz(title).multilineTextAlignment(.leading).tapArea(isWide: true, alignment: .leading) }
+            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.tap(nil))
+    }
+}

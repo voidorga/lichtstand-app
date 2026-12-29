@@ -331,7 +331,7 @@ import Testing
     }
 }
 
-@MainActor private final class BodyPhone: BodyHost {
+@MainActor final class BodyPhone: BodyHost {
     var isBodyDemo = false, phoneBody: [BodyResult] = [], openWrites = 0, bodyGeneration = 0
     /// Die eigenen, solange das Beispiel zu sehen ist.
     private(set) var own: [BodyResult] = []
@@ -347,7 +347,7 @@ import Testing
     func endBodyWrite(_ ticket: RecordCache.Ticket, _ result: BodyResult?, changed: Bool) { openWrites -= 1; cache.endWrite(ticket, nil) }
 }
 
-private actor FakeBodyStore: BodyStore {
+actor FakeBodyStore: BodyStore {
     enum Access { case unasked, granted, denied }
     enum Problem: BodyAccessProblem { case unasked, denied, broken; var isNeverAsked: Bool { self == .unasked } }
     private(set) var saved: [UUID: BodyResult] = [:], asked: [Set<BodyKind.HealthGroup>] = [], calls = 0

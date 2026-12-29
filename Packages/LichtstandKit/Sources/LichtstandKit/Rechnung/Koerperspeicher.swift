@@ -77,7 +77,8 @@ public protocol BodyStore: Sendable {
         let generation = host.bodyGeneration
         var known: [BodyResult] = [], fresh: [BodyResult] = []
         for result in new {
-            if (host.phoneBody + fresh).contains(where: result.isSameMeasurement) { known.append(result) } else { fresh.append(result) }
+            // Gleiche Kennung: aus demselben Dokument schon einmal eingelesen, vielleicht mit anderer Uhrzeit.
+            if (host.phoneBody + fresh).contains(where: { $0.id == result.id || result.isSameMeasurement(as: $0) }) { known.append(result) } else { fresh.append(result) }
         }
         var early = Outcome()
         early.known = known
@@ -94,7 +95,7 @@ public protocol BodyStore: Sendable {
                 // Lässt sich Apple Health nicht lesen, zählt nur, was hier bekannt ist.
                 let others = (try? await store.body(like: result.standard)) ?? []
                 guard host.bodyGeneration == generation else { return outcome }
-                guard others.contains(where: { $0.id != result.id && result.isSameMeasurement(as: $0) }) else { continue }
+                guard others.contains(where: { $0.id == result.id || result.isSameMeasurement(as: $0) }) else { continue }
                 outcome.known.append(result)
                 try await host.changePhoneBody { list in list.removeAll { $0.id == result.id } }
             }

@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 /// Ein Dokument: erste Seite, darunter Titel, Art und Datum zum Ändern.
 struct DokumentView: View {
     let id: UUID
+    /// Gerade abgelegt: Dann steht das Auslesen als Angebot oben.
+    var isNew = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -16,6 +18,8 @@ struct DokumentView: View {
     @State private var pdf: Data?
     @State private var problem: String?
     @State private var asksToDelete = false
+    /// Wird gerade ausgelesen und geprüft.
+    @State private var examined: HealthDocument?
 
     private var document: HealthDocument? { model.data.documents.first { $0.id == id } }
 
@@ -31,6 +35,7 @@ struct DokumentView: View {
             Button("Löschen", role: .destructive) { delete() }
             Button("Abbrechen", role: .cancel) { asksToDelete = false }
         } message: { Text("Das lässt sich nicht rückgängig machen.") }
+        .befundPruefung($examined)
         .haptic(.tap, trigger: asksToDelete) { _, new in new }
         .haptic(.warning, trigger: problem != nil) { _, new in new }
         .task { await load() }
@@ -42,6 +47,7 @@ struct DokumentView: View {
 
     private func content(_ document: HealthDocument) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
+            if isNew, problem == nil { offer(document) }
             if let problem {
                 EmptyNote(symbol: "doc.questionmark", title: "Nicht lesbar", text: problem)
             } else {
@@ -49,6 +55,7 @@ struct DokumentView: View {
                     DokumentSeite(document: document, isCropped: false).frame(maxWidth: .infinity, maxHeight: 420)
                 }
                 .buttonStyle(.card).disabled(pdf == nil).accessibilityLabel("Seiten ansehen")
+                if !isNew { examine(document) }
             }
             VStack(spacing: 0) {
                 row("Titel") {
@@ -72,6 +79,21 @@ struct DokumentView: View {
             Text.ganz([DokumentText.added(document), document.pages.map(DokumentText.pages)].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(Theme.textFaint).padding(.horizontal, Theme.Space.xs)
         }
+    }
+
+    private func offer(_ document: HealthDocument) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Text.ganz("Werte übernehmen?").font(.headline).foregroundStyle(Theme.text)
+            Text.ganz("Lichtstand sucht Laborwerte und Körperwerte heraus, nur auf deinem iPhone. Du prüfst sie, bevor etwas eingetragen wird.")
+                .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            examine(document)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).glassCard(featured: true)
+    }
+
+    private func examine(_ document: HealthDocument) -> some View {
+        Button(ganz: "Werte auslesen", systemImage: "text.viewfinder") { isNaming = false; rename(); Haptic.tap.play(); examined = document }
+            .buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
     }
 
     private func row(_ name: String, @ViewBuilder _ value: () -> some View) -> some View {

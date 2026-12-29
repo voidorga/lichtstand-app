@@ -26,7 +26,7 @@ struct DokumentMenue<Title: View>: View {
             Button("Fotos auswählen", systemImage: "photo.on.rectangle") { source = .photos }
             Button("Datei auswählen", systemImage: "folder") { source = .file }
             #if DEBUG
-            if Pruefansicht.addsSampleDocument { Button("Probedokument", systemImage: "doc") { source = .sample } }
+            if Pruefansicht.addsSampleDocument || Pruefansicht.sampleReport != nil { Button("Probedokument", systemImage: "doc") { source = .sample } }
             #endif
         } label: { title() }
     }
@@ -90,6 +90,7 @@ private struct DokumentAufnahme: ViewModifier {
         case .file: showsFiles = true
         #if DEBUG
         case .sample:
+            if let report = Pruefansicht.sampleReport { keep { try report.document() }; return }
             let sample = HealthDocument(title: "Probe", kind: .letter, added: Date(), pages: 1)
             keep { NeuesDokument(pdf: Musterdokument.pdf(sample), pages: 1, title: "Probedokument", checksum: "probe") }
         #endif

@@ -3,7 +3,7 @@ import LichtstandUI
 import SwiftUI
 
 /// Eingabefeld, das gerade offen ist. Nur der Blutdruck hat zwei.
-private struct WertFokus: Hashable { let kind: BodyKind, isLower: Bool }
+struct WertFokus: Hashable { let kind: BodyKind, isLower: Bool }
 
 /// Blatt „Körperwerte“: eine Messung, so viele Werte, wie man hat. Mit `entry` ändert es genau diesen.
 struct KoerperwertEintrag: View {
@@ -143,7 +143,7 @@ private struct KoerperwertDatum: View {
 }
 
 /// Eine Zeile: Name, Zahl und Einheit, darunter was nicht stimmt.
-private struct KoerperwertFeld: View {
+struct KoerperwertFeld: View {
     @Binding var draft: BodyDraft
     let focus: FocusState<WertFokus?>.Binding
     @Environment(\.dynamicTypeSize) private var typeSize
