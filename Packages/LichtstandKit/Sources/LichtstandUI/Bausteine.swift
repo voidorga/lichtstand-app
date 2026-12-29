@@ -103,7 +103,7 @@ public struct SectionHeader<Trailing: View>: View {
             Spacer()
             // Die Trefferfläche ragt über die Zeile hinaus, damit der Abstand zur Karte gleich bleibt.
             trailing.font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
-                .buttonStyle(TextButtonStyle(alignment: .trailing)).padding(.vertical, -Theme.Space.m)
+                .buttonStyle(TextButtonStyle(alignment: .trailing)).infoAtEdge().padding(.vertical, -Theme.Space.m)
         }.padding(.top, Theme.Space.s)
     }
 }
