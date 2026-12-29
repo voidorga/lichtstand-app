@@ -163,12 +163,14 @@ private struct EintragMenue: View {
         Group {
             if isLarge {
                 // In sehr großer Schrift wäre der Inhalt höher als ein kleiner Bildschirm. Wer am Anfang weiter nach unten zieht, schließt es.
-                ScrollView { items.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 } }
-                    .scrollBounceBehavior(.always)
-                    .onScrollPhaseChange { old, new, context in
-                        if old == .interacting, new != .interacting, context.geometry.contentOffset.y + context.geometry.contentInsets.top < -40 { router.closeEntryMenu() }
-                    }
-                    .frame(height: height == 0 ? room : min(height, room))
+                // Die Höhe gibt eine leere Fläche vor. Gäbe sie der `ScrollView` selbst vor, säße das Glas 24 Punkt zu hoch.
+                Color.clear.frame(height: height == 0 ? room : min(height, room)).overlay {
+                    ScrollView { items.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 } }
+                        .scrollBounceBehavior(.always)
+                        .onScrollPhaseChange { old, new, context in
+                            if old == .interacting, new != .interacting, context.geometry.contentOffset.y + context.geometry.contentInsets.top < -40 { router.closeEntryMenu() }
+                        }
+                }
             } else {
                 items.fixedSize(horizontal: false, vertical: true)
             }
