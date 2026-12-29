@@ -26,11 +26,22 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true`. Rechts in `SectionHeader` steht es bündig mit der Karte, in einer eigenen Zeile mit `infoAtEdge()` |
 | `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
 | `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
-| `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonBlock` | Platzhalter beim Laden |
+| `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonRow`, `SkeletonBlock` | Platzhalter beim Laden |
+| `SkeletonPage` | fertiger Platzhalter für eine ganze Seite, je Hauptseite einer, dazu `.detail` und `.list` für Unterseiten (`-pruefansicht platzhalter`) |
 
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.
 
 Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke und Gewicht liegen dann in `UserCollections.localValues` und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.
+
+## Start
+
+1. iOS zeigt sein Startbild (`UILaunchScreen`: Farbe `LaunchBackground`, Bild `Logo`). `Ladebildschirm` zeigt dasselbe Bild an derselben Stelle, dahinter einen Schein. Das Logo ist die Kugel aus `Scripts/icon.svg` (Ausschnitt 192, 192, 640, 640 ohne Kachel).
+2. Sind die eigenen Daten gelesen, steht die App. Bis Apple Health gelesen und gerechnet ist, gilt `AppModel.awaitsFirstValues`: `Ladeseite` in `RootView` zeigt statt jeder Hauptseite und statt der Blätter „Eintragen“, „Änderungen“ und Plan einen Platzhalter. Die Seite selbst entsteht erst mit den Werten und muss den Zustand deshalb nicht kennen. Das gilt auch für das erste Laden nach der Einrichtung und nach dem Ausschalten der Beispieldaten.
+3. Mit Beispieldaten und wenn eigene Dateien gesperrt sind, bleibt der Ladebildschirm bis zum Ende.
+
+Das Gespräch und die Einstellungen sind in dieser Zeit schon offen. Was dort Messwerte braucht, sperrt sich selbst: Planänderungen und ihre Rücknahme warten im `ActionRunner` auf `ActionHost.firstValues()`, „Suchen“ im Netz, der Export mit Tageswerten und „Maximalpuls automatisch“ sind so lange aus. Getränke, Mahlzeiten und Journal warten nicht. Dasselbe gilt für Planänderungen bei jedem neuen Versuch, solange noch kein Lesen mit Zugriff geklappt hat (`Recalculation.isReadingFirst`), die Seiten bleiben dabei stehen. Mehrere wartende laufen in der Reihenfolge der Tipps (`ActionRunner.inTurn`), auch „Pausieren“ auf der Planseite (`savePlan`) reiht sich dort ein, solange gelesen wird. Weil die Seite bis dahin den alten Stand zeigt und der Editor ihn auch danach noch hält, überträgt jedes Sichern von der Planseite je Einheit nur, was sich seit seinem Ausgangsstand geändert hat (`EditableData.save(_:since:completed:)`, `PlanMerge`). Ob Trainings fehlen, sagt nur `RecordCache.lacksValues`: Ein Laden ohne Zugriff gelingt leer und zählt nicht. Offen ist noch der Weg vom Server: `ActionRunner.receive` holt Änderungen einer verbundenen KI, bevor Apple Health gelesen ist, und kennt dabei keine Trainings von dort.
+
+`awaitsFirstValues` ist nur für die Anzeige. Wer Werte liest, wartet weiter auf `Settled`. Wie lange was dauert, steht im Protokoll unter der Kategorie „Start“ (`Startmessung`), in Instruments als Signpost.
 
 ## Datenhaltung
 
