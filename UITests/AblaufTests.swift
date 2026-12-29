@@ -59,12 +59,14 @@ final class AblaufTests: XCTestCase {
         user.expect("250 ml Wasser gelöscht")
     }
 
-    /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Daneben tippen und Herunterziehen schließen es.
+    /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
+    /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
     func testPlusMenue() {
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         for (suffix, options) in [("", []), ("-gross", large)] {
             let user = Bediener("heute", options: options + ["-umbruch"])
-            let first = user.app.buttons["Wasser"].firstMatch
+            let first = user.app.buttons["Wasser"].firstMatch, settings = user.element("Einstellungen", in: .button)
+            XCTAssertTrue(settings.waitForExistence(timeout: 20), "„Einstellungen“ fehlt\(suffix)")
             user.open(tab: "Eintragen")
             XCTAssertTrue(first.waitForExistence(timeout: 10), "Das Menü geht nicht auf\(suffix)"); user.settle()
             user.photograph("plus-menue\(suffix)", in: self)
@@ -76,7 +78,22 @@ final class AblaufTests: XCTestCase {
                 // In normaler Schrift ist alles auf einen Blick da, in großer rollt es auf dem kleinen iPhone.
                 if suffix.isEmpty { XCTAssertTrue(user.isReachable(button), "„\(name)“ ist nicht zu sehen") }
             }
+            let bar = user.app.tabBars, close = bar.buttons["Schließen"], plus = bar.buttons["Eintragen"]
+            XCTAssertTrue(user.isReachable(close), "Das Plus ist kein X\(suffix)"); XCTAssertFalse(plus.exists, "Neben dem X steht noch das Plus\(suffix)")
+            XCTAssertTrue(user.isReachable(bar.buttons["Biologie"]), "Die Leiste ist verdeckt\(suffix)")
+            XCTAssertFalse(settings.exists, "VoiceOver erreicht die Seite hinter dem Menü\(suffix)")
             if suffix.isEmpty {
+                let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
+                XCTAssertLessThanOrEqual(coffee.frame.maxY, close.frame.minY, "Die Kapseln liegen unter der Leiste")
+                XCTAssertLessThan(close.frame.minY - coffee.frame.maxY, 45, "Zwischen Kapseln und Leiste ist zu viel Platz")
+                user.tap(close) { first.waitForNonExistence(timeout: 8) }
+                XCTAssertTrue(plus.waitForExistence(timeout: 5), "Aus dem X wird kein Plus")
+                user.open(tab: "Eintragen"); user.settle()
+                user.tap(bar.buttons["Journal"]) { first.waitForNonExistence(timeout: 8) }
+                XCTAssertTrue(bar.buttons["Journal"].isSelected, "Der Bereich wechselt nicht"); user.settle()
+                user.open(tab: "Eintragen"); user.settle(); user.photograph("plus-menue-journal", in: self)
+                user.tap(bar.buttons["Journal"]) { first.waitForNonExistence(timeout: 8) }
+                user.open(tab: "Übersicht"); user.open(tab: "Eintragen"); user.settle()
                 XCTAssertGreaterThan(first.frame.minY, user.app.frame.height * 0.45, "Das Menü füllt mehr als die halbe Seite")
                 user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
                 XCTAssertTrue(first.waitForNonExistence(timeout: 8), "Ein Tipp daneben schließt das Menü nicht")
@@ -145,7 +162,7 @@ final class AblaufTests: XCTestCase {
         user.expectWater("250 ml")
     }
 
-    /// Ein Doppeltipp auf das Plus öffnet nur das Menü. Die Kapsel „Kaffee“ liegt genau darüber, der zweite Tipp darf sie nicht treffen.
+    /// Ein Doppeltipp auf das Plus öffnet nur das Menü. Der zweite Tipp trifft schon das X und darf es weder schließen noch etwas eintragen.
     func testPlusDoppeltippAufPlus() {
         let user = Bediener(options: ["-meldung-steht"])
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
@@ -155,7 +172,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(user.app.buttons["Rückgängig"].exists, "Der zweite Tipp hat etwas eingetragen")
         XCTAssertTrue(user.isReachable(user.app.buttons["Wasser"].firstMatch), "Das Menü ist nicht offen")
         user.photograph("plus-doppeltipp", in: self)
-        // Jetzt nimmt es Tipps an, und im Journal steht nur dieser eine Kaffee.
+        // Im Journal steht nur dieser eine Kaffee.
         user.tap(user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch); user.expect("90 mg Koffein eingetragen"); user.settle()
         user.expectDrink("Koffein", "90 mg")
     }

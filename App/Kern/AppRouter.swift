@@ -9,10 +9,9 @@ import SwiftUI
 final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
     enum Sheet: Identifiable {
-        case schnellEintrag, eintrag(SchnellZiel), assistent, einstellungen, aenderungen, plan(UUID), routine(Routine), score(DayScore)
+        case eintrag(SchnellZiel), assistent, einstellungen, aenderungen, plan(UUID), routine(Routine), score(DayScore)
         var id: String {
             switch self {
-            case .schnellEintrag: "schnellEintrag"
             case .eintrag(let target): "eintrag \(target.id)"
             case .assistent: "assistent"
             case .einstellungen: "einstellungen"
@@ -26,13 +25,14 @@ final class AppRouter {
     }
     var section: Section
     /// Reihenfolge der Blätter. Von außen öffnet `show`, das gilt auch, während noch eines schließt.
-    private var flow = SheetFlow<Sheet>()
+    private var flow = SheetFlow<Sheet>() { didSet { if flow.sheet != nil || flow.next != nil { closeEntryMenu() } } }
     var sheet: Sheet? {
         get { flow.sheet }
         set { flow.sheet = newValue }
     }
-    /// Das Menü hinter dem Plus ist offen.
-    var isEntryMenuOpen: Bool { if case .schnellEintrag = sheet { true } else { false } }
+    /// Das Menü hinter dem Plus ist offen. Kein Blatt: Es gehört zur Leiste, siehe `eintragMenue`. Jedes Blatt schließt es, siehe `flow`.
+    private(set) var isEntryMenuOpen = false
+    private var menuOpened = ContinuousClock.now
     /// Rückmeldung nach einem Eintrag über das Plus, siehe `eintragMeldung`.
     var entryHint: TagebuchHinweis?
     /// Kommt, sobald das offene Blatt zu ist.
@@ -46,6 +46,12 @@ final class AppRouter {
     /// Karte vom Assistenten, zu der die Frage gehört.
     var card: AssistantCard?
     init(section: Section = .heute) { self.section = section }
+
+    /// Das Plus öffnet das Menü und schließt es als X. So kurz nach dem Öffnen gilt ein Tipp als zweiter eines Doppeltipps.
+    func toggleEntryMenu() {
+        if !isEntryMenuOpen { isEntryMenuOpen = true; menuOpened = .now } else if menuOpened.duration(to: .now) > .milliseconds(500) { closeEntryMenu() }
+    }
+    func closeEntryMenu() { isEntryMenuOpen = false }
 
     /// Schließt erst jedes offene Blatt. Über einem zweiten Blatt ginge auf der Planseite kein Menü auf: iOS baut das untere dabei neu,
     /// die Seite darüber beginnt von vorn und schließt, was sie gerade geöffnet hat.
