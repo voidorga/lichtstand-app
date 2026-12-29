@@ -42,6 +42,43 @@ final class BilderTests: XCTestCase {
         let sheet = Bediener("weckerStellen", options: ["-weckerprobe", "bereit"]); sheet.expect("Schlummern", timeout: 20); sheet.settle(); sheet.photograph("wecker-stellen", in: self)
     }
 
+    /// Die Sterne laufen bis ans Seitenende weiter und fehlen bei „Transparenz reduzieren“. Gemessen am linken Rand neben den Karten, dort steht nie Text.
+    func testSternmuster() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("wecker", "Bereitschaft")] {
+            for (options, hasStars) in [([], true), (["-transparenz-reduziert"], false)] {
+                let user = Bediener(screen, options: ["-weckerprobe", "bereit"] + options); user.expect(sign, timeout: 20); user.settle()
+                user.photograph("\(screen)-muster\(hasStars ? "" : "-ohne")", pages: hasStars ? 6 : 2, in: self); user.settle()
+                let count = dots(user)
+                XCTAssertNotNil(count, "\(screen): Kein Bild")
+                XCTAssertEqual((count ?? 0) > 0, hasStars, "\(screen) \(options): \(count ?? 0) helle Punkte am Rand")
+            }
+        }
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        showScreens(["schlaf", "wecker"], pages: 6, prefix: "riesig-muster-", options: large + ["-weckerprobe", "bereit"])
+        showScreens(["wecker"], pages: 1, prefix: "leer-muster-", options: ["-weckerprobe", "leer"])
+        showScreens(["wecker"], pages: 2, prefix: "riesig-leer-muster-", options: large + ["-weckerprobe", "leer"])
+        showScreens(["weckerStellen"], pages: 2, prefix: "muster-", options: ["-weckerprobe", "bereit"])
+    }
+
+    /// Bildpunkte im linken Rand, die deutlich heller sind als ihre Nachbarn in derselben Zeile. Der Farbverlauf ändert sich nur von Zeile zu Zeile und zählt nicht mit.
+    private func dots(_ user: Bediener) -> Int? {
+        guard let picture = user.app.screenshot().image.cgImage else { return nil }
+        let scale = CGFloat(picture.width) / user.app.frame.width, screen = user.app.frame.height
+        guard let part = picture.cropping(to: CGRect(x: 0, y: 180 * scale, width: 14 * scale, height: (screen - 230) * scale).integral) else { return nil }
+        let width = part.width, height = part.height
+        var bytes = [UInt8](repeating: 0, count: width * height)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard isDrawn else { return nil }
+        return (0..<height).reduce(0) { sum, row in
+            let line = bytes[(row * width)..<((row + 1) * width)], middle = Int(line.sorted()[width / 2])
+            return sum + line.filter { Int($0) > middle + 12 }.count
+        }
+    }
+
     /// Schmaler Streifen am linken Rand auf Höhe des Datums, dort liegt ein funkelnder Stern und sonst nichts, was sich bewegt.
     private func sky(_ user: Bediener) -> Data? {
         guard let picture = user.app.screenshot().image.cgImage else { return nil }

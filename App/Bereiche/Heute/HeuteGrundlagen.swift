@@ -216,8 +216,8 @@ private struct PageLookBackground: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         switch look {
         case .glow(let color): content.pageBackground(color, strength: 0.26)
-        case .night: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4, pattern: .stars) { StarryBackdrop() }.umbruchwache()
-        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4, pattern: .stars) { NightLakeBackdrop() }.umbruchwache()
+        case .night: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4, pattern: .stars(from: 120)) { StarryBackdrop() }.umbruchwache()
+        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4, pattern: .stars(from: 320)) { NightLakeBackdrop() }.umbruchwache()
         case .landscape: content.scrollingBackdrop { LandscapeBackdrop() }.umbruchwache()
         case .lake: content.scrollingBackdrop { LakeBackdrop() }.umbruchwache()
         case .rock: content.scrollingBackdrop { RockBackdrop() }.umbruchwache()

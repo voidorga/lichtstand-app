@@ -2,17 +2,19 @@ import LichtstandUI
 import SwiftUI
 
 /// Motiv, das unter dem Bild einer Seite leise bis ans Ende weiterläuft. Jedes Stück ist aus seiner Nummer gewürfelt: keine Kachel, keine Wiederholung, und beim Zurückrollen steht alles wieder da.
-enum PagePattern {
-    case stars
+enum PagePattern: Equatable {
+    /// Beginnt bei `from` Punkten unter dem Seitenanfang und wird über das erste Stück allmählich voll.
+    case stars(from: CGFloat)
+
+    /// Wo das erste Stück beginnt. Es liegt noch hinter dem auslaufenden Bild, so gibt es keinen Rand.
+    private var start: CGFloat { switch self { case .stars(let from): from } }
 
     /// Abstand von Stück zu Stück und Höhe eines Stücks. Ist es höher als der Abstand, laufen die Stücke ineinander.
     var step: CGFloat { switch self { case .stars: 200 } }
     var height: CGFloat { switch self { case .stars: 200 } }
 
-    /// Abstand der Stücke vom Seitenanfang. Das erste liegt noch hinter dem auslaufenden Bild, so gibt es keinen Rand.
-    func top(of piece: Int) -> CGFloat {
-        switch self { case .stars: 380 + CGFloat(piece) * step }
-    }
+    /// Abstand der Stücke vom Seitenanfang.
+    func top(of piece: Int) -> CGFloat { start + CGFloat(piece) * step }
 
     /// Die Deckkraft eines ganzen Stücks.
     func strength(of piece: Int) -> Double {
@@ -21,8 +23,8 @@ enum PagePattern {
 
     /// Welche Stücke auf einem Ausschnitt der Seite liegen, mit je einem Stück Vorrat.
     func pieces(from top: CGFloat, height visible: CGFloat) -> ClosedRange<Int> {
-        let first = max(0, Int(((top - 380 - height) / step).rounded(.down)) - 1)
-        return first...max(first, Int(((top + visible - 380) / step).rounded(.up)) + 1)
+        let first = max(0, Int(((top - start - height) / step).rounded(.down)) - 1)
+        return first...max(first, Int(((top + visible - start) / step).rounded(.up)) + 1)
     }
 
     func draw(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
@@ -32,9 +34,10 @@ enum PagePattern {
     /// Kleine, matte Sterne. Menge, Größe und Helligkeit stehen nur hier.
     private static func stars(_ piece: Int, in context: GraphicsContext, size: CGSize) {
         var dice = Dice(piece, salt: 5)
-        for _ in 0..<26 {
-            let x = dice.roll(0, size.width), y = dice.roll(4, size.height - 4), light = pow(dice.roll(0, 1), 4), radius = 0.45 + 0.75 * light
-            context.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(Theme.text.opacity(0.16 + 0.34 * light)))
+        for _ in 0..<Int(dice.roll(34, 58)) {
+            let x = dice.roll(0, size.width), y = dice.roll(1.5, size.height - 1.5), light = pow(dice.roll(0, 1), 4), radius = 0.5 + 0.8 * light
+            let fade: Double = piece == 0 ? y / Double(size.height) : 1
+            context.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(Theme.text.opacity((0.18 + 0.37 * light) * fade)))
         }
     }
 
