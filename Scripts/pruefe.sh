@@ -246,7 +246,7 @@ guarded "RMSSD aus Apple Health" \
   "$kit"/Daten/{Messnacht,Nachtgedaechtnis}.swift "$health"/{HealthNights,HealthGateway}.swift App/Bereiche/Heute/HRVMessung.swift
 guarded "Anzahl der HRV-Messungen" \
   'overnightSeries|\.measurements([^A-Za-z0-9_]|$)' \
-  "Sie steht nur bei der HRV und unter „So wurde gemessen“, gewichtet die HRV in der Erholung und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
+  "Sie steht nur bei der HRV und unter „So wurde gemessen“, darf die HRV in der Erholung gewichten und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
   "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/{Vitalwerte,Erholung}.swift "$kit"/Daten/Nachtspeicher.swift "$health"/HealthRead.swift \
   App/Bereiche/Heute/Vitaldiagramm.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift
 guarded "Zyklusdaten" \

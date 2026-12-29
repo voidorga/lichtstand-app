@@ -152,9 +152,19 @@ public enum NightValues {
         samples.within(session.start, session.end, by: \.date).filter { session.isAsleep(at: $0.date) }.map(\.value)
     }
 
-    /// Median über die Messreihen der Nacht, die zählen. Eine reicht: Die Uhr misst in manchen Nächten nur ein- bis dreimal. Bei einer oder zwei
-    /// ist er gleich dem Mittel, ab dreien verschiebt ihn eine schlechte kaum.
-    public static func rmssd(_ series: [Double?]) -> Double? { Maths.quantile(series.compactMap { $0 }, 0.5) }
+    /// Mittel der Messreihen, die zählen. Eine reicht: Die Uhr misst in manchen Nächten nur ein- bis dreimal.
+    public static func rmssd(_ series: [Double?]) -> Double? {
+        let values = series.compactMap { $0 }, range = usual(values)
+        return Maths.mean(values.filter(range.contains))
+    }
+
+    /// Ab drei guten Messreihen zählt nur, was höchstens das Doppelte und mindestens die Hälfte ihres Medians ist, sonst zöge eine unerkannte
+    /// Störung das Mittel weit nach oben. Bei einer oder zwei lässt sich nicht sagen, welche die falsche ist. Eine liegt immer im Bereich.
+    static func usual(_ values: [Double]) -> ClosedRange<Double> {
+        guard values.count >= 3, let middle = Maths.quantile(values, 0.5) else { return 0...Double.infinity }
+        return middle / farthest...middle * farthest
+    }
+    private static let farthest = 2.0
 }
 
 extension Array {
