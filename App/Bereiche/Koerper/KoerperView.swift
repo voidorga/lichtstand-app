@@ -195,7 +195,7 @@ private struct VertrauenKarte: View {
             }
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m).frame(minHeight: 69)
             .background { shape.fill(Theme.card).overlay { shape.fill(color.opacity(0.13)) } }
-            .overlay { shape.strokeBorder(color.opacity(0.24), lineWidth: 1) }
+            .glassRim(line: color.opacity(0.24))
             .contentShape(shape).accessibilityElement(children: .combine)
         }
         .buttonStyle(.card)
