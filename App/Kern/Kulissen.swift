@@ -65,7 +65,7 @@ struct TwinklingStars: View {
         Star(x: 0.055, y: 20, radius: 1.1, seconds: 5.1, start: 0), Star(x: 0.29, y: 14, radius: 1.3, seconds: 6.3, start: 0.4),
         Star(x: 0.40, y: 50, radius: 0.9, seconds: 4.3, start: 0.7), Star(x: 0.58, y: 20, radius: 1.2, seconds: 7.1, start: 0.1),
         Star(x: 0.66, y: 50, radius: 1.0, seconds: 5.7, start: 0.5), Star(x: 0.76, y: 14, radius: 1.0, seconds: 4.7, start: 0.9),
-        Star(x: 0.965, y: 22, radius: 1.3, seconds: 6.7, start: 0.2), Star(x: 0.035, y: 120, radius: 1.2, seconds: 5.9, start: 0.6),
+        Star(x: 0.965, y: 22, radius: 1.3, seconds: 6.7, start: 0.2), Star(x: 0.02, y: 120, radius: 1.2, seconds: 5.9, start: 0.6),
         Star(x: 0.09, y: 152, radius: 1.0, seconds: 4.9, start: 0.3), Star(x: 0.95, y: 124, radius: 1.3, seconds: 7.3, start: 0.8),
     ]
 
