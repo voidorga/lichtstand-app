@@ -27,7 +27,7 @@ struct AltersVerlaufView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle("Biologisches Alter").navigationBarTitleDisplayMode(.inline)
     }
 

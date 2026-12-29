@@ -95,8 +95,9 @@ extension View {
     /// Lässt den Inhalt enden, bevor er unter Uhrzeit und Kopfleiste rollt. Ausgeblendet statt zugedeckt: So bleibt der farbige Seitengrund, wie er ist.
     /// Der Übergang liegt in der Lücke unter den Knöpfen und nimmt der Seite keine Höhe. `isBelowPills`: Dort liegen Filter, dann beginnt er erst
     /// in der Seite selbst, die oben so viel Abstand braucht.
+    /// Den eigenen Übergang von iOS braucht es dann nicht: Ab iOS 27 läge er als Fläche mit gerader Kante über dem Grund.
     func unterLeisteAusblenden(isBelowPills: Bool = false) -> some View {
-        mask {
+        scrollEdgeEffectHidden(true, for: .top).mask {
             VStack(spacing: 0) {
                 // Ganz oben schon ganz weg, sonst bleiben unter den runden Knöpfen Reste von Buchstaben stehen.
                 LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.m)

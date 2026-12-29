@@ -112,26 +112,52 @@ hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/S
 hits=$(grep -rnE 'Text(\.ganz)?\("Ø' App --include='*.swift' | grep -v '^App/Bereiche/Heute/Durchschnittsmarke\.swift:')
 [ -n "$hits" ] && report "Durchschnitt als eigene Beschriftung im Diagramm, sie verdeckt die Kurve. Lösung: MeanMeasure.place und .meanCapsule(…) benutzen." "$hits"
 
-# Die Maske schnitte sonst auch den Seitengrund ab, und hinter der Kopfleiste würde es schwarz.
-hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
-[ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"
-# Jede rollende Seite braucht die Maske, in den Ordnern Assistent und Verbinden und in jeder Datei, die sie schon benutzt. Gesucht wird sie hinter der
-# schließenden Klammer. AssistentView blendet an einer Stelle für alle drei Seiten aus, GespraecheBeispiel gibt es nur beim Entwickeln.
+# Jede rollende Seite in App braucht die Maske, sonst scheint ihr Text unter Uhrzeit und Kopfleiste durch. Gesucht wird sie hinter der schließenden Klammer
+# und immer vor dem Seitengrund: Danach schnitte sie auch ihn ab, und hinter der Kopfleiste würde es schwarz. Ausnahmen, je mit Grund:
+ohne_maske=(
+  App/Bereiche/Assistent/AssistentView.swift      # blendet an einer Stelle für alle drei Seiten aus, das prüft die nächste Zeile
+  App/Bereiche/Assistent/GespraecheBeispiel.swift # Prüfansicht, nur beim Entwickeln
+  App/Bereiche/Zyklus/ZyklusFaelle.swift          # Prüfansicht, nur beim Entwickeln
+  App/Kern/BausteineProbe.swift                   # Prüfansicht, nur beim Entwickeln
+)
 [ "$(grep -c 'content\.unterLeisteAusblenden()' App/Bereiche/Assistent/AssistentView.swift)" = 1 ] || report "Dem Gespräch fehlt die Maske unter der Kopfleiste. Lösung: content.unterLeisteAusblenden()." App/Bereiche/Assistent/AssistentView.swift
-hits=$({ find App/Bereiche/Assistent App/Bereiche/Verbinden -name '*.swift'; grep -rl 'unterLeisteAusblenden' App --include='*.swift'; } | sort -u | grep -vE '/(AssistentView|GespraecheBeispiel)\.swift$' | while read -r file; do
-  awk '
+# Maske und Aufruf gehören zusammen: Ab iOS 27 läge sonst der Übergang von iOS als Fläche mit Kante über dem Grund.
+grep -A3 'func unterLeisteAusblenden(' App/Bereiche/Assistent/AntwortBausteine.swift | grep -q '^ *scrollEdgeEffectHidden(true, for: \.top)\.mask {' || report "In unterLeisteAusblenden() fehlt das Abschalten des Übergangs von iOS, ab iOS 27 liegt oben eine Fläche mit Kante. Lösung: scrollEdgeEffectHidden(true, for: .top).mask { … }." App/Bereiche/Assistent/AntwortBausteine.swift
+grep -q '^ *\.scrollEdgeEffectStyle(\.soft, for: \.bottom)' App/Kern/RootView.swift || report "Der Tab-Leiste fehlt der weiche Übergang unten, ab iOS 27 läuft der Inhalt dahinter fast ungedämpft durch. Lösung: .scrollEdgeEffectStyle(.soft, for: .bottom) an der TabView." App/Kern/RootView.swift
+for path in "${ohne_maske[@]}"; do [ -f "$path" ] || report "Ausnahme für eine Seite, die es nicht mehr gibt. Lösung: aus ohne_maske in Scripts/pruefe.sh streichen." "$path"; done
+hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_maske[@]}")" | xargs awk '
     function indent(line) { match(line, /^ */); return RLENGTH }
-    function done() { if (start && !masked) print FILENAME ":" start ": " head; start = 0 }
+    function done() { if (start && !masked) print file ":" start ": " head; start = 0 }
+    function look(line,  mask, ground, bar) {  # was hinter der Seite steht: zuerst die Maske, dann der Grund
+      sub(/\/\/.*/, "", line)
+      while (gsub(/\{[^{}]*\}/, " ", line)) {}  # was in Klammern steht, gehört einer anderen Ansicht, etwa in .overlay { … }
+      mask = match(line, /unterLeisteAusblenden\(/) ? RSTART : 0
+      ground = match(line, /\.(pageBackground|nightSkyBackground|lichtForm|trainingScreen|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
+      bar = match(line, /safeAreaBar\(edge: \.top/) ? RSTART : 0
+      if (mask && !masked) {
+        masked = 1
+        if (grounded || (ground && ground < mask)) print file ":" FNR ": Maske hinter dem Seitengrund"
+        if (barred || (bar && bar < mask)) print file ":" FNR ": Maske hinter der eigenen Leiste, safeAreaBar(edge: .top) gehört danach"
+      }
+      if (ground) grounded = 1
+      if (bar) barred = 1
+    }
+    FNR == 1 { done(); file = FILENAME }
     start && ended && indent($0) >= 8 && indent($0) < depth && /^ *}/ { depth = indent($0) }  # die Maske darf auch an der Ansicht darum hängen
     start && ended && !(indent($0) > depth || (indent($0) == depth && substr($0, depth + 1) ~ /^(\.|}|\/\/|#)/)) && !/^#/ { done() }
     start && !ended && indent($0) == depth && substr($0, depth + 1, 1) == "}" { ended = 1 }
-    start && ended && /unterLeisteAusblenden\(/ { masked = 1 }
-    !start && /^ *(ScrollView|Form|List)( *\{|\()/ && !/\(\.horizontal/ {
-      start = FNR; head = $0; sub(/^ */, "", head); depth = indent($0); masked = /unterLeisteAusblenden\(/; ended = /} *$|}\./
+    start && ended && FNR == start + 1 && indent($0) > depth && /^ *\./ { chain = indent($0) }  # hinter einer einzeiligen Seite stehen die Zusätze eingerückt
+    start && ended && (indent($0) == depth || indent($0) == chain) { look($0) }
+    !start && /^ *(return +)?(ScrollView|Form|List)( *\{|\()/ && !/ScrollView\(\.horizontal/ {
+      start = FNR; head = $0; sub(/^ */, "", head); depth = indent($0); masked = grounded = barred = chain = 0; ended = /} *$|}\./
+      if (ended && match($0, /}\.[^{}]*$|}\.unterLeiste.*$/)) look(substr($0, RSTART))
     }
-    END { done() }' "$file"
-done)
-[ -n "$hits" ] && report "Rollende Seite ohne Maske: Ihr Text scheint unter Uhrzeit und Kopfleiste durch. Lösung: .unterLeisteAusblenden() hinter die schließende Klammer, vor lichtForm(…) oder pageBackground(…)." "$hits"
+    END { done() }')
+[ -n "$hits" ] && report "Rollende Seite ohne Maske vor dem Seitengrund: Ihr Text scheint unter Uhrzeit und Kopfleiste durch, oder dort wird es schwarz. Lösung: .unterLeisteAusblenden() hinter die schließende Klammer, vor lichtForm(…), pageBackground(…) und jeden anderen Grund. Eine Leiste mit safeAreaBar(edge: .top) kommt danach, dann mit isBelowPills: true." "$hits"
+
+# Die Prüfung darüber erkennt eine Seite nur am Anfang ihrer Zeile.
+hits=$(find App -name '*.swift' -print0 | xargs -0 perl -ne 's/"(?:[^"\\]|\\.)*"//g; s{//.*}{}; print "$ARGV:$.\n" if /\S.*?\b(?:ScrollView|Form|List)\b(?!\(\.horizontal)\s*[({]/ && !/^\s*(?:return\s+)?(?:ScrollView|Form|List)\b/; close ARGV if eof')
+[ -n "$hits" ] && report "Rollende Seite mitten in der Zeile, dort sieht niemand, ob die Maske fehlt. Lösung: ScrollView, Form oder List in eine eigene Zeile setzen." "$hits"
 
 # iOS zeigt `confirmationDialog` als schmale Sprechblase ohne „Abbrechen“. Das passt nur zu einem kurzen, festen Satz.
 hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '

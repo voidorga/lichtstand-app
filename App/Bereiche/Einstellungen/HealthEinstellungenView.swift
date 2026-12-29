@@ -58,7 +58,7 @@ struct HealthEinstellungenView: View {
                 state
             }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Apple Health").navigationBarTitleDisplayMode(.inline)
     }
 

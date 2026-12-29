@@ -48,6 +48,7 @@ private struct UebungsListe<Row: View>: View {
             }
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
+        .contentMargins(.top, Theme.Space.m, for: .scrollContent).unterLeisteAusblenden(isBelowPills: true)
         .safeAreaBar(edge: .top) {
             HStack(spacing: Theme.Space.s) { muscles; devices }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
@@ -278,7 +279,7 @@ struct EigeneUebungView: View {
             Section("Ausführung") { TextField(leise: "Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
             if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
         }
-        .scrollContentBackground(.hidden).tint(Theme.accent)
+        .unterLeisteAusblenden().scrollContentBackground(.hidden).tint(Theme.accent)
         .trainingScreen()
         .navigationTitle(existing == nil ? "Eigene Übung" : "Übung bearbeiten").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(problem != nil) } }

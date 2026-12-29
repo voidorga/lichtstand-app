@@ -25,7 +25,7 @@ struct HeuteView: View {
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)
             }
             .refreshable { await reload() }
-            .scrollingBackdrop { SkyBackdrop(weather: weather?.symbol, daytime: .at(model.clock)) }
+            .unterLeisteAusblenden().scrollingBackdrop { SkyBackdrop(weather: weather?.symbol, daytime: .at(model.clock)) }
             .navigationTitle("Übersicht").navigationBarTitleDisplayMode(.inline)
             .shownPage(.today)
             .toolbar(removing: .title)
