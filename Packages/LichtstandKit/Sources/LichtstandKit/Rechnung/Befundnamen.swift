@@ -67,6 +67,10 @@ enum ReportNames {
     static func isUrine(_ words: [String], isName: Bool) -> Bool {
         words.contains { otherSamples.contains($0) || $0.hasPrefix("urin") || $0.hasSuffix("urin") || isName && ($0 == "u" || $0 == "su") }
     }
+    /// „Material: Serum, Urin“ und „Blut und Urin“ sagen nicht, was darunter steht.
+    static func namesBlood(_ words: [String]) -> Bool {
+        words.contains { word in !isUrine([word], isName: false) && ["blut", "blood", "serum", "plasma"].contains { word.hasPrefix($0) || word.hasSuffix($0) } }
+    }
     private static let bloodWords: [String] = ["blut", "serum", "plasma", "chemie", "hamatologie", "gerinnung", "schilddruse", "vitamin", "hormon", "lipid", "elektrolyt", "enzym", "leber", "blood", "chemistry", "hematology"]
     static func isBloodHeading(_ words: [String]) -> Bool {
         words.contains { word in bloodWords.contains { word.hasPrefix($0) || word.hasSuffix($0) } }
@@ -141,6 +145,10 @@ enum ReportNames {
         case .body(let kind): return kind.units.first { unitForm($0) == form }
         }
     }
+
+    /// Übliche Größenordnung in der Grundeinheit, wo der Katalog keine hat. Nur für die Frage nach einem verlorenen Komma in einem Dokument:
+    /// In `LabMarker.anchor` würde sie auch beim Eintippen Rückfragen zu Einheit und Bereich auslösen.
+    static let usual: [String: Double] = ["tsh": 1.5, "insulin": 8, "homocysteine": 10, "cystatin-c": 0.9, "testosterone": 5, "monocytes": 7, "eosinophils": 3, "ferritin": 130]
 
     static func marker(_ id: String, own: [LabMarker]) -> LabMarker? { LabCatalog.find(id) ?? own.first { $0.id == id } }
 }

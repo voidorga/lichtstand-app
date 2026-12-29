@@ -536,7 +536,7 @@ final class LaborTests: XCTestCase {
             user.expect("Werte übernehmen?"); user.photograph("gross-auslesen-angebot-\(kind)", in: self)
             user.tap("Werte auslesen")
             // „Datum“ stünde auch schon auf der Seite darunter.
-            user.expect(["leer": "Keine Werte gefunden", "eingang": "Datum wählen"][kind] ?? "So steht es im Dokument", timeout: 60); user.settle()
+            user.expect(["leer": "Keine Werte gefunden", "eingang": "Datum wählen"][kind] ?? "Messung", timeout: 60); user.settle()
             let small = user.smallTargets()
             XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
             user.photograph("gross-auslesen-\(kind)", pages: 6, in: self)

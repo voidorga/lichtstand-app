@@ -184,6 +184,7 @@ public struct ReportReader: Sendable {
         guard !words.isEmpty, words.count <= 5 else { return nil }
         let hasNumber = text.contains(where: \.isNumber)
         if ReportNames.isUrine(words, isName: false) {
+            if ReportNames.namesBlood(words) { return nil }
             if !hasNumber { return .urine }
             return row.tokens.contains { units.contains(ReportNames.unitForm($0.text)) } ? nil : .unsure
         }
@@ -402,7 +403,7 @@ public struct ReportReader: Sendable {
 
     /// Übliche Größenordnung in der gedruckten Einheit. Viele Werte haben keine.
     private func usual(_ target: ReportTarget, unit form: String?) -> Double? {
-        guard case .lab(let id) = target, let marker = ReportNames.marker(id, own: own), let anchor = marker.anchor else { return nil }
+        guard case .lab(let id) = target, let marker = ReportNames.marker(id, own: own), let anchor = marker.anchor ?? ReportNames.usual[id] else { return nil }
         return (form.flatMap { ReportNames.unit($0, for: target, own: own) }.flatMap(marker.unit) ?? marker.units.first)?.fromBase(anchor)
     }
 
@@ -477,7 +478,14 @@ enum ReportComma {
             if let asHundredth, fits(hundredth), range.digits == number.digits + 2 || !range.isNear(tenth) { return asHundredth }
             return asTenth != nil && range.isNear(tenth) ? asTenth : fits(hundredth) ? asHundredth : nil
         }
+        // Ohne Bereich entscheidet, was näher am Üblichen liegt: „fT4 124“ ist 1,24 und nicht 12,4.
+        func nearest(_ usual: Double) -> String? {
+            guard let asTenth, let asHundredth else { return asTenth ?? asHundredth }
+            return abs(log(hundredth / usual)) < abs(log(tenth / usual)) ? asHundredth : asTenth
+        }
+        let isOpen = range.low == nil && range.high == nil
         if !limits.contains(value) {
+            if isOpen, let usual, value > usual, let better = nearest(usual) { return better }
             if let better = best(range.isNear) { return better }
             return number.digits > 0 && range.isNear(value * 10) ? written(10, number.digits - 1) : nil
         }
@@ -486,13 +494,15 @@ enum ReportComma {
         if range.isAbove(value) {
             // Das Labor selbst nennt ihn zu hoch. Dann stimmt er, außer er wäre auch mit Komma zu hoch.
             if row.isHigh { return isOdd && range.isAbove(tenth) && range.isNear(tenth) ? asTenth : nil }
+            // Nur eine obere Grenze: „LDL 128“ bei „< 116“ ist erhöht, 12,8 gäbe es kaum.
+            if number.digits == 0, range.low == nil, let usual, tenth < usual / 6 { return nil }
             if number.digits == 0 { return range.contains(tenth) || range.isFarAbove(value) ? best(range.contains) : nil }
             return range.isFarAbove(value) ? best(range.contains) : nil
         }
         if range.isFarBelow(value), !row.isLow, number.digits > 0, range.contains(value * 10) { return written(10, number.digits - 1) }
         // Ohne obere Grenze hilft nur, was üblich ist.
         let isUnusual = usual.map { value * value > $0 * $0 * 10 }
-        if range.high == nil, number.digits == 0, isUnusual == true, range.isNear(tenth) { return asTenth }
+        if range.high == nil, number.digits == 0, let usual, isUnusual == true, range.isNear(tenth) { return isOpen ? nearest(usual) : asTenth }
         guard isOdd else { return nil }
         if range.low == nil, isUnusual == false { return nil }
         return range.low.map { tenth >= $0 / 3 } ?? true ? asTenth : nil

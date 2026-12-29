@@ -241,6 +241,41 @@ private extension ReportReading {
         #expect(first("Vitamin D | 24 | ng/ml | 30 - 60")?.doubts == [])
     }
 
+    /// Ein erfundener unauffälliger Befund. Alles darin ist ohne Zweifel, mit und ohne gedruckten Bereich: So fällt auf, wenn eine Regel zu streng wird.
+    private let normal = [
+        "Leukozyten|6,2|Tsd/µl|3,9 - 10,2", "Erythrozyten|4,92|Mio/µl|4,30 - 5,75", "Hämoglobin|15,1|g/dl|13,5 - 17,2", "Hämatokrit|44,8|%|39,5 - 50,5",
+        "MCV|91|fl|80 - 99", "MCH|30,7|pg|27,0 - 33,5", "MCHC|33,7|g/dl|31,5 - 36,0", "RDW|13,1|%|11,5 - 15,0",
+        "Thrombozyten|245|Tsd/µl|150 - 370", "Neutrophile|56,2|%|42,0 - 77,0", "Lymphozyten|31,4|%|20,0 - 44,0", "Monozyten|8,2|%|2,0 - 9,5",
+        "Eosinophile|3,1|%|0,5 - 5,5", "Basophile|0,6|%|0,0 - 1,8", "Natrium|141|mmol/l|136 - 145", "Kalium|4,2|mmol/l|3,5 - 5,1",
+        "Calcium|2,38|mmol/l|2,15 - 2,50", "Magnesium|0,85|mmol/l|0,66 - 1,07", "Chlorid|103|mmol/l|98 - 107", "Phosphat|1,12|mmol/l|0,81 - 1,45",
+        "Kreatinin|0,95|mg/dl|0,70 - 1,20", "eGFR (CKD-EPI)|102|ml/min/1,73m²|> 60", "Harnstoff|30|mg/dl|17 - 43", "Harnsäure|5,8|mg/dl|3,4 - 7,0",
+        "Glucose nüchtern|91|mg/dl|70 - 99", "HbA1c|5,3|%|< 5,7", "GOT (ASAT)|28|U/l|< 50", "GPT (ALAT)|31|U/l|< 50",
+        "Gamma-GT|24|U/l|< 60", "Alkalische Phosphatase|68|U/l|40 - 130", "Bilirubin gesamt|0,6|mg/dl|< 1,2", "LDH|180|U/l|135 - 225",
+        "CK|145|U/l|< 190", "Lipase|32|U/l|13 - 60", "Albumin|44,5|g/l|35,0 - 52,0", "Gesamteiweiß|71|g/l|66 - 83",
+        "Cholesterin|188|mg/dl|< 200", "LDL-Cholesterin|102|mg/dl|< 116", "HDL-Cholesterin|54|mg/dl|> 40", "Triglyceride|96|mg/dl|< 150",
+        "Lipoprotein(a)|12|mg/dl|< 30", "Ferritin|88|µg/l|30 - 400", "Eisen|98|µg/dl|59 - 158", "Transferrin|255|mg/dl|200 - 360",
+        "Transferrinsättigung|28|%|16 - 45", "Vitamin D (25-OH)|31,2|ng/ml|30,0 - 100,0", "Vitamin B12|412|pg/ml|197 - 771", "Holo-TC|74|pmol/l|> 50",
+        "Folsäure|8,4|ng/ml|> 4,0", "Homocystein|9,8|µmol/l|< 12,0", "Zink|88|µg/dl|70 - 120", "CRP|0,8|mg/l|< 5,0",
+        "TSH|1,84|mU/l|0,27 - 4,20", "fT3|3,2|pg/ml|2,0 - 4,4", "fT4|1,24|ng/dl|0,93 - 1,70", "Testosteron|5,24|ng/ml|2,49 - 8,36",
+        "Östradiol|28,5|pg/ml|11,3 - 43,2", "Cortisol|12,4|µg/dl|6,2 - 19,4", "Insulin|7,1|mU/l|2,6 - 24,9", "Blutsenkung|6|mm/h|< 15"
+    ]
+
+    @Test(arguments: [true, false]) func normalbefund(hasRange: Bool) {
+        let rows = [Array(head.prefix(hasRange ? 4 : 3))] + normal.map { Array(cells($0).prefix(hasRange ? 4 : 3)) }
+        var both = page(rows)
+        both.tables = [rows]
+        for (name, reading) in [("Tabelle", table(rows)), ("Zeilen", read([page(rows)])), ("beides", read([both]))] {
+            let open = reading.findings.filter { found in ReportEntry(found, own: [])?.isSelected(.new, last: nil) != true }
+            #expect(open.isEmpty, "\(name): \(open.map { ($0.source, $0.doubts) })")
+            #expect(reading.findings.count == 60 && reading.unknown.isEmpty, "\(name): \(reading.findings.count), \(reading.unknown.map(\.source))")
+        }
+    }
+
+    /// Leicht erhöht und nicht markiert, wie es oft vorkommt.
+    @Test func leichtErhoeht() {
+        for line in ["Cholesterin | 215 | mg/dl | < 200", "LDL-Cholesterin | 128 | mg/dl | < 116", "LDL-Cholesterin | 162 | mg/dl | < 116", "GPT | 64 | U/l | < 50", "HbA1c | 5,9 | % | < 5,7", "CRP | 7,4 | mg/l | < 5,0"] { #expect(chosen(lines(line)).count == 1, "\(line)") }
+    }
+
     // MARK: Schranken
 
     /// Eine Schranke vor der genauen Zahl ist das Ergebnis. Der Vorwert gewinnt nie.
@@ -293,10 +328,19 @@ private extension ReportReading {
     @Test(arguments: [("Bilirubin gesamt | 03 | mg/dl | < 1,2", "0,3"), ("Eosinophile | 03 | % | 0,0 - 5,0", "0,3"), ("Basophile | 09 | % | 0 - 2", "0,9"), ("CRP | <06 | mg/l | < 5,0", "<0,6"),
                       ("CRP 12 mg/l < 5,0", "1,2"), ("Ferritin | 485 | µg/l | 30 - 400", "48,5"), ("LDL 1284 mg/dl < 116", "128,4"), ("LDL 1284 mg/dl", "128,4"), ("fT3 32 pg/ml", "3,2"), ("TSH | 184 | mU/l | 0,40 - 4,00", "1,84"),
                       ("TSH | 52 + | mU/l | 0,4 - 4,0", "5,2"), ("Hämoglobin | 151 | g/dl | 13,5 - 17,5", "15,1"), ("Leukozyten | 62 | /nl | 3,9-10,2", "6,2"),
-                      ("CRP 12 + mg/l < 5,0", nil), ("Ferritin | 962 H | µg/l | 30 - 400", nil), ("Kreatinin | 1,3 | mg/dl | < 1,2", nil), ("LDL 128 mg/dl", nil), ("Vitamin D | 31 | ng/ml | 30,0 - 100,0", nil), ("Gamma-GT | 28 | U/l | < 60,0", nil)] as [(String, String?)])
+                      ("fT4 124 ng/dl", "1,24"), ("fT3 324 pg/ml", "3,24"), ("TSH 184 mU/l", "1,84"), ("Insulin 84 mU/l", "8,4"), ("CRP 12 + mg/l < 5,0", nil), ("LDL 128 (H) mg/dl < 116", nil), ("Ferritin 485 *H µg/l 30 - 400", nil), ("Ferritin 485 *+ µg/l 30 - 400", nil), ("Ferritin 485(H) µg/l 30 - 400", nil), ("Ferritin ↑485 µg/l 30 - 400", nil),
+                      ("LDL 128 mg/dl < 116", nil), ("LDL 162 mg/dl < 116", nil), ("TSH 1,84 mU/l", nil), ("TSH 5,8 mU/l", nil), ("TSH 4 mU/l", nil), ("Insulin 24 mU/l", nil), ("Testosteron 850 ng/dl", nil), ("Ferritin | 962 H | µg/l | 30 - 400", nil), ("Kreatinin | 1,3 | mg/dl | < 1,2", nil), ("LDL 128 mg/dl", nil), ("Vitamin D | 31 | ng/ml | 30,0 - 100,0", nil), ("Gamma-GT | 28 | U/l | < 60,0", nil)] as [(String, String?)])
     func komma(line: String, better: String?) {
         let found = first(line)
         #expect(found?.doubts == better.map { [.comma($0)] } ?? [], "\(line): \(String(describing: found?.doubts))")
+    }
+
+    @Test func plusUndEinheitVorDerZahl() {
+        #expect(first("LDL | +128 | mg/dl | < 116")?.text == "128" && first("LDL +128 mg/dl < 116")?.doubts == [.unclear])
+        // Ohne Kopfzeile kann die einzige Zahl hinter der Einheit auch die Grenze sein.
+        #expect(first("TSH | mU/l | 4,0")?.doubts == [.unclear] && first("Ferritin | µg/l | 88 | 30 - 400")?.doubts == [])
+        #expect(lines("Untersuchung | Einheit | Ergebnis", "TSH | mU/l | 1,84").findings.map(\.doubts) == [[]])
+        #expect(first("Gewicht (kg) | 82,4")?.doubts == [])
     }
 
     // MARK: Namen
@@ -351,6 +395,15 @@ private extension ReportReading {
         #expect(!chosen(read([one])).contains(.lab("creatinine")))
         #expect(chosen(read([page([[title]]), page([["Ferritin", "88", "µg/l", "30 - 400"]])])).isEmpty)
         #expect(lines(title, "Kreatinin | 88 | mg/dl").findings.isEmpty, "\(title)")
+    }
+
+    /// Wer beides nennt, sagt nicht, was darunter steht.
+    @Test(arguments: ["Material: Serum, EDTA-Blut, Urin", "Blut und Urin", "Untersuchungsmaterial: Serum, Urin"]) func blutUndUrin(title: String) {
+        let rows = [["Ferritin", "88", "µg/l", "30 - 400"]]
+        var one = page([[title]] + rows)
+        one.tables = [rows]
+        #expect(chosen(read([one])) == [ferritin] && chosen(lines(title, "Ferritin | 88 | µg/l | 30 - 400")) == [ferritin], "\(title)")
+        #expect(lines("Klinische Chemie Urin", "Kreatinin | 88 | mg/dl").findings.isEmpty)
     }
 
     @Test func keineUeberschriftUrin() {

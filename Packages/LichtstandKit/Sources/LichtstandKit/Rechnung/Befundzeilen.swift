@@ -129,7 +129,13 @@ struct ReportRow: Sendable {
     private static let dashes: Set<String> = ["-", "–", "—", "−", "‐", "~"], until: Set<String> = ["bis", "to"]
     private static let highMarks: Set<String> = ["+", "++", "+++", "h", "hh", "↑", "▲", "hoch", "high", "(+)", "+)"]
     private static let lowMarks: Set<String> = ["--", "l", "ll", "↓", "▼", "niedrig", "low", "(-)", "-)"]
-    private static func mark(_ text: String) -> Mark? { highMarks.contains(text) ? .high : lowMarks.contains(text) ? .low : ["*", "**", "!"].contains(text) ? .other : nil }
+    private static func mark(_ text: String) -> Mark? { highMarks.contains(text) ? .high : lowMarks.contains(text) ? .low : ["*", "**", "!"].contains(text) ? .other : wrapped(text) }
+    /// „(H)“, „*H“, „*+“, „(*)“
+    private static func wrapped(_ text: String) -> Mark? {
+        let core = text.filter { !"()[]*".contains($0) }
+        guard core != text else { return nil }
+        return highMarks.contains(core) ? .high : lowMarks.contains(core) || core == "-" ? .low : core.isEmpty && text.contains("*") ? .other : nil
+    }
     private static let upTo: Set<String> = ["unter", "kleiner", "under", "below"], from: Set<String> = ["ab", "über", "größer", "over", "above"]
 
     /// Eine alleinstehende Zahl, auf Wunsch mit „<“ davor. Sonst `nil`.
@@ -189,6 +195,12 @@ struct ReportRow: Sendable {
         if !rest.isEmpty, let found = number(String(figures)) {
             if let form = unit(rest) { return [item(.number(found)), item(.unit(form))] }
             if let mark = rest == "-" ? Mark.low : mark(rest.lowercased()) { return [item(.number(found)), item(.mark(mark))] }
+        }
+        // „↑128“ und „+128“. Mit Plus kann es auch eine Veränderung sein.
+        if let sign = bare.first, "+*↑▲↓▼".contains(sign), let mark = mark(String(sign)), let found = number(String(bare.dropFirst())) {
+            var figure = item(.number(found))
+            figure.isUnclear = sign == "+"
+            return [item(.mark(mark)), figure]
         }
         // „09:41“ und Befundnummern
         return [item(bare.contains(where: isFigure) && !bare.contains(where: \.isLetter) ? .other : .word(bare))]
@@ -289,6 +301,8 @@ struct ReportRow: Sendable {
         if !others.isEmpty, !isRange { reading.doubts.append(.severalNumbers) }
         else if under.isEmpty, cells.count > 2, let kind = kind(place), kind == .reference || kind == .earlier { reading.doubts.append(.unclear) }
         else if under.isEmpty, numbers.count == 1, isBound(place), limits == nil { reading.doubts.append(.unclear) }
+        // „TSH | mU/l | 4,0“: Die einzige Zahl steht dort, wo sonst der Bereich steht.
+        else if columns == nil, numbers.count == 1, limits == nil, items[..<place].contains(where: { $0.unit != nil && $0.cell != nameCell }) { reading.doubts.append(.unclear) }
 
         func isLimit(_ index: Int) -> Bool {
             guard index != place, isBound(index) else { return false }
