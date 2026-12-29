@@ -61,19 +61,6 @@ final class AblaufTests: XCTestCase {
 
     /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
     /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
-    func testVersatz() {
-        continueAfterFailure = true
-        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        var lines: [String] = []
-        for way in ["0", "1", "2", "3", "5", "8"] {
-            let user = Bediener("heute", options: (way == "8" ? [] : large) + ["-versatz" + way]); user.settle()
-            user.open(tab: "Eintragen"); user.settle()
-            let info = user.app.descendants(matching: .any)["messung"].firstMatch, first = user.app.buttons["Wasser"].firstMatch
-            lines.append("WEG \(way): Wasser \(first.exists ? "\(first.frame)" : "-") Glas \(user.app.descendants(matching: .any)["Was möchtest du eintragen?"].firstMatch.frame) INFO \(info.exists ? info.label : "-")")
-            user.photograph("versatz-\(way)", in: self)
-        }
-        for line in lines { XCTFail(line) }
-    }
     func testPlusMenue() {
         // Ein Fehler soll die übrigen Wege zum Schließen nicht verdecken.
         continueAfterFailure = true
