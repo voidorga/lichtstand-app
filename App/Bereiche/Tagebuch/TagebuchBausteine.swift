@@ -164,13 +164,14 @@ struct TagebuchRundknopf: View {
     let label: String, symbol: String
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @State private var steps = 0
 
     var body: some View {
-        Button(action: action) {
+        Button { action(); steps += 1 } label: {
             Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(isEnabled ? Theme.text : Theme.textFaint.opacity(0.5))
                 .frame(width: 52, height: 52).background(Theme.cardStrong, in: .circle).contentShape(.circle)
         }
-        .buttonStyle(.card).buttonRepeatBehavior(.enabled).accessibilityLabel(label)
+        .buttonStyle(.card(nil)).buttonRepeatBehavior(.enabled).haptic(.select, trigger: steps).accessibilityLabel(label)
     }
 }
 
@@ -190,7 +191,6 @@ struct TagebuchMengenwahl: View {
             .accessibilityElement(children: .combine)
             TagebuchRundknopf(label: "Mehr", symbol: "plus") { change(step) }.disabled(value >= range.upperBound)
         }
-        .sensoryFeedback(.selection, trigger: value)
     }
 
     /// Rundet auf Tausendstel, damit sich Schritte wie 0,1 nicht zu krummen Zahlen aufsummieren.

@@ -163,7 +163,7 @@ struct EssenSchaetzungView: View {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if isHeld { hintBlock } else { Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer), main: RegelCoach.mainLines(priority, for: trimmed, model: model)) }
                 AntwortText(answer)
-                if isHeld { Button(ganz: "Trotzdem schätzen") { cleared = trimmed; start() }.buttonStyle(.main(Theme.food)) }
+                if isHeld { Button(ganz: "Trotzdem schätzen") { cleared = trimmed; start() }.buttonStyle(.main) }
                 Knopfkarte([("Beschreibung ändern", { urgent = nil }), ("Von Hand eintragen", addByHand)])
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -200,14 +200,14 @@ struct EssenSchaetzungView: View {
             VStack(spacing: Theme.Space.l) {
                 hintBlock
                 Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                if isMain { Button(ganz: action, action: open).buttonStyle(.main(Theme.food)) }
+                if isMain { Button(ganz: action, action: open).buttonStyle(.main) }
                 if !items.isEmpty {
-                    if isMain { Knopfkarte([("Zurück zu deinen Zutaten", { isReviewing = true })]) } else { Button(ganz: "Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main(Theme.food)) }
+                    if isMain { Knopfkarte([("Zurück zu deinen Zutaten", { isReviewing = true })]) } else { Button(ganz: "Zurück zu deinen Zutaten") { isReviewing = true }.buttonStyle(.main) }
                 }
                 TagebuchRaster(columns: 2) {
-                    Button { sheet = .search } label: { TagebuchKachel("Suchen", note: "Lebensmittel", symbol: "magnifyingglass", color: Theme.food) }
-                    Button { sheet = .barcode } label: { TagebuchKachel("Barcode", note: "Scannen", symbol: "barcode.viewfinder", color: Theme.today) }
-                    Button { sheet = .own } label: { TagebuchKachel("Von Hand", note: "Selbst anlegen", symbol: "square.and.pencil", color: Theme.accent) }
+                    Button { sheet = .search } label: { TagebuchKachel("Suchen", note: "Lebensmittel", symbol: "magnifyingglass", color: Theme.text) }
+                    Button { sheet = .barcode } label: { TagebuchKachel("Barcode", note: "Scannen", symbol: "barcode.viewfinder", color: Theme.text) }
+                    Button { sheet = .own } label: { TagebuchKachel("Von Hand", note: "Selbst anlegen", symbol: "square.and.pencil", color: Theme.text) }
                 }
                 if !isMain { Knopfkarte([(action, open)]) }
             }
@@ -215,7 +215,7 @@ struct EssenSchaetzungView: View {
     }
 
     private func page<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
-        ScrollView { inner().padding(Theme.Space.l) }.unterLeisteAusblenden().pageBackground(Theme.food, strength: 0.14)
+        ScrollView { inner().padding(Theme.Space.l) }.unterLeisteAusblenden().pageBackground()
     }
 
     private var form: some View {
@@ -234,8 +234,6 @@ struct EssenSchaetzungView: View {
                     .tippZeile()
             } header: {
                 Text.ganz("Was hast du gegessen?")
-            } footer: {
-                Text.ganz("Mengen machen die Schätzung genauer.")
             }
             .listRowBackground(Theme.card)
             photoSection
@@ -244,7 +242,7 @@ struct EssenSchaetzungView: View {
                     Button(ganz: "Schätzen", systemImage: "sparkles") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil || isLocked)
                 } else {
                     Button(ganz: "Schätzen", systemImage: "sparkles") { start() }
-                        .buttonStyle(.main(Theme.food))
+                        .buttonStyle(.main)
                         .disabled(trimmed.isEmpty && photo == nil || isLocked)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
@@ -260,7 +258,7 @@ struct EssenSchaetzungView: View {
         // Mit dem großen Hinweis rückt alles enger zusammen, sonst läge „Schätzen“ halb im Übergang über der 112.
         .listSectionSpacing(hint == nil ? ListSectionSpacing.default : .compact)
         .contentMargins(.top, hint == nil ? nil : CGFloat(Theme.Space.s), for: .scrollContent)
-        .unterLeisteAusblenden().lichtForm(Theme.food)
+        .unterLeisteAusblenden().lichtForm()
     }
 
     /// Kontingent leer oder Pause: Ein neuer Versuch bringt jetzt nichts, von Hand geht es weiter.
@@ -295,7 +293,7 @@ struct EssenSchaetzungView: View {
         }
         .listRowBackground(Theme.card)
         if isPaused {
-            Section { Button(ganz: "Von Hand eintragen", action: addByHand).buttonStyle(.main(Theme.food)).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            Section { Button(ganz: "Von Hand eintragen", action: addByHand).buttonStyle(.main).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
         }
     }
 
@@ -371,7 +369,7 @@ struct EssenSchaetzungView: View {
             Knopfkarte([("Zurück zur Beschreibung", { request = nil })]).padding(.horizontal, Theme.Space.l)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .pageBackground(Theme.food, strength: 0.14)
+        .pageBackground()
     }
 
     /// Der einzige Weg zu einer Schätzung: erst die Prüfung auf Notfall, Zyklus und Laborwerte, dann das Modell, auch das auf dem iPhone.
@@ -473,8 +471,10 @@ struct EssenSchaetzungView: View {
                 }
                 if items.isEmpty { Text.ganz("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
                 Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
+            } header: {
+                if isEstimated { InfoKopf(title: "Geschätzt", topic: "Schätzung", paragraphs: ["Schätzungen können deutlich danebenliegen. Prüfe vor allem die Mengen."]) }
             } footer: {
-                if isEstimated || dropped > 0 { Text.ganz(reviewNote) }
+                if dropped > 0 { Text.ganz(droppedNote) }
             }
             .listRowBackground(Theme.card)
             Section("Zusammen") { EssenWerteListe(values: total) }.listRowBackground(Theme.card)
@@ -486,7 +486,7 @@ struct EssenSchaetzungView: View {
             }
             .listRowBackground(Theme.card)
         }
-        .unterLeisteAusblenden().lichtForm(Theme.food)
+        .unterLeisteAusblenden().lichtForm()
     }
 
     private func notice(_ text: String, _ symbol: String) -> some View {
@@ -513,11 +513,8 @@ struct EssenSchaetzungView: View {
         return "Von diesen Lebensmitteln steht \(TagebuchDatum.inSentence(day, today: model.day)) schon etwas im Tagebuch. Was hier steht, kommt dazu."
     }
 
-    private var reviewNote: String {
-        let base = "Schätzungen können deutlich danebenliegen. Prüfe vor allem die Mengen."
-        if dropped == 0 { return base }
-        return base + (dropped == 1 ? " Eine Zutat fehlt, weil ihre Werte nicht stimmen konnten oder die Liste zu lang war."
-            : " \(dropped) Zutaten fehlen, weil ihre Werte nicht stimmen konnten oder die Liste zu lang war.")
+    private var droppedNote: String {
+        (dropped == 1 ? "Eine Zutat fehlt" : "\(dropped) Zutaten fehlen") + ", weil ihre Werte nicht stimmen konnten oder die Liste zu lang war."
     }
 
     private static func note(_ item: EstimatedFood) -> String {

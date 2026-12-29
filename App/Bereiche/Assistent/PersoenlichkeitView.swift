@@ -65,7 +65,7 @@ struct PersoenlichkeitView: View {
                         // Eine angeschnittene Karte rückt in die Mitte, sonst läge die gewählte halb neben dem Bildschirm.
                         withAnimation(reduceMotion ? nil : .smooth) { shown = persona }
                     } label: { PersonaKarte(persona: persona, isSelected: persona == chosen) }
-                        .buttonStyle(.card).frame(width: typeSize.isAccessibilitySize ? 320 : 272).accessibilityAddTraits(persona == chosen ? .isSelected : [])
+                        .buttonStyle(.card(nil)).frame(width: typeSize.isAccessibilitySize ? 320 : 272).accessibilityAddTraits(persona == chosen ? .isSelected : [])
                 }
             }
             .fixedSize(horizontal: false, vertical: true).scrollTargetLayout()

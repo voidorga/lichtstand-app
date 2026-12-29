@@ -43,6 +43,22 @@ enum TagebuchDatum {
     }
 }
 
+/// Überschrift in einem Formular mit der Erklärung hinter dem „i“ statt als Kleintext darunter.
+struct InfoKopf: View {
+    let title: String
+    /// Worum es in der Erklärung geht, falls die Überschrift mehr nennt.
+    var topic: String?
+    let paragraphs: [String]
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Text.ganz(title)
+            Spacer(minLength: 0)
+            InfoButton(topic ?? title, paragraphs: paragraphs).infoAtEdge()
+        }
+    }
+}
+
 /// Uhrzeit einer Mahlzeit, höchstens jetzt.
 struct TagebuchUhrzeit: View {
     let day: DayKey

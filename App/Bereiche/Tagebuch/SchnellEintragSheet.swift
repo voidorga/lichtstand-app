@@ -30,7 +30,7 @@ private enum SchnellBlatt: String, CaseIterable, Identifiable {
         switch self {
         case .water: Theme.water
         case .caffeine: Theme.goldEdge
-        case .meal: Theme.food
+        case .meal: Theme.nutrition
         case .training: Theme.accent
         case .weight: Theme.today
         case .mood: Theme.neutral

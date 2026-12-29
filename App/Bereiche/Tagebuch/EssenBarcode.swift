@@ -31,7 +31,7 @@ struct EssenBarcodeView: View {
                 manualEntry
             }
             .padding(Theme.Space.l)
-            .pageBackground(Theme.food, strength: 0.14)
+            .pageBackground()
             .navigationTitle("Barcode")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
@@ -81,7 +81,7 @@ struct EssenBarcodeView: View {
             Button { start(manual.trimmingCharacters(in: .whitespaces)) } label: {
                 Text("Suchen").font(.headline).foregroundStyle(canSearch ? Theme.onAccent : Theme.textFaint)
                     .padding(.horizontal, 18).frame(minHeight: 44)
-                    .background(canSearch ? Theme.food : Theme.cardStrong, in: .capsule).contentShape(.capsule)
+                    .background(canSearch ? Theme.selected : Theme.cardStrong, in: .capsule).contentShape(.capsule)
             }
             .buttonStyle(.card)
             .disabled(!canSearch)

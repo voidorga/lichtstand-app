@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-// Karten der Ernährungsseite: Kalorien, Makros, Energiebilanz, Qualität.
+// Karten der Ernährungsseite: Ziele, Nährwerte, Energiebilanz und was den Essen-Score ausmacht.
 
 /// Protein, Kohlenhydrate oder Fett mit Menge, Ziel und Anteil an den Kalorien.
 struct ErnaehrungMakro: Identifiable {
@@ -23,10 +23,10 @@ struct ErnaehrungMakro: Identifiable {
     var progress: Double { goal > 0 ? grams / goal : 0 }
 }
 
-/// Hauptkarte: was heute noch offen ist, als Zahl, Ring und je Makro.
+/// Was heute noch offen ist, als Zahl, Ring und je Makro.
 struct ErnaehrungUebersicht: View {
     let report: NutritionReport
-    @ScaledMetric private var ringSize = 96.0
+    @ScaledMetric private var ringSize = 72.0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var eaten: Double { report.totals.kcal }
@@ -37,9 +37,7 @@ struct ErnaehrungUebersicht: View {
             HStack(spacing: Theme.Space.m) {
                 calories
                 Spacer(minLength: 0)
-                ScoreRing(value: goal > 0 ? eaten / goal * 100 : nil, ramp: .food)
-                    .frame(width: min(ringSize, 130), height: min(ringSize, 130))
-                    .accessibilityLabel("Anteil am Kalorienziel")
+                MiniRing(goal > 0 ? eaten / goal : 0, color: Theme.nutrition, lineWidth: 9).frame(width: min(ringSize, 110), height: min(ringSize, 110))
             }
             tiles
         }
@@ -96,15 +94,15 @@ struct ErnaehrungNaehrwerte: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             columns
-            Text.ganz(unit == .percent ? "Anteil an deinen Kalorien. Ein Punkt entspricht 1 %." : "Stand zum Tagesziel. Ein Punkt entspricht 1 %.")
-                .font(.footnote).foregroundStyle(Theme.textFaint)
         }
         .glassCard()
+        .haptic(.select, trigger: unit)
     }
 
     private var header: some View {
         HStack(spacing: Theme.Space.s) {
             Text("Nährwerte").font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            InfoButton("Nährwerte", "„%“ zeigt, welchen Anteil Protein, Kohlenhydrate und Fett an deinen Kalorien haben.", "„g“ zeigt den Stand zu deinem Tagesziel.", "Ein Punkt entspricht 1 %.").padding(.leading, -Theme.Space.m)
             Spacer(minLength: 0)
             // Der Umschalter von iOS wächst nicht mit der Schrift, das Menü schon.
             if typeSize.isAccessibilitySize { unitPicker.pickerStyle(.menu).tint(Theme.text) } else { unitPicker.pickerStyle(.segmented).frame(width: 92) }
@@ -199,7 +197,7 @@ struct ErnaehrungBilanz: View {
     private var sources: some View {
         HStack(spacing: Theme.Space.m) {
             source("flame.fill", burned, Theme.load)
-            source("fork.knife", eaten, Theme.food)
+            source("fork.knife", eaten, Theme.nutrition)
         }
     }
     private func source(_ symbol: String, _ value: Double, _ color: Color) -> some View {
@@ -217,32 +215,36 @@ struct ErnaehrungBilanz: View {
     }
 }
 
-/// Beitrag eines Nährwerts zur Qualität: Balken und Punkte. Beim Essen gibt es keine Warnfarben.
+/// Ein Bestandteil des Essen-Scores als Kachel: Ring, Punkte und was dahintersteht. Beim Essen gibt es keine Warnfarben.
 struct ErnaehrungBeitrag: View {
     let part: ScorePart, points: Int
+    private var most: String { Format.number(part.weight * 100) }
 
     var body: some View {
-        TagebuchReihe(emoji: Self.emoji(part.id), title: part.name) {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
-                bar.frame(width: 60)
-                Text.ganz("+\(points)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.good)
-                    .frame(minWidth: 32, alignment: .trailing)
+                IconRing(Self.symbol(part.id), color: Theme.nutrition, fraction: min(max(part.points / 100, 0), 1)).frame(width: 46, height: 46)
+                Spacer(minLength: 0)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text.ganz("\(points)").scaledFigure(26).foregroundStyle(Theme.text)
+                    Text.ganz("von \(most)").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6)
             }
+            VStack(alignment: .leading, spacing: 1) {
+                Text.ganz(part.name, isNarrow: true).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(part.valueText, isNarrow: true).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(padding: 14, radius: 22)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(part.name): \(points) von \(Format.number(part.weight * 100)) Punkten")
+        .accessibilityLabel("\(part.name): \(points) von \(most) Punkten, \(part.valueText)")
     }
 
-    private var bar: some View {
-        let place = min(max(part.points / 100, 0), 1)
-        return ZStack(alignment: .leading) {
-            LevelBar(value: place, color: Theme.good)
-            Circle().fill(Theme.cardFlat).overlay { Circle().strokeBorder(Theme.good, lineWidth: 2.5) }.frame(width: 11, height: 11).offset(x: 49 * place)
-        }
-    }
-
-    private static func emoji(_ id: String) -> String {
-        switch id { case "protein": "🍗"; case "fiber": "🌾"; case "sugar": "🍬"; case "saturatedFat": "🧈"; case "salt": "🧂"; case "supply": "🍽️"; default: "🥗" }
+    private static func symbol(_ id: String) -> String {
+        switch id { case "protein": "fish.fill"; case "fiber": "leaf.fill"; case "sugar": "cube.fill"; case "saturatedFat": "drop.fill"; case "salt": "circle.grid.3x3.fill"; default: "fork.knife" }
     }
 }
 
@@ -263,15 +265,17 @@ struct ErnaehrungWerteBlatt: View {
                     more("Zucker", \.sugar, Theme.carbs, isLimit: true)
                     more("Gesättigte Fette", \.saturatedFat, Theme.fat, isLimit: true)
                     more("Salz", \.salt, Theme.textSoft, isLimit: true)
-                    Text.ganz("„–“ heißt, dass keine Mahlzeit diesen Wert angibt, „mindestens“, dass er bei einer fehlt.").font(.footnote).foregroundStyle(Theme.textFaint)
                 }
                 .glassCard()
                 .padding(Theme.Space.l)
             }
-            .pageBackground(Theme.food)
+            .pageBackground(Theme.nutrition)
             .navigationTitle("Nährwerte")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { InfoButton("Nährwerte", "„–“ heißt, dass kein Eintrag diesen Wert angibt.", "„mindestens“ heißt, dass er bei einem Eintrag fehlt.", isInBar: true) }
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+            }
         }
     }
 
@@ -285,8 +289,8 @@ struct ErnaehrungWerteBlatt: View {
     }
 }
 
-/// Woraus sich die Bewertung der Qualität zusammensetzt.
-struct ErnaehrungQualitaetBlatt: View {
+/// Woraus sich der Essen-Score zusammensetzt.
+struct ErnaehrungScoreBlatt: View {
     @Environment(\.dismiss) private var dismiss
     let report: NutritionReport
 
@@ -294,22 +298,31 @@ struct ErnaehrungQualitaetBlatt: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
-                    ScoreRing(value: report.qualityScore, ramp: .food).frame(width: 150, height: 150).accessibilityLabel("Qualität")
+                    ScoreRing(value: report.qualityScore, ramp: .nutrition).frame(width: 150, height: 150).accessibilityLabel("Essen-Score")
                     VStack(alignment: .leading, spacing: Theme.Space.l) {
-                        ForEach(report.parts) { part in ScorePartRow(Self.neutral(part), color: Theme.good) }
+                        ForEach(report.parts) { part in ScorePartRow(Self.neutral(part), color: Theme.nutrition) }
                     }
                     .glassCard()
-                    Text.ganz("Bewertet wird die Zusammensetzung im Verhältnis zu dem, was du bisher gegessen hast, und ob es genug war. Eine fehlende Angabe zählt nicht als 0.")
-                        .font(.footnote).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: Theme.Space.m) {
+                        ForEach(Self.about, id: \.self) { (text: String) in Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(Theme.Space.l)
             }
-            .pageBackground(Theme.food)
-            .navigationTitle("Qualität")
+            .pageBackground(Theme.nutrition)
+            .navigationTitle("Essen-Score")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
     }
+
+    static let about = [
+        "Jeder Tag beginnt bei \(NutritionReport.scoreBase) Punkten. Jeder Eintrag hebt oder senkt den Score.",
+        "Protein und Ballaststoffe heben ihn. Viel Zucker, gesättigte Fette und Salz senken ihn.",
+        "Weniger vom Gleichen macht ihn nicht besser. Ob es genug war, zählt mit.",
+        "Fehlt bei einem Eintrag eine Angabe, zählt sie nicht als 0.",
+    ]
 
     /// Beim Essen keine Warnfarben.
     private static func neutral(_ part: ScorePart) -> ScorePart {

@@ -4,11 +4,11 @@ import SwiftUI
 
 /// Was an einem Tag gegessen wurde, der Uhrzeit nach, mit den Punkten für den Essen-Score.
 struct ErnaehrungListe: View {
-    @Environment(AppModel.self) private var model
     let entries: [MealEntry]
     /// Leer, solange es keinen Score gibt.
     let points: [UUID: Int]
     let edit: (MealEntry) -> Void
+    let delete: (MealEntry) -> Void
 
     var body: some View {
         if entries.isEmpty {
@@ -42,11 +42,11 @@ struct ErnaehrungListe: View {
                 .padding(.leading, Theme.Space.xs)
                 .tapArea(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.tap)
             .accessibilityHint("Eintrag ändern")
         } actions: {
             Button("Ändern", systemImage: "pencil") { edit(meal) }
-            Button("Löschen", systemImage: "trash", role: .destructive) { model.deleteMeal(meal) }
+            Button("Löschen", systemImage: "trash", role: .destructive) { delete(meal) }
         }
     }
 
@@ -58,11 +58,12 @@ struct ErnaehrungListe: View {
 /// „+14“ oder „−3“. Orange statt Rot: Ein Lebensmittel ist kein Fehler.
 struct ErnaehrungPunkte: View {
     let value: Int
+    private var color: Color { value > 0 ? Theme.good : value < 0 ? Theme.attention : Theme.textSoft }
 
     var body: some View {
         Text.ganz(value > 0 ? "+\(value)" : value < 0 ? "−\(-value)" : "±0", spoken: "\(value) Punkte für den Essen-Score")
             .font(.subheadline.weight(.semibold).monospacedDigit())
-            .foregroundStyle(value > 0 ? Theme.good : value < 0 ? Theme.attention : Theme.textSoft)
-            .fixedSize()
+            .foregroundStyle(color).fixedSize()
+            .padding(.horizontal, 10).padding(.vertical, 5).background(color.opacity(0.14), in: .capsule)
     }
 }

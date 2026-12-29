@@ -22,6 +22,8 @@ enum Pruefansicht: String, CaseIterable {
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
     case recherche
+    /// Alle gemeinsamen Bausteine, siehe `BausteineProbe`.
+    case bausteine
     case kalender, kalenderZustimmung, kalenderEcht
     case checkIns, checkInsLeer, gespraecheCheckIns
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
@@ -132,7 +134,10 @@ enum Pruefansicht: String, CaseIterable {
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
         case .ziele: ErnaehrungZieleSheet()
-        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal) }
+        case .mahlzeit: if let meal = model.data.meals.last {
+            let day = DayKey(meal.date)
+            ErnaehrungMengeAendern(meal: meal, points: model.report(day)?.nutrition?.wholePoints(model.meals(on: day))[meal.id]) { _ in }
+        }
         case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
         case .schaetzung: EssenSchaetzungView(day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
@@ -152,6 +157,7 @@ enum Pruefansicht: String, CaseIterable {
 
     @MainActor @ViewBuilder private func detail(_ model: AppModel) -> some View {
         switch self {
+        case .bausteine: BausteineProbe()
         case .schlaf: SchlafView()
         case .erholung: ErholungView()
         case .belastung: BelastungView()
