@@ -18,7 +18,7 @@ private struct EintragMenueEbene: ViewModifier {
     private var motion: Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.16) }
 
     func body(content: Content) -> some View {
-        content.accessibilityHidden(isOpen).overlay {
+        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0)
@@ -52,6 +52,33 @@ private struct EintragMenueEbene: ViewModifier {
         DragGesture(minimumDistance: 10)
             .updating($drag) { value, drag, _ in drag = max(value.translation.height, 0) }
             .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 160 { router.closeEntryMenu() } }
+    }
+}
+
+/// Nimmt die Seite hinter dem Menü für VoiceOver weg, mit ihrer Kopfleiste. `accessibilityHidden` reicht nicht: Die Kopfleiste zeichnet UIKit, sie bliebe erreichbar.
+private struct SeiteOhneVoiceOver: UIViewRepresentable {
+    let isHidden: Bool
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false; view.isAccessibilityElement = false
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) { page(near: view)?.accessibilityElementsHidden = isHidden }
+
+    /// Der `NavigationStack` der Seite liegt neben dieser Ansicht, das Menü und die Leiste liegen außerhalb davon.
+    private func page(near view: UIView) -> UIView? {
+        var parent = view.superview
+        while let current = parent {
+            if let found = navigation(in: current), !view.isDescendant(of: found) { return found }
+            parent = current.superview
+        }
+        return nil
+    }
+    private func navigation(in view: UIView) -> UIView? {
+        if let controller = view.next as? UINavigationController, controller.view === view { return view }
+        for child in view.subviews { if let found = navigation(in: child) { return found } }
+        return nil
     }
 }
 
