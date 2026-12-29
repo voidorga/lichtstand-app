@@ -117,8 +117,10 @@ enum FoodNames {
         "kern", "sonnenblumenkern", "kuerbiskern", "pinienkern", "cranberry", "cranberries", "cranberrie", "speck", "speckwuerfel", "bacon",
     ]
     private static func isGarnish(_ word: String) -> Bool { forms(of: word).contains(where: garnishes.contains) }
+    /// Davon kommt nur ein Löffel dazu: „Banane mit Honig“, „Brot mit Erdbeermarmelade“.
+    private static let spreads = ["honig", "zucker", "nutella", "marmelade", "konfituere", "sirup", "dicksaft", "schokososse"]
     private static func isGarnish(_ part: Part) -> Bool {
-        part.kinds == [.driedFruit] || part.words.contains(where: isGarnish) && part.words.allSatisfy { isGarnish($0) || isHarmless($0) || look(up: $0) == nil }
+        part.kinds == [.driedFruit] || part.kinds == [.sugary] && spreads.contains { part.words.last?.hasSuffix($0) == true } || part.words.contains(where: isGarnish) && part.words.allSatisfy { isGarnish($0) || isHarmless($0) || look(up: $0) == nil }
     }
     /// „Dill“, „Kerne“ und „Samen“ sagen nur hinter „mit“ etwas.
     private static func bareGarnish(_ words: [String]) -> FoodKind? {

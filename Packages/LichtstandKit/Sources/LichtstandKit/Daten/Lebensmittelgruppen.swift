@@ -159,7 +159,7 @@ public struct FoodContent: Codable, Sendable, Hashable {
         // Süßes kostet auch neben Unbekanntem.
         let kinds = all.contains(.sugary) ? all.filter { $0 != .unknown } : all
         guard !kinds.isEmpty else { return nil }
-        let isTreat = all.contains(.sugary) && all.allSatisfy { [.sugary, .fruit, .fruitSugar, .extra].contains($0) || $0.hasMilkSugar }
+        let isTreat = all.contains(.sugary) && all.allSatisfy { [.sugary, .fruit, .fruitSugar, .extra, .garnish].contains($0) || $0.hasMilkSugar }
         if !isTreat, kinds.contains(where: \.hasFruitSugar) { return kinds.contains { $0 != .milk && $0.addedSugar(of: 100) != 0 } ? nil : 0 }
         guard let total else { return kinds.allSatisfy { $0.addedSugar(of: 100) == 0 } ? 0 : nil }
         // Neben Milch bleibt der Milchzucker auch dann frei, wenn das andere süß ist.
