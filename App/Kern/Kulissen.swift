@@ -84,21 +84,29 @@ struct TwinklingStars: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 12, paused: isStill)) { time in
-            let seconds = isStill ? 0 : time.date.timeIntervalSinceReferenceDate
-            Canvas { context, size in
-                for star in Self.stars {
-                    let wave = 0.5 + 0.5 * sin((seconds / star.seconds + star.start) * 2 * .pi), light = 0.15 + 0.85 * wave * wave
-                    let center = CGPoint(x: star.x * size.width, y: star.y), halo = star.radius * 4
-                    context.fill(Path(ellipseIn: CGRect(x: center.x - halo, y: center.y - halo, width: halo * 2, height: halo * 2)),
-                                 with: .radialGradient(Gradient(colors: [Theme.text.opacity(0.35 * light), Theme.text.opacity(0)]), center: center, startRadius: 0, endRadius: halo))
-                    context.fill(Path(ellipseIn: CGRect(x: center.x - star.radius, y: center.y - star.radius, width: star.radius * 2, height: star.radius * 2)), with: .color(Theme.text.opacity(light)))
-                }
+        Group {
+            // Im Stillstand braucht es keinen Zeitgeber.
+            if isStill {
+                sky(at: 0)
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 12)) { time in sky(at: time.date.timeIntervalSinceReferenceDate) }
             }
         }
         .frame(height: 170).frame(maxHeight: .infinity, alignment: .top)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
         .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func sky(at seconds: Double) -> some View {
+        Canvas { context, size in
+            for star in Self.stars {
+                let wave = 0.5 + 0.5 * sin((seconds / star.seconds + star.start) * 2 * .pi), light = 0.15 + 0.85 * wave * wave
+                let center = CGPoint(x: star.x * size.width, y: star.y), halo = star.radius * 4
+                context.fill(Path(ellipseIn: CGRect(x: center.x - halo, y: center.y - halo, width: halo * 2, height: halo * 2)),
+                             with: .radialGradient(Gradient(colors: [Theme.text.opacity(0.35 * light), Theme.text.opacity(0)]), center: center, startRadius: 0, endRadius: halo))
+                context.fill(Path(ellipseIn: CGRect(x: center.x - star.radius, y: center.y - star.radius, width: star.radius * 2, height: star.radius * 2)), with: .color(Theme.text.opacity(light)))
+            }
+        }
     }
 }
 
