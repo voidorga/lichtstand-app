@@ -25,25 +25,27 @@ struct FoodScore {
             let meal = meals[index], values = meal.nutrients, content = meal.food.scoreContent
             let portions = meal.grams.isFinite ? max(meal.grams, 0) / 100 : 0
             if values.kcal.isFinite { kcal += max(values.kcal, 0) }
-            let missing = portions > 0 ? content.missing + (values.lacks(.salt) ? [.salt] : []) : []
+            let stated: [FoodFactor: Double] = [.salt: values.salt, .saturatedFat: values.saturatedFat]
+            let gaps: [FoodFactor] = (values.lacks(.saturatedFat) ? [.saturatedFat] : []) + (values.lacks(.salt) ? [.salt] : [])
+            let missing = portions > 0 ? content.missing + gaps : []
             var parts: [FoodEntryPart] = []
             for factor in FoodFactor.allCases {
-                let amount = factor == .salt ? values.salt : (content.amounts[factor] ?? 0) * portions
+                let amount = stated[factor] ?? (content.amounts[factor] ?? 0) * portions
                 guard amount.isFinite, amount > 0 else { continue }
                 let before = amounts[factor] ?? 0, after = before + amount, isGuess = meal.isEstimated || content.estimated.contains(factor)
-                let weight = factor == .salt ? amount : content.weight(factor) * portions
+                let weight = stated[factor] ?? content.weight(factor) * portions
                 parts.append(FoodEntryPart(factor: factor, amount: weight, before: factor.points(before, need: need), after: factor.points(after, need: need),
                                            fractionBefore: factor.fraction(before, need: need), fraction: factor.fraction(after, need: need), isEstimated: isGuess))
                 amounts[factor] = after; weights[factor, default: 0] += weight
                 if isGuess { estimated.insert(factor) }
             }
             partial.formUnion(missing)
-            // Zucker und Salz stehen in den Nährwerten, Alkohol fehlt nur ganz ohne Gruppe.
-            if portions > 0, content.lacksGroup { unknown.formUnion(FoodFactor.allCases.filter { ![.sugar, .salt, .alcohol].contains($0) || $0 == .alcohol && content.basis == .unknown }) }
+            // Zucker, Salz und gesättigte Fette stehen in den Nährwerten, Alkohol fehlt nur ganz ohne Gruppe.
+            if portions > 0, content.lacksGroup { unknown.formUnion(FoodFactor.allCases.filter { ![.sugar, .salt, .saturatedFat, .alcohol].contains($0) || $0 == .alcohol && content.basis == .unknown }) }
             let now = Int(Self.standing(amounts, need: need).rounded())
             // Doppelte Kennungen gibt es nur in beschädigten Dateien, dort stimmt so wenigstens die Summe.
-            var entry = entries[meal.id] ?? FoodEntryScore(points: 0, parts: [], missing: [], basis: content.basis, lacksGroup: content.lacksGroup)
-            entry.points += now - last; entry.parts += parts; entry.missing += missing
+            var entry = entries[meal.id] ?? FoodEntryScore(points: 0, standing: now, parts: [], missing: [], basis: content.basis, lacksGroup: content.lacksGroup)
+            entry.points += now - last; entry.standing = now; entry.parts += parts; entry.missing += missing
             entries[meal.id] = entry
             last = now
         }
@@ -66,7 +68,10 @@ struct FoodScore {
 
 /// Wofür ein Lebensmittel beim Essen-Score zählt, von Hand gewählt.
 public enum FoodGroup: String, Codable, Sendable, CaseIterable {
-    case fruit, driedFruit, vegetables, grains, nuts, legumes, oil, fattyFish, redMeat, processedMeat, dairy, juice, sweets, beer, wine, spirits, neutral
+    case fruit, driedFruit, vegetables, grains, nuts, legumes, oil
+    /// Früher nur fetter Fisch, die Kennung steht so in gespeicherten Einträgen.
+    case fish = "fattyFish"
+    case redMeat, processedMeat, dairy, juice, sweets, sweetDrink, beer, wine, spirits, neutral
 
     public var name: String {
         switch self {
@@ -76,13 +81,14 @@ public enum FoodGroup: String, Codable, Sendable, CaseIterable {
         case .grains: "Vollkorn"
         case .nuts: "Nüsse"
         case .legumes: "Hülsenfrüchte"
-        case .oil: "Gesundes Öl"
-        case .fattyFish: "Fetter Fisch"
+        case .oil: "Pflanzenöl"
+        case .fish: "Fisch"
         case .redMeat: "Rotes Fleisch"
         case .processedMeat: "Verarbeitetes Fleisch"
         case .dairy: "Milchprodukt"
         case .juice: "Saft"
         case .sweets: "Süßes"
+        case .sweetDrink: "Gesüßtes Getränk"
         case .beer: "Bier"
         case .wine: "Wein"
         case .spirits: "Spirituose"
@@ -98,12 +104,13 @@ public enum FoodGroup: String, Codable, Sendable, CaseIterable {
         case .nuts: .nuts
         case .legumes: .legumes
         case .oil: .oil
-        case .fattyFish: .fattyFish
+        case .fish: .fish
         case .redMeat: .redMeat
         case .processedMeat: .processedMeat
         case .dairy: .dairy
         case .juice: .juice
         case .sweets: .sugary
+        case .sweetDrink: .sweetDrink
         case .beer: .beer
         case .wine: .wine
         case .spirits: .spirits
@@ -115,32 +122,38 @@ public enum FoodGroup: String, Codable, Sendable, CaseIterable {
 public extension FoodFactor {
     var name: String {
         switch self {
-        case .oils: "Gesunde Öle"
-        case .omega3: "Omega-3"
-        case .fruit: "Obst"
-        case .vegetables: "Gemüse"
-        case .nuts: "Nüsse und Hülsenfrüchte"
         case .grains: "Vollkorn"
-        case .sugar: "Zugesetzter Zucker"
-        case .salt: "Zu viel Salz"
+        case .nuts: "Nüsse"
+        case .legumes: "Hülsenfrüchte"
+        case .fish: "Fisch"
+        case .oil: "Pflanzenöl"
+        case .vegetables: "Gemüse"
+        case .fruit: "Obst"
         case .redMeat: "Rotes Fleisch"
         case .processed: "Verarbeitetes Fleisch"
+        case .sweetDrinks: "Gesüßte Getränke"
         case .alcohol: "Alkohol"
+        case .sugar: "Zucker im Essen"
+        case .saturatedFat: "Gesättigte Fette"
+        case .salt: "Zu viel Salz"
         }
     }
     var emoji: String {
         switch self {
-        case .oils: "🥑"
-        case .omega3: "🐟"
-        case .fruit: "🍓"
-        case .vegetables: "🥬"
-        case .nuts: "🥜"
         case .grains: "🌾"
-        case .sugar: "🍬"
-        case .salt: "🧂"
+        case .nuts: "🥜"
+        case .legumes: "🫘"
+        case .fish: "🐟"
+        case .oil: "🫒"
+        case .vegetables: "🥬"
+        case .fruit: "🍓"
         case .redMeat: "🥩"
         case .processed: "🥓"
+        case .sweetDrinks: "🥤"
         case .alcohol: "🍷"
+        case .sugar: "🍬"
+        case .saturatedFat: "🧈"
+        case .salt: "🧂"
         }
     }
     /// Hinter „Abzug für“.
@@ -150,50 +163,27 @@ public extension FoodFactor {
         case .salt: "Salz"
         case .redMeat: "rotes Fleisch"
         case .processed: "verarbeitetes Fleisch"
+        case .sweetDrinks: "gesüßte Getränke"
+        case .saturatedFat: "gesättigte Fette"
         default: name
         }
     }
-    /// Punkte an der Obergrenze.
-    var most: Double {
-        switch self {
-        case .oils, .omega3, .fruit, .vegetables, .nuts, .grains: 10
-        case .sugar, .processed, .alcohol: -10
-        case .salt, .redMeat: -5
-        }
-    }
+    fileprivate var costVerb: String { [.sweetDrinks, .saturatedFat].contains(self) ? "kosten" : "kostet" }
+    /// Punkte bei der vollen Menge, berechnet in `FoodPoints`.
+    var most: Double { Double(FoodPoints.most[self] ?? 0) }
     var isGood: Bool { most > 0 }
-    /// Bis hierhin kostet die Menge nichts.
-    var harmless: Double { self == .salt ? 3.8 : 0 }
 
-    /// Ende des unbedenklichen Bereichs im Balken, 0…1. Beim Salz hängt die Tagesmenge nicht am Bedarf.
-    var harmlessFraction: Double { harmless / fullAmount(need: FoodScore.lowestGoal) }
+    /// Ende des unbedenklichen Bereichs im Balken, 0…1. Der Anteil hängt nicht am Bedarf.
+    var harmlessFraction: Double { startAmount(need: FoodScore.lowestGoal) / fullAmount(need: FoodScore.lowestGoal) }
 
-    /// Tagesmenge für alle Punkte. `need`: Kalorien am Tag, nie unter `FoodScore.lowestGoal`.
-    internal func fullAmount(need: Double) -> Double {
-        switch self {
-        case .oils: need * 0.2 / 9
-        case .omega3: 0.25
-        case .fruit, .vegetables: 375
-        case .nuts: 30
-        case .grains: 330
-        case .sugar: need * 0.05 / 4
-        case .salt: 5.8
-        case .redMeat: 70
-        case .processed: 75
-        case .alcohol: 14
-        }
-    }
-    internal func points(_ amount: Double, need: Double) -> Double {
-        most * Maths.clamp((amount - harmless) / (fullAmount(need: need) - harmless), 0, 1)
-    }
+    internal func points(_ amount: Double, need: Double) -> Double { most * effect(amount, need: need) }
     internal func fraction(_ amount: Double, need: Double) -> Double { Maths.clamp(amount / fullAmount(need: need), 0, 1) }
 
-    /// „150 g“, „450 mg“ oder „190 kcal“.
+    /// „150 g“, „330 ml“ oder „4,2 g“.
     func text(amount: Double) -> String {
         switch self {
-        case .omega3: "\(Text.number(amount * 1000)) mg"
-        case .grains: "\(Text.number(amount)) kcal"
-        case .salt, .sugar, .alcohol: "\(Self.short(amount)) g"
+        case .sweetDrinks: "\(Text.number(amount)) ml"
+        case .oil, .alcohol, .sugar, .saturatedFat, .salt: "\(Self.short(amount)) g"
         default: "\(Text.number(amount)) g"
         }
     }
@@ -257,18 +247,22 @@ public struct FoodScorePart: Codable, Sendable, Identifiable, Hashable {
     /// Was für alle Punkte zählt.
     public var rule: String {
         let full = "\(factor.isGood ? "+" : "−")\(Text.number(abs(factor.most))) Punkte", amount = factor.text(amount: fullAmount)
+        let free = factor.harmlessFraction > 0 ? "Bis \(factor.text(amount: fullAmount * factor.harmlessFraction)) \(factor.costVerb) \(factor.costName) nichts. " : ""
         switch factor {
-        case .oils: return "Volle \(full) ab \(amount) ungesättigten Fetten. Es zählen Pflanzenöle, Nüsse, Avocado und fetter Fisch."
-        case .omega3: return "Volle \(full) ab \(amount). Am meisten steckt in fettem Fisch wie Lachs oder Hering."
-        case .fruit: return "Volle \(full) ab \(amount) ganzem Obst. Getrocknetes zählt vierfach, Saft und Mus zählen nicht."
+        case .grains: return "Volle \(full) ab \(amount) Vollkornbrot oder Haferflocken. Gekochtes zählt weniger, weil Wasser darin ist."
+        case .nuts: return "Volle \(full) ab \(amount) Nüssen oder Samen."
+        case .legumes: return "Volle \(full) ab \(amount) gekochten Linsen, Bohnen, Erbsen oder Tofu."
+        case .fish: return "Volle \(full) ab \(amount) Fisch. Fischstäbchen zählen nur mit ihrem Anteil Fisch."
+        case .oil: return "Volle \(full) ab \(amount) Fett aus Pflanzenöl oder Oliven. Kokosöl und Palmöl zählen nicht."
         case .vegetables: return "Volle \(full) ab \(amount). Kartoffeln, Mais, Säfte und Soßen zählen nicht."
-        case .nuts: return "Volle \(full) ab \(amount) Nüssen und Samen oder 90 g gekochten Hülsenfrüchten."
-        case .grains: return "Volle \(full) ab \(amount) aus Vollkorn, das sind etwa drei Portionen."
-        case .sugar: return "Volle \(full) ab \(amount). Zucker aus Obst, reinem Saft und Milch zählt nicht."
-        case .salt: return "Bis \(factor.text(amount: factor.harmless)) kostet Salz nichts. Volle \(full) ab \(amount)."
-        case .redMeat: return "Volle \(full) ab \(amount) Rind, Schwein oder Lamm."
-        case .processed: return "Volle \(full) ab \(amount) Wurst, Schinken oder Speck."
-        case .alcohol: return "Volle \(full) ab \(amount) reinem Alkohol, das ist etwa ein Glas."
+        case .fruit: return "Volle \(full) ab \(amount) ganzem Obst. Getrocknetes zählt vierfach, Saft und Mus zählen nicht."
+        case .redMeat: return "\(free)Volle \(full) ab \(amount) Rind, Schwein oder Lamm. Bei Gerichten wie Döner, Burger oder Bolognese zählt nur ein geschätzter Anteil."
+        case .processed: return "\(free)Volle \(full) ab \(amount) Wurst, Schinken oder Speck. Bei Gerichten wie Salamipizza oder Currywurst zählt nur ein geschätzter Anteil."
+        case .sweetDrinks: return "\(free)Volle \(full) ab \(amount) Cola, Limonade, Eistee oder Energydrink. Getränke mit höchstens 2,5 g Zucker je 100 ml zählen nicht."
+        case .alcohol: return "\(free)Volle \(full) ab \(amount) reinem Alkohol. In einem halben Liter Bier sind etwa 20 g."
+        case .sugar: return "\(free)Volle \(full) ab \(amount). Zucker aus Obst, Milch und Getränken wie Saft oder Cola zählt hier nicht."
+        case .saturatedFat: return "\(free)Volle \(full) ab \(amount). Viel davon steckt in Butter, Käse, Wurst und Kokosfett."
+        case .salt: return "\(free)Volle \(full) ab \(amount)."
         }
     }
 }
@@ -287,20 +281,24 @@ public struct FoodEntryPart: Codable, Sendable, Hashable, Identifiable {
     public var change: Double { after - before }
     /// Der Bestandteil war schon an der Obergrenze.
     public var wasFull: Bool { abs(before - factor.most) < 1e-9 }
-    /// Schon voll und trotzdem erwähnenswert. Eine Spur Salz ist es nicht, die hat fast jeder Eintrag.
-    var isSpent: Bool { wasFull && (factor != .salt || amount >= 1) }
+    /// Schon voll und trotzdem erwähnenswert. Eine Spur Salz oder gesättigtes Fett ist es nicht, die hat fast jeder Eintrag.
+    var isSpent: Bool { wasFull && (![.salt, .saturatedFat].contains(factor) || amount >= 1) }
     /// Mit einer Nachkommastelle zu sehen.
     var isVisible: Bool { abs(change) >= 0.05 }
+    /// Wie viel vom freien Bereich der Eintrag verbraucht hat, 0…1. 0, sobald er etwas kostet.
+    var freeShare: Double { factor.harmlessFraction > 0 && !isVisible && !wasFull ? (fraction - fractionBefore) / factor.harmlessFraction : 0 }
 }
 
 /// Wirkung eines Eintrags auf den Essen-Score.
 public struct FoodEntryScore: Codable, Sendable, Hashable {
     /// Veränderung des gerundeten Scores. Mit `NutritionReport.scoreBase` ergeben alle zusammen den Stand.
     public var points: Int
+    /// Der gerundete Stand nach dem Eintrag.
+    public var standing: Int
     public var parts: [FoodEntryPart]
     public var missing: [FoodFactor], basis: FoodContent.Basis, lacksGroup: Bool
 
-    /// Was im Blatt des Eintrags steht. Salz im unbedenklichen Bereich gehört nicht dazu.
+    /// Was im Blatt des Eintrags steht. Salz, Zucker und gesättigte Fette im unbedenklichen Bereich gehören nicht dazu.
     public var shownParts: [FoodEntryPart] { parts.filter { $0.isVisible || $0.isSpent } }
 
     private var change: Double { parts.reduce(0) { $0 + $1.change } }
@@ -312,7 +310,10 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
 
     /// Warum der Eintrag nichts verändert hat.
     public enum Reason: Sendable, Equatable {
-        case full(FoodFactor), edge(Int), missing(FoodFactor), noGroup, neutral
+        case full(FoodFactor), edge(Int), missing(FoodFactor), noGroup
+        /// Zählt, kostet aber erst ab einer größeren Tagesmenge etwas.
+        case free(FoodFactor)
+        case neutral
 
         public func text(isToday: Bool) -> String {
             switch self {
@@ -320,6 +321,7 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
             case .edge(let score): "Der Score steht schon bei \(score)"
             case .missing(let factor): "\(factor.name): keine Angabe"
             case .noGroup: "Keine Angabe, was darin steckt"
+            case .free(let factor): "\(factor.costName.prefix(1).uppercased())\(factor.costName.dropFirst()) \(isToday ? "heute noch" : "noch") im freien Bereich"
             case .neutral: "Zählt nicht zum Score"
             }
         }
@@ -327,14 +329,17 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
     /// `nil`, sobald der Eintrag Punkte bewegt.
     public var reason: Reason? {
         guard points == 0 else { return nil }
-        // Nur oben: Alle Abzüge zusammen kosten 40, unter 10 kommt der Score nie.
-        if abs(change) >= 1 { return .edge(100) }
+        // Alle Abzüge zusammen kosten mehr als 50. Steht der Score bei 0, bewegt ihn dort auch Gutes erst, wenn der Abzug darunter aufgeholt ist.
+        if abs(change) >= 1 { return .edge(standing) }
         // Nur was zum Vorzeichen passt, sonst stünde „Obst für heute voll“ neben „−0“.
         if let full = parts.first(where: { $0.isSpent && FoodSign($0.factor) == sign }) { return .full(full.factor) }
         // Kleine Veränderungen stehen im Blatt des Eintrags.
         guard sign == .neutral, !parts.contains(where: \.isVisible) else { return nil }
         if lacksGroup { return .noGroup }
-        return missing.first { $0 != .salt }.map(Reason.missing) ?? .neutral
+        if let gap = missing.first(where: { ![.salt, .saturatedFat].contains($0) }) { return .missing(gap) }
+        // Ab einem Zehntel des freien Bereichs, sonst stünde es an fast jedem Eintrag.
+        let free = parts.filter { $0.freeShare >= 0.1 }.max { $0.freeShare < $1.freeShare }
+        return free.map { .free($0.factor) } ?? .neutral
     }
 }
 

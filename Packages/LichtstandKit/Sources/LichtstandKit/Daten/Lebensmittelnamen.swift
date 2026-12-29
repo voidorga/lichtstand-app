@@ -8,7 +8,7 @@ enum FoodNames {
         let text = tidied(name)
         let isAlcoholFree = ["alkoholfrei", "ohne alkohol", "alcohol free", "alcoholfree", "nonalcoholic"].contains(where: text.contains)
             || text.range(of: "(?<![0-9])0[,.]0", options: .regularExpression) != nil
-        let isVegan = ["vegan", "vegetar", "veggi", "pflanzlich", "plantbased", "fleischlos", "fleischfrei", "ersatz"].contains(where: text.contains)
+        let isVegan = ["vegan", "vegetar", "veggi", "pflanzlich", "plantbased", "fleischlos", "fleischfrei", "ohne fleisch", "ersatz"].contains(where: text.contains)
         let (all, inside) = segments(text)
         // „Kirschen mit Kern“ haben keine Beigabe.
         let hasOwnSeeds = all.first.map { first in kinds(in: first.words).found.contains { [.fruit, .driedFruit, .avocado, .oil].contains($0) } } ?? false
@@ -21,25 +21,35 @@ enum FoodNames {
         let isSugarFree = isUnsweetened(parts)
         // Vor dem Aussortieren gemerkt: In „Banane mit Zimt und Honig“ hängt das „mit“ am Zimt.
         if let first = parts.indices.dropFirst().first(where: { parts[$0].joint == .with }) { for index in first..<parts.count { parts[index].isAfterWith = true } }
+        // „Burger mit Hähnchen“ und „Lasagne mit Lachs“. An der Currywurst ändert eine Beilage nichts.
+        if parts.contains(where: { $0.isAfterWith && ($0.kinds.contains(where: \.isFish) || saysOtherwise($0.words)) }) {
+            for index in parts.indices where !parts[index].isAfterWith { parts[index].kinds = parts[index].kinds.map { impliesMeat($0) ? .dish : $0 } }
+        }
         parts.removeAll { $0.kinds.isEmpty && !$0.hasUnknown && !$0.isWater }
         var (foods, garnish, hasFruitSugar) = combined(parts)
         // „Pizza mit Salami“ ist ein Gericht, kein Teller mit zweien.
-        if foods.contains(.dish), text.contains("pizza"), parts.dropFirst().contains(where: { $0.joint == .with }) {
+        let sausage: [FoodKind] = (foods + garnish).filter { $0.grams[.processed] != nil }
+        let hasTopping = !sausage.isEmpty && parts.allSatisfy { part in !part.kinds.contains(where: sausage.contains) || !saysOtherwise(part.words) }
+        if foods.contains(where: \.isDish), text.contains("pizza"), parts.dropFirst().contains(where: { $0.joint == .with }) {
             if (foods + garnish).contains(where: \.hasFruitSugar) { hasFruitSugar = true }
             foods.removeAll { !FoodKind.made.contains($0) }
+            if hasTopping { foods = foods.map { $0 == .dish ? .meatPizza : $0 } }
             garnish = []
+        } else if foods.first == .dish, hasTopping, text.contains("sandwich"), parts.dropFirst().contains(where: { $0.joint == .with }) {
+            foods = [.meatBread] + foods.dropFirst().filter { FoodKind.made.contains($0) }
+            garnish.removeAll(where: sausage.contains)
         }
         func result(_ foods: [FoodKind], _ marks: [FoodKind], _ garnish: [FoodKind]) -> [FoodKind] { foods + marks + (garnish.isEmpty ? [] : [.garnish] + garnish) }
         let named = foods + garnish
         let marks: [FoodKind] = isSugarFree && !foods.isEmpty ? [.unsweetened] : hasFruitSugar ? [.fruitSugar] : []
         // „Rindersteak mit Kroketten“: Auch die unbekannte Beilage hat einen Anteil.
         let hasUnknownPart = parts.contains { $0.kinds.isEmpty && $0.hasUnknown } && parts.dropFirst().contains { $0.joint != .comma }
-        let hidesShare = hasUnknownPart && named.contains { $0.isMeat || $0.isFish }
+        let hidesShare = hasUnknownPart && named.contains { $0.isMeat && !$0.isMeatDish || $0.isFish }
         guard hidesShare || named.contains(where: \.needsCertainty) else { return result(foods, marks, garnish) }
         // „Erdnüsse in Teighülle“.
         var isUnsure = parts.contains(where: \.hasUnknown) || inside.contains { !isHarmless($0) && look(up: $0) == nil }
         // „Pfirsiche in Sirup“.
-        if inside.contains(where: { look(up: $0) == .kind(.sugary) }) {
+        if inside.contains(where: { look(up: $0) == .kind(.sugary) || look(up: $0) == .kind(.sweetDrink) }) {
             if named.contains(where: \.isPlant) { return result(foods.filter { !$0.isPlant && $0 != .sugary } + [.sugary], [], garnish.filter { !$0.isPlant }) }
             isUnsure = true
         }
@@ -54,8 +64,8 @@ enum FoodNames {
 
     /// Ein Teil des Namens mit dem, was er nennt.
     private struct Part {
-        let words: [String], joint: Joint, kinds: [FoodKind], hasUnknown: Bool, isWater: Bool
-        var isAfterWith = false
+        let words: [String], joint: Joint, hasUnknown: Bool, isWater: Bool
+        var kinds: [FoodKind], isAfterWith = false
         init(_ segment: Segment, _ kinds: [FoodKind], hasUnknown: Bool = false, isWater: Bool = false) {
             words = segment.words; joint = segment.joint; self.kinds = kinds; self.hasUnknown = hasUnknown; self.isWater = isWater
         }
@@ -64,9 +74,9 @@ enum FoodNames {
         var isFlavored: Bool {
             guard let main = isWater ? FoodKind.extra : kinds.first else { return false }
             let isPlantMilk = main == .extra && words.contains { word in ["milch", "drink", "milk"].contains(where: word.contains) }
-            return main.isAlcohol || [.sugary, .juice, .mash].contains(main) || main == .extra && !isPlantMilk
+            return main.isAlcohol || main.isSoftDrink || [.sugary, .juice, .mash].contains(main) || main == .extra && !isPlantMilk
         }
-        var isDrink: Bool { isWater || kinds.contains { $0.isAlcohol || $0 == .juice || $0 == .extra } }
+        var isDrink: Bool { isWater || kinds.contains { $0.isAlcohol || $0.isSoftDrink || $0 == .juice || $0 == .extra } }
         var isIce: Bool { words == ["eis"] || words == ["eiswuerfel"] || words == ["eiswuerfeln"] }
     }
 
@@ -77,9 +87,69 @@ enum FoodNames {
         // „Tofu Würstchen“, aber nicht „Rind Sojasoße“.
         let isPlantBased = segment.words.contains { word in ["tofu", "soja", "seitan"].contains(where: word.hasPrefix) && !word.contains("sos") && !word.contains("sauce") }
         if isVegan || isPlantBased { found = found.map { $0.isMeat || $0.isFish ? .dish : $0 } }
+        // „Honig Limonade“ und „gesüßter Tee“ sind Getränke, „Cola Gummibärchen“ nicht.
+        if found.contains(.sugary), isSweetenedDrink(segment.words, found) { found = [.sweetDrink] }
+        if found.contains(.sweetDrink), segment.words.contains(where: isDiet(word:)) { found = found.map { $0 == .sweetDrink ? .dietDrink : $0 } }
+        found = meatDishes(found, segment.words)
         if let made = FoodKind.made.first(where: found.contains) { found = [made] }
         return Part(segment, found, hasUnknown: hasUnknown)
     }
+
+    // MARK: Gerichte mit Fleisch
+
+    /// Das Gericht mit Fleisch, das der Name eindeutig nennt, wenn es das einzige Lebensmittel darin ist.
+    static func meatDish(_ name: String) -> FoodKind? {
+        let found = kinds(name).filter { !$0.isMark }
+        return found.count == 1 ? found.first(where: \.isMeatDish) : nil
+    }
+
+    /// Damit ist es ohne rotes Fleisch, nur eine Soße dazu oder nur der Teig.
+    private static let otherwise: [String] = [
+        "haehnchen", "huhn", "huehn", "chicken", "pute", "truthahn", "turkey", "gefluegel", "fisch", "lachs", "tuna", "garnele", "gemuese", "vegetable", "spinat", "falafel", "veggie", "soja", "tofu", "seitan", "halloumi",
+        "jackfruit", "beyond", "impossible", "planted", "gewuerz", "teig", "platten", "blaetter", "buns",
+    ]
+    private static func saysOtherwise(_ words: [String]) -> Bool { words.contains { word in otherwise.contains(where: word.contains) } }
+    /// Hier nennt der Name das Gericht, nicht das Fleisch darin.
+    private static func impliesMeat(_ kind: FoodKind) -> Bool { [.doener, .minced, .goulash, .hotDog, .carbonara].contains(kind) }
+
+    /// „Pizza Salami“ hat Wurst darauf, „Gemüse Döner“ kein Fleisch darin, und „Burger Soße“ ist nur eine Soße.
+    private static func meatDishes(_ found: [FoodKind], _ words: [String]) -> [FoodKind] {
+        guard !saysOtherwise(words) else { return found.map { $0.isMeatDish ? .dish : $0 } }
+        if found.contains(.dish), found.contains(where: { $0.grams[.processed] != nil }) {
+            if words.contains(where: { $0.hasSuffix("pizza") }) { return [.meatPizza] }
+            if words.contains(where: { $0.hasSuffix("sandwich") }) { return [.meatBread] }
+        }
+        let isOther = found.contains { $0.isPlant || $0.isFish || $0.isWholeGrain }
+        return found.map { kind in
+            if impliesMeat(kind), isOther || kind == .hotDog && found.contains(.starch) { return .dish }
+            return found.contains(.dish) && [.doener, .goulash].contains(kind) ? .dish : kind
+        }
+    }
+
+    /// „Linsenbolognese“ und „Pilzburger“ haben kein Fleisch.
+    private static func dish(_ kind: FoodKind, in word: String, after start: String) -> FoodKind {
+        if saysOtherwise([word]) { return .dish }
+        guard !start.isEmpty, case .kind(let first)? = look(up: start) else { return kind }
+        return first.isPlant || first.isFish || first.isWholeGrain ? .dish : kind
+    }
+    /// „Salamipizza“, „Wurstbrot“ und „Schinkensandwich“.
+    private static func isSausage(_ start: String) -> Bool { !saysOtherwise([start]) && look(up: start) == .kind(.processedMeat) }
+
+    /// Nennt nur, dass etwas gesüßt ist, nicht was es ist.
+    private static let sweeteners: [String] = spreads + ["sugar", "honey"]
+    private static let sweetened: [String] = ["gesuess", "gezucker", "sweetened"]
+    private static let drinks: [String] = ["tee", "tea", "kaffee", "coffee", "wasser", "getraenk"]
+    private static func isSweetenedDrink(_ words: [String], _ found: [FoodKind]) -> Bool {
+        let sweet = words.filter { look(up: $0) == .kind(.sugary) }
+        guard !sweet.isEmpty else { return false }
+        func isMark(_ word: String) -> Bool { sweetened.contains(where: word.hasPrefix) }
+        if found.contains(.sweetDrink) { return sweet.allSatisfy { word in isMark(word) || sweeteners.contains(where: word.hasSuffix) } }
+        return sweet.allSatisfy(isMark) && words.contains { word in drinks.contains(where: word.hasSuffix) }
+    }
+
+    /// „Cola Zero“, „Pepsi Max“, „Eistee ungesüßt“.
+    private static func isDiet(word: String) -> Bool { ["zero", "light", "lite", "diet", "max"].contains(word) || isUnsweetened(word: word) }
+    static func isDiet(_ name: String) -> Bool { segments(tidied(name)).parts.contains { $0.words.contains(where: isDiet(word:)) } }
 
     /// Alle Lebensmittel zusammen und getrennt davon kleine Beigaben hinter „mit“. Die Reihenfolge ist egal, außer etwas hängt mit „mit“ an einem Getränk oder Süßem
     /// und ist nur ein Geschmack. Mit „und“ beginnt ein neues Lebensmittel, außer es zählt weiteren Geschmack auf: „Tee mit Zitrone und Ingwer“.
@@ -94,7 +164,7 @@ enum FoodNames {
                 let isVariety = part.joint == .comma && parts.count == 2 && FoodKind.made.contains { $0 == current.kinds.first }
                 let isAttached = part.joint == .with || wasFlavor && !flavors.isEmpty && flavors == found
                 if isVariety || isAttached && current.isFlavored {
-                    if !isVariety, flavors.contains(where: \.hasFruitSugar), current.kinds.first != .sugary, current.kinds.first != .juice { hasFruitSugar = true }
+                    if !isVariety, flavors.contains(where: \.hasFruitSugar), current.kinds.first != .sugary, current.kinds.first != .juice, current.kinds.first?.isSoftDrink != true { hasFruitSugar = true }
                     found.removeAll(where: flavors.contains)
                     wasFlavor = !flavors.isEmpty
                 } else {
@@ -144,7 +214,7 @@ enum FoodNames {
             guard parts[index].words.contains(where: isUnsweetened(word:)) else { return false }
             return parts.indices.allSatisfy { other in
                 if other == index || other < index && parts[index].joint == .comma { return true }
-                return other < index ? !parts[other].kinds.contains(.sugary) : parts[other].kinds.allSatisfy { $0.addedSugar(of: 100) == 0 }
+                return other < index ? !parts[other].kinds.contains(where: \.isSweet) : parts[other].kinds.allSatisfy { $0.addedSugar(of: 100) == 0 }
             }
         }
     }
@@ -233,7 +303,7 @@ enum FoodNames {
         for case .cut(let bare) in hits {
             let animals: [FoodKind] = [.plain, .redMeat, .processedMeat, .fattyFish, .fish]
             // „Steak Pommes“ sind zwei Lebensmittel.
-            if found.allSatisfy({ $0 == .other }) { if let bare { found.append(bare) } } else if !found.contains(where: animals.contains) { return ([.dish], hasUnknown) }
+            if found.allSatisfy({ $0 == .other }) { if let bare { found.append(bare) } } else if bare == .goulash, let index = found.firstIndex(of: .redMeat) { found[index] = .goulash } else if !found.contains(where: animals.contains) { return ([.dish], hasUnknown) }
         }
         // „Vollkorn Toast“ ist ein Lebensmittel, nicht zwei.
         if found.contains(.grains) { found.removeAll { $0 == .starch } }
@@ -266,9 +336,12 @@ enum FoodNames {
     /// Ebenso, aber nur bei Pflanzen: „Mozzarellasticks“ sind paniert.
     private static let plantShapes: [String] = ["stick", "teller"]
 
+    /// „Colawürfel“ sind Süßes, „Colamix“ ist ein Getränk.
+    private static func named(_ hit: Hit?, _ shape: String) -> Hit? { hit == .kind(.sweetDrink) && !["mischung", "mix"].contains(shape) ? .kind(.sugary) : hit }
+
     private static func shaped(_ forms: [String]) -> Hit? {
         for form in forms {
-            if let end = shapes.first(where: form.hasSuffix), form != end { return look(up: String(form.dropLast(end.count))) }
+            if let end = shapes.first(where: form.hasSuffix), form != end { return named(look(up: String(form.dropLast(end.count))), end) }
             if let end = plantShapes.first(where: form.hasSuffix), case .kind(let kind)? = look(up: String(form.dropLast(end.count))), kind.isPlant { return .kind(kind) }
             if form.hasSuffix("kern"), look(up: String(form.dropLast(4))) == .kind(.nuts) { return .kind(.nuts) }
         }
@@ -307,14 +380,15 @@ enum FoodNames {
                 for form in forms where form.count > drop + 1 {
                     let end = String(form.dropFirst(drop))
                     if let kind = ends[end] {
-                        hit = .kind(kind == .sugary && isSavory(end, after: String(word.prefix(drop))) ? .dish : kind)
+                        let start = String(word.prefix(drop))
+                        if kind == .sugary, isSavory(end, after: start) { hit = .kind(.dish) } else if kind.isMeatDish { hit = .kind(dish(kind, in: word, after: start)) } else if end == "pizza", isSausage(start) { hit = .kind(.meatPizza) } else if end == "sandwich", isSausage(start) { hit = .kind(.meatBread) } else { hit = .kind(kind) }
                         break search
                     }
                     let bare = redCuts[end]
                     guard bare != nil || openCuts.contains(end) else { continue }
                     let animal = drop > 0 ? look(up: String(word.prefix(drop))) : nil
                     switch animal {
-                    case .kind(.redMeat): hit = .kind(bare == .breadedMeat ? .breadedMeat : .redMeat)
+                    case .kind(.redMeat): hit = .kind(bare ?? .redMeat)
                     case .kind(let kind) where [.plain, .fattyFish, .fish, .processedMeat].contains(kind): hit = .kind(kind)
                     case .kind(let kind): hit = .kind(end == "streifen" ? kind : .dish)
                     default: hit = .cut(bare)
@@ -323,7 +397,10 @@ enum FoodNames {
                 }
             }
         }
-        if hit == .kind(.starch), isTopped(forms) { hit = .kind(.dish) }
+        if hit == .kind(.starch), isTopped(forms) {
+            let topping = forms.lazy.compactMap { form in breads.first(where: form.hasSuffix).map { String(form.dropLast($0.count)) } }.first
+            hit = .kind(topping.map(isSausage) == true ? .meatBread : .dish)
+        }
         hit = hit ?? shaped(forms)
         guard ["vollkorn", "wholegrain", "wholemeal", "wholewheat"].contains(where: word.contains) else { return hit }
         return hit == nil || hit == .kind(.starch) ? .kind(.grains) : hit
@@ -338,24 +415,25 @@ enum FoodNames {
     // MARK: Wörter
 
     /// Teile vom Tier, die ohne Angabe des Tiers fast immer rotes Fleisch sind.
-    private static let redCuts: [String: FoodKind] = table([(.redMeat, "steak hack hackfleisch braten gulasch frikadelle bulette kotelett hackbaellchen mett"), (.breadedMeat, "schnitzel")])
+    private static let redCuts: [String: FoodKind] = table([(.redMeat, "steak hack hackfleisch braten frikadelle bulette kotelett hackbaellchen mett"), (.breadedMeat, "schnitzel"), (.goulash, "gulasch")])
     /// Teile, die ohne Tier nichts sagen.
     private static let openCuts: Set<String> = ["filet", "fleisch", "brust", "keule", "schenkel", "ragout", "geschnetzeltes", "medaillon", "streifen"]
 
     /// Zwei oder drei Wörter, die zusammen etwas anderes sind.
     private static let pairs: [String: FoodKind] = table([
         (.sugary, """
-            icecream bananabread gingerale gingerbeer rootbeer applepie icetea icedtea rotegruetze rumtrauben traubennuss frankfurterkranz winegums winegum weingummi fruitgums jellybeans jellybabies
-            energydrink redbull rittersport softdrink kinderriegel peanutbuttercup peanutbuttercups cocktailkirsche cocktailkirschen
+            icecream bananabread applepie rotegruetze rumtrauben traubennuss frankfurterkranz winegums winegum weingummi fruitgums jellybeans jellybabies
+            rittersport kinderriegel peanutbuttercup peanutbuttercups cocktailkirsche cocktailkirschen
             """),
+        (.sweetDrink, "gingerale gingerbeer rootbeer icetea icedtea energydrink redbull softdrink"),
         (.nuts, "peanutbutter almondbutter nutbutter cashewbutter pinenuts chiaseeds pumpkinseeds sunflowerseeds"), (.juice, "hohesc"),
-        (.processedMeat, "berlinercurrywurst"), (.grains, "wholegrain wholewheat brownrice braunerreis overnightoats rolledoats"),
+        (.currywurst, "berlinercurrywurst"), (.grains, "wholegrain wholewheat brownrice braunerreis overnightoats rolledoats"),
         (.vegetables, """
             gruenebohnen gruenebohne bohnengruen greenbeans greenbean sweetpepper sweetpeppers paprikaorange orangepaprika cherrytomate cherrytomaten cherrytomato cherrytomatoes cocktailtomaten cocktailtomate
             datteltomaten pakchoi pakchoy bokchoy babymais springonion springonions bellpepper redpepper sauregurke sauregurken
             """),
         (.wine, "gintonic aperolspritz rumcola colarum wodkaenergy wodkalemon whiskycola whiskeycola weissweinschorle weinschorle"), (.beer, "colabier biercola"),
-        (.breadedMeat, "wienerschnitzel"), (.dish, "hotdog chilicon chilisin honigsenf"), (.plain, "cremefraiche garnelencocktail shrimpcocktail krabbencocktail"),
+        (.breadedMeat, "wienerschnitzel"), (.dish, "chilicon chilisin honigsenf"), (.minced, "chiliconcarne"), (.plain, "cremefraiche garnelencocktail shrimpcocktail krabbencocktail"),
         (.starch, "sweetpotato sweetpotatoes sweetcorn"), (.extra, "coconutmilk coconutcream coconutwater almondmilk oatmilk soymilk"), (.mash, "applesauce"), (.mixedDrink, "pinacolada"), (.extra, "icedcoffee eiskaffee becksblue"),
     ])
 
@@ -372,7 +450,7 @@ enum FoodNames {
             (.plain, "egg cheese butter chicken turkey duck coconut margarine shrimp"), (.redMeat, "beef pork lamb veal"), (.processedMeat, "ham bacon sausage pepperoni"),
             (.fattyFish, "salmon mackerel trout herring sardine"), (.fish, "cod fish tuna"), (.starch, "corn rice bread potato"), (.oil, "oil"), (.milk, "milk cream"), (.dairy, "yoghurt yogurt whey pudding shake"),
             (.juice, "juice"), (.mash, "smoothie"), (.dish, "soup salad sauce wrap bowl curry"), (.extra, "tea coffee water chips crisp popcorn cracker"), (.other, "fries"),
-            (.sugary, "pie sugar honey jam cookie candy muffin cake chocolate biscuit doughnut donut gum coke soda"),
+            (.sugary, "pie sugar honey jam cookie candy muffin cake chocolate biscuit doughnut donut gum"), (.sweetDrink, "coke soda lemonade"),
             (.beer, "beer ale lager stout"), (.wine, "wine"), (.mixedDrink, "cider"),
         ])
         var all = words
@@ -386,11 +464,11 @@ enum FoodNames {
 
     /// Nur als ganzes Wort, im Inneren wären sie zu häufig.
     private static let whole: [String: FoodKind] = table([
-        (.plain, "ei eier ente enten gans gaense rinderbruehe"), (.vegetables, "salat bete butternut lauch kohl okra porree"), (.sugary, "eis limo mars twix lift"),
+        (.plain, "ei eier ente enten gans gaense rinderbruehe"), (.vegetables, "salat bete butternut lauch kohl okra porree"), (.sugary, "eis mars twix"), (.sweetDrink, "limo lift"),
         (.extra, "tee espresso chips"), (.spirits, "gin rum ouzo grappa cognac tequila raki korn"), (.beer, "ipa pils pilsener pilsner helles koelsch"),
         (.sparkling, "sekt cava cremant"), (.wine, "spritz"), (.mixedDrink, "cidre most hugo mojito caipirinha margarita cocktail"), (.processedMeat, "wiener wienerle"), (.nuts, "chia"),
         (.redMeat, "rind rinder rinds kalb kalbs schweine schweins lamm reh hirsch"), (.starch, "pasta"),
-        (.legumes, "soja"), (.grains, "hafer"), (.milk, "milch sahne cappuccino latte"), (.dish, "sushi ramen gyros kebab"),
+        (.legumes, "soja"), (.grains, "hafer"), (.milk, "milch sahne cappuccino latte"), (.dish, "sushi ramen"), (.doener, "gyros kebab kebap duerum yufka"),
     ])
 
     private static let ends: [String: FoodKind] = table([
@@ -420,7 +498,7 @@ enum FoodNames {
         (.fish, "fisch thunfisch seelachs kabeljau dorsch zander scholle barsch seehecht pangasius tilapia"), (.fishFingers, "fischstaebchen backfisch"),
         (.redMeat, "schwein schweinelachs lammlachs"),
         (.processedMeat, """
-            wurst wuerste wuerstchen salami schinken speck leberkaese leberkaes fleischkaese chorizo aufschnitt mortadella kassler lyoner cabanossi landjaeger krakauer frankfurter pastrami leberpastete
+            wurst wuerste wuerstchen salami schinken speck leberkaese leberkaes fleischkaese chorizo prosciutto aufschnitt mortadella kassler lyoner cabanossi landjaeger krakauer frankfurter pastrami leberpastete
             """),
         (.beer, "bier weinschorle roseschorle hefeweizen kristallweizen becks krombacher"), (.radler, "radler alsterwasser"),
         // Aperol und Baileys sind etwa so stark wie Wein.
@@ -439,9 +517,11 @@ enum FoodNames {
             joghurt jogurt quark skyr kefir ayran milch lassi molke huettenkaese frischkaese pudding griessbrei milchreis kakao whey proteinpulver eiweisspulver shake proteindrink eiweissdrink actimel activia fruchtzwerge
             """),
         (.dish, """
-            suppe sosse sauce dressing dip pesto ketchup mayonnaise mayo senf aioli aufstrich bruehe lasagne auflauf eintopf pfanne pizza burger sandwich risotto gratin quiche salat pueree brei
-            tomatenmark passata doener burrito taco nugget fruehlingsrolle maultasche ravioli tortellini bolognese carbonara erdnussbutterbrot nussmusbrot schmalzbrot pfannkuchen palatschinken eierkuchen flammkuchen zwiebelkuchen chili kartoffelsalat nudelsalat reissalat
+            suppe sosse sauce dressing dip pesto ketchup mayonnaise mayo senf aioli aufstrich bruehe auflauf eintopf pfanne pizza sandwich risotto gratin quiche salat pueree brei
+            tomatenmark passata burrito taco nugget fruehlingsrolle maultasche ravioli tortellini erdnussbutterbrot nussmusbrot schmalzbrot pfannkuchen palatschinken eierkuchen flammkuchen zwiebelkuchen chili kartoffelsalat nudelsalat reissalat
             """),
+        (.doener, "doener doenerkebab doenerkebap doenerteller gyrosteller kebabteller kebapteller burger hamburger cheeseburger"), (.minced, "bolognese lasagne lasagna moussaka chiliconcarne"),
+        (.currywurst, "currywurst"), (.hotDog, "hotdog"), (.carbonara, "carbonara"),
         (.mash, "mus kompott smoothie fruchtpueree obstpueree apfelpueree"),
         (.juice, "saft schorle"),
         (.extra, """
@@ -449,11 +529,14 @@ enum FoodNames {
             pfefferminztee eiswuerfel
             """),
         (.sugary, """
-            eis kuchen torte keks nektar limonade cola sirup marmelade konfituere gelee praline bonbon gummibaerchen gummi lakritz riegel waffel strudel schnecke nussecke
-            krapfen berliner donut doughnut muffins brownie croissant plaetzchen lebkuchen stollen creme mousse tiramisu dessert eistee energydrink zucker honig agavendicksaft bananenbrot fruechtebrot weinbrandbohne
-            gingerbeer rootbeer saftgetraenk fruchtgetraenk erfrischungsgetraenk rumkugel popsicle wackelpudding pflaumenmus schnitte franzbroetchen zimtschnecke
-            fanta sprite pepsi schweppes mezzomix spezi capri caprisun caprisonne redbull monster rockstar powerade gatorade bionade almdudler punica durstloescher nesquik ovomaltine
-            haribo trolli katjes maoam nimm milka snickers bounty kitkat oreo nutella nusspli duplo hanuta toffifee raffaello ferrero lindt skittles mentos smarties balisto corny
+            eis kuchen torte keks sirup marmelade konfituere gelee praline bonbon gummibaerchen gummi lakritz riegel waffel strudel schnecke nussecke
+            krapfen berliner donut doughnut muffins brownie croissant plaetzchen lebkuchen stollen creme mousse tiramisu dessert zucker honig agavendicksaft bananenbrot fruechtebrot weinbrandbohne
+            rumkugel popsicle wackelpudding pflaumenmus schnitte franzbroetchen zimtschnecke
+            nesquik ovomaltine haribo trolli katjes maoam nimm milka snickers bounty kitkat oreo nutella nusspli duplo hanuta toffifee raffaello ferrero lindt skittles mentos smarties balisto corny
+            """),
+        (.sweetDrink, """
+            cola limonade nektar eistee energydrink gingerbeer rootbeer saftgetraenk fruchtgetraenk erfrischungsgetraenk sirupgetraenk
+            fanta sprite pepsi schweppes mezzomix spezi capri caprisun caprisonne redbull monster rockstar powerade gatorade bionade almdudler punica durstloescher
             """),
         (.other, "pommes cornflakes malzbier vitamalz rosinenbroetchen milchbroetchen"),
     ])

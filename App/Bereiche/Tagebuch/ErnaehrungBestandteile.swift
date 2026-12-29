@@ -161,7 +161,10 @@ struct ErnaehrungBestandteilBlatt: View {
                     if part.factor.harmlessFraction > 0 { BestandteilLegende(showsBefore: false).padding(.horizontal, -Theme.Space.s) }
                 }
                 .glassCard()
-                paragraph(part.rule)
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    paragraph(part.rule).frame(maxWidth: .infinity, alignment: .leading)
+                    InfoButton(part.name, paragraphs: part.factor.background)
+                }
                 if part.isEstimated { paragraph("Ein Teil davon ist geschätzt, etwa am Namen erkannt oder aus dem Gesamtzucker abgeleitet.") }
                 if part.isPartial { paragraph("Bei mindestens einem Eintrag fehlt die Angabe. Sie zählt nicht als 0 und bringt keine Punkte.") }
                 if !sources.isEmpty { list }
@@ -201,14 +204,14 @@ struct ErnaehrungEintragPunkte: View {
         Section {
             HStack { Text.ganz("Punkte").foregroundStyle(Theme.textSoft); Spacer(); ErnaehrungPunkte(value: entry.points, sign: entry.sign) }
             ForEach(entry.shownParts) { part in BestandteilZeile(part, isToday: isToday) }
-            if entry.shownParts.contains(where: { $0.fractionBefore > 0 }) || hasSalt {
-                BestandteilLegende(showsBefore: entry.shownParts.contains { $0.fractionBefore > 0 }, showsHarmless: hasSalt).padding(.horizontal, -Theme.Space.s)
+            if entry.shownParts.contains(where: { $0.fractionBefore > 0 }) || hasFreeRange {
+                BestandteilLegende(showsBefore: entry.shownParts.contains { $0.fractionBefore > 0 }, showsHarmless: hasFreeRange).padding(.horizontal, -Theme.Space.s)
             }
             ForEach(notes, id: \.self) { (note: String) in Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
         } header: { Text("Essen-Score").lineLimit(1) }
     }
 
-    private var hasSalt: Bool { entry.shownParts.contains { $0.factor == .salt } }
+    private var hasFreeRange: Bool { entry.shownParts.contains { $0.factor.harmlessFraction > 0 } }
 
     private var notes: [String] {
         var notes: [String] = []
@@ -216,7 +219,7 @@ struct ErnaehrungEintragPunkte: View {
         if entry.lacksGroup, entry.reason != .noGroup { notes.append("Zu den übrigen Bestandteilen gibt es keine Angabe.") }
         if entry.lacksGroup { notes.append("Du kannst unter „Zählt als“ selbst wählen, was es ist.") }
         // Was der Grund oder die fehlende Gruppe schon sagt, steht nicht noch einmal da.
-        let missing = FoodFactor.allCases.filter { entry.missing.contains($0) && entry.reason != .missing($0) && (entry.basis != .unknown || $0 == .salt) }
+        let missing = FoodFactor.allCases.filter { entry.missing.contains($0) && entry.reason != .missing($0) && (entry.basis != .unknown || [.salt, .saturatedFat].contains($0)) }
         if !missing.isEmpty { notes.append("Keine Angabe zu: \(missing.map(\.name).joined(separator: ", ")).") }
         switch entry.basis {
         case .name: notes.append("Was darin steckt, ist am Namen erkannt.")

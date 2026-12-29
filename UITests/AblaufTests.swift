@@ -119,7 +119,7 @@ final class AblaufTests: XCTestCase {
         eat("Haferflocken", "6", user)
         user.expect("Haferflocken eingetragen"); user.photograph("ablauf-essen-score-erster", in: self)
         user.tap("Fertig")
-        user.expectBelow("10 Punkte für den Essen-Score")
+        user.expectBelow("17 Punkte für den Essen-Score")
         XCTAssertFalse(user.element("kcal bis zum Score").exists, "Genug eingetragen, aber noch kein Score")
         user.app.swipeDown(velocity: .fast)
         eat("Cola", "2", user)
@@ -129,7 +129,7 @@ final class AblaufTests: XCTestCase {
         user.expect("gesunken"); user.photograph("ablauf-essen-score-skala", pages: 2, in: self)
         // Der Eintrag nennt seine Bestandteile.
         user.tap("Cola")
-        user.expectBelow("Zugesetzter Zucker: −10 Punkte"); user.settle()
+        user.expectBelow("Gesüßte Getränke: −9,9 Punkte"); user.settle()
         user.photograph("ablauf-essen-score-eintrag", in: self)
         // Wofür er zählt, lässt sich von Hand wählen. Das steht danach am Eintrag.
         // „Obst“ steht oben im Menü, „Nichts davon“ läge auf kleinen Bildschirmen unter dem Rand.
@@ -149,7 +149,11 @@ final class AblaufTests: XCTestCase {
         user.tap("Alkohol:")
         user.expect("reinem Alkohol"); user.settle()
         user.photograph("ablauf-essen-score-bestandteil", in: self)
-        user.tap("Schließen")
+        user.tap("Schließen"); user.settle()
+        // Hinter dem „i“ steht, worauf die Menge beruht. Danach startet die App neu.
+        user.tap("Alkohol:"); user.expect("reinem Alkohol"); user.settle()
+        user.tap("Erklärung zu Alkohol"); user.expect("Zhao 2023"); user.settle()
+        user.photograph("ablauf-essen-score-quelle", in: self)
         user = Bediener("ernaehrung")
         user.expect("Beschreiben"); user.settle()
         user.photograph("ablauf-essen-score", pages: 4, in: self)
