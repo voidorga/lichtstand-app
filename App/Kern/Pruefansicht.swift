@@ -13,6 +13,7 @@ enum Pruefansicht: String, CaseIterable {
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
+    case dokumente, dokument
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
     case fotospuren
@@ -115,6 +116,12 @@ enum Pruefansicht: String, CaseIterable {
         data.change(\.labResults) { $0 = [] }
     }
 
+    /// `-probedokument`: Unter „Dokument hinzufügen“ steht ein selbst gezeichnetes PDF, die Auswahl von iOS lässt sich im Test nicht sicher bedienen.
+    static let addsSampleDocument = arguments.contains("-probedokument")
+
+    /// `-dokument-ohne-eintrag`: Beim Start liegt eine Dokumentdatei da, die in keiner Liste steht, wie nach einem Abbruch.
+    static let losesDocumentEntry = arguments.contains("-dokument-ohne-eintrag")
+
     /// `-konfetti-steht`: Das Konfetti nach der Enthüllung bleibt mitten im Flug stehen, sonst wäre es auf keinem Bild.
     static let holdsConfetti = arguments.contains("-konfetti-steht")
 
@@ -207,6 +214,8 @@ enum Pruefansicht: String, CaseIterable {
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         case .labor: LaborwerteView()
+        case .dokumente: DokumenteView()
+        case .dokument: if let document = model.data.documents.first { DokumentView(id: document.id) }
         case .laborwert: LaborWertView("ldl")
         case .laborwechsel: LaborWertView("ferritin")
         case .blutalter: BlutalterView()

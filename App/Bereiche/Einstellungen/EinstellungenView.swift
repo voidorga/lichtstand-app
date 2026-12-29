@@ -268,8 +268,11 @@ private struct DatenAbschnitt: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
     @State private var includesHealth = false
+    @State private var includesDocuments = false
     @State private var isPreparing = false
     @State private var document: JSONDokument?
+    /// Einträge, zu denen es keine Datei mehr gab.
+    @State private var missingDocuments = 0
     @State private var isExporting = false
     @State private var asksToErase = false
     @State private var isErasing = false
@@ -294,12 +297,13 @@ private struct DatenAbschnitt: View {
 
         Section {
             Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
+            if !model.userData.own.documents.isEmpty { Toggle(isOn: $includesDocuments) { FarbLabel("Mit deinen Dokumenten", "doc.text.fill", Theme.water) } }
             Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                 .disabled(isPreparing || model.data.settings.demoMode)
-                .fileExporter(isPresented: $isExporting, document: document, contentType: .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
+                .fileExporter(isPresented: $isExporting, document: document, contentType: document?.papers.isEmpty == false ? .folder : .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                     document = nil
                     switch result {
-                    case .success: message = "Die Datei ist gesichert."
+                    case .success: message = missingDocuments == 0 ? "Deine Daten sind gesichert." : "Deine Daten sind gesichert, aber \(missingDocuments == 1 ? "ein Dokument fehlte" : "\(missingDocuments) Dokumente fehlten")."
                     case .failure(let error): message = "Sichern fehlgeschlagen: \(error.localizedDescription)"
                     }
                 }
@@ -337,7 +341,7 @@ private struct DatenAbschnitt: View {
 
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt."
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen.\(model.userData.own.documents.isEmpty ? "" : " Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter.") Verschlüsselt ist nichts davon."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
     }
 
@@ -346,17 +350,21 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Dokumente, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
     }
 
     private func export() {
         isPreparing = true; message = nil
         let package = UserExport(model.userData, records: includesHealth ? model.records : nil)
+        let chosen = includesDocuments ? model.userData.own.documents : [], names = chosen.exportNames
+        let all = Dictionary(uniqueKeysWithValues: chosen.map { (names[$0.id] ?? "\($0.id).pdf", Dokumentmappe.store.url($0.id)) })
+        let papers = all.filter { FileManager.default.fileExists(atPath: $0.value.path) }
+        missingDocuments = all.count - papers.count
         Task {
             defer { isPreparing = false }
             do {
                 let data = try await Task.detached(priority: .userInitiated) { try package.json() }.value
-                document = JSONDokument(data: data); isExporting = true
+                document = JSONDokument(data: data, papers: papers); isExporting = true
             } catch { message = "Export fehlgeschlagen: \(error.localizedDescription)" }
         }
     }
@@ -382,10 +390,10 @@ private struct DatenAbschnitt: View {
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
         server.setConsent(false)
-        await app.eraseAll()
+        let isErased = await app.eraseAll()
         Kartenvorrat.shared.clear()
         // Ging es hier schief, steht das schon da.
-        guard app.notice == nil else { return }
+        guard isErased else { return }
         if let rest {
             app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
         } else if hadCopy || hadAccess {

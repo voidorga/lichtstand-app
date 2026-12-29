@@ -50,6 +50,8 @@ final class AppModel {
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
     @ObservationIgnored private var isErasing = false
+    /// Wechselt mit den Beispieldaten und beim Löschen von allem. Was davor begann und länger dauert, gehört danach nirgends mehr hin.
+    @ObservationIgnored private(set) var dataGeneration = 0
     @ObservationIgnored private var planReading = PlanReading.none
     @ObservationIgnored private var isServerConnected = false
     @ObservationIgnored private var isSettlingAccess = false
@@ -127,6 +129,11 @@ final class AppModel {
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
         // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
         if userData.prune(at: Gespraeche.now), isLoaded { save() }
+        #if DEBUG
+        if Pruefansicht.losesDocumentEntry { try? Dokumentmappe.store.add(Data("%PDF".utf8), as: UUID()) }
+        #endif
+        let unlisted = isLoaded ? Dokumentmappe.store.unlisted(in: userData.own.documents) : []
+        if !unlisted.isEmpty { userData.recover(unlisted); save() }
         let own = userData.own.wakeAlarm
         if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
         #if DEBUG
@@ -564,24 +571,28 @@ final class AppModel {
     func setDemoMode(_ on: Bool) async {
         Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
+        dataGeneration += 1
         forgetValues(); phase = .loading
         if !on { await recoverActions() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
-    func eraseAll() async {
+    /// Ob es geklappt hat. Wenn nicht, steht der Grund schon in `notice`.
+    @discardableResult func eraseAll() async -> Bool {
         isErasing = true; defer { isErasing = false }
+        dataGeneration += 1
         // Zuerst: Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
         KalenderZugang.shared.forget()
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
         saveNumber += 1
-        do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
+        do { try await store.erase(number: saveNumber); WeatherService.shared.stop(); return true }
         catch {
             userData = before; save(); recalculation.discard()
             await refresh()
             notice = "Löschen fehlgeschlagen: \(error.localizedDescription)"
+            return false
         }
     }
 }
