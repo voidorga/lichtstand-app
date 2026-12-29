@@ -151,10 +151,11 @@ Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dor
 
 Nur `Mitteilungsdienst` spricht mit dem Mitteilungsdienst von iOS. Laut Apples Doku kehrt das Entfernen sofort zurück, in Stichproben wartete es aber auf die Antwort des Dienstes. So lange hält es auch jeden anderen Aufruf auf, deshalb läuft keiner auf dem Hauptthread. Einzige Ausnahme ist das Anmelden des `delegate`, das vor dem Ende des Starts stehen muss.
 
-- **Reihenfolge:** `ServiceLine` im Rechenkern arbeitet die Aufrufe nacheinander ab. Was zusammengehört, steht in einem `inOrder`: Der nächste Auftrag beginnt erst danach, der letzte gilt. So stellt ein älterer nichts wieder her, was ein neuerer abgeschaltet oder gelöscht hat.
+- **Reihenfolge:** `ServiceLine` im Rechenkern schickt die Aufrufe in der Reihenfolge ab, in der sie kamen. Kein Auftrag wartet auf einen anderen. Beginnt zum selben Thema ein neuerer, gilt der `Turn` des älteren nicht mehr, und er schreibt nichts mehr, auch wenn seine Antwort erst danach oder nie kommt.
 - **Start:** `Reminders.reschedule` ist nicht `async`. Nur der Lauf im Hintergrund wartet auf das Ende, sonst nähme iOS der App vorher die Zeit.
-- **Antwortet der Dienst nicht,** bleiben Erinnerungen auf dem letzten Stand, bis er wieder antwortet oder die App neu startet. Der Wecker läuft über AlarmKit und hängt nicht daran.
-- **Prüfen:** `-mitteilungen-haengen` lässt im Simulator jeden Aufruf hängen.
+- **App verlassen:** Solange etwas offen ist, hält `Mitteilungsdienst` zusätzliche Laufzeit. „Alles löschen“ merkt sich, dass noch zu entfernen ist, und der nächste Start holt es nach.
+- **Antwortet der Dienst nicht,** steht nach 10 Sekunden eine Zeile im Protokoll des Geräts. Alles Abgeschickte wartet und kommt danach in Reihenfolge an, solange die App läuft. Der Wecker läuft über AlarmKit und hängt nicht daran.
+- **Prüfen:** `-mitteilungen-haengen` lässt im Simulator jeden Aufruf hängen, `-laeuft-ab` schaltet den Hinweis auf den Ablauf einer selbst installierten App ein.
 
 ## Verteilen
 

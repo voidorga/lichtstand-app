@@ -84,6 +84,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-mitteilungen-haengen`: Der Mitteilungsdienst von iOS antwortet nie.
     static let blocksNotices = arguments.contains("-mitteilungen-haengen")
 
+    /// `-laeuft-ab`: Die App gilt als selbst installiert und läuft in fünf Tagen ab.
+    static let expiresSoon = arguments.contains("-laeuft-ab")
+
     /// `-weckerprobe <zustand>`: ersetzt die Wecker des Systems, siehe `WeckerProbe`.
     static let alarmProbe: String? = {
         guard let i = arguments.firstIndex(of: "-weckerprobe"), arguments.indices.contains(i + 1) else { return nil }

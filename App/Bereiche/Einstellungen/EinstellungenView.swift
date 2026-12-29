@@ -196,6 +196,8 @@ private struct NachrichtenAbschnitt: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var isDenied = false
+    /// Je Schalter zählt der letzte Tipp, auch während die Erlaubnis noch aussteht.
+    @State private var taps = Turns<WritableKeyPath<AppSettings, Bool>>()
 
     var body: some View {
         Section {
@@ -228,12 +230,14 @@ private struct NachrichtenAbschnitt: View {
     }
 
     private func binding(_ path: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {
-        Binding(get: { model.data.settings[keyPath: path] }, set: { isOn in Task { await set(path, isOn) } })
+        Binding(get: { model.data.settings[keyPath: path] }, set: { isOn in let tap = taps.begin(path); Task { await set(path, isOn, tap) } })
     }
 
-    private func set(_ path: WritableKeyPath<AppSettings, Bool>, _ isOn: Bool) async {
+    private func set(_ path: WritableKeyPath<AppSettings, Bool>, _ isOn: Bool, _ tap: Turn) async {
         if isOn {
-            guard await Reminders.requestPermission() else { isDenied = true; return }
+            let isAllowed = await Reminders.requestPermission()
+            guard tap.isCurrent else { return }
+            guard isAllowed else { isDenied = true; return }
         }
         isDenied = false
         model.update(\.settings, recompute: false) { $0[keyPath: path] = isOn }

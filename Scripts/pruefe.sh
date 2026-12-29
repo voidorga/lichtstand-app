@@ -313,7 +313,9 @@ hits=$(grep -nE 'content\.|shareable|\.task([^A-Za-z(]|$)|checkIn\.title' App/Ke
 [ -n "$hits" ] && report "Eigener Text in der Mitteilung eines Check-ins. Lösung: nur notice.title und CheckInNotice.body zeigen." "$hits"
 
 # Der Mitteilungsdienst von iOS hält jeden Aufruf auf, bis er antwortet. Auf dem Hauptthread stünde die App so lange still, auch beim Start.
-hits=$(grep -rnE 'UNUserNotificationCenter *(\.|\(|=)' "${src[@]}" --include='*.swift' | grep -vE '^App/Kern/Mitteilungsdienst\.swift:|^App/LichtstandApp\.swift:[0-9]+: *UNUserNotificationCenter\.current\(\)\.delegate = ForegroundNotices\.shared$')
+# Deshalb ist schon der Name verboten, außer beim Anmelden des Empfängers und in dessen beiden Methoden, die ihn nur übergeben bekommen.
+hits=$(grep -rnE 'UNUserNotificationCenter([^A-Za-z]|$)' "${src[@]}" --include='*.swift' | grep -vE '^App/Kern/Mitteilungsdienst\.swift:|^App/LichtstandApp\.swift:[0-9]+: *UNUserNotificationCenter\.current\(\)\.delegate = ForegroundNotices\.shared$|^App/Kern/ForegroundNotices\.swift:[0-9]+: *func userNotificationCenter\(_ center: UNUserNotificationCenter, '
+  grep -HnE '(^|[^A-Za-z])center([^A-Za-z:]|$)' App/Kern/ForegroundNotices.swift)
 [ -n "$hits" ] && report "Direkter Aufruf des Mitteilungsdienstes, er kann die App anhalten. Lösung: Mitteilungsdienst benutzen." "$hits"
 
 # Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.

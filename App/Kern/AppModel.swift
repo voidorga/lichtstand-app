@@ -112,6 +112,7 @@ final class AppModel {
         // Auch ein Lauf im Hintergrund räumt auf.
         guard !isLoaded else { Gespraeche.shared.prune(self); await refresh(); return }
         isStarting = true; defer { isStarting = false }
+        Mitteilungsdienst.finishErasing()
         #if DEBUG
         _ = Zuruf.listens; _ = Zuruf.reportsTouches
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }

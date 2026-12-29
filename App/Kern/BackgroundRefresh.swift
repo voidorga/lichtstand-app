@@ -27,7 +27,8 @@ enum BackgroundRefresh {
         // Bei gesperrtem Gerät ist Apple Health verschlüsselt; der nächste Lauf versucht es wieder.
         if UIApplication.shared.isProtectedDataAvailable {
             await model.start()
-            let notices = started { await Reminders.reschedule(settings: model.data.settings, today: model.today).value; await CheckInMitteilungen.reschedule(model) }
+            let reminders = Reminders.reschedule(settings: model.data.settings, today: model.today)
+            let notices = started { await CheckInMitteilungen.reschedule(model); await reminders.value }
             // Mit den neuen Werten. Reicht die Zeit nicht, holt es der nächste Lauf nach.
             await Abgleich.shared.run()
             for await _ in notices {}

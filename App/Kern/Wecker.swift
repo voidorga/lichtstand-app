@@ -122,43 +122,44 @@ final class Wecker {
         case .withdraw:
             reporting = nil
             defaults.removeObject(forKey: Self.alertKey)
-            Mitteilungsdienst.removeDelivered([Self.alertID])
+            Mitteilungsdienst.removeDelivered([Self.alertID], Mitteilungsdienst.begin(.wakeAlert))
         case .send(let alert):
             let content = UNMutableNotificationContent()
             content.title = alert.title; content.body = alert.text; content.sound = .default
             reporting = alert.title
-            Task {
-                do {
-                    try await Mitteilungsdienst.add(UNNotificationRequest(identifier: Self.alertID, content: content, trigger: nil))
-                    // Dauerhaft gemerkt erst jetzt: Endet die App vorher, meldet es der nächste Start. Lieber einmal zu viel.
-                    if reporting == alert.title { defaults.set(alert.title, forKey: Self.alertKey); reporting = nil }
-                    // Hat sich der Ausfall inzwischen erledigt, verschwindet sie gleich wieder. Steht der Merker, ist er neu gemeldet.
-                    else if reporting == nil, defaults.string(forKey: Self.alertKey) == nil { Mitteilungsdienst.removeDelivered([Self.alertID]) }
-                } catch {
-                    if reporting == alert.title { reporting = nil }
-                    log.error("Ausfall nicht gemeldet: \(error.localizedDescription, privacy: .public)")
-                }
+            Mitteilungsdienst.run(.wakeAlert) { turn in
+                let isTold = await Mitteilungsdienst.add(UNNotificationRequest(identifier: Self.alertID, content: content, trigger: nil), turn)
+                // Erledigt oder neu gemeldet: Dann gehört der Merker schon dem neueren Auftrag.
+                guard turn.isCurrent else { return }
+                // Dauerhaft gemerkt erst jetzt: Endet die App vorher, meldet es der nächste Start. Lieber einmal zu viel.
+                if isTold { defaults.set(alert.title, forKey: Self.alertKey) }
+                self.reporting = nil
             }
         }
     }
 
     /// Ende einer selbst installierten App. Aus dem App Store geladen gibt es keins.
-    static let expiry: Date? = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }.flatMap(ProfileExpiry.date)
+    static let expiry: Date? = {
+        #if DEBUG
+        if Pruefansicht.expiresSoon { return Date(timeIntervalSinceNow: 5 * 24 * 3600) }
+        #endif
+        return Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }.flatMap(ProfileExpiry.date)
+    }()
 
     /// Einen Tag vor dem Ablauf. Danach startet die App nicht mehr und kann nichts mehr sagen. Der Wecker selbst wartet nicht darauf.
     private func planExpiryNotice() {
         guard let expiry = Self.expiry else { return }
-        Mitteilungsdienst.inOrder { await self.planExpiryNotice(expiry) }
+        Mitteilungsdienst.run(.wakeExpiry) { await self.planExpiryNotice(expiry, $0) }
     }
-    private func planExpiryNotice(_ expiry: Date) async {
+    private func planExpiryNotice(_ expiry: Date, _ turn: Turn) async {
         let id = "wecker-ablauf", date = expiry.addingTimeInterval(-24 * 3600)
         guard alarm.next(after: Date()) != nil, date > Date(), await Mitteilungsdienst.status() == .authorized else {
-            Mitteilungsdienst.removePending([id]); return
+            Mitteilungsdienst.removePending([id], turn); return
         }
         let content = UNMutableNotificationContent()
         content.title = "Dein Wecker läuft bald ab"; content.body = WakeText.expiry(expiry); content.sound = .default
         let trigger = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date), repeats: false)
-        try? await Mitteilungsdienst.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+        await Mitteilungsdienst.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger), turn)
     }
 }
 
@@ -166,6 +167,7 @@ final class Wecker {
 @MainActor
 final class BackgroundTime {
     private var id = UIBackgroundTaskIdentifier.invalid
+    var isRunning: Bool { id != .invalid }
     init(_ name: String) { id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() } }
     func end() {
         guard id != .invalid else { return }

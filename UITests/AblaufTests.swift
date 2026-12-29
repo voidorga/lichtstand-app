@@ -55,6 +55,17 @@ final class AblaufTests: XCTestCase {
         user.expect("250 ml Wasser eingetragen")
     }
 
+    /// Dasselbe beim Training: Pause beginnen, überspringen und beenden.
+    func testTrainingspauseOhneMitteilungsdienst() {
+        let user = Bediener("training", options: ["-mitteilungen-haengen", "-meldung-steht"])
+        user.tap("Ganzkörper A starten")
+        user.tap("Satz 1 erledigt")
+        user.tap("Pause überspringen")
+        XCTAssertTrue(user.element("Pause überspringen").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
+        user.tap("Beenden")
+        user.photograph("ablauf-kraft-ohne-mitteilungen", in: self)
+    }
+
     func testWasserEintragenUndZuruecknehmen() {
         let user = Bediener("heute", options: ["-meldung-steht"])
         user.open(tab: "Eintragen")
