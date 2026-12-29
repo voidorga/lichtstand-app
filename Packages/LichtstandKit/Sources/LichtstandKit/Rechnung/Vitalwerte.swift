@@ -76,6 +76,21 @@ struct VitalsModel {
     }
 }
 
+public extension VitalReport {
+    /// Merklich ungünstiger als das eigene Mittel, obwohl der Wert im üblichen Bereich liegt. Die Erholung zieht dann schon Punkte ab, die Farbe wechselt
+    /// erst außerhalb des Bereichs. Das Mittel ist die Mitte des Bereichs, bei der HRV auf der ln-Skala.
+    var leaning: String? {
+        guard let value, let low, let high, value >= low, value <= high else { return nil }
+        switch kind {
+        case .hrv:
+            let usual = (low * high).squareRoot()
+            return usual - value >= VariabilityStep.noticeable(usual: usual) ? "unter deinem Mittel" : nil
+        case .restingHeartRate: return value - (low + high) / 2 >= 1 ? "über deinem Mittel" : nil
+        default: return nil
+        }
+    }
+}
+
 public extension VitalReport.Kind {
     /// Einstufung eines Werts gegen einen Bereich, dieselbe wie im Tagesbericht. Einheiten wie in `VitalReport`.
     func standing(_ value: Double, in range: ClosedRange<Double>) -> Standing {

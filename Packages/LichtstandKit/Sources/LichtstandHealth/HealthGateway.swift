@@ -125,7 +125,23 @@ enum HealthTypes {
         #if os(watchOS)
         return []      // Die Uhr rechnet die HRV im Schlaf nicht und fragt deshalb nicht nach einzelnen Herzschlägen.
         #else
-        return [HKSeriesType.heartbeat()]
+        var types: Set<HKObjectType> = [HKSeriesType.heartbeat()]
+        if let appleRMSSD { types.insert(appleRMSSD) }
+        return types
+        #endif
+    }
+
+    /// RMSSD, die Apple Health ab iOS 27 selbst führt. Nur zum Vergleich unter „So wurde gemessen“. Das SDK von Xcode 26 kennt die Konstante nicht.
+    /// Ihr Name steht in Apples Doku, dass der Rohwert genauso heißt, ist nach dem Muster der anderen angenommen und nicht belegt. Kennt iOS ihn nicht oder
+    /// passt die Einheit nicht, gibt es die Datenart hier nicht. Nie `HKQuantityType(_:)`: Das bricht bei einem unbekannten Namen ab.
+    static var appleRMSSD: HKQuantityType? {
+        #if os(iOS)
+        guard #available(iOS 27, *),
+              let type = HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: "HKQuantityTypeIdentifierHeartRateVariabilityRMSSD")),
+              type.is(compatibleWith: .millisecond) else { return nil }
+        return type
+        #else
+        return nil
         #endif
     }
 

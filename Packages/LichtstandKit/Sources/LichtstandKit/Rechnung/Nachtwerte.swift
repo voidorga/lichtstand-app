@@ -9,38 +9,97 @@ public struct Heartbeat: Sendable, Equatable {
     public init(_ time: TimeInterval, precededByGap: Bool = false) { self.time = time; self.precededByGap = precededByGap }
 }
 
+/// Ergebnis einer Messreihe mit den Zahlen dahinter. Bleibt auf dem Gerät und erscheint nur unter „So wurde gemessen“ (`Scripts/pruefe.sh`).
+public struct SeriesMeasure: Codable, Sendable, Equatable {
+    public enum Problem: String, Codable, Sendable {
+        case tooFew
+        /// So viel aussortiert, dass auch der Rest nicht verlässlich ist.
+        case tooDisturbed
+    }
+    /// `gaps`: Lücken, die die Uhr meldet. `rejected`: Sprünge und unmögliche Abstände. `counted`: Unterschiede, aus denen `rmssd` entsteht.
+    public var beats: Int, gaps: Int, rejected: Int, counted: Int
+    /// In Millisekunden, auch wenn die Messreihe nicht zählt. `nil` unter 20 Unterschieden.
+    public var rmssd: Double?
+    /// Standardabweichung derselben gültigen Abstände. Nur zum Vergleich unter „So wurde gemessen“, geht in keine Rechnung ein.
+    public var sdnn: Double?
+    public var problem: Problem?
+    public init(beats: Int, gaps: Int = 0, rejected: Int = 0, counted: Int, rmssd: Double?, sdnn: Double? = nil, problem: Problem? = nil) {
+        self.beats = beats; self.gaps = gaps; self.rejected = rejected; self.counted = counted; self.rmssd = rmssd; self.sdnn = sdnn; self.problem = problem
+    }
+    /// Was in die Nacht eingeht.
+    public var value: Double? { problem == nil ? rmssd : nil }
+}
+
 /// Herzfrequenzvariabilität einer Messreihe als RMSSD: Wurzel aus dem Mittel der quadrierten Unterschiede benachbarter Abstände.
-/// Schwellen und Mindestzahl sind eigene Festlegungen, begründet in `docs/BERECHNUNG.md`.
+/// Grenzen und Mindestzahl sind eigene Festlegungen, begründet in `docs/BERECHNUNG.md`.
 public enum HeartbeatSeries {
     /// Mögliche Abstände in Sekunden, 30 bis 200 Schläge pro Minute.
     static let intervals = 0.3...2.0
-    /// Größter Unterschied zum vorigen Abstand, gemessen am kürzeren der beiden, damit Sprünge nach oben und unten gleich zählen.
-    /// Mehr spricht für einen übersehenen, falsch erkannten oder zusätzlichen Schlag.
-    static let largestChange = 0.2
+    /// Ein Unterschied ist ein Sprung, wenn er eine der drei Grenzen übersteigt: 30 % des kürzeren Abstands, 250 ms oder das 5,2-Fache des halben
+    /// Quartilsabstands aller Unterschiede der Messreihe (plus 10 ms für sehr gleichmäßige). Bei ruhiger HRV fällt so schon ein leicht verschobener
+    /// Schlag auf, und eine hohe HRV mit starker Atemschwankung bleibt erhalten.
+    static let largestShare = 0.3, largestJump = 0.25, spreadFactor = 5.2, spreadFloor = 0.01
     static let minimumDifferences = 20
+    /// Größter Anteil von Sprüngen, bei dem die Messreihe noch zählt.
+    static let largestRejected = 0.15
 
-    /// In Millisekunden, `nil` bei zu wenigen gültigen Unterschieden. Über eine Lücke hinweg wird nichts verglichen.
-    /// Nach einem verworfenen Sprung fällt auch der nächste Unterschied weg, sonst zählte die Rückkehr vom Ausreißer mit. Bleibt der Puls beim neuen
-    /// Abstand, zählt es danach weiter.
-    public static func rmssd(_ beats: [Heartbeat]) -> Double? {
-        var before: Double?, sum = 0.0, count = 0, isAfterJump = false
-        for (previous, beat) in zip(beats, beats.dropFirst()) {
+    private struct Step {
+        /// `nil` nach einer Lücke und bei einem unmöglichen Abstand.
+        var interval: Double?, isGap: Bool
+        var isImpossible: Bool { interval == nil && !isGap }
+    }
+
+    /// Über eine Lücke hinweg wird nichts verglichen. Neben einem Sprung fallen auch der Unterschied davor und der danach weg: Ein verschobener
+    /// Schlag verfälscht drei Unterschiede, und der erste und letzte sind nur halb so groß. Bleibt der Puls beim neuen Abstand, zählt es danach weiter.
+    public static func measure(_ beats: [Heartbeat]) -> SeriesMeasure {
+        let steps: [Step] = zip(beats, beats.dropFirst()).map { previous, beat in
             let interval = beat.time - previous.time
-            guard !beat.precededByGap else { before = nil; isAfterJump = false; continue }
-            guard intervals.contains(interval) else { before = nil; isAfterJump = true; continue }
-            if let before {
-                let change = interval - before, isJump = abs(change) > largestChange * min(before, interval)
-                if !isJump, !isAfterJump { sum += change * change; count += 1 }
-                isAfterJump = isJump
-            }
-            before = interval
+            return Step(interval: !beat.precededByGap && intervals.contains(interval) ? interval : nil, isGap: beat.precededByGap)
         }
-        guard count >= minimumDifferences else { return nil }
-        return (sum / Double(count)).squareRoot() * 1000
+        var changes: [Double?] = Array(repeating: nil, count: steps.count), caps: [Double] = Array(repeating: 0, count: steps.count)
+        for index in steps.indices.dropFirst() {
+            guard let now = steps[index].interval, let before = steps[index - 1].interval else { continue }
+            changes[index] = now - before
+            caps[index] = min(largestShare * min(now, before), largestJump)
+        }
+        let known = changes.compactMap { $0 }, limit = spreadLimit(known)
+        /// Ob der Unterschied an dieser Stelle ein Sprung ist oder einen unmöglichen Abstand berührt.
+        var isDisturbed: [Bool] = Array(repeating: false, count: steps.count), jumps = 0
+        for index in steps.indices {
+            if let change = changes[index], abs(change) > min(caps[index], limit) { isDisturbed[index] = true; jumps += 1 }
+            if steps[index].isImpossible || (index > 0 && steps[index - 1].isImpossible) { isDisturbed[index] = true }
+        }
+        var counted: [Double] = [], used: Set<Int> = []      // `used`: Abstände, aus denen ein gezählter Unterschied entstand
+        for index in steps.indices {
+            let around = max(0, index - 1)...min(steps.count - 1, index + 1)
+            guard let change = changes[index], !around.contains(where: { isDisturbed[$0] }) else { continue }
+            counted.append(change); used.formUnion([index - 1, index])
+        }
+        let impossible = steps.filter(\.isImpossible).count, rejected = jumps + impossible
+        var problem: SeriesMeasure.Problem?
+        if known.count >= minimumDifferences, Double(rejected) > largestRejected * Double(known.count + impossible) {
+            problem = .tooDisturbed
+        } else if counted.count < minimumDifferences { problem = .tooFew }
+        var measure = SeriesMeasure(beats: beats.count, gaps: steps.filter(\.isGap).count, rejected: rejected, counted: counted.count, rmssd: nil, problem: problem)
+        if counted.count >= minimumDifferences {
+            measure.rmssd = rootMeanSquare(counted) * 1000
+            measure.sdnn = Maths.deviation(used.sorted().compactMap { steps[$0].interval }) * 1000
+        }
+        return measure
+    }
+
+    private static func spreadLimit(_ changes: [Double]) -> Double {
+        guard let low = Maths.quantile(changes, 0.25), let high = Maths.quantile(changes, 0.75) else { return 0 }
+        return spreadFactor * (high - low) / 2 + spreadFloor
+    }
+
+    private static func rootMeanSquare(_ values: [Double]) -> Double {
+        let sum = values.reduce(0.0) { $0 + $1 * $1 }
+        return (sum / Double(values.count)).squareRoot()
     }
 
     /// Ohne einen einzigen Schlag ist die Messreihe noch nicht übertragen und wird später noch einmal gelesen.
-    public static func outcome(_ beats: [Heartbeat]) -> NightReading.Outcome { beats.isEmpty ? .failed : .value(rmssd(beats)) }
+    public static func outcome(_ beats: [Heartbeat]) -> NightReading.Outcome<SeriesMeasure> { beats.isEmpty ? .failed : .value(measure(beats)) }
 }
 
 /// Herzwerte einer Nacht. Es zählt nur, was in einem Abschnitt mit Schlaf gemessen wurde, nicht wach, nicht „im Bett“ und nicht in Lücken.
@@ -65,8 +124,14 @@ public enum NightValues {
         return Maths.quantile(values, 0.5)
     }
 
-    /// Mittel über die Messreihen der Nacht. Eine ohne Wert zählt nicht.
-    public static func rmssd(_ series: [Double?]) -> Double? { Maths.mean(series.compactMap { $0 }) }
+    /// So viele Messreihen müssen zählen. Eine einzelne lässt sich mit keiner anderen vergleichen.
+    public static let minimumSeries = 2
+
+    /// Median über die Messreihen der Nacht, die zählen. Eine schlechte unter guten verschiebt ihn kaum.
+    public static func rmssd(_ series: [Double?]) -> Double? {
+        let values = series.compactMap { $0 }
+        return values.count < minimumSeries ? nil : Maths.quantile(values, 0.5)
+    }
 }
 
 extension Array {
@@ -84,6 +149,7 @@ extension Array {
 }
 
 public extension SleepSession {
+    func stage(at date: Date) -> SleepStage? { segments.first { date >= $0.start && date < $0.end }?.stage }
     func isAsleep(at date: Date) -> Bool { segments.contains { $0.stage.isAsleep && date >= $0.start && date < $0.end } }
 
     /// Ganz im Schlaf, bis auf eine Sekunde Unschärfe an den Übergängen.
