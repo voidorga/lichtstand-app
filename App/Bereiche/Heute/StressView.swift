@@ -146,7 +146,8 @@ private struct StressCurve: View {
 
     private var summary: String {
         let highest = course.points.map(\.value).max() ?? 0, lowest = course.points.map(\.value).min() ?? 0
-        let events = course.events.map { "\($0.name) ab \(Format.clock($0.start))" }
+        var events = course.events.map { "\($0.name) ab \(Format.clock($0.start))" }
+        events += course.bridges.compactMap { $0.first }.map { "nicht gemessen ab \(Format.clock($0.date.addingTimeInterval(StressReport.step)))" }
         return "Stress im Tagesverlauf, höchster Wert \(Format.number(highest)), tiefster \(Format.number(lowest))" + (events.isEmpty ? "" : ". Dabei: " + events.joined(separator: ", "))
     }
 
@@ -163,13 +164,15 @@ private struct StressCurve: View {
         let ranked = course.events.filter { $0.kind != .walking } + course.events.filter { $0.kind == .walking }
         var placed: [Placed] = []
         for event in ranked {
-            guard let x = proxy.position(forX: event.middle), !placed.contains(where: { abs($0.x - x) < 20 }) else { continue }
+            guard let place = proxy.position(forX: event.middle) else { continue }
+            let x = min(max(place, 10), plot.width - 10)
+            guard !placed.contains(where: { abs($0.x - x) < 20 }) else { continue }
             placed.append(Placed(id: event, x: x))
         }
         return ZStack(alignment: .topLeading) {
             ForEach(placed) { (item: Placed) in
                 Image(systemName: item.id.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(item.id.color)
-                    .frame(width: 20, height: 20).position(x: plot.minX + min(max(item.x, 10), plot.width - 10), y: plot.minY - 13)
+                    .frame(width: 20, height: 20).position(x: plot.minX + item.x, y: plot.minY - 13)
             }
         }
     }
@@ -207,11 +210,12 @@ private struct StressCurve: View {
 
     private var point: ScrubPoint? {
         guard let selection else { return nil }
-        let caption = [Format.clock(selection), course.event(at: selection)?.name].compactMap { $0 }.joined(separator: " · ")
+        // Uhrzeit und Ereignis gehören zum gezeigten Wert, nicht zur Fingerstelle.
+        func caption(_ date: Date, within middle: Date) -> String { [Format.clock(date), course.event(at: middle)?.name].compactMap { $0 }.joined(separator: " · ") }
         guard let sample = course.point(at: selection) else {
-            return .missing(at: selection, caption: caption, value: selection > model.clock ? "Kommt noch" : "Nicht gemessen")
+            return .missing(at: selection, caption: caption(selection, within: selection), value: selection > model.clock ? "Kommt noch" : "Nicht gemessen")
         }
-        return ScrubPoint(x: sample.date, y: sample.value, value: "\(Format.number(sample.value)), \(StressZone(sample.value).name.lowercased())", caption: caption,
+        return ScrubPoint(x: sample.date, y: sample.value, value: "\(Format.number(sample.value)), \(StressZone(sample.value).name.lowercased())", caption: caption(sample.date, within: sample.date.addingTimeInterval(StressReport.step / 2)),
                           color: Ramp.stress.color(at: sample.value / 100))
     }
 }

@@ -134,7 +134,7 @@ Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 �
 **Diagramm** (Typ `StressCourse`): Die Kurve läuft auch durch die ausgelassenen Zeiten.
 - Ruhige Viertelstunden stehen dort mit genau demselben Wert wie in den Kennzahlen.
 - Schlaf rechnet mit derselben Formel gegen den ruhigen Wachpuls und liegt deshalb tief, HRV zählt mit.
-- Beim Training, 30 Minuten danach und ab 600 Schritten je Viertelstunde gilt die Formel ohne HRV, der Puls über dem Ruhewert mit Faktor 0,7. Mehr, als der Anteil der Pulsreserve erklärt, zeigt sie nicht: höchstens 20 bei 0 %, 40 bei 20 %, 60 bei 40 %, 78 bei 60 %, 94 bei 85 % und 100 bei 100 %.
+- In jeder Viertelstunde, in die ein Training oder die 30 Minuten danach hineinreichen (auch vom Vorabend), und ab 600 Schritten je Viertelstunde gilt die Formel ohne HRV, der Puls über dem Ruhewert mit Faktor 0,7. Mehr, als der Anteil der Pulsreserve erklärt, zeigt sie nicht: höchstens 20 bei 0 %, 40 bei 20 %, 60 bei 40 %, 78 bei 60 %, 94 bei 85 % und 100 bei 100 %.
 - Puls ab 40 % der Pulsreserve ohne bekannte Bewegung rechnet mit Faktor 0,7 und ohne diese Grenze.
 - Ohne Pulsmessung gibt es keinen Wert. Das Diagramm verbindet die Enden gestrichelt, beim Streichen steht „Nicht gemessen“. Eine einzelne fehlende Viertelstunde trennt nicht.
 - Dahinter liegen Schlaf, Nickerchen, Trainings und viel Bewegung als farbige Bereiche.

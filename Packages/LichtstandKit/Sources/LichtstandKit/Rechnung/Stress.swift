@@ -101,11 +101,11 @@ struct StressModel {
     func course(_ day: DayContext, previous: DayContext?, nextSleep: SleepSession?, resting: Double, maximum: Double) -> StressCourse? {
         guard let scale = scale(for: day) else { return nil }
         let events = Self.events(day, previous: previous, nextSleep: nextSleep)
-        let asleep = events.filter(\.isSleep), busy = events.filter { !$0.isSleep }
+        let asleep = events.filter(\.isSleep), moving = Self.moving(day, previous: previous)
         let reserve = HeartZones.reserve(resting: resting, maximum: maximum)
         let sleepHRV = day.record.hrv.filter { (s: Sample) in asleep.contains { $0.contains(s.date) } }
         var points: [Sample] = []
-        for (b, pulse) in Self.pulse(day).enumerated() {
+        for (b, pulse) in Self.pulse(day, previous: previous).enumerated() {
             let start = day.start.addingTimeInterval(Double(b) * DayContext.binSeconds), middle = day.middle(ofBin: b)
             if b < day.stressBins.count, let quiet = day.stressBins[b] { points.append(Sample(start, quiet)); continue }
             guard let pulse else { continue }
@@ -115,7 +115,7 @@ struct StressModel {
             } else {
                 // Unter der Bewegungsgrenze dämpft die Rechnung bis 0,7. Dabei bleibt es, damit der Verlauf dort keinen Sprung macht.
                 let still = Self.value(z: scale.z(pulse, damping: 0.7))
-                value = busy.contains { $0.reaches(middle) } ? min(still, Self.moving((pulse - resting) / reserve)) : still
+                value = moving[b] ? min(still, Self.moving((pulse - resting) / reserve)) : still
             }
             points.append(Sample(start, value))
         }
@@ -123,13 +123,13 @@ struct StressModel {
     }
 
     /// Mittlerer Puls je Viertelstunde, egal was gerade war. Fehlt er im Tag, hilft der Pulsverlauf des Trainings.
-    private static func pulse(_ day: DayContext) -> [Double?] {
+    private static func pulse(_ day: DayContext, previous: DayContext?) -> [Double?] {
         func means(_ samples: [Sample]) -> [Double?] {
             var values = [[Double]](repeating: [], count: day.binCount)
             for s in samples where s.date >= day.start && s.date < day.end { values[day.bin(s.date)].append(s.value) }
             return values.map { Maths.mean($0) }
         }
-        let all = means(day.record.heartRate), training = means(day.workouts.flatMap(\.heartRate))
+        let all = means(day.record.heartRate), training = means(((previous?.workouts ?? []) + day.workouts).flatMap(\.heartRate))
         return zip(all, training).map { $0 ?? $1 }
     }
 
@@ -144,8 +144,8 @@ struct StressModel {
         for nap in day.record.naps { add(.nap, nap.start, nap.end) }
         let workouts = (previous?.workouts ?? []) + day.workouts, sessions = (previous?.sessions ?? []) + day.sessions
         for w in workouts { add(.workout(w.kind), w.start, w.end) }
-        // Eine Kraftsitzung, zu der die Uhr ein Training hat, steht schon da.
-        for s in sessions where !workouts.contains(where: { $0.start < s.plausibleEnd && $0.end > s.start }) { add(.workout(.strength), s.start, s.plausibleEnd) }
+        // Eine Kraftsitzung, zu der die Uhr ein Training hat, steht schon da. Dieselbe Regel wie bei der Belastung.
+        for s in sessions where !workouts.contains(where: { $0.covers(s) }) { add(.workout(.strength), s.start, s.plausibleEnd) }
         let known = result
         for span in walks(day) where !known.contains(where: { $0.start < span.end && $0.end > span.start }) {
             if let last = result.last, last.kind == .walking, last.end == span.start { result[result.count - 1].end = min(span.end, day.limit) }
@@ -154,10 +154,25 @@ struct StressModel {
         return result.sorted { $0.start < $1.start }
     }
 
-    /// Viertelstunden ab 600 Schritten.
-    private static func walks(_ day: DayContext) -> [Span] {
+    private static func steps(_ day: DayContext) -> [Double] {
         var steps = [Double](repeating: 0, count: day.binCount)
         for s in day.record.stepSamples ?? [] { steps[day.bin(s.date)] += s.value }
+        return steps
+    }
+
+    /// Viertelstunden, in denen Bewegung den Puls erklärt: ab 600 Schritten oder sobald ein Training samt Nachlauf hineinreicht.
+    /// Bewusst nicht aus `events`: Die zeigen nur, was sich ohne Überschneidung zeichnen lässt.
+    private static func moving(_ day: DayContext, previous: DayContext?) -> [Bool] {
+        let training = day.trainingSpans(tail: 1800) + (previous?.trainingSpans(tail: 1800) ?? [])
+        return steps(day).enumerated().map { (b: Int, count: Double) -> Bool in
+            let start = day.start.addingTimeInterval(Double(b) * DayContext.binSeconds), end = start.addingTimeInterval(DayContext.binSeconds)
+            return count >= 600 || training.contains { $0.start < end && $0.end > start }
+        }
+    }
+
+    /// Viertelstunden ab 600 Schritten.
+    private static func walks(_ day: DayContext) -> [Span] {
+        let steps = steps(day)
         return steps.indices.filter { steps[$0] >= 600 }.map { (b: Int) -> Span in
             let start = day.start.addingTimeInterval(Double(b) * DayContext.binSeconds)
             return Span(start: start, end: start.addingTimeInterval(DayContext.binSeconds))

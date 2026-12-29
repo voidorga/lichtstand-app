@@ -155,6 +155,8 @@ extension StrengthSession {
 }
 
 extension Workout {
+    /// Uhr und App haben dieselbe Krafteinheit festgehalten.
+    func covers(_ s: StrengthSession) -> Bool { strengthSessionID == s.id || (kind.isStrength && s.start < end && s.plausibleEnd > start) }
     var hasOnlyAverageHeartRate: Bool { heartRate.isEmpty && recordedAverageHeartRate != nil }
 }
 

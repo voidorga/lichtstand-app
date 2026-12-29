@@ -123,6 +123,41 @@ import Testing
         #expect(c.event(at: at(lastDay, 0.25))?.kind == .workout(.strength))   // das kürzere gewinnt gegen den Schlaf
     }
 
+    /// Der Lauf beginnt mitten in der Viertelstunde: Auch die ersten Minuten davor sind Bewegung, keine Stressspitze.
+    @Test func keineSpitzeVorDemLauf() {
+        for minute in [1.0, 8, 10, 14] {
+            let start = 17 + minute / 60, run = workout(.running, from: start, minutes: 60, pulse: 150)
+            let steps: [Sample] = (0..<5).map { (quarter: Int) -> Sample in Sample(at(lastDay, 17 + Double(quarter) / 4), quarter == 0 ? 900 : 2300) }
+            let c = today(raisedDays: { $0.workouts = [run]; $0.stepSamples = steps; self.raised(80, from: start, to: start + 1)(&$0) }).stressCourse!
+            let edge = c.point(at: at(lastDay, 17))!.value, middle = c.point(at: at(lastDay, 17.5))!.value
+            #expect(edge <= middle, "Minute \(minute): \(edge), \(middle)")
+        }
+    }
+
+    /// Ein Training kurz vor Mitternacht wirkt bis in den neuen Tag, auch wenn es dort keinen Bereich mehr hat.
+    @Test func nachlaufUeberMitternacht() {
+        let before = lastDay.adding(-1, calendar: berlin)
+        func value(_ workouts: [Workout]) -> Double {
+            let records = history(40) { day, r in
+                if day == 1 { r.workouts = workouts }
+                if day == 0 { r.sleep = sleep(until: at(lastDay, 7), hours: 6); r.heartRate = r.heartRate.map { $0.date < at(lastDay, 0.25) ? Sample($0.date, 95) : $0 } }
+            }
+            let c = LichtstandKitTests.run(records).days[lastDay]!.stressCourse!
+            #expect(c.event(at: at(lastDay, 0.1)) == nil)
+            return c.points.first!.value
+        }
+        #expect(value([workout(.running, before, from: 22.8, minutes: 60, effort: 6)]) < 60)
+    }
+
+    /// Eine Radfahrt, die in die Kraftsitzung ragt, verdrängt sie nicht.
+    @Test func kraftNachDerRadfahrt() {
+        let ride = workout(.cycling, from: 16, minutes: 62, pulse: 130), lift = session(lastDay, hour: 17)
+        let records = history(40) { day, r in if day == 0 { r.workouts = [ride]; self.raised(50, from: 16, to: 18)(&r) } }
+        let c = LichtstandKitTests.run(records, strength: [lift]).days[lastDay]!.stressCourse!
+        #expect(c.events.contains { $0.kind == .workout(.strength) && $0.start == at(lastDay, 17) } && c.events.contains { $0.kind == .workout(.cycling) })
+        #expect(c.point(at: at(lastDay, 17.75))!.value < 75)
+    }
+
     /// Mehr Anstrengung ist nie weniger Stress, und Bewegung allein erreicht erst ganz oben 100.
     @Test func bewegungHatEineGrenze() {
         let values = stride(from: -0.1, through: 1.1, by: 0.05).map { StressModel.moving($0) }
