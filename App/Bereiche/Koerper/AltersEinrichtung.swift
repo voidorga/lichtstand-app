@@ -95,12 +95,12 @@ struct AltersEinrichtung: View {
         .padding(.horizontal, Theme.Space.m).padding(.top, Theme.Space.s)
     }
 
-    /// Anteil der Fragen, die schon dran waren. Seiten zu einer Frage teilen sich deren Anteil, so springt der Balken beim Wählen nicht zurück.
+    /// Anteil der Fragen, die schon dran waren. Jede Frage zählt mit all ihren möglichen Seiten, so springt der Balken beim Wählen nicht zurück.
     private var share: Double {
         guard let question = step.question else { return 0 }
         let asked = [Step.smoking, .drinking].filter(questions.contains), group = steps.filter { $0.question == question }
         guard let first = asked.firstIndex(of: question), let place = group.firstIndex(of: step) else { return 0 }
-        return (Double(first) + Double(place + 1) / Double(max(group.count, 2))) / Double(asked.count)
+        return (Double(first) + Double(place + 1) / (question == .smoking ? 3 : 2)) / Double(asked.count)
     }
 
     // MARK: Seiten
