@@ -139,6 +139,7 @@ final class LaborTests: XCTestCase {
         user.expect("Deine neue Woche ist da", timeout: 20); user.settle()
         user.tap("Alter zeigen")
         user.expect("Fertig"); user.settle()
+        user.expect("Konfetti fliegt")
         user.photograph("woche-5-konfetti", in: self)
         user.tap("Fertig")
         user.expect("Nächstes Update")

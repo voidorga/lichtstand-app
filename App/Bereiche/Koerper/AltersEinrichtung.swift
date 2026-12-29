@@ -70,6 +70,7 @@ struct AltersEinrichtung: View {
         .untenFest { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
         .background { BioHimmel().ignoresSafeArea() }
         .overlay { Konfetti(time: cheer) }
+        .task(id: cheer > 0) { if cheer > 0 { await tapAlong() } }
         .umbruchwache()
         .haptic(.success, trigger: isRevealed) { _, new in new }
         .onAppear(perform: prepare)
@@ -233,12 +234,13 @@ struct AltersEinrichtung: View {
         if Pruefansicht.holdsConfetti { cheer = 0.3; return }
         #endif
         withAnimation(.linear(duration: Konfetti.duration)) { cheer = 1 }
-        // Drei leichte Schläge nach dem festen Schluss, wie Teile, die aufspringen.
-        Task {
-            for pause in [220, 110, 150] {
-                try? await Task.sleep(for: .milliseconds(pause))
-                Haptic.tap.play()
-            }
+    }
+
+    /// Drei leichte Schläge nach dem festen Schluss, wie Teile, die aufspringen. Wer die Seite vorher schließt, spürt sie nicht mehr.
+    private func tapAlong() async {
+        for pause in [220, 110, 150] {
+            guard (try? await Task.sleep(for: .milliseconds(pause))) != nil else { return }
+            Haptic.tap.play()
         }
     }
 

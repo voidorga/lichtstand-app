@@ -34,6 +34,10 @@ struct Konfetti: View, Animatable {
             for piece in Self.pieces { draw(piece, from: start, in: context) }
         }
         .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        #if DEBUG
+        // Damit der Bedientest merkt, wenn es ausbleibt.
+        .overlay { if Pruefansicht.holdsConfetti, time > 0 { Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("Konfetti fliegt").allowsHitTesting(false) } }
+        #endif
     }
 
     /// Schneller Schub nach oben und zur Seite, die Luft bremst, dann sinken die Teile und verblassen.
@@ -42,7 +46,8 @@ struct Konfetti: View, Animatable {
         guard age > 0 else { return }
         let way = piece.speed * (1 - exp(-2.6 * age)) / 2.6
         var copy = context
-        copy.translateBy(x: start.x + way * sin(piece.angle), y: start.y - way * cos(piece.angle) + 95 * age * age)
+        let across: Double = way * sin(piece.angle), up: Double = way * cos(piece.angle), fall: Double = 95 * age * age
+        copy.translateBy(x: start.x + across, y: start.y - up + fall)
         copy.rotate(by: .radians(piece.tilt + piece.spin * age))
         // Dreht sich im Raum: mal breit, mal schmal.
         copy.scaleBy(x: 1, y: piece.isRound ? 1 : max(0.15, abs(cos(piece.tilt + 1.6 * piece.spin * age))))
