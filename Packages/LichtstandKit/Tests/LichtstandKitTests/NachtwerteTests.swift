@@ -156,7 +156,9 @@ import Testing
         // Genau das Doppelte und genau die Hälfte zählen noch, knapp daneben nicht mehr.
         #expect(NightValues.rmssd([25, 50, 100]) == 175.0 / 3); #expect(NightValues.rmssd([50, 50, 100.1]) == 50); #expect(NightValues.rmssd([24.9, 50, 50]) == 50)
         // Liegen zwei von dreien zu weit weg, bleibt die mittlere.
-        #expect(NightValues.rmssd([20, 50, 120]) == 50); #expect(NightValues.rmssd([10, 11, 100, 250]) == 100)
+        #expect(NightValues.rmssd([20, 50, 120]) == 50)
+        // Bekannte Grenze: Sind so viele gestört wie gut, können die guten wegfallen.
+        #expect(NightValues.rmssd([48, 52, 160, 180]) == 170)
         // Eine gute reicht, ohne gute gibt es keinen Wert.
         #expect(NightValues.rmssd([50]) == 50); #expect(NightValues.rmssd([50, nil]) == 50); #expect(NightValues.rmssd([nil, nil]) == nil); #expect(NightValues.rmssd([]) == nil)
     }
@@ -213,10 +215,19 @@ import Testing
         #expect(one.night.ownRMSSD == .init(night: [50, 48], deep: []))
         // Es bleibt nur eine: Dann steht überall „aus 1 Messung“ und „weniger sicher“.
         let two = shown([120, 50, 20])
+        #expect(two.night.isUncertain && !one.night.isUncertain)
         #expect(two.night.value == 50 && two.night.counted == 1 && two.count == 1); #expect(two.night.series.map(two.night.isOutlier) == [true, false, true])
         // Eine gestörte ist kein Ausreißer, und mit nur zwei guten gibt es keinen.
         let pair = shown([120, 50, nil])
-        #expect(pair.night.value == 85 && pair.night.counted == 2 && pair.count == 2); #expect(!pair.night.series.contains(where: pair.night.isOutlier))
+        #expect(!pair.night.isUncertain && pair.night.value == 85 && pair.night.counted == 2 && pair.count == 2); #expect(!pair.night.series.contains(where: pair.night.isOutlier))
+        // Solange eine fehlt, ist noch keine ein Ausreißer: Kommt eine vierte mit 32 dazu, zählt auch die 30.
+        let more = series + [stamp(6)]
+        var cache = NightCache()
+        for (item, value) in zip(more, [30.0, 70, 75]) { cache.setMeasure(result(value), series: item.id) }
+        func late() -> MeasuredNight { MeasuredNight(day: lastDay, night: night, series: more, cache: cache, at: at(lastDay, 8)) }
+        #expect(late().isReading && late().value == nil && late().counted == 3 && !late().series.contains(where: late().isOutlier))
+        cache.setMeasure(result(32), series: more[3].id)
+        #expect(!late().isReading && late().value == 51.75 && late().counted == 4)
     }
 
     /// SDNN und RMSSD derselben Schläge, von Hand: Die Hälfte der 60 Abstände liegt bei 1000 ms, die andere bei 1050.

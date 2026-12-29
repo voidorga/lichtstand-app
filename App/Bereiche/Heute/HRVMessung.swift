@@ -12,7 +12,7 @@ struct HRVMessungView: View {
     var body: some View {
         DetailPage(title: "So wurde gemessen", look: .glow(Theme.recovery), about: [
             "Die Apple Watch zeichnet nachts mehrmals etwa eine Minute lang jeden Herzschlag auf. Aus jeder dieser Messreihen entsteht ein Wert (RMSSD).",
-            "Eine Messreihe zählt nicht, wenn zu viele Abstände aus der Reihe fallen, hin und her springen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt. Der RMSSD der Nacht ist das Mittel der guten. Ab drei guten fallen auch die weg, die mehr als doppelt oder weniger als halb so hoch sind wie deren Median. Bleibt nur eine, ist der Wert weniger sicher.",
+            "Eine Messreihe zählt nicht, wenn zu viele Abstände aus der Reihe fallen, hin und her springen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt. Der RMSSD der Nacht ist das Mittel der guten. Ab drei guten zählt nicht, was weit von den anderen weg liegt. Bleibt nur eine, ist der Wert weniger sicher.",
             "Zum Vergleich steht daneben, was Apple Health für dieselbe Nacht liefert. RMSSD und SDNN sind verschiedene Maße, andere Zahlen sind deshalb normal. Diese Werte gehen in keine Rechnung ein.",
             "Diese Seite bleibt auf deinem iPhone. Auch der Assistent sieht sie nicht.",
         ], showsDay: false) {
@@ -142,8 +142,6 @@ private extension MeasuredNight {
         if isReading { return "Noch nicht alle Messreihen gelesen" }
         return "\(counted) von \(series.count) \(series.count == 1 ? "Messreihe" : "Messreihen") gezählt" + (isUncertain ? ", weniger sicher" : "")
     }
-    /// Eine einzige Messreihe trägt den Wert: Eine unerkannte Störung darin gleicht keine andere aus.
-    var isUncertain: Bool { value != nil && counted == 1 }
     /// Warum die Nacht keinen Wert hat.
     var missingText: String? {
         if value != nil { return nil }
@@ -191,12 +189,14 @@ private extension SeriesMeasure {
 }
 
 #if DEBUG
-/// Für die Bilder der CI: die jüngste Nacht der Beispieldaten, in der eine Messreihe gestört ist und eine zu weit weg von den anderen liegt.
+/// Für die Bilder der CI: die jüngste Nacht der Beispieldaten, in der eine Messreihe zu weit weg von den anderen liegt,
+/// oder in der nur eine übrig bleibt.
 struct MessnachtBeispiel: View {
+    var isUncertain = false
     @Environment(AppModel.self) private var model
     var body: some View {
         let nights = (0..<30).compactMap { HRVMessungView.demo(model.day.adding(-$0), model) }
-        if let night = nights.first(where: { night in night.series.contains(where: night.isOutlier) }) { MessnachtView(night: night) }
+        if let night = nights.first(where: { night in isUncertain ? night.isUncertain : night.series.contains(where: night.isOutlier) }) { MessnachtView(night: night) }
     }
 }
 #endif

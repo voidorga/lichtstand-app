@@ -90,9 +90,9 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 | 1150 ms, 50 ms | 95 % | – (0 %) | +449 % (3 %) |
 | 1150 ms, 90 ms | 95 % | – (0 %) | +230 % (6 %) |
 
-**Warum das Mittel ohne grobe Ausreißer:** In ruhigen Nächten ist das Mittel genauer als der Median. Eine unerkannte Störung zieht es aber weit nach oben, denn sie macht aus der HRV leicht das Doppelte und mehr. Deshalb fallen ab drei guten Messreihen die weg, die weiter als Faktor 2 von ihrem Median entfernt sind. Verglichen mit nachgestellten Nächten bei rund 50 ms, deren HRV von Messreihe zu Messreihe um etwa 20 % schwankt. Einen Teil der gestörten Aufnahmen verwirft schon Schritt 5. Je Zelle: Abweichung, die 9 von 10 Nächten einhalten, und Anteil der Nächte, die mehr als 50 % zu hoch liegen:
+**Warum das Mittel ohne grobe Ausreißer:** In ruhigen Nächten ist das Mittel genauer als der Median. Eine unerkannte Störung zieht es aber weit nach oben, denn sie macht aus der HRV leicht das Doppelte und mehr. Deshalb fallen ab drei guten Messreihen die weg, die weiter als Faktor 2 von ihrem Median entfernt sind. Verglichen mit nachgestellten Nächten bei rund 50 ms, deren HRV von Messreihe zu Messreihe um etwa 20 % schwankt. Gestört heißt zu gleichen Teilen: 10, 25 oder 50 % verschobene Schläge, jeder vierte falsch, vier Extrasystolen. Einen Teil davon verwirft schon Schritt 5. Je Zelle: Abweichung vom wahren Mittel über alle Schlafphasen, die 9 von 10 Nächten einhalten, und Anteil der Nächte, die mehr als 50 % zu hoch liegen:
 
-| Aufnahmen je Nacht | davon stark gestört | Median (vorher) | Mittel aller | jetzt |
+| Aufnahmen je Nacht | davon gestört | Median (vorher) | Mittel aller | jetzt |
 |---|---|---|---|---|
 | 3 | keine | 23 %, 0 % | 20 %, 0 % | 19 %, 0 % |
 | 3 | 10 % | 24 %, 0,7 % | 24 %, 3,4 % | 22 %, 0,9 % |
@@ -102,7 +102,7 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 | 5 | 30 % | 23 %, 1,4 % | 49 %, 9,7 % | 21 %, 1,7 % |
 | 90 | 30 % | 7 %, 0 % | 18 %, 0 % | 5 %, 0 % |
 
-Bei 35 und 90 ms ist das Muster gleich, bei 90 ms sind die Unterschiede kleiner. Sechs erfundene Nächte, Werte der guten Messreihen in ms:
+Bei 35 ms ist das Muster gleich. Bei 90 ms hilft der Ausschluss weniger und ist bei vielen Störungen etwas schlechter als der Median: Bei 5 Aufnahmen, 30 % davon gestört, sind es 25 % und 2,0 % (Median 23 % und 1,1 %, Mittel aller 31 % und 2,1 %). Sechs erfundene Nächte, Werte der guten Messreihen in ms:
 
 | Messreihen | vorher | jetzt | gezählt |
 |---|---|---|---|
@@ -121,6 +121,7 @@ Bei 35 und 90 ms ist das Muster gleich, bei 90 ms sind die Unterschiede kleiner.
 - **Sehr hohe HRV kann wegfallen.** Von sauberen Messreihen zählen bis 130 ms RMSSD je nach Puls und Atmung 93 bis 100 %. Ab etwa 180 ms verwirft die Regel bei bestimmten Verhältnissen von Puls und Atmung viele oder alle, vor allem bei rund 60 Schlägen und 20 gleichmäßigen Atemzügen pro Minute, sonst kaum welche.
 - **Viele Extrasystolen kosten die Messreihe.** Sie werden aussortiert, bei ruhiger HRV ändert sich der Wert kaum, bei schnellem Puls und hoher HRV wird er etwas zu hoch. Bei drei je Messreihe zählen fast alle, bei vier ab etwa 52 Schlägen pro Minute, bei langsamerem Puls meist nicht: Dann fehlen mehr als 15 % der Abstände.
 - **Schwankt die HRV von Phase zu Phase stark, fällt auch Echtes weg.** Bei rund 35 % Schwankung verliert die Nacht mit 3 bis 5 Messreihen in 16 bis 26 % der Fälle eine echte. Die Abweichung, die 9 von 10 Nächten einhalten, liegt dann bei 30 bis 40 %, beim Mittel aller bei 27 bis 34 % und beim Median bei 30 bis 38 %. Wie stark echte Nächte schwanken, ist nicht bekannt.
+- **Sind so viele Messreihen gestört wie gut, können die guten wegfallen.** Aus 48, 52, 160 und 180 ms wird 170 ms.
 - **Bei einer oder zwei Messreihen gibt es keinen Schutz vor Ausreißern,** weil unklar ist, welche die falsche ist.
 - **Ob andere Apps Ausreißer weglassen, ist nicht bekannt.** Auch wo sie die Messungen einer Nacht mitteln, kann ihr Wert in solchen Nächten anders sein.
 - **Leicht verschobene Schläge bleiben unerkannt.** Sitzen 15 % der Schläge um 30 bis 60 ms falsch, wird aus wahren 25 ms rund das 1,6-Fache.

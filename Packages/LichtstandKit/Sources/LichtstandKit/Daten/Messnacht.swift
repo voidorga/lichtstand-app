@@ -51,12 +51,16 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
     public var isReading: Bool
     public var id: DayKey { day }
 
-    /// Die Messreihen, aus denen der Wert der Nacht entsteht.
+    /// Die Messreihen, aus denen der Wert der Nacht entsteht. Solange noch eine fehlt, steht nicht fest, welche zu weit weg liegt.
     public var used: [Series] {
-        let range = NightValues.usual(series.compactMap { $0.measure?.value })
-        return series.filter { $0.measure?.value.map(range.contains) ?? false }
+        let good = series.filter { $0.measure?.value != nil }
+        if isReading { return good }
+        let range = NightValues.usual(good.compactMap { $0.measure?.value })
+        return good.filter { $0.measure?.value.map(range.contains) ?? false }
     }
     public var counted: Int { used.count }
+    /// Eine einzige Messreihe trägt den Wert: Eine unerkannte Störung darin gleicht keine andere aus.
+    public var isUncertain: Bool { value != nil && counted == 1 }
     /// Für sich genommen gut, aber zu weit weg von den anderen dieser Nacht.
     public func isOutlier(_ item: Series) -> Bool { item.measure?.value != nil && !used.contains { $0.id == item.id } }
     /// Unsere RMSSD aus den Messreihen, die zählen. Das Mittel der Nacht ist `value`, sobald alles gelesen ist und mindestens eine zählt.
