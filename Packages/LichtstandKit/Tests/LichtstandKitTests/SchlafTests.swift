@@ -113,6 +113,45 @@ import Testing
         #expect(WholeShares.split([.nan, 3, -2], total: 7) == [0, 7, 0])
     }
 
+    /// Wer durchschläft, sieht 0 Minuten Wachzeit. Ohne gemessene Phasen steht nirgends eine erfundene 0.
+    @Test func wachzeitStehtImmerDa() {
+        let calm = today { $0.sleep = sleep(until: at(lastDay, 7), hours: 7.5) }.sleep!
+        #expect(calm.shownStages == [.awake, .rem, .core, .deep] && calm.stageMinutes[.awake] == nil && calm.stageShares[.awake] == nil)
+        let restless = today { $0.sleep = sleep(until: at(lastDay, 7), hours: 7.5, awakeMinutes: 40, awakenings: 2) }.sleep!
+        #expect(restless.shownStages == calm.shownStages && abs((restless.stageMinutes[.awake] ?? 0) - 40) < 0.01)
+        let plain = today { $0.sleep = sleep(until: at(lastDay, 7), hours: 7.5, stages: false) }.sleep!
+        #expect(plain.shownStages == [.asleep])
+        let plainAwake = today { $0.sleep = sleep(until: at(lastDay, 7), hours: 7.5, awakeMinutes: 40, stages: false) }.sleep!
+        #expect(plainAwake.shownStages == [.awake, .asleep])
+    }
+
+    /// Fehlt die Wachphase und steht nur eine Lücke da, war man trotzdem wach.
+    @Test func lueckeZaehltAlsWachzeit() {
+        var night = sleep(until: at(lastDay, 7), hours: 7.5, awakeMinutes: 40, awakenings: 2)
+        night.segments.removeAll { $0.stage == .awake }
+        let report = today { $0.sleep = night }.sleep!
+        #expect(abs((report.stageMinutes[.awake] ?? 0) - 40) < 0.01 && report.stageShares.values.reduce(0, +) == 100)
+        // Nur eine der beiden Wachphasen ist gemessen, die andere ist eine Lücke.
+        var mixed = sleep(until: at(lastDay, 7), hours: 7.5, awakeMinutes: 40, awakenings: 2)
+        if let first = mixed.segments.firstIndex(where: { $0.stage == .awake }) { mixed.segments.remove(at: first) }
+        let both = today { $0.sleep = mixed }.sleep!
+        #expect(abs((both.stageMinutes[.awake] ?? 0) - 40) < 0.01)
+    }
+
+    /// Das Konto kennt Minus und Plus, das Defizit ist nur sein Minus.
+    @Test func schlafkontoHatBeideRichtungen() {
+        func report(_ hours: Double) -> SleepReport {
+            var profile = adult; profile.sleepNeedOverride = 480
+            return run(history(20) { offset, r in r.sleep = sleep(until: at(r.day, 7), hours: hours) }, profile: profile).days[lastDay]!.sleep!
+        }
+        let short = report(7), exact = report(8), long = report(9)
+        // 60 Min. je Nacht, jede ältere zählt 15 % weniger: 60 · (1 − 0,85^14) / 0,15.
+        let sum: Double = 60 * (1 - pow(0.85, 14)) / 0.15
+        #expect(abs(short.accountMinutes + sum) < 0.01 && short.debtMinutes == -short.accountMinutes)
+        #expect(abs(exact.accountMinutes) < 0.01 && exact.debtMinutes < 0.01)
+        #expect(abs(long.accountMinutes - sum) < 0.01 && long.debtMinutes == 0)
+    }
+
     /// Die Schlafphasen samt Wachzeit ergeben in jeder Nacht 100 %.
     @Test func schlafphasenErgeben100Prozent() {
         let demo = DemoData.make()

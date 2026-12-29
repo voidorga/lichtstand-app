@@ -25,6 +25,22 @@ final class WeckerTests: XCTestCase {
         showScreens(["weckerStellen"], pages: 2, options: ["-weckerprobe", "bereit"])
     }
 
+    /// Auf der Schlafseite steht nur das Symbol. Es warnt, wenn der Wecker nicht klingeln würde, und führt zur Weckerseite.
+    func testSymbol() {
+        continueAfterFailure = true
+        let cases = [("bereit", "iPhone gestellt, Uhr bereit", false, "Klingelt spätestens"), ("aus", "Aus", false, "Bewegung"), ("leer", "Kein Wecker gestellt", false, "Noch kein Wecker"),
+                     ("abgelehnt", "Klingelt nicht, Erlaubnis fehlt", true, "Die Erlaubnis fehlt"), ("fehler", "Nicht gestellt", true, "Verlass dich nicht auf ihn"),
+                     ("ablauf", "App läuft ab", true, "läuft vorher ab"), ("demo", "Beispiel, klingelt nicht", false, "Du siehst ein Beispiel")]
+        for (state, sentence, warns, page) in cases {
+            let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state]), symbol = user.element("Wecker, ", in: .button)
+            XCTAssertTrue(symbol.waitForExistence(timeout: 20), "\(state): Das Symbol fehlt"); user.settle()
+            XCTAssertTrue(symbol.label.contains(sentence), "\(state): \(symbol.label)")
+            XCTAssertEqual(symbol.label.contains("Achtung"), warns, "\(state): \(symbol.label)")
+            user.photograph("symbol-\(state)", in: self)
+            user.tap(symbol); user.expect(page)
+        }
+    }
+
     /// Die Karte „Heute Nacht“ nennt den Wecker nur dann als Weg aus dem Bett, wenn er klingelt.
     func testHeuteNacht() {
         continueAfterFailure = true
@@ -34,9 +50,14 @@ final class WeckerTests: XCTestCase {
         for (state, sentence) in sentences {
             let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state], environment: Bediener.noon)
             XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "Die Schlafseite bleibt leer")
-            // Der Satz steht am Ende der Karte, die Überschrift ist dann mit im Bild.
+            // Auf der Karte stehen nur drei Werte, der Satz zum Wecker steht hinter dem „i“.
+            let info = user.element("Erklärung zu Heute Nacht", in: .button)
+            XCTAssertTrue(user.scroll(to: info), "\(state): Das „i“ fehlt"); user.settle()
+            XCTAssertFalse(user.element(sentence).exists, "\(state): Der Satz steht schon auf der Seite")
+            user.photograph("\(state)-heute-nacht-karte", in: self)
+            user.tap(info)
             let line = user.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", sentence, "07:00")).firstMatch
-            XCTAssertTrue(user.scroll(to: line), "\(state): „\(sentence)“ fehlt")
+            XCTAssertTrue(line.waitForExistence(timeout: 10), "\(state): „\(sentence)“ fehlt"); user.settle()
             if state != "bereit" { XCTAssertFalse(user.element(promise).exists, "\(state): Der Wecker klingelt nicht, die Karte verspricht es aber") }
             user.photograph("\(state)-heute-nacht", in: self)
         }
@@ -52,7 +73,9 @@ final class WeckerTests: XCTestCase {
             XCTAssertFalse(user.element(old).exists, "\(screen): Der alte Tag steht noch da")
             user.photograph("mitternacht-\(screen)", in: self)
             guard screen == "schlaf" else { continue }
-            XCTAssertTrue(user.scroll(to: user.element("Dein Wecker ist nicht gestellt")), "Nach Mitternacht fehlt „Heute Nacht“")
+            let info = user.element("Erklärung zu Heute Nacht", in: .button)
+            XCTAssertTrue(user.scroll(to: info), "Nach Mitternacht fehlt „Heute Nacht“")
+            user.tap(info); user.expect("Dein Wecker ist nicht gestellt")
         }
     }
 
@@ -86,10 +109,14 @@ final class WeckerTests: XCTestCase {
         XCTAssertTrue(row.exists || user.scroll(to: row))
         XCTAssertEqual(row.value as? String, "nicht beantwortet", "Die Antwort steht am neuen Tag")
         user.photograph("mitternacht-blatt-heute", in: self)
-        for _ in 0..<6 where !user.element(new, in: .button).isHittable { user.app.swipeDown() }
-        // Beginnt mit dem neuen Tag eine Woche, steht gestern in der davor.
+        for _ in 0..<6 where !user.isReachable(user.element(new, in: .button)) { user.app.swipeDown() }
+        XCTAssertTrue(user.isReachable(user.element(new, in: .button)), "Die Leiste zeigt den neuen Tag nicht")
+        // Beginnt mit dem neuen Tag eine Woche, steht gestern in der davor. Dort liegt der Knopf neben dem Bildschirm, `isHittable` bräche den Test ab.
         let yesterday = user.element(old, in: .button)
-        if !yesterday.isHittable { user.element(new, in: .button).swipeRight(); user.settle() }
+        // Quer über die Leiste gezogen: Ein Wisch nur auf dem schmalen Tag blättert nicht um.
+        let bar = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 0, dy: user.element(new, in: .button).frame.midY)), width = user.app.frame.width
+        for _ in 0..<2 where !user.isReachable(yesterday) { bar.withOffset(CGVector(dx: width * 0.2, dy: 0)).press(forDuration: 0.05, thenDragTo: bar.withOffset(CGVector(dx: width * 0.9, dy: 0))); user.settle() }
+        XCTAssertTrue(user.isReachable(yesterday), "Die Leiste blättert nicht in die Vorwoche")
         user.tap(yesterday); user.expect("Einträge von gestern")
         XCTAssertEqual(row.value as? String, isBest ? "Sehr schlecht" : "Sehr gut", "Die Antwort fehlt am alten Tag")
     }

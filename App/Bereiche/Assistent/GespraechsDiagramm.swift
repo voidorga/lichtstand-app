@@ -58,7 +58,7 @@ struct GespraechsDiagramm: View {
     /// Bis fünf Wochen jeder Tag, sonst das 7-Tage-Mittel mit blassen Tageswerten dahinter.
     private var showsDays: Bool { days <= 35 }
 
-    private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
+    private func tone(_ value: Double) -> Color { metric.tone(value) }
 
     private struct Mark: Identifiable { let date: Date, value: Double, part: Int; var id: Date { date } }
 
@@ -86,6 +86,7 @@ struct GespraechsDiagramm: View {
 
     private func chart(_ series: TrendSeries, _ place: MeanPlace) -> some View {
         let period = self.period, bounds = self.bounds(series), line = marks(series), touchedPoint = selected(series)
+        let scale: AxisScale = metric.axisScale(bounds, maximum: 4)
         // Ohne Linie ist der letzte Tageswert das Ende.
         let end = line.last ?? series.points.last.map { Mark(date: $0.date, value: $0.value, part: 0) }
         return Chart {
@@ -96,10 +97,10 @@ struct GespraechsDiagramm: View {
         }
         .chartYScale(domain: bounds).chartXSelection(value: $touched).dateAxis(period)
         .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+            AxisMarks(position: .trailing, values: scale.values) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 // Abstand für den hervorgehobenen letzten Punkt, der sonst eine Zahl verdeckt.
-                AxisValueLabel(horizontalSpacing: 10) { if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) } }
+                AxisValueLabel(horizontalSpacing: 10) { if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, scale)).foregroundStyle(Theme.textFaint) } }
             }
         }
         .measuresMean(series.mean.map { metric.text($0) }, $measure)
@@ -114,7 +115,7 @@ struct GespraechsDiagramm: View {
         if !showsDays, line.isEmpty { ForEach(series.points) { point in PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value)).symbol { HohlerPunkt(color: tone(point.value)) } } }
         if !showsDays, !line.isEmpty { ForEach(series.points) { point in PointMark(x: .value("Tag", point.date), y: .value("Wert", point.value)).symbolSize(8).foregroundStyle(tone(point.value).opacity(0.38)) } }
         let low: Double = line.map(\.value).min() ?? 0, high: Double = line.map(\.value).max() ?? 0
-        let gradient = LinearGradient(colors: [tone(low), tone((low + high) / 2), tone(high)], startPoint: .bottom, endPoint: .top)
+        let gradient = LinearGradient(colors: (0...24).map { tone(low + (high - low) * Double($0) / 24) }, startPoint: .bottom, endPoint: .top)
         ForEach(line) { mark in
             LineMark(x: .value("Tag", mark.date), y: .value("Wert", mark.value), series: .value("Abschnitt", mark.part))
                 .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(gradient)

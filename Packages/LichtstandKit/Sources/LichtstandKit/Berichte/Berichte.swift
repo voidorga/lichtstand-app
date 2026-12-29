@@ -27,7 +27,8 @@ public struct SleepReport: Codable, Sendable {
     public var standing: Standing, headline: String
     public var parts: [ScorePart]
     public var asleepMinutes: Double, inBedMinutes: Double, needMinutes: Double
-    public var debtMinutes: Double       // gewichtetes Defizit der letzten 14 Nächte, ≥ 0
+    public var accountMinutes: Double    // gewichtetes Schlafkonto der letzten 14 Nächte, unter 0 fehlt Schlaf
+    public var debtMinutes: Double { max(0, -accountMinutes) }
     public var napMinutes: Double
     public var efficiency: Double        // 0…1
     public var latencyMinutes: Double?
@@ -265,6 +266,16 @@ public struct Snapshot: Codable, Sendable, Equatable {
 }
 
 public extension SleepReport {
+    /// Phasen in fester Reihenfolge. Misst die Uhr Phasen, steht auch eine ohne Minuten da, sonst nur, was es wirklich gibt.
+    var shownStages: [SleepStage] {
+        func minutes(_ stage: SleepStage) -> Double { stageMinutes[stage] ?? 0 }
+        let isMeasured: Bool = minutes(.deep) > 0 || minutes(.rem) > 0
+        let order: [SleepStage] = [.awake, .rem, .core, .deep, .asleep]
+        return order.filter { (stage: SleepStage) -> Bool in
+            if isMeasured, stage != .asleep { return true }
+            return minutes(stage) > 0
+        }
+    }
     /// Anteile an der ganzen Nacht in Prozent, wache Zeit eingeschlossen. Zusammen ergeben sie immer 100.
     var stageShares: [SleepStage: Int] {
         let shown = SleepStage.allCases.filter { $0 != .inBed && (stageMinutes[$0] ?? 0) > 0 }

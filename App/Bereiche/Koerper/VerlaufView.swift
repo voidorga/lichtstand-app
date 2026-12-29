@@ -67,7 +67,7 @@ private struct VerlaufErklaerung: View {
     var body: some View {
         KoerperBlatt(title: metric.shortName) {
             part(metric.name, metric.explanation)
-            if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else {
+            if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else if metric != .sleepAccount {
                 part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
             }
             part("7-Tage-Mittel", "Der Schnitt aus dem Tag und den sechs davor. Ab drei Monaten folgt ihm die Linie, damit einzelne Ausreißer nicht ablenken.")
@@ -156,11 +156,13 @@ private struct VerlaufDiagramm: View {
     // MARK: Diagramm
 
     private var bounds: ClosedRange<Double> {
-        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity)
-        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0)
+        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity, metric == .sleepAccount ? 0 : .infinity)
+        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0, metric == .sleepAccount ? 0 : -.infinity)
         let room = max((high - low) * 0.12, metric.noticeableDifference)
         return (low >= 0 ? max(0, low - room) : low - room)...(high + room)
     }
+
+    private var scale: AxisScale { metric.axisScale(bounds) }
 
     /// Der ganze gewählte Zeitraum, auch wenn am Anfang Werte fehlen. Mittag, weil die Punkte dort stehen.
     private var period: ClosedRange<Date> {
@@ -174,11 +176,12 @@ private struct VerlaufDiagramm: View {
     /// Ein Monat zeigt jeden Tag, längere Zeiträume das 7-Tage-Mittel mit blassen Tageswerten dahinter.
     private var showsDays: Bool { span == .month }
 
-    private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
+    private func tone(_ value: Double) -> Color { metric.tone(value) }
 
     private var chart: some View {
         Chart {
             bandMark
+            if metric == .sleepAccount { RuleMark(y: .value("Null", 0.0)).foregroundStyle(Theme.textSoft).lineStyle(StrokeStyle(lineWidth: 1.2)) }
             if hasPair { curve(\.lower, \.lowerAverage, name: "Unterer Wert") { _ in Theme.sleep } }
             curve(\.shownValue, \.shownAverage, name: "Wert") { tone($0) }
             meanMark
@@ -190,10 +193,10 @@ private struct VerlaufDiagramm: View {
         .dateAxis(period)
         .measuresMean(mean.map { metric.text($0) }, $measure)
         .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
+            AxisMarks(position: .trailing, values: scale.values) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, scale)).foregroundStyle(Theme.textFaint) }
                 }
             }
         }
@@ -217,7 +220,7 @@ private struct VerlaufDiagramm: View {
         if !showsDays { ForEach(marks(day)) { mark in PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbolSize(8).foregroundStyle(tone(mark.value).opacity(0.38)) } }
         let shown: [Mark] = marks(line)
         let low: Double = shown.map(\.value).min() ?? 0, high: Double = shown.map(\.value).max() ?? 0
-        let gradient = LinearGradient(colors: [tone(low), tone((low + high) / 2), tone(high)], startPoint: .bottom, endPoint: .top)
+        let gradient = LinearGradient(colors: (0...24).map { tone(low + (high - low) * Double($0) / 24) }, startPoint: .bottom, endPoint: .top)
         ForEach(shown) { mark in
             LineMark(x: .value("Tag", mark.date), y: .value(name, mark.value), series: .value("Reihe", name))
                 .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(gradient)
@@ -284,7 +287,7 @@ private struct VerlaufDiagramm: View {
 
     @ViewBuilder private var legendItems: some View {
         let kind = showsDays ? "Tageswert" : "7-Tage-Mittel"
-        key(metric.color, hasPair ? "Systolisch, \(kind)" : kind)
+        key(metric == .sleepAccount ? tone(last.value) : metric.color, hasPair ? "Systolisch, \(kind)" : kind)
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
         if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text.ganz("Üblicher Bereich") } }
     }

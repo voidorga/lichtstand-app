@@ -88,7 +88,7 @@ public enum Engine {
             if let night = days[i].night {
                 let after = days[i].number + 1
                 let coming = sleep.need(for: after, age: age, loadBefore: load.score, napBefore: days[i].napMinutes)
-                days[i].report.sleep = SleepScore.report(night, day: days[i], need: need, debt: sleep.debt(before: after),
+                days[i].report.sleep = SleepScore.report(night, day: days[i], need: need, account: sleep.account(before: after),
                                                          tonight: sleep.tonight(after: days[i], need: coming, alarm: isToday ? input.wakeAlarm : nil, calendar: calendar), age: age, sex: profile.sex)
             }
 

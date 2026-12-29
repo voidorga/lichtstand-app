@@ -35,7 +35,13 @@ struct Night {
         let knowsWake = session.hasStages || awake > 0 || session.segments.contains { $0.stage == .awake }
         awakeAfterOnset = knowsWake ? awake : nil
         awakenings = long
-        stages = Dictionary(grouping: session.segments, by: \.stage).mapValues { $0.reduce(0) { $0 + $1.minutes } }.filter { $0.value > 0 }
+        var minutes = Dictionary(grouping: session.segments, by: \.stage).mapValues { $0.reduce(0) { $0 + $1.minutes } }.filter { $0.value > 0 }
+        // Manche Quellen lassen Wachzeit nur als Lücke zwischen den Phasen stehen, auch neben gemessenen Wachphasen. Sie zählt mit, sonst stünde dort zu wenig oder 0.
+        if session.hasStages {
+            let measured = session.segments.filter { $0.stage == .awake }.reduce(0.0) { $0 + max(0, min($1.end, last.end).timeIntervalSince(max($1.start, first.start)) / 60) }
+            if awake - measured > 0.5 { minutes[.awake, default: 0] += awake - measured }
+        }
+        stages = minutes
 
         // Lag man zwischen zwei Schlafblöcken länger wach, gehört diese Zeit nicht zu den Nachtwerten.
         let asleepSpan = Span(start: onset, end: wake), gaps = session.gaps
@@ -87,10 +93,12 @@ struct SleepModel {
         return Self.round5(0.7 * reference + 0.3 * Maths.clamp(long, reference - 60, reference + 60))
     }
 
-    /// Defizit aus den 14 Nächten vor `day`: jede ältere Nacht zählt 15 % weniger, Überschüsse höchstens 60 Min.
-    func debt(before day: Int) -> Double {
-        max(0, balance.aged(before: day, window: 14).reduce(0) { $0 + pow(0.85, Double($1.age - 1)) * Maths.clamp($1.value, -60, 300) })
+    /// Schlafkonto aus den 14 Nächten vor `day`: jede ältere Nacht zählt 15 % weniger, Überschüsse höchstens 60 Min. Unter 0 fehlt Schlaf.
+    func account(before day: Int) -> Double {
+        -balance.aged(before: day, window: 14).reduce(0) { $0 + pow(0.85, Double($1.age - 1)) * Maths.clamp($1.value, -60, 300) }
     }
+    /// Defizit: das Konto, solange es im Minus ist.
+    func debt(before day: Int) -> Double { max(0, -account(before: day)) }
 
     /// Bedarf der Nacht, die am Tag `day` endet. Ein Achtel des Defizits kommt je Nacht dazu, höchstens 45 Min.
     /// `loadBefore` und `napBefore` stammen vom Vortag.
@@ -209,10 +217,10 @@ enum SleepScore {
         }
     }
 
-    static func report(_ night: Night, day: DayContext, need: SleepNeed, debt: Double, tonight: TonightPlan, age: Double?, sex: Sex) -> SleepReport {
+    static func report(_ night: Night, day: DayContext, need: SleepNeed, account: Double, tonight: TonightPlan, age: Double?, sex: Sex) -> SleepReport {
         let parts = parts(night, need: need.total, age: age, sex: sex), score = parts.score
         return SleepReport(score: score, standing: standing(score), headline: headline(score, parts: parts), parts: parts,
-                           asleepMinutes: night.asleep, inBedMinutes: night.inBed, needMinutes: need.total, debtMinutes: debt, napMinutes: day.napMinutes,
+                           asleepMinutes: night.asleep, inBedMinutes: night.inBed, needMinutes: need.total, accountMinutes: account, napMinutes: day.napMinutes,
                            efficiency: night.efficiency, latencyMinutes: night.latency, awakenings: night.awakenings, stageMinutes: night.stages,
                            bedtime: night.session.start, wakeTime: night.session.end, tonight: tonight)
     }

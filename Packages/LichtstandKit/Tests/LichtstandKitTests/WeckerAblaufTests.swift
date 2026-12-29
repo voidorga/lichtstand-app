@@ -758,7 +758,7 @@ private struct Refused: Error {}
             let state = display.state(now: evening, calendar: berlin)
             let places: [String?] = [display.card(now: evening, calendar: berlin).text, display.phone(now: evening, calendar: berlin)?.text,
                                      display.reassurance(now: evening, calendar: berlin), display.sleep(now: evening, calendar: berlin).text, display.settings(now: evening, calendar: berlin),
-                                     display.tonight(plan(ring), now: evening, calendar: berlin)?.text, display.emptyWatch(now: evening, calendar: berlin),
+                                     display.tonight(plan(ring), now: evening, calendar: berlin)?.text, display.emptyWatch(now: evening, calendar: berlin), display.sign(now: evening, calendar: berlin).spoken,
                                      display.alert(now: evening, calendar: berlin).map { $0.title + ". " + $0.text }]
             if display.rings(now: evening, calendar: berlin) == nil {
                 for text in places.compactMap({ $0 }) { #expect(!promises(text), "\(state): \(text)") }
@@ -769,6 +769,10 @@ private struct Refused: Error {}
                 if [.denied, .notArmed].contains(state) { #expect(line.tone != .good, "\(state): \(line.text)") }
             }
             let isBroken = [.denied, .notArmed, .expiring(ring)].contains(state)
+            // Auf der Schlafseite steht nur das Symbol: Es muss bei jedem Ausfall warnen, auch beim echten Wecker hinter dem Beispiel.
+            let sign = display.sign(now: evening, calendar: berlin)
+            if isBroken || display.alert(now: evening, calendar: berlin) != nil { #expect(sign.warns, "\(state): \(sign.spoken)") }
+            #expect(sign.spoken.contains("Achtung") == sign.warns, "\(state): \(sign.spoken)")
             if own == nil { #expect((display.alert(now: evening, calendar: berlin) != nil) == isBroken) }
             if isBroken { #expect(display.card(now: evening, calendar: berlin).tone == .warn && display.sleep(now: evening, calendar: berlin).tone == .warn) }
             if let own {
@@ -799,6 +803,21 @@ private struct Refused: Error {}
         #expect(texts(.confirmed(ring, next: nil), now: ring - 900) == ["Für heute aus. Nächster Termin: morgen um 07:00.", "Für heute aus, du bist schon wach. Nächster Termin: morgen um 07:00.", "Für heute aus", "07:00, Mo bis Fr"])
         // Nach dem Termin, bevor neu abgeglichen wurde.
         #expect(texts(.armed(next: ring), now: ring + 60).first == "Morgen um 07:00, in 23 Std. 59 Min.")
+    }
+
+    /// Was das Symbol auf der Schlafseite für VoiceOver sagt, und dass es ohne Grund nicht warnt.
+    @Test func symbolAufDerSchlafseite() {
+        func sign(_ alarm: WakeAlarm, _ status: WakeStatus, _ watch: WatchStatus = .ready, own: WakeDisplay.Own? = nil) -> WakeSign {
+            WakeDisplay(alarm: alarm, status: status, watch: watch, own: own).sign(now: evening, calendar: berlin)
+        }
+        #expect(sign(alarm, .armed(next: ring)) == WakeSign(warns: false, spoken: "Wecker, 07:00, iPhone gestellt, Uhr bereit"))
+        #expect(sign(alarm, .off) == WakeSign(warns: false, spoken: "Wecker, 07:00, Aus"))
+        #expect(sign(WakeAlarm(), .off) == WakeSign(warns: false, spoken: "Wecker, Kein Wecker gestellt"))
+        #expect(sign(alarm, .denied) == WakeSign(warns: true, spoken: "Wecker, Achtung, 07:00, Klingelt nicht, Erlaubnis fehlt"))
+        #expect(sign(alarm, .armed(next: ring), .problem(.stuck)).warns && !sign(alarm, .armed(next: ring), .notOpened).warns)
+        #expect(sign(alarm, .armed(next: ring), own: .init(alarm: alarm, status: .notArmed)) == WakeSign(warns: true, spoken: "Wecker, Achtung, 07:00, Beispiel, klingelt nicht, Dein Wecker ist nicht gestellt"))
+        let soon = WakeDisplay(alarm: alarm, status: .armed(next: ring), watch: .ready, expiry: ring + 3600).sign(now: evening, calendar: berlin)
+        #expect(soon.warns && soon.spoken.hasPrefix("Wecker, Achtung, 07:00, iPhone gestellt, Uhr bereit, "))
     }
 
     /// Einmalig und bestätigt: Es gibt keinen Termin mehr, für den die Uhr bereit sein müsste.

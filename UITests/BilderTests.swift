@@ -11,6 +11,100 @@ final class BilderTests: XCTestCase {
     func testWetter() { showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"]) }
     func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
 
+    /// Schlafseite: Wachzeit steht immer da, Streichen zeigt Strich und Punkt und öffnet nichts, ein Tipp auf die Karte öffnet den längeren Verlauf.
+    func testSchlafseite() {
+        var user = Bediener("schlaf", options: ["-streichen"]); user.expect("Schlafphasen", timeout: 20); user.settle()
+        user.photograph("schlaf-streichen", pages: 4, in: self)
+        user = Bediener("schlaf"); user.expect("Schlafphasen", timeout: 20); user.settle()
+        XCTAssertTrue(user.element("der Nacht").exists && user.element("Wach, ").exists, "Die Wachzeit fehlt")
+        for (title, page) in [("Schlafkonto der letzten", "Schlafkonto"), ("Schlafwert, 14 Tage", "Schlaf")] {
+            let card = user.element(title, in: .button)
+            XCTAssertTrue(user.scroll(to: card), "\(title): Die Karte fehlt oder ist kein Knopf"); user.settle()
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)).press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            user.settle(); XCTAssertFalse(user.element("3 Monate").exists, "\(title): Streichen öffnet den Verlauf")
+            user.tap(card); user.expect("3 Monate"); user.settle(); user.photograph("verlauf-\(page)", in: self)
+            user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
+        }
+    }
+
+    /// Die Sterne funkeln neben dem Datum, bei „Bewegung reduzieren“ stehen sie still. Ohne `-funkeln` stehen sie im Simulator immer, das hält die anderen Bilder vergleichbar.
+    func testFunkeln() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("wecker", "Bereitschaft")] {
+            for (options, twinkles) in [(["-funkeln"], true), (["-funkeln", "-bewegung-reduziert"], false), ([], false)] {
+                let user = Bediener(screen, options: ["-weckerprobe", "bereit"] + options); user.expect(sign, timeout: 20); user.settle()
+                let first = sky(user); var hasChanged = false
+                for _ in 0..<8 where !hasChanged { Thread.sleep(forTimeInterval: 0.7); hasChanged = sky(user) != first }
+                XCTAssertNotNil(first, "\(screen): Kein Bild")
+                XCTAssertEqual(hasChanged, twinkles, "\(screen) \(options): \(twinkles ? "Die Sterne stehen still" : "Die Sterne bewegen sich")")
+                if twinkles { user.photograph("\(screen)-sterne", in: self) }
+            }
+        }
+        let sheet = Bediener("weckerStellen", options: ["-weckerprobe", "bereit"]); sheet.expect("Schlummern", timeout: 20); sheet.settle(); sheet.photograph("wecker-stellen", in: self)
+    }
+
+    /// Neben funkelnden Sternen darf das Motiv die App nicht dauernd rechnen lassen, das kostet auf dem iPhone Akku. Verglichen mit derselben Seite ohne Motiv, oben, weggerollt und hinter dem Blatt.
+    func testRechenzeit() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("wecker", "Bereitschaft"), ("weckerStellen", "Schlummern")] {
+            var plain: [String: Double] = [:]
+            for hides in [true, false] {
+                let user = Bediener(screen, options: ["-weckerprobe", "bereit", "-funkeln"] + (hides ? ["-transparenz-reduziert"] : [])); user.expect(sign, timeout: 20); user.settle()
+                for place in screen == "weckerStellen" ? ["oben"] : ["oben", "gerollt"] {
+                    if place == "gerollt" { user.app.swipeUp(); user.settle() }
+                    guard let load = user.load() else { XCTFail("\(screen) \(place): Die App antwortet nicht"); continue }
+                    XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) \(hides ? "ohne" : "mit") Motiv: \(Int(load * 100)) %") { _ in }
+                    XCTAssertLessThan(load, 0.5, "\(screen) \(place): Die App rechnet dauernd")
+                    if hides { plain[place] = load } else if let before = plain[place] { XCTAssertLessThan(load - before, 0.15, "\(screen) \(place): Das Motiv kostet dauernd Rechenzeit") }
+                }
+            }
+        }
+    }
+
+    /// Die Sterne laufen bis ans Seitenende weiter und fehlen bei „Transparenz reduzieren“. Gemessen am linken Rand neben den Karten, dort steht nie Text.
+    /// Nur für das große iPhone: Auf 375 Punkt Breite liegt an wenigen Stellen gerade kein Stern im Streifen.
+    func testSternmuster() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("wecker", "Bereitschaft")] {
+            for (options, hasStars) in [([], true), (["-transparenz-reduziert"], false)] {
+                let user = Bediener(screen, options: ["-weckerprobe", "bereit"] + options); user.expect(sign, timeout: 20); user.settle()
+                user.photograph("\(screen)-muster\(hasStars ? "" : "-ohne")", pages: hasStars ? 6 : 2, in: self); user.settle()
+                let count = dots(user)
+                XCTAssertNotNil(count, "\(screen): Kein Bild")
+                XCTAssertEqual((count ?? 0) > 0, hasStars, "\(screen) \(options): \(count ?? 0) helle Punkte am Rand")
+            }
+        }
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        showScreens(["schlaf", "wecker"], pages: 6, prefix: "riesig-muster-", options: large + ["-weckerprobe", "bereit"])
+        showScreens(["wecker"], pages: 1, prefix: "leer-muster-", options: ["-weckerprobe", "leer"])
+        showScreens(["wecker"], pages: 2, prefix: "riesig-leer-muster-", options: large + ["-weckerprobe", "leer"])
+        showScreens(["weckerStellen"], pages: 2, prefix: "muster-", options: ["-weckerprobe", "bereit"])
+    }
+
+    /// Bildpunkte im linken Rand, die deutlich heller sind als ihre Nachbarn in derselben Zeile. Der Farbverlauf ändert sich nur von Zeile zu Zeile und zählt nicht mit.
+    private func dots(_ user: Bediener) -> Int? {
+        guard let picture = user.app.screenshot().image.cgImage else { return nil }
+        let scale = CGFloat(picture.width) / user.app.frame.width, screen = user.app.frame.height
+        guard let part = picture.cropping(to: CGRect(x: 0, y: 180 * scale, width: 14 * scale, height: (screen - 230) * scale).integral) else { return nil }
+        let width = part.width, height = part.height
+        var bytes = [UInt8](repeating: 0, count: width * height)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard isDrawn else { return nil }
+        let count: Int = (0..<height).reduce(0) { sum, row in
+            let line = bytes[(row * width)..<((row + 1) * width)], middle = Int(line.sorted()[width / 2])
+            return sum + line.filter { Int($0) > middle + 12 }.count
+        }
+        return count
+    }
+
+    /// Schmaler Streifen am linken Rand auf Höhe des Datums, dort liegt ein funkelnder Stern und sonst nichts, was sich bewegt.
+    private func sky(_ user: Bediener) -> Data? {
+        guard let picture = user.app.screenshot().image.cgImage else { return nil }
+        let scale = CGFloat(picture.width) / user.app.frame.width
+        return picture.cropping(to: CGRect(x: 0, y: 112 * scale, width: 28 * scale, height: 18 * scale).integral).flatMap { UIImage(cgImage: $0).pngData() }
+    }
+
     /// Die gemessene Höhe kommt an: Beide Blätter sind beim ersten Öffnen nach dem Start so hoch wie ihr Inhalt.
     /// Den früheren Fehler zeigt das nicht, an diesen beiden passte es auch mit dem alten Code. Er trat am Blatt „Alkohol“ im Journal auf.
     func testBlatthoehe() {

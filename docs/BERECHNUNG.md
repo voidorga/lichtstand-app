@@ -46,7 +46,7 @@ Gut ab 85, okay ab 70.
 
 - Einträge mehrerer Quellen: Phasen gehen vor reinen Schlafzeiten, die Uhr vor dem iPhone. Quellen, die weniger als halb so viel Schlaf kennen wie die längste, zählen nicht.
 - Pausen bis 1 Stunde gehören immer zur selben Schlafzeit.
-- Längere Pausen bis 3 Stunden verbinden zwei Blöcke zu einer Nacht, wenn die Pause ganz zwischen 22 und 8 Uhr liegt. Sie zählt dann als Wachzeit, ihre Pulswerte und HRV zählen nicht zur Nacht.
+- Längere Pausen bis 3 Stunden verbinden zwei Blöcke zu einer Nacht, wenn die Pause ganz zwischen 22 und 8 Uhr liegt. Sie zählt dann als Wachzeit, auch in den Schlafphasen, ihre Pulswerte und HRV zählen nicht zur Nacht.
 - Alles andere bleibt getrennt. Der längste Schlaf, der an einem Tag endet, ist der Hauptschlaf: ab 3 Stunden zu jeder Uhrzeit, ab 90 Minuten mitten in der Nacht. Der Rest zählt als Nickerchen.
 
 Die Grenzen sind eigene Festlegungen.
@@ -60,7 +60,7 @@ Die Grenzen sind eigene Festlegungen.
 - **Defizit:** ein Achtel des Schlafdefizits, höchstens 45 Min. Mehr lässt sich in einer Nacht kaum nachholen.
 - **Nickerchen:** die Hälfte, höchstens 45 Min.
 
-**Schlafdefizit:** Summe aus Grundbedarf minus Schlaf (Nacht und Nickerchen) über 14 Nächte. Jede Nacht zählt 15 % weniger als die folgende. Je Nacht gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht.
+**Schlafdefizit:** Summe aus Grundbedarf minus Schlaf (Nacht und Nickerchen) über 14 Nächte. Jede Nacht zählt 15 % weniger als die folgende. Je Nacht gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht. Das **Schlafkonto** auf der Schlafseite ist dieselbe Summe mit umgekehrtem Vorzeichen: unter 0 Defizit, darüber Plus.
 
 ### Empfohlene Bettzeit
 
