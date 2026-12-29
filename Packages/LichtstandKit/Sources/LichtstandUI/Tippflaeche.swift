@@ -1,5 +1,4 @@
 #if canImport(SwiftUI)
-import Foundation
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -29,70 +28,41 @@ private struct TapArea: ViewModifier {
     }
 }
 
-#if os(iOS)
-/// Nur Probe: schreibt mit, was beim Öffnen eines Blatts wann passiert.
-@MainActor enum SheetTrace {
-    static let mode: String = {
-        let words = ProcessInfo.processInfo.arguments
-        return words.firstIndex(of: "-blattfassung").flatMap { $0 + 1 < words.count ? words[$0 + 1] : nil } ?? "neu"
-    }()
-    static var wanted: CGFloat = 0
-    static var higher: PresentationDetent { .height(wanted + 0.5) }
-    private static let start = Date()
-    private static let path = (ProcessInfo.processInfo.environment["SIMULATOR_SHARED_RESOURCES_DIRECTORY"] ?? "/tmp") + "/blattprobe.txt"
-    static func note(_ text: String) {
-        let line = "\(Int(Date().timeIntervalSince(start) * 1000)) \(text)\n"
-        if let file = FileHandle(forWritingAtPath: path) { file.seekToEndOfFile(); file.write(Data(line.utf8)); try? file.close() }
-        else { try? line.write(toFile: path, atomically: true, encoding: .utf8) }
-    }
-}
-
-private struct SheetArrival: UIViewControllerRepresentable {
-    let coming: () -> Void
-    let action: (Controller) -> Void
-    func makeUIViewController(context: Context) -> Controller { let made = Controller(); made.action = action; made.coming = coming; return made }
-    func updateUIViewController(_ controller: Controller, context: Context) { controller.action = action; controller.coming = coming }
-    final class Controller: UIViewController {
-        var action: (Controller) -> Void = { _ in }
-        var coming: () -> Void = {}
-        var root: UIViewController { var top: UIViewController = self; while let next = top.parent { top = next }; return top }
-        var sheet: UISheetPresentationController? { root.sheetPresentationController }
-        var sheetFrame: String { "\(root.view.frame) \(type(of: root))" }
-        override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); SheetTrace.note("kommt \(sheetFrame)"); coming() }
-        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); action(self) }
-    }
-}
-#endif
-
-/// Nennt iOS mit den erlaubten Höhen immer auch die gewählte. Ein Blatt kennt seine Höhe erst nach dem ersten Messen, und ohne Auswahl blieb es manchmal auf der
-/// halben Höhe stehen, wenn der Wechsel mitten ins Hochfahren fiel.
+/// Nennt iOS eine neue Höhe erst, wenn das Blatt kommt. Gemessen ist sie oft schon vorher, und einen Wechsel in diesem Moment vergisst iOS: Beim ersten Öffnen
+/// nach dem Start blieb ein Blatt dann auf der halben Höhe stehen.
 private struct SheetHeight: ViewModifier {
     let detents: Set<PresentationDetent>
-    /// Womit das Blatt gebaut wurde. Gilt, bis es kommt.
+    #if os(iOS)
+    /// Womit das Blatt gebaut wurde.
     @State private var opening: Set<PresentationDetent>
     @State private var isComing = false
 
     init(detents: Set<PresentationDetent>) { self.detents = detents; _opening = State(initialValue: detents) }
 
     func body(content: Content) -> some View {
-        #if os(iOS)
-        let shown = isComing ? detents : opening
-        content
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { SheetTrace.note("aussen \($0)") }
-            .background { SheetArrival(coming: {
-                if SheetTrace.mode == "kommt" { isComing = true }
-                if SheetTrace.mode == "danach" { DispatchQueue.main.async { isComing = true } }
-            }, action: { controller in
-                SheetTrace.note("da, Rahmen \(controller.sheetFrame)")
-                if SheetTrace.mode == "da" { isComing = true }
-            }) }
-            .onChange(of: shown, initial: true) { SheetTrace.note("Hoehen \(shown)") }
-            .presentationDetents(shown)
-        #else
-        content
-        #endif
+        content.background { SheetArrival { isComing = true } }.presentationDetents(isComing ? detents : opening)
+    }
+    #else
+    func body(content: Content) -> some View { content.presentationDetents(detents) }
+    #endif
+}
+
+#if os(iOS)
+/// Meldet, dass das Blatt jetzt hochfährt.
+private struct SheetArrival: UIViewControllerRepresentable {
+    let action: () -> Void
+    func makeUIViewController(context: Context) -> Controller { Controller(action) }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        private let action: () -> Void
+        init(_ action: @escaping () -> Void) { self.action = action; super.init(nibName: nil, bundle: nil) }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Nur im Code gebaut") }
+        override func loadView() { super.loadView(); view.backgroundColor = .clear; view.isUserInteractionEnabled = false }
+        override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); action() }
     }
 }
+#endif
 
 public extension View {
     /// Mindestens so hoch wie eine Tippfläche, mit `isWide` auch so breit. Gehört in den Knopf hinein, außen vergrößert es nichts.

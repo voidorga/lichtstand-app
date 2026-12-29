@@ -114,7 +114,7 @@ final class UnterseitenTests: XCTestCase {
     func testProbeBlattVerlauf() {
         let path = (ProcessInfo.processInfo.environment["SIMULATOR_SHARED_RESOURCES_DIRECTORY"] ?? "/tmp") + "/blattprobe.txt"
         var report: [String] = []
-        for mode in ["kommt", "danach", "da"] {
+        for mode in ["endfassung"] {
             var gaps: [Int] = []
             for turn in 0..<5 {
                 let user = Bediener("tagebuch", options: ["-blattfassung", mode])
@@ -142,6 +142,7 @@ final class UnterseitenTests: XCTestCase {
             print("Test Case BLATTPROBE \(mode) \(gaps) mehrmals \(again) passed (0")
         }
         let note = XCTAttachment(string: report.joined(separator: "\n")); note.name = "blattverlauf"; note.lifetime = .keepAlways; add(note)
+        testEintragsblaetter(); testEintragsblaetterBedienen()
     }
 
     /// Eigene Menge eintragen und wieder löschen, Erklärung hinter dem „i“, und beim Tippen des Gewichts bleibt „Eintragen“ über der Tastatur.
