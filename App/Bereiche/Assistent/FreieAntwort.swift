@@ -323,11 +323,11 @@ extension RegelCoach {
         if let mean = series.mean, series.points.count >= TrendSeries.minimumForComparison {
             var trend = "Im Schnitt der letzten 30 Tage sind es \(metric.text(mean, lower: series.lowerMean))"
             if let change = series.change {
-                trend += abs(change) < metric.noticeableDifference ? ", fast wie in den 30 Tagen davor" : ". Gegenüber den 30 Tagen davor: \(metric.differenceText(change, lower: series.lowerChange))"
+                trend += !metric.isNoticeable(change, from: mean - change) ? ", fast wie in den 30 Tagen davor" : ". Gegenüber den 30 Tagen davor: \(metric.differenceText(change, lower: series.lowerChange))"
             }
             lines.append(KoerperText.sentence(trend))
         }
-        lines.append(metric.medicalNote ?? metric.explanation)
+        lines.append(metric.medicalNote ?? metric.explanation(model.output.basis))
         return lines.joined(separator: "\n\n")
     }
 
@@ -341,7 +341,7 @@ extension RegelCoach {
         var lines = ["Dein biologisches Alter liegt bei \(Format.number(report.biological, digits: 1)) Jahren, \(compared)."]
         let measured = report.markers.filter(\.isMeasured).sorted { $0.years < $1.years }
         let younger = measured.filter { $0.years <= -0.05 }.prefix(2), older = measured.filter { $0.years >= 0.05 }.suffix(2).reversed()
-        func row(_ marker: BioAgeReport.Marker) -> String { "• \(marker.name): \(marker.valueText), \(KoerperText.difference(marker.years))" }
+        func row(_ marker: BioAgeReport.Marker) -> String { "• \(marker.title(model.output.basis)): \(marker.valueText), \(KoerperText.difference(marker.years))" }
         if !younger.isEmpty { lines.append("Das macht dich jünger:\n" + younger.map(row).joined(separator: "\n")) }
         if !older.isEmpty { lines.append("Das macht dich älter:\n" + older.map(row).joined(separator: "\n")) }
         lines.append("Das ist eine Schätzung aus deinen Gewohnheiten und Messwerten, kein medizinischer Befund.")

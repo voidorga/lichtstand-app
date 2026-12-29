@@ -100,7 +100,7 @@ struct StartView: View {
             IconRing("heart.fill", color: Theme.food).frame(width: 132, height: 132).frame(maxWidth: .infinity)
         } content: {
             if HealthGateway.isAvailable {
-                StartPunkt(symbol: "arrow.down", color: Theme.accent, title: "Lesen", text: "Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
+                StartPunkt(symbol: "arrow.down", color: Theme.accent, title: "Lesen", text: "Schlaf, Puls, einzelne Herzschläge, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
                 StartPunkt(symbol: "arrow.up", color: Theme.water, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
                 Text.ganz("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
                     .font(.footnote).foregroundStyle(Theme.textSoft)

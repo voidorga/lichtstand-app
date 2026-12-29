@@ -6,7 +6,7 @@ final class BilderTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
     func testHauptseiten() { showScreens(["heute", "tagebuch", "training", "koerper"], pages: 7) }
-    func testTagesdetails() { showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "puls"], pages: 5) }
+    func testTagesdetails() { showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "hrvMessung", "hrvMessnacht", "puls"], pages: 5) }
     /// Strich, Punkt und Wert beim Streichen, fest eingeblendet.
     func testStreichen() { showScreens(["erholung", "stress", "belastung", "energie", "puls"], pages: 4, prefix: "streichen-", options: ["-streichen"]) }
     func testWeitereSeiten() { showScreens(["ernaehrung", "einblicke", "verlauf", "trainingsdetail", "einstellungen"], pages: 4) }

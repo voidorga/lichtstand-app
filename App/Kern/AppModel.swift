@@ -57,6 +57,7 @@ final class AppModel {
     @ObservationIgnored private var saveNumber = 0
     @ObservationIgnored private var observer: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
+    @ObservationIgnored private var hasAskedForNewTypes = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
     @ObservationIgnored private var toldAboutDenial = false
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
@@ -209,9 +210,25 @@ final class AppModel {
     /// Zeigt den Rechte-Dialog von iOS und lädt danach neu.
     func requestHealthAccess() async {
         do { try await health.requestAuthorization() } catch { notice = error.localizedDescription; return }
+        await healthAnswered()
+    }
+
+    private func healthAnswered() async {
         toldAboutDenial = false
         await refresh()
         observeHealth()      // sofort beobachten statt erst beim nächsten Versuch
+    }
+
+    /// Nach einem Update: fragt nur nach den neuen Datenarten, die Seiten bleiben, wie sie sind. iOS zeigt den Dialog nach einer Antwort nie wieder.
+    /// Höchstens einmal je Start und nicht im Hintergrund, dort käme kein Dialog.
+    private func askForNewTypes() {
+        #if DEBUG
+        guard Pruefansicht.current == nil, !Pruefansicht.hasAskedForHealth else { return }
+        #endif
+        guard !hasAskedForNewTypes, UIApplication.shared.applicationState != .background else { return }
+        hasAskedForNewTypes = true
+        // Scheitert es, schweigt die App: Niemand hat hier etwas angetippt, und beim nächsten Start fragt sie wieder.
+        Task { if (try? await health.requestAuthorization()) != nil { await healthAnswered() } }
     }
 
     private func connectWatch() { PhoneLink.shared.onEvent = { [weak self] event in self?.receive(event) } }
@@ -235,24 +252,27 @@ final class AppModel {
             }
             await recalculation.calculateNow()
         } else if data.settings.onboardingDone {
-            let needsAccess = await health.needsAuthorization()
+            let access = await health.access()
             guard cache.isCurrent(ticket) else { return }
-            needsHealthAccess = needsAccess
+            needsHealthAccess = access == .neverAsked
             #if DEBUG
             if Pruefansicht.hasAskedForHealth { needsHealthAccess = false }
             #endif
+            if access == .newTypes { askForNewTypes() }
             await handOverLocalValues()
             await handOverCycle(reports: false)
             guard cache.isCurrent(ticket) else { return }
             ticket = cache.ticket
             let cycleValues = await loadCycle()
             let cycleTicket = ticket
+            // Wurde inzwischen alles gelöscht, darf dieses Laden nichts mehr merken. Von hier bis zum Aufruf unten wartet nichts.
+            guard cache.isCurrent(ticket) else { return }
             do {
                 #if DEBUG
                 if let problem = Pruefansicht.loadProblem { throw problem }
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
-                let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
+                let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile, nightRound: health.nightRound)
                 guard accept(loaded, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
                 await recalculation.calculateNow()
@@ -573,6 +593,7 @@ final class AppModel {
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
+        await health.forgetNights()
         saveNumber += 1
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {

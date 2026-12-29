@@ -155,6 +155,16 @@ import Testing
         #expect(CycleModel.days(from: noon, to: noon.addingTimeInterval(90 * 86_400), timeZone: nil, calendar: berlin).count == 30)
     }
 
+    /// Dieselben 2 ms sind bei 25 ms ein Unterschied und bei 60 ms keiner.
+    @Test func kaumUnterschiedRichtetSichNachDemEigenenWert() {
+        func isNoticeable(_ kind: VitalReport.Kind, _ difference: Double, _ usual: Double) -> Bool {
+            CycleReport.Comparison(kind: kind, difference: difference, usual: usual, cycles: 3).isNoticeable
+        }
+        #expect(isNoticeable(.hrv, -2, 25) && !isNoticeable(.hrv, -2, 60) && isNoticeable(.hrv, -3, 60) && !isNoticeable(.hrv, 0.9, 10))
+        #expect(isNoticeable(.wristTemperature, 0.06, 35.5) && !isNoticeable(.wristTemperature, 0.04, 35.5))
+        #expect(isNoticeable(.restingHeartRate, 1, 54) && !isNoticeable(.restingHeartRate, 0.9, 54))
+    }
+
     @Test func vergleichDerHaelften() {
         let starts = starts([28, 28, 28], day: 10)
         var records: [DayKey: DayRecord] = [:]
@@ -171,6 +181,8 @@ import Testing
         let found = CycleModel.report(data, records: records, today: lastDay, estimates: true).comparison
         #expect(found.map(\.kind) == [.wristTemperature, .restingHeartRate, .hrv] && found.allSatisfy { $0.cycles == 3 })
         for (value, expected) in zip(found.map(\.difference), [0.3, 2, -5]) { #expect(abs(value - expected) < 0.001) }
+        for (value, expected) in zip(found.map(\.usual), [35.5, 54, 60]) { #expect(abs(value - expected) < 0.001) }
+        #expect(found.allSatisfy { $0.isNoticeable })
         #expect(CycleModel.report(data, records: records, today: lastDay, estimates: false).comparison.isEmpty)
         let one = records.filter { $0.key >= starts[2] }
         #expect(CycleModel.report(data, records: one, today: lastDay, estimates: true).comparison.isEmpty)

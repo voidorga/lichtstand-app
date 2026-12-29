@@ -24,11 +24,14 @@ public struct EngineOutput: Sendable {
     public var bioAge: BioAgeReport?
     public var insights: [JournalInsight] = []
     public var strength: StrengthReport?
+    /// Welche Größen „HRV“ und „Ruhepuls“ auf allen Tagen meinen. Texte dazu richten sich danach.
+    public var basis = NightBasis()
     public init() {}
 }
 
 /// Rechnet aus Messwerten alle Berichte. Reine Funktion: gleiche Eingabe, gleiche Ausgabe.
-/// Jeder Tag kennt nur sich und seine Vorgeschichte, ältere Werte ändern sich also nicht nachträglich.
+/// Jeder Tag kennt nur sich und seine Vorgeschichte, ältere Werte ändern sich also nicht nachträglich. Ausnahme ist `NightBasis`:
+/// Wechselt sie, etwa mit dem Zugriff auf Einzelherzschläge, rechnen alle Tage mit der neuen Größe.
 public enum Engine {
     public static func run(_ input: EngineInput, now: Date = Date(), calendar: Calendar = .current) -> EngineOutput {
         let today = DayKey(now, calendar: calendar)
@@ -39,9 +42,9 @@ public enum Engine {
 
         let custom = Dictionary(input.customExercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let library: (String) -> Exercise? = { custom[$0] ?? ExerciseLibrary.find($0) }
-        let profile = input.profile
+        let profile = input.profile, basis = NightBasis(records: input.records, today: today)
 
-        var sleep = SleepModel(profile: profile), recovery = RecoveryModel(), stress = StressModel(), vitals = VitalsModel()
+        var sleep = SleepModel(profile: profile), recovery = RecoveryModel(basis: basis), stress = StressModel(), vitals = VitalsModel(basis: basis)
         var resting = Baseline(), scores = Baseline(), burned = Baseline()
         var bestLifts: [String: Double] = [:], observedMaximum: Double?, weight: Double?
 
@@ -54,19 +57,20 @@ public enum Engine {
             let isToday = days[i].key == today
             let age = HeartZones.plausibleAge(profile, on: days[i].start, calendar: calendar)
             weight = days[i].record.weightKg ?? weight
-            days[i].night = Night(day: days[i], previous: previous)
+            days[i].night = Night(day: days[i], previous: previous, basis: basis)
 
             // Schlaf: Bedarf dieser Nacht aus dem Vortag.
             let need = sleep.need(for: days[i].number, age: age, loadBefore: previous?.load?.score, napBefore: previous?.napMinutes ?? 0)
             days[i].need = need
             let score = days[i].night.map { SleepScore.parts($0, need: need.total, age: age, sex: profile.sex).score }
 
-            if let score { days[i].report.recovery = recovery.report(days[i], sleepScore: score) }
+            days[i].report.vitals = vitals.report(days[i])
+            if let score { days[i].report.recovery = recovery.report(days[i], sleepScore: score, vitals: days[i].report.vitals) }
             recovery.add(days[i])
 
-            days[i].report.vitals = vitals.report(days[i])
             let hasUnusualVitals = days[i].report.unusualVitals.count > 1, isTired = days[i].report.recovery?.standing == .attention
             if hasUnusualVitals, days[i].report.recovery?.standing == .good { days[i].report.recovery?.headline = "Gut erholt, aber auffällige Werte" }
+            // Für Belastung und Stress zählt weiter der Ruhepuls aus Apple Health, unabhängig von `NightBasis`.
             resting.add(days[i].number, days[i].record.restingHeartRate ?? days[i].night?.heartRate)
             let rest = resting.stats(before: days[i].number + 1)?.mean ?? 60
 
@@ -109,6 +113,7 @@ public enum Engine {
         EnergyModel.run(&days, now: now)
 
         var output = EngineOutput()
+        output.basis = basis
         output.training = TrainingStatus.report(days, calendar: calendar)
         output.bioAge = BioAge.report(days, input: input, today: today, now: now, calendar: calendar)
         output.insights = Insights.find(days, input: input, today: today)

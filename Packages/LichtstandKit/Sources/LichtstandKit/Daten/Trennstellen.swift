@@ -42,7 +42,7 @@ extension LineBreaks {
         halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur
         hand|trainer hand|wandern hand|wechsel hantel|scheibe hantel|schwung haselnuss|mus haupt|muskel haupt|muskeln haupt|schlaf haupt|straße
         haut|temperatur hebel|maschine heran|ziehen heraus|suchen herein|ziehen herunter|rutschen herunter|steigen herz|frequenz herz|frequenz|varia|bilität
-        herz|infarkt herz|schlägen hier|bleiben hinder|nissen hinter|grund hintergrund|aktuali|sierung hinzu|gefügt hoch|drücken hoch|schieben hoch|springen
+        herz|infarkt herz|schläge herz|schlägen hier|bleiben hinder|nissen hinter|grund hintergrund|aktuali|sierung hinzu|gefügt hoch|drücken hoch|schieben hoch|springen
         hoch|steigen hoch|wuchten hoch|zureißen holo|trans|cobalamin homo|cystein hähnchen|brust hämoglobin|konzen|tration hämo|globins höchst|grenzen
         hüft|strecken innen|rotation innen|schenkel instal|liere intelli|gence internet|verbindung intervall|training irgend|einem kalender|alter kalender|probe
         kalorien|ziel kalorien|ziels kamera|zugriff kanarien|stoff kartoffel|chips kasten|schritte kasten|sprung kettle|bells kicher|erbsen kidney|bohnen
@@ -111,7 +111,7 @@ extension LineBreaks {
         türki|sches tief|sprung text|blöcke tages|ziels tages|stand tages|menge systo|lisch strich|code stres|siger still|stand stick|stoff stern|stütz
         steige|rung stabi|lität sprung|haft sicht|baren seit|neigen schöpf|wurf scho|nender schmet|tern schlich|ter schleu|dert schleu|dern schlech|ter
         ruder|gerät rinder|hack rich|tungen reis|pfanne puten|brust pausen|ende ohr|stöpsel nied|rigste niedri|gere nähr|werten mozza|rella milli|liter
-        mess|werten mess|punkte mess|grenze mehr|deutig marghe|rita mager|quark leuko|zyten leich|teste latis|simus kraft|sätze knie|beugen knäcke|brot
+        mess|werten mess|fehler mess|punkte mess|grenze mehr|deutig marghe|rita mager|quark leuko|zyten leich|teste latis|simus kraft|sätze knie|beugen knäcke|brot
         klimm|zügen kartof|feln kampf|sport kamera|bild joch|tragen inten|sität in|einander hütten|käse hüft|senken hüft|beuger hüft|beugen hormo|nelle
         hoch|tragen hoch|stoßen hoch|rollen hoch|führen hoch|federn hoch|curlen hinzu|sehen hinaus|geht häufigs|tes hand|tücher hämo|globin hämato|krit
         halte|übung hals|ansatz hafer|drink günsti|gere grund|liste grund|lagen grund|kraft gewohn|heit gewich|tete ge|trocknet gesund|heit ge|streckte
@@ -122,6 +122,6 @@ extension LineBreaks {
         beid|händig beid|beinig be|antworte bauch|nabel basket|ball aus|weichen aus|rechnen aus|gefüllt aus|bleiben auf|teilung auf|stellen auf|steigen
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
-        wach|phase um|benannt mes|sungen magne|sium an|meldung auf|wärmen
+        wach|phase um|benannt mes|sungen mess|reihen herz|schlag aus|sortiert magne|sium an|meldung auf|wärmen
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

@@ -25,7 +25,7 @@ struct VerlaufView: View {
         .pageBackground(metric.color)
         .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
-        .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric) }
+        .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric, basis: model.output.basis) }
         .refreshable { await model.refresh() }
     }
 
@@ -56,12 +56,12 @@ struct VerlaufView: View {
 
 /// Was der Wert bedeutet und woher der Bereich kommt.
 private struct VerlaufErklaerung: View {
-    let metric: TrendMetric
+    let metric: TrendMetric, basis: NightBasis
     @Environment(AppModel.self) private var model
 
     var body: some View {
         KoerperBlatt(title: metric.shortName) {
-            part(metric.name, metric.explanation)
+            part(metric.name, metric.explanation(basis))
             if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else if metric != .sleepAccount {
                 part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
             }
@@ -330,8 +330,8 @@ private struct VerlaufKennzahlen: View {
     }
 
     @ViewBuilder private var changeRow: some View {
-        if let change = series.change {
-            let small = max(abs(change), abs(series.lowerChange ?? 0)) < metric.noticeableDifference
+        if let change = series.change, let before = series.previousMean {
+            let small = !metric.isNoticeable(max(abs(change), abs(series.lowerChange ?? 0)), from: before)
             row("Zum Zeitraum davor", small ? "unverändert" : metric.differenceText(change, lower: series.lowerChange),
                 detail: small ? nil : judgement(change), color: small ? Theme.text : changeColor(change))
         } else {

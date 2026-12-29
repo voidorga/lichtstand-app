@@ -133,8 +133,8 @@ struct ZyklusErklaerung: View {
         default: "Die Variabilität (HRV) kann dann niedriger sein."
         }
         guard let own = comparison.first(where: { $0.kind == kind }) else { return general }
-        let value = ZyklusText.difference(own.difference, kind)
-        let fits = value != "kaum Unterschied" && (kind == .hrv ? own.difference < 0 : own.difference > 0)
+        let value = ZyklusText.difference(own)
+        let fits = own.isNoticeable && (kind == .hrv ? own.difference < 0 : own.difference > 0)
         return fits ? "\(general) Bei dir zuletzt \(value)." : "\(name): bei dir zuletzt \(value) gegenüber der ersten Hälfte."
     }
 }

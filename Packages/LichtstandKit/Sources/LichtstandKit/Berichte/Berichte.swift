@@ -48,6 +48,7 @@ public struct TonightPlan: Codable, Sendable {
 
 public struct RecoveryReport: Codable, Sendable {
     /// Alle Namen der Bestandteile. Sie stehen als Aufzählung im Vertrag, ein neuer braucht dort die nächste Nummer.
+    /// „Puls im Schlaf“ vergibt die App nicht mehr: Dieselbe Zahl heißt überall „Ruhepuls“. Im Vertrag und in gespeicherten Gesprächen steht er noch.
     public enum PartName: String, Sendable, CaseIterable {
         case hrv = "Variabilität (HRV)", sleepingHeartRate = "Puls im Schlaf", restingHeartRate = "Ruhepuls", sleep = "Schlaf"
         case respiration = "Atemfrequenz", temperature = "Handgelenktemperatur", oxygen = "Sauerstoffsättigung"
@@ -129,6 +130,8 @@ public struct VitalReport: Codable, Sendable, Identifiable {
     public var value: Double?, low: Double?, high: Double?   // persönlicher Normalbereich
     public var standing: Standing
     public var history: [Sample]         // letzte 30 Tage
+    /// Aus wie vielen Messungen der Wert entstand. Nur bei der HRV als RMSSD bekannt.
+    public var measurements: Int?
 }
 
 public struct TrainingStatusReport: Codable, Sendable {
@@ -154,6 +157,11 @@ public struct BioAgeReport: Codable, Sendable {
         public var id: String, group: Group, name: String, valueText: String, targetText: String
         public var years: Double         // negativ = verjüngt
         public var isMeasured: Bool
+        /// Name in der Oberfläche. Das biologische Alter rechnet immer mit dem Ruhepuls aus Apple Health. Heißt sonst der Puls im Schlaf
+        /// „Ruhepuls“, steht die Herkunft dabei.
+        public func title(_ basis: NightBasis) -> String {
+            name == Name.restingHeartRate.rawValue && basis.pulse == .sleep ? "\(name) (Apple Health)" : name
+        }
     }
     public var chronological: Double, biological: Double
     public var delta: Double { biological - chronological }

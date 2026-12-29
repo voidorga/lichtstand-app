@@ -134,7 +134,7 @@ enum RegelCoach {
         if losing.isEmpty { lines.append("Kein Bestandteil zieht den Wert deutlich herunter.") } else {
             lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n"))
         }
-        if let best = report.parts.filter({ $0.standing == .good }).max(by: { $0.points * $0.weight < $1.points * $1.weight }) {
+        if let best = report.support {
             lines.append("Das stützt dich:\n" + bullet(best))
         }
         if let unusual { lines.append(unusual) }
@@ -161,7 +161,7 @@ enum RegelCoach {
         for metric in metrics {
             let series = TrendSeries(metric, days: 7, model: model)
             guard let change = series.change, let mean = series.mean else { continue }
-            if abs(change) < metric.noticeableDifference { same.append(metric.name) } else {
+            if !metric.isNoticeable(change, from: mean - change) { same.append(metric.name) } else {
                 changed.append("• \(metric.name): \(metric.differenceText(change)), jetzt im Schnitt \(metric.text(mean))")
             }
         }

@@ -227,6 +227,28 @@ guarded "Laborwerte" \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
 health=Packages/LichtstandKit/Sources/LichtstandHealth
+# `restingHeartRate` heißt auch ein Vitalwert, verboten ist deshalb nur der Zugriff an einem Wert oder als Schlüsselpfad.
+# CoachKontext liest `ReadContext.Day`, das `Fuellung` schon aus den Vitalwerten füllt.
+guarded "Rohwert für HRV oder Ruhepuls" \
+  '\.overnight(HRV|RMSSD|HeartRate)([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_.])([a-z$][A-Za-z0-9_]*[?!]*\.)+restingHeartRate|[])?!]\.restingHeartRate|\\[A-Za-z.]*\.restingHeartRate' \
+  "In DayRecord stehen RMSSD und SDNN, Puls im Schlaf und Ruhepuls aus Apple Health nebeneinander. Den Wert aus dem VitalReport nehmen (.hrv, .restingHeartRate), in der Rechnung NightBasis.variability(of:) oder pulse(of:)." \
+  "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/{Nachtwerte,Schlaf,Tageskontext,BioAlter,Engine}.swift "$kit"/Daten/{DemoDaten,PersonalHint}.swift \
+  "$health"/HealthRead.swift App/Bereiche/Assistent/CoachKontext.swift
+# Nur Kennzahlen, keine einzelnen Schläge. Sie entstehen beim Lesen, liegen in nachtwerte.json und erscheinen auf einer Seite, sonst nirgends.
+guarded "Kennzahlen der HRV-Messreihen" \
+  'Series(Measure|Stamp)|HeartbeatSeries|heartbeatSeries|Measured?Night|measuredNights|Night(Cache|Memory)|nachtwerte\.json' \
+  "Sie bleiben auf dem Gerät und stehen nur unter „So wurde gemessen“. Für alles andere den Wert aus dem VitalReport nehmen (.hrv)." \
+  "$kit"/Rechnung/Nachtwerte.swift "$kit"/Daten/{Nachtspeicher,Nachtgedaechtnis,Messnacht}.swift \
+  "$health"/{HealthNights,HealthGateway,HealthRead}.swift App/Bereiche/Heute/HRVMessung.swift
+guarded "RMSSD aus Apple Health" \
+  '[Aa]pple(RMSSD|Samples|Source)|[Hh]eartRateVariabilityRMSSD' \
+  "Er steht nur zum Vergleich unter „So wurde gemessen“ und geht in keine Rechnung ein. Den Wert aus dem VitalReport nehmen (.hrv)." \
+  "$kit"/Daten/{Messnacht,Nachtgedaechtnis}.swift "$health"/{HealthNights,HealthGateway}.swift App/Bereiche/Heute/HRVMessung.swift
+guarded "Anzahl der HRV-Messungen" \
+  'overnightSeries|\.measurements([^A-Za-z0-9_]|$)' \
+  "Sie steht nur bei der HRV und unter „So wurde gemessen“ und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
+  "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/Vitalwerte.swift "$kit"/Daten/Nachtspeicher.swift "$health"/HealthRead.swift \
+  App/Bereiche/Heute/Vitaldiagramm.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift
 guarded "Zyklusdaten" \
   '[Cc]ycle([A-Z0-9_]|[^A-Za-z0-9_]|$)|[a-z]Cycle|[Zz]yklus[A-Z]|[Mm]enstrual|[Cc]ontraceptive|[Pp]regnancy|[Ll]actation|[Oo]vulation|[Cc]ervical[A-Z]|[Ss]exualActivity' \
   "Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." \
@@ -333,6 +355,11 @@ hits=$(grep -rnE '\.search\((id|message)' App --include='*.swift' | grep -v '^Ap
 [ -n "$hits" ] && report "Suche im Netz ohne Antippen. Lösung: Nur der Knopf „Suchen“ in RechercheKarte startet sie." "$hits"
 hits=$(grep -nE 'Link\(|markdown|AttributedString|LocalizedStringKey|AsyncImage|URL\(string' App/Bereiche/Assistent/RechercheKarte.swift)
 [ -n "$hits" ] && report "Fremder Text mit Link, Bild oder Auszeichnung. Lösung: Text.ganz mit fertigem String, geöffnet wird nur WebAddress.url." "$hits"
+
+# Eine neue Datenart in der festen Liste ließe nach dem Update alle Seiten so aussehen, als wäre Apple Health nie verbunden worden.
+gate=Packages/LichtstandKit/Sources/LichtstandHealth/HealthGateway.swift
+[ "$(sed -n -e '/static let meal: /,/^    ]$/p' -e '/static var share: Set/,/^    }$/p' -e '/static var first: Set/,/^    }$/p' "$gate" | git hash-object --stdin)" = fc018bb7f793a1ec272b62878ec5753cc6f2b340 ] \
+  || report "Die Datenarten der ersten Fassung sind geändert (HealthTypes.first, share oder meal). Lösung: neue Datenarten zum Lesen in HealthTypes.added eintragen. Eine neue zum Schreiben braucht erst denselben Weg in HealthGateway.access(), dann hier die neue Prüfsumme." "$gate"
 
 # Eine Fassung des Vertrags, die ein Server kennt oder die auf main liegt, ändert sich nie mehr. Ohne main (Kopie, erster Klon) entfällt der Vergleich damit.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do

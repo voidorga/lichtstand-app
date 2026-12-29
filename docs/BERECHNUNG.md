@@ -40,7 +40,7 @@ Gut ab 85, okay ab 70.
 
 - **Tiefschlafziel:** 13 % (Mann) bzw. 14 % (Frau) des Bedarfs bis 30 Jahre, fällt bis 70 um 4 Prozentpunkte. Unbekannt: 12,5 %.
 - **REM-Ziel:** 21 % des Bedarfs.
-- **Pulsabsenkung:** 1 − Puls im Schlaf ÷ Wachpuls der 16 Stunden davor, ohne Trainings und die 30 Minuten danach. Braucht mindestens 24 Wachmessungen.
+- **Pulsabsenkung:** 1 − [Puls im Schlaf](#hrv-und-puls-im-schlaf) ÷ Wachpuls der 16 Stunden davor, ohne Trainings und die 30 Minuten danach. Braucht mindestens 24 Wachmessungen. Wache Zeiten in der Nacht zählen nicht zum Puls im Schlaf.
 
 ### Eine Nacht oder zwei
 
@@ -50,6 +50,71 @@ Gut ab 85, okay ab 70.
 - Alles andere bleibt getrennt. Der längste Schlaf, der an einem Tag endet, ist der Hauptschlaf: ab 3 Stunden zu jeder Uhrzeit, ab 90 Minuten mitten in der Nacht. Der Rest zählt als Nickerchen.
 
 Die Grenzen sind eigene Festlegungen.
+
+### HRV und Puls im Schlaf
+
+Beide zählen nur in Abschnitten mit Schlaf im Hauptschlaf: nicht wach, nicht „im Bett“, nicht in Lücken zwischen zwei Schlafblöcken.
+
+**HRV als RMSSD** aus den einzelnen Herzschlägen, die die Uhr in kurzen Messreihen speichert:
+
+1. Abstand = Zeit zwischen zwei benachbarten Schlägen. Fehlen davor Schläge, gibt es keinen Abstand, und über die Lücke hinweg wird nichts verglichen.
+2. Es zählen nur Abstände von 300 bis 2000 ms (30 bis 200 Schläge pro Minute).
+3. Ein Abstand gilt als gestört, wenn er vom örtlichen Median (je 5 Abstände davor und danach) weiter abweicht als `3,5 × Median aller dieser Abweichungen in der Messreihe + 10 ms` oder als 45 %. Unterschied = Abstand minus voriger Abstand, nur wenn beide gültig sind. Bleibt der Puls beim neuen Abstand, zählt er danach weiter.
+4. `RMSSD = √(Mittel der quadrierten Unterschiede)`, in Millisekunden.
+5. Eine Messreihe zählt nur mit mindestens 20 gültigen Unterschieden und höchstens 15 % gestörten und unmöglichen Abständen. Lücken, die die Uhr selbst meldet, sind keine Störung. Auch der Rest darf nicht sprunghaft sein: Sind die größten Unterschiede (90 %) mehr als `3,5 × (die kleineren (35 %) + 4 ms)` und zugleich aufeinanderfolgende gegenläufig (Autokorrelation unter −0,3), zählt die Messreihe nicht. Dasselbe gilt, wenn mehr als 10 % der gültigen Abstände um über 20 % des mittleren Abstands vom örtlichen Median abweichen und aufeinanderfolgende Abstände gegenläufig sind (Autokorrelation unter −0,2). Das greift, wenn so viele Schläge falsch sind, dass kleine Unterschiede zum Vergleich fehlen.
+6. Wert der Nacht = Median der Messreihen, die ganz im Schlaf liegen und zählen. Eine reicht, dann steht auf der Seite des Werts „aus 1 Messung“. Ohne eine gute hat die Nacht keinen Wert, und bei der Erholung verteilt sich der Anteil der HRV auf die übrigen Teile.
+7. Der Wert erscheint erst, wenn alle Messreihen der Nacht gelesen sind. Auf eine, die sich nicht lesen lässt, wartet die Nacht eine Stunde, eine ältere Nacht gar nicht.
+
+Beispiel für die Formel: Abstände von 1000, 1030, 1070, 1000 ms ergeben die Unterschiede 30, 40 und −70, also √(7400 ÷ 3) = 49,7 ms.
+
+RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem der Vagusnerv steuert ([Shaffer 2017](https://pubmed.ncbi.nlm.nih.gov/29034226/)). Alle Grenzen, die 20 Unterschiede und der Median sind eigene Festlegungen. Der örtliche Median und ein Maßstab aus der Streuung lehnen sich an [Lipponen und Tarvainen 2019](https://doi.org/10.1080/03091902.2019.1640306) an. Anders als dort gilt der Maßstab für die ganze Messreihe, weil diese nur rund eine Minute lang ist, und falsche Schläge werden weggelassen statt korrigiert.
+
+**Warum der Maßstab mitwächst:** Ein Schlag an falscher Stelle macht einen Abstand zu lang und den nächsten zu kurz. Bei ruhiger HRV fällt schon wenig auf, bei hoher ist dieselbe Abweichung normales Atmen. Feste Grenzen wie 250 ms oder ein Anteil am Abstand treffen deshalb immer eine Seite falsch. Verglichen mit nachgestellten Messreihen von 62 Sekunden mit ungleich langen und tiefen Atemzügen. Verschobene Schläge sitzen 50 bis 250 ms falsch. Mittlere Abweichung vom wahren Wert (Median), in Klammern der Anteil der Messreihen, die zählen. „Vorher“ ist die Regel mit 30 %, 250 ms und 5,2 × halbem Quartilsabstand der Unterschiede:
+
+| Abstand, wahre RMSSD | verschobene Schläge | vorher | jetzt |
+|---|---|---|---|
+| 1150 ms, 50 ms | keine | 0 % (100 %) | 0 % (99 %) |
+| 1150 ms, 130 ms | keine | −10 % (100 %) | 0 % (98 %) |
+| 850 ms, 130 ms | keine | −16 % (100 %) | 0 % (100 %) |
+| 1150 ms, 180 ms | keine | −22 % (25 %) | 0 % (97 %) |
+| 1150 ms, 50 ms | 3 % | +1 % (100 %) | +1 % (96 %) |
+| 1150 ms, 130 ms | 3 % | −10 % (96 %) | +2 % (97 %) |
+| 1150 ms, 50 ms | 10 % | +26 % (90 %) | +16 % (79 %) |
+| 1150 ms, 90 ms | 10 % | +4 % (83 %) | +16 % (82 %) |
+| 1150 ms, 50 ms | 25 % | +68 % (20 %) | +103 % (18 %) |
+| 1150 ms, 90 ms | 25 % | +18 % (17 %) | +62 % (43 %) |
+| 1150 ms, 50 ms | jeder vierte | +120 % (12 %) | +219 % (48 %) |
+| 1150 ms, 90 ms | jeder vierte | +36 % (3 %) | +97 % (48 %) |
+| 1150 ms, 50 ms | 50 % | – (0 %) | +272 % (7 %) |
+| 1150 ms, 90 ms | 50 % | – (0 %) | +122 % (10 %) |
+| 1150 ms, 50 ms | 95 % | – (0 %) | +449 % (3 %) |
+| 1150 ms, 90 ms | 95 % | – (0 %) | +230 % (6 %) |
+
+**Warum der Median:** Bei einer oder zwei Messreihen ist er gleich dem Mittel. Bei dreien ist das Mittel im Normalfall etwas genauer (Abweichung 5 statt 8 %), der Median begrenzt dafür den Schaden einer schlechten (in 9 von 10 Nächten höchstens 26 statt 59 %, bei wahren 50 ms).
+
+**Warum eine Messreihe reicht und voll zählt:** Die Uhr misst in manchen Nächten nur ein- bis dreimal, mit zwei als Bedingung fehlte jede Nacht mit einer. Solche Werte schwanken stärker. Kommen solche Nächte öfter vor, steckt das schon in der Streuung der 60 Nächte davor, an der die Erholung jede Abweichung misst, und ein kleineres Gewicht zöge es doppelt ab. Sind sie selten, liegt so eine Nacht etwas öfter außerhalb des üblichen Bereichs.
+
+**Grenzen:** Alle Zahlen hier stammen aus nachgestellten Schlagfolgen. Wie die Uhr wirklich stört, ist nicht bekannt.
+
+- **Viele verschobene Schläge sehen aus wie eine hohe HRV,** weil sie den Maßstab selbst anheben. Dagegen helfen die beiden Regeln gegen sprunghafte Messreihen, aber nicht immer. Ist wörtlich jeder vierte falsch, ergeben sich im Mittel über Pulse von 43 bis 71 aus rund 36 % der Messreihen bei wahren 50 ms und 46 % bei 90 ms Werte über dem 1,5-Fachen, bei der Hälfte falscher 12 und 19 %, bei fast allen 6 und 9 %. Hat die Nacht nur diese eine Messreihe, ist es auch ihr Wert, deshalb steht dann „aus 1 Messung“ und unter „So wurde gemessen“ „weniger sicher“ dabei.
+- **Sehr hohe HRV kann wegfallen.** Von sauberen Messreihen zählen bis 130 ms RMSSD je nach Puls und Atmung 93 bis 100 %. Ab etwa 180 ms verwirft die Regel bei bestimmten Verhältnissen von Puls und Atmung viele oder alle, vor allem bei rund 60 Schlägen und 20 gleichmäßigen Atemzügen pro Minute, sonst kaum welche.
+- **Viele Extrasystolen kosten die Messreihe.** Sie werden aussortiert, bei ruhiger HRV ändert sich der Wert kaum, bei schnellem Puls und hoher HRV wird er etwas zu hoch. Bei drei je Messreihe zählen fast alle, bei vier ab etwa 52 Schlägen pro Minute, bei langsamerem Puls meist nicht: Dann fehlen mehr als 15 % der Abstände.
+- **Leicht verschobene Schläge bleiben unerkannt.** Sitzen 15 % der Schläge um 30 bis 60 ms falsch, wird aus wahren 25 ms rund das 1,6-Fache.
+
+Welche Messreihen einer Nacht zählten, steht in der App bei der HRV unter „So wurde gemessen“. Dort stehen zum Vergleich auch die SDNN derselben Schläge (Standardabweichung der gültigen Abstände) und die Werte aus Apple Health, jeweils mit Median und Mittel für die ganze Nacht und den Tiefschlaf. Sie gehen in keine Rechnung ein.
+
+**Auf allen Uhren gilt derselbe Weg.** Auch wenn Apple Health einen eigenen RMSSD führt (ab iOS 27, Apple Watch Series 12 und Ultra 4), rechnet die App mit ihrem aus den Einzelherzschlägen, Apples Wert ist nur Vergleich. Ob die Schlagfolgen dieser Uhren reichen, ist noch nicht am Gerät geprüft ([Issue #83](https://github.com/voidorga/lichtstand-app/issues/83)).
+
+**Puls im Schlaf** ist das Mittel aus 5-Minuten-Werten, deren Mitte im Schlaf liegt, für jede Nacht in derselben Schrittweite. Er braucht Messungen für mindestens ein Drittel der Schlafzeit (eigene Festlegung).
+
+**Eine Größe für alle Tage.** Apple Health zeigt für HRV ein anderes Maß (SDNN) und berechnet den Ruhepuls anders. Die Zahlen sind deshalb verschieden und kommen nie in denselben Vergleich, Verlauf oder Bereich. Welche gelten, entscheidet `NightBasis` einmal für alle Tage, HRV und Puls getrennt:
+
+| Anzeige | Normalfall | Ersatz |
+|---|---|---|
+| HRV | RMSSD im Schlaf | SDNN, Median der Messungen von Apple Health im Schlaf |
+| Ruhepuls | Durchschnittspuls im Schlaf | Ruhepuls aus Apple Health |
+
+Der erste Tag mit Werten entscheidet zuerst. Am 30. Tag wird einmal neu entschieden: Normalfall ab 60 %, sonst Ersatz. Danach geht die App die Tage der Reihe nach durch: Zum Normalfall wechselt sie, wenn er in 30 Tagen an mindestens 60 % der Tage mit Werten vorliegt, zurück erst unter 40 %. Tage ohne beides zählen nicht mit, betrachtet werden höchstens 730 Tage. Wer die Uhr nur ab und zu oder jede zweite Nacht trägt, sieht deshalb dauerhaft die Werte aus Apple Health, und eine Woche ohne Uhr ändert nichts. Fehlt der Zugriff auf Einzelherzschläge, bleibt es bei SDNN. Eine Nacht mit SDNN, aber ohne gute Messreihe, zählt dabei gegen RMSSD: Haben in 30 Tagen weniger als 40 % der Nächte einen RMSSD, gilt für alle Tage SDNN. An einem Tag ohne die geltende Größe steht kein Wert, die andere springt nicht ein. Wechselt die Wahl, rechnen alle Tage neu, auch frühere Erholungswerte. Die Grenzen sind eigene Festlegungen.
 
 ### Schlafbedarf
 
@@ -80,8 +145,8 @@ Die Uhr misst im Weckfenster 50-mal je Sekunde die Beschleunigung senkrecht zum 
 
 | Teil | Gewicht | Bewertung |
 |---|---|---|
-| HRV in der Nacht (ln) | 40 % | höher ist besser |
-| Puls im Schlaf, ersatzweise Ruhepuls | 20 % | niedriger ist besser |
+| [HRV im Schlaf](#hrv-und-puls-im-schlaf) (ln) | 40 % | höher ist besser |
+| Ruhepuls: der [Puls im Schlaf](#hrv-und-puls-im-schlaf), sonst der aus Apple Health | 20 % | niedriger ist besser |
 | Schlafscore | 25 % | direkt |
 | Atemfrequenz | 7 % | z nach oben 0→95 · 0,5→90 · 1→75 · 2→40 · 3→10 |
 | Handgelenktemperatur, ab 5 Nächten | 5 % | z 0→95 · 1→80 · 2→45 · 3→10, Abweichung nach unten zählt halb |
@@ -89,11 +154,15 @@ Die Uhr misst im Weckfenster 50-mal je Sekunde die Beschleunigung senkrecht zum 
 
 Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 · 0,75→79 · 1,5→94 · 2,25→100. Gut ab 70, okay ab 45.
 
-**Farbe der Teile:** HRV und Puls gelten erst unter 45 Punkten als auffällig und nie, solange sie wie üblich sind (HRV ± 3 %, Puls ± 1 S/min). Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (gut ab 85, okay ab 70), die übrigen Teile mit gut ab 80 und okay ab 55.
+**Farbe der Teile:** HRV, Puls, Atemfrequenz, Temperatur und Sauerstoff übernehmen die Einordnung der [Vitalwerte](#vitalwerte): auffällig erst außerhalb von Mittel ± 1,5 Streuungen, ab 5 Nächten. Ein Wert kann also den Score drücken und trotzdem im üblichen Bereich liegen. Liegt die HRV dort merklich unter deinem Mittel (5 %, mindestens 1 ms) oder der Ruhepuls mindestens 1 S/min darüber, steht auf der Seite des Werts „im Bereich, aber unter deinem Mittel“ (`VitalReport.leaning`). Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (gut ab 85, okay ab 70).
 
 **Begründung:** Ein ganz normaler Tag soll im mittleren Bereich landen, deshalb bekommt z = 0 bei HRV und Puls 58 Punkte. HRV reagiert am deutlichsten auf Belastung und Stress. Atmung, Temperatur und Sauerstoff ändern sich selten und dienen vor allem als Warnzeichen.
 
 **Vorwerte der Streuung:** ln-HRV 0,18 · Puls 3 S/min · Atmung 0,6/min · Temperatur 0,25 °C. Die Datenlage gilt nach 30 Nächten als vollständig.
+
+Der Vorwert der HRV ist eine Streuung auf der ln-Skala, also ein Anteil (rund 18 %) und keine feste Zahl in ms. Deshalb gilt er für RMSSD und SDNN, und ab den ersten eigenen Nächten zählt zunehmend die eigene Streuung (eigene Festlegung). Werte unter 4 und über 300 ms gelten für beide als Messfehler (eigene Festlegung, sie sortiert nur Unmögliches aus).
+
+**Mindestunterschied der HRV:** 5 % des eigenen Vergleichswerts, mindestens 1 ms (eigene Festlegung). Bei 60 ms sind das 3 ms, bei 25 ms 1,25 ms. Feste Zahlen in ms passten nicht, weil RMSSD und SDNN verschieden hoch liegen und Menschen sich stark unterscheiden. Er gilt für Einblicke aus dem Journal, den Vergleich der Zyklushälften und den Satz, ob sich ein Zeitraum gegenüber dem davor verändert hat.
 
 **Grenzen:** Alkohol, Krankheit, Zyklus und ein anderer Sitz der Uhr verändern die Werte ebenfalls. Der Score erkennt die Abweichung, nicht den Grund. Mit eingeschaltetem Zykluskalender erklärt die App solche Tage, rechnet sie aber nicht heraus.
 
@@ -103,7 +172,7 @@ Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 �
 
 **Maximalpuls:** eigener Wert, sonst der höhere Wert aus `208 − 0,7 × Alter` ([Tanaka 2001](https://pubmed.ncbi.nlm.nih.gov/11153730/) [Q]) und dem dritthöchsten in Trainings gemessenen Wert (bis 225). Ein einzelner Messfehler ändert so nichts. Ohne Alter wird mit 30 Jahren gerechnet.
 
-**Pulsreserve:** `(Puls − Ruhepuls) ÷ (Maximalpuls − Ruhepuls)`. Der Ruhepuls ist das Mittel der letzten 60 Tage, ohne Messung 60 S/min. Der Anteil am Maximalpuls allein überschätzt Ältere: Mit 70 Jahren beginnt Zone 1 bei rund 80 S/min, das kann schon im Sitzen erreicht sein.
+**Pulsreserve:** `(Puls − Ruhepuls) ÷ (Maximalpuls − Ruhepuls)`. Der Ruhepuls ist hier der aus Apple Health, an Tagen ohne ihn der Puls im Schlaf, im Mittel der letzten 60 Tage, ohne Messung 60 S/min. Der Anteil am Maximalpuls allein überschätzt Ältere: Mit 70 Jahren beginnt Zone 1 bei rund 80 S/min, das kann schon im Sitzen erreicht sein.
 
 **Rohpunkte:**
 
@@ -123,7 +192,7 @@ Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 �
 
 ## Stress
 
-**Eingaben:** Puls und HRV, je 15 Minuten. Die Kennzahlen (aktuell, Schnitt, Höchster, Tiefster, Zeit je Stufe, Trend) und die Energie nehmen nur ruhige Zeit im Wachzustand, das Diagramm zeigt den ganzen Tag.
+**Eingaben:** Puls und HRV, je 15 Minuten. Die Kennzahlen (aktuell, Schnitt, Höchster, Tiefster, Zeit je Stufe, Trend) und die Energie nehmen nur ruhige Zeit im Wachzustand, das Diagramm zeigt den ganzen Tag. HRV sind hier immer die einzelnen SDNN-Messungen aus Apple Health, verglichen nur mit sich selbst.
 
 1. Der Puls wird mit deinem ruhigen Wachpuls der letzten 60 Tage verglichen (Streuung mindestens 4 S/min).
 2. Liegt eine HRV-Messung höchstens 60 Minuten entfernt, zählt sie mit 30 %. Verglichen wird sie (ln) mit allen einzelnen ruhigen Messungen der 60 Tage davor, ab 2 Tagen. Einzelne Messungen schwanken stärker als Tagesmittel; der Vorwert der Streuung ist 0,3.
@@ -159,7 +228,7 @@ Ein Speicher von 0 bis 100, gerechnet in 15-Minuten-Schritten. Alle Raten sind e
 
 ## Vitalwerte
 
-Ruhepuls, HRV, Atemfrequenz, Sauerstoff, Temperatur und Schlafdauer gegen den üblichen Bereich aus 60 Tagen: Mittel ± 1,5 Streuungen, ab 5 Nächten. Bei unauffälligen Tagen liegen so etwa 87 % der Werte im Bereich (Normalverteilung).
+Ruhepuls und HRV ([beide im Schlaf](#hrv-und-puls-im-schlaf)), Atemfrequenz, Sauerstoff, Temperatur und Schlafdauer gegen den üblichen Bereich aus 60 Tagen: Mittel ± 1,5 Streuungen, ab 5 Nächten. Bei unauffälligen Tagen liegen so etwa 87 % der Werte im Bereich (Normalverteilung).
 
 Verläufe anderer Werte, etwa Schritte oder Gewicht, zeigen als üblichen Bereich dieselbe Breite aus den 60 Tagen davor. Medizinische Messwerte wie Blutdruck und Blutzucker bekommen keinen, dort zählen ärztliche Grenzen.
 
@@ -213,13 +282,15 @@ Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jah
 | Intensive Bewegung (Min./Woche)¹ | 2,2→1 · 15→0,82 · 54→0,64 [Q: [Ahmadi 2022](https://pubmed.ncbi.nlm.nih.gov/36302460/)] | 15 | 2 J. |
 | Krafttraining (Min./Woche) | 0→1 · 30 bis 60→0,85 · 140→0,90, angelehnt an [Momma 2022](https://pubmed.ncbi.nlm.nih.gov/35228201/) | 10 | 1,5 J. |
 | VO₂max | 0,87 je 3,5 ml/kg/min über dem Median [Q: [Kodama 2009](https://pubmed.ncbi.nlm.nih.gov/19454641/)] | [Median nach Alter und Geschlecht](https://pmc.ncbi.nlm.nih.gov/articles/PMC4919021/) [Q] | 4 J. |
-| Ruhepuls | 1,09 je 10 S/min [Q: [Zhang 2016](https://pubmed.ncbi.nlm.nih.gov/26598376/)] | 62 | 2,5 J. |
+| Ruhepuls aus Apple Health² | 1,09 je 10 S/min [Q: [Zhang 2016](https://pubmed.ncbi.nlm.nih.gov/26598376/)] | 62 | 2,5 J. |
 | Körperfett | 1,11 je 10 Prozentpunkte [Q: [Jayedi 2022](https://pubmed.ncbi.nlm.nih.gov/35717418/)], Bereich 10 bis 20 % (m), 20 bis 28 % (w), 15 bis 24 % (offen) | oberes Ende des Bereichs | 2 J. |
 | Magermasse, falls kein Körperfett vorliegt | 1 Jahr je kg/m² unter 17 (m), 15 (w), 16 (offen); eigene Festlegung | an der Grenze | 2 J. |
 | Alkohol (g/Woche) | Lebensjahre direkt: 100→0 · 150→0,5 · 275→1,5 · 425→4,5, angelehnt an [Wood 2018](https://pubmed.ncbi.nlm.nih.gov/29676281/); 1 Glas = 12 g | 100 | 4,5 J. |
 | Rauchen (Zigaretten/Tag) | 0,5→1,64 · 5→1,87 [Q: [Inoue-Choi 2017](https://pubmed.ncbi.nlm.nih.gov/27918784/)] · 20→2,85, angelehnt an [Jha 2013](https://pubmed.ncbi.nlm.nih.gov/23343063/) | 0 | 6 J. |
 
 ¹ Im Training zählen Zone 2 und 3 als moderat, Zone 4 und 5 als intensiv; im Alltag 40 bis 69 % und ab 70 % der Pulsreserve.
+
+² Die Studien beziehen sich auf den Ruhepuls, nicht auf den Durchschnittspuls im Schlaf. Deshalb zählt hier nie der Puls im Schlaf.
 
 Der [Schlafregelmäßigkeitsindex](https://pubmed.ncbi.nlm.nih.gov/28607474/) vergleicht, ob du zur gleichen Uhrzeit an zwei Folgetagen schläfst oder wach bist (100 = immer gleich).
 
@@ -300,7 +371,7 @@ Freiwillig. Gerechnet wird nur mit Kalendertagen. Alle Zahlen ohne **[Q]** sind 
 6. **Keine Schätzung** ohne Periode, in einer Pause, nach einer Pause ohne neuen Beginn, mit weniger als 3 gezählten Zyklen, bei mehr als 9 Tagen Unterschied zwischen kürzestem und längstem, oder wenn der letzte Beginn sehr lange her ist (mehr als 60 Tage und mehr als 14 Tage über die Spanne hinaus).
 7. **Zyklustag:** Beginn = Tag 1, höchstens 60.
 8. **Hälften:** Tage der Periode heißen Periode. Sonst zählt der Abstand bis zum nächsten Beginn (beim laufenden Zyklus bis zur geschätzten Mitte): ab 18 Tagen erste Hälfte, 11 bis 17 ohne Angabe, 1 bis 10 zweite Hälfte. 17 Tage ist die obere 95-%-Grenze der zweiten Hälfte, 10 ihr Mittel minus eine Streuung [Q: Bull 2019]. Tage mit einem Periodeneintrag außerhalb einer Periode (zu früh nach dem letzten Beginn) bekommen keine Hälfte. Die Einteilung ist eine Schätzung.
-9. **Vergleich:** Handgelenktemperatur, Ruhepuls und HRV je abgeschlossenem gezählten Zyklus: Mittel der letzten 10 Tage minus Mittel der Tage ab 18 vor dem nächsten Beginn, mit mindestens 4 Werten je Seite. Gezeigt wird das Mittel ab 2 Zyklen. Unter 0,05 °C, 1 Schlag pro Minute oder 3 ms HRV heißt es „kaum Unterschied“. Passt ein Wert des Tages in der zweiten Hälfte dazu (Temperatur oder Ruhepuls über, HRV unter dem üblichen Bereich), erklärt eine Karte, dass es daran liegen kann.
+9. **Vergleich:** Handgelenktemperatur, Ruhepuls und HRV (dieselben Größen wie bei den Vitalwerten) je abgeschlossenem gezählten Zyklus: Mittel der letzten 10 Tage minus Mittel der Tage ab 18 vor dem nächsten Beginn, mit mindestens 4 Werten je Seite. Gezeigt wird das Mittel ab 2 Zyklen. Unter 0,05 °C, 1 Schlag pro Minute oder dem Mindestunterschied der HRV (siehe „Vorwerte der Streuung“) heißt es „kaum Unterschied“. Passt ein Wert des Tages in der zweiten Hälfte dazu (Temperatur oder Ruhepuls über, HRV unter dem üblichen Bereich), erklärt eine Karte, dass es daran liegen kann.
 
 Quellen: Zykluslänge 29,3 ± 5,2 Tage, zweite Hälfte 12,4 ± 2,4 (95 %: 7 bis 17), Blutung 4,0 ± 1,5 ([Bull 2019](https://pubmed.ncbi.nlm.nih.gov/31482137/)) [Q]. Schwankungen über 7 Tage sind häufig ([Fehring 2006](https://pubmed.ncbi.nlm.nih.gov/16700687/)) [Q], üblich sind 24 bis 38 Tage ([Merck Manual](https://www.merckmanuals.com/professional/multimedia/table/normal-menstrual-parameters)) [Q]. Handgelenktemperatur in der zweiten Hälfte höher ([Shilaih 2018](https://pubmed.ncbi.nlm.nih.gov/29175999/)), Puls höher und HRV niedriger ([Studie mit 11.590 Personen](https://pubmed.ncbi.nlm.nih.gov/39715818/), Autoren arbeiten bei einem Wearable-Hersteller), wobei HRV nur schwach von der Phase abhängt ([Goodale 2019](https://pubmed.ncbi.nlm.nih.gov/30998226/)) [Q].
 
@@ -312,7 +383,7 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 - Je Gruppe mindestens 5 Tage. Unbeantwortete Tage zählen nicht als „ohne“. Skalen: 4 bis 5 gegen 1 bis 2.
 - Welch-t-Test mit mindestens 95 % Sicherheit und Korrektur für viele Vergleiche (Benjamini-Hochberg, 10 %). Eigene Einträge zu Zyklus oder Blutwerten zählen dabei für sich, damit ihre Anzahl keine anderen Treffer verschiebt.
-- Mindestunterschied: 3 Punkte bei Schlaf und Erholung, 2,5 ms HRV, 1 S/min Puls im Schlaf, 5 Minuten Tiefschlaf.
+- Mindestunterschied: 3 Punkte bei Schlaf und Erholung, 1 S/min Puls im Schlaf, 5 Minuten Tiefschlaf. Bei der HRV 5 % des eigenen Mittels an den Tagen ohne die Gewohnheit, mindestens 1 ms.
 
 **Grenzen:** Ein Zusammenhang ist kein Beweis für eine Ursache. Angezeigt werden höchstens 99 % Sicherheit.
 

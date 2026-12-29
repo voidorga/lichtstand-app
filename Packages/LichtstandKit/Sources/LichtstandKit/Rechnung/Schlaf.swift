@@ -10,7 +10,9 @@ struct Night {
     var awakeAfterOnset: Double?
     var awakenings: Int                         // Wachphasen ab 5 Minuten
     var stages: [SleepStage: Double]
-    var heartRate: Double?, hrv: Double?
+    var heartRate: Double?
+    /// RMSSD oder SDNN, je nach `NightBasis`.
+    var hrv: Double?
     var wakingHeartRate: Double?
     var efficiency: Double { inBed > 0 ? Maths.clamp(asleep / inBed, 0, 1) : 0 }
     var dip: Double? {
@@ -18,7 +20,7 @@ struct Night {
         return (wakingHeartRate - heartRate) / wakingHeartRate
     }
 
-    init?(day: DayContext, previous: DayContext?) {
+    init?(day: DayContext, previous: DayContext?, basis: NightBasis) {
         guard let session = day.record.sleep, session.asleepMinutes > 0,
               let first = session.segments.first(where: { $0.stage.isAsleep }), let last = session.segments.last(where: { $0.stage.isAsleep }) else { return nil }
         self.session = session
@@ -43,16 +45,12 @@ struct Night {
         }
         stages = minutes
 
-        // Lag man zwischen zwei Schlafblöcken länger wach, gehört diese Zeit nicht zu den Nachtwerten.
-        let asleepSpan = Span(start: onset, end: wake), gaps = session.gaps
-        func isNight(_ d: Date) -> Bool { asleepSpan.contains(d) && !gaps.contains { d > $0.start && d < $0.end } }
+        // Fehlt der fertige Wert, entsteht er hier genauso wie beim Lesen aus Apple Health.
         let samples: [Sample] = (previous?.record.heartRate ?? []) + day.record.heartRate
-        let pulse = samples.filter { isNight($0.date) }.map(\.value)
-        // Eigenes Mittel nur, wenn mindestens die halbe Nacht gemessen ist (ein Wert je 5 Minuten).
-        let isCovered: Bool = Double(pulse.count) * 10 >= asleep
-        heartRate = day.record.overnightHeartRate ?? (isCovered ? Maths.mean(pulse) : nil)
-        let variability: [Sample] = (previous?.record.hrv ?? []) + day.record.hrv
-        hrv = day.record.overnightHRV ?? Maths.quantile(variability.filter { isNight($0.date) }.map(\.value), 0.5)
+        heartRate = day.record.overnightHeartRate ?? NightValues.pulse(samples, in: session)
+        if basis.variability == .rmssd { hrv = day.record.overnightRMSSD } else {
+            hrv = day.record.overnightHRV ?? NightValues.sdnn((previous?.record.hrv ?? []) + day.record.hrv, in: session)
+        }
 
         // Wachpuls der 16 Stunden vor dem Schlaf, ohne Trainings (plus 30 Minuten Nachlauf) und Schlafzeiten.
         let window = Span(start: session.start.addingTimeInterval(-16 * 3600), end: session.start)

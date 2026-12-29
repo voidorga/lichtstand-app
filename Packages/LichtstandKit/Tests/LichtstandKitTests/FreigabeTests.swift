@@ -130,6 +130,17 @@ import Testing
         #expect(CanaryCompare.differences([many], [changed]).count == 10)
     }
 
+    /// Aus wie vielen Messungen die HRV einer Nacht stammt, bleibt auf dem Gerät.
+    @Test func anzahlDerMessungenBleibtHier() throws {
+        var world = world
+        var report = try #require(world.output.days[lastDay])
+        report.vitals = report.vitals.map { var copy = $0; copy.measurements = 1; return copy }
+        world.output.days[lastDay] = report
+        let read = try #require(world.read.days[lastDay]).vitals
+        let coach = try #require(CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false).days[lastDay]).vitals
+        #expect(!read.isEmpty && !coach.isEmpty); #expect((read + coach).allSatisfy { $0.measurements == nil })
+    }
+
     /// Was der Assistent liest, der Export für die eigene KI und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.
     @MainActor private func everything(_ world: World, on day: DayKey) async throws -> [String] {
         let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
