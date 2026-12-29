@@ -110,6 +110,28 @@ final class LaborTests: XCTestCase {
         user.photograph("alter-gross-4-enthuellt", in: self)
     }
 
+    /// Eine neue Woche liegt verdeckt bereit, auch nach „Schließen“. Aufgedeckt wird sie genau einmal.
+    func testNeueWoche() {
+        let user = Bediener("koerper", options: ["-neue-woche"])
+        user.expect("Deine neue Woche ist da", timeout: 20); user.settle()
+        user.photograph("woche-1-verdeckt", in: self)
+        user.tap("Schließen")
+        user.expect("Dein neues biologisches Alter ist da"); user.settle()
+        user.photograph("woche-2-seite-verdeckt", in: self)
+        XCTAssertFalse(user.element("Nächstes Update").exists, "Die Zahl steht schon vor dem Aufdecken da")
+        user.tap("Ansehen")
+        user.expect("Deine neue Woche ist da"); user.settle()
+        let page = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        page.press(forDuration: 0.05, thenDragTo: page.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        user.expect("Fertig"); user.settle()
+        user.photograph("woche-3-aufgedeckt", in: self)
+        XCTAssertTrue(user.element("letzte").exists, "Die Änderung zur Vorwoche fehlt")
+        user.tap("Fertig")
+        user.expect("Nächstes Update"); user.settle()
+        user.photograph("woche-4-seite-offen", in: self)
+        XCTAssertFalse(user.element("Dein neues biologisches Alter ist da").exists, "Die Woche ist nach dem Aufdecken wieder verdeckt")
+    }
+
     /// Schließen heißt überspringen: Das Alter steht trotzdem da, und eine nicht bestätigte Antwort zählt nicht.
     func testEinrichtungUeberspringen() {
         let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])

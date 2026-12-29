@@ -233,7 +233,7 @@ final class AppModel {
                 guard accept(demo.input.records, for: ticket) else { return }
                 userData.show(sample: UserCollections(demo: demo), for: day)
                 #if DEBUG
-                Pruefansicht.keepOnlyWatch(&userData)
+                Pruefansicht.keepOnlyWatch(&userData); Pruefansicht.coverAge(&userData)
                 #endif
             }
             await recalculation.calculateNow()

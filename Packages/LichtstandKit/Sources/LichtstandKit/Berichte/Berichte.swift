@@ -179,6 +179,11 @@ public struct BioAgeReport: Codable, Sendable {
     public var weekChange: Double?
     public var history: [Sample]         // ein Wert je Woche
     public var asOf: DayKey, nextUpdate: DayKey
+
+    /// Änderung zur Vorwoche aus den beiden angezeigten Zahlen. `weekChange` ist zum Rechnen.
+    public var weekGap: AgeGap? { weekChange == nil ? nil : history.dropLast().last.map { AgeGap(biological, calendar: $0.value) } }
+    /// Diese Wochenrechnung war noch nicht zu sehen. `seen`: `asOf` der zuletzt aufgedeckten.
+    public func isNew(after seen: DayKey?) -> Bool { seen.map { asOf > $0 } ?? true }
 }
 
 public struct JournalInsight: Codable, Sendable, Identifiable {

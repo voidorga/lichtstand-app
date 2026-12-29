@@ -203,12 +203,29 @@ import Testing
     /// Profile aus früheren Fassungen kennen das Feld nicht.
     @Test func altesProfilBleibtLesbar() throws {
         var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(adult)) as? [String: Any])
-        #expect(old["lifestyle"] == nil)
+        #expect(old["lifestyle"] == nil && old["seenAgeWeek"] == nil)
         old["name"] = "Alt"
         let read = try JSONDecoder().decode(UserProfile.self, from: JSONSerialization.data(withJSONObject: old))
-        #expect(read.lifestyle == nil && read.name == "Alt")
-        var new = adult; new.lifestyle = Lifestyle(smoking: .former(stopped: 2010, perDay: 8), drinking: .former, isDone: true)
+        #expect(read.lifestyle == nil && read.seenAgeWeek == nil && read.name == "Alt")
+        var new = adult; new.lifestyle = Lifestyle(smoking: .former(stopped: 2010, perDay: 8), drinking: .former, isDone: true); new.seenAgeWeek = lastDay.monday
         #expect(try JSONDecoder().decode(UserProfile.self, from: JSONEncoder().encode(new)) == new)
+    }
+
+    /// Verdeckt ist jede Wochenrechnung genau einmal, auch beim ersten Start nach dem Update.
+    @Test func neueWocheGenauEinmal() {
+        let b = bio()!
+        #expect(b.isNew(after: nil) && b.isNew(after: b.asOf.adding(-7)))
+        #expect(!b.isNew(after: b.asOf) && !b.isNew(after: b.nextUpdate))
+        #expect(run(history(60), now: at(lastDay, 8)).bioAge!.isNew(after: b.asOf) == false)
+    }
+
+    /// Die Änderung passt zu den beiden Zahlen, die im Verlauf stehen.
+    @Test func wochenaenderungPasstZurAnzeige() {
+        var b = bio()!
+        b.biological = 36.94; b.history[b.history.count - 1].value = 36.94; b.history[b.history.count - 2].value = 37.06; b.weekChange = -0.12
+        #expect(b.weekGap?.years == -0.2)
+        b.weekChange = nil
+        #expect(b.weekGap == nil)
     }
 
     private func complete() -> BioAgeReport? {
