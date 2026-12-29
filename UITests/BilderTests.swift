@@ -103,7 +103,7 @@ final class BilderTests: XCTestCase {
             user.tap(card) { text.waitForExistence(timeout: 10) && ask.waitForExistence(timeout: 10) }
             user.settle(); user.photograph("blatthoehe-hinweis-\(turn)", in: self)
             let space = ask.frame.minY - text.frame.maxY
-            XCTAssertTrue((0..<60).contains(space), "Hinweis: \(Int(space)) Punkt zwischen Text und Knopf, das Blatt passt nicht zum Inhalt")
+            XCTAssertTrue((0..<45).contains(space), "Hinweis: \(Int(space)) Punkt zwischen Text und Knopf, das Blatt passt nicht zum Inhalt")
 
             let journal = Bediener("tagebuch", options: ["-zyklus"]); journal.settle()
             journal.tap("Periode"); journal.expect("Blutung eintragen"); journal.settle(); journal.photograph("blatthoehe-periode-\(turn)", in: self)
