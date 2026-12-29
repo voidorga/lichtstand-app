@@ -26,26 +26,28 @@ struct KraftMerker: Codable {
 }
 
 /// Lokale Mitteilung am Ende der Pause. Ist das Training sichtbar, übernimmt das haptische Signal.
+@MainActor
 enum KraftMitteilung {
-    static let identifier = "training.pause"
-    @MainActor static var isTrainingVisible = false
+    nonisolated static let identifier = "training.pause"
+    static var isTrainingVisible = false
 
-    /// `false`, wenn der Nutzer Mitteilungen abgelehnt hat.
-    static func schedule(at end: Date, text: String) async -> Bool {
-        let center = UNUserNotificationCenter.current()
-        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
-        let seconds = end.timeIntervalSinceNow
-        guard seconds > 1, !Task.isCancelled else { return true }
-        let content = UNMutableNotificationContent()
-        content.title = "Pause vorbei"
-        content.body = text
-        content.sound = .default
-        content.interruptionLevel = .active
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
-        return true
+    /// Ergibt `false`, wenn keine Mitteilung kommt, weil der Nutzer sie abgelehnt oder iOS sie nicht angenommen hat.
+    /// Ohne `async`: Ein `cancel` danach gilt auch dann, wenn hier noch nichts gestellt ist.
+    static func schedule(at end: Date, text: String) -> Task<Bool, Never> {
+        Mitteilungsdienst.run(.rest) { turn in
+            guard await Mitteilungsdienst.requestPermission() else { return false }
+            let seconds = end.timeIntervalSinceNow
+            guard seconds > 1 else { return true }
+            let content = UNMutableNotificationContent()
+            content.title = "Pause vorbei"
+            content.body = text
+            content.sound = .default
+            content.interruptionLevel = .active
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+            return await Mitteilungsdienst.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger), turn)
+        }
     }
-    static func cancel() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier]) }
+    static func cancel() { Mitteilungsdienst.removePending([identifier], Mitteilungsdienst.begin(.rest)) }
 }
 
 /// Zustand eines laufenden Krafttrainings: Sätze, Pause, Sicherung.
@@ -200,14 +202,11 @@ final class KraftSteuerung {
         rest = pause; memo.rest = pause; memo.save()
         refreshDisplay()
         waitForRest(pause)
-        let text = nextText, previous = noticeTask
-        previous?.cancel()
+        let notice = KraftMitteilung.schedule(at: pause.end, text: nextText)
+        noticeTask?.cancel()
         noticeTask = Task { [weak self] in
-            // Reihenfolge wahren, damit eine alte Mitteilung keine neuere überschreibt.
-            await previous?.value
-            guard !Task.isCancelled else { return }
-            let allowed = await KraftMitteilung.schedule(at: pause.end, text: text)
-            if Task.isCancelled { if self?.rest == nil { KraftMitteilung.cancel() } } else { self?.notificationsDenied = !allowed }
+            let isPlanned = await notice.value
+            if !Task.isCancelled { self?.notificationsDenied = !isPlanned }
         }
     }
 

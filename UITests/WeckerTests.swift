@@ -142,6 +142,20 @@ final class WeckerTests: XCTestCase {
         user.photograph("wecker-ausgeschaltet", in: self)
     }
 
+    /// Der Mitteilungsdienst antwortet nie, und der Hinweis auf den Ablauf der App ist fällig. Der Wecker selbst hängt nicht daran.
+    func testStellenOhneMitteilungsdienst() {
+        let user = openFresh("uhrfehlt", options: ["-mitteilungen-haengen", "-laeuft-ab"])
+        user.tap("Wecker stellen")
+        confirm(user)
+        expectRinging(user, "07:00")
+        user.tap("Ändern")
+        user.app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "06")
+        confirm(user)
+        expectRinging(user, "06:00")
+        user.tap(user.app.switches["Wecker"].firstMatch)
+        XCTAssertTrue(user.element("Klingelt spätestens").waitForNonExistence(timeout: 8), "Der Wecker bleibt an")
+    }
+
     func testAbgelehnt() {
         let user = openFresh("abgelehnt")
         user.tap("Wecker stellen")
@@ -247,8 +261,8 @@ final class WeckerTests: XCTestCase {
         XCTAssertTrue(match.waitForExistence(timeout: 8), "„Klingelt spätestens … um \(time)“ erscheint nicht", file: file, line: line)
     }
 
-    private func openFresh(_ state: String) -> Bediener {
-        let user = Bediener(options: ["-weckerprobe", state])
+    private func openFresh(_ state: String, options: [String] = []) -> Bediener {
+        let user = Bediener(options: ["-weckerprobe", state] + options)
         openAlarm(user)
         return user
     }

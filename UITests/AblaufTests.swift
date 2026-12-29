@@ -46,6 +46,26 @@ final class AblaufTests: XCTestCase {
         user.expect("Erholung", timeout: 20)
     }
 
+    /// Der Mitteilungsdienst von iOS antwortet nie. Start und Bedienung warten nicht darauf.
+    func testStartOhneMitteilungsdienst() {
+        let user = Bediener("heute", options: ["-mitteilungen-haengen", "-meldung-steht"])
+        user.expect("Erholung", timeout: 20)
+        user.open(tab: "Eintragen")
+        user.tap("250 ml")
+        user.expect("250 ml Wasser eingetragen")
+    }
+
+    /// Dasselbe beim Training: Pause beginnen, überspringen und beenden.
+    func testTrainingspauseOhneMitteilungsdienst() {
+        let user = Bediener("training", options: ["-mitteilungen-haengen", "-meldung-steht"])
+        user.tap("Ganzkörper A starten")
+        user.tap("Satz 1 erledigt")
+        user.tap("Pause überspringen")
+        XCTAssertTrue(user.element("Pause überspringen").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
+        user.tap("Beenden")
+        user.photograph("ablauf-kraft-ohne-mitteilungen", in: self)
+    }
+
     func testWasserEintragenUndZuruecknehmen() {
         let user = Bediener("heute", options: ["-meldung-steht"])
         user.open(tab: "Eintragen")

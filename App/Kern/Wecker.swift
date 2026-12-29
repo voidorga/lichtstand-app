@@ -47,18 +47,18 @@ final class Wecker {
     /// Stellt den Wecker oder schaltet ihn aus. `false`: `problem` sagt, was jetzt gilt.
     func set(_ alarm: WakeAlarm) async -> Bool {
         let isDone = await waker.set(alarm)
-        await planExpiryNotice()
+        planExpiryNotice()
         return isDone
     }
 
-    func refresh() async { await waker.refresh(); await planExpiryNotice() }
+    func refresh() async { await waker.refresh(); planExpiryNotice() }
     /// Fragt vorher nach der Erlaubnis, falls iOS das noch nie getan hat.
-    func retry() async { await waker.retry(); await planExpiryNotice() }
+    func retry() async { await waker.retry(); planExpiryNotice() }
     func report(_ readiness: WatchReadiness) async { await inBackground("Meldung der Uhr") { await waker.report(readiness) } }
     /// Löscht erst `others`, dann den Wecker. Kehrt sofort zurück, auch wenn iOS nicht antwortet.
     func eraseAll(after others: @MainActor () -> Void) {
         let cleanup = waker.eraseAll(after: others)
-        Task { await inBackground("Wecker löschen") { await cleanup.value; await planExpiryNotice() } }
+        Task { await inBackground("Wecker löschen") { await cleanup.value; planExpiryNotice() } }
     }
 
     /// „Ich bin wach“ von der Uhr. iOS weckt die App dafür auch im Hintergrund.
@@ -116,53 +116,58 @@ final class Wecker {
 
     /// Fällt der Wecker aus, ohne dass jemand die App öffnet, sagt es eine Mitteilung. Wann, entscheidet `WakeReport`.
     private func notify(now: Date) {
-        let center = UNUserNotificationCenter.current(), defaults = UserDefaults.standard
+        let defaults = UserDefaults.standard
         switch WakeReport.notice(display, isChecked: waker.isChecked, isBackground: UIApplication.shared.applicationState == .background, told: reporting ?? defaults.string(forKey: Self.alertKey), now: now) {
         case .none: break
         case .withdraw:
             reporting = nil
             defaults.removeObject(forKey: Self.alertKey)
-            center.removeDeliveredNotifications(withIdentifiers: [Self.alertID])
+            Mitteilungsdienst.removeDelivered([Self.alertID], Mitteilungsdienst.begin(.wakeAlert))
         case .send(let alert):
             let content = UNMutableNotificationContent()
             content.title = alert.title; content.body = alert.text; content.sound = .default
             reporting = alert.title
-            Task {
-                do {
-                    try await center.add(UNNotificationRequest(identifier: Self.alertID, content: content, trigger: nil))
-                    // Dauerhaft gemerkt erst jetzt: Endet die App vorher, meldet es der nächste Start. Lieber einmal zu viel.
-                    if reporting == alert.title { defaults.set(alert.title, forKey: Self.alertKey); reporting = nil }
-                    // Hat sich der Ausfall inzwischen erledigt, verschwindet sie gleich wieder. Steht der Merker, ist er neu gemeldet.
-                    else if reporting == nil, defaults.string(forKey: Self.alertKey) == nil { center.removeDeliveredNotifications(withIdentifiers: [Self.alertID]) }
-                } catch {
-                    if reporting == alert.title { reporting = nil }
-                    log.error("Ausfall nicht gemeldet: \(error.localizedDescription, privacy: .public)")
-                }
+            Mitteilungsdienst.run(.wakeAlert) { turn in
+                let isTold = await Mitteilungsdienst.add(UNNotificationRequest(identifier: Self.alertID, content: content, trigger: nil), turn)
+                // Erledigt oder neu gemeldet: Dann gehört der Merker schon dem neueren Auftrag.
+                guard turn.isCurrent else { return }
+                // Dauerhaft gemerkt erst jetzt: Endet die App vorher, meldet es der nächste Start. Lieber einmal zu viel.
+                if isTold { defaults.set(alert.title, forKey: Self.alertKey) }
+                self.reporting = nil
             }
         }
     }
 
     /// Ende einer selbst installierten App. Aus dem App Store geladen gibt es keins.
-    static let expiry: Date? = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }.flatMap(ProfileExpiry.date)
+    static let expiry: Date? = {
+        #if DEBUG
+        if Pruefansicht.expiresSoon { return Date(timeIntervalSinceNow: 5 * 24 * 3600) }
+        #endif
+        return Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }.flatMap(ProfileExpiry.date)
+    }()
 
-    /// Einen Tag vor dem Ablauf. Danach startet die App nicht mehr und kann nichts mehr sagen.
-    private func planExpiryNotice() async {
+    /// Einen Tag vor dem Ablauf. Danach startet die App nicht mehr und kann nichts mehr sagen. Der Wecker selbst wartet nicht darauf.
+    private func planExpiryNotice() {
         guard let expiry = Self.expiry else { return }
-        let id = "wecker-ablauf", center = UNUserNotificationCenter.current(), date = expiry.addingTimeInterval(-24 * 3600)
-        guard alarm.next(after: Date()) != nil, date > Date(), await center.notificationSettings().authorizationStatus == .authorized else {
-            center.removePendingNotificationRequests(withIdentifiers: [id]); return
+        Mitteilungsdienst.run(.wakeExpiry) { await self.planExpiryNotice(expiry, $0) }
+    }
+    private func planExpiryNotice(_ expiry: Date, _ turn: Turn) async {
+        let id = "wecker-ablauf", date = expiry.addingTimeInterval(-24 * 3600)
+        guard alarm.next(after: Date()) != nil, date > Date(), await Mitteilungsdienst.status() == .authorized else {
+            Mitteilungsdienst.removePending([id], turn); return
         }
         let content = UNMutableNotificationContent()
         content.title = "Dein Wecker läuft bald ab"; content.body = WakeText.expiry(expiry); content.sound = .default
         let trigger = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date), repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+        await Mitteilungsdienst.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger), turn)
     }
 }
 
 /// Zusätzliche Laufzeit im Hintergrund. Geht sie zu Ende, gibt die App sie selbst zurück, sonst beendet iOS die App.
 @MainActor
-private final class BackgroundTime {
+final class BackgroundTime {
     private var id = UIBackgroundTaskIdentifier.invalid
+    var isRunning: Bool { id != .invalid }
     init(_ name: String) { id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() } }
     func end() {
         guard id != .invalid else { return }

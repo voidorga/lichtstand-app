@@ -147,6 +147,16 @@ Das iPhone ist die Absicherung. Der ganze Ablauf liegt im Rechenkern und ist dor
 - **Stand:** Er liegt zusätzlich in `wecker-stand.json`, weil iOS die App für die Uhr ohne Oberfläche weckt. Im Demo-Modus bleibt der echte Wecker, wie er ist.
 - **Bilder:** `-weckerprobe <zustand>` ersetzt AlarmKit im Simulator, die Zustände stehen in `WeckerProbe`. Was auf der Uhr ohne Scrollen zu sehen sein muss, trägt `staysVisible`: Liegt es außerhalb des Bildschirms, scheitert `Scripts/bilder.sh`.
 
+## Mitteilungen
+
+Nur `Mitteilungsdienst` spricht mit dem Mitteilungsdienst von iOS. Laut Apples Doku kehrt das Entfernen sofort zurück, in Stichproben wartete es aber auf die Antwort des Dienstes. So lange hält es auch jeden anderen Aufruf auf, deshalb läuft keiner auf dem Hauptthread. Einzige Ausnahme ist das Anmelden des `delegate`, das vor dem Ende des Starts stehen muss.
+
+- **Reihenfolge:** `ServiceLine` im Rechenkern schickt die Aufrufe in der Reihenfolge ab, in der sie kamen. Kein Auftrag wartet auf einen anderen. Beginnt zum selben Thema ein neuerer, gilt der `Turn` des älteren nicht mehr, und er schreibt nichts mehr, auch wenn seine Antwort erst danach oder nie kommt.
+- **Start:** `Reminders.reschedule` ist nicht `async`. Nur der Lauf im Hintergrund wartet auf das Ende, sonst nähme iOS der App vorher die Zeit.
+- **App verlassen:** Solange etwas offen ist, hält `Mitteilungsdienst` zusätzliche Laufzeit. „Alles löschen“ merkt sich, dass noch zu entfernen ist, und der nächste Start holt es nach.
+- **Antwortet der Dienst nicht,** steht nach 10 Sekunden eine Zeile im Protokoll des Geräts. Alles Abgeschickte wartet und kommt danach in Reihenfolge an, solange die App läuft. Der Wecker läuft über AlarmKit und hängt nicht daran.
+- **Prüfen:** `-mitteilungen-haengen` lässt im Simulator jeden Aufruf hängen, `-laeuft-ab` schaltet den Hinweis auf den Ablauf einer selbst installierten App ein.
+
 ## Verteilen
 
 `Scripts/testflight.sh` baut das Archiv und lädt es hoch, die CI und der Workflow „TestFlight“ benutzen dasselbe Skript. Version steht in `project.yml`, die Build-Nummer kommt vom Workflow. `App/PrivacyInfo.xcprivacy` nennt Apple die benutzten Schnittstellen und alle Daten, die ein fremder Dienst länger als für die Anfrage behalten kann: was an Claude geht (auch die geöffnete Seite, Alter und Geschlecht, Termine und Fragen für die Suche im Netz), was für die eigene KI auf unserem Server liegt, die Kennung des Kontos dort, den gerundeten Standort (Open-Meteo) und vorsichtshalber Suchbegriffe (Open Food Facts); ändert sich, was die App sendet, ändert sich diese Datei mit. Einrichtung: [TESTFLIGHT.md](TESTFLIGHT.md).
