@@ -5,7 +5,7 @@ on:
   pull_request: { types: [opened, synchronize, reopened, labeled] }
   workflow_dispatch:
     inputs:
-      mac: { description: "Mac-Art. macos-15 ist der Ersatz, wenn für macos-26 keiner frei ist", type: choice, options: [macos-26, macos-15], default: macos-26 }
+      mac: { description: "Mac-Art für die Teile. xcode-27 baut und testet mit iOS 27 und watchOS 27, macos-26 mit Xcode 26 und iOS 26. Das Archiv entsteht immer auf xcode-27", type: choice, options: [xcode-27, macos-26], default: xcode-27 }
       teile: { description: "[] = nur Linux, alle = alle Mac-Teile, sonst JSON-Liste wie [\"Ablauf\", \"KIServer/testAbbrechen\"]. Einzelne Tests teilen sich einen Mac, [\"WatchBilder\"] = nur Bau und Watch-Bilder", default: "[]" }
       archiv: { description: "Zusätzlich zu den Teilen das Archiv für TestFlight bauen und prüfen", type: boolean, default: false }
 # Ein neuer Lauf bricht den überholten ab: am PR je Stand, von Hand je Branch, Mac-Art, Teile und Archiv. Andere Labels und Wieder-Öffnen bekommen eine eigene
@@ -46,7 +46,7 @@ jobs:
     if: needs.kern.outputs.liste != '[]'
     concurrency: { group: "mac-${{ github.event_name == 'workflow_dispatch' && format('{0}-{1}-{2}', github.ref, inputs.mac, needs.kern.outputs.schluessel) || github.run_id }}-${{ matrix.name }}", cancel-in-progress: true }
     # Teile aus der Repo-Variable BLACKSMITH_TEILE laufen bei Blacksmith, alles andere bei GitHub. Ein Start von Hand nimmt immer die Eingabe „mac“.
-    runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.klasse) && 'blacksmith-6vcpu-macos-26') || 'macos-26' }}
+    runs-on: ${{ inputs.mac || (contains(fromJSON(vars.BLACKSMITH_TEILE || '[]'), matrix.klasse) && 'blacksmith-6vcpu-macos-27') || 'xcode-27' }}
     # Die Zeit zählt mit Bauen und Watch-Bildern, die langen Teile brauchen um die 60 Minuten. Der KI-Teil bedient jeden Fehlerfall einzeln und braucht allein schon 79, bei 90 bliebe für einen langsamen Mac zu wenig Luft.
     # Mehrere einzelne Tests in einem Job dürfen auch die längsten sein (JE_JOB in Scripts/teile.sh).
     timeout-minutes: ${{ matrix.klasse == 'Einzeltests' && 150 || matrix.klasse == 'KIServer' && 120 || 90 }}
@@ -56,7 +56,8 @@ jobs:
       fail-fast: false
       # Nebeneinander, sonst dauert die Bedienung im Simulator eine halbe Stunde.
       matrix: { include: "${{ fromJSON(needs.kern.outputs.liste) }}" }
-    env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
+    # Feste Version statt der Vorgabe des Macs, damit sich nichts von selbst ändert. Sie steht auch beim Archiv und in testflight.yml, Scripts/teile-test.sh vergleicht.
+    env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-26' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}" }
     steps:
       - uses: actions/checkout@v5
       - name: Bauen
@@ -104,12 +105,16 @@ jobs:
     needs: kern
     if: needs.kern.outputs.liste != '[]' && needs.kern.outputs.alle == 'true' || inputs.archiv
     concurrency: { group: "mac-${{ github.event_name == 'workflow_dispatch' && format('{0}-{1}-{2}', github.ref, inputs.mac, needs.kern.outputs.schluessel) || github.run_id }}-archiv", cancel-in-progress: true }
-    runs-on: ${{ inputs.mac || 'macos-26' }}
+    runs-on: xcode-27
     timeout-minutes: 45
-    env: { DEVELOPER_DIR: "${{ inputs.mac == 'macos-15' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}" }
+    env: { DEVELOPER_DIR: "/Applications/Xcode_27.2.app/Contents/Developer" }
     steps:
       - uses: actions/checkout@v5
       - run: Scripts/testflight.sh archiv
+      # Ohne Geheimnisse gebaut, deshalb darf das ganze Protokoll öffentlich sein.
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: projekt-archiv, path: build/archiv.log, retention-days: 3, if-no-files-found: ignore }
   # Am PR zählt der Commit-Status „Alle Teile“, ein übersprungener Job gälte dort als bestanden. Er steht auf „pending“, bis alle Teile für genau
   # diesen Stand liefen. Einzige Ausnahme sind reine Text-Änderungen (Scripts/textstand.sh). Ein abgebrochener Lauf setzt nichts, ein einzeln abgebrochener Mac-Job höchstens „pending“. Scripts/teile-test.sh führt das Skript zwischen den Marken mit Beispielen aus.
   stand:

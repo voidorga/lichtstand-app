@@ -1,6 +1,6 @@
 # Architektur
 
-Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 26, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server noch bezahltes Entwicklerkonto. Nur der Assistent mit Claude, den der Nutzer selbst einschaltet, fragt über unseren Server.
+Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (ab iOS 26 und watchOS 26, gebaut mit den SDKs 27, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server noch bezahltes Entwicklerkonto. Nur der Assistent mit Claude, den der Nutzer selbst einschaltet, fragt über unseren Server.
 
 ## Schichten
 

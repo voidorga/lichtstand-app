@@ -50,7 +50,7 @@ Den Workflow gibt es erst, wenn `.github/workflows/testflight.yml` auf `main` li
 gh workflow run testflight.yml --ref main
 ```
 
-Findet GitHub lange keine Maschine, mit `-f mac=macos-15` neu starten. Die Build-Nummer steigt von selbst und steht in der App unter „Einstellungen › Version“. Danach verarbeitet App Store Connect den Build noch und zeigt ihn dann unter „TestFlight“.
+Gebaut wird mit Xcode 27.2, also mit den SDKs für iOS 27 und watchOS 27. Die App läuft weiter ab iOS 26 und watchOS 26. Findet GitHub lange keine Maschine, den Lauf neu starten. Die Build-Nummer steigt von selbst und steht in der App unter „Einstellungen › Version“. Danach verarbeitet App Store Connect den Build noch und zeigt ihn dann unter „TestFlight“.
 
 ## 6. Aufs iPhone
 

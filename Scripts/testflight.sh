@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baut das Archiv für TestFlight, prüft es und lädt es hoch. Läuft nur auf einem Mac mit Xcode 26 oder neuer.
+# Baut das Archiv für TestFlight, prüft es und lädt es hoch. Läuft nur auf einem Mac mit Xcode 27 oder neuer.
 # Aufruf: Scripts/testflight.sh archiv      baut build/Lichtstand.xcarchive und prüft es, braucht kein Apple-Konto
 #         Scripts/testflight.sh hochladen   signiert dieses Archiv bei Apple und schickt es zu App Store Connect
 #         Scripts/testflight.sh lesen <protokoll.enc> <AuthKey.p8>   entschlüsselt das Protokoll eines gescheiterten Laufs

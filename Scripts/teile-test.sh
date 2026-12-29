@@ -171,6 +171,8 @@ jobs:
     runs-on: macos-26
   linux:
     runs-on: ubuntu-latest
+  xcode:
+    runs-on: xcode-27
   archiv:
     name: Archiv für TestFlight (macOS)
     runs-on: ${{ inputs.mac || 'macos-26' }}
@@ -183,7 +185,11 @@ ausloeser b.yaml 'on: [workflow_dispatch, pull_request]'
 ausloeser c.yml 'on:\n  schedule:\n    - cron: "0 3 * * *"'
 ausloeser hand.yml 'on:\n  workflow_dispatch:\n    inputs:\n      push: { type: boolean }'
 ausloeser ruf.yml 'on: { workflow_call: {} }'
-gleich "Mac-Jobs ohne kern" "$(Scripts/teile.sh jobs "$tmp/w" | sed "s#$tmp/w/##" | sort | tr '\n' ' ')" "a.yml: mac b.yaml: mac c.yml: mac x.yml: archiv "
+gleich "Mac-Jobs ohne kern" "$(Scripts/teile.sh jobs "$tmp/w" | sed "s#$tmp/w/##" | sort | tr '\n' ' ')" "a.yml: mac b.yaml: mac c.yml: mac x.yml: archiv x.yml: xcode "
+
+# Teile, Archiv und TestFlight bauen mit derselben Xcode-Version, sonst prüft die CI etwas anderes, als auf dem iPhone landet.
+xcode=$(grep -hoE 'Xcode_[0-9.]+\.app' .github/workflows/*.yml)
+[ "$(grep -c . <<<"$xcode")" = 3 ] && [ "$(sort -u <<<"$xcode" | grep -c .)" = 1 ] || { echo "Verschiedene Xcode-Versionen in .github/workflows. Lösung: in ci.yml (Teile, Archiv) und testflight.yml dieselbe eintragen. Gefunden: $(tr '\n' ' ' <<<"$xcode")"; fail=1; }
 
 # Der Commit-Status: das Skript aus ci.yml, mit nachgestelltem gh.
 awk '/# <<< stand/{f=0} f{sub(/^          /,""); print} /# >>> stand/{f=1}' .github/workflows/ci.yml >"$tmp/stand.sh"

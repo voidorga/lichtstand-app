@@ -12,13 +12,16 @@ real=-only-testing:LichtstandUITests/KalenderEchtTests
 [ "${3:-}" = LichtstandUITests/KalenderKleinTests ] && runs=("$real")
 # „KIServerKlein“, „EigeneKIKlein“ und „RechercheKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
 [[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI|Recherche)KleinTests$ ]] && runs=()
+# Das neueste iOS, das nicht neuer ist als das SDK. iPhone 17 Pro und 17 sind gleich groß, auf dem Mac mit Xcode 27 gibt es nur das 17.
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
-d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
-for want in ('iPhone 17 Pro','iPhone 17','iPhone 16 Pro'):
-    for name,udid in reversed(d):
-        if name==want: print(udid); raise SystemExit
-raise SystemExit('Kein iPhone-Simulator')") || exit 1
+num=lambda v: [int(t) for t in v.replace('-','.').split('.')]
+d=sorted(((num(r.split('.iOS-')[1]),x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if '.iOS-' in r for x in l), reverse=True)
+for want in ('iPhone 17 Pro','iPhone 17'):
+    for system,name,udid in d:
+        if name==want and system<=num(sys.argv[1]): print(udid); raise SystemExit
+raise SystemExit('Kein iPhone-Simulator')" "$(xcrun --sdk iphonesimulator --show-sdk-version)") || exit 1
+echo "iPhone: $(xcrun simctl list devices | awk -v id="$phone" '/^--/ { system_ = $0 } index($0, id) { sub(/ *\(.*/, ""); sub(/^ */, ""); print $0 ", " system_; exit }')"
 export_pictures() {  # Bilder aus ergebnis.xcresult, Aufruf: export_pictures <Vorsilbe>
   xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" "${1:-}" <<'PY'
 import json, re, shutil, sys

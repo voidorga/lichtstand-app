@@ -4,15 +4,15 @@ set -uo pipefail
 app="$1/Debug-watchsimulator/LichtstandWatch.app"; out=$2; nur=${3:-}; mkdir -p "$out"
 id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 min=$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$app/Info.plist")
-# Erste Uhr aus einer Wunschliste, auf der die App läuft: Auf manchen Macs liegen auch Uhren mit älterem watchOS
+# Erste Uhr aus einer Wunschliste mit dem neuesten watchOS, das nicht neuer ist als das SDK
 suche() { xcrun simctl list devices available -j | python3 -c "
 import json,sys
-num=lambda v: [int(t) for t in v.split('.')]
-names=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'watchOS-' in r and num(r.split('watchOS-')[1].replace('-','.'))>=num(sys.argv[1]) for x in l]
-for want in sys.argv[2:]:
-    for name,udid in names:
-        if want in name: print(udid); raise SystemExit
-raise SystemExit('Kein passender Watch-Simulator: '+', '.join(sys.argv[2:]))" "$min" "$@"; }
+num=lambda v: [int(t) for t in v.replace('-','.').split('.')]
+names=sorted(((num(r.split('watchOS-')[1]),x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'watchOS-' in r for x in l), key=lambda x: x[0], reverse=True)
+for want in sys.argv[3:]:
+    for system,name,udid in names:
+        if want in name and num(sys.argv[1])<=system<=num(sys.argv[2]): print(udid); raise SystemExit
+raise SystemExit('Kein passender Watch-Simulator: '+', '.join(sys.argv[3:]))" "$min" "$(xcrun --sdk watchsimulator --show-sdk-version)" "$@"; }
 fail=0
 # Aufruf: fotografiere <Gerät> <Namensanfang> <Seite> …
 # Zusätze an der Seite: „+gross“ mit großer Schrift, „+unten“ bis ans Ende gescrollt.
@@ -41,7 +41,7 @@ wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weck
   # Große Schrift nur für den Wecker: Ihn liest man im Halbschlaf.
   wecker+gross weckerproblem+gross weckerproblem+gross+unten weckerakku+gross weckerklingelt+gross weckerklingelt+gross+unten
   weckerunklar+gross weckerunklar+gross+unten weckernoch+gross weckernoch+gross+unten weckeroffline+gross weckeroffline+gross+unten)
-normal=$(suche 'Series 11 (42mm)' 'Series 10 (42mm)' 'Series 11' 'Series 10' 'Apple Watch') || exit 1
+normal=$(suche 'Series 12 (42mm)' 'Series 11 (42mm)' 'Series 10 (42mm)' 'Series 11' 'Series 10' 'Apple Watch') || exit 1
 fotografiere "$normal" watch leer stand beispiel energie stress nacht training wasser auswahl lauf steuerung beenden satz pause uebungen fertig anstrengung \
   "${wecker[@]}"
 # Die kleinste Uhr nur auf den dichten Seiten
