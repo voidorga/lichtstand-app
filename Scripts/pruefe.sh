@@ -226,6 +226,14 @@ guarded "Laborwerte" \
   App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
+guarded "Antworten zu Rauchen und Alkohol" \
+  '[Ll]ifestyle|KnownHabits|AntwortEntwurf' \
+  "Sie zählen nur auf der Seite Biologie. Nach außen geht EngineOutput.shareableBioAge, das ohne sie gerechnet ist." \
+  App/Bereiche/Koerper/ "$kit"/Modelle/{Lebensstil,Koerperdaten}.swift "$kit"/Rechnung/{BioAlter,Engine}.swift "$kit"/Daten/DemoDaten.swift App/Kern/Pruefansicht.swift
+# Das Alter mit diesen Antworten zeigen nur die eigenen Seiten und die Antworten, die das iPhone selbst schreibt.
+hits=$(grep -rnE '\.bioAge([^A-Za-z]|$)' App Watch Widgets WatchWidgets WidgetsGemeinsam Packages/LichtstandKit/Sources --include='*.swift' | grep -vE '^(App/Bereiche/Koerper/|App/Bereiche/Assistent/FreieAntwort\.swift|App/Kern/Pruefansicht\.swift|Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/(Engine|Fragen)\.swift)')
+[ -n "$hits" ] && report "Biologisches Alter samt Antworten zu Rauchen und Alkohol. Lösung: shareableBioAge benutzen." "$hits"
+
 health=Packages/LichtstandKit/Sources/LichtstandHealth
 guarded "Zyklusdaten" \
   '[Cc]ycle([A-Z0-9_]|[^A-Za-z0-9_]|$)|[a-z]Cycle|[Zz]yklus[A-Z]|[Mm]enstrual|[Cc]ontraceptive|[Pp]regnancy|[Ll]actation|[Oo]vulation|[Cc]ervical[A-Z]|[Ss]exualActivity' \

@@ -590,6 +590,15 @@ import Testing
         #expect(abs((weeks.last?["asleep_min"]?.double ?? 0) - mean) < 0.06)
     }
 
+    /// Rauchen und Alkohol aus der Einrichtung ändern keine Antwort und keinen Export.
+    @Test func antwortenGehenNichtHinaus() throws {
+        var plain = world, marked = world
+        plain.own.profile.lifestyle = nil; plain.compute()
+        marked.own.profile.lifestyle = Lifestyle(smoking: .former(stopped: 2023, perDay: 37), drinking: .current(perWeek: 41), isDone: true); marked.compute()
+        #expect(marked.output.bioAge?.biological != plain.output.bioAge?.biological)
+        #expect(marked.get("get_body_age") == plain.get("get_body_age") && AreaExport.data(.body, in: marked.read) == AreaExport.data(.body, in: plain.read))
+    }
+
     @Test func zahlenGleichenDenBerichten() throws {
         let day = try #require(world.output.days[lastDay]), sleep = try #require(world.get("get_sleep", period(1))["days"]?.items?.first)
         #expect(sleep["score"]?.double == day.sleep?.score.rounded() && sleep["need_min"]?.double == day.sleep?.needMinutes.rounded())

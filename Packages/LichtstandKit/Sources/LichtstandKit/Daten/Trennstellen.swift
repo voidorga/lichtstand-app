@@ -26,7 +26,7 @@ extension LineBreaks {
         doppel|tippen drei|viertel druck|fehler dupli|zieren durch|drücken durch|gehend durch|gestreckt durch|gezogene durch|hängen durch|reichen durch|sacken
         durch|schlafen durch|schlagen durch|schnitt durch|schnitt|liche durch|schnitt|licher durch|schnitt|liches durch|schnitts|puls durch|strecken
         durch|suchen ein|beiniger ein|beiniges ein|gehakten ein|gerichtet ein|geschaltet ein|geschal|tetem ein|geschlafen ein|geschätzt ein|gestellten
-        ein|getragen ein|getragene einladungs|code ein|richtest ein|schalten ein|schaltest ein|schlafen ein|stellungen ein|verstanden einzel|heiten
+        ein|getragen ein|getragene einladungs|code ein|richtest ein|richtung ein|schalten ein|schaltest ein|schlafen ein|stellungen ein|verstanden einzel|heiten
         ein|zutragen eiweiß|stoff|wechsel empfind|lich energie|bilanz energie|kurve energie|stoff|wechsel energie|vorrat energie|wert energy|drink
         ent|lastungs|wochen ent|scheidest ent|scheidet ent|schieden ent|wicklung ent|zündungen eosino|phile erd|geschoss erholungs|wert er|wachsenen
         er|wachsener erythro|zyten essens|qualität fang|stangen fang|stiften fang|stopper fehl|geschlagen ferritin|wert fersen|rutschen fett|teilchen

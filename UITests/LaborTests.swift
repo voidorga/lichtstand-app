@@ -30,6 +30,92 @@ final class LaborTests: XCTestCase {
         user.photograph("labor-vertrauen-eintragen", in: self)
     }
 
+    /// Erstes Öffnen der Seite Biologie: zwei Fragen, dann die Enthüllung. Danach kommt sie nicht wieder und lässt sich ändern.
+    func testEinrichtung() {
+        let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])
+        user.expect("Danach siehst du dein Ergebnis", timeout: 20); user.settle()
+        user.photograph("alter-1-willkommen", in: self)
+        user.tap("Weiter")
+        user.expect("Rauchst du oder hast du geraucht?"); user.settle()
+        user.photograph("alter-2-rauchen", in: self)
+        user.tap("Früher")
+        user.expect("Zigaretten am Tag damals"); user.settle()
+        user.photograph("alter-3-frueher", in: self)
+        XCTAssertEqual(user.element("Zigaretten am Tag damals").value as? String, "10")
+        swipeOneCircle("Aufgehört im Jahr", user)
+        swipeOneCircle("Zigaretten am Tag damals", user)
+        user.photograph("alter-3b-gestrichen", in: self)
+        user.tap("Weiter")
+        user.expect("Trinkst du Alkohol oder hast du welchen getrunken?"); user.settle()
+        user.tap("Zurück")
+        user.expect("Zigaretten am Tag damals"); user.settle()
+        XCTAssertEqual(user.element("Zigaretten am Tag damals").value as? String, "11", "Nach „Zurück“ gilt die Menge nicht mehr")
+        swipeOneCircle("Zigaretten am Tag damals", user)
+        user.tap("Weiter")
+        user.expect("Trinkst du Alkohol oder hast du welchen getrunken?")
+        user.tap("Ja", in: .button)
+        user.expect("Gläser je Woche"); user.settle()
+        user.photograph("alter-4-alkohol", in: self)
+        user.tap("Weiter")
+        user.expect("Alter zeigen", timeout: 20); user.settle()
+        user.photograph("alter-5-bereit", in: self)
+        user.tap("Alter zeigen")
+        user.expect("Fertig"); user.settle()
+        user.photograph("alter-6-enthuellt", in: self)
+        user.tap("Fertig")
+        user.expect("Alters-Biomarker"); user.settle()
+        user.photograph("alter-7-seite", in: self)
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Rauchen und Alkohol")
+        user.expect("Rauchst du oder hast du geraucht?"); user.settle()
+        XCTAssertTrue(user.element("Zigaretten am Tag damals").exists, "Die Antwort steht nicht mehr da")
+    }
+
+    /// Ein Kreis weiter ist genau eins mehr. Stand vorher eine andere Zahl in der Mitte als die gewählte, kommt etwas anderes heraus.
+    private func swipeOneCircle(_ title: String, _ user: Bediener) {
+        let circles = user.element(title)
+        guard let before = Int(circles.value as? String ?? "") else { return XCTFail("„\(title)“ nennt keine Zahl") }
+        let middle = circles.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -136, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        user.settle()
+        XCTAssertEqual(circles.value as? String, String(before + 1), "„\(title)“: Der Kreis in der Mitte zeigt eine andere Zahl als die gewählte")
+    }
+
+    /// Dieselben Seiten in großer Schrift, zum Ansehen.
+    func testEinrichtungGross() {
+        let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        user.expect("Danach siehst du dein Ergebnis", timeout: 20); user.settle()
+        user.photograph("alter-gross-1-willkommen", in: self)
+        user.tap("Weiter")
+        user.expect("Rauchst du oder hast du geraucht?")
+        user.tap("Früher"); user.settle()
+        user.photograph("alter-gross-2-frueher", in: self)
+        XCTAssertTrue(user.scroll(to: user.element("Zigaretten am Tag damals")), "Die Menge ist nicht zu erreichen"); user.settle()
+        user.photograph("alter-gross-3-menge", in: self)
+        user.tap("Keine Angabe")
+        user.expect("Trinkst du Alkohol oder hast du welchen getrunken?")
+        user.tap("Keine Angabe")
+        user.expect("Alter zeigen", timeout: 20)
+        user.tap("Alter zeigen")
+        user.expect("Fertig"); user.settle()
+        user.photograph("alter-gross-4-enthuellt", in: self)
+    }
+
+    /// Schließen heißt überspringen: Das Alter steht trotzdem da, und eine nicht bestätigte Antwort zählt nicht.
+    func testEinrichtungUeberspringen() {
+        let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])
+        user.expect("Danach siehst du dein Ergebnis", timeout: 20)
+        user.tap("Weiter")
+        user.expect("Rauchst du oder hast du geraucht?")
+        user.tap("Früher")
+        user.expect("Zigaretten am Tag damals")
+        // Ohne „Weiter“ ist die Antwort nicht bestätigt und wird nicht gesichert.
+        user.tap("Überspringen")
+        user.expect("Vertrauen, ungenau")
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Rauchen und Alkohol")
+        user.expect("Rauchst du oder hast du geraucht?"); user.settle()
+        XCTAssertFalse(user.element("Zigaretten am Tag damals").exists, "Eine unbestätigte Antwort wurde gesichert")
+    }
+
     func testAusserhalb() {
         let user = Bediener("labor")
         user.settle()

@@ -9,6 +9,8 @@ struct KoerperView: View {
     @State private var showsMath = false
     @State private var entersLab = false
     @State private var entersBlood = false
+    @State private var setup: AltersEinrichtung.Purpose?
+    @Environment(AppRouter.self) private var router
     @State private var picture: AltersBild?
 
     init() {}
@@ -24,12 +26,21 @@ struct KoerperView: View {
                 .navigationDestination(isPresented: $showsProfile) { ProfilView() }
                 .navigationDestination(isPresented: $showsMath) { RechnungView() }
                 .sheet(isPresented: $entersLab) { LaborEintragView() }
+                .fullScreenCover(item: $setup) { AltersEinrichtung(purpose: $0) }
+                .onChange(of: opensSetup, initial: true) { if opensSetup { setup = .first } }
                 .sheet(isPresented: $entersBlood) { LaborEintragView(markers: model.bloodMarkers) }
                 .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
         }
     }
 
     private var report: BioAgeReport? { model.output.bioAge }
+    /// Die Einrichtung kommt einmal von selbst, sobald es ein Ergebnis gibt. Bis dahin steht hier noch keine Zahl.
+    private var awaitsSetup: Bool { report != nil && model.data.profile.lifestyle?.isDone != true }
+    private var opensSetup: Bool { awaitsSetup && !model.needsHealthAccess && router.section == .koerper && router.sheet == nil && !entersLab && !entersBlood }
+    private var setupNote: String {
+        let known = KnownHabits(model.data.journal, today: model.day), count = (known.asksSmoking ? 1 : 0) + (known.asksDrinking ? 1 : 0)
+        return count == 0 ? "Sieh dir dein Ergebnis an." : count == 1 ? "Eine kurze Frage, dann siehst du es." : "Zwei kurze Fragen, dann siehst du es."
+    }
     /// Das Bild zum Teilen entsteht neu, sobald sich etwas darauf ändert.
     private var pictureKey: String {
         guard let report else { return "" }
@@ -38,11 +49,12 @@ struct KoerperView: View {
 
     private var barItems: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if let picture, report != nil, !model.needsHealthAccess {
+            if let picture, report != nil, !awaitsSetup, !model.needsHealthAccess {
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
             MehrMenu {
                 Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
+                if report != nil { Button("Rauchen und Alkohol", systemImage: "leaf") { setup = awaitsSetup ? .first : .edit } }
                 Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
             }
         }
@@ -52,7 +64,12 @@ struct KoerperView: View {
         if let report, !model.needsHealthAccess {
             VStack(spacing: 0) {
                 let trust = model.trust(in: report)
-                AltersKopf(report: report, isUncertain: trust.value < BioAgeTrust.fair)
+                if awaitsSetup {
+                    EmptyNote(symbol: "hourglass", title: "Dein biologisches Alter ist bereit", text: setupNote, actionTitle: "Ansehen") { setup = .first }
+                        .padding(.horizontal, Theme.Space.l)
+                } else {
+                    AltersKopf(report: report, isUncertain: trust.value < BioAgeTrust.fair)
+                }
                 section {
                     VertrauenKarte(report: report, trust: trust) { entersBlood = true }
                     BiomarkerListe(report: report)
@@ -124,11 +141,11 @@ private struct AltersKopf: View {
             VStack(spacing: 2) {
                 Text(Format.number(report.biological, digits: 1)).tracking(-1.5).scaledFigure(56, relativeTo: .largeTitle).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                     .overlay(alignment: .topTrailing) { if isUncertain { warning } }
-                Text.ganz(AltersText.sentence(report.delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(report.delta)).multilineTextAlignment(.center)
+                Text.ganz(AltersText.sentence(report.gap)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(report.gap)).multilineTextAlignment(.center)
             }
             .padding(.top, Theme.Space.l)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Biologisches Alter \(Format.number(report.biological, digits: 1)), \(AltersText.sentence(report.delta))\(isUncertain ? ", ungenaue Schätzung" : "")")
+            .accessibilityLabel("Biologisches Alter \(Format.number(report.biological, digits: 1)), \(AltersText.sentence(report.gap))\(isUncertain ? ", ungenaue Schätzung" : "")")
             if report.history.count > 1 {
                 NavigationLink { AltersVerlaufView(report: report) } label: { WochenKapsel(change: report.weekChange) }.buttonStyle(.card)
             }
@@ -173,8 +190,8 @@ private struct WochenKapsel: View {
 
 /// Sätze zum Unterschied zwischen biologischem und Kalenderalter.
 enum AltersText {
-    static func sentence(_ delta: Double) -> String { abs(delta) < 0.5 ? "Etwa so alt wie im Kalender" : KoerperText.difference(delta) }
-    static func color(_ delta: Double) -> Color { abs(delta) < 0.5 ? Theme.textSoft : KoerperText.color(delta) }
+    static func sentence(_ gap: AgeGap) -> String { abs(gap.years) < 0.5 ? "Etwa so alt wie im Kalender" : KoerperText.difference(gap.years) }
+    static func color(_ gap: AgeGap) -> Color { abs(gap.years) < 0.5 ? Theme.textSoft : KoerperText.color(gap.years) }
 }
 
 // MARK: Vertrauen

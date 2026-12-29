@@ -221,7 +221,15 @@ Der [Schlafregelmäßigkeitsindex](https://pubmed.ncbi.nlm.nih.gov/28607474/) ve
 - **Doppelzählung:** Schritte, Training, VO₂max und Ruhepuls hängen zusammen. In jedem Verbund (Schlaf · Bewegung, Fitness und Körper · Gewohnheiten) zählt der stärkste Marker voll, jeder weitere halb so viel wie der davor, mindestens 20 %.
 - **Wenig Körperfett ist kein Vorteil:** Unter dem Bereich schwindet der Bonus und ist 5 Prozentpunkte tiefer ganz weg. In derselben Studie ist der Zusammenhang J-förmig, das geringste Risiko lag bei rund 25 % [Q]. Einen Aufschlag für sehr niedrige Werte gibt es nicht (eigene Festlegung).
 - **Lücken:** Jeder Marker zählt mit dem Anteil seiner Messtage (20 Tage = voll). VO₂max und Körperwerte gelten bis zu 90 Tage weiter, dann mit halbem Gewicht. Alkohol und Rauchen brauchen 14 beantwortete Tage.
-- **Weiche Gesamtgrenze:** höchstens 15 % des Alters jünger (max. 10 Jahre) und 25 % älter (max. 15 Jahre). Die Jahre der Marker ergeben zusammen genau den angezeigten Unterschied.
+- **Weiche Gesamtgrenze:** höchstens 15 % des Alters jünger (max. 10 Jahre) und 25 % älter (max. 15 Jahre). Die Jahre der Marker ergeben zusammen genau den gerechneten Unterschied. Angezeigt wird die Differenz der beiden gerundeten Zahlen (`AgeGap`), sie kann davon um bis zu 0,1 Jahre abweichen.
+
+### Angaben zu Rauchen und Alkohol
+
+Die Einrichtung fragt nach beidem, früher und heute. Das Journal geht vor, sobald 14 Tage in vier Wochen beantwortet sind.
+
+- **Früher geraucht:** `HR = 1 + (HR der damaligen Menge − 1) × Rest`. Rest nach Jahren ohne Zigaretten: 0→1 · 2,5→0,80 · 7,5→0,48 · 12,5→0,36 · 17,5→0,20 · 20→0,02. Eigene Umrechnung aus [Kenfield 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2879642/) (HR gegenüber Rauchenden: nie 0,36 · unter 5 Jahre 0,87 · 5 bis 10 0,67 · 10 bis 15 0,59 · 15 bis 20 0,49 · ab 20 0,37) [Q]. Untersucht wurden nur Frauen. Gerechnet wird ab der Mitte des genannten Jahres.
+- **Früher getrunken:** zählt 0 Jahre. In [Zhao 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10066463/) haben frühere Trinker zwar ein höheres Risiko (RR 1,26), aber viele hören auf, weil sie krank sind [Q]. Das lässt sich nicht trennen, also behauptet Lichtstand nichts.
+- **Nach außen** geht das Alter ohne diese Angaben (`shareableBioAge`).
 
 ### Vertrauen
 

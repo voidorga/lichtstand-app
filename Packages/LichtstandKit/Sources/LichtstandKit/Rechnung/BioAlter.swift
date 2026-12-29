@@ -27,6 +27,44 @@ enum BioAge {
     /// Verlorene Lebensjahre je Gramm Alkohol pro Woche, direkt aus der Studie.
     static let alcohol: [(x: Double, y: Double)] = [(100, 0), (150, 0.5), (275, 1.5), (425, 4.5)]
     static let gramsPerDrink = 12.0
+    /// Rest des zusätzlichen Risikos nach dem Rauchstopp, je Jahr ohne Zigaretten (Kenfield 2008). Nach 20 Jahren wie bei Menschen, die nie geraucht haben.
+    static let afterSmoking: [(x: Double, y: Double)] = [(0, 1), (2.5, 0.80), (7.5, 0.48), (12.5, 0.36), (17.5, 0.20), (20, 0.02)]
+
+    // MARK: Rauchen und Alkohol
+
+    /// Schnitt je Tag aus den vier Wochen vor `monday`. Unter 14 beantworteten Tagen ist das Bild zu lückenhaft.
+    static func dailyMean(_ entries: [(day: Int, value: Double)], before monday: Int) -> (value: Double, count: Int)? {
+        let own = entries.filter { $0.day >= monday - 28 && $0.day < monday }
+        return own.count >= 14 ? Maths.mean(own.map(\.value)).map { ($0, own.count) } : nil
+    }
+
+    /// `known`: Zigaretten am Tag laut Journal. Es geht für heute vor, die Antwort ergänzt die Zeit davor.
+    static func smoker(_ known: Double?, _ answer: Lifestyle.Smoking?, year: Double) -> (text: String, years: Double)? {
+        guard known != nil || answer != nil else { return nil }
+        var now = known ?? 0, past = 1.0, text = "rauchfrei"
+        switch answer {
+        case .never?: text = "nie geraucht"
+        case .former(let stopped, let perDay)?:
+            // Aufgehört in der Mitte des Jahres. Liegt das in der Zukunft dieses Montags, gilt das volle Risiko.
+            past = 1 + (Maths.curve(perDay, smoking) - 1) * Maths.curve(max(0, year - Double(stopped) - 0.5), afterSmoking)
+            text = "rauchfrei seit \(stopped)"
+        case .current(let perDay)?:
+            // Laut Journal inzwischen ohne Zigaretten: wie gerade aufgehört.
+            if known == 0 { past = Maths.curve(perDay, smoking) } else { now = known ?? perDay }
+        case nil: break
+        }
+        if now > 0 { text = "\(Text.number(now, 1)) Zigaretten am Tag" }
+        return (text, years(hazardRatio: max(Maths.curve(now, smoking), past)))
+    }
+
+    /// Früherer Alkohol zählt nicht: Das höhere Risiko ehemaliger Trinker kommt in Studien vor allem daher, dass Kranke aufhören (Zhao 2023).
+    static func drinking(_ known: Double?, _ answer: Lifestyle.Drinking?) -> (text: String, years: Double)? {
+        guard known != nil || answer != nil else { return nil }
+        var week = known.map { $0 * 7 } ?? 0
+        if known == nil, case .current(let perWeek)? = answer { week = perWeek }
+        let text = week > 0 || answer == nil ? "\(Text.number(week, 1)) Gläser je Woche" : answer == .former ? "kein Alkohol mehr" : "kein Alkohol"
+        return (text, Maths.curve(week * gramsPerDrink, alcohol))
+    }
 
     /// Median der Ausdauerleistung (ml/kg/min) je Jahrzehnt, Stützpunkte in der Mitte des Jahrzehnts.
     static func medianVO2(age: Double, sex: Sex) -> Double {
@@ -162,16 +200,12 @@ enum BioAge {
         }
 
         for (id, name, target) in [("alcohol", Marker.Name.alcohol, "höchstens 8 Gläser je Woche"), ("smoking", .smoking, "rauchfrei")] {
-            let entries = (habits[id] ?? []).filter { $0.day >= monday - 28 && $0.day < monday }
-            // Unter 14 beantworteten Tagen ist das Bild zu lückenhaft.
-            let daily = entries.count >= 14 ? Maths.mean(entries.map(\.value)) : nil
-            if id == "alcohol" {
-                add(id, .habits, name, daily.map { "\(Text.number($0 * 7, 1)) Gläser je Woche" }, target: target,
-                    years: daily.map { Maths.curve($0 * 7 * gramsPerDrink, alcohol) } ?? 0, cap: 4.5, coverage: cover(entries.count), weight: 0.035)
-            } else {
-                add(id, .habits, name, daily.map { $0 == 0 ? "rauchfrei" : "\(Text.number($0, 1)) Zigaretten am Tag" }, target: target,
-                    years: daily.map { years(hazardRatio: Maths.curve($0, smoking)) } ?? 0, cap: 6, coverage: cover(entries.count), weight: 0.035)
-            }
+            let known = dailyMean(habits[id] ?? [], before: monday)
+            let answer = id == "alcohol" ? drinking(known?.value, profile.lifestyle?.drinking) : smoker(known?.value, profile.lifestyle?.smoking, year: 1970 + Double(monday - DayKey(year: 1970, month: 1, day: 1).number) / 365.2425)
+            // Eine Antwort aus der Einrichtung gilt ganz, das Journal mit dem Anteil seiner Tage.
+            let isAnswered = id == "alcohol" ? profile.lifestyle?.drinking != nil : profile.lifestyle?.smoking != nil
+            add(id, .habits, name, answer?.text, target: target, years: answer?.years ?? 0, cap: id == "alcohol" ? 4.5 : 6,
+                coverage: isAnswered ? 1 : cover(known?.count ?? 0), weight: 0.035)
         }
         return result.filter { $0.value != nil }.count >= 4 ? result : nil
     }

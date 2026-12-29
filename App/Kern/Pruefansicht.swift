@@ -77,7 +77,7 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
     static let lacksModel = arguments.contains("-ohne-modell")
 
-    /// `-nur-uhr`: wie ohne Körperwerte, Journal und Blutwerte.
+    /// `-nur-uhr`: wie ohne Körperwerte, Journal und Blutwerte. Mit `-ohne-antworten` öffnet sich die Einrichtung des biologischen Alters.
     static let hasOnlyWatch = arguments.contains("-nur-uhr")
 
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
@@ -111,6 +111,7 @@ enum Pruefansicht: String, CaseIterable {
     @MainActor static func keepOnlyWatch(_ data: inout UserData) {
         guard hasOnlyWatch, data.isDemo else { return }
         data.change(\.journal) { $0 = [] }
+        if arguments.contains("-ohne-antworten") { data.change(\.profile) { $0.lifestyle = nil } }
         data.change(\.labResults) { $0 = [] }
     }
 
