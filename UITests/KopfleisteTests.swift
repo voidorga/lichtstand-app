@@ -1,6 +1,6 @@
 import XCTest
 
-/// Rollt die Seiten, legt je ein Bild davon ab und misst, dass unter Uhrzeit und Kopfleiste nichts vom Inhalt durchscheint. Läuft auf dem großen und dem kleinen iPhone.
+/// Rollt die Seiten, legt je ein Bild davon ab und misst, dass unter Uhrzeit und Kopfleiste nichts vom Inhalt durchscheint. Läuft auf dem großen iPhone und als Teil „KopfleisteKlein“ auf dem kleinen.
 /// Verwandte Seiten öffnet ein einziger Start nacheinander, siehe `Seitenfolge`. Blätter, die nur ein Tipp öffnet, bekommen ein Bild ohne Messung.
 @MainActor
 final class KopfleisteTests: XCTestCase {
@@ -94,7 +94,8 @@ final class KopfleisteTests: XCTestCase {
     /// Erst wird das Blatt groß, dann rollt es.
     private func see(_ sheet: Sheet, _ user: Bediener) {
         user.tap(sheet.button)
-        let bars = user.app.navigationBars, close = (sheet.bar.map { bars[$0].buttons[sheet.close] } ?? bars.buttons[sheet.close]).firstMatch
+        // Ein kleines Blatt (`CompactSheet`) hat keine Kopfleiste, sein Knopf steht frei.
+        let close = (sheet.bar.map { user.app.navigationBars[$0].buttons[sheet.close] } ?? user.app.buttons[sheet.close]).firstMatch
         guard close.waitForExistence(timeout: 10) else { XCTFail("\(sheet.name) geht nicht auf"); return }
         user.settle()
         for _ in 0..<2 { drag(user, from: 0.78, to: 0.3, x: 0.06) }
@@ -121,8 +122,8 @@ final class KopfleisteTests: XCTestCase {
         for step in 1...3 { drag(user, from: 0.7, to: 0.55); user.photograph("kopf-\(screen)-schritt-\(step)", in: self) }
         // Zurück nach oben: Eine kurze Seite stünde sonst schon am Ende und gälte gleich als eine, die nicht rollt.
         drag(user, from: 0.3, to: 0.78)
-        // Noch nicht ganz oben oder der Zug ging verloren: genau einmal nachziehen.
-        if hasMoved(rest, pixels(user, in: pageArea(user))) { note("\(screen): noch nicht wieder oben, zweiter Zug"); drag(user, from: 0.3, to: 0.78) }
+        // Die Seite rollt weiter als der Finger. Deshalb nachziehen, bis sie wieder dasteht wie am Anfang.
+        for _ in 0..<5 where hasMoved(rest, pixels(user, in: pageArea(user))) { note("\(screen): noch nicht wieder oben, weiterer Zug"); drag(user, from: 0.3, to: 0.78) }
     }
 
     /// Titel und Knöpfe stehen fest. Was sich im Kopf zwischen zwei Stellungen der Seite ändert, scheint durch. Zurück kommt, ob die Seite überhaupt rollt.

@@ -50,7 +50,8 @@ struct Seitenfolge: View {
         case .profil: NavigationStack { ProfilView() }
         case .health: NavigationStack { HealthEinstellungenView() }
         case .rechnung: NavigationStack { RechnungView() }
-        case .rechnungThema: NavigationStack { RechnungView.zyklus() }
+        // Wie in der App mit Zurück-Knopf: Ohne ihn hätte die Seite keine Kopfleiste, und die Maske endete mitten in der Uhrzeit.
+        case .rechnungThema: NavigationStack(path: .constant([0])) { Color.clear.navigationDestination(for: Int.self) { _ in RechnungView.zyklus() } }
         case .quellen: NavigationStack { QuellenView() }
         case .kalenderblatt: CalendarSheet()
         case .koerperBlatt: if let report = model.output.bioAge { VertrauenBlatt(report: report) }
