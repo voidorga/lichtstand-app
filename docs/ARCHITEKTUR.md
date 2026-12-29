@@ -23,8 +23,8 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `haptic(_:trigger:)`, `Haptic` | gemeinsames Vokabular für Haptik, neue Stellen nehmen nur dieses. Die Knopfstile `.main`, `.card`, `.tap` und `TextButtonStyle` spielen sie von selbst, `.card(nil)` schaltet sie ab, wo die Auswahl schon eine spielt |
 | `scrub(_:at:)`, `ScrubPoint` | Streichen im Diagramm mit Strich, Punkt, Wert und Haptik, auch in Lücken und auf Karten zum Antippen |
 | `ValueTile` | große Kachel für einen Messwert mit Skala oder Ring |
-| `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true` |
-| `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt |
+| `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true`. Rechts in `SectionHeader` steht es bündig mit der Karte, in einer eigenen Zeile mit `infoAtEdge()` |
+| `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
 | `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
 | `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonRow`, `SkeletonBlock` | Platzhalter beim Laden |
 | `SkeletonPage` | fertiger Platzhalter für eine ganze Seite, je Hauptseite einer, dazu `.detail` und `.list` für Unterseiten (`-pruefansicht platzhalter`) |
