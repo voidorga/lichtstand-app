@@ -66,7 +66,6 @@ private struct EintragMenueEbene: ViewModifier {
         EintragMenue(bar: frame.bar, room: frame.room, isHeld: grip != nil)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
             .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion, visible: visible))
-            .menueMarke()
             // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
             .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
             // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
@@ -175,6 +174,7 @@ private struct AusDerLeiste: ViewModifier, Animatable {
         Wachstum(progress: isCalm ? 1 : max(growth, 0), start: bar) { content.opacity(shown) }
             .clipShape(shape)
             .glassEffect(.regular.tint(Theme.page.opacity(0.6)), in: shape)
+            .menueMarke()
             // Das Glas ist früh dicht, sonst läse man die Seite durch die Knöpfe.
             .opacity(isCalm ? shown : min(shown * 4, 1))
     }

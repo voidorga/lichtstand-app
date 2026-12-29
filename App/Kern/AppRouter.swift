@@ -29,7 +29,12 @@ final class AppRouter {
         set { flow.sheet = newValue }
     }
     /// Das Menü hinter dem Plus ist offen. Kein Blatt: Es gehört zur Leiste, siehe `eintragMenue`. Jedes Blatt schließt es, siehe `flow`.
-    private(set) var isEntryMenuOpen = false
+    private(set) var isEntryMenuOpen = false {
+        didSet { if oldValue != isEntryMenuOpen { DispatchQueue.main.async { self.barShowsClose = self.isEntryMenuOpen } } }
+    }
+    /// Dasselbe für die Leiste, immer erst im nächsten Durchlauf. Ändert es sich mitten in einer Geste oder während iOS die Leiste nach dem Plus fragt,
+    /// erfährt `RootView` nichts davon: Das Menü war zu, das X und die fehlende Frageleiste blieben stehen (gemessen auf iOS 26 und 27).
+    private(set) var barShowsClose = false
     private var menuChanged: ContinuousClock.Instant?
     /// Rückmeldung nach einem Eintrag über das Plus, siehe `eintragMeldung`.
     var entryHint: TagebuchHinweis?

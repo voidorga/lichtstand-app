@@ -134,19 +134,21 @@ final class AblaufTests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: way * part)), withVelocity: XCUIGestureVelocity(rawValue: speed), thenHoldForDuration: hold)
         }
         user.settle()
-        let ways: [(name: String, isPulled: Bool, close: () -> Void)] = [
-            ("X", false, { user.tap(bar.buttons["Schließen"]) }),
-            ("Tipp daneben", false, { user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))) }),
-            ("Kapsel", false, { user.tap(user.app.buttons["250 ml Wasser eintragen"].firstMatch) }),
-            ("Ziehen", true, { pull(0.5, speed: 300, hold: 0) }),
-            ("Ziehen und halten", true, { pull(0.5, speed: 300, hold: 0.4) }),
-            ("Wischen", true, { pull(0.9, speed: 2500, hold: 0) }),
-            ("Offener Bereich", false, { user.tap(bar.buttons["Übersicht"]) }),
+        // `least`: so viele Lagen auf dem Weg müssen zu sehen sein. Nach dem Wischen steht es fast unten, dort zählt nur die Richtung.
+        let ways: [(name: String, least: Int, close: () -> Void)] = [
+            ("X", 4, { user.tap(bar.buttons["Schließen"]) }),
+            ("Tipp daneben", 4, { user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))) }),
+            ("Kapsel", 4, { user.tap(user.app.buttons["250 ml Wasser eintragen"].firstMatch) }),
+            ("Ziehen", 2, { pull(0.5, speed: 300, hold: 0) }),
+            ("Ziehen und halten", 2, { pull(0.5, speed: 300, hold: 0.4) }),
+            ("Wischen", 0, { pull(0.9, speed: 2500, hold: 0) }),
+            ("Offener Bereich", 4, { user.tap(bar.buttons["Übersicht"]) }),
         ]
-        for way in ways {
+        // Zweimal: Dass die Leiste nach dem Schließen stehen blieb, traf nicht jeden Durchgang.
+        for way in ways + ways {
             user.open(tab: "Eintragen"); user.settle(); way.close()
             XCTAssertTrue(first.waitForNonExistence(timeout: 8), "\(way.name): Das Menü schließt nicht"); Thread.sleep(forTimeInterval: 0.5)
-            checkClosing(report.label, name: way.name, isPulled: way.isPulled)
+            checkClosing(report.label, name: way.name, least: way.least)
             // Danach ist die Seite wieder da: kein Blatt von einem Knopf unter dem Finger, kein leerer Bereich.
             guard bar.buttons["Eintragen"].waitForExistence(timeout: 5), user.element("Einstellungen", in: .button).exists else { user.photograph("schliessen-\(way.name)", in: self); return XCTFail("\(way.name): Danach fehlt die Übersicht") }
         }
@@ -185,18 +187,17 @@ final class AblaufTests: XCTestCase {
         }
     }
 
-    private func checkClosing(_ report: String, name: String, isPulled: Bool, file: StaticString = #filePath, line: UInt = #line) {
+    private func checkClosing(_ report: String, name: String, least: Int, file: StaticString = #filePath, line: UInt = #line) {
         let path = MenuePath(report), places = path.after("zu")
         guard let start = places.first, let end = places.last else { return XCTFail("\(name): keine Bewegung aufgezeichnet: \(report)", file: file, line: line) }
         // Mit „Bewegung reduzieren“ blendet es nur aus, sonst läuft die Oberkante nach unten.
         let values = path.isCalm ? places.map { 100 - $0.opacity } : places.map(\.top), way = (path.isCalm ? 100 : end.top) - (path.isCalm ? 100 - start.opacity : start.top)
         for (old, new) in zip(values, values.dropFirst()) where new < old - 2 { XCTFail("\(name): Das Menü geht beim Schließen von \(old) zurück auf \(new): \(report)", file: file, line: line); break }
         XCTAssertFalse(path.hasSwitched, "\(name): iOS wechselt beim Plus den Bereich, `PlusOhneWechsel` greift nicht: \(report)", file: file, line: line)
-        // Nach dem Ziehen kann der Rest zu kurz für Zwischenlagen sein, dort zählt dann nur die Richtung.
-        guard !isPulled || way > (path.isCalm ? 30 : 100) else { return }
+        guard least > 0 else { return }
         let between = Set(values.filter { $0 > values[0] + way / 10 && $0 < values[0] + way * 9 / 10 }).count
-        XCTAssertGreaterThanOrEqual(between, isPulled ? 2 : 4, "\(name): Das Menü verschwindet ohne Bewegung: \(report)", file: file, line: line)
-        if !path.isCalm { XCTAssertGreaterThan(end.top - start.top, 100, "\(name): Das Menü erreicht die Leiste nicht: \(report)", file: file, line: line) }
+        XCTAssertGreaterThanOrEqual(between, least, "\(name): Das Menü verschwindet ohne Bewegung: \(report)", file: file, line: line)
+        if !path.isCalm, least > 2 { XCTAssertGreaterThan(end.top - start.top, 100, "\(name): Das Menü erreicht die Leiste nicht: \(report)", file: file, line: line) }
     }
 
     /// Jeder Knopf öffnet genau sein Blatt. Danach ist die Seite wieder da, nicht das Menü. Gewicht und Stimmung melden sich über der Seite.
