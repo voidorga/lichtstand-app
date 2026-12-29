@@ -14,6 +14,8 @@ private struct EintragMenueEbene: ViewModifier {
     /// 0 steckt es in der Leiste, 1 steht es ganz. Der einzige Zustand für die Bewegung: Finger, X, Tipp daneben, Bereich und Eintrag ändern nur ihn.
     /// Ein eigener Versatz für den Finger liefe beim Loslassen zurück und zöge das Menü noch einmal hoch.
     @State private var growth: CGFloat = 0
+    /// So weit ist es gerade zu sehen. `growth` nennt während einer Bewegung schon deren Ziel, dorthin spränge ein Menü, das man mittendrin greift.
+    @State private var visible = Sichtbar()
     /// Wo der Finger das Menü gefasst hat.
     @State private var grip: Grip?
     /// Wird auch dann falsch, wenn iOS die Geste abbricht. `onEnded` kommt dann nicht.
@@ -28,6 +30,7 @@ private struct EintragMenueEbene: ViewModifier {
     @State private var frame = Frame()
 
     private struct Frame: Equatable { var bar: CGFloat = 0, room: CGFloat = 0 }
+    final class Sichtbar { var growth: CGFloat = 0 }
     private struct Grip { let growth: CGFloat, finger: CGFloat }
 
     /// Abstand zum Rand des Bildschirms. Die Leiste liegt etwas weiter innen, das Glas fasst sie ein.
@@ -62,7 +65,7 @@ private struct EintragMenueEbene: ViewModifier {
             .opacity(growth).accessibilityHidden(!isOpen)
         EintragMenue(bar: frame.bar, room: frame.room, isHeld: grip != nil)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-            .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
+            .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion, visible: visible))
             .menueMarke()
             // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
             .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
@@ -88,11 +91,11 @@ private struct EintragMenueEbene: ViewModifier {
         // Nach dem Loslassen läuft es mit der Geschwindigkeit des Fingers weiter.
         let push = growth > 0.02 ? min(max(speed / growth, 0), 40) : 0
         let motion: Animation = reduceMotion ? .easeOut(duration: 0.2) : push > 0 ? .interpolatingSpring(duration: 0.42, bounce: 0, initialVelocity: push) : .spring(duration: 0.42, bounce: 0)
-        turn += 1; speed = 0; grip = nil
+        let ending = turn + 1
+        turn = ending; speed = 0; grip = nil
         #if DEBUG
         MenueWeg.shared.note("zu")
         #endif
-        let ending = turn
         withAnimation(motion) { growth = 0 } completion: { if turn == ending, !isOpen { isBuilt = false } }
     }
 
@@ -102,7 +105,7 @@ private struct EintragMenueEbene: ViewModifier {
             .updating($isPulling) { _, isPulling, _ in isPulling = true }
             .onChanged { value in
                 guard isOpen else { return }
-                let held = grip ?? Grip(growth: growth, finger: value.translation.height)
+                let held = grip ?? Grip(growth: min(max(visible.growth, 0), 1), finger: value.translation.height)
                 grip = held
                 growth = min(max(held.growth - (value.translation.height - held.finger) / way, 0), 1)
             }
@@ -159,13 +162,15 @@ extension View {
 /// Kein `Transition`: Dort steht die Höhe beim Verschwinden still, das Glas blendete nur aus.
 private struct AusDerLeiste: ViewModifier, Animatable {
     var growth: CGFloat
-    let bar: CGFloat, isCalm: Bool
+    let bar: CGFloat, isCalm: Bool, visible: EintragMenueEbene.Sichtbar
     var animatableData: CGFloat {
         get { growth }
         set { growth = newValue }
     }
 
     func body(content: Content) -> some View {
+        // SwiftUI ruft das bei jedem Bild der Bewegung mit der Lage dazwischen auf.
+        let _ = visible.growth = growth
         let shape = RoundedRectangle(cornerRadius: 40, style: .continuous), shown = min(max(growth, 0), 1)
         Wachstum(progress: isCalm ? 1 : max(growth, 0), start: bar) { content.opacity(shown) }
             .clipShape(shape)

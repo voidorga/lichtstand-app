@@ -172,6 +172,8 @@ final class AblaufTests: XCTestCase {
         private let steps: [String]
         init(_ report: String) { steps = report.split(separator: " ").compactMap { $0.split(separator: ":").last.map(String.init) } }
         var isCalm: Bool { steps.contains("ruhig") }
+        /// iOS hat beim Tipp auf das X den Bereich gewechselt, statt vorher zu fragen.
+        var hasSwitched: Bool { steps.contains("wechsel") }
         /// Die Lagen nach dem letzten `event`, davor die, in der es begann.
         func after(_ event: String) -> [Place] {
             guard let start = steps.lastIndex(of: event) else { return [] }
@@ -189,10 +191,11 @@ final class AblaufTests: XCTestCase {
         // Mit „Bewegung reduzieren“ blendet es nur aus, sonst läuft die Oberkante nach unten.
         let values = path.isCalm ? places.map { 100 - $0.opacity } : places.map(\.top), way = (path.isCalm ? 100 : end.top) - (path.isCalm ? 100 - start.opacity : start.top)
         for (old, new) in zip(values, values.dropFirst()) where new < old - 2 { XCTFail("\(name): Das Menü geht beim Schließen von \(old) zurück auf \(new): \(report)", file: file, line: line); break }
-        // Nach dem Ziehen ist der Weg kurz, dort zählt nur die Richtung.
-        guard !isPulled else { return }
+        XCTAssertFalse(path.hasSwitched, "\(name): iOS wechselt beim Plus den Bereich, `PlusOhneWechsel` greift nicht: \(report)", file: file, line: line)
+        // Nach dem Ziehen kann der Rest zu kurz für Zwischenlagen sein, dort zählt dann nur die Richtung.
+        guard !isPulled || way >= (path.isCalm ? 30 : 100) else { return }
         let between = Set(values.filter { $0 > values[0] + way / 10 && $0 < values[0] + way * 9 / 10 }).count
-        XCTAssertGreaterThanOrEqual(between, 4, "\(name): Das Menü verschwindet ohne Bewegung: \(report)", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(between, isPulled ? 2 : 4, "\(name): Das Menü verschwindet ohne Bewegung: \(report)", file: file, line: line)
         if !path.isCalm { XCTAssertGreaterThan(end.top - start.top, 100, "\(name): Das Menü erreicht die Leiste nicht: \(report)", file: file, line: line) }
     }
 
