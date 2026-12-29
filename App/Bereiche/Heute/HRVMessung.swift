@@ -38,6 +38,10 @@ struct HRVMessungView: View {
                 Text.ganz("Bei der HRV zeigt die App zurzeit SDNN aus Apple Health, weil zu wenige Nächte einen RMSSD haben. Hier steht der RMSSD.")
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
+            if let source = nights.first?.appleSource {
+                Text.ganz("RMSSD aus Apple Health: \(source.text)")
+                    .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
             ForEach(nights) { (night: MeasuredNight) in
                 NavigationLink { MessnachtView(night: night) } label: {
                     Zielzeile {
@@ -143,6 +147,17 @@ private extension MeasuredNight {
         if isReading { return "Es sind noch nicht alle Messreihen gelesen." }
         if series.isEmpty { return "In dieser Nacht gibt es keine Messreihe im Schlaf." }
         return "Für einen Wert braucht es mindestens \(NightValues.minimumSeries) gute Messreihen."
+    }
+}
+
+private extension MeasuredNight.AppleSource {
+    var text: String {
+        switch self {
+        case .unknown: "Lichtstand findet diese Datenart auf deinem iPhone nicht. Es gibt sie erst ab iOS 27."
+        case .failed: "Das Lesen hat nicht geklappt."
+        case .empty: "Dein iPhone kennt die Datenart, es gibt aber keine Werte. Entweder misst deine Uhr sie nicht, oder die Freigabe in Apple Health fehlt."
+        case .found(let count): "\(count) \(count == 1 ? "Messung" : "Messungen") seit der ersten Nacht dieser Liste, auch am Tag."
+        }
     }
 }
 

@@ -174,6 +174,10 @@ import Testing
         let found = shown(.init(sdnn: sdnn, rmssd: []))
         #expect(found.appleSDNN == .init(night: [50, 70, 120], deep: [50, 70])); #expect(found.appleSDNN.night.median == 70 && found.appleSDNN.night.mean == 80 && found.appleSDNN.deep.mean == 60)
         #expect(found.ownRMSSD == .init(night: [40, 60, 110], deep: [40])); #expect(found.value == found.ownRMSSD.night.median)
+        // Die Seite unterscheidet: Datenart unbekannt, da ohne Werte, da mit Werten, nicht lesbar.
+        var broken = MeasuredNight.AppleSamples(sdnn: sdnn); broken.hasFailed = true
+        #expect(shown(.init(sdnn: sdnn)).appleSource == .unknown); #expect(shown(.init(sdnn: sdnn, rmssd: [])).appleSource == .empty)
+        #expect(shown(.init(sdnn: sdnn, rmssd: sdnn)).appleSource == .found(sdnn.count)); #expect(shown(broken).appleSource == .failed)
         // Die Datenart gibt es, aber keine Messung. Ohne die Datenart fehlt die Zeile.
         #expect(found.appleRMSSD?.night.count == 0 && found.appleRMSSD?.night.median == nil); #expect(shown(.init(sdnn: sdnn)).appleRMSSD == nil)
         #expect(found.series.map(\.stage) == [.deep, .core, .core])

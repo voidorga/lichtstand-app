@@ -77,7 +77,9 @@ extension HealthGateway {
         let series = try await heartbeatSeries(from: from, to: to)
         var apple = MeasuredNight.AppleSamples(sdnn: try await milliseconds(HKQuantityType(.heartRateVariabilitySDNN), from: from, to: to))
         // Nur eine weitere Zeile zum Vergleich: Scheitert sie, bleibt die Seite trotzdem da.
-        if let type = HealthTypes.appleRMSSD { apple.rmssd = (try? await milliseconds(type, from: from, to: to)) ?? [] }
+        if let type = HealthTypes.appleRMSSD {
+            do { apple.rmssd = try await milliseconds(type, from: from, to: to) } catch { apple.hasFailed = true }
+        }
         return await self.nights.measured(nights, series: series.map(\.stamp), apple: apple, at: Date())
     }
 

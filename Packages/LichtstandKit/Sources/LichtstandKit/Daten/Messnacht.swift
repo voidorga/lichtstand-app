@@ -30,8 +30,13 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
     /// Werte aus Apple Health, nur zum Vergleich. `rmssd` ist `nil`, wo es diese Datenart nicht gibt.
     public struct AppleSamples: Sendable {
         public var sdnn: [Sample], rmssd: [Sample]?
+        /// Das Lesen der RMSSD ist gescheitert. Dann sagt eine leere Liste nichts aus.
+        public var hasFailed = false
+        public var source: AppleSource { hasFailed ? .failed : rmssd.map { $0.isEmpty ? .empty : .found($0.count) } ?? .unknown }
         public init(sdnn: [Sample] = [], rmssd: [Sample]? = nil) { self.sdnn = sdnn; self.rmssd = rmssd }
     }
+    /// Was Apple Health über die eigene RMSSD verrät, für den ganzen gelesenen Zeitraum. Ob eine Freigabe fehlt, sagt es nie, das sieht aus wie `empty`.
+    public enum AppleSource: Sendable, Equatable { case unknown, failed, empty, found(Int) }
     public var day: DayKey
     /// RMSSD der Nacht, derselbe Wert wie in der Rechnung. Gilt gerade SDNN (`NightBasis`), zeigt die übrige App einen anderen, das sagt die Seite dazu.
     public var value: Double?
@@ -41,6 +46,7 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
     public var outside: Int
     /// SDNN und RMSSD, wie Apple Health sie liefert.
     public var appleSDNN = Comparison(night: [], deep: []), appleRMSSD: Comparison?
+    public var appleSource = AppleSource.unknown
     /// Eine Messreihe ist noch nicht gelesen, vorerst gibt es keinen Wert.
     public var isReading: Bool
     public var id: DayKey { day }
@@ -62,6 +68,7 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
                   outside: all.count - asleep.count, isReading: !cache.isComplete(night, series: stamps, at: now))
         appleSDNN = Comparison(apple.sdnn, in: night)
         appleRMSSD = apple.rmssd.map { Comparison($0, in: night) }
+        appleSource = apple.source
     }
 
     /// Für die Beispieldaten, passend zum gezeigten Wert der Nacht. In jeder dritten Nacht zählt eine Messreihe nicht.
@@ -76,6 +83,7 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
         if isDisturbed { all.append(series(6.1, .core, SeriesMeasure(beats: 57, gaps: 2, rejected: 14, counted: 24, rmssd: value * 1.7, sdnn: value * 1.4, problem: .tooDisturbed))) }
         var night = MeasuredNight(day: day, value: value, series: all, outside: isDisturbed ? 1 : 0)
         night.appleSDNN = Comparison(night: [0.9, 0.95, 1.08].map { $0 * value }, deep: [0.9 * value])
+        night.appleSource = .empty
         return night
     }
 }
