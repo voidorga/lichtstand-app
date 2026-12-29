@@ -29,7 +29,7 @@ extension ReportSample {
         for (index, line) in lines.enumerated() { write(line, x: 50, y: 50 + CGFloat(index) * 22) }
         for (index, row) in rows(number).enumerated() {
             let y: CGFloat = 170 + CGFloat(index) * 30
-            for (column, cell) in row.enumerated() { write(cell, x: [56, 230, 330, 420][min(column, 3)], y: y + 7, isBold: index == 0 && row.count > 1) }
+            for (column, cell) in row.enumerated() { write(cell, x: [56, 230, 330, self == .schief ? 440 : 420][min(column, 3)], y: y + 7, isBold: index == 0 && row.count > 1) }
             if self == .linien || self == .eingang || self == .scan, row.count > 1 {
                 UIColor(Theme.onAccent).setStroke()
                 for (left, right) in [(50, 224), (224, 324), (324, 414), (414, 545)] { context.stroke(CGRect(x: left, y: Int(y), width: right - left, height: 30)) }

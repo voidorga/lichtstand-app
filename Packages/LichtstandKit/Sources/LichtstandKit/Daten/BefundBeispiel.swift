@@ -5,7 +5,7 @@ public enum ReportSample: String, CaseIterable, Sendable {
     case linien
     /// Eine Seite wie `linien`, aber nur mit Eingang und Ausdruck.
     case eingang
-    /// Foto ohne Linien, das Blatt liegt schief.
+    /// Foto ohne Linien, das Blatt liegt schief. Oben steht der Wert mit der längsten Einheit.
     case schief
     /// Foto eines Ausdrucks: Perspektive, Schatten, Falten, Unschärfe, Rauschen.
     case papier
@@ -34,7 +34,8 @@ public enum ReportSample: String, CaseIterable, Sendable {
     public func rows(_ page: Int) -> [[String]] {
         switch self {
         case .linien where page == 1: [Self.head, ["Vitamin D", "24", "ng/ml", "30 - 60"], ["Mustermarker", "34", "U/l", "13 - 60"]]
-        case .linien, .eingang, .schief, .papier: Self.blood
+        case .schief: [Self.head, ["eGFR", "98", "ml/min/1,73 m²", "> 60"]] + Self.blood.dropFirst()
+        case .linien, .eingang, .papier: Self.blood
         case .scan: [["Messung", "Ergebnis", "Einheit", "Normbereich"], ["Gewicht", "82,4", "kg", "62 - 84"], ["Körperfettanteil", "185", "%", "10 - 20"], ["Muskelmasse", "38,9", "kg", "31 - 40"], ["Blutdruck", "128/82", "mmHg", ""]]
         case .leer: [["Guten Tag,"], ["Ihre Kontrolle war ohne Auffälligkeiten."], ["Kommen Sie in 6 Monaten wieder."]]
         }

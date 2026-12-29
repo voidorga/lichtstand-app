@@ -431,16 +431,29 @@ private struct BefundZeile: View {
         .accessibilityLabel("\(entry.title) eintragen").accessibilityAddTraits(isSelected ? .isSelected : []).accessibilityIdentifier("befund-\(entry.finding.target.key)")
     }
 
-    private var head: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.s))
-        return layout {
-            Text.ganz(entry.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            // Der Wert geht vor, sonst teilt sich die Zeile hälftig und „128/82 mmHg“ endet mit „…“.
-            Text.ganz(value).font(.headline.monospacedDigit()).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).layoutPriority(1)
-            if standing != .known {
-                Button(action: edit) { Image(systemName: isOpen ? "chevron.up" : "pencil").font(.body.weight(.medium)).foregroundStyle(Theme.accent).tapSquare(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) }
-                    .buttonStyle(.tap).accessibilityLabel("\(entry.title) ändern").accessibilityValue(isOpen ? "geöffnet" : "")
+    /// Passt beides nicht nebeneinander, steht der Wert unter dem Namen. So endet er nie mit „…“ („128/82 mmHg“), und der Name bricht nicht mitten im Wort („Filterleistung“ neben „98 ml/min/1,73 m²“).
+    @ViewBuilder private var head: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) { titleText; valueText; pencil }
+        } else {
+            HStack(spacing: Theme.Space.s) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) { titleText.fixedSize(); Spacer(minLength: Theme.Space.s); valueText.fixedSize() }
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) { titleText; valueText }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                pencil
             }
+        }
+    }
+
+    private var titleText: some View { Text.ganz(entry.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true) }
+    private var valueText: some View { Text.ganz(value).font(.headline.monospacedDigit()).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true) }
+
+    @ViewBuilder private var pencil: some View {
+        if standing != .known {
+            Button(action: edit) { Image(systemName: isOpen ? "chevron.up" : "pencil").font(.body.weight(.medium)).foregroundStyle(Theme.accent).tapSquare(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) }
+                .buttonStyle(.tap).accessibilityLabel("\(entry.title) ändern").accessibilityValue(isOpen ? "geöffnet" : "")
         }
     }
 

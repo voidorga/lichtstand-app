@@ -223,7 +223,7 @@ private extension ReportReading {
 
     /// Dieselben Befunde, die der Bedientest zeichnet: Was hier angekreuzt ist, zählt dort „Sichern (7)“.
     @Test func probebefunde() {
-        let expected: [ReportSample: (chosen: Int, all: Int, unknown: Int)] = [.linien: (7, 7, 1), .eingang: (6, 6, 0), .schief: (6, 6, 0), .papier: (6, 6, 0), .scan: (3, 4, 0), .leer: (0, 0, 0)]
+        let expected: [ReportSample: (chosen: Int, all: Int, unknown: Int)] = [.linien: (7, 7, 1), .eingang: (6, 6, 0), .schief: (7, 7, 0), .papier: (6, 6, 0), .scan: (3, 4, 0), .leer: (0, 0, 0)]
         for sample in ReportSample.allCases {
             let head = sample.lines.map { [$0] }
             // Als Tabelle mit Zeilen, nur als Zeilen und nur als Tabelle.

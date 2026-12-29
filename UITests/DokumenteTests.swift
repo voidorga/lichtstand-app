@@ -132,7 +132,7 @@ final class DokumenteTests: BiologieTestfall {
             let user = openReport(kind)
             user.expect("So steht es im Dokument", timeout: 60); user.settle()
             user.photograph("auslesen-\(kind)", in: self)
-            for id in ["leukocytes", "hemoglobin", "ferritin", "crp", "ldl", "tsh"] { XCTAssertTrue(isFound("lab.\(id)", user), "\(kind): \(id) fehlt") }
+            for id in (kind == "schief" ? ["egfr"] : []) + ["leukocytes", "hemoglobin", "ferritin", "crp", "ldl", "tsh"] { XCTAssertTrue(isFound("lab.\(id)", user), "\(kind): \(id) fehlt") }
         }
     }
 
@@ -216,7 +216,7 @@ final class DokumenteTests: BiologieTestfall {
         fromDocument("Probedokument", user)
         user.expect("Keine Werte gefunden", timeout: 60); user.settle(); user.photograph("aus-dokument-nichts", in: self)
         user.tap("Von Hand eintragen")
-        XCTAssertTrue(user.app.navigationBars["Befund"].waitForExistence(timeout: 15), "„Von Hand“ führt nicht zurück")
+        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15) && user.app.navigationBars["Befund"].exists, "„Von Hand“ führt nicht zurück")
     }
 
     func testAuslesenGross() {
