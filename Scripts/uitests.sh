@@ -85,12 +85,8 @@ pages=()
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
-<<<<<<< HEAD
   LichtstandUITests/BilderTests) pages=(-only-testing:LichtstandUITests/BilderTests/testUebersichtskarten) ;;
-  LichtstandUITests/AblaufTests) for t in testHinweisSichtbar testPlusMenue testPlusRueckgaengig testPlusRueckgaengigGross; do pages+=("-only-testing:LichtstandUITests/AblaufTests/$t"); done ;;
-=======
   LichtstandUITests/AblaufTests) for t in testHinweisSichtbar testPlusMenue testPlusSchliessen testPlusRueckgaengig testPlusRueckgaengigGross; do pages+=("-only-testing:LichtstandUITests/AblaufTests/$t"); done ;;
->>>>>>> plus-menue
   LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testHinweisUeberAktionszeile testHinweisBeiAblehnung; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
   LichtstandUITests/KIServerKleinTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht -only-testing:LichtstandUITests/KIServerTests/testHinweisMitTastatur -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar -only-testing:LichtstandUITests/KIServerTests/testZugangFehlt -only-testing:LichtstandUITests/KIServerTests/testZurueckgezogenGross) ;;
   LichtstandUITests/EigeneKIKleinTests) for t in testEinrichtenUndVerbinden testUebersicht testGrosseSchrift testGroessteSchrift testAnleitungen testAblehnungenDesServers; do pages+=("-only-testing:LichtstandUITests/EigeneKITests/$t"); done ;;
