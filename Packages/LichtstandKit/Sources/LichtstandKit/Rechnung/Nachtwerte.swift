@@ -48,7 +48,7 @@ public enum HeartbeatSeries {
     /// (35 %, plus 4 ms), und aufeinanderfolgende sind gegenläufig (Autokorrelation unter −0,3). Beides hängt nicht an der Höhe der HRV.
     /// Einzeln reicht es nicht: Ungleich tiefe Atemzüge sind ungleich, schnelles Atmen bei langsamem Puls ist gegenläufig.
     static let unevenness = 3.5, unevennessFloor = 0.004, opposition = -0.3
-    /// Sind sehr viele Schläge falsch, fehlen die kleinen Unterschiede zum Vergleich. Dann gilt der Rest als sprunghaft, wenn mehr als 10 % der Abstände
+    /// Sind sehr viele Schläge falsch, fehlen die kleinen Unterschiede zum Vergleich. Dann gilt der Rest als sprunghaft, wenn mehr als 10 % der gültigen Abstände
     /// um über 20 % des mittleren Abstands vom örtlichen Median abweichen und aufeinanderfolgende Abstände gegenläufig sind (Autokorrelation unter −0,2).
     static let farShare = 0.2, largestFar = 0.1, intervalOpposition = -0.2
 
@@ -100,16 +100,15 @@ public enum HeartbeatSeries {
         return large > unevenness * (small + unevennessFloor) && products < opposition * squares
     }
 
-    /// Zählt alle möglichen Abstände, auch die aussortierten. Unmögliche gelten als weit weg.
+    /// Nur die gültigen Abstände. Eine Extrasystole ist kurz und danach lang: Ist sie schon aussortiert, soll sie die Messreihe nicht noch einmal belasten.
     private static func isScattered(_ steps: [Step], distances: [Double?]) -> Bool {
-        let known = steps.compactMap(\.interval)
+        let valid = steps.map { $0.isRejected ? nil : $0.interval }, known = valid.compactMap { $0 }
         guard let middle = Maths.quantile(known, 0.5), let mean = Maths.mean(known) else { return false }
-        let impossible = steps.filter { $0.interval == nil && !$0.isGap }.count
-        let far = impossible + distances.compactMap { $0 }.filter { $0 > farShare * middle }.count
-        guard Double(far) > largestFar * Double(known.count + impossible) else { return false }
+        let far = zip(valid, distances).filter { interval, distance in interval != nil && (distance ?? 0) > farShare * middle }.count
+        guard Double(far) > largestFar * Double(known.count) else { return false }
         let squares = known.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) }
-        let products = zip(steps, steps.dropFirst()).reduce(0.0) { sum, pair in
-            guard let before = pair.0.interval, let now = pair.1.interval else { return sum }
+        let products = zip(valid, valid.dropFirst()).reduce(0.0) { sum, pair in
+            guard let before = pair.0, let now = pair.1 else { return sum }
             return sum + (before - mean) * (now - mean)
         }
         return products < intervalOpposition * squares

@@ -71,7 +71,7 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
         appleSource = apple.source
     }
 
-    /// Für die Beispieldaten, passend zum gezeigten Wert der Nacht. In jeder dritten Nacht zählt eine Messreihe nicht.
+    /// Für die Beispieldaten, passend zum gezeigten Wert der Nacht. In jeder dritten Nacht zählt eine Messreihe nicht, in jeder sechsten bleibt dann nur eine übrig.
     public static func demo(_ day: DayKey, value: Double, from start: Date) -> MeasuredNight {
         func series(_ hours: Double, _ stage: SleepStage, _ measure: SeriesMeasure) -> Series { Series(id: UUID(), start: start.addingTimeInterval(hours * 3600), stage: stage, measure: measure) }
         var all = [
@@ -80,6 +80,7 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
             series(5.3, .rem, SeriesMeasure(beats: 63, counted: 61, rmssd: value * 1.06, sdnn: value * 1.1)),
         ]
         let isDisturbed = day.number % 3 == 0
+        if day.number % 6 == 0 { all = [all[1]] }
         if isDisturbed { all.append(series(6.1, .core, SeriesMeasure(beats: 57, gaps: 2, rejected: 14, counted: 24, rmssd: value * 1.7, sdnn: value * 1.4, problem: .tooDisturbed))) }
         var night = MeasuredNight(day: day, value: value, series: all, outside: isDisturbed ? 1 : 0)
         night.appleSDNN = Comparison(night: [0.9, 0.95, 1.08].map { $0 * value }, deep: [0.9 * value])

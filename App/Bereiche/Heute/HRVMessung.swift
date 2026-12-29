@@ -87,7 +87,7 @@ private struct MessnachtView: View {
                 ValueLine("Messreihen im Schlaf", "\(night.series.count)")
                 ValueLine("Davon gezählt", "\(night.counted)")
                 ValueLine("Außerhalb des Schlafs", "\(night.outside)")
-                if night.isUncertain { Text.ganz("Der Wert stammt aus 1 Messung und ist weniger sicher. Ist er ungewöhnlich hoch, kann eine Störung dahinterstecken.").font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
+                if night.isUncertain { Text.ganz("Der Wert stammt aus 1 Messung und ist weniger sicher. Ist er ungewöhnlich hoch, kann eine Störung dahinterstecken.").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                 if let missing = night.missingText { Text.ganz(missing).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
             }
             .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).glassCard()
@@ -191,12 +191,12 @@ private extension SeriesMeasure {
 }
 
 #if DEBUG
-/// Für die Bilder der CI: die jüngste Nacht der Beispieldaten, in der eine Messreihe nicht zählt.
+/// Für die Bilder der CI: die jüngste Nacht der Beispieldaten, in der eine Messreihe nicht zählt und nur eine übrig bleibt.
 struct MessnachtBeispiel: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         let nights = (0..<30).compactMap { HRVMessungView.demo(model.day.adding(-$0), model) }
-        if let night = nights.first(where: { $0.outside > 0 }) { MessnachtView(night: night) }
+        if let night = nights.first(where: { $0.outside > 0 && $0.counted == 1 }) { MessnachtView(night: night) }
     }
 }
 #endif

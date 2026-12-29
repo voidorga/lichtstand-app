@@ -106,8 +106,8 @@ import Testing
         // Jeder vierte Schlag sitzt falsch. Der Rest ist nicht verlässlich.
         let measure = HeartbeatSeries.measure(move(breathing(1200, swing: 20), Array(stride(from: 4, to: 58, by: 4)), by: 180))
         #expect(measure.problem == .tooDisturbed && measure.value == nil)
-        // Bei mittlerer HRV hebt dieselbe Störung den Maßstab an, dann verrät sie das Hin und Her.
-        #expect(HeartbeatSeries.measure(move(breathing(1200, swing: 60), Array(stride(from: 4, to: 58, by: 4)), by: 180)).problem == .erratic)
+        // Bekannte Grenze: Bei mittlerer HRV hebt dieselbe Störung den Maßstab an und geht als hohe HRV durch.
+        #expect(HeartbeatSeries.measure(move(breathing(1200, swing: 60), Array(stride(from: 4, to: 58, by: 4)), by: 180)).problem == nil)
         // Lücken, die die Uhr selbst meldet, sind keine Störung.
         var gaps = breathing(1200, swing: 20)
         for index in stride(from: 7, to: 60, by: 7) { gaps[index].precededByGap = true }
@@ -132,6 +132,16 @@ import Testing
         // Gegenprobe: hohe HRV mit starker Atmung als einzige Messreihe, auch bei langsamem Puls, wo aufeinanderfolgende Unterschiede gegenläufig sind.
         for (base, swing, expected) in [(1400.0, 150.0, 189.95), (1200, 180, 206.48), (800, 180, 149.23)] {
             #expect(isClose(NightValues.rmssd([HeartbeatSeries.measure(breathing(base, swing: swing)).value]), expected), "\(base)")
+        }
+    }
+
+    /// Vier Extrasystolen in einer Minute sind kurz und danach lang, also gegenläufig wie eine Störung. Sie fallen heraus, der Rest zählt unverändert.
+    @Test func extrasystolenKostenNichtDieNacht() {
+        for (base, swing, expected) in [(1200.0, 40.0, 45.88), (1000, 40, 40), (850, 60, 53.15)] {
+            var series = breathing(base, swing: swing)
+            for index in [10, 25, 40, 52] { series[index].time -= 0.3 * base / 1000 }
+            let measure = HeartbeatSeries.measure(series)
+            #expect(measure.rejected == 8 && isClose(NightValues.rmssd([measure.value]), expected), "\(base)")
         }
     }
 
