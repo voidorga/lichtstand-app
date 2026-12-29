@@ -82,6 +82,11 @@ final class AblaufTests: XCTestCase {
                 // In normaler Schrift ist alles auf einen Blick da, in großer rollt es auf dem kleinen iPhone.
                 if suffix.isEmpty { XCTAssertTrue(user.isReachable(button), "„\(name)“ ist nicht zu sehen") }
             }
+            // Das Glas fasst die Leiste ein: rundum 12 Punkt bis zum Rand, oben bleibt die Uhrzeit frei.
+            let glass = user.app.descendants(matching: .any)["Was möchtest du eintragen?"].firstMatch.frame, screen = user.app.frame
+            XCTAssertEqual(screen.maxY - glass.maxY, 12, accuracy: 2, "Das Menü sitzt nicht am unteren Rand\(suffix): \(glass) in \(screen)")
+            XCTAssertEqual(glass.minX, 12, accuracy: 2, "Das Menü sitzt nicht am linken Rand\(suffix): \(glass)")
+            XCTAssertGreaterThanOrEqual(glass.minY, 24, "Das Menü ragt unter die Uhrzeit\(suffix): \(glass)")
             let bar = user.app.tabBars, close = bar.buttons["Schließen"], plus = bar.buttons["Eintragen"]
             XCTAssertTrue(user.isReachable(close), "Das Plus ist kein X\(suffix)"); XCTAssertFalse(plus.exists, "Neben dem X steht noch das Plus\(suffix)")
             XCTAssertTrue(user.isReachable(bar.buttons["Biologie"]), "Die Leiste ist verdeckt\(suffix)")
