@@ -91,9 +91,9 @@ def duenen(s, p):
     for i, (lage, hoch, schwung, seed) in enumerate(p['duenen']):
         top = kamm(s, i, lage, hoch, schwung, seed); tief = s.y-top[None, :]; f = i/(n-1)
         # Die Grenze zwischen Licht und Schatten läuft vom Kamm schräg den Hang hinab.
-        m = s.w//11; steil = np.convolve(np.pad(np.gradient(top, x), m, 'edge'), np.hanning(m)/np.hanning(m).sum(), 'same')[m:-m]
+        m = s.w//6; steil = np.convolve(np.pad(np.gradient(top, x), m, 'edge'), np.hanning(m)/np.hanning(m).sum(), 'same')[m:-m]
         grat = steil[np.clip((s.x+tief*.8)*s.k, 0, s.w-1).astype(int)]
-        licht = weich(-grat, -.10, .20)*np.exp(-np.maximum(tief, 0)/(260+160*f))
+        licht = weich(-grat, -.13, .17)*np.exp(-np.maximum(tief, 0)/(260+160*f))
         rippen = (s.lies(s.wolke(9, 220, seed+5, 3), s.y+tief*.25, s.x)-.5)*.10*f
         col = zwei(p['sandd'][i], p['sandl'][i], np.clip(licht+rippen+.10, 0, 1))
         col = misch(col, farbe(p['schein']), np.exp(-np.maximum(tief, 0)/7)*licht*.45)
@@ -122,9 +122,9 @@ def gipfel(s, p):
         flanke = .30+.70*np.exp(-(weg/.42)**2) if seite else np.full(s.w, .62, F)
         zacken = 1-abs(2*s.linie(250, seed, 7, .46)-1); top = lage-hoch*flanke*(.35+.75*zacken); tief = s.y-top[None, :]
         # Vom Grat laufen Licht- und Schattenflächen schräg hinab, mal nach links, mal nach rechts.
-        m = max(3, s.w//34); steil = np.convolve(np.pad(np.gradient(top, x), m, 'edge'), np.hanning(m)/np.hanning(m).sum(), 'same')[m:-m]
-        quer = s.x+tief*.34+(s.wolke(120, 90, seed+3, 5, .55)-.5)*110
-        licht = weich(steil[np.clip(quer*s.k, 0, s.w-1).astype(int)], -.42, .50); rel = s.wolke(64, 44, seed+7, 5, .56)
+        m = max(3, s.w//20); steil = np.convolve(np.pad(np.gradient(top, x), m, 'edge'), np.hanning(m)/np.hanning(m).sum(), 'same')[m:-m]
+        quer = s.x+tief*.34+(s.wolke(210, 190, seed+3, 3, .45)-.5)*90
+        licht = weich(steil[np.clip(quer*s.k, 0, s.w-1).astype(int)], -.38, .42); rel = s.wolke(64, 44, seed+7, 5, .56)
         schnee = weich(hoch*.62-tief+(rel-.5)*300, -20, 50)
         col = misch(zwei(p['felsd'], p['felsl'], licht), zwei(p['schneed'], p['schneel'], licht), schnee)
         dunst = np.clip((1-f)*p['dunst']+weich(s.y, see-190, see)*(.86-.2*f), 0, .95)
@@ -144,7 +144,7 @@ DUENEN = dict(ton=(1.12, .56, .66, 1.12), sonne=(690, 330), himmel=[(0, '4a7fb8'
     duenen=[(400, 34, 1.5, 3), (450, 52, 1.1, 14), (530, 74, 1.25, 27), (650, 92, .95, 33), (800, 90, 1.2, 48)], sandd=['c79088', 'b8756c', '9c5650', '7d3f3c', '5b2c2e'], sandl=['f8cfa6', 'f9be88', 'f3a266', 'e6864a', 'c96a3a'], dunst=.55, nebel='f7c9a2')
 TAL = dict(ton=(1.12, .52, .62, 1.12), sonne=(640, 330), himmel=[(0, '2f74c0'), (.16, '6fb0e2'), (.30, 'bfe0ea'), (.40, 'ffe0bd'), (1, 'f3e6c8')], schein='ffdcb0', scheink=.85, weite=360, wolkel='ffffff', wolked='9db9d2', wolkek=.6,
     haenge=[(420, 150, 0, 211), (470, 210, 1, 223), (520, 250, -1, 238), (580, 230, 1, 246), (625, 210, -1, 259)], hangd=['8fb0c8', '6d9cb4', '3d7691', '2a6272', '174652'], hangl=['c9dce0', 'b4d2cc', '8fc0a4', '74ab7c', '4f8a5c'], dunst=.74, nebel='dceef0', wasser='2f7f92', glanz=.9)
-GIPFEL = dict(ton=(1.05, .51, .57, 1.25), sonne=(520, 350), himmel=[(0, '4f8ee0'), (.14, '93b4ee'), (.27, 'e6c3e4'), (.38, 'ffd3c8'), (1, 'f3d3dc')], schein='ffdccb', scheink=.7, weite=330, wolkel='ffffff', wolked='b6a4dc', wolkek=.5,
+GIPFEL = dict(ton=(1.05, .47, .53, 1.25), sonne=(520, 350), himmel=[(0, '4f8ee0'), (.14, '93b4ee'), (.27, 'e6c3e4'), (.38, 'ffd3c8'), (1, 'f3d3dc')], schein='ffdccb', scheink=.7, weite=330, wolkel='ffffff', wolked='b6a4dc', wolkek=.5,
     gipfel=[(480, 230, 0, 305), (510, 330, 1, 318), (540, 350, -1, 327), (572, 190, 1, 344)], felsd='5f74bd', felsl='b9a9d8', schneed='93a6e2', schneel='ffeef0', dunst=.62, nebel='e9d6ee', wasser='6385d0', glanz=.7)
 SCHLEIER = dict(ton=(1, 1, 1, 0), seed=4, baender=4)
 def mond(s, img, x, y, r, licht):

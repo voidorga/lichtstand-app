@@ -37,7 +37,7 @@ struct VitalwerteView: View {
             PageTitle(state.headline, alignment: .center)
             if !state.outside.isEmpty {
                 Text.ganz(state.outside.map { "\($0.name) \($0.positionWord)" }.joined(separator: ", "))
-                    .font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .font(.subheadline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity).padding(.vertical, Theme.Space.s)
