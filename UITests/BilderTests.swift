@@ -29,6 +29,28 @@ final class BilderTests: XCTestCase {
         }
     }
 
+    /// Ohne eigenes Ziel fragt die Schlafseite danach. Gespeichert wird erst mit „Übernehmen“, danach ist die Frage weg, auch nach einem Neustart.
+    func testSchlafziel() {
+        let own = ["-eigene", "-zugriffgefragt"]
+        var user = Bediener("schlaf", options: ["-frisch"] + own); user.expect("Schlafziel festlegen", timeout: 20); user.settle()
+        user.photograph("schlafziel-frage", in: self)
+        user.tap("Schlafziel festlegen"); user.expect("Empfohlen für dein Alter"); user.settle(); user.photograph("schlafziel-blatt", in: self)
+        user.tap(user.app.buttons["Mehr"].firstMatch); user.expect("8 Std. 15 Min.")
+        user.tap(user.app.buttons["Abbrechen"].firstMatch); user.settle()
+        XCTAssertTrue(user.element("Schlafziel festlegen").exists, "Ohne „Übernehmen“ ist schon gespeichert")
+        user.tap("Schlafziel festlegen"); user.expect("Empfohlen für dein Alter")
+        user.tap(user.app.buttons["Mehr"].firstMatch); user.expect("8 Std. 15 Min."); user.tap("Übernehmen"); user.settle()
+        XCTAssertFalse(user.element("Schlafziel festlegen").exists, "Die Frage steht trotz gewähltem Ziel noch da")
+        user = Bediener("schlaf", options: own); user.expect("Schlafkonto", timeout: 20); user.settle()
+        XCTAssertFalse(user.element("Schlafziel festlegen").exists, "Das Ziel ist nach dem Neustart weg")
+
+        // Mit Beispieldaten gibt es einen Vorschlag, und der Bedarf nennt die Empfehlung.
+        user = Bediener("schlafziel"); user.expect("Vorschlag aus 90 Tagen", timeout: 20); user.settle(); user.photograph("schlafziel-vorschlag", in: self)
+        user = Bediener("schlaf"); user.expect("Schlafphasen", timeout: 20); user.settle()
+        XCTAssertFalse(user.element("Schlafziel festlegen").exists, "Beispieldaten fragen nach dem Schlafziel")
+        user.tap("Schlafbedarf letzte Nacht"); user.expect("Schlafkonto aus 7 Tagen"); user.settle(); user.photograph("schlafbedarf", in: self)
+    }
+
     /// Die Sterne funkeln neben dem Datum, bei „Bewegung reduzieren“ stehen sie still. Ohne `-funkeln` stehen sie im Simulator immer, das hält die anderen Bilder vergleichbar.
     func testFunkeln() {
         for (screen, sign) in [("schlaf", "Schlafphasen"), ("wecker", "Bereitschaft")] {

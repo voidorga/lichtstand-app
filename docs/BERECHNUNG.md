@@ -27,17 +27,20 @@ Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
 
 | Teil | Gewicht | Kurve |
 |---|---|---|
-| Schlafdauer ÷ Bedarf | 50 % | 0,3→0 · 0,5→18 · 0,7→43 · 0,8→60 · 0,9→80 · 1→97 · 1,05→100 |
-| Tiefschlaf ÷ Ziel | 12 % | 0→0 · 0,5→45 · 0,8→80 · 1→95 · 1,2→100 |
-| REM ÷ Ziel | 12 % | wie Tiefschlaf |
-| Durchschlafen | 9 % | 60 % Wachzeit in Min. (0→100 · 20→90 · 40→60 · 60→35 · 120→0), 40 % Wachphasen ab 5 Min. (0→100 · 1→90 · 2→70 · 4→35 · 8→0) |
-| Effizienz (Schlaf ÷ Bettzeit) | 9 % | 50 %→0 · 70 %→30 · 80 %→60 · 85 %→78 · 90 %→92 · 95 %→100 |
-| Pulsabsenkung | 8 % | −5 %→0 · 0→20 · 5 %→45 · 10 %→75 · 15 %→92 · 20 %→100 |
+| Schlafdauer ÷ Bedarf | 45 % | 0,3→0 · 0,5→18 · 0,7→43 · 0,8→60 · 0,9→80 · 1→97 · 1,05→100 |
+| Effizienz: Schlaf ÷ (Schlaf + Wachzeit) | 20 % | 80 %→0 · 84 %→15 · 87,5 %→40 · 92 %→75 · 96 %→100 |
+| Regelmäßigkeit: Abweichung in Min. | 11 % | 0→100 · 30→90 · 60→65 · 120→25 · 180→0 |
+| Durchschlafen: Wachphasen ab 5 Min. | 7 % | 1→100 · 2→75 · 3→55 · 4→38 · 6→10 · 8→0 |
+| Tiefschlaf ÷ Ziel | 6 % | 0→0 · 0,5→45 · 0,8→80 · 1→95 · 1,2→100 |
+| REM ÷ Ziel | 6 % | wie Tiefschlaf |
+| Pulsabsenkung | 5 % | −5 %→0 · 0→20 · 5 %→45 · 10 %→75 · 15 %→92 · 20 %→100 |
 
-Gut ab 85, okay ab 70.
+Über 85 sehr gut, 70 bis 85 normal, unter 70 schwach. Es zählt der gerundete Wert, wie er in der App steht.
 
-**Begründung:** Dauer ist am zuverlässigsten messbar und am besten untersucht, daher die Hälfte. Schlafphasen schätzt eine Uhr nur ungefähr, deshalb zusammen unter einem Viertel. Effizienz und Wachzeit orientieren sich an den Bereichen der [National Sleep Foundation 2017](https://pubmed.ncbi.nlm.nih.gov/28346153/). Die Prozentwerte neben den Phasen beziehen sich auf die ganze Nacht mit der wachen Zeit und ergeben zusammen 100 %.
+**Begründung:** Dauer ist am zuverlässigsten messbar und am besten untersucht, daher der größte Teil. Schlafphasen schätzt eine Uhr nur ungefähr, und [Fachleute sind sich nicht einig](https://pubmed.ncbi.nlm.nih.gov/28346153/), ob ihre Anteile guten Schlaf anzeigen [Q], deshalb zusammen 12 %. Die Prozentwerte neben den Phasen beziehen sich auf die ganze Nacht mit der wachen Zeit und ergeben zusammen 100 %.
 
+- **Wach in der Nacht:** Richtwerte der [National Sleep Foundation 2017](https://pubmed.ncbi.nlm.nih.gov/28346153/) sind höchstens 20 Min. und eine Wachphase, bei Älteren 30 Min. und zwei, dazu höchstens 30 Min. zum Einschlafen [Q]. Bis dahin gibt es alle Punkte: 20 Min. in 8 Std. sind 96 %. Bis zu 30 Min. zum Einschlafen und ab 65 Jahren 10 weitere Min. zählen nicht als Wachzeit. Die Effizienz bewertet nur, wie lange man wach lag, das Durchschlafen nur, wie oft. So kostet dieselbe Minute nicht zweimal. Die Kurve fällt danach steil, weil Uhren die Wachzeit [zu kurz messen](https://pmc.ncbi.nlm.nih.gov/articles/PMC12038347/) [Q].
+- **Regelmäßigkeit:** Mittel der Abweichungen beim Einschlafen und beim Aufwachen von den eigenen üblichen Zeiten der 14 Tage davor (Median, Ortszeit des Schlafs). In einer [Beobachtungsstudie](https://pubmed.ncbi.nlm.nih.gov/37738616/) hing sie stärker mit der Sterblichkeit zusammen als die Dauer [Q]. Der Teil fehlt bei weniger als 5 Nächten davor und wenn 3 davon mehr als 4 Std. daneben liegen: Bei wechselnden Schichten gibt es keine übliche Zeit. Bis das erkannt ist, kosten die ersten Nächte nach einem Wechsel bis zu 11 Punkte. Der Teil steht nur auf der Schlafseite und geht an keine KI.
 - **Tiefschlafziel:** 13 % (Mann) bzw. 14 % (Frau) des Bedarfs bis 30 Jahre, fällt bis 70 um 4 Prozentpunkte. Unbekannt: 12,5 %.
 - **REM-Ziel:** 21 % des Bedarfs.
 - **Pulsabsenkung:** 1 − [Puls im Schlaf](#hrv-und-puls-im-schlaf) ÷ Wachpuls der 16 Stunden davor, ohne Trainings und die 30 Minuten danach. Braucht mindestens 24 Wachmessungen. Wache Zeiten in der Nacht zählen nicht zum Puls im Schlaf.
@@ -118,20 +121,20 @@ Der erste Tag mit Werten entscheidet zuerst. Am 30. Tag wird einmal neu entschie
 
 ### Schlafbedarf
 
-`Bedarf = Grundbedarf + Belastung + Defizit − Nickerchen`, auf 5 Minuten gerundet.
+`Bedarf = Schlafziel + Belastung + Anteil am Defizit`, auf 5 Minuten gerundet.
 
-- **Grundbedarf:** unter 18 Jahren 9 Std., 18 bis 64 Jahre 8 Std., ab 65 Jahren 7,5 Std., jeweils die Mitte der [empfohlenen Bereiche](https://pubmed.ncbi.nlm.nih.gov/29073412/) [Q]. Ab 14 Nächten fließen zu 30 % deine längeren Nächte ein (75. Perzentil, höchstens 60 Min. Abstand). Ein eigenes Ziel (4 bis 12 Std.) ersetzt beides.
-- **Belastung am Vortag:** Score 40→0 · 60→8 · 80→18 · 100→30 Min.
-- **Defizit:** ein Achtel des Schlafdefizits, höchstens 45 Min. Mehr lässt sich in einer Nacht kaum nachholen.
-- **Nickerchen:** die Hälfte, höchstens 45 Min.
+- **Schlafziel:** selbst gewählt (4 bis 12 Std., in der App 5 bis 11). Ohne Wahl gilt die Mitte der [Empfehlung](https://pubmed.ncbi.nlm.nih.gov/29073412/) [Q]: unter 18 Jahren 9 Std., 18 bis 64 Jahre 8 Std., ab 65 Jahren 7,5 Std. Es ändert sich nie von selbst.
+- **Vorschlag für das Ziel:** aus den letzten 90 Tagen, ab 14 Nächten. Median der Schlafdauer samt Nickerchen an Tagen, deren Erholung mindestens im eigenen Mittel lag. Ohne 14 Erholungswerte zählt das 75. Perzentil aller Nächte. Er liegt nie unter der Empfehlung, sonst würde dauernd kurzer Schlaf zum Ziel, und nie über dem Bereich für das Alter.
+- **Belastung am Vortag:** Score 40→0 · 60→8 · 80→18 · 100→30 Min. Der Aufschlag ist [schwach belegt](https://pubmed.ncbi.nlm.nih.gov/23075031/).
+- **Anteil am Defizit:** ein Viertel, höchstens 90 Min. Wer dauernd 60 Min. zu wenig schläft, bekommt so 60 Min. mehr Bedarf.
 
-**Schlafdefizit:** Summe aus Grundbedarf minus Schlaf (Nacht und Nickerchen) über 14 Nächte. Jede Nacht zählt 15 % weniger als die folgende. Je Nacht gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht. Das **Schlafkonto** auf der Schlafseite ist dieselbe Summe mit umgekehrtem Vorzeichen: unter 0 Defizit, darüber Plus.
+**Schlafdefizit:** Summe aus Schlafziel minus Schlaf (Nacht und Nickerchen) über 7 Tage. Der Vortag zählt ganz, jeder Tag davor ein Siebtel weniger. Je Tag gehen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss ein. Nicht gemessene Nächte zählen nicht. Ein Nickerchen senkt nur dieses Defizit und damit den Bedarf der nächsten Nacht, den Score der Nacht ändert es nicht. Das **Schlafkonto** auf der Schlafseite ist dieselbe Summe mit umgekehrtem Vorzeichen: unter 0 Defizit, darüber Plus.
 
 ### Empfohlene Bettzeit
 
 Übliche Aufstehzeit (Mittel der letzten 28 Tage, Werktage und Wochenende getrennt, sonst 7 Uhr) minus Bedarf und Wachzeit im Bett. Ohne gemessene Effizienz gilt 90 %. Die Effizienz verschiebt nur die Bettzeit, der angezeigte Bedarf ist reine Schlafzeit. Ist für den Morgen ein Wecker gestellt, zählt seine Zeit statt der üblichen, wenn beide höchstens 4 Stunden auseinanderliegen.
 
-**Grenzen:** Wer Schichten arbeitet, bekommt eine ungenaue Aufstehzeit. Ohne Schlafphasen zählen nur die übrigen Teile.
+**Grenzen:** Wer Schichten arbeitet, bekommt eine ungenaue Aufstehzeit und keine Punkte für Regelmäßigkeit, ihr Gewicht verteilt sich. Ohne Schlafphasen zählen nur die übrigen Teile.
 
 ## Wecker
 
@@ -154,7 +157,7 @@ Die Uhr misst im Weckfenster 50-mal je Sekunde die Beschleunigung senkrecht zum 
 
 Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 · 0,75→79 · 1,5→94 · 2,25→100. Gut ab 70, okay ab 45.
 
-**Farbe der Teile:** HRV, Puls, Atemfrequenz, Temperatur und Sauerstoff übernehmen die Einordnung der [Vitalwerte](#vitalwerte): auffällig erst außerhalb von Mittel ± 1,5 Streuungen, ab 5 Nächten. Ein Wert kann also den Score drücken und trotzdem im üblichen Bereich liegen. Liegt die HRV dort merklich unter deinem Mittel (5 %, mindestens 1 ms) oder der Ruhepuls mindestens 1 S/min darüber, steht auf der Seite des Werts „im Bereich, aber unter deinem Mittel“ (`VitalReport.leaning`). Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (gut ab 85, okay ab 70).
+**Farbe der Teile:** HRV, Puls, Atemfrequenz, Temperatur und Sauerstoff übernehmen die Einordnung der [Vitalwerte](#vitalwerte): auffällig erst außerhalb von Mittel ± 1,5 Streuungen, ab 5 Nächten. Ein Wert kann also den Score drücken und trotzdem im üblichen Bereich liegen. Liegt die HRV dort merklich unter deinem Mittel (5 %, mindestens 1 ms) oder der Ruhepuls mindestens 1 S/min darüber, steht auf der Seite des Werts „im Bereich, aber unter deinem Mittel“ (`VitalReport.leaning`). Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (sehr gut über 85, normal ab 70).
 
 **Begründung:** Ein ganz normaler Tag soll im mittleren Bereich landen, deshalb bekommt z = 0 bei HRV und Puls 58 Punkte. HRV reagiert am deutlichsten auf Belastung und Stress. Atmung, Temperatur und Sauerstoff ändern sich selten und dienen vor allem als Warnzeichen.
 

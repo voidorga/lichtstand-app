@@ -56,14 +56,16 @@ struct ProfilView: View {
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle(isOn: automaticSleep) { Text.ganz("Schlafbedarf automatisch").blassWennGesperrt() }
+            Toggle(isOn: automaticSleep) { Text.ganz("Schlafziel nach Empfehlung").blassWennGesperrt() }
             if let own = draft.sleepNeedOverride {
-                Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: 300...660, step: 15) {
+                Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: SleepGoal.limits, step: SleepGoal.step) {
                     Text.ganz(Format.duration(own)).monospacedDigit().blassWennGesperrt()
                 }
+            } else {
+                LabeledContent { Text.ganz(Format.duration(recommendedSleep)) } label: { Text.ganz("Empfohlen").blassWennGesperrt() }
             }
         } footer: {
-            Text.ganz("Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafdefizit kommen in beiden Fällen dazu.")
+            Text.ganz("An deinem Schlafziel misst Lichtstand deinen Schlaf. Es ändert sich nicht von selbst. Zuschläge für Belastung und Schlafdefizit kommen immer dazu.\(model.output.suggestedSleepGoal.map { " Vorschlag aus deinen letzten 90 Tagen: \(KoerperText.sentence(Format.duration($0)))" } ?? "")")
         }
         .listRowBackground(Theme.card)
     }
@@ -83,8 +85,9 @@ struct ProfilView: View {
     private var automaticPulse: Binding<Bool> {
         Binding(get: { draft.maxHeartRateOverride == nil }, set: { draft.maxHeartRateOverride = $0 ? nil : automaticValue.rounded() })
     }
+    private var recommendedSleep: Double { SleepGoal(age: draft.age()).recommended }
     private var automaticSleep: Binding<Bool> {
-        Binding(get: { draft.sleepNeedOverride == nil }, set: { draft.sleepNeedOverride = $0 ? nil : 480 })
+        Binding(get: { draft.sleepNeedOverride == nil }, set: { draft.sleepNeedOverride = $0 ? nil : model.output.suggestedSleepGoal ?? recommendedSleep })
     }
 
     /// Schreibt nur die Felder dieser Seite zurück, die Ernährungsziele gehören zum Journal.

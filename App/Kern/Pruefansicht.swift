@@ -11,7 +11,7 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
-    case wecker, weckerStellen
+    case wecker, weckerStellen, schlafziel
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
@@ -153,6 +153,7 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzungOhneWerte: KanarienSchaetzung(isMarked: false)
         case .schaetzungMitWerten: KanarienSchaetzung(isMarked: true)
         case .weckerStellen: WeckerStellenSheet()
+        case .schlafziel: SchlafzielBlatt()
         case .laborEintrag: LaborEintragView()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()

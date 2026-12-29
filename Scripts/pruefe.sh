@@ -249,6 +249,10 @@ guarded "Anzahl der HRV-Messungen" \
   "Sie steht nur bei der HRV und unter „So wurde gemessen“ und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
   "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/Vitalwerte.swift "$kit"/Daten/Nachtspeicher.swift "$health"/HealthRead.swift \
   App/Bereiche/Heute/Vitaldiagramm.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift
+guarded "Regelmäßigkeit des Schlafs" \
+  '(\.|var |let |static let )(regularity|allParts|regularityID)([^A-Za-z0-9_]|$)' \
+  "Sie erzählt von den üblichen Schlafzeiten und steht nur auf der Schlafseite, nie bei Assistent, Aktionen, Export oder Server. Sonst SleepReport.parts nehmen." \
+  "$kit"/Berichte/Berichte.swift "$kit"/Rechnung/{Schlaf,BioAlter}.swift App/Bereiche/Heute/SchlafView.swift
 guarded "Zyklusdaten" \
   '[Cc]ycle([A-Z0-9_]|[^A-Za-z0-9_]|$)|[a-z]Cycle|[Zz]yklus[A-Z]|[Mm]enstrual|[Cc]ontraceptive|[Pp]regnancy|[Ll]actation|[Oo]vulation|[Cc]ervical[A-Z]|[Ss]exualActivity' \
   "Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." \

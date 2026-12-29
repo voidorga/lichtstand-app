@@ -82,7 +82,7 @@ public extension RecoveryReport {
     /// Der Teil, der den Wert am stärksten stützt. Die Einordnung allein genügt nicht: „Gut“ heißt bei Vitalwerten nur „im üblichen Bereich“,
     /// und eine ungewöhnlich hohe Variabilität liegt außerhalb und stützt trotzdem.
     var support: ScorePart? {
-        parts.filter { $0.standing != .attention && $0.points >= ($0.id == "sleep" ? SleepScore.good : 80) }
+        parts.filter { $0.standing != .attention && ($0.id == "sleep" ? $0.standing == .good : $0.points >= 80) }
             .max { $0.points * $0.weight < $1.points * $1.weight }
     }
 }

@@ -63,54 +63,78 @@ struct Night {
 
 /// Zusammensetzung des Bedarfs für eine Nacht, alles in Minuten und auf 5 Minuten gerundet.
 struct SleepNeed: Equatable {
-    var base: Double, load: Double, debt: Double, nap: Double
-    var total: Double { base + load + debt - nap }
+    var goal: Double, load: Double, debt: Double
+    var total: Double { goal + load + debt }
 }
 
 /// Schlafbedarf, Schlafkonto und Gewohnheiten über die Tage hinweg.
 struct SleepModel {
     let profile: UserProfile
-    private var totals = Baseline()              // Schlaf inklusive Nickerchen
-    private var balance = Baseline()             // Grundbedarf minus Schlaf, je Tag
+    private var balance = Baseline()             // Schlafziel minus Schlaf samt Nickerchen, je Tag
     private var efficiencies = Baseline(), latencies = Baseline()
     private var wakeTimes: [(day: Int, isWeekend: Bool, minutes: Double)] = []
+    private var rhythm: [(day: Int, onset: Double, wake: Double)] = []
 
     init(profile: UserProfile) { self.profile = profile }
 
-    /// Mitte der Empfehlung nach Alter (18–64: 7–9 Std., darunter 8–10, darüber 7–8).
-    static func recommended(age: Double?) -> Double {
-        guard let age else { return 480 }
-        return age < 18 ? 540 : age < 65 ? 480 : 450
+    /// Das gewählte Schlafziel, ohne Wahl die Empfehlung für das Alter. Kurze Nächte senken es nie.
+    func goal(age: Double?) -> Double {
+        if let own = profile.ownSleepGoal { return own }
+        return SleepGoal(age: age).recommended
     }
 
-    /// Grundbedarf: 70 % Altersempfehlung, 30 % eigene längere Nächte (75. Perzentil, höchstens ±60 Min.).
-    func base(for day: Int, age: Double?) -> Double {
-        if let own = profile.sleepNeedOverride, own.isFinite, own > 0 { return Maths.clamp(own, 240, 720) }
-        let reference = Self.recommended(age: age), nights = totals.values(before: day)
-        guard nights.count >= 14, let long = Maths.quantile(nights, 0.75) else { return reference }
-        return Self.round5(0.7 * reference + 0.3 * Maths.clamp(long, reference - 60, reference + 60))
-    }
-
-    /// Schlafkonto aus den 14 Nächten vor `day`: jede ältere Nacht zählt 15 % weniger, Überschüsse höchstens 60 Min. Unter 0 fehlt Schlaf.
+    /// Schlafkonto aus den 7 Tagen vor `day`: Der Vortag zählt ganz, jeder Tag davor ein Siebtel weniger. Je Tag zählen höchstens 5 Std. Fehlschlaf und 1 Std. Überschuss.
+    /// Unter 0 fehlt Schlaf.
     func account(before day: Int) -> Double {
-        -balance.aged(before: day, window: 14).reduce(0) { $0 + pow(0.85, Double($1.age - 1)) * Maths.clamp($1.value, -60, 300) }
+        -balance.aged(before: day, window: 7).reduce(0) { $0 + Double(8 - $1.age) / 7 * Maths.clamp($1.value, -60, 300) }
     }
     /// Defizit: das Konto, solange es im Minus ist.
     func debt(before day: Int) -> Double { max(0, -account(before: day)) }
 
-    /// Bedarf der Nacht, die am Tag `day` endet. Ein Achtel des Defizits kommt je Nacht dazu, höchstens 45 Min.
-    /// `loadBefore` und `napBefore` stammen vom Vortag.
-    func need(for day: Int, age: Double?, loadBefore: Double?, napBefore: Double) -> SleepNeed {
+    /// Bedarf der Nacht, die am Tag `day` endet. Das Defizit verteilt sich auf 4 Nächte, höchstens 90 Min. je Nacht.
+    /// Ein Nickerchen steckt schon im Konto und zählt deshalb kein zweites Mal. `loadBefore` stammt vom Vortag.
+    func need(for day: Int, age: Double?, loadBefore: Double?) -> SleepNeed {
         let load = Maths.curve(loadBefore ?? 0, [(40, 0), (60, 8), (80, 18), (100, 30)])
-        return SleepNeed(base: base(for: day, age: age), load: Self.round5(load), debt: Self.round5(min(45, debt(before: day) / 8)),
-                         nap: Self.round5(min(45, napBefore * 0.5)))
+        return SleepNeed(goal: goal(age: age), load: Self.round5(load), debt: Self.round5(min(90, debt(before: day) / 4)))
     }
 
-    mutating func add(_ day: DayContext, base: Double, calendar: Calendar) {
+    /// Wie weit Einschlafen und Aufwachen dieser Nacht von den eigenen üblichen Zeiten der 14 Tage davor abweichen, im Mittel beider, in Minuten.
+    /// `nil` bei weniger als fünf Nächten und bei Schichtarbeit: Liegen dort drei Nächte über vier Stunden daneben, gibt es keine übliche Zeit.
+    /// Der Wecker kommt hier nicht vor, nur gemessener Schlaf.
+    func shift(of night: Night, on day: Int, calendar: Calendar) -> Double? {
+        let recent = rhythm.filter { $0.day < day && $0.day >= day - 14 }
+        guard recent.count >= 5, let onset = Self.usualTime(recent.map(\.onset)), let wake = Self.usualTime(recent.map(\.wake)) else { return nil }
+        func distance(_ a: Double, _ b: Double) -> Double { (abs(Self.turn(from: onset, to: a)) + abs(Self.turn(from: wake, to: b))) / 2 }
+        guard recent.filter({ distance($0.onset, $0.wake) > 240 }).count < 3 else { return nil }
+        let times = Self.times(night, calendar: calendar)
+        return distance(times.onset, times.wake)
+    }
+
+    /// Übliche Uhrzeit: der Median um das Kreismittel. Eine einzelne späte Nacht verschiebt ihn kaum.
+    private static func usualTime(_ minutes: [Double]) -> Double? {
+        guard let middle = Maths.meanTimeOfDay(minutes), let median = Maths.quantile(minutes.map { turn(from: middle, to: $0) }, 0.5) else { return nil }
+        return middle + median
+    }
+    /// Kürzester Weg zwischen zwei Uhrzeiten, −720 bis 720 Minuten.
+    private static func turn(from a: Double, to b: Double) -> Double {
+        let gap = (b - a).truncatingRemainder(dividingBy: 1440)
+        return gap > 720 ? gap - 1440 : gap < -720 ? gap + 1440 : gap
+    }
+    /// Uhrzeiten dort, wo geschlafen wurde: Nach einer Reise wären die Nächte davor sonst um Stunden verschoben.
+    private static func times(_ night: Night, calendar: Calendar) -> (onset: Double, wake: Double) {
+        let local = night.session.local(calendar)
+        func minute(_ date: Date) -> Double {
+            let c = local.dateComponents([.hour, .minute], from: date.addingTimeInterval(30))      // auf die nächste Minute gerundet
+            return Double((c.hour ?? 0) * 60 + (c.minute ?? 0))
+        }
+        return (minute(night.onset), minute(night.wake))
+    }
+
+    mutating func add(_ day: DayContext, goal: Double, calendar: Calendar) {
         guard let night = day.night else { return }
-        let total = night.asleep + day.napMinutes
-        totals.add(day.number, total)
-        balance.add(day.number, base - total)
+        balance.add(day.number, goal - night.asleep - day.napMinutes)
+        let times = Self.times(night, calendar: calendar)
+        rhythm.append((day.number, times.onset, times.wake))
         if night.awakeAfterOnset != nil { efficiencies.add(day.number, night.efficiency) }
         if let l = night.latency { latencies.add(day.number, min(l, 60)) }
         // Uhrzeit dort, wo geschlafen wurde: Nach einer Reise wären die Nächte davor sonst um Stunden verschoben.
@@ -138,10 +162,9 @@ struct SleepModel {
         // Ohne gemessene Wachzeiten gilt die Annahme von 90 % Schlafeffizienz.
         let extra = max(efficiency == nil ? 0 : latency, need.total / (efficiency ?? 0.9) - need.total)
         let inBedExtra = Self.round5(extra)
-        var reasons = ["\(Text.duration(need.base)) Grundbedarf"]
+        var reasons = ["\(Text.duration(need.goal)) \(profile.ownSleepGoal == nil ? "empfohlen für dein Alter" : "Schlafziel")"]
         if need.load > 0 { reasons.append("+\(Text.duration(need.load)) wegen Belastung") }
-        if need.debt > 0 { reasons.append("+\(Text.duration(need.debt)) für dein Schlafdefizit") }
-        if need.nap > 0 { reasons.append("−\(Text.duration(need.nap)) durch dein Nickerchen") }
+        if need.debt > 0 { reasons.append("+\(Text.duration(need.debt)) für dein Schlafdefizit\(day.napMinutes > 0 ? ", dein Nickerchen ist schon abgezogen" : "")") }
         if inBedExtra > 0 { reasons.append("\(Text.duration(inBedExtra)) früher ins Bett für Einschlafen und Wachzeiten") }
         return TonightPlan(needMinutes: need.total, bedtime: wake.addingTimeInterval(-(need.total + inBedExtra) * 60), wakeTime: wake, reasons: reasons, followsAlarm: rings != nil)
     }
@@ -150,8 +173,13 @@ struct SleepModel {
 }
 
 enum SleepScore {
-    static let good = 85.0, okay = 70.0
-    static func standing(_ score: Double) -> Standing { score >= good ? .good : score >= okay ? .okay : .attention }
+    /// Über 85 sehr gut, 70 bis 85 normal, darunter schwach. Es zählt der gerundete Wert, wie er dasteht.
+    static func standing(_ score: Double) -> Standing {
+        let shown = score.rounded()
+        return shown > 85 ? .good : shown >= 70 ? .okay : .attention
+    }
+    /// Name des Teils, der nur auf der Schlafseite steht.
+    static let regularityID = "regularity"
 
     /// Tiefschlafziel als Anteil am Bedarf, sinkt zwischen 30 und 70 Jahren.
     static func deepShare(age: Double?, sex: Sex) -> Double {
@@ -168,57 +196,70 @@ enum SleepScore {
     static func dipPoints(_ dip: Double) -> Double {
         Maths.curve(dip, [(-0.05, 0), (0, 20), (0.05, 45), (0.10, 75), (0.15, 92), (0.20, 100)])
     }
-    static func efficiencyPoints(_ e: Double) -> Double { Maths.curve(e, [(0.5, 0), (0.7, 30), (0.8, 60), (0.85, 78), (0.9, 92), (0.95, 100)]) }
-    static func continuityPoints(awake: Double, awakenings: Int) -> Double {
-        0.6 * Maths.curve(awake, [(0, 100), (20, 90), (40, 60), (60, 35), (120, 0)])
-            + 0.4 * Maths.curve(Double(awakenings), [(0, 100), (1, 90), (2, 70), (4, 35), (8, 0)])
+    /// Nur wie lange man wach lag. 20 Minuten in acht Stunden sind frei, ab 65 Jahren 30, dazu bis zu 30 Minuten zum Einschlafen (NSF 2017).
+    static func efficiencyPoints(_ night: Night, age: Double?) -> Double {
+        let free = min(night.latency ?? 0, 30) + (isOlder(age) ? 10 : 0), awake = max(0, night.inBed - night.asleep - free)
+        return Maths.curve(night.asleep / max(night.asleep + awake, 1), [(0.80, 0), (0.84, 15), (0.875, 40), (0.92, 75), (0.96, 100)])
     }
+    /// Nur wie oft man länger wach war. Eine Wachphase ist frei, ab 65 Jahren zwei (NSF 2017).
+    static func continuityPoints(awakenings: Int, age: Double?) -> Double {
+        Maths.curve(Double(isOlder(age) ? awakenings - 1 : awakenings), [(0, 100), (1, 100), (2, 75), (3, 55), (4, 38), (6, 10), (8, 0)])
+    }
+    private static func isOlder(_ age: Double?) -> Bool { (age ?? 0) >= 65 }
+    static func regularityPoints(_ shift: Double) -> Double { Maths.curve(shift, [(0, 100), (30, 90), (60, 65), (120, 25), (180, 0)]) }
 
-    static func parts(_ night: Night, need: Double, age: Double?, sex: Sex) -> [ScorePart] {
+    /// Alle sieben Teile. `shift`: Abweichung von den üblichen Zeiten, siehe `SleepModel.shift`.
+    static func parts(_ night: Night, need: Double, shift: Double?, age: Double?, sex: Sex) -> [ScorePart] {
         var parts: [ScorePart] = []
         let gap = night.asleep - need
-        parts.append(ScorePart("duration", "Schlafdauer", points: durationPoints(night.asleep / max(need, 1)), weight: 0.50, value: Text.duration(night.asleep),
+        parts.append(ScorePart("duration", "Schlafdauer", points: durationPoints(night.asleep / max(need, 1)), weight: 0.45, value: Text.duration(night.asleep),
                                comparison: abs(gap) < 5 ? "genau dein Bedarf" : "\(Text.duration(abs(gap))) \(gap < 0 ? "unter" : "über") deinem Bedarf"))
         if night.session.hasStages {
             for (stage, name, share) in [(SleepStage.deep, "Tiefschlaf", deepShare(age: age, sex: sex)), (.rem, "REM-Schlaf", remShare)] {
                 let minutes = night.stages[stage] ?? 0, target = need * share
-                parts.append(ScorePart(stage.rawValue, name, points: stagePoints(minutes / max(target, 1)), weight: 0.12, value: Text.duration(minutes),
+                parts.append(ScorePart(stage.rawValue, name, points: stagePoints(minutes / max(target, 1)), weight: 0.06, value: Text.duration(minutes),
                                        comparison: "Ziel \(Text.duration(target))"))
             }
         }
         if let dip = night.dip {
-            parts.append(ScorePart("dip", "Pulsabsenkung", points: dipPoints(dip), weight: 0.08, value: Text.percent(dip),
+            parts.append(ScorePart("dip", "Pulsabsenkung", points: dipPoints(dip), weight: 0.05, value: Text.percent(dip),
                                    comparison: dip >= 0.1 ? "\(ScorePart.inUsualRange) ab 10 %" : "unter den üblichen 10 %"))
         }
         if let awake = night.awakeAfterOnset {
-            parts.append(ScorePart("efficiency", "Schlafeffizienz", points: efficiencyPoints(night.efficiency), weight: 0.09, value: Text.percent(night.efficiency),
-                                   comparison: "\(Text.duration(night.inBed)) im Bett"))
-            parts.append(ScorePart("continuity", "Durchschlafen", points: continuityPoints(awake: awake, awakenings: night.awakenings), weight: 0.09,
-                                   value: "\(Text.duration(awake)) wach",
-                                   comparison: night.awakenings == 0 ? "keine längere Wachphase" : Text.count(night.awakenings, "längere Wachphase", "längere Wachphasen")))
+            parts.append(ScorePart("efficiency", "Schlafeffizienz", points: efficiencyPoints(night, age: age), weight: 0.20, value: Text.percent(night.efficiency),
+                                   comparison: "\(Text.duration(awake)) wach"))
+            parts.append(ScorePart("continuity", "Durchschlafen", points: continuityPoints(awakenings: night.awakenings, age: age), weight: 0.07,
+                                   value: "\(night.awakenings)-mal wach", comparison: "mindestens 5 Min. am Stück"))
+        }
+        if let shift {
+            parts.append(ScorePart(regularityID, "Regelmäßigkeit", points: regularityPoints(shift), weight: 0.11, value: Text.duration(shift),
+                                   comparison: "neben deinen üblichen Zeiten"))
         }
         return parts.balanced()
     }
 
     static func headline(_ score: Double, parts: [ScorePart]) -> String {
-        if score >= good { return "Sehr guter Schlaf" }
+        let level = standing(score)
+        if level == .good { return "Sehr guter Schlaf" }
         let costs = parts.map { ($0.weight * (100 - $0.points), $0.id) }
         let weakest = costs.max { $0.0 < $1.0 }?.1
-        let lead = score >= okay ? "Solide Nacht" : "Schwache Nacht"
+        let lead = level == .okay ? "Solide Nacht" : "Schwache Nacht"
         switch weakest {
-        case "duration": return score >= okay ? "Solide Nacht, etwas kurz" : "Zu wenig Schlaf"
+        case "duration": return level == .okay ? "Solide Nacht, etwas kurz" : "Zu wenig Schlaf"
         case "deep": return "\(lead), wenig Tiefschlaf"
         case "rem": return "\(lead), wenig REM-Schlaf"
         case "dip": return "\(lead), Puls blieb hoch"
-        case "efficiency", "continuity": return "\(lead), oft wach"
+        case "efficiency": return "\(lead), lange wach"
+        case "continuity": return "\(lead), oft wach"
         default: return lead
         }
     }
 
-    static func report(_ night: Night, day: DayContext, need: SleepNeed, account: Double, tonight: TonightPlan, age: Double?, sex: Sex) -> SleepReport {
-        let parts = parts(night, need: need.total, age: age, sex: sex), score = parts.score
-        return SleepReport(score: score, standing: standing(score), headline: headline(score, parts: parts), parts: parts,
-                           asleepMinutes: night.asleep, inBedMinutes: night.inBed, needMinutes: need.total, accountMinutes: account, napMinutes: day.napMinutes,
+    /// Die Regelmäßigkeit zählt im Wert mit, steht aber für sich: `parts` und die Überschrift gehen auch an Assistent, Hinweise und Export.
+    static func report(_ night: Night, day: DayContext, parts all: [ScorePart], need: SleepNeed, account: Double, tonight: TonightPlan) -> SleepReport {
+        let score = all.score, parts = all.filter { $0.id != regularityID }
+        return SleepReport(score: score, standing: standing(score), headline: headline(score, parts: parts), parts: parts, regularity: all.first { $0.id == regularityID },
+                           asleepMinutes: night.asleep, inBedMinutes: night.inBed, needMinutes: need.total, goalMinutes: need.goal, accountMinutes: account, napMinutes: day.napMinutes,
                            efficiency: night.efficiency, latencyMinutes: night.latency, awakenings: night.awakenings, stageMinutes: night.stages,
                            bedtime: night.session.start, wakeTime: night.session.end, tonight: tonight)
     }
