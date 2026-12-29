@@ -16,6 +16,20 @@ final class LaborTests: XCTestCase {
         showScreens(pages + ["koerper"], pages: 3, prefix: "labor-gross-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
     }
 
+    /// Nur Uhrdaten: Die Seite sagt „ungenau“, nennt die Wege und öffnet von dort das Eintragen.
+    func testVertrauen() {
+        let user = Bediener("koerper", options: ["-nur-uhr"])
+        user.settle()
+        user.expect("Vertrauen, ungenau")
+        user.photograph("labor-vertrauen-karte", in: self)
+        user.tap("Vertrauen, ungenau")
+        user.expect("Die Schätzung ist ungenau")
+        user.photograph("labor-vertrauen-blatt", in: self)
+        user.tap("Neun Werte aus einer Blutabnahme")
+        user.expect("Fehlende")
+        user.photograph("labor-vertrauen-eintragen", in: self)
+    }
+
     func testAusserhalb() {
         let user = Bediener("labor")
         user.settle()

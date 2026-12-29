@@ -10,7 +10,7 @@ private enum Blutalter {
     static func difference(_ delta: Double) -> String {
         abs(delta) < 0.5 ? "fast gleich" : "\(KoerperText.years(delta)) \(delta < 0 ? "darunter" : "darüber")"
     }
-    static let formula = "Die Formel heißt PhenoAge. Forschende haben 2018 an Blutwerten vieler Erwachsener in den USA untersucht, welche Werte mit der Sterblichkeit zusammenhängen, und daraus ein Alter berechnet. Sie beschreibt Gruppen und sagt nichts Sicheres über dich. Ein Infekt, Medikamente oder hartes Training kurz vor der Blutabnahme verändern sie. Mit deinem biologischen Alter aus den Alltagswerten hat sie nichts zu tun, die beiden Zahlen darfst du nicht miteinander verrechnen."
+    static let formula = "Die Formel heißt PhenoAge. Forschende haben 2018 an Blutwerten vieler Erwachsener in den USA untersucht, welche Werte mit der Sterblichkeit zusammenhängen, und daraus ein Alter berechnet. Sie beschreibt Gruppen und sagt nichts Sicheres über dich. Ein Infekt, Medikamente oder hartes Training kurz vor der Blutabnahme verändern sie. Dein biologisches Alter aus den Alltagswerten ändert sie nicht, sie erhöht nur das Vertrauen darin. Die beiden Zahlen darfst du nicht miteinander verrechnen."
 }
 
 /// Kapsel zum neuesten Ergebnis, auf der Seite Biologie und in der Übersicht.

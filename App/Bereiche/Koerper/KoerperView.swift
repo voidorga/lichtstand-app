@@ -8,6 +8,7 @@ struct KoerperView: View {
     @State private var showsProfile = false
     @State private var showsMath = false
     @State private var entersLab = false
+    @State private var entersBlood = false
     @State private var picture: AltersBild?
 
     init() {}
@@ -23,6 +24,7 @@ struct KoerperView: View {
                 .navigationDestination(isPresented: $showsProfile) { ProfilView() }
                 .navigationDestination(isPresented: $showsMath) { RechnungView() }
                 .sheet(isPresented: $entersLab) { LaborEintragView() }
+                .sheet(isPresented: $entersBlood) { LaborEintragView(markers: model.bloodMarkers) }
                 .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
         }
     }
@@ -49,9 +51,10 @@ struct KoerperView: View {
     @ViewBuilder private var content: some View {
         if let report, !model.needsHealthAccess {
             VStack(spacing: 0) {
-                AltersKopf(report: report)
+                let trust = model.trust(in: report)
+                AltersKopf(report: report, isUncertain: trust.value < BioAgeTrust.fair)
                 section {
-                    VertrauenKarte(report: report)
+                    VertrauenKarte(report: report, trust: trust) { entersBlood = true }
                     BiomarkerListe(report: report)
                     LaborAbschnitt()
                     ZyklusEinstieg()
@@ -95,7 +98,7 @@ struct KoerperView: View {
 
 /// Große Zahl in der Wölbung der Jahresskala, darunter das nächste Update.
 private struct AltersKopf: View {
-    let report: BioAgeReport
+    let report: BioAgeReport, isUncertain: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .footnote) private var gap = 36.0
 
@@ -125,7 +128,7 @@ private struct AltersKopf: View {
             }
             .padding(.top, Theme.Space.l)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Biologisches Alter \(Format.number(report.biological, digits: 1)), \(AltersText.sentence(report.delta))\(isUncertain ? ", geringe Sicherheit" : "")")
+            .accessibilityLabel("Biologisches Alter \(Format.number(report.biological, digits: 1)), \(AltersText.sentence(report.delta))\(isUncertain ? ", ungenaue Schätzung" : "")")
             if report.history.count > 1 {
                 NavigationLink { AltersVerlaufView(report: report) } label: { WochenKapsel(change: report.weekChange) }.buttonStyle(.card)
             }
@@ -133,7 +136,6 @@ private struct AltersKopf: View {
         .padding(.horizontal, Theme.Space.xl).frame(maxWidth: .infinity)
     }
 
-    private var isUncertain: Bool { report.confidence < 0.55 }
     private var warning: some View {
         Image(systemName: "exclamationmark.circle.fill").font(.system(size: 17)).foregroundStyle(Theme.onAccent, Theme.attention).offset(x: 20, y: 6)
     }
@@ -178,17 +180,20 @@ enum AltersText {
 // MARK: Vertrauen
 
 private struct VertrauenKarte: View {
-    let report: BioAgeReport
+    let report: BioAgeReport, trust: BioAgeTrust
+    let enterBlood: () -> Void
     @State private var showsSheet = false
+    /// Im Blatt „Blutwerte“ gewählt. Das Eintragen öffnet erst, wenn es zu ist, über einem zweiten Blatt ginge dort kein Menü auf.
+    @State private var wantsBlood = false
 
     var body: some View {
-        let color = report.trustColor, shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        let color = trust.color, shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
         Button { showsSheet = true } label: {
             HStack(spacing: Theme.Space.m) {
-                Image(systemName: "checkmark.seal.fill").font(.title3).foregroundStyle(color).accessibilityHidden(true)
+                Image(systemName: trust.symbol).font(.title3).foregroundStyle(color).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text.ganz("\(Format.percent(report.confidence)) Vertrauen").font(.subheadline.weight(.semibold)).foregroundStyle(color)
-                    Text.ganz(report.trustNote).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("\(Format.percent(trust.value)) Vertrauen, \(trust.word)").font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                    Text.ganz(trust.hint(report)).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
@@ -199,7 +204,9 @@ private struct VertrauenKarte: View {
             .contentShape(shape).accessibilityElement(children: .combine)
         }
         .buttonStyle(.card)
-        .sheet(isPresented: $showsSheet) { VertrauenBlatt(report: report) }
+        .sheet(isPresented: $showsSheet, onDismiss: { if wantsBlood { wantsBlood = false; enterBlood() } }) {
+            VertrauenBlatt(report: report, trust: trust) { wantsBlood = true }
+        }
     }
 }
 

@@ -232,6 +232,9 @@ final class AppModel {
                 let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
                 guard accept(demo.input.records, for: ticket) else { return }
                 userData.show(sample: UserCollections(demo: demo), for: day)
+                #if DEBUG
+                Pruefansicht.keepOnlyWatch(&userData)
+                #endif
             }
             await recalculation.calculateNow()
         } else if data.settings.onboardingDone {

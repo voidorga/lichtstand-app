@@ -153,10 +153,13 @@ public struct BioAgeReport: Codable, Sendable {
         public var id: String, group: Group, name: String, valueText: String, targetText: String
         public var years: Double         // negativ = verjüngt
         public var isMeasured: Bool
+        /// So viel Vertrauen fehlt, weil der Wert fehlt oder Lücken hat.
+        public var missingTrust: Double
     }
     public var chronological: Double, biological: Double
     public var delta: Double { biological - chronological }
-    public var confidence: Double        // 0…1
+    /// Vertrauen ohne Blutwerte, 0 bis 0,62. Nur diese Zahl darf hinausgehen, die Seite Biologie zeigt `BioAgeTrust`.
+    public var confidence: Double
     public var confidenceNote: String
     public var markers: [Marker]
     public var weekChange: Double?

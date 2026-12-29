@@ -51,6 +51,9 @@ public enum PhenoAge {
         return result.isFinite ? result : nil
     }
 
+    /// Dafür ist die Formel geprüft.
+    static let ages = 20.0..<85
+
     public static func state(_ results: [LabResult], birthDate: Date?, calendar: Calendar = .current) -> PhenoAgeState {
         let relevant = results.filter { markerIDs.contains($0.markerID) }
         if relevant.isEmpty { return .none }
@@ -93,11 +96,44 @@ public enum PhenoAge {
         var profile = UserProfile()
         profile.birthDate = birthDate
         let noon = day.start(calendar).addingTimeInterval(43_200)
-        guard let age = profile.age(on: noon), age >= 20, age < 85,
+        guard let age = profile.age(on: noon), ages.contains(age),
               let result = value(albumin: v[0], creatinine: v[1], glucose: v[2], crpMgPerDl: v[3], lymphocytes: v[4],
                                  mcv: v[5], rdw: v[6], alp: v[7], leukocytes: v[8], age: age) else { return nil }
         let spread: (group: String, low: Double, high: Double) =
             age < 40 ? ("20 bis 39", -12.5, 1.6) : age < 65 ? ("40 bis 64", -12.3, 4.5) : ("65 bis 84", -11.5, 7.3)
         return PhenoAgeReport(day: day, value: result, age: age, ageGroup: spread.group, usualLow: spread.low, usualHigh: spread.high)
+    }
+}
+
+/// Wie sicher das biologische Alter ist, samt Blutwerten. Sie ändern die Zahl nicht, sie prüfen sie: siehe docs/BERECHNUNG.md.
+/// Bleibt auf der Seite Biologie, weil sich daraus ablesen ließe, dass es Laborwerte gibt.
+public struct BioAgeTrust: Sendable, Equatable {
+    /// `unavailable`: Die Formel gilt nicht für dieses Alter. `contradicts`: Das Ergebnis zeigt klar in die andere Richtung.
+    public enum Blood: Sendable, Equatable { case missing, unavailable, current, aging, outdated, contradicts }
+    public var value: Double, blood: Blood
+    /// Ab hier gilt die Datenlage als gut bzw. mittel. Uhr und Angaben zu Rauchen und Alkohol allein (51 %) bleiben darunter.
+    public static let good = 0.75, fair = 0.6
+    /// Anteil einer vollständigen Blutabnahme.
+    public static let bloodShare = 0.28
+
+    public init(_ report: BioAgeReport, blood state: PhenoAgeState, today: DayKey) {
+        blood = Self.blood(report, state, today: today)
+        let share: Double = switch blood { case .current: 1; case .aging: 0.5; case .missing, .unavailable, .outdated, .contradicts: 0 }
+        value = min(1, report.confidence + share * Self.bloodShare)
+    }
+
+    /// So viel käme mit einer neuen, vollständigen Blutabnahme dazu.
+    public var missingBlood: Double {
+        switch blood { case .missing, .outdated: Self.bloodShare; case .aging: Self.bloodShare / 2; case .unavailable, .current, .contradicts: 0 }
+    }
+
+    private static func blood(_ report: BioAgeReport, _ state: PhenoAgeState, today: DayKey) -> Blood {
+        guard PhenoAge.ages.contains(report.chronological) else { return .unavailable }
+        guard case .ready(let results) = state, let newest = results.first else { return .missing }
+        let age = today.number - newest.day.number
+        if age > 730 { return .outdated }
+        // Liegt das Alter aus Blutwerten außerhalb des Üblichen und auf der anderen Seite, stützt es die Schätzung nicht.
+        if newest.delta > newest.usualHigh && report.delta <= -0.5 || newest.delta < newest.usualLow && report.delta >= 0.5 { return .contradicts }
+        return age > 365 ? .aging : .current
     }
 }
