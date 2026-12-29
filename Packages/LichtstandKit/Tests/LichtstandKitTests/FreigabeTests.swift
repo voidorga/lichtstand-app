@@ -132,7 +132,7 @@ import Testing
 
     /// Aus wie vielen Messungen die HRV einer Nacht stammt, bleibt auf dem Gerät.
     @Test func anzahlDerMessungenBleibtHier() throws {
-        var world = self.world
+        var world = world
         var report = try #require(world.output.days[lastDay])
         report.vitals = report.vitals.map { var copy = $0; copy.measurements = 1; return copy }
         world.output.days[lastDay] = report
@@ -227,7 +227,7 @@ import Testing
 
     /// Ein Stand, dessen Schlafplan und Energieverlauf einem Wecker zu dieser Zeit folgen.
     private func alarmed(_ hour: Int, _ minute: Int) throws -> World {
-        var world = self.world
+        var world = world
         world.setAlarm(hour, minute)
         world.compute()
         // Sonst hätte der Wecker den Plan nicht erreicht, und die Probe wäre wertlos.
@@ -246,7 +246,7 @@ import Testing
 
     /// Namen, die keine Wortliste kennt: Ein eigener Eintrag geht nur freigegeben an ein Sprachmodell.
     @Test func nichtFreigegebeneEinblickeBleibenHier() {
-        var world = self.world
+        var world = world
         let names = ["Zwirbelkur", "Kurbad", "Lesen"]
         for name in names { world.own.tags.append(JournalTag(id: "custom-" + UUID().uuidString, name: name, symbol: "book", isCustom: true, isShared: name == "Lesen")) }
         #expect(!PrivateWords.hide(entryNamed: "Zwirbelkur") && !PrivateWords.hide(entryNamed: "Kurbad"))
@@ -410,7 +410,7 @@ import Testing
 
     /// Eigene Einträge ohne Freigabe, deren Name in keiner Wortliste steht: Weder Name noch Kennung noch Zusammenhang gehen hinaus.
     @MainActor @Test func eigeneEintraegeOhneFreigabeErreichenDenServerNie() async throws {
-        var world = self.world
+        var world = world
         let names = ["Zwirbelkur", "Insulin", "Regelbeschwerden"], shared = JournalTag(id: "custom-" + UUID().uuidString, name: "Lesen", symbol: "book", isCustom: true, isShared: true)
         world.own.tags += names.map { JournalTag(id: "custom-" + UUID().uuidString, name: $0, symbol: "book", isCustom: true) } + [shared]
         for tag in world.own.tags.suffix(4) { for back in 0..<80 { world.own.journal.append(JournalEntry(day: lastDay.adding(-back), tagID: tag.id, value: Double(back % 2))) } }
@@ -423,7 +423,7 @@ import Testing
 
     /// Alkohol und Rauchen stammen aus dem Journal und gehen nur mit ihm hinaus.
     @Test func koerperOhneJournalNenntKeineGewohnheiten() {
-        var world = self.world
+        var world = world
         for back in 0..<60 { for id in ["alcohol", "smoking"] { world.own.journal.append(JournalEntry(day: lastDay.adding(-back), tagID: id, value: 2)) } }
         world.compute()
         var context = world.read
@@ -439,7 +439,7 @@ import Testing
     }
 
     @Test func umbenanntBleibtVerborgen() {
-        var world = self.world
+        var world = world
         world.own.tags.append(JournalTag(id: "custom-aaaaaaaa-0000-4000-8000-000000000000", name: "Lesen", symbol: "book", isCustom: true, isShared: true))
         world.own.journal.append(JournalEntry(day: lastDay, tagID: "custom-aaaaaaaa-0000-4000-8000-000000000000", value: 1))
         world.output.insights = world.own.tags.suffix(1).map(insight)
@@ -456,7 +456,7 @@ import Testing
     }
 
     @Test func nichtFreigegebeneZaehlenNurAlsAnzahl() {
-        var world = self.world
+        var world = world
         let before = world.get("get_journal", period(7))["not_shared"]?.int ?? -1
         world.own.tags += [JournalTag(id: "custom-bbbbbbbb-0000-4000-8000-000000000000", name: "Tagebuch geführt", symbol: "book", isCustom: true), JournalTag(id: "custom-cccccccc-0000-4000-8000-000000000000", name: "Eisprung", symbol: "drop", isCustom: true)]
         world.own.journal.append(JournalEntry(day: lastDay, tagID: "custom-bbbbbbbb-0000-4000-8000-000000000000", value: 1))
@@ -466,7 +466,7 @@ import Testing
     }
 
     @Test func beschwerdenLiestNurDieEigeneKI() {
-        var world = self.world
+        var world = world
         for id in ["illness", "pain"] { world.own.journal.append(JournalEntry(day: lastDay, tagID: id, value: 1)) }
         world.output.insights = world.own.tags.filter { ["illness", "pain"].contains($0.id) }.map(insight)
         // Jede lesende Aktion des Assistenten, dazu der Text für ein Sprachmodell. Der Export geht nur an die eigene KI.
@@ -536,7 +536,7 @@ import Testing
 
     /// Alles, was einen Namen vom Nutzer trägt.
     private func named(_ name: String) -> World {
-        var world = self.world
+        var world = world
         world.own.plans = planWorld().own.plans
         world.own.plans[0].name = "\(name) Plan"; world.own.plans[0].goal = "\(name) Ziel"
         for week in world.own.plans[0].weeks.indices { for unit in world.own.plans[0].weeks[week].indices { world.own.plans[0].weeks[week][unit].title = "\(name) Einheit" } }
@@ -583,7 +583,7 @@ import Testing
     // MARK: Werte
 
     @Test func fehlendesFehltUndNullBleibtNull() throws {
-        var world = self.world
+        var world = world
         world.records[lastDay]?.steps = 0; world.records[lastDay]?.caffeineMg = 0; world.records[lastDay]?.waterMl = nil; world.records[lastDay]?.vo2Max = nil
         world.own.meals = []
         world.compute()
