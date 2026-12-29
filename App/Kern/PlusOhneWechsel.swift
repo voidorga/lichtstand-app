@@ -38,11 +38,16 @@ private final class PlusWaechter: NSObject, UITabBarControllerDelegate {
     nonisolated override func responds(to selector: Selector!) -> Bool { super.responds(to: selector) || original?.responds(to: selector) == true }
     nonisolated override func forwardingTarget(for selector: Selector!) -> Any? { original?.responds(to: selector) == true ? original : super.forwardingTarget(for: selector) }
 
+    /// So fragt iOS 27. Das Plus ist immer der letzte Eintrag.
     func tabBarController(_ bar: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-        // Das Plus ist immer der letzte Eintrag.
         if tab === bar.tabs.last { action(); return false }
         if let answer = original?.tabBarController?(bar, shouldSelectTab: tab) { return answer }
         guard let page = tab.viewController else { return true }
+        return original?.tabBarController?(bar, shouldSelect: page) ?? true
+    }
+    /// So fragt iOS 26, dort ist `tabs` leer.
+    func tabBarController(_ bar: UITabBarController, shouldSelect page: UIViewController) -> Bool {
+        if page === bar.viewControllers?.last { action(); return false }
         return original?.tabBarController?(bar, shouldSelect: page) ?? true
     }
 }
