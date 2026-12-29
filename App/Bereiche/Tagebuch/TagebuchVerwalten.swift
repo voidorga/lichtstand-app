@@ -158,7 +158,7 @@ struct TagebuchNeuView: View {
                 Button {
                     symbol = item.symbol
                 } label: {
-                    Text.ganz(item.emoji).font(.title3)
+                    Text.ganz(item.emoji).font(.title3).dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // größer passt es nicht in den Kreis
                         .frame(width: 46, height: 46)
                         .background(isOn ? Theme.accent.opacity(0.35) : Theme.cardStrong, in: Circle())
                         .overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }
