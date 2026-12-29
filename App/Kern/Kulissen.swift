@@ -54,20 +54,33 @@ struct PageGradient: View {
 
 /// Einzelne Sterne, die langsam heller und wieder dunkler werden. Still bei „Bewegung reduzieren“, im Stromsparmodus, weggerollt und in Bedientests.
 struct TwinklingStars: View {
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
     @Environment(\.isBackdropInView) private var isInView
+    @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
+    /// `x` als Anteil der Breite, `y` in Punkten.
     private struct Star { let x: Double, y: Double, radius: Double, seconds: Double, start: Double }
-    /// `x` als Anteil der Breite, `y` in Punkten. Sie liegen neben Titel, Datum, Mond und Bergen.
-    private static let stars: [Star] = [(0.055, 20, 1.1, 5.1), (0.29, 14, 1.3, 6.3), (0.40, 50, 0.9, 4.3), (0.58, 20, 1.2, 7.1), (0.66, 50, 1.0, 5.7), (0.76, 14, 1.0, 4.7), (0.965, 22, 1.3, 6.7),
-                                        (0.035, 120, 1.2, 5.9), (0.13, 152, 1.0, 4.9), (0.21, 116, 0.9, 6.1), (0.80, 118, 1.0, 5.3), (0.95, 124, 1.3, 7.3)]
-        .enumerated().map { Star(x: $1.0, y: $1.1, radius: $1.2, seconds: $1.3, start: Double($0) * 0.37) }
+    /// Sie liegen am Rand und über der Kopfleiste, neben Titel, Datum samt Pfeilen, Mond und Bergen.
+    private static let stars = [
+        Star(x: 0.055, y: 20, radius: 1.1, seconds: 5.1, start: 0), Star(x: 0.29, y: 14, radius: 1.3, seconds: 6.3, start: 0.4),
+        Star(x: 0.40, y: 50, radius: 0.9, seconds: 4.3, start: 0.7), Star(x: 0.58, y: 20, radius: 1.2, seconds: 7.1, start: 0.1),
+        Star(x: 0.66, y: 50, radius: 1.0, seconds: 5.7, start: 0.5), Star(x: 0.76, y: 14, radius: 1.0, seconds: 4.7, start: 0.9),
+        Star(x: 0.965, y: 22, radius: 1.3, seconds: 6.7, start: 0.2), Star(x: 0.035, y: 120, radius: 1.2, seconds: 5.9, start: 0.6),
+        Star(x: 0.09, y: 152, radius: 1.0, seconds: 4.9, start: 0.3), Star(x: 0.95, y: 124, radius: 1.3, seconds: 7.3, start: 0.8),
+    ]
+
+    private var reducesMotion: Bool {
+        #if DEBUG
+        if Pruefansicht.reducesMotion { return true }
+        #endif
+        return systemReducesMotion
+    }
 
     private var isStill: Bool {
         #if DEBUG && targetEnvironment(simulator)
-        guard Pruefansicht.twinkles else { return true }
+        if !Pruefansicht.twinkles { return true }
         #endif
-        return reducesMotion || !isInView || ProcessInfo.processInfo.isLowPowerModeEnabled
+        return reducesMotion || savesPower || !isInView
     }
 
     var body: some View {
@@ -84,6 +97,7 @@ struct TwinklingStars: View {
             }
         }
         .frame(height: 170).frame(maxHeight: .infinity, alignment: .top)
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
         .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
 }

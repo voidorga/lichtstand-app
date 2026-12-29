@@ -167,7 +167,7 @@ def sternhimmel(s, p, img, boden):
         x, y = r.random()*1000, r.random()*boden; h = .10+.90*r.random()**7; c = ton[r.integers(4)]; w = r.random()
         q = band[min(int(y*s.k), s.w-1), min(int(x*s.k), s.w-1)]
         if w > .42+q*.6: continue
-        if any(a <= x <= b and o <= y <= u for a, b, o, u in p['ruhig']): h *= .16
+        fern = min(max(a-x, x-b, o-y, y-u) for a, b, o, u in p['ruhig']); h *= .16+.84*min(max(fern/45, 0), 1)
         h *= 1-weich(np.array(y), boden-230, boden); g = .52+1.0*h; a, b = y*s.k, x*s.k; m = max(2, int(np.ceil(g*s.k*(7 if h > .62 else 3))))
         i, j = int(a), int(b)
         if i < m or j < m or i >= s.w-m-1 or j >= s.w-m-1: continue
@@ -191,13 +191,13 @@ def sternenzelt(s, p):
     """Derselbe Himmel ohne Landschaft, für die Seiten rund um den Wecker."""
     return sternhimmel(s, p, s.verlauf(p['himmel']), 700)
 
-# Zurück, Titel, Knöpfe rechts und Datum auf jeder Breite von 375 bis 440 Punkt, das Datum auch in großer Schrift.
-RUHIG = [(45, 235, 125, 240), (320, 650, 125, 240), (670, 955, 125, 240), (225, 750, 255, 425)]
+# Zurück, Titel, Knöpfe rechts und Datum auf 375 bis 440 Punkt Breite, das Datum auch in großer Schrift (auf dem SE liegt es höher und teils daneben). Daneben werden die Sterne allmählich heller.
+RUHIG = [(45, 235, 125, 240), (320, 650, 125, 260), (670, 955, 125, 240), (225, 750, 240, 425)]
 STERNE = dict(ton=(1.04, 1.0, .92, 1.05), rau=.36, rinne=170, mond=(830, 352, 23), sterne=5200, ruhig=RUHIG,
-    himmel=[(0, '070a20'), (.16, '101840'), (.32, '222f6a'), (.43, '465296'), (.51, '8580c2'), (1, '8580c2')], schein='d2d0ff', band=(250, 190), bandbreite=95, bandd='454590', bandl='bdb6f2', bandk=.5, wolkel='8f9dd4', schleier=.35,
+    himmel=[(0, '070a20'), (.16, '101840'), (.32, '222f6a'), (.43, '465296'), (.51, '8580c2'), (1, '8580c2')], schein='d2d0ff', band=(250, 190), bandbreite=95, bandd='454590', bandl='bdb6f2', bandk=.36, wolkel='8f9dd4', schleier=.35,
     ketten=[(470, 175, 210, 411, .30, .62), (492, 150, 250, 431, .06, .55), (500, 105, 230, 462, .98, .3), (508, 62, 190, 493, .34)],
     felsd=['3a427f', '262f66', '141d42', '080d22'], felsl=['5d61a6', '474c8e', '222d59', '101736'], schnee=[.45, .35, 0, 0], schneel='98a6dc', schneed='4a5897', dunst=.62, nebel='6c6cb2', wald='060a1a', wasser='0f1738', glanz=.95)
-ZELT = dict(STERNE, sterne=8200, bandk=.30, ruhig=[*RUHIG[:3], (60, 940, 255, 700)], himmel=[(0, '070a20'), (.2, '101840'), (.5, '222a62'), (1, '34397c')], band=(560, 330), bandbreite=130)
+ZELT = dict(STERNE, sterne=8200, bandk=.30, ruhig=[*RUHIG[:3], (60, 940, 240, 700)], himmel=[(0, '070a20'), (.2, '101840'), (.5, '222a62'), (1, '34397c')], band=(560, 330), bandbreite=130)
 BILDER = dict(Landschaft=(tal, TAL), LandschaftNacht=(sternensee, STERNE), Sternenzelt=(sternenzelt, ZELT), LandschaftDuenen=(duenen, DUENEN), LandschaftGipfel=(gipfel, GIPFEL), Schleier=(schleier, SCHLEIER))
 if __name__ == '__main__':
     ziel = sys.argv[1]; breite = int(sys.argv[2]) if len(sys.argv) > 2 else 1200; os.makedirs(ziel, exist_ok=True)
