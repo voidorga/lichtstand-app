@@ -208,11 +208,11 @@ private struct StressCurve: View {
     private var point: ScrubPoint? {
         guard let selection else { return nil }
         // Uhrzeit und Ereignis gehören zum gezeigten Wert, nicht zur Fingerstelle.
-        func caption(_ date: Date, within middle: Date) -> String { [Format.clock(date), course.event(at: middle)?.name].compactMap { $0 }.joined(separator: " · ") }
+        func caption(_ date: Date, _ event: StressCourse.Event?) -> String { [Format.clock(date), event?.name].compactMap { $0 }.joined(separator: " · ") }
         guard let sample = course.point(at: selection) else {
-            return .missing(at: selection, caption: caption(selection, within: selection), value: selection > model.clock ? "Kommt noch" : "Nicht gemessen")
+            return .missing(at: selection, caption: caption(selection, course.event(at: selection)), value: selection > model.clock ? "Kommt noch" : "Nicht gemessen")
         }
-        return ScrubPoint(x: sample.date, y: sample.value, value: "\(Format.number(sample.value)), \(StressZone(sample.value).name.lowercased())", caption: caption(sample.date, within: sample.date.addingTimeInterval(StressReport.step / 2)),
+        return ScrubPoint(x: sample.date, y: sample.value, value: "\(Format.number(sample.value)), \(StressZone(sample.value).name.lowercased())", caption: caption(sample.date, course.event(of: sample, touchedAt: selection)),
                           color: Ramp.stress.color(at: sample.value / 100))
     }
 }
