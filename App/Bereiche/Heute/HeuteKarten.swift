@@ -15,7 +15,7 @@ struct StressAndEnergy: View {
             SectionHeader("Stress und Energie")
             VStack(spacing: Abstand.card) {
                 NavigationLink { StressView() } label: { StressCard(stress: report.stress, isToday: report.day == .today) }
-                NavigationLink { EnergieView() } label: { EnergyCard(energy: report.energy, isToday: report.day == .today) }
+                NavigationLink { EnergieView() } label: { EnergyCard(energy: report.energy) }
             }
             .buttonStyle(.card)
         }
@@ -26,79 +26,84 @@ private struct StressCard: View {
     let stress: StressReport?, isToday: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var value: Double? { stress?.shown }
-    private var stamp: String {
-        guard let stress else { return "Noch keine Messung" }
-        guard !stress.showsAverage, let updated = stress.updated else { return "Mittel des Tages" }
-        return "Zuletzt aktualisiert um \(Format.clock(updated))"
+    /// Neben der Skala passen die drei Namen auf dem kleinen iPhone nur bis hier.
+    private var isStacked: Bool { typeSize > .xLarge }
+    /// Ohne frische Messung zeigt die Skala das Tagesmittel, das sagt der Titel.
+    private var title: String { stress?.showsAverage == true ? "Stress im Schnitt" : isToday ? "Heutiger Stress" : "Stress" }
+    private var spoken: String {
+        guard let stress else { return "\(title), keine Daten" }
+        return "\(title) \(Format.number(stress.shown)), \(StressLevel(stress.shown).name). Höchster Wert \(Format.number(stress.highest)), tiefster Wert \(Format.number(stress.lowest)), Durchschnitt \(Format.number(stress.average))"
     }
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.l)) : AnyLayout(HStackLayout(spacing: Theme.Space.m))
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.l)) : AnyLayout(HStackLayout(spacing: Theme.Space.m))
+        let value = stress?.shown, size = 89 * typeSize.frameScale
         layout {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: Theme.Space.s) {
-                        Circle().fill(value.map { StressLevel($0).color } ?? Theme.textFaint).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text.ganz(isToday ? "Heutiger Stress" : "Stress").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    }
-                    Text.ganz(stamp).font(.footnote).foregroundStyle(Theme.textFaint)
+                HStack(spacing: Theme.Space.s) {
+                    Circle().fill(value.map { StressLevel($0).color } ?? Theme.textFaint).frame(width: 8, height: 8)
+                    Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    if isStacked { Spacer(minLength: 0); TrainingPfeil() }
                 }
                 numbers
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            TickGauge(value: value, word: value.map { StressLevel($0).title } ?? "Offen").frame(width: 89 * typeSize.frameScale, height: 89 * typeSize.frameScale)
+            TickGauge(value: value, word: value.map { StressLevel($0).title } ?? "Offen").frame(width: size, height: size)
+                .frame(maxWidth: isStacked ? .infinity : nil).padding(.trailing, isStacked ? 0 : Theme.Space.s)
         }
         .multilineTextAlignment(.leading)
         .glassCard()
-        .accessibilityElement(children: .combine)
+        // In der Ecke neben der runden Skala, wie in der Titelzeile anderer Karten.
+        .overlay(alignment: .topTrailing) { if !isStacked { TrainingPfeil().padding(14) } }
+        .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
     }
 
-    private var numbers: some View {
-        HStack(spacing: Theme.Space.m) {
-            number(stress?.highest, "Höchster", spoken: "Höchster Wert")
-            divider
-            number(stress?.lowest, "Tiefster", spoken: "Tiefster Wert")
-            divider
-            number(stress?.average, "Schnitt", spoken: "Durchschnitt")
+    @ViewBuilder private var numbers: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                ValueLine("Höchster", HeuteText.score(stress?.highest), color: color(stress?.highest))
+                ValueLine("Tiefster", HeuteText.score(stress?.lowest), color: color(stress?.lowest))
+                ValueLine("Schnitt", HeuteText.score(stress?.average), color: color(stress?.average))
+            }
+        } else {
+            HStack(spacing: Theme.Space.m) {
+                number(stress?.highest, "Höchster")
+                divider
+                number(stress?.lowest, "Tiefster")
+                divider
+                number(stress?.average, "Schnitt")
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
     private var divider: some View { Rectangle().fill(Theme.line).frame(width: 1) }
+    private func color(_ value: Double?) -> Color { value.map { Ramp.stress.color(at: $0 / 100) } ?? Theme.textFaint }
 
-    private func number(_ value: Double?, _ label: String, spoken: String) -> some View {
+    private func number(_ value: Double?, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text.ganz(HeuteText.score(value)).scaledFigure(21).foregroundStyle(value.map { Ramp.stress.color(at: $0 / 100) } ?? Theme.textFaint)
+            Text.ganz(HeuteText.score(value)).scaledFigure(21).foregroundStyle(color(value))
             Text.ganz(label).font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .lineLimit(1).minimumScaleFactor(0.7)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(spoken) \(value.map { Format.number($0) } ?? "keine Daten")")
     }
 }
 
+/// Eine schmale Zeile: Blitz, Strichskala, Zahl.
 private struct EnergyCard: View {
-    let energy: EnergyReport?, isToday: Bool
-
-    private var note: String {
-        guard let energy else { return "Die Kurve beginnt mit einer aufgezeichneten Nacht." }
-        guard isToday, let last = energy.curve.last else { return energy.headline }
-        return "\(energy.headline), Stand \(Format.clock(last.date))"
+    let energy: EnergyReport?
+    private var spoken: String {
+        guard let energy else { return "Energie, keine Daten" }
+        return "Energie, \(Format.number(energy.current)) von 100"
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "bolt.fill").font(.footnote).foregroundStyle(Theme.energy).accessibilityHidden(true)
-                Text("Energie").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Spacer(minLength: Theme.Space.s)
-                Text.ganz(HeuteText.score(energy?.current)).scaledFigure(21).foregroundStyle(Theme.text)
-                Text("von 100").font(.footnote).foregroundStyle(Theme.textSoft)
-            }
+        HStack(spacing: Theme.Space.m) {
+            Image(systemName: "bolt.fill").font(.subheadline).foregroundStyle(energy == nil ? Theme.textFaint : Theme.energy)
             TickBar((energy?.current ?? 0) / 100)
-            Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(HeuteText.score(energy?.current)).scaledFigure(19).foregroundStyle(energy == nil ? Theme.textFaint : Theme.text).lineLimit(1).fixedSize()
         }
         .glassCard()
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
     }
 }
 
@@ -162,13 +167,11 @@ struct TodayNutrition: View {
             .glassCard()
         } else {
             HStack(spacing: Theme.Space.m) {
-                IconRing("fork.knife", color: Theme.food, fraction: 0).frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz("Noch nichts eingetragen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text.ganz("Halte hier Mahlzeiten und Wasser fest.").font(.footnote).foregroundStyle(Theme.textSoft)
+                ZeichenReihe(alignment: .center) { IconRing("fork.knife", color: Theme.nutrition, fraction: 0).frame(width: 44, height: 44) } content: {
+                    Text.ganz("Noch nichts eingetragen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
+                TrainingPfeil()
             }
             .multilineTextAlignment(.leading).glassCard()
         }
@@ -177,18 +180,23 @@ struct TodayNutrition: View {
     private func calories(_ report: NutritionReport) -> some View {
         let eaten = report.totals.kcal, goal = report.goal.kcal, left = goal - eaten
         let number = goal > 0 ? abs(left) : eaten, word = goal > 0 ? (left >= 0 ? "kcal übrig" : "kcal darüber") : "kcal"
+        return ring(goal > 0 ? eaten / goal : 0, Format.number(number), word)
+            .accessibilityLabel("\(Format.number(number)) \(word)\(goal > 0 ? ", \(Format.number(eaten)) von \(Format.number(goal)) gegessen" : "")")
+    }
+
+    /// Ring mit Zahl und Wort in der Mitte, `fraction` 0…1.
+    private func ring(_ fraction: Double, _ number: String, _ word: String) -> some View {
         let scale = typeSize.frameScale
         return ZStack {
-            MiniRing(goal > 0 ? eaten / goal : 0, color: Theme.food, lineWidth: 9 * scale)
+            RingArc(fraction, ramp: .nutrition, lineWidth: 9 * scale)
             VStack(spacing: 0) {
-                Text.ganz(Format.number(number)).font(.figure(22 * scale)).foregroundStyle(Theme.text)
+                Text.ganz(number).font(.figure(22 * scale)).foregroundStyle(Theme.text)
                 Text.ganz(word).font(.system(size: 11.5 * scale, weight: .medium)).foregroundStyle(Theme.textSoft)
             }
             .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 14 * scale)
         }
         .frame(width: 104 * scale, height: 104 * scale)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(Format.number(number)) \(word)\(goal > 0 ? ", \(Format.number(eaten)) von \(Format.number(goal)) gegessen" : "")")
     }
 
     private func row(_ name: String, _ value: Double, _ goal: Double, unit: String, digits: Int = 0, color: Color) -> some View {
@@ -210,34 +218,72 @@ struct TodayNutrition: View {
 
 struct TodayVitals: View {
     let vitals: [VitalReport]
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Abstand.header) {
-            SectionHeader("Vitalwerte")
-            if vitals.contains(where: { $0.value != nil }) {
-                NavigationLink { VitalwerteView() } label: { card }.buttonStyle(.card)
-            } else {
+            SectionHeader("Vitalwerte") {
+                if !vitals.isEmpty { NavigationLink { VitalwerteView() } label: { LinkText("Alle") }.accessibilityLabel("Alle Vitalwerte öffnen") }
+            }
+            if vitals.isEmpty {
                 EmptyNote(symbol: "heart", title: "Keine Vitalwerte", text: "Diese Werte misst die Apple Watch vor allem nachts. Trage sie im Schlaf.")
+            } else {
+                PairGrid {
+                    ForEach(vitals) { (vital: VitalReport) in
+                        NavigationLink { VitalDetailView(kind: vital.kind) } label: { tile(vital) }.buttonStyle(.card)
+                            .accessibilityLabel(vital.tileSpoken)
+                    }
+                }
             }
         }
     }
 
-    private var card: some View {
-        let state = VitalState(vitals)
-        return VStack(alignment: .leading, spacing: Theme.Space.l) {
-            HStack(spacing: Theme.Space.s) {
-                StandingLabel(state.headline, state.standing)
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
-            }
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Theme.Space.m) { ForEach(vitals) { (vital: VitalReport) in ValueLine(vital.shortName, vital.valueText) } }
-            } else {
-                HStack(alignment: .bottom, spacing: 0) { ForEach(vitals) { (vital: VitalReport) in VitalColumn(vital: vital).frame(maxWidth: .infinity) } }
-            }
+    private func tile(_ vital: VitalReport) -> some View {
+        let figure = vital.tileFigure
+        return ValueTile(symbol: vital.kind.symbol, title: vital.tileTitle, value: figure?.value, unit: figure?.unit, status: vital.tileStatus, standing: vital.standing, side: vital.tileSide,
+                         // Harmlos außerhalb des Bereichs: weder gut noch auffällig, wie auf der Seite Vitalwerte.
+                         color: vital.standing == .okay ? Theme.textSoft : nil)
+    }
+}
+
+private extension VitalReport {
+    /// Name, der mit Zeichen und Skala auch auf dem kleinen iPhone in eine Zeile passt. Dort sind rund 90 Punkt frei, „Atemfrequenz“ braucht 98, „Variabilität (HRV)“ 120.
+    var tileTitle: String {
+        switch kind {
+        case .hrv: "Variabilität"
+        case .respiratoryRate: "Atmung"
+        case .restingHeartRate, .oxygenSaturation, .wristTemperature, .sleepDuration: kind.title
         }
-        .multilineTextAlignment(.leading).glassCard()
+    }
+    /// Name, Wert und Einordnung für VoiceOver, ausgeschrieben.
+    var tileSpoken: String {
+        guard value != nil else { return "\(name), keine Daten" }
+        let judgement = switch standing {
+        case .attention: "\(positionWord), \(tileStatus.lowercased())"
+        case .good, .okay: tileStatus.lowercased()
+        case .unknown: positionWord
+        }
+        return "\(name), \(valueText), \(judgement)"
+    }
+    var tileFigure: (value: String, unit: String)? {
+        guard let value else { return nil }
+        switch kind {
+        case .sleepDuration: let m = Int(value.rounded()); return (String(format: "%d:%02d", m / 60, m % 60), "Std.")
+        case .oxygenSaturation: return (Format.number(plotted(value)), "%")
+        case .respiratoryRate, .wristTemperature: return (Format.number(value, digits: 1), unit)
+        case .restingHeartRate, .hrv: return (Format.number(value), unit)
+        }
+    }
+    /// Verglichen wird mit dem eigenen Bereich, deshalb „Üblich“ und nicht „Normal“. Auffälliges hat ein eigenes Wort, die Richtung zeigt der Pfeil.
+    var tileStatus: String {
+        if standing == .attention { return "Auffällig" }
+        if let value, let low, value < low { return "Niedriger" }
+        if let value, let high, value > high { return "Höher" }
+        return standing == .unknown ? "Noch unklar" : "Üblich"
+    }
+    /// Solange der eigene Bereich fehlt, gibt es neben einem Wert keine Skala. Ohne Wert bleibt sie leer.
+    var tileSide: ValueTile.Side {
+        if let value, let low, let high, low <= high { return .scale(value: value, usual: low...high) }
+        return value == nil ? .scale(value: 0, usual: 0...1) : .none
     }
 }
 
@@ -254,39 +300,6 @@ struct VitalState {
         if judged.isEmpty { headline = "Dein Bereich entsteht noch"; standing = .unknown }
         else if !striking.isEmpty { headline = "\(striking.count) von \(judged.count) auffällig"; standing = .attention }
         else { headline = harmless.isEmpty ? "Alles im üblichen Bereich" : "Nichts auffällig"; standing = .good }
-    }
-}
-
-/// Schmale Säule: Wert, Lage im persönlichen Bereich, Name.
-struct VitalColumn: View {
-    let vital: VitalReport
-
-    var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            Text.ganz(vital.compactValue).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(vital.value == nil ? Theme.textFaint : Theme.text)
-            scale.frame(width: 14, height: 64)
-            Text.ganz(vital.tinyName).font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
-        }
-        .lineLimit(1).minimumScaleFactor(0.7)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(vital.name) \(vital.valueText), \(vital.positionWord)")
-    }
-
-    /// Die helle Mitte ist dein Bereich, der Punkt der gewählte Tag.
-    private var scale: some View {
-        GeometryReader { (geo: GeometryProxy) in
-            ZStack(alignment: .top) {
-                Capsule().fill(Theme.track).frame(width: 6)
-                if vital.low != nil, vital.high != nil {
-                    Capsule().fill(Theme.textFaint.opacity(0.5)).frame(width: 6, height: geo.size.height * 0.5).offset(y: geo.size.height * 0.25)
-                }
-                if let position = vital.scalePosition {
-                    Circle().fill(Theme.color(vital.standing)).overlay { Circle().strokeBorder(Theme.card, lineWidth: 2) }
-                        .frame(width: 14, height: 14).offset(y: (geo.size.height - 14) * CGFloat(1 - position))
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .accessibilityHidden(true)
     }
 }
 
