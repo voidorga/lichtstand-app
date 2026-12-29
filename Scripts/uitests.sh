@@ -14,8 +14,9 @@ real=-only-testing:LichtstandUITests/KalenderEchtTests
 [[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI|Recherche)KleinTests$ ]] && runs=()
 # Das neueste iOS, das nicht neuer ist als das SDK. iPhone 17 Pro und 17 sind gleich groß, auf dem Mac mit Xcode 27 gibt es nur das 17.
 phone=$(xcrun simctl list devices available -j | python3 -c "
-import json,sys
-num=lambda v: [int(t) for t in v.replace('-','.').split('.')]
+import json,re,sys
+# Hinter der Nummer kann noch ein Gerät stehen: Das iPhone Duo hat ein eigenes iOS 27.2 („iOS-27-2-iPhone19…“).
+num=lambda v: [int(t) for t in re.findall('[0-9]+', re.match('[0-9.-]*', v)[0])]
 d=sorted(((num(r.split('.iOS-')[1]),x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if '.iOS-' in r for x in l), reverse=True)
 for want in ('iPhone 17 Pro','iPhone 17'):
     for system,name,udid in d:

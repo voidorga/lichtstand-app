@@ -6,8 +6,8 @@ id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 min=$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$app/Info.plist")
 # Erste Uhr aus einer Wunschliste mit dem neuesten watchOS, das nicht neuer ist als das SDK
 suche() { xcrun simctl list devices available -j | python3 -c "
-import json,sys
-num=lambda v: [int(t) for t in v.replace('-','.').split('.')]
+import json,re,sys
+num=lambda v: [int(t) for t in re.findall('[0-9]+', re.match('[0-9.-]*', v)[0])]
 names=sorted(((num(r.split('watchOS-')[1]),x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'watchOS-' in r for x in l), key=lambda x: x[0], reverse=True)
 for want in sys.argv[3:]:
     for system,name,udid in names:
