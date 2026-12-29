@@ -1,0 +1,95 @@
+import LichtstandUI
+import SwiftUI
+
+/// Motiv, das unter dem Bild einer Seite leise bis ans Ende weiterläuft. Jedes Stück ist aus seiner Nummer gewürfelt: keine Kachel, keine Wiederholung, und beim Zurückrollen steht alles wieder da.
+enum PagePattern {
+    case stars
+
+    /// Abstand von Stück zu Stück und Höhe eines Stücks. Ist es höher als der Abstand, laufen die Stücke ineinander.
+    var step: CGFloat { switch self { case .stars: 200 } }
+    var height: CGFloat { switch self { case .stars: 200 } }
+
+    /// Abstand der Stücke vom Seitenanfang. Das erste liegt noch hinter dem auslaufenden Bild, so gibt es keinen Rand.
+    func top(of piece: Int) -> CGFloat {
+        switch self { case .stars: 380 + CGFloat(piece) * step }
+    }
+
+    /// Die Deckkraft eines ganzen Stücks.
+    func strength(of piece: Int) -> Double {
+        switch self { case .stars: 1 }
+    }
+
+    /// Welche Stücke auf einem Ausschnitt der Seite liegen, mit je einem Stück Vorrat.
+    func pieces(from top: CGFloat, height visible: CGFloat) -> ClosedRange<Int> {
+        let first = max(0, Int(((top - 380 - height) / step).rounded(.down)) - 1)
+        return first...max(first, Int(((top + visible - 380) / step).rounded(.up)) + 1)
+    }
+
+    func draw(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+        switch self { case .stars: Self.stars(piece, in: context, size: size) }
+    }
+
+    /// Kleine, matte Sterne. Menge, Größe und Helligkeit stehen nur hier.
+    private static func stars(_ piece: Int, in context: GraphicsContext, size: CGSize) {
+        var dice = Dice(piece, salt: 5)
+        for _ in 0..<26 {
+            let x = dice.roll(0, size.width), y = dice.roll(4, size.height - 4), light = pow(dice.roll(0, 1), 4), radius = 0.45 + 0.75 * light
+            context.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(Theme.text.opacity(0.16 + 0.34 * light)))
+        }
+    }
+
+    /// Zufall, der zur selben Nummer immer dasselbe liefert (SplitMix64).
+    struct Dice {
+        private var state: UInt64
+        init(_ piece: Int, salt: UInt64) { state = (UInt64(truncatingIfNeeded: piece) &+ 1) &* 0x9E37_79B9_7F4A_7C15 ^ (salt &* 0xBF58_476D_1CE4_E5B9) }
+        mutating func roll(_ low: Double, _ high: Double) -> Double {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var mixed = state
+            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+            mixed ^= mixed >> 31
+            return low + (high - low) * Double(mixed >> 11) / Double(UInt64(1) << 53)
+        }
+    }
+}
+
+/// Wie weit eine Seite gerollt ist. Eigener Typ, damit beim Rollen nur der Hintergrund neu entsteht und nicht die Seite.
+@Observable @MainActor final class ScrollPlace { var y: CGFloat = 0 }
+
+/// Das Motiv unter dem Bild. Jedes Stück wird einmal gezeichnet und beim Rollen nur verschoben. Fehlt bei „Transparenz reduzieren“ und erhöhtem Kontrast.
+struct PagePatternLayer: View {
+    let pattern: PagePattern, color: Color, place: ScrollPlace
+    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var isHidden: Bool {
+        #if DEBUG
+        if Pruefansicht.reducesTransparency { return true }
+        #endif
+        return reducesTransparency || contrast == .increased
+    }
+
+    var body: some View {
+        if !isHidden {
+            GeometryReader { area in
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(pattern.pieces(from: place.y, height: area.size.height)), id: \.self) { piece in
+                        PatternPiece(pattern: pattern, piece: piece, color: color).equatable()
+                            .frame(width: area.size.width, height: pattern.height)
+                            .offset(y: pattern.top(of: piece) - place.y)
+                    }
+                }
+            }
+            .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+/// Ein Stück Motiv. Gleich, solange Nummer und Farbe gleich sind, dann zeichnet SwiftUI es nicht neu.
+private struct PatternPiece: View, Equatable {
+    let pattern: PagePattern, piece: Int, color: Color
+    var body: some View {
+        Canvas { context, size in pattern.draw(piece, in: context, size: size, color: color) }
+            .opacity(pattern.strength(of: piece))
+    }
+}
