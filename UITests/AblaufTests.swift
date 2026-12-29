@@ -62,11 +62,15 @@ final class AblaufTests: XCTestCase {
     /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
     /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
     func testPlusMenue() {
+        // Ein Fehler soll die übrigen Wege zum Schließen nicht verdecken.
+        continueAfterFailure = true
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         for (suffix, options) in [("", []), ("-gross", large)] {
             let user = Bediener("heute", options: options + ["-umbruch"])
             let first = user.app.buttons["Wasser"].firstMatch, settings = user.element("Einstellungen", in: .button)
             XCTAssertTrue(settings.waitForExistence(timeout: 20), "„Einstellungen“ fehlt\(suffix)")
+            let ring = user.app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Erholung'")).firstMatch
+            XCTAssertTrue(ring.exists, "Der Ring „Erholung“ fehlt\(suffix)")
             user.open(tab: "Eintragen")
             XCTAssertTrue(first.waitForExistence(timeout: 10), "Das Menü geht nicht auf\(suffix)"); user.settle()
             user.photograph("plus-menue\(suffix)", in: self)
@@ -81,7 +85,8 @@ final class AblaufTests: XCTestCase {
             let bar = user.app.tabBars, close = bar.buttons["Schließen"], plus = bar.buttons["Eintragen"]
             XCTAssertTrue(user.isReachable(close), "Das Plus ist kein X\(suffix)"); XCTAssertFalse(plus.exists, "Neben dem X steht noch das Plus\(suffix)")
             XCTAssertTrue(user.isReachable(bar.buttons["Biologie"]), "Die Leiste ist verdeckt\(suffix)")
-            XCTAssertFalse(settings.exists, "VoiceOver erreicht die Seite hinter dem Menü\(suffix)")
+            XCTAssertFalse(settings.exists, "VoiceOver erreicht die Kopfleiste hinter dem Menü\(suffix)")
+            XCTAssertFalse(ring.exists, "VoiceOver erreicht die Seite hinter dem Menü\(suffix)")
             if suffix.isEmpty {
                 let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
                 XCTAssertLessThanOrEqual(coffee.frame.maxY, close.frame.minY, "Die Kapseln liegen unter der Leiste")
@@ -91,6 +96,7 @@ final class AblaufTests: XCTestCase {
                 XCTAssertTrue(first.exists, "Ein Tipp zwischen die Knöpfe schließt das Menü")
                 user.tap(close) { first.waitForNonExistence(timeout: 8) }
                 XCTAssertTrue(plus.waitForExistence(timeout: 5), "Aus dem X wird kein Plus"); user.settle()
+                XCTAssertTrue(settings.exists, "Nach dem Schließen fehlt VoiceOver die Seite")
                 user.open(tab: "Eintragen"); user.settle()
                 user.tap(bar.buttons["Journal"]) { first.waitForNonExistence(timeout: 8) }
                 XCTAssertTrue(bar.buttons["Journal"].isSelected, "Der Bereich wechselt nicht"); user.settle()
