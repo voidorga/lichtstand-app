@@ -14,12 +14,15 @@ struct KoerperView: View {
     @State private var picture: AltersBild?
     /// Woche, deren Enthüllung sich schon von selbst geöffnet hat. Wer sie schließt, findet sie danach nur noch auf der Seite.
     @State private var offered: DayKey?
+    /// Die Hauptseite liegt oben, keine Unterseite.
+    @State private var isAtRoot = false
 
     init() {}
 
     var body: some View {
         NavigationStack {
             ScrollView { content.padding(.bottom, Theme.Space.xxl) }
+                .onAppear { isAtRoot = true }.onDisappear { isAtRoot = false }
                 .background { BioHimmel().ignoresSafeArea() }
                 .shownPage(.body)
                 .navigationBarTitleDisplayMode(.inline)
@@ -30,7 +33,7 @@ struct KoerperView: View {
                 .sheet(isPresented: $entersLab) { LaborEintragView() }
                 .fullScreenCover(item: $setup) { AltersEinrichtung(purpose: $0) }
                 .onChange(of: opensSetup, initial: true) { if opensSetup { setup = .first } }
-                .onChange(of: opensReveal, initial: true) { if opensReveal { offered = report?.asOf; setup = .weekly } }
+                .onChange(of: opensReveal, initial: true) { if opensReveal, !hasSheet { offered = report?.asOf; setup = .weekly } }
                 .sheet(isPresented: $entersBlood) { LaborEintragView(markers: model.bloodMarkers) }
                 .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
         }
@@ -41,9 +44,13 @@ struct KoerperView: View {
     private var awaitsSetup: Bool { report != nil && model.data.profile.lifestyle?.isDone != true }
     /// Jeden Montag liegt das neue Alter verdeckt bereit, bis es jemand aufdeckt.
     private var isCovered: Bool { report?.isNew(after: model.data.profile.seenAgeWeek) == true && !awaitsSetup }
-    private var isFree: Bool { !model.needsHealthAccess && router.section == .koerper && router.sheet == nil && !entersLab && !entersBlood }
+    private var isFree: Bool { isAtRoot && !model.needsHealthAccess && router.section == .koerper && router.sheet == nil && !entersLab && !entersBlood }
     private var opensSetup: Bool { awaitsSetup && isFree }
-    private var opensReveal: Bool { isCovered && isFree && setup == nil && !showsProfile && !showsMath && offered != report?.asOf }
+    private var opensReveal: Bool { isCovered && isFree && setup == nil && offered != report?.asOf }
+    /// Auch die Blätter der Abschnitte darunter. Dann öffnet sich nichts von selbst, die Karte „Ansehen“ steht auf der Seite.
+    private var hasSheet: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
+    }
     private var setupNote: String {
         let known = KnownHabits(model.data.journal, today: model.day), count = (known.asksSmoking ? 1 : 0) + (known.asksDrinking ? 1 : 0)
         return count == 0 ? "Sieh dir dein Ergebnis an." : count == 1 ? "Eine kurze Frage, dann siehst du es." : "Zwei kurze Fragen, dann siehst du es."
@@ -82,7 +89,8 @@ struct KoerperView: View {
                 }
                 section {
                     VertrauenKarte(report: report, trust: trust) { entersBlood = true }
-                    BiomarkerListe(report: report)
+                    // Die Jahre der Biomarker ergeben zusammen den Unterschied und verrieten ihn vor dem Aufdecken.
+                    if !awaitsSetup, !isCovered { BiomarkerListe(report: report) }
                     LaborAbschnitt()
                     ZyklusEinstieg()
                     VerlaufListe()

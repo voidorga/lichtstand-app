@@ -119,6 +119,7 @@ final class LaborTests: XCTestCase {
         user.expect("Dein neues biologisches Alter ist da"); user.settle()
         user.photograph("woche-2-seite-verdeckt", in: self)
         XCTAssertFalse(user.element("Nächstes Update").exists, "Die Zahl steht schon vor dem Aufdecken da")
+        for word in ["jünger", "älter"] { XCTAssertFalse(user.element(word).exists, "„\(word)“ verrät das Ergebnis vor dem Aufdecken") }
         user.tap("Ansehen")
         user.expect("Deine neue Woche ist da"); user.settle()
         let page = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))

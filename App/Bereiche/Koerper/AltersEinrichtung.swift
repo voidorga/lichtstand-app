@@ -154,7 +154,7 @@ struct AltersEinrichtung: View {
         case .stopped, .cigarettes, .glasses: questionButtons(isAnswered: true)
         case .reveal:
             if isRevealed { Button(ganz: "Fertig") { dismiss() }.buttonStyle(.main) }
-            else if isReady { Button(ganz: "Alter zeigen") { finishReveal() }.buttonStyle(.main).disabled(isRevealing) }
+            else if isReady, model.output.bioAge != nil { Button(ganz: "Alter zeigen") { finishReveal() }.buttonStyle(.main).disabled(isRevealing) }
         }
     }
 
