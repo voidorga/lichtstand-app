@@ -145,6 +145,35 @@ final class LaborTests: XCTestCase {
         user.expect("Nächstes Update")
     }
 
+    /// Erst nach dem Aufdecken lässt sich die Enthüllung noch einmal ansehen. Auch wer sie dabei abbricht, findet das Alter weiter offen vor.
+    func testNochEinmalAnsehen() {
+        let user = Bediener("koerper", options: ["-neue-woche", "-konfetti-steht"])
+        func openMenu() { user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.expect("Wie wird gerechnet?") }
+        user.expect("Deine neue Woche ist da", timeout: 20); user.settle()
+        user.tap("Schließen")
+        user.expect("Dein neues biologisches Alter ist da"); user.settle()
+        openMenu()
+        XCTAssertFalse(user.element("Enthüllung noch einmal ansehen").exists, "Vor dem Aufdecken gibt es nichts noch einmal anzusehen")
+        user.tap("Rauchen und Alkohol"); user.expect("Rauchst du oder hast du geraucht?"); user.settle()
+        user.tap("Schließen"); user.expect("Dein neues biologisches Alter ist da"); user.settle()
+        user.tap("Ansehen"); user.expect("Deine neue Woche ist da"); user.settle()
+        user.tap("Alter zeigen"); user.expect("Fertig"); user.settle()
+        user.tap("Fertig"); user.expect("Nächstes Update"); user.settle()
+
+        openMenu(); user.photograph("woche-6-menue", in: self)
+        user.tap("Enthüllung noch einmal ansehen")
+        user.expect("Dein Ergebnis ist da"); user.settle()
+        user.photograph("woche-7-noch-einmal", in: self)
+        user.tap("Schließen"); user.expect("Nächstes Update"); user.settle()
+        XCTAssertFalse(user.element("Dein neues biologisches Alter ist da").exists, "Das Abbrechen hat die Woche wieder verdeckt")
+
+        openMenu(); user.tap("Enthüllung noch einmal ansehen")
+        user.expect("Dein Ergebnis ist da"); user.settle()
+        user.tap("Alter zeigen"); user.expect("Fertig"); user.settle()
+        user.expect("Konfetti fliegt")
+        user.tap("Fertig"); user.expect("Nächstes Update")
+    }
+
     /// Schließen heißt überspringen: Das Alter steht trotzdem da, und eine nicht bestätigte Antwort zählt nicht.
     func testEinrichtungUeberspringen() {
         let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])

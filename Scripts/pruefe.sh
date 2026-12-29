@@ -430,6 +430,10 @@ typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z]
 hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
 [ -n "$hits" ] && report "Typ aus LichtstandAktionen ohne Import. Lösung: „import LichtstandAktionen“ in die genannte Datei schreiben." "$hits"
 
+# Farben kommen aus LichtstandUI. Ohne Import fiele das erst beim Bauen auf dem Mac auf.
+hits=$(grep -rlE '\bTheme\.' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -LE '^(@[a-z]+ )?import LichtstandUI')
+[ -n "$hits" ] && report "Theme ohne Import. Lösung: „import LichtstandUI“ in die genannte Datei schreiben." "$hits"
+
 # Gelöschtes geht nur dann mit keinem alten Gespräch mehr hinaus, wenn die Gespräche von jeder neuen Zeile im Gedächtnis erfahren.
 # Das prüft kein Test im Kern, deshalb muss der Aufruf an der einen Stelle stehen, durch die jede Änderung läuft, und kein Weg daran vorbei führen.
 body() { awk -v name="$1" 'index($0, "func " name) { on = 1 } on { print } on && /^    }/ { exit }' App/Kern/AppModel.swift | grep -vE '^ *//'; }
