@@ -43,6 +43,7 @@ final class BilderTests: XCTestCase {
     }
 
     /// Die Sterne laufen bis ans Seitenende weiter und fehlen bei „Transparenz reduzieren“. Gemessen am linken Rand neben den Karten, dort steht nie Text.
+    /// Nur für das große iPhone: Auf 375 Punkt Breite liegt an wenigen Stellen gerade kein Stern im Streifen.
     func testSternmuster() {
         for (screen, sign) in [("schlaf", "Schlafphasen"), ("wecker", "Bereitschaft")] {
             for (options, hasStars) in [([], true), (["-transparenz-reduziert"], false)] {
@@ -73,10 +74,11 @@ final class BilderTests: XCTestCase {
             return true
         }
         guard isDrawn else { return nil }
-        return (0..<height).reduce(0) { sum, row in
+        let count: Int = (0..<height).reduce(0) { sum, row in
             let line = bytes[(row * width)..<((row + 1) * width)], middle = Int(line.sorted()[width / 2])
             return sum + line.filter { Int($0) > middle + 12 }.count
         }
+        return count
     }
 
     /// Schmaler Streifen am linken Rand auf Höhe des Datums, dort liegt ein funkelnder Stern und sonst nichts, was sich bewegt.
