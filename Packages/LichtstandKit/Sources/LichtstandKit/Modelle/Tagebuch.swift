@@ -51,8 +51,24 @@ public struct Nutrients: Codable, Sendable, Hashable {
 public struct Food: Codable, Sendable, Identifiable, Hashable {
     public var id: String, name: String, brand: String?, per100g: Nutrients, servingGrams: Double?
     public var textsFromAI: [String]?
-    public init(id: String = UUID().uuidString, name: String, brand: String? = nil, per100g: Nutrients, servingGrams: Double? = nil) {
-        self.id = id; self.name = name; self.brand = brand; self.per100g = per100g; self.servingGrams = servingGrams
+    /// Beitrag zum Essen-Score, wenn ihn Zutaten oder eine Datenbank nennen. `nil` auch bei älteren Einträgen: Dann gilt die Tabelle oder der Name.
+    public var content: FoodContent?
+    /// Von Hand gewählt, wofür das Lebensmittel beim Essen-Score zählt. `nil`: automatisch.
+    public var scoreGroup: FoodGroup?
+    public init(id: String = UUID().uuidString, name: String, brand: String? = nil, per100g: Nutrients, servingGrams: Double? = nil, content: FoodContent? = nil) {
+        self.id = id; self.name = name; self.brand = brand; self.per100g = per100g; self.servingGrams = servingGrams; self.content = content
+    }
+
+    /// Eine unbekannte Kennung in `content` oder `scoreGroup`, etwa aus einer neueren Fassung, gilt als nicht gesetzt und kostet nicht das ganze Lebensmittel.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id); name = try c.decode(String.self, forKey: .name)
+        brand = try c.decodeIfPresent(String.self, forKey: .brand)
+        per100g = try c.decode(Nutrients.self, forKey: .per100g)
+        servingGrams = try c.decodeIfPresent(Double.self, forKey: .servingGrams)
+        textsFromAI = try c.decodeIfPresent([String].self, forKey: .textsFromAI)
+        content = (try? c.decodeIfPresent(FoodContent.self, forKey: .content)) ?? nil
+        scoreGroup = (try? c.decodeIfPresent(FoodGroup.self, forKey: .scoreGroup)) ?? nil
     }
 }
 

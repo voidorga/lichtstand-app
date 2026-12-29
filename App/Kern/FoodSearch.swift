@@ -56,7 +56,8 @@ enum FoodSearch {
 
     // MARK: Online
 
-    private static let fields = "code,product_name,product_name_de,brands,nutriments,serving_quantity,serving_quantity_unit"
+    /// `nutriments` enthält auch zugesetzten Zucker, Omega-3 und ungesättigte Fette, wo es sie gibt. Nach den Kategorien richtet sich der Essen-Score.
+    private static let fields = "code,product_name,product_name_de,brands,categories_tags,nutriments,serving_quantity,serving_quantity_unit"
 
     private static func remote(_ query: String) async throws -> [Food] {
         let key = normalized(query)
@@ -131,9 +132,14 @@ enum FoodSearch {
         let gaps = [(Nutrients.Extra.fiber, fiber), (.sugar, sugar), (.saturatedFat, saturated), (.salt, salt)].filter { $0.1 == nil }.map(\.0)
         let nutrients = Nutrients(kcal: kcal, protein: gram("proteins") ?? 0, carbs: gram("carbohydrates") ?? 0, fat: gram("fat") ?? 0, fiber: fiber ?? 0,
                                   sugar: sugar ?? 0, saturatedFat: saturated ?? 0, salt: salt ?? 0, gaps: gaps)
+        let single = gram("monounsaturated-fat"), multiple = gram("polyunsaturated-fat")
+        // Nur beide zusammen sind die ungesättigten Fette, und mehr als das ganze Fett können sie nicht sein.
+        let unsaturated = single.flatMap { one in multiple.map { one + $0 } }.flatMap { $0 > 0 && $0 <= nutrients.fat ? $0 : nil }
+        let label = FoodContent.Label(addedSugar: gram("added-sugars"), omega3: gram("omega-3-fat"), unsaturatedFat: unsaturated)
+        let content = FoodContent(categories: product["categories_tags"] as? [String] ?? [], name: name, per100g: nutrients, label: label)
         let unit = (product["serving_quantity_unit"] as? String)?.lowercased() ?? "g"
         let serving = number(product["serving_quantity"]).flatMap { ["g", "ml"].contains(unit) && (1...2000).contains($0) ? $0 : nil }
-        return Food(id: foodID(code), name: name, brand: brand(product["brands"]), per100g: nutrients, servingGrams: serving)
+        return Food(id: foodID(code), name: name, brand: brand(product["brands"]), per100g: nutrients, servingGrams: serving, content: content)
     }
 
     /// Je nach Schnittstelle „Arla, Skyr“ oder ["xx:arla"].

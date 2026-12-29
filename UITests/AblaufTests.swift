@@ -105,32 +105,61 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-essen-fertig", in: self)
     }
 
-    /// Der Score gilt je Tag: erst der Fortschritt, dann der Wert, und jeder weitere Eintrag verändert ihn sichtbar.
+    /// Der Score gilt je Tag: erst der Fortschritt mit Punkten am Eintrag, dann der Wert, und jeder weitere Eintrag verändert ihn sichtbar.
     func testEssenScore() {
         var user = Bediener("ernaehrung", options: ["-frisch", "-eigene", "-zugriffgefragt", "-meldung-steht"])
         user.expect("kcal bis zum Score"); user.settle()
-        XCTAssertFalse(user.element("Punkte für den Essen-Score").exists, "Punkte, obwohl es noch keinen Score gibt")
         user.photograph("ablauf-essen-score-schloss", in: self)
+        eat("Banane", "1", user)
+        user.expect("3 Punkte für den Essen-Score"); user.photograph("ablauf-essen-score-davor", in: self)
+        user.tap("Fertig")
+        user.expect("kcal bis zum Score")
+        user.expectBelow("3 Punkte für den Essen-Score")
+        user.app.swipeDown(velocity: .fast)
         eat("Haferflocken", "6", user)
         user.expect("Haferflocken eingetragen"); user.photograph("ablauf-essen-score-erster", in: self)
         user.tap("Fertig")
-        user.expectBelow("Punkte für den Essen-Score")
+        user.expectBelow("10 Punkte für den Essen-Score")
         XCTAssertFalse(user.element("kcal bis zum Score").exists, "Genug eingetragen, aber noch kein Score")
         user.app.swipeDown(velocity: .fast)
         eat("Cola", "2", user)
         user.expect("Essen-Score um"); user.photograph("ablauf-essen-score-weniger", in: self)
         XCTAssertTrue(user.element("gesunken").exists, "Cola hebt den Score")
         user.tap("Fertig")
-        user.expect("gesunken"); user.photograph("ablauf-essen-score-ring", pages: 2, in: self)
+        user.expect("gesunken"); user.photograph("ablauf-essen-score-skala", pages: 2, in: self)
+        // Der Eintrag nennt seine Bestandteile.
+        user.tap("Cola")
+        user.expectBelow("Zugesetzter Zucker: −10 Punkte"); user.settle()
+        user.photograph("ablauf-essen-score-eintrag", in: self)
+        // Wofür er zählt, lässt sich von Hand wählen. Das steht danach am Eintrag.
+        // „Obst“ steht oben im Menü, „Nichts davon“ läge auf kleinen Bildschirmen unter dem Rand.
+        user.tap("Zählt als")
+        let fruit = user.app.buttons["Obst"].firstMatch
+        XCTAssertTrue(fruit.waitForExistence(timeout: 8)); user.settle()
+        user.tap(fruit); user.settle()
+        user.photograph("ablauf-essen-score-gruppe", in: self)
+        user.tap("Sichern"); user.expect("Cola geändert"); user.settle()
+        user.tap("Cola")
+        user.expectBelow("hast du selbst gewählt"); user.settle()
+        user.photograph("ablauf-essen-score-von-hand", in: self)
+        user.tap("Abbrechen")
+        user.tap("Alle Bestandteile")
+        user.expectBelow("Alkohol: 0 Punkte, kann Punkte kosten"); user.settle()
+        user.photograph("ablauf-essen-score-bestandteile", in: self)
+        user.tap("Alkohol:")
+        user.expect("reinem Alkohol"); user.settle()
+        user.photograph("ablauf-essen-score-bestandteil", in: self)
+        user.tap("Schließen")
         user = Bediener("ernaehrung")
         user.expect("Beschreiben"); user.settle()
         user.photograph("ablauf-essen-score", pages: 4, in: self)
         user.expectBelow("Punkte für den Essen-Score")
     }
 
-    /// Bild zum Ansehen: In größter Schrift steht die Veränderung unter dem Namen des Scores.
+    /// Bilder zum Ansehen: In größter Schrift steht die Veränderung unter dem Namen des Scores, und im Eintrag stehen Balken und Punkte unter dem Bestandteil.
     func testEssenScoreGross() {
-        let user = Bediener("essen", options: ["-meldung-steht", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let options = ["-meldung-steht", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var user = Bediener("essen", options: options)
         let search = user.app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         user.tap(search); search.typeText("Banane")
@@ -138,6 +167,8 @@ final class AblaufTests: XCTestCase {
         user.tap("Banane")
         user.tap(user.app.navigationBars.buttons["Eintragen"])
         user.expect("Banane eingetragen"); user.settle(); user.photograph("riesig-essen-score", in: self)
+        user = Bediener("mahlzeit", options: options)
+        user.expect("Menge"); user.settle(); user.photograph("riesig-essen-eintrag", pages: 4, in: self)
     }
 
     private func eat(_ name: String, _ portions: String, _ user: Bediener) {

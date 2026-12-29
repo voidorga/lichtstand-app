@@ -135,7 +135,7 @@ enum Pruefansicht: String, CaseIterable {
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
         case .ziele: ErnaehrungZieleSheet()
-        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal, points: model.report(DayKey(meal.date))?.nutrition?.mealPoints[meal.id]) { _ in } }
+        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal, entry: model.report(DayKey(meal.date))?.nutrition?.entries[meal.id]) { _ in } }
         case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
         case .schaetzung: EssenSchaetzungView(day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)

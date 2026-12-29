@@ -179,8 +179,10 @@ struct TagebuchHinweis: Equatable {
 
     /// Dasselbe für VoiceOver.
     var spoken: String {
-        guard let after = score?.after else { return text }
-        guard let change = score?.difference, change != 0 else { return "\(text). Essen-Score \(after)" }
+        guard let score else { return text }
+        let change = score.difference, reason = score.reasonText.map { ". \($0)" } ?? ""
+        guard let after = score.after else { return "\(text). \(change) Punkte für den Essen-Score\(reason)" }
+        guard change != 0 else { return "\(text). Essen-Score \(after)\(reason)" }
         return "\(text). Essen-Score \(after), um \(abs(change)) \(change < 0 ? "gesunken" : "gestiegen")"
     }
 }

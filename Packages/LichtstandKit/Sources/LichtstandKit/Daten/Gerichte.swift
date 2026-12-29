@@ -25,7 +25,7 @@ public struct Recipe: Codable, Sendable, Identifiable, Hashable {
     public var food: Food? {
         let weight = totalGrams
         guard weight > 0 else { return nil }
-        return Food(id: foodID, name: name, per100g: total * (100 / weight), servingGrams: portionGrams)
+        return Food(id: foodID, name: name, per100g: total * (100 / weight), servingGrams: portionGrams, content: FoodContent(ingredients: ingredients))
     }
 }
 

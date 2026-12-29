@@ -39,7 +39,7 @@ struct EssenGerichtView: View {
             }
             .sheet(isPresented: $showSearch) {
                 EssenEintragenView(ingredient: { food, grams in
-                    recipe.ingredients.append(Recipe.Ingredient(food: food, grams: grams))
+                    recipe.ingredients.append(Recipe.Ingredient(food: model.data.foods.grouped(food), grams: grams))
                 })
             }
             .interactiveDismissDisabled(!recipe.ingredients.isEmpty)

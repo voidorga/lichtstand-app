@@ -3,7 +3,7 @@ import LichtstandUI
 import SwiftUI
 
 private enum ErnaehrungBlatt: Identifiable {
-    case add(DayKey), scan(DayKey), describe(DayKey), edit(MealEntry), goals, values(NutritionReport), score(NutritionReport)
+    case add(DayKey), scan(DayKey), describe(DayKey), edit(MealEntry), goals, values(NutritionReport), score(NutritionReport), part(FoodScorePart)
 
     var id: String {
         switch self {
@@ -14,6 +14,7 @@ private enum ErnaehrungBlatt: Identifiable {
         case .goals: "goals"
         case .values: "values"
         case .score: "score"
+        case .part(let part): "part-\(part.id)"
         }
     }
 }
@@ -55,10 +56,11 @@ struct ErnaehrungView: View {
         case .describe(let day):
             EssenSchaetzungView(day: day) { count in hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen", score: model.scoreChange(on: day)) }
         case .edit(let meal):
-            ErnaehrungMengeAendern(meal: meal, points: report?.mealPoints[meal.id]) { text in hint = TagebuchHinweis(text: text, score: model.scoreChange(on: DayKey(meal.date))) }
+            ErnaehrungMengeAendern(meal: meal, entry: report?.entries[meal.id]) { text in hint = TagebuchHinweis(text: text, score: model.scoreChange(on: DayKey(meal.date))) }
         case .goals: ErnaehrungZieleSheet { hint = TagebuchHinweis(text: "Ziele gesichert") }
         case .values(let report): ErnaehrungWerteBlatt(report: report)
-        case .score(let report): ErnaehrungScoreBlatt(report: report)
+        case .score(let report): ErnaehrungScoreBlatt(report: report, isToday: day == model.day)
+        case .part(let part): ErnaehrungBestandteilBlatt(part: part, meals: model.meals(on: day), entries: report?.entries ?? [:])
         }
     }
 
@@ -81,7 +83,7 @@ struct ErnaehrungView: View {
         if let report { ErnaehrungUebersicht(report: report) }
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader("Gegessen")
-            ErnaehrungListe(entries: model.meals(on: day), points: report?.mealPoints ?? [:], edit: { sheet = .edit($0) }, delete: { meal in
+            ErnaehrungListe(entries: model.meals(on: day), scores: report?.entries ?? [:], edit: { sheet = .edit($0) }, delete: { meal in
                 model.deleteMeal(meal)
                 hint = TagebuchHinweis(text: "\(meal.food.name) gelöscht", score: model.scoreChange(on: day))
             })
@@ -98,7 +100,7 @@ struct ErnaehrungView: View {
             TagebuchTrinken(day: day, hint: $hint)
         }
         VStack(alignment: .leading, spacing: 11) { ErnaehrungKoffein(day: day) }
-        TwoWeekSection(title: "Essen-Score, 14 Tage", ramp: .nutrition, grows: true, text: { "\(Format.number($0)) %" }) { $0.nutrition?.qualityScore }
+        TwoWeekSection(title: "Essen-Score, 14 Tage", ramp: .nutrition, grows: true) { $0.nutrition?.qualityScore }
     }
 
     /// Drei Wege, Essen einzutragen.
@@ -111,14 +113,12 @@ struct ErnaehrungView: View {
     }
 
     @ViewBuilder private func parts(_ report: NutritionReport) -> some View {
-        if let score = report.qualityScore {
+        if !report.entries.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 SectionHeader("Was zum Score zählt") {
                     Button { sheet = .score(report) } label: { LinkText("Mehr") }.accessibilityLabel("Mehr zum Essen-Score")
                 }
-                // Die gerundeten Punkte ergeben zusammen genau den Wert oben.
-                let points = WholeShares.split(report.parts.map { $0.points * $0.weight }, total: Int(score.rounded()))
-                PairGrid { ForEach(Array(zip(report.parts, points)), id: \.0.id) { part, points in ErnaehrungBeitrag(part: part, points: points) } }
+                ErnaehrungBestandteile(parts: report.parts) { sheet = .part($0) }
             }
         }
     }

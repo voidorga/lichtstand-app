@@ -24,9 +24,11 @@ public struct EstimatedFood: Sendable, Identifiable, Equatable {
     public init(id: UUID = UUID(), food: Food, grams: Double, source: Source) { self.id = id; self.food = food; self.grams = grams; self.source = source }
 
     /// Übernimmt geänderte Werte als eigene Kopie, damit Grundliste und eigene Lebensmittel unberührt bleiben.
+    /// Eine Gruppe von Hand gilt nur weiter, wenn der Name derselbe bleibt.
     public mutating func replace(with changed: Food) {
+        let isSame = EstimateCheck.foodID(changed.name) == EstimateCheck.foodID(food.name)
         food = Food(id: EstimateCheck.foodID(changed.name), name: changed.name, brand: changed.brand, per100g: changed.per100g, servingGrams: changed.servingGrams)
-        food.textsFromAI = changed.textsFromAI
+        food.textsFromAI = changed.textsFromAI; food.scoreGroup = isSame ? changed.scoreGroup : nil
         source = .edited
     }
 }

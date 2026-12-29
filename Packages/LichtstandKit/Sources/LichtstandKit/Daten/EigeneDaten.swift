@@ -154,11 +154,34 @@ public extension UserCollections {
 }
 
 public extension [Food] {
-    /// Setzt ein gegessenes Lebensmittel an den Anfang. Fremde fallen nach `limit` weg, selbst angelegte bleiben immer.
+    /// Ist dasselbe Lebensmittel gespeichert, gilt dessen Wahl von Hand, auch „Automatisch“: Ein Korb kann älter sein.
+    func grouped(_ food: Food) -> Food {
+        guard let known = first(where: { $0.id == food.id }) else { return food }
+        var result = food
+        result.scoreGroup = known.scoreGroup
+        return result
+    }
+    /// Merkt sich die Wahl von Hand, auch für ein Lebensmittel, das hier noch fehlt, etwa aus dem Gespräch. `nil` nimmt sie zurück.
+    /// Gelöschte eigene Lebensmittel und Gerichte legt das nicht neu an. `recipes`: alle, die es noch gibt.
+    mutating func setGroup(_ group: FoodGroup?, for food: Food, recipes: [Recipe]) {
+        guard contains(where: { $0.id == food.id }) else {
+            guard group != nil, food.origin != .own, food.origin != .recipe || recipes.contains(where: { $0.foodID == food.id }) else { return }
+            var new = food
+            new.scoreGroup = group
+            use(new)
+            return
+        }
+        for index in indices where self[index].id == food.id { self[index].scoreGroup = group }
+    }
+    /// Bringt ein gespeichertes Lebensmittel auf den neuen Stand. Die Wahl von Hand bleibt.
+    mutating func renew(_ food: Food) {
+        if let index = firstIndex(where: { $0.id == food.id }) { self[index] = grouped(food) }
+    }
+    /// Setzt ein gegessenes Lebensmittel an den Anfang. Fremde fallen nach `limit` weg, selbst angelegte und solche mit einer Wahl von Hand bleiben.
     mutating func use(_ food: Food, limit: Int = 200) {
         removeAll { $0.id == food.id }
         insert(food, at: 0)
-        self = enumerated().filter { $0.offset < limit || $0.element.origin == .own }.map(\.element)
+        self = enumerated().filter { $0.offset < limit || $0.element.origin == .own || $0.element.scoreGroup != nil }.map(\.element)
     }
 }
 

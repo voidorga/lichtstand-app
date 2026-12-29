@@ -317,26 +317,51 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 
-**Essen-Score:** Jeder Tag hat seinen eigenen. Es gibt ihn, sobald ein Drittel des Kalorienziels eingetragen ist, gerechnet mit mindestens 1400 kcal Ziel (also ab rund 470 kcal), und wenn mindestens zwei Nährwerte genug Angaben haben. Tage darunter bleiben ohne Score. Er beginnt bei 40 Punkten, jeder Eintrag hebt oder senkt ihn, 40 plus alle Einträge ergibt genau den gerundeten Score. Die Punkte eines Eintrags sind die Veränderung gegenüber dem, was davor gegessen wurde: Nach einem sehr guten Frühstück kann auch Obst den Score leicht senken, nach Cola auch Schokolade ihn leicht heben.
+**Essen-Score:** Jeder Tag hat seinen eigenen. Er beginnt bei 50, jeder Bestandteil hebt oder senkt ihn, das Ergebnis liegt zwischen 0 und 100. Vorbild für Aufbau, Punkte und die meisten Mengen ist die [Beschreibung von Bevel](https://help.bevel.health/en/articles/11248065) [Q].
 
-| Teil | Gewicht | Kurve |
+| Bestandteil | Punkte | voll bei (Tagesmenge) |
 |---|---|---|
-| Protein, Ballaststoffe | je 20 % | Anteil am Ziel 0→0 · 0,5→50 · 0,8→85 · 1→100 |
-| Zucker | 16 % | Anteil an der Obergrenze 0,7→100 · 1→80 · 1,5→40 · 2,5→0 |
-| Gesättigte Fette, Salz | je 12 % | wie Zucker |
-| Genug gegessen | 20 % | Anteil am Kalorienziel 0→0 · 0,8→100, darüber bleibt es bei 100 |
+| Gesunde Öle | 0 bis +10 | 20 % des Tagesbedarfs aus ungesättigten Fetten (÷ 9 g). Es zählen nur Pflanzenöle, Nüsse, Avocado und fetter Fisch |
+| Omega-3 | 0 bis +10 | 250 mg. Fetter Fisch 1,8 g, anderer 0,3 g, Fischstäbchen 0,2 g je 100 g |
+| Obst | 0 bis +10 | 375 g ganzes Obst. Getrocknetes zählt vierfach, Saft nicht |
+| Gemüse | 0 bis +10 | 375 g, ohne Kartoffeln, Süßkartoffeln, Mais, Saft und Soße |
+| Nüsse und Hülsenfrüchte | 0 bis +10 | 30 g Nüsse und Samen oder 90 g gekochte Hülsenfrüchte, Anteile addieren sich |
+| Vollkorn | 0 bis +10 | 330 kcal aus Vollkorn |
+| Zugesetzter Zucker | 0 bis −10 | 5 % des Tagesbedarfs (÷ 4 g) |
+| Zu viel Salz | 0 bis −5 | bis 3,8 g nichts, dann gleichmäßig bis 5,8 g |
+| Rotes Fleisch | 0 bis −5 | 70 g |
+| Verarbeitetes Fleisch | 0 bis −10 | 75 g. Zählt nicht zusätzlich als rotes |
+| Alkohol | 0 bis −10 | 14 g reiner Alkohol. Bier 4 g, Radler 2 g, Wein 10 g, Sekt 9 g, Spirituosen 32 g je 100 g |
 
-- **Zusammensetzung (80 %):** gemessen am bisher gegessenen Anteil des Kalorienziels. Gleiche Kost in anderer Menge ergibt dieselben Punkte.
-- **Genug gegessen (20 %):** gemessen am Kalorienziel, mindestens aber an 1400 kcal. Zusammen mit der ersten Regel gilt: Von derselben Kost weniger zu essen, verbessert den Score nie. Mehr zu essen kostet bei der Menge nichts.
-- **Fehlende Angaben:** Jeder Nährwert wird nur an den Kalorien gemessen, für die er angegeben ist, und zählt erst, wenn das mindestens die Hälfte ist. Fehlt ein Teil, verteilt sich sein Gewicht auf die übrigen Nährwerte. Eine angegebene 0 ist eine Angabe. Bei Einträgen aus älteren Fassungen heißt 0 „nicht angegeben“. Protein gilt als nicht angegeben, wenn trotz Kalorien Protein, Kohlenhydrate und Fett alle 0 sind.
-- **Punkte je Eintrag:** Die Einträge zählen der Uhrzeit nach. Jeder bekommt die Differenz zwischen dem gerundeten Score mit ihm und dem davor, der erste gegenüber 40. Haben die Einträge bis dahin zu wenige Angaben, bleibt der Stand gleich. Die Schwelle spielt dabei keine Rolle. Was später am Tag dazukommt, ändert die Punkte früherer Einträge nicht. Wird etwas geändert, gelöscht oder davor eingetragen, rechnet die App alle neu.
-- **Meldung beim Eintragen:** Sie zeigt den Unterschied zwischen dem Score vor und nach der Änderung. Kommt der Eintrag zeitlich zuletzt, sind das genau seine Punkte.
+- **Tagesmenge:** Zwischen 0 und der Obergrenze steigen die Punkte gleichmäßig, danach ändert sich nichts mehr. Weil nur die Summe des Tages zählt, ergibt ein geteilter Eintrag dasselbe wie ein ganzer, und die Reihenfolge ist egal.
+- **Tagesbedarf:** das Kalorienziel, mindestens 1400 kcal. Ein niedriges oder fehlendes Ziel macht nichts leichter.
+- **Schwelle:** Den Score gibt es, sobald ein Drittel des Tagesbedarfs eingetragen ist, also ab rund 470 kcal. Davor stehen nur die Punkte je Eintrag da. Nichts und wenig zu essen bringt keine Punkte, so ein Tag bleibt nahe 50.
+- **Punkte je Eintrag:** Die Einträge zählen der Uhrzeit nach. Jeder bekommt die Differenz zwischen dem gerundeten Stand mit ihm und dem davor, 50 plus alle Einträge ergibt genau den gerundeten Score. Ist ein Bestandteil schon voll, bringt der Eintrag dort 0, und das steht dabei. Wird davor etwas eingetragen, geändert oder gelöscht, rechnet die App alle neu.
+- **Meldung beim Eintragen:** Sie zeigt den Unterschied zwischen dem Stand vor und nach der Änderung. Kommt der Eintrag zeitlich zuletzt, sind das genau seine Punkte.
+- **Vorzeichen bei 0:** Ein Bestandteil zeigt immer seine Richtung, „+0“ bei Obst, „−0“ bei Zucker. Ein Eintrag zeigt sie, wenn er in eine zählt, aber zu wenig für einen ganzen Punkt oder schon voll ist. Die genaue Wirkung geht vor: Ist Obst voll und kostet das Salz im selben Eintrag etwas, steht dort „−0“. Ein Grund steht nur dabei, wenn er zum Vorzeichen passt. Hähnchen oder Reis stehen bei „0“.
+- **Stufen:** unter 34 „Niedrig“, 34 bis 66 „Mittel“, ab 67 „Optimal“, gemessen an der gerundeten Zahl.
 
-Gewichte, Kurven, Startwert und Schwellen sind eigene Festlegungen.
+**Was in einem Lebensmittel steckt,** in dieser Reihenfolge: die Wahl von Hand („Zählt als“ am Eintrag, gilt auch beim nächsten Mal), feste Tabelle für die eingebauten, Zutaten eines Gerichts, Kategorie bei Open Food Facts, sonst der Name (dort als geschätzt gekennzeichnet). In deutschen Zusammensetzungen entscheidet das Ende des Worts: „Granatapfel“ ist Obst, „Apfelkuchen“ nicht. Nennt ein Name mehrere Lebensmittel („Haferflocken mit Banane“), teilen sie sich die Menge gleichmäßig, egal in welcher Reihenfolge („Kartoffelsalat mit Würstchen“, „Skyr mit Beeren“). Kleine Beigaben hinter „mit“ bekommen zusammen nur 10 % der Menge: Kräuter, Zitrone und Limette, Samen und Kerne, Trockenobst, Speck, Honig, Zucker, Sirup und süße Aufstriche („Suppe mit Kräutern“, „Joghurt mit Rosinen“, „Banane mit Honig“). Allein oder vorn zählen sie wie jedes andere Lebensmittel. Die 10 % sind unsere eigene Festlegung. Ausnahmen: Hängen Obst, Gemüse, Nüsse oder Vollkorn mit „mit“ direkt an Süßem, einem Getränk, Knabberei oder Mus, sind sie nur ein Geschmack und zählen nicht („Eis mit Erdbeeren“, „Tee mit Zitrone und Ingwer“), hinter Hafermilch und Ähnlichem aber mit. Mit „und“ zählt jeder Teil („Schokolade und Banane“), nur ein weiterer Geschmack gleich dahinter bleibt einer („Eis mit Erdbeeren und Himbeeren“). Bei „Pizza mit …“ gehört der Belag zum Fertiggericht. Ohne „mit“ und „und“ ist das zweite Wort meist eine Sorte („Erdbeer Joghurt“). Schnitt- und Mischformen zählen wie das, was davor steht („Apfelspalten“, „Beerenmischung“). Wasser neben anderem bekommt keinen Anteil, Eis hinter einem Getränk auch nicht („Whisky mit Eis“). Obst, Gemüse, Vollkorn, Nüsse, Hülsenfrüchte, Beilagen und Neutrales wie Käse oder Ei erkennt die App nur, wenn jedes übrige Wort bekannt oder harmlos ist („Bio“, „frisch“): „Zauberdrink Orange“ ist kein Obst. Ein erkannter Abzug bleibt daneben mit seinem Anteil bestehen („Brot mit Salami Milano“, „Rindersteak mit Kroketten“), ebenso Fisch neben einer unbekannten Beilage („Lachs mit Kroketten“). Lässt sich nichts zuordnen, bewegt nur das Salz Punkte, und im Eintrag und am Tag steht „keine Angabe“. Fertiggerichte wie Pizza und belegte Brote wie „Wurstbrot“ zählen nur mit Salz und Zucker.
+
+**Zugesetzter Zucker** steht auf kaum einer Packung und ist immer geschätzt:
+
+- Ohne bekannte Gruppe steht dort „keine Angabe“, und der Zucker kostet nichts. Dasselbe gilt für Mus, Kompott, Smoothies, Cider und Cocktails.
+- Steht ganzes Obst in einem eigenen Teil nach „mit“ oder „und“, ist der Zucker „keine Angabe“, außer Süßes ist dabei: „Joghurt mit Banane“ und „Pfannkuchen mit Apfel“ kosten dafür nichts. Neben Süßem kostet der Zucker, frei sind 15 g je 100 g vom Anteil des Obstes, das ist eine eigene Festlegung („Schokolade und Banane“, „Banane mit Nutella“). Hängt das Obst nur als Geschmack mit „mit“ an Süßem („Eis mit Erdbeeren“), zählt der ganze Zucker. Steht noch Brot oder anderes daneben („Brot mit Nutella und Banane“), bleibt es bei „keine Angabe“. Enthält nichts davon zugesetzten Zucker („Haferflocken mit Banane“), zählt keiner.
+- Zwei Teile nur mit Komma sind eine Sorte: „Joghurt, Erdbeere“ rechnet wie „Joghurt Erdbeere“. Bei drei oder mehr Teilen gilt es als Aufzählung.
+- Bei reinem Saft und Saftschorle zählt keiner, als Obst zählen sie aber auch nicht. Nektar, Fruchtsaftgetränk, Limonade und Sirup sind Süßes.
+- Bei Obst, Gemüse, Hülsenfrüchten, Nüssen, Getreide, Brot, Fleisch, Fisch und Käse zählt keiner.
+- Bei Milch, Milchprodukten, Porridge und Fertiggerichten zählt nur, was über 5 g je 100 g liegt. So viel ist etwa Milchzucker. Das gilt auch für alles, was daneben steht („Müsli mit Joghurt“). Steht Süßes daneben, bleiben nur 5 g je 100 g von ihrem Anteil frei („Kaffee mit Milch und Zucker“, „Pizza und Cola“, „Joghurt mit Honig“).
+- „Ungesüßt“, „zuckerfrei“ und „ohne Zuckerzusatz“ im Namen heißen: kein zugesetzter Zucker, auch bei Müsli und Haferdrink.
+- Bei Süßem, Honig, Limonade und Müsli zählt der ganze Zucker, bei Süßem auch neben Unbekanntem („Brot mit Nutella und …“). Müsli mit getrocknetem Obst kommt dabei etwas zu schlecht weg.
+- Den von Open Food Facts errechneten Wert nimmt die App nicht für Süßes, dort stand in einer Stichprobe bei Cola auch 0. Sonst gilt er höchstens bis zum Gesamtzucker. Wo die Gruppe den Zucker offenlässt, zählt er nur, wenn er über 0 liegt.
+
+**Fehlende Angaben** (Zucker, Salz, gesättigte Fette) zählen nie als 0: Der Bestandteil bekommt dafür keine Punkte und trägt „mindestens“ oder „keine Angabe“. Eine angegebene 0 ist eine Angabe. Sind die Nährwerte aus Foto oder Text geschätzt, gelten alle Bestandteile als geschätzt.
+
+Die Zuordnung der Lebensmittel, der Gehalt an Omega-3 und Alkohol je 100 g, die Regeln zum Zucker, die Umrechnung der Portionen in Gramm und die Schwelle sind eigene Festlegungen. Mindestanteile an Fisch und Fleisch in Paniertem folgen den Leitsätzen des Deutschen Lebensmittelbuchs (Fischstäbchen 65 %, Schnitzel 70 %).
 
 **Koffein:** halbiert sich alle 5 Stunden. Das ist ein gängiger Mittelwert, von Mensch zu Mensch sind große Abweichungen möglich. Ohne Uhrzeiten nimmt die App je die Hälfte 1 und 6 Stunden nach dem Aufstehen an.
 
-**Grenzen:** Die eingebauten Lebensmittel sind gerundete Durchschnittswerte je 100 g ohne Einzelquelle. Genauer ist die Packungsangabe. „Zucker“ ist der gesamte Zucker, auch der aus Obst und Milch, weil Packungen ihn nicht trennen. Der Essen-Score beschreibt die Nährwerte eines Tages und sagt nichts über Gesundheit oder Gewicht.
+**Grenzen:** Die eingebauten Lebensmittel sind gerundete Durchschnittswerte je 100 g ohne Einzelquelle. Genauer ist die Packungsangabe. „Zucker“ in den Nährwerten ist der gesamte Zucker, auch der aus Obst und Milch, weil Packungen ihn nicht trennen. Der Essen-Score beschreibt, was an einem Tag eingetragen wurde, übersieht versteckte Zutaten in Fertigem und sagt nichts über Gesundheit oder Gewicht.
 
 ## Kraft
 
