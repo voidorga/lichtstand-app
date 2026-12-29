@@ -104,6 +104,9 @@ public extension FoodFactor {
     /// Bis hierhin kostet die Menge nichts.
     var harmless: Double { self == .salt ? 3.8 : 0 }
 
+    /// Ende des unbedenklichen Bereichs im Balken, 0…1. Beim Salz hängt die Tagesmenge nicht am Bedarf.
+    var harmlessFraction: Double { harmless / fullAmount(need: FoodScore.lowestGoal) }
+
     /// Tagesmenge für alle Punkte. `need`: Kalorien am Tag, nie unter `FoodScore.lowestGoal`.
     internal func fullAmount(need: Double) -> Double {
         switch self {
@@ -156,8 +159,6 @@ public struct FoodScorePart: Codable, Sendable, Identifiable, Hashable {
     public var isEstimated: Bool
 
     public var name: String { factor.name }
-    /// Ende des unbedenklichen Bereichs im Balken, 0…1.
-    public var harmlessFraction: Double { factor.harmless / fullAmount }
     public var amountText: String { isPartial && amount <= 0 ? "keine Angabe" : (isPartial ? "mindestens " : "") + factor.text(amount: amount) }
 
     /// Was für alle Punkte zählt.
@@ -266,13 +267,16 @@ public struct FoodScoreChange: Sendable, Equatable {
     public let difference: Int
     /// Warum sich bei einem neuen Eintrag nichts verändert hat.
     public let reason: FoodEntryScore.Reason?
+    private let isToday: Bool
+    public var reasonText: String? { reason?.text(isToday: isToday) }
 
     /// `report`: der Bericht vor der Änderung, `meals`: alles, was jetzt an dem Tag steht.
-    public init(from report: NutritionReport?, meals: [MealEntry], goal: Nutrients) {
+    public init(from report: NutritionReport?, meals: [MealEntry], goal: Nutrients, isToday: Bool = true) {
         let score = FoodScore(meals, goal: goal), now = Int(score.value.rounded())
         before = Int((report?.scoreStanding ?? FoodScore.base).rounded())
         after = score.shown == nil ? nil : now
         difference = now - before
+        self.isToday = isToday
         let added = meals.filter { report?.entries[$0.id] == nil }.compactMap { score.entries[$0.id]?.reason }
         reason = difference == 0 ? added.first { if case .full = $0 { true } else { false } } ?? added.first : nil
     }

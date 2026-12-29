@@ -27,14 +27,14 @@ extension AppModel {
 struct ErnaehrungMengeAendern: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let meal: MealEntry, points: Int?
+    let meal: MealEntry, entry: FoodEntryScore?
     /// Bekommt die Rückmeldung für die Seite darunter.
     let done: (String) -> Void
     @State private var text = ""
     @State private var date: Date
 
-    init(meal: MealEntry, points: Int?, done: @escaping (String) -> Void) {
-        self.meal = meal; self.points = points; self.done = done
+    init(meal: MealEntry, entry: FoodEntryScore?, done: @escaping (String) -> Void) {
+        self.meal = meal; self.entry = entry; self.done = done
         _date = State(initialValue: meal.date)
     }
 
@@ -57,11 +57,8 @@ struct ErnaehrungMengeAendern: View {
                 }
                 .listRowBackground(Theme.card)
                 // Die Punkte gelten für die eingetragene Menge, nicht für die gerade getippte.
-                if let points, grams == meal.grams {
-                    Section {
-                        HStack { Text.ganz("Essen-Score").foregroundStyle(Theme.textSoft); Spacer(); ErnaehrungPunkte(value: points) }
-                    }
-                    .listRowBackground(Theme.card)
+                if let entry, grams == meal.grams {
+                    ErnaehrungEintragPunkte(entry: entry, isToday: DayKey(meal.date) == model.day).listRowBackground(Theme.card)
                 }
                 Section {
                     Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) {

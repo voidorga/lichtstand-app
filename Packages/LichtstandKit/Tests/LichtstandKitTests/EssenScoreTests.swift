@@ -25,22 +25,22 @@ import Testing
 
     /// Von Hand: 50 g Haferflocken sind 186 von 330 kcal Vollkorn, 150 g Apfel sind 150 von 375 g Obst, 330 g Cola 34,98 g Zucker (30 g sind voll).
     @Test func vonHandGerechnet() throws {
-        #expect(isNear(points(.grains, [try basic("haferflocken", 50)]), 186.0 / 33) && isNear(points(.fruit, [try basic("apfel", 150)]), 4))
-        #expect(points(.sugar, [try basic("cola", 330)]) == -10 && isNear(points(.sugar, [try basic("cola", 150)]), -5.3))
-        #expect(isNear(score([try basic("haferflocken", 50), try basic("apfel", 150), try basic("cola", 150)]).value, 50 + 186.0 / 33 + 4 - 5.3))
+        #expect(try isNear(points(.grains, [try basic("haferflocken", 50)]), 186.0 / 33) && isNear(points(.fruit, [try basic("apfel", 150)]), 4))
+        #expect(try points(.sugar, [try basic("cola", 330)]) == -10 && isNear(points(.sugar, [try basic("cola", 150)]), -5.3))
+        #expect(try isNear(score([try basic("haferflocken", 50), try basic("apfel", 150), try basic("cola", 150)]).value, 50 + 186.0 / 33 + 4 - 5.3))
         // Salz: 2,4 g frei, 4,8 g sind halb zwischen 3,8 und 5,8.
         let bread = Nutrients(kcal: 200, salt: 1.2, gaps: [])
         #expect(points(.salt, [meal("Weißbrot", bread, 200)]) == 0 && isNear(points(.salt, [meal("Weißbrot", bread, 400)]), -2.5) && points(.salt, [meal("Weißbrot", bread, 900)]) == -5)
         // Avocado zählt zu Obst und Ölen: 12,6 g ungesättigt von 2400 × 20 % ÷ 9.
-        #expect(isNear(points(.oils, [try basic("avocado", 100)]), 12.6 / (480.0 / 9) * 10) && isNear(points(.fruit, [try basic("avocado", 100)]), 100.0 / 37.5))
-        #expect(points(.omega3, [try basic("lachs", 125)]) == 10 && isNear(points(.nuts, [try basic("linsen-gekocht", 45)]), 5) && isNear(points(.nuts, [try basic("mandeln", 15)]), 5))
-        #expect(isNear(points(.redMeat, [try basic("rindersteak", 35)]), -2.5) && isNear(points(.processed, [try basic("kochschinken", 30)]), -4))
+        #expect(try isNear(points(.oils, [try basic("avocado", 100)]), 12.6 / (480.0 / 9) * 10) && isNear(points(.fruit, [try basic("avocado", 100)]), 100.0 / 37.5))
+        #expect(try points(.omega3, [try basic("lachs", 125)]) == 10 && isNear(points(.nuts, [try basic("linsen-gekocht", 45)]), 5) && isNear(points(.nuts, [try basic("mandeln", 15)]), 5))
+        #expect(try isNear(points(.redMeat, [try basic("rindersteak", 35)]), -2.5) && isNear(points(.processed, [try basic("kochschinken", 30)]), -4))
         #expect(isNear(points(.alcohol, [meal("Pils", Nutrients(kcal: 42, gaps: []), 330)]), -132.0 / 14) && points(.alcohol, [meal("Bier alkoholfrei", Nutrients(kcal: 25, gaps: []), 500)]) == 0)
     }
 
     @Test func grenzen() throws {
         for meals in try days() + [[]] { #expect((0...100).contains(score(meals).value)) }
-        #expect(score(try days()[3]).value < 34 && score(try days()[2]).value > 90)
+        #expect(try score(try days()[3]).value < 34 && score(try days()[2]).value > 90)
         var all = try days()[2]; all += [try basic("kidneybohnen", 500), try basic("beeren", 900), try basic("lachs", 900), try basic("walnuesse", 200)]
         #expect(score(all).value <= 100)
         let worst = [try basic("salami", 500), try basic("rindersteak", 500), try basic("cola", 3000), meal("Rotwein", Nutrients(kcal: 80, gaps: []), 1000)]
@@ -81,7 +81,7 @@ import Testing
     /// Nichts und wenig zu essen bringt nie Punkte, ein Tag mit wenig Einträgen bleibt nahe 50.
     @Test func wenigEssenBringtNichts() throws {
         #expect(score([]).value == 50 && score([]).shown == nil && score([]).parts.allSatisfy { $0.points == 0 })
-        #expect(abs(score([try basic("apfel", 100)]).value - 50) < 3 && abs(score([try basic("broetchen", 60), try basic("ei", 58)]).value - 50) < 3)
+        #expect(try abs(score([try basic("apfel", 100)]).value - 50) < 3 && abs(score([try basic("broetchen", 60), try basic("ei", 58)]).value - 50) < 3)
         // Von Gutem weniger zu essen, hebt den Score nie.
         let good = try days()[2]
         var last = 0.0
@@ -178,7 +178,7 @@ import Testing
         #expect(entry.reason?.text(isToday: true) == "Obst für heute voll" && entry.reason?.text(isToday: false) == "Obst schon voll")
         let report = run(history(5), profile: p, meals: [first]).days[lastDay]?.nutrition
         #expect(FoodScoreChange(from: report, meals: [first, second], goal: goal).reason == .full(.fruit))
-        #expect(FoodScoreChange(from: report, meals: [first, try basic("cola", 200, at: 10)], goal: goal).reason == nil)
+        #expect(try FoodScoreChange(from: report, meals: [first, try basic("cola", 200, at: 10)], goal: goal).reason == nil)
     }
 
     @Test func amEndeDerSkala() throws {

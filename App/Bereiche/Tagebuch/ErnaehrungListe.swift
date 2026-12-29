@@ -5,7 +5,7 @@ import SwiftUI
 /// Was an einem Tag gegessen wurde, der Uhrzeit nach, mit den Punkten für den Essen-Score.
 struct ErnaehrungListe: View {
     let entries: [MealEntry]
-    /// Leer, solange es keinen Score gibt.
+    /// Gibt es schon, bevor der Tag einen Score hat.
     let points: [UUID: Int]
     let edit: (MealEntry) -> Void
     let delete: (MealEntry) -> Void

@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-// Karten der Ernährungsseite: Ziele, Nährwerte, Energiebilanz und was den Essen-Score ausmacht.
+// Karten der Ernährungsseite: Ziele, Nährwerte, Energiebilanz und die Erklärung zum Essen-Score.
 
 /// Protein, Kohlenhydrate oder Fett mit Menge, Ziel und Anteil an den Kalorien.
 struct ErnaehrungMakro: Identifiable {
@@ -215,39 +215,6 @@ struct ErnaehrungBilanz: View {
     }
 }
 
-/// Ein Bestandteil des Essen-Scores als Kachel: Ring, Punkte und was dahintersteht. Beim Essen gibt es keine Warnfarben.
-struct ErnaehrungBeitrag: View {
-    let part: ScorePart, points: Int
-    private var most: String { Format.number(part.weight * 100) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: Theme.Space.s) {
-                IconRing(Self.symbol(part.id), color: Theme.nutrition, fraction: min(max(part.points / 100, 0), 1)).frame(width: 46, height: 46)
-                Spacer(minLength: 0)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text.ganz("\(points)").scaledFigure(26).foregroundStyle(Theme.text)
-                    Text.ganz("von \(most)").font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
-                }
-                .lineLimit(1).minimumScaleFactor(0.6)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text.ganz(part.name, isNarrow: true).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text.ganz(part.valueText, isNarrow: true).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(padding: 14, radius: 22)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(part.name): \(points) von \(most) Punkten, \(part.valueText)")
-    }
-
-    private static func symbol(_ id: String) -> String {
-        switch id { case "protein": "fish.fill"; case "fiber": "leaf.fill"; case "sugar": "cube.fill"; case "saturatedFat": "drop.fill"; case "salt": "circle.grid.3x3.fill"; default: "fork.knife" }
-    }
-}
-
 /// Alle Nährwerte des Tages mit ihren Zielen.
 struct ErnaehrungWerteBlatt: View {
     @Environment(\.dismiss) private var dismiss
@@ -289,7 +256,7 @@ struct ErnaehrungWerteBlatt: View {
     }
 }
 
-/// Woraus sich der Essen-Score zusammensetzt.
+/// Wie der Essen-Score entsteht und was seine Stufen bedeuten.
 struct ErnaehrungScoreBlatt: View {
     @Environment(\.dismiss) private var dismiss
     let report: NutritionReport
@@ -298,11 +265,8 @@ struct ErnaehrungScoreBlatt: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
-                    ScoreRing(value: report.qualityScore, ramp: .nutrition).frame(width: 150, height: 150).accessibilityLabel("Essen-Score")
-                    VStack(alignment: .leading, spacing: Theme.Space.l) {
-                        ForEach(report.parts) { part in ScorePartRow(Self.neutral(part), color: Theme.nutrition) }
-                    }
-                    .glassCard()
+                    ErnaehrungSkala(score: report.qualityScore).frame(width: 170, height: 170)
+                    levels
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         ForEach(Self.about, id: \.self) { (text: String) in Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true) }
                     }
@@ -317,19 +281,26 @@ struct ErnaehrungScoreBlatt: View {
         }
     }
 
-    static let about = [
-        "Jeder Tag bekommt seinen eigenen Score, sobald etwa ein Drittel deines Kalorienziels eingetragen ist.",
-        "Er beginnt bei \(NutritionReport.scoreBase) Punkten. Am Eintrag steht, um wie viel er ihn verändert hat, der Uhrzeit nach.",
-        "Protein und Ballaststoffe heben ihn. Viel Zucker, gesättigte Fette und Salz senken ihn.",
-        "Die Punkte vergleichen immer mit dem, was du davor gegessen hast. Nach einem sehr guten Frühstück kann auch Obst den Score leicht senken.",
-        "Weniger vom Gleichen macht ihn nicht besser. Ob es genug war, zählt mit.",
-        "Fehlt bei einem Eintrag eine Angabe, zählt sie nicht als 0.",
-    ]
-
-    /// Beim Essen keine Warnfarben.
-    private static func neutral(_ part: ScorePart) -> ScorePart {
-        var copy = part
-        if copy.standing == .attention { copy.standing = .okay }
-        return copy
+    private var levels: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            ForEach(FoodScoreLevel.allCases.reversed(), id: \.self) { level in
+                HStack {
+                    Text(level.name).font(.body.weight(.semibold)).foregroundStyle(level.color).lineLimit(1).minimumScaleFactor(0.6)
+                    Spacer(minLength: Theme.Space.s)
+                    Text.ganz(level.range).monospacedDigit().foregroundStyle(Theme.textSoft)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .glassCard()
     }
+
+    static let about = [
+        "Jeder Tag beginnt bei \(NutritionReport.scoreBase) Punkten. Was du isst, hebt oder senkt ihn, von 0 bis 100.",
+        "Gesunde Öle, Omega-3, Obst, Gemüse, Nüsse, Hülsenfrüchte und Vollkorn bringen Punkte. Zugesetzter Zucker, viel Salz, rotes und verarbeitetes Fleisch und Alkohol kosten welche.",
+        "Jeder Bestandteil zählt nur bis zu seiner Obergrenze, danach verändert er nichts mehr. Es gilt die Menge über den ganzen Tag, egal wie sie auf Einträge verteilt ist.",
+        "Den Score siehst du, sobald etwa ein Drittel deines Kalorienziels eingetragen ist. Mehr zu essen ist dafür nicht nötig, und nichts zu essen bringt keine Punkte.",
+        "Was in einem Lebensmittel steckt, kommt aus einer Tabelle, der Kategorie bei Open Food Facts oder dem Namen. Fehlt eine Angabe, steht das dabei und zählt nicht als 0.",
+        "Lebensmittel wie Hähnchen oder Reis zählen weder dafür noch dagegen.",
+    ]
 }
