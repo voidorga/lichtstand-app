@@ -259,13 +259,13 @@ struct ErnaehrungWerteBlatt: View {
 /// Wie der Essen-Score entsteht und was seine Stufen bedeuten.
 struct ErnaehrungScoreBlatt: View {
     @Environment(\.dismiss) private var dismiss
-    let report: NutritionReport
+    let report: NutritionReport, isToday: Bool
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
-                    ErnaehrungSkala(score: report.qualityScore).frame(width: 170, height: 170)
+                    ErnaehrungSkala(score: report.qualityScore, isLocked: report.qualityScore == nil && isToday).frame(width: 170, height: 170)
                     levels
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         ForEach(Self.about, id: \.self) { (text: String) in Text.ganz(text).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true) }
@@ -301,6 +301,8 @@ struct ErnaehrungScoreBlatt: View {
         "Jeder Bestandteil zählt nur bis zu seiner Obergrenze, danach verändert er nichts mehr. Es gilt die Menge über den ganzen Tag, egal wie sie auf Einträge verteilt ist.",
         "Den Score siehst du, sobald etwa ein Drittel deines Kalorienziels eingetragen ist. Mehr zu essen ist dafür nicht nötig, und nichts zu essen bringt keine Punkte.",
         "Was in einem Lebensmittel steckt, kommt aus einer Tabelle, der Kategorie bei Open Food Facts oder dem Namen. Fehlt eine Angabe, steht das dabei und zählt nicht als 0.",
+        "Zugesetzten Zucker schätzt Lichtstand aus dem Gesamtzucker. Zucker aus Obst, reinem Saft und Milch kostet nichts.",
+        "Passt die Zuordnung nicht, tippe auf den Eintrag und wähle unter „Zählt als“ selbst.",
         "Lebensmittel wie Hähnchen oder Reis zählen weder dafür noch dagegen.",
     ]
 }

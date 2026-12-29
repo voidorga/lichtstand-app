@@ -50,7 +50,7 @@ struct BestandteilZeile: View {
     init(_ part: FoodEntryPart, isToday: Bool) {
         factor = part.factor; points = part.change
         let full = part.wasFull ? (isToday ? "für heute voll" : "schon voll") : nil
-        let notes = [full, part.isEstimated ? "geschätzt" : nil].compactMap(\.self)
+        let notes = [full, part.isEstimated ? "geschätzt" : nil].compactMap { $0 }
         note = notes.isEmpty ? nil : notes.joined(separator: ", ")
         balken = BestandteilBalken(factor: part.factor, before: part.fractionBefore, fraction: part.fraction, harmless: part.factor.harmlessFraction)
     }
@@ -61,7 +61,7 @@ struct BestandteilZeile: View {
         layout {
             ZeichenReihe(alignment: .center) { Text(factor.emoji).font(.title3).lineLimit(1) } content: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text.ganz(factor.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz(factor.name, isNarrow: true).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     if let note { Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -75,7 +75,7 @@ struct BestandteilZeile: View {
         }
         .padding(.vertical, isLarge ? Theme.Space.s : 0)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(["\(factor.name): \(FoodFactor.text(points: points)) Punkte", note].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel(["\(factor.name): \(FoodFactor.text(points: points)) Punkte", note].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -210,11 +210,13 @@ struct ErnaehrungEintragPunkte: View {
         var notes: [String] = []
         if let reason = entry.reason { notes.append("\(reason.text(isToday: isToday)).") }
         if entry.lacksGroup, entry.reason != .noGroup { notes.append("Zu den übrigen Bestandteilen gibt es keine Angabe.") }
+        if entry.lacksGroup { notes.append("Du kannst unter „Zählt als“ selbst wählen, was es ist.") }
         let missing = FoodFactor.allCases.filter(entry.missing.contains)
         if !missing.isEmpty { notes.append("Keine Angabe zu: \(missing.map(\.name).joined(separator: ", ")).") }
         switch entry.basis {
         case .name: notes.append("Was darin steckt, ist am Namen erkannt.")
         case .category: notes.append("Was darin steckt, stammt aus der Kategorie bei Open Food Facts.")
+        case .manual: notes.append("Wofür es zählt, hast du selbst gewählt.")
         case .ingredients: notes.append("Aus den Zutaten berechnet.")
         case .table, .unknown: break
         }

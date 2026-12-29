@@ -53,6 +53,8 @@ public struct Food: Codable, Sendable, Identifiable, Hashable {
     public var textsFromAI: [String]?
     /// Beitrag zum Essen-Score, wenn ihn Zutaten oder eine Datenbank nennen. `nil` auch bei älteren Einträgen: Dann gilt die Tabelle oder der Name.
     public var content: FoodContent?
+    /// Von Hand gewählt, wofür das Lebensmittel beim Essen-Score zählt. `nil`: automatisch.
+    public var scoreGroup: FoodGroup?
     public init(id: String = UUID().uuidString, name: String, brand: String? = nil, per100g: Nutrients, servingGrams: Double? = nil, content: FoodContent? = nil) {
         self.id = id; self.name = name; self.brand = brand; self.per100g = per100g; self.servingGrams = servingGrams; self.content = content
     }

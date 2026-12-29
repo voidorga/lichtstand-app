@@ -131,6 +131,13 @@ final class AblaufTests: XCTestCase {
         user.tap("Cola")
         user.expectBelow("Zugesetzter Zucker: −10 Punkte"); user.settle()
         user.photograph("ablauf-essen-score-eintrag", in: self)
+        // Wofür er zählt, lässt sich von Hand wählen. Das steht danach am Eintrag.
+        user.tap("Zählt als"); user.tap(user.app.buttons["Nichts davon"].firstMatch); user.settle()
+        user.photograph("ablauf-essen-score-gruppe", in: self)
+        user.tap("Sichern"); user.expect("Cola geändert"); user.settle()
+        user.tap("Cola")
+        user.expectBelow("hast du selbst gewählt"); user.settle()
+        user.photograph("ablauf-essen-score-von-hand", in: self)
         user.tap("Abbrechen")
         user.tap("Alle Bestandteile")
         user.expectBelow("Alkohol: +0 Punkte"); user.settle()

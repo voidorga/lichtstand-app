@@ -522,7 +522,9 @@ final class AppModel {
         notice = "\(what) ist gespeichert, aber nur in Lichtstand. \(error.localizedDescription)"
     }
 
-    func addMeal(_ meal: MealEntry) {
+    func addMeal(_ entry: MealEntry) {
+        // Eine von Hand gewählte Gruppe gilt auch beim nächsten Mal.
+        let meal = MealEntry(id: entry.id, date: entry.date, slot: entry.slot, food: data.foods.grouped(entry.food), grams: entry.grams)
         update(\.meals) { $0.append(meal) }
         update(\.foods, recompute: false) { $0.use(meal.food) }
         guard !userData.isDemo else { return }

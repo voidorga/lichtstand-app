@@ -52,7 +52,7 @@ extension LineBreaks {
         körper|schwung körper|werte labor|befunde labor|werte laktat|dehydro|genase lande|fläche langhantel|curl langhantel|drücken langzeit|zucker
         latzug|maschine lebens|erwartung lebens|jahre lebens|mittel lebens|mitteln leber|zellen leicht|athletik liege|position liegestütz|griffe
         liegestütz|halten liegestütz|position linsen|suppe lipo|protein loesch|auftrag lympho|zyten lösch|auftrag maschinen|kniebeuge maximal|puls
-        maximal|pulses medika|mente medizin|ball medizi|nischer medizin|produkt menstru|ation mindest|breite mindest|zahl mineral|stoff mineral|stoffe
+        maximal|pulses medika|mente medizin|ball medizi|nischer medizin|produkt menstru|ation milch|produkt mindest|breite mindest|zahl mineral|stoff mineral|stoffe
         mit|einander mit|gelieferte mittag|essen mit|teilungen mittel|werte mitter|nacht mit|zudrehen molken|protein morgen|bericht multi|presse muskel|größe
         muskel|kater nach|einander nach|fragen nach|getragen nach|getragene nach|gewiesenen nach|richten nach|strecken nacht|werten nach|zufragen
         nach|zuschlagen nahrungs|ergänzung natur|joghurt neben|muskeln negativ|bank neutro|phile nicker|chen niedri|geren niedrig|ster niesel|regen
@@ -72,7 +72,7 @@ extension LineBreaks {
         steuer|zeichen stirn|drücken stress|hormon studien|reihe stumm|schaltung stütz|position such|begriff systo|lischer süß|kartoffel tages|belastung
         tages|durch|schnitt tages|mittel tages|planung tages|summen tages|verlauf tages|werten team|training technik|übung teilchen|zahl telefon|Seelsorge
         telefon|nummern testo|steron thrombo|zyten tipp|fehlers tisch|tennis trai|niertes trainings|frei trainings|minuten trainings|plan trainings|pläne
-        trainings|punkte trainings|reize trainings|stand trainings|tag trainings|vorlagen trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
+        trocken|obst trainings|punkte trainings|reize trainings|stand trainings|tag trainings|vorlagen trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
         treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf trizeps|maschine trizeps|strecken um|gekehrter um|gerechnet umlenk|rolle
         um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
         unter|brochen unter|fangen unter|halten unter|haltung unter|scheiden unter|schenkeln unter|schied unter|schiede unter|schied|lich unter|stützt

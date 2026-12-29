@@ -178,7 +178,10 @@ import Testing
         #expect(entry.reason?.text(isToday: true) == "Obst für heute voll" && entry.reason?.text(isToday: false) == "Obst schon voll")
         // Auch neben etwas Salz, und beim Zucker geht es um den Abzug.
         let sweet = try basic("schokolade-vollmilch", 50, at: 13), afterCola = score([try basic("cola", 500, at: 9), try basic("weissbrot", 310, at: 12), sweet]).entries[sweet.id]
-        #expect(afterCola?.points == 0 && afterCola?.reason?.text(isToday: true) == "Zugesetzter Zucker: Abzug für heute voll")
+        #expect(afterCola?.points == 0 && afterCola?.reason?.text(isToday: true) == "Abzug für Zucker heute schon voll")
+        // Hähnchen hat kaum Salz und erwähnt es deshalb nicht.
+        let chicken = try basic("haehnchenbrust", 150, at: 19), salty = score([meal("Weißbrot", Nutrients(kcal: 200, salt: 3, gaps: []), 300), chicken]).entries[chicken.id]
+        #expect(salty?.reason == .neutral && salty?.shownParts.isEmpty == true)
         let report = run(history(5), profile: p, meals: [first]).days[lastDay]?.nutrition
         #expect(FoodScoreChange(from: report, meals: [first, second], goal: goal).reason == .full(.fruit))
         #expect(try FoodScoreChange(from: report, meals: [first, try basic("cola", 200, at: 10)], goal: goal).reason == nil)
@@ -200,7 +203,8 @@ import Testing
             let part = try #require(day.parts.first { $0.factor == factor })
             #expect(part.points == 0 && part.isPartial && part.amountText == "keine Angabe")
         }
-        #expect(day.entries[chocolate.id]?.missing == [.sugar, .salt] && day.entries[chocolate.id]?.reason == .noGroup)
+        #expect(day.entries[chocolate.id]?.missing == [.sugar, .salt] && day.entries[chocolate.id]?.reason == .missing(.sugar))
+        #expect(FoodEntryScore.Reason.missing(.sugar).text(isToday: true) == "Zugesetzter Zucker: keine Angabe")
         let known = meal("Riegel", Nutrients(kcal: 500, carbs: 60, sugar: 6, gaps: []), 100)
         #expect(score([chocolate, known]).parts.first { $0.factor == .sugar }?.amountText == "mindestens 6 g")
         let nuts = meal("Mandeln", Nutrients(kcal: 600, protein: 20, carbs: 6, fat: 50, gaps: [.saturatedFat]), 30)
@@ -212,6 +216,14 @@ import Testing
     @Test func unbekanntesBringtNichtsUndSagtEs() throws {
         let unknown = meal("Zaubertopf Spezial", Nutrients(kcal: 150, protein: 5, carbs: 10, fat: 5, gaps: []), 300), entry = try #require(score([unknown]).entries[unknown.id])
         #expect(entry.points == 0 && entry.reason == .noGroup && entry.basis == .unknown && entry.lacksGroup)
+    }
+
+    /// Hülsenfrüchte und Trockenobst stehen mit ihrer echten Menge da.
+    @Test func echteMengen() throws {
+        let day = try score([try basic("linsen-gekocht", 45), try basic("trockenfruechte", 40), try basic("apfel", 100)])
+        func part(_ factor: FoodFactor) throws -> FoodScorePart { try #require(day.parts.first { $0.factor == factor }) }
+        #expect(try part(.nuts).amountText == "45 g" && isNear(part(.nuts).points, 5))
+        #expect(try part(.fruit).amountText == "140 g" && isNear(part(.fruit).points, 260.0 / 37.5))
     }
 
     // MARK: Texte

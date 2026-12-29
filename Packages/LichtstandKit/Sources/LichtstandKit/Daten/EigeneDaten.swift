@@ -154,6 +154,17 @@ public extension UserCollections {
 }
 
 public extension [Food] {
+    /// Übernimmt eine von Hand gewählte Gruppe, die für dasselbe Lebensmittel schon gespeichert ist.
+    func grouped(_ food: Food) -> Food {
+        guard food.scoreGroup == nil, let known = first(where: { $0.id == food.id })?.scoreGroup else { return food }
+        var result = food
+        result.scoreGroup = known
+        return result
+    }
+    /// Merkt sich die Wahl von Hand, wenn das Lebensmittel gespeichert ist. `nil` nimmt sie zurück.
+    mutating func setGroup(_ group: FoodGroup?, for id: Food.ID) {
+        for index in indices where self[index].id == id { self[index].scoreGroup = group }
+    }
     /// Setzt ein gegessenes Lebensmittel an den Anfang. Fremde fallen nach `limit` weg, selbst angelegte bleiben immer.
     mutating func use(_ food: Food, limit: Int = 200) {
         removeAll { $0.id == food.id }

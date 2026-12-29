@@ -10,6 +10,12 @@ public enum FoodFactor: String, Codable, Sendable, CaseIterable, CodingKeyRepres
 enum FoodKind: Sendable, CaseIterable {
     case fruit, driedFruit, vegetables, avocado, nuts, legumes, grains, muesli, oil, fattyFish, fish, fishFingers, redMeat, breadedMeat, processedMeat
     case beer, radler, wine, sparkling, spirits
+    /// Cider, Cocktail und anderes mit unbekannt viel Alkohol.
+    case mixedDrink
+    /// Reiner Saft: zählt nicht als Obst, sein Zucker ist aber auch nicht zugesetzt.
+    case juice
+    /// Mus, Kompott oder Smoothie: Ob Zucker dazukam, sagt der Name nicht.
+    case mash
     /// Ohne Gruppe: Beilage, sonstiges Neutrales (Geflügel, Ei, Käse), Milch, Milchprodukt, Fertiges mit unbekannten Zutaten, Getränk oder Knabberei, Süßes, Übriges.
     case starch, plain, milk, dairy, dish, extra, sugary, other
 
@@ -38,14 +44,17 @@ enum FoodKind: Sendable, CaseIterable {
     }
     var hasOils: Bool { [.oil, .avocado, .nuts, .fattyFish].contains(self) }
     var isWholeGrain: Bool { self == .grains || self == .muesli }
-    var isAlcohol: Bool { [.beer, .radler, .wine, .sparkling, .spirits].contains(self) }
+    var isAlcohol: Bool { [.beer, .radler, .wine, .sparkling, .spirits, .mixedDrink].contains(self) }
     /// Fertiges, dessen Zutat nur ein Geschmack sein kann. Die Reihenfolge entscheidet, was bei mehreren gilt.
-    static let made: [FoodKind] = [.beer, .radler, .wine, .sparkling, .spirits, .sugary, .dish, .dairy, .extra]
-    var isPlant: Bool { [.fruit, .driedFruit, .vegetables, .avocado].contains(self) }
+    static let made: [FoodKind] = [.beer, .radler, .wine, .sparkling, .spirits, .mixedDrink, .sugary, .juice, .mash, .dish, .dairy, .extra]
+    /// Bringt Punkte. Am Namen erkannt gilt das nur, wenn darin nichts Unbekanntes steht.
+    var needsCertainty: Bool { [.fruit, .driedFruit, .vegetables, .avocado, .grains, .nuts, .legumes].contains(self) }
+    var hasFruitSugar: Bool { [.fruit, .driedFruit, .juice].contains(self) }
 
-    /// Wie viel vom Gesamtzucker als zugesetzt gilt. Bei Milch und Fertigem bleiben 5 g je 100 g frei, das entspricht dem Milchzucker.
-    func addedSugar(of total: Double) -> Double {
+    /// Wie viel vom Gesamtzucker als zugesetzt gilt. Bei Milch und Fertigem bleiben 5 g je 100 g frei, das entspricht dem Milchzucker. `nil`: unbekannt.
+    func addedSugar(of total: Double) -> Double? {
         switch self {
+        case .mash, .mixedDrink: total > 0 ? nil : 0
         case .milk, .dairy, .dish: max(0, total - 5)
         case .muesli, .extra, .sugary, .other, .beer, .radler, .wine, .sparkling, .spirits: total
         default: 0
@@ -56,9 +65,11 @@ enum FoodKind: Sendable, CaseIterable {
 /// Was 100 g eines Lebensmittels zum Essen-Score beitragen, ohne Salz. Das steht schon in den Nährwerten.
 public struct FoodContent: Codable, Sendable, Hashable {
     /// Woher die Zuordnung kommt.
-    public enum Basis: String, Codable, Sendable { case table, category, name, ingredients, unknown }
+    public enum Basis: String, Codable, Sendable { case table, category, name, ingredients, manual, unknown }
 
     public var basis: Basis, amounts: [FoodFactor: Double]
+    /// Echte Menge, wo `amounts` umgerechnet ist: Hülsenfrüchte und Trockenobst.
+    public var weights: [FoodFactor: Double]?
     /// Nicht vom Hersteller oder aus der Tabelle, sondern abgeleitet.
     public var estimated: [FoodFactor]
     /// Dafür fehlt eine Angabe. Zählt nie als 0, der Bestandteil bekommt nur keine Punkte.
@@ -78,7 +89,8 @@ public struct FoodContent: Codable, Sendable, Hashable {
         let share = 1 / Double(max(kinds.count, 1))
         var amounts: [FoodFactor: Double] = [:], estimated: Set<FoodFactor> = [], missing: Set<FoodFactor> = []
         for kind in kinds { for (factor, grams) in kind.grams { amounts[factor, default: 0] += grams * share } }
-        if basis == .category, amounts[.omega3] != nil { estimated.insert(.omega3) }
+        weights = Self.weights(kinds, share: share)
+        if [.category, .manual].contains(basis), amounts[.omega3] != nil { estimated.insert(.omega3) }
         if let omega3 = label.omega3, !kinds.contains(.sugary) { amounts[.omega3] = omega3; estimated.remove(.omega3) }
 
         let oils = kinds.filter(\.hasOils).count
@@ -89,14 +101,13 @@ public struct FoodContent: Codable, Sendable, Hashable {
         }
 
         let sugar = values.lacks(.sugar) ? nil : values.sugar
-        var added = 0.0
-        if let guess = label.addedSugar, !kinds.contains(.sugary), !kinds.isEmpty || guess > 0 {
+        let derived = Self.addedSugar(kinds, total: sugar)
+        var added = derived ?? 0
+        // Ohne Gruppe bleibt es bei „keine Angabe“, und eine 0 der Datenbank belegt nichts, was die Gruppe offenlässt.
+        if let guess = label.addedSugar, !kinds.isEmpty, !kinds.contains(.sugary), !kinds.contains(.juice), derived != nil || guess > 0 {
             added = min(guess, sugar ?? guess)
-        } else {
-            // Ohne Zuordnung zählt der ganze Zucker, sonst kostete Süßes mit unbekanntem Namen nichts.
-            let counted = kinds.isEmpty ? [FoodKind.other] : kinds
-            if let sugar { added = counted.map { $0.addedSugar(of: sugar) }.max() ?? 0 } else if counted.contains(where: { $0.addedSugar(of: 100) > 0 }) { missing.insert(.sugar) }
-        }
+        } else if derived == nil { missing.insert(.sugar) }
+        if kinds.contains(.mixedDrink) { missing.insert(.alcohol) }
         if added > 0 { amounts[.sugar] = added; estimated.insert(.sugar) }
 
         let grains = kinds.filter(\.isWholeGrain).count
@@ -111,6 +122,28 @@ public struct FoodContent: Codable, Sendable, Hashable {
         lacksGroup = kinds.isEmpty || kinds.contains(.dish)
     }
 
+    /// Zugesetzter Zucker je 100 g, `nil` ohne Angabe. Ist Obst neben etwas dabei, das Zucker enthalten kann, lässt sich der Anteil nicht trennen.
+    private static func addedSugar(_ kinds: [FoodKind], total: Double?) -> Double? {
+        if total == 0 { return 0 }
+        guard !kinds.isEmpty else { return nil }
+        if kinds.contains(where: \.hasFruitSugar) {
+            if kinds.contains(.sugary) { return total }
+            return kinds.contains { $0 != .milk && $0.addedSugar(of: 100) != 0 } ? nil : 0
+        }
+        guard let total else { return kinds.allSatisfy { $0.addedSugar(of: 100) == 0 } ? 0 : nil }
+        let shares = kinds.map { $0.addedSugar(of: total) }
+        return shares.contains(nil) ? nil : shares.compactMap { $0 }.max()
+    }
+
+    private static func weights(_ kinds: [FoodKind], share: Double) -> [FoodFactor: Double]? {
+        var result: [FoodFactor: Double] = [:]
+        if kinds.contains(.legumes) { result[.nuts] = 100 * share * Double(kinds.filter { $0 == .legumes || $0 == .nuts }.count) }
+        if kinds.contains(.driedFruit) { result[.fruit] = 100 * share * Double(kinds.filter { [.driedFruit, .fruit, .avocado].contains($0) }.count) }
+        return result.isEmpty ? nil : result
+    }
+    /// Menge je 100 g, wie sie angezeigt wird.
+    func weight(_ factor: FoodFactor) -> Double { weights?[factor] ?? amounts[factor] ?? 0 }
+
     /// Ein Gericht aus seinen Zutaten.
     init(ingredients: [Recipe.Ingredient]) {
         let total = ingredients.reduce(0) { $0 + $1.weight }, parts = ingredients.filter { $0.weight > 0 }.map { (content: $0.food.scoreContent, share: $0.weight / max(total, 1e-9)) }
@@ -118,6 +151,9 @@ public struct FoodContent: Codable, Sendable, Hashable {
         for part in parts { for (factor, value) in part.content.amounts { amounts[factor, default: 0] += value * part.share } }
         basis = .ingredients
         self.amounts = amounts
+        var real: [FoodFactor: Double] = [:]
+        for factor in amounts.keys where parts.contains(where: { $0.content.weights?[factor] != nil }) { real[factor] = parts.reduce(0) { $0 + $1.content.weight(factor) * $1.share } }
+        weights = real.isEmpty ? nil : real
         estimated = FoodFactor.allCases.filter { factor in parts.contains { $0.content.estimated.contains(factor) } }
         missing = FoodFactor.allCases.filter { factor in parts.contains { $0.content.missing.contains(factor) } }
         lacksGroup = parts.contains { $0.content.lacksGroup }
@@ -125,17 +161,17 @@ public struct FoodContent: Codable, Sendable, Hashable {
 
     /// Aus den Kategorien einer Datenbank, wo sie nichts hergeben aus dem Namen.
     public init(categories: [String], name: String, per100g: Nutrients, label: Label = Label()) {
-        let named = FoodNames.kinds(name)
-        guard let kind = FoodCategories.kind(categories) else { self.init(named, basis: .name, per100g: per100g, label: label); return }
+        guard let kind = FoodCategories.kind(categories) else { self.init(FoodNames.kinds(name), basis: .name, per100g: per100g, label: label); return }
         // Die Kategorie sagt oft nur „Brot“ oder „Frühstücksflocken“, der Name „Vollkorn“.
-        if [.starch, .other].contains(kind), named == [.grains] { self.init(named, basis: .name, per100g: per100g, label: label); return }
+        if [.starch, .other].contains(kind), FoodNames.kinds(name, isCertain: true) == [.grains] { self.init([.grains], basis: .name, per100g: per100g, label: label); return }
         self.init([kind], basis: .category, per100g: per100g, label: label)
     }
 }
 
 extension Food {
-    /// Gespeicherte Angaben gehen vor, dann die feste Tabelle, dann der Name.
+    /// Die Wahl von Hand geht vor, dann gespeicherte Angaben, die feste Tabelle und zuletzt der Name.
     var scoreContent: FoodContent {
+        if let scoreGroup { return FoodContent([scoreGroup.kind], basis: .manual, per100g: per100g) }
         if let content { return content }
         if let kind = FoodTable.kinds[id] { return FoodContent([kind], basis: .table, per100g: per100g) }
         return FoodContent(FoodNames.kinds(name), basis: .name, per100g: per100g)
@@ -157,7 +193,7 @@ enum FoodTable {
             (.legumes, "linsen-gekocht kichererbsen kidneybohnen tofu hummus"),
             (.fruit, "apfel banane orange beeren weintrauben"), (.driedFruit, "trockenfruechte"),
             (.vegetables, "tomaten gurke paprika karotten brokkoli spinat salat champignons"),
-            (.sugary, "proteinriegel schokolade-vollmilch schokolade-dunkel gummibaerchen marmelade honig orangensaft cola"),
+            (.sugary, "proteinriegel schokolade-vollmilch schokolade-dunkel gummibaerchen marmelade honig cola"), (.juice, "orangensaft"),
             (.extra, "pommes kartoffelchips haferdrink"), (.other, "cornflakes"),
             (.dish, "pizza-margherita doener nudeln-bolognese gemuesesuppe"),
         ]
@@ -183,18 +219,20 @@ enum FoodCategories {
     private static let groups: [(FoodKind, String)] = [
         (.extra, "non-alcoholic-beers alcohol-free-beers beers-without-alcohol non-alcoholic-wines"),
         (.beer, "beers"), (.sparkling, "sparkling-wines champagnes proseccos"), (.wine, "wines"), (.spirits, "hard-liquors spirits distilled-beverages liqueurs"),
+        (.mixedDrink, "ciders cocktails alcoholic-beverages"),
+        (.sugary, "fruit-nectars fruits-in-syrup sweetened-beverages sodas soft-drinks"), (.mash, "smoothies compotes fruit-compotes fruit-purees apple-compotes"),
+        (.juice, "fruit-juices squeezed-juices juices-and-nectars"),
         (.nuts, "nut-butters peanut-butters almond-butters mixed-nuts-and-dried-fruits"),
         (.sugary, """
             chocolates cocoa-and-its-products confectioneries candies biscuits-and-cakes biscuits cakes sweet-pastries-and-pies viennoiseries ice-creams-and-sorbets ice-creams
-            frozen-desserts bars cereal-bars sweet-spreads chocolate-spreads jams fruit-preserves honeys syrups sweetened-beverages sodas soft-drinks juices-and-nectars fruit-juices
-            fruit-nectars smoothies squeezed-juices energy-drinks iced-teas sugars sweeteners fruits-in-syrup chocolate-covered-nuts
+            frozen-desserts bars cereal-bars sweet-spreads chocolate-spreads jams fruit-preserves honeys syrups energy-drinks iced-teas sugars sweeteners chocolate-covered-nuts
             """),
         (.legumes, "tofu hummus tempeh falafels"),
         (.dish, "meat-analogues meat-alternatives fish-analogues"),
         (.plain, "cheeses"), (.milk, "milks"), (.dairy, "dairies yogurts"),
         (.extra, "dairy-substitutes milk-substitutes plant-based-milk-alternatives"),
         (.dish, """
-            soups meals pizzas sandwiches sauces prepared-salads condiments compotes fruit-compotes fruit-purees apple-compotes tomato-pastes tomato-purees
+            soups meals pizzas sandwiches sauces prepared-salads condiments tomato-pastes tomato-purees
             """),
         (.processedMeat, "prepared-meats sausages hams bacons cured-meats"),
         (.fishFingers, "fish-fingers breaded-fishes breaded-fish"),

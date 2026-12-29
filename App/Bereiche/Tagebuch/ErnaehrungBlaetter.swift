@@ -4,14 +4,16 @@ import LichtstandUI
 import SwiftUI
 
 extension AppModel {
-    /// Ändert Menge und Uhrzeit eines Eintrags und gleicht den Eintrag in Apple Health an.
-    func change(_ meal: MealEntry, grams: Double, date: Date) {
+    /// Ändert Menge, Uhrzeit und Gruppe eines Eintrags und gleicht den Eintrag in Apple Health an.
+    func change(_ meal: MealEntry, grams: Double, date: Date, group: FoodGroup?) {
         var changed = meal
-        changed.grams = grams
+        changed.grams = grams; changed.food.scoreGroup = group
         if date != meal.date { changed.date = date; changed.slot = MealSlot(at: date) }
         update(\.meals) { list in
             if let index = list.firstIndex(where: { $0.id == meal.id }) { list[index] = changed }
         }
+        // Beim nächsten Mal gilt die Wahl wieder.
+        if group != meal.food.scoreGroup { update(\.foods, recompute: false) { $0.setGroup(group, for: meal.food.id) } }
         guard !data.settings.demoMode else { return }
         Task {
             do {
@@ -32,13 +34,15 @@ struct ErnaehrungMengeAendern: View {
     let done: (String) -> Void
     @State private var text = ""
     @State private var date: Date
+    @State private var group: FoodGroup?
 
     init(meal: MealEntry, entry: FoodEntryScore?, done: @escaping (String) -> Void) {
         self.meal = meal; self.entry = entry; self.done = done
-        _date = State(initialValue: meal.date)
+        _date = State(initialValue: meal.date); _group = State(initialValue: meal.food.scoreGroup)
     }
 
     private var grams: Double? { TagebuchZahl.grams(text) }
+    private static let groups: [(value: FoodGroup?, name: String)] = [(value: nil, name: "Automatisch")] + FoodGroup.allCases.map { (value: $0, name: $0.name) }
 
     var body: some View {
         NavigationStack {
@@ -50,16 +54,17 @@ struct ErnaehrungMengeAendern: View {
                     Text.ganz(meal.food.name)
                 }
                 .listRowBackground(Theme.card)
+                // Die Punkte gelten für den gesicherten Eintrag, nicht für das, was gerade geändert wird.
+                if let entry, grams == meal.grams, group == meal.food.scoreGroup {
+                    ErnaehrungEintragPunkte(entry: entry, isToday: DayKey(meal.date) == model.day).listRowBackground(Theme.card)
+                }
+                Section { MenueFeld(title: "Zählt als", selection: $group, options: Self.groups) }.listRowBackground(Theme.card)
                 Section {
                     if let grams { EssenWerteListe(values: meal.food.per100g * (grams / 100)) } else {
                         Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
                     }
                 }
                 .listRowBackground(Theme.card)
-                // Die Punkte gelten für die eingetragene Menge, nicht für die gerade getippte.
-                if let entry, grams == meal.grams {
-                    ErnaehrungEintragPunkte(entry: entry, isToday: DayKey(meal.date) == model.day).listRowBackground(Theme.card)
-                }
                 Section {
                     Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) {
                         model.deleteMeal(meal)
@@ -77,7 +82,7 @@ struct ErnaehrungMengeAendern: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        if let grams { model.change(meal, grams: grams, date: date); done("\(meal.food.name) geändert") }
+                        if let grams { model.change(meal, grams: grams, date: date, group: group); done("\(meal.food.name) geändert") }
                         dismiss()
                     }
                     .disabled(grams == nil)

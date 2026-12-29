@@ -68,6 +68,7 @@ struct EssenEigenesView: View {
     private let id: String?
     /// Was eine verbundene KI geschrieben hat, bleibt ihres, bis der Name anders lautet.
     private let textsFromAI: [String]?
+    private let group: FoodGroup?
     @State private var name: String
     @State private var brand = ""
     @State private var kcal = ""
@@ -83,14 +84,14 @@ struct EssenEigenesView: View {
     init(name: String, save: @escaping (Food) -> Void) {
         title = "Lebensmittel"
         self.save = save
-        id = nil; textsFromAI = nil
+        id = nil; textsFromAI = nil; group = nil
         _name = State(initialValue: name)
     }
 
     init(food: Food, title: String = "Lebensmittel", save: @escaping (Food) -> Void) {
         self.title = title
         self.save = save
-        id = food.id; textsFromAI = food.textsFromAI
+        id = food.id; textsFromAI = food.textsFromAI; group = food.scoreGroup
         let values = food.per100g
         func text(_ path: KeyPath<Nutrients, Double>) -> State<String> {
             State(initialValue: values.known(path).map { TagebuchZahl.input($0, digits: 3) } ?? "")
@@ -167,7 +168,7 @@ struct EssenEigenesView: View {
         guard let values, let portion else { return }
         let maker = brand.trimmingCharacters(in: .whitespacesAndNewlines)
         var food = Food(id: id ?? UUID().uuidString, name: trimmedName, brand: maker.isEmpty ? nil : maker, per100g: values, servingGrams: portion)
-        food.textsFromAI = textsFromAI
+        food.textsFromAI = textsFromAI; food.scoreGroup = group
         save(food)
         dismiss()
     }

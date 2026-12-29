@@ -340,16 +340,18 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 - **Meldung beim Eintragen:** Sie zeigt den Unterschied zwischen dem Stand vor und nach der Änderung. Kommt der Eintrag zeitlich zuletzt, sind das genau seine Punkte.
 - **Stufen:** unter 34 „Niedrig“, 34 bis 66 „Mittel“, ab 67 „Optimal“, gemessen an der gerundeten Zahl.
 
-**Was in einem Lebensmittel steckt,** in dieser Reihenfolge: feste Tabelle für die eingebauten, Zutaten eines Gerichts, Kategorie bei Open Food Facts, sonst der Name (dort als geschätzt gekennzeichnet). In deutschen Zusammensetzungen entscheidet das Ende des Worts: „Granatapfel“ ist Obst, „Apfelkuchen“ nicht. Nennt ein Name mehrere Lebensmittel („Haferflocken mit Banane“), teilen sie sich die Menge gleichmäßig. Lässt sich nichts zuordnen, gibt es für diese Bestandteile keine Punkte, und im Eintrag steht „keine Angabe“. Fertiggerichte wie Pizza zählen nur mit Salz und Zucker.
+**Was in einem Lebensmittel steckt,** in dieser Reihenfolge: die Wahl von Hand („Zählt als“ am Eintrag, gilt auch beim nächsten Mal), feste Tabelle für die eingebauten, Zutaten eines Gerichts, Kategorie bei Open Food Facts, sonst der Name (dort als geschätzt gekennzeichnet). In deutschen Zusammensetzungen entscheidet das Ende des Worts: „Granatapfel“ ist Obst, „Apfelkuchen“ nicht. Nennt ein Name mehrere Lebensmittel („Haferflocken mit Banane“), teilen sie sich die Menge gleichmäßig. Obst, Gemüse, Vollkorn, Nüsse und Hülsenfrüchte erkennt die App nur, wenn jedes übrige Wort bekannt oder harmlos ist („Bio“, „frisch“): „Zauberdrink Orange“ ist kein Obst. Lässt sich nichts zuordnen, bewegt nur das Salz Punkte, und im Eintrag und am Tag steht „keine Angabe“. Fertiggerichte wie Pizza zählen nur mit Salz und Zucker.
 
 **Zugesetzter Zucker** steht auf kaum einer Packung und ist immer geschätzt:
 
+- Ohne bekannte Gruppe steht dort „keine Angabe“, und der Zucker kostet nichts. Dasselbe gilt für Mus, Kompott, Smoothies, Cider und Cocktails und für Obst neben etwas, das Zucker enthalten kann („Müsli mit Banane“): Der zugesetzte Teil lässt sich dort nicht trennen.
+- Bei reinem Saft und Saftschorle zählt keiner, als Obst zählen sie aber auch nicht. Nektar, Fruchtsaftgetränk, Limonade und Sirup sind Süßes.
 - Bei Obst, Gemüse, Hülsenfrüchten, Nüssen, Getreide, Brot, Fleisch, Fisch und Käse zählt keiner.
 - Bei Milch, Milchprodukten und Fertiggerichten zählt nur, was über 5 g je 100 g liegt. So viel ist etwa Milchzucker.
-- Bei Süßem, Saft, Honig, Limonade, Müsli und allem Unbekannten zählt der ganze Zucker. Müsli mit getrocknetem Obst kommt dabei etwas zu schlecht weg.
-- Den von Open Food Facts errechneten Wert nimmt die App nicht für Süßes, dort stand in einer Stichprobe bei Cola auch 0. Sonst gilt er höchstens bis zum Gesamtzucker.
+- Bei Süßem, Honig, Limonade und Müsli zählt der ganze Zucker. Müsli mit getrocknetem Obst kommt dabei etwas zu schlecht weg.
+- Den von Open Food Facts errechneten Wert nimmt die App nicht für Süßes, dort stand in einer Stichprobe bei Cola auch 0. Sonst gilt er höchstens bis zum Gesamtzucker. Wo die Gruppe den Zucker offenlässt, zählt er nur, wenn er über 0 liegt.
 
-**Fehlende Angaben** (Zucker, Salz, gesättigte Fette) zählen nie als 0: Der Bestandteil bekommt dafür keine Punkte und trägt „mindestens“ oder „keine Angabe“. Eine angegebene 0 ist eine Angabe.
+**Fehlende Angaben** (Zucker, Salz, gesättigte Fette) zählen nie als 0: Der Bestandteil bekommt dafür keine Punkte und trägt „mindestens“ oder „keine Angabe“. Eine angegebene 0 ist eine Angabe. Sind die Nährwerte aus Foto oder Text geschätzt, gelten alle Bestandteile als geschätzt.
 
 Die Zuordnung der Lebensmittel, der Gehalt an Omega-3 und Alkohol je 100 g, die Regeln zum Zucker, die Umrechnung der Portionen in Gramm und die Schwelle sind eigene Festlegungen. Mindestanteile an Fisch und Fleisch in Paniertem folgen den Leitsätzen des Deutschen Lebensmittelbuchs (Fischstäbchen 65 %, Schnitzel 70 %).
 
