@@ -3,9 +3,14 @@ import LichtstandUI
 import SwiftUI
 
 /// Zwei kurze Fragen zu Rauchen und Alkohol, danach erscheint das biologische Alter. Kommt einmal von selbst und lässt sich später wieder öffnen.
-/// Was das Journal schon weiß, fragt sie nicht noch einmal. Mit `weekly` ist nur die Enthüllung der neuen Woche zu sehen.
+/// Was das Journal schon weiß, fragt sie nicht noch einmal. Mit `weekly` ist nur die Enthüllung der neuen Woche zu sehen, mit `again` dieselbe noch einmal, ohne etwas zu vermerken.
 struct AltersEinrichtung: View {
-    enum Purpose: String, Identifiable { case first, edit, weekly; var id: String { rawValue } }
+    enum Purpose: String, Identifiable {
+        case first, edit, weekly, again
+        var id: String { rawValue }
+        /// Ohne Fragen davor. Die Rechnung ist schon fertig, bevor sich die Seite öffnet.
+        var onlyReveals: Bool { self == .weekly || self == .again }
+    }
     private enum Step: Hashable {
         case welcome, smoking, stopped, cigarettes, drinking, glasses, reveal
         /// Jahr und Mengen gehören zur Frage davor und werden mit ihr zusammen bestätigt.
@@ -41,8 +46,7 @@ struct AltersEinrichtung: View {
     init(purpose: Purpose) {
         self.purpose = purpose
         _step = State(initialValue: purpose == .first ? .welcome : purpose == .edit ? .smoking : .reveal)
-        // Jede Woche ist die Rechnung schon fertig, bevor sich die Seite öffnet.
-        _isReady = State(initialValue: purpose == .weekly)
+        _isReady = State(initialValue: purpose.onlyReveals)
     }
 
     /// Alle Seiten in ihrer Reihenfolge. Wer „Nie“ wählt, sieht keine weitere Seite zu dieser Frage.
@@ -80,7 +84,7 @@ struct AltersEinrichtung: View {
         guard questions.isEmpty else { return }
         draft = AntwortEntwurf(model.data.profile.lifestyle)
         confirmed = model.data.profile.lifestyle ?? Lifestyle()
-        guard purpose != .weekly else { return }
+        guard !purpose.onlyReveals else { return }
         questions = purpose == .edit ? [.smoking, .drinking] : Set((known.asksSmoking ? [.smoking] : []) + (known.asksDrinking ? [.drinking] : []))
     }
 
@@ -245,7 +249,7 @@ struct AltersEinrichtung: View {
     }
 
     private func markSeen() {
-        guard let week = model.output.bioAge?.asOf else { return }
+        guard purpose != .again, let week = model.output.bioAge?.asOf else { return }
         model.update(\.profile, recompute: false) { $0.seenAgeWeek = week }
     }
 

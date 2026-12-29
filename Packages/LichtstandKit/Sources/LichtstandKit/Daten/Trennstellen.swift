@@ -117,7 +117,7 @@ extension LineBreaks {
         halte|übung hals|ansatz hafer|drink günsti|gere grund|liste grund|lagen grund|kraft gewohn|heit gewich|tete ge|trocknet gesund|heit ge|streckte
         ge|stellten ge|schluckt ge|schätzte ge|rundeter ge|rundeten ge|mischtes ge|faltetes ganz|körper frühes|tens frucht|bare frisch|käse freund|lich
         fest|legung fest|gelegt faust|regel fach|wörter erwach|sene erledig|ten erhö|hungen ergeb|nisse erdnuss|mus ent|zündung ent|spannen emp|fohlene
-        ein|zugeben ein|teilung ein|geladen ein|flüssen ein|armigen durch|hängt corn|flakes chroni|sche buch|staben brust|punkt brauch|bare blut|zellen
+        ein|zugeben ein|teilung ent|hüllung ein|geladen ein|flüssen ein|armigen durch|hängt corn|flakes chroni|sche buch|staben brust|punkt brauch|bare blut|zellen
         blatt|salat bishe|riger bild|schirm biblio|thek beweg|liche be|urteilen bett|zeiten be|stätigst be|schädigt be|rechnete belie|bigen bein|beugen
         beid|händig beid|beinig be|antworte bauch|nabel basket|ball aus|weichen aus|rechnen aus|gefüllt aus|bleiben auf|teilung auf|stellen auf|steigen
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische

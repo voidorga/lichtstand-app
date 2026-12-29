@@ -69,6 +69,7 @@ struct KoerperView: View {
             MehrMenu {
                 Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
                 if report != nil { Button("Rauchen und Alkohol", systemImage: "leaf") { setup = awaitsSetup ? .first : .edit } }
+                if report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess { Button("Enthüllung noch einmal ansehen", systemImage: "sparkles") { setup = .again } }
                 Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
             }
         }
