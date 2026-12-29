@@ -435,7 +435,8 @@ private struct BefundZeile: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.s))
         return layout {
             Text.ganz(entry.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Text.ganz(value).font(.headline.monospacedDigit()).foregroundStyle(Theme.text)
+            // Der Wert geht vor, sonst teilt sich die Zeile hälftig und „128/82 mmHg“ endet mit „…“.
+            Text.ganz(value).font(.headline.monospacedDigit()).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).layoutPriority(1)
             if standing != .known {
                 Button(action: edit) { Image(systemName: isOpen ? "chevron.up" : "pencil").font(.body.weight(.medium)).foregroundStyle(Theme.accent).tapSquare(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) }
                     .buttonStyle(.tap).accessibilityLabel("\(entry.title) ändern").accessibilityValue(isOpen ? "geöffnet" : "")

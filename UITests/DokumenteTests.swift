@@ -201,7 +201,8 @@ final class DokumenteTests: BiologieTestfall {
         // Dasselbe Dokument noch einmal: kein Hinweis, sondern gleich die Prüfseite.
         fromDocument("Probedokument", user)
         user.expect("Schon eingetragen", timeout: 60)
-        user.tap("Abbrechen")
+        // Das Eintragsblatt darunter hat auch ein „Abbrechen“.
+        user.tap(user.app.navigationBars["Werte prüfen"].buttons["Abbrechen"].firstMatch)
         XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15))
         XCTAssertTrue(user.app.navigationBars["Befund"].exists, "Ohne Sichern bleibt das Eintragsblatt offen")
         fromDocument("Abgelegtes Dokument", user)
