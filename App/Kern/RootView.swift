@@ -21,6 +21,7 @@ struct RootView: View {
             .livingGlass()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
+            .overlay(alignment: .topLeading) { MenueWegAnzeige() }
             .overlay(alignment: .topTrailing) { KalenderProbeZeile() }
             #endif
             .task { await model.start() }
@@ -121,13 +122,14 @@ struct RootView: View {
             Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { TagebuchView().eintragMenue(.tagebuch) }
             Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { TrainingView().eintragMenue(.training) }
             Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { KoerperView().eintragMenue(.koerper) }
-            // iOS stellt diese Rolle als eigenen runden Knopf neben die Leiste. Sie öffnet und schließt nur das Menü, siehe `onChange`.
+            // iOS stellt diese Rolle als eigenen runden Knopf neben die Leiste. Sie öffnet und schließt nur das Menü, siehe `PlusOhneWechsel`.
             Tab(router.isEntryMenuOpen ? "Schließen" : "Eintragen", systemImage: router.isEntryMenuOpen ? "xmark" : "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
         .modifier(FrageUeberDerLeiste(isShown: !router.isEntryMenuOpen) { router.ask() })
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section
+            // Nur falls iOS einmal ohne Nachfrage wechselt.
             case .add: place = old; router.toggleEntryMenu()
             }
         }

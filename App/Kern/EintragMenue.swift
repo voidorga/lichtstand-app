@@ -9,24 +9,35 @@ private struct EintragMenueEbene: ViewModifier {
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// So weit ist das Menü gerade nach unten gezogen. Bricht iOS die Geste ab, geht es von selbst auf null zurück.
-    @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.3))) private var drag: CGFloat = 0
     /// Das Menü ist gebaut. Es bleibt es, bis es ganz in der Leiste verschwunden ist.
     @State private var isBuilt = false
-    /// 0 steckt es in der Leiste, 1 steht es ganz.
+    /// 0 steckt es in der Leiste, 1 steht es ganz. Der einzige Zustand für die Bewegung: Finger, X, Tipp daneben, Bereich und Eintrag ändern nur ihn.
+    /// Ein eigener Versatz für den Finger liefe beim Loslassen zurück und zöge das Menü noch einmal hoch.
     @State private var growth: CGFloat = 0
+    /// Wo der Finger das Menü gefasst hat.
+    @State private var grip: Grip?
+    /// Wird auch dann falsch, wenn iOS die Geste abbricht. `onEnded` kommt dann nicht.
+    @GestureState private var isPulling = false
+    /// So schnell ließ der Finger los, in ganzen Höhen je Sekunde.
+    @State private var speed: CGFloat = 0
+    /// Höhe des ganzen Menüs.
+    @State private var height: CGFloat = 0
+    /// Zählt die Bewegungen. Das Ende einer überholten räumt nichts weg.
+    @State private var turn = 0
     /// Maße beim Öffnen. Beim Schließen kommt die Frageleiste zurück und schöbe es sonst nach oben.
     @State private var frame = Frame()
 
     private struct Frame: Equatable { var bar: CGFloat = 0, room: CGFloat = 0 }
+    private struct Grip { let growth: CGFloat, finger: CGFloat }
 
     /// Abstand zum Rand des Bildschirms. Die Leiste liegt etwas weiter innen, das Glas fasst sie ein.
     private static let margin: CGFloat = 12
     private var isOpen: Bool { router.isEntryMenuOpen && router.section == section }
-    private var motion: Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.16) }
+    /// So weit läuft die Oberkante zwischen offen und zu.
+    private var way: CGFloat { max(height - frame.bar, 1) }
 
     func body(content: Content) -> some View {
-        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
+        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.background { PlusOhneWechsel { router.toggleEntryMenu() } }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
@@ -49,25 +60,62 @@ private struct EintragMenueEbene: ViewModifier {
             .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
             .accessibilityAction(.escape) { router.closeEntryMenu() }
             .opacity(growth).accessibilityHidden(!isOpen)
-        EintragMenue(bar: frame.bar, room: frame.room)
+        EintragMenue(bar: frame.bar, room: frame.room, isHeld: grip != nil)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
             .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
+            .menueMarke()
             // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
             .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
-            .offset(y: drag)
             // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
             .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
             .padding(Self.margin)
             .accessibilityHidden(!isOpen)
             .onAppear { if isOpen { grow() } }
+            .onChange(of: isPulling) { if !isPulling, grip != nil { grip = nil; if isOpen { grow() } } }
     }
 
-    private func grow() { withAnimation(motion) { growth = 1 } }
-    private func shrink() { withAnimation(motion) { growth = 0 } completion: { if !isOpen { isBuilt = false } } }
+    private func grow() {
+        // Nach dem Ziehen ohne Schwung über das Ziel, sonst federte es unter dem Finger nach.
+        let motion: Animation = reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: growth > 0 ? 0 : 0.16)
+        turn += 1; speed = 0
+        #if DEBUG
+        MenueWeg.shared.note("auf")
+        #endif
+        withAnimation(motion) { growth = 1 }
+    }
 
+    private func shrink() {
+        // Nach dem Loslassen läuft es mit der Geschwindigkeit des Fingers weiter.
+        let push = growth > 0.02 ? min(max(speed / growth, 0), 40) : 0
+        let motion: Animation = reduceMotion ? .easeOut(duration: 0.2) : push > 0 ? .interpolatingSpring(duration: 0.42, bounce: 0, initialVelocity: push) : .spring(duration: 0.42, bounce: 0)
+        turn += 1; speed = 0; grip = nil
+        #if DEBUG
+        MenueWeg.shared.note("zu")
+        #endif
+        let ending = turn
+        withAnimation(motion) { growth = 0 } completion: { if turn == ending, !isOpen { isBuilt = false } }
+    }
+
+    /// Gemessen am Bildschirm: Das Menü selbst wird unter dem Finger kleiner.
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .updating($drag) { value, drag, _ in drag = max(value.translation.height, 0) }
-            .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 160 { router.closeEntryMenu() } }
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($isPulling) { _, isPulling, _ in isPulling = true }
+            .onChanged { value in
+                guard isOpen else { return }
+                let held = grip ?? Grip(growth: growth, finger: value.translation.height)
+                grip = held
+                growth = min(max(held.growth - (value.translation.height - held.finger) / way, 0), 1)
+            }
+            .onEnded { value in
+                guard isOpen, grip != nil else { return }
+                grip = nil
+                if value.translation.height > 60 || value.predictedEndTranslation.height > 160 {
+                    speed = value.velocity.height / way
+                    router.closeEntryMenu()
+                } else {
+                    grow()
+                }
+            }
     }
 }
 
@@ -147,6 +195,8 @@ private struct EintragMenue: View {
     let bar: CGFloat
     /// Höher darf es nicht werden.
     let room: CGFloat
+    /// Der Finger zieht gerade. Begann er auf einem Knopf, zählt das Loslassen nicht als Tipp.
+    let isHeld: Bool
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -240,12 +290,12 @@ private struct EintragMenue: View {
 
     /// Schließt das Menü schon, zählt ein weiterer Tipp nicht. Sonst trüge ein Doppeltipp zweimal ein.
     private func open(_ item: SchnellBlatt) {
-        guard router.isEntryMenuOpen else { return }
+        guard router.isEntryMenuOpen, !isHeld else { return }
         router.show(.eintrag(SchnellZiel(sheet: item, day: day)))
     }
 
     private func add(_ choice: TagebuchSchnellwahl) {
-        guard router.isEntryMenuOpen else { return }
+        guard router.isEntryMenuOpen, !isHeld else { return }
         let entered = day
         router.closeEntryMenu()
         Task { router.entryHint = await model.addDrink(choice.drink, choice.item.amount, on: entered) }
