@@ -42,7 +42,7 @@ struct ErnaehrungMengeAendern: View {
     }
 
     private var grams: Double? { TagebuchZahl.grams(text) }
-    private static let groups: [(value: FoodGroup?, name: String)] = [(value: nil, name: "Automatisch")] + FoodGroup.allCases.map { (value: $0, name: $0.name) }
+    private static let groups: [(value: FoodGroup?, name: String)] = [(value: nil, name: "Automatisch")] + FoodGroup.allCases.map { (value: Optional($0), name: $0.name) }
 
     var body: some View {
         NavigationStack {
