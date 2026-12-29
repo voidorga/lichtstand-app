@@ -1,16 +1,30 @@
 import LichtstandUI
 import SwiftUI
 
-// Landschaften hinter den Tagesseiten, alle aus `Scripts/naturkulissen.py`. Erholung und Schlaf zeigen denselben Bergsee, einmal morgens, einmal nachts.
+// Landschaften hinter den Tagesseiten, alle aus `Scripts/naturkulissen.py`. Alles rund um Schlaf und Wecker liegt unter demselben Sternenhimmel.
 
 /// Bergsee am Morgen hinter der Erholung.
 struct LandscapeBackdrop: View {
     var body: some View { Backdrop(image: .landschaft, height: 460, shade: 0.05) }
 }
 
-/// Derselbe Bergsee bei Nacht hinter dem Schlaf.
+/// Sternenhimmel über dem Bergsee hinter dem Schlaf. Darunter liegt `PageGradient`.
 struct NightLakeBackdrop: View {
-    var body: some View { Backdrop(image: .landschaftNacht, height: 460, shade: 0.05, ground: Theme.nightPage) }
+    var body: some View { ZStack { Backdrop(image: .landschaftNacht, height: 460, shade: 0.08, ground: Theme.nightPage, isFilled: false); TwinklingStars() } }
+}
+
+/// Derselbe Sternenhimmel ohne Landschaft, hinter dem Wecker.
+struct StarryBackdrop: View {
+    var body: some View { ZStack { Backdrop(image: .sternenzelt, height: 460, shade: 0.08, ground: Theme.nightPage, isFilled: false); TwinklingStars() } }
+}
+
+extension View {
+    /// Sternenhimmel hinter einem Blatt, unten in der reinen Farbe des Grunds.
+    func starrySheetBackground() -> some View {
+        environment(\.cardSurface, .night)
+            .background { ZStack { PageGradient(tint: Ramp.sleep.end, ground: Theme.nightPage, rest: 0); StarryBackdrop().opacity(0.8) } }
+            .umbruchwache()
+    }
 }
 
 /// Stilles Wasser hinter dem Stress.

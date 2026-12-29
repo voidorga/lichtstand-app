@@ -27,6 +27,28 @@ final class BilderTests: XCTestCase {
         }
     }
 
+    /// Die Sterne funkeln neben dem Datum. Ohne `-funkeln` stehen sie im Simulator still, wie bei „Bewegung reduzieren“.
+    func testFunkeln() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("wecker", "Bereitschaft")] {
+            for twinkles in [true, false] {
+                let user = Bediener(screen, options: ["-weckerprobe", "bereit"] + (twinkles ? ["-funkeln"] : [])); user.expect(sign, timeout: 20); user.settle()
+                let first = sky(user); var hasChanged = false
+                for _ in 0..<8 where !hasChanged { Thread.sleep(forTimeInterval: 0.7); hasChanged = sky(user) != first }
+                XCTAssertNotNil(first, "\(screen): Kein Bild")
+                XCTAssertEqual(hasChanged, twinkles, "\(screen): \(twinkles ? "Die Sterne stehen still" : "Die Sterne bewegen sich")")
+                user.photograph("\(screen)-sterne\(twinkles ? "" : "-still")", in: self)
+            }
+        }
+        let sheet = Bediener("weckerStellen", options: ["-weckerprobe", "bereit"]); sheet.expect("Schlummern", timeout: 20); sheet.settle(); sheet.photograph("wecker-stellen", in: self)
+    }
+
+    /// Schmaler Streifen am linken Rand auf Höhe des Datums, dort liegt nur Himmel mit einem funkelnden Stern.
+    private func sky(_ user: Bediener) -> Data? {
+        guard let picture = user.app.screenshot().image.cgImage else { return nil }
+        let scale = CGFloat(picture.width) / user.app.frame.width
+        return picture.cropping(to: CGRect(x: 0, y: 112 * scale, width: 28 * scale, height: 18 * scale).integral).flatMap { UIImage(cgImage: $0).pngData() }
+    }
+
     /// Die gemessene Höhe kommt an: Beide Blätter sind beim ersten Öffnen nach dem Start so hoch wie ihr Inhalt.
     /// Den früheren Fehler zeigt das nicht, an diesen beiden passte es auch mit dem alten Code. Er trat am Blatt „Alkohol“ im Journal auf.
     func testBlatthoehe() {
