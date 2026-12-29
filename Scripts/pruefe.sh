@@ -112,6 +112,10 @@ hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/S
 hits=$(grep -rnE 'Text(\.ganz)?\("Ø' App --include='*.swift' | grep -v '^App/Bereiche/Heute/Durchschnittsmarke\.swift:')
 [ -n "$hits" ] && report "Durchschnitt als eigene Beschriftung im Diagramm, sie verdeckt die Kurve. Lösung: MeanMeasure.place und .meanCapsule(…) benutzen." "$hits"
 
+# `SchalterStil` zeichnet die Beschriftung selbst, `labelsHidden` wirkt dort nicht.
+hits=$(grep -rnE 'Toggle\(.*\.labelsHidden\(\)' App --include='*.swift' | grep -vF '.toggleStyle(.switch)')
+[ -n "$hits" ] && report "Schalter ohne sichtbare Beschriftung im Stil der App: In größter Schrift steht sie trotzdem da. Lösung: .toggleStyle(.switch) hinter .labelsHidden()." "$hits"
+
 # Die Maske schnitte sonst auch den Seitengrund ab, und hinter der Kopfleiste würde es schwarz.
 hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
 [ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"
