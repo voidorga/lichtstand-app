@@ -20,6 +20,8 @@ enum FoodKind: Sendable, CaseIterable {
     case mash
     /// Nur ein Vermerk, ohne Anteil an der Menge: Ganzes Obst ist dabei, sein Zucker lässt sich nicht vom zugesetzten trennen.
     case fruitSugar
+    /// Ebenso ein Vermerk: „ungesüßt“ oder „ohne Zuckerzusatz“.
+    case unsweetened
     /// Platzhalter neben einem erkannten Abzug: Sein Anteil zählt, was es ist, bleibt offen.
     case unknown
     /// Ohne Gruppe: Beilage, sonstiges Neutrales (Geflügel, Ei, Käse), Milch, Milchprodukt, Fertiges mit unbekannten Zutaten, Getränk oder Knabberei, Süßes, Übriges.
@@ -56,7 +58,11 @@ enum FoodKind: Sendable, CaseIterable {
     /// Bringt Punkte oder gilt als neutral. Am Namen erkannt stimmt das nur, wenn darin nichts Unbekanntes steht.
     var needsCertainty: Bool { isPlant || [.grains, .porridge, .starch, .plain].contains(self) }
     /// Kostet Punkte, egal was sonst noch dabei ist.
-    var isDeduction: Bool { isAlcohol || [.redMeat, .breadedMeat, .processedMeat, .sugary].contains(self) }
+    var isDeduction: Bool { isAlcohol || isMeat || self == .sugary }
+    var isMeat: Bool { [.redMeat, .breadedMeat, .processedMeat].contains(self) }
+    var isFish: Bool { [.fattyFish, .fish, .fishFingers].contains(self) }
+    /// Kein Lebensmittel, bekommt also keinen Anteil.
+    var isMark: Bool { self == .fruitSugar || self == .unsweetened }
     var lacksGroup: Bool { [.dish, .unknown].contains(self) }
     var isPlant: Bool { [.fruit, .driedFruit, .vegetables, .avocado, .nuts, .legumes].contains(self) }
     var hasMilkSugar: Bool { [.milk, .dairy, .porridge, .dish].contains(self) }
@@ -97,7 +103,7 @@ public struct FoodContent: Codable, Sendable, Hashable {
 
     /// Mehrere `kinds` teilen sich die Menge gleichmäßig.
     init(_ kinds: [FoodKind], basis: Basis, per100g values: Nutrients, label: Label = Label()) {
-        let share = 1 / Double(max(kinds.count(where: { $0 != .fruitSugar }), 1))
+        let share = 1 / Double(max(kinds.count(where: { !$0.isMark }), 1))
         var amounts: [FoodFactor: Double] = [:], estimated: Set<FoodFactor> = [], missing: Set<FoodFactor> = []
         for kind in kinds { for (factor, grams) in kind.grams { amounts[factor, default: 0] += grams * share } }
         weights = Self.weights(kinds, share: share)
@@ -115,7 +121,7 @@ public struct FoodContent: Codable, Sendable, Hashable {
         let derived = Self.addedSugar(kinds, total: sugar)
         var added = derived ?? 0
         // Ohne Gruppe bleibt es bei „keine Angabe“, und eine 0 der Datenbank belegt nichts, was die Gruppe offenlässt.
-        if let guess = label.addedSugar, !kinds.isEmpty, !kinds.contains(.sugary), !kinds.contains(.juice), derived != nil || guess > 0 {
+        if let guess = label.addedSugar, !kinds.isEmpty, !kinds.contains(.unsweetened), !kinds.contains(.sugary), !kinds.contains(.juice), derived != nil || guess > 0 {
             added = min(guess, sugar ?? guess)
         } else if derived == nil { missing.insert(.sugar) }
         if kinds.contains(.mixedDrink) { missing.insert(.alcohol) }
@@ -135,14 +141,17 @@ public struct FoodContent: Codable, Sendable, Hashable {
 
     /// Zugesetzter Zucker je 100 g, `nil` ohne Angabe. Ist Obst neben etwas dabei, das Zucker enthalten kann, lässt sich der Anteil nicht trennen.
     private static func addedSugar(_ all: [FoodKind], total: Double?) -> Double? {
-        if total == 0 { return 0 }
+        if total == 0 || all.contains(.unsweetened) { return 0 }
         // Süßes kostet auch neben Unbekanntem.
         let kinds = all.contains(.sugary) ? all.filter { $0 != .unknown } : all
         guard !kinds.isEmpty else { return nil }
         if kinds.contains(where: \.hasFruitSugar) { return kinds.contains { $0 != .milk && $0.addedSugar(of: 100) != 0 } ? nil : 0 }
         guard let total else { return kinds.allSatisfy { $0.addedSugar(of: 100) == 0 } ? 0 : nil }
         // Neben Milch bleibt der Milchzucker auch dann frei, wenn das andere süß ist.
-        let counted = kinds.contains(where: \.hasMilkSugar) ? max(0, total - 5) : total
+        // „Kaffee mit Milch und Zucker“ enthält nur einen Schuss Milch, dort ist es nur deren Anteil.
+        let milk = kinds.count(where: \.hasMilkSugar), isSweetDrink = kinds.contains(.extra) && kinds.contains(.sugary)
+        let free: Double = milk == 0 ? 0 : isSweetDrink ? 5 * Double(milk) / Double(kinds.count) : 5
+        let counted = max(0, total - free)
         let shares = kinds.map { $0.hasMilkSugar ? counted : $0.addedSugar(of: counted) }
         return shares.contains(nil) ? nil : shares.compactMap { $0 }.max()
     }
@@ -175,8 +184,9 @@ public struct FoodContent: Codable, Sendable, Hashable {
     public init(categories: [String], name: String, per100g: Nutrients, label: Label = Label()) {
         guard let kind = FoodCategories.kind(categories) else { self.init(FoodNames.kinds(name), basis: .name, per100g: per100g, label: label); return }
         // Die Kategorie sagt oft nur „Brot“ oder „Frühstücksflocken“, der Name „Vollkorn“.
-        if [.starch, .other].contains(kind), FoodNames.kinds(name, isCertain: true) == [.grains] { self.init([.grains], basis: .name, per100g: per100g, label: label); return }
-        self.init([kind], basis: .category, per100g: per100g, label: label)
+        let marks: [FoodKind] = FoodNames.isUnsweetened(name) ? [.unsweetened] : []
+        if [.starch, .other].contains(kind), FoodNames.kinds(name, isCertain: true).filter({ !$0.isMark }) == [.grains] { self.init([.grains] + marks, basis: .name, per100g: per100g, label: label); return }
+        self.init([kind] + marks, basis: .category, per100g: per100g, label: label)
     }
 }
 
