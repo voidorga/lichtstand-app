@@ -10,6 +10,8 @@ struct KoerperwerteView: View {
     @State private var entries: [BodyEntry]?
     @State private var problem: String?
     @State private var enters = false
+    /// Nur der Knopf oben, die übrigen spüren sich schon beim Drücken.
+    @State private var taps = 0
     @State private var edited: BodyEntry?
 
     var body: some View {
@@ -32,8 +34,8 @@ struct KoerperwerteView: View {
         }
         .pageBackground(Theme.strength)
         .navigationTitle(kind?.title ?? "Körperwerte").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Eintragen", systemImage: "plus") { enters = true } } }
-        .haptic(.tap, trigger: enters || edited != nil) { _, new in new }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Eintragen", systemImage: "plus") { enters = true; taps += 1 } } }
+        .haptic(.tap, trigger: taps)
         .sheet(isPresented: $enters) { KoerperwertEintrag(kind.map { [$0] } ?? BodyKind.allCases) }
         .sheet(item: $edited) { KoerperwertEintrag($0) }
         .task(id: loadKey) { await load() }
@@ -52,7 +54,11 @@ struct KoerperwerteView: View {
     private func days(_ entries: [BodyEntry]) -> [(day: DayKey, entries: [BodyEntry])] {
         let order = BodyKind.allCases
         return Dictionary(grouping: entries, by: \.result.day).sorted { $0.key > $1.key }.map { day, all in
-            (day, all.sorted { (order.firstIndex(of: $0.result.kind) ?? 0, $1.result.date, $0.id.uuidString) < (order.firstIndex(of: $1.result.kind) ?? 0, $0.result.date, $1.id.uuidString) })
+            (day, all.sorted { one, two in
+                let first = order.firstIndex(of: one.result.kind) ?? 0, second = order.firstIndex(of: two.result.kind) ?? 0
+                if first != second { return first < second }
+                return one.result.date == two.result.date ? one.id.uuidString < two.id.uuidString : one.result.date > two.result.date
+            })
         }
     }
 

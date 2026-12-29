@@ -457,13 +457,15 @@ final class LaborTests: XCTestCase {
         user.expect("Muskelmasse"); user.settle()
         user.photograph("koerperwerte-liste", pages: 2, in: self)
 
+        // Das Bild endet unten auf der Seite, der neue Tag steht ganz oben.
+        user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.settle()
         user.tap(user.app.navigationBars.buttons["Eintragen"].firstMatch)
         user.expect("Wann gemessen wurde"); user.photograph("koerperwerte-eintragen", pages: 2, in: self)
-        type("185", into: "koerper-bodyFat", user); user.tap("Fertig")
+        fill("185", "koerper-bodyFat", user)
         user.expect("Fehlt ein Komma?")
         XCTAssertFalse(user.app.navigationBars.buttons["Sichern"].isEnabled, "185 % Körperfett lässt sich sichern")
         user.photograph("koerperwerte-komma", in: self)
-        user.tap("18,5 nehmen"); type("38,9", into: "koerper-muscleMass", user); user.tap("Fertig")
+        user.tap("18,5 nehmen"); fill("38,9", "koerper-muscleMass", user)
         user.photograph("koerperwerte-zwei", in: self)
         user.tap("Sichern (2)")
         user.expect("18,5"); user.settle()
@@ -487,19 +489,22 @@ final class LaborTests: XCTestCase {
         openMenu("Eigene Körperwerte", user)
         user.expect("Noch nichts eingetragen"); user.photograph("koerperwerte-leer", in: self)
         user.tap(user.app.navigationBars.buttons["Eintragen"].firstMatch)
-        type("104", into: "koerper-bloodGlucose", user); user.tap("Sichern")
+        fill("104", "koerper-bloodGlucose", user); user.tap("Sichern")
         answerHealth(user, allows: false)
         user.expect("nur in Lichtstand", timeout: 20); user.photograph("koerperwerte-abgelehnt", in: self)
         user.confirmNotice("Hinweis")
         user.expect("104")
 
         user.tap(user.app.navigationBars.buttons["Eintragen"].firstMatch)
-        type("80,4", into: "koerper-weight", user); type("120", into: "koerper-bloodPressure", user); type("80", into: "koerper-bloodPressure-unten", user)
+        fill("80,4", "koerper-weight", user); fill("120", "koerper-bloodPressure", user); fill("80", "koerper-bloodPressure-unten", user)
         user.tap("Sichern (2)")
         answerHealth(user, allows: true)
         user.expect("120/80", timeout: 20); user.expect("80,4"); user.settle()
+        // Erst stehen sie in Lichtstand, dann in Apple Health. Übrig bleibt nur der abgelehnte Blutzucker.
+        let left = user.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "nur in Lichtstand"))
+        let isMoved = expectation(for: NSPredicate { _, _ in left.count == 1 }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [isMoved], timeout: 30), .completed, "Erlaubte Werte liegen noch in Lichtstand")
         user.photograph("koerperwerte-health", in: self)
-        XCTAssertEqual(user.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "nur in Lichtstand")).count, 1, "Erlaubte Werte liegen noch in Lichtstand")
 
         user = restart()
         user.open(tab: "Biologie"); openMenu("Eigene Körperwerte", user)
@@ -527,6 +532,14 @@ final class LaborTests: XCTestCase {
 
     private func openMenu(_ title: String, _ user: Bediener) {
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap(title)
+    }
+
+    /// Rollt hin, füllt aus und schließt die Tastatur, sonst läge das nächste Feld darunter.
+    private func fill(_ text: String, _ identifier: String, _ user: Bediener) {
+        let field = user.app.textFields[identifier]
+        XCTAssertTrue(field.waitForExistence(timeout: 8) || user.scroll(to: field), "Feld \(identifier) fehlt")
+        XCTAssertTrue(user.reach(field), "Feld \(identifier) ist verdeckt")
+        type(text, into: identifier, user); user.tap("Fertig"); user.settle()
     }
 
     private func answerHealth(_ user: Bediener, allows: Bool) {

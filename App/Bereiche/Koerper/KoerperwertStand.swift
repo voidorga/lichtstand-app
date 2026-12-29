@@ -1,10 +1,12 @@
 import LichtstandHealth
 import LichtstandKit
+import LichtstandUI
 import SwiftUI
 
 /// Verbindet die eigenen Körperwerte mit der App. Was wohin gehört, entscheidet `BodyBook`.
 extension AppModel: BodyHost {
     var isBodyDemo: Bool { data.settings.demoMode }
+    var bodyGeneration: Int { dataGeneration }
     var phoneBody: [BodyResult] { data.bodyResults }
     func changePhoneBody(_ change: (inout [BodyResult]) -> Void) async throws {
         update(\.bodyResults, change)
@@ -16,12 +18,13 @@ extension AppModel: BodyHost {
     }
 
     /// Trägt ein. Was nicht nach Apple Health kam, bleibt in Lichtstand, und ein Hinweis sagt warum.
-    func enterBody(_ results: [BodyResult], asks: Bool = true) async {
+    /// `refusal`: Warum `body.ask` scheiterte.
+    func enterBody(_ results: [BodyResult], refusal: (any Error)? = nil, tellsKnown: Bool = true) async {
         do {
-            let outcome = try await body.add(results, asks: asks)
+            let outcome = try await body.add(results)
             finishBody()
-            if let problem = outcome.problem { reportUnsynced(results.count == 1 ? "Der Eintrag" : "Ein Teil deiner Einträge", problem) }
-            else if asks, !outcome.known.isEmpty { tell(KoerperwertText.known(outcome.known.map(\.kind)), title: "Schon eingetragen") }
+            if let problem = refusal ?? outcome.problem { reportUnsynced(results.count == 1 ? "Der Eintrag" : "Ein Teil deiner Einträge", problem, perKind: true) }
+            else if tellsKnown, !outcome.known.isEmpty { tell(KoerperwertText.known(outcome.known.map(\.kind)), title: "Schon eingetragen") }
         } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)" }
     }
 

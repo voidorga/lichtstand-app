@@ -24,7 +24,6 @@ struct MarkerDetailView: View {
         }
         .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
         .sheet(isPresented: $enters) { if let kind { KoerperwertEintrag([kind]) } }
-        .haptic(.tap, trigger: enters) { _, new in new }
         .fullScreenCover(isPresented: $editsAnswers) { AltersEinrichtung(purpose: .edit) }
         .navigationTitle(marker.name).navigationBarTitleDisplayMode(.inline)
     }
@@ -110,7 +109,7 @@ struct MarkerDetailView: View {
         case "strengthTraining": "Zeichne ein Training auf oder trage es nach, dann zählt auch die Zeit für Kraft."
         case "vo2Max": "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case "restingHeartRate": "Dafür fehlen Ruhepulswerte. Trage die Apple Watch über den Tag."
-        case "bodyFat", "leanMass": "Trag den Wert hier ein oder verbinde eine Waage mit Apple Health."
+        case "bodyFat", "leanMass": "Trag den Wert hier ein oder verbinde eine Waage mit Apple Health. Was du diese Woche misst, zählt ab der nächsten Berechnung am Montag."
         case "alcohol", "smoking": "Beantworte die Frage hier oder den Eintrag im Journal an mindestens 14 Tagen in vier Wochen, auch wenn die Antwort null ist."
         default: "Dafür fehlen Messwerte."
         }

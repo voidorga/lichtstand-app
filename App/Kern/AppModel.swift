@@ -61,7 +61,8 @@ final class AppModel {
     @ObservationIgnored private var observer: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
-    @ObservationIgnored private var toldAboutDenial = false
+    /// Worüber schon ein Hinweis kam. Körperwerte melden sich je Art, sonst bliebe nach einem abgelehnten Getränk auch der Blutdruck stumm.
+    @ObservationIgnored private var toldAboutDenial: Set<String> = []
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
     @ObservationIgnored private var demoDrinks: [LocalValue] = []
     /// Zuletzt gezeigte Seite, damit „Warum ist der Wert so?“ im Gespräch zur Seite passt.
@@ -217,7 +218,7 @@ final class AppModel {
     /// Zeigt den Rechte-Dialog von iOS und lädt danach neu.
     func requestHealthAccess() async {
         do { try await health.requestAuthorization() } catch { notice = error.localizedDescription; return }
-        toldAboutDenial = false
+        toldAboutDenial = []
         await refresh()
         observeHealth()      // sofort beobachten statt erst beim nächsten Versuch
     }
@@ -252,6 +253,7 @@ final class AppModel {
             #if DEBUG
             if Pruefansicht.hasAskedForHealth { needsHealthAccess = false }
             #endif
+            await moveOldWeights()
             await handOverLocalValues()
             await body.handOver()
             await handOverCycle(reports: false)
@@ -435,7 +437,7 @@ final class AppModel {
 
     func addWater(_ ml: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .water, amount: ml, date: date)); recalculate() }
     func addCaffeine(_ mg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .caffeine, amount: mg, date: date)); recalculate() }
-    func addWeight(_ kg: Double, at date: Date = Date()) async { await enterBody([BodyResult(kind: .weight, value: kg, date: date)], asks: false) }
+    func addWeight(_ kg: Double, at date: Date = Date()) async { await enterBody([BodyResult(kind: .weight, value: kg, date: date)], tellsKnown: false) }
 
     /// Schreibt nach Apple Health, im Demo-Modus nur ins Beispiel. Nimmt Health den Wert nicht an, bleibt er in der App.
     /// Kehrt zurück, sobald der Wert dort oder auf der Platte liegt. Neu gerechnet wird danach, darauf wartet hier niemand.
@@ -480,6 +482,15 @@ final class AppModel {
             do { removed = try await health.delete(drink, id: value.id) } catch { cache.endWrite(ticket, nil); throw error }
             if let removed { cache.endWrite(ticket) { $0[day]?.remove(drink, removed) } } else { cache.endWrite(ticket, nil) }
         }
+    }
+
+    /// Scheitert das Sichern, bleibt das alte Gewicht zusätzlich liegen, und der nächste Start versucht es noch einmal.
+    private func moveOldWeights() async {
+        guard data.localValues.contains(where: { $0.kind == .weight }) else { return }
+        let ids = userData.copyOldWeights()
+        guard (try? await saveNow()) != nil else { return }
+        for id in ids { userData.handedOver(id) }
+        save()
     }
 
     /// Reicht Werte nach, die bisher nur in der App liegen. Was Apple Health nicht annimmt, bleibt hier.
@@ -527,10 +538,9 @@ final class AppModel {
         return removed.value
     }
 
-    func reportUnsynced(_ what: String, _ error: Error) {
-        if case HealthProblem.writeDenied = error {
-            guard !toldAboutDenial else { return }
-            toldAboutDenial = true
+    func reportUnsynced(_ what: String, _ error: Error, perKind: Bool = false) {
+        if case HealthProblem.writeDenied(let name, _) = error {
+            guard toldAboutDenial.insert(perKind ? name : "").inserted else { return }
         }
         notice = "\(what) ist gespeichert, aber nur in Lichtstand. \(error.localizedDescription)"
     }

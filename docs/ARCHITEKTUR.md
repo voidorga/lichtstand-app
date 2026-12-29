@@ -64,9 +64,11 @@ Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem A
 
 Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten. Ein angefangener Befund liegt in den Einstellungen der App (`UserDefaults`), bis er gesichert oder verworfen ist. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
 
-## Zyklus
+## Körperwerte
 
-Körperwerte (`BodyKind`) trägt man auf der Seite Biologie ein. `BodyBook` (`Rechnung/Koerperspeicher.swift`) sichert zuerst in Lichtstand, fragt beim ersten Eintrag einer Art nach dem Recht und schreibt dann nach Apple Health (`HealthBody`). Danach liegt der Wert nur noch dort, deshalb liest die Liste „Eigene Körperwerte“ ihn von da. Für Muskelmasse, Körperwasser, Knochenmasse und Viszeralfett hat Apple Health keine Datenart, sie bleiben in Lichtstand, ebenso alle Laborwerte: Dafür gibt es dort außer Blutzucker nichts Passendes.
+Körperwerte (`BodyKind`) trägt man auf der Seite Biologie ein. `BodyBook` (`Rechnung/Koerperspeicher.swift`) fragt beim ersten Eintrag einer Art nach dem Recht, solange das Blatt offen ist, sichert dann sofort in Lichtstand, vergleicht mit Apple Health und schreibt dorthin (`HealthBody`). Danach liegt der Wert nur noch dort, deshalb liest die Liste „Eigene Körperwerte“ ihn von da. Für Muskelmasse, Körperwasser, Knochenmasse und Viszeralfett hat Apple Health keine Datenart, sie bleiben in Lichtstand, ebenso alle Laborwerte: Dafür gibt es dort außer Blutzucker nichts Passendes.
+
+## Zyklus
 
 Der Zykluskalender ist freiwillig und fragt seine Apple-Health-Rechte selbst ab, sie stehen nicht in `HealthTypes`. Die Daten laufen getrennt von `DayRecord`: `HealthCycle` → `CycleData` → `CycleModel` → `ZyklusStand`. `UserCollections.cycle` hält nur, was Apple Health noch fehlt; eingetragen wird zuerst lokal, dann in Health. Widgets, Uhr, Mitteilungen, Coach und `Snapshot` kennen nichts davon: `Scripts/pruefe.sh` verbietet die Namen überall außer in einer festen Dateiliste (`guarded`, für eine weitere Datenart genügt ein weiterer Aufruf). Auch die Sammeltypen (`UserCollections`, `userData`, `model.data` als Ganzes) sind nur dort erlaubt. Zusätzlich trägt der UI-Test `testKanarie` auffällige Werte ein und verlangt, dass der Text für ein Sprachmodell gleich bleibt (`Kanarienprobe`, je Datenart eine Zeile). Die Regeln für das Sprachmodell verbieten allen gleich Aussagen zu fruchtbaren oder sicheren Tagen, Verhütung und Schwangerschaft, so verrät der Satz nicht, ob der Zyklus an ist.
 

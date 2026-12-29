@@ -54,7 +54,7 @@ extension HealthGateway: BodyStore {
     public func body(like result: BodyResult) async throws -> [BodyResult] {
         guard Self.isAvailable else { return [] }
         let day = HKQuery.predicateForSamples(withStart: result.day.start(), end: result.day.adding(1).start(), options: .strictStartDate)
-        return try await samples(result.kind, matching: day).compactMap { Self.result($0, result.kind) }
+        return try await samples(result.kind, matching: day, needsAsked: false).compactMap { Self.result($0, result.kind) }
     }
 
     /// Erst der neue Eintrag, dann weg mit dem alten: Bei einem Fehler geht so nichts verloren.
@@ -109,8 +109,9 @@ extension HealthGateway: BodyStore {
         return NSCompoundPredicate(andPredicateWithSubpredicates: [HKQuery.predicateForObjects(from: HKSource.default()), isSame])
     }
 
-    private func samples(_ kind: BodyKind, matching predicate: NSPredicate) async throws -> [HKSample] {
-        guard let type = kind.parts.first?.type, wasAsked(type) else { return [] }
+    /// `needsAsked`: Eigene Einträge gibt es erst, seit iOS nach dem Schreiben gefragt hat. Fremde lassen sich schon vorher lesen.
+    private func samples(_ kind: BodyKind, matching predicate: NSPredicate, needsAsked: Bool = true) async throws -> [HKSample] {
+        guard let type = kind.parts.first?.type, !needsAsked || wasAsked(type) else { return [] }
         return try await orEmpty([]) {
             guard kind == .bloodPressure else {
                 return try await HKSampleQueryDescriptor(predicates: [.quantitySample(type: type, predicate: predicate)], sortDescriptors: [SortDescriptor(\.startDate)], limit: nil).result(for: self.store)

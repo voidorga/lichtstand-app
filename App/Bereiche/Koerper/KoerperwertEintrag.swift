@@ -16,6 +16,8 @@ struct KoerperwertEintrag: View {
     @State private var asksDelete = false
     @State private var closings = 0
     @State private var savings = 0
+    /// iOS fragt gerade nach dem Recht. Das Blatt bleibt so lange offen.
+    @State private var isSaving = false
     @FocusState private var focus: WertFokus?
 
     init(_ kinds: [BodyKind] = BodyKind.allCases) {
@@ -68,7 +70,7 @@ struct KoerperwertEintrag: View {
                         }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(filled.count > 1 ? "Sichern (\(filled.count))" : "Sichern") { save() }.disabled(!isReady)
+                    Button(filled.count > 1 ? "Sichern (\(filled.count))" : "Sichern") { save() }.disabled(!isReady || isSaving)
                 }
             }
         }
@@ -115,12 +117,15 @@ struct KoerperwertEintrag: View {
 
     private func save() {
         focus = nil
-        guard isReady else { return }
+        guard isReady, !isSaving else { return }
         let results = filled.compactMap { $0.result(id: entry?.id ?? UUID(), at: date) }
         guard results.count == filled.count else { return }
-        savings += 1; dismiss()
+        isSaving = true
         Task {
-            if let entry, let new = results.first { await model.changeBody(entry.id, to: new) } else { await model.enterBody(results) }
+            var refusal: (any Error)?
+            if entry == nil { refusal = await model.body.ask(for: results) }
+            savings += 1; dismiss()
+            if let entry, let new = results.first { await model.changeBody(entry.id, to: new) } else { await model.enterBody(results, refusal: refusal) }
         }
     }
 }
@@ -146,12 +151,13 @@ private struct KoerperwertFeld: View {
     @State private var picks = 0
 
     /// Erst wenn das Feld verlassen ist, sonst tadelte es schon die erste Ziffer.
-    private var issue: BodyIssue? { focus.wrappedValue?.kind == draft.kind ? nil : draft.issue }
+    private var isLeft: Bool { focus.wrappedValue?.kind != draft.kind }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             line
-            if let issue { problem(issue) }
+            if isLeft, let issue = draft.issue { problem(KoerperwertText.issue(issue), maybe: issue.maybe) }
+            else if isLeft, let doubt = draft.doubt { problem("Das ist ungewöhnlich viel. Fehlt ein Komma?", maybe: doubt) }
             if draft.unit == "mmol/l", let shown = draft.result(at: Date())?.standard {
                 Text.ganz("= \(BodyText.value(shown)), so steht es auch im Verlauf").font(.footnote).foregroundStyle(Theme.textSoft).padding(.bottom, Theme.Space.s)
             }
@@ -206,10 +212,10 @@ private struct KoerperwertFeld: View {
         }
     }
 
-    private func problem(_ issue: BodyIssue) -> some View {
+    private func problem(_ text: String, maybe: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text.ganz(KoerperwertText.issue(issue)).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
-            if case .implausible(let maybe?) = issue, draft.kind != .bloodPressure {
+            Text.ganz(text).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
+            if let maybe, draft.kind != .bloodPressure {
                 Button { draft.text = maybe } label: { Text.ganz("\(maybe) nehmen").tapArea(isWide: true) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.tap)
             }

@@ -250,6 +250,13 @@ public struct UserData: Sendable {
 
     /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
     public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
+    /// Ältere Versionen legten ein Gewicht, das Apple Health nicht annahm, zu den Getränken. Hier kommt es zu den Körperwerten, mit derselben Kennung.
+    /// Der Aufrufer sichert und entfernt es erst danach mit `handedOver`, sonst ginge es bei einem Abbruch zwischen den beiden Dateien verloren.
+    public mutating func copyOldWeights() -> [UUID] {
+        let old = own.localValues.filter { $0.kind == .weight }
+        own.bodyResults += old.filter { value in !own.bodyResults.contains { $0.id == value.id } }.map { BodyResult(id: $0.id, kind: .weight, value: $0.amount, date: $0.date, changed: $0.date) }
+        return old.map(\.id)
+    }
     /// Dateien, deren Eintrag fehlte. Sie gehören immer zu den eigenen Daten.
     public mutating func recover(_ found: [HealthDocument]) { own.documents += found.filter { new in !own.documents.contains { $0.id == new.id } } }
     /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.

@@ -115,6 +115,7 @@ enum Pruefansicht: String, CaseIterable {
         data.change(\.journal) { $0 = [] }
         if arguments.contains("-ohne-antworten") { data.change(\.profile) { $0.lifestyle = nil } }
         data.change(\.labResults) { $0 = [] }
+        data.change(\.bodyResults) { $0 = [] }
     }
 
     /// `-probedokument`: Unter „Dokument hinzufügen“ steht ein selbst gezeichnetes PDF, die Auswahl von iOS lässt sich im Test nicht sicher bedienen.

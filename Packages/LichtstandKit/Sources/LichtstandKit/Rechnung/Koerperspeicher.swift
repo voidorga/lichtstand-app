@@ -21,6 +21,8 @@ public protocol BodyStore: Sendable {
 @MainActor public protocol BodyHost: AnyObject {
     /// Mit Beispieldaten geht nichts nach Apple Health.
     var isBodyDemo: Bool { get }
+    /// Wechselt mit dem Beispiel und beim Löschen aller Daten. Was davor begann, fasst die neuen Daten nicht an.
+    var bodyGeneration: Int { get }
     /// Was nur in Lichtstand liegt.
     var phoneBody: [BodyResult] { get }
     /// Ändert und sichert. Kehrt erst zurück, wenn es auf der Platte steht.
@@ -44,6 +46,8 @@ public protocol BodyStore: Sendable {
     private let store: any BodyStore
     private weak var host: (any BodyHost)?
     private var last: Task<Void, Never>?
+    /// Gerade eingetragen, aber noch nicht mit Apple Health verglichen. Das Nachreichen lässt sie liegen.
+    private var unchecked: Set<UUID> = []
 
     public init(store: any BodyStore, host: any BodyHost) { self.store = store; self.host = host }
 
@@ -57,29 +61,46 @@ public protocol BodyStore: Sendable {
         return try await task.value
     }
 
-    /// `asks`: Beim ersten Eintrag dieser Art fragt iOS nach dem Recht. Wirft nur, wenn auch das Sichern in Lichtstand scheitert.
-    public func add(_ new: [BodyResult], asks: Bool) async throws -> Outcome {
-        try await inTurn { [self] () async throws -> Outcome in
-            guard let host else { return Outcome() }
-            var outcome = Outcome(), fresh: [BodyResult] = []
-            for result in new {
-                var others = host.phoneBody + fresh
+    /// Beim ersten Eintrag einer Art fragt iOS nach dem Recht. Vor `add` aufrufen, solange die Eintragsseite offen ist: Über einem Blatt, das gerade
+    /// schließt, ginge der Dialog verloren. Liefert, warum das Fragen scheiterte.
+    public func ask(for results: [BodyResult]) async -> (any Error)? {
+        guard let host, !host.isBodyDemo else { return nil }
+        let groups = Set(results.compactMap(\.kind.healthGroup))
+        guard !groups.isEmpty, await store.needsBodyAccess(groups) else { return nil }
+        do { try await store.requestBodyAccess(groups); return nil } catch { return error }
+    }
+
+    /// Sichert sofort dort, wo die Person gerade ist, eigene Daten oder Beispiel. Erst danach wird mit Apple Health verglichen und dorthin geschrieben.
+    /// Beginnt währenddessen das Beispiel, bleibt der Wert bei den eigenen und wird später nachgereicht. Wirft nur, wenn das Sichern scheitert.
+    public func add(_ new: [BodyResult]) async throws -> Outcome {
+        guard let host else { return Outcome() }
+        let generation = host.bodyGeneration
+        var known: [BodyResult] = [], fresh: [BodyResult] = []
+        for result in new {
+            if (host.phoneBody + fresh).contains(where: result.isSameMeasurement) { known.append(result) } else { fresh.append(result) }
+        }
+        var early = Outcome()
+        early.known = known
+        guard !fresh.isEmpty else { return early }
+        let added = fresh, ids = Set(added.map(\.id)), start = early
+        unchecked.formUnion(ids)
+        defer { unchecked.subtract(ids) }
+        try await host.changePhoneBody { $0 += added }
+        guard !host.isBodyDemo else { return start }
+        return try await inTurn { [self] () async throws -> Outcome in
+            var outcome = start
+            guard let host = self.host else { return outcome }
+            for result in added where result.kind.healthGroup != nil {
                 // Lässt sich Apple Health nicht lesen, zählt nur, was hier bekannt ist.
-                if !host.isBodyDemo, result.kind.healthGroup != nil { others += (try? await store.body(like: result.standard)) ?? [] }
-                if others.contains(where: result.isSameMeasurement) { outcome.known.append(result) } else { fresh.append(result) }
+                let others = (try? await store.body(like: result.standard)) ?? []
+                guard host.bodyGeneration == generation else { return outcome }
+                guard others.contains(where: { $0.id != result.id && result.isSameMeasurement(as: $0) }) else { continue }
+                outcome.known.append(result)
+                try await host.changePhoneBody { list in list.removeAll { $0.id == result.id } }
             }
-            guard !fresh.isEmpty else { return outcome }
-            let added = fresh
-            try await host.changePhoneBody { list in list += added.filter { new in !list.contains { $0.id == new.id } } }
-            guard !host.isBodyDemo else { return outcome }
-            if asks {
-                let groups = Set(added.compactMap(\.kind.healthGroup))
-                if !groups.isEmpty, await store.needsBodyAccess(groups) {
-                    do { try await store.requestBodyAccess(groups) } catch { outcome.problem = error }
-                }
-            }
-            let problem = await handOverAll(of: Set(added.map(\.id)))
-            if outcome.problem == nil { outcome.problem = problem }
+            guard host.bodyGeneration == generation else { return outcome }
+            unchecked.subtract(ids)
+            outcome.problem = await handOverAll(of: ids)
             return outcome
         }
     }
@@ -91,7 +112,7 @@ public protocol BodyStore: Sendable {
     private func handOverAll(of ids: Set<UUID>?) async -> (any Error)? {
         guard let host, !host.isBodyDemo else { return nil }
         var first: (any Error)?
-        for result in host.phoneBody where result.kind.healthGroup != nil {
+        for result in host.phoneBody where result.kind.healthGroup != nil && !unchecked.contains(result.id) {
             // Inzwischen alles gelöscht oder Beispieldaten an.
             guard !host.isBodyDemo, host.phoneBody.contains(result) else { continue }
             let ticket = host.beginBodyWrite()
@@ -110,8 +131,9 @@ public protocol BodyStore: Sendable {
 
     /// Ändert einen eigenen Eintrag dort, wo er liegt. Bei einem Fehler bleibt der alte stehen.
     public func change(_ id: UUID, to new: BodyResult) async throws {
+        let generation = host?.bodyGeneration
         try await inTurn { [self] () async throws -> Void in
-            guard let host else { return }
+            guard let host, host.bodyGeneration == generation else { return }
             if host.phoneBody.contains(where: { $0.id == id }) {
                 try await host.changePhoneBody { list in if let index = list.firstIndex(where: { $0.id == id }) { list[index] = new } }
                 _ = await handOverAll(of: nil)
@@ -124,8 +146,9 @@ public protocol BodyStore: Sendable {
     }
 
     public func remove(_ result: BodyResult) async throws {
+        let generation = host?.bodyGeneration
         try await inTurn { [self] () async throws -> Void in
-            guard let host else { return }
+            guard let host, host.bodyGeneration == generation else { return }
             // Auch wenn er nur hier zu stehen scheint: Brach die App nach dem Schreiben ab, liegt er schon in Apple Health.
             if !host.isBodyDemo, result.kind.healthGroup != nil {
                 let isHere = host.phoneBody.contains { $0.id == result.id }, ticket = host.beginBodyWrite()

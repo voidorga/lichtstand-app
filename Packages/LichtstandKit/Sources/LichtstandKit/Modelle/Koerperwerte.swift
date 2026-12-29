@@ -66,6 +66,15 @@ public enum BodyKind: String, Codable, Sendable, CaseIterable, Identifiable {
         case .bloodGlucose: unit == "mmol/l" ? 1.1...33.3 : 20...600
         }
     }
+    /// Ab hier möglich, aber so selten, dass eher das Komma fehlt: 65 statt 6,5. Bei den übrigen Arten liegt so etwas schon außerhalb von `limits`.
+    func rare(in unit: String) -> Double? {
+        switch self {
+        case .bodyFat: 50
+        case .bloodGlucose: unit == "mmol/l" ? 25 : nil
+        case .visceralFat: unit == "Stufe" ? 30 : nil
+        default: nil
+        }
+    }
     /// Unterer Blutdruckwert.
     public static let lowerPressure = 20.0...180.0
 
@@ -112,23 +121,29 @@ public struct BodyEntry: Sendable, Identifiable, Hashable {
 
 public extension [DayKey: DayRecord] {
     /// Rechnet Werte ein, die Apple Health noch fehlen. Was es für den Tagesverlauf nicht gibt, bleibt in der Liste.
+    /// Bei Blutdruck und Blutzucker zählt der Schnitt des Tages aus Apple Health wie eine Messung, wie viele es waren, steht nicht im `DayRecord`.
+    /// Bei Gewicht, Körperfett und Magermasse gilt der selbst eingetragene Wert.
     mutating func add(_ results: [BodyResult]) {
         for (day, all) in [DayKey: [BodyResult]](grouping: results, by: \.day) {
             for (kind, same) in [BodyKind: [BodyResult]](grouping: all.map(\.standard), by: \.kind) {
                 guard let last = same.max(by: { $0.date < $1.date }) else { continue }
-                let mean = same.reduce(0) { $0 + $1.value } / Double(same.count)
                 switch kind {
                 case .weight: self[day, default: DayRecord(day: day)].weightKg = last.value
                 case .bodyFat: self[day, default: DayRecord(day: day)].bodyFat = last.value / 100
                 case .leanMass: self[day, default: DayRecord(day: day)].leanMassKg = last.value
-                case .bloodGlucose: self[day, default: DayRecord(day: day)].bloodGlucose = mean
+                case .bloodGlucose: self[day, default: DayRecord(day: day)].bloodGlucose = Self.mean(self[day]?.bloodGlucose, same.map(\.value))
                 case .bloodPressure:
-                    self[day, default: DayRecord(day: day)].systolic = mean
-                    self[day, default: DayRecord(day: day)].diastolic = same.reduce(0) { $0 + ($1.lower ?? 0) } / Double(same.count)
+                    let old = self[day]
+                    self[day, default: DayRecord(day: day)].systolic = Self.mean(old?.systolic, same.map(\.value))
+                    self[day, default: DayRecord(day: day)].diastolic = Self.mean(old?.diastolic, same.compactMap(\.lower))
                 case .muscleMass, .bodyWater, .boneMass, .visceralFat, .waist, .bmi: break
                 }
             }
         }
+    }
+    private static func mean(_ old: Double?, _ new: [Double]) -> Double {
+        let all = [old].compactMap { $0 } + new
+        return all.reduce(0, +) / Double(all.count)
     }
 }
 
@@ -143,6 +158,7 @@ public enum BodyIssue: Equatable, Sendable {
     case incomplete
     /// Der untere Wert muss kleiner sein als der obere.
     case reversed
+    public var maybe: String? { if case .implausible(let maybe) = self { maybe } else { nil } }
 }
 
 /// Eine Zeile beim Eintragen.
@@ -153,7 +169,7 @@ public struct BodyDraft: Sendable, Equatable, Identifiable {
 
     public init(_ kind: BodyKind) { self.kind = kind; unit = kind.units[0] }
     public init(_ result: BodyResult) {
-        kind = result.kind; unit = result.unit; text = BodyText.input(result.value, kind, unit); lowerText = result.lower.map { BodyText.input($0, kind, unit) } ?? ""
+        kind = result.kind; unit = result.unit; text = BodyText.input(result.value); lowerText = result.lower.map(BodyText.input) ?? ""
     }
 
     public var isEmpty: Bool { Self.isBlank(text) && (kind != .bloodPressure || Self.isBlank(lowerText)) }
@@ -173,14 +189,22 @@ public struct BodyDraft: Sendable, Equatable, Identifiable {
         return BodyResult(id: id, kind: kind, value: value, lower: kind == .bloodPressure ? Self.number(lowerText) : nil, unit: unit, date: date, changed: now)
     }
 
+    /// Lässt sich sichern, sieht aber nach einem vergessenen Komma aus. Liefert den Wert mit Komma.
+    public var doubt: String? {
+        guard issue == nil, let value = Self.number(text), let rare = kind.rare(in: unit), value >= rare else { return nil }
+        return Self.withComma(text, value, kind.limits(in: unit))
+    }
+
     private static func isBlank(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }
 
     private static func issue(_ text: String, limits: ClosedRange<Double>) -> BodyIssue? {
         guard let value = number(text) else { return .notANumber }
         guard !limits.contains(value) else { return nil }
-        // 185 statt 18,5: So sieht ein vergessenes Komma aus.
-        let isWhole = text.allSatisfy { $0.isWhitespace || $0.isNumber }
-        return .implausible(maybe: isWhole && value >= 100 && limits.contains(value / 10) ? BodyText.number(value / 10, digits: 1) : nil)
+        return .implausible(maybe: withComma(text, value, limits))
+    }
+    /// 185 statt 18,5: So sieht ein vergessenes Komma aus.
+    private static func withComma(_ text: String, _ value: Double, _ limits: ClosedRange<Double>) -> String? {
+        text.allSatisfy { $0.isWhitespace || $0.isNumber } && limits.contains(value / 10) ? BodyText.number(value / 10, digits: 1) : nil
     }
 
     /// Genau eine Zahl, mit Komma oder Punkt. „1.850“ ist mehrdeutig und wird nie geraten.
@@ -206,10 +230,11 @@ public enum BodyText {
         [result.value, result.lower].compactMap { $0 }.map { number($0, digits: digits(result.kind, result.unit)) }.joined(separator: "/")
     }
 
-    /// Für das Eingabefeld: ohne unnötige Null, ohne Tausenderpunkt.
-    static func input(_ value: Double, _ kind: BodyKind, _ unit: String) -> String {
-        let text = number(value, digits: max(1, digits(kind, unit)))
-        return text.hasSuffix(",0") ? String(text.dropLast(2)) : text
+    /// Für das Eingabefeld: mit beiden Nachkommastellen, sonst rundete schon das Ändern des Datums. Ohne unnötige Null, ohne Tausenderpunkt.
+    static func input(_ value: Double) -> String {
+        var text = number(value, digits: 2)
+        while text.hasSuffix("0") { text.removeLast() }
+        return text.hasSuffix(",") ? String(text.dropLast()) : text
     }
 
     static func number(_ value: Double, digits: Int) -> String { String(format: "%.\(digits)f", value).replacingOccurrences(of: ".", with: ",") }

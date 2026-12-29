@@ -3,7 +3,7 @@ import Foundation
 import HealthKit
 import LichtstandKit
 
-private extension HKUnit {
+extension HKUnit {
     static var perMinute: HKUnit { HKUnit.count().unitDivided(by: .minute()) }
     static var millisecond: HKUnit { .secondUnit(with: .milli) }
     static var milligramPerDeciliter: HKUnit { HKUnit.gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci)) }
