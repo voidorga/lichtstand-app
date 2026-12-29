@@ -21,7 +21,7 @@ struct EinstellungenView: View {
                 DatenAbschnitt()
                 about
             }
-            .lichtForm()
+            .unterLeisteAusblenden().lichtForm()
             .navigationTitle("Einstellungen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
@@ -79,7 +79,7 @@ struct EinstellungenView: View {
             NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
             NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
             LabeledContent { Text.ganz(versionText) } label: { FarbLabel("Version", "info", Theme.textFaint) }
-        } header: { Text.ganz("Über Lichtstand") } footer: {
+        } header: { FormTitel("Über Lichtstand") } footer: {
             Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
         }
         .listRowBackground(Theme.card)
@@ -207,7 +207,7 @@ private struct NachrichtenAbschnitt: View {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
-        } header: { Text.ganz("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
+        } header: { FormTitel("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
         .listRowBackground(Theme.card)
         .task { isDenied = await Reminders.isDenied() }
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.
@@ -255,7 +255,7 @@ private struct WetterAbschnitt: View {
             if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
                 Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention)
             }
-        } header: { Text("Wetter") } footer: {
+        } header: { FormTitel("Wetter") } footer: {
             Text.ganz(WeatherService.privacy)
         }
         .listRowBackground(Theme.card)
@@ -287,7 +287,7 @@ private struct DatenAbschnitt: View {
 
         Section {
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
-        } header: { Text("Daten") } footer: {
+        } header: { FormTitel("Daten") } footer: {
             Text.ganz("Was der Assistent oder deine eigene KI geändert hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
@@ -304,7 +304,7 @@ private struct DatenAbschnitt: View {
                     }
                 }
             if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
-        } header: { Text("Export") } footer: {
+        } header: { FormTitel("Export") } footer: {
             Text.ganz(exportNote)
         }
         .listRowBackground(Theme.card)

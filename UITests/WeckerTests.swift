@@ -130,7 +130,7 @@ final class WeckerTests: XCTestCase {
         user.expect("Mo bis Fr")
         user.tap("Erklärung")
         user.photograph("wecker-info", in: self)
-        user.app.swipeDown(velocity: .fast)
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
 
         user.tap(user.app.switches["Wecker"].firstMatch)
         XCTAssertTrue(user.element("Klingelt spätestens").waitForNonExistence(timeout: 8), "Der Wecker bleibt an")

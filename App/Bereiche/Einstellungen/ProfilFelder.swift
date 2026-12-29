@@ -172,8 +172,8 @@ extension View {
         disabled(isLocked).foregroundStyle(isLocked ? Theme.textSoft : Theme.accent).tint(isLocked ? Theme.textSoft : Theme.accent).formularZeile()
     }
 
-    /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit, auf Wunsch mit Schein. Schalter, Auswahl und Links sind mint, die Knöpfe der Kopfleiste bleiben weiß.
+    /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit in gleichem Abstand, Zeilen mindestens so hoch wie `formularZeile`, auf Wunsch mit Schein. Schalter, Auswahl und Links sind mint, die Knöpfe der Kopfleiste bleiben weiß.
     func lichtForm(_ glow: Color? = nil) -> some View {
-        self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).tint(Theme.accent).toggleStyle(SchalterStil()).pageBackground(glow, strength: 0.14)
+        self.scrollContentBackground(.hidden).listSectionSpacing(Abstand.section).environment(\.defaultMinListRowHeight, 52).scrollDismissesKeyboard(.interactively).tint(Theme.accent).toggleStyle(SchalterStil()).pageBackground(glow, strength: 0.14)
     }
 }
