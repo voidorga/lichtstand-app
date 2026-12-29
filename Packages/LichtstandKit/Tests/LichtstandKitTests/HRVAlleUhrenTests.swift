@@ -101,7 +101,8 @@ import Testing
         #expect(mean - 50 > 3)
     }
 
-    /// Neue Uhr vor 20 Nächten: Größe, Werte, üblicher Bereich und Erholung sind an jedem Tag dieselben, als hätte niemand gewechselt.
+    /// Neue Uhr vor 20 Nächten: Größe, Werte und üblicher Bereich sind an jedem Tag dieselben, als hätte niemand gewechselt. Mehr Messungen
+    /// lassen dieselbe Abweichung in der Erholung nur stärker zählen, nie in die andere Richtung.
     @Test func wechselZurNeuenUhr() async throws {
         let old = await load(nights(50) { 1 + $0 % 3 }).records, new = await load(nights(50) { $0 < 20 ? Self.many : 1 + $0 % 3 }).records
         let before = run(old), after = run(new)
@@ -111,7 +112,9 @@ import Testing
             #expect(NightBasis(records: new, today: day).variability == .rmssd, "\(offset)")
             #expect(isClose(hrv.value, usual(offset)) && hrv.standing == .good, "\(offset)")
             #expect(isClose(hrv.low, expected.low) && isClose(hrv.high, expected.high), "\(offset)")
-            #expect(isClose(after.days[day]?.recovery?.score, before.days[day]?.recovery?.score), "\(offset)")
+            func shift(_ output: EngineOutput) throws -> Double { try #require(output.days[day]?.recovery?.parts.first { $0.id == "hrv" }).points - RecoveryModel.points(z: 0) }
+            let few = try shift(before), many = try shift(after)
+            #expect(offset < 20 ? abs(many) >= abs(few) - 0.01 && many * few >= -0.01 : isClose(many, few), "\(offset)")
             #expect(hrv.measurements == (offset < 20 ? Self.many : 1 + offset % 3), "\(offset)")
         }
     }

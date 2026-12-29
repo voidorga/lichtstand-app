@@ -156,6 +156,10 @@ import Testing
         #expect(kept.count == 201 && kept.contains(gone) && kept.highest()?.bpm == many.last?.bpm); #expect(kept.merged(with: many) == kept)
         // Dasselbe Training neu gelesen: Der neue Wert gilt. Unmögliches aus einer Datei zählt nicht.
         var again = many[299]; again.bpm = 120
+        // Verworfen, und später liefert eine andere App dasselbe Training mit eigener Kennung: Es bleibt verworfen.
+        var wrong = many[10]; wrong.isDismissed = true
+        let copy = PulsePeak(id: UUID(), date: wrong.date.addingTimeInterval(60), bpm: wrong.bpm)
+        #expect([wrong].merged(with: [copy]).highest() == nil)
         #expect([many[299]].merged(with: [again]) == [again]); #expect([peak(400, 1), peak(180, 2)].highest()?.bpm == 180)
     }
 

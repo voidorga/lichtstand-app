@@ -48,7 +48,7 @@ import Testing
             ({ $0.sleep = nil }, .night),
         ]
         for (change, gap) in cases {
-            let report = today(change)
+            let report = today(40, change)
             #expect(report.recovery == nil && report.recoveryGap == gap && report.load != nil && !report.vitals.isEmpty, "\(gap)")
         }
         #expect(today().recoveryGap == nil)
@@ -73,7 +73,8 @@ import Testing
     /// Eine ganz normale Nacht liegt klar über der Stufengrenze 70, auch mit etwas schwächerem oder sehr gutem Schlaf.
     @Test func normaleNachtLiegtNichtAufDerGrenze() {
         for sleep in [70.0, 78, 85, 95] {
-            let score = 0.6 * RecoveryModel.points(z: 0) + 0.25 * sleep + 0.15 * RecoveryModel.normal
+            let heart = RecoveryModel.Weight.hrv + RecoveryModel.Weight.heartRate, small = 1 - heart - RecoveryModel.Weight.sleep
+            let score = heart * RecoveryModel.points(z: 0) + RecoveryModel.Weight.sleep * sleep + small * RecoveryModel.normal
             #expect(score > 71.5 && score < 83, "\(sleep): \(score)")
         }
     }
@@ -83,7 +84,7 @@ import Testing
         func points(_ count: Int?, _ value: Double) -> Double {
             run(history(40) { $1.overnightRMSSD = $0 == 0 ? value : 60 + Double($0 % 7); $1.overnightSeries = $0 == 0 ? count : 4 }).days[lastDay]!.recovery!.parts.first { $0.id == "hrv" }!.points
         }
-        let low = [1, 2, 4, 8, nil].map { points($0, 50) }, high = [1, 2, 4, 8, nil].map { points($0, 74) }
+        let low = [1, 2, 4, 8, nil].map { points($0, 57) }, high = [1, 2, 4, 8, nil].map { points($0, 70) }
         #expect(zip(low, low.dropFirst()).allSatisfy { $0 > $1 }, "\(low)"); #expect(zip(high, high.dropFirst()).allSatisfy { $0 < $1 }, "\(high)")
         #expect(RecoveryModel.damped(-3, measurements: 1) == -1); #expect(RecoveryModel.damped(-3, measurements: 0) == -3)
         func sdnn(_ hours: [Double]) -> Double {

@@ -65,7 +65,7 @@ public enum RecoveryGap: Error, Codable, Sendable, Equatable {
     /// So viele Nächte fehlen noch zum Vergleich.
     case comparison(Int)
 
-    /// Für den Ring auf der Übersicht.
+    /// Für VoiceOver am Ring auf der Übersicht.
     public var short: String {
         switch self { case .night: "keine Daten"; case .variability: "HRV fehlt"; case .pulse: "Puls fehlt"; case .heart: "Werte fehlen"; case .comparison: "noch unklar" }
     }

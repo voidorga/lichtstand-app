@@ -197,9 +197,9 @@ final class AblaufTests: XCTestCase {
         user.tap("Verworfene wieder zulassen"); user.expect("204 S/min")
     }
 
-    /// Ohne HRV gibt es keine Erholung, aber auch keine leere Seite: Der Grund steht auf der Übersicht und auf der Seite.
+    /// Ohne HRV gibt es keine Erholung, aber auch keine leere Seite: Der Ring nennt VoiceOver den Grund, auf der Seite steht er ausgeschrieben.
     func testErholungOhneHRV() {
-        let start = Bediener("heute", options: ["-ohne-hrv"]); start.expect("HRV fehlt", timeout: 20); start.settle(); start.photograph("heute-ohne-hrv", in: self)
+        let start = Bediener("heute", options: ["-ohne-hrv"]); start.expect("Erholung", timeout: 20); XCTAssertTrue(start.app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Erholung", "HRV fehlt")).firstMatch.waitForExistence(timeout: 10), "Der Ring nennt VoiceOver nicht, was fehlt"); start.settle(); start.photograph("heute-ohne-hrv", in: self)
         let page = Bediener("erholung", options: ["-ohne-hrv"]); page.expect("Keine Erholung berechnet", timeout: 20); page.expect("eine gute Messung der HRV"); page.settle()
         page.photograph("erholung-ohne-hrv", pages: 3, in: self)
     }

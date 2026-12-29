@@ -279,7 +279,7 @@ private struct RingRow: View {
     }
 
     private func spoken(_ score: DayScore, _ report: DayReport?) -> String {
-        guard let value = score.value(report) else { return "keine Daten" }
+        guard let value = score.value(report) else { return score.word(report) }
         let goal = score == .load ? report?.load.map { ", \($0.target.text) Prozent" } ?? "" : ""
         return "\(Format.number(value)) Prozent, \(score.word(report))\(goal)"
     }
