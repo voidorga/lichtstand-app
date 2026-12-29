@@ -163,6 +163,7 @@ ohne_maske=(
 [ "$(grep -c 'content\.unterLeisteAusblenden()' App/Bereiche/Assistent/AssistentView.swift)" = 1 ] || report "Dem Gespräch fehlt die Maske unter der Kopfleiste. Lösung: content.unterLeisteAusblenden()." App/Bereiche/Assistent/AssistentView.swift
 # Maske und Aufruf gehören zusammen: Ab iOS 27 läge sonst der Übergang von iOS als Fläche mit Kante über dem Grund.
 grep -A3 'func unterLeisteAusblenden(' App/Bereiche/Assistent/AntwortBausteine.swift | grep -q '^ *scrollEdgeEffectHidden(true, for: \.top)\.mask {' || report "In unterLeisteAusblenden() fehlt das Abschalten des Übergangs von iOS, ab iOS 27 liegt oben eine Fläche mit Kante. Lösung: scrollEdgeEffectHidden(true, for: .top).mask { … }." App/Bereiche/Assistent/AntwortBausteine.swift
+grep -q '^ *\.scrollEdgeEffectStyle(\.soft, for: \.bottom)' App/Kern/RootView.swift || report "Der Tab-Leiste fehlt der weiche Übergang unten, ab iOS 27 läuft der Inhalt dahinter fast ungedämpft durch. Lösung: .scrollEdgeEffectStyle(.soft, for: .bottom) an der TabView." App/Kern/RootView.swift
 for path in "${ohne_maske[@]}"; do [ -f "$path" ] || report "Ausnahme für eine Seite, die es nicht mehr gibt. Lösung: aus ohne_maske in Scripts/pruefe.sh streichen." "$path"; done
 hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_maske[@]}")" | xargs awk '
     function indent(line) { match(line, /^ */); return RLENGTH }
