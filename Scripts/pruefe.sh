@@ -223,8 +223,15 @@ kit=Packages/LichtstandKit/Sources/LichtstandKit
 guarded "Laborwerte" \
   '[Ll]ab[A-Z]|[a-z]Lab([^a-z]|$)|Labor[A-Z]|[Pp]henoAge|laborwerte' \
   "Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an Coach, Uhr, Widgets, Mitteilungen oder Austausch." \
-  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift \
+  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift "$kit"/Modelle/Koerperwerte.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
+
+# Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
+guarded "Eigene Körperwerte" \
+  'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
+  "Die Liste bleibt in App/Bereiche/Koerper. Nach außen gehen nur die Tageswerte, die Fuellung.swift freigibt." \
+  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/Koerperspeicher.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
+  Packages/LichtstandKit/Sources/LichtstandHealth/HealthBody.swift App/Kern/{AppModel,Pruefansicht}.swift App/Bereiche/Labor/LaborKanarie.swift
 
 # Abgelegte Dokumente enthalten alles, was ein Arzt oder ein Labor schreibt.
 guarded "Gesundheitsdokumente" \

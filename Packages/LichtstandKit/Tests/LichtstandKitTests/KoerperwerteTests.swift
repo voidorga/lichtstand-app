@@ -1,0 +1,252 @@
+import Foundation
+import Testing
+@testable import LichtstandKit
+
+/// Körperwerte von Hand: Eingabe, Tagesverlauf und der Weg nach Apple Health.
+@Suite struct KoerperwerteTests {
+    private let noon = DayKey(year: 2026, month: 3, day: 10).start().addingTimeInterval(43_200)
+    private func draft(_ kind: BodyKind, _ text: String, _ lower: String = "", unit: String? = nil) -> BodyDraft {
+        var draft = BodyDraft(kind); draft.text = text; draft.lowerText = lower; if let unit { draft.unit = unit }
+        return draft
+    }
+
+    @Test func eingabe() {
+        #expect(draft(.bodyFat, "18,5").result(at: noon)?.value == 18.5 && draft(.bodyFat, "18.5").result(at: noon)?.value == 18.5)
+        #expect(draft(.bodyFat, " ").isEmpty && draft(.bodyFat, "").issue == nil && draft(.bodyFat, "").result(at: noon) == nil)
+        for text in ["viel", "<18", "1.850", "18,555", "-3"] { #expect(draft(.bodyFat, text).issue == .notANumber && draft(.bodyFat, text).result(at: noon) == nil, "\(text)") }
+        // Unmögliches wird nie gespeichert, egal bei welcher Art.
+        for kind in BodyKind.allCases where kind != .bloodPressure {
+            for unit in kind.units {
+                let limits = kind.limits(in: unit)
+                #expect(draft(kind, "100000", unit: unit).result(at: noon) == nil && draft(kind, "0", unit: unit).result(at: noon) == nil)
+                #expect(draft(kind, BodyText.number((limits.lowerBound + limits.upperBound) / 2, digits: 1), unit: unit).issue == nil)
+            }
+        }
+    }
+
+    /// 18,5 wird ohne Komma zu 185. Vorgeschlagen wird nur, was dann auch passt.
+    @Test func vergessenesKomma() {
+        #expect(draft(.bodyFat, "185").issue == .implausible(maybe: "18,5"))
+        #expect(draft(.weight, "784").issue == .implausible(maybe: "78,4"))
+        #expect(draft(.bodyFat, "1850").issue == .implausible(maybe: nil))
+        #expect(draft(.bodyFat, "185,0").issue == .implausible(maybe: nil))
+        #expect(draft(.bodyFat, "18,5").issue == nil)
+    }
+
+    @Test func blutdruck() {
+        #expect(draft(.bloodPressure, "128", "82").result(at: noon).map { BodyText.value($0) } == "128/82\u{a0}mmHg")
+        #expect(draft(.bloodPressure, "128").issue == .incomplete && draft(.bloodPressure, "", "82").issue == .incomplete)
+        #expect(draft(.bloodPressure, "82", "128").issue == .reversed && draft(.bloodPressure, "128", "8").issue == .implausible(maybe: nil))
+    }
+
+    @Test func einheiten() throws {
+        let sugar = try #require(draft(.bloodGlucose, "5,4", unit: "mmol/l").result(at: noon))
+        #expect(sugar.standard.value == 97 && sugar.standard.unit == "mg/dl" && BodyText.value(sugar) == "5,4\u{a0}mmol/l")
+        #expect(BodyText.value(BodyResult(kind: .visceralFat, value: 6, date: noon)) == "Stufe\u{a0}6" && BodyText.value(BodyResult(kind: .bmi, value: 23.4, date: noon)) == "23,4")
+        // Zum Ändern steht im Feld, was eingetragen wurde.
+        let again = BodyDraft(sugar)
+        #expect(again.text == "5,4" && again.unit == "mmol/l" && BodyDraft(BodyResult(kind: .weight, value: 80, date: noon)).text == "80")
+    }
+
+    @Test func tagesverlauf() {
+        let later = noon.addingTimeInterval(3600), day = DayKey(noon)
+        var records: [DayKey: DayRecord] = [:]
+        records.add([
+            BodyResult(kind: .weight, value: 80.4, date: later), BodyResult(kind: .weight, value: 81, date: noon), BodyResult(kind: .bodyFat, value: 18.5, date: noon),
+            BodyResult(kind: .bloodPressure, value: 120, lower: 80, date: noon), BodyResult(kind: .bloodPressure, value: 130, lower: 90, date: later),
+            BodyResult(kind: .bloodGlucose, value: 5.4, unit: "mmol/l", date: noon), BodyResult(kind: .muscleMass, value: 38, date: noon),
+        ])
+        // Beim Gewicht gilt der letzte Stand, beim Blutdruck der Schnitt.
+        #expect(records[day]?.weightKg == 80.4 && records[day]?.bodyFat == 0.185 && records[day]?.systolic == 125 && records[day]?.diastolic == 85 && records[day]?.bloodGlucose == 97)
+        var empty: [DayKey: DayRecord] = [:]
+        empty.add([BodyResult(kind: .muscleMass, value: 38, date: noon)])
+        #expect(empty.isEmpty)
+    }
+
+    @Test func gleicheMessung() {
+        let fat = BodyResult(kind: .bodyFat, value: 18.5, date: noon), evening = noon.addingTimeInterval(7 * 3600)
+        #expect(fat.isSameMeasurement(as: BodyResult(kind: .bodyFat, value: 18.5, date: evening)))
+        #expect(!fat.isSameMeasurement(as: BodyResult(kind: .bodyFat, value: 18.6, date: noon)) && !fat.isSameMeasurement(as: BodyResult(kind: .bodyFat, value: 18.5, date: noon.addingTimeInterval(86_400))))
+        let pressure = BodyResult(kind: .bloodPressure, value: 120, lower: 80, date: noon)
+        #expect(pressure.isSameMeasurement(as: BodyResult(kind: .bloodPressure, value: 120, lower: 80, date: noon)))
+        #expect(!pressure.isSameMeasurement(as: BodyResult(kind: .bloodPressure, value: 120, lower: 80, date: evening)))
+    }
+
+    /// Das Beispiel zeigt in Liste und Verlauf dieselbe Zahl.
+    @Test func beispielStimmtUeberein() {
+        let demo = DemoData.make(), own = UserCollections(demo: demo)
+        #expect(own.bodyResults.contains { $0.kind == .bodyFat } && Set(own.bodyResults.map(\.id)).count == own.bodyResults.count)
+        var records = demo.input.records
+        records.add(own.bodyResults)
+        for result in own.bodyResults where [.weight, .bodyFat].contains(result.kind) {
+            #expect(records[result.day]?.weightKg == demo.input.records[result.day]?.weightKg)
+            #expect(abs((records[result.day]?.bodyFat ?? 0) - (demo.input.records[result.day]?.bodyFat ?? 1)) < 1e-12)
+        }
+        for result in own.bodyResults { #expect(result.kind.limits(in: result.unit).contains(result.value)) }
+    }
+}
+
+/// Der Weg nach Apple Health gegen einen Ersatz.
+@MainActor @Suite struct KoerperspeicherTests {
+    private let noon = DayKey(year: 2026, month: 3, day: 10).start().addingTimeInterval(43_200)
+    private func setUp(_ access: FakeBodyStore.Access = .granted) -> (FakeBodyStore, Phone, BodyBook) {
+        let store = FakeBodyStore(access), phone = Phone()
+        return (store, phone, BodyBook(store: store, host: phone))
+    }
+    private func fat(_ value: Double = 18.5, id: UUID = UUID()) -> BodyResult { BodyResult(id: id, kind: .bodyFat, value: value, date: noon) }
+
+    /// Danach liegt der Wert nur noch in Apple Health. Was es dort nicht gibt, bleibt hier.
+    @Test func ziehtNachHealthUm() async throws {
+        let (store, phone, book) = setUp()
+        let muscle = BodyResult(kind: .muscleMass, value: 38, date: noon), fat = fat()
+        let outcome = try await book.add([fat, muscle], asks: true)
+        #expect(outcome.problem == nil && phone.phoneBody == [muscle])
+        #expect(await store.saved.keys.sorted { $0.uuidString < $1.uuidString } == [fat.id])
+        let list = await book.entries()
+        #expect(Set(list.entries) == [BodyEntry(fat, .health), BodyEntry(muscle, .phone)] && list.problem == nil)
+        #expect(phone.openWrites == 0)
+    }
+
+    /// Gefragt wird erst beim ersten Eintrag, nur nach dieser Art und nie beim Nachreichen.
+    @Test func fragtErstBeimSpeichern() async throws {
+        let (store, phone, book) = setUp(.unasked)
+        #expect(await store.asked.isEmpty)
+        let quiet = try await book.add([fat()], asks: false)
+        await book.handOver()
+        #expect(await store.asked.isEmpty && quiet.problem == nil && phone.phoneBody.count == 1)
+        _ = try await book.add([BodyResult(kind: .bloodGlucose, value: 95, date: noon)], asks: true)
+        #expect(await store.asked == [[.bloodGlucose]])
+        _ = try await book.add([BodyResult(kind: .bloodGlucose, value: 99, date: noon)], asks: true)
+        #expect(await store.asked.count == 1)
+        _ = try await book.add([BodyResult(kind: .muscleMass, value: 38, date: noon)], asks: true)
+        #expect(await store.asked.count == 1)
+    }
+
+    @Test func abgelehntBleibtInLichtstand() async throws {
+        let (store, phone, book) = setUp(.denied)
+        let fat = fat()
+        let outcome = try await book.add([fat], asks: true)
+        #expect(outcome.problem != nil && phone.phoneBody == [fat])
+        // Erlaubt die Person es später, zieht der Wert beim nächsten Laden um.
+        await store.set(.granted); await book.handOver()
+        #expect(phone.phoneBody.isEmpty)
+        #expect(await store.saved[fat.id] == fat)
+    }
+
+    /// Derselbe Befund noch einmal: kein zweiter Eintrag, auch wenn der erste aus einer anderen App stammt.
+    @Test func keinWertZweimal() async throws {
+        let (store, phone, book) = setUp()
+        _ = try await book.add([fat()], asks: true)
+        let again = try await book.add([fat(), fat()], asks: true)
+        #expect(again.known.count == 2)
+        #expect(await store.saved.count == 1)
+        await store.add(other: BodyResult(kind: .weight, value: 80, date: noon))
+        let scale = try await book.add([BodyResult(kind: .weight, value: 80, date: noon.addingTimeInterval(600))], asks: true)
+        #expect(scale.known.count == 1)
+        // Auch zwei gleiche Zeilen auf einmal und Werte, die nur hier liegen.
+        let muscle = BodyResult(kind: .muscleMass, value: 38, date: noon)
+        let twice = try await book.add([muscle, BodyResult(kind: .muscleMass, value: 38, date: noon)], asks: true)
+        #expect(twice.known.count == 1 && phone.phoneBody == [muscle])
+    }
+
+    @Test func aendernUndLoeschenZiehenNach() async throws {
+        let (store, phone, book) = setUp()
+        let fat = fat()
+        _ = try await book.add([fat], asks: true)
+        try await book.change(fat.id, to: self.fat(17.9, id: fat.id))
+        #expect(await store.saved[fat.id]?.value == 17.9)
+        #expect(await store.saved.count == 1)
+        try await book.remove(fat)
+        #expect(await store.saved.isEmpty && phone.phoneBody.isEmpty)
+        #expect(await book.entries().entries.isEmpty && phone.openWrites == 0)
+    }
+
+    /// Ohne Recht bleibt der alte Stand, und die App sagt es.
+    @Test func aendernOhneRechtLaesstDenAltenStehen() async throws {
+        let (store, phone, book) = setUp()
+        let fat = fat()
+        _ = try await book.add([fat], asks: true)
+        await store.set(.denied)
+        await #expect(throws: FakeBodyStore.Problem.self) { try await book.change(fat.id, to: self.fat(17.9, id: fat.id)) }
+        await #expect(throws: FakeBodyStore.Problem.self) { try await book.remove(fat) }
+        #expect(await store.saved[fat.id] == fat && phone.phoneBody.isEmpty && phone.openWrites == 0)
+    }
+
+    /// Endet die App nach dem Schreiben, steht der Eintrag kurz an beiden Orten. Er zählt einmal, und Löschen erwischt beide.
+    @Test func abbruchVerdoppeltNichts() async throws {
+        let (store, phone, book) = setUp()
+        let fat = fat()
+        _ = try await book.add([fat], asks: true)
+        phone.phoneBody = [fat]
+        #expect(await book.entries().entries.map(\.id) == [fat.id])
+        await book.handOver()
+        #expect(phone.phoneBody.isEmpty)
+        #expect(await store.saved.count == 1)
+        phone.phoneBody = [fat]
+        try await book.remove(fat)
+        #expect(await store.saved.isEmpty && phone.phoneBody.isEmpty)
+    }
+
+    /// Löscht jemand, während das Nachreichen läuft, taucht der Wert nicht wieder auf.
+    @Test func loeschenWaehrendDesNachreichens() async throws {
+        let (store, phone, book) = setUp(.unasked)
+        let fat = fat()
+        _ = try await book.add([fat], asks: false)
+        await store.set(.granted)
+        async let hand: Void = book.handOver()
+        async let gone: Void = book.remove(fat)
+        _ = try await (hand, gone)
+        #expect(await store.saved.isEmpty && phone.phoneBody.isEmpty)
+    }
+
+    @Test func beispieldatenBleibenHier() async throws {
+        let (store, phone, book) = setUp(.unasked)
+        phone.isBodyDemo = true
+        let fat = fat()
+        _ = try await book.add([fat], asks: true); await book.handOver()
+        try await book.change(fat.id, to: self.fat(17, id: fat.id))
+        #expect(phone.phoneBody.map(\.value) == [17])
+        #expect(await book.entries().entries.map(\.place) == [.phone])
+        try await book.remove(fat)
+        #expect(phone.phoneBody.isEmpty)
+        #expect(await store.asked.isEmpty)
+        #expect(await store.calls == 0)
+    }
+
+    /// Ist Apple Health nicht lesbar, fehlt nur dessen Teil, und der Grund steht da.
+    @Test func unlesbaresHealth() async throws {
+        let (store, _, book) = setUp()
+        let muscle = BodyResult(kind: .muscleMass, value: 38, date: noon)
+        _ = try await book.add([muscle], asks: true)
+        await store.breakReading()
+        let list = await book.entries()
+        #expect(list.entries == [BodyEntry(muscle, .phone)] && list.problem != nil)
+    }
+}
+
+@MainActor private final class Phone: BodyHost {
+    var isBodyDemo = false, phoneBody: [BodyResult] = [], openWrites = 0
+    private var cache = RecordCache()
+    func changePhoneBody(_ change: (inout [BodyResult]) -> Void) async throws { change(&phoneBody) }
+    func beginBodyWrite() -> RecordCache.Ticket { openWrites += 1; return cache.beginWrite() }
+    func endBodyWrite(_ ticket: RecordCache.Ticket, _ result: BodyResult?, changed: Bool) { openWrites -= 1; cache.endWrite(ticket, nil) }
+}
+
+private actor FakeBodyStore: BodyStore {
+    enum Access { case unasked, granted, denied }
+    enum Problem: BodyAccessProblem { case unasked, denied, broken; var isNeverAsked: Bool { self == .unasked } }
+    private(set) var saved: [UUID: BodyResult] = [:], asked: [Set<BodyKind.HealthGroup>] = [], calls = 0
+    private var other: [BodyResult] = [], access: Access, isBroken = false
+    init(_ access: Access) { self.access = access }
+    func set(_ access: Access) { self.access = access }
+    func add(other result: BodyResult) { other.append(result) }
+    func breakReading() { isBroken = true }
+
+    func needsBodyAccess(_ groups: Set<BodyKind.HealthGroup>) -> Bool { calls += 1; return access == .unasked }
+    func requestBodyAccess(_ groups: Set<BodyKind.HealthGroup>) { asked.append(groups); access = .granted }
+    func ownBody() throws -> [BodyResult] { calls += 1; if isBroken { throw Problem.broken }; return Array(saved.values) }
+    func body(like result: BodyResult) -> [BodyResult] { calls += 1; return (Array(saved.values) + other).filter { $0.kind == result.kind && $0.day == result.day } }
+    func saveBody(_ result: BodyResult) async throws { calls += 1; await Task.yield(); try check(); saved[result.id] = result }
+    func deleteBody(_ result: BodyResult) throws { calls += 1; guard saved[result.id] != nil else { return }; try check(); saved[result.id] = nil }
+    private func check() throws { switch access { case .unasked: throw Problem.unasked; case .denied: throw Problem.denied; case .granted: break } }
+}

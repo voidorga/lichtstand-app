@@ -61,6 +61,7 @@ public extension UserCollections {
             CollectionFile("wecker", "Wecker", "wakeAlarm", \.wakeAlarm),
             CollectionFile("laborwerte", "Laborwerte", "labResults", \.labResults),
             CollectionFile("eigene-laborwerte", "Eigene Laborwerte", "labMarkers", \.labMarkers),
+            CollectionFile("koerperwerte", "Körperwerte", "bodyResults", \.bodyResults),
             CollectionFile("dokumente", "Dokumente", "documents", \.documents),
             CollectionFile("zyklus", "Zyklus-Einträge", "cycle", \.cycle),
             CollectionFile("gedaechtnis", "Was der Assistent sich merkt", "memories", \.memories),

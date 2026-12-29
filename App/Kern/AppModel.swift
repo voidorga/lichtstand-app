@@ -37,6 +37,7 @@ final class AppModel {
     var day: DayKey { days.today }
     let cycle = ZyklusStand()
     @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
+    @ObservationIgnored private(set) lazy var body = BodyBook(store: health, host: self)
 
     @ObservationIgnored let health: HealthGateway
     @ObservationIgnored private let store: LocalStore
@@ -96,7 +97,7 @@ final class AppModel {
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
     func record(_ day: DayKey) -> DayRecord? { records[day] }
     /// Der Tag mit allem bis eben Eingetragenen. `record` und die Berichte folgen erst nach dem Rechnen, bis dahin trüge man sonst doppelt ein.
-    func entered(_ day: DayKey) -> DayRecord? { cache.day(day, with: data.localValues) }
+    func entered(_ day: DayKey) -> DayRecord? { cache.day(day, with: data.localValues, body: data.bodyResults) }
     /// Tage aufsteigend, die Daten haben; höchstens `count` bis heute.
     func recentDays(_ count: Int) -> [DayReport] { (0..<count).reversed().compactMap { output.days[DayKey.today.adding(-$0)] } }
     var allWorkouts: [Workout] { records.values.flatMap(\.workouts).sorted { $0.start > $1.start } }
@@ -252,6 +253,7 @@ final class AppModel {
             if Pruefansicht.hasAskedForHealth { needsHealthAccess = false }
             #endif
             await handOverLocalValues()
+            await body.handOver()
             await handOverCycle(reports: false)
             guard cache.isCurrent(ticket) else { return }
             ticket = cache.ticket
@@ -270,8 +272,8 @@ final class AppModel {
                 // Die eigenen Einträge sind trotzdem da. Ohne sie stünde „Heute noch nichts“, und man trüge alles doppelt ein.
                 // Nicht nach der Phase fragen: Auch nach gescheitertem Löschen oder der Einrichtung sind die Berichte noch leer.
                 if cache.loaded == nil {
-                    var counted: [LocalValue]
-                    repeat { counted = data.localValues; await recalculation.calculateNow() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
+                    var counted: ([LocalValue], [BodyResult])
+                    repeat { counted = (data.localValues, data.bodyResults); await recalculation.calculateNow() } while counted != (data.localValues, data.bodyResults)      // kam beim Rechnen etwas dazu?
                 }
                 guard cache.isCurrent(ticket) else { return }
                 if case HealthProblem.unavailable = error { lacksHealth = true } else { lacksHealth = false }
@@ -304,7 +306,7 @@ final class AppModel {
     /// Alles für eine Rechnung, als Kopie: Die Oberfläche läuft währenddessen weiter.
     private struct Calculation: Sendable {
         var input: EngineInput, output = EngineOutput()
-        let manualWorkouts: [Workout], localValues: [LocalValue], efforts: [UUID: Double], isDemo: Bool, now: Date
+        let manualWorkouts: [Workout], localValues: [LocalValue], bodyResults: [BodyResult], efforts: [UUID: Double], isDemo: Bool, now: Date
         var isHeld = false
 
         func run() async -> Calculation {
@@ -317,6 +319,7 @@ final class AppModel {
                 merged[day, default: DayRecord(day: day)].workouts.append(workout)
             }
             for value in localValues { merged.add(value) }
+            merged.add(bodyResults)
             for (day, var record) in merged {
                 for i in record.workouts.indices { if let effort = efforts[record.workouts[i].id] { record.workouts[i].effort = effort } }
                 record.workouts.sort { $0.start < $1.start }
@@ -336,7 +339,7 @@ final class AppModel {
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
-        var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
+        var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, bodyResults: data.bodyResults, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
         #if DEBUG
         next.isHeld = Pruefansicht.isHeld && phase == .ready
         #endif
@@ -432,7 +435,7 @@ final class AppModel {
 
     func addWater(_ ml: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .water, amount: ml, date: date)); recalculate() }
     func addCaffeine(_ mg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .caffeine, amount: mg, date: date)); recalculate() }
-    func addWeight(_ kg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .weight, amount: kg, date: date)); recalculate() }
+    func addWeight(_ kg: Double, at date: Date = Date()) async { await enterBody([BodyResult(kind: .weight, value: kg, date: date)], asks: false) }
 
     /// Schreibt nach Apple Health, im Demo-Modus nur ins Beispiel. Nimmt Health den Wert nicht an, bleibt er in der App.
     /// Kehrt zurück, sobald der Wert dort oder auf der Platte liegt. Neu gerechnet wird danach, darauf wartet hier niemand.

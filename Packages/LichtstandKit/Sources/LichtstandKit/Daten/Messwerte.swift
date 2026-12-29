@@ -34,10 +34,11 @@ public struct RecordCache: Sendable {
     }
 
     /// Ein Tag samt der Einträge, die nur in der App liegen, ohne auf die Berichte zu warten.
-    public func day(_ day: DayKey, with own: [LocalValue]) -> DayRecord? {
+    public func day(_ day: DayKey, with own: [LocalValue], body: [BodyResult] = []) -> DayRecord? {
         var result: [DayKey: DayRecord] = [:]
         result[day] = records[day]
         for value in own where DayKey(value.date) == day { result.add(value) }
+        result.add(body.filter { $0.day == day })
         return result[day]
     }
 

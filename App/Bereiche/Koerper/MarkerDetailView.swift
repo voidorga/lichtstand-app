@@ -7,6 +7,7 @@ struct MarkerDetailView: View {
     let marker: BioAgeReport.Marker
     @Environment(AppModel.self) private var model
     @State private var editsAnswers = false
+    @State private var enters = false
 
     var body: some View {
         ScrollView {
@@ -16,11 +17,14 @@ struct MarkerDetailView: View {
                 values
                 if let metric { trend(metric) }
                 if marker.group == .habits { Button(ganz: marker.isMeasured ? "Angaben ändern" : "Frage beantworten") { editsAnswers = true }.buttonStyle(.main) }
+                if let kind, !marker.isMeasured { Button(ganz: "Eintragen") { enters = true }.buttonStyle(.main) }
                 explanation
             }
             .padding(Theme.Space.l)
         }
         .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
+        .sheet(isPresented: $enters) { if let kind { KoerperwertEintrag([kind]) } }
+        .haptic(.tap, trigger: enters) { _, new in new }
         .fullScreenCover(isPresented: $editsAnswers) { AltersEinrichtung(purpose: .edit) }
         .navigationTitle(marker.name).navigationBarTitleDisplayMode(.inline)
     }
@@ -66,6 +70,9 @@ struct MarkerDetailView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// Lässt sich von Hand eintragen.
+    private var kind: BodyKind? { marker.id == "bodyFat" ? .bodyFat : marker.id == "leanMass" ? .leanMass : nil }
+
     private var metric: TrendMetric? {
         switch marker.id {
         case "sleepDuration": .sleepDuration
@@ -103,7 +110,7 @@ struct MarkerDetailView: View {
         case "strengthTraining": "Zeichne ein Training auf oder trage es nach, dann zählt auch die Zeit für Kraft."
         case "vo2Max": "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case "restingHeartRate": "Dafür fehlen Ruhepulswerte. Trage die Apple Watch über den Tag."
-        case "bodyFat", "leanMass": "Trage deinen Körperfettanteil in Apple Health ein oder verbinde eine Waage."
+        case "bodyFat", "leanMass": "Trag den Wert hier ein oder verbinde eine Waage mit Apple Health."
         case "alcohol", "smoking": "Beantworte die Frage hier oder den Eintrag im Journal an mindestens 14 Tagen in vier Wochen, auch wenn die Antwort null ist."
         default: "Dafür fehlen Messwerte."
         }
