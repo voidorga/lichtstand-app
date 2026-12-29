@@ -11,9 +11,12 @@ final class KopfleisteTests: XCTestCase {
     private static let ownBars = ["uebungen": "Muskel", "katalog": "Muskel", "laborEintrag": "Alle", "start": "Schritt 1 von 4"]
 
     /// Seiten, die ganz auf den Bildschirm passen und deshalb nicht rollen, je Gerät. Jede andere Seite, die nicht rollt, macht den Test rot.
-    /// `nil`: noch nicht festgelegt, dann steht es nur im Protokoll. Die Namen nennt dort nach dem ersten Lauf jede Zeile „PASST GANZ“, erst ansehen, dann eintragen.
-    private static let fitsLarge: Set<String>? = nil
-    private static let fitsSmall: Set<String>? = nil
+    /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
+    private static let fitsLarge: Set = [
+        "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "muskeln", "naehrwerte",
+        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
+    ]
+    private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "scheiben", "zyklusEinstellungen"]
 
     /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
     private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }
@@ -147,7 +150,7 @@ final class KopfleisteTests: XCTestCase {
         guard hasMoved(rest, pixels(user, in: page)) else {
             let isLarge = size.height > 800, known = isLarge ? Self.fitsLarge : Self.fitsSmall
             note("PASST GANZ (\(isLarge ? "großes" : "kleines") iPhone): \(name)")
-            if let known { XCTAssertTrue(known.contains(name), "\(name) rollt nicht, auch nicht beim zweiten Zug, und steht nicht in der Liste der Seiten, die ganz passen") }
+            XCTAssertTrue(known.contains(name), "\(name) rollt nicht, auch nicht beim zweiten Zug, und steht nicht in der Liste der Seiten, die ganz passen")
             return false
         }
         if hasHead {
