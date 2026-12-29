@@ -70,38 +70,75 @@ import Testing
         #expect(StressZone.allCases.map(\.end) == [20, 40, 55, 70, 100])
     }
 
-    /// Null ist gemessen und bleibt in der Kurve, eine Lücke ist es nicht.
-    @Test func nullIstKeineLuecke() {
-        var s = today(raisedDays: { _ in }).stress!
+    /// Null ist gemessen und bleibt in der Kurve. Eine fehlende Viertelstunde trennt nicht, eine längere Pause ist nur verbunden und hat keinen Wert.
+    @Test func nullIstGemessen() {
         let start = at(lastDay, 9)
         func point(_ quarter: Int, _ value: Double) -> Sample { Sample(start.addingTimeInterval(Double(quarter) * 900), value) }
-        s.curve = [point(0, 12), point(1, 0), point(2, 0), point(6, 50), point(7, 30)]
-        #expect(s.runs.map(\.count) == [3, 2])
-        let gap = start.addingTimeInterval(2700)...start.addingTimeInterval(5400), end = start.addingTimeInterval(7200)
-        #expect(s.gaps(in: start...end) == [gap])
-        #expect(s.gaps(in: at(lastDay, 0)...at(lastDay, 12)) == [at(lastDay, 0)...start, gap, end...at(lastDay, 12)])
-        #expect(s.sample(at: start.addingTimeInterval(1000))?.value == 0)
-        #expect(s.sample(at: start.addingTimeInterval(3000)) == nil)
-        #expect(s.sample(at: start.addingTimeInterval(-60)) == nil)
-        #expect(s.sample(at: start.addingTimeInterval(8 * 900)) == nil)
-        #expect(s.minutes(in: .calm) == 45)
+        let c = StressCourse(points: [point(0, 12), point(1, 0), point(3, 0), point(7, 50), point(8, 30)], events: [])
+        #expect(c.runs.map(\.count) == [3, 2])
+        #expect(c.bridges == [[point(3, 0), point(7, 50)]])
+        #expect(c.point(at: start.addingTimeInterval(1000))?.value == 0)
+        #expect(c.point(at: start.addingTimeInterval(2000))?.value == 0)
+        #expect(c.point(at: start.addingTimeInterval(4 * 900 + 1)) == nil)
+        #expect(c.point(at: start.addingTimeInterval(-60)) == nil && c.point(at: start.addingTimeInterval(9 * 900)) == nil)
+        let empty = StressCourse(points: [], events: [])
+        #expect(empty.runs.isEmpty && empty.bridges.isEmpty && empty.point(at: start) == nil && empty.event(at: start) == nil)
     }
 
-    @Test func lueckenOhneKurve() {
-        var s = today(raisedDays: { _ in }).stress!
-        s.curve = []
-        #expect(s.runs.isEmpty); #expect(s.gaps(in: at(lastDay, 0)...at(lastDay, 12)).isEmpty); #expect(s.measuredMinutes == 0)
+    /// Ein Tag mit Schlaf, Training und Spaziergang hat für jede Viertelstunde mit Puls einen Wert. Die Kennzahlen ändert das nicht.
+    @Test func verlaufOhneLuecken() {
+        let run = workout(.running, from: 17, minutes: 60, pulse: 160)
+        let steps = (0..<4).map { Sample(at(lastDay, 12 + Double($0) / 4), 1500) }
+        let r = today(raisedDays: { $0.workouts = [run]; $0.stepSamples = steps; self.raised(90, from: 17, to: 18)(&$0); self.raised(35, from: 12, to: 13)(&$0) })
+        let c = r.stressCourse!, s = r.stress!
+        #expect(c.points.count == 89 && c.runs.count == 1 && c.bridges.isEmpty, "\(c.points.count)")   // bis 22 Uhr
+        #expect(c.points.allSatisfy { (0...100).contains($0.value) })
+        // Ruhige Viertelstunden stehen genau so in beiden Kurven.
+        #expect(s.curve.allSatisfy { quiet in c.points.contains { $0.date == quiet.date && $0.value == quiet.value } })
+        #expect(!s.curve.contains { $0.date >= at(lastDay, 17) && $0.date < at(lastDay, 18.5) } && s.highest < 60)
+        func value(_ hour: Double) -> Double { c.point(at: at(lastDay, hour))!.value }
+        #expect(value(3) < 15 && value(17.5) > 70 && value(12.5) > value(10) && value(12.5) < 65, "\(value(3)), \(value(17.5)), \(value(12.5))")
+        #expect(c.event(at: at(lastDay, 3))?.kind == .sleep && c.event(at: at(lastDay, 12.5))?.kind == .walking)
+        #expect(c.event(at: at(lastDay, 17.5))?.kind == .workout(.running) && c.event(at: at(lastDay, 18.25)) == nil && c.event(at: at(lastDay, 15)) == nil)
+        #expect(c.events.count == 3 && c.events[0].start == at(lastDay, 0))
     }
 
-    @Test func grundEinerLuecke() {
-        let night = sleep(until: at(lastDay, 7), hours: 8), run = workout(.running, from: 12, minutes: 60, effort: 5)
-        func gap(_ hour: Double) -> StressGap { StressGap(at: at(lastDay, hour), now: at(lastDay, 20), sleeps: [night], workouts: [run]) }
-        #expect(gap(3) == .sleep && gap(7) == .unknown)
-        #expect(gap(12.5) == .workout && gap(13.25) == .workout && gap(13.5) == .unknown)
-        #expect(gap(21) == .later)
-        // Eine Kraftsitzung vom Vorabend, die über Mitternacht reicht, sperrt auch den Anfang des Tages.
-        let late = StrengthSession(title: "Kraft", start: at(lastDay, -1), end: at(lastDay, 0.25))
-        #expect(StressGap(at: at(lastDay, 0.5), now: at(lastDay, 20), sleeps: [], workouts: [], sessions: [late]) == .workout)
+    /// Ohne Messung gibt es keinen Wert, auch nicht im Schlaf oder Training.
+    @Test func nichtGemessenBleibtOhneWert() {
+        let r = today(raisedDays: { $0.workouts = [workout(.running, from: 12, minutes: 60, effort: 5)]; $0.heartRate.removeAll { $0.date >= at(lastDay, 11) && $0.date < at(lastDay, 14) } })
+        let c = r.stressCourse!
+        #expect(!c.points.contains { $0.date >= at(lastDay, 11) && $0.date < at(lastDay, 14) })
+        #expect(c.runs.count == 2 && c.bridges.count == 1 && c.point(at: at(lastDay, 12.5)) == nil && c.event(at: at(lastDay, 12.5))?.kind == .workout(.running))
+    }
+
+    /// Den Puls eines Trainings kann auch nur das Training selbst kennen. Eine Kraftsitzung vom Vorabend reicht über Mitternacht, eine mit Training der Uhr steht einmal da.
+    @Test func ereignisseEinmal() {
+        let lift = workout(.strength, from: 12, minutes: 60, pulse: 130)
+        var late = session(lastDay, hour: -1), same = session(lastDay, hour: 12)
+        late.end = at(lastDay, 0.5); same.end = at(lastDay, 13)
+        let records = history(40) { day, r in if day == 0 { r.workouts = [lift]; r.heartRate.removeAll { $0.date >= at(lastDay, 12) && $0.date < at(lastDay, 13) } } }
+        let c = LichtstandKitTests.run(records, strength: [late, same]).days[lastDay]!.stressCourse!
+        #expect(c.point(at: at(lastDay, 12.5)) != nil)
+        #expect(c.events.filter { $0.kind == .workout(.strength) }.map(\.start) == [at(lastDay, 0), at(lastDay, 12)])
+        #expect(c.event(at: at(lastDay, 0.25))?.kind == .workout(.strength))   // das kürzere gewinnt gegen den Schlaf
+    }
+
+    /// Mehr Anstrengung ist nie weniger Stress, und Bewegung allein erreicht erst ganz oben 100.
+    @Test func bewegungHatEineGrenze() {
+        let values = stride(from: -0.1, through: 1.1, by: 0.05).map { StressModel.moving($0) }
+        #expect(zip(values, values.dropFirst()).allSatisfy { $0 <= $1 } && values.first == 20 && values.last == 100)
+        #expect(StressModel.moving(0.3) == 50)
+    }
+
+    /// Alte Dateien ohne den Verlauf bleiben lesbar.
+    @Test func berichtOhneVerlaufLesbar() throws {
+        var old = today(raisedDays: { _ in })
+        let full = try JSONDecoder().decode(DayReport.self, from: JSONEncoder().encode(old))
+        #expect(full.stressCourse?.points == old.stressCourse?.points && full.stressCourse?.events == old.stressCourse?.events)
+        old.stressCourse = nil
+        let data = try JSONEncoder().encode(old)
+        #expect(!String(decoding: data, as: UTF8.self).contains("stressCourse"))
+        #expect(try JSONDecoder().decode(DayReport.self, from: data).stress != nil)
     }
 
     @Test func energieLaedtImSchlafUndUebertraegt() {

@@ -123,13 +123,21 @@ Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 �
 
 ## Stress
 
-**Eingaben:** Puls und HRV im Wachzustand, je 15 Minuten.
+**Eingaben:** Puls und HRV, je 15 Minuten. Die Kennzahlen (aktuell, Schnitt, Höchster, Tiefster, Zeit je Stufe, Trend) und die Energie nehmen nur ruhige Zeit im Wachzustand, das Diagramm zeigt den ganzen Tag.
 
 1. Der Puls wird mit deinem ruhigen Wachpuls der letzten 60 Tage verglichen (Streuung mindestens 4 S/min).
 2. Liegt eine HRV-Messung höchstens 60 Minuten entfernt, zählt sie mit 30 %. Verglichen wird sie (ln) mit allen einzelnen ruhigen Messungen der 60 Tage davor, ab 2 Tagen. Einzelne Messungen schwanken stärker als Tagesmittel; der Vorwert der Streuung ist 0,3.
 3. `Stress = 100 ÷ (1 + e^(−1,1 × (z − 0,7)))`. Ein normaler ruhiger Moment ergibt rund 32.
 
-Ausgelassen werden Schlaf, Trainings und 30 Minuten danach (auch ein Training vom Vorabend, das über Mitternacht reicht), Viertelstunden ab 600 Schritten und Puls ab 40 % der Pulsreserve. Knapp darunter wird der Wert gedämpft, weil Bewegung den Puls ebenfalls hebt. Ruhig unter 40, mittel bis 70, darüber hoch. Die Stressseite teilt feiner auf: sehr niedrig unter 20, niedrig bis 40, mittel bis 55, erhöht bis 70, darüber hoch (Typ `StressZone`). Null ist ein echter Wert; eine Lücke nennt beim Streichen ihren Grund (Typ `StressGap`). „Aktuell“ gibt es nur, wenn die Messung höchstens 90 Minuten alt ist.
+**Kennzahlen:** Ausgelassen werden Schlaf, Trainings und 30 Minuten danach (auch ein Training vom Vorabend, das über Mitternacht reicht), Viertelstunden ab 600 Schritten und Puls ab 40 % der Pulsreserve. Knapp darunter wird der Wert gedämpft, weil Bewegung den Puls ebenfalls hebt. Ruhig unter 40, mittel bis 70, darüber hoch. Die Stressseite teilt feiner auf: sehr niedrig unter 20, niedrig bis 40, mittel bis 55, erhöht bis 70, darüber hoch (Typ `StressZone`). Null ist ein echter Wert. „Aktuell“ gibt es nur, wenn die Messung höchstens 90 Minuten alt ist.
+
+**Diagramm** (Typ `StressCourse`): Die Kurve läuft auch durch die ausgelassenen Zeiten.
+- Ruhige Viertelstunden stehen dort mit genau demselben Wert wie in den Kennzahlen.
+- Schlaf rechnet mit derselben Formel gegen den ruhigen Wachpuls und liegt deshalb tief, HRV zählt mit.
+- Beim Training, 30 Minuten danach und ab 600 Schritten je Viertelstunde gilt die Formel ohne HRV, der Puls über dem Ruhewert mit Faktor 0,7. Mehr, als der Anteil der Pulsreserve erklärt, zeigt sie nicht: höchstens 20 bei 0 %, 40 bei 20 %, 60 bei 40 %, 78 bei 60 %, 94 bei 85 % und 100 bei 100 %.
+- Puls ab 40 % der Pulsreserve ohne bekannte Bewegung rechnet mit Faktor 0,7 und ohne diese Grenze.
+- Ohne Pulsmessung gibt es keinen Wert. Das Diagramm verbindet die Enden gestrichelt, beim Streichen steht „Nicht gemessen“. Eine einzelne fehlende Viertelstunde trennt nicht.
+- Dahinter liegen Schlaf, Nickerchen, Trainings und viel Bewegung als farbige Bereiche.
 
 **Ab wann:** nach 2 Nächten mit mindestens 3 Stunden Schlaf und Puls sowie 2 Vergleichstagen.
 
