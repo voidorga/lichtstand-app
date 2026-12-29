@@ -359,10 +359,11 @@ final class LaborTests: XCTestCase {
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Dokumente")
         user.expect("Großes Blutbild"); user.settle()
         user.photograph("dokumente-liste", in: self)
-        user.tap("Arztbrief")
+        // „Arztbrief“ steht auch in der Zeile des Dokuments, gemeint ist genau der Filter.
+        user.tap(user.app.buttons["Arztbrief"].firstMatch)
+        XCTAssertTrue(user.element("Großes Blutbild").waitForNonExistence(timeout: 8), "Der Filter wirkt nicht")
         user.expect("Bericht vom Hausarzt")
-        XCTAssertFalse(user.element("Großes Blutbild").exists, "Der Filter wirkt nicht")
-        user.tap("Alle"); user.tap("Großes Blutbild")
+        user.tap(user.app.buttons["Alle"].firstMatch); user.tap("Großes Blutbild")
         user.expect("Seiten ansehen"); user.settle()
         user.photograph("dokument", pages: 2, in: self)
         user.tap("Seiten ansehen"); user.settle()
@@ -660,6 +661,8 @@ final class LaborTests: XCTestCase {
     private func answerHealth(_ user: Bediener, allows: Bool) {
         if allows { user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-fragt-koerper", self)) }
         user.tapFirst(allows ? ["Allow", "Erlauben"] : ["Don’t Allow", "Don't Allow", "Nicht erlauben"], timeout: Bediener.healthDialog)
+        // Nach dem Ablehnen sagt iOS noch, dass es später in Health geht.
+        if !allows { user.tapFirst(["OK"], timeout: Bediener.healthDialog) }
     }
 
     private func openDocuments(_ user: Bediener) {
