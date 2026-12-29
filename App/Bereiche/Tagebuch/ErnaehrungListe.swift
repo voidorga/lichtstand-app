@@ -58,10 +58,16 @@ struct ErnaehrungListe: View {
 /// „+14“ oder „−3“. Orange statt Rot: Ein Lebensmittel ist kein Fehler.
 struct ErnaehrungPunkte: View {
     let value: Int
+    /// Die Veränderung des Scores statt der Punkte eines Eintrags.
+    var isChange = false
+    private var spoken: String {
+        guard isChange else { return "\(value) Punkte für den Essen-Score" }
+        return value == 0 ? "Essen-Score gleich geblieben" : "Essen-Score um \(abs(value)) \(value < 0 ? "gesunken" : "gestiegen")"
+    }
     private var color: Color { value > 0 ? Theme.good : value < 0 ? Theme.attention : Theme.textSoft }
 
     var body: some View {
-        Text.ganz(value > 0 ? "+\(value)" : value < 0 ? "−\(-value)" : "±0", spoken: "\(value) Punkte für den Essen-Score")
+        Text.ganz(value > 0 ? "+\(value)" : value < 0 ? "−\(-value)" : "±0", spoken: spoken)
             .font(.subheadline.weight(.semibold).monospacedDigit())
             .foregroundStyle(color).fixedSize()
             .padding(.horizontal, 10).padding(.vertical, 5).background(color.opacity(0.14), in: .capsule)

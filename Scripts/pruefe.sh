@@ -66,6 +66,10 @@ hits=$(grep -rnF 'systemName: "ellipsis"' App/Bereiche/Tagebuch --include='*.swi
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
 
+# Während der Suche blendet iOS die obere Leiste aus, dann fehlt „Fertig“ und das Blatt lässt sich nicht schließen.
+hits=$(grep -rlF '.searchable(' App --include='*.swift' | xargs grep -lE 'placement: \.(confirmation|cancellation)Action' | xargs -r grep -LF '.searchPresentationToolbarBehavior(.avoidHidingContent)')
+[ -n "$hits" ] && report "Suchfeld in einem Blatt mit Knopf in der oberen Leiste, beim Suchen verschwindet er. Lösung: .searchPresentationToolbarBehavior(.avoidHidingContent) hinter .searchable." "$hits"
+
 # iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
 hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
 [ -n "$hits" ] && report "Blatt mit eigener Höhe ohne größere Tippflächen. Lösung: .blattHoehe([…]) benutzen." "$hits"

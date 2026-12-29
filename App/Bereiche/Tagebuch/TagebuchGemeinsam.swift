@@ -173,7 +173,16 @@ extension JournalTag.Daypart {
 struct TagebuchHinweis: Equatable {
     var text: String
     var isError = false
+    /// Nach einer Änderung am Essen: was sie mit dem Score gemacht hat.
+    var score: FoodScoreChange?
     var id = UUID()
+
+    /// Dasselbe für VoiceOver.
+    var spoken: String {
+        guard let after = score?.after else { return text }
+        guard let change = score?.difference, change != 0 else { return "\(text). Essen-Score \(after)" }
+        return "\(text). Essen-Score \(after), um \(abs(change)) \(change < 0 ? "gesunken" : "gestiegen")"
+    }
 }
 
 private struct TagebuchHinweisModifier: ViewModifier {
@@ -195,21 +204,24 @@ private struct TagebuchHinweisModifier: ViewModifier {
             }
             .task(id: hint) {
                 guard let current = hint else { return }
-                AccessibilityNotification.Announcement(current.text).post()
+                AccessibilityNotification.Announcement(current.spoken).post()
                 await Kurzmeldung.wait(.seconds(current.isError ? 6 : 4))
                 if !Task.isCancelled { hint = nil }
             }
     }
 
     private func capsule(_ hint: TagebuchHinweis) -> some View {
-        Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
-            .padding(.horizontal, Theme.Space.l)
-            .padding(.vertical, Theme.Space.m)
-            .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
-            .padding(Theme.Space.l)
-            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+        VStack(spacing: Theme.Space.s) {
+            Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
+            if let score = hint.score { ScoreAenderung(change: score).id(hint.id) }
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.m)
+        .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
+        .padding(Theme.Space.l)
+        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

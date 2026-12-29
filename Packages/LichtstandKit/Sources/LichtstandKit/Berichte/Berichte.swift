@@ -181,8 +181,8 @@ public struct NutritionReport: Codable, Sendable {
     /// Essen-Score, 0…100. `nil`, solange es zu wenig oder zu ungenaue Einträge gibt.
     public var qualityScore: Double?
     public var parts: [ScorePart]
-    /// Was jeder Eintrag zum Score beiträgt. Mit `scoreBase` ergibt die Summe genau `qualityScore`.
-    public var mealPoints: [UUID: Double]
+    /// Um wie viel jeder Eintrag den Score verändert hat. Mit `scoreBase` ergibt die Summe genau den gerundeten `qualityScore`. Leer ohne Score.
+    public var mealPoints: [UUID: Int]
     public var waterMl: Double, waterGoalMl: Double, caffeineMg: Double
     /// Geschätztes Koffein im Körper im Tagesverlauf (Halbwertszeit 5 h).
     public var caffeineCurve: [Sample]
