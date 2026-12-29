@@ -146,7 +146,7 @@ extension JournalTag.Category {
     }
 }
 
-/// Rückmeldung nach einer Aktion. In Blättern außen am `NavigationStack` anbringen, sonst verschwindet sie beim Seitenwechsel.
+/// Rückmeldung nach einer Aktion. In Blättern außen an `CompactSheet` oder `NavigationStack` anbringen, sonst verschwindet sie beim Seitenwechsel.
 struct TagebuchHinweis: Equatable {
     var text: String
     var isError = false
@@ -155,21 +155,21 @@ struct TagebuchHinweis: Equatable {
 
 private struct TagebuchHinweisModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var hint: TagebuchHinweis?
+    let coversTitle: Bool
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: coversTitle ? .top : .bottom) {
                 ZStack {
                     if let hint { capsule(hint) }
                 }
                 .animation(reduceMotion ? nil : .smooth, value: hint)
                 .allowsHitTesting(false)
             }
-            .sensoryFeedback(trigger: hint) { _, new in
-                guard let new else { return nil }
-                return new.isError ? .error : .success
-            }
+            .haptic(.success, trigger: hint) { _, new in new?.isError == false }
+            .haptic(.warning, trigger: hint) { _, new in new?.isError == true }
             .task(id: hint) {
                 guard let current = hint else { return }
                 AccessibilityNotification.Announcement(current.text).post()
@@ -178,20 +178,32 @@ private struct TagebuchHinweisModifier: ViewModifier {
             }
     }
 
+    /// Über dem Titel bleibt links das X frei und rechts derselbe Platz, damit die Meldung mittig steht. In sehr großer Schrift steht sie unter dem X und
+    /// nutzt die ganze Breite, sonst passten lange Fehler auch auf großen iPhones nicht aufs Blatt.
+    private var margins: EdgeInsets {
+        let edge = Theme.Space.l, close = Theme.Space.m + 47 + Theme.Space.s
+        guard coversTitle else { return EdgeInsets(top: edge, leading: edge, bottom: edge, trailing: edge) }
+        if typeSize.isAccessibilitySize { return EdgeInsets(top: close, leading: edge, bottom: 0, trailing: edge) }
+        return EdgeInsets(top: Theme.Space.m, leading: close, bottom: 0, trailing: close)
+    }
+
     private func capsule(_ hint: TagebuchHinweis) -> some View {
         Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.m)
+            // Durch Glas allein schiene der Titel mitten in den Text.
+            .background(coversTitle ? Theme.raised : .clear, in: .rect(cornerRadius: Theme.Radius.card))
             .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
-            .padding(Theme.Space.l)
-            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+            .padding(margins)
+            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: coversTitle ? .top : .bottom).combined(with: .opacity))
     }
 }
 
 extension View {
-    func tagebuchHinweis(_ hint: Binding<TagebuchHinweis?>) -> some View { modifier(TagebuchHinweisModifier(hint: hint)) }
+    /// `coversTitle`: Die Meldung steht oben auf dem Titel eines `CompactSheet` statt unten auf seinen Handlungen.
+    func tagebuchHinweis(_ hint: Binding<TagebuchHinweis?>, coversTitle: Bool = false) -> some View { modifier(TagebuchHinweisModifier(hint: hint, coversTitle: coversTitle)) }
 }
 
 /// Zahlenfeld mit Beschriftung und Einheit für Formulare.

@@ -35,8 +35,8 @@ final class UnterseitenTests: XCTestCase {
         user.tap(month)
         user.settle(); user.photograph("kalender", in: self)
         user = Bediener("eintrag")
-        for title in ["Gewicht", "Stimmung"] {
-            user.tap(title); user.settle(); user.photograph("eintrag-\(title)", in: self); user.app.swipeDown(velocity: .fast); user.settle()
+        for (title, close) in [("Gewicht", "Abbrechen"), ("Stimmung", "Schließen")] {
+            user.tap(title); user.settle(); user.photograph("eintrag-\(title)", in: self); user.tap(close); user.settle()
         }
         user = Bediener("verwalten")
         user.tap("Eigenen Eintrag anlegen"); user.settle(); user.photograph("eintrag-neu", in: self)
@@ -73,6 +73,77 @@ final class UnterseitenTests: XCTestCase {
         user.expectBelow("Gefühl am Morgen")
         for _ in 0..<6 where !user.app.buttons["Heute"].firstMatch.isHittable { user.app.swipeDown() }
         user.tap(user.app.buttons["Heute"].firstMatch); user.expect("Heutige Einträge")
+    }
+
+    /// Jedes Eintragsblatt aus dem Journal in normaler und größter Schrift: Knöpfe groß genug, bis zum Ende zu rollen, und das X schließt.
+    func testEintragsblaetter() {
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-umbruch"]
+        for (suffix, options) in [("", [String]()), ("-riesig", largest)] {
+            let user = Bediener("tagebuch", options: options)
+            user.expect("Heutige Einträge", timeout: 30); user.settle()
+            // In der Reihenfolge der Seite, `tap` rollt nur nach unten.
+            // Wo erst ein Knopf speichert, heißt das X „Abbrechen“.
+            for (title, action, cross) in [("Wasser", "Eintragen", "Schließen"), ("Koffein", "Eintragen", "Schließen"), ("Stimmung", "Stimmung: 5 von 5", "Schließen"), ("Alkohol", "Sichern", "Abbrechen"), ("Gewicht", "Eintragen", "Abbrechen")] {
+                user.tap(title)
+                let main = sheetButton(user, action), close = user.app.buttons[cross].firstMatch
+                XCTAssertTrue(main.waitForExistence(timeout: 8) && close.exists, "\(title)\(suffix): Das Blatt öffnet nicht")
+                user.settle()
+                let small = user.smallTargets()
+                XCTAssertTrue(small.isEmpty, "\(title)\(suffix): Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+                user.photograph("blatt-\(title)\(suffix)", pages: suffix.isEmpty ? 1 : 4, in: self)
+                if suffix.isEmpty { XCTAssertLessThan(gapBelow(user, main), 120, "\(title): Das Blatt ist höher als sein Inhalt") }
+                XCTAssertTrue(user.isReachable(main) || user.scroll(to: main), "\(title)\(suffix): „\(action)“ ist nicht zu erreichen")
+                user.tap(close)
+                XCTAssertTrue(close.waitForNonExistence(timeout: 8), "\(title)\(suffix): Das Blatt bleibt offen"); user.settle()
+            }
+        }
+    }
+
+    /// Platz zwischen dem untersten Knopf eines Blatts und dem Bildschirmrand, bei passender Höhe rund 56 Punkt.
+    private func gapBelow(_ user: Bediener, _ main: XCUIElement) -> CGFloat {
+        let undo = sheetButton(user, "Letzten Eintrag löschen")
+        return user.app.frame.maxY - (undo.exists ? undo : main).frame.maxY
+    }
+
+    /// Knopf im rollenden Teil eines Blatts. „Eintragen“ heißt auch das Plus in der Leiste dahinter.
+    private func sheetButton(_ user: Bediener, _ start: String) -> XCUIElement {
+        user.app.scrollViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    /// Eigene Menge eintragen und wieder löschen, Erklärung hinter dem „i“, und beim Tippen des Gewichts bleibt „Eintragen“ über der Tastatur.
+    func testEintragsblaetterBedienen() {
+        let user = Bediener("tagebuch", options: ["-meldung-steht"])
+        user.expect("Heutige Einträge", timeout: 30); user.settle()
+        user.tap("Wasser"); user.settle()
+        user.tap(sheetButton(user, "Eintragen")); user.expect("330 ml Wasser eingetragen"); user.settle(); user.photograph("blatt-Wasser-meldung", in: self)
+        let notice = user.element("330 ml Wasser eingetragen").frame
+        for title in ["Letzten Eintrag löschen", "Eintragen", "Schließen"] {
+            let button = title == "Schließen" ? user.app.buttons[title].firstMatch : sheetButton(user, title)
+            XCTAssertTrue(button.exists && !notice.intersects(button.frame), "Die Meldung verdeckt „\(title)“")
+        }
+        Bediener.release(.meldung)
+        XCTAssertTrue(user.element("330 ml Wasser eingetragen").waitForNonExistence(timeout: 10), "Der Hinweis bleibt stehen")
+        user.tap("Letzten Eintrag löschen"); user.expect("330 ml Wasser gelöscht")
+        Bediener.release(.meldung)
+        XCTAssertTrue(user.element("330 ml Wasser gelöscht").waitForNonExistence(timeout: 10), "Der Hinweis bleibt stehen")
+        user.tap("Schließen"); user.settle()
+
+        user.tap("Alkohol"); user.settle()
+        user.tap("Erklärung zu Alkohol"); user.expect("0 zählt als Tag ohne"); user.settle(); user.photograph("blatt-Alkohol-erklaerung", in: self)
+        // Zwei Blätter übereinander: Nur das X der Erklärung heißt „Schließen“, das darunter „Abbrechen“.
+        user.tap(user.app.buttons["Schließen"].firstMatch)
+        XCTAssertTrue(user.element("0 zählt als Tag ohne").waitForNonExistence(timeout: 8), "Die Erklärung bleibt offen"); user.settle()
+        user.tap("Sichern")
+        XCTAssertTrue(user.element("Sichern", in: .button).waitForNonExistence(timeout: 8), "Das Blatt bleibt offen"); user.settle()
+
+        user.tap("Gewicht"); user.settle()
+        let field = user.app.textFields["Gewicht in kg"].firstMatch
+        user.tap(field) { user.app.keyboards.firstMatch.waitForExistence(timeout: 15) }
+        user.settle(); user.photograph("blatt-Gewicht-tastatur", in: self)
+        let enter = sheetButton(user, "Eintragen")
+        XCTAssertTrue(user.isReachable(enter), "„Eintragen“ liegt unter der Tastatur")
+        user.tap(enter); user.expect("kg eingetragen")
+        Bediener.release(.meldung)
     }
 
     /// Auch ohne eingeschaltete Einträge steht „Nacht“ da und führt zur Auswahl. „Gefühl am Morgen“ allein zählt heute nicht.
@@ -145,8 +216,9 @@ final class UnterseitenTests: XCTestCase {
 
     func testEinblickeMitErgebnissen() {
         let user = openInsights([])
-        user.expect("Gute Einflüsse")
+        user.expect("Gute Einflüsse"); user.settle(); user.photograph("einblicke-ergebnisse", in: self)
         XCTAssertFalse(user.element("Verstanden").exists, "Mit Ergebnissen kommt kein Blatt")
+        user.tap("Erklärung zu Einblicke"); user.expect("Ob es die Ursache ist"); user.settle(); user.photograph("einblicke-erklaerung", in: self)
         // Nach einem Ladefehler erklärt die Seite, was los ist, nicht das Blatt.
         let failed = openInsights(["-eigene", "-frisch", "-ladefehler"])
         failed.expect("Laden hat nicht geklappt")

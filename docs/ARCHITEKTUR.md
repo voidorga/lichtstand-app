@@ -14,6 +14,20 @@ Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 
 | `Watch/` | Watch-App | alles oben |
 | `Widgets/`, `WatchWidgets/`, `WidgetsGemeinsam/`, `WidgetsAnsichten/`, `KomplikationAnsichten/` | Widgets, Komplikationen und die Live-Aktivität des Krafttrainings; der gemeinsame Teil liegt in beiden Targets, die Ansichten zusätzlich in den UI-Tests, die sie zeichnen; Widgets und Komplikationen lesen nur den `Snapshot` aus der App Group | Kit, UI |
 
+## Gemeinsame Bausteine
+
+Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
+
+| Baustein | wofür |
+|---|---|
+| `haptic(_:trigger:)`, `Haptic` | gemeinsames Vokabular für Haptik, neue Stellen nehmen nur dieses. Die Knopfstile `.main`, `.card`, `.tap` und `TextButtonStyle` spielen sie von selbst, `.card(nil)` schaltet sie ab, wo die Auswahl schon eine spielt |
+| `scrub(_:at:)`, `ScrubPoint` | Streichen im Diagramm mit Strich, Punkt, Wert und Haptik, auch in Lücken und auf Karten zum Antippen |
+| `ValueTile` | große Kachel für einen Messwert mit Skala oder Ring |
+| `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true`. Rechts in `SectionHeader` steht es bündig mit der Karte, in einer eigenen Zeile mit `infoAtEdge()` |
+| `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
+| `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
+| `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonBlock` | Platzhalter beim Laden |
+
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.
 
 Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke und Gewicht liegen dann in `UserCollections.localValues` und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.
@@ -23,6 +37,7 @@ Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noc
 - `UserCollections` enthält alles, was der Nutzer einträgt. Geändert wird es nur über `AppModel.update(…)`, das auch sichert und neu rechnet. `LocalStore` schreibt über `FileStore` eine JSON-Datei je Sammlung. Was beim Start nicht lesbar war, wird nie überschrieben.
 - Eine neue Sammlung braucht eine Eigenschaft in `UserCollections` und einen Eintrag in `UserCollections.files`. Speichern, Laden und Export folgen daraus; ein Test meldet einen fehlenden Eintrag.
 - Das Journal hat drei Gruppen: „Alltag“ und „Nacht“ aus `JournalTag.category`, „Automatisch“ zeigt nur Werte aus `DayRecord`. Ein Eintrag am Tag D gehört zur Nacht nach D, auch „Gefühl am Morgen“ (`DefaultTags.morningFeeling`). Das Journal zeigt ihn deshalb erst ab dem nächsten Tag (`JournalTag.isShown`). Er geht an keine KI und keinen Server, nur der selbst ausgelöste Gesamtexport enthält ihn: Er steht weder in `DefaultTags.all` noch im Vertrag, und `ShareableJournal` zählt ihn auch nicht. Ältere Daten stellt `UserCollections.settle` einmal auf die kürzere Vorgabe um (`AppSettings.hasNewJournal`), wenn niemand selbst ausgewählt hatte.
+- Eintragsblätter des Journals (Getränke, Menge, Skala, Gewicht), das Blatt „Einblicke“ und `NachtBlatt` sind ein `CompactSheet`, bei `NachtBlatt` stehen die Handlungen mit `pinsActions` fest unten. `TagebuchBlatt` bleibt nur für `ZyklusEintragBlatt`, das eine weitere Seite öffnet. Führt ein Knopf zu einem `TagebuchHinweis`, spielt nur der die Haptik.
 - Beim ersten Öffnen am Tag fragt `NachtBlatt` die eingeschalteten Einträge für nachts ab. `RootView` ruft `NachtFrage.askIfDue` bei jedem Aktivwerden und wenn das letzte Blatt zu ist, `NightQuestion.step` entscheidet rein aus Uhrzeit, Merker, Einträgen, Antworten und dem, was gerade offen ist. Der Merker (`journal.nachtfrage.1` in `UserDefaults`) ist der Kalendertag der Frage und verschwindet mit „Alle eigenen Daten löschen“.
 - `UserData` trennt eigene Daten und Beispieldaten. Oberflächen lesen `AppModel.data`, gespeichert und exportiert werden nur die eigenen.
 - `RecordCache` hält die Messwerte. Jeder Ladevorgang bekommt ein Ticket: Wurde währenddessen etwas eingetragen oder umgeschaltet, wird sein Ergebnis verworfen und neu geladen.

@@ -38,7 +38,7 @@ struct TagebuchVerwaltenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .lichtForm()
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Einträge verwalten")
             .navigationBarTitleDisplayMode(.inline)
@@ -93,7 +93,8 @@ struct TagebuchVerwaltenView: View {
                 Button(tag.isPinned ? "Lösen" : "Anheften", systemImage: tag.isPinned ? "pin.slash" : "pin") { change(tag.id) { $0.isPinned.toggle() } }
                 Button("Zu „\(other.title)“ verschieben", systemImage: other == .night ? "moon" : "sun.max") { change(tag.id) { $0.category = other } }
             }
-            Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden()
+            // `SchalterStil` zeigt die Beschriftung in größter Schrift trotz `labelsHidden`, der Name stünde doppelt da.
+            Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden().toggleStyle(.switch)
         }
     }
 
@@ -161,7 +162,7 @@ struct TagebuchNeuView: View {
                 } footer: { if !isPrivate { Text.ganz(FreigabeSchalter.note) } }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .lichtForm()
             .navigationTitle("Neuer Eintrag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -114,7 +114,7 @@ struct EinblickeBlatt: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        TagebuchBlatt(title: "Einblicke", detents: [.large], fitsContent: true) {
+        CompactSheet("Einblicke") {
             EinblickeErklaerung()
         } actions: {
             // Ergebnisse können kommen, während das Blatt offen ist, etwa nach dem Zugriff auf Apple Health.
@@ -199,13 +199,13 @@ private struct EinblickeFehlt: View {
             EmptyNote(symbol: "equal.circle", title: "Noch kein klarer Unterschied", text: Self.unclear(stand.ready.map(\.name)))
         }
         if !stand.pending.isEmpty {
-            section("Es zählen die letzten \(window) Tage mit Messwerten aus der Nacht danach.") {
+            section(info: "Es zählen die letzten \(window) Tage mit Messwerten aus der Nacht danach.") {
                 ForEach(stand.pending) { item in EinblickFortschritt(item: item, tag: model.data.tags.first { $0.id == item.id }) }
             }
         } else if stand.lacksNights {
             EmptyNote(symbol: "moon.zzz.fill", title: "Es fehlen Messwerte", text: "Deine Einträge zählen, sobald es aus der Nacht danach Werte zu Schlaf oder Erholung gibt.")
         } else if stand.ready.isEmpty {
-            section("Für jeden Eintrag, in den letzten \(window) Tagen:") {
+            section(note: "Für jeden Eintrag, in den letzten \(window) Tagen:") {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
                     EinblickBedingung(symbol: "checkmark", color: Theme.good, title: "Mindestens \(needed) Tage mit", text: "Haken, Menge oder hoher Wert")
                     EinblickBedingung(symbol: "xmark", color: Theme.attention, title: "Mindestens \(needed) Tage ohne", text: "Kreuz, 0 oder niedriger Wert. Offen zählt nicht.")
@@ -216,11 +216,15 @@ private struct EinblickeFehlt: View {
         }
     }
 
-    private func section(_ text: String, @ViewBuilder content: () -> some View) -> some View {
+    /// `note` steht darunter, `info` hinter dem „i“.
+    private func section(note: String? = nil, info: String? = nil, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text.ganz("Das fehlt noch").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft)
+                HStack(spacing: Theme.Space.xs) {
+                    Text.ganz("Das fehlt noch").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                    if let info { InfoButton("Fortschritt", info) }
+                }
+                if let note { Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft) }
             }
             .fixedSize(horizontal: false, vertical: true)
             content()

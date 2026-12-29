@@ -98,7 +98,7 @@ struct SchnellEintragSheet: View {
             Button { Task { hint = await model.undoDrink(drink, on: model.day) } } label: {
                 Label { LinkText("Letzten Eintrag löschen") } icon: { Image(systemName: "arrow.uturn.backward") }
             }
-            .buttonStyle(TextButtonStyle(alignment: .trailing)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
+            .buttonStyle(TextButtonStyle(alignment: .trailing, haptic: nil)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
     }
 
@@ -113,7 +113,7 @@ struct SchnellEintragSheet: View {
         case .meal: EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: day)
         case .training: TrainingEintragenView()
         case .weight: SchnellGewichtView(day: day) { addWeight($0, on: day) }
-        case .mood: TagebuchSkalaBlatt(name: "Stimmung", day: day, selected: mood(on: day), isMood: true) { saveMood($0, on: day) }
+        case .mood: TagebuchSkalaBlatt(name: "Stimmung", day: day, selected: mood(on: day), isMood: true, haptic: nil) { saveMood($0, on: day) }
         }
     }
 
@@ -150,8 +150,8 @@ struct SchnellGewichtView: View {
     private var weight: Double? { TagebuchZahl.parse(text).flatMap { $0 >= 20 && $0 <= 350 ? $0 : nil } }
 
     var body: some View {
-        TagebuchBlatt(title: "Gewicht") {
-            Text.ganz(TagebuchDatum.title(day, today: model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.l)
+        CompactSheet("Gewicht", discards: true) {
+            Text.ganz(TagebuchDatum.title(day, today: model.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             HStack(spacing: Theme.Space.m) {
                 TagebuchRundknopf(label: "Weniger", symbol: "minus") { change(-0.1) }.disabled(weight == nil)
                 VStack(spacing: 0) {
@@ -163,17 +163,15 @@ struct SchnellGewichtView: View {
                 .frame(maxWidth: .infinity)
                 TagebuchRundknopf(label: "Mehr", symbol: "plus") { change(0.1) }.disabled(weight == nil)
             }
-            if weight == nil {
-                Text.ganz("Gib ein Gewicht zwischen 20 und 350 kg ein.").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
-            } else {
-                Text.ganz("Tippe auf die Zahl, um sie direkt einzugeben.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
-            }
+            // Der Platz bleibt frei, sonst spränge das Blatt beim Tippen: „8“ ist noch kein gültiges Gewicht, „82“ schon.
+            Text.ganz("Gib ein Gewicht zwischen 20 und 350 kg ein.").font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).opacity(weight == nil ? 1 : 0).accessibilityHidden(weight != nil)
         } actions: {
-            Button("Eintragen") {
+            Button(ganz: "Eintragen") {
                 if let weight { save(weight) }
                 dismiss()
             }
-            .buttonStyle(.main).disabled(weight == nil)
+            .buttonStyle(.main(nil)).disabled(weight == nil)     // die Meldung danach spielt
         }
         .onAppear {
             let last = model.records.values.filter { $0.weightKg != nil && $0.day <= day }.max { $0.day < $1.day }?.weightKg

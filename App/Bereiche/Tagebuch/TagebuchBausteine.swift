@@ -112,7 +112,7 @@ struct TagebuchDreierschalter: View {
                 .tapArea(isWide: true)
                 .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) }.frame(height: 37) } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.select))
         .accessibilityLabel("\(name): \(Self.word(answer))")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -181,13 +181,14 @@ struct TagebuchRundknopf: View {
     var repeats = true
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
+    @State private var steps = 0
 
     var body: some View {
-        Button(action: action) {
+        Button { action(); steps += 1 } label: {
             Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(isEnabled ? Theme.text : Theme.textFaint.opacity(0.5))
                 .frame(width: 52, height: 52).background(Theme.cardStrong, in: .circle).contentShape(.circle)
         }
-        .buttonStyle(.card).buttonRepeatBehavior(repeats ? .enabled : .disabled).accessibilityLabel(label)
+        .buttonStyle(.card(nil)).buttonRepeatBehavior(repeats ? .enabled : .disabled).haptic(.select, trigger: steps).accessibilityLabel(label)
     }
 }
 
@@ -207,7 +208,6 @@ struct TagebuchMengenwahl: View {
             .accessibilityElement(children: .combine)
             TagebuchRundknopf(label: "Mehr", symbol: "plus") { change(step) }.disabled(value >= range.upperBound)
         }
-        .sensoryFeedback(.selection, trigger: value)
     }
 
     /// Rundet auf Tausendstel, damit sich Schritte wie 0,1 nicht zu krummen Zahlen aufsummieren.
@@ -217,7 +217,8 @@ struct TagebuchMengenwahl: View {
     }
 }
 
-/// Kleines Blatt: Titel, Inhalt und unten die Haupthandlung.
+/// Blatt mit eigener Navigation, nur noch für „Periode und Blutung“: Von dort geht es weiter zum Kalender. Alle anderen nehmen `CompactSheet`.
+/// Dort ist jede Auswahl sofort gespeichert, deshalb heißt das X „Schließen“.
 struct TagebuchBlatt<Content: View, Actions: View>: View {
     let title: String
     var detents: Set<PresentationDetent> = [.medium, .large]
@@ -248,7 +249,7 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             .pageBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
         .blattHoehe(activeDetents)
     }
