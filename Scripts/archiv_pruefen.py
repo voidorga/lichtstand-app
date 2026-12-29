@@ -27,7 +27,7 @@ for path, (identifier, needs_health) in bundles.items():
     versions.add(info['CFBundleShortVersionString'])
     check(info['CFBundleIdentifier'] == f'{prefix}.{identifier}', f"{name}: Kennung ist {info['CFBundleIdentifier']}")
     check(info['CFBundleVersion'] == number, f"{name}: Build-Nummer ist {info['CFBundleVersion']} statt {number}")
-    check(int(info.get('DTXcode', '0')) >= 2600, f"{name}: mit zu altem Xcode gebaut ({info.get('DTXcode')})")
+    check(int(info.get('DTXcode', '0')) >= 2700, f"{name}: mit zu altem Xcode gebaut ({info.get('DTXcode')}). Lösung: Xcode 27 nehmen, DEVELOPER_DIR zeigt darauf")
     rights = plistlib.loads(run('codesign', '-d', '--entitlements', '-', '--xml', str(path)) or plistlib.dumps({}))
     check(rights.get('com.apple.security.application-groups') == [f'group.{prefix}.lichtstand'], f'{name}: App Group fehlt in der Signatur')
     check(rights.get(health, False) == needs_health, f'{name}: Health-Berechtigung falsch')
@@ -35,7 +35,7 @@ for path, (identifier, needs_health) in bundles.items():
     binary = path / info['CFBundleExecutable']
     archs = run('lipo', '-archs', str(binary)).decode().split()
     check('arm64' in archs, f'{name}: ohne 64 Bit ({archs})')
-    print(f"{name}: {info['CFBundleIdentifier']} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']}), {' '.join(archs)}")
+    print(f"{name}: {info['CFBundleIdentifier']} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']}), {' '.join(archs)}, {info.get('DTSDKName')}, ab {info.get('MinimumOSVersion')}")
 for path in (app, watch):
     if path.is_dir():
         icons = plistlib.loads((path / 'Info.plist').read_bytes()).get('CFBundleIcons', {})

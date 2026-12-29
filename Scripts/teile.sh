@@ -88,7 +88,7 @@ if [ "${1:-}" = jobs ]; then
       next }
     inon && $0 ~ ("^(  )?(- *)?" e "([ :]|$)") { selbst = 1 }
     injobs && /^  [A-Za-z0-9_-]+:/ { melde(); job = $1; sub(/:$/, "", job); mac = kern = liste = 0; next }
-    /^    runs-on:.*[Mm]ac/ { mac = 1 }
+    /^    runs-on:.*([Mm]ac|[Xx]code)/ { mac = 1 }
     /^    needs:.*[^A-Za-z0-9_]kern([^A-Za-z0-9_]|$)/ { kern = 1 }
     /needs\.kern\.outputs\.liste/ { liste = 1 }
     END { ende() }' "${dateien[@]}"

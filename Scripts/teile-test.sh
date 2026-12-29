@@ -171,6 +171,8 @@ jobs:
     runs-on: macos-26
   linux:
     runs-on: ubuntu-latest
+  xcode:
+    runs-on: xcode-27
   archiv:
     name: Archiv für TestFlight (macOS)
     runs-on: ${{ inputs.mac || 'macos-26' }}
@@ -183,7 +185,30 @@ ausloeser b.yaml 'on: [workflow_dispatch, pull_request]'
 ausloeser c.yml 'on:\n  schedule:\n    - cron: "0 3 * * *"'
 ausloeser hand.yml 'on:\n  workflow_dispatch:\n    inputs:\n      push: { type: boolean }'
 ausloeser ruf.yml 'on: { workflow_call: {} }'
-gleich "Mac-Jobs ohne kern" "$(Scripts/teile.sh jobs "$tmp/w" | sed "s#$tmp/w/##" | sort | tr '\n' ' ')" "a.yml: mac b.yaml: mac c.yml: mac x.yml: archiv "
+gleich "Mac-Jobs ohne kern" "$(Scripts/teile.sh jobs "$tmp/w" | sed "s#$tmp/w/##" | sort | tr '\n' ' ')" "a.yml: mac b.yaml: mac c.yml: mac x.yml: archiv x.yml: xcode "
+
+# Wahl des Simulators. Aufruf: simulator <Fall> <erwartet: „Name Laufzeit“ oder „Fehler“> <System> <SDK> <Wünsche, mit „;“ getrennt> <„Laufzeit=Gerät;Gerät“ …>
+simulator() {
+  local name=$1 want=$2 system=$3 sdk=$4 wuensche got; IFS=';' read -ra wuensche <<<"$5"; shift 5
+  got=$(perl -MJSON::PP -e 'print encode_json({ devices => { map { my ($runtime, $names) = split /=/; ("com.apple.CoreSimulator.SimRuntime.$runtime" => [map { { name => $_, udid => $_ } } split /;/, $names]) } @ARGV } })' "$@" \
+    | Scripts/simulator.pl "$system" "$sdk" "${wuensche[@]}" 2>"$tmp/meldung" | awk -F'\t' '{ sub(/.*\./, "", $2); print $3 " " $2 }')
+  gleich "Simulator, $name" "${got:-Fehler}" "$want"
+}
+gross='iPhone 17 Pro;iPhone 17'
+simulator "neueste passende, egal in welcher Reihenfolge" "iPhone 17 iOS-27-2" iOS 27.2 "$gross" "iOS-27-2=iPhone 17" "iOS-27-0=iPhone 17"
+simulator "kleines iPhone" "iPhone 17e iOS-27-2" iOS 27.2 "iPhone SE (3rd generation);iPhone 16e;iPhone 17e" "iOS-27-2=iPhone 17e" "iOS-27-0=iPhone 17e"
+simulator "System geht vor Gerät" "iPhone 17 iOS-27-2" iOS 27.2 "$gross" "iOS-27-0=iPhone 17 Pro;iPhone 17" "iOS-27-2=iPhone 17"
+simulator "nicht neuer als das SDK" "iPhone 17 iOS-27-2" iOS 27.2 "$gross" "iOS-27-3=iPhone 17" "iOS-27-2=iPhone 17"
+simulator "10 ist neuer als 9" "iPhone 17 iOS-27-10" iOS 27.10 "$gross" "iOS-27-9=iPhone 17" "iOS-27-10=iPhone 17"
+simulator "Laufzeit nur für ein Gerät" "iPhone 17 iOS-27-2" iOS 27.2 "$gross" "iOS-27-2-iPhone19-4=iPhone Duo" "iOS-27-2=iPhone 17"
+simulator "Pro zuerst, bei gleichem System" "iPhone 17 Pro iOS-26-5" iOS 26.5 "$gross" "iOS-26-5=iPhone 17;iPhone 17 Pro"
+simulator "Uhr" "Apple Watch Series 12 (42mm) watchOS-27-2" watchOS 27.2 "Series 12 (42mm);Apple Watch" "watchOS-27-2=Apple Watch SE 3 (40mm);Apple Watch Series 12 (42mm)" "iOS-27-2=iPhone 17"
+simulator "ältere Hauptversion" Fehler iOS 27.2 "$gross" "iOS-26-5=iPhone 17 Pro" "watchOS-27-2=Apple Watch"
+grep -q '^::error .*(iOS 27.2), höchstens 27.2. Vorhandene Laufzeiten: iOS-26-5$' "$tmp/meldung" || { echo "Simulator: Die Meldung nennt SDK und Laufzeiten nicht: $(cat "$tmp/meldung")"; fail=1; }
+
+# Teile, Archiv und TestFlight bauen mit derselben Xcode-Version, sonst prüft die CI etwas anderes, als auf dem iPhone landet.
+xcode=$(grep -hoE 'Xcode_[0-9.]+\.app' .github/workflows/*.yml)
+[ "$(grep -c . <<<"$xcode")" = 3 ] && [ "$(sort -u <<<"$xcode" | grep -c .)" = 1 ] || { echo "Verschiedene Xcode-Versionen in .github/workflows. Lösung: in ci.yml (Teile, Archiv) und testflight.yml dieselbe eintragen. Gefunden: $(tr '\n' ' ' <<<"$xcode")"; fail=1; }
 
 # Der Commit-Status: das Skript aus ci.yml, mit nachgestelltem gh.
 awk '/# <<< stand/{f=0} f{sub(/^          /,""); print} /# >>> stand/{f=1}' .github/workflows/ci.yml >"$tmp/stand.sh"
@@ -218,7 +243,7 @@ stand() {
   case "$schon" in "" | *" "*) ;; *) schon="github-actions[bot] $schon alt" ;; esac
   printf '%s' "${schon:+$schon
 }" >"$tmp/api/status-${6:-abc}"
-  (cd "$tmp/r" && PATH="$tmp/bin:$PATH" API="$tmp/api" GESETZT="$tmp/gesetzt" ALLE=$1 ERGEBNIS=$2 TEXT=${5:-false} REPO=o/r SHA=${6:-abc} LAUF=x sh "$tmp/stand.sh" 2>/dev/null) || { echo "stand $*: Fehler"; fail=1; }
+  (cd "$tmp/r" && PATH="$tmp/bin:$PATH" API="$tmp/api" GESETZT="$tmp/gesetzt" ALLE=$1 ERGEBNIS=$2 TEXT=${5:-false} REPO=o/r SHA=${6:-abc} LAUF=x MAC="${mac:-}" sh "$tmp/stand.sh" 2>/dev/null) || { echo "stand $*: Fehler"; fail=1; }
   rm "$tmp/api/status-${6:-abc}"
   gleich "stand alle=$1 ergebnis=$2 vorhanden=$3 text=${5:-false}" "$(cut -d' ' -f1,2 "$tmp/gesetzt")" "$4"
 }
@@ -234,6 +259,12 @@ stand true cancelled "" "repos/o/r/statuses/abc state=pending"
 stand true cancelled success "repos/o/r/statuses/abc state=pending"
 stand true cancelled failure ""
 stand true cancelled pending ""
+# Grün gibt es nur mit iOS 27. Ein voller Lauf auf einem anderen Mac setzt höchstens „pending“ und lässt ein echtes Ergebnis stehen.
+mac=xcode-27; stand true success "" "repos/o/r/statuses/abc state=success"; stand true failure "" "repos/o/r/statuses/abc state=failure"
+mac=macos-26; stand true success "" "repos/o/r/statuses/abc state=pending"; stand true failure "" "repos/o/r/statuses/abc state=pending"
+stand true success pending ""; stand true success failure ""; stand true success success ""; stand true cancelled success ""
+mac=""
+grep -qF 'MAC: ${{ inputs.mac }}' .github/workflows/ci.yml && grep -qE "^    runs-on: .*inputs\.mac \|\| .* \|\| 'xcode-27' \}\}$" .github/workflows/ci.yml || { echo "ci.yml übergibt die Mac-Art nicht an „Mac-Stand melden“, oder die Vorgabe ist nicht mehr xcode-27. Dann stimmt die Regel „grün nur mit iOS 27“ nicht."; fail=1; }
 # Von Hand gesetzt: verdeckt den Stand der CI nicht und gilt allein als keiner.
 hand="jemand success x"
 stand false skipped "$hand" "repos/o/r/statuses/abc state=pending"

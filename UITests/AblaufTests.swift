@@ -26,7 +26,7 @@ final class AblaufTests: XCTestCase {
         let user = Bediener()
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Zugriff erlauben")
         // Der Dialog gehört iOS und folgt der Sprache des Geräts, nicht der App.
-        user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-dialog", self))
+        user.tapFirst(Bediener.healthEverything, timeout: Bediener.healthDialog, picture: ("health-dialog", self))
         user.tapFirst(["Allow", "Erlauben"])
         Thread.sleep(forTimeInterval: 3)
         user.photograph("health-danach", in: self)
