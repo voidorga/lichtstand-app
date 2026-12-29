@@ -29,7 +29,7 @@ import Testing
         return beats
     }
 
-    /// Der RMSSD steigt über die Nacht um bis zu 20 %, die Mitte ist bei jeder Anzahl genau `value`.
+    /// Der RMSSD steigt über die Nacht um bis zu 20 %, Mittel und Median sind bei jeder Anzahl genau `value`.
     private func night(_ day: DayKey, value: Double, count: Int, minutes: Double = 1) -> Night {
         var night = Night(day: day)
         let step: Double = count > 3 ? 5 : 120, middle = Double(count - 1) / 2
@@ -89,14 +89,14 @@ import Testing
         #expect(isClose(long.value, 50) && long.measurements == Self.many)
     }
 
-    /// Fünf erkannte Störungen fallen weg, fünf unerkannte zählen mit. Der Median bleibt fast stehen, ein Mittel nicht.
+    /// Fünf erkannte Störungen fallen weg und fünf unerkannte, weil sie zu weit von den anderen weg liegen. Ein Mittel über alle wäre zu hoch.
     @Test func gestoerteUnterVielen() async throws {
         var only = night(lastDay, value: 50, count: Self.many)
         for index in [5, 23, 41, 59, 77] { only.beats[index] = disturbed(swing: 40, step: 2) }
         for index in [14, 32, 50, 68, 86] { only.beats[index] = disturbed(swing: 90, step: 4) }
         #expect(HeartbeatSeries.measure(only.beats[5]).problem == .erratic && HeartbeatSeries.measure(only.beats[14]).problem == nil)
         let record = try #require(await load([only]).records[lastDay]), value = try #require(record.overnightRMSSD)
-        #expect(record.overnightSeries == Self.many - 5); #expect(abs(value - 50) < 1)
+        #expect(record.overnightSeries == Self.many - 10); #expect(abs(value - 50) < 1)
         let counted = only.beats.compactMap { HeartbeatSeries.measure($0).value }, mean = try #require(Maths.mean(counted))
         #expect(mean - 50 > 3)
     }
