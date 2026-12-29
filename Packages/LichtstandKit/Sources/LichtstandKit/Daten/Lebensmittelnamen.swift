@@ -18,12 +18,28 @@ enum FoodNames {
             if part.joint == .with, let kind = bareGarnish(part.words), kind != .nuts || !hasOwnSeeds { return Part(part, [kind]) }
             return read(part, isAlcoholFree: isAlcoholFree, isVegan: isVegan)
         }
+        // „Cola (Zero)“ und „Cola, light“.
+        for index in parts.indices.dropFirst() where parts[index].joint == .comma && parts[index].kinds.isEmpty && parts[index].words.contains(where: isDiet(word:)) {
+            parts[index - 1].kinds = parts[index - 1].kinds.map { $0 == .sweetDrink ? .dietDrink : $0 }
+        }
         let isSugarFree = isUnsweetened(parts)
         // Vor dem Aussortieren gemerkt: In „Banane mit Zimt und Honig“ hängt das „mit“ am Zimt.
         if let first = parts.indices.dropFirst().first(where: { parts[$0].joint == .with }) { for index in first..<parts.count { parts[index].isAfterWith = true } }
         // „Burger mit Hähnchen“ und „Lasagne mit Lachs“. An der Currywurst ändert eine Beilage nichts.
         if parts.contains(where: { $0.isAfterWith && ($0.kinds.contains(where: \.isFish) || saysOtherwise($0.words)) }) {
             for index in parts.indices where !parts[index].isAfterWith { parts[index].kinds = parts[index].kinds.map { impliesMeat($0) ? .dish : $0 } }
+        }
+        // „Burger (Falafel)“, „Döner/Hähnchen“ und „Lasagne, Gemüse“ in jeder Reihenfolge. Hinter „und“ beginnt ein eigenes Lebensmittel.
+        let listed = parts.indices.filter { parts[$0].joint == .comma && !parts[$0].isAfterWith }
+        let meatless = Set(listed.filter { index in
+            saysOtherwise(parts[index].words) || parts[index].kinds.contains { $0.isFish || $0 == .legumes && !text.contains("carne") }
+        })
+        for index in listed where !meatless.subtracting([index]).isEmpty { parts[index].kinds = parts[index].kinds.map { impliesMeat($0) || $0 == .currywurst ? .dish : $0 } }
+        // „Currywurst aus Soja“.
+        if parts.contains(where: { $0.isAfterWith && $0.words.contains(where: isSubstitute) }) { for index in parts.indices { parts[index].kinds = parts[index].kinds.map { $0 == .currywurst ? .dish : $0 } } }
+        // Im „Hot Dog mit Würstchen“ steckt die Wurst schon.
+        if parts.contains(where: { !$0.isAfterWith && ($0.kinds.contains(.hotDog) || $0.kinds.contains(.currywurst)) }) {
+            for index in parts.indices where parts[index].joint == .with { parts[index].kinds.removeAll { $0 == .processedMeat } }
         }
         parts.removeAll { $0.kinds.isEmpty && !$0.hasUnknown && !$0.isWater }
         var (foods, garnish, hasFruitSugar) = combined(parts)
@@ -35,7 +51,7 @@ enum FoodNames {
             foods.removeAll { !FoodKind.made.contains($0) }
             if hasTopping { foods = foods.map { $0 == .dish ? .meatPizza : $0 } }
             garnish = []
-        } else if foods.first == .dish, hasTopping, text.contains("sandwich"), parts.dropFirst().contains(where: { $0.joint == .with }) {
+        } else if foods.first == .dish, !sausage.isEmpty, text.contains("sandwich"), parts.dropFirst().contains(where: { $0.joint == .with }) {
             foods = [.meatBread] + foods.dropFirst().filter { FoodKind.made.contains($0) }
             garnish.removeAll(where: sausage.contains)
         }
@@ -85,15 +101,19 @@ enum FoodNames {
         var (found, hasUnknown) = kinds(in: segment.words)
         if isAlcoholFree { found = found.map { $0.isAlcohol ? .extra : $0 } }
         // „Tofu Würstchen“, aber nicht „Rind Sojasoße“.
-        let isPlantBased = segment.words.contains { word in ["tofu", "soja", "seitan"].contains(where: word.hasPrefix) && !word.contains("sos") && !word.contains("sauce") }
+        let isPlantBased = segment.words.contains(where: isSubstitute)
         if isVegan || isPlantBased { found = found.map { $0.isMeat || $0.isFish ? .dish : $0 } }
         // „Honig Limonade“ und „gesüßter Tee“ sind Getränke, „Cola Gummibärchen“ nicht.
         if found.contains(.sugary), isSweetenedDrink(segment.words, found) { found = [.sweetDrink] }
         if found.contains(.sweetDrink), segment.words.contains(where: isDiet(word:)) { found = found.map { $0 == .sweetDrink ? .dietDrink : $0 } }
         found = meatDishes(found, segment.words)
+        // „Döner Cola“ ist ein Menü aus beidem.
+        if found.contains(where: \.isMeatDish), found.contains(where: \.isSoftDrink) { return Part(segment, found, hasUnknown: hasUnknown) }
         if let made = FoodKind.made.first(where: found.contains) { found = [made] }
         return Part(segment, found, hasUnknown: hasUnknown)
     }
+
+    private static func isSubstitute(_ word: String) -> Bool { ["tofu", "soja", "seitan"].contains(where: word.hasPrefix) && !word.contains("sos") && !word.contains("sauce") }
 
     // MARK: Gerichte mit Fleisch
 
@@ -105,7 +125,7 @@ enum FoodNames {
 
     /// Damit ist es ohne rotes Fleisch, nur eine Soße dazu oder nur der Teig.
     private static let otherwise: [String] = [
-        "haehnchen", "huhn", "huehn", "chicken", "pute", "truthahn", "turkey", "gefluegel", "fisch", "lachs", "tuna", "garnele", "gemuese", "vegetable", "spinat", "falafel", "veggie", "soja", "tofu", "seitan", "halloumi",
+        "haehnchen", "huhn", "huehn", "chicken", "pute", "truthahn", "turkey", "gefluegel", "fisch", "lachs", "tuna", "garnele", "gemuese", "vegetable", "verdur", "spinat", "falafel", "veggie", "soja", "tofu", "seitan", "halloumi",
         "jackfruit", "beyond", "impossible", "planted", "gewuerz", "teig", "platten", "blaetter", "buns",
     ]
     private static func saysOtherwise(_ words: [String]) -> Bool { words.contains { word in otherwise.contains(where: word.contains) } }
@@ -122,7 +142,7 @@ enum FoodNames {
         let isOther = found.contains { $0.isPlant || $0.isFish || $0.isWholeGrain }
         return found.map { kind in
             if impliesMeat(kind), isOther || kind == .hotDog && found.contains(.starch) { return .dish }
-            return found.contains(.dish) && [.doener, .goulash].contains(kind) ? .dish : kind
+            return found.contains(.dish) && [.doener, .goulash, .hotDog].contains(kind) ? .dish : kind
         }
     }
 
@@ -130,7 +150,8 @@ enum FoodNames {
     private static func dish(_ kind: FoodKind, in word: String, after start: String) -> FoodKind {
         if saysOtherwise([word]) { return .dish }
         guard !start.isEmpty, case .kind(let first)? = look(up: start) else { return kind }
-        return first.isPlant || first.isFish || first.isWholeGrain ? .dish : kind
+        // „Süßkartoffelburger“, aber „Spaghettibolognese“ hat welches.
+        return first.isPlant || first.isFish || first.isWholeGrain || kind == .doener && first == .starch ? .dish : kind
     }
     /// „Salamipizza“, „Wurstbrot“ und „Schinkensandwich“.
     private static func isSausage(_ start: String) -> Bool { !saysOtherwise([start]) && look(up: start) == .kind(.processedMeat) }
@@ -389,6 +410,8 @@ enum FoodNames {
                     let animal = drop > 0 ? look(up: String(word.prefix(drop))) : nil
                     switch animal {
                     case .kind(.redMeat): hit = .kind(bare ?? .redMeat)
+                    // Im „Würstchengulasch“ ist die Wurst nur ein Teil, ähnlich viel wie im Hotdog.
+                    case .kind(.processedMeat) where bare == .goulash: hit = .kind(.hotDog)
                     case .kind(let kind) where [.plain, .fattyFish, .fish, .processedMeat].contains(kind): hit = .kind(kind)
                     case .kind(let kind): hit = .kind(end == "streifen" ? kind : .dish)
                     default: hit = .cut(bare)
@@ -433,7 +456,7 @@ enum FoodNames {
             datteltomaten pakchoi pakchoy bokchoy babymais springonion springonions bellpepper redpepper sauregurke sauregurken
             """),
         (.wine, "gintonic aperolspritz rumcola colarum wodkaenergy wodkalemon whiskycola whiskeycola weissweinschorle weinschorle"), (.beer, "colabier biercola"),
-        (.breadedMeat, "wienerschnitzel"), (.dish, "chilicon chilisin honigsenf"), (.minced, "chiliconcarne"), (.plain, "cremefraiche garnelencocktail shrimpcocktail krabbencocktail"),
+        (.starch, "burgerbun"), (.other, "burgerking"), (.breadedMeat, "wienerschnitzel"), (.dish, "chilicon chilisin honigsenf"), (.minced, "chiliconcarne"), (.plain, "cremefraiche garnelencocktail shrimpcocktail krabbencocktail"),
         (.starch, "sweetpotato sweetpotatoes sweetcorn"), (.extra, "coconutmilk coconutcream coconutwater almondmilk oatmilk soymilk"), (.mash, "applesauce"), (.mixedDrink, "pinacolada"), (.extra, "icedcoffee eiskaffee becksblue"),
     ])
 

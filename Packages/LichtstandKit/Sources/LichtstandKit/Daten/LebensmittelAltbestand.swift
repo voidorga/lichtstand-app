@@ -34,7 +34,7 @@ struct OldFoodContent: Decodable {
         case .category, .ingredients:
             let named = FoodNames.kinds(name)
             // So viel Zucker hat kein Getränk, „Cola Kracher“ schon.
-            if Set(amounts.keys).isSubset(of: ["sugar"]), !named.isEmpty, named.allSatisfy({ $0.isSoftDrink || $0.isMark }), per100g.sugar <= 20 {
+            if Set(amounts.keys).isSubset(of: ["sugar"]), !named.isEmpty, named.allSatisfy({ $0.isSoftDrink || $0.isMark }), per100g.sugar <= FoodContent.mostDrinkSugar {
                 return FoodContent(named, basis: basis, per100g: per100g)
             }
             if basis == .category, let kind = kind(named) {
@@ -87,10 +87,8 @@ struct OldFoodContent: Decodable {
             case .fish?: new[.fish] = min(100, omega / 0.3 * 100)
             case .fishFingers?: new[.fish] = min(65, omega / 0.2 * 65)
             case .fattyFish?: new[.fish] = min(100, omega / 1.8 * 100)
-            default:
-                // Fetter Fisch hatte am meisten, so viel ist es also mindestens. Mehr als 1,8 g stand nur auf Packungen, etwa von Leinöl.
-                gaps.insert(.fish)
-                if omega <= 1.8 + 1e-9 { new[.fish] = omega / 1.8 * 100 }
+            // Omega-3 stand auch auf Packungen von Leinöl, Walnüssen und Eiern. Ohne Fisch im Namen bleibt offen, woher es kommt.
+            default: gaps.insert(.fish)
             }
         }
         if amounts["oils"] != nil || missing.contains("oils") {

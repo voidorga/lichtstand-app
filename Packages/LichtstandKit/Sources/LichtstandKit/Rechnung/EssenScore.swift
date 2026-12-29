@@ -335,10 +335,15 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
         if let full = parts.first(where: { $0.isSpent && FoodSign($0.factor) == sign }) { return .full(full.factor) }
         // Kleine Veränderungen stehen im Blatt des Eintrags.
         guard sign == .neutral, !parts.contains(where: \.isVisible) else { return nil }
-        if lacksGroup { return .noGroup }
+        if lacksGroup {
+            // Vom Burger ist nur das Fleisch bekannt, und das zählt in den freien Bereich.
+            return parts.contains { $0.factor == .redMeat && $0.freeShare >= 0.1 } ? .free(.redMeat) : .noGroup
+        }
         if let gap = missing.first(where: { ![.salt, .saturatedFat].contains($0) }) { return .missing(gap) }
         // Ab einem Zehntel des freien Bereichs, sonst stünde es an fast jedem Eintrag.
         let free = parts.filter { $0.freeShare >= 0.1 }.max { $0.freeShare < $1.freeShare }
+        // Knapp darüber ist es nicht mehr frei, auch wenn der Abzug noch nicht zu sehen ist.
+        if let free, free.fraction > free.factor.harmlessFraction + 1e-9 { return nil }
         return free.map { .free($0.factor) } ?? .neutral
     }
 }

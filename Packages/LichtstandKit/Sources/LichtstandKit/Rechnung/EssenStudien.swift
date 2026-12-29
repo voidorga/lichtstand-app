@@ -122,7 +122,7 @@ extension FoodBasis {
         // Laut Schwingshackl kein weiterer Nutzen ab etwa 15 g, 0,85 gilt für 28 g.
         .nuts: study([curve(.schwingshackl, [(15, 0.85)]), curve(.auneNuts, [(5, 0.89), (10, 0.84), (15, 0.82)])], .moderate, full: 15),
         .legumes: study([curve(.schwingshackl, [(100, 0.90)]), curve(.zargarzadeh, [(50, 0.94)], isRate: true)], .recommended, full: 100, [.whoCarbs]),
-        .fish: study([curve(.schwingshackl, [(100, 0.93), (200, 0.90)]), curve(.zhaoFish, [(60, 0.88)])], .moderate, full: 60),
+        .fish: study([curve(.schwingshackl, [(100, 0.93)]), curve(.zhaoFish, [(60, 0.88)])], .moderate, full: 60),
         // Olivenöl, bei Xia aus der Abbildung abgelesen. Danach kein weiterer Nutzen.
         .oil: study([curve(.xia, [(5, 0.90), (10, 0.85)]), curve(.ke, [(10, 0.92)], isRate: true)], .ungraded, full: 10),
         // Die WHO nennt 400 g Obst und Gemüse, hier je zur Hälfte.

@@ -134,6 +134,8 @@ public struct FoodContent: Codable, Sendable, Hashable {
     static let lowSugarDrink = 2.5
     /// Neben Essen gehört so viel Zucker je 100 ml zum Getränk, das entspricht Cola. Eigene Festlegung.
     static let usualDrinkSugar = 10.0
+    /// So viel Zucker hat kein fertiges Getränk, Pulver und Sirup schon. Die zählen als Süßes. Eigene Festlegung.
+    static let mostDrinkSugar = 20.0
 
     /// Mehrere `kinds` teilen sich die Menge gleichmäßig, Beigaben bekommen zusammen nur `garnishShare`.
     private static func shares(_ kinds: [FoodKind]) -> [(kind: FoodKind, share: Double)] {
@@ -143,7 +145,9 @@ public struct FoodContent: Codable, Sendable, Hashable {
         return main.map { (kind: $0, share: rest / Double(main.count)) } + garnish.map { (kind: $0, share: garnishShare / Double(garnish.count)) }
     }
 
-    init(_ kinds: [FoodKind], basis: Basis, per100g values: Nutrients, label: Label = Label()) {
+    init(_ named: [FoodKind], basis: Basis, per100g values: Nutrients, label: Label = Label()) {
+        let isConcentrate = basis != .manual && named.contains(.sweetDrink) && named.allSatisfy { $0 == .sweetDrink || $0.isMark } && !values.lacks(.sugar) && values.sugar > Self.mostDrinkSugar
+        let kinds = isConcentrate ? [.sugary] : named
         let shares = Self.shares(kinds)
         var amounts: [FoodFactor: Double] = [:], estimated: Set<FoodFactor> = [], missing: Set<FoodFactor> = []
         for (kind, share) in shares {

@@ -141,6 +141,19 @@ import Testing
         }
     }
 
+    /// Vom Burger ist nur der Anteil an Fleisch bekannt, und der ist bis 50 g frei. Knapp über einer Grenze ist nichts mehr frei.
+    @Test func freierBereichBeiGerichten() throws {
+        let plain = Nutrients(kcal: 220, protein: 10, carbs: 20, fat: 5, gaps: []), salty = Nutrients(kcal: 100, salt: 4, gaps: [])
+        for (name, grams) in [("Burger", 150.0), ("Spaghetti Bolognese", 300)] {
+            let entry = MealEntry(date: at(lastDay, 12), food: Food(id: "x", name: name, per100g: plain), grams: grams), result = try #require(score([entry]).entries[entry.id])
+            #expect(result.points == 0 && result.reason?.text(isToday: true) == "Rotes Fleisch heute noch im freien Bereich", "\(name)")
+        }
+        let first = MealEntry(date: at(lastDay, 8), food: Food(id: "a", name: "Reis", per100g: salty), grams: 100)
+        let second = MealEntry(date: at(lastDay, 12), food: Food(id: "b", name: "Reis", per100g: salty), grams: 27)
+        let result = try #require(score([first, second]).entries[second.id])
+        #expect(result.points == 0 && result.reason == nil)
+    }
+
     /// Nichts und wenig zu essen bringt nie Punkte, ein Tag mit wenig Einträgen bleibt nahe 50.
     @Test func wenigEssenBringtNichts() throws {
         #expect(score([]).value == 50 && score([]).shown == nil && score([]).parts.allSatisfy { $0.points == 0 })
