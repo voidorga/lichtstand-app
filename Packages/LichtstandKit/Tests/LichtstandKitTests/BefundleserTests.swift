@@ -253,6 +253,14 @@ private extension ReportReading {
         #expect(first("TSH | 1234") == nil)
     }
 
+    /// Beim Körperwasser gibt es Liter. Eine Auszeichnung hinter der Zahl ist trotzdem keine Einheit.
+    @Test func auszeichnungIstKeinLiter() throws {
+        for line in ["Körperwasser | 58 ! | % | 50 - 65", "Körperwasser | 58 L | % | 50 - 65"] { #expect(try #require(first(line), "\(line)").unit == "%", "\(line)") }
+        #expect(first("Körperwasser | 42 ! | kg | 38 - 50") == nil)
+        #expect(first("Körperwasser | 58 !")?.unit == nil)
+        #expect(first("Körperwasser | 48,1 | l")?.unit == "l" && first("Körperwasser | 48,1 l")?.unit == "l")
+    }
+
     /// So kam „µg/l“ im Simulator an, dazu unsicher erkannt.
     @Test func mikrogrammFalschGelesen() throws {
         for unit in ["49/l", "4g/l", "49/I"] {

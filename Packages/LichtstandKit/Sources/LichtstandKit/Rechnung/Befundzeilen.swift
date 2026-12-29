@@ -181,6 +181,10 @@ struct ReportRow: Sendable {
             index += 1
             items += single(token, unit: unit, isFirst: !items.contains { $0.number != nil })
         }
+        // „48,2 L | %“: Steht gleich dahinter die Einheit, heißt „L“ zu niedrig und nicht Liter.
+        for index in items.indices.dropLast() where items[index].unit == "l" {
+            if let next = items[index + 1].unit, next != "l" { items[index].kind = .mark(.low) }
+        }
         return joined(items)
     }
 

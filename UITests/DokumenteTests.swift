@@ -215,8 +215,8 @@ final class DokumenteTests: BiologieTestfall {
         openMenu("Befund eintragen", user)
         fromDocument("Probedokument", user)
         user.expect("Keine Werte gefunden", timeout: 60); user.settle(); user.photograph("aus-dokument-nichts", in: self)
-        user.tap("Von Hand eintragen")
-        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15) && user.app.navigationBars["Befund"].exists, "„Von Hand“ führt nicht zurück")
+        user.tap(user.app.buttons["Von Hand eintragen"].firstMatch) { user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15) }
+        XCTAssertTrue(user.app.navigationBars["Befund"].exists, "„Von Hand“ führt nicht zurück")
     }
 
     func testAuslesenGross() {

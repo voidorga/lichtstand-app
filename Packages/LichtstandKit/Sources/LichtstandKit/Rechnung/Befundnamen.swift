@@ -121,8 +121,10 @@ enum ReportNames {
     static func unitForm(_ text: String) -> String {
         var form = text.lowercased()
         // Das kyrillische н und das griechische μ sehen aus wie µ.
-        for (from, to) in [("µ", "u"), ("μ", "u"), ("н", "u"), ("м", "m"), ("¹²", "^12"), ("²", "^2"), ("³", "^3"), ("⁶", "^6"), ("⁹", "^9"), ("×", "x"), ("*", "^"), ("|", "l"), ("!", "l")] { form = form.replacingOccurrences(of: from, with: to) }
+        for (from, to) in [("µ", "u"), ("μ", "u"), ("н", "u"), ("м", "m"), ("¹²", "^12"), ("²", "^2"), ("³", "^3"), ("⁶", "^6"), ("⁹", "^9"), ("×", "x"), ("*", "^"), ("|", "l")] { form = form.replacingOccurrences(of: from, with: to) }
         form.removeAll { $0.isWhitespace || ".,()[]".contains($0) }
+        // „mU/!“ ist „mU/l“. Allein ist „!“ eine Auszeichnung und kein Liter.
+        if form.count > 1, form.hasSuffix("!") { form = String(form.dropLast()) + "l" }
         if form.hasPrefix("x10") { form.removeFirst() }
         if form.hasPrefix("10e") { form = "10^" + form.dropFirst(3) }
         // „mg/dI“ und „U/1“: Das kleine l wird oft falsch gelesen.
