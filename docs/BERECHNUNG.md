@@ -190,7 +190,7 @@ Kurve für HRV und Puls: z −2,5→2 · −1,5→20 · −0,75→45 · 0→67 �
 
 **Üblicher Bereich:** Mittel und Streuung der 60 Tage davor. Werte, die weiter als 2,5 Streuungen vom Median liegen, werden an diese Grenze gezogen (die Streuung dafür kommt aus dem mittleren Abstand zum Median). Nachgestellt mit 60 Nächten, drei davon stark gestört, steigt die Streuung dann um 12 statt 37 %, ohne Störung bleibt sie gleich genau. Der reine Median mit mittlerem Abstand wäre ohne Störung merklich ungenauer. Dieselbe Rechnung gilt für die [Vitalwerte](#vitalwerte).
 
-**Schlafpuls nur einmal:** Die Pulsabsenkung aus dem Schlafscore bleibt in der Erholung weg, ihr Gewicht verteilt sich auf die übrigen Schlafteile. Angezeigt wird der Schlafscore der Schlafseite.
+**Schlafpuls nur einmal:** Die Pulsabsenkung aus dem Schlafscore bleibt in der Erholung weg, ihr Gewicht verteilt sich auf die übrigen Schlafteile, jeder zählt dort also etwas mehr als im Schlafscore. Angezeigt wird der Schlafscore der Schlafseite.
 
 **Farbe der Teile:** HRV, Puls, Atemfrequenz, Temperatur und Sauerstoff übernehmen die Einordnung der [Vitalwerte](#vitalwerte): auffällig erst außerhalb von Mittel ± 1,5 Streuungen, ab 5 Nächten. Ein Wert kann also den Score drücken und trotzdem im üblichen Bereich liegen. Liegt die HRV dort merklich unter deinem Mittel (5 %, mindestens 1 ms) oder der Ruhepuls mindestens 1 S/min darüber, steht auf der Seite des Werts „im Bereich, aber unter deinem Mittel“ (`VitalReport.leaning`). Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (sehr gut über 85, normal ab 70).
 
