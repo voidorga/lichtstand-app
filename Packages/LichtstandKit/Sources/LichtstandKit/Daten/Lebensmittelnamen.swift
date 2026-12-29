@@ -94,7 +94,8 @@ enum FoodNames {
         for (start, exceptions) in [("zucker", ["erbse", "schote", "mais", "melone", "ruebe"]), ("honig", ["melone"])] where word.hasPrefix(start) {
             if !exceptions.contains(where: word.contains) { return .kind(.sugary) }
         }
-        let forms = [word] + ["n", "en", "e", "s", "es"].filter(word.hasSuffix).map { String(word.dropLast($0.count)) }.filter { $0.count > 1 }
+        var forms: [String] = [word]
+        for ending in ["n", "en", "e", "s", "es"] where word.hasSuffix(ending) && word.count > ending.count + 1 { forms.append(String(word.dropLast(ending.count))) }
         var hit: Hit?
         if let kind = forms.lazy.compactMap({ whole[$0] }).first { hit = .kind(kind) } else {
             search: for drop in 0..<word.count {
