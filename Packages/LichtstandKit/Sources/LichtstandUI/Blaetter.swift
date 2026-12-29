@@ -86,12 +86,12 @@ public struct RisingPage<Content: View>: View {
 public struct InfoButton: View {
     private let title: String, paragraphs: [String], isInBar: Bool
     @State private var isShown = false
-    /// `title`: worum es geht, steht auch über der Erklärung. `isInBar`: in einer Kopfleiste, dort ist das Zeichen weiß wie alle Knöpfe.
+    @Environment(\.infoAlignment) private var alignment
+    /// `title`: worum es geht, steht auch über der Erklärung. `isInBar`: in einer Kopfleiste, dort ist es ein runder Knopf wie alle anderen.
     public init(_ title: String, _ paragraphs: String..., isInBar: Bool = false) { self.init(title, paragraphs: paragraphs, isInBar: isInBar) }
     public init(_ title: String, paragraphs: [String], isInBar: Bool = false) { self.title = title; self.paragraphs = paragraphs; self.isInBar = isInBar }
     public var body: some View {
-        Button { isShown = true } label: { Image(systemName: "info.circle").font(.body).foregroundStyle(isInBar ? Theme.text : Theme.textSoft).tapSquare() }
-            .buttonStyle(.tap).accessibilityLabel("Erklärung zu \(title)")
+        button.accessibilityLabel("Erklärung zu \(title)")
             .sheet(isPresented: $isShown) {
                 CompactSheet(title) {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -102,6 +102,15 @@ public struct InfoButton: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s)
                 }
             }
+    }
+
+    @ViewBuilder private var button: some View {
+        if isInBar {
+            // Gebaut wie das X gegenüber: iOS zeichnet den runden Glasknopf selbst. Eine eigene Tippfläche darin zöge ihn zum Oval.
+            Button { Haptic.tap.play(); isShown = true } label: { Image(systemName: "info") }
+        } else {
+            Button { isShown = true } label: { Image(systemName: "info.circle").font(.body).foregroundStyle(Theme.textSoft).tapSquare(alignment: alignment) }.buttonStyle(.tap)
+        }
     }
 }
 
