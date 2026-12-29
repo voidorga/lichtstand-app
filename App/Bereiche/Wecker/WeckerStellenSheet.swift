@@ -48,7 +48,7 @@ struct WeckerStellenSheet: View {
                 .padding(Theme.Space.l)
             }
             .safeAreaInset(edge: .bottom) { footer }
-            .nightSkyBackground()
+            .starrySheetBackground()
             .navigationTitle("Wecker stellen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }

@@ -1,24 +1,44 @@
 import LichtstandUI
 import SwiftUI
 
-// Hintergründe der Tagesseiten, alle Bilder aus `Scripts/naturkulissen.py`. Oben steht ein Bild oder Licht, die Farbe der Seite läuft bis nach unten weiter.
+// Hintergründe der Tagesseiten, alle Bilder aus `Scripts/naturkulissen.py`. Oben steht ein Bild oder Licht, darunter läuft die Farbe der Seite bis ans Ende (`PageGradient`).
+// Alles rund um Schlaf und Wecker liegt unter demselben Sternenhimmel.
 
 /// Dunstiges Tal am Morgen hinter der Erholung.
 struct LandscapeBackdrop: View {
-    var body: some View { Backdrop(image: .landschaft, height: 480, shade: 0, ground: .clear) }
+    var body: some View { Backdrop(image: .landschaft, height: 480, shade: 0.04, isFilled: false) }
 }
 
-/// Bergsee bei Nacht hinter dem Schlaf.
+/// Sternenhimmel über dem Bergsee hinter dem Schlaf. Darunter liegt `PageGradient`.
 struct NightLakeBackdrop: View {
-    var body: some View { Backdrop(image: .landschaftNacht, height: 460, shade: 0.05, ground: Theme.nightPage) }
+    var body: some View { ZStack { Backdrop(image: .landschaftNacht, height: 460, shade: 0.08, ground: Theme.nightPage, isFilled: false); TwinklingStars() } }
+}
+
+/// Derselbe Sternenhimmel ohne Landschaft, hinter dem Wecker.
+struct StarryBackdrop: View {
+    var body: some View { ZStack { Backdrop(image: .sternenzelt, height: 460, shade: 0.08, ground: Theme.nightPage, isFilled: false); TwinklingStars() } }
+}
+
+extension View {
+    /// Sternenhimmel hinter einem Blatt, unten in der reinen Farbe des Grunds.
+    func starrySheetBackground() -> some View {
+        environment(\.cardSurface, .night)
+            .background { ZStack { PageGradient(tint: Ramp.sleep.end, ground: Theme.nightPage, rest: 0); StarryBackdrop().opacity(0.8) } }
+            .umbruchwache()
+    }
 }
 
 /// Dünen im Abendlicht hinter der Belastung.
 struct DuneBackdrop: View {
-    var body: some View { Backdrop(image: .landschaftDuenen, height: 480, shade: 0, ground: .clear) }
+    var body: some View { Backdrop(image: .landschaftDuenen, height: 480, shade: 0.04, isFilled: false) }
 }
 
-/// Weiche Lichtbänder in einer Farbe, für Seiten ohne Landschaft. Mit `PageTint` darunter bleibt weiße Schrift auch auf Gelb lesbar.
+/// Blasse Schneeberge im Dunst hinter dem Stress. Darunter wechselt die Farbe mit dem Wert.
+struct PeakBackdrop: View {
+    var body: some View { Backdrop(image: .landschaftGipfel, height: 480, shade: 0.04, isFilled: false) }
+}
+
+/// Weiche Lichtbänder in einer Farbe, für Seiten ohne Landschaft. Mit `PageGradient` darunter bleibt weiße Schrift auch auf Gelb lesbar.
 struct VeilBackdrop: View {
     let color: Color
     var body: some View {
@@ -28,16 +48,5 @@ struct VeilBackdrop: View {
                 .mask { Color.clear.overlay { Image(.schleier).resizable().scaledToFill() }.clipped().luminanceToAlpha() }
         }
         .ignoresSafeArea().accessibilityHidden(true)
-    }
-}
-
-/// Farbe der Seite: oben kräftig, nach unten ruhiger, aber bis zum Rand zu sehen. Steht fest, während der Inhalt rollt.
-struct PageTint: View {
-    let color: Color
-    var body: some View {
-        ZStack {
-            Theme.page
-            LinearGradient(stops: [.init(color: color.opacity(0.30), location: 0), .init(color: color.opacity(0.19), location: 0.5), .init(color: color.opacity(0.09), location: 1)], startPoint: .top, endPoint: .bottom)
-        }
     }
 }

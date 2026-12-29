@@ -214,36 +214,42 @@ struct HealthAccessCard: View {
 }
 
 /// Hintergrund einer Unterseite.
-enum PageLook { case glow(Color), night, nightLake, landscape, dunes }
+enum PageLook { case glow(Color), night, nightLake, landscape, dunes, peaks(Color) }
 
 private struct PageLookBackground: ViewModifier {
     let look: PageLook
     @ViewBuilder func body(content: Content) -> some View {
         switch look {
-        case .glow(let color): content.scrollingBackdrop(ground: PageTint(color: color)) { VeilBackdrop(color: color) }.umbruchwache()
-        case .night: content.nightSkyBackground()
-        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage) { NightLakeBackdrop() }.umbruchwache()
-        case .landscape: content.scrollingBackdrop(ground: PageTint(color: Theme.recovery)) { LandscapeBackdrop() }.umbruchwache()
-        case .dunes: content.scrollingBackdrop(ground: PageTint(color: Theme.load)) { DuneBackdrop() }.umbruchwache()
+        case .glow(let color): content.scrollingBackdrop(tint: color.opacity(0.86)) { VeilBackdrop(color: color) }.umbruchwache()
+        case .night: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end) { StarryBackdrop() }.umbruchwache()
+        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end) { NightLakeBackdrop() }.umbruchwache()
+        case .landscape: content.scrollingBackdrop(tint: Theme.accent.opacity(0.7)) { LandscapeBackdrop() }.umbruchwache()
+        case .peaks(let color): content.scrollingBackdrop(tint: color) { PeakBackdrop() }.umbruchwache()
+        case .dunes: content.scrollingBackdrop(tint: Theme.load.opacity(0.8)) { DuneBackdrop() }.umbruchwache()
         }
     }
 }
 
-/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt die Farbe der Seite stehen.
-private struct ScrollingBackdrop<Backdrop: View, Ground: View>: ViewModifier {
-    let ground: Ground
+/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt die Farbe der Seite stehen, mit `tint` als Verlauf über die ganze Seite. Die Kulisse darf sie dann nicht füllen.
+private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
+    let ground: Color, tint: Color?
     @ViewBuilder let backdrop: () -> Backdrop
     @State private var offset: CGFloat = 0
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: CGFloat.self) { min(max($0.contentOffset.y + $0.contentInsets.top, 0), 600) } action: { _, new in offset = new }
-            .background { ZStack { ground.ignoresSafeArea(); backdrop().offset(y: -offset) } }
+            .background {
+                ZStack {
+                    if let tint { PageGradient(tint: tint, ground: ground) } else { ground.ignoresSafeArea() }
+                    backdrop().environment(\.isBackdropInView, offset < 170).offset(y: -offset)
+                }
+            }
     }
 }
 extension View {
-    func scrollingBackdrop<Backdrop: View>(@ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { scrollingBackdrop(ground: Theme.page, backdrop) }
-    /// `ground` steht fest hinter dem Bild, während es wegrollt: eine Farbe oder ein Verlauf.
-    func scrollingBackdrop<Backdrop: View, Ground: View>(ground: Ground, @ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(ground: ground, backdrop: backdrop)) }
+    func scrollingBackdrop<Backdrop: View>(ground: Color = Theme.page, tint: Color? = nil, @ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View {
+        modifier(ScrollingBackdrop(ground: ground, tint: tint, backdrop: backdrop))
+    }
 }
 
 /// Gerüst jeder Unterseite: Titel, Tag darunter, Inhalt, Erklärung hinter dem „i“.
