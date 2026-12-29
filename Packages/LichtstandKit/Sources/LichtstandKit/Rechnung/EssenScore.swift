@@ -285,6 +285,8 @@ public struct FoodEntryPart: Codable, Sendable, Hashable, Identifiable {
     var isSpent: Bool { wasFull && (![.salt, .saturatedFat].contains(factor) || amount >= 1) }
     /// Mit einer Nachkommastelle zu sehen.
     var isVisible: Bool { abs(change) >= 0.05 }
+    /// Der Tag liegt nach dem Eintrag noch im freien Bereich.
+    var isStillFree: Bool { fraction <= factor.harmlessFraction + 1e-9 }
     /// Wie viel vom freien Bereich der Eintrag verbraucht hat, 0…1. 0, sobald er etwas kostet.
     var freeShare: Double { factor.harmlessFraction > 0 && !isVisible && !wasFull ? (fraction - fractionBefore) / factor.harmlessFraction : 0 }
 }
@@ -337,13 +339,14 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
         guard sign == .neutral, !parts.contains(where: \.isVisible) else { return nil }
         if lacksGroup {
             // Vom Burger ist nur das Fleisch bekannt, und das zählt in den freien Bereich.
-            return parts.contains { $0.factor == .redMeat && $0.freeShare >= 0.1 } ? .free(.redMeat) : .noGroup
+            guard let meat = parts.first(where: { $0.factor == .redMeat && $0.freeShare >= 0.1 }) else { return .noGroup }
+            return meat.isStillFree ? .free(.redMeat) : nil
         }
         if let gap = missing.first(where: { ![.salt, .saturatedFat].contains($0) }) { return .missing(gap) }
         // Ab einem Zehntel des freien Bereichs, sonst stünde es an fast jedem Eintrag.
         let free = parts.filter { $0.freeShare >= 0.1 }.max { $0.freeShare < $1.freeShare }
         // Knapp darüber ist es nicht mehr frei, auch wenn der Abzug noch nicht zu sehen ist.
-        if let free, free.fraction > free.factor.harmlessFraction + 1e-9 { return nil }
+        if let free, !free.isStillFree { return nil }
         return free.map { .free($0.factor) } ?? .neutral
     }
 }

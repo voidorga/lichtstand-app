@@ -18,9 +18,10 @@ enum FoodNames {
             if part.joint == .with, let kind = bareGarnish(part.words), kind != .nuts || !hasOwnSeeds { return Part(part, [kind]) }
             return read(part, isAlcoholFree: isAlcoholFree, isVegan: isVegan)
         }
-        // „Cola (Zero)“ und „Cola, light“.
-        for index in parts.indices.dropFirst() where parts[index].joint == .comma && parts[index].kinds.isEmpty && parts[index].words.contains(where: isDiet(word:)) {
-            parts[index - 1].kinds = parts[index - 1].kinds.map { $0 == .sweetDrink ? .dietDrink : $0 }
+        // „Cola (Zero Sugar)“ und „Cola, 330 ml, light“.
+        for index in parts.indices.dropFirst() where parts[index].joint == .comma && parts[index].words.contains(where: isDiet(word:)) && parts[index].words.allSatisfy({ isDiet(word: $0) || ["sugar", "zucker"].contains($0) }) {
+            parts[index].kinds = []
+            for other in 0..<index { parts[other].kinds = parts[other].kinds.map { $0 == .sweetDrink ? .dietDrink : $0 } }
         }
         let isSugarFree = isUnsweetened(parts)
         // Vor dem Aussortieren gemerkt: In „Banane mit Zimt und Honig“ hängt das „mit“ am Zimt.
@@ -29,8 +30,9 @@ enum FoodNames {
         if parts.contains(where: { $0.isAfterWith && ($0.kinds.contains(where: \.isFish) || saysOtherwise($0.words)) }) {
             for index in parts.indices where !parts[index].isAfterWith { parts[index].kinds = parts[index].kinds.map { impliesMeat($0) ? .dish : $0 } }
         }
-        // „Burger (Falafel)“, „Döner/Hähnchen“ und „Lasagne, Gemüse“ in jeder Reihenfolge. Hinter „und“ beginnt ein eigenes Lebensmittel.
-        let listed = parts.indices.filter { parts[$0].joint == .comma && !parts[$0].isAfterWith }
+        // „Burger (Falafel)“, „Döner/Hähnchen“ und „Lasagne, Gemüse“ in jeder Reihenfolge. Hinter „und“ beginnt ein eigenes Lebensmittel,
+        // und ab drei Teilen ist es eine Aufzählung: „Currywurst, Pommes, Gemüse“.
+        let listed = parts.count == 2 ? parts.indices.filter { parts[$0].joint == .comma && !parts[$0].isAfterWith } : []
         let meatless = Set(listed.filter { index in
             saysOtherwise(parts[index].words) || parts[index].kinds.contains { $0.isFish || $0 == .legumes && !text.contains("carne") }
         })
@@ -456,7 +458,7 @@ enum FoodNames {
             datteltomaten pakchoi pakchoy bokchoy babymais springonion springonions bellpepper redpepper sauregurke sauregurken
             """),
         (.wine, "gintonic aperolspritz rumcola colarum wodkaenergy wodkalemon whiskycola whiskeycola weissweinschorle weinschorle"), (.beer, "colabier biercola"),
-        (.starch, "burgerbun"), (.other, "burgerking"), (.breadedMeat, "wienerschnitzel"), (.dish, "chilicon chilisin honigsenf"), (.minced, "chiliconcarne"), (.plain, "cremefraiche garnelencocktail shrimpcocktail krabbencocktail"),
+        (.starch, "burgerbun hamburgerbun hamburgerbroetchen"), (.other, "burgerking"), (.breadedMeat, "wienerschnitzel"), (.dish, "chilicon chilisin honigsenf"), (.minced, "chiliconcarne"), (.plain, "cremefraiche garnelencocktail shrimpcocktail krabbencocktail"),
         (.starch, "sweetpotato sweetpotatoes sweetcorn"), (.extra, "coconutmilk coconutcream coconutwater almondmilk oatmilk soymilk"), (.mash, "applesauce"), (.mixedDrink, "pinacolada"), (.extra, "icedcoffee eiskaffee becksblue"),
     ])
 
