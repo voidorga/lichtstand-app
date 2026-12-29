@@ -323,7 +323,7 @@ import Testing
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Vertrag/beispiele").standardizedFileURL
     private func text(_ name: String) throws -> String { String(decoding: try Data(contentsOf: Self.folder.appendingPathComponent(name)), as: UTF8.self) }
     private func brief() throws -> CardBrief { try #require(CardBrief(World.shared.read)) }
-    /// Die Anfrage aus dem Vertrag. Die Beispielantwort nennt ihre Zahlen, an den Beispieldaten bräche jede neue Formel den Test.
+    /// Die Anfrage im Vertrag, zu der `karten-antwort.json` gehört. Die Beispieldaten ändern ihre Werte mit jeder Formel und passen deshalb nicht zu der festen Antwort.
     private func sample() throws -> CardBrief {
         let example = try JSONValue(data: Data(text("anfrage-karten.json").utf8)), shown = example["messages"]?.items?.first?["content"]?.items?.first?["text"]?.text ?? ""
         return try #require(CardBrief(checked: try JSONValue(data: Data(shown.utf8))))
@@ -334,9 +334,9 @@ import Testing
     }
 
     @Test func anfrageWieImVertrag() throws {
-        let example = try JSONValue(data: Data(text("anfrage-karten.json").utf8))
+        let example = try JSONValue(data: Data(text("anfrage-karten.json").utf8)), shown = example["messages"]?.items?.first?["content"]?.items?.first?["text"]?.text ?? ""
         // Derselbe Inhalt wie im Beispiel, das kürzer ist als die Beispieldaten: Hülle und Schreibweise müssen genau gleich sein.
-        let call = ServerCall.cards(try sample())
+        let sample = try #require(CardBrief(checked: try JSONValue(data: Data(shown.utf8)))), call = ServerCall.cards(sample)
         #expect(ServerCall.cards(try brief()).content?.fields?.keys.sorted() == example.fields?.keys.sorted())
         #expect(call.content == example && call.path == "/functions/v1/ai" && call.kind == .cards)
         let world = World.shared
@@ -517,7 +517,7 @@ import Testing
     }
 
     @Test func nachfragen() throws {
-        let card = try cards()[0], question = CoachQuestion(about: card)
+        let card = try #require(try cards().first), question = CoachQuestion(about: card)
         #expect(question.outgoing?.text == question.text && question.text.hasPrefix(card.question) && question.text.contains(card.text))
         #expect(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: "Blutwerte", text: "Text", question: "Warum?")).outgoing == nil)
         #expect(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: "Ruhig", text: "Der Blutdruck lag bei 130/85.", question: "Warum?")).outgoing == nil)
