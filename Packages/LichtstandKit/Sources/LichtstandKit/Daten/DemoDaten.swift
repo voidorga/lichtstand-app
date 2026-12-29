@@ -163,7 +163,7 @@ private struct DemoMaker {
         apply(b.alcohol > 0, (-0.9, -0.5, 0.6))
         apply(b.isStressful, (-0.4, -0.25, 0.88))
         apply(b.lateCaffeine, (-0.5, -0.45, 0.8))
-        apply(b.screen, (-0.35, -0.35, 0.9))
+        apply(b.screen, (-0.45, -0.45, 0.85))
         apply(b.morningLight, (0.45, 0.2, 1.12))
         apply(b.stretched, (0.4, 0.15, 1.15))
         apply(b.meditated, (0.4, 0.2, 1.12))

@@ -62,7 +62,7 @@ struct SchlafView: View {
         .buttonStyle(.card)
     }
     /// Steht nur da, bis jemand ein Ziel wählt. Danach lässt es sich hinter „Schlafbedarf“ und im Profil ändern.
-    private var asksForGoal: Bool { model.data.profile.sleepNeedOverride == nil && !model.data.settings.demoMode && model.selectedDay == .today }
+    private var asksForGoal: Bool { model.data.profile.ownSleepGoal == nil && !model.data.settings.demoMode && model.selectedDay == .today }
 
     private var goalRow: some View {
         Button { showsGoal = true } label: {
@@ -120,7 +120,7 @@ private struct SleepNeedSheet: View {
                         ValueLine("Schlafkonto aus 7 Tagen", TrendMetric.accountText(sleep.accountMinutes))
                     }
                     .font(.subheadline).glassCard()
-                    Text.ganz("Zu \(isOwn ? "deinem Schlafziel" : "der Empfehlung für dein Alter") kommen Belastung und Schlafdefizit dazu. Ein Nickerchen senkt das Defizit.")
+                    Text.ganz("Zu \(isOwn ? "deinem Schlafziel" : "der Empfehlung") kommen Belastung und Schlafdefizit dazu. Ein Nickerchen senkt das Defizit.")
                         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     if !model.data.settings.demoMode {
                         Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
@@ -136,7 +136,7 @@ private struct SleepNeedSheet: View {
         .blattHoehe([.medium, .large])
     }
 
-    private var isOwn: Bool { model.data.profile.sleepNeedOverride != nil }
+    private var isOwn: Bool { model.data.profile.ownSleepGoal != nil }
 }
 
 /// Phasen der Nacht als Treppe, senkrecht verbunden. Streichen zeigt die Phase am Finger.

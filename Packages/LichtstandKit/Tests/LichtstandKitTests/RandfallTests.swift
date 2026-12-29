@@ -9,7 +9,7 @@ func expectSane(_ out: EngineOutput) throws {
         for s in [r.sleep?.score, r.recovery?.score, r.load?.score, r.load?.targetLow, r.load?.targetHigh, r.stress?.average, r.stress?.highest, r.stress?.lowest, r.energy?.current, r.energy?.atWake, r.nutrition?.qualityScore].compactMap({ $0 }) {
             #expect((0...100).contains(s))
         }
-        for p in (r.sleep?.parts ?? []) + (r.recovery?.parts ?? []) + (r.nutrition?.parts ?? []) { #expect((0...100).contains(p.points)) }
+        for p in (r.sleep?.allParts ?? []) + (r.recovery?.parts ?? []) + (r.nutrition?.parts ?? []) { #expect((0...100).contains(p.points)) }
         for s in (r.load?.curve ?? []) + (r.stress?.curve ?? []) + (r.energy?.curve ?? []) + (r.energy?.forecast ?? []) { #expect((0...100).contains(s.value)) }
         #expect(r.briefings.count <= 4); #expect(Set(r.briefings.map(\.id)).count == r.briefings.count)
         #expect(!r.briefings.contains { $0.text.contains("..") || $0.text.contains("nan") })

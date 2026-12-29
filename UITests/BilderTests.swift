@@ -34,11 +34,11 @@ final class BilderTests: XCTestCase {
         let own = ["-eigene", "-zugriffgefragt"]
         var user = Bediener("schlaf", options: ["-frisch"] + own); user.expect("Schlafziel festlegen", timeout: 20); user.settle()
         user.photograph("schlafziel-frage", in: self)
-        user.tap("Schlafziel festlegen"); user.expect("Empfohlen für dein Alter"); user.settle(); user.photograph("schlafziel-blatt", in: self)
+        user.tap("Schlafziel festlegen"); user.expect("Empfohlen für Erwachsene"); user.settle(); user.photograph("schlafziel-blatt", in: self)
         user.tap(user.app.buttons["Mehr"].firstMatch); user.expect("8 Std. 15 Min.")
         user.tap(user.app.buttons["Abbrechen"].firstMatch); user.settle()
         XCTAssertTrue(user.element("Schlafziel festlegen").exists, "Ohne „Übernehmen“ ist schon gespeichert")
-        user.tap("Schlafziel festlegen"); user.expect("Empfohlen für dein Alter")
+        user.tap("Schlafziel festlegen"); user.expect("Empfohlen für Erwachsene")
         user.tap(user.app.buttons["Mehr"].firstMatch); user.expect("8 Std. 15 Min."); user.tap("Übernehmen"); user.settle()
         XCTAssertFalse(user.element("Schlafziel festlegen").exists, "Die Frage steht trotz gewähltem Ziel noch da")
         user = Bediener("schlaf", options: own); user.expect("Schlafkonto", timeout: 20); user.settle()

@@ -21,7 +21,7 @@ public struct SleepGoal: Sendable, Equatable {
         return Maths.clamp(next * step, limits.lowerBound, limits.upperBound)
     }
 
-    /// So lange schläft man, wenn man sich danach gut erholt: Median der Nächte, deren Erholung mindestens so hoch war wie im Mittel. Ohne genug Erholungswerte zählen die
+    /// So lange schläft man, wenn man sich danach gut erholt: Median der Nächte, deren Erholung mindestens so hoch war wie ihr Median. Ohne genug Erholungswerte zählen die
     /// eigenen längeren Nächte. Nie unter der Empfehlung, sonst würde dauernd kurzer Schlaf zum Ziel, und nie über dem Bereich für das Alter.
     func suggestion(from days: [DayContext]) -> Double? {
         let nights = days.compactMap { (day: DayContext) -> (asleep: Double, recovery: Double?)? in
@@ -37,7 +37,7 @@ public struct SleepGoal: Sendable, Equatable {
     }
 }
 
-extension UserProfile {
+public extension UserProfile {
     /// Das selbst gewählte Schlafziel. Unsinnige Werte aus alten oder fremden Dateien zählen nicht.
     var ownSleepGoal: Double? {
         guard let own = sleepNeedOverride, own.isFinite, own > 0 else { return nil }

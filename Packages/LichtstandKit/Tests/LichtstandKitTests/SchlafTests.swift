@@ -218,6 +218,42 @@ import Testing
         #expect(points(steady) > 99.9)
     }
 
+    /// Wöchentlicher Wechsel: Im Fenster stehen immer sieben gegen sieben Nächte. Gilt für jeden Abstand der Schichten und jeden Tag der Woche.
+    @Test(arguments: [4.0, 7, 8], [0, 3, 6]) func fehltBeimWochenwechsel(gap: Double, start: Int) {
+        let shifts = report(28) { (($0 + start) / 7) % 2 == 0 ? 7 : 7 + gap }
+        #expect(shifts.regularity == nil && shifts.score > 85)
+    }
+
+    /// Am Wochenende zwei Stunden später ist keine Schichtarbeit.
+    @Test func wochenendeZaehltNormal() {
+        let weekend = report(28) { $0 % 7 == 3 || $0 % 7 == 4 ? 9 : 7 }
+        #expect(points(weekend) > 99.9)
+    }
+
+    /// Ohne Schlafphasen zählt sie genauso viel wie sonst.
+    @Test func gewichtBleibtGleich() {
+        for stages in [true, false] {
+            let r = run(history(20) { $1.sleep = sleep(until: at($1.day, 7), hours: 8, stages: stages) }).days[lastDay]!.sleep!
+            #expect(abs((r.regularity?.weight ?? 0) - 0.11) < 1e-9 && abs(totalWeight(r.allParts) - 1) < 1e-9)
+        }
+    }
+
+    /// Kostet nur die Verschiebung, nennt die Überschrift keinen anderen Grund.
+    @Test(arguments: [8.0, 9]) func ueberschriftOhneFalschenGrund(hours: Double) {
+        let night = run(history(20) { offset, r in
+            r.sleep = sleep(until: at(r.day, offset == 0 ? 10 + hours - 8 : 7), hours: offset == 0 ? hours : 8, stages: false)
+            r.heartRate = []
+        }).days[lastDay]!.sleep!
+        #expect(night.standing != .good || night.headline == "Sehr guter Schlaf")
+        for word in ["kurz", "wenig", "wach"] { #expect(!night.headline.contains(word), "\(night.headline)") }
+        #expect(SleepScore.headline(82, parts: night.parts, missing: 0) == "Solide Nacht" && SleepScore.headline(60, parts: night.parts, missing: 0) == "Schwache Nacht")
+    }
+
+    @Test func ueberschriftNenntDenGrund() {
+        let short = today { $0.sleep = sleep(until: at(lastDay, 7), hours: 5) }.sleep!, awake = today { $0.sleep = sleep(until: at(lastDay, 7), hours: 7.5, awakeMinutes: 100, awakenings: 2) }.sleep!
+        #expect(short.headline == "Zu wenig Schlaf" && awake.headline.hasSuffix("lange wach"), "\(awake.headline)")
+    }
+
     /// Sie zählt im Wert, steht aber in keinem Teil und keiner Überschrift, die nach außen gehen können.
     @Test func bleibtAufDerSchlafseite() {
         let far = report { $0 == 0 ? 10 : 7 }

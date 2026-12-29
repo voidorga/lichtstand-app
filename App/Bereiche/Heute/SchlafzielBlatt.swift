@@ -11,7 +11,7 @@ struct SchlafzielBlatt: View {
 
     private var goal: SleepGoal { SleepGoal(age: model.data.profile.age()) }
     private var suggestion: Double? { model.output.suggestedSleepGoal }
-    private var value: Double { chosen ?? model.data.profile.sleepNeedOverride ?? suggestion ?? goal.recommended }
+    private var value: Double { chosen ?? model.data.profile.ownSleepGoal ?? suggestion ?? goal.recommended }
 
     var body: some View {
         CompactSheet("Schlafziel", pinsActions: true, discards: true) {
@@ -23,7 +23,7 @@ struct SchlafzielBlatt: View {
                     TagebuchRundknopf(label: "Mehr", symbol: "plus") { step(up: true) }.disabled(value >= SleepGoal.limits.upperBound)
                 }
                 VStack(spacing: Theme.Space.s) {
-                    ValueLine("Empfohlen für dein Alter", range)
+                    ValueLine(model.data.profile.birthDate == nil ? "Empfohlen für Erwachsene" : "Empfohlen für dein Alter", range)
                     if let suggestion { ValueLine("Vorschlag aus 90 Tagen", Format.duration(suggestion)) }
                 }
                 .font(.subheadline).glassCard()

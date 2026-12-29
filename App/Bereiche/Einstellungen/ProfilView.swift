@@ -57,7 +57,7 @@ struct ProfilView: View {
 
         Section {
             Toggle(isOn: automaticSleep) { Text.ganz("Schlafziel nach Empfehlung").blassWennGesperrt() }
-            if let own = draft.sleepNeedOverride {
+            if let own = draft.ownSleepGoal {
                 Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: SleepGoal.limits, step: SleepGoal.step) {
                     Text.ganz(Format.duration(own)).monospacedDigit().blassWennGesperrt()
                 }
@@ -87,7 +87,7 @@ struct ProfilView: View {
     }
     private var recommendedSleep: Double { SleepGoal(age: draft.age()).recommended }
     private var automaticSleep: Binding<Bool> {
-        Binding(get: { draft.sleepNeedOverride == nil }, set: { draft.sleepNeedOverride = $0 ? nil : model.output.suggestedSleepGoal ?? recommendedSleep })
+        Binding(get: { draft.ownSleepGoal == nil }, set: { draft.sleepNeedOverride = $0 ? nil : model.output.suggestedSleepGoal ?? recommendedSleep })
     }
 
     /// Schreibt nur die Felder dieser Seite zurück, die Ernährungsziele gehören zum Journal.

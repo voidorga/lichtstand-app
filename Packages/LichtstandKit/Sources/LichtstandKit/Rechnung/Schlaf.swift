@@ -99,13 +99,15 @@ struct SleepModel {
     }
 
     /// Wie weit Einschlafen und Aufwachen dieser Nacht von den eigenen üblichen Zeiten der 14 Tage davor abweichen, im Mittel beider, in Minuten.
-    /// `nil` bei weniger als fünf Nächten und bei Schichtarbeit: Liegen dort drei Nächte über vier Stunden daneben, gibt es keine übliche Zeit.
+    /// `nil` bei weniger als fünf Nächten und bei Schichtarbeit. Dort gibt es keine übliche Zeit: Drei Nächte liegen über vier Stunden daneben oder die mittlere über 75 Minuten.
+    /// Das Zweite trifft den wöchentlichen Wechsel, dort liegt der Median genau zwischen beiden Schichten.
     /// Der Wecker kommt hier nicht vor, nur gemessener Schlaf.
     func shift(of night: Night, on day: Int, calendar: Calendar) -> Double? {
         let recent = rhythm.filter { $0.day < day && $0.day >= day - 14 }
         guard recent.count >= 5, let onset = Self.usualTime(recent.map(\.onset)), let wake = Self.usualTime(recent.map(\.wake)) else { return nil }
         func distance(_ a: Double, _ b: Double) -> Double { (abs(Self.turn(from: onset, to: a)) + abs(Self.turn(from: wake, to: b))) / 2 }
-        guard recent.filter({ distance($0.onset, $0.wake) > 240 }).count < 3 else { return nil }
+        let before = recent.map { distance($0.onset, $0.wake) }
+        guard before.filter({ $0 > 240 }).count < 3, let middle = Maths.quantile(before, 0.5), middle <= 75 else { return nil }
         let times = Self.times(night, calendar: calendar)
         return distance(times.onset, times.wake)
     }
@@ -162,7 +164,7 @@ struct SleepModel {
         // Ohne gemessene Wachzeiten gilt die Annahme von 90 % Schlafeffizienz.
         let extra = max(efficiency == nil ? 0 : latency, need.total / (efficiency ?? 0.9) - need.total)
         let inBedExtra = Self.round5(extra)
-        var reasons = ["\(Text.duration(need.goal)) \(profile.ownSleepGoal == nil ? "empfohlen für dein Alter" : "Schlafziel")"]
+        var reasons = ["\(Text.duration(need.goal)) \(profile.ownSleepGoal == nil ? (profile.birthDate == nil ? "empfohlen für Erwachsene" : "empfohlen für dein Alter") : "Schlafziel")"]
         if need.load > 0 { reasons.append("+\(Text.duration(need.load)) wegen Belastung") }
         if need.debt > 0 { reasons.append("+\(Text.duration(need.debt)) für dein Schlafdefizit\(day.napMinutes > 0 ? ", dein Nickerchen ist schon abgezogen" : "")") }
         if inBedExtra > 0 { reasons.append("\(Text.duration(inBedExtra)) früher ins Bett für Einschlafen und Wachzeiten") }
@@ -231,17 +233,22 @@ enum SleepScore {
             parts.append(ScorePart("continuity", "Durchschlafen", points: continuityPoints(awakenings: night.awakenings, age: age), weight: 0.07,
                                    value: "\(night.awakenings)-mal wach", comparison: "mindestens 5 Min. am Stück"))
         }
+        parts = parts.balanced()
         if let shift {
-            parts.append(ScorePart(regularityID, "Regelmäßigkeit", points: regularityPoints(shift), weight: 0.11, value: Text.duration(shift),
+            // Immer 11 %: Fehlen Schlafphasen, soll sie nicht mehr zählen als sonst.
+            let share = 0.11
+            for index in parts.indices { parts[index].weight *= 1 - share }
+            parts.append(ScorePart(regularityID, "Regelmäßigkeit", points: regularityPoints(shift), weight: share, value: Text.duration(shift),
                                    comparison: "neben deinen üblichen Zeiten"))
         }
-        return parts.balanced()
+        return parts
     }
 
-    static func headline(_ score: Double, parts: [ScorePart]) -> String {
+    /// Nennt einen Grund nur, wenn er mindestens 3 Punkte kostet, und „kurz“ nur, wenn mindestens 20 Minuten fehlen. Sonst stünde bei verschobenen Zeiten ein falscher Grund da.
+    static func headline(_ score: Double, parts: [ScorePart], missing: Double) -> String {
         let level = standing(score)
         if level == .good { return "Sehr guter Schlaf" }
-        let costs = parts.map { ($0.weight * (100 - $0.points), $0.id) }
+        let costs = parts.map { ($0.weight * (100 - $0.points), $0.id) }.filter { $0.0 >= 3 && ($0.1 != "duration" || missing >= 20) }
         let weakest = costs.max { $0.0 < $1.0 }?.1
         let lead = level == .okay ? "Solide Nacht" : "Schwache Nacht"
         switch weakest {
@@ -258,7 +265,7 @@ enum SleepScore {
     /// Die Regelmäßigkeit zählt im Wert mit, steht aber für sich: `parts` und die Überschrift gehen auch an Assistent, Hinweise und Export.
     static func report(_ night: Night, day: DayContext, parts all: [ScorePart], need: SleepNeed, account: Double, tonight: TonightPlan) -> SleepReport {
         let score = all.score, parts = all.filter { $0.id != regularityID }
-        return SleepReport(score: score, standing: standing(score), headline: headline(score, parts: parts), parts: parts, regularity: all.first { $0.id == regularityID },
+        return SleepReport(score: score, standing: standing(score), headline: headline(score, parts: parts, missing: need.total - night.asleep), parts: parts, regularity: all.first { $0.id == regularityID },
                            asleepMinutes: night.asleep, inBedMinutes: night.inBed, needMinutes: need.total, goalMinutes: need.goal, accountMinutes: account, napMinutes: day.napMinutes,
                            efficiency: night.efficiency, latencyMinutes: night.latency, awakenings: night.awakenings, stageMinutes: night.stages,
                            bedtime: night.session.start, wakeTime: night.session.end, tonight: tonight)
