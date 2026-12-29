@@ -224,10 +224,16 @@ import Testing
         #expect(shifts.regularity == nil && shifts.score > 85)
     }
 
-    /// Am Wochenende zwei Stunden später ist keine Schichtarbeit.
+    /// Fehlt eine Nacht, überwiegt eine Schicht. Der Wechsel bleibt trotzdem erkannt.
+    @Test(arguments: [3.0, 3.5, 4], [3, 10]) func fehltBeimWochenwechselMitLuecke(gap: Double, missing: Int) {
+        let shifts = run(history(28) { offset, r in r.sleep = offset == missing ? nil : sleep(until: at(r.day, (offset / 7) % 2 == 0 ? 7 : 7 + gap), hours: 8) }).days[lastDay]!.sleep!
+        #expect(shifts.regularity == nil)
+    }
+
+    /// Am Wochenende zwei Stunden später ist keine Schichtarbeit: Beide Arten von Nächten werden bewertet.
     @Test func wochenendeZaehltNormal() {
-        let weekend = report(28) { $0 % 7 == 3 || $0 % 7 == 4 ? 9 : 7 }
-        #expect(points(weekend) > 99.9)
+        let workday = report(28) { $0 % 7 == 3 || $0 % 7 == 4 ? 9 : 7 }, weekend = report(28) { $0 % 7 < 2 ? 9 : 7 }
+        #expect(points(workday) > 99.9 && abs(points(weekend) - 25) < 0.1)
     }
 
     /// Ohne Schlafphasen zählt sie genauso viel wie sonst.
@@ -239,12 +245,12 @@ import Testing
     }
 
     /// Kostet nur die Verschiebung, nennt die Überschrift keinen anderen Grund.
-    @Test(arguments: [8.0, 9]) func ueberschriftOhneFalschenGrund(hours: Double) {
+    @Test(arguments: [7.75, 8, 9]) func ueberschriftOhneFalschenGrund(hours: Double) {
         let night = run(history(20) { offset, r in
             r.sleep = sleep(until: at(r.day, offset == 0 ? 10 + hours - 8 : 7), hours: offset == 0 ? hours : 8, stages: false)
             r.heartRate = []
         }).days[lastDay]!.sleep!
-        #expect(night.standing != .good || night.headline == "Sehr guter Schlaf")
+        #expect(night.headline == (hours < 8 ? "Solide Nacht" : "Sehr guter Schlaf"), "\(night.score)")
         for word in ["kurz", "wenig", "wach"] { #expect(!night.headline.contains(word), "\(night.headline)") }
         #expect(SleepScore.headline(82, parts: night.parts, missing: 0) == "Solide Nacht" && SleepScore.headline(60, parts: night.parts, missing: 0) == "Schwache Nacht")
     }

@@ -517,7 +517,7 @@ import Testing
     }
 
     @Test func nachfragen() throws {
-        let card = try cards()[0], question = CoachQuestion(about: card)
+        let card = try #require(try cards().first), question = CoachQuestion(about: card)
         #expect(question.outgoing?.text == question.text && question.text.hasPrefix(card.question) && question.text.contains(card.text))
         #expect(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: "Blutwerte", text: "Text", question: "Warum?")).outgoing == nil)
         #expect(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: "Ruhig", text: "Der Blutdruck lag bei 130/85.", question: "Warum?")).outgoing == nil)

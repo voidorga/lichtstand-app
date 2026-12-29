@@ -103,15 +103,15 @@ struct SleepModel {
     }
 
     /// Wie weit Einschlafen und Aufwachen dieser Nacht von den eigenen üblichen Zeiten der 14 Tage davor abweichen, im Mittel beider, in Minuten.
-    /// `nil` bei weniger als fünf Nächten und bei Schichtarbeit. Dort gibt es keine übliche Zeit: Drei Nächte liegen über vier Stunden daneben oder die mittlere über 75 Minuten.
-    /// Das Zweite trifft den wöchentlichen Wechsel, dort liegt der Median genau zwischen beiden Schichten.
+    /// `nil` bei weniger als fünf Nächten und ohne übliche Zeit, etwa bei Schichtarbeit: Drei Nächte liegen über vier Stunden daneben oder 40 % der Nächte über 75 Minuten.
+    /// Das Zweite trifft den wöchentlichen Wechsel, auch wenn eine Nacht fehlt. Ein spätes Wochenende (4 von 14) bleibt darunter.
     /// Der Wecker kommt hier nicht vor, nur gemessener Schlaf.
     func shift(of night: Night, on day: Int, calendar: Calendar) -> Double? {
         let recent = rhythm.filter { $0.day < day && $0.day >= day - 14 }
         guard recent.count >= 5, let onset = Self.usualTime(recent.map(\.onset)), let wake = Self.usualTime(recent.map(\.wake)) else { return nil }
         func distance(_ a: Double, _ b: Double) -> Double { (abs(Self.turn(from: onset, to: a)) + abs(Self.turn(from: wake, to: b))) / 2 }
         let before = recent.map { distance($0.onset, $0.wake) }
-        guard before.filter({ $0 > 240 }).count < 3, let middle = Maths.quantile(before, 0.5), middle <= 75 else { return nil }
+        guard before.filter({ $0 > 240 }).count < 3, Double(before.filter { $0 > 75 }.count) < 0.4 * Double(before.count) else { return nil }
         let times = Self.times(night, calendar: calendar)
         return distance(times.onset, times.wake)
     }
