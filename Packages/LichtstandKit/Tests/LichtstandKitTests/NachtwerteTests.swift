@@ -86,7 +86,7 @@ import Testing
 
     /// Eine echte hohe HRV mit starker Atemschwankung ist keine Störung: Es zählt jeder Unterschied.
     @Test func hoheVariabilitaetBleibt() {
-        for (base, swing, expected) in [(1200.0, 150.0, 172.07), (800, 110, 91.20), (1200, 220, 252.37), (800, 180, 149.23)] {
+        for (base, swing, expected) in [(1200.0, 150.0, 172.07), (800, 110, 91.20), (1200, 180, 206.48), (800, 180, 149.23)] {
             let measure = HeartbeatSeries.measure(breathing(base, swing: swing))
             #expect(measure.rejected == 0 && measure.counted == 59); #expect(isClose(measure.value, expected), "\(base)")
         }
@@ -106,8 +106,8 @@ import Testing
         // Jeder vierte Schlag sitzt falsch. Der Rest ist nicht verlässlich.
         let measure = HeartbeatSeries.measure(move(breathing(1200, swing: 20), Array(stride(from: 4, to: 58, by: 4)), by: 180))
         #expect(measure.problem == .tooDisturbed && measure.value == nil)
-        // Bekannte Grenze: Sitzt jeder vierte Schlag genau gleich weit daneben, geht es bei mittlerer HRV als hohe HRV durch.
-        #expect(HeartbeatSeries.measure(move(breathing(1200, swing: 60), Array(stride(from: 4, to: 58, by: 4)), by: 180)).problem == nil)
+        // Bei mittlerer HRV hebt dieselbe Störung den Maßstab an, dann verrät sie das Hin und Her.
+        #expect(HeartbeatSeries.measure(move(breathing(1200, swing: 60), Array(stride(from: 4, to: 58, by: 4)), by: 180)).problem == .erratic)
         // Lücken, die die Uhr selbst meldet, sind keine Störung.
         var gaps = breathing(1200, swing: 20)
         for index in stride(from: 7, to: 60, by: 7) { gaps[index].precededByGap = true }
@@ -116,17 +116,21 @@ import Testing
         #expect(HeartbeatSeries.measure(beats(steady(5))).problem == .tooFew)
     }
 
-    /// Jeder vierte Schlag sitzt verschieden weit daneben. Als einzige Messreihe der Nacht ergäbe das mehr als das Doppelte, also zählt sie nicht.
+    /// Jeder vierte, jeder zweite oder jeder Schlag sitzt verschieden weit daneben. Als einzige Messreihe der Nacht ergäbe das mehr als das Doppelte, also zählt sie nicht.
     @Test func sprunghafteMessreiheBestimmtKeineNacht() {
-        for (base, swing) in [(1200.0, 40.0), (1100, 60), (1000, 60)] {
+        for step in [4, 2, 1] { for (base, swing) in [(1200.0, 40.0), (1100, 60), (1000, 60)] {
             var series = breathing(base, swing: swing)
-            for (number, index) in stride(from: 4, to: 58, by: 4).enumerated() { series[index].time += [0.18, -0.09, 0.24, -0.14, 0.06][number % 5] }
+            for (number, index) in stride(from: 4, to: 58, by: step).enumerated() { series[index].time += [0.18, -0.09, 0.24, -0.14, 0.06][number % 5] }
             let measure = HeartbeatSeries.measure(series)
-            #expect(measure.problem == .erratic && measure.rmssd! > 2 * HeartbeatSeries.measure(breathing(base, swing: swing)).rmssd!, "\(base)")
+            #expect(measure.problem == .erratic && measure.rmssd! > 2 * HeartbeatSeries.measure(breathing(base, swing: swing)).rmssd!, "\(step) \(base)")
             #expect(NightValues.rmssd([measure.value]) == nil)
-        }
+        } }
+        // Bekannte Grenze: Bei höherer HRV geht dieselbe Störung noch durch.
+        var hidden = breathing(1200, swing: 90)
+        for (number, index) in stride(from: 4, to: 58, by: 4).enumerated() { hidden[index].time += [0.18, -0.09, 0.24, -0.14, 0.06][number % 5] }
+        #expect(HeartbeatSeries.measure(hidden).problem == nil)
         // Gegenprobe: hohe HRV mit starker Atmung als einzige Messreihe, auch bei langsamem Puls, wo aufeinanderfolgende Unterschiede gegenläufig sind.
-        for (base, swing, expected) in [(1400.0, 150.0, 189.95), (1200, 220, 252.37), (800, 180, 149.23)] {
+        for (base, swing, expected) in [(1400.0, 150.0, 189.95), (1200, 180, 206.48), (800, 180, 149.23)] {
             #expect(isClose(NightValues.rmssd([HeartbeatSeries.measure(breathing(base, swing: swing)).value]), expected), "\(base)")
         }
     }

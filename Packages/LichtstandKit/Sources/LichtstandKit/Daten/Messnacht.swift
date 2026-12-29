@@ -52,7 +52,7 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
     public var id: DayKey { day }
 
     public var counted: Int { series.filter { $0.measure?.value != nil }.count }
-    /// Unsere RMSSD aus den Messreihen, die zählen. Der Median der Nacht ist `value`, sobald alles gelesen ist und genug zählt.
+    /// Unsere RMSSD aus den Messreihen, die zählen. Der Median der Nacht ist `value`, sobald alles gelesen ist und mindestens eine zählt.
     public var ownRMSSD: Comparison {
         Comparison(night: series.compactMap { $0.measure?.value }, deep: series.filter { $0.stage == .deep }.compactMap { $0.measure?.value })
     }

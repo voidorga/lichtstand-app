@@ -61,7 +61,7 @@ Beide zählen nur in Abschnitten mit Schlaf im Hauptschlaf: nicht wach, nicht �
 2. Es zählen nur Abstände von 300 bis 2000 ms (30 bis 200 Schläge pro Minute).
 3. Ein Abstand gilt als gestört, wenn er vom örtlichen Median (je 5 Abstände davor und danach) weiter abweicht als `3,5 × Median aller dieser Abweichungen in der Messreihe + 10 ms` oder als 45 %. Unterschied = Abstand minus voriger Abstand, nur wenn beide gültig sind. Bleibt der Puls beim neuen Abstand, zählt er danach weiter.
 4. `RMSSD = √(Mittel der quadrierten Unterschiede)`, in Millisekunden.
-5. Eine Messreihe zählt nur mit mindestens 20 gültigen Unterschieden und höchstens 15 % gestörten und unmöglichen Abständen. Lücken, die die Uhr selbst meldet, sind keine Störung. Auch der Rest darf nicht sprunghaft sein: Sind die größten Unterschiede (90 %) mehr als `3,5 × (die kleineren (35 %) + 4 ms)` und zugleich aufeinanderfolgende gegenläufig (Autokorrelation unter −0,3), zählt die Messreihe nicht.
+5. Eine Messreihe zählt nur mit mindestens 20 gültigen Unterschieden und höchstens 15 % gestörten und unmöglichen Abständen. Lücken, die die Uhr selbst meldet, sind keine Störung. Auch der Rest darf nicht sprunghaft sein: Sind die größten Unterschiede (90 %) mehr als `3,5 × (die kleineren (35 %) + 4 ms)` und zugleich aufeinanderfolgende gegenläufig (Autokorrelation unter −0,3), zählt die Messreihe nicht. Dasselbe gilt, wenn mehr als 10 % der Abstände um über 20 % des mittleren Abstands vom örtlichen Median abweichen und aufeinanderfolgende Abstände gegenläufig sind (Autokorrelation unter −0,2). Das greift, wenn so viele Schläge falsch sind, dass kleine Unterschiede zum Vergleich fehlen.
 6. Wert der Nacht = Median der Messreihen, die ganz im Schlaf liegen und zählen. Eine reicht, dann steht auf der Seite des Werts „aus 1 Messung“. Ohne eine gute hat die Nacht keinen Wert, und bei der Erholung verteilt sich der Anteil der HRV auf die übrigen Teile.
 7. Der Wert erscheint erst, wenn alle Messreihen der Nacht gelesen sind. Auf eine, die sich nicht lesen lässt, wartet die Nacht eine Stunde, eine ältere Nacht gar nicht.
 
@@ -75,22 +75,30 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 |---|---|---|---|
 | 1150 ms, 50 ms | keine | 0 % (100 %) | 0 % (99 %) |
 | 1150 ms, 130 ms | keine | −10 % (100 %) | 0 % (98 %) |
-| 850 ms, 130 ms | keine | −16 % (99 %) | 0 % (100 %) |
-| 1150 ms, 180 ms | keine | −23 % (24 %) | 0 % (97 %) |
-| 1150 ms, 50 ms | 3 % | +1 % (99 %) | +1 % (96 %) |
+| 850 ms, 130 ms | keine | −16 % (100 %) | 0 % (100 %) |
+| 1150 ms, 180 ms | keine | −22 % (25 %) | 0 % (97 %) |
+| 1150 ms, 50 ms | 3 % | +1 % (100 %) | +1 % (96 %) |
 | 1150 ms, 130 ms | 3 % | −10 % (96 %) | +2 % (97 %) |
-| 1150 ms, 50 ms | 10 % | +26 % (89 %) | +17 % (78 %) |
-| 1150 ms, 90 ms | 10 % | +4 % (82 %) | +15 % (84 %) |
-| 1150 ms, 50 ms | 25 % | +68 % (19 %) | +104 % (18 %) |
-| 1150 ms, 90 ms | 25 % | +18 % (14 %) | +69 % (46 %) |
+| 1150 ms, 50 ms | 10 % | +26 % (90 %) | +16 % (78 %) |
+| 1150 ms, 90 ms | 10 % | +4 % (83 %) | +15 % (80 %) |
+| 1150 ms, 50 ms | 25 % | +68 % (20 %) | +88 % (13 %) |
+| 1150 ms, 90 ms | 25 % | +18 % (17 %) | +62 % (26 %) |
+| 1150 ms, 50 ms | jeder vierte | +120 % (12 %) | +215 % (35 %) |
+| 1150 ms, 90 ms | jeder vierte | +36 % (3 %) | +99 % (27 %) |
+| 1150 ms, 50 ms | 50 % | – (0 %) | – (1 %) |
+| 1150 ms, 90 ms | 50 % | – (0 %) | +130 % (5 %) |
+| 1150 ms, 50 ms | 95 % | – (0 %) | – (0 %) |
+| 1150 ms, 90 ms | 95 % | – (0 %) | – (1 %) |
 
 **Warum der Median:** Bei einer oder zwei Messreihen ist er gleich dem Mittel. Bei dreien ist das Mittel im Normalfall etwas genauer (Abweichung 5 statt 8 %), der Median begrenzt dafür den Schaden einer schlechten (in 9 von 10 Nächten höchstens 26 statt 59 %, bei wahren 50 ms).
 
-**Warum eine Messreihe reicht und voll zählt:** Die Uhr misst in manchen Nächten nur ein- bis dreimal, mit zwei als Bedingung fehlte jede Nacht mit einer. Solche Werte schwanken stärker. Das steckt aber schon in der Streuung der 60 Nächte davor, an der die Erholung jede Abweichung misst. Ein kleineres Gewicht zöge es doppelt ab.
+**Warum eine Messreihe reicht und voll zählt:** Die Uhr misst in manchen Nächten nur ein- bis dreimal, mit zwei als Bedingung fehlte jede Nacht mit einer. Solche Werte schwanken stärker. Kommen solche Nächte öfter vor, steckt das schon in der Streuung der 60 Nächte davor, an der die Erholung jede Abweichung misst, und ein kleineres Gewicht zöge es doppelt ab. Sind sie selten, liegt so eine Nacht etwas öfter außerhalb des üblichen Bereichs.
 
 **Grenzen:** Alle Zahlen hier stammen aus nachgestellten Schlagfolgen. Wie die Uhr wirklich stört, ist nicht bekannt.
 
-- **Viele verschobene Schläge sehen aus wie eine hohe HRV,** weil sie den Maßstab selbst anheben. Dagegen hilft die Regel gegen sprunghafte Messreihen, aber nicht immer. Ist jeder vierte Schlag falsch, ergeben sich bei wahren 25 ms aus 2 % der Messreihen Werte über dem 1,5-Fachen (ohne die Regel 19 %), bei 50 ms aus 13 % (71 %), bei 90 ms aus 33 % (82 %). Ist es jeder zehnte, sind es 5 bis 10 %. Hat die Nacht nur diese eine Messreihe, ist es auch ihr Wert, deshalb steht dann „aus 1 Messung“ dabei. Von sauberen Messreihen verwirft die Regel höchstens 3 %.
+- **Viele verschobene Schläge sehen aus wie eine hohe HRV,** weil sie den Maßstab selbst anheben. Dagegen helfen die beiden Regeln gegen sprunghafte Messreihen, aber nicht immer. Ist wörtlich jeder vierte falsch, ergeben sich im Mittel über Pulse von 43 bis 71 aus rund 31 % der Messreihen bei wahren 50 ms und 40 % bei 90 ms Werte über dem 1,5-Fachen, bei der Hälfte falscher rund 10 %, bei fast allen 1 bis 2 %. Hat die Nacht nur diese eine Messreihe, ist es auch ihr Wert, deshalb steht dann „aus 1 Messung“ und unter „So wurde gemessen“ „weniger sicher“ dabei.
+- **Sehr hohe HRV kann wegfallen.** Von sauberen Messreihen zählen je nach Puls und Atmung 93 bis 100 %, ab etwa 180 ms RMSSD weniger, bei 220 ms rund 89 %. Am ehesten trifft es langsamen Puls mit schneller Atmung.
+- **Viele Extrasystolen heben den Wert.** Bis etwa drei pro Minute ändert sich kaum etwas, bei sechs sind es im Median rund ein Viertel mehr.
 - **Leicht verschobene Schläge bleiben unerkannt.** Sitzen 15 % der Schläge um 30 bis 60 ms falsch, wird aus wahren 25 ms rund das 1,9-Fache.
 
 Welche Messreihen einer Nacht zählten, steht in der App bei der HRV unter „So wurde gemessen“. Dort stehen zum Vergleich auch die SDNN derselben Schläge (Standardabweichung der gültigen Abstände) und die Werte aus Apple Health, jeweils mit Median und Mittel für die ganze Nacht und den Tiefschlaf. Sie gehen in keine Rechnung ein.
@@ -104,7 +112,7 @@ Welche Messreihen einer Nacht zählten, steht in der App bei der HRV unter „So
 | HRV | RMSSD im Schlaf | SDNN, Median der Messungen von Apple Health im Schlaf |
 | Ruhepuls | Durchschnittspuls im Schlaf | Ruhepuls aus Apple Health |
 
-Der erste Tag mit Werten entscheidet zuerst. Am 30. Tag wird einmal neu entschieden: Normalfall ab 60 %, sonst Ersatz. Danach geht die App die Tage der Reihe nach durch: Zum Normalfall wechselt sie, wenn er in 30 Tagen an mindestens 60 % der Tage mit Werten vorliegt, zurück erst unter 40 %. Tage ohne beides zählen nicht mit, betrachtet werden höchstens 730 Tage. Wer die Uhr nur ab und zu oder jede zweite Nacht trägt, sieht deshalb dauerhaft die Werte aus Apple Health, und eine Woche ohne Uhr ändert nichts. Fehlt der Zugriff auf Einzelherzschläge, bleibt es bei SDNN. Eine Nacht mit SDNN, aber ohne genug gute Messreihen, zählt dabei gegen RMSSD: Haben in 30 Tagen weniger als 40 % der Nächte einen RMSSD, gilt für alle Tage SDNN. An einem Tag ohne die geltende Größe steht kein Wert, die andere springt nicht ein. Wechselt die Wahl, rechnen alle Tage neu, auch frühere Erholungswerte. Die Grenzen sind eigene Festlegungen.
+Der erste Tag mit Werten entscheidet zuerst. Am 30. Tag wird einmal neu entschieden: Normalfall ab 60 %, sonst Ersatz. Danach geht die App die Tage der Reihe nach durch: Zum Normalfall wechselt sie, wenn er in 30 Tagen an mindestens 60 % der Tage mit Werten vorliegt, zurück erst unter 40 %. Tage ohne beides zählen nicht mit, betrachtet werden höchstens 730 Tage. Wer die Uhr nur ab und zu oder jede zweite Nacht trägt, sieht deshalb dauerhaft die Werte aus Apple Health, und eine Woche ohne Uhr ändert nichts. Fehlt der Zugriff auf Einzelherzschläge, bleibt es bei SDNN. Eine Nacht mit SDNN, aber ohne gute Messreihe, zählt dabei gegen RMSSD: Haben in 30 Tagen weniger als 40 % der Nächte einen RMSSD, gilt für alle Tage SDNN. An einem Tag ohne die geltende Größe steht kein Wert, die andere springt nicht ein. Wechselt die Wahl, rechnen alle Tage neu, auch frühere Erholungswerte. Die Grenzen sind eigene Festlegungen.
 
 ### Schlafbedarf
 

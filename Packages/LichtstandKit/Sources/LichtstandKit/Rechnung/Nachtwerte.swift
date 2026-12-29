@@ -15,7 +15,7 @@ public struct SeriesMeasure: Codable, Sendable, Equatable {
         case tooFew
         /// So viel aussortiert, dass auch der Rest nicht verlässlich ist. Sehr unregelmäßige Schläge können auch echt sein.
         case tooDisturbed
-        /// Wenige große Unterschiede neben vielen kleinen, die hin und her springen: So sehen viele falsch erkannte Schläge aus, nicht tiefes Atmen.
+        /// Die Abstände springen hin und her: So sehen viele falsch erkannte Schläge aus, nicht tiefes Atmen.
         case erratic
     }
     /// `gaps`: Lücken, die die Uhr meldet. `rejected`: gestörte und unmögliche Abstände. `counted`: Unterschiede, aus denen `rmssd` entsteht.
@@ -39,7 +39,7 @@ public enum HeartbeatSeries {
     static let intervals = 0.3...2.0
     /// Ein Abstand ist gestört, wenn er vom örtlichen Median (je 5 Abstände davor und danach) weiter abweicht als das 3,5-Fache der mittleren
     /// Abweichung dieser Messreihe (Median, plus 10 ms für sehr gleichmäßige) oder als 45 %. Der Maßstab wächst mit der HRV: Bei ruhiger fällt
-    /// schon ein leicht verschobener Schlag auf, und eine echte hohe HRV bleibt ganz erhalten. Eine feste Grenze in Millisekunden schnitt sie ab.
+    /// schon ein leicht verschobener Schlag auf, und eine echte hohe HRV bleibt erhalten. Eine feste Grenze in Millisekunden schnitt sie ab.
     static let neighbours = 5, spreadFactor = 3.5, spreadFloor = 0.01, largestShare = 0.45
     static let minimumDifferences = 20
     /// Größter Anteil gestörter Abstände, bei dem die Messreihe noch zählt.
@@ -48,6 +48,9 @@ public enum HeartbeatSeries {
     /// (35 %, plus 4 ms), und aufeinanderfolgende sind gegenläufig (Autokorrelation unter −0,3). Beides hängt nicht an der Höhe der HRV.
     /// Einzeln reicht es nicht: Ungleich tiefe Atemzüge sind ungleich, schnelles Atmen bei langsamem Puls ist gegenläufig.
     static let unevenness = 3.5, unevennessFloor = 0.004, opposition = -0.3
+    /// Sind sehr viele Schläge falsch, fehlen die kleinen Unterschiede zum Vergleich. Dann gilt der Rest als sprunghaft, wenn mehr als 10 % der Abstände
+    /// um über 20 % des mittleren Abstands vom örtlichen Median abweichen und aufeinanderfolgende Abstände gegenläufig sind (Autokorrelation unter −0,2).
+    static let farShare = 0.2, largestFar = 0.1, intervalOpposition = -0.2
 
     private struct Step {
         /// `nil` nach einer Lücke und bei einem unmöglichen Abstand.
@@ -81,7 +84,7 @@ public enum HeartbeatSeries {
         var problem: SeriesMeasure.Problem?
         if possible >= minimumDifferences, Double(rejected) > largestRejected * Double(possible) {
             problem = .tooDisturbed
-        } else if counted.count < minimumDifferences { problem = .tooFew } else if isErratic(counted, products: products) { problem = .erratic }
+        } else if counted.count < minimumDifferences { problem = .tooFew } else if isErratic(counted, products: products) || isScattered(steps, distances: distances) { problem = .erratic }
         var measure = SeriesMeasure(beats: beats.count, gaps: gaps, rejected: rejected, counted: counted.count, rmssd: nil, problem: problem)
         if counted.count >= minimumDifferences {
             measure.rmssd = rootMeanSquare(counted) * 1000
@@ -95,6 +98,21 @@ public enum HeartbeatSeries {
         let sizes = changes.map(abs), squares = changes.reduce(0.0) { $0 + $1 * $1 }
         guard squares > 0, let small = Maths.quantile(sizes, 0.35), let large = Maths.quantile(sizes, 0.9) else { return false }
         return large > unevenness * (small + unevennessFloor) && products < opposition * squares
+    }
+
+    /// Zählt alle möglichen Abstände, auch die aussortierten. Unmögliche gelten als weit weg.
+    private static func isScattered(_ steps: [Step], distances: [Double?]) -> Bool {
+        let known = steps.compactMap(\.interval)
+        guard let middle = Maths.quantile(known, 0.5), let mean = Maths.mean(known) else { return false }
+        let impossible = steps.filter { $0.interval == nil && !$0.isGap }.count
+        let far = impossible + distances.compactMap { $0 }.filter { $0 > farShare * middle }.count
+        guard Double(far) > largestFar * Double(known.count + impossible) else { return false }
+        let squares = known.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) }
+        let products = zip(steps, steps.dropFirst()).reduce(0.0) { sum, pair in
+            guard let before = pair.0.interval, let now = pair.1.interval else { return sum }
+            return sum + (before - mean) * (now - mean)
+        }
+        return products < intervalOpposition * squares
     }
 
     /// Mitte der Abstände ringsum, ohne den an dieser Stelle. `nil` unter drei Nachbarn, dann lässt sich nichts beurteilen.

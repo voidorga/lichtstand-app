@@ -87,6 +87,7 @@ private struct MessnachtView: View {
                 ValueLine("Messreihen im Schlaf", "\(night.series.count)")
                 ValueLine("Davon gezählt", "\(night.counted)")
                 ValueLine("Außerhalb des Schlafs", "\(night.outside)")
+                if night.isUncertain { Text.ganz("Der Wert stammt aus 1 Messung und ist weniger sicher. Ist er ungewöhnlich hoch, kann eine Störung dahinterstecken.").font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
                 if let missing = night.missingText { Text.ganz(missing).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
             }
             .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).glassCard()
@@ -139,8 +140,10 @@ private extension MeasuredNight {
     var countText: String {
         if series.isEmpty { return outside > 0 ? "Keine Messreihe im Schlaf" : "Keine Messreihe" }
         if isReading { return "Noch nicht alle Messreihen gelesen" }
-        return "\(counted) von \(series.count) \(series.count == 1 ? "Messreihe" : "Messreihen") gezählt"
+        return "\(counted) von \(series.count) \(series.count == 1 ? "Messreihe" : "Messreihen") gezählt" + (isUncertain ? ", weniger sicher" : "")
     }
+    /// Eine einzige Messreihe trägt den Wert: Eine unerkannte Störung darin gleicht keine andere aus.
+    var isUncertain: Bool { value != nil && counted == 1 }
     /// Warum die Nacht keinen Wert hat.
     var missingText: String? {
         if value != nil { return nil }

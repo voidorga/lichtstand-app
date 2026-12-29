@@ -240,6 +240,11 @@ guarded "Kennzahlen der HRV-Messreihen" \
   "Sie bleiben auf dem Gerät und stehen nur unter „So wurde gemessen“. Für alles andere den Wert aus dem VitalReport nehmen (.hrv)." \
   "$kit"/Rechnung/Nachtwerte.swift "$kit"/Daten/{Nachtspeicher,Nachtgedaechtnis,Messnacht}.swift \
   "$health"/{HealthNights,HealthGateway,HealthRead}.swift App/Bereiche/Heute/HRVMessung.swift
+guarded "Anzahl der HRV-Messungen" \
+  'overnightSeries|\.measurements([^A-Za-z0-9_]|$)' \
+  "Sie steht nur bei der HRV und unter „So wurde gemessen“ und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
+  "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/Vitalwerte.swift "$kit"/Daten/Nachtspeicher.swift "$health"/HealthRead.swift \
+  App/Bereiche/Heute/Vitaldiagramm.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift
 guarded "Zyklusdaten" \
   '[Cc]ycle([A-Z0-9_]|[^A-Za-z0-9_]|$)|[a-z]Cycle|[Zz]yklus[A-Z]|[Mm]enstrual|[Cc]ontraceptive|[Pp]regnancy|[Ll]actation|[Oo]vulation|[Cc]ervical[A-Z]|[Ss]exualActivity' \
   "Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." \
