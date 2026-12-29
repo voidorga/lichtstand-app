@@ -3,6 +3,10 @@
 set -uo pipefail
 data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
+# Nur Wegwerf-Branch: „Gespraeche/testKanarie“ startet die ganze Auswahl zum Plus-Menü. Auf iOS 27 läuft nur, was das Menü bedient, das Schließen dreimal.
+neu=""; xcodebuild -version | grep -q "Xcode 27" && neu=ja
+[ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ] && runs=("-only-testing:LichtstandUITests/GespraecheTests/testKanarie -only-testing:LichtstandUITests/AblaufTests/testPlusSchliessen -only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusKnoepfe -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengig -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengigGross -only-testing:LichtstandUITests/AblaufTests/testPlusDoppeltippAufKapsel -only-testing:LichtstandUITests/AblaufTests/testPlusDoppeltippAufPlus -only-testing:LichtstandUITests/AblaufTests/testPlusUeberMitternacht")
+[ -n "$neu" ] && runs=("-only-testing:LichtstandUITests/AblaufTests/testPlusSchliessen -test-iterations 3" "-only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusKnoepfe -only-testing:LichtstandUITests/AblaufTests/testPlusDoppeltippAufPlus -only-testing:LichtstandUITests/AblaufTests/testPlusDoppeltippAufKapsel")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
@@ -13,7 +17,7 @@ real=-only-testing:LichtstandUITests/KalenderEchtTests
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
-for want in ('iPhone 17 Pro','iPhone 17','iPhone 16 Pro'):
+for want in ('iPhone 18 Pro','iPhone 17 Pro','iPhone 17','iPhone 16 Pro'):
     for name,udid in reversed(d):
         if name==want: print(udid); raise SystemExit
 raise SystemExit('Kein iPhone-Simulator')") || exit 1
@@ -67,8 +71,9 @@ run_tests() {
 }
 result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
-  if [ "$n" -gt 0 ] || [[ "${runs[$n]}" == "$real"* ]]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
+  if [ -z "$neu" ] && [ "$n" -gt 0 ] || [[ "${runs[$n]}" == "$real"* ]]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+  [ -n "$neu" ] && sleep 120
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   if [[ "${runs[$n]}" == "$real"* ]]; then
     # Auch für einen einzelnen Test daraus. Das Recht vergibt simctl nur an eine App, die schon da ist.
@@ -77,6 +82,12 @@ for ((n = 0; n < ${#runs[@]}; n++)); do
   fi
   run_tests "" ${runs[$n]}
 done
+# Nur Wegwerf-Branch: Menü und Schließen mit „Bewegung reduzieren“.
+if [ -z "$neu" ] && [ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ]; then
+  xcrun simctl spawn "$phone" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+  xcrun simctl shutdown "$phone"; xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+  run_tests ruhig- -only-testing:LichtstandUITests/AblaufTests/testPlusSchliessen -only-testing:LichtstandUITests/AblaufTests/testPlusMenue
+fi
 # Zyklus-, Labor-, Änderungs-, Wecker- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
 pages=()
 case "${3:-}" in
@@ -95,6 +106,7 @@ case "${3:-}" in
   LichtstandUITests/CheckInTests) for t in testAnlegen testListe testMitteilungAngetippt testOffenerCheckIn testKarten testKnopfVerdecktNichts testGrosseSchrift testGrossImGespraech; do pages+=("-only-testing:LichtstandUITests/CheckInTests/$t"); done ;;
   LichtstandUITests/WeckerTests) pages=(-only-testing:LichtstandUITests/WeckerTests/testHauptseiten -only-testing:LichtstandUITests/WeckerTests/testAbgelehnt -only-testing:LichtstandUITests/WeckerTests/testFehler) ;;
   LichtstandUITests/KalenderKleinTests) for t in testPlanLandetImKalender testEinschaltenUndBehalten testZustimmung testAssistentLiestTermine testBefehlImTermin testZustaende testFehlt testFehltNebenGleichemNamen testPlaeneUnlesbar testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KalenderTests/$t"); done ;;
+  LichtstandUITests/GespraecheTests/testKanarie) [ -z "$neu" ] && pages=(-only-testing:LichtstandUITests/AblaufTests/testPlusSchliessen -only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengigGross) ;;
   *) pages=() ;;
 esac
 if [ ${#pages[@]} -gt 0 ]; then
