@@ -129,8 +129,12 @@ struct RootView: View {
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section
-            // Nur falls iOS einmal ohne Nachfrage wechselt.
-            case .add: place = old; router.toggleEntryMenu()
+            // Nur falls iOS einmal ohne Nachfrage wechselt. Auf iOS 27 schließt das Menü dann ohne Bewegung, deshalb meldet es der Test.
+            case .add:
+                #if DEBUG
+                MenueWeg.shared.note("wechsel")
+                #endif
+                place = old; router.toggleEntryMenu()
             }
         }
         .onChange(of: router.section, initial: true) { old, section in
