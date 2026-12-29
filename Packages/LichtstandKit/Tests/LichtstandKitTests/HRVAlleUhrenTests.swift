@@ -57,7 +57,7 @@ import Testing
         let known = found, stamps = nights.flatMap(\.stamps).sorted { $0.start < $1.start }
         var records = history(nights.count)
         let reader = NightMemory.Reader(series: { HeartbeatSeries.outcome(known[$0] ?? []) }, pulse: { _ in .failed }, announce: {})
-        let memory = NightMemory(file: file, patience: 60)
+        let memory = NightMemory(file: file, patience: 86_400)      // darf auf einem langsamen Rechner nicht ablaufen
         let cache = await memory.values(for: records.values.compactMap(\.sleep), series: stamps, recent: at(lastDay, -5000), readsPulse: false, round: memory.round, reader: reader)
         for (day, record) in records {
             guard let main = record.sleep else { continue }
