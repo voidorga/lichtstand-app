@@ -103,6 +103,8 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 
 Welche Messreihen einer Nacht zählten, steht in der App bei der HRV unter „So wurde gemessen“. Dort stehen zum Vergleich auch die SDNN derselben Schläge (Standardabweichung der gültigen Abstände) und die Werte aus Apple Health, jeweils mit Median und Mittel für die ganze Nacht und den Tiefschlaf. Sie gehen in keine Rechnung ein.
 
+**Auf allen Uhren gilt derselbe Weg.** Auch wenn Apple Health einen eigenen RMSSD führt (ab iOS 27, Apple Watch Series 12 und Ultra 4), rechnet die App mit ihrem aus den Einzelherzschlägen, Apples Wert ist nur Vergleich. Ob die Schlagfolgen dieser Uhren reichen, ist noch nicht am Gerät geprüft ([Issue #83](https://github.com/voidorga/lichtstand-app/issues/83)).
+
 **Puls im Schlaf** ist das Mittel aus 5-Minuten-Werten, deren Mitte im Schlaf liegt, für jede Nacht in derselben Schrittweite. Er braucht Messungen für mindestens ein Drittel der Schlafzeit (eigene Festlegung).
 
 **Eine Größe für alle Tage.** Apple Health zeigt für HRV ein anderes Maß (SDNN) und berechnet den Ruhepuls anders. Die Zahlen sind deshalb verschieden und kommen nie in denselben Vergleich, Verlauf oder Bereich. Welche gelten, entscheidet `NightBasis` einmal für alle Tage, HRV und Puls getrennt:
