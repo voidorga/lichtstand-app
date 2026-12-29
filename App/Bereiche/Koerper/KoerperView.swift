@@ -7,6 +7,7 @@ struct KoerperView: View {
     @Environment(AppModel.self) private var model
     @State private var showsProfile = false
     @State private var showsMath = false
+    @State private var showsDocuments = false
     @State private var entersLab = false
     @State private var entersBlood = false
     @State private var setup: AltersEinrichtung.Purpose?
@@ -30,6 +31,7 @@ struct KoerperView: View {
                 .refreshable { await model.refresh() }
                 .navigationDestination(isPresented: $showsProfile) { ProfilView() }
                 .navigationDestination(isPresented: $showsMath) { RechnungView() }
+                .navigationDestination(isPresented: $showsDocuments) { DokumenteView() }
                 .sheet(isPresented: $entersLab) { LaborEintragView() }
                 .fullScreenCover(item: $setup) { AltersEinrichtung(purpose: $0) }
                 .onChange(of: opensSetup, initial: true) { if opensSetup { setup = .first } }
@@ -68,6 +70,7 @@ struct KoerperView: View {
             }
             MehrMenu {
                 Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
+                Button("Dokumente", systemImage: "doc.text") { showsDocuments = true }
                 if report != nil { Button("Rauchen und Alkohol", systemImage: "leaf") { setup = awaitsSetup ? .first : .edit } }
                 Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
             }

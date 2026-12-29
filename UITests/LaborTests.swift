@@ -321,21 +321,110 @@ final class LaborTests: XCTestCase {
         user.expect("Noch keine Laborwerte")
     }
 
+    // MARK: Dokumente
+
+    /// Beispiel: Liste über „…“, Filter, ein Dokument mit seinen Seiten.
+    func testDokumente() {
+        let user = Bediener("koerper")
+        user.expect("Biologisches Alter", timeout: 20)
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Dokumente")
+        user.expect("Großes Blutbild"); user.settle()
+        user.photograph("dokumente-liste", in: self)
+        user.tap("Arztbrief")
+        user.expect("Bericht vom Hausarzt")
+        XCTAssertFalse(user.element("Großes Blutbild").exists, "Der Filter wirkt nicht")
+        user.tap("Alle"); user.tap("Großes Blutbild")
+        user.expect("Seiten ansehen"); user.settle()
+        user.photograph("dokument", pages: 2, in: self)
+        user.tap("Seiten ansehen"); user.settle()
+        user.photograph("dokument-seiten", in: self)
+    }
+
+    func testDokumenteGross() {
+        showScreens(["dokumente", "dokument"], pages: 3, prefix: "gross-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
+
+    /// Ablegen, benennen, neu starten, doppelt ablegen, sichern, löschen.
+    func testDokumentAblegen() {
+        var user = start(options: ["-probedokument"])
+        openDocuments(user)
+        user.expect("Noch keine Dokumente"); user.photograph("dokumente-leer", in: self)
+        user.tap(user.app.buttons["Dokument hinzufügen"].firstMatch)
+        user.expect("Datei auswählen"); user.photograph("dokumente-quellen", in: self)
+        user.tap("Probedokument")
+        user.expect("Seiten ansehen")
+        // Unbekannt bleibt leer.
+        user.expect("Datum eintragen")
+        let title = user.app.textFields.firstMatch
+        XCTAssertEqual(title.value as? String, "Probedokument")
+        user.tap(title.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        title.typeText(" vom Arzt\n")
+        user.tap("Datum eintragen")
+        user.expect("Datum entfernen")
+        user.photograph("dokument-neu", in: self)
+
+        user = restart(options: ["-probedokument"])
+        user.open(tab: "Biologie"); openDocuments(user)
+        user.expect("Probedokument vom Arzt")
+        user.tap(user.app.navigationBars.buttons["Dokument hinzufügen"].firstMatch); user.tap("Probedokument")
+        user.expect("liegt schon da"); user.tap("OK")
+
+        user.tap("Probedokument vom Arzt"); user.expect("Seiten ansehen")
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Löschen")
+        user.expect("Dokument löschen?")
+        user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
+        user.expect("Noch keine Dokumente")
+        user = restart()
+        user.open(tab: "Biologie"); openDocuments(user)
+        user.expect("Noch keine Dokumente")
+    }
+
+    /// Mit Dokumenten wird der Export ein Ordner. Danach löscht „Alle eigenen Daten löschen“ auch die Dateien.
+    func testDokumentSichern() {
+        var user = start(options: ["-probedokument"])
+        openDocuments(user)
+        user.tap(user.app.buttons["Dokument hinzufügen"].firstMatch); user.tap("Probedokument")
+        user.expect("Seiten ansehen")
+        openSettings(user)
+        user.toggle("Mit deinen Dokumenten", turnsOn: true)
+        user.tap("Daten als JSON sichern")
+        user.tapFirst(["Sichern", "Speichern", "Save"], picture: (name: "dokumente-sichern", test: self))
+        user.expect("Deine Daten sind gesichert.", timeout: 20)
+
+        user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
+        user.expect("Los geht", timeout: 20)
+        // Eine übrig gebliebene Datei käme beim nächsten Start als „Wiedergefundenes Dokument“ zurück.
+        user = restart()
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.open(tab: "Biologie"); openDocuments(user)
+        user.expect("Noch keine Dokumente")
+    }
+
     // MARK: Hilfen
 
+    private func openDocuments(_ user: Bediener) {
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Dokumente")
+        XCTAssertTrue(user.app.navigationBars["Dokumente"].waitForExistence(timeout: 8))
+    }
+
+    private func openSettings(_ user: Bediener) {
+        for _ in 0..<2 { user.tap(user.app.navigationBars.buttons.firstMatch) }
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Einstellungen")
+    }
+
     /// Neu installiert, ohne Beispieldaten, auf der Seite Biologie.
-    private func start() -> Bediener {
-        let user = Bediener()
+    private func start(options: [String] = []) -> Bediener {
+        let user = Bediener(options: options)
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
         user.open(tab: "Biologie")
         return user
     }
 
     /// Zweiter Start ohne `-frisch`: liest die gesicherten Dateien.
-    private func restart() -> Bediener {
+    private func restart(options: [String] = []) -> Bediener {
         let app = XCUIApplication()
         app.terminate()
-        let user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"])
+        let user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + options)
         user.settle()
         return user
     }

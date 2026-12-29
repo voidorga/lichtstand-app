@@ -226,6 +226,14 @@ guarded "Laborwerte" \
   App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
+# Abgelegte Dokumente enthalten alles, was ein Arzt oder ein Labor schreibt.
+guarded "Gesundheitsdokumente" \
+  'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)|path: "befunde"' \
+  "Dokumente bleiben in App/Bereiche/Labor und gehen an kein Sprachmodell, keinen Server, keine Uhr und kein Widget." \
+  App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift
+hits=$(grep -nE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|FoundationModels|NSLog|Logger|print\(' App/Bereiche/Labor/Dokument*.swift "$kit"/Daten/Befunde.swift)
+[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der Dokumente. Lösung: Hinaus geht ein Dokument nur mit „Teilen“ oder dem Export, beides von Hand." "$hits"
+
 guarded "Antworten zu Rauchen und Alkohol" \
   '[Ll]ifestyle|KnownHabits|AntwortEntwurf' \
   "Sie zählen nur auf der Seite Biologie. Nach außen geht EngineOutput.shareableBioAge, das ohne sie gerechnet ist." \

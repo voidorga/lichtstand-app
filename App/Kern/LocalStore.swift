@@ -32,6 +32,7 @@ actor LocalStore {
     func erase(number: Int) async throws {
         latest = max(latest, number)
         try files.erase()
+        try Dokumentmappe.store.erase()
         if let app = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: app) }
         // Der Wecker zuletzt: Er hängt als Einziges an einem Dienst von iOS, der vielleicht nicht antwortet.
         await Wecker.shared.eraseAll {

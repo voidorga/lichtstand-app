@@ -8,6 +8,7 @@ extension Kanarienprobe {
         clear: { model in
             model.update(\.labResults, recompute: false) { $0 = [] }
             model.update(\.labMarkers, recompute: false) { $0 = [] }
+            model.update(\.documents, recompute: false) { $0 = [] }
         },
         fill: { model in
             let demo = DemoData.labResults(today: .today)
@@ -18,10 +19,11 @@ extension Kanarienprobe {
             guard let marked = field.result(on: .today, last: nil) else { return false }
             (demo.own + [own]).forEach(model.addLabMarker)
             model.saveLab(demo.results + [marked])
+            model.update(\.documents, recompute: false) { $0 = [HealthDocument(title: "Kanariendokument", kind: .blood, day: .today, added: Date(), pages: 1)] }
             // Ohne berechnetes Alter wäre die Probe dafür wertlos.
             guard case .ready = PhenoAge.state(model.data.labResults, birthDate: model.data.profile.birthDate) else { return false }
             return model.data.labResults.contains { $0.markerID == own.id && $0.value == CanaryValue.lab.value }
         },
-        words: CanaryValue.lab.words + ["Kanarienstoff", "PhenoAge", "Ferritin", "LDL-Cholesterin", "Alter aus Blutwerten"])
+        words: CanaryValue.lab.words + ["Kanarienstoff", "Kanariendokument", "PhenoAge", "Ferritin", "LDL-Cholesterin", "Alter aus Blutwerten"])
 }
 #endif

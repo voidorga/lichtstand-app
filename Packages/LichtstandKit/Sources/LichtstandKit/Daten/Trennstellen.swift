@@ -123,5 +123,6 @@ extension LineBreaks {
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
         wach|phase um|benannt mes|sungen magne|sium an|meldung auf|wärmen
+        doku|menten probe|dokument arzt|briefe körper|scan körper|scans labor|bericht labor|berichte auffällig|keiten freund|lichen muskel|masse tri|glyceride körper|analyse wieder|gefundenes
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

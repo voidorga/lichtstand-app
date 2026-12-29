@@ -20,6 +20,7 @@ public struct UserCollections: Sendable {
     public var wakeAlarm = WakeAlarm()
     public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
     public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
+    public var documents: [HealthDocument] = []   // Angaben zu abgelegten Dokumenten, die Dateien liegen daneben
     public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
     public var memories = MemoryBook()            // was der Assistent sich merkt
     public var conversations = ConversationList() // Gespräche mit dem Assistenten
@@ -149,6 +150,7 @@ public extension UserCollections {
         recipes = [Recipe(name: "Reispfanne", portions: 3, ingredients: ingredients)]
         wakeAlarm.weekdays = Array(1...7); wakeAlarm = wakeAlarm.armed(at: Date())
         (labResults, labMarkers) = DemoData.labResults(today: demo.input.records.keys.max() ?? .today)
+        documents = HealthDocument.samples(today: demo.input.records.keys.max() ?? .today)
         if let last = demo.input.records.keys.max() { cycle = DemoCycle.entries(today: last) }
     }
 }
@@ -246,6 +248,8 @@ public struct UserData: Sendable {
 
     /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
     public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
+    /// Dateien, deren Eintrag fehlte. Sie gehören immer zu den eigenen Daten.
+    public mutating func recover(_ found: [HealthDocument]) { own.documents += found.filter { new in !own.documents.contains { $0.id == new.id } } }
     /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.
     public mutating func adopt(_ alarm: WakeAlarm) { own.wakeAlarm = alarm }
     /// Entfernt abgelaufene vertrauliche Gespräche, auch die eigenen, während die Beispieldaten zu sehen sind. `answering`: Dort läuft noch eine Antwort, das zählt
