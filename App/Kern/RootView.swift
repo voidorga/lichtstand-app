@@ -21,6 +21,7 @@ struct RootView: View {
             .livingGlass()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
+            .overlay(alignment: .topLeading) { MenueWegAnzeige() }
             .overlay(alignment: .topTrailing) { KalenderProbeZeile() }
             #endif
             .task { await model.start() }
@@ -115,7 +116,10 @@ struct RootView: View {
     private var tabs: some View {
         @Bindable var router = router
         // Ein Tipp auf einen Bereich schließt das Menü, auch auf den offenen.
-        let shown = Binding { place } set: { if $0 != .add { router.closeEntryMenu() }; place = $0 }
+        let shown = Binding { place } set: { next in
+            if next != .add { router.closeEntryMenu() }
+            if next == .add, MenueWeg.way == "B" { MenueWeg.shared.note("setzer"); router.toggleEntryMenu() } else { place = next }
+        }
         return TabView(selection: shown) {
             Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { HeuteView().eintragMenue(.heute) }
             Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { TagebuchView().eintragMenue(.tagebuch) }
@@ -128,7 +132,7 @@ struct RootView: View {
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section
-            case .add: place = old; router.toggleEntryMenu()
+            case .add: MenueWeg.shared.note("plus"); place = old; router.toggleEntryMenu()
             }
         }
         .onChange(of: router.section, initial: true) { old, section in

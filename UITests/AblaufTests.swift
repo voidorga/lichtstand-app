@@ -61,6 +61,19 @@ final class AblaufTests: XCTestCase {
 
     /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
     /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
+    func testMenueWege() {
+        continueAfterFailure = true
+        for way in ["A", "B", "C"] {
+            let user = Bediener("heute", options: ["-menue-weg", "-xweg" + way]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars
+            XCTAssertTrue(bar.buttons["Eintragen"].waitForExistence(timeout: 60)); user.settle()
+            for name in ["X1", "X2", "daneben"] {
+                user.open(tab: "Eintragen"); XCTAssertTrue(first.waitForExistence(timeout: 20)); user.settle()
+                if name == "daneben" { user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))) } else { user.tap(bar.buttons["Schließen"]) }
+                _ = first.waitForNonExistence(timeout: 5); Thread.sleep(forTimeInterval: 0.5)
+                print("WEG \(way) \(name): offen \(first.exists) uebersicht \(bar.buttons["Übersicht"].isSelected) | " + user.app.descendants(matching: .any)["menueweg"].firstMatch.label)
+            }
+        }
+    }
     func testPlusMenue() {
         // Ein Fehler soll die übrigen Wege zum Schließen nicht verdecken.
         continueAfterFailure = true
@@ -120,6 +133,77 @@ final class AblaufTests: XCTestCase {
             XCTAssertFalse(first.exists, "Herunterziehen schließt das Menü nicht\(suffix)")
             XCTAssertTrue(user.app.tabBars.buttons["Eintragen"].waitForExistence(timeout: 5), "Die Seite ist nicht wieder da\(suffix)")
         }
+    }
+
+    /// Beim Schließen läuft das Menü in einem Zug in die Leiste, auf jedem Weg. Gemessen wird bei jedem Bild, wo seine Oberkante wirklich steht (`MenueWeg`).
+    /// Früher zog es ein schneller Wisch beim Loslassen noch einmal hoch, und auf iOS 27 verschwand es nach dem X ohne Bewegung.
+    func testPlusSchliessen() {
+        continueAfterFailure = true
+        let user = Bediener("heute", options: ["-menue-weg"]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars
+        let report = user.app.descendants(matching: .any)["menueweg"].firstMatch
+        /// Zieht vom ersten Knopf aus nach unten, `part`: Anteil des Wegs bis zur Leiste.
+        func pull(_ part: CGFloat, speed: CGFloat, hold: TimeInterval) {
+            let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), way = bar.firstMatch.frame.midY - first.frame.midY
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: way * part)), withVelocity: XCUIGestureVelocity(rawValue: speed), thenHoldForDuration: hold)
+        }
+        user.settle()
+        let ways: [(name: String, isPulled: Bool, close: () -> Void)] = [
+            ("X", false, { user.tap(bar.buttons["Schließen"]) }),
+            ("Tipp daneben", false, { user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))) }),
+            ("Kapsel", false, { user.tap(user.app.buttons["250 ml Wasser eintragen"].firstMatch) }),
+            ("Ziehen", true, { pull(0.5, speed: 300, hold: 0) }),
+            ("Ziehen und halten", true, { pull(0.5, speed: 300, hold: 0.4) }),
+            ("Wischen", true, { pull(0.9, speed: 2500, hold: 0) }),
+            ("Offener Bereich", false, { user.tap(bar.buttons["Übersicht"]) }),
+        ]
+        for way in ways {
+            user.open(tab: "Eintragen"); user.settle(); way.close()
+            XCTAssertTrue(first.waitForNonExistence(timeout: 8), "\(way.name): Das Menü schließt nicht"); Thread.sleep(forTimeInterval: 0.5)
+            checkClosing(report.label, name: way.name, isPulled: way.isPulled)
+        }
+        // Ein Stück gezogen und losgelassen: Es geht zurück, ohne zu federn.
+        user.open(tab: "Eintragen"); user.settle(); let top = first.frame.minY
+        pull(0.12, speed: 100, hold: 0.4); user.settle()
+        XCTAssertTrue(first.exists, "Ein kurzer Zug schließt das Menü"); XCTAssertEqual(first.frame.minY, top, accuracy: 1, "Nach einem kurzen Zug steht das Menü nicht wieder ganz")
+        let back = MenuePath(report.label).after("auf")
+        for (old, new) in zip(back, back.dropFirst()) where new.top > old.top + 2 { XCTFail("Nach einem kurzen Zug sackt das Menü ab: \(report.label)"); break }
+        // Der zweite Tipp auf das X fällt in die Bewegung.
+        bar.buttons["Schließen"].doubleTap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 8), "Ein Doppeltipp auf das X lässt das Menü offen"); user.settle()
+        // Gleich nach dem Schließen wieder geöffnet, bleibt es offen. Das Ende der alten Bewegung räumt es nicht weg.
+        user.open(tab: "Eintragen"); user.settle()
+        user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))); user.open(tab: "Eintragen"); user.settle()
+        XCTAssertTrue(user.isReachable(first), "Gleich wieder geöffnet, ist das Menü weg")
+    }
+
+    /// Aufzeichnung von `MenueWeg`: „ms:Oberkante/Deckkraft“, dazwischen Ereignisse wie „ms:zu“.
+    private struct MenuePath {
+        struct Place { let top: Int, opacity: Int }
+        private let steps: [String]
+        init(_ report: String) { steps = report.split(separator: " ").compactMap { $0.split(separator: ":").last.map(String.init) } }
+        var isCalm: Bool { steps.contains("ruhig") }
+        /// Die Lagen nach dem letzten `event`, davor die, in der es begann.
+        func after(_ event: String) -> [Place] {
+            guard let start = steps.lastIndex(of: event) else { return [] }
+            return (steps[..<start].compactMap(place).suffix(1) + steps[start...].compactMap(place))
+        }
+        private func place(_ step: String) -> Place? {
+            let parts = step.split(separator: "/").compactMap { Int($0) }
+            return parts.count == 2 ? Place(top: parts[0], opacity: parts[1]) : nil
+        }
+    }
+
+    private func checkClosing(_ report: String, name: String, isPulled: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let path = MenuePath(report), places = path.after("zu")
+        guard let start = places.first, let end = places.last else { return XCTFail("\(name): keine Bewegung aufgezeichnet: \(report)", file: file, line: line) }
+        // Mit „Bewegung reduzieren“ blendet es nur aus, sonst läuft die Oberkante nach unten.
+        let values = path.isCalm ? places.map { 100 - $0.opacity } : places.map(\.top), way = (path.isCalm ? 100 : end.top) - (path.isCalm ? 100 - start.opacity : start.top)
+        for (old, new) in zip(values, values.dropFirst()) where new < old - 2 { XCTFail("\(name): Das Menü geht beim Schließen von \(old) zurück auf \(new): \(report)", file: file, line: line); break }
+        // Nach dem Ziehen ist der Weg kurz, dort zählt nur die Richtung.
+        guard !isPulled else { return }
+        let between = Set(values.filter { $0 > values[0] + way / 10 && $0 < values[0] + way * 9 / 10 }).count
+        XCTAssertGreaterThanOrEqual(between, 4, "\(name): Das Menü verschwindet ohne Bewegung: \(report)", file: file, line: line)
+        if !path.isCalm { XCTAssertGreaterThan(end.top - start.top, 100, "\(name): Das Menü erreicht die Leiste nicht: \(report)", file: file, line: line) }
     }
 
     /// Jeder Knopf öffnet genau sein Blatt. Danach ist die Seite wieder da, nicht das Menü. Gewicht und Stimmung melden sich über der Seite.
