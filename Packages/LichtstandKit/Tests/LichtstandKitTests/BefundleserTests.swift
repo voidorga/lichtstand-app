@@ -38,7 +38,7 @@ private extension ReportReading {
         let crp = reading.only(.lab("crp"))
         #expect(crp?.text == "<0,6" && crp?.low == "" && crp?.high == "5,0" && crp?.doubts == [])
         #expect(reading.only(.lab("leukocytes"))?.text == "6,2" && reading.only(.lab("tsh"))?.text == "1,84")
-        #expect(reading.findings.allSatisfy(\.doubts.isEmpty))
+        #expect(reading.findings.allSatisfy { $0.doubts.isEmpty })
     }
 
     @Test func tabelle() { seeRows(table(rows)) }

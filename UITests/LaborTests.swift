@@ -447,6 +447,104 @@ final class LaborTests: XCTestCase {
         user.expect("Noch keine Dokumente")
     }
 
+    // MARK: Auslesen
+
+    /// PDF mit zwei Seiten und Tabellenlinien, eigene Daten: auslesen, prüfen, sichern, noch einmal auslesen.
+    func testBefundAuslesen() {
+        let user = start(options: ["-probebefund", "linien", "-ohne-modell"])
+        openDocuments(user)
+        file(user)
+        user.expect("Werte übernehmen?"); user.photograph("auslesen-angebot", in: self)
+        user.tap("Werte auslesen")
+        // Entnahme vor Eingang und Ausdruck, und die erfundene Zeile steht nur bei „Nicht übernommen“.
+        user.expect("So steht es im Dokument", timeout: 60); user.settle()
+        user.photograph("auslesen-pruefseite", pages: 3, in: self)
+        user.expectBelow("Nicht übernommen (1)")
+        user.tap("Sichern (7)")
+        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15), "Die Prüfseite schließt nicht")
+
+        user.tap("Werte auslesen")
+        user.expect("Schon eingetragen", timeout: 60); user.settle()
+        user.photograph("auslesen-schon-da", in: self)
+        XCTAssertFalse(user.app.navigationBars.buttons["Sichern"].isEnabled, "Derselbe Befund lässt sich zweimal eintragen")
+        user.tap("Abbrechen")
+        for _ in 0..<2 { user.tap(user.app.navigationBars.buttons.firstMatch) }
+        user.tap("Zuletzt am"); user.expect("Leukozyten"); user.photograph("auslesen-laborwerte", in: self)
+    }
+
+    /// Foto ohne Linien und schief, danach ein Ausdruck mit Schatten, Falten, Unschärfe und Rauschen.
+    func testBefundAufPapier() {
+        for kind in ["schief", "papier"] {
+            let user = openReport(kind); user.expect("Werte übernehmen?")
+            user.photograph("auslesen-foto-\(kind)", in: self)
+            user.tap("Werte auslesen")
+            user.expect("So steht es im Dokument", timeout: 60); user.settle()
+            user.photograph("auslesen-\(kind)", in: self)
+            for id in ["leukocytes", "hemoglobin", "ferritin", "crp", "ldl", "tsh"] { XCTAssertTrue(isFound("lab.\(id)", user), "\(kind): \(id) fehlt") }
+        }
+    }
+
+    /// Körperscan im Beispiel: Beim Körperfett fehlt das Komma, es ist nicht angekreuzt. Blutdruck bekommt eine Uhrzeit.
+    func testScanAuslesen() {
+        let user = openReport("scan"); user.tap("Werte auslesen")
+        user.expect("Fehlt ein Komma? Gemeint ist vielleicht 18,5.", timeout: 60); user.expect("Uhrzeit"); user.settle()
+        XCTAssertFalse(user.app.buttons["befund-body.bodyFat"].isSelected, "185 % ist angekreuzt")
+        user.photograph("auslesen-komma", in: self)
+        user.tap("18,5 nehmen")
+        XCTAssertTrue(user.app.buttons["befund-body.bodyFat"].isSelected, "18,5 ist nicht angekreuzt")
+        user.tap("Muskelmasse ändern")
+        XCTAssertTrue(user.app.textFields["koerper-muscleMass"].waitForExistence(timeout: 8))
+        user.photograph("auslesen-aendern", in: self)
+        user.tap("Muskelmasse ändern")
+        user.tap(user.app.buttons["befund-body.weight"].firstMatch)
+        user.tap("Sichern (3)")
+        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15), "Die Prüfseite schließt nicht")
+        user.tap("Werte auslesen")
+        user.expect("Schon eingetragen", timeout: 60)
+        XCTAssertFalse(user.app.buttons["befund-body.bodyFat"].isEnabled, "Körperfett lässt sich zweimal eintragen")
+        XCTAssertTrue(user.app.buttons["befund-body.weight"].isEnabled, "Das abgewählte Gewicht gilt als eingetragen")
+    }
+
+    /// Anschrift, Telefon und Aktenzeichen sind keine Werte. Dann geht es von Hand weiter.
+    func testNichtsGefunden() {
+        let user = openReport("leer"); user.tap("Werte auslesen")
+        user.expect("Keine Werte gefunden", timeout: 60); user.settle()
+        user.photograph("auslesen-nichts", in: self)
+        user.tap("Laborwerte von Hand eintragen")
+        XCTAssertTrue(user.app.navigationBars["Befund"].waitForExistence(timeout: 15))
+    }
+
+    func testAuslesenGross() {
+        for kind in ["scan", "leer"] {
+            let user = openReport(kind, options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+            user.expect("Werte übernehmen?"); user.photograph("gross-auslesen-angebot-\(kind)", in: self)
+            user.tap("Werte auslesen")
+            user.expect(kind == "scan" ? "Datum" : "Keine Werte gefunden", timeout: 60); user.settle()
+            let small = user.smallTargets()
+            XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+            user.photograph("gross-auslesen-\(kind)", pages: 6, in: self)
+        }
+    }
+
+    private func openReport(_ kind: String, options: [String] = []) -> Bediener {
+        let user = Bediener("koerper", options: ["-probebefund", kind, "-ohne-modell"] + options)
+        user.expect("Biologisches Alter", timeout: 20)
+        openDocuments(user); file(user)
+        return user
+    }
+
+    /// Legt den erfundenen Befund ab. Das Menü liegt immer hinter dem Plus der Kopfleiste.
+    private func file(_ user: Bediener) {
+        user.tap(user.app.navigationBars.buttons["Dokument hinzufügen"].firstMatch)
+        user.tap(user.app.buttons["Probedokument"].firstMatch)
+        XCTAssertTrue(user.app.navigationBars["Dokument"].waitForExistence(timeout: 20))
+    }
+
+    private func isFound(_ key: String, _ user: Bediener) -> Bool {
+        let row = user.app.buttons["befund-\(key)"].firstMatch
+        return row.exists || user.scroll(to: row)
+    }
+
     // MARK: Hilfen
 
     /// Eigene Körperwerte im Beispiel: Liste, vergessenes Komma, Eintragen, Ändern, Löschen, Blutdruck.

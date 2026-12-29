@@ -58,6 +58,16 @@ Sprachmodelle nehmen als Frage und Verlauf nur `OutgoingText`, und der entsteht 
 
 Unter „…“ → „Dokumente“ legt die Person Befunde, Körperscans und Briefe ab (`DokumenteView`). `Dokumentleser` macht aus Scan, Foto oder Bilddatei ein PDF, eine PDF bleibt, wie sie ist. Die Datei liegt mit ihrer Kennung als Namen in `Application Support/befunde`, nicht in der App Group, lesbar nur bei entsperrtem iPhone und Teil der Gerätesicherung. Die Liste mit den Titeln ist wie alle eigenen Einträge ab dem ersten Entsperren lesbar. `UserCollections.documents` enthält nur Titel, Art, Datum, Seitenzahl und Prüfsumme, nie Text aus dem Dokument. Ein unbekanntes Datum bleibt leer.
 
+„Werte auslesen“ (`BefundPruefung`, nach dem Ablegen als Angebot, sonst an jedem Dokument) läuft ganz auf dem iPhone:
+
+1. `BefundErkennung` lässt Vision jede Seite lesen: Tabellen Zelle für Zelle, dazu alle Zeilen mit ihrer Lage.
+2. `ReportReader` (`Rechnung/Befundleser.swift`, ohne Vision und unter Linux getestet) macht daraus Werte. Fehlt eine Tabelle, setzt `ReportRow.lines` die Stücke nach Lage und Neigung zu Reihen zusammen. Namen und Einheiten stehen in `Befundnamen.swift`. Jeder Wert trägt seine gedruckte Zeile, der Bereich ist nie der Wert, Zeilen aus Urin zählen nicht.
+3. Namen, die dort fehlen, ordnet Apples Modell auf dem iPhone einer festen Liste von Kennungen zu (`BefundModell`). Es sieht nur den Namen und nennt nie eine Zahl. Ohne Apple Intelligence bleiben diese Zeilen unter „Nicht übernommen“.
+4. Auf der Prüfseite ist nur angekreuzt, woran es keinen Zweifel gibt (`ReportDoubt`). Ein verlorenes Komma steht genauso im Text wie eine richtige Zahl, es fällt nur am Bereich und an möglichen Grenzen auf (`ReportComma`).
+5. Das Datum kommt aus Entnahme oder Messung, sonst Eingang, sonst Ausdruck. Ist es nicht eindeutig, bleibt es leer, und ohne Datum lässt sich nichts sichern.
+
+Die Kennung jedes Eintrags entsteht aus Dokument und Messwert (`ReportID`). Wer dasselbe Dokument noch einmal ausliest, sieht deshalb „Schon eingetragen“, auch wenn Datum, Uhrzeit oder Zahl geändert sind. Ein neues Feld in den Dateien gibt es dafür nicht. Laborwerte gehen in `labResults`, Körperwerte über `BodyBook` wie von Hand eingetragene. Der erkannte Text liegt nur im Arbeitsspeicher, solange das Blatt offen ist.
+
 Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem Abbruch höchstens eine Datei ohne Eintrag, und die holt `AppModel.start` zurück. Im Demo-Modus zeichnet `Musterdokument` die Seiten, Hinzugefügtes bleibt im Arbeitsspeicher. Der Export nimmt die Dateien nur auf Wunsch mit und wird dann ein Ordner. Links in fremden PDFs öffnet die App nicht.
 
 ### Aufbewahrung
