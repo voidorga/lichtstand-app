@@ -66,7 +66,7 @@ public extension ReadContext {
     private static func day(_ key: DayKey, _ report: DayReport, _ record: DayRecord?) -> ShareableDay {
         var day = ShareableDay(day: key)
         day.sleep = report.sleep.map { ShareableSleep($0) }; day.recovery = report.recovery; day.load = report.load; day.stress = report.stress; day.energy = report.energy?.withoutAlarm
-        day.vitals = report.vitals
+        day.vitals = report.vitals.map(\.withoutCount)
         day.sleepZone = record?.sleep?.timeZoneID
         day.steps = record?.steps; day.activeKcal = record?.activeKcal; day.exerciseMinutes = record?.exerciseMinutes
         day.vo2Max = record?.vo2Max; day.weightKg = record?.weightKg; day.bodyFat = record?.bodyFat
@@ -115,7 +115,7 @@ public extension CoachValues {
         for (key, report) in output.days {
             func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }
             days[key] = Day(day: key, sleep: report.sleep.map { ShareableSleep($0) }, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy?.withoutAlarm,
-                            vitals: report.vitals, nutrition: report.nutrition, hrv: vital(.hrv),
+                            vitals: report.vitals.map(\.withoutCount), nutrition: report.nutrition, hrv: vital(.hrv),
                             restingHeartRate: vital(.restingHeartRate))
         }
         training = output.training
@@ -183,4 +183,9 @@ public enum ChatSharing {
         let shared = tags.filter(\.isShared).map { "\($0.id)=\($0.name)" }.joined(separator: ",")
         return String(Stable.hash(shared), radix: 16)
     }
+}
+
+private extension VitalReport {
+    /// Aus wie vielen Messungen ein Wert stammt, bleibt auf dem Gerät.
+    var withoutCount: VitalReport { var copy = self; copy.measurements = nil; return copy }
 }

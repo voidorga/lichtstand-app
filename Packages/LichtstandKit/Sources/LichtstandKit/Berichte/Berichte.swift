@@ -129,6 +129,8 @@ public struct VitalReport: Codable, Sendable, Identifiable {
     public var value: Double?, low: Double?, high: Double?   // persönlicher Normalbereich
     public var standing: Standing
     public var history: [Sample]         // letzte 30 Tage
+    /// Aus wie vielen Messungen der Wert entstand. Nur bei der HRV als RMSSD bekannt.
+    public var measurements: Int?
 }
 
 public struct TrainingStatusReport: Codable, Sendable {

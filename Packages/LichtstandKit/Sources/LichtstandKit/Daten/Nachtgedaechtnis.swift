@@ -1,14 +1,14 @@
 import Foundation
 
-/// Merkt sich je Messreihe die HRV und je älterer Nacht den Puls, damit jedes Laden nur Neues liest. Gelesen wird über `Reader`, HealthKit
+/// Merkt sich je Messreihe die HRV mit ihren Kennzahlen und je älterer Nacht den Puls, damit jedes Laden nur Neues liest. Gelesen wird über `Reader`, HealthKit
 /// kennt diese Datei nicht. Neuere Nächte liest das Laden mit, startet aber nach `patience` Sekunden nichts Neues mehr. Was dann noch
 /// läuft, darf zu Ende gehen. Der Rest folgt im Hintergrund und meldet sich über `Reader.announce`.
 public actor NightMemory {
     public struct Reader: Sendable {
-        var series: @Sendable (UUID) async -> NightReading.Outcome
-        var pulse: @Sendable (SleepSession) async -> NightReading.Outcome
+        var series: @Sendable (UUID) async -> NightReading.Outcome<SeriesMeasure>
+        var pulse: @Sendable (SleepSession) async -> NightReading.Outcome<Double?>
         var announce: @Sendable () -> Void
-        public init(series: @escaping @Sendable (UUID) async -> NightReading.Outcome, pulse: @escaping @Sendable (SleepSession) async -> NightReading.Outcome,
+        public init(series: @escaping @Sendable (UUID) async -> NightReading.Outcome<SeriesMeasure>, pulse: @escaping @Sendable (SleepSession) async -> NightReading.Outcome<Double?>,
                     announce: @escaping @Sendable () -> Void) {
             self.series = series; self.pulse = pulse; self.announce = announce
         }
@@ -93,15 +93,21 @@ public actor NightMemory {
         if hasNews { reader.announce() }
     }
 
-    /// Ob ein Wert dazukam.
-    private func take(_ found: [(job: UUID, outcome: NightReading.Outcome)]) -> Bool {
+    /// Was unter „So wurde gemessen“ steht, jüngste Nacht zuerst. Liest nichts nach.
+    public func measured(_ nights: [DayKey: SleepSession], series: [SeriesStamp], apple: MeasuredNight.AppleSamples, at now: Date) -> [MeasuredNight] {
+        let cache = saved ?? NightCache(saved: try? Data(contentsOf: file))
+        return nights.sorted { $0.key > $1.key }.map { MeasuredNight(day: $0.key, night: $0.value, series: series, cache: cache, apple: apple, at: now) }
+    }
+
+    /// Ob sich an einer Nacht etwas geändert haben kann. Auch eine Messreihe ohne Wert gibt ihre Nacht frei.
+    private func take(_ found: [(job: UUID, outcome: NightReading.Outcome<SeriesMeasure>)]) -> Bool {
         var hasNews = false
         for (id, outcome) in found {
             switch outcome {
-            case .value(let value):
-                saved?.setVariability(value, series: id)
-                if value != nil { hasNews = true }
-            case .failed, .unavailable: setbacks.add(id, at: Date())
+            case .value(let measure): saved?.setMeasure(measure, series: id); hasNews = true
+            case .failed, .unavailable:
+                setbacks.add(id, at: Date())
+                if saved?.setFailure(series: id, at: Date()) == true { hasNews = true }
             }
         }
         return hasNews

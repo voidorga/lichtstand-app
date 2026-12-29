@@ -122,6 +122,6 @@ extension LineBreaks {
         beid|händig beid|beinig be|antworte bauch|nabel basket|ball aus|weichen aus|rechnen aus|gefüllt aus|bleiben auf|teilung auf|stellen auf|steigen
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
-        wach|phase um|benannt mes|sungen magne|sium an|meldung auf|wärmen
+        wach|phase um|benannt mes|sungen mess|reihen herz|schlag aus|sortiert magne|sium an|meldung auf|wärmen
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

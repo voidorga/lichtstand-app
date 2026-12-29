@@ -55,7 +55,7 @@ extension VitalReport {
 
     /// Lage in Worten, passend zur Bewertung aus dem Rechenkern.
     var positionWord: String {
-        guard let value else { return "keine Messung" }
+        guard let value else { return "kein Wert" }
         if let low, value < low { return "darunter" }
         if let high, value > high { return "darüber" }
         switch standing {
@@ -64,6 +64,8 @@ extension VitalReport {
         case .unknown: return "Bereich entsteht noch"
         }
     }
+    /// Lage als ganzer Satzteil, wo Platz ist: „im Bereich, aber unter deinem Mittel“.
+    var positionText: String { leaning.map { "\(positionWord), aber \($0)" } ?? positionWord }
     /// 0…1 auf der kleinen Skala; der übliche Bereich liegt zwischen 0,25 und 0,75.
     var scalePosition: Double? {
         guard let value, let low, let high, high > low else { return nil }
@@ -113,11 +115,21 @@ struct VitalDetailView: View {
                 VitalCard(vital: vital, color: color)
                 Text.ganz(vital.explanation(model.output.basis)).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if kind == .hrv { measurementLink }
                 ZyklusHinweis(vitals: [vital], only: kind)
             } else {
-                EmptyNote(symbol: kind.symbol, title: "Keine Messung", text: "Die Apple Watch misst diesen Wert vor allem nachts. Trage sie im Schlaf.")
+                EmptyNote(symbol: kind.symbol, title: kind == .hrv ? "Kein Wert" : "Keine Messung", text: "Die Apple Watch misst diesen Wert vor allem nachts. Trage sie im Schlaf."
+                    + (kind == .hrv ? " Wurde gemessen und es fehlt trotzdem ein Wert, steht der Grund unter „So wurde gemessen“." : ""))
+                if kind == .hrv { measurementLink }
             }
         }
+    }
+
+    private var measurementLink: some View {
+        NavigationLink { HRVMessungView() } label: {
+            Zielzeile { Text.ganz("So wurde gemessen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) }.glassCard(padding: 14, radius: 22)
+        }
+        .buttonStyle(.card)
     }
 }
 
@@ -171,8 +183,9 @@ struct VitalCard: View {
             SectionHeader("Letzte 30 Tage") { TrendLink(metric: vital.trend) }.padding(.bottom, Theme.Space.s)
             Text.ganz(picked.map { vital.text($0.value) } ?? vital.valueText)
                 .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
-            Text.ganz(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionWord)
+            Text.ganz(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionText)
                 .font(.footnote).foregroundStyle(picked == nil && vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
+            if picked == nil, vital.measurements == 1 { Text.ganz("aus 1 Messung").font(.footnote).foregroundStyle(Theme.textSoft) }
         }
     }
 
@@ -220,7 +233,7 @@ struct VitalCard: View {
         }
         .frame(height: 190)
         .sensoryFeedback(.selection, trigger: pick?.date)
-        .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionWord). \(vital.rangeText ?? "")")
+        .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionText). \(vital.rangeText ?? "")")
     }
 
     @ChartContentBuilder private func band(_ days: ClosedRange<Date>) -> some ChartContent {

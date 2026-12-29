@@ -61,15 +61,15 @@ struct PairGrid<Content: View>: View {
     }
 }
 
-/// Ruhewert des Herzens mit Pfeil zur Mitte des eigenen Bereichs.
+/// Ruhewert des Herzens mit Pfeil gegenüber dem eigenen Mittel.
 private struct HeartTile: View {
     let vital: VitalReport
 
-    /// Richtung gegenüber der Mitte deines Bereichs. Kleine Abweichungen zählen als gleich.
+    /// Richtung gegenüber deinem Mittel. Kleine Abweichungen zählen als gleich, außer die Seite des Werts nennt sie (`leaning`).
     private var change: (symbol: String, color: Color, spoken: String)? {
-        guard let value = vital.value, let low = vital.low, let high = vital.high, high > low else { return nil }
-        let place = (value - (low + high) / 2) / (high - low)
-        guard abs(place) >= 0.08 else { return ("equal", Theme.textSoft, "wie üblich") }
+        guard let value = vital.value, let low = vital.low, let high = vital.high, let usual = vital.usual else { return nil }
+        let place = (value - usual) / (high - low)
+        guard abs(place) >= 0.08 || vital.leaning != nil else { return ("equal", Theme.textSoft, "wie üblich") }
         let isUp = place > 0, isGood = isUp == (vital.kind == .hrv)
         let color = vital.standing == .attention ? Theme.attention : isGood ? Theme.good : Theme.textSoft
         let isInside = value >= low && value <= high

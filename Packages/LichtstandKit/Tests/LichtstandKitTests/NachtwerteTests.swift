@@ -13,7 +13,16 @@ import Testing
         }
         return result
     }
-    private func rmssd(_ intervals: [Double], gaps: Set<Int> = []) -> Double? { HeartbeatSeries.rmssd(beats(intervals, gaps: gaps)) }
+    private func rmssd(_ intervals: [Double], gaps: Set<Int> = []) -> Double? { HeartbeatSeries.measure(beats(intervals, gaps: gaps)).value }
+    private func result(_ value: Double?) -> SeriesMeasure { SeriesMeasure(beats: 60, counted: 58, rmssd: value, problem: value == nil ? .tooFew : nil) }
+    /// Gleichmäßiges Atmen: Abstände um `base` mit `swing` Millisekunden Schwankung, 60 Stück.
+    private func breathing(_ base: Double, swing: Double) -> [Heartbeat] { beats((0..<60).map { base + swing * sin(2 * Double.pi * 0.25 * base / 1000 * Double($0)) }) }
+    /// Falsch platzierte Schläge: Der Abstand davor wird länger, der danach kürzer.
+    private func move(_ series: [Heartbeat], _ indices: [Int], by milliseconds: Double) -> [Heartbeat] {
+        var series = series
+        for index in indices { series[index].time += milliseconds / 1000 }
+        return series
+    }
     private func isClose(_ value: Double?, _ expected: Double) -> Bool { value.map { abs($0 - expected) < 0.01 } ?? false }
     /// 1000, 1050, 1000, 1050 …: Jeder Unterschied ist 50 ms, der RMSSD also 50.
     private func steady(_ count: Int) -> [Double] { (0..<count).map { $0 % 2 == 0 ? 1000 : 1050 } }
@@ -27,15 +36,15 @@ import Testing
     }
 
     @Test func ausreisserZaehlenNicht() {
-        // Zu lang, zu kurz, zu großer Sprung und eine Extrasystole mit Pause danach: Es bleibt bei 50.
-        for outlier in [[2100.0], [250], [1300], [700, 1300], [750, 1260], [790, 1150], [250, 1150]] {
+        // Zu lang, zu kurz, weit neben den Nachbarn und eine Extrasystole mit Pause danach: Es bleibt bei 50. Die Grenze liegt hier bei 3,5 × 50 + 10 = 185 ms.
+        for outlier in [[2100.0], [250], [1350], [700, 1300], [750, 1260]] {
             #expect(isClose(rmssd(steady(30) + outlier + steady(30)), 50), "\(outlier)")
         }
-        // Der Puls bleibt schneller: Nur der Sprung und der Unterschied danach fehlen. 29 × 50² und 28 × 35², durch 57, Wurzel: 43,29.
+        // Der Puls bleibt schneller: Nur die beiden Abstände am Übergang fehlen. 28 × 50² und 28 × 35², durch 56, Wurzel: 43,16.
         let faster = (0..<30).map { $0 % 2 == 0 ? 700.0 : 735 }
-        #expect(isClose(rmssd(steady(30) + faster), 43.29))
-        // Ein Sprung innerhalb der Grenze zählt mit.
-        #expect(rmssd(steady(30) + [1190] + steady(30))! > 50.5)
+        #expect(isClose(rmssd(steady(30) + faster), 43.16))
+        // Ein Abstand innerhalb der Grenze zählt mit, 1190 liegt 140 über der Mitte der Nachbarn.
+        #expect(isClose(rmssd(steady(30) + [1190] + steady(30)), 57.84))
     }
 
     @Test func ueberEineLueckeWirdNichtsVerglichen() {
@@ -46,13 +55,195 @@ import Testing
     }
 
     @Test func zuWenigeSchlaege() {
-        #expect(rmssd([]) == nil); #expect(HeartbeatSeries.rmssd([]) == nil)
+        #expect(rmssd([]) == nil); #expect(HeartbeatSeries.measure([]) == SeriesMeasure(beats: 0, counted: 0, rmssd: nil, problem: .tooFew))
         #expect(rmssd(steady(20)) == nil)              // 19 Unterschiede
         #expect(isClose(rmssd(steady(21)), 50))
         #expect(rmssd(steady(40), gaps: Set(stride(from: 0, to: 40, by: 2))) == nil)       // nie zwei Abstände hintereinander
     }
 
+    @Test func verschobeneSchlaege() throws {
+        // Ruhiger Puls, niedrige HRV: 90 ms daneben sind nur 8 % des Abstands und trotzdem viermal so viel wie sonst.
+        let clean = breathing(1200, swing: 20), expected = try #require(HeartbeatSeries.measure(clean).value)
+        #expect(isClose(expected, 22.94))
+        for (indices, by) in [([15, 40], 90.0), ([15], 180), ([15], -180)] {
+            let measure = HeartbeatSeries.measure(move(clean, indices, by: by))
+            #expect(measure.problem == nil && measure.rejected > 0); #expect(measure.value.map { abs($0 - expected) < 1.2 } == true, "\(indices) \(by)")
+        }
+    }
+
+    @Test func zusaetzlicheUndFehlendeSchlaege() throws {
+        for (base, swing) in [(1200.0, 20.0), (1200, 60), (800, 40), (800, 110)] {
+            let clean = breathing(base, swing: swing), expected = try #require(HeartbeatSeries.measure(clean).value)
+            var double = clean, extra = clean, missing = clean
+            double.insert(Heartbeat(clean[20].time + 0.01), at: 21); extra.insert(Heartbeat((clean[20].time + clean[21].time) / 2), at: 21); missing.remove(at: 30)
+            for (name, series) in [("doppelt", double), ("extra", extra), ("fehlt", missing)] {
+                let measure = HeartbeatSeries.measure(series)
+                #expect(measure.problem == nil && measure.rejected > 0, "\(name) \(base)")
+                #expect(measure.value.map { abs($0 - expected) < 0.03 * expected } == true, "\(name) \(base) \(swing)")
+            }
+        }
+    }
+
+    /// Eine echte hohe HRV mit starker Atemschwankung ist keine Störung: Es zählt jeder Unterschied.
+    @Test func hoheVariabilitaetBleibt() {
+        for (base, swing, expected) in [(1200.0, 150.0, 172.07), (800, 110, 91.20), (1200, 180, 206.48), (800, 180, 149.23)] {
+            let measure = HeartbeatSeries.measure(breathing(base, swing: swing))
+            #expect(measure.rejected == 0 && measure.counted == 59); #expect(isClose(measure.value, expected), "\(base)")
+        }
+    }
+
+    /// Ungleichmäßige Atemzüge: Jeder vierte ist doppelt so tief. Auch die tiefen sind echt und bleiben.
+    @Test func tiefeAtemzuegeBleiben() {
+        let intervals = (0..<60).map { index -> Double in
+            let breaths = 0.22 * Double(index), depth = Int(breaths) % 4 == 3 ? 160.0 : 80
+            return 1100 + depth * sin(2 * Double.pi * breaths)
+        }
+        let measure = HeartbeatSeries.measure(beats(intervals))
+        #expect(measure.rejected == 0 && measure.counted == 59)
+    }
+
+    @Test func groesstenteilsGestoert() {
+        // Jeder vierte Schlag sitzt falsch. Der Rest ist nicht verlässlich.
+        let measure = HeartbeatSeries.measure(move(breathing(1200, swing: 20), Array(stride(from: 4, to: 58, by: 4)), by: 180))
+        #expect(measure.problem == .tooDisturbed && measure.value == nil)
+        // Bekannte Grenze: Bei mittlerer HRV hebt dieselbe Störung den Maßstab an und geht als hohe HRV durch.
+        #expect(HeartbeatSeries.measure(move(breathing(1200, swing: 60), Array(stride(from: 4, to: 58, by: 4)), by: 180)).problem == nil)
+        // Lücken, die die Uhr selbst meldet, sind keine Störung.
+        var gaps = breathing(1200, swing: 20)
+        for index in stride(from: 7, to: 60, by: 7) { gaps[index].precededByGap = true }
+        let split = HeartbeatSeries.measure(gaps)
+        #expect(split.problem == nil && split.gaps == 8 && split.rejected == 0)
+        #expect(HeartbeatSeries.measure(beats(steady(5))).problem == .tooFew)
+    }
+
+    /// Jeder vierte, jeder zweite oder jeder Schlag sitzt verschieden weit daneben. Als einzige Messreihe der Nacht ergäbe das mehr als das Doppelte, also zählt sie nicht.
+    @Test func sprunghafteMessreiheBestimmtKeineNacht() {
+        for step in [4, 2, 1] { for (base, swing) in [(1200.0, 40.0), (1100, 60), (1000, 60)] {
+            var series = breathing(base, swing: swing)
+            for (number, index) in stride(from: 4, to: 58, by: step).enumerated() { series[index].time += [0.18, -0.09, 0.24, -0.14, 0.06][number % 5] }
+            let measure = HeartbeatSeries.measure(series)
+            #expect(measure.problem == .erratic && measure.rmssd! > 2 * HeartbeatSeries.measure(breathing(base, swing: swing)).rmssd!, "\(step) \(base)")
+            #expect(NightValues.rmssd([measure.value]) == nil)
+        } }
+        // Bekannte Grenze: Bei höherer HRV geht dieselbe Störung noch durch.
+        var hidden = breathing(1200, swing: 90)
+        for (number, index) in stride(from: 4, to: 58, by: 4).enumerated() { hidden[index].time += [0.18, -0.09, 0.24, -0.14, 0.06][number % 5] }
+        #expect(HeartbeatSeries.measure(hidden).problem == nil)
+        // Gegenprobe: hohe HRV mit starker Atmung als einzige Messreihe, auch bei langsamem Puls, wo aufeinanderfolgende Unterschiede gegenläufig sind.
+        for (base, swing, expected) in [(1400.0, 150.0, 189.95), (1200, 180, 206.48), (800, 180, 149.23)] {
+            #expect(isClose(NightValues.rmssd([HeartbeatSeries.measure(breathing(base, swing: swing)).value]), expected), "\(base)")
+        }
+    }
+
+    /// Vier Extrasystolen in einer Minute sind kurz und danach lang, also gegenläufig wie eine Störung. Sie fallen heraus, der Rest zählt unverändert.
+    @Test func extrasystolenKostenNichtDieNacht() {
+        for (base, swing, expected) in [(1200.0, 40.0, 45.88), (1000, 40, 40), (850, 60, 53.15)] {
+            var series = breathing(base, swing: swing)
+            for index in [10, 25, 40, 52] { series[index].time -= 0.3 * base / 1000 }
+            let measure = HeartbeatSeries.measure(series)
+            #expect(measure.rejected == 8 && isClose(NightValues.rmssd([measure.value]), expected), "\(base)")
+        }
+    }
+
     // MARK: Nacht
+
+    @Test func medianDerMessreihen() {
+        // Eine schlechte unter guten verschiebt den Wert kaum, das Mittel läge bei 84.
+        #expect(NightValues.rmssd([48, 52, 50, 186]) == 51); #expect(NightValues.rmssd([48, 52, 50]) == 50)
+        #expect(NightValues.rmssd([48, nil, 52]) == 50)
+        // Eine gute reicht, ohne gute gibt es keinen Wert.
+        #expect(NightValues.rmssd([50]) == 50); #expect(NightValues.rmssd([50, nil]) == 50); #expect(NightValues.rmssd([nil, nil]) == nil); #expect(NightValues.rmssd([]) == nil)
+    }
+
+    @Test func halbGeleseneNachtOhneWert() {
+        let night = SleepSession(segments: [segment(0, 6)]), series = [stamp(1), stamp(3), stamp(5)], morning = at(lastDay, 7)
+        var cache = NightCache()
+        func value(_ now: Date) -> Double? { cache.variability(in: night, series: series, at: now) }
+        cache.setMeasure(result(40), series: series[0].id); cache.setMeasure(result(60), series: series[1].id)
+        #expect(value(morning) == nil)
+        // Die Schläge der dritten sind noch nicht übertragen: Die Nacht wartet eine Stunde, nicht für immer.
+        let first = cache.setFailure(series: series[2].id, at: morning), again = cache.setFailure(series: series[2].id, at: morning.addingTimeInterval(1800))
+        #expect(first && !again)
+        #expect(value(morning.addingTimeInterval(3599)) == nil); #expect(value(morning.addingTimeInterval(3600)) == 50)
+        #expect(cache.work(nights: [night], series: series, recent: at(lastDay, -100), readsPulse: false, at: morning).now == [series[2].id])
+        #expect(cache.measurements(in: night, series: series, at: morning) == nil && cache.measurements(in: night, series: series, at: morning.addingTimeInterval(3600)) == 2)
+        cache.setMeasure(result(80), series: series[2].id)
+        #expect(value(morning) == 60 && cache.measurements(in: night, series: series, at: morning) == 3)
+        // Bei einer alten Nacht kommt nichts mehr nach.
+        let old = SleepSession(segments: [segment(-48, -40)]), before = [-47.0, -45, -43].map { stamp($0) }
+        for (item, found) in zip(before, [40.0, 60]) { cache.setMeasure(result(found), series: item.id) }
+        #expect(cache.variability(in: old, series: before, at: morning) == nil)
+        _ = cache.setFailure(series: before[2].id, at: morning)
+        #expect(cache.variability(in: old, series: before, at: morning) == 50)
+    }
+
+    @Test func seiteSoWurdeGemessen() {
+        let night = SleepSession(segments: [segment(0, 3), segment(3, 4, .awake), segment(4, 7)]), series = [stamp(-1), stamp(1), stamp(2), stamp(3.5), stamp(5), stamp(6), stamp(9)]
+        var cache = NightCache()
+        cache.setMeasure(result(40), series: series[1].id); cache.setMeasure(result(60), series: series[2].id)
+        let bad = SeriesMeasure(beats: 57, gaps: 2, rejected: 14, counted: 24, rmssd: 180, problem: .tooDisturbed)
+        cache.setMeasure(bad, series: series[4].id)
+        func shown() -> MeasuredNight { MeasuredNight(day: lastDay, night: night, series: series, cache: cache, at: at(lastDay, 8)) }
+        #expect(shown().isReading && shown().value == nil)
+        _ = cache.setFailure(series: series[5].id, at: at(lastDay, 6.5))
+        #expect(shown().value == 50 && !shown().isReading && shown().counted == 2 && shown().outside == 1)
+        #expect(shown().series.map(\.measure) == [result(40), result(60), bad, nil]); #expect(shown().series.map(\.hasFailed) == [false, false, false, true])
+        for number in 0..<3 { #expect(MeasuredNight.demo(DayKey(number: lastDay.number + number), value: 72, from: at(lastDay, 0)).value == NightValues.rmssd(MeasuredNight.demo(DayKey(number: lastDay.number + number), value: 72, from: at(lastDay, 0)).series.map { $0.measure?.value })) }
+    }
+
+    /// SDNN und RMSSD derselben Schläge, von Hand: Die Hälfte der 60 Abstände liegt bei 1000 ms, die andere bei 1050.
+    @Test func sdnnDerselbenSchlaege() throws {
+        let measure = HeartbeatSeries.measure(beats(steady(60)))
+        #expect(isClose(measure.rmssd, 50)); #expect(isClose(measure.sdnn, 25.21))
+        // Ein einzelner Ausreißer verfälscht auch die SDNN nicht.
+        let sdnn = try #require(HeartbeatSeries.measure(beats(steady(30) + [700, 1300] + steady(30))).sdnn)
+        #expect(abs(sdnn - 25.2) < 0.2)
+    }
+
+    @Test func vergleichMitAppleHealth() {
+        let night = SleepSession(segments: [segment(0, 2, .deep), segment(2, 3, .awake), segment(3, 7)]), series = [stamp(1), stamp(4), stamp(6)]
+        var cache = NightCache()
+        for (item, value) in zip(series, [40.0, 60, 110]) { cache.setMeasure(result(value), series: item.id) }
+        let sdnn = [(-1.0, 500.0), (0.5, 50), (1.5, 70), (2.5, 500), (5, 120), (8, 500)].map { Sample(at(lastDay, $0.0), $0.1) }
+        func shown(_ apple: MeasuredNight.AppleSamples) -> MeasuredNight { MeasuredNight(day: lastDay, night: night, series: series, cache: cache, apple: apple, at: at(lastDay, 8)) }
+        let found = shown(.init(sdnn: sdnn, rmssd: []))
+        #expect(found.appleSDNN == .init(night: [50, 70, 120], deep: [50, 70])); #expect(found.appleSDNN.night.median == 70 && found.appleSDNN.night.mean == 80 && found.appleSDNN.deep.mean == 60)
+        #expect(found.ownRMSSD == .init(night: [40, 60, 110], deep: [40])); #expect(found.value == found.ownRMSSD.night.median)
+        // Die Seite unterscheidet: Datenart unbekannt, da ohne Werte, da mit Werten, nicht lesbar.
+        var broken = MeasuredNight.AppleSamples(sdnn: sdnn); broken.hasFailed = true
+        #expect(shown(.init(sdnn: sdnn)).appleSource == .unknown); #expect(shown(.init(sdnn: sdnn, rmssd: [])).appleSource == .empty)
+        #expect(shown(.init(sdnn: sdnn, rmssd: sdnn)).appleSource == .found(sdnn.count)); #expect(shown(broken).appleSource == .failed)
+        // Die Datenart gibt es, aber keine Messung. Ohne die Datenart fehlt die Zeile.
+        #expect(found.appleRMSSD?.night.count == 0 && found.appleRMSSD?.night.median == nil); #expect(shown(.init(sdnn: sdnn)).appleRMSSD == nil)
+        #expect(found.series.map(\.stage) == [.deep, .core, .core])
+    }
+
+    /// Im Bereich und trotzdem merklich ungünstiger als das eigene Mittel: Dafür zieht die Erholung schon Punkte ab.
+    @Test func satzUnterDeinemMittel() {
+        func leaning(_ kind: VitalReport.Kind, _ value: Double?, _ low: Double, _ high: Double) -> String? {
+            VitalReport(kind: kind, name: "", unit: "", value: value, low: low, high: high, standing: .good, history: []).leaning
+        }
+        // Eine Mitte für Satz und Pfeil: 100 liegt über dem Mittel von 48 bis 175, auch wenn die einfache Mitte 111,5 wäre.
+        func usual(_ kind: VitalReport.Kind, _ low: Double?, _ high: Double?) -> Double? {
+            VitalReport(kind: kind, name: "", unit: "", value: 100, low: low, high: high, standing: .good, history: []).usual
+        }
+        #expect(isClose(usual(.hrv, 48, 175), 91.65)); #expect(usual(.restingHeartRate, 48, 56) == 52); #expect(usual(.hrv, nil, 90) == nil)
+        // Mitte auf der ln-Skala: √(40 × 90) = 60, merklich ab 3 ms.
+        #expect(leaning(.hrv, 56.9, 40, 90) == "unter deinem Mittel"); #expect(leaning(.hrv, 57.1, 40, 90) == nil); #expect(leaning(.hrv, 80, 40, 90) == nil)
+        #expect(leaning(.hrv, 39, 40, 90) == nil); #expect(leaning(.hrv, nil, 40, 90) == nil)
+        #expect(leaning(.restingHeartRate, 53.1, 48, 56) == "über deinem Mittel"); #expect(leaning(.restingHeartRate, 52.9, 48, 56) == nil); #expect(leaning(.restingHeartRate, 49, 48, 56) == nil)
+        #expect(leaning(.respiratoryRate, 15, 13, 15) == nil)
+    }
+
+    /// Ohne HRV verteilt sich ihr Anteil auf den Rest: genauso viele Punkte, wie die übrigen Teile allein ergeben, und keine Warnung.
+    @Test func erholungOhneVariabilitaetWirdNichtAbgestuft() throws {
+        func recovery(_ value: Double?) throws -> RecoveryReport { try #require(run(history(40) { $1.overnightRMSSD = $0 == 0 ? value : 60 }).days[lastDay]?.recovery) }
+        let usual = try recovery(60), low = try recovery(30), none = try recovery(nil)
+        #expect(!none.parts.contains { $0.id == "hrv" }); #expect(abs(totalWeight(none.parts) - 1) < 0.0001)
+        let rest = usual.parts.filter { $0.id != "hrv" }, expected = rest.reduce(0.0) { $0 + $1.points * $1.weight } / totalWeight(rest)
+        #expect(abs(none.score - expected) < 0.01)
+        #expect(low.score < usual.score && none.score >= usual.score); #expect(!none.parts.contains { $0.standing == .attention })
+    }
 
     private func segment(_ from: Double, _ to: Double, _ stage: SleepStage = .core, _ day: DayKey = lastDay) -> SleepSegment {
         SleepSegment(start: at(day, from), end: at(day, to), stage: stage)
@@ -85,8 +276,8 @@ import Testing
         #expect(isClose(NightValues.pulse(values, in: night), (2.5 * 48 + 4 * 56) / 6.5))
         let series = [stamp(0), stamp(2), stamp(5)]
         var cache = NightCache()
-        for (item, value) in zip(series, [40.0, 900, 60]) { cache.setVariability(value, series: item.id) }
-        #expect(cache.variability(in: night, series: series) == 50)
+        for (item, value) in zip(series, [40.0, 900, 60]) { cache.setMeasure(result(value), series: item.id) }
+        #expect(cache.variability(in: night, series: series, at: at(lastDay, 12)) == 50)
     }
 
     @Test func zuWenigPulsInDerNacht() {
@@ -122,6 +313,13 @@ import Testing
         #expect(hrv.value == 40); #expect(hrv.history.allSatisfy { $0.value == 40 })
         #expect(part.valueText == "40 ms")
         #expect(vital(.restingHeartRate, output).value == 52)
+    }
+
+    /// Eine Nacht mit nur einer guten Messreihe zählt voll, und die Seite des Werts sagt es dazu. Bei SDNN gibt es die Angabe nicht.
+    @Test func ausEinerMessung() {
+        let hrv = vital(.hrv, run(history(40) { $1.overnightRMSSD = 40; $1.overnightSeries = $0 == 0 ? 1 : 3 }))
+        #expect(hrv.value == 40 && hrv.measurements == 1)
+        #expect(vital(.hrv, run(history(40) { $1.overnightSeries = 1 })).measurements == nil)
     }
 
     @Test func ohneZugriffBleibtEsBeiSDNN() {
@@ -247,10 +445,11 @@ import Testing
         var cache = NightCache()
         #expect(work(cache) == .init(now: new.map(\.id), later: [before.id], pulses: [old]))
         #expect(work(cache, readsPulse: false).pulses.isEmpty)
-        cache.setVariability(50, series: new[0].id); cache.setVariability(nil, series: new[1].id)      // auch „kein Wert“ ist fertig
-        cache.setVariability(30, series: before.id); _ = cache.setPulse(51, night: old, at: now)
+        cache.setMeasure(result(50), series: new[0].id); cache.setMeasure(result(nil), series: new[1].id)      // auch „kein Wert“ ist fertig
+        cache.setMeasure(result(30), series: before.id); _ = cache.setPulse(51, night: old, at: now)
         #expect(work(cache) == .init())
-        #expect(cache.variability(in: night, series: series) == 50); #expect(cache.pulse(in: old) == 51)
+        #expect(cache.variability(in: night, series: series, at: now) == 50 && cache.measurements(in: night, series: series, at: now) == 1); #expect(cache.pulse(in: old) == 51)      // eine von zweien zählt, sie reicht
+        _ = cache.setFailure(series: UUID(), at: now)
         let saved = try JSONEncoder().encode(cache)
         #expect(NightCache(saved: saved) == cache)
         #expect(NightCache(saved: Data("kaputt".utf8)) == NightCache()); #expect(NightCache(saved: nil) == NightCache())
@@ -271,7 +470,7 @@ import Testing
 
     @Test func liestBegrenztGleichzeitig() async {
         let counter = Counter()
-        let found = await NightReading.gather(Array(0..<60)) { job in
+        let found = await NightReading.gather(Array(0..<60)) { job -> NightReading.Outcome<Double> in
             await counter.enter()
             for _ in 0..<20 { await Task.yield() }
             await counter.leave()
@@ -283,10 +482,10 @@ import Testing
     }
 
     @Test func liestNichtUeberDieZeit() async {
-        #expect(await NightReading.gather(Array(0..<20), until: .distantPast) { _ in .value(1) }.isEmpty)
+        #expect(await NightReading.gather(Array(0..<20), until: .distantPast) { _ -> NightReading.Outcome<Double> in .value(1) }.isEmpty)
         // Gesperrtes Gerät: Der Rest bleibt offen statt als gescheitert zu gelten.
         let counter = Counter()
-        let found = await NightReading.gather(Array(0..<200)) { _ in await counter.enter(); return .unavailable }
+        let found = await NightReading.gather(Array(0..<200)) { _ -> NightReading.Outcome<Double> in await counter.enter(); return .unavailable }
         let started = await counter.started
         #expect(found.isEmpty && started <= 2 * NightReading.limit)
     }
@@ -318,15 +517,16 @@ import Testing
     @Test func abbruchIstKeinErgebnis() async {
         // Der Strom endet nach einem Abbruch still mit einem Teil oder mit irgendeinem Fehler.
         struct Wrapped: Error {}
-        let quiet = Task { await NightReading.outcome(of: { while !Task.isCancelled { await Task.yield() }; return .value(12) }, onError: { _ in .failed }) }
-        let loud = Task { await NightReading.outcome(of: { while !Task.isCancelled { await Task.yield() }; throw Wrapped() }, onError: { _ in .failed }) }
+        typealias Found = NightReading.Outcome<Double>
+        let quiet = Task { await NightReading.outcome(of: { () -> Found in while !Task.isCancelled { await Task.yield() }; return .value(12) }, onError: { _ in .failed }) }
+        let loud = Task { await NightReading.outcome(of: { () -> Found in while !Task.isCancelled { await Task.yield() }; throw Wrapped() }, onError: { _ in .failed }) }
         quiet.cancel(); loud.cancel()
         #expect(await quiet.value == .unavailable); #expect(await loud.value == .unavailable)
-        #expect(await NightReading.outcome(of: { throw CancellationError() }, onError: { _ in .failed }) == .unavailable)
-        #expect(await NightReading.outcome(of: { throw Wrapped() }, onError: { _ in .failed }) == .failed)
-        #expect(await NightReading.outcome(of: { .value(12) }, onError: { _ in .failed }) == .value(12))
+        #expect(await NightReading.outcome(of: { () -> Found in throw CancellationError() }, onError: { _ in .failed }) == .unavailable)
+        #expect(await NightReading.outcome(of: { () -> Found in throw Wrapped() }, onError: { _ in .failed }) == .failed)
+        #expect(await NightReading.outcome(of: { () -> Found in .value(12) }, onError: { _ in .failed }) == .value(12))
         // Noch keine Schläge da: später noch einmal. Zu wenige: fertig, ohne Wert.
-        #expect(HeartbeatSeries.outcome([]) == .failed); #expect(HeartbeatSeries.outcome(beats(steady(5))) == .value(nil))
+        #expect(HeartbeatSeries.outcome([]) == .failed); #expect(HeartbeatSeries.outcome(beats(steady(5))) == .value(SeriesMeasure(beats: 6, counted: 4, rmssd: nil, problem: .tooFew)))
     }
 
     @Test func gescheitertesWartetKurz() {
@@ -344,50 +544,50 @@ import Testing
     private var file: URL { FileManager.default.temporaryDirectory.appendingPathComponent("nachtwerte-\(UUID().uuidString).json") }
 
     @Test func gedaechtnisLiestJedeReiheEinmal() async {
-        let night = SleepSession(segments: [segment(0, 6)]), old = SleepSession(segments: [segment(-2000, -1994)])
-        let early = SeriesStamp(id: UUID(), start: at(lastDay, -1999), end: at(lastDay, -1998.98)), series = [early, stamp(1), stamp(3)]
+        let night = SleepSession(segments: [segment(0, 6)]), old = SleepSession(segments: [segment(-2000, -1994)]), found = result(40)
+        let early = SeriesStamp(id: UUID(), start: at(lastDay, -1999), end: at(lastDay, -1998.98)), again = SeriesStamp(id: UUID(), start: at(lastDay, -1997), end: at(lastDay, -1996.98)), series = [early, again, stamp(1), stamp(3)]
         let file = self.file, reads = Reads(), news = NightNews()
         defer { try? FileManager.default.removeItem(at: file) }
-        let reader = NightMemory.Reader(series: { await reads.add($0); return .value(40) }, pulse: { _ in await reads.addPulse(); return .value(51) }, announce: { news.post() })
+        let reader = NightMemory.Reader(series: { await reads.add($0); return .value(found) }, pulse: { _ in await reads.addPulse(); return .value(51) }, announce: { news.post() })
         func load(_ memory: NightMemory) async -> NightCache {
             await memory.values(for: [night, old], series: series, recent: at(lastDay, -1000), readsPulse: true, round: memory.round, reader: reader)
         }
         let memory = NightMemory(file: file, patience: 60)
         let first = await load(memory)
-        #expect(first.variability(in: night, series: series) == 40)      // Neuere Nächte liest das Laden mit.
+        #expect(first.variability(in: night, series: series, at: at(lastDay, 12)) == 40)      // Neuere Nächte liest das Laden mit.
         await memory.settled()
         let second = await load(memory)
-        #expect(second.variability(in: old, series: series) == 40 && second.pulse(in: old) == 51)
+        #expect(second.variability(in: old, series: series, at: at(lastDay, 12)) == 40 && second.pulse(in: old) == 51)
         // Auch nach einem Neustart wird nichts noch einmal gelesen.
         let third = await load(NightMemory(file: file, patience: 60))
         #expect(third == second)
         let seen = await reads.series, pulses = await reads.pulses
-        #expect(seen.count == 3 && Set(seen) == Set(series.map(\.id)) && pulses == 1)
+        #expect(seen.count == 4 && Set(seen) == Set(series.map(\.id)) && pulses == 1)
     }
 
     @Test func abgebrochenesLadenHoltNach() async {
-        let night = SleepSession(segments: [segment(0, 6)]), series = [stamp(1), stamp(3)], file = self.file
+        let night = SleepSession(segments: [segment(0, 6)]), series = [stamp(1), stamp(3)], file = self.file, found = result(40)
         defer { try? FileManager.default.removeItem(at: file) }
         let memory = NightMemory(file: file, patience: 60)
         let blocked = NightMemory.Reader(series: { _ in .unavailable }, pulse: { _ in .unavailable }, announce: {})
-        let open = NightMemory.Reader(series: { _ in .value(40) }, pulse: { _ in .value(51) }, announce: {})
+        let open = NightMemory.Reader(series: { _ in .value(found) }, pulse: { _ in .value(51) }, announce: {})
         let first = await memory.values(for: [night], series: series, recent: at(lastDay, -1000), readsPulse: true, round: memory.round, reader: blocked)
         await memory.settled()
         let second = await memory.values(for: [night], series: series, recent: at(lastDay, -1000), readsPulse: true, round: memory.round, reader: open)
-        #expect(first.variability(in: night, series: series) == nil); #expect(second.variability(in: night, series: series) == 40)
+        #expect(first.variability(in: night, series: series, at: at(lastDay, 12)) == nil); #expect(second.variability(in: night, series: series, at: at(lastDay, 12)) == 40)
     }
 
     @Test func loeschenGewinntGegenLaufendesLaden() async {
-        let night = SleepSession(segments: [segment(0, 6)]), series = [stamp(1)], file = self.file
+        let night = SleepSession(segments: [segment(0, 6)]), series = [stamp(1)], file = self.file, found = result(40)
         defer { try? FileManager.default.removeItem(at: file) }
         let memory = NightMemory(file: file, patience: 60), round = memory.round
         // Das Laden begann vor dem Löschen und kommt erst danach bei den Nächten an.
         await memory.forget()
-        let reader = NightMemory.Reader(series: { _ in .value(40) }, pulse: { _ in .value(51) }, announce: {})
+        let reader = NightMemory.Reader(series: { _ in .value(found) }, pulse: { _ in .value(51) }, announce: {})
         let late = await memory.values(for: [night], series: series, recent: at(lastDay, -1000), readsPulse: true, round: round, reader: reader)
         #expect(late == NightCache()); #expect(!FileManager.default.fileExists(atPath: file.path))
         // Gelöscht, während gerade gelesen wird.
-        let deleting = NightMemory.Reader(series: { _ in await memory.forget(); return .value(40) }, pulse: { _ in .value(51) }, announce: {})
+        let deleting = NightMemory.Reader(series: { _ in await memory.forget(); return .value(found) }, pulse: { _ in .value(51) }, announce: {})
         let during = await memory.values(for: [night], series: series, recent: at(lastDay, -1000), readsPulse: true, round: memory.round, reader: deleting)
         #expect(during == NightCache()); #expect(!FileManager.default.fileExists(atPath: file.path))
     }

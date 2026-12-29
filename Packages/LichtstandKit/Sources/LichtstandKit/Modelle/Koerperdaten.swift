@@ -96,6 +96,8 @@ public struct DayRecord: Codable, Sendable, Identifiable {
     public var overnightHRV: Double?         // SDNN in ms, Median im Hauptschlaf ohne wache Zeiten
     /// RMSSD in ms aus den Einzelherzschlägen im Hauptschlaf. `nil` auch in älteren Dateien. Welche der beiden zählt, sagt `NightBasis`.
     public var overnightRMSSD: Double?
+    /// Zahl der Messreihen hinter `overnightRMSSD`. Aus einer einzelnen ist der Wert unsicherer, das steht dann daneben.
+    public var overnightSeries: Int?
     public var overnightHeartRate: Double?   // Mittel im Hauptschlaf ohne wache Zeiten
     public var restingHeartRate: Double?     // von Apple Health berechnet
     public var respiratoryRate: Double?      // Atemzüge/min im Schlaf

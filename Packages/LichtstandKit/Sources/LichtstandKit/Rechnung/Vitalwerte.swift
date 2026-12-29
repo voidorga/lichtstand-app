@@ -56,7 +56,8 @@ struct VitalsModel {
             any = any || value != nil || stats != nil
             let recent = (history[kind] ?? []).suffix(30).filter { $0.day > day.number - 30 }.map(\.sample)
             return VitalReport(kind: kind, name: info.name, unit: info.unit, value: value, low: low, high: high,
-                               standing: Self.standing(kind, value: value, low: low, high: high), history: recent)
+                               standing: Self.standing(kind, value: value, low: low, high: high), history: recent,
+                               measurements: kind == .hrv && basis.variability == .rmssd && value != nil ? day.record.overnightSeries : nil)
         }
         return any ? reports : []
     }
@@ -72,6 +73,24 @@ struct VitalsModel {
         case .hrv, .sleepDuration: return value < low ? .attention : .okay
         case .oxygenSaturation: return value < low && value < 95 ? .attention : .okay
         case .wristTemperature: return value > high ? .attention : .okay
+        }
+    }
+}
+
+public extension VitalReport {
+    /// Dein Mittel: die Mitte des Bereichs, bei der HRV auf der ln-Skala, weil ihr Bereich dort entsteht. Eine Quelle für den Satz und den Pfeil.
+    var usual: Double? {
+        guard let low, let high, high > low else { return nil }
+        return kind == .hrv ? (low * high).squareRoot() : (low + high) / 2
+    }
+    /// Merklich ungünstiger als das eigene Mittel, obwohl der Wert im üblichen Bereich liegt. Die Erholung zieht dann schon Punkte ab, die Farbe wechselt
+    /// erst außerhalb des Bereichs.
+    var leaning: String? {
+        guard let value, let usual, let low, let high, value >= low, value <= high else { return nil }
+        switch kind {
+        case .hrv: return usual - value >= VariabilityStep.noticeable(usual: usual) ? "unter deinem Mittel" : nil
+        case .restingHeartRate: return value - usual >= 1 ? "über deinem Mittel" : nil
+        default: return nil
         }
     }
 }
