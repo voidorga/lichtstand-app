@@ -89,8 +89,8 @@ import Testing
 /// Der Weg nach Apple Health gegen einen Ersatz.
 @MainActor @Suite struct KoerperspeicherTests {
     private let noon = DayKey(year: 2026, month: 3, day: 10).start().addingTimeInterval(43_200)
-    private func setUp(_ access: FakeBodyStore.Access = .granted) -> (FakeBodyStore, Phone, BodyBook) {
-        let store = FakeBodyStore(access), phone = Phone()
+    private func setUp(_ access: FakeBodyStore.Access = .granted) -> (FakeBodyStore, BodyPhone, BodyBook) {
+        let store = FakeBodyStore(access), phone = BodyPhone()
         return (store, phone, BodyBook(store: store, host: phone))
     }
     private func fat(_ value: Double = 18.5, id: UUID = UUID()) -> BodyResult { BodyResult(id: id, kind: .bodyFat, value: value, date: noon) }
@@ -224,7 +224,7 @@ import Testing
     }
 }
 
-@MainActor private final class Phone: BodyHost {
+@MainActor private final class BodyPhone: BodyHost {
     var isBodyDemo = false, phoneBody: [BodyResult] = [], openWrites = 0
     private var cache = RecordCache()
     func changePhoneBody(_ change: (inout [BodyResult]) -> Void) async throws { change(&phoneBody) }
