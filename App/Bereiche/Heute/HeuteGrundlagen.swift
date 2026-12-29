@@ -47,6 +47,11 @@ enum HeuteText {
     /// Beginnt groß, z. B. unter einem Ring. `capitalized` würde jedes Wort groß schreiben.
     static func title(_ word: String) -> String { word.prefix(1).uppercased() + word.dropFirst() }
 
+    /// Satz für das „i“: wie stark jeder Teil in den Wert eingeht.
+    static func shares(_ parts: [ScorePart]) -> String? {
+        parts.isEmpty ? nil : "So stark zählt jeder Teil: " + parts.map { "\($0.name) \(Format.percent($0.weight))" }.joined(separator: ", ") + "."
+    }
+
     static func sleepWord(_ report: SleepReport?) -> String {
         guard let report else { return "keine Daten" }
         return switch report.standing { case .good: "erholsam"; case .okay: "solide"; case .attention: "schwach"; case .unknown: "noch unklar" }
@@ -368,8 +373,13 @@ struct PartsSection: View {
     /// Bei ungerader Anzahl steht der wichtigste Teil allein und breit oben.
     private var rows: [[ScorePart]] {
         guard !typeSize.isAccessibilitySize else { return parts.map { [$0] } }
-        let lead = parts.count % 2, rest = Array(parts.dropFirst(lead))
-        return (lead == 1 ? [[parts[0]]] : []) + stride(from: 0, to: rest.count, by: 2).map { Array(rest[$0..<min($0 + 2, rest.count)]) }
+        let lead: Int = parts.count % 2
+        var result: [[ScorePart]] = []
+        if lead == 1 { result.append([parts[0]]) }
+        for index in stride(from: lead, to: parts.count, by: 2) {
+            result.append([parts[index], parts[index + 1]])
+        }
+        return result
     }
 
     @ViewBuilder private func cell(_ part: ScorePart) -> some View {
@@ -377,8 +387,9 @@ struct PartsSection: View {
             NavigationLink { VitalDetailView(kind: vital.kind) } label: { VitalTile(vital: vital) }.buttonStyle(.card)
         } else {
             let value = TileValue(part.valueText)
-            ValueTile(symbol: part.symbol, title: part.name, value: value.number, unit: value.unit, status: part.comparison, standing: part.standing,
-                      side: part.id == "sleep" ? .share(part.points / 100) : .none, color: part.id == "sleep" ? color : part.standing == .attention ? nil : Theme.textSoft)
+            // Einen Haken gibt es nur für „gut“. „In Ordnung“ steht ohne Zeichen da, sonst stünde er auch neben fehlendem Schlaf.
+            ValueTile(symbol: part.symbol, title: part.name, value: value.number, unit: value.unit, status: part.comparison, standing: part.standing == .okay ? .unknown : part.standing,
+                      side: part.id == "sleep" ? .share(part.points / 100) : .none, color: part.standing == .attention ? nil : part.id == "sleep" ? color : Theme.textSoft)
         }
     }
 }
@@ -389,7 +400,7 @@ struct VitalTile: View {
 
     var body: some View {
         let value = vital.value == nil ? nil : TileValue(vital.valueText)
-        ValueTile(symbol: vital.kind.symbol, title: vital.shortName, value: value?.number, unit: value?.unit, status: vital.statusText, standing: vital.standing,
+        ValueTile(symbol: vital.kind.symbol, title: vital.shortName, value: value?.number, unit: value?.unit, status: vital.value != nil && vital.standing == .unknown ? nil : vital.statusText, standing: vital.standing,
                   side: side, color: vital.standing == .okay ? Theme.textSoft : nil)
     }
 
@@ -412,45 +423,6 @@ private extension ScorePart {
         case "continuity": "powersleep"
         default: "circle.fill"
         }
-    }
-}
-
-/// Ein geteilter Balken und darunter je Teil eine Zeile mit Anteil und wahlweise der Menge, z. B. einer Dauer.
-struct SplitRows: View {
-    struct Item: Identifiable { let id: String, amount: Double, color: Color; var detail: String? }
-    /// Reihenfolge der Zeilen. Der Balken beginnt links mit dem letzten, wenn `isReversed`.
-    let items: [Item]
-    var isReversed = false
-
-    var body: some View {
-        let total = max(items.reduce(0) { $0 + $1.amount }, 0.0001)
-        bar(total)
-        ForEach(items) { (item: Item) in row(item, total) }
-    }
-
-    private func bar(_ total: Double) -> some View {
-        let visible = (isReversed ? items.reversed() : items).filter { $0.amount > 0 }
-        return GeometryReader { (geo: GeometryProxy) in
-            let room = geo.size.width - CGFloat(max(visible.count - 1, 0)) * 3
-            HStack(spacing: 3) {
-                ForEach(visible) { (item: Item) in
-                    Capsule().fill(item.color.gradient).frame(width: max(0, room * CGFloat(item.amount / total)))
-                }
-            }
-        }
-        .frame(height: 16).accessibilityHidden(true)
-    }
-
-    private func row(_ item: Item, _ total: Double) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-            Circle().fill(item.color).frame(width: 10, height: 10).accessibilityHidden(true)
-            Text.ganz(item.id).foregroundStyle(Theme.text)
-            Spacer(minLength: Theme.Space.s)
-            Text.ganz(Format.percent(item.amount / total)).fontWeight(.semibold).foregroundStyle(item.amount > 0 ? Theme.text : Theme.textFaint)
-            if let detail = item.detail { Text.ganz(detail).foregroundStyle(Theme.textSoft).frame(minWidth: 84, alignment: .trailing) }
-        }
-        .font(.subheadline.monospacedDigit())
-        .accessibilityElement(children: .combine)
     }
 }
 

@@ -148,7 +148,7 @@ struct VitalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
-            if vital.history.count >= 2 { chart } else {
+            if vital.history.count >= 2 { chart.padding(.top, ScrubPoint.labelRoom - Theme.Space.m) } else {
                 Text.ganz("Ab zwei gemessenen Tagen erscheint hier dein Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
             }
             if let range = vital.rangeText {
@@ -217,8 +217,8 @@ struct VitalCard: View {
                 }
             }
         }
-        .scrub($selection, at: touched)
         .frame(height: 200)
+        .scrub($selection, at: touched)
         .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionWord). \(vital.rangeText ?? "")")
     }
 
