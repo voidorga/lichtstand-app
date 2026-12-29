@@ -78,6 +78,8 @@ struct AltersEinrichtung: View {
         .umbruchwache()
         .haptic(.success, trigger: isRevealed) { _, new in new }
         .onAppear(perform: prepare)
+        // Beginnt inzwischen eine neue Woche, verriete die Wiederholung deren Zahl vor dem Aufdecken.
+        .onChange(of: model.output.bioAge?.asOf) { if purpose == .again { dismiss() } }
     }
 
     private func prepare() {

@@ -155,7 +155,7 @@ final class LaborTests: XCTestCase {
         openMenu()
         XCTAssertFalse(user.element("Enthüllung noch einmal ansehen").exists, "Vor dem Aufdecken gibt es nichts noch einmal anzusehen")
         user.tap("Rauchen und Alkohol"); user.expect("Rauchst du oder hast du geraucht?"); user.settle()
-        user.tap("Schließen")
+        user.tap("Schließen"); user.expect("Dein neues biologisches Alter ist da"); user.settle()
         user.tap("Ansehen"); user.expect("Deine neue Woche ist da"); user.settle()
         user.tap("Alter zeigen"); user.expect("Fertig"); user.settle()
         user.tap("Fertig"); user.expect("Nächstes Update"); user.settle()
