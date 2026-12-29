@@ -111,13 +111,13 @@ final class AblaufTests: XCTestCase {
         user.expect("kcal bis zum Score"); user.settle()
         XCTAssertFalse(user.element("Punkte für den Essen-Score").exists, "Punkte, obwohl es noch keinen Score gibt")
         user.photograph("ablauf-essen-score-schloss", in: self)
-        eat("Haferflocken", "300", user)
+        eat("Haferflocken", "6", user)
         user.expect("Haferflocken eingetragen"); user.photograph("ablauf-essen-score-erster", in: self)
         user.tap("Fertig")
         user.expectBelow("Punkte für den Essen-Score")
         XCTAssertFalse(user.element("kcal bis zum Score").exists, "Genug eingetragen, aber noch kein Score")
         user.app.swipeDown(velocity: .fast)
-        eat("Cola", "500", user)
+        eat("Cola", "2", user)
         user.expect("Essen-Score um"); user.photograph("ablauf-essen-score-weniger", in: self)
         XCTAssertTrue(user.element("gesunken").exists, "Cola hebt den Score")
         user.tap("Fertig")
@@ -128,7 +128,7 @@ final class AblaufTests: XCTestCase {
         user.expectBelow("Punkte für den Essen-Score")
     }
 
-    private func eat(_ name: String, _ grams: String, _ user: Bediener) {
+    private func eat(_ name: String, _ portions: String, _ user: Bediener) {
         user.tap("Suchen")
         let search = user.app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 15))
@@ -137,7 +137,7 @@ final class AblaufTests: XCTestCase {
         let amount = user.app.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "Menge in")).firstMatch
         XCTAssertTrue(amount.waitForExistence(timeout: 8))
         // Rechts neben die letzte Ziffer, damit das Löschen die vorgeschlagene Menge trifft.
-        user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + grams, into: amount, at: amount.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)))
+        user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + portions, into: amount, at: amount.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)))
         user.tap(user.app.navigationBars.buttons["Eintragen"])
     }
 
