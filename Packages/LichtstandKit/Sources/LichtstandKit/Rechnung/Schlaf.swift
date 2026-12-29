@@ -127,7 +127,8 @@ struct SleepModel {
         let local = night.session.local(calendar)
         func minute(_ date: Date) -> Double {
             let c = local.dateComponents([.hour, .minute], from: date.addingTimeInterval(30))      // auf die nächste Minute gerundet
-            return Double((c.hour ?? 0) * 60 + (c.minute ?? 0))
+            let hour: Int = c.hour ?? 0, minutes: Int = c.minute ?? 0
+            return Double(hour * 60 + minutes)
         }
         return (minute(night.onset), minute(night.wake))
     }
