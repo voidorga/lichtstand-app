@@ -86,8 +86,11 @@ final class AblaufTests: XCTestCase {
                 let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
                 XCTAssertLessThanOrEqual(coffee.frame.maxY, close.frame.minY, "Die Kapseln liegen unter der Leiste")
                 XCTAssertLessThan(close.frame.minY - coffee.frame.maxY, 45, "Zwischen Kapseln und Leiste ist zu viel Platz")
+                let water = user.app.buttons["250 ml Wasser eintragen"].firstMatch
+                user.tap(water.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -7))); user.settle()
+                XCTAssertTrue(first.exists, "Ein Tipp zwischen die Knöpfe schließt das Menü")
                 user.tap(close) { first.waitForNonExistence(timeout: 8) }
-                XCTAssertTrue(plus.waitForExistence(timeout: 5), "Aus dem X wird kein Plus")
+                XCTAssertTrue(plus.waitForExistence(timeout: 5), "Aus dem X wird kein Plus"); user.settle()
                 user.open(tab: "Eintragen"); user.settle()
                 user.tap(bar.buttons["Journal"]) { first.waitForNonExistence(timeout: 8) }
                 XCTAssertTrue(bar.buttons["Journal"].isSelected, "Der Bereich wechselt nicht"); user.settle()
@@ -160,6 +163,11 @@ final class AblaufTests: XCTestCase {
         user.app.buttons["250 ml Wasser eintragen"].firstMatch.doubleTap(); Thread.sleep(forTimeInterval: 3)
         user.expect("250 ml Wasser eingetragen")
         user.expectWater("250 ml")
+        // Öffnet sich das Menü wieder, läge die Meldung auf seinen Knöpfen.
+        XCTAssertTrue(user.app.buttons["Rückgängig"].exists, "Die Meldung ist schon weg")
+        user.open(tab: "Eintragen"); user.settle()
+        XCTAssertTrue(user.isReachable(user.app.buttons["Gewicht"].firstMatch), "Das Menü ist nicht frei")
+        XCTAssertFalse(user.app.buttons["Rückgängig"].exists, "Die Meldung liegt über dem Menü")
     }
 
     /// Ein Doppeltipp auf das Plus öffnet nur das Menü. Der zweite Tipp trifft schon das X und darf es weder schließen noch etwas eintragen.
@@ -183,7 +191,8 @@ final class AblaufTests: XCTestCase {
         user.open(tab: "Eintragen")
         // Die letzte Kapsel liegt auf dem kleinen iPhone unter dem Rand und auch ganz nach unten gerollt dicht daran.
         let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
-        XCTAssertTrue(user.reach(coffee), "„Kaffee“ ist nicht zu erreichen")
+        // Neben dem Glas ginge der Zug an die Seite dahinter.
+        XCTAssertTrue(user.reach(coffee, side: 0.06), "„Kaffee“ ist nicht zu erreichen")
         user.tap(coffee); user.expect("90 mg Koffein eingetragen"); user.settle()
         user.photograph("plus-rueckgaengig-gross", in: self)
         user.tap("Rückgängig"); user.expect("90 mg Koffein gelöscht")

@@ -9,8 +9,8 @@ private struct EintragMenueEbene: ViewModifier {
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// So weit ist das Menü gerade nach unten gezogen.
-    @State private var drag: CGFloat = 0
+    /// So weit ist das Menü gerade nach unten gezogen. Bricht iOS die Geste ab, geht es von selbst auf null zurück.
+    @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.3))) private var drag: CGFloat = 0
 
     /// Abstand zum Rand des Bildschirms. Die Leiste liegt etwas weiter innen, das Glas fasst sie ein.
     private static let margin: CGFloat = 12
@@ -26,6 +26,7 @@ private struct EintragMenueEbene: ViewModifier {
                     if isOpen {
                         Theme.page.opacity(0.55).contentShape(.rect).onTapGesture { router.closeEntryMenu() }
                             .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
+                            .accessibilityAction(.escape) { router.closeEntryMenu() }
                             .transition(.opacity)
                     }
                     ZStack {
@@ -33,6 +34,8 @@ private struct EintragMenueEbene: ViewModifier {
                             EintragMenue(bar: bar, room: space.size.height + bar - Theme.Space.l).transition(AusDerLeiste(bar: bar, isCalm: reduceMotion))
                         }
                     }
+                    // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
+                    .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
                     .offset(y: drag)
                     // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
                     .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
@@ -47,11 +50,8 @@ private struct EintragMenueEbene: ViewModifier {
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 10)
-            .onChanged { drag = max($0.translation.height, 0) }
-            .onEnded { value in
-                if value.translation.height > 60 || value.predictedEndTranslation.height > 160 { router.closeEntryMenu() }
-                withAnimation(motion) { drag = 0 }
-            }
+            .updating($drag) { value, drag, _ in drag = max(value.translation.height, 0) }
+            .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 160 { router.closeEntryMenu() } }
     }
 }
 
@@ -62,6 +62,8 @@ extension View {
 /// Lässt das Glas aus der Leiste nach oben wachsen und beim Schließen dorthin zurück. Mit „Bewegung reduzieren“ blendet es nur ein und aus.
 private struct AusDerLeiste: Transition {
     let bar: CGFloat, isCalm: Bool
+    /// Sonst ersetzt iOS den ganzen Übergang mit „Bewegung reduzieren“ durch ein Einblenden, und das Glas fehlt. Darum kümmert sich `isCalm`.
+    static let properties = TransitionProperties(hasMotion: false)
 
     func body(content: Content, phase: TransitionPhase) -> some View {
         let isThere = phase.isIdentity, shape = RoundedRectangle(cornerRadius: 40, style: .continuous)
@@ -126,7 +128,7 @@ private struct EintragMenue: View {
         .umbruchwache()
         .accessibilityElement(children: .contain).accessibilityLabel("Was möchtest du eintragen?")
         .accessibilityAction(.escape) { router.closeEntryMenu() }
-        .onAppear { if opened == nil { opened = model.day } }
+        .onAppear { router.entryMenuAppeared(); if opened == nil { opened = model.day } }
         // Erst, wenn das Menü steht, sonst springt VoiceOver zurück zur Leiste.
         .task { try? await Task.sleep(for: .milliseconds(500)); isFocused = true }
     }
