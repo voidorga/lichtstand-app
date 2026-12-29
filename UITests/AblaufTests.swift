@@ -12,6 +12,13 @@ final class AblaufTests: XCTestCase {
         user.tap("Weiter")
         user.photograph("ablauf-start-health", in: self)
         user.tap("Später")
+        user.expect("Deine Ziele"); user.expect("115 g")
+        user.photograph("ablauf-start-ziele", in: self)
+        let weight = user.app.textFields["Gewicht in kg"].firstMatch
+        XCTAssertTrue(weight.waitForExistence(timeout: 10), "Ohne Apple Health fehlt das Feld für das Gewicht")
+        user.type("80", into: weight); user.expect("128 g"); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        user.photograph("ablauf-start-ziele-gewicht", in: self)
+        user.tap("Weiter")
         user.photograph("ablauf-start-ende", in: self)
         user.tap("Lichtstand öffnen")
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
@@ -19,6 +26,8 @@ final class AblaufTests: XCTestCase {
             XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
             user.photograph("leer-\(tab)", pages: 4, in: self)
         }
+        let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
+        food.expectBelow("128"); food.photograph("ablauf-start-ziele-danach", in: self)
     }
 
     /// Geht durch den echten Rechte-Dialog von iOS und lädt danach aus Apple Health.
@@ -29,7 +38,9 @@ final class AblaufTests: XCTestCase {
         user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-dialog", self))
         user.tapFirst(["Allow", "Erlauben"])
         Thread.sleep(forTimeInterval: 3)
+        user.expect("Deine Ziele", timeout: 20)
         user.photograph("health-danach", in: self)
+        user.tap("Weiter")
         user.tap("Lichtstand öffnen")
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
             user.open(tab: tab)
@@ -41,7 +52,7 @@ final class AblaufTests: XCTestCase {
 
     func testErsterStartMitBeispieldaten() {
         let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter")
         user.tap("Mit Beispieldaten ansehen")
         user.expect("Erholung", timeout: 20)
     }
@@ -61,7 +72,7 @@ final class AblaufTests: XCTestCase {
     /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
     func testEigenerEintragUeberlebtDemoModus() {
         let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen")
         user.tap("250 ml")
         user.expect("Heute 250 ml")

@@ -3,9 +3,9 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Einstieg in vier Schritten: Begrüßung, Profil, Apple Health, Abschluss.
+/// Einstieg in fünf Schritten: Begrüßung, Profil, Apple Health, Ziele, Abschluss.
 struct StartView: View {
-    enum Step: Int, CaseIterable { case welcome, profile, health, finish }
+    enum Step: Int, CaseIterable { case welcome, profile, health, goals, finish }
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -15,6 +15,10 @@ struct StartView: View {
     @State private var isBusy = false
     @State private var problem: String?
     @State private var wantsWeather = false
+    /// Verlauf aus Apple Health, nur für die Ziele.
+    @State private var records: [DayKey: DayRecord] = [:]
+    @State private var isLoadingRecords = false
+    @State private var weight: Double?
 
     init(step: Step = .welcome) { _step = State(initialValue: step) }
 
@@ -31,6 +35,7 @@ struct StartView: View {
         case .welcome, .finish: SkyBackdrop(weather: nil, daytime: .at(Date()))
         case .profile: Color.clear.pageBackground(Theme.sleep, strength: 0.26)
         case .health: Color.clear.pageBackground(Theme.food, strength: 0.22)
+        case .goals: Color.clear.pageBackground(Theme.nutrition, strength: 0.22)
         }
     }
 
@@ -58,6 +63,7 @@ struct StartView: View {
         case .welcome: welcome
         case .profile: profilePage
         case .health: healthPage
+        case .goals: goalsPage
         case .finish: finishPage
         }
     }
@@ -110,6 +116,15 @@ struct StartView: View {
         }
     }
 
+    private var goalsPage: some View {
+        StartSeite(title: "Deine Ziele", text: "Aus deinen Angaben berechnet.") {
+            EmptyView()
+        } content: {
+            StartZiele(profile: $profile, typedWeight: $weight, records: records, isLoading: isLoadingRecords)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
     private var finishPage: some View {
         StartSeite(title: "Alles bereit", text: "Schlaf und Belastung siehst du sofort, wenn Werte da sind. Erholung und Stress brauchen mindestens zwei Nächte mit der Apple Watch.") {
             VStack(spacing: Theme.Space.l) {
@@ -146,10 +161,11 @@ struct StartView: View {
             case .health:
                 if HealthGateway.isAvailable && !hasAsked {
                     primary("Zugriff erlauben", action: askHealth)
-                    secondary("Später") { go(.finish) }
+                    secondary("Später") { go(.goals) }
                 } else {
-                    primary("Weiter") { go(.finish) }
+                    primary("Weiter") { go(.goals) }
                 }
+            case .goals: primary("Weiter") { go(.finish) }
             case .finish:
                 if HealthGateway.isAvailable {
                     primary("Lichtstand öffnen") { finish(demo: false) }
@@ -184,13 +200,27 @@ struct StartView: View {
         isBusy = true; problem = nil
         Task {
             defer { isBusy = false }
-            do { try await model.health.requestAuthorization(); hasAsked = true; go(.finish) } catch { problem = error.localizedDescription }
+            do { try await model.health.requestAuthorization(); hasAsked = true; loadRecords(); go(.goals) } catch { problem = error.localizedDescription }
+        }
+    }
+
+    /// Scheitert das Lesen, rechnen die Ziele mit den Angaben. Den Fehler zeigt danach die Übersicht.
+    private func loadRecords() {
+        isLoadingRecords = true
+        Task {
+            defer { isLoadingRecords = false }
+            // Meist reichen die letzten Wochen. Nur wer lange nicht auf der Waage war, wartet auf den ganzen Verlauf.
+            for days in [30, model.data.settings.historyDays] where GoalSuggestion(profile: profile, records: records).weight == nil {
+                records = (try? await model.health.loadRecords(days: days, profile: profile)) ?? [:]
+            }
         }
     }
 
     private func finish(demo: Bool) {
         isBusy = true
         Task {
+            // Vor dem Umschalten auf Beispieldaten und vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
+            if let weight, GoalSuggestion(profile: profile, records: records).weight == nil { await model.enter(LocalValue(kind: .weight, amount: weight, date: Date())) }
             await model.finishOnboarding(profile: profile, demo: demo, weather: wantsWeather)
             isBusy = false
         }

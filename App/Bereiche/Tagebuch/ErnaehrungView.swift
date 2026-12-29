@@ -56,7 +56,7 @@ struct ErnaehrungView: View {
             EssenSchaetzungView(day: day) { count in hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen") }
         case .edit(let meal):
             ErnaehrungMengeAendern(meal: meal, points: points[meal.id]) { text in hint = TagebuchHinweis(text: text) }
-        case .goals: ErnaehrungZieleSheet()
+        case .goals: ErnaehrungZieleSheet { hint = TagebuchHinweis(text: "Ziele gesichert") }
         case .values(let report): ErnaehrungWerteBlatt(report: report)
         case .score(let report): ErnaehrungScoreBlatt(report: report)
         }

@@ -66,6 +66,7 @@
 | Essen steht überall nach Uhrzeit, nie unter Frühstück, Mittagessen, Abendessen oder Snack. Das Feld `slot` bleibt nur für ältere Dateien und den Vertrag | `MealSlot` hat keinen Anzeigenamen, Tests `alteMahlzeitenBleibenLesbar` und `vertragIstGleichDemCode` |
 | Essen eintragen und Ernährung sind neutral, nie pink. Farbe tragen nur Werte (`Theme.nutrition`) und Makros | `Scripts/pruefe.sh` |
 | Der Essen-Score und die Punkte je Eintrag stehen erst da, wenn das Schloss offen ist | `FoodScoreLock` ist die einzige Quelle, `ScoreRing(isLocked:)`, Test `schlossNachDreiTagen` |
+| Die Einrichtung nennt dieselben Ziele wie danach die Seite Ernährung | `GoalSuggestion` rechnet mit `NutritionModel.goal`, Test `gleichWieImBericht` |
 | Geschätzte Nährwerte heißen auch nach dem Eintragen „geschätzt“ | `MealEntry.isEstimated`, Tests `bekannteWerteGehenVor` und `testKorb` |
 | Kein Foto bleibt gespeichert | `Conversation.Item` kennt nur `hasPhoto`, `ChatRecord` nimmt keine Bilder auf, `KorbTests`, Test `testFoto` durchsucht den Speicher der App (`fotospuren`, mit Gegenprobe) |
 | Mit „Senden“ geht nur hinaus, was gerade im Eingabefeld steht, Text und Foto. „Nochmal versuchen“ sendet die Frage, unter der es im Gespräch steht; liegt sie ohne Netz wieder im Feld, zählt auch dort nur das Feld | Eine Quelle: `CoachGespraech.entry`, für den neuen Versuch und „Antwort ohne Claude“ `QuestionAgain`, Tests `zurueckgekommenesFeldMitFoto`, `testNurSichtbaresGehtHinaus` und `testOhneClaudeMitFoto` |

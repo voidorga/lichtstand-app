@@ -93,6 +93,8 @@ struct ErnaehrungMengeAendern: View {
 }
 
 struct ErnaehrungZieleSheet: View {
+    /// Meldet der Seite darunter, dass gesichert ist.
+    var done: () -> Void = {}
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var protein = 1.6
@@ -100,6 +102,8 @@ struct ErnaehrungZieleSheet: View {
     @State private var kcal = 2200.0
     @State private var water = 2500.0
     @State private var hasWeightGoal = false
+    /// Das Einsetzen der gespeicherten Werte ist keine Bedienung.
+    @State private var isLoaded = false
     @State private var weight = ""
 
     private var weightGoal: Double? { TagebuchZahl.parse(weight).flatMap { $0 >= 20 && $0 <= 350 ? $0 : nil } }
@@ -129,6 +133,7 @@ struct ErnaehrungZieleSheet: View {
                 .listRowBackground(Theme.card)
             }
             .lichtForm()
+            .haptic(.select, trigger: [protein, kcal, water]) { _, _ in isLoaded }
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -137,6 +142,7 @@ struct ErnaehrungZieleSheet: View {
             }
         }
         .onAppear { load() }
+        .task { isLoaded = true }
     }
 
     private var weightSection: some View {
@@ -144,22 +150,23 @@ struct ErnaehrungZieleSheet: View {
             Toggle(ganz: "Gewichtsziel", isOn: $hasWeightGoal)
             if hasWeightGoal { TagebuchZahlFeld(title: "Zielgewicht", unit: "kg", text: $weight) }
         } header: {
-            Text("Gewicht")
+            HStack {
+                Text("Gewicht")
+                Spacer()
+                InfoButton("Gewichtsziel", "Mit einem Ziel passt Lichtstand das automatische Kalorienziel an. Ein festes Kalorienziel bleibt, wie es ist.",
+                           "Liegt das Ziel mehr als 1 kg unter deinem Gewicht, sind es 300 kcal weniger, aber nie unter 1.400 kcal.", "Liegt es mehr als 1 kg darüber, sind es 250 kcal mehr.")
+                    .infoAtEdge()
+            }
         } footer: {
-            Text.ganz(weightNote)
+            if let weightNote { Text.ganz(weightNote) }
         }
         .listRowBackground(Theme.card)
     }
 
-    private var weightNote: String {
-        guard hasWeightGoal else {
-            if model.data.profile.weightGoalKg != nil { return "Beim Sichern wird dein Gewichtsziel gelöscht." }
-            return "Mit einem Ziel passt Lichtstand das automatische Kalorienziel an."
-        }
+    private var weightNote: String? {
+        guard hasWeightGoal else { return model.data.profile.weightGoalKg == nil ? nil : "Beim Sichern wird dein Gewichtsziel gelöscht." }
         guard weightGoal != nil else { return "Gib ein Ziel zwischen 20 und 350 kg ein." }
-        let now = current.map { "Zuletzt gewogen: \(Format.number($0, digits: 1)) kg. " } ?? "Es wirkt erst, wenn dein Gewicht bekannt ist. "
-        guard automatic else { return now + "Du hast ein festes Kalorienziel. Das Gewichtsziel ändert es nicht." }
-        return now + "Liegt das Ziel mehr als 1 kg unter deinem Gewicht, zieht Lichtstand 300 kcal vom automatischen Kalorienziel ab, aber nie unter 1.400 kcal. Liegt es mehr als 1 kg darüber, kommen 250 kcal dazu."
+        return current.map { "Zuletzt gewogen: \(Format.number($0, digits: 1)) kg" } ?? "Es wirkt erst, wenn dein Gewicht bekannt ist."
     }
 
     private func load() {
@@ -183,6 +190,7 @@ struct ErnaehrungZieleSheet: View {
             profile.waterGoalMl = water
             profile.weightGoalKg = hasWeightGoal ? weightGoal : nil
         }
+        done()
         dismiss()
     }
 }

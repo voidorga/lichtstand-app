@@ -175,7 +175,7 @@ final class LaborTests: XCTestCase {
     /// Neu installiert, ohne Beispieldaten, auf der Seite Biologie.
     private func start() -> Bediener {
         let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.open(tab: "Biologie")
         return user
     }
