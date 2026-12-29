@@ -219,6 +219,21 @@ import Testing
         #expect(run(history(60), now: at(lastDay, 8)).bioAge!.isNew(after: b.asOf) == false)
     }
 
+    /// Gefeiert wird nur, was auf der Seite auch als jünger dasteht.
+    @Test func guteNachricht() {
+        func report(_ age: Double, before: Double?) -> BioAgeReport {
+            var b = bio()!
+            b.chronological = 38; b.biological = age; b.weekChange = before.map { age - $0 }
+            b.history = [before, age].compactMap { $0 }.map { Sample(Date(timeIntervalSince1970: 0), $0) }
+            return b
+        }
+        #expect(report(36, before: 35).isGoodNews && report(37.5, before: nil).isGoodNews)
+        #expect(report(40, before: 40.3).isGoodNews)
+        #expect(!report(40, before: 39).isGoodNews && !report(40, before: 40).isGoodNews && !report(37.8, before: nil).isGoodNews)
+        // Beide Zahlen lauten 40,1: Auf der Seite steht „Wie letzte Woche“.
+        #expect(!report(40.06, before: 40.14).isGoodNews)
+    }
+
     /// Die Änderung passt zu den beiden Zahlen, die im Verlauf stehen.
     @Test func wochenaenderungPasstZurAnzeige() {
         var b = bio()!

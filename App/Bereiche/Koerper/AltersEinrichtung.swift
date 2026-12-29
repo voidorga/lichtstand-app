@@ -31,6 +31,8 @@ struct AltersEinrichtung: View {
     @State private var pull = 0.0
     /// Zeit der Walzen, 0 bis 1.
     @State private var spin = 0.0
+    /// Zeit des Konfettis, 0 bis 1.
+    @State private var cheer = 0.0
     /// Die Animation läuft, Wischen und Tippen ändern nichts mehr.
     @State private var isRevealing = false
     @State private var isRevealed = false
@@ -67,6 +69,7 @@ struct AltersEinrichtung: View {
         }
         .untenFest { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
         .background { BioHimmel().ignoresSafeArea() }
+        .overlay { Konfetti(time: cheer) }
         .umbruchwache()
         .haptic(.success, trigger: isRevealed) { _, new in new }
         .onAppear(perform: prepare)
@@ -224,6 +227,21 @@ struct AltersEinrichtung: View {
         }
     }
 
+    /// Nur bei einem guten Ergebnis. Sonst endet die Enthüllung ruhig, ohne Wertung.
+    private func celebrate() {
+        #if DEBUG
+        if Pruefansicht.holdsConfetti { cheer = 0.3; return }
+        #endif
+        withAnimation(.linear(duration: Konfetti.duration)) { cheer = 1 }
+        // Drei leichte Schläge nach dem festen Schluss, wie Teile, die aufspringen.
+        Task {
+            for pause in [220, 110, 150] {
+                try? await Task.sleep(for: .milliseconds(pause))
+                Haptic.tap.play()
+            }
+        }
+    }
+
     private func markSeen() {
         guard let week = model.output.bioAge?.asOf else { return }
         model.update(\.profile, recompute: false) { $0.seenAgeWeek = week }
@@ -232,6 +250,7 @@ struct AltersEinrichtung: View {
     private func announce() {
         isRevealed = true
         guard let report = model.output.bioAge else { return }
+        if report.isGoodNews, !reduceMotion, !isSpoken { celebrate() }
         AccessibilityNotification.Announcement("Dein biologisches Alter: \(Format.number(report.biological, digits: 1)). \(AltersText.sentence(report.gap)). \(report.weekGap.map(AltersText.week) ?? "")").post()
     }
 }

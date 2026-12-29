@@ -133,6 +133,17 @@ final class LaborTests: XCTestCase {
         XCTAssertFalse(user.element("Dein neues biologisches Alter ist da").exists, "Die Woche ist nach dem Aufdecken wieder verdeckt")
     }
 
+    /// Nach einem guten Ergebnis fliegt Konfetti. Hier steht es still, damit es auf dem Bild ist.
+    func testKonfetti() {
+        let user = Bediener("koerper", options: ["-neue-woche", "-konfetti-steht"])
+        user.expect("Deine neue Woche ist da", timeout: 20); user.settle()
+        user.tap("Alter zeigen")
+        user.expect("Fertig"); user.settle()
+        user.photograph("woche-5-konfetti", in: self)
+        user.tap("Fertig")
+        user.expect("Nächstes Update")
+    }
+
     /// Schließen heißt überspringen: Das Alter steht trotzdem da, und eine nicht bestätigte Antwort zählt nicht.
     func testEinrichtungUeberspringen() {
         let user = Bediener("koerper", options: ["-nur-uhr", "-ohne-antworten"])
