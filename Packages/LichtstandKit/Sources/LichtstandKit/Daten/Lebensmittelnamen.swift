@@ -10,6 +10,10 @@ enum FoodNames {
             || text.range(of: "(?<![0-9])0[,.]0", options: .regularExpression) != nil
         let isVegan = ["vegan", "vegetar", "veggi", "pflanzlich", "plantbased", "fleischlos", "fleischfrei", "ersatz"].contains(where: text.contains)
         let (parts, inside) = segments(text)
+        // Nur mit Komma ist es eine Sorte: „Joghurt, Erdbeere“ ist dasselbe wie „Joghurt Erdbeere“.
+        let isJoined = text.contains("&") || text.contains("+") || text.split(whereSeparator: { !$0.isLetter }).contains { joints.contains(String($0)) }
+        let isVariety = parts.count == 2 && !isJoined
+        var hasUnknownPart = false
         // „Erdnüsse in Teighülle“.
         var foods: [FoodKind] = [], isUnsure = inside.contains { !isHarmless($0) && look(up: $0) == nil }
         for (index, segment) in parts.enumerated() {
@@ -18,21 +22,25 @@ enum FoodNames {
             let part = kinds(in: segment)
             var found = part.found
             if part.hasUnknown { isUnsure = true }
+            if part.hasUnknown, found.isEmpty, isJoined { hasUnknownPart = true }
             if isAlcoholFree { found = found.map { $0.isAlcohol ? .extra : $0 } }
             if isVegan { found = found.map { [.redMeat, .breadedMeat, .processedMeat, .fattyFish, .fish, .fishFingers].contains($0) ? .dish : $0 } }
             // „Joghurt mit Nüssen“ und „Eis mit Erdbeeren“ bleiben Joghurt und Eis, „Kaffee mit Milch“ hat nur Milchzucker.
             if let made = FoodKind.made.first(where: found.contains) {
                 if foods.isEmpty {
-                    let hasMilk = made == .extra && parts.dropFirst().contains { kinds(in: $0).found == [FoodKind.milk] }
+                    let others: [[FoodKind]] = parts.dropFirst(index + 1).map { kinds(in: $0).found }
+                    let main: FoodKind = made == .extra && others.contains([.milk]) ? .milk : made
                     // „Joghurt mit Banane“: Der Fruchtzucker lässt sich nicht vom zugesetzten trennen.
-                    let hasFruit = made == .dairy && parts.dropFirst().contains { kinds(in: $0).found.contains { [.fruit, .driedFruit].contains($0) } }
-                    return [hasMilk ? .milk : hasFruit ? .fruitDairy : made]
+                    let hasFruit = !isVariety && others.contains { $0.contains(.fruit) || $0.contains(.driedFruit) }
+                    return hasFruit && ![.sugary, .juice].contains(made) ? [main, .fruitSugar] : [main]
                 }
                 found = [made]
             }
             for kind in found where !foods.contains(kind) { foods.append(kind) }
         }
-        guard foods.contains(where: \.needsCertainty) else { return foods }
+        // „Rindersteak mit Kroketten“: Auch die unbekannte Beilage hat einen Anteil.
+        let hidesShare = hasUnknownPart && foods.contains(where: \.isDeduction)
+        guard hidesShare || foods.contains(where: \.needsCertainty) else { return foods }
         // „Pfirsiche in Sirup“.
         if inside.contains(where: { look(up: $0) == .kind(.sugary) }) {
             if foods.contains(where: \.isPlant) { return [.sugary] }
@@ -40,7 +48,10 @@ enum FoodNames {
         }
         guard isUnsure, !isCertain else { return foods }
         // Ein erkannter Abzug bleibt, mit seinem Anteil: „Brot mit Salami Milano“.
-        return foods.contains(where: \.isDeduction) ? foods.map { $0.isDeduction ? $0 : $0.hasFruitSugar ? .unknownFruit : .unknown } : []
+        guard foods.contains(where: \.isDeduction) else { return [] }
+        var kept: [FoodKind] = foods.map { $0.isDeduction ? $0 : .unknown }
+        if !kept.contains(.unknown), hidesShare { kept.append(.unknown) }
+        return foods.contains(where: \.hasFruitSugar) ? kept + [.fruitSugar] : kept
     }
 
     /// Klein, ohne Umlaute und Akzente. „Apfel-Zimt-Porridge“ wird ein Wort, damit auch dort das Ende zählt.
@@ -96,14 +107,14 @@ enum FoodNames {
     }
 
     private static func kinds(in words: [String]) -> (found: [FoodKind], hasUnknown: Bool) {
-        // „Apfel Essig“ ist kein Obst.
-        if words.count > 1, words.contains("essig") { return ([], true) }
         var hits: [Hit] = [], index = 0, hasUnknown = false
         while index < words.count {
             if let joined = joinedKind(words[index...]) { hits.append(.kind(joined.kind)); index += joined.count; continue }
             let word = words[index]
             index += 1
             if let kind = english[word] ?? whole[word] { hits.append(.kind(kind)); continue }
+            // „Apfel Essig“ ist kein Obst, „Weißwein Essig“ kein Wein.
+            if word == "essig", case .kind(let kind)? = hits.last, kind == .fruit || kind.isAlcohol { hits.removeLast() }
             if word == "rose" || isHarmless(word) { continue }
             if let hit = look(up: word) { hits.append(hit) } else { hasUnknown = true }
         }
@@ -304,11 +315,11 @@ enum FoodNames {
             """),
         (.milk, "vollmilch magermilch hmilch kuhmilch weidemilch schlagsahne milchkaffee macchiato"),
         (.dairy, """
-            joghurt jogurt quark skyr kefir ayran milch lassi molke huettenkaese frischkaese pudding griessbrei milchreis kakao whey proteinpulver eiweisspulver milchshake actimel activia fruchtzwerge
+            joghurt jogurt quark skyr kefir ayran milch lassi molke huettenkaese frischkaese pudding griessbrei milchreis kakao whey proteinpulver eiweisspulver proteinshake eiweissshake milchshake actimel activia fruchtzwerge
             """),
         (.dish, """
             suppe sosse sauce dressing dip pesto ketchup mayonnaise mayo senf aioli aufstrich bruehe lasagne auflauf eintopf pfanne pizza burger sandwich risotto gratin quiche salat pueree brei
-            tomatenmark passata doener burrito taco nugget fruehlingsrolle maultasche ravioli tortellini bolognese carbonara erdnussbutterbrot nussmusbrot schmalzbrot kartoffelsalat nudelsalat reissalat
+            tomatenmark passata doener burrito taco nugget fruehlingsrolle maultasche ravioli tortellini bolognese carbonara erdnussbutterbrot nussmusbrot schmalzbrot pfannkuchen kartoffelsalat nudelsalat reissalat
             """),
         (.mash, "mus kompott smoothie fruchtpueree obstpueree apfelpueree"),
         (.juice, "saft schorle"),
@@ -340,7 +351,7 @@ enum FoodNames {
         einer the of for zum zur aus preis neu rispe rispen strauch romana roma eisberg hokkaido gala elstar braeburn boskoop jonagold fuji granny smith pink lady topaz cox hass medjool deglet nour basmati jasmin
         ja edeka rewe lidl aldi dm dmbio rossmann enerbio alnatura koelln koellnflocken seeberger spreewaldhof bonduelle iglo frosta rapunzel gut guenstig penny netto kaufland spar migros coop hofer
         breast fillet thigh mittelgross grossblatt stueckig crunchy steamed grilled dinkel roggen weizen essig aufguss lake salzlake dill mild mittelalt groesse freiland freilandhaltung bodenhaltung parboiled langkorn rundkorn
-        festkochend mehligkochend vorwiegend light leicht fettarm fettreduziert hart weich duenn dick al dente
+        fett fettanteil fettgehalt festkochend mehligkochend vorwiegend light leicht fettarm fettreduziert hart weich duenn dick al dente
         ahorn zimt nah fern nicht sehr extra salz pfeffer fruehstueck beilage ungeschael gold fairtrade abate galia mixed harry lieken mestemacher wasa mix mischung gemischt
         """.split(whereSeparator: \.isWhitespace).map(String.init))
 

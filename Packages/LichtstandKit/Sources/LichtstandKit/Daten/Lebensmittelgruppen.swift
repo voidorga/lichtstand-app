@@ -18,10 +18,10 @@ enum FoodKind: Sendable, CaseIterable {
     case porridge
     /// Mus, Kompott oder Smoothie: Ob Zucker dazukam, sagt der Name nicht.
     case mash
-    /// Milchprodukt mit ganzem Obst. Der Fruchtzucker lässt sich nicht vom zugesetzten trennen.
-    case fruitDairy
+    /// Nur ein Vermerk, ohne Anteil an der Menge: Ganzes Obst ist dabei, sein Zucker lässt sich nicht vom zugesetzten trennen.
+    case fruitSugar
     /// Platzhalter neben einem erkannten Abzug: Sein Anteil zählt, was es ist, bleibt offen.
-    case unknown, unknownFruit
+    case unknown
     /// Ohne Gruppe: Beilage, sonstiges Neutrales (Geflügel, Ei, Käse), Milch, Milchprodukt, Fertiges mit unbekannten Zutaten, Getränk oder Knabberei, Süßes, Übriges.
     case starch, plain, milk, dairy, dish, extra, sugary, other
 
@@ -57,7 +57,7 @@ enum FoodKind: Sendable, CaseIterable {
     var needsCertainty: Bool { isPlant || [.grains, .porridge, .starch, .plain].contains(self) }
     /// Kostet Punkte, egal was sonst noch dabei ist.
     var isDeduction: Bool { isAlcohol || [.redMeat, .breadedMeat, .processedMeat, .sugary].contains(self) }
-    var lacksGroup: Bool { [.dish, .unknown, .unknownFruit].contains(self) }
+    var lacksGroup: Bool { [.dish, .unknown].contains(self) }
     var isPlant: Bool { [.fruit, .driedFruit, .vegetables, .avocado, .nuts, .legumes].contains(self) }
     var hasMilkSugar: Bool { [.milk, .dairy, .porridge, .dish].contains(self) }
     var hasFruitSugar: Bool { [.fruit, .driedFruit, .juice].contains(self) }
@@ -65,7 +65,7 @@ enum FoodKind: Sendable, CaseIterable {
     /// Wie viel vom Gesamtzucker als zugesetzt gilt. Bei Milch und Fertigem bleiben 5 g je 100 g frei, das entspricht dem Milchzucker. `nil`: unbekannt.
     func addedSugar(of total: Double) -> Double? {
         switch self {
-        case .mash, .mixedDrink, .fruitDairy, .unknown, .unknownFruit: total > 0 ? nil : 0
+        case .mash, .mixedDrink, .fruitSugar, .unknown: total > 0 ? nil : 0
         case .milk, .dairy, .porridge, .dish: max(0, total - 5)
         case .muesli, .extra, .sugary, .other, .beer, .radler, .wine, .sparkling, .spirits: total
         default: 0
@@ -97,7 +97,7 @@ public struct FoodContent: Codable, Sendable, Hashable {
 
     /// Mehrere `kinds` teilen sich die Menge gleichmäßig.
     init(_ kinds: [FoodKind], basis: Basis, per100g values: Nutrients, label: Label = Label()) {
-        let share = 1 / Double(max(kinds.count, 1))
+        let share = 1 / Double(max(kinds.count(where: { $0 != .fruitSugar }), 1))
         var amounts: [FoodFactor: Double] = [:], estimated: Set<FoodFactor> = [], missing: Set<FoodFactor> = []
         for kind in kinds { for (factor, grams) in kind.grams { amounts[factor, default: 0] += grams * share } }
         weights = Self.weights(kinds, share: share)
