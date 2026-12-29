@@ -76,6 +76,7 @@ struct KoerperwertEintrag: View {
                 }
             }
         }
+        .onChange(of: way.opens) { if way.opens { focus = nil } }
         .dokumentWeg($way) { if !isChanged { dismiss() } }
         .interactiveDismissDisabled(isChanged)
         .haptic(.tap, trigger: closings)

@@ -593,6 +593,7 @@ final class LaborTests: XCTestCase {
     /// Der Musterbrief hat keine Werte. Danach liegt seine Seite offen da.
     private func closeEmptyReview(_ user: Bediener) {
         user.expect("Keine Werte gefunden", timeout: 60); user.tap("Schließen")
+        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15), "Die Prüfseite schließt nicht")
         user.expect("Seiten ansehen")
     }
 
@@ -759,7 +760,8 @@ final class LaborTests: XCTestCase {
 
     private func type(_ text: String, into identifier: String, _ user: Bediener) {
         let field = user.app.textFields[identifier]
-        XCTAssertTrue(field.waitForExistence(timeout: 8), "Feld \(identifier) fehlt")
+        XCTAssertTrue(field.waitForExistence(timeout: 8) || user.scroll(to: field), "Feld \(identifier) fehlt")
+        if !field.isHittable { XCTAssertTrue(user.reach(field), "Feld \(identifier) ist verdeckt") }
         user.tap(field); field.typeText(text)
     }
 }

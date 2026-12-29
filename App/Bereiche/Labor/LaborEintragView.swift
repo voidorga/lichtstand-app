@@ -348,6 +348,7 @@ struct LaborEintragView: View {
             }
         }
         // Wer nichts selbst eingetippt hat, ist nach dem Sichern dort fertig.
+        .onChange(of: way.opens) { if way.opens { focus = nil } }
         .dokumentWeg($way) { if filled.isEmpty { close() } }
         .interactiveDismissDisabled(!filled.isEmpty)
         .haptic(.tap, trigger: closings)

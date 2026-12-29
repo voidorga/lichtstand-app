@@ -8,6 +8,8 @@ struct DokumentWeg {
     var isWorking = false
     var picks = false
     var examined: HealthDocument?
+    /// Hier geht gleich etwas über dem Eintragsblatt auf, dann muss dessen Tastatur zu sein.
+    var opens: Bool { source != nil || picks || examined != nil }
 }
 
 /// Die Zeile dazu, oben im Blatt.
