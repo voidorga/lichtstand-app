@@ -12,17 +12,12 @@ real=-only-testing:LichtstandUITests/KalenderEchtTests
 [ "${3:-}" = LichtstandUITests/KalenderKleinTests ] && runs=("$real")
 # „KIServerKlein“, „EigeneKIKlein“ und „RechercheKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
 [[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI|Recherche)KleinTests$ ]] && runs=()
-# Das neueste iOS, das nicht neuer ist als das SDK. iPhone 17 Pro und 17 sind gleich groß, auf dem Mac mit Xcode 27 gibt es nur das 17.
-phone=$(xcrun simctl list devices available -j | python3 -c "
-import json,re,sys
-# Hinter der Nummer kann noch ein Gerät stehen: Das iPhone Duo hat ein eigenes iOS 27.2 („iOS-27-2-iPhone19…“).
-num=lambda v: [int(t) for t in re.findall('[0-9]+', re.match('[0-9.-]*', v)[0])]
-d=sorted(((num(r.split('.iOS-')[1]),x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if '.iOS-' in r for x in l), reverse=True)
-for want in ('iPhone 17 Pro','iPhone 17'):
-    for system,name,udid in d:
-        if name==want and system<=num(sys.argv[1]): print(udid); raise SystemExit
-raise SystemExit('Kein iPhone-Simulator')" "$(xcrun --sdk iphonesimulator --show-sdk-version)") || exit 1
-echo "iPhone: $(xcrun simctl list devices | awk -v id="$phone" '/^--/ { system_ = $0 } index($0, id) { sub(/ *\(.*/, ""); sub(/^ */, ""); print $0 ", " system_; exit }')"
+# Aufruf: suche <Wunsch 1> [Wunsch 2 …], Ausgabe: Kennung, Laufzeit und Name
+suche() { xcrun simctl list devices available -j | "$(dirname "$0")/simulator.pl" iOS "$(xcrun --sdk iphonesimulator --show-sdk-version)" "$@"; }
+# iPhone 17 Pro und 17 sind gleich groß, auf dem Mac mit Xcode 27 gibt es nur das 17.
+gross=$(suche 'iPhone 17 Pro' 'iPhone 17') || exit 1
+IFS=$'\t' read -r phone laufzeit name <<<"$gross"
+echo "iPhone: $name, ${laufzeit##*.}"
 export_pictures() {  # Bilder aus ergebnis.xcresult, Aufruf: export_pictures <Vorsilbe>
   xcrun xcresulttool export attachments --path ergebnis.xcresult --output-path roh >/dev/null && python3 - "$out" "${1:-}" <<'PY'
 import json, re, shutil, sys
@@ -104,12 +99,12 @@ case "${3:-}" in
 esac
 if [ ${#pages[@]} -gt 0 ]; then
   small=""
-  # Labor, Änderungen und Notrufhinweis auf 375 Punkt Breite; fehlt das Gerät im Simulator, wird es angelegt.
-  [ "${3:-}" != LichtstandUITests/ZyklusTests ] && small=$(xcrun simctl create Lichtstand-375 "iPhone SE (3rd generation)" 2>/dev/null)
-  [ -n "$small" ] || small=$(xcrun simctl list devices available -j | python3 -c "
-import json,sys
-d={x['name']:x['udid'] for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l}
-print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e','iPhone 13 mini') if n in d), ''))")
+  # Labor, Änderungen und Notrufhinweis auf 375 Punkt Breite; fehlt das Gerät im Simulator, wird es angelegt, mit demselben iOS wie das große.
+  if [ "${3:-}" != LichtstandUITests/ZyklusTests ]; then
+    small=$(xcrun simctl create Lichtstand-375 "iPhone SE (3rd generation)" "$laufzeit") \
+      || echo "::warning title=Breite 375 Punkt nicht geprüft::Das iPhone SE (3rd generation) ließ sich mit ${laufzeit##*.} nicht anlegen, die Seiten laufen auf dem kleinsten vorhandenen iPhone."
+  fi
+  [ -n "$small" ] || { klein=$(suche 'iPhone SE (3rd generation)' 'iPhone 16e' 'iPhone 17e') && small=${klein%%$'\t'*}; }
   if [ -n "$small" ]; then
     echo "Kleines iPhone: $(xcrun simctl list devices | grep "$small" | sed -E 's/ *\(.*//; s/^ *//')"
     xcrun simctl shutdown "$phone"; phone=$small

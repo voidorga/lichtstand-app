@@ -3,16 +3,8 @@
 set -uo pipefail
 app="$1/Debug-watchsimulator/LichtstandWatch.app"; out=$2; nur=${3:-}; mkdir -p "$out"
 id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-min=$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$app/Info.plist")
-# Erste Uhr aus einer Wunschliste mit dem neuesten watchOS, das nicht neuer ist als das SDK
-suche() { xcrun simctl list devices available -j | python3 -c "
-import json,re,sys
-num=lambda v: [int(t) for t in re.findall('[0-9]+', re.match('[0-9.-]*', v)[0])]
-names=sorted(((num(r.split('watchOS-')[1]),x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'watchOS-' in r for x in l), key=lambda x: x[0], reverse=True)
-for want in sys.argv[3:]:
-    for system,name,udid in names:
-        if want in name and num(sys.argv[1])<=system<=num(sys.argv[2]): print(udid); raise SystemExit
-raise SystemExit('Kein passender Watch-Simulator: '+', '.join(sys.argv[3:]))" "$min" "$(xcrun --sdk watchsimulator --show-sdk-version)" "$@"; }
+# Uhr aus einer Wunschliste, Ausgabe: Kennung
+suche() { local uhr; uhr=$(xcrun simctl list devices available -j | "$(dirname "$0")/simulator.pl" watchOS "$(xcrun --sdk watchsimulator --show-sdk-version)" "$@") && echo "${uhr%%$'\t'*}"; }
 fail=0
 # Aufruf: fotografiere <Gerät> <Namensanfang> <Seite> …
 # Zusätze an der Seite: „+gross“ mit großer Schrift, „+unten“ bis ans Ende gescrollt.
