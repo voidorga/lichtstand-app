@@ -158,7 +158,7 @@ private extension MeasuredNight.AppleSource {
         switch self {
         case .unknown: "Lichtstand findet diese Datenart auf deinem iPhone nicht. Ab iOS 27 sollte es sie geben."
         case .failed: "Das Lesen hat nicht geklappt."
-        case .empty: "Dein iPhone kennt die Datenart, es gibt aber keine Werte. Vielleicht misst deine Uhr sie nicht oder noch nicht, oder die Freigabe in Apple Health fehlt."
+        case .empty: "Keine Werte. Bei älteren Uhren ist das normal: Die Erholungs-HRV messen erst Apple Watch Series 12 und Ultra 4. Hast du eine solche oder neuere Uhr, prüfe in der Health-App, ob Lichtstand „Erholungs-HRV“ lesen darf."
         case .found(let count): "\(count) \(count == 1 ? "Messung" : "Messungen") in den Tagen dieser Liste, auch außerhalb des Schlafs."
         }
     }

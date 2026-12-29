@@ -240,6 +240,10 @@ guarded "Kennzahlen der HRV-Messreihen" \
   "Sie bleiben auf dem Gerät und stehen nur unter „So wurde gemessen“. Für alles andere den Wert aus dem VitalReport nehmen (.hrv)." \
   "$kit"/Rechnung/Nachtwerte.swift "$kit"/Daten/{Nachtspeicher,Nachtgedaechtnis,Messnacht}.swift \
   "$health"/{HealthNights,HealthGateway,HealthRead}.swift App/Bereiche/Heute/HRVMessung.swift
+guarded "RMSSD aus Apple Health" \
+  '[Aa]pple(RMSSD|Samples|Source)|[Hh]eartRateVariabilityRMSSD' \
+  "Er steht nur zum Vergleich unter „So wurde gemessen“ und geht in keine Rechnung ein. Den Wert aus dem VitalReport nehmen (.hrv)." \
+  "$kit"/Daten/{Messnacht,Nachtgedaechtnis}.swift "$health"/{HealthNights,HealthGateway}.swift App/Bereiche/Heute/HRVMessung.swift
 guarded "Anzahl der HRV-Messungen" \
   'overnightSeries|\.measurements([^A-Za-z0-9_]|$)' \
   "Sie steht nur bei der HRV und unter „So wurde gemessen“ und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
