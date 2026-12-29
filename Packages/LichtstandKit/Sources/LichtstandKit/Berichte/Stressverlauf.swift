@@ -65,6 +65,14 @@ public struct StressCourse: Codable, Sendable {
         return near
     }
 
+    /// Was zu einem gezeigten Wert gehört: das Ereignis mit dem größten Anteil an seiner Viertelstunde, sonst das an der Fingerstelle.
+    /// So hat auch ein kurzes Training immer einen Namen.
+    public func event(of point: Sample, touchedAt date: Date) -> Event? {
+        let start = point.date, end = start.addingTimeInterval(StressReport.step)
+        func shared(_ event: Event) -> Double { min(event.end, end).timeIntervalSince(max(event.start, start)) }
+        return events.filter { shared($0) > 0 }.max { shared($0) < shared($1) } ?? event(at: date)
+    }
+
     /// Was an dieser Stelle war. Überschneidet sich etwas, zählt das kürzere.
     public func event(at date: Date) -> Event? {
         events.filter { $0.contains(date) }.min { $0.end.timeIntervalSince($0.start) < $1.end.timeIntervalSince($1.start) }

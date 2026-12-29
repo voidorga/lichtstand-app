@@ -158,6 +158,18 @@ import Testing
         #expect(c.point(at: at(lastDay, 17.75))!.value < 75)
     }
 
+    /// Ein kurzes Training zwischen den Mitten zweier Viertelstunden hat beim Streichen trotzdem einen Namen, auch bei Puls alle 30 Minuten.
+    @Test func kurzesTrainingHatEinenNamen() {
+        func minute(_ value: Double) -> Date { at(lastDay, 17 + value / 60) }
+        let run = StressCourse.Event(kind: .workout(.running), start: minute(9), end: minute(21))
+        let dense = StressCourse(points: [Sample(minute(0), 40), Sample(minute(15), 50), Sample(minute(30), 30)], events: [run])
+        func name(_ course: StressCourse, _ value: Double) -> StressCourse.Event? { course.point(at: minute(value)).flatMap { course.event(of: $0, touchedAt: minute(value)) } }
+        #expect(name(dense, 3) == run && name(dense, 20) == run && name(dense, 31) == nil)
+        let late = StressCourse.Event(kind: .walking, start: minute(16), end: minute(28))
+        let sparse = StressCourse(points: [Sample(minute(0), 40), Sample(minute(30), 30)], events: [late])
+        #expect(name(sparse, 20) == late && name(sparse, 5) == nil)
+    }
+
     /// Mehr Anstrengung ist nie weniger Stress, und Bewegung allein erreicht erst ganz oben 100.
     @Test func bewegungHatEineGrenze() {
         let values = stride(from: -0.1, through: 1.1, by: 0.05).map { StressModel.moving($0) }
