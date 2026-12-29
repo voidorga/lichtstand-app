@@ -216,8 +216,8 @@ private struct PageLookBackground: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         switch look {
         case .glow(let color): content.pageBackground(color, strength: 0.26)
-        case .night: content.nightSkyBackground()
-        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage) { NightLakeBackdrop() }.umbruchwache()
+        case .night: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4) { StarryBackdrop() }.umbruchwache()
+        case .nightLake: content.environment(\.cardSurface, .night).scrollingBackdrop(ground: Theme.nightPage, tint: Ramp.sleep.end, rest: 0.4) { NightLakeBackdrop() }.umbruchwache()
         case .landscape: content.scrollingBackdrop { LandscapeBackdrop() }.umbruchwache()
         case .lake: content.scrollingBackdrop { LakeBackdrop() }.umbruchwache()
         case .rock: content.scrollingBackdrop { RockBackdrop() }.umbruchwache()
@@ -225,19 +225,26 @@ private struct PageLookBackground: ViewModifier {
     }
 }
 
-/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt die Farbe der Seite stehen.
+/// Kulisse, die mit dem Inhalt nach oben wandert. Darunter bleibt die Farbe der Seite stehen, mit `tint` als Verlauf über die ganze Seite. Die Kulisse darf sie dann nicht füllen.
 private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
-    let ground: Color
+    let ground: Color, tint: Color?, rest: Double
     @ViewBuilder let backdrop: () -> Backdrop
     @State private var offset: CGFloat = 0
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: CGFloat.self) { min(max($0.contentOffset.y + $0.contentInsets.top, 0), 600) } action: { _, new in offset = new }
-            .background { ZStack { ground.ignoresSafeArea(); backdrop().offset(y: -offset) } }
+            .background {
+                ZStack {
+                    if let tint { PageGradient(tint: tint, ground: ground, rest: rest) } else { ground.ignoresSafeArea() }
+                    backdrop().environment(\.isBackdropInView, offset < 170).offset(y: -offset)
+                }
+            }
     }
 }
 extension View {
-    func scrollingBackdrop<Backdrop: View>(ground: Color = Theme.page, @ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View { modifier(ScrollingBackdrop(ground: ground, backdrop: backdrop)) }
+    func scrollingBackdrop<Backdrop: View>(ground: Color = Theme.page, tint: Color? = nil, rest: Double = 0.26, @ViewBuilder _ backdrop: @escaping () -> Backdrop) -> some View {
+        modifier(ScrollingBackdrop(ground: ground, tint: tint, rest: rest, backdrop: backdrop))
+    }
 }
 
 /// Gerüst jeder Unterseite: Titel, Tag darunter, Inhalt, Erklärung hinter dem „i“.

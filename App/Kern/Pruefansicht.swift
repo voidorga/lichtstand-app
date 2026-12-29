@@ -83,6 +83,11 @@ enum Pruefansicht: String, CaseIterable {
     /// `-streichen`: Die Diagramme der Schlafseite öffnen sich, als läge schon ein Finger darauf. So sind Strich und Punkt auf einem Bild zu sehen.
     static let showsScrub = arguments.contains("-streichen")
 
+    /// `-funkeln`: Die Sterne bewegen sich auch im Simulator. Sonst stehen sie dort still, damit Bilder vergleichbar bleiben.
+    static let twinkles = arguments.contains("-funkeln")
+    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, bisher nur für die Sterne.
+    static let reducesMotion = arguments.contains("-bewegung-reduziert")
+
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")
 
