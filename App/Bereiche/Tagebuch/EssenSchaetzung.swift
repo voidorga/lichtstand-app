@@ -36,9 +36,9 @@ struct EssenSchaetzungView: View {
     private let record: ChangeRecord?
     /// Ihr Zeitpunkt. Er bleibt, solange die Mahlzeit dieselbe ist.
     private let planned: (slot: MealSlot, date: Date)?
-    @State private var slot: MealSlot
     /// Auf der Prüfseite selbst gewählt.
     @State private var time: Date?
+    @State private var opened = Date()
     @State private var text = ""
     @State private var photo: EssenFoto?
     @State private var picked: PhotosPickerItem?
@@ -61,20 +61,17 @@ struct EssenSchaetzungView: View {
     @State private var sheet: SchaetzBlatt?
     @State private var server = ServerZugang.shared
 
-    init(slot: MealSlot, day: DayKey, done: @escaping (Int) -> Void) {
+    init(day: DayKey, done: @escaping (Int) -> Void) {
         self.day = day
         self.done = done
         record = nil; planned = nil
-        _slot = State(initialValue: slot)
     }
 
     init(checking record: ChangeRecord, meals: [MealEntry]) {
-        let slot = meals.first?.slot ?? .snack
         day = meals.first.map { DayKey($0.date) } ?? .today
         done = { _ in }
         self.record = record
         planned = meals.first.map { ($0.slot, $0.date) }
-        _slot = State(initialValue: slot)
         _items = State(initialValue: meals.map { EstimatedFood(food: $0.food, grams: $0.grams, source: Self.source($0.food)) })
         _isReviewing = State(initialValue: true)
     }
@@ -482,8 +479,7 @@ struct EssenSchaetzungView: View {
             .listRowBackground(Theme.card)
             Section("Zusammen") { EssenWerteListe(values: total) }.listRowBackground(Theme.card)
             Section {
-                MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
-                DatePicker("Uhrzeit", selection: Binding(get: { date }, set: { time = $0 }), in: day.start()...latest, displayedComponents: .hourAndMinute).foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
+                TagebuchUhrzeit(day: day, latest: planned?.date, date: Binding(get: { date }, set: { time = $0 }))
             } footer: {
                 // Ohne Uhrzeit, die steht direkt darüber. Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
                 Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").padding(.bottom, Theme.Space.xl)
@@ -510,10 +506,11 @@ struct EssenSchaetzungView: View {
         }
     }
 
-    /// „Doch zwei Brötchen“ nach dem Eintragen legt die Mahlzeit noch einmal ganz in den Korb. Snacks gibt es mehrere am Tag.
+    /// „Doch zwei Brötchen“ nach dem Eintragen legt die Mahlzeit noch einmal ganz in den Korb. Dieselben Namen am selben Tag sind der Hinweis darauf.
     private var alreadyEaten: String? {
-        guard standing != .decided, slot != .snack, model.meals(on: day).contains(where: { $0.slot == slot }) else { return nil }
-        return "Unter „\(slot.name)“ steht \(TagebuchDatum.inSentence(day, today: model.day)) schon etwas im Tagebuch. Was hier steht, kommt dazu."
+        let names = Set(items.map(\.food.name))
+        guard standing != .decided, model.meals(on: day).contains(where: { names.contains($0.food.name) }) else { return nil }
+        return "Von diesen Lebensmitteln steht \(TagebuchDatum.inSentence(day, today: model.day)) schon etwas im Tagebuch. Was hier steht, kommt dazu."
     }
 
     private var reviewNote: String {
@@ -538,17 +535,11 @@ struct EssenSchaetzungView: View {
         if let index = items.firstIndex(where: { $0.id == id }) { items[index].replace(with: food) }
     }
 
-    /// Eine selbst gewählte Uhrzeit bleibt. Sonst bekommt, wer eine andere Mahlzeit wählt, deren übliche Zeit.
-    private var date: Date { time ?? planned.flatMap { $0.slot == slot ? $0.date : nil } ?? TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot)) }
-
-    /// Bis jetzt, an einem früheren Tag bis 23:59 Uhr. Nennt das Gespräch schon eine spätere Zeit, bleibt sie wählbar, auch nachdem jemand eine frühere gewählt hat.
-    private var latest: Date {
-        let now = min(Date(), day.adding(1).start().addingTimeInterval(-60))
-        return max(date, planned?.date ?? now, now)
-    }
+    private var date: Date { time ?? planned?.date ?? TagebuchDatum.moment(on: day, opened: opened) }
 
     private func add() {
-        let date = self.date, meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }
+        let date = self.date, slot = time == nil ? planned?.slot : nil
+        let meals = items.map { MealEntry(date: date, slot: slot, food: $0.food, grams: $0.grams) }
         guard let record else {
             for meal in meals { model.addMeal(meal) }
             done(meals.count)

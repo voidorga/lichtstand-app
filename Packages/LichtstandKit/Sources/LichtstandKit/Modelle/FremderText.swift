@@ -105,7 +105,8 @@ public enum AppWords {
         var words: [String] = ExerciseLibrary.all.map(\.name) + BasicFoods.all.map(\.name) + DefaultTags.all.map(\.name) + StarterRoutines.all.map(\.name)
         words += plans.flatMap { [$0.name, $0.goal] } + plans.flatMap { $0.weeks.joined().map(\.title) }
         words += Muscle.allCases.flatMap { [$0.name, $0.rawValue] } + WorkoutKind.allCases.flatMap { [$0.name, $0.rawValue] }
-        words += MealSlot.allCases.flatMap { [$0.name, $0.rawValue] } + TrainingPlan.Status.allCases.map(\.rawValue) + NamedSport.allCases.map(\.rawValue)
+        // Die Tageszeiten zeigt die App nicht mehr, harmlos bleiben sie trotzdem.
+        words += ["Frühstück", "Mittagessen", "Abendessen", "Snack"] + MealSlot.allCases.map(\.rawValue) + TrainingPlan.Status.allCases.map(\.rawValue) + NamedSport.allCases.map(\.rawValue)
         return Set(words.map(plain))
     }()
 }

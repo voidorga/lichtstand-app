@@ -4,10 +4,11 @@ import LichtstandUI
 import SwiftUI
 
 extension AppModel {
-    /// Ändert die Menge einer Mahlzeit und gleicht den Eintrag in Apple Health an.
-    func changeGrams(of meal: MealEntry, to grams: Double) {
+    /// Ändert Menge und Uhrzeit eines Eintrags und gleicht den Eintrag in Apple Health an.
+    func change(_ meal: MealEntry, grams: Double, date: Date) {
         var changed = meal
         changed.grams = grams
+        if date != meal.date { changed.date = date; changed.slot = MealSlot(at: date) }
         update(\.meals) { list in
             if let index = list.firstIndex(where: { $0.id == meal.id }) { list[index] = changed }
         }
@@ -17,7 +18,7 @@ extension AppModel {
                 try await health.deleteMeals([meal.id])
                 if try await health.saveMeal(changed) { noteMealInHealth(meal.id) }
             } catch {
-                notice = "Die Menge ist gespeichert, aber nicht in Apple Health: \(error.localizedDescription)"
+                notice = "Die Änderung ist gespeichert, aber nicht in Apple Health: \(error.localizedDescription)"
             }
         }
     }
@@ -28,6 +29,12 @@ struct ErnaehrungMengeAendern: View {
     @Environment(\.dismiss) private var dismiss
     let meal: MealEntry
     @State private var text = ""
+    @State private var date: Date
+
+    init(meal: MealEntry) {
+        self.meal = meal
+        _date = State(initialValue: meal.date)
+    }
 
     private var grams: Double? { TagebuchZahl.grams(text) }
 
@@ -36,6 +43,7 @@ struct ErnaehrungMengeAendern: View {
             Form {
                 Section {
                     TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
+                    TagebuchUhrzeit(day: DayKey(meal.date), latest: meal.date, date: $date)
                     if let grams {
                         Text.ganz("\(Format.number((meal.food.per100g * (grams / 100)).kcal)) kcal").foregroundStyle(Theme.textSoft)
                     } else {
@@ -55,13 +63,13 @@ struct ErnaehrungMengeAendern: View {
                 .listRowBackground(Theme.card)
             }
             .lichtForm(Theme.food)
-            .navigationTitle("Menge ändern")
+            .navigationTitle("Eintrag ändern")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        if let grams { model.changeGrams(of: meal, to: grams) }
+                        if let grams { model.change(meal, grams: grams, date: date) }
                         dismiss()
                     }
                     .disabled(grams == nil)

@@ -56,11 +56,24 @@ public struct Food: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
-public enum MealSlot: String, Codable, Sendable, CaseIterable { case breakfast, lunch, dinner, snack }
+/// Früher teilte die App das Essen so ein. Heute zeigt sie nur noch die Uhrzeit. Das Feld bleibt für ältere Dateien und den Vertrag mit dem Server
+/// und hat deshalb keinen Anzeigenamen.
+public enum MealSlot: String, Codable, Sendable, CaseIterable {
+    case breakfast, lunch, dinner, snack
+
+    public init(at date: Date, calendar: Calendar = .current) {
+        switch calendar.component(.hour, from: date) {
+        case 4..<11: self = .breakfast
+        case 11..<15: self = .lunch
+        case 17..<22: self = .dinner
+        default: self = .snack
+        }
+    }
+}
 
 public struct MealEntry: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, date: Date, slot: MealSlot, food: Food, grams: Double
-    public init(id: UUID = UUID(), date: Date = Date(), slot: MealSlot, food: Food, grams: Double) { self.id = id; self.date = date; self.slot = slot; self.food = food; self.grams = grams }
+    public init(id: UUID = UUID(), date: Date = Date(), slot: MealSlot? = nil, food: Food, grams: Double) { self.id = id; self.date = date; self.slot = slot ?? MealSlot(at: date); self.food = food; self.grams = grams }
     public var nutrients: Nutrients { food.per100g * (grams / 100) }
     /// Die Nährwerte hat ein Sprachmodell geschätzt. Steht deshalb überall dabei, auch nach dem Eintragen.
     public var isEstimated: Bool { food.brand == EstimateCheck.label }

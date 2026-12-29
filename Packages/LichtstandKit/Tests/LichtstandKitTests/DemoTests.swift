@@ -116,6 +116,6 @@ import Testing
         let ids = Set(DefaultTags.all.map(\.id)); #expect(ids.count == DefaultTags.all.count && ids.count >= 24)
         for id in ["alcohol", "smoking", "late-caffeine", "late-meal", "screen-in-bed", "stress-day", "illness", "sauna", "stretching", "magnesium", "creatine", "mood"] { #expect(ids.contains(id)) }
         #expect(Set(Muscle.allCases.map(\.name)).count == 15); #expect(Set(WorkoutKind.allCases.map(\.name)).count == WorkoutKind.allCases.count); #expect(WorkoutKind.allCases.allSatisfy { !$0.symbol.isEmpty })
-        #expect(Set(Equipment.allCases.map(\.name)).count == 8 && Set(MealSlot.allCases.map(\.name)).count == 4 && Set(SleepStage.allCases.map(\.name)).count == 6)
+        #expect(Set(Equipment.allCases.map(\.name)).count == 8 && Set(SleepStage.allCases.map(\.name)).count == 6)
     }
 }

@@ -34,7 +34,9 @@ struct EssenEintragenView: View {
     /// Gesetzt, wenn eine Zutat für ein Gericht oder eine Schätzung gesucht wird statt einer Mahlzeit.
     private let ingredient: ((Food, Double) -> Void)?
     private let title: String
-    @State private var slot: MealSlot
+    /// Selbst gewählte Uhrzeit. Ohne sie gilt jetzt, an früheren Tagen mittags.
+    @State private var time: Date?
+    @State private var opened = Date()
     @State private var query = ""
     @State private var request: EssenAnfrage?
     @State private var online = EssenSuchStand.idle
@@ -45,19 +47,18 @@ struct EssenEintragenView: View {
     @State private var pendingDelete: Food?
     @State private var hint: TagebuchHinweis?
 
-    init(slot: MealSlot, day: DayKey) {
+    init(day: DayKey) {
         self.day = day
         ingredient = nil; title = "Essen eintragen"
-        _slot = State(initialValue: slot)
     }
 
     init(title: String = "Zutat hinzufügen", ingredient: @escaping (Food, Double) -> Void) {
         day = .today
         self.ingredient = ingredient; self.title = title
-        _slot = State(initialValue: .snack)
     }
 
     private var isIngredient: Bool { ingredient != nil }
+    private var date: Binding<Date> { Binding(get: { time ?? TagebuchDatum.moment(on: day, opened: opened) }, set: { time = $0 }) }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -87,7 +88,7 @@ struct EssenEintragenView: View {
             .task(id: request) { await runSearch() }
             .toolbar { closeButton }
             .navigationDestination(item: $picked) { food in
-                EssenMengeView(food: food, slot: isIngredient ? nil : $slot) { grams in add(food, grams: grams) }
+                EssenMengeView(food: food, day: day, date: isIngredient ? nil : date) { grams in add(food, grams: grams) }
             }
             .sheet(item: $sheet, onDismiss: openChosen) { item in destination(item) }
             .confirmationDialog(deleteTitle, isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { food in
@@ -129,7 +130,7 @@ struct EssenEintragenView: View {
         case .editRecipe(let recipe):
             EssenGerichtView(recipe: recipe) { changed in hint = TagebuchHinweis(text: "\(changed.name) geändert") }
         case .estimate:
-            EssenSchaetzungView(slot: slot, day: day) { count in
+            EssenSchaetzungView(day: day) { count in
                 hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen")
             }
         }
@@ -148,7 +149,7 @@ struct EssenEintragenView: View {
             }
         } else {
             Section {
-                MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
+                TagebuchUhrzeit(day: day, date: date)
             } footer: {
                 Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
             }
@@ -297,8 +298,7 @@ struct EssenEintragenView: View {
             dismiss()
             return
         }
-        let date = TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot))
-        model.addMeal(MealEntry(date: date, slot: slot, food: food, grams: grams))
+        model.addMeal(MealEntry(date: date.wrappedValue, food: food, grams: grams))
         picked = nil
         hint = TagebuchHinweis(text: "\(food.name) eingetragen")
     }

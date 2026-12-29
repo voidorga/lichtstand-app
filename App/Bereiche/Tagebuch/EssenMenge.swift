@@ -2,10 +2,11 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Menge in Gramm oder Portionen wählen und eintragen. Ohne `slot` ist es eine Zutat.
+/// Menge in Gramm oder Portionen wählen und eintragen. Ohne `date` ist es eine Zutat.
 struct EssenMengeView: View {
     let food: Food
-    let slot: Binding<MealSlot>?
+    let day: DayKey
+    let date: Binding<Date>?
     let add: (Double) -> Void
     @State private var usesServings = false
     @State private var text = "100"
@@ -29,7 +30,7 @@ struct EssenMengeView: View {
                               options: [(false, "Gramm"), (true, "Portion (\(TagebuchZahl.text(serving)) g)")])
                 }
                 TagebuchZahlFeld(title: "Menge", unit: unit, text: $text)
-                if let slot { MenueFeld(title: "Mahlzeit", selection: slot, options: MealSlot.allCases.map { ($0, $0.name) }) }
+                if let date { TagebuchUhrzeit(day: day, date: date) }
             } header: {
                 Text.ganz([food.name, food.brand].compactMap { $0 }.joined(separator: " · "))
             }
@@ -44,11 +45,11 @@ struct EssenMengeView: View {
             .listRowBackground(Theme.card)
         }
         .lichtForm(Theme.food)
-        .navigationTitle(slot == nil ? "Zutat" : "Menge")
+        .navigationTitle(date == nil ? "Zutat" : "Menge")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(slot == nil ? "Hinzufügen" : "Eintragen") { if let grams { add(grams) } }.disabled(grams == nil)
+                Button(date == nil ? "Hinzufügen" : "Eintragen") { if let grams { add(grams) } }.disabled(grams == nil)
             }
         }
         .onAppear {
