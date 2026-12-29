@@ -123,7 +123,14 @@ final class KopfleisteTests: XCTestCase {
         // Zurück nach oben: Eine kurze Seite stünde sonst schon am Ende und gälte gleich als eine, die nicht rollt.
         drag(user, from: 0.3, to: 0.78)
         // Die Seite rollt weiter als der Finger. Deshalb nachziehen, bis sie wieder dasteht wie am Anfang.
-        for _ in 0..<5 where hasMoved(rest, pixels(user, in: pageArea(user))) { note("\(screen): noch nicht wieder oben, weiterer Zug"); drag(user, from: 0.3, to: 0.78) }
+        var isBack = !hasMoved(rest, pixels(user, in: pageArea(user)))
+        for _ in 0..<5 {
+            if isBack { break }
+            note("\(screen): noch nicht wieder oben, weiterer Zug"); drag(user, from: 0.3, to: 0.78)
+            isBack = !hasMoved(rest, pixels(user, in: pageArea(user)))
+        }
+        // Himmel und Landschaft dürfen danach etwas anders aussehen, dort bleibt es bei der Notiz.
+        if !isBack, ["tagebuch", "zyklus"].contains(screen) { XCTFail("\(screen) kommt nicht wieder nach oben, so misst der Test den Kopf falsch") }
     }
 
     /// Titel und Knöpfe stehen fest. Was sich im Kopf zwischen zwei Stellungen der Seite ändert, scheint durch. Zurück kommt, ob die Seite überhaupt rollt.
