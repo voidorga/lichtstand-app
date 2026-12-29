@@ -1,5 +1,6 @@
 import LichtstandKit
 import LichtstandUI
+import Foundation
 import SwiftUI
 
 /// Das Menü hinter dem Plus. Es liegt auf der Seite, aber unter der Leiste von iOS: Die Leiste bleibt vorn und bedienbar, das Glas wächst aus ihr heraus.
@@ -30,11 +31,21 @@ private struct EintragMenueEbene: ViewModifier {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
-                ZStack(alignment: .bottom) {
-                    if isBuilt { menu(isOpen ? now : frame) }
+                Group {
+                    if MS.way == "5" {
+                        Unten { if isBuilt { menu(isOpen ? now : frame) } }
+                    } else {
+                        ZStack(alignment: .bottom) {
+                            if isBuilt { menu(isOpen ? now : frame) }
+                        }
+                        .messen("stapel")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .messen("rahmen")
                 .ignoresSafeArea()
+                .messen("aussen")
+                .overlay(alignment: .top) { if MS.way != nil { Messwerte(extra: "raum \(space.size) unten \(space.safeAreaInsets.bottom) oben \(space.safeAreaInsets.top) wuchs \(growth) zug \(drag) bar \(frame.bar) room \(frame.room)") } }
                 .onChange(of: now, initial: true) { if isOpen { frame = now } }
                 .onChange(of: isOpen, initial: true) { _, opens in
                     if opens { frame = now; if isBuilt { grow() } else { isBuilt = true } } else if isBuilt { shrink() }
@@ -50,13 +61,15 @@ private struct EintragMenueEbene: ViewModifier {
             .accessibilityAction(.escape) { router.closeEntryMenu() }
             .opacity(growth).accessibilityHidden(!isOpen)
         EintragMenue(bar: frame.bar, room: frame.room)
-            .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion))
+            .modifier(AusDerLeiste(growth: growth, bar: frame.bar, isCalm: reduceMotion)).messen("glas")
             // Auch die Lücken zwischen den Knöpfen gehören zum Menü, ein Tipp dort schließt es nicht.
             .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
             .offset(y: drag)
             // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
-            .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
+            .highPriorityGesture(swipe, isEnabled: MS.way == "3" || !typeSize.isAccessibilitySize)
+            .messen("geste")
             .padding(Self.margin)
+            .messen("mitrand")
             .accessibilityHidden(!isOpen)
             .onAppear { if isOpen { grow() } }
     }
@@ -161,12 +174,12 @@ private struct EintragMenue: View {
 
     var body: some View {
         Group {
-            if isLarge {
+            if (isLarge || MS.way == "8") && MS.way != "1" {
                 // In sehr großer Schrift wäre der Inhalt höher als ein kleiner Bildschirm. Wer am Anfang weiter nach unten zieht, schließt es.
                 // Die Höhe gibt eine leere Fläche vor. Gäbe sie der `ScrollView` selbst vor, säße das Glas 24 Punkt zu hoch.
                 Color.clear.frame(height: height == 0 ? room : min(height, room)).overlay {
                     ScrollView { items.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 } }
-                        .scrollBounceBehavior(.always)
+                        .scrollBounceBehavior(.always).messen("rolle")
                         .onScrollPhaseChange { old, new, context in
                             if old == .interacting, new != .interacting, context.geometry.contentOffset.y + context.geometry.contentInsets.top < -40 { router.closeEntryMenu() }
                         }
@@ -175,7 +188,8 @@ private struct EintragMenue: View {
                 items.fixedSize(horizontal: false, vertical: true)
             }
         }
-        .umbruchwache()
+        .messen("inhalt")
+        .modifier(Wache()).messen("wache")
         .accessibilityElement(children: .contain).accessibilityLabel("Was möchtest du eintragen?")
         .accessibilityAction(.escape) { router.closeEntryMenu() }
         .onAppear { router.entryMenuAppeared(); if opened == nil { opened = model.day } }
@@ -251,5 +265,35 @@ private struct EintragMenue: View {
         let entered = day
         router.closeEntryMenu()
         Task { router.entryHint = await model.addDrink(choice.drink, choice.item.amount, on: entered) }
+    }
+}
+
+/// Nur Wegwerf-Branch: misst jede Schicht des Menüs.
+@MainActor @Observable final class MS {
+    static let shared = MS()
+    static let way: String? = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-versatz") }.map { String($0.dropFirst(8)) }
+    var frames: [String: String] = [:]
+}
+private struct Wache: ViewModifier {
+    func body(content: Content) -> some View { if MS.way == "2" { content } else { content.umbruchwache() } }
+}
+private struct Messwerte: View {
+    let extra: String
+    var body: some View {
+        Color.clear.frame(width: 60, height: 20).allowsHitTesting(false).accessibilityElement().accessibilityIdentifier("messung")
+            .accessibilityLabel(extra + " | " + MS.shared.frames.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: " | "))
+    }
+}
+private struct Unten: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews { view.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: ProposedViewSize(bounds.size)) }
+    }
+}
+private extension View {
+    @ViewBuilder func messen(_ name: String) -> some View {
+        if MS.way == nil { self } else {
+            onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { MS.shared.frames[name] = "\(Int($0.minY.rounded()))-\(Int($0.maxY.rounded())) h\(Int($0.height.rounded()))" }
+        }
     }
 }
