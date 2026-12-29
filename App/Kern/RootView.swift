@@ -126,6 +126,8 @@ struct RootView: View {
             Tab(router.barShowsClose ? "Schließen" : "Eintragen", systemImage: router.barShowsClose ? "xmark" : "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
         .modifier(FrageUeberDerLeiste(isShown: !router.barShowsClose) { router.ask() })
+        .onChange(of: router.barShowsClose) { MenueWeg.shared.note(router.barShowsClose ? "wurzelAuf" : "wurzelZu") }
+        .onChange(of: router.nudge) { MenueWeg.shared.note("anstoss") }
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section

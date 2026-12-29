@@ -167,6 +167,27 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(user.isReachable(first), "Gleich wieder geöffnet, ist das Menü weg")
     }
 
+    func testWegJetzt() { measure("jetzt") }
+    func testWegSpaeter() { measure("spaeter") }
+    func testWegAnstoss() { measure("anstoss") }
+
+    /// Wegwerf: zehn Doppeltipps auf das X, alles ins Protokoll.
+    private func measure(_ way: String) {
+        continueAfterFailure = true
+        let user = Bediener("heute", options: ["-menue-weg", "-plus-weg", way]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars.firstMatch
+        let report = user.app.descendants(matching: .any)["menueweg"].firstMatch
+        user.settle()
+        for round in 1...10 {
+            let open = bar.buttons["Eintragen"].exists ? bar.buttons["Eintragen"] : bar.buttons["Schließen"]
+            user.tap(open); _ = first.waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 1)
+            guard first.exists, bar.buttons["Schließen"].exists else { XCTFail("WEG \(way) \(round): geht nicht auf \(report.label)"); continue }
+            bar.buttons["Schließen"].doubleTap(); Thread.sleep(forTimeInterval: 2)
+            let label = bar.buttons["Eintragen"].exists ? "plus" : bar.buttons["Schließen"].exists ? "HAENGT" : "KEINELEISTE"
+            XCTFail("WEG \(way) \(round): \(label) menue \(first.exists) frage \(user.element("Frag Lichtstand", in: .button).exists) | \(report.label)")
+            if label != "plus" { user.photograph("weg-\(way)-\(round)", in: self) }
+        }
+    }
+
     /// Aufzeichnung von `MenueWeg`: „ms:Oberkante/Deckkraft“, dazwischen Ereignisse wie „ms:zu“.
     private struct MenuePath {
         struct Place { let top: Int, opacity: Int }

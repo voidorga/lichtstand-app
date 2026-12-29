@@ -24,7 +24,13 @@ final class MenueWeg: NSObject {
     /// Ein Ereignis zwischen den Lagen, etwa „zu“.
     func note(_ text: String) { if Self.isOn { steps.append("\(time):\(text)") } }
 
-    func report() -> String { steps.joined(separator: " ") }
+    weak var bar: UITabBarController?
+    func report() -> String {
+        var shown: [String] = []
+        func look(_ view: UIView) { if "\(type(of: view))".contains("TabButton") { shown.append(view.accessibilityLabel ?? "-") }; view.subviews.forEach(look) }
+        if let bar { look(bar.tabBar) }
+        return steps.joined(separator: " ") + " ‖ tabs(\((bar?.tabs ?? []).map(\.title).joined(separator: ","))) knoepfe(\(shown.joined(separator: ","))) gewaehlt\(bar?.selectedIndex ?? -9) da\(bar?.selectedTab?.title ?? "-")"
+    }
 
     private var time: Int { Int((CACurrentMediaTime() - start) * 1000) }
 
