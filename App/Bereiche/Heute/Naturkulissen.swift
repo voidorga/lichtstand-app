@@ -24,8 +24,20 @@ extension View {
     /// Sternenhimmel hinter einem Blatt, unten in der reinen Farbe des Grunds.
     func starrySheetBackground() -> some View {
         environment(\.cardSurface, .night)
-            .background { ZStack { PageGradient(tint: Ramp.sleep.end, ground: Theme.nightPage, rest: 0); StarryBackdrop(twinkles: false).opacity(0.8) } }
+            .background { StarrySheetGround() }
             .umbruchwache()
+    }
+}
+
+private struct StarrySheetGround: View {
+    /// Der Himmel steht hinter einem Blatt still, nur der Inhalt rollt.
+    @State private var place = ScrollPlace()
+    var body: some View {
+        ZStack {
+            PageGradient(tint: Ramp.sleep.end, ground: Theme.nightPage, rest: 0)
+            PagePatternLayer(pattern: .stars(from: 120), color: Ramp.sleep.end, place: place)
+            StarryBackdrop(twinkles: false).opacity(0.8)
+        }
     }
 }
 
