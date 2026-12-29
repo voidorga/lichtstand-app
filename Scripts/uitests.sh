@@ -4,7 +4,7 @@ set -uo pipefail
 data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
 # Nur auf diesem Wegwerf-Branch: „Gespraeche/testKanarie“ startet die ganze Auswahl der Übersicht in einem Mac-Job, die App wird so nur einmal gebaut.
-[ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ] && runs=("-only-testing:LichtstandUITests/GespraecheTests/testKanarie -only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengig")
+[ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ] && runs=("-only-testing:LichtstandUITests/GespraecheTests/testKanarie -only-testing:LichtstandUITests/AblaufTests/testPlusMenue -only-testing:LichtstandUITests/AblaufTests/testPlusRueckgaengig -only-testing:LichtstandUITests/AblaufTests/testVoiceOverWege")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.

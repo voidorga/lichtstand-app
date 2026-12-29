@@ -61,6 +61,21 @@ final class AblaufTests: XCTestCase {
 
     /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
     /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
+    func testVoiceOverWege() {
+        continueAfterFailure = true
+        var lines: [String] = []
+        for way in ["-", "A", "G", "B", "C", "F", "S", "E", "AD", "CG", "CB"] {
+            let user = Bediener("heute", options: ["-vo" + way]); user.settle()
+            let settings = user.element("Einstellungen", in: .button), ring = user.app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Erholung'")).firstMatch
+            user.open(tab: "Eintragen"); user.settle()
+            let info = user.app.descendants(matching: .any)["voinfo"].firstMatch
+            var line = "WEG \(way): Knopf \(settings.exists) Ring \(ring.exists) Wasser \(user.app.buttons["Wasser"].firstMatch.exists) Leiste \(user.app.tabBars.buttons["Biologie"].exists)"
+            if way == "A" || way == "G" { line += " INFO \(info.exists ? info.label : "-")" }
+            lines.append(line)
+            if way == "A" { lines.append(contentsOf: user.app.debugDescription.split(separator: "\n").prefix(45).map { "BAUM " + $0.trimmingCharacters(in: .whitespaces).prefix(150) }) }
+        }
+        for line in lines { XCTFail(line) }
+    }
     func testZeitlupe() {
         let user = Bediener("heute", options: ["-zeitlupe"]); user.settle()
         user.tap(user.app.tabBars.buttons["Eintragen"]); Thread.sleep(forTimeInterval: 12)

@@ -27,7 +27,7 @@ private struct EintragMenueEbene: ViewModifier {
     private var motion: Animation { ProcessInfo.processInfo.arguments.contains("-zeitlupe") ? .spring(duration: 6, bounce: 0.16) : reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.16) }
 
     func body(content: Content) -> some View {
-        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
+        content.accessibilityHidden(isOpen && VO.has("C")).background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
@@ -57,6 +57,7 @@ private struct EintragMenueEbene: ViewModifier {
             // In sehr großer Schrift rollt das Menü und schließt sich selbst, siehe `EintragMenue`.
             .highPriorityGesture(swipe, isEnabled: !typeSize.isAccessibilitySize)
             .padding(Self.margin)
+            .accessibilityAddTraits(VO.has("E") ? .isModal : [])
             .allowsHitTesting(isOpen).accessibilityHidden(!isOpen)
             .onAppear { if isOpen { grow() } }
     }
@@ -80,7 +81,26 @@ private struct SeiteOhneVoiceOver: UIViewRepresentable {
         view.isUserInteractionEnabled = false; view.isAccessibilityElement = false
         return view
     }
-    func updateUIView(_ view: UIView, context: Context) { page(near: view)?.accessibilityElementsHidden = isHidden }
+    func updateUIView(_ view: UIView, context: Context) {
+        apply(view)
+        if VO.has("D") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { apply(view) } }
+    }
+    private func apply(_ view: UIView) {
+        let found = page(near: view)
+        let nav = found?.next as? UINavigationController
+        if VO.has("A") { found?.accessibilityElementsHidden = isHidden }
+        if VO.has("G") { nav?.navigationBar.accessibilityElementsHidden = isHidden; nav?.viewControllers.forEach { $0.view.accessibilityElementsHidden = isHidden } }
+        if VO.has("B") { all(found) { $0.accessibilityElementsHidden = isHidden } }
+        if VO.has("F") { found?.accessibilityElements = isHidden ? [] : nil }
+        if VO.has("S") { found?.superview?.accessibilityElementsHidden = isHidden }
+        guard isHidden else { return }
+        var chain: [String] = [], up = view.superview
+        while let one = up { chain.append("\(String(describing: type(of: one)).prefix(28))/\(one.subviews.count)"); up = one.superview }
+        let around = found?.superview?.superview?.subviews.map { String(describing: type(of: $0)).prefix(28) }.joined(separator: ",") ?? "-"
+        VO.info = "gefunden \(found.map { String(describing: type(of: $0)) } ?? "nichts") verborgen \(found?.accessibilityElementsHidden ?? false) Leiste \(nav?.navigationBar.accessibilityElementsHidden ?? false) neben \(around) Kette \(chain.joined(separator: " < "))"
+        view.isAccessibilityElement = true; view.accessibilityIdentifier = "voinfo"; view.accessibilityLabel = VO.info
+    }
+    private func all(_ view: UIView?, _ change: (UIView) -> Void) { guard let view else { return }; change(view); view.subviews.forEach { all($0, change) } }
 
     /// Der `NavigationStack` der Seite liegt neben dieser Ansicht, das Menü und die Leiste liegen außerhalb davon.
     private func page(near view: UIView) -> UIView? {
@@ -96,6 +116,11 @@ private struct SeiteOhneVoiceOver: UIViewRepresentable {
         for child in view.subviews { if let found = navigation(in: child) { return found } }
         return nil
     }
+}
+
+@MainActor enum VO {
+    static var info = ""
+    static func has(_ letter: String) -> Bool { ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-vo") && $0.contains(letter) } }
 }
 
 extension View {
