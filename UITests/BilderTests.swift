@@ -94,7 +94,8 @@ final class BilderTests: XCTestCase {
         Bediener("heute", options: ["-frisch", "-eigene"]).settle()
     }
 
-    /// Ein Blatt mit gemessener Höhe ist schon beim ersten Öffnen nach dem Start so hoch wie sein Inhalt und bleibt nicht auf der Starthöhe stehen.
+    /// Die gemessene Höhe kommt an: Beide Blätter sind beim ersten Öffnen nach dem Start so hoch wie ihr Inhalt.
+    /// Den früheren Fehler zeigt das nicht, an diesen beiden passte es auch mit dem alten Code. Er trat am Blatt „Alkohol“ im Journal auf.
     func testBlatthoehe() {
         for turn in 1...2 {
             let user = Bediener("heute"), card = user.app.descendants(matching: .any)["hinweis"].firstMatch
