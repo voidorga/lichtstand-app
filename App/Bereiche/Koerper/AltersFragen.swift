@@ -143,11 +143,21 @@ private struct AntwortKarten: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: Theme.Space.m) { ForEach(options, id: \.habit) { card($0) } }.haptic(.select, trigger: selection)
+        VStack(spacing: Theme.Space.m) { ForEach(options, id: \.habit) { card($0) } }
+            // Ein Rahmen über allen Karten, sonst liefe er auf dem Weg nach oben hinter ihnen durch.
+            .overlay {
+                if let selection {
+                    shape.fill(Theme.accent.opacity(0.1)).strokeBorder(Theme.accent, lineWidth: 2)
+                        .matchedGeometryEffect(id: selection, in: space, isSource: false).allowsHitTesting(false).transition(.opacity)
+                }
+            }
+            .haptic(.select, trigger: selection)
     }
 
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous) }
+
     private func card(_ option: Option) -> some View {
-        let isOn = selection == option.habit, shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        let isOn = selection == option.habit
         return Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { selection = option.habit } } label: {
             HStack(spacing: Theme.Space.m) {
                 ZeichenReihe(alignment: .center, spacing: Theme.Space.l) {
@@ -164,13 +174,10 @@ private struct AntwortKarten: View {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(isOn ? Theme.accent : Theme.textFaint)
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace)).accessibilityHidden(true)
             }
-            .padding(Theme.Space.l).frame(maxWidth: .infinity, minHeight: 86).background(Theme.card, in: shape)
-            .overlay {
-                if isOn { shape.fill(Theme.accent.opacity(0.1)).strokeBorder(Theme.accent, lineWidth: 2).matchedGeometryEffect(id: "Auswahl", in: space).allowsHitTesting(false) }
-            }
+            .padding(Theme.Space.l).frame(maxWidth: .infinity, minHeight: 86).background(Theme.card, in: shape).matchedGeometryEffect(id: option.habit, in: space)
             .contentShape(shape)
         }
-        .buttonStyle(.card(nil)).accessibilityElement(children: .ignore).accessibilityLabel("\(option.name), \(option.text)").accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .buttonStyle(.card(nil)).accessibilityLabel("\(option.name), \(option.text)").accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
 }
 
