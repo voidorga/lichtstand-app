@@ -207,7 +207,7 @@ enum DayScore: String, CaseIterable, Identifiable {
         switch self { case .load: report?.load?.score; case .recovery: report?.recovery?.score; case .sleep: report?.sleep?.score }
     }
     func word(_ report: DayReport?) -> String {
-        switch self { case .load: HeuteText.loadWord(report?.load); case .recovery: HeuteText.recoveryWord(report?.recovery); case .sleep: HeuteText.sleepWord(report?.sleep) }
+        switch self { case .load: HeuteText.loadWord(report?.load); case .recovery: report?.recovery == nil ? report?.recoveryGap?.short ?? HeuteText.recoveryWord(nil) : HeuteText.recoveryWord(report?.recovery); case .sleep: HeuteText.sleepWord(report?.sleep) }
     }
     @MainActor @ViewBuilder var page: some View {
         switch self { case .load: BelastungView(); case .recovery: ErholungView(); case .sleep: SchlafView() }

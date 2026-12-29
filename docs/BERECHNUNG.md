@@ -11,7 +11,7 @@ Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
 
 ## Grundregeln
 
-- **Fehlt eine Messung, fehlt der Wert** (`nil`), nie eine 0. Fehlt ein Bestandteil eines Scores, verteilt sich sein Gewicht anteilig auf die übrigen.
+- **Fehlt eine Messung, fehlt der Wert** (`nil`), nie eine 0. Fehlt ein Bestandteil eines Scores, verteilt sich sein Gewicht anteilig auf die übrigen. Ausnahme ist die [Erholung](#erholung).
 - **Kurven** sind Stützpunkte `x→Punkte`, dazwischen linear, außerhalb gilt der Randwert.
 - **Persönlicher üblicher Bereich:** Mittel und Streuung der 60 Tage *vor* dem bewerteten Tag, der Tag selbst zählt nicht. Bei wenigen Nächten wird die Streuung zu einem festen Vorwert gezogen, der wie 5 zusätzliche Nächte wirkt. So entstehen am Anfang keine Ausschläge aus Zufall. `z` ist der Abstand vom Mittel in Streuungen.
 - **HRV wird logarithmiert**, weil sie schief verteilt ist. Üblich in der Sportforschung: [Plews 2013](https://pubmed.ncbi.nlm.nih.gov/23852425/).
@@ -92,7 +92,7 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 
 **Warum der Median:** Bei einer oder zwei Messreihen ist er gleich dem Mittel. Bei dreien ist das Mittel im Normalfall etwas genauer (Abweichung 5 statt 8 %), der Median begrenzt dafür den Schaden einer schlechten (in 9 von 10 Nächten höchstens 26 statt 59 %, bei wahren 50 ms).
 
-**Warum eine Messreihe reicht und voll zählt:** Die Uhr misst in manchen Nächten nur ein- bis dreimal, mit zwei als Bedingung fehlte jede Nacht mit einer. Solche Werte schwanken stärker. Kommen solche Nächte öfter vor, steckt das schon in der Streuung der 60 Nächte davor, an der die Erholung jede Abweichung misst, und ein kleineres Gewicht zöge es doppelt ab. Sind sie selten, liegt so eine Nacht etwas öfter außerhalb des üblichen Bereichs.
+**Warum eine Messreihe reicht, aber schwächer zählt:** Die Uhr misst in manchen Nächten nur ein- bis dreimal, mit zwei als Bedingung fehlte jede Nacht mit einer. Innerhalb einer Nacht schwankt die HRV aber stärker (ln-RMSSD 0,17 bis 0,23) als von Nacht zu Nacht (0,10 bis 0,12, [Herzig 2017](https://pubmed.ncbi.nlm.nih.gov/29367845/) [Q]). Ein Wert aus wenigen Messreihen ist deshalb zum großen Teil Zufall, und die Erholung [dämpft seine Abweichung](#erholung).
 
 **Grenzen:** Alle Zahlen hier stammen aus nachgestellten Schlagfolgen. Wie die Uhr wirklich stört, ist nicht bekannt.
 
@@ -141,22 +141,34 @@ Die Uhr misst im Weckfenster 50-mal je Sekunde die Beschleunigung senkrecht zum 
 
 ## Erholung
 
-**Eingaben:** Werte der letzten Nacht im Vergleich zum persönlichen üblichen Bereich. Der Score erscheint ab 2 Nächten Vergleich.
+**Eingaben:** Werte der letzten Nacht im Vergleich zum persönlichen üblichen Bereich. Der Score erscheint ab 2 Nächten Vergleich mit HRV und Puls.
+
+**Ohne HRV oder ohne Puls gibt es keinen Score,** die App nennt dann, was fehlt (`RecoveryGap`). So macht es auch Bevel. Die übrigen Teile allein sagen zu wenig.
 
 | Teil | Gewicht | Bewertung |
 |---|---|---|
-| [HRV im Schlaf](#hrv-und-puls-im-schlaf) (ln) | 40 % | höher ist besser |
-| Ruhepuls: der [Puls im Schlaf](#hrv-und-puls-im-schlaf), sonst der aus Apple Health | 20 % | niedriger ist besser |
-| Schlafscore | 25 % | direkt |
+| [HRV im Schlaf](#hrv-und-puls-im-schlaf) (ln) | 30 % | höher ist besser |
+| Ruhepuls: der [Puls im Schlaf](#hrv-und-puls-im-schlaf), sonst der aus Apple Health | 30 % | niedriger ist besser |
+| Schlafscore ohne Pulsabsenkung | 25 % | direkt |
 | Atemfrequenz | 7 % | z nach oben 0→95 · 0,5→90 · 1→75 · 2→40 · 3→10 |
 | Handgelenktemperatur, ab 5 Nächten | 5 % | z 0→95 · 1→80 · 2→45 · 3→10, Abweichung nach unten zählt halb |
 | Sauerstoffsättigung | 3 % | 88 %→5 · 93 %→45 · 95 %→80 · 97 %→100 |
 
-Kurve für HRV und Puls: z −2,5→2 · −1,5→17 · −0,75→37 · 0→58 · 0,75→79 · 1,5→94 · 2,25→100. Gut ab 70, okay ab 45.
+Kurve für HRV und Puls: z −2,5→2 · −1,5→20 · −0,75→45 · 0→67 · 0,75→84 · 1,5→95 · 2,25→100. Gut ab 70, okay ab 45.
+
+**Fehlen Atmung, Temperatur oder Sauerstoff,** zählen sie mit 95 Punkten, dem Wert einer normalen Nacht. Die Gewichte bleiben gleich, sonst hinge der Score davon ab, was die Uhr messen kann.
+
+**Dämpfung der HRV:** `z × n ÷ (n + 2)`, n ist die Zahl der gültigen Messreihen, bei SDNN die der Messungen im Schlaf. Eine Messung zählt also zu einem Drittel, vier zu zwei Dritteln. Ist die Zahl unbekannt, zählt die Abweichung voll. Nachgestellt mit den Streuungen aus Herzig 2017 (dazu 0,15 und 0,20 zwischen den Nächten) sinkt der mittlere Fehler gegen die wahre Abweichung bei einer Messung von 18 bis 34 auf 17 bis 24 Punkte. Und eine in Wahrheit normale Nacht (Abweichung unter einer halben Streuung) fällt bei einer Messung nicht mehr in 15 bis 33 %, sondern in 0 bis 10 % der Fälle unter 37 Punkte. Ab acht Messungen ändert sich der Fehler kaum. Mit `n + 1` ist der Fehler ähnlich, falsche schlechte Nächte sind dort aber deutlich häufiger (2 bis 19 %).
+
+**Üblicher Bereich:** Mittel und Streuung der 60 Tage davor. Werte, die weiter als 2,5 Streuungen vom Median liegen, werden an diese Grenze gezogen (die Streuung dafür kommt aus dem mittleren Abstand zum Median). Nachgestellt mit 60 Nächten, drei davon stark gestört, steigt die Streuung dann um 12 statt 37 %, ohne Störung bleibt sie gleich genau. Der reine Median mit mittlerem Abstand wäre ohne Störung merklich ungenauer. Dieselbe Rechnung gilt für die [Vitalwerte](#vitalwerte).
+
+**Schlafpuls nur einmal:** Die Pulsabsenkung aus dem Schlafscore bleibt in der Erholung weg, ihr Gewicht verteilt sich auf die übrigen Schlafteile. Angezeigt wird der Schlafscore der Schlafseite.
 
 **Farbe der Teile:** HRV, Puls, Atemfrequenz, Temperatur und Sauerstoff übernehmen die Einordnung der [Vitalwerte](#vitalwerte): auffällig erst außerhalb von Mittel ± 1,5 Streuungen, ab 5 Nächten. Ein Wert kann also den Score drücken und trotzdem im üblichen Bereich liegen. Liegt die HRV dort merklich unter deinem Mittel (5 %, mindestens 1 ms) oder der Ruhepuls mindestens 1 S/min darüber, steht auf der Seite des Werts „im Bereich, aber unter deinem Mittel“ (`VitalReport.leaning`). Der Schlaf wird wie auf seiner eigenen Seite eingeordnet (gut ab 85, okay ab 70).
 
-**Begründung:** Ein ganz normaler Tag soll im mittleren Bereich landen, deshalb bekommt z = 0 bei HRV und Puls 58 Punkte. HRV reagiert am deutlichsten auf Belastung und Stress. Atmung, Temperatur und Sauerstoff ändern sich selten und dienen vor allem als Warnzeichen.
+**Begründung:** Belegt ist nur, dass HRV und Puls die wichtigsten Teile sind. Die Gewichte sind eigene Festlegung: Beide zählen gleich viel, weil die Uhr den Puls deutlich genauer misst als die HRV. Welche Gewichte und Kurven Bevel nutzt, ist nicht veröffentlicht, die App rechnet also nicht genau wie Bevel.
+
+**Normalpunkt:** Mit z = 0 ergibt sich bei einem Schlafscore von 70 bis 85 eine Erholung von 72 bis 76. Mit den früheren 58 Punkten lagen solche Nächte bei 66 bis 70, also auf der Grenze zu „gut“, und kleine Schwankungen wechselten ständig die Stufe. Eine normale Nacht gilt jetzt als gut erholt. Schwächere Nächte bleiben erkennbar, weil die Kurve nach unten steiler ist als nach oben. Atmung, Temperatur und Sauerstoff ändern sich selten und dienen vor allem als Warnzeichen.
 
 **Vorwerte der Streuung:** ln-HRV 0,18 · Puls 3 S/min · Atmung 0,6/min · Temperatur 0,25 °C. Die Datenlage gilt nach 30 Nächten als vollständig.
 
@@ -170,23 +182,25 @@ Der Vorwert der HRV ist eine Streuung auf der ln-Skala, also ein Anteil (rund 18
 
 **Eingaben:** Puls, Trainings, Kraftsätze, Schritte, aktive Energie.
 
-**Maximalpuls:** eigener Wert, sonst der höhere Wert aus `208 − 0,7 × Alter` ([Tanaka 2001](https://pubmed.ncbi.nlm.nih.gov/11153730/) [Q]) und dem dritthöchsten in Trainings gemessenen Wert (bis 225). Ein einzelner Messfehler ändert so nichts. Ohne Alter wird mit 30 Jahren gerechnet.
+**Maximalpuls:** eigener Wert, sonst der höhere Wert aus `208 − 0,7 × Alter` ([Tanaka 2001](https://pubmed.ncbi.nlm.nih.gov/11153730/) [Q]) und dem höchsten Puls, der in einem Training mindestens 60 Sekunden am Stück gehalten wurde (mindestens 3 Messungen, Lücken bis 60 Sekunden, bis 225). Ein kurzer Messfehler ändert so nichts. Ohne Alter wird mit 30 Jahren gerechnet.
+
+Apple Health liefert der App den Pulsverlauf nur für 60 Tage. Deshalb merkt sie sich den Höchstwert je Training mit Datum (`PulsePeak`), sonst sänke der Maximalpuls, sobald das härteste Training älter wird. Von älteren Trainings liest sie die acht mit dem höchsten Puls ganz. Unter „Profil“ steht der Wert mit Datum und lässt sich verwerfen, dann gilt der nächste. Die Regeln sind eigene Festlegungen.
 
 **Pulsreserve:** `(Puls − Ruhepuls) ÷ (Maximalpuls − Ruhepuls)`. Der Ruhepuls ist hier der aus Apple Health, an Tagen ohne ihn der Puls im Schlaf, im Mittel der letzten 60 Tage, ohne Messung 60 S/min. Der Anteil am Maximalpuls allein überschätzt Ältere: Mit 70 Jahren beginnt Zone 1 bei rund 80 S/min, das kann schon im Sitzen erreicht sein.
 
 **Rohpunkte:**
 
 1. **Ausdauer:** Minuten je Pulszone × Zonennummer 1 bis 5, Grenzen 50/60/70/80/90 % des Maximalpulses. Das Verfahren geht auf Edwards zurück ([Überblick über Verfahren zur Trainingslast](https://arxiv.org/abs/2508.11613)) [Q]. Messlücken werden ab 50 % Abdeckung hochgerechnet. Minuten unter 30 % der Pulsreserve bringen keine Punkte, auch wenn sie in einer Zone liegen.
-   Trainings, die mehr als 60 Tage zurückliegen, haben nur den Durchschnittspuls aus Apple Health. Ihre Zonen werden geschätzt, als wäre der Puls mit 10 S/min Streuung um den Durchschnitt normalverteilt, mit dem höchsten sicher gemessenen Maximalpuls aller Trainings. So zählt dasselbe Training vor und nach dieser Grenze etwa gleich viel. Die geschätzten Minuten erscheinen nicht als Zonenzeit.
+   Trainings, die mehr als 60 Tage zurückliegen, haben nur den Durchschnittspuls aus Apple Health. Ihre Zonen werden geschätzt, als wäre der Puls mit 10 S/min Streuung um den Durchschnitt normalverteilt, mit dem höchsten gemerkten Maximalpuls aller Trainings. So zählt dasselbe Training vor und nach dieser Grenze etwa gleich viel. Die geschätzten Minuten erscheinen nicht als Zonenzeit.
 2. **Training ohne Puls:** Minuten × Anstrengung (0 bis 10) × 0,5. Die Idee, Dauer mal Anstrengung, stammt von [Foster 2001](https://pubmed.ncbi.nlm.nih.gov/11708692/), der Faktor 0,5 bringt sie auf die Skala der Pulszonen.
 3. **Kraft:** je Satz 5,5 Punkte × Satzart (bis zum Versagen 1,2, Dropsatz 0,8) × Wiederholungen (1→0,6 · 5→0,9 · 8→1 · 15→1,15) × Last zum eigenen Bestwert (50 %→0,6 · 85 %→1 · 100 %→1,15) × Muskelgröße (0,7 bis 1,2) × Anstrengung ÷ 7 (0,4 bis 1,4, ohne Angabe 1). Halteübungen zählen nach Sekunden (10→0,4 · 30→0,8 · 60→1,1). Aufwärmsätze zählen nicht. Ohne eingetragene Sätze: Minuten × Anstrengung × 0,3.
 4. **Alltag:** der höhere Wert aus Puls außerhalb der Trainings und Schritten (5 Punkte je 1000), notfalls aktive Energie (0,08 je kcal). Je Minute Puls ab 30 / 40 / 55 / 70 / 85 % der Pulsreserve gibt es 0,5 / 2 / 3 / 4 / 5 Punkte, darunter keine. Ein Training über Mitternacht zählt samt Nachlauf nur am Tag, an dem es begann.
 
 **Score:** `100 × ln(1 + Rohpunkte ÷ 60) ÷ ln(1 + 500 ÷ 60)`, höchstens 100. Die ersten Punkte zählen mehr als die letzten, 500 Rohpunkte sind ein extremer Tag.
 
-**Zielbereich:** Mittel der letzten 14 Tage (unter 3 Tagen: 45) + (Erholung − 60) × 0,4, höchstens ±16. Der Bereich reicht 10 Punkte nach oben und unten, die Mitte bleibt zwischen 15 und 85.
+**Zielbereich:** Mittel der letzten 14 Tage (unter 3 Tagen: 45) + (Erholung − 64) × 0,4, höchstens ±16. Der Bereich reicht 10 Punkte nach oben und unten, die Mitte bleibt zwischen 15 und 85.
 
-**Nur eine Obergrenze** gibt es bei Erholung unter 45 oder ab zwei auffälligen Vitalwerten (ohne Schlafdauer). Der Bereich beginnt dann bei 0 und endet bei Mittel + (Erholung − 60) × 0,4, mindestens 6 und höchstens 16 Punkte unter dem Mittel, aber nie unter 25 (rund 9000 Schritte), damit ein normaler Alltag hineinpasst. Die App fordert an solchen Tagen nicht zum Training auf.
+**Nur eine Obergrenze** gibt es bei Erholung unter 45 oder ab zwei auffälligen Vitalwerten (ohne Schlafdauer). Der Bereich beginnt dann bei 0 und endet bei Mittel + (Erholung − 64) × 0,4, mindestens 6 und höchstens 16 Punkte unter dem Mittel, aber nie unter 25 (rund 9000 Schritte), damit ein normaler Alltag hineinpasst. Die App fordert an solchen Tagen nicht zum Training auf.
 
 **Grenzen:** Ein Training ohne Puls und ohne Anstrengung zählt nicht; die App bittet dann um die Anstrengung. Der Zielbereich ist eine Orientierung, kein Trainingsplan.
 

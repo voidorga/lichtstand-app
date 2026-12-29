@@ -10,7 +10,7 @@ public enum Standing: String, Codable, Sendable { case good, okay, attention, un
 public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
     public var id: String, name: String
     public var points: Double            // 0…100, wie gut dieser Teil für sich ist
-    public var weight: Double            // Anteil am Score, Summe aller Teile = 1
+    public var weight: Double            // Anteil am Score, Summe aller Teile = 1. In der Erholung fehlt der Anteil nicht gemessener Teile
     public var valueText: String         // z. B. "6 Std. 25 Min."
     public var comparison: String?       // z. B. "28 Min. unter deinem Bedarf"
     public var standing: Standing
@@ -57,6 +57,28 @@ public struct RecoveryReport: Codable, Sendable {
     public var parts: [ScorePart]
     /// 0…1: wie viel der Vergleichsbasis vorhanden ist (volle Basis = 1).
     public var baselineCoverage: Double
+}
+
+/// Was für die Erholung fehlt. Ohne HRV oder ohne Puls gibt es keinen Wert, die übrigen Teile allein sagen zu wenig.
+public enum RecoveryGap: Error, Codable, Sendable, Equatable {
+    case night, variability, pulse, heart
+    /// So viele Nächte fehlen noch zum Vergleich.
+    case comparison(Int)
+
+    /// Für den Ring auf der Übersicht.
+    public var short: String {
+        switch self { case .night: "keine Daten"; case .variability: "HRV fehlt"; case .pulse: "Puls fehlt"; case .heart: "Werte fehlen"; case .comparison: "noch unklar" }
+    }
+    public var text: String {
+        switch self {
+        case .night: "Für diese Nacht fehlt die Schlafmessung. Trage deine Apple Watch beim Schlafen."
+        case .variability: "Für diese Nacht fehlt eine gute Messung der HRV. Ohne sie gibt es keinen Wert."
+        case .pulse: "Für diese Nacht fehlt der Puls. Ohne ihn gibt es keinen Wert."
+        case .heart: "Für diese Nacht fehlen HRV und Puls. Trage deine Apple Watch beim Schlafen."
+        case .comparison(1): "Zum Vergleich fehlt noch eine Nacht mit HRV und Puls."
+        case .comparison(let nights): "Zum Vergleich fehlen noch \(nights) Nächte mit HRV und Puls."
+        }
+    }
 }
 
 /// Ziel der Belastung mit den Worten dafür, überall gleich.
@@ -225,6 +247,8 @@ public struct DayReport: Codable, Sendable, Identifiable {
     public var id: DayKey { day }
     public var day: DayKey
     public var sleep: SleepReport?, recovery: RecoveryReport?, load: LoadReport?
+    /// Warum es keine Erholung gibt.
+    public var recoveryGap: RecoveryGap?
     public var stress: StressReport?, energy: EnergyReport?
     /// Der ganze Tag fürs Stressdiagramm, auch Schlaf und Training. Nur für die Anzeige: Kennzahlen, Assistent und Widgets nehmen `stress`.
     public var stressCourse: StressCourse?

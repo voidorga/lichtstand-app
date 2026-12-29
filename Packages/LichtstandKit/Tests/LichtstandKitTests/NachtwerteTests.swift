@@ -235,14 +235,13 @@ import Testing
         #expect(leaning(.respiratoryRate, 15, 13, 15) == nil)
     }
 
-    /// Ohne HRV verteilt sich ihr Anteil auf den Rest: genauso viele Punkte, wie die übrigen Teile allein ergeben, und keine Warnung.
-    @Test func erholungOhneVariabilitaetWirdNichtAbgestuft() throws {
-        func recovery(_ value: Double?) throws -> RecoveryReport { try #require(run(history(40) { $1.overnightRMSSD = $0 == 0 ? value : 60 }).days[lastDay]?.recovery) }
-        let usual = try recovery(60), low = try recovery(30), none = try recovery(nil)
-        #expect(!none.parts.contains { $0.id == "hrv" }); #expect(abs(totalWeight(none.parts) - 1) < 0.0001)
-        let rest = usual.parts.filter { $0.id != "hrv" }, expected = rest.reduce(0.0) { $0 + $1.points * $1.weight } / totalWeight(rest)
-        #expect(abs(none.score - expected) < 0.01)
-        #expect(low.score < usual.score && none.score >= usual.score); #expect(!none.parts.contains { $0.standing == .attention })
+    /// Ohne gute HRV gibt es keine Erholung und deshalb auch keine Abstufung, keine Obergrenze und keine Warnung.
+    @Test func erholungOhneVariabilitaetWirdNichtAbgestuft() {
+        func report(_ value: Double?) -> DayReport { run(history(40) { $1.overnightRMSSD = $0 == 0 ? value : 60 }).days[lastDay]! }
+        let usual = report(60), low = report(30), none = report(nil)
+        #expect(low.recovery!.score < usual.recovery!.score)
+        #expect(none.recovery == nil && none.recoveryGap == .variability && !none.load!.isLimitOnly && none.unusualVitals.isEmpty)
+        #expect(!none.briefings.contains { $0.topic == .recovery })
     }
 
     private func segment(_ from: Double, _ to: Double, _ stage: SleepStage = .core, _ day: DayKey = lastDay) -> SleepSegment {
@@ -315,7 +314,7 @@ import Testing
         #expect(vital(.restingHeartRate, output).value == 52)
     }
 
-    /// Eine Nacht mit nur einer guten Messreihe zählt voll, und die Seite des Werts sagt es dazu. Bei SDNN gibt es die Angabe nicht.
+    /// Eine Nacht mit nur einer guten Messreihe hat einen Wert, und die Seite des Werts sagt es dazu. Bei SDNN gibt es die Angabe nicht.
     @Test func ausEinerMessung() {
         let hrv = vital(.hrv, run(history(40) { $1.overnightRMSSD = 40; $1.overnightSeries = $0 == 0 ? 1 : 3 }))
         #expect(hrv.value == 40 && hrv.measurements == 1)
@@ -340,8 +339,7 @@ import Testing
         // Fehlt heute die neue Größe, springt die alte nicht ein.
         let output = run(history(40) { if $0 > 0 { $1.overnightRMSSD = 40 } })
         #expect(vital(.hrv, output).value == nil)
-        let ids = output.days[lastDay]!.recovery!.parts.map(\.id)
-        #expect(!ids.contains("hrv"))
+        #expect(output.days[lastDay]!.recovery == nil && output.days[lastDay]!.recoveryGap == .variability)
     }
 
     @Test func ruhepulsMischtNie() {
@@ -352,8 +350,7 @@ import Testing
         // Eine Nacht ohne Uhr: kein Wert statt des Ruhepulses aus Apple Health.
         let missing = run(history(40) { if $0 == 0 { $1.overnightHeartRate = nil; $1.heartRate = [] } })
         #expect(missing.basis.pulse == .sleep); #expect(vital(.restingHeartRate, missing).value == nil)
-        let counted = missing.days[lastDay]!.recovery!.parts.filter { $0.id == "heartRate" }.count
-        #expect(counted == 0); #expect(run(history(40)).days[lastDay]!.recovery!.parts.filter { $0.id == "heartRate" }.count == 1)
+        #expect(missing.days[lastDay]!.recovery == nil && missing.days[lastDay]!.recoveryGap == .pulse); #expect(run(history(40)).days[lastDay]!.recovery!.parts.filter { $0.id == "heartRate" }.count == 1)
     }
 
     @Test func wahlIstStabil() {

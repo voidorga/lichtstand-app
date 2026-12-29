@@ -13,6 +13,8 @@ struct Night {
     var heartRate: Double?
     /// RMSSD oder SDNN, je nach `NightBasis`.
     var hrv: Double?
+    /// Aus wie vielen Messungen von Apple Health die SDNN stammt, `nil`, wenn das nicht bekannt ist.
+    var sdnnCount: Int?
     var wakingHeartRate: Double?
     var efficiency: Double { inBed > 0 ? Maths.clamp(asleep / inBed, 0, 1) : 0 }
     var dip: Double? {
@@ -49,7 +51,9 @@ struct Night {
         let samples: [Sample] = (previous?.record.heartRate ?? []) + day.record.heartRate
         heartRate = day.record.overnightHeartRate ?? NightValues.pulse(samples, in: session)
         if basis.variability == .rmssd { hrv = day.record.overnightRMSSD } else {
-            hrv = day.record.overnightHRV ?? NightValues.sdnn((previous?.record.hrv ?? []) + day.record.hrv, in: session)
+            let single = (previous?.record.hrv ?? []) + day.record.hrv, count = NightValues.asleep(single, in: session).count
+            hrv = day.record.overnightHRV ?? NightValues.sdnn(single, in: session)
+            sdnnCount = count > 0 ? count : nil
         }
 
         // Wachpuls der 16 Stunden vor dem Schlaf, ohne Trainings (plus 30 Minuten Nachlauf) und Schlafzeiten.

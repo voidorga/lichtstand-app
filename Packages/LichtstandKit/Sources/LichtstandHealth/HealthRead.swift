@@ -36,6 +36,8 @@ extension HealthGateway {
     private static let minuteHeartRateDays = 70
     /// Pulsverlauf nur für neuere Trainings. Bei älteren reicht der Durchschnitt, den Apple Health mitliefert.
     private static let workoutHeartRateDays = 60
+    /// So viele ältere Trainings werden trotzdem ganz gelesen.
+    static let olderPeaks = 8
 
     /// Alle Messwerte der letzten `days` Tage. Tage ohne jede Messung fehlen im Ergebnis.
     public func loadRecords(days: Int, profile: UserProfile, nightRound: Int) async throws -> [DayKey: DayRecord] {
@@ -227,11 +229,13 @@ extension HealthGateway {
         let kept = Self.withoutDuplicates(found)
         guard !kept.isEmpty else { return [] }
 
+        // Von älteren Trainings nur die mit dem höchsten Puls: Dort steht der Maximalpuls, den die App sich noch nicht gemerkt hat.
+        let hardest = Set(kept.filter { $0.startDate < heartRateFrom }.sorted { Self.highestHeartRate(of: $0) > Self.highestHeartRate(of: $1) }.prefix(Self.olderPeaks).map(\.uuid))
         async let effortValues = efforts()
         async let recoveryValues = spans(.heartRateRecoveryOneMinute, unit: .perMinute, from: from, to: to)
         let pulse = try await withThrowingTaskGroup(of: (UUID, [Sample]).self) { group in
             // Ohne Durchschnitt (manche importierten Trainings) wird der Verlauf auch weiter zurück gelesen.
-            for workout in kept where workout.startDate >= heartRateFrom || Self.averageHeartRate(of: workout) == nil {
+            for workout in kept where workout.startDate >= heartRateFrom || hardest.contains(workout.uuid) || Self.averageHeartRate(of: workout) == nil {
                 let id = workout.uuid, start = workout.startDate, end = workout.endDate
                 group.addTask {
                     (id, try await self.statistics(.heartRate, unit: .perMinute, option: .discreteAverage, interval: DateComponents(second: 15), anchor: start, from: start, to: end))
@@ -260,6 +264,10 @@ extension HealthGateway {
 
     private static func averageHeartRate(of workout: HKWorkout) -> Double? {
         workout.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: .perMinute)
+    }
+
+    private static func highestHeartRate(of workout: HKWorkout) -> Double {
+        workout.statistics(for: HKQuantityType(.heartRate))?.maximumQuantity()?.doubleValue(for: .perMinute) ?? 0
     }
 
     static func sessionID(of workout: HKWorkout) -> UUID? {
