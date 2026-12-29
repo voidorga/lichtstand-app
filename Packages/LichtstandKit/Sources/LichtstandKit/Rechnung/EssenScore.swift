@@ -197,14 +197,46 @@ public extension FoodFactor {
         default: "\(Text.number(amount)) g"
         }
     }
-    /// „+5,5“, „−0,4“, „+10“ oder „+0“.
-    static func text(points: Double) -> String {
-        (points <= -0.05 ? "−" : "+") + short(abs(points))
+    /// „+5,5“, „−0,4“, „+0“ oder „−0“. Das Vorzeichen kommt vom Bestandteil, nicht von der gerundeten Zahl.
+    func text(points: Double) -> String { FoodSign(self).symbol + Self.short(abs(points)) }
+    /// Für VoiceOver. „Minus null“ sagt niemandem etwas, deshalb steht bei 0 die Richtung in Worten. `isFull`: Daran ändert sich nichts mehr.
+    func spoken(points: Double, isFull: Bool = false) -> String {
+        guard Self.short(abs(points)) == "0" else { return "\(text(points: points)) Punkte" }
+        return isFull ? "0 Punkte" : "0 Punkte, kann Punkte \(isGood ? "bringen" : "kosten")"
     }
     /// Eine Nachkommastelle, wenn sie nicht 0 ist.
     private static func short(_ value: Double) -> String {
         let tenths = (value * 10).rounded() / 10
         return Text.number(tenths, tenths == tenths.rounded() ? 0 : 1)
+    }
+}
+
+/// Richtung einer Punktzahl, auch wenn sie gerundet 0 ist.
+public enum FoodSign: Sendable, Equatable {
+    case plus, minus, neutral
+
+    init(_ factor: FoodFactor) { self = factor.isGood ? .plus : .minus }
+    /// `neutral`, wenn mit einer Nachkommastelle nichts zu sehen wäre.
+    init(exact: Double) { self = exact >= 0.05 ? .plus : exact <= -0.05 ? .minus : .neutral }
+
+    var symbol: String {
+        switch self {
+        case .plus: "+"
+        case .minus: "−"
+        case .neutral: ""
+        }
+    }
+    /// „+14“, „−3“, „+0“, „−0“ oder „0“. Nur bei 0 entscheidet die Richtung.
+    public func text(_ value: Int) -> String { (value > 0 ? FoodSign.plus : value < 0 ? .minus : self).symbol + "\(abs(value))" }
+    /// Punkte eines Eintrags für VoiceOver.
+    public func spoken(_ value: Int) -> String {
+        let text = "\(value) Punkte für den Essen-Score"
+        guard value == 0 else { return text }
+        switch self {
+        case .plus: return "\(text), zählt als Plus"
+        case .minus: return "\(text), zählt als Abzug"
+        case .neutral: return text
+        }
     }
 }
 
@@ -271,6 +303,13 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
     /// Was im Blatt des Eintrags steht. Salz im unbedenklichen Bereich gehört nicht dazu.
     public var shownParts: [FoodEntryPart] { parts.filter { $0.isVisible || $0.isSpent } }
 
+    private var change: Double { parts.reduce(0) { $0 + $1.change } }
+    /// Wohin der Eintrag zählt, auch bei 0 Punkten: zuerst seine genaue Wirkung, sonst der Bestandteil, der schon voll war.
+    public var sign: FoodSign {
+        let exact = FoodSign(exact: change)
+        return exact != .neutral ? exact : parts.first(where: \.isSpent).map { FoodSign($0.factor) } ?? .neutral
+    }
+
     /// Warum der Eintrag nichts verändert hat.
     public enum Reason: Sendable, Equatable {
         case full(FoodFactor), edge(Int), missing(FoodFactor), noGroup, neutral
@@ -288,9 +327,9 @@ public struct FoodEntryScore: Codable, Sendable, Hashable {
     /// `nil`, sobald der Eintrag Punkte bewegt.
     public var reason: Reason? {
         guard points == 0 else { return nil }
-        let sum = parts.reduce(0) { $0 + $1.change }
-        if abs(sum) >= 1 { return .edge(sum > 0 ? 100 : 0) }
-        if let full = parts.first(where: \.isSpent) { return .full(full.factor) }
+        if abs(change) >= 1 { return .edge(change > 0 ? 100 : 0) }
+        // Nur was zum Vorzeichen passt, sonst stünde „Obst für heute voll“ neben „−0“.
+        if let full = parts.first(where: { $0.isSpent && FoodSign($0.factor) == sign }) { return .full(full.factor) }
         // Kleine Veränderungen stehen im Blatt des Eintrags.
         guard !parts.contains(where: \.isVisible) else { return nil }
         if lacksGroup { return .noGroup }
@@ -330,6 +369,8 @@ public struct FoodScoreChange: Sendable, Equatable {
     /// Der Score danach. `nil`, solange zu wenig eingetragen ist.
     public let after: Int?
     public let difference: Int
+    /// Richtung der Veränderung, auch wenn sie gerundet 0 ist.
+    public let sign: FoodSign
     /// Warum sich bei einem neuen Eintrag nichts verändert hat.
     public let reason: FoodEntryScore.Reason?
     private let isToday: Bool
@@ -342,7 +383,10 @@ public struct FoodScoreChange: Sendable, Equatable {
         after = score.shown == nil ? nil : now
         difference = now - before
         self.isToday = isToday
-        let added = meals.filter { report?.entries[$0.id] == nil }.compactMap { score.entries[$0.id]?.reason }
-        reason = difference == 0 ? added.first { if case .full = $0 { true } else { false } } ?? added.first : nil
+        let added = meals.filter { report?.entries[$0.id] == nil }.compactMap { score.entries[$0.id] }
+        let full = added.first { if case .full? = $0.reason { true } else { false } }
+        reason = difference == 0 ? (full ?? added.first { $0.reason != nil })?.reason : nil
+        let exact = FoodSign(exact: score.value - (report?.scoreStanding ?? FoodScore.base))
+        sign = exact != .neutral ? exact : (full ?? added.first)?.sign ?? .neutral
     }
 }

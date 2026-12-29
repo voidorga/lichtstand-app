@@ -6,7 +6,7 @@ import SwiftUI
 struct ErnaehrungListe: View {
     let entries: [MealEntry]
     /// Gibt es schon, bevor der Tag einen Score hat.
-    let points: [UUID: Int]
+    let scores: [UUID: FoodEntryScore]
     let edit: (MealEntry) -> Void
     let delete: (MealEntry) -> Void
 
@@ -37,7 +37,7 @@ struct ErnaehrungListe: View {
                     }
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let value = points[meal.id] { ErnaehrungPunkte(value: value) }
+                    if let score = scores[meal.id] { ErnaehrungPunkte(value: score.points, sign: score.sign) }
                 }
                 .padding(.leading, Theme.Space.xs)
                 .tapArea(maxWidth: .infinity, alignment: .leading)
@@ -55,19 +55,19 @@ struct ErnaehrungListe: View {
     }
 }
 
-/// „+14“ oder „−3“. Orange statt Rot: Ein Lebensmittel ist kein Fehler.
+/// „+14“, „−3“ oder bei 0 die Richtung: „+0“, „−0“, sonst „0“. Orange statt Rot: Ein Lebensmittel ist kein Fehler.
 struct ErnaehrungPunkte: View {
-    let value: Int
+    let value: Int, sign: FoodSign
     /// Die Veränderung des Scores statt der Punkte eines Eintrags.
     var isChange = false
     private var spoken: String {
-        guard isChange else { return "\(value) Punkte für den Essen-Score" }
+        guard isChange else { return sign.spoken(value) }
         return value == 0 ? "Essen-Score gleich geblieben" : "Essen-Score um \(abs(value)) \(value < 0 ? "gesunken" : "gestiegen")"
     }
     private var color: Color { value > 0 ? Theme.good : value < 0 ? Theme.attention : Theme.textSoft }
 
     var body: some View {
-        Text.ganz(value > 0 ? "+\(value)" : value < 0 ? "−\(-value)" : "±0", spoken: spoken)
+        Text.ganz(sign.text(value), spoken: spoken)
             .font(.subheadline.weight(.semibold).monospacedDigit())
             .foregroundStyle(color).fixedSize()
             .padding(.horizontal, 10).padding(.vertical, 5).background(color.opacity(0.14), in: .capsule)

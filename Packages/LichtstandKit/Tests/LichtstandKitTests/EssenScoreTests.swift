@@ -228,8 +228,43 @@ import Testing
 
     // MARK: Texte
 
+    /// Bei 0 zeigt das Vorzeichen, wohin ein Bestandteil zählt. Vorher stand auch bei Zucker „+0“.
+    @Test func vorzeichenDerBestandteile() {
+        for factor in FoodFactor.allCases {
+            let sign = factor.isGood ? 1.0 : -1
+            #expect([0, 0.01, 0.04, 0.4, 5].map { factor.text(points: sign * $0) } == (factor.isGood ? ["+0", "+0", "+0", "+0,4", "+5"] : ["−0", "−0", "−0", "−0,4", "−5"]), "\(factor)")
+            #expect(factor.spoken(points: sign * 0.04) == "0 Punkte, kann Punkte \(factor.isGood ? "bringen" : "kosten")" && factor.spoken(points: 0, isFull: true) == "0 Punkte", "\(factor)")
+        }
+        #expect(FoodFactor.fruit.spoken(points: 5.5) == "+5,5 Punkte" && FoodFactor.sugar.spoken(points: -10) == "−10 Punkte")
+        for part in score([]).parts { #expect(part.factor.text(points: part.points) == (part.factor.isGood ? "+0" : "−0")) }
+    }
+
+    /// Ein Eintrag mit 0 Punkten zeigt seine Richtung, wenn er eine hat.
+    @Test func vorzeichenDerEintraege() throws {
+        var p = adult; p.kcalGoal = 2400
+        func text(_ before: [MealEntry], _ last: MealEntry) throws -> String {
+            let entry = try #require(score(before + [last]).entries[last.id]), report = run(history(5), profile: p, meals: before).days[lastDay]?.nutrition
+            let change = FoodScoreChange(from: report, meals: before + [last], goal: goal)
+            #expect(change.difference == entry.points && change.sign == entry.sign, "\(last.food.name)")
+            return entry.sign.text(entry.points)
+        }
+        #expect(try text([], basic("haehnchenbrust", 150)) == "0" && text([], meal("Zaubertopf Spezial", Nutrients(kcal: 150, gaps: []), 300)) == "0")
+        // Schon voll: Obst bleibt „+0“, Zucker „−0“.
+        #expect(try text([basic("apfel", 400, at: 8)], basic("banane", 120, at: 10)) == "+0")
+        #expect(try text([basic("cola", 500, at: 9)], basic("cola", 330, at: 12)) == "−0")
+        // Zu wenig für einen ganzen Punkt.
+        #expect(try text([], basic("apfel", 10)) == "+0" && text([], basic("cola", 5)) == "−0")
+        #expect(try text([], basic("banane", 120)) == "+3" && text([], basic("cola", 500)) == "−10")
+        // Die genaue Wirkung geht vor: Ist Obst voll und kostet der Eintrag etwas, steht dort nie „+0“, und der Grund widerspricht nicht.
+        func part(_ factor: FoodFactor, _ before: Double, _ after: Double) -> FoodEntryPart {
+            FoodEntryPart(factor: factor, amount: 5, before: before, after: after, fractionBefore: 0, fraction: 1, isEstimated: false)
+        }
+        let mixed = FoodEntryScore(points: 0, parts: [part(.fruit, 10, 10), part(.sugar, 0, -0.3)], missing: [], basis: .table, lacksGroup: false)
+        #expect(mixed.sign.text(0) == "−0" && mixed.reason == nil)
+        #expect(FoodSign.minus.spoken(0) == "0 Punkte für den Essen-Score, zählt als Abzug" && FoodSign.neutral.spoken(3) == "3 Punkte für den Essen-Score")
+    }
+
     @Test func texte() throws {
-        #expect([5.5, -0.4, 10, 0, -0.01, -5].map(FoodFactor.text(points:)) == ["+5,5", "−0,4", "+10", "+0", "+0", "−5"])
         let day = score([try basic("lachs", 25), try basic("apfel", 150)])
         func part(_ factor: FoodFactor) throws -> FoodScorePart { try #require(day.parts.first { $0.factor == factor }) }
         #expect(try part(.omega3).amountText == "450 mg" && part(.fruit).amountText == "150 g" && part(.sugar).rule.hasPrefix("Volle −10 Punkte ab 30 g."))

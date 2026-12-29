@@ -144,7 +144,7 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-essen-score-von-hand", in: self)
         user.tap("Abbrechen")
         user.tap("Alle Bestandteile")
-        user.expectBelow("Alkohol: +0 Punkte"); user.settle()
+        user.expectBelow("Alkohol: 0 Punkte, kann Punkte kosten"); user.settle()
         user.photograph("ablauf-essen-score-bestandteile", in: self)
         user.tap("Alkohol:")
         user.expect("reinem Alkohol"); user.settle()

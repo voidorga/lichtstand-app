@@ -42,7 +42,7 @@ struct ErnaehrungScore: View {
             ErnaehrungSkala(score: score, isLocked: score == nil && day == model.day)
                 .frame(width: min(size, 260), height: min(size, 260))
                 .overlay(alignment: .topTrailing) {
-                    if let change { ErnaehrungPunkte(value: change, isChange: true).background(Theme.raised, in: .capsule).transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.4).combined(with: .opacity)) }
+                    if let change { ErnaehrungPunkte(value: change, sign: .neutral, isChange: true).background(Theme.raised, in: .capsule).transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.4).combined(with: .opacity)) }
                 }
             if score == nil {
                 VStack(spacing: Theme.Space.s) {
@@ -101,7 +101,7 @@ struct ScoreAenderung: View {
                     if let after = change.after {
                         Text.ganz("\(isShown ? after : change.before)").foregroundStyle(Theme.text).monospacedDigit().contentTransition(.numericText())
                     }
-                    ErnaehrungPunkte(value: change.difference, isChange: change.after != nil).scaleEffect(isShown || reduceMotion ? 1 : 0.4).opacity(isShown ? 1 : 0)
+                    ErnaehrungPunkte(value: change.difference, sign: change.sign, isChange: change.after != nil).scaleEffect(isShown || reduceMotion ? 1 : 0.4).opacity(isShown ? 1 : 0)
                 }
             }
             if let reason = change.reasonText { Text.ganz(reason).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }

@@ -181,7 +181,7 @@ struct TagebuchHinweis: Equatable {
     var spoken: String {
         guard let score else { return text }
         let change = score.difference, reason = score.reasonText.map { ". \($0)" } ?? ""
-        guard let after = score.after else { return "\(text). \(change) Punkte für den Essen-Score\(reason)" }
+        guard let after = score.after else { return "\(text). \(score.sign.spoken(change))\(reason)" }
         guard change != 0 else { return "\(text). Essen-Score \(after)\(reason)" }
         return "\(text). Essen-Score \(after), um \(abs(change)) \(change < 0 ? "gesunken" : "gestiegen")"
     }

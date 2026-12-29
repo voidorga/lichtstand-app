@@ -10,8 +10,10 @@ struct BestandteilBalken: View {
     /// Ende des unbedenklichen Bereichs, 0…1.
     let harmless: Double
     private var isActive: Bool { fraction > max(harmless, 0.001) }
-    private var knob: Color { !isActive ? Theme.textFaint : factor.isGood ? Theme.good : Theme.attention }
-    private var fill: Color { factor.isGood ? Theme.good : Theme.textSoft }
+    private var color: Color { factor.isGood ? Theme.good : Theme.attention }
+    private var knob: Color { isActive ? color : Theme.textFaint }
+    /// Was noch nichts kostet, bleibt grau wie in der Legende.
+    private var fill: Color { isActive ? color : Theme.textSoft }
 
     var body: some View {
         GeometryReader { geo in
@@ -38,7 +40,7 @@ private struct UnbedenklichMarke: View {
 /// Emoji, Name, Balken und Punkte. In den Bedienungshilfe-Größen untereinander.
 struct BestandteilZeile: View {
     let factor: FoodFactor, note: String?, points: Double, balken: BestandteilBalken
-    var hasArrow = false
+    var hasArrow = false, isFull = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var figureWidth = 42.0
 
@@ -48,7 +50,7 @@ struct BestandteilZeile: View {
         balken = BestandteilBalken(factor: part.factor, before: 0, fraction: part.fraction, harmless: part.factor.harmlessFraction)
     }
     init(_ part: FoodEntryPart, isToday: Bool) {
-        factor = part.factor; points = part.change
+        factor = part.factor; points = part.change; isFull = part.wasFull
         let full = part.wasFull ? (isToday ? "für heute voll" : "schon voll") : nil
         let notes = [full, part.isEstimated ? "geschätzt" : nil].compactMap { $0 }
         note = notes.isEmpty ? nil : notes.joined(separator: ", ")
@@ -69,22 +71,24 @@ struct BestandteilZeile: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: Theme.Space.s) {
                 balken.frame(width: isLarge ? 110 : 64)
-                BestandteilPunkte(points: points).frame(minWidth: isLarge ? nil : figureWidth, alignment: .trailing)
+                BestandteilPunkte(factor: factor, points: points).frame(minWidth: isLarge ? nil : figureWidth, alignment: .trailing)
                 if hasArrow { Image(systemName: "arrow.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint) }
             }
         }
         .padding(.vertical, isLarge ? Theme.Space.s : 0)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(["\(factor.name): \(FoodFactor.text(points: points)) Punkte", note].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel(["\(factor.name): \(factor.spoken(points: points, isFull: isFull))", note].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
-/// „+5,5“, „−0,4“ oder „+0“.
+/// „+5,5“, „−0,4“, „+0“ oder „−0“.
 struct BestandteilPunkte: View {
-    let points: Double
+    let factor: FoodFactor, points: Double
+    var isFull = false
     private var color: Color { points >= 0.05 ? Theme.good : points <= -0.05 ? Theme.attention : Theme.textSoft }
     var body: some View {
-        Text.ganz(FoodFactor.text(points: points)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(color).fixedSize()
+        Text.ganz(factor.text(points: points), spoken: factor.spoken(points: points, isFull: isFull))
+            .font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(color).fixedSize()
     }
 }
 
@@ -151,7 +155,7 @@ struct ErnaehrungBestandteilBlatt: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text.ganz(part.amountText).scaledFigure(26).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: Theme.Space.s)
-                        BestandteilPunkte(points: part.points)
+                        BestandteilPunkte(factor: part.factor, points: part.points)
                     }
                     BestandteilBalken(factor: part.factor, before: 0, fraction: part.fraction, harmless: part.factor.harmlessFraction)
                     if part.factor.harmlessFraction > 0 { BestandteilLegende(showsBefore: false).padding(.horizontal, -Theme.Space.s) }
@@ -180,7 +184,7 @@ struct ErnaehrungBestandteilBlatt: View {
                             .font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
                     }
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    BestandteilPunkte(points: source.part.change)
+                    BestandteilPunkte(factor: part.factor, points: source.part.change, isFull: source.part.wasFull)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -195,7 +199,7 @@ struct ErnaehrungEintragPunkte: View {
 
     var body: some View {
         Section {
-            HStack { Text.ganz("Punkte").foregroundStyle(Theme.textSoft); Spacer(); ErnaehrungPunkte(value: entry.points) }
+            HStack { Text.ganz("Punkte").foregroundStyle(Theme.textSoft); Spacer(); ErnaehrungPunkte(value: entry.points, sign: entry.sign) }
             ForEach(entry.shownParts) { part in BestandteilZeile(part, isToday: isToday) }
             if entry.shownParts.contains(where: { $0.fractionBefore > 0 }) || hasSalt {
                 BestandteilLegende(showsBefore: entry.shownParts.contains { $0.fractionBefore > 0 }, showsHarmless: hasSalt).padding(.horizontal, -Theme.Space.s)

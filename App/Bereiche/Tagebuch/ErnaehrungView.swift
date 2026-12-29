@@ -83,7 +83,7 @@ struct ErnaehrungView: View {
         if let report { ErnaehrungUebersicht(report: report) }
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader("Gegessen")
-            ErnaehrungListe(entries: model.meals(on: day), points: report?.mealPoints ?? [:], edit: { sheet = .edit($0) }, delete: { meal in
+            ErnaehrungListe(entries: model.meals(on: day), scores: report?.entries ?? [:], edit: { sheet = .edit($0) }, delete: { meal in
                 model.deleteMeal(meal)
                 hint = TagebuchHinweis(text: "\(meal.food.name) gelöscht", score: model.scoreChange(on: day))
             })
