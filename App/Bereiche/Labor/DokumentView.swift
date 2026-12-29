@@ -52,7 +52,7 @@ struct DokumentView: View {
                 EmptyNote(symbol: "doc.questionmark", title: "Nicht lesbar", text: problem)
             } else {
                 NavigationLink { DokumentSeiten(title: document.title, pdf: pdf) } label: {
-                    DokumentSeite(document: document, isCropped: false).frame(maxWidth: .infinity, maxHeight: 420)
+                    DokumentSeite(document: document, isCropped: false).frame(maxWidth: .infinity, maxHeight: isNew ? 240 : 420)
                 }
                 .buttonStyle(.card).disabled(pdf == nil).accessibilityLabel("Seiten ansehen")
                 if !isNew { examine(document) }

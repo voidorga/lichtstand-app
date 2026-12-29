@@ -346,7 +346,8 @@ private struct BefundPruefung: View {
         isSaving = true
         Task {
             // iOS fragt nach dem Recht, solange dieses Blatt offen ist.
-            let refusal: (any Error)? = body.isEmpty ? nil : await model.body.ask(for: body)
+            var refusal: (any Error)?
+            if !body.isEmpty { refusal = await model.body.ask(for: body) }
             guard model.dataGeneration == generation else { return outdated() }
             if !lab.isEmpty { model.saveLab(lab) }
             savings += 1; dismiss()
@@ -419,15 +420,21 @@ private struct BefundZeile: View {
         }
         if standing != .known {
             ForEach(reasons, id: \.self) { text($0, Theme.attention) }
-            if let suggestion = entry.suggestion { button("\(suggestion) nehmen") { take(suggestion) } }
+            if let suggestion = entry.suggestion, !hasOwnAdvice { button("\(suggestion) nehmen") { take(suggestion) } }
             if entry.doubts.contains(.meaning) {
                 ForEach(entry.finding.choices, id: \.self) { target in button("\(name(target)) nehmen") { choose(target) } }
             }
         }
     }
 
+    /// Das offene Feld eines Körperwerts nennt ein fehlendes Komma selbst, mit demselben Knopf.
+    private var hasOwnAdvice: Bool {
+        if isOpen, case .body(let draft) = entry.draft { draft.issue?.maybe != nil || draft.doubt != nil } else { false }
+    }
+
     /// Wer den Haken selbst gesetzt hat, hat verglichen. Nur eine unmögliche Zahl und das Komma bleiben stehen.
     private var reasons: [String] {
+        guard !hasOwnAdvice else { return [] }
         var texts: [String] = []
         for doubt in entry.doubts {
             if case .comma(let number) = doubt { texts.append("Fehlt ein Komma? Gemeint ist vielleicht \(number).") } else if entry.choice != true { texts.append(Self.text(doubt)) }
