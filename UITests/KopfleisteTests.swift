@@ -119,7 +119,11 @@ final class KopfleisteTests: XCTestCase {
         if ["tagebuch", "zyklus"].contains(screen) {
             let tone = seeEvenHead(user, "\(screen) in Ruhe")
             // Nur ein kleines Stück und ohne Schwung: Der abgesetzte Kopf reicht danach noch bis unter die Leiste, sonst wäre hier nichts geprüft.
-            user.drag(from: 0.7, to: 0.65, velocity: .slow); user.settle(); user.photograph("kopf-\(screen)-schritt-0", in: self)
+            user.drag(from: 0.7, to: 0.65, velocity: .slow); user.settle()
+            // Ging der Zug verloren, genau einmal nachziehen.
+            if !hasMoved(rest, pixels(user, in: pageArea(user))) { note("\(screen): kleiner Zug ohne Wirkung, zweiter Versuch"); user.drag(from: 0.7, to: 0.65, velocity: .slow); user.settle() }
+            XCTAssertTrue(hasMoved(rest, pixels(user, in: pageArea(user))), "\(screen) bewegt sich beim kleinen Zug nicht, so ist nichts gemessen")
+            user.photograph("kopf-\(screen)-schritt-0", in: self)
             let after = seeEvenHead(user, "\(screen) nach dem ersten Rollen")
             XCTAssertGreaterThan(after, tone - 4, "\(screen): Der abgesetzte Kopf ist nach einem kleinen Zug schon weg, Helligkeit \(after) statt \(tone)")
         }
