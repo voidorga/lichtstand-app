@@ -48,15 +48,17 @@ private struct TapArea: ViewModifier {
 }
 
 private struct SheetArrival: UIViewControllerRepresentable {
+    let coming: () -> Void
     let action: (Controller) -> Void
-    func makeUIViewController(context: Context) -> Controller { let made = Controller(); made.action = action; return made }
-    func updateUIViewController(_ controller: Controller, context: Context) { controller.action = action }
+    func makeUIViewController(context: Context) -> Controller { let made = Controller(); made.action = action; made.coming = coming; return made }
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.action = action; controller.coming = coming }
     final class Controller: UIViewController {
         var action: (Controller) -> Void = { _ in }
+        var coming: () -> Void = {}
         var root: UIViewController { var top: UIViewController = self; while let next = top.parent { top = next }; return top }
         var sheet: UISheetPresentationController? { root.sheetPresentationController }
         var sheetFrame: String { "\(root.view.frame) \(type(of: root))" }
-        override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); SheetTrace.note("kommt \(sheetFrame)") }
+        override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); SheetTrace.note("kommt \(sheetFrame)"); coming() }
         override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); action(self) }
     }
 }
@@ -66,25 +68,26 @@ private struct SheetArrival: UIViewControllerRepresentable {
 /// halben Höhe stehen, wenn der Wechsel mitten ins Hochfahren fiel.
 private struct SheetHeight: ViewModifier {
     let detents: Set<PresentationDetent>
-    /// Von Hand gezogen. Gilt nur, solange es diese Höhe gibt.
-    @State private var dragged: PresentationDetent?
-    @State private var nudges = 0
+    /// Womit das Blatt gebaut wurde. Gilt, bis es kommt.
+    @State private var opening: Set<PresentationDetent>
+    @State private var isComing = false
 
-    /// Wie bei iOS beginnt ein Blatt mit der kleinsten Höhe.
-    private var smallest: PresentationDetent { detents.contains(.medium) ? .medium : detents.first { $0 != .large } ?? .large }
+    init(detents: Set<PresentationDetent>) { self.detents = detents; _opening = State(initialValue: detents) }
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        let shown = nudges > 0 ? Set(detents.map { $0 == .medium || $0 == .large ? $0 : SheetTrace.higher }) : detents
+        let shown = isComing ? detents : opening
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { SheetTrace.note("aussen \($0)") }
-            .background { SheetArrival { controller in
+            .background { SheetArrival(coming: {
+                if SheetTrace.mode == "kommt" { isComing = true }
+                if SheetTrace.mode == "danach" { DispatchQueue.main.async { isComing = true } }
+            }, action: { controller in
                 SheetTrace.note("da, Rahmen \(controller.sheetFrame)")
-                if SheetTrace.mode == "nachholen" { nudges += 1 }
-                if SheetTrace.mode == "uikit" { controller.sheet?.animateChanges { controller.sheet?.invalidateDetents() } }
-            } }
-            .onChange(of: detents, initial: true) { SheetTrace.note("Hoehen \(detents)") }
-            .presentationDetents(shown, selection: Binding { shown.first { $0 != .large } ?? .large } set: { SheetTrace.note("iOS waehlt \($0)") })
+                if SheetTrace.mode == "da" { isComing = true }
+            }) }
+            .onChange(of: shown, initial: true) { SheetTrace.note("Hoehen \(shown)") }
+            .presentationDetents(shown)
         #else
         content
         #endif

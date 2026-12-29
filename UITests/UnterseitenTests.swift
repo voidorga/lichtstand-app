@@ -114,7 +114,7 @@ final class UnterseitenTests: XCTestCase {
     func testProbeBlattVerlauf() {
         let path = (ProcessInfo.processInfo.environment["SIMULATOR_SHARED_RESOURCES_DIRECTORY"] ?? "/tmp") + "/blattprobe.txt"
         var report: [String] = []
-        for mode in ["neu", "start300", "nachholen", "uikit"] {
+        for mode in ["kommt", "danach", "da"] {
             var gaps: [Int] = []
             for turn in 0..<5 {
                 let user = Bediener("tagebuch", options: ["-blattfassung", mode])
@@ -129,7 +129,17 @@ final class UnterseitenTests: XCTestCase {
                 report.append("\(mode) \(turn) Platz \(gaps.last!)\n\(lines)")
                 print("Test Case BLATTVERLAUF \(mode) \(turn) Platz \(gaps.last!) | \(lines.replacingOccurrences(of: "\n", with: " | ")) passed (0")
             }
-            print("Test Case BLATTPROBE \(mode) \(gaps) passed (0")
+            // Dieselbe App weiter: schließen und wieder öffnen.
+            let user = Bediener("tagebuch", options: ["-blattfassung", mode])
+            user.expect("Heutige Einträge", timeout: 30); user.settle()
+            var again: [Int] = []
+            for _ in 0..<8 {
+                user.tap("Alkohol"); let main = sheetButton(user, "Sichern"), close = user.app.buttons["Abbrechen"].firstMatch
+                XCTAssertTrue(main.waitForExistence(timeout: 8)); user.settle(); again.append(Int(user.app.frame.maxY - main.frame.maxY))
+                user.tap(close); if !close.waitForNonExistence(timeout: 8) { again.append(-999); break }
+                user.settle()
+            }
+            print("Test Case BLATTPROBE \(mode) \(gaps) mehrmals \(again) passed (0")
         }
         let note = XCTAttachment(string: report.joined(separator: "\n")); note.name = "blattverlauf"; note.lifetime = .keepAlways; add(note)
     }
