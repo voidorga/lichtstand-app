@@ -329,10 +329,13 @@ struct Bediener {
 
     /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
     static let healthDialog: TimeInterval = 90
+    /// Der Knopf, der dort alles auswählt. Bis iOS 26 „Turn On All“, ab iOS 27 „Select All 44 Topics“, die Zahl hängt von den angefragten Werten ab.
+    static let healthEverything = ["Turn On All", "Select All *", "Alle aktivieren", "Alles aktivieren"]
 
-    /// Tippt in einem Dialog von iOS das erste Element, das genau eine der Beschriftungen trägt. Berührungen dort sieht die App nicht. `picture`: vorher fotografieren.
+    /// Tippt in einem Dialog von iOS das erste Element, das genau eine der Beschriftungen trägt, „*“ steht für beliebigen Text. Berührungen dort sieht die App nicht. `picture`: vorher fotografieren.
     func tapFirst(_ labels: [String], timeout: TimeInterval = 15, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
-        let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        let wanted = NSCompoundPredicate(orPredicateWithSubpredicates: labels.map { NSPredicate(format: "label LIKE %@", $0) })
+        let target = app.descendants(matching: .any).matching(wanted).firstMatch
         let isThere = target.waitForExistence(timeout: timeout)
         if let picture { settle(); photograph(picture.name, in: picture.test) }
         guard isThere else { XCTFail("Keines von \(labels) da", file: file, line: line); return }

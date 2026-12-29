@@ -84,7 +84,7 @@ final class ZyklusTests: XCTestCase {
     func testEinschaltenEintragenLoeschen() {
         let user = start()
         enable(user)
-        user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog)
+        user.tapFirst(Bediener.healthEverything, timeout: Bediener.healthDialog)
         user.tapFirst(["Allow", "Erlauben"])
         user.expect("Periode schätzen", timeout: 20)
         user.photograph("zyklus-eingeschaltet", in: self)
