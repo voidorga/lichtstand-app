@@ -22,6 +22,8 @@ enum FoodKind: Sendable, CaseIterable {
     case fruitSugar
     /// Ebenso ein Vermerk: „ungesüßt“ oder „ohne Zuckerzusatz“.
     case unsweetened
+    /// Ebenso ein Vermerk: Was in der Liste danach kommt, ist nur eine kleine Beigabe.
+    case garnish
     /// Platzhalter neben einem erkannten Abzug: Sein Anteil zählt, was es ist, bleibt offen.
     case unknown
     /// Ohne Gruppe: Beilage, sonstiges Neutrales (Geflügel, Ei, Käse), Milch, Milchprodukt, Fertiges mit unbekannten Zutaten, Getränk oder Knabberei, Süßes, Übriges.
@@ -62,7 +64,7 @@ enum FoodKind: Sendable, CaseIterable {
     var isMeat: Bool { [.redMeat, .breadedMeat, .processedMeat].contains(self) }
     var isFish: Bool { [.fattyFish, .fish, .fishFingers].contains(self) }
     /// Kein Lebensmittel, bekommt also keinen Anteil.
-    var isMark: Bool { self == .fruitSugar || self == .unsweetened }
+    var isMark: Bool { [.fruitSugar, .unsweetened, .garnish].contains(self) }
     var lacksGroup: Bool { [.dish, .unknown].contains(self) }
     var isPlant: Bool { [.fruit, .driedFruit, .vegetables, .avocado, .nuts, .legumes].contains(self) }
     var hasMilkSugar: Bool { [.milk, .dairy, .porridge, .dish].contains(self) }
@@ -101,19 +103,30 @@ public struct FoodContent: Codable, Sendable, Hashable {
         public init(addedSugar: Double? = nil, omega3: Double? = nil, unsaturatedFat: Double? = nil) { self.addedSugar = addedSugar; self.omega3 = omega3; self.unsaturatedFat = unsaturatedFat }
     }
 
-    /// Mehrere `kinds` teilen sich die Menge gleichmäßig.
+    /// So viel der Menge machen alle Beigaben zusammen aus: „Suppe mit Kräutern“. Eigene Festlegung.
+    static let garnishShare = 0.1
+
+    /// Mehrere `kinds` teilen sich die Menge gleichmäßig, Beigaben bekommen zusammen nur `garnishShare`.
+    private static func shares(_ kinds: [FoodKind]) -> [(kind: FoodKind, share: Double)] {
+        let parts = kinds.split(separator: .garnish, maxSplits: 1, omittingEmptySubsequences: false).map { $0.filter { !$0.isMark } }
+        let main = parts.first ?? [], garnish = parts.count > 1 ? parts[1] : []
+        let rest = garnish.isEmpty ? 1 : 1 - garnishShare
+        return main.map { (kind: $0, share: rest / Double(main.count)) } + garnish.map { (kind: $0, share: garnishShare / Double(garnish.count)) }
+    }
+
     init(_ kinds: [FoodKind], basis: Basis, per100g values: Nutrients, label: Label = Label()) {
-        let share = 1 / Double(max(kinds.count(where: { !$0.isMark }), 1))
+        let shares = Self.shares(kinds)
         var amounts: [FoodFactor: Double] = [:], estimated: Set<FoodFactor> = [], missing: Set<FoodFactor> = []
-        for kind in kinds { for (factor, grams) in kind.grams { amounts[factor, default: 0] += grams * share } }
+        for (kind, share) in shares { for (factor, grams) in kind.grams { amounts[factor, default: 0] += grams * share } }
+        func share(_ matches: (FoodKind) -> Bool) -> Double { shares.reduce(0) { $0 + (matches($1.kind) ? $1.share : 0) } }
         weights = Self.weights(kinds, share: share)
         if [.category, .manual].contains(basis), amounts[.omega3] != nil { estimated.insert(.omega3) }
         if let omega3 = label.omega3, !kinds.contains(.sugary) { amounts[.omega3] = omega3; estimated.remove(.omega3) }
 
-        let oils = kinds.filter(\.hasOils).count
+        let oils = share(\.hasOils)
         if oils > 0 {
             if let stated = label.unsaturatedFat { amounts[.oils] = stated } else if values.lacks(.saturatedFat) { missing.insert(.oils) } else {
-                amounts[.oils] = max(0, values.fat - values.saturatedFat) * Double(oils) * share
+                amounts[.oils] = max(0, values.fat - values.saturatedFat) * oils
             }
         }
 
@@ -127,8 +140,8 @@ public struct FoodContent: Codable, Sendable, Hashable {
         if kinds.contains(.mixedDrink) { missing.insert(.alcohol) }
         if added > 0 { amounts[.sugar] = added; estimated.insert(.sugar) }
 
-        let grains = kinds.filter(\.isWholeGrain).count
-        if grains > 0 { amounts[.grains] = max(0, values.kcal - 4 * added) * Double(grains) * share }
+        let grains = share(\.isWholeGrain)
+        if grains > 0 { amounts[.grains] = max(0, values.kcal - 4 * added) * grains }
 
         amounts = amounts.filter { $0.value > 0 && $0.value.isFinite }
         if basis == .name { estimated.formUnion(amounts.keys) }
@@ -148,18 +161,19 @@ public struct FoodContent: Codable, Sendable, Hashable {
         if kinds.contains(where: \.hasFruitSugar) { return kinds.contains { $0 != .milk && $0.addedSugar(of: 100) != 0 } ? nil : 0 }
         guard let total else { return kinds.allSatisfy { $0.addedSugar(of: 100) == 0 } ? 0 : nil }
         // Neben Milch bleibt der Milchzucker auch dann frei, wenn das andere süß ist.
-        // „Kaffee mit Milch und Zucker“ enthält nur einen Schuss Milch, dort ist es nur deren Anteil.
-        let milk = kinds.count(where: \.hasMilkSugar), isSweetDrink = kinds.contains(.extra) && kinds.contains(.sugary)
-        let free: Double = milk == 0 ? 0 : isSweetDrink ? 5 * Double(milk) / Double(kinds.count) : 5
+        // Neben Süßem gilt das bei Milch und Fertigem nur für deren Anteil: „Pizza und Cola“, „Kaffee mit Milch und Zucker“.
+        let isPartial = kinds.contains(.sugary) && !kinds.contains { [.dairy, .porridge].contains($0) }
+        let milk = shares(all).reduce(0) { $0 + ($1.kind.hasMilkSugar ? $1.share : 0) }
+        let free: Double = milk == 0 ? 0 : isPartial ? 5 * milk : 5
         let counted = max(0, total - free)
         let shares = kinds.map { $0.hasMilkSugar ? counted : $0.addedSugar(of: counted) }
         return shares.contains(nil) ? nil : shares.compactMap { $0 }.max()
     }
 
-    private static func weights(_ kinds: [FoodKind], share: Double) -> [FoodFactor: Double]? {
+    private static func weights(_ kinds: [FoodKind], share: ((FoodKind) -> Bool) -> Double) -> [FoodFactor: Double]? {
         var result: [FoodFactor: Double] = [:]
-        if kinds.contains(.legumes) { result[.nuts] = 100 * share * Double(kinds.filter { $0 == .legumes || $0 == .nuts }.count) }
-        if kinds.contains(.driedFruit) { result[.fruit] = 100 * share * Double(kinds.filter { [.driedFruit, .fruit, .avocado].contains($0) }.count) }
+        if kinds.contains(.legumes) { result[.nuts] = 100 * share { $0 == .legumes || $0 == .nuts } }
+        if kinds.contains(.driedFruit) { result[.fruit] = 100 * share { [.driedFruit, .fruit, .avocado].contains($0) } }
         return result.isEmpty ? nil : result
     }
     /// Menge je 100 g, wie sie angezeigt wird.

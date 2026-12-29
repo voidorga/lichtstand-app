@@ -10,44 +10,61 @@ enum FoodNames {
             || text.range(of: "(?<![0-9])0[,.]0", options: .regularExpression) != nil
         let isVegan = ["vegan", "vegetar", "veggi", "pflanzlich", "plantbased", "fleischlos", "fleischfrei", "ersatz"].contains(where: text.contains)
         let (all, inside) = segments(text)
-        var parts: [Part] = all.enumerated().map { index, part -> Part in
+        // „Kirschen mit Kern“ haben keine Beigabe.
+        let hasOwnSeeds = all.first.map { first in kinds(in: first.words).found.contains { [.fruit, .driedFruit, .avocado, .oil].contains($0) } } ?? false
+        var parts: [Part] = all.map { part -> Part in
             // Wasser in den Haferflocken nimmt keinen Anteil, auch „heißes Wasser“ nicht.
-            let isWater = index > 0 && part.words.count <= 2 && ["wasser", "water", "leitungswasser", "mineralwasser"].contains(part.words.last ?? "")
-            return isWater ? Part(part, [], hasUnknown: false) : read(part, isAlcoholFree: isAlcoholFree, isVegan: isVegan)
+            if part.words.count <= 2, ["wasser", "water", "leitungswasser", "mineralwasser"].contains(part.words.last ?? "") { return Part(part, [], isWater: true) }
+            if part.joint == .with, let kind = bareGarnish(part.words), kind != .nuts || !hasOwnSeeds { return Part(part, [kind]) }
+            return read(part, isAlcoholFree: isAlcoholFree, isVegan: isVegan)
         }
         let isSugarFree = isUnsweetened(parts)
-        parts.removeAll { $0.kinds.isEmpty && !$0.hasUnknown }
-        var (foods, hasFruitSugar) = combined(parts)
+        parts.removeAll { $0.kinds.isEmpty && !$0.hasUnknown && !$0.isWater }
+        var (foods, garnish, hasFruitSugar) = combined(parts)
         // „Pizza mit Salami“ ist ein Gericht, kein Teller mit zweien.
         if foods.contains(.dish), text.contains("pizza"), parts.dropFirst().contains(where: { $0.joint == .with }) {
-            if foods.contains(where: \.hasFruitSugar) { hasFruitSugar = true }
+            if (foods + garnish).contains(where: \.hasFruitSugar) { hasFruitSugar = true }
             foods.removeAll { !FoodKind.made.contains($0) }
+            garnish = []
         }
+        func result(_ foods: [FoodKind], _ marks: [FoodKind], _ garnish: [FoodKind]) -> [FoodKind] { foods + marks + (garnish.isEmpty ? [] : [.garnish] + garnish) }
+        let named = foods + garnish
         let marks: [FoodKind] = isSugarFree && !foods.isEmpty ? [.unsweetened] : hasFruitSugar ? [.fruitSugar] : []
         // „Rindersteak mit Kroketten“: Auch die unbekannte Beilage hat einen Anteil.
-        let hasUnknownPart = parts.contains { $0.kinds.isEmpty } && parts.dropFirst().contains { $0.joint != .comma }
-        let hidesShare = hasUnknownPart && foods.contains { $0.isMeat || $0.isFish }
-        guard hidesShare || foods.contains(where: \.needsCertainty) else { return foods + marks }
+        let hasUnknownPart = parts.contains { $0.kinds.isEmpty && $0.hasUnknown } && parts.dropFirst().contains { $0.joint != .comma }
+        let hidesShare = hasUnknownPart && named.contains { $0.isMeat || $0.isFish }
+        guard hidesShare || named.contains(where: \.needsCertainty) else { return result(foods, marks, garnish) }
         // „Erdnüsse in Teighülle“.
         var isUnsure = parts.contains(where: \.hasUnknown) || inside.contains { !isHarmless($0) && look(up: $0) == nil }
         // „Pfirsiche in Sirup“.
         if inside.contains(where: { look(up: $0) == .kind(.sugary) }) {
-            if foods.contains(where: \.isPlant) { return foods.filter { !$0.isPlant && $0 != .sugary } + [.sugary] }
+            if named.contains(where: \.isPlant) { return result(foods.filter { !$0.isPlant && $0 != .sugary } + [.sugary], [], garnish.filter { !$0.isPlant }) }
             isUnsure = true
         }
-        guard isUnsure, !isCertain else { return foods + marks }
+        guard isUnsure, !isCertain else { return result(foods, marks, garnish) }
         // Ein erkannter Abzug bleibt, mit seinem Anteil: „Brot mit Salami Milano“. Fisch bleibt, wenn nur die Beilage unbekannt ist.
         func stays(_ kind: FoodKind) -> Bool { kind.isDeduction || hidesShare && kind.isFish }
-        guard foods.contains(where: stays) else { return [] }
+        guard named.contains(where: stays) else { return [] }
         var kept: [FoodKind] = foods.map { stays($0) ? $0 : .unknown }
         if !kept.contains(.unknown), hidesShare { kept.append(.unknown) }
-        return hasFruitSugar || foods.contains(where: \.hasFruitSugar) ? kept + [.fruitSugar] : kept
+        return result(kept, hasFruitSugar || named.contains(where: \.hasFruitSugar) ? [.fruitSugar] : [], garnish.filter(stays))
     }
 
     /// Ein Teil des Namens mit dem, was er nennt.
     private struct Part {
-        let words: [String], joint: Joint, kinds: [FoodKind], hasUnknown: Bool
-        init(_ segment: Segment, _ kinds: [FoodKind], hasUnknown: Bool) { words = segment.words; joint = segment.joint; self.kinds = kinds; self.hasUnknown = hasUnknown }
+        let words: [String], joint: Joint, kinds: [FoodKind], hasUnknown: Bool, isWater: Bool
+        init(_ segment: Segment, _ kinds: [FoodKind], hasUnknown: Bool = false, isWater: Bool = false) {
+            words = segment.words; joint = segment.joint; self.kinds = kinds; self.hasUnknown = hasUnknown; self.isWater = isWater
+        }
+
+        /// Dahinter ist mit „mit“ vieles nur ein Geschmack: „Wasser mit Zitrone“, „Müsliriegel mit Nüssen“. In Hafermilch nicht.
+        var isFlavored: Bool {
+            guard let main = isWater ? FoodKind.extra : kinds.first else { return false }
+            let isPlantMilk = main == .extra && words.contains { word in ["milch", "drink", "milk"].contains(where: word.contains) }
+            return main.isAlcohol || [.sugary, .juice, .mash].contains(main) || main == .extra && !isPlantMilk
+        }
+        var isDrink: Bool { isWater || kinds.contains { $0.isAlcohol || $0 == .juice || $0 == .extra } }
+        var isIce: Bool { words == ["eis"] || words == ["eiswuerfel"] || words == ["eiswuerfeln"] }
     }
 
     /// „Erdbeer Joghurt“ ist nur Joghurt: Innerhalb eines Teils ist alles neben Fertigem eine Sorte.
@@ -61,24 +78,53 @@ enum FoodNames {
         return Part(segment, found, hasUnknown: hasUnknown)
     }
 
-    /// Alle Lebensmittel zusammen. Die Reihenfolge ist egal, außer das erste gibt nur einen Geschmack an: „Wasser mit Zitrone“, „Müsliriegel mit Nüssen“, „Joghurt, Erdbeere“.
-    private static func combined(_ parts: [Part]) -> (foods: [FoodKind], hasFruitSugar: Bool) {
-        var foods: [FoodKind] = [], lead: Part?, hasFruitSugar = false, wasWith = false
-        for part in parts {
+    /// Alle Lebensmittel zusammen und getrennt davon kleine Beigaben hinter „mit“. Die Reihenfolge ist egal, außer etwas hängt mit „mit“ an einem Getränk oder Süßem
+    /// und ist nur ein Geschmack. Mit „und“ beginnt ein neues Lebensmittel, außer es zählt weiteren Geschmack auf: „Tee mit Zitrone und Ingwer“.
+    private static func combined(_ parts: [Part]) -> (foods: [FoodKind], garnish: [FoodKind], hasFruitSugar: Bool) {
+        var foods: [FoodKind] = [], garnish: [FoodKind] = [], head: Part?, hasFruitSugar = false, wasFlavor = false, isAfterWith = false
+        for (index, part) in parts.enumerated() {
             var found = part.kinds
-            if let lead, let main = lead.kinds.first {
-                let isVariety = part.joint == .comma && parts.count == 2
-                if part.joint == .with { wasWith = true }
-                let isPlantMilk = main == .extra && lead.words.contains { word in ["milch", "drink", "milk"].contains(where: word.contains) }
-                let isFlavored = main.isAlcohol || [.juice, .mash].contains(main) || main == .extra && !isPlantMilk
-                if main == .sugary || isFlavored && (wasWith || isVariety) || isVariety && FoodKind.made.contains(main) {
-                    if !isVariety, ![.sugary, .juice].contains(main), found.contains(where: \.hasFruitSugar) { hasFruitSugar = true }
-                    found.removeAll { $0.isPlant || $0.isWholeGrain }
+            let flavors = found.filter { $0.isPlant || $0.isWholeGrain }
+            if index > 0, part.joint == .with { isAfterWith = true }
+            if let current = head {
+                // „Whisky mit Eis“.
+                if part.joint == .with, part.isIce, current.isDrink { continue }
+                let isVariety = part.joint == .comma && parts.count == 2 && FoodKind.made.contains { $0 == current.kinds.first }
+                let isAttached = part.joint == .with || wasFlavor && !flavors.isEmpty && flavors == found
+                if isVariety || isAttached && current.isFlavored {
+                    if !isVariety, flavors.contains(where: \.hasFruitSugar), current.kinds.first != .sugary, current.kinds.first != .juice { hasFruitSugar = true }
+                    found.removeAll(where: flavors.contains)
+                    wasFlavor = !flavors.isEmpty
+                } else {
+                    wasFlavor = false
+                    if part.joint != .with, !found.isEmpty || part.isWater { head = part }
                 }
-            } else if !found.isEmpty { lead = part }
-            for kind in found where !foods.contains(kind) { foods.append(kind) }
+            } else if !found.isEmpty || part.isWater { head = part }
+            if isAfterWith, isGarnish(part) { garnish += found.filter { !garnish.contains($0) } } else { foods += found.filter { !foods.contains($0) } }
         }
-        return (foods, hasFruitSugar)
+        garnish.removeAll(where: foods.contains)
+        if foods.isEmpty, !parts.contains(where: \.hasUnknown) { foods = garnish; garnish = [] }
+        // Wasser zählt nur, wenn sonst nichts dabei ist.
+        if foods.isEmpty, garnish.isEmpty, parts.contains(where: \.isWater) { foods = [.extra] }
+        return (foods, garnish, hasFruitSugar)
+    }
+
+    // MARK: Beigaben
+
+    /// Davon liegt nur wenig auf dem Teller. Dazu kommt alles Trockenobst.
+    private static let garnishes: Set<String> = [
+        "kraeuter", "gartenkraeuter", "schnittlauch", "petersilie", "basilikum", "dill", "zitrone", "limette", "lemon", "lime", "leinsamen", "chia", "chiasamen", "hanfsamen", "flohsamen", "sesam", "samen",
+        "kern", "sonnenblumenkern", "kuerbiskern", "pinienkern", "cranberry", "cranberries", "cranberrie", "speck", "speckwuerfel", "bacon",
+    ]
+    private static func isGarnish(_ word: String) -> Bool { forms(of: word).contains(where: garnishes.contains) }
+    private static func isGarnish(_ part: Part) -> Bool {
+        part.kinds == [.driedFruit] || part.words.contains(where: isGarnish) && part.words.allSatisfy { isGarnish($0) || isHarmless($0) || look(up: $0) == nil }
+    }
+    /// „Dill“, „Kerne“ und „Samen“ sagen nur hinter „mit“ etwas.
+    private static func bareGarnish(_ words: [String]) -> FoodKind? {
+        guard let word = words.last, words.dropLast().allSatisfy(isHarmless) else { return nil }
+        if word == "dill" { return .vegetables }
+        return ["kern", "kerne", "kernen", "samen"].contains(word) ? .nuts : nil
     }
 
     // MARK: Ohne Zucker
@@ -101,7 +147,7 @@ enum FoodNames {
 
     /// Klein und ohne Umlaute, „ohne zugesetzten Zucker“ heißt darin „ungesuesst“.
     private static func tidied(_ name: String) -> String {
-        plain(name).replacingOccurrences(of: "(?<![a-z])((ohne|no|without) (zugesetzten |zusatz von |added )?(zucker|sugar)(zus[a-z]*)?|sugar free)(?![a-z])", with: "ungesuesst", options: .regularExpression)
+        plain(name).replacingOccurrences(of: "(?<![a-z])((ohne|no|without) (zugesetzten |zusaetzlichen |raffinierten |zusatz von |added )?(zucker|sugar)(zus[a-z]*)?|sugar free)(?![a-z])", with: "ungesuesst", options: .regularExpression)
     }
 
     /// Klein, ohne Umlaute und Akzente. „Apfel-Zimt-Porridge“ wird ein Wort, damit auch dort das Ende zählt.
@@ -400,7 +446,7 @@ enum FoodNames {
             """),
         (.sugary, """
             eis kuchen torte keks nektar limonade cola sirup marmelade konfituere gelee praline bonbon gummibaerchen gummi lakritz riegel waffel strudel schnecke nussecke
-            krapfen berliner donut doughnut muffins brownie croissant plaetzchen lebkuchen stollen creme mousse tiramisu dessert eistee energydrink zucker honig bananenbrot fruechtebrot weinbrandbohne
+            krapfen berliner donut doughnut muffins brownie croissant plaetzchen lebkuchen stollen creme mousse tiramisu dessert eistee energydrink zucker honig agavendicksaft bananenbrot fruechtebrot weinbrandbohne
             gingerbeer rootbeer saftgetraenk fruchtgetraenk erfrischungsgetraenk rumkugel popsicle wackelpudding pflaumenmus schnitte franzbroetchen zimtschnecke
             fanta sprite pepsi schweppes mezzomix spezi capri caprisun caprisonne redbull monster rockstar powerade gatorade bionade almdudler punica durstloescher nesquik ovomaltine
             haribo trolli katjes maoam nimm milka snickers bounty kitkat oreo nutella nusspli duplo hanuta toffifee raffaello ferrero lindt skittles mentos smarties balisto corny
@@ -421,7 +467,7 @@ enum FoodNames {
         kernlos kern vegan vegetarisch glutenfrei laktosefrei eigen hausgemacht selbstgemacht garten wild eingemacht fermentiert los lose art nach vom von der die das den dem des oder ein eine einem
         einer the of for zum zur aus preis neu rispe rispen strauch romana roma eisberg hokkaido gala elstar braeburn boskoop jonagold fuji granny smith pink lady topaz cox hass medjool deglet nour basmati jasmin
         ja edeka rewe lidl aldi dm dmbio rossmann enerbio alnatura koelln koellnflocken seeberger spreewaldhof bonduelle iglo frosta rapunzel gut guenstig penny netto kaufland spar migros coop hofer
-        breast fillet thigh mittelgross grossblatt stueckig crunchy steamed grilled dinkel roggen weizen essig aufguss lake salzlake dill mild mittelalt groesse freiland freilandhaltung bodenhaltung parboiled langkorn rundkorn
+        protein high carne tr baecker breast fillet thigh mittelgross grossblatt stueckig crunchy steamed grilled dinkel roggen weizen essig aufguss lake salzlake dill mild mittelalt groesse freiland freilandhaltung bodenhaltung parboiled langkorn rundkorn
         fett fettanteil fettgehalt festkochend mehligkochend vorwiegend light leicht fettarm fettreduziert hart weich duenn dick al dente
         ahorn zimt nah fern nicht sehr extra salz pfeffer fruehstueck beilage ungeschael gold fairtrade abate galia mixed harry lieken mestemacher wasa mix mischung gemischt
         """.split(whereSeparator: \.isWhitespace).map(String.init))
