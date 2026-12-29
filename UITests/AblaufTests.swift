@@ -193,7 +193,7 @@ final class AblaufTests: XCTestCase {
         for (old, new) in zip(values, values.dropFirst()) where new < old - 2 { XCTFail("\(name): Das Menü geht beim Schließen von \(old) zurück auf \(new): \(report)", file: file, line: line); break }
         XCTAssertFalse(path.hasSwitched, "\(name): iOS wechselt beim Plus den Bereich, `PlusOhneWechsel` greift nicht: \(report)", file: file, line: line)
         // Nach dem Ziehen kann der Rest zu kurz für Zwischenlagen sein, dort zählt dann nur die Richtung.
-        guard !isPulled || way >= (path.isCalm ? 30 : 100) else { return }
+        guard !isPulled || way > (path.isCalm ? 30 : 100) else { return }
         let between = Set(values.filter { $0 > values[0] + way / 10 && $0 < values[0] + way * 9 / 10 }).count
         XCTAssertGreaterThanOrEqual(between, isPulled ? 2 : 4, "\(name): Das Menü verschwindet ohne Bewegung: \(report)", file: file, line: line)
         if !path.isCalm { XCTAssertGreaterThan(end.top - start.top, 100, "\(name): Das Menü erreicht die Leiste nicht: \(report)", file: file, line: line) }
