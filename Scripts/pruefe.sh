@@ -231,7 +231,15 @@ guarded "Gesundheitsdokumente" \
   'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)|path: "befunde"' \
   "Dokumente bleiben in App/Bereiche/Labor und gehen an kein Sprachmodell, keinen Server, keine Uhr und kein Widget." \
   App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift
-hits=$(grep -nE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|FoundationModels|NSLog|Logger|print\(' App/Bereiche/Labor/Dokument*.swift "$kit"/Daten/Befunde.swift)
+# In diesen Dateien entsteht auch, was an den Assistenten geht. Dort sind nur ganze, feste Zeilen erlaubt.
+erlaubt='let unlisted = isLoaded \? Dokumentmappe\.store\.unlisted\(in: userData\.own\.documents\) : \[\]$|if Pruefansicht\.losesDocumentEntry \{ try\? Dokumentmappe\.store\.add\(Data\("%PDF"\.utf8\), as: UUID\(\)\) \}$|try Dokumentmappe\.store\.erase\(\)$'
+erlaubt+='|case \.dokument: if let document = model\.data\.documents\.first \{ DokumentView\(id: document\.id\) \}$|if !model\.userData\.own\.documents\.isEmpty \{ Toggle\(isOn: \$includesDocuments\) \{ FarbLabel\("Mit deinen Dokumenten", "doc\.text\.fill", Theme\.water\) \} \}$'
+erlaubt+='|let chosen = includesDocuments \? model\.userData\.own\.documents : \[\], names = chosen\.exportNames$|let all = Dictionary\(uniqueKeysWithValues: chosen\.map \{ [^;]*Dokumentmappe\.store\.url\(\$0\.id\)\) \}\)$|let note = "[^;]*model\.userData\.own\.documents\.isEmpty [^;]*"$'
+hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+[ -n "$hits" ] && report "Gesundheitsdokumente in einer Datei, aus der auch der Assistent liest. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
+# Kein Weg hinaus in jeder Datei unter Labor/, die Dokumente kennt.
+papers=$(grep -rlE 'HealthDocument|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Bereiche/Labor "$kit"/Daten/Befunde.swift | grep -v 'Kanarie\.swift$'; ls App/Bereiche/Labor/Dokument*.swift)
+hits=$(sort -u <<<"$papers" | tr '\n' '\0' | xargs -0 grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults')
 [ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der Dokumente. Lösung: Hinaus geht ein Dokument nur mit „Teilen“ oder dem Export, beides von Hand." "$hits"
 
 guarded "Antworten zu Rauchen und Alkohol" \

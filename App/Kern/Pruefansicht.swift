@@ -119,6 +119,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-probedokument`: Unter „Dokument hinzufügen“ steht ein selbst gezeichnetes PDF, die Auswahl von iOS lässt sich im Test nicht sicher bedienen.
     static let addsSampleDocument = arguments.contains("-probedokument")
 
+    /// `-dokument-ohne-eintrag`: Beim Start liegt eine Dokumentdatei da, die in keiner Liste steht, wie nach einem Abbruch.
+    static let losesDocumentEntry = arguments.contains("-dokument-ohne-eintrag")
+
     /// `-konfetti-steht`: Das Konfetti nach der Enthüllung bleibt mitten im Flug stehen, sonst wäre es auf keinem Bild.
     static let holdsConfetti = arguments.contains("-konfetti-steht")
 

@@ -9,7 +9,7 @@ struct NeuesDokument: Sendable {
 }
 
 enum DokumentFehler: LocalizedError {
-    case unreadable, protected, tooLarge, alreadyThere(String), notSaved, missing
+    case unreadable, protected, tooLarge, alreadyThere(String), notSaved, notLoaded, outdated, missing
 
     var errorDescription: String? {
         switch self {
@@ -18,6 +18,8 @@ enum DokumentFehler: LocalizedError {
         case .tooLarge: "Diese Datei ist zu groß. Möglich sind bis zu 50\u{A0}MB."
         case .alreadyThere(let title): "Dieses Dokument liegt schon da: \(title)."
         case .notSaved: "Das Dokument ließ sich nicht ablegen. Prüfe, ob auf deinem iPhone noch Platz ist."
+        case .notLoaded: "Ein Foto ließ sich nicht laden. Liegt es in iCloud, braucht dein iPhone dafür Internet."
+        case .outdated: "Das Dokument ist nicht abgelegt, weil du inzwischen die Daten gewechselt oder gelöscht hast."
         case .missing: "Die Datei zu diesem Dokument fehlt. Du kannst den Eintrag löschen."
         }
     }
@@ -32,29 +34,21 @@ enum DokumentFehler: LocalizedError {
 
     /// Im Demo-Modus Hinzugefügtes. Es wird nie gespeichert.
     @ObservationIgnored private var samples: [UUID: Data] = [:]
-    @ObservationIgnored private var pictures: [UUID: UIImage] = [:]
+    /// Kleine Bilder für die Liste. iOS räumt sie weg, wenn der Speicher knapp wird.
+    @ObservationIgnored private let pictures = NSCache<NSUUID, UIImage>()
 
     private init() {}
 
-    /// Beim Start: Dateien ohne Eintrag kommen zurück in die Liste.
-    static func recover(_ data: inout UserData, save: () -> Void) {
-        let found = store.unlisted(in: data.own.documents)
-        guard !found.isEmpty else { return }
-        data.recover(found); save()
-    }
-
-    /// Zuerst die Datei, dann der Eintrag, siehe `DocumentStore`.
-    func add(_ new: NeuesDokument, to model: AppModel) async throws -> HealthDocument {
+    /// Zuerst die Datei, dann der Eintrag, siehe `DocumentStore`. `generation`: `AppModel.dataGeneration` von dem Moment, in dem die Person gewählt hat.
+    func add(_ new: NeuesDokument, to model: AppModel, generation: Int) async throws -> HealthDocument {
+        guard model.dataGeneration == generation else { throw DokumentFehler.outdated }
         if let twin = model.data.documents.twin(of: new.checksum) { throw DokumentFehler.alreadyThere(twin.title) }
         let document = HealthDocument(title: new.title, added: Date(), pages: new.pages, checksum: new.checksum), isDemo = model.data.settings.demoMode
         if isDemo { samples[document.id] = new.pdf } else {
             samples = [:]
             let store = Self.store
             do { try await Task.detached(priority: .userInitiated) { try store.add(new.pdf, as: document.id) }.value } catch { throw DokumentFehler.notSaved }
-            // Wurde inzwischen in die Beispieldaten gewechselt oder alles gelöscht, gehört es nirgends mehr hin.
-            guard !model.data.settings.demoMode, FileManager.default.fileExists(atPath: store.url(document.id).path) else {
-                try? store.remove(document.id); throw DokumentFehler.notSaved
-            }
+            guard model.dataGeneration == generation else { try? store.remove(document.id); throw DokumentFehler.outdated }
         }
         model.update(\.documents, recompute: false) { $0.append(document) }
         return document
@@ -62,7 +56,7 @@ enum DokumentFehler: LocalizedError {
 
     func remove(_ document: HealthDocument, from model: AppModel) throws {
         if model.data.settings.demoMode { samples[document.id] = nil } else { try Self.store.remove(document.id) }
-        pictures[document.id] = nil
+        pictures.removeObject(forKey: document.id as NSUUID)
         model.update(\.documents, recompute: false) { $0.removeAll { $0.id == document.id } }
     }
 
@@ -73,12 +67,17 @@ enum DokumentFehler: LocalizedError {
         return data
     }
 
-    /// Erste Seite, klein genug für Liste und Vorschau.
-    func picture(_ document: HealthDocument, _ model: AppModel) async -> UIImage? {
-        if let known = pictures[document.id] { return known }
-        guard let data = try? await pdf(document, model) else { return nil }
-        let picture = await Task.detached(priority: .userInitiated) { PDFDocument(data: data)?.page(at: 0)?.thumbnail(of: CGSize(width: 1000, height: 1400), for: .cropBox) }.value
-        pictures[document.id] = picture
+    /// Erste Seite, klein für die Liste oder groß für die Seite des Dokuments. Nur die kleinen bleiben im Speicher.
+    func picture(_ document: HealthDocument, isLarge: Bool, _ model: AppModel) async -> UIImage? {
+        if !isLarge, let known = pictures.object(forKey: document.id as NSUUID) { return known }
+        let sample: Data? = model.data.settings.demoMode ? samples[document.id] ?? Musterdokument.pdf(document) : nil
+        let url = Self.store.url(document.id), size = isLarge ? CGSize(width: 1000, height: 1400) : CGSize(width: 260, height: 364)
+        let picture = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            // Von der Platte liest PDFKit nur, was es für die Seite braucht.
+            let pdf = if let sample { PDFDocument(data: sample) } else { PDFDocument(url: url) }
+            return pdf?.page(at: 0)?.thumbnail(of: size, for: .cropBox)
+        }.value
+        if !isLarge, let picture { pictures.setObject(picture, forKey: document.id as NSUUID) }
         return picture
     }
 }

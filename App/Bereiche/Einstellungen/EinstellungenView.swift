@@ -303,7 +303,7 @@ private struct DatenAbschnitt: View {
                 .fileExporter(isPresented: $isExporting, document: document, contentType: document?.papers.isEmpty == false ? .folder : .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                     document = nil
                     switch result {
-                    case .success: message = missingDocuments == 0 ? "Deine Daten sind gesichert." : "Deine Daten sind gesichert, \(missingDocuments) Dokumente fehlten."
+                    case .success: message = missingDocuments == 0 ? "Deine Daten sind gesichert." : "Deine Daten sind gesichert, aber \(missingDocuments == 1 ? "ein Dokument fehlte" : "\(missingDocuments) Dokumente fehlten")."
                     case .failure(let error): message = "Sichern fehlgeschlagen: \(error.localizedDescription)"
                     }
                 }
@@ -341,7 +341,7 @@ private struct DatenAbschnitt: View {
 
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter. Verschlüsselt ist nichts davon."
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen.\(model.userData.own.documents.isEmpty ? "" : " Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter.") Verschlüsselt ist nichts davon."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
     }
 

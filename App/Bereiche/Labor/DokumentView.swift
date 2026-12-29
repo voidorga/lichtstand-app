@@ -10,6 +10,7 @@ struct DokumentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isNaming: Bool
     @State private var title: String?
     @State private var pdf: Data?
@@ -52,7 +53,7 @@ struct DokumentView: View {
             VStack(spacing: 0) {
                 row("Titel") {
                     TextField(leise: "Titel", text: Binding(get: { title ?? document.title }, set: { title = $0 }))
-                        .focused($isNaming).submitLabel(.done).multilineTextAlignment(.trailing).foregroundStyle(Theme.text)
+                        .focused($isNaming).submitLabel(.done).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing).foregroundStyle(Theme.text)
                         .tapArea(maxWidth: .infinity, alignment: .trailing).contentShape(.rect).onTapGesture { isNaming = true }
                 }
                 Divider().overlay(Theme.line).padding(.leading, Theme.Space.l)
@@ -74,9 +75,12 @@ struct DokumentView: View {
     }
 
     private func row(_ name: String, @ViewBuilder _ value: () -> some View) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Space.m) { Text.ganz(name).foregroundStyle(Theme.textSoft).fixedSize(); value().frame(maxWidth: .infinity, alignment: .trailing) }
-            VStack(alignment: .leading, spacing: 0) { Text.ganz(name).foregroundStyle(Theme.textSoft); value() }
+        // Nach der Schriftgröße, nicht nach der Breite: Ein langer Titel tauschte sonst beim Tippen das Feld aus.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.m))
+        return layout {
+            Text.ganz(name).foregroundStyle(Theme.textSoft).fixedSize()
+            value().frame(maxWidth: .infinity, alignment: isLarge ? .leading : .trailing)
         }
         .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xs).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
     }

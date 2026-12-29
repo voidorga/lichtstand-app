@@ -56,9 +56,9 @@ Sprachmodelle nehmen als Frage und Verlauf nur `OutgoingText`, und der entsteht 
 
 ### Dokumente
 
-Unter „…“ → „Dokumente“ legt die Person Befunde, Körperscans und Briefe ab (`DokumenteView`). `Dokumentleser` macht aus Scan, Foto oder Bilddatei ein PDF, eine PDF bleibt, wie sie ist. Die Datei liegt mit ihrer Kennung als Namen in `Application Support/befunde`, nicht in der App Group, lesbar nur bei entsperrtem iPhone und Teil der Gerätesicherung. `UserCollections.documents` enthält nur Titel, Art, Datum, Seitenzahl und Prüfsumme, nie Text aus dem Dokument. Ein unbekanntes Datum bleibt leer.
+Unter „…“ → „Dokumente“ legt die Person Befunde, Körperscans und Briefe ab (`DokumenteView`). `Dokumentleser` macht aus Scan, Foto oder Bilddatei ein PDF, eine PDF bleibt, wie sie ist. Die Datei liegt mit ihrer Kennung als Namen in `Application Support/befunde`, nicht in der App Group, lesbar nur bei entsperrtem iPhone und Teil der Gerätesicherung. Die Liste mit den Titeln ist wie alle eigenen Einträge ab dem ersten Entsperren lesbar. `UserCollections.documents` enthält nur Titel, Art, Datum, Seitenzahl und Prüfsumme, nie Text aus dem Dokument. Ein unbekanntes Datum bleibt leer.
 
-Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem Abbruch höchstens eine Datei ohne Eintrag, und die holt `Dokumentmappe.recover` beim Start zurück. Im Demo-Modus zeichnet `Musterdokument` die Seiten, Hinzugefügtes bleibt im Arbeitsspeicher. Der Export nimmt die Dateien nur auf Wunsch mit und wird dann ein Ordner. Links in fremden PDFs öffnet die App nicht.
+Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem Abbruch höchstens eine Datei ohne Eintrag, und die holt `AppModel.start` zurück. Im Demo-Modus zeichnet `Musterdokument` die Seiten, Hinzugefügtes bleibt im Arbeitsspeicher. Der Export nimmt die Dateien nur auf Wunsch mit und wird dann ein Ordner. Links in fremden PDFs öffnet die App nicht.
 
 ### Aufbewahrung
 

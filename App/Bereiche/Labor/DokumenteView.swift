@@ -13,7 +13,7 @@ struct DokumenteView: View {
     var body: some View {
         let documents = model.data.documents
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            LazyVStack(alignment: .leading, spacing: 10) {
                 if documents.isEmpty, !isWorking { empty } else { list(documents) }
                 Text.ganz("Deine Dokumente liegen nur auf deinem iPhone und in dessen Sicherung. Weder der Assistent noch eine verbundene KI sieht sie.")
                     .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
@@ -52,7 +52,7 @@ struct DokumenteView: View {
         ForEach(DocumentMonth.all(documents.filter { chosen == nil || $0.kind == chosen })) { month in
             Text.ganz(DokumentText.month(month.first)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 .padding(.top, Theme.Space.s).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(month.documents) { document in
                     NavigationLink { DokumentView(id: document.id) } label: { DokumentZeile(document: document) }.buttonStyle(.card)
                     if document.id != month.documents.last?.id { Divider().overlay(Theme.line).padding(.leading, 98) }
@@ -114,7 +114,7 @@ struct DokumentSeite: View {
             } else if let picture { Image(uiImage: picture).resizable().scaledToFit() } else { Color.clear.aspectRatio(0.71, contentMode: .fit) }
         }
         .background(Theme.text).clipShape(Self.paper)
-        .task(id: document.id) { picture = await Dokumentmappe.shared.picture(document, model) }
+        .task(id: document.id) { picture = await Dokumentmappe.shared.picture(document, isLarge: !isCropped, model) }
     }
 }
 

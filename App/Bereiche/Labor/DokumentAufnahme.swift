@@ -51,7 +51,6 @@ private struct DokumentAufnahme: ViewModifier {
     @State private var picked: [PhotosPickerItem] = []
     /// Abgelegt wird erst, wenn der Scanner zu ist.
     @State private var scanned: [UIImage] = []
-    @State private var problem: String?
     @State private var isDenied = false
     @State private var successes = 0
 
@@ -61,7 +60,7 @@ private struct DokumentAufnahme: ViewModifier {
             .fullScreenCover(isPresented: $showsScanner, onDismiss: keepScan) {
                 Dokumentscanner { pages in
                     showsScanner = false
-                    if let pages { scanned = pages } else { problem = "Der Scan ist fehlgeschlagen. Versuch es noch einmal oder wähle ein Foto aus." }
+                    if let pages { scanned = pages } else { tell("Der Scan ist fehlgeschlagen. Versuch es noch einmal oder wähle ein Foto aus.") }
                 }
                 .ignoresSafeArea()
             }
@@ -70,19 +69,18 @@ private struct DokumentAufnahme: ViewModifier {
             .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.pdf, .image]) { result in
                 switch result {
                 case .success(let url): keep { try await Task.detached(priority: .userInitiated) { try Dokumentleser.file(url) }.value }
-                case .failure: problem = DokumentFehler.unreadable.errorDescription
+                case .failure: tell(DokumentFehler.unreadable.localizedDescription)
                 }
             }
-            .rueckfrage("Das hat nicht geklappt", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { _ in
-                Button("OK", role: .cancel) { problem = nil }
-            } message: { Text($0) }
             .rueckfrage("Kein Zugriff auf die Kamera", isPresented: $isDenied) {
                 Button("Einstellungen öffnen") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
                 Button("Abbrechen", role: .cancel) { isDenied = false }
             } message: { Text("Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.") }
-            .haptic(.warning, trigger: problem != nil) { _, new in new }
             .haptic(.success, trigger: successes)
     }
+
+    /// Über allem, denn die Seite kann inzwischen zu sein, und eine Auswahl, die gerade schließt, verschluckt einen eigenen Hinweis.
+    private func tell(_ text: String) { Haptic.warning.play(); model.tell(text, title: "Nicht abgelegt") }
 
     private func open(_ source: DokumentQuelle) {
         Haptic.tap.play()
@@ -115,7 +113,7 @@ private struct DokumentAufnahme: ViewModifier {
         keep {
             var photos: [Data] = []
             for item in items {
-                guard let data = try? await item.loadTransferable(type: Data.self) else { throw DokumentFehler.unreadable }
+                guard let data = try? await item.loadTransferable(type: Data.self) else { throw DokumentFehler.notLoaded }
                 photos.append(data)
             }
             let all = photos
@@ -126,13 +124,14 @@ private struct DokumentAufnahme: ViewModifier {
     private func keep(_ read: @escaping @MainActor () async throws -> NeuesDokument) {
         guard !isWorking else { return }
         isWorking = true
+        let generation = model.dataGeneration
         Task {
             defer { isWorking = false }
             do {
-                let document = try await Dokumentmappe.shared.add(try await read(), to: model)
+                let document = try await Dokumentmappe.shared.add(try await read(), to: model, generation: generation)
                 successes += 1
                 added(document)
-            } catch { problem = (error as? DokumentFehler ?? .unreadable).errorDescription }
+            } catch { tell((error as? DokumentFehler ?? .unreadable).localizedDescription) }
         }
     }
 }

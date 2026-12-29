@@ -351,23 +351,24 @@ final class LaborTests: XCTestCase {
         user.expect("Noch keine Dokumente"); user.photograph("dokumente-leer", in: self)
         user.tap(user.app.buttons["Dokument hinzufügen"].firstMatch)
         user.expect("Datei auswählen"); user.photograph("dokumente-quellen", in: self)
-        user.tap("Probedokument")
+        user.tap(user.app.buttons["Probedokument"].firstMatch)
         user.expect("Seiten ansehen")
         // Unbekannt bleibt leer.
         user.expect("Datum eintragen")
         let title = user.app.textFields.firstMatch
         XCTAssertEqual(title.value as? String, "Probedokument")
-        user.tap(title.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
-        title.typeText(" vom Arzt\n")
+        // Länger als eine Zeile: Das Feld darf dabei den Fokus nicht verlieren.
+        user.type(" vom Arzt mit allen Werten aus dem Frühjahr\n", into: title, at: title.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
         user.tap("Datum eintragen")
         user.expect("Datum entfernen")
         user.photograph("dokument-neu", in: self)
 
         user = restart(options: ["-probedokument"])
         user.open(tab: "Biologie"); openDocuments(user)
-        user.expect("Probedokument vom Arzt")
-        user.tap(user.app.navigationBars.buttons["Dokument hinzufügen"].firstMatch); user.tap("Probedokument")
-        user.expect("liegt schon da"); user.tap("OK")
+        user.expect("Probedokument vom Arzt mit allen Werten aus dem Frühjahr")
+        user.photograph("dokumente-langer-titel", in: self)
+        user.tap(user.app.navigationBars.buttons["Dokument hinzufügen"].firstMatch); user.tap(user.app.buttons["Probedokument"].firstMatch)
+        user.confirmNotice("Nicht abgelegt")
 
         user.tap("Probedokument vom Arzt"); user.expect("Seiten ansehen")
         user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap("Löschen")
@@ -379,11 +380,21 @@ final class LaborTests: XCTestCase {
         user.expect("Noch keine Dokumente")
     }
 
+    /// Nach einem Abbruch liegt eine Datei ohne Eintrag da. Die App startet, zeigt sie wieder und merkt sie sich.
+    func testDokumentKommtZurueck() {
+        var user = start(options: ["-dokument-ohne-eintrag"])
+        openDocuments(user)
+        user.expect("Wiedergefundenes Dokument")
+        user = restart()
+        user.open(tab: "Biologie"); openDocuments(user)
+        XCTAssertEqual(user.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Wiedergefundenes")).count, 1)
+    }
+
     /// Mit Dokumenten wird der Export ein Ordner. Danach löscht „Alle eigenen Daten löschen“ auch die Dateien.
     func testDokumentSichern() {
         var user = start(options: ["-probedokument"])
         openDocuments(user)
-        user.tap(user.app.buttons["Dokument hinzufügen"].firstMatch); user.tap("Probedokument")
+        user.tap(user.app.buttons["Dokument hinzufügen"].firstMatch); user.tap(user.app.buttons["Probedokument"].firstMatch)
         user.expect("Seiten ansehen")
         openSettings(user)
         user.toggle("Mit deinen Dokumenten", turnsOn: true)
