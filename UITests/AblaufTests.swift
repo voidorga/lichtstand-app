@@ -75,7 +75,7 @@ final class AblaufTests: XCTestCase {
             let first = user.app.buttons["Wasser"].firstMatch, settings = user.element("Einstellungen", in: .button)
             XCTAssertTrue(settings.waitForExistence(timeout: 20), "„Einstellungen“ fehlt\(suffix)")
             let ring = user.app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Erholung'")).firstMatch
-            XCTAssertTrue(ring.exists, "Der Ring „Erholung“ fehlt\(suffix)")
+            XCTAssertTrue(ring.waitForExistence(timeout: 30), "Der Ring „Erholung“ fehlt\(suffix)")
             user.open(tab: "Eintragen")
             XCTAssertTrue(first.waitForExistence(timeout: 10), "Das Menü geht nicht auf\(suffix)"); user.settle()
             user.photograph("plus-menue\(suffix)", in: self)
@@ -105,9 +105,14 @@ final class AblaufTests: XCTestCase {
                 user.open(tab: "Eintragen"); user.settle()
                 user.tap(bar.buttons["Journal"]) { first.waitForNonExistence(timeout: 8) }
                 XCTAssertTrue(bar.buttons["Journal"].isSelected, "Der Bereich wechselt nicht"); user.settle()
+                let insights = user.element("Einblicke", in: .button)
+                XCTAssertTrue(insights.waitForExistence(timeout: 5), "Im Journal fehlt „Einblicke“")
                 user.open(tab: "Eintragen"); user.settle(); user.photograph("plus-menue-journal", in: self)
+                XCTAssertFalse(insights.exists, "VoiceOver erreicht die Kopfleiste des Journals hinter dem Menü")
                 user.tap(bar.buttons["Journal"]) { first.waitForNonExistence(timeout: 8) }
-                user.open(tab: "Übersicht"); user.open(tab: "Eintragen"); user.settle()
+                user.open(tab: "Übersicht")
+                XCTAssertTrue(settings.waitForExistence(timeout: 5), "Nach dem Bereichswechsel fehlt VoiceOver die Übersicht")
+                user.open(tab: "Eintragen"); user.settle()
                 XCTAssertGreaterThan(first.frame.minY, user.app.frame.height * 0.45, "Das Menü füllt mehr als die halbe Seite")
                 user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
                 XCTAssertTrue(first.waitForNonExistence(timeout: 8), "Ein Tipp daneben schließt das Menü nicht")
