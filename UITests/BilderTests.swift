@@ -11,7 +11,8 @@ final class BilderTests: XCTestCase {
     func testWetter() { showScreens(["heute", "training"], pages: 2, prefix: "wetter-", options: ["-wetter"]) }
     func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
 
-    /// Ein Blatt mit gemessener Höhe ist schon beim ersten Öffnen nach dem Start so hoch wie sein Inhalt und bleibt nicht auf der Starthöhe stehen.
+    /// Die gemessene Höhe kommt an: Beide Blätter sind beim ersten Öffnen nach dem Start so hoch wie ihr Inhalt.
+    /// Den früheren Fehler zeigt das nicht, an diesen beiden passte es auch mit dem alten Code. Er trat am Blatt „Alkohol“ im Journal auf.
     func testBlatthoehe() {
         for turn in 1...2 {
             let user = Bediener("heute"), card = user.app.descendants(matching: .any)["hinweis"].firstMatch
