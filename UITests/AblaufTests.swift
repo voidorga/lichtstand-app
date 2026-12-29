@@ -132,7 +132,11 @@ final class AblaufTests: XCTestCase {
         user.expectBelow("Zugesetzter Zucker: −10 Punkte"); user.settle()
         user.photograph("ablauf-essen-score-eintrag", in: self)
         // Wofür er zählt, lässt sich von Hand wählen. Das steht danach am Eintrag.
-        user.tap("Zählt als"); user.tap(user.app.buttons["Nichts davon"].firstMatch); user.settle()
+        // „Obst“ steht oben im Menü, „Nichts davon“ läge auf kleinen Bildschirmen unter dem Rand.
+        user.tap("Zählt als")
+        let fruit = user.app.buttons["Obst"].firstMatch
+        XCTAssertTrue(fruit.waitForExistence(timeout: 8)); user.settle()
+        user.tap(fruit); user.settle()
         user.photograph("ablauf-essen-score-gruppe", in: self)
         user.tap("Sichern"); user.expect("Cola geändert"); user.settle()
         user.tap("Cola")

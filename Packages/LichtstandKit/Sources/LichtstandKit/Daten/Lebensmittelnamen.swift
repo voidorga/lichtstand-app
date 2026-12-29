@@ -1,7 +1,7 @@
 import Foundation
 
 /// Ordnet ein Lebensmittel am Namen zu. In deutschen Zusammensetzungen entscheidet das Ende: „Granatapfel“ ist Obst, „Apfelkuchen“ nicht.
-/// Obst, Gemüse, Vollkorn und Nüsse nur, wenn jedes Wort bekannt oder harmlos ist: „Zauberdrink Orange“ ist kein Obst. Im Zweifel gibt es keine Gruppe.
+/// Was Punkte bringt oder neutral ist, gilt nur, wenn jedes Wort bekannt oder harmlos ist: „Zauberdrink Orange“ ist kein Obst. Im Zweifel gibt es keine Gruppe.
 enum FoodNames {
     /// `isCertain`: Die Kategorie einer Datenbank passt schon dazu, dann schaden unbekannte Wörter nicht.
     static func kinds(_ name: String, isCertain: Bool = false) -> [FoodKind] {
@@ -9,9 +9,12 @@ enum FoodNames {
         let isAlcoholFree = ["alkoholfrei", "ohne alkohol", "alcohol free", "alcoholfree", "nonalcoholic"].contains(where: text.contains)
             || text.range(of: "(?<![0-9])0[,.]0", options: .regularExpression) != nil
         let isVegan = ["vegan", "vegetar", "veggi", "pflanzlich", "plantbased", "fleischlos", "fleischfrei", "ersatz"].contains(where: text.contains)
-        var foods: [FoodKind] = [], isUnsure = false
         let (parts, inside) = segments(text)
-        for segment in parts {
+        // „Erdnüsse in Teighülle“.
+        var foods: [FoodKind] = [], isUnsure = inside.contains { !isHarmless($0) && look(up: $0) == nil }
+        for (index, segment) in parts.enumerated() {
+            // Wasser in den Haferflocken nimmt keinen Anteil, auch „heißes Wasser“ nicht.
+            if index > 0, segment.count <= 2, let last = segment.last, ["wasser", "water", "leitungswasser", "mineralwasser"].contains(last) { continue }
             let part = kinds(in: segment)
             var found = part.found
             if part.hasUnknown { isUnsure = true }
@@ -29,7 +32,7 @@ enum FoodNames {
         }
         guard foods.contains(where: \.needsCertainty) else { return foods }
         // „Pfirsiche in Sirup“.
-        if inside.contains(where: { look(up: $0) == .kind(.sugary) }) { return [.sugary] }
+        if inside.contains(where: { look(up: $0) == .kind(.sugary) }) { return foods.contains(where: \.isPlant) ? [.sugary] : [] }
         return isUnsure && !isCertain ? [] : foods
     }
 
@@ -88,7 +91,7 @@ enum FoodNames {
     private static func kinds(in words: [String]) -> (found: [FoodKind], hasUnknown: Bool) {
         var hits: [Hit] = [], index = 0, hasUnknown = false
         while index < words.count {
-            if index + 1 < words.count, let kind = pairs[words[index] + words[index + 1]] { hits.append(.kind(kind)); index += 2; continue }
+            if let joined = joinedKind(words[index...]) { hits.append(.kind(joined.kind)); index += joined.count; continue }
             let word = words[index]
             index += 1
             if let kind = english[word] ?? whole[word] { hits.append(.kind(kind)); continue }
@@ -109,17 +112,57 @@ enum FoodNames {
         return (found, hasUnknown)
     }
 
+    /// Getrennt geschriebenes wie „Chia Samen“, „Gemüse Sticks“ und „Peanut butter cup“.
+    private static func joinedKind(_ words: ArraySlice<String>) -> (kind: FoodKind, count: Int)? {
+        for count in [3, 2] where words.count >= count {
+            let whole = words.prefix(count).joined(), forms = Self.forms(of: whole)
+            if let kind = pairs[whole] ?? forms.lazy.compactMap({ ends[$0] }).first { return (kind, count) }
+            if count == 2, case .kind(let kind)? = shaped(forms) { return (kind, count) }
+        }
+        return nil
+    }
+
+    /// Das Wort und seine möglichen Einzahlen. „weiss“ und „eiweiss“ enden nicht auf „eis“.
+    private static func forms(of word: String) -> [String] {
+        let endings: [String] = word.hasSuffix("ss") ? [] : ["n", "en", "e", "s", "es"]
+        return [word] + endings.filter { word.hasSuffix($0) && word.count > $0.count + 1 }.map { String(word.dropLast($0.count)) }
+    }
+
+    private static let breads: [String] = ["brot", "broetchen", "toast", "semmel", "baguette"]
+    /// Was nur die Form nennt. Dann gilt, was davor steht: „Apfelspalten“, „Beerenmischung“.
+    private static let shapes: [String] = ["spalte", "scheibe", "stueck", "stueckchen", "wuerfel", "blaettchen", "stift", "haelfte", "schnitz", "raspel", "mischung", "mix"]
+    /// Ebenso, aber nur bei Pflanzen: „Mozzarellasticks“ sind paniert.
+    private static let plantShapes: [String] = ["stick", "teller"]
+
+    private static func shaped(_ forms: [String]) -> Hit? {
+        for form in forms {
+            if let end = shapes.first(where: form.hasSuffix), form != end { return look(up: String(form.dropLast(end.count))) }
+            if let end = plantShapes.first(where: form.hasSuffix), case .kind(let kind)? = look(up: String(form.dropLast(end.count))), kind.isPlant { return .kind(kind) }
+            if form.hasSuffix("kern"), look(up: String(form.dropLast(4))) == .kind(.nuts) { return .kind(.nuts) }
+        }
+        return nil
+    }
+
+    /// „Marmeladenbrot“ ist belegt, „Zwiebelbrot“ und „Kartoffelbrot“ sind Brot.
+    private static func isTopped(_ forms: [String]) -> Bool {
+        for form in forms {
+            guard let bread = breads.first(where: form.hasSuffix), form != bread else { continue }
+            guard ends[form] == nil, case .kind(let topping)? = look(up: String(form.dropLast(bread.count))) else { return false }
+            return ![.starch, .grains, .muesli, .oil, .nuts, .legumes, .vegetables, .extra].contains(topping) && !topping.isAlcohol
+        }
+        return false
+    }
+
     /// Das längste bekannte Ende gewinnt, sonst wäre „Reis“ ein Eis und „Schwein“ ein Wein.
     private static func look(up word: String) -> Hit? {
         if let kind = english[word] { return .kind(kind) }
         if ["schok", "choc", "nougat", "karamel", "caramel", "marzipan"].contains(where: word.contains) || sweetStarts.contains(where: word.hasPrefix) { return .kind(.sugary) }
-        for (start, exceptions) in [("zucker", ["erbse", "schote", "mais", "melone", "ruebe", "frei", "reduz", "arm"]), ("honig", ["melone"])] where word.hasPrefix(start) {
+        for (start, exceptions) in [("zucker", ["erbse", "schote", "mais", "melone", "ruebe", "frei", "reduz", "arm"]), ("honig", ["melone", "brot", "broetchen"])] where word.hasPrefix(start) {
             if !exceptions.contains(where: word.contains) { return .kind(.sugary) }
         }
-        var forms: [String] = [word]
-        // „weiss“ und „eiweiss“ enden nicht auf „eis“.
-        let endings: [String] = word.hasSuffix("ss") ? [] : ["n", "en", "e", "s", "es"]
-        for ending in endings where word.hasSuffix(ending) && word.count > ending.count + 1 { forms.append(String(word.dropLast(ending.count))) }
+        // „Erdbeereis“ ist Eis, „Butterreis“ und „Vollkornreis“ Reis.
+        if word.hasSuffix("reis"), word.count > 5, let flavor = look(up: String(word.dropLast(3))), flavor != .kind(.grains) { return .kind(.sugary) }
+        let forms = Self.forms(of: word)
         var hit: Hit?
         if let kind = forms.lazy.compactMap({ whole[$0] }).first { hit = .kind(kind) } else {
             search: for drop in 0..<word.count {
@@ -139,6 +182,8 @@ enum FoodNames {
                 }
             }
         }
+        if hit == .kind(.starch), isTopped(forms) { hit = .kind(.dish) }
+        hit = hit ?? shaped(forms)
         guard ["vollkorn", "wholegrain", "wholemeal", "wholewheat"].contains(where: word.contains) else { return hit }
         return hit == nil || hit == .kind(.starch) ? .kind(.grains) : hit
     }
@@ -150,17 +195,17 @@ enum FoodNames {
     /// Teile, die ohne Tier nichts sagen.
     private static let openCuts: Set<String> = ["filet", "fleisch", "brust", "keule", "schenkel", "ragout", "geschnetzeltes", "medaillon", "streifen"]
 
-    /// Zwei Wörter, die zusammen etwas anderes sind.
+    /// Zwei oder drei Wörter, die zusammen etwas anderes sind.
     private static let pairs: [String: FoodKind] = table([
         (.sugary, """
             icecream bananabread gingerale gingerbeer rootbeer applepie icetea icedtea rotegruetze rumtrauben traubennuss frankfurterkranz winegums winegum weingummi fruitgums jellybeans jellybabies
-            energydrink redbull rittersport softdrink kinderriegel
+            energydrink redbull rittersport softdrink kinderriegel peanutbuttercup peanutbuttercups cocktailkirsche cocktailkirschen
             """),
         (.nuts, "peanutbutter almondbutter nutbutter cashewbutter pinenuts chiaseeds pumpkinseeds sunflowerseeds"), (.juice, "hohesc"),
         (.grains, "wholegrain wholewheat brownrice braunerreis overnightoats rolledoats"),
         (.vegetables, """
             gruenebohnen gruenebohne greenbeans greenbean sweetpepper sweetpeppers paprikaorange orangepaprika cherrytomate cherrytomaten cherrytomato cherrytomatoes cocktailtomaten cocktailtomate
-            datteltomaten pakchoi pakchoy bokchoy babymais springonion springonions bellpepper redpepper
+            datteltomaten pakchoi pakchoy bokchoy babymais springonion springonions bellpepper redpepper sauregurke sauregurken
             """),
         (.wine, "gintonic aperolspritz rumcola colarum wodkaenergy wodkalemon whiskycola whiskeycola weissweinschorle weinschorle"), (.beer, "colabier biercola"),
         (.breadedMeat, "wienerschnitzel"), (.dish, "hotdog chilicon chilisin"), (.plain, "cremefraiche garnelencocktail shrimpcocktail krabbencocktail"),
@@ -196,7 +241,7 @@ enum FoodNames {
     private static let whole: [String: FoodKind] = table([
         (.plain, "ei eier ente enten gans gaense rinderbruehe"), (.vegetables, "salat bete butternut lauch kohl okra porree"), (.sugary, "eis limo mars twix lift"),
         (.extra, "tee espresso chips"), (.spirits, "gin rum ouzo grappa cognac tequila raki korn"), (.beer, "ipa pils pilsener pilsner helles koelsch"),
-        (.sparkling, "sekt cava cremant"), (.wine, "spritz cocktail"), (.mixedDrink, "cidre most hugo mojito caipirinha"), (.processedMeat, "wiener wienerle"),
+        (.sparkling, "sekt cava cremant"), (.wine, "spritz rose"), (.mixedDrink, "cidre most hugo mojito caipirinha margarita cocktail"), (.processedMeat, "wiener wienerle"), (.nuts, "chia"),
         (.redMeat, "rind rinder rinds kalb kalbs schweine schweins lamm reh hirsch"), (.starch, "pasta"),
         (.legumes, "soja"), (.grains, "hafer"), (.milk, "milch sahne cappuccino latte"), (.dish, "sushi ramen gyros kebab"),
     ])
@@ -204,7 +249,7 @@ enum FoodNames {
     private static let ends: [String: FoodKind] = table([
         (.fruit, """
             apfel aepfel birne banane orange apfelsine mandarine clementine zitrone limette grapefruit pampelmuse beere erdbeer himbeer heidelbeer blaubeer brombeer johannisbeer stachelbeer preiselbeer kirsche pflaume zwetschge pfirsich nektarine aprikose mango ananas kiwi melone
-            traube feige papaya physalis litschi maracuja cantaloupe drachenfrucht passionsfrucht obst obstsalat fruchtsalat fruechte kaki pomelo mirabelle quitte guave satsuma kumquat karambole sternfrucht rambutan
+            traube weintraube feige papaya physalis litschi maracuja cantaloupe drachenfrucht passionsfrucht obst obstsalat fruchtsalat fruechte kaki pomelo mirabelle quitte guave satsuma kumquat karambole sternfrucht rambutan
             apfelmark fruchtmark granatapfelkern holunder reneklode mispel khaki sharon tamarillo
             """),
         (.driedFruit, "dattel rosine sultanine korinthe trockenobst trockenfruechte trockenpflaume backpflaume doerrpflaume backobst doerrobst softfruechte"),
@@ -213,7 +258,7 @@ enum FoodNames {
             sellerie fenchel spargel radieschen radi rettich kuerbis champignon pilz pfifferling artischocke chicoree endivie rucola sauerkraut rotkraut weisskraut kimchi sprosse beete zuckerschote zuckererbse
             schwarzwurzel pastinake rhabarber prinzessbohne brechbohne buschbohne stangenbohne schnittbohne wachsbohne feldsalat kopfsalat blattsalat eisbergsalat gurkensalat tomatensalat krautsalat romanasalat
             chinakohl spitzkohl schwarzkohl palmkohl romanesco pakchoi mangold topinambur steckruebe peperoni pepperoni chili jalapeno kresse shiitake morchel seitling butternuss kraeuter petersilie basilikum
-            schnittlauch bambus okraschote staudensellerie salatherz moehrchen brokkoliroeschen blumenkohlroeschen
+            schnittlauch bambus rohkost suppengruen ingwer okraschote staudensellerie salatherz moehrchen brokkoliroeschen blumenkohlroeschen
             """),
         (.avocado, "avocado guacamole"),
         (.nuts, """
@@ -222,7 +267,7 @@ enum FoodNames {
             """),
         (.legumes, "linse bohne erbse kichererbse lupine edamame tofu tempeh hummus falafel huelsenfruechte"),
         (.grains, "haferflocke dinkelflocke weizenflocke roggenflocke haferkleie hirse quinoa buchweizen naturreis wildreis pumpernickel gruenkern"),
-        (.muesli, "muesli granola porridge haferbrei"),
+        (.muesli, "muesli granola"), (.porridge, "porridge haferbrei"),
         (.oil, "oel olive"),
         (.fattyFish, "lachs hering makrele sardine forelle matjes bueckling rollmops"),
         (.fish, "fisch thunfisch seelachs kabeljau dorsch zander scholle barsch seehecht pangasius tilapia"), (.fishFingers, "fischstaebchen backfisch"),
@@ -230,11 +275,13 @@ enum FoodNames {
         (.processedMeat, """
             wurst wuerste wuerstchen salami schinken speck leberkaese fleischkaese chorizo aufschnitt mortadella kassler lyoner cabanossi landjaeger krakauer frankfurter pastrami leberpastete
             """),
-        (.beer, "bier weinschorle"), (.radler, "radler alsterwasser"), (.wine, "wein riesling merlot chardonnay"), (.sparkling, "prosecco champagner champagne"),
+        (.beer, "bier weinschorle hefeweizen kristallweizen becks krombacher"), (.radler, "radler alsterwasser"),
+        // Aperol und Baileys sind etwa so stark wie Wein.
+        (.wine, "wein riesling merlot chardonnay sangria aperol baileys"), (.sparkling, "prosecco champagner champagne"),
         (.spirits, "schnaps wodka vodka whisky whiskey weinbrand likoer obstler kirschwasser"), (.mixedDrink, "apfelwein birnenwein"),
         (.starch, """
             reis mais kartoffel erdapfel erdaepfel suesskartoffel nudel spaghetti pasta couscous bulgur brot broetchen toast baguette semmel knoedel kloss gnocchi spaetzle mehl griess reiswaffel maiswaffel
-            linsenwaffel dinkelwaffel knaeckebrot zwieback polenta kartoffelmus kartoffelpueree kartoffelbrei ciabatta kruste
+            linsenwaffel dinkelwaffel knaeckebrot zwieback polenta kartoffelmus kartoffelpueree kartoffelbrei ciabatta kruste penne fusilli buttertoast buttermilchbrot
             """),
         (.plain, """
             haehnchen huhn huehner huehnchen haendl pute puten truthahn gefluegel kaese gouda mozzarella feta parmesan emmentaler cheddar camembert brie kokosnuss kokosflocke kokosoel
@@ -246,13 +293,13 @@ enum FoodNames {
             """),
         (.dish, """
             suppe sosse sauce dressing dip pesto ketchup mayonnaise mayo senf aioli aufstrich bruehe lasagne auflauf eintopf pfanne pizza burger sandwich risotto gratin quiche salat pueree brei
-            tomatenmark passata doener burrito taco nugget fruehlingsrolle maultasche ravioli tortellini
+            tomatenmark passata doener burrito taco nugget fruehlingsrolle maultasche ravioli tortellini bolognese carbonara erdnussbutterbrot nussmusbrot
             """),
         (.mash, "mus kompott smoothie fruchtpueree obstpueree apfelpueree"),
         (.juice, "saft schorle"),
         (.extra, """
             wasser kaffee chip flips cracker pommes nachos salzstange brezel hafermilch mandelmilch sojamilch kokosmilch reismilch drink getraenk kaffeebohne espressobohne fruechtetee kraeutertee schwarztee gruentee
-            pfefferminztee
+            pfefferminztee eiswuerfel
             """),
         (.sugary, """
             eis kuchen torte keks nektar limonade cola sirup marmelade konfituere gelee praline bonbon gummibaerchen gummi lakritz riegel waffel strudel schnecke nussecke shake
@@ -268,7 +315,7 @@ enum FoodNames {
     private static let sweetStarts = ["gebrannt", "kandier", "gezucker", "gesuess", "candied", "sweetened", "glasier"]
     private static let harmlessStarts = ["zuckerfrei", "zuckerreduz", "zuckerarm", "ungesuess", "ungezucker", "sugarfree", "unsweetened", "naturbelassen", "tiefgekuehl", "tiefgefror", "gekoch", "gebrat", "gebacken",
                                          "geduenst", "gedaempf", "geroest", "geschael", "geschnitt", "gehack", "gerieb", "gemisch", "gemahl", "gesalz", "ungesalz", "getrockn", "gefror", "gegrill", "gekeim",
-                                         "gewuerfel", "gepuhl", "geputz", "geschrot", "gewasch", "entstein", "eingeleg", "aufgetau", "blanchier", "passier", "pasteurisier", "geraeucher"]
+                                         "gewuerfel", "gepuhl", "geputz", "geschrot", "gewasch", "entstein", "eingeleg", "abgetropf", "hartgekoch", "weichgekoch", "vorgekoch", "aufgetau", "blanchier", "passier", "pasteurisier", "geraeucher"]
     /// Sagt nichts darüber, was sonst noch darin steckt.
     private static let harmless = Set("""
         bio organic natur natural pur pure frisch fresh frozen raw cooked dried roasted roh reif klein gross mittel gross small large medium rot red gruen green gelb yellow weiss white schwarz black braun brown
@@ -277,7 +324,9 @@ enum FoodNames {
         kernlos kern vegan vegetarisch glutenfrei laktosefrei eigen hausgemacht selbstgemacht garten wild eingemacht fermentiert los lose art nach vom von der die das den dem des oder ein eine einem
         einer the of for zum zur aus preis neu rispe rispen strauch romana roma eisberg hokkaido gala elstar braeburn boskoop jonagold fuji granny smith pink lady topaz cox hass medjool deglet nour basmati jasmin
         ja edeka rewe lidl aldi dm dmbio rossmann enerbio alnatura koelln koellnflocken seeberger spreewaldhof bonduelle iglo frosta rapunzel gut guenstig penny netto kaufland spar migros coop hofer
-        ahorn zimt nah fern nicht sehr extra salz pfeffer fruehstueck beilage rohkost ungeschael gold fairtrade abate galia mixed harry lieken mestemacher wasa mix mischung gemischt
+        breast fillet thigh mittelgross grossblatt stueckig crunchy steamed grilled dinkel roggen weizen essig aufguss lake salzlake dill mild mittelalt groesse freiland freilandhaltung bodenhaltung parboiled langkorn rundkorn
+        festkochend mehligkochend vorwiegend light leicht fettarm fettreduziert hart weich duenn dick al dente
+        ahorn zimt nah fern nicht sehr extra salz pfeffer fruehstueck beilage ungeschael gold fairtrade abate galia mixed harry lieken mestemacher wasa mix mischung gemischt
         """.split(whereSeparator: \.isWhitespace).map(String.init))
 
     static func table(_ groups: [(FoodKind, String)]) -> [String: FoodKind] {

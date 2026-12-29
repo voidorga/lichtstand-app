@@ -66,7 +66,7 @@ struct FoodScore {
 
 /// Wofür ein Lebensmittel beim Essen-Score zählt, von Hand gewählt.
 public enum FoodGroup: String, Codable, Sendable, CaseIterable {
-    case fruit, driedFruit, vegetables, grains, nuts, legumes, oil, fattyFish, redMeat, processedMeat, dairy, juice, sweets, neutral
+    case fruit, driedFruit, vegetables, grains, nuts, legumes, oil, fattyFish, redMeat, processedMeat, dairy, juice, sweets, beer, wine, spirits, neutral
 
     public var name: String {
         switch self {
@@ -83,6 +83,9 @@ public enum FoodGroup: String, Codable, Sendable, CaseIterable {
         case .dairy: "Milchprodukt"
         case .juice: "Saft"
         case .sweets: "Süßes"
+        case .beer: "Bier"
+        case .wine: "Wein"
+        case .spirits: "Spirituose"
         case .neutral: "Nichts davon"
         }
     }
@@ -101,6 +104,9 @@ public enum FoodGroup: String, Codable, Sendable, CaseIterable {
         case .dairy: .dairy
         case .juice: .juice
         case .sweets: .sugary
+        case .beer: .beer
+        case .wine: .wine
+        case .spirits: .spirits
         case .neutral: .plain
         }
     }

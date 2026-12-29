@@ -13,7 +13,7 @@ extension AppModel {
             if let index = list.firstIndex(where: { $0.id == meal.id }) { list[index] = changed }
         }
         // Beim nächsten Mal gilt die Wahl wieder.
-        if group != meal.food.scoreGroup { update(\.foods, recompute: false) { $0.setGroup(group, for: meal.food.id) } }
+        if group != meal.food.scoreGroup { update(\.foods, recompute: false) { $0.setGroup(group, for: meal.food) } }
         guard !data.settings.demoMode else { return }
         Task {
             do {

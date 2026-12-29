@@ -97,6 +97,8 @@ public struct EditContext: Sendable {
     var tags: [JournalTag] = []
     var completed: Set<UUID> = []
     var customExercises: [Exercise] = [], ownFoods: [Food] = []
+    /// Lebensmittel, für die eine Gruppe von Hand gewählt ist.
+    var groupedFoods: [Food] = []
     var changes: [ChangeRecord] = []
     var usesMemory = true
     /// Im Gespräch steht fremder Text. Der könnte versuchen, selbst etwas zu ändern.

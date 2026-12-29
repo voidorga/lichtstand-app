@@ -161,15 +161,26 @@ public extension [Food] {
         result.scoreGroup = known
         return result
     }
-    /// Merkt sich die Wahl von Hand, wenn das Lebensmittel gespeichert ist. `nil` nimmt sie zurück.
-    mutating func setGroup(_ group: FoodGroup?, for id: Food.ID) {
-        for index in indices where self[index].id == id { self[index].scoreGroup = group }
+    /// Merkt sich die Wahl von Hand, auch für ein Lebensmittel, das hier noch fehlt, etwa aus dem Gespräch. `nil` nimmt sie zurück.
+    mutating func setGroup(_ group: FoodGroup?, for food: Food) {
+        guard contains(where: { $0.id == food.id }) else {
+            guard group != nil else { return }
+            var new = food
+            new.scoreGroup = group
+            use(new)
+            return
+        }
+        for index in indices where self[index].id == food.id { self[index].scoreGroup = group }
     }
-    /// Setzt ein gegessenes Lebensmittel an den Anfang. Fremde fallen nach `limit` weg, selbst angelegte bleiben immer.
+    /// Bringt ein gespeichertes Lebensmittel auf den neuen Stand. Die Wahl von Hand bleibt.
+    mutating func renew(_ food: Food) {
+        if let index = firstIndex(where: { $0.id == food.id }) { self[index] = grouped(food) }
+    }
+    /// Setzt ein gegessenes Lebensmittel an den Anfang. Fremde fallen nach `limit` weg, selbst angelegte und solche mit einer Wahl von Hand bleiben.
     mutating func use(_ food: Food, limit: Int = 200) {
         removeAll { $0.id == food.id }
         insert(food, at: 0)
-        self = enumerated().filter { $0.offset < limit || $0.element.origin == .own }.map(\.element)
+        self = enumerated().filter { $0.offset < limit || $0.element.origin == .own || $0.element.scoreGroup != nil }.map(\.element)
     }
 }
 
