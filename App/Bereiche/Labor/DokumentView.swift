@@ -28,7 +28,7 @@ struct DokumentView: View {
             if let document { content(document).padding(Theme.Space.l) }
         }
         .scrollDismissesKeyboard(.interactively)
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle("Dokument").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { if let document { menu(document) } } }
         .rueckfrage("Dokument löschen?", isPresented: $asksToDelete) {
