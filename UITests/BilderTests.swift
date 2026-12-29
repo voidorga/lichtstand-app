@@ -64,7 +64,7 @@ final class BilderTests: XCTestCase {
             user.tap(create.firstMatch); XCTAssertTrue(user.element("Neuer Eintrag").waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
 
             user = Bediener("einstellungen", options: options)
-            user.tap("Profil"); user.expect("Geburtsdatum"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
+            user.tap("Profil"); user.expect("Im Demo-Modus gehört dieses Profil"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
             // Mit Beispieldaten sind die Felder gesperrt, die Erklärung lässt sich trotzdem lesen.
             user = Bediener("einstellungen", options: options)
             user.tap("Profil"); user.tap("Erklärung zu Über dich"); user.expect("Die Größe hilft beim Kalorienziel"); user.settle(); user.photograph("\(name)-erklaerung", in: self)
