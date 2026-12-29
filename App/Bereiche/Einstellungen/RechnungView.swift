@@ -1,3 +1,4 @@
+import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
@@ -6,10 +7,16 @@ private struct Topic: Identifiable {
     let id: String, symbol: String, color: Color, short: String, text: String
     var shares: [(name: String, percent: Int)] = []
     var own: String
+    var showsFoodSources = false
 }
 
 /// Verständliche Erklärung der Berechnungen. Muss zu Packages/LichtstandKit/Sources/LichtstandKit/Rechnung passen.
 struct RechnungView: View {
+    /// „Vollkorn (17), Nüsse (9) und Obst (4)“.
+    private static func foodPoints(isGood: Bool) -> String {
+        FoodFactor.allCases.filter { $0.isGood == isGood }.map { "\($0.name) (\(Format.number(abs($0.most))))" }.formatted(.list(type: .and).locale(Locale(identifier: "de_DE")))
+    }
+
     private static let topics: [Topic] = [
         Topic(id: "Schlaf", symbol: "moon.fill", color: Theme.sleep, short: "Dauer, Phasen und Ruhe gegen deinen Bedarf",
               text: "Jeder Teil der Nacht bekommt Punkte von 0 bis 100. Die Dauer wird mit deinem Bedarf verglichen, Tiefschlaf und REM-Schlaf mit einem Anteil davon. Fehlt ein Teil, etwa die Schlafphasen, verteilt sich sein Anteil auf die übrigen.\n\nDein Bedarf beginnt bei der Empfehlung für dein Alter. Ab 14 Nächten fließen deine längeren Nächte zu 30 Prozent ein. Nach viel Belastung kommen bis zu 30 Minuten dazu, für ein Schlafdefizit bis zu 45. Ein Nickerchen zieht die Hälfte seiner Dauer ab, höchstens 45 Minuten. Bist du in der Nacht länger wach, zählen beide Schlafblöcke zusammen, wenn die Pause zwischen 22 und 8 Uhr liegt und höchstens drei Stunden dauert.",
@@ -44,8 +51,9 @@ struct RechnungView: View {
               text: "Dein eigenes Ziel geht vor. Sonst gilt dein mittlerer Verbrauch der letzten 14 Tage, ab drei Tagen mit Messung. Fehlt er, rechnet Lichtstand mit der Formel von Mifflin und St Jeor aus Gewicht, Größe, Alter und Geschlecht, mal 1,5. Fehlen auch diese Angaben, gilt ein Richtwert zwischen 2000 und 2500 Kilokalorien.\n\nHast du ein Gewichtsziel und kein eigenes Kalorienziel, zieht Lichtstand 300 Kilokalorien ab, solange du mehr als ein Kilo darüber liegst. Liegst du mehr als ein Kilo darunter, kommen 250 dazu. Das berechnete Ziel bleibt zwischen 1400 und 5000.",
               own: "Der Faktor 1,5, die 300 und 250 Kilokalorien und die Grenzen."),
         Topic(id: "Essen-Score", symbol: "fork.knife", color: Theme.good, short: "Punkte für das, was du isst",
-              text: "Jeder Tag beginnt bei 50 Punkten und liegt immer zwischen 0 und 100. Gesunde Öle, Omega-3, Obst, Gemüse, Nüsse und Hülsenfrüchte und Vollkorn bringen je bis zu 10 Punkte. Zugesetzter Zucker, verarbeitetes Fleisch und Alkohol kosten je bis zu 10, viel Salz und rotes Fleisch je bis zu 5.\n\nJeder Bestandteil zählt nach der Menge über den ganzen Tag und nur bis zu seiner Obergrenze. Ob du etwas auf einmal oder in mehreren Einträgen einträgst, ändert den Score nicht. Am Eintrag steht, was er der Uhrzeit nach verändert hat.\n\nSichtbar wird der Score, sobald ein Drittel deines Kalorienziels eingetragen ist, mindestens aber rund 470 Kilokalorien. Nichts zu essen bringt keine Punkte, und mehr zu essen ist nicht nötig.\n\nWas in einem Lebensmittel steckt, kommt aus einer festen Tabelle, der Kategorie bei Open Food Facts oder dem Namen. Zugesetzten Zucker nennen Packungen nicht, deshalb schätzt Lichtstand ihn aus dem Gesamtzucker. Zucker aus Obst, reinem Saft und Milch zählt nicht.\n\nIst nicht bekannt, was in etwas steckt, steht dort „keine Angabe“. Dann zählt nur sein Salz. Am Eintrag kannst du unter „Zählt als“ selbst wählen, was es ist.",
-              own: "Die Zuordnung der Lebensmittel, die Schätzung des Zuckers, die Stufen und ein Teil der Mengen. Vorbild für Aufbau und Punkte ist eine veröffentlichte Beschreibung, sie steht in der Dokumentation."),
+              text: "Jeder Tag beginnt bei 50 Punkten und liegt immer zwischen 0 und 100. \(foodPoints(isGood: true)) bringen Punkte. \(foodPoints(isGood: false)) kosten welche. Die Zahl dahinter ist das Meiste, was möglich ist.\n\nBei Lebensmitteln stammen die Mengen aus Studien, die sehr viele Menschen über Jahre begleitet haben. Je stärker eine Menge dort mit der Sterblichkeit zusammenhing, desto mehr Punkte. Voll zählt das, wenn eine Leitlinie der WHO oder des World Cancer Research Fund dahintersteht, sonst weniger, je nachdem wie die Arbeit ihren Beleg einstuft. Eine Ursache belegen solche Studien nicht, und sie messen Gewohnheiten, keine einzelnen Tage. Für Zucker, Salz und gesättigte Fette gelten die Grenzwerte der WHO. Bis dahin kosten sie nichts, beim Doppelten alles. Rotes Fleisch kostet erst ab 50 g am Tag etwas, so viel hält der World Cancer Research Fund für vertretbar. Alkohol zählt ab dem ersten Gramm, weil Fachgesellschaften keine Menge für unbedenklich halten.\n\nJeder Bestandteil zählt nach der Menge über den ganzen Tag und nur bis zu seiner Obergrenze. Ob du etwas auf einmal oder in mehreren Einträgen einträgst, ändert den Score nicht. Am Eintrag steht, was er der Uhrzeit nach verändert hat.\n\nSichtbar wird der Score, sobald ein Drittel deines Kalorienziels eingetragen ist, mindestens aber rund 470 Kilokalorien. Nichts zu essen bringt keine Punkte, und mehr zu essen ist nicht nötig.\n\nWas in einem Lebensmittel steckt, kommt aus einer festen Tabelle, der Kategorie bei Open Food Facts oder dem Namen. Zugesetzten Zucker nennen Packungen nicht, deshalb schätzt Lichtstand ihn aus dem Gesamtzucker. Zucker aus Obst, reinem Saft und Milch zählt nicht, der aus Cola und Limonade zählt beim Getränk.\n\nIst nicht bekannt, was in etwas steckt, steht dort „keine Angabe“. Dann zählen nur sein Salz und seine gesättigten Fette. Am Eintrag kannst du unter „Zählt als“ selbst wählen, was es ist.",
+              own: "Die Umrechnung in Punkte, der Start bei 50, die Stufen, die volle Menge beim Doppelten der Grenzwerte, die Zuordnung der Lebensmittel und die Schätzung des Zuckers.",
+              showsFoodSources: true),
         Topic(id: "Koffein", symbol: "cup.and.saucer.fill", color: Theme.strength, short: "Wie lange es im Körper bleibt",
               text: "Die Kurve nimmt an, dass sich Koffein im Körper alle fünf Stunden halbiert. Von Mensch zu Mensch kann das stark abweichen. Kennt Lichtstand nur die Tagesmenge, nimmt es je die Hälfte eine und sechs Stunden nach dem Aufwachen an.",
               own: "Die angenommenen Uhrzeiten."),
@@ -115,11 +123,31 @@ private struct RechnungThema: View {
                     Text.ganz(topic.own).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .glassCard()
+                if topic.showsFoodSources { foodSources }
             }
             .fixedSize(horizontal: false, vertical: true).padding(Theme.Space.l)
         }
         .pageBackground(topic.color)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Die Arbeiten hinter dem Essen-Score, antippbar.
+    private var foodSources: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Text.ganz("Quellen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+            ForEach(FoodSource.all, id: \.source.id) { entry in
+                if let url = URL(string: entry.source.address) {
+                    Link(destination: url) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text.ganz(entry.source.name).font(.subheadline.weight(.semibold))
+                            Text.ganz(entry.factors.map(\.name).joined(separator: ", ")).font(.footnote).foregroundStyle(Theme.textSoft)
+                        }
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).tapArea()
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).glassCard()
     }
 
     private var shares: some View {

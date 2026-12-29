@@ -68,6 +68,7 @@ public struct Food: Codable, Sendable, Identifiable, Hashable {
         servingGrams = try c.decodeIfPresent(Double.self, forKey: .servingGrams)
         textsFromAI = try c.decodeIfPresent([String].self, forKey: .textsFromAI)
         content = (try? c.decodeIfPresent(FoodContent.self, forKey: .content)) ?? nil
+        if content == nil, let old = (try? c.decodeIfPresent(OldFoodContent.self, forKey: .content)) ?? nil { content = old.updated(name: name, per100g: per100g) }
         scoreGroup = (try? c.decodeIfPresent(FoodGroup.self, forKey: .scoreGroup)) ?? nil
     }
 }

@@ -317,47 +317,107 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 
-**Essen-Score:** Jeder Tag hat seinen eigenen. Er beginnt bei 50, jeder Bestandteil hebt oder senkt ihn, das Ergebnis liegt zwischen 0 und 100. Vorbild für Aufbau, Punkte und die meisten Mengen ist die [Beschreibung von Bevel](https://help.bevel.health/en/articles/11248065) [Q].
+**Essen-Score:** Jeder Tag hat seinen eigenen. Er beginnt bei 50, jeder Bestandteil hebt oder senkt ihn, das Ergebnis liegt zwischen 0 und 100. Alles Gute zusammen bringt höchstens 50 Punkte, alle Abzüge zusammen kosten höchstens 54. Mengen und Risiken stehen im Code nur in `FoodBasis.all`, die Punkte berechnet `FoodPoints` daraus.
 
-| Bestandteil | Punkte | voll bei (Tagesmenge) |
-|---|---|---|
-| Gesunde Öle | 0 bis +10 | 20 % des Tagesbedarfs aus ungesättigten Fetten (÷ 9 g). Es zählen nur Pflanzenöle, Nüsse, Avocado und fetter Fisch |
-| Omega-3 | 0 bis +10 | 250 mg. Fetter Fisch 1,8 g, anderer 0,3 g, Fischstäbchen 0,2 g je 100 g |
-| Obst | 0 bis +10 | 375 g ganzes Obst. Getrocknetes zählt vierfach, Saft nicht |
-| Gemüse | 0 bis +10 | 375 g, ohne Kartoffeln, Süßkartoffeln, Mais, Saft und Soße |
-| Nüsse und Hülsenfrüchte | 0 bis +10 | 30 g Nüsse und Samen oder 90 g gekochte Hülsenfrüchte, Anteile addieren sich |
-| Vollkorn | 0 bis +10 | 330 kcal aus Vollkorn |
-| Zugesetzter Zucker | 0 bis −10 | 5 % des Tagesbedarfs (÷ 4 g) |
-| Zu viel Salz | 0 bis −5 | bis 3,8 g nichts, dann gleichmäßig bis 5,8 g |
-| Rotes Fleisch | 0 bis −5 | 70 g |
-| Verarbeitetes Fleisch | 0 bis −10 | 75 g. Zählt nicht zusätzlich als rotes |
-| Alkohol | 0 bis −10 | 14 g reiner Alkohol. Bier 4 g, Radler 2 g, Wein 10 g, Sekt 9 g, Spirituosen 32 g je 100 g |
+**So entstehen Mengen und Punkte.** Leitlinie heißt: Weltgesundheitsorganisation (WHO), wo sie nichts nennt World Cancer Research Fund (WCRF), dann Deutsche Gesellschaft für Ernährung (DGE).
 
-- **Tagesmenge:** Zwischen 0 und der Obergrenze steigen die Punkte gleichmäßig, danach ändert sich nichts mehr. Weil nur die Summe des Tages zählt, ergibt ein geteilter Eintrag dasselbe wie ein ganzer, und die Reihenfolge ist egal.
+1. **Maß:** relatives Risiko (RR) für die Gesamtsterblichkeit aus Auswertungen vieler Beobachtungsstudien, die Mengen vergleichen.
+2. **Zwei Quellen je Bestandteil:** Schwingshackl 2017 und eine zweite große Auswertung mit Mengen. Gerechnet wird mit dem Mittel ihrer Logarithmen. Enthält Schwingshackl die Gruppe nicht (Öl, Alkohol) oder endet dort bei einem Glas (gesüßte Getränke), gelten zwei andere. Voraussetzung: Vergleich gegen gar nichts davon, lesbare Mengenwerte und keine widersprüchlichen Zahlen in der Arbeit. Deshalb fehlen Hu 2023 beim Vollkorn (Kurve nicht zugänglich), Wang 2021 bei Obst und Gemüse (Vergleich gegen 2 Portionen) und [Wu 2023](https://doi.org/10.3390/nu15153373) beim Fleisch (widersprüchliche Zahlen, Beleg laut Arbeit sehr niedrig). Danach geht vor: Werte für alle Menschen zusammen, dann eine Kurve vor „je 100 g“, dann die meisten Teilnehmenden.
+3. **Beginn:** die Menge, die eine Leitlinie als vertretbar nennt, sonst 0. Das betrifft nur rotes Fleisch: Der WCRF nennt höchstens 350 bis 500 g gegart in der Woche, genommen ist der strengere Wert, 50 g am Tag.
+4. **Volle Menge:** bei Nützlichem das Tagesziel der Leitlinie (WHO 400 g Obst und Gemüse, je zur Hälfte, DGE 10 g Öl), aber nie mehr als die Menge, ab der die Kurve keinen weiteren Nutzen zeigt. Sonst die letzte Menge, die beide Quellen abdecken. Wochenempfehlungen der DGE (Hülsenfrüchte mindestens einmal, Fisch ein- bis zweimal) sind kein Tagesziel. Bei Vollkorn nennt die DGE rund 100 g am Tag, die Werte beider Arbeiten reichen bis 90 g.
+5. **Verlauf:** Anteil = ln RR(Menge) ÷ ln RR(volle Menge), jeweils ab dem Beginn und zwischen den Werten der Quellen gerade. Nur Alkohol zählt durchgehend gerade ab dem ersten Gramm, weil keine Leitlinie eine unbedenkliche Menge nennt und die Kurve am Anfang ungesichert ist.
+6. **Gewicht des Belegs:** × 1, wenn eine starke Empfehlung der WHO dahintersteht oder der WCRF den Beleg „convincing“ oder „probable“ nennt. Das misst die Leitlinie, nicht wie gesichert der Zusammenhang mit der Sterblichkeit ist: Die WHO stuft diesen Beleg bei Vollkorn, Obst und Gemüse selbst als niedrig ein, und beim WCRF geht es um Krebs (Fleisch, Alkohol) und Gewicht (gesüßte Getränke). Sonst zählt die Einstufung in den Arbeiten: hoch × 1, mittel × 0,75, niedrig oder keine × 0,5, sehr niedrig × 0.
+7. **Punkte** = k × |ln RR| × Gewicht des Belegs. k ist für alle gleich (55,54), so dass alles Gute zusammen 50 ergibt. Ganze Punkte, bei den guten nach dem größten Rest.
+8. Jedes Gramm Lebensmittel zählt nur in einer Gruppe.
+9. **Grenzwerte der WHO** für Zucker, Salz und gesättigte Fette: Es gibt starke Empfehlungen, aber keine gesicherte Kurve zur Sterblichkeit. Bis zum Grenzwert kostet es nichts, beim Doppelten alle Punkte, dazwischen gerade. Das Gewicht ist der kleinste Höchstwert der anderen (3). Die Grenzen gelten für das ganze Essen, deshalb zählt Wurst zusätzlich mit ihrem Salz und Fett.
+
+| Bestandteil | Punkte | Beginn und volle Menge am Tag | Quellen | Gewicht des Belegs |
+|---|---|---|---|---|
+| Vollkorn | 0 bis +12 | 90 g | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 30/60/90 g 0,91/0,84/0,79. [Aune 2016](https://doi.org/10.1136/bmj.i2716): 0,90/0,85/0,81 | × 1, [WHO 2023](https://www.who.int/publications/i/item/9789240073593) |
+| Gemüse | 0 bis +9 | 200 g, ohne Kartoffeln, Süßkartoffeln, Mais, Saft und Soße | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 80/160/240 g 0,94/0,91/0,89. [Aune 2017](https://doi.org/10.1093/ije/dyw319): 50/100/150/200 g 0,93/0,87/0,83/0,80 | × 1, WHO 2023 |
+| Obst | 0 bis +8 | 200 g ganzes Obst. Getrocknetes zählt vierfach, Saft nicht | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 80/160/240 g 0,94/0,91/0,90. [Aune 2017](https://doi.org/10.1093/ije/dyw319): 50/100/150/200 g 0,94/0,89/0,86/0,84 | × 1, WHO 2023 |
+| Nüsse | 0 bis +8 | 15 g Nüsse und Samen | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 28 g 0,85, kein weiterer Nutzen ab etwa 15 g. [Aune 2016](https://doi.org/10.1186/s12916-016-0730-3): 5/10/15 g 0,89/0,84/0,82 | × 0,75, mittel |
+| Hülsenfrüchte | 0 bis +6 | 100 g | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 100 g 0,90. [Zargarzadeh 2023](https://doi.org/10.1016/j.advnut.2022.10.009): 0,94 je 50 g | × 1, WHO 2023 |
+| Fisch | 0 bis +4 | 60 g. Fischstäbchen zählen zu 65 % | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 100 g 0,93. [Zhao 2016](https://doi.org/10.1038/ejcn.2015.72): 60 g 0,88 | × 0,75, mittel |
+| Pflanzenöl | 0 bis +3 | 10 g Fett aus Öl oder Oliven, ohne Kokos und Palm | [Xia 2022](https://doi.org/10.3389/fnut.2022.1041203): 5/10 g 0,90/0,85. [Ke 2024](https://doi.org/10.1039/d3fo05246j): 0,92 je 10 g. Beide für Olivenöl | × 0,5, keine Einstufung |
+| Rotes Fleisch | 0 bis −7 | ab 50 g, voll bei 170 g | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 85/170 g 1,16/1,35. [Abete 2014](https://doi.org/10.1017/S000711451400124X): 1,04 (0,92 bis 1,17) je 100 g, nicht gesichert | × 1, [WCRF 2018](https://www.wcrf.org/research-policy/evidence-for-our-recommendations/) |
+| Verarbeitetes Fleisch | 0 bis −14 | 120 g. Zählt nicht zusätzlich als rotes | [Schwingshackl 2017](https://doi.org/10.3945/ajcn.117.153148): 30/60/90/120 g 1,12/1,20/1,28/1,35. [Wang 2016](https://doi.org/10.1017/S1368980015002062): 50/100/150 g 1,11/1,19/1,27 | × 1, WCRF 2018 |
+| Gesüßte Getränke | 0 bis −10 | 1000 ml | [Li 2023](https://doi.org/10.3389/fnut.2023.1019534): 1000 ml 1,23. [Pan 2022](https://doi.org/10.1080/10408398.2021.1937040): 1,04 je 250 ml, ebenso [Qin 2020](https://doi.org/10.1007/s10654-020-00655-y) | × 1, WCRF 2018 |
+| Alkohol | 0 bis −14 | 49 g reiner Alkohol, gerade ab dem ersten Gramm | [Zhao 2023](https://doi.org/10.1001/jamanetworkopen.2023.6185): 35/55 g 1,05/1,19. [Wood 2018](https://doi.org/10.1016/S0140-6736%2818%2930134-X): 30/49 g 1,19/1,46, gegen wenig Trinkende | × 1, WCRF 2018 |
+| Zucker im Essen | 0 bis −3 | ab 10 % des Tagesbedarfs (÷ 4 g), voll bei 20 % | [WHO 2015](https://www.who.int/publications/i/item/9789241549028). Zugesetzter Zucker ohne Zusammenhang mit der Sterblichkeit: [Huang 2023](https://doi.org/10.1016/j.nut.2023.112032) | Regel 9 |
+| Gesättigte Fette | 0 bis −3 | ab 10 % des Tagesbedarfs (÷ 9 g), voll bei 20 % | [WHO 2023](https://www.who.int/publications/i/item/9789240073630). Über gegen unter 10 %: 1,09 (Reynolds 2022, ISBN 978-92-4-006166-8) | Regel 9 |
+| Zu viel Salz | 0 bis −3 | ab 5 g, voll bei 10 g | [WHO 2012](https://www.who.int/publications/i/item/9789241504836). Sterblichkeit nicht gesichert: [Milajerdi 2019](https://doi.org/10.1017/S1368980018002112) | Regel 9 |
+
+**Alkohol:** Der Abzug ab dem ersten Gramm folgt aus den Leitlinien und dem Krebsrisiko, nicht aus der Sterblichkeit. Bei Zhao ist das Risiko für alle zusammen erst ab 45 g am Tag gesichert höher, bei Frauen schon ab 25 g. Bei Wood ist es bis etwa 100 g in der Woche am niedrigsten. Krebs ist aber schon bei höchstens 12,5 g am Tag häufiger, etwa in Speiseröhre (1,26) und Brust (1,04): [Bagnardi 2015](https://doi.org/10.1038/bjc.2014.579). Die [DGE 2024](https://doi.org/10.4455/eu.2024.033) hält keine Menge für unbedenklich.
+
+**Rotes Fleisch:** Der Beleg schwankt. Für alle Menschen zusammen ist der Zusammenhang bei Abete und Wang 2016 nicht gesichert, nur in Teilgruppen. Deshalb wiegt es deutlich weniger als verarbeitetes. Mit Wu 2023 wären es −9 bis −12 statt −7.
+
+**Gesüßte Getränke:** Pan stuft den Beleg zur Sterblichkeit als niedrig ein, Li als hoch.
+
+**Eigene Festlegungen, keine Studienergebnisse:** Punkte statt Risiko, der Start bei 50, k, die Faktoren für den Beleg, das Mittel aus zwei Arbeiten, bei Alkohol auch mit verschiedenen Vergleichsgruppen, die 400 g der WHO je zur Hälfte auf Obst und Gemüse, die Mitten der Klassen bei Alkohol, die gerade Verlängerung, wo eine Arbeit nur einen Wert je Menge nennt, Verdopplung und Gewicht in Regel 9, alle Pflanzenöle wie Olivenöl, Samen wie Nüsse, Avocado als Obst, dazu alles unten zur Zuordnung.
+
+**Grenzen der Studien:**
+
+- Beobachtungsstudien zeigen Zusammenhänge, keine Ursachen.
+- Sie messen Gewohnheiten über Jahre, keine einzelnen Tage. Eine Prüfung, ob ein Tageswert daraus etwas aussagt, haben wir nicht gefunden.
+- Ob Vollkorn, Hülsenfrüchte und Fleisch roh oder gegart gemeint sind, steht bei Schwingshackl nicht dabei.
+- Bei Hülsenfrüchten ist dort nur die gekrümmte Rechnung gesichert, bei Fisch in Europa kein Zusammenhang.
+- Die Werte für Öl bei Xia, gesüßte Getränke bei Li und Alkohol bei Wood sind aus Abbildungen abgelesen.
+- Obst und Gemüse sind einzeln gemessen. Zusammen ist der Nutzen kleiner (Aune 2017: 400 g zusammen 0,76, einzeln malgenommen 0,67).
+- Geprüfte Indizes (AHEI-2010, HEI-2020, Planetary Health Diet Index) gewichten Gemüse, Obst und Vollkorn gleich, hier sind es 9, 8 und 12.
+
+**Nicht gezählt:** Omega-3 extra (steckt im Fisch, Kapseln ohne gesicherte Wirkung auf die Sterblichkeit: [Abdelhamid 2020](https://doi.org/10.1002/14651858.CD003177.pub5)), Ballaststoffe (stecken in Vollkorn, Gemüse, Obst und Hülsenfrüchten), Transfette (die Angabe fehlt in den Nährwerten), Milch, helles Getreide und Eier (kein klarer Zusammenhang oder sehr niedriger Beleg, Schwingshackl 2017), Geflügel ([Onni 2025](https://doi.org/10.1016/j.advnut.2025.100393)), Kartoffeln ([Schwingshackl 2019](https://doi.org/10.1007/s00394-018-1774-2)), Saft (unklar, [Pan 2022](https://doi.org/10.1080/10408398.2021.1937040)) und Getränke mit Süßstoff (Kurve erst ab etwa 600 ml über 1, schwächerer Beleg, Li 2023).
+
+**So rechnet ein Tag:**
+
+- **Tagesmenge:** Der Balken zeigt den Anteil an der vollen Menge, die Punkte folgen dem Verlauf oben. Ab der vollen Menge ändert sich nichts mehr. Weil nur die Summe des Tages zählt, ergibt ein geteilter Eintrag dasselbe wie ein ganzer, und die Reihenfolge ist egal.
 - **Tagesbedarf:** das Kalorienziel, mindestens 1400 kcal. Ein niedriges oder fehlendes Ziel macht nichts leichter.
 - **Schwelle:** Den Score gibt es, sobald ein Drittel des Tagesbedarfs eingetragen ist, also ab rund 470 kcal. Davor stehen nur die Punkte je Eintrag da. Nichts und wenig zu essen bringt keine Punkte, so ein Tag bleibt nahe 50.
 - **Punkte je Eintrag:** Die Einträge zählen der Uhrzeit nach. Jeder bekommt die Differenz zwischen dem gerundeten Stand mit ihm und dem davor, 50 plus alle Einträge ergibt genau den gerundeten Score. Ist ein Bestandteil schon voll, bringt der Eintrag dort 0, und das steht dabei. Wird davor etwas eingetragen, geändert oder gelöscht, rechnet die App alle neu.
 - **Meldung beim Eintragen:** Sie zeigt den Unterschied zwischen dem Stand vor und nach der Änderung. Kommt der Eintrag zeitlich zuletzt, sind das genau seine Punkte.
-- **Vorzeichen bei 0:** Ein Bestandteil zeigt immer seine Richtung, „+0“ bei Obst, „−0“ bei Zucker. Ein Eintrag zeigt sie, wenn er in eine zählt, aber zu wenig für einen ganzen Punkt oder schon voll ist. Die genaue Wirkung geht vor: Ist Obst voll und kostet das Salz im selben Eintrag etwas, steht dort „−0“. Ein Grund steht nur dabei, wenn er zum Vorzeichen passt. Hähnchen oder Reis stehen bei „0“.
+- **Vorzeichen bei 0:** Ein Bestandteil zeigt immer seine Richtung, „+0“ bei Obst, „−0“ bei Zucker. Ein Eintrag zeigt sie, wenn er in eine zählt, aber zu wenig für einen ganzen Punkt oder schon voll ist. Die genaue Wirkung geht vor: Ist Obst voll und kostet das Salz im selben Eintrag etwas, steht dort „−0“. Ein Grund steht nur dabei, wenn er zum Vorzeichen passt. Hähnchen oder Reis stehen bei „0“. Zählt ein Eintrag nur in einen freien Bereich (bei rotem Fleisch, Zucker, Salz oder gesättigten Fetten), steht das dabei, sobald er mindestens ein Zehntel davon verbraucht.
 - **Stufen:** unter 34 „Niedrig“, 34 bis 66 „Mittel“, ab 67 „Optimal“, gemessen an der gerundeten Zahl.
 
-**Was in einem Lebensmittel steckt,** in dieser Reihenfolge: die Wahl von Hand („Zählt als“ am Eintrag, gilt auch beim nächsten Mal), feste Tabelle für die eingebauten, Zutaten eines Gerichts, Kategorie bei Open Food Facts, sonst der Name (dort als geschätzt gekennzeichnet). In deutschen Zusammensetzungen entscheidet das Ende des Worts: „Granatapfel“ ist Obst, „Apfelkuchen“ nicht. Nennt ein Name mehrere Lebensmittel („Haferflocken mit Banane“), teilen sie sich die Menge gleichmäßig, egal in welcher Reihenfolge („Kartoffelsalat mit Würstchen“, „Skyr mit Beeren“). Kleine Beigaben hinter „mit“ bekommen zusammen nur 10 % der Menge: Kräuter, Zitrone und Limette, Samen und Kerne, Trockenobst, Speck, Honig, Zucker, Sirup und süße Aufstriche („Suppe mit Kräutern“, „Joghurt mit Rosinen“, „Banane mit Honig“). Allein oder vorn zählen sie wie jedes andere Lebensmittel. Die 10 % sind unsere eigene Festlegung. Ausnahmen: Hängen Obst, Gemüse, Nüsse oder Vollkorn mit „mit“ direkt an Süßem, einem Getränk, Knabberei oder Mus, sind sie nur ein Geschmack und zählen nicht („Eis mit Erdbeeren“, „Tee mit Zitrone und Ingwer“), hinter Hafermilch und Ähnlichem aber mit. Mit „und“ zählt jeder Teil („Schokolade und Banane“), nur ein weiterer Geschmack gleich dahinter bleibt einer („Eis mit Erdbeeren und Himbeeren“). Bei „Pizza mit …“ gehört der Belag zum Fertiggericht. Ohne „mit“ und „und“ ist das zweite Wort meist eine Sorte („Erdbeer Joghurt“). Schnitt- und Mischformen zählen wie das, was davor steht („Apfelspalten“, „Beerenmischung“). Wasser neben anderem bekommt keinen Anteil, Eis hinter einem Getränk auch nicht („Whisky mit Eis“). Obst, Gemüse, Vollkorn, Nüsse, Hülsenfrüchte, Beilagen und Neutrales wie Käse oder Ei erkennt die App nur, wenn jedes übrige Wort bekannt oder harmlos ist („Bio“, „frisch“): „Zauberdrink Orange“ ist kein Obst. Ein erkannter Abzug bleibt daneben mit seinem Anteil bestehen („Brot mit Salami Milano“, „Rindersteak mit Kroketten“), ebenso Fisch neben einer unbekannten Beilage („Lachs mit Kroketten“). Lässt sich nichts zuordnen, bewegt nur das Salz Punkte, und im Eintrag und am Tag steht „keine Angabe“. Fertiggerichte wie Pizza und belegte Brote wie „Wurstbrot“ zählen nur mit Salz und Zucker.
+**Was in einem Lebensmittel steckt,** in dieser Reihenfolge: die Wahl von Hand („Zählt als“ am Eintrag, gilt auch beim nächsten Mal), feste Tabelle für die eingebauten, Zutaten eines Gerichts, Kategorie bei Open Food Facts, sonst der Name (dort als geschätzt gekennzeichnet). In deutschen Zusammensetzungen entscheidet das Ende des Worts: „Granatapfel“ ist Obst, „Apfelkuchen“ nicht. Nennt ein Name mehrere Lebensmittel („Haferflocken mit Banane“), teilen sie sich die Menge gleichmäßig, egal in welcher Reihenfolge („Kartoffelsalat mit Würstchen“, „Skyr mit Beeren“). Kleine Beigaben hinter „mit“ bekommen zusammen nur 10 % der Menge: Kräuter, Zitrone und Limette, Samen und Kerne, Trockenobst, Speck, Honig, Zucker, Sirup und süße Aufstriche („Suppe mit Kräutern“, „Joghurt mit Rosinen“, „Banane mit Honig“). Allein oder vorn zählen sie wie jedes andere Lebensmittel. Die 10 % sind unsere eigene Festlegung. Ausnahmen: Hängen Obst, Gemüse, Nüsse oder Vollkorn mit „mit“ direkt an Süßem, einem Getränk, Knabberei oder Mus, sind sie nur ein Geschmack und zählen nicht („Eis mit Erdbeeren“, „Tee mit Zitrone und Ingwer“), hinter Hafermilch und Ähnlichem aber mit. Mit „und“ zählt jeder Teil („Schokolade und Banane“), nur ein weiterer Geschmack gleich dahinter bleibt einer („Eis mit Erdbeeren und Himbeeren“). Bei „Pizza mit …“ gehört der Belag zum Fertiggericht, nur Wurst und Schinken zählen (siehe unten). Ohne „mit“ und „und“ ist das zweite Wort meist eine Sorte („Erdbeer Joghurt“). Schnitt- und Mischformen zählen wie das, was davor steht („Apfelspalten“, „Beerenmischung“). Wasser neben anderem bekommt keinen Anteil, Eis hinter einem Getränk auch nicht („Whisky mit Eis“). Obst, Gemüse, Vollkorn, Nüsse, Hülsenfrüchte, Beilagen und Neutrales wie Käse oder Ei erkennt die App nur, wenn jedes übrige Wort bekannt oder harmlos ist („Bio“, „frisch“): „Zauberdrink Orange“ ist kein Obst. Ein erkannter Abzug bleibt daneben mit seinem Anteil bestehen („Brot mit Salami Milano“, „Rindersteak mit Kroketten“), ebenso Fisch neben einer unbekannten Beilage („Lachs mit Kroketten“). Lässt sich nichts zuordnen, bewegen nur Salz und gesättigte Fette Punkte, und im Eintrag und am Tag steht „keine Angabe“. Fertiggerichte wie Pizza und belegte Brote wie „Käsebrot“ zählen nur mit Salz, gesättigten Fetten und Zucker.
+
+**Gerichte mit Fleisch:** Nennt der Name es eindeutig, zählt ein vorsichtiger Anteil der Menge als Fleisch, immer als „geschätzt“. Der Rest bleibt „keine Angabe“. Alle Anteile sind unsere eigene Festlegung.
+
+| Gericht | zählt als | Anteil |
+|---|---|---|
+| Döner, Dürüm, Yufka, Gyros, Kebab, Hamburger, Cheeseburger, Burger | rotes Fleisch | 25 % |
+| Bolognese, Lasagne, Chili con Carne, Moussaka | rotes Fleisch | 15 % |
+| Gulasch | rotes Fleisch | 40 % |
+| Currywurst | verarbeitetes Fleisch | 60 % |
+| Hotdog | verarbeitetes Fleisch | 35 % |
+| Belegtes Brot oder Brötchen in einem Wort („Wurstbrot“, „Salamibrötchen“) und Sandwich mit Wurst, Schinken oder Salami. „Brot mit Salami“ teilt sich dagegen je zur Hälfte | verarbeitetes Fleisch | 25 % |
+| Pizza mit Salami, Schinken, Speck oder Wurst („Pizza Salami“, „Salamipizza“, „Pizza Prosciutto“) | verarbeitetes Fleisch | 10 % |
+| Carbonara | verarbeitetes Fleisch | 5 % |
+
+Kein Fleisch zählt, wenn der Name Geflügel, Fisch, Gemüse oder Ersatz nennt („Hähnchen Döner“, „Lasagne mit Lachs“, „Falafel Döner“, „Veggie Burger“) oder nur eine Soße, Suppe oder den Teig meint („Burger Soße“). „Pizza Peperoni“ ist im Deutschen die Schote. Neben einer Beilage gilt der Anteil nur für den Teil des Gerichts („Pommes und Currywurst“).
+
+**Gesüßte Getränke** zählen in Millilitern, ihr Zucker zählt nicht noch einmal beim Essen. Dazu gehören Cola, Limonade, Eistee, Energydrinks, Nektar und Fruchtsaftgetränke, wenn sie mehr als 2,5 g Zucker je 100 ml haben. Fehlt die Angabe, zählen sie als geschätzt, außer im Namen oder in der Kategorie steht „Zero“, „light“ oder „ungesüßt“. Neben Essen („Pizza und Cola“) gehören 10 g Zucker je 100 ml zum Getränk, der Rest zählt beim Essen. Das entspricht Cola und ist eine eigene Festlegung. Mit mehr als 20 g Zucker je 100 g ist es Pulver oder Sirup und zählt als Zucker im Essen, auch das ist eine eigene Festlegung. Saft und Schorle sind keine gesüßten Getränke, Radler zählt nur als Alkohol. „Wasser mit Sirup“ zählt als Zucker im Essen.
+
+**Vollkorn** misst sich an Vollkornbrot mit 215 kcal je 100 g, weil in Gekochtem mehr Wasser ist: Menge × Kalorien ÷ 215, höchstens die eigene Menge. Gekochter Vollkornreis zählt so mit etwas mehr als der Hälfte.
+
+**Alkohol** je 100 g, gerundet nach dem [Bundeslebensmittelschlüssel BLS 4.0](https://doi.org/10.25826/Data20251217-134202-0) (Max Rubner-Institut, CC BY 4.0): Bier 4 g, Radler 2 g, Wein und Sekt 9 g, Spirituosen 32 g.
+
+**Früher gespeicherte Lebensmittel** haben andere Einheiten (Vollkorn in Kilokalorien, Omega-3 statt Fisch). Aus Tabelle oder Name bestimmt die App sie neu, eine Kategorie lässt sich aus den Mengen ablesen, Gerichte rechnet sie um. Omega-3 gilt nur als Fisch, wenn der Name Fisch nennt, sonst steht dort „keine Angabe“. Geht das nicht eindeutig, steht dort „mindestens“ oder „keine Angabe“. Vollkorn in alten Gerichten fällt bei trockenen Flocken bis zu 1,7-fach zu hoch aus und gilt deshalb als geschätzt.
 
 **Zugesetzter Zucker** steht auf kaum einer Packung und ist immer geschätzt:
 
 - Ohne bekannte Gruppe steht dort „keine Angabe“, und der Zucker kostet nichts. Dasselbe gilt für Mus, Kompott, Smoothies, Cider und Cocktails.
 - Steht ganzes Obst in einem eigenen Teil nach „mit“ oder „und“, ist der Zucker „keine Angabe“, außer Süßes ist dabei: „Joghurt mit Banane“ und „Pfannkuchen mit Apfel“ kosten dafür nichts. Neben Süßem kostet der Zucker, frei sind 15 g je 100 g vom Anteil des Obstes, das ist eine eigene Festlegung („Schokolade und Banane“, „Banane mit Nutella“). Hängt das Obst nur als Geschmack mit „mit“ an Süßem („Eis mit Erdbeeren“), zählt der ganze Zucker. Steht noch Brot oder anderes daneben („Brot mit Nutella und Banane“), bleibt es bei „keine Angabe“. Enthält nichts davon zugesetzten Zucker („Haferflocken mit Banane“), zählt keiner.
 - Zwei Teile nur mit Komma sind eine Sorte: „Joghurt, Erdbeere“ rechnet wie „Joghurt Erdbeere“. Bei drei oder mehr Teilen gilt es als Aufzählung.
-- Bei reinem Saft und Saftschorle zählt keiner, als Obst zählen sie aber auch nicht. Nektar, Fruchtsaftgetränk, Limonade und Sirup sind Süßes.
+- Bei reinem Saft und Saftschorle zählt keiner, als Obst zählen sie aber auch nicht. Nektar, Fruchtsaftgetränk und Limonade sind gesüßte Getränke, Sirup ist Süßes.
 - Bei Obst, Gemüse, Hülsenfrüchten, Nüssen, Getreide, Brot, Fleisch, Fisch und Käse zählt keiner.
-- Bei Milch, Milchprodukten, Porridge und Fertiggerichten zählt nur, was über 5 g je 100 g liegt. So viel ist etwa Milchzucker. Das gilt auch für alles, was daneben steht („Müsli mit Joghurt“). Steht Süßes daneben, bleiben nur 5 g je 100 g von ihrem Anteil frei („Kaffee mit Milch und Zucker“, „Pizza und Cola“, „Joghurt mit Honig“).
+- Bei Milch, Milchprodukten, Porridge und Fertiggerichten zählt nur, was über 5 g je 100 g liegt. So viel ist etwa Milchzucker. Das gilt auch für alles, was daneben steht („Müsli mit Joghurt“). Steht Süßes daneben, bleiben nur 5 g je 100 g von ihrem Anteil frei („Kaffee mit Milch und Zucker“, „Joghurt mit Honig“).
 - „Ungesüßt“, „zuckerfrei“ und „ohne Zuckerzusatz“ im Namen heißen: kein zugesetzter Zucker, auch bei Müsli und Haferdrink.
-- Bei Süßem, Honig, Limonade und Müsli zählt der ganze Zucker, bei Süßem auch neben Unbekanntem („Brot mit Nutella und …“). Müsli mit getrocknetem Obst kommt dabei etwas zu schlecht weg.
+- Bei Süßem, Honig und Müsli zählt der ganze Zucker, bei Süßem auch neben Unbekanntem („Brot mit Nutella und …“). Müsli mit getrocknetem Obst kommt dabei etwas zu schlecht weg.
 - Den von Open Food Facts errechneten Wert nimmt die App nicht für Süßes, dort stand in einer Stichprobe bei Cola auch 0. Sonst gilt er höchstens bis zum Gesamtzucker. Wo die Gruppe den Zucker offenlässt, zählt er nur, wenn er über 0 liegt.
 
 **Fehlende Angaben** (Zucker, Salz, gesättigte Fette) zählen nie als 0: Der Bestandteil bekommt dafür keine Punkte und trägt „mindestens“ oder „keine Angabe“. Eine angegebene 0 ist eine Angabe. Sind die Nährwerte aus Foto oder Text geschätzt, gelten alle Bestandteile als geschätzt.
 
-Die Zuordnung der Lebensmittel, der Gehalt an Omega-3 und Alkohol je 100 g, die Regeln zum Zucker, die Umrechnung der Portionen in Gramm und die Schwelle sind eigene Festlegungen. Mindestanteile an Fisch und Fleisch in Paniertem folgen den Leitsätzen des Deutschen Lebensmittelbuchs (Fischstäbchen 65 %, Schnitzel 70 %).
+Die Zuordnung der Lebensmittel, die Anteile an Fleisch in Gerichten, die Regeln zum Zucker und die Schwelle sind eigene Festlegungen. Mindestanteile an Fisch und Fleisch in Paniertem folgen den Leitsätzen des Deutschen Lebensmittelbuchs (Fischstäbchen 65 %, Schnitzel 70 %).
 
 **Koffein:** halbiert sich alle 5 Stunden. Das ist ein gängiger Mittelwert, von Mensch zu Mensch sind große Abweichungen möglich. Ohne Uhrzeiten nimmt die App je die Hälfte 1 und 6 Stunden nach dem Aufstehen an.
 
