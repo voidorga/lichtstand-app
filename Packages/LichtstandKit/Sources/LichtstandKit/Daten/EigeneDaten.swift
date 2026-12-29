@@ -154,17 +154,18 @@ public extension UserCollections {
 }
 
 public extension [Food] {
-    /// Übernimmt eine von Hand gewählte Gruppe, die für dasselbe Lebensmittel schon gespeichert ist.
+    /// Ist dasselbe Lebensmittel gespeichert, gilt dessen Wahl von Hand, auch „Automatisch“: Ein Korb kann älter sein.
     func grouped(_ food: Food) -> Food {
-        guard food.scoreGroup == nil, let known = first(where: { $0.id == food.id })?.scoreGroup else { return food }
+        guard let known = first(where: { $0.id == food.id }) else { return food }
         var result = food
-        result.scoreGroup = known
+        result.scoreGroup = known.scoreGroup
         return result
     }
     /// Merkt sich die Wahl von Hand, auch für ein Lebensmittel, das hier noch fehlt, etwa aus dem Gespräch. `nil` nimmt sie zurück.
-    mutating func setGroup(_ group: FoodGroup?, for food: Food) {
+    /// Gelöschte eigene Lebensmittel und Gerichte legt das nicht neu an. `recipes`: alle, die es noch gibt.
+    mutating func setGroup(_ group: FoodGroup?, for food: Food, recipes: [Recipe]) {
         guard contains(where: { $0.id == food.id }) else {
-            guard group != nil else { return }
+            guard group != nil, food.origin != .own, food.origin != .recipe || recipes.contains(where: { $0.foodID == food.id }) else { return }
             var new = food
             new.scoreGroup = group
             use(new)

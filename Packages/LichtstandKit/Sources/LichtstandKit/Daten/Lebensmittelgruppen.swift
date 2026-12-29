@@ -18,6 +18,10 @@ enum FoodKind: Sendable, CaseIterable {
     case porridge
     /// Mus, Kompott oder Smoothie: Ob Zucker dazukam, sagt der Name nicht.
     case mash
+    /// Milchprodukt mit ganzem Obst. Der Fruchtzucker lässt sich nicht vom zugesetzten trennen.
+    case fruitDairy
+    /// Platzhalter neben einem erkannten Abzug: Sein Anteil zählt, was es ist, bleibt offen.
+    case unknown, unknownFruit
     /// Ohne Gruppe: Beilage, sonstiges Neutrales (Geflügel, Ei, Käse), Milch, Milchprodukt, Fertiges mit unbekannten Zutaten, Getränk oder Knabberei, Süßes, Übriges.
     case starch, plain, milk, dairy, dish, extra, sugary, other
 
@@ -51,6 +55,9 @@ enum FoodKind: Sendable, CaseIterable {
     static let made: [FoodKind] = [.beer, .radler, .wine, .sparkling, .spirits, .mixedDrink, .sugary, .juice, .mash, .dish, .dairy, .extra]
     /// Bringt Punkte oder gilt als neutral. Am Namen erkannt stimmt das nur, wenn darin nichts Unbekanntes steht.
     var needsCertainty: Bool { isPlant || [.grains, .porridge, .starch, .plain].contains(self) }
+    /// Kostet Punkte, egal was sonst noch dabei ist.
+    var isDeduction: Bool { isAlcohol || [.redMeat, .breadedMeat, .processedMeat, .sugary].contains(self) }
+    var lacksGroup: Bool { [.dish, .unknown, .unknownFruit].contains(self) }
     var isPlant: Bool { [.fruit, .driedFruit, .vegetables, .avocado, .nuts, .legumes].contains(self) }
     var hasMilkSugar: Bool { [.milk, .dairy, .porridge, .dish].contains(self) }
     var hasFruitSugar: Bool { [.fruit, .driedFruit, .juice].contains(self) }
@@ -58,7 +65,7 @@ enum FoodKind: Sendable, CaseIterable {
     /// Wie viel vom Gesamtzucker als zugesetzt gilt. Bei Milch und Fertigem bleiben 5 g je 100 g frei, das entspricht dem Milchzucker. `nil`: unbekannt.
     func addedSugar(of total: Double) -> Double? {
         switch self {
-        case .mash, .mixedDrink: total > 0 ? nil : 0
+        case .mash, .mixedDrink, .fruitDairy, .unknown, .unknownFruit: total > 0 ? nil : 0
         case .milk, .dairy, .porridge, .dish: max(0, total - 5)
         case .muesli, .extra, .sugary, .other, .beer, .radler, .wine, .sparkling, .spirits: total
         default: 0
@@ -123,12 +130,14 @@ public struct FoodContent: Codable, Sendable, Hashable {
         self.amounts = amounts
         self.estimated = FoodFactor.allCases.filter(estimated.contains)
         self.missing = FoodFactor.allCases.filter(missing.contains)
-        lacksGroup = kinds.isEmpty || kinds.contains(.dish)
+        lacksGroup = kinds.isEmpty || kinds.contains(where: \.lacksGroup)
     }
 
     /// Zugesetzter Zucker je 100 g, `nil` ohne Angabe. Ist Obst neben etwas dabei, das Zucker enthalten kann, lässt sich der Anteil nicht trennen.
-    private static func addedSugar(_ kinds: [FoodKind], total: Double?) -> Double? {
+    private static func addedSugar(_ all: [FoodKind], total: Double?) -> Double? {
         if total == 0 { return 0 }
+        // Süßes kostet auch neben Unbekanntem.
+        let kinds = all.contains(.sugary) ? all.filter { $0 != .unknown } : all
         guard !kinds.isEmpty else { return nil }
         if kinds.contains(where: \.hasFruitSugar) { return kinds.contains { $0 != .milk && $0.addedSugar(of: 100) != 0 } ? nil : 0 }
         guard let total else { return kinds.allSatisfy { $0.addedSugar(of: 100) == 0 } ? 0 : nil }

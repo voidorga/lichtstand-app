@@ -62,7 +62,7 @@ import Testing
         #expect(first.map(\.food.id) == ["estimate-omas-allerlei", cola.id] && first.allSatisfy { $0.food.scoreGroup == nil })
         // Beides steht noch nicht unter den Lebensmitteln.
         #expect(app.world.own.foods.isEmpty)
-        for (meal, group) in zip(first, [FoodGroup.vegetables, .neutral]) { app.world.own.foods.setGroup(group, for: meal.food) }
+        for (meal, group) in zip(first, [FoodGroup.vegetables, .neutral]) { app.world.own.foods.setGroup(group, for: meal.food, recipes: []) }
         let second = try await eat()
         #expect(second.map(\.food.scoreGroup) == [.vegetables, .neutral])
         #expect(second.last?.food.scoreContent.amounts.isEmpty == true && second.first?.food.scoreContent.amounts[.vegetables] == 100)
@@ -72,7 +72,13 @@ import Testing
             return second.contains { $0.id == meal.id }
         }
         #expect(edits.count == 2 && edits.allSatisfy { app.world.own.editable.isApplied($0) })
-        for meal in first { app.world.own.foods.setGroup(nil, for: meal.food) }
+        // Ein Korb von vorher behält die alte Wahl nicht, wenn inzwischen „Automatisch“ gilt.
+        _ = await app.actions.run("log_meal", try JSONValue(data: Data(body.utf8)), from: .assistant, in: place)
+        let basket = try #require(app.actions.basket(in: app.chatID))
+        #expect(basket.foods.map(\.food.scoreGroup) == [.vegetables, .neutral])
+        for meal in first { app.world.own.foods.setGroup(nil, for: meal.food, recipes: []) }
+        guard case .done = await app.actions.accept(basket.id, meals: basket.foods) else { Issue.record("nicht eingetragen"); return }
+        #expect(app.world.own.meals.suffix(2).allSatisfy { $0.food.scoreGroup == nil })
         let third = try await eat()
         #expect(third.allSatisfy { $0.food.scoreGroup == nil })
     }

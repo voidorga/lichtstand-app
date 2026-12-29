@@ -137,7 +137,7 @@ public extension EditContext {
         self.completed = completed
         customExercises = own.customExercises
         ownFoods = own.foods.filter { $0.origin == .own } + own.recipes.compactMap(\.food)
-        groupedFoods = own.foods.filter { $0.scoreGroup != nil }
+        savedFoods = own.foods
         changes = own.changes; usesMemory = own.settings.usesMemory; foreign = ForeignTexts(own.foreignTexts)
         // Eine fremde KI kennt weder das Gedächtnis noch die Check-ins.
         if case .connection = source { data.memories = MemoryBook(); data.checkIns = [] }

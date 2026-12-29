@@ -24,7 +24,9 @@ enum FoodNames {
             if let made = FoodKind.made.first(where: found.contains) {
                 if foods.isEmpty {
                     let hasMilk = made == .extra && parts.dropFirst().contains { kinds(in: $0).found == [FoodKind.milk] }
-                    return [hasMilk ? .milk : made]
+                    // „Joghurt mit Banane“: Der Fruchtzucker lässt sich nicht vom zugesetzten trennen.
+                    let hasFruit = made == .dairy && parts.dropFirst().contains { kinds(in: $0).found.contains { [.fruit, .driedFruit].contains($0) } }
+                    return [hasMilk ? .milk : hasFruit ? .fruitDairy : made]
                 }
                 found = [made]
             }
@@ -32,8 +34,13 @@ enum FoodNames {
         }
         guard foods.contains(where: \.needsCertainty) else { return foods }
         // „Pfirsiche in Sirup“.
-        if inside.contains(where: { look(up: $0) == .kind(.sugary) }) { return foods.contains(where: \.isPlant) ? [.sugary] : [] }
-        return isUnsure && !isCertain ? [] : foods
+        if inside.contains(where: { look(up: $0) == .kind(.sugary) }) {
+            if foods.contains(where: \.isPlant) { return [.sugary] }
+            isUnsure = true
+        }
+        guard isUnsure, !isCertain else { return foods }
+        // Ein erkannter Abzug bleibt, mit seinem Anteil: „Brot mit Salami Milano“.
+        return foods.contains(where: \.isDeduction) ? foods.map { $0.isDeduction ? $0 : $0.hasFruitSugar ? .unknownFruit : .unknown } : []
     }
 
     /// Klein, ohne Umlaute und Akzente. „Apfel-Zimt-Porridge“ wird ein Wort, damit auch dort das Ende zählt.
@@ -89,15 +96,19 @@ enum FoodNames {
     }
 
     private static func kinds(in words: [String]) -> (found: [FoodKind], hasUnknown: Bool) {
+        // „Apfel Essig“ ist kein Obst.
+        if words.count > 1, words.contains("essig") { return ([], true) }
         var hits: [Hit] = [], index = 0, hasUnknown = false
         while index < words.count {
             if let joined = joinedKind(words[index...]) { hits.append(.kind(joined.kind)); index += joined.count; continue }
             let word = words[index]
             index += 1
             if let kind = english[word] ?? whole[word] { hits.append(.kind(kind)); continue }
-            if isHarmless(word) { continue }
+            if word == "rose" || isHarmless(word) { continue }
             if let hit = look(up: word) { hits.append(hit) } else { hasUnknown = true }
         }
+        // Neben anderem nennt es nur die Farbe: „Steak rosé“, „Rosé Champagner“.
+        if hits.isEmpty, words.contains("rose") { hits = [.kind(.wine)]; hasUnknown = false }
         let isDried = words.contains { $0.hasPrefix("getrocknet") || $0 == "dried" }
         var found: [FoodKind] = []
         for case .kind(let kind) in hits where !found.contains(kind) { found.append(isDried && kind == .fruit ? .driedFruit : kind) }
@@ -129,6 +140,8 @@ enum FoodNames {
     }
 
     private static let breads: [String] = ["brot", "broetchen", "toast", "semmel", "baguette"]
+    /// Hier nennt der Anfang keinen Belag.
+    private static let plainBreads: [String] = ["knaeckebrot", "buttertoast", "buttermilchbrot", "sandwichtoast", "burgerbroetchen"]
     /// Was nur die Form nennt. Dann gilt, was davor steht: „Apfelspalten“, „Beerenmischung“.
     private static let shapes: [String] = ["spalte", "scheibe", "stueck", "stueckchen", "wuerfel", "blaettchen", "stift", "haelfte", "schnitz", "raspel", "mischung", "mix"]
     /// Ebenso, aber nur bei Pflanzen: „Mozzarellasticks“ sind paniert.
@@ -147,7 +160,9 @@ enum FoodNames {
     private static func isTopped(_ forms: [String]) -> Bool {
         for form in forms {
             guard let bread = breads.first(where: form.hasSuffix), form != bread else { continue }
-            guard ends[form] == nil, case .kind(let topping)? = look(up: String(form.dropLast(bread.count))) else { return false }
+            guard !plainBreads.contains(where: form.hasSuffix), let start = look(up: String(form.dropLast(bread.count))) else { return false }
+            // „Mettbrötchen“.
+            guard case .kind(let topping) = start else { return true }
             return ![.starch, .grains, .muesli, .oil, .nuts, .legumes, .vegetables, .extra].contains(topping) && !topping.isAlcohol
         }
         return false
@@ -209,7 +224,7 @@ enum FoodNames {
             """),
         (.wine, "gintonic aperolspritz rumcola colarum wodkaenergy wodkalemon whiskycola whiskeycola weissweinschorle weinschorle"), (.beer, "colabier biercola"),
         (.breadedMeat, "wienerschnitzel"), (.dish, "hotdog chilicon chilisin"), (.plain, "cremefraiche garnelencocktail shrimpcocktail krabbencocktail"),
-        (.starch, "sweetpotato sweetpotatoes sweetcorn"), (.extra, "coconutmilk coconutcream coconutwater almondmilk oatmilk soymilk"), (.mash, "applesauce"), (.mixedDrink, "pinacolada"), (.extra, "icedcoffee eiskaffee"),
+        (.starch, "sweetpotato sweetpotatoes sweetcorn"), (.extra, "coconutmilk coconutcream coconutwater almondmilk oatmilk soymilk"), (.mash, "applesauce"), (.mixedDrink, "pinacolada"), (.extra, "icedcoffee eiskaffee becksblue"),
     ])
 
     /// Englisches gilt nur als ganzes Wort in Einzahl oder Mehrzahl. Gekürzt wurde aus „Beeren“ sonst „beer“.
@@ -241,7 +256,7 @@ enum FoodNames {
     private static let whole: [String: FoodKind] = table([
         (.plain, "ei eier ente enten gans gaense rinderbruehe"), (.vegetables, "salat bete butternut lauch kohl okra porree"), (.sugary, "eis limo mars twix lift"),
         (.extra, "tee espresso chips"), (.spirits, "gin rum ouzo grappa cognac tequila raki korn"), (.beer, "ipa pils pilsener pilsner helles koelsch"),
-        (.sparkling, "sekt cava cremant"), (.wine, "spritz rose"), (.mixedDrink, "cidre most hugo mojito caipirinha margarita cocktail"), (.processedMeat, "wiener wienerle"), (.nuts, "chia"),
+        (.sparkling, "sekt cava cremant"), (.wine, "spritz"), (.mixedDrink, "cidre most hugo mojito caipirinha margarita cocktail"), (.processedMeat, "wiener wienerle"), (.nuts, "chia"),
         (.redMeat, "rind rinder rinds kalb kalbs schweine schweins lamm reh hirsch"), (.starch, "pasta"),
         (.legumes, "soja"), (.grains, "hafer"), (.milk, "milch sahne cappuccino latte"), (.dish, "sushi ramen gyros kebab"),
     ])
@@ -273,19 +288,19 @@ enum FoodNames {
         (.fish, "fisch thunfisch seelachs kabeljau dorsch zander scholle barsch seehecht pangasius tilapia"), (.fishFingers, "fischstaebchen backfisch"),
         (.redMeat, "schwein schweinelachs lammlachs"),
         (.processedMeat, """
-            wurst wuerste wuerstchen salami schinken speck leberkaese fleischkaese chorizo aufschnitt mortadella kassler lyoner cabanossi landjaeger krakauer frankfurter pastrami leberpastete
+            wurst wuerste wuerstchen salami schinken speck leberkaese leberkaes fleischkaese chorizo aufschnitt mortadella kassler lyoner cabanossi landjaeger krakauer frankfurter pastrami leberpastete
             """),
-        (.beer, "bier weinschorle hefeweizen kristallweizen becks krombacher"), (.radler, "radler alsterwasser"),
+        (.beer, "bier weinschorle roseschorle hefeweizen kristallweizen becks krombacher"), (.radler, "radler alsterwasser"),
         // Aperol und Baileys sind etwa so stark wie Wein.
         (.wine, "wein riesling merlot chardonnay sangria aperol baileys"), (.sparkling, "prosecco champagner champagne"),
         (.spirits, "schnaps wodka vodka whisky whiskey weinbrand likoer obstler kirschwasser"), (.mixedDrink, "apfelwein birnenwein"),
         (.starch, """
             reis mais kartoffel erdapfel erdaepfel suesskartoffel nudel spaghetti pasta couscous bulgur brot broetchen toast baguette semmel knoedel kloss gnocchi spaetzle mehl griess reiswaffel maiswaffel
-            linsenwaffel dinkelwaffel knaeckebrot zwieback polenta kartoffelmus kartoffelpueree kartoffelbrei ciabatta kruste penne fusilli buttertoast buttermilchbrot
+            linsenwaffel dinkelwaffel knaeckebrot zwieback polenta kartoffelmus kartoffelpueree kartoffelbrei ciabatta kruste penne fusilli buttertoast buttermilchbrot sandwichtoast burgerbroetchen
             """),
         (.plain, """
             haehnchen huhn huehner huehnchen haendl pute puten truthahn gefluegel kaese gouda mozzarella feta parmesan emmentaler cheddar camembert brie kokosnuss kokosflocke kokosoel
-            kokosfett palmoel palmfett muskatnuss kakaobohne margarine omelett ruehrei spiegelei garnele krabbe meeresfruechte tintenfisch schmand seitan weinbergschnecke kraeuterbutter
+            kokosfett palmoel palmfett muskatnuss kakaobohne margarine omelett ruehrei spiegelei eierspeise garnele krabbe meeresfruechte tintenfisch schmand seitan weinbergschnecke kraeuterbutter
             """),
         (.milk, "vollmilch magermilch hmilch kuhmilch weidemilch schlagsahne milchkaffee macchiato"),
         (.dairy, """
@@ -293,7 +308,7 @@ enum FoodNames {
             """),
         (.dish, """
             suppe sosse sauce dressing dip pesto ketchup mayonnaise mayo senf aioli aufstrich bruehe lasagne auflauf eintopf pfanne pizza burger sandwich risotto gratin quiche salat pueree brei
-            tomatenmark passata doener burrito taco nugget fruehlingsrolle maultasche ravioli tortellini bolognese carbonara erdnussbutterbrot nussmusbrot
+            tomatenmark passata doener burrito taco nugget fruehlingsrolle maultasche ravioli tortellini bolognese carbonara erdnussbutterbrot nussmusbrot schmalzbrot kartoffelsalat nudelsalat reissalat
             """),
         (.mash, "mus kompott smoothie fruchtpueree obstpueree apfelpueree"),
         (.juice, "saft schorle"),
