@@ -167,12 +167,12 @@ struct ReportRow: Sendable {
             }
             if let hit { items.append(Item(kind: .unit(hit), cell: cell)); index += size; continue }
             index += 1
-            items += single(token, unit: unit)
+            items += single(token, unit: unit, isFirst: !items.contains { $0.number != nil })
         }
         return joined(items)
     }
 
-    private static func single(_ token: Token, unit: (String) -> String?) -> [Item] {
+    private static func single(_ token: Token, unit: (String) -> String?, isFirst: Bool) -> [Item] {
         let cell = token.cell, bare = token.text.trimmingCharacters(in: CharacterSet(charactersIn: "()[]{};:"))
         func item(_ kind: Item.Kind) -> Item { Item(kind: kind, cell: cell) }
         if let mark = mark(token.text.lowercased()) { return [item(.mark(mark))] }
@@ -196,8 +196,8 @@ struct ReportRow: Sendable {
             if let form = unit(rest) { return [item(.number(found)), item(.unit(form))] }
             if let mark = rest == "-" ? Mark.low : mark(rest.lowercased()) { return [item(.number(found)), item(.mark(mark))] }
         }
-        // „↑128“ und „+128“. Mit Plus kann es auch eine Veränderung sein.
-        if let sign = bare.first, "+*↑▲↓▼".contains(sign), let mark = mark(String(sign)), let found = number(String(bare.dropFirst())) {
+        // „↑128“ und „+128“. Mit Plus kann es auch eine Veränderung sein, hinter dem Wert („82,4 kg +1,2 kg“) ist es sicher keiner.
+        if isFirst, let sign = bare.first, "+*↑▲↓▼".contains(sign), let mark = mark(String(sign)), let found = number(String(bare.dropFirst())) {
             var figure = item(.number(found))
             figure.isUnclear = sign == "+"
             return [item(.mark(mark)), figure]

@@ -513,7 +513,8 @@ enum ReportComma {
     /// Der gedruckte Bereich. Ohne Grenze passt dort alles.
     private struct Printed {
         let low: Double?, high: Double?, digits: Int
-        init(low: LabNumber?, high: LabNumber?) { self.low = low?.value; self.high = high?.value; digits = max(low?.digits ?? 0, high?.digits ?? 0) }
+        /// Die 0 in „0 - 50“ ist keine Grenze, darunter liegt nie ein Wert.
+        init(low: LabNumber?, high: LabNumber?) { self.low = low.flatMap { $0.value == 0 ? nil : $0.value }; self.high = high?.value; digits = max(low?.digits ?? 0, high?.digits ?? 0) }
         func isAbove(_ value: Double) -> Bool { high.map { value > $0 } ?? false }
         func contains(_ value: Double) -> Bool { !isAbove(value) && (low.map { value >= $0 } ?? true) }
         func isNear(_ value: Double) -> Bool { (low.map { value >= $0 / 3 } ?? true) && (high.map { value <= $0 * 3 } ?? true) }

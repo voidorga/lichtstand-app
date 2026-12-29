@@ -273,7 +273,9 @@ private extension ReportReading {
 
     /// Leicht erhöht und nicht markiert, wie es oft vorkommt.
     @Test func leichtErhoeht() {
-        for line in ["Cholesterin | 215 | mg/dl | < 200", "LDL-Cholesterin | 128 | mg/dl | < 116", "LDL-Cholesterin | 162 | mg/dl | < 116", "GPT | 64 | U/l | < 50", "HbA1c | 5,9 | % | < 5,7", "CRP | 7,4 | mg/l | < 5,0"] { #expect(chosen(lines(line)).count == 1, "\(line)") }
+        for line in ["Cholesterin | 215 | mg/dl | < 200", "LDL-Cholesterin | 128 | mg/dl | < 116", "LDL-Cholesterin | 162 | mg/dl | < 116", "GPT | 64 | U/l | < 50", "HbA1c | 5,9 | % | < 5,7", "CRP | 7,4 | mg/l | < 5,0",
+                     "LDL-Cholesterin | 128 | mg/dl | 0 - 116", "GPT | 64 | U/l | 0 - 50"] { #expect(chosen(lines(line)).count == 1, "\(line)") }
+        for line in ["CRP | 12 | mg/l | 0 - 5,0", "LDL-Cholesterin | 1284 | mg/dl | 0 - 116"] { #expect(chosen(lines(line)).isEmpty, "\(line)") }
     }
 
     // MARK: Schranken
@@ -341,6 +343,8 @@ private extension ReportReading {
         #expect(first("TSH | mU/l | 4,0")?.doubts == [.unclear] && first("Ferritin | µg/l | 88 | 30 - 400")?.doubts == [])
         #expect(lines("Untersuchung | Einheit | Ergebnis", "TSH | mU/l | 1,84").findings.map(\.doubts) == [[]])
         #expect(first("Gewicht (kg) | 82,4")?.doubts == [])
+        // Hinter dem Wert ist es eine Veränderung oder eine Fußnote.
+        for line in ["Gewicht | 82,4 kg | +1,2 kg", "Gewicht | 82,4 | kg | *1"] { #expect(first(line)?.text == "82,4" && first(line)?.doubts == [], "\(line)") }
     }
 
     // MARK: Namen
