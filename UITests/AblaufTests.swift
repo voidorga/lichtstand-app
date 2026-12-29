@@ -147,8 +147,11 @@ final class AblaufTests: XCTestCase {
             user.photograph("plus-rueckgaengig-\(tab)", in: self)
         }
         user.expectWater("250 ml")
-        // Der letzte Eintrag ist jetzt ein anderer.
-        user.openEntry("Wasser"); user.tap("500 ml"); user.expect("500 ml Wasser eingetragen"); user.tap("Fertig"); user.settle()
+        // Der letzte Eintrag ist jetzt ein anderer. Nicht über das Plus: Öffnet sich das Menü, geht die Meldung weg.
+        let row = user.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wasser' AND label CONTAINS '250 ml'")).firstMatch
+        XCTAssertTrue(user.reach(row), "Die Zeile „Wasser“ ist nicht zu erreichen")
+        user.tap(row) { user.app.navigationBars["Wasser"].waitForExistence(timeout: 10) }
+        user.tap("500 ml"); user.expect("500 ml Wasser eingetragen"); user.tap("Fertig"); user.settle()
         user.expectWater("750 ml")
         user.tap(undo); user.expect("250 ml Wasser gelöscht")
         user.expectWater("500 ml")

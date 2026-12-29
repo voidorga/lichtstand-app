@@ -495,7 +495,7 @@ struct Bediener {
         open(tab: "Eintragen", file: file, line: line)
         // Genau dieser Name: „250 ml Wasser eintragen“ enthält auch „Wasser“.
         let button = app.buttons[name].firstMatch
-        guard button.waitForExistence(timeout: 8), isReachable(button) || reach(button) else { XCTFail("„\(name)“ fehlt im Menü hinter dem Plus", file: file, line: line); return }
+        guard button.waitForExistence(timeout: 8), isReachable(button) || reach(button, side: 0.06) else { XCTFail("„\(name)“ fehlt im Menü hinter dem Plus", file: file, line: line); return }
         tap(button, file: file, line: line) { app.navigationBars[title ?? name].waitForExistence(timeout: 10) }
     }
 
