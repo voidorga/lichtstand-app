@@ -207,6 +207,43 @@ import Testing
         #expect(await store.saved.isEmpty)
     }
 
+    /// Nachgereicht wird nichts, was eine andere App inzwischen gebracht hat.
+    @Test func nachreichenVerdoppeltNichts() async throws {
+        let (store, phone, book) = setUp(.denied)
+        _ = try await book.add([fat()])
+        await store.add(other: BodyResult(kind: .bodyFat, value: 18.5, date: noon.addingTimeInterval(600)))
+        await store.set(.granted); await book.handOver()
+        #expect(phone.phoneBody.isEmpty)
+        #expect(await store.saved.isEmpty)
+    }
+
+    /// Lässt sich nichts sichern, etwa bei voller Platte, stimmt trotzdem, was die Meldung sagt.
+    @Test func sichernScheitert() async throws {
+        let (store, phone, book) = setUp()
+        let muscle = BodyResult(kind: .muscleMass, value: 38, date: noon), fat = fat()
+        _ = try await book.add([muscle, fat])
+        phone.isFull = true
+        var other = muscle; other.value = 39
+        let changed = other
+        await #expect(throws: BodyPhone.Full.self) { try await book.change(muscle.id, to: changed) }
+        await #expect(throws: BodyPhone.Full.self) { try await book.remove(muscle) }
+        #expect(phone.phoneBody == [muscle])
+        // Was nur in Apple Health liegt, ist nach dem Löschen dort wirklich weg.
+        try await book.remove(fat)
+        #expect(await store.saved.isEmpty)
+    }
+
+    /// Zwei Einträge kurz hintereinander kommen beide an.
+    @Test func zweiSchnellHintereinander() async throws {
+        let (store, phone, book) = setUp()
+        let fat = fat(), weight = BodyResult(kind: .weight, value: 80, date: noon)
+        async let one = book.add([fat])
+        async let two = book.add([weight])
+        _ = try await (one, two)
+        #expect(await Set(store.saved.keys) == [fat.id, weight.id])
+        #expect(phone.phoneBody.isEmpty)
+    }
+
     /// Gewicht aus älteren Versionen zieht mit seiner Kennung um. Beim zweiten Versuch entsteht kein zweites.
     @Test func altesGewichtZiehtUm() {
         var data = UserData()
@@ -302,7 +339,10 @@ import Testing
     func hideDemo() { phoneBody = own; own = []; isBodyDemo = false; bodyGeneration += 1 }
     func erase() { phoneBody = []; bodyGeneration += 1 }
     private var cache = RecordCache()
-    func changePhoneBody(_ change: (inout [BodyResult]) -> Void) async throws { change(&phoneBody) }
+    struct Full: Error {}
+    /// Wie in der App: Erst ändert sich der Speicher, dann scheitert die Platte.
+    var isFull = false
+    func changePhoneBody(_ change: (inout [BodyResult]) -> Void) async throws { change(&phoneBody); if isFull { throw Full() } }
     func beginBodyWrite() -> RecordCache.Ticket { openWrites += 1; return cache.beginWrite() }
     func endBodyWrite(_ ticket: RecordCache.Ticket, _ result: BodyResult?, changed: Bool) { openWrites -= 1; cache.endWrite(ticket, nil) }
 }

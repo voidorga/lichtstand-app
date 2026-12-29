@@ -115,6 +115,13 @@ public protocol BodyStore: Sendable {
         for result in host.phoneBody where result.kind.healthGroup != nil && !unchecked.contains(result.id) {
             // Inzwischen alles gelöscht oder Beispieldaten an.
             guard !host.isBodyDemo, host.phoneBody.contains(result) else { continue }
+            // Nachgereicht wird oft viel später. Hat eine andere App denselben Wert inzwischen gebracht, stünde er sonst zweimal da.
+            if ids == nil, let others = try? await store.body(like: result.standard), others.contains(where: { $0.id != result.id && result.isSameMeasurement(as: $0) }) {
+                guard !host.isBodyDemo else { return first }
+                try? await host.changePhoneBody { $0.removeAll { $0 == result } }
+                continue
+            }
+            guard !host.isBodyDemo, host.phoneBody.contains(result) else { continue }
             let ticket = host.beginBodyWrite()
             do { try await store.saveBody(result.standard) }
             catch {
@@ -134,8 +141,13 @@ public protocol BodyStore: Sendable {
         let generation = host?.bodyGeneration
         try await inTurn { [self] () async throws -> Void in
             guard let host, host.bodyGeneration == generation else { return }
-            if host.phoneBody.contains(where: { $0.id == id }) {
-                try await host.changePhoneBody { list in if let index = list.firstIndex(where: { $0.id == id }) { list[index] = new } }
+            if let old = host.phoneBody.first(where: { $0.id == id }) {
+                do { try await host.changePhoneBody { list in if let index = list.firstIndex(where: { $0.id == id }) { list[index] = new } } }
+                catch {
+                    // Im Speicher steht schon der neue. Die Meldung sagt, es gelte der alte, also zurück.
+                    try? await host.changePhoneBody { list in if let index = list.firstIndex(where: { $0.id == id }) { list[index] = old } }
+                    throw error
+                }
                 _ = await handOverAll(of: nil)
             } else {
                 let ticket = host.beginBodyWrite()
@@ -155,7 +167,10 @@ public protocol BodyStore: Sendable {
                 do { try await store.deleteBody(result); host.endBodyWrite(ticket, nil, changed: true) }
                 catch { host.endBodyWrite(ticket, nil, changed: false); if !isHere { throw error } }
             }
-            try await host.changePhoneBody { $0.removeAll { $0.id == result.id } }
+            // Lag er nur in Apple Health, ist er jetzt weg. Ein Fehler beim Sichern hier behauptete sonst das Gegenteil.
+            guard let old = host.phoneBody.first(where: { $0.id == result.id }) else { return }
+            do { try await host.changePhoneBody { $0.removeAll { $0.id == old.id } } }
+            catch { try? await host.changePhoneBody { $0.append(old) }; throw error }
         }
     }
 
