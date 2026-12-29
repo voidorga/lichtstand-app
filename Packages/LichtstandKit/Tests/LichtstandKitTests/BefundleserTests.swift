@@ -241,6 +241,18 @@ private extension ReportReading {
         #expect(first("Vitamin D | 24 | ng/ml | 30 - 60")?.doubts == [])
     }
 
+    /// So kam „mU/l“ im Simulator an. Ein kurzer Name mit unlesbarer Einheit fehlte still.
+    @Test func kurzerNameOhneLesbareEinheit() throws {
+        let read = try #require(first("TSH | 1,84 | mU/! | 0,40 - 4,00"))
+        #expect(read.target == .lab("tsh") && read.unit == "mu/l" && read.doubts == [])
+        for line in ["TSH | 1,84 | ?? | 0,40 - 4,00", "CRP | 0,6 | rng | < 5,0"] {
+            let found = try #require(first(line), "\(line)")
+            #expect(found.unit == nil && found.doubts.contains(.noUnit), "\(line)")
+        }
+        // Ohne Bereich bleibt es ein Wort aus der Anschrift.
+        #expect(first("TSH | 1234") == nil)
+    }
+
     /// So kam „µg/l“ im Simulator an, dazu unsicher erkannt.
     @Test func mikrogrammFalschGelesen() throws {
         for unit in ["49/l", "4g/l", "49/I"] {

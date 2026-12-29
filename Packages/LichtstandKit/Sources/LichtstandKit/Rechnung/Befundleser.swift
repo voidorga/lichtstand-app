@@ -303,11 +303,13 @@ public struct ReportReader: Sendable {
         // Hinter dem Wert ist ein einzelnes „u“ kein Urin.
         let behind: [String] = words(in: items[start...]).flatMap(ReportNames.words).filter { $0.count > 2 }
         let source = row.text, urine: Bool = sample == .urine || ReportNames.isUrine(ReportNames.words(name) + behind, isName: true)
+        let hasRange = !(value.low + value.high).isEmpty
         var hits: [ReportTarget] = [], isExact = true
         if !urine {
             if let known, added.allSatisfy({ ReportNames.filler.contains($0) }) {
-                // Ein kurzes Kürzel ohne Einheit ist eher ein Wort aus der Anschrift.
-                if known.length <= 3, value.unit == nil, !isPressure, known.targets != [.body(.bmi)] { return nil }
+                // Ein kurzes Kürzel ohne Einheit ist eher ein Wort aus der Anschrift. Stehen Zahl und Bereich daneben, war nur die Einheit nicht zu lesen: „TSH | 1,84 | ? | 0,40 - 4,00“.
+                let isMeasured = hasRange && items.contains { $0.number != nil && $0.cell != nameCell }
+                if known.length <= 3, value.unit == nil, !isMeasured, !isPressure, known.targets != [.body(.bmi)] { return nil }
                 hits = known.targets
             } else { hits = similar(ReportNames.words(name).joined()); isExact = false }
         }
@@ -316,7 +318,7 @@ public struct ReportReader: Sendable {
         if !hits.isEmpty { return Found(targets: hits, name: name, isExact: isExact, mayAssign: false, row: value, source: source, page: page) }
         // Ohne bekannte Einheit ist es keine Messung, sondern Anschrift, Telefon oder Befundnummer. Steht die Zahl unter „Ergebnis“ und ein Bereich dabei,
         // ließ sich die Einheit nur nicht lesen: Dann fehlt die Zeile nicht still, sondern steht bei „Nicht übernommen“.
-        let isResult = !(value.low + value.high).isEmpty && items.contains { $0.number != nil && $0.cell != nameCell && columns?.kind(at: row.cells[$0.cell].x) == .result }
+        let isResult = hasRange && items.contains { $0.number != nil && $0.cell != nameCell && columns?.kind(at: row.cells[$0.cell].x) == .result }
         guard value.unit != nil || isResult, name.filter(\.isLetter).count >= 3 else { return nil }
         // Absolute Lymphozyten statt des Anteils: Der Name ist klar, die Einheit passt nicht. Da hilft auch kein Modell.
         return Found(targets: [], name: name, isExact: false, mayAssign: value.unit != nil && !urine && !isKnown && !ReportNames.isOther(ReportNames.words(name).joined()), row: value, source: source, page: page)
