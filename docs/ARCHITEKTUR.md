@@ -64,7 +64,7 @@ Unter „…“ → „Dokumente“ legt die Person Befunde, Körperscans und Br
 2. `ReportReader` (`Rechnung/Befundleser.swift`, ohne Vision und unter Linux getestet) macht daraus Werte. Fehlt eine Tabelle, setzt `ReportRow.lines` die Stücke nach Lage und Neigung zu Reihen zusammen. Namen und Einheiten stehen in `Befundnamen.swift`. Jeder Wert trägt seine gedruckte Zeile, der Bereich ist nie der Wert, Zeilen aus Urin zählen nicht.
 3. Namen, die dort fehlen, ordnet Apples Modell auf dem iPhone einer festen Liste von Kennungen zu (`BefundModell`). Es sieht nur den Namen und nennt nie eine Zahl. Ohne Apple Intelligence bleiben diese Zeilen unter „Nicht übernommen“.
 4. Auf der Prüfseite ist nur angekreuzt, woran es keinen Zweifel gibt (`ReportDoubt`). Ein verlorenes Komma steht genauso im Text wie eine richtige Zahl, es fällt nur am Bereich und an möglichen Grenzen auf (`ReportComma`).
-5. Das Datum kommt aus Entnahme oder Messung, sonst Eingang, sonst Ausdruck. Ist es nicht eindeutig, bleibt es leer, und ohne Datum lässt sich nichts sichern.
+5. Das Datum kommt nur aus Entnahme oder Messung. Fehlt beides oder ist es nicht eindeutig, bleibt es leer. Eingang und Ausdruck stehen darunter als Vorschläge zum Antippen (`ReportSuggestion`), der Eingang zuerst. Ohne Datum lässt sich nichts sichern.
 
 Die Kennung jedes Eintrags entsteht aus Dokument und Messwert (`ReportID`). Wer dasselbe Dokument noch einmal ausliest, sieht deshalb „Schon eingetragen“, auch wenn Datum, Uhrzeit oder Zahl geändert sind. Ein neues Feld in den Dateien gibt es dafür nicht. Laborwerte gehen in `labResults`, Körperwerte über `BodyBook` wie von Hand eingetragene. Der erkannte Text liegt nur im Arbeitsspeicher, solange das Blatt offen ist.
 

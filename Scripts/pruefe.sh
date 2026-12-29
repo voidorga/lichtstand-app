@@ -252,7 +252,7 @@ hits=$(sort -u <<<"$papers" | tr '\n' '\0' | xargs -0 grep -HnE 'URLSession|URLR
 # Was die Texterkennung in einem Dokument liest, kennen nur diese Dateien, und keine davon sichert, sendet oder protokolliert.
 reader=("$kit"/Rechnung/{Befundnamen,Befundzeilen,Befundleser,Befundeintrag}.swift App/Bereiche/Labor/Befund{Erkennung,Modell,Pruefung}.swift)
 guarded "Erkannter Text aus Dokumenten" \
-  '(^|[^A-Za-z])Report(Piece|Page|Row|Reading|Finding|Unknown|Entry|Reader|Dates?|Names|Target|Comma|Doubt|ID)([^A-Za-z]|$)|Befund(Erkennung|Modell|Zuordnung|Pruefung)|Recognize(Documents|Text)Request|RecognizedTextObservation' \
+  '(^|[^A-Za-z])Report(Piece|Page|Row|Reading|Finding|Unknown|Entry|Reader|Dates?|Names|Target|Comma|Doubt|Suggestion|ID)([^A-Za-z]|$)|Befund(Erkennung|Modell|Zuordnung|Pruefung)|Recognize(Documents|Text)Request|RecognizedTextObservation' \
   "Gelesen wird ein Dokument nur in Befund*.swift, eingetragen erst auf der Prüfseite." "${reader[@]}"
 hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|NSLog|os_log|OSLog|Logger|print\(|dump\(|CSSearchable|UNMutable|UNNotification|serActivity|SharedContainer|UserDefaults|AppStorage|SceneStorage|Codable|JSONEncoder|FileManager|FileStore|\.write\(' "${reader[@]}" | grep -vE '^[^:]*:[0-9]+: *//')
 [ -n "$hits" ] && report "Erkannter Text aus einem Dokument würde gesichert, gesendet oder protokolliert. Lösung: weglassen, er lebt nur, solange die Prüfseite offen ist." "$hits"

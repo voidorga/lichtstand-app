@@ -49,7 +49,7 @@ private struct BefundPruefung: View {
     @State private var entries: [ReportEntry] = []
     @State private var skipped: [ReportUnknown] = []
     @State private var printed: ReportDate?
-    @State private var suggestions: [DayKey] = []
+    @State private var suggestions: [ReportSuggestion] = []
     /// `nil`, solange kein Datum feststeht. Heute wird nie angenommen.
     @State private var day: Date?
     /// Minuten seit Mitternacht, nur für Blutdruck und Blutzucker.
@@ -180,7 +180,8 @@ private struct BefundPruefung: View {
         printed = found.date
         if let date = found.date { day = date.day.start(); isDayKnown = true; minutes = date.minutes ?? 720 }
         // Was die Person selbst am Dokument eingetragen hat, ist ein Vorschlag. Es kann auch der Tag des Ausdrucks sein.
-        suggestions = found.date == nil ? ([document.day].compactMap { $0 } + found.suggestions.filter { $0 != document.day }) : []
+        suggestions = found.date == nil ? found.suggestions : []
+        if found.date == nil, let day = document.day, !suggestions.contains(where: { $0.day == day }) { suggestions.insert(ReportSuggestion(day: day, source: nil), at: 0) }
         stage = entries.isEmpty ? .nothing : .review
     }
 
@@ -230,12 +231,12 @@ private struct BefundPruefung: View {
                         .environment(\.locale, KoerperText.german).padding(.vertical, Theme.Space.xs).formularZeile()
                 }
             } else {
-                ForEach(suggestions, id: \.self) { suggestion in
-                    Button { day = suggestion.start(); isDayKnown = true; picks += 1 } label: { Text.ganz("\(LaborFormat.dayWithYear(suggestion)) nehmen").tapArea(maxWidth: .infinity, alignment: .leading) }
-                        .buttonStyle(.tap(nil)).foregroundStyle(Theme.accent).formularZeile()
-                }
                 Button { day = model.day.start(); isDayKnown = false; picks += 1 } label: { Text.ganz("Datum wählen").tapArea(maxWidth: .infinity, alignment: .leading) }
                     .buttonStyle(.tap(nil)).foregroundStyle(Theme.accent).formularZeile()
+                ForEach(suggestions, id: \.self) { suggestion in
+                    Button { day = suggestion.day.start(); isDayKnown = true; picks += 1 } label: { Text.ganz(title(suggestion)).multilineTextAlignment(.leading).tapArea(maxWidth: .infinity, alignment: .leading) }
+                        .buttonStyle(.tap(nil)).foregroundStyle(Theme.accent).formularZeile()
+                }
             }
         } header: {
             HStack { Text.ganz("Datum"); Spacer(); info.infoAtEdge() }
@@ -245,15 +246,25 @@ private struct BefundPruefung: View {
         .listRowBackground(Theme.card)
     }
 
+    /// Was für ein Datum es ist, steht dabei: Eingang und Ausdruck liegen oft Tage nach der Entnahme.
+    private func title(_ suggestion: ReportSuggestion) -> String {
+        let name = "\(LaborFormat.dayWithYear(suggestion.day)) nehmen"
+        return switch suggestion.source {
+        case .drawn: "\(name) (Entnahme)"
+        case .received: "\(name) (Eingang)"
+        case .printed: "\(name) (Druckdatum)"
+        case nil: name
+        }
+    }
+
     private var dateNote: String {
-        guard let day else { return "Wann wurde gemessen? Das Datum ist im Dokument nicht eindeutig. Ohne Datum lässt sich nichts sichern." }
+        guard let day else { return "Wann wurde gemessen? Das steht nicht eindeutig im Dokument. Ohne Datum lässt sich nichts sichern." }
         var note = "Der Tag der Blutabnahme oder Messung."
-        if let printed, printed.day == DayKey(day) {
-            switch printed.source {
-            case .drawn: note = "So steht es im Dokument."
-            case .received: note = "Das ist der Eingang im Labor. Eine Abnahme steht nicht dabei."
-            case .printed: note = "Das ist das Datum des Berichts. Wann gemessen wurde, steht nicht dabei."
-            }
+        if printed?.day == DayKey(day) { note = "So steht es im Dokument." }
+        switch suggestions.first(where: { $0.day == DayKey(day) })?.source {
+        case .received: note = "Das ist der Eingang im Labor. Wann gemessen wurde, steht nicht dabei."
+        case .printed: note = "Das ist das Datum des Berichts. Wann gemessen wurde, steht nicht dabei."
+        case .drawn, nil: break
         }
         if isMomentary, printed?.minutes == nil { note += " Die Uhrzeit steht nicht dabei. Prüfe sie." }
         return note

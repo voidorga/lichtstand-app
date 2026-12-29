@@ -311,7 +311,7 @@ enum ReportDates {
     /// Mehrere Tage: „03/04/2026“ kann beides sein. Keiner: Den Tag gibt es nicht.
     private struct Stamp { var days: [DayKey], minutes: Int?, label: Label? }
 
-    static func find(_ rows: [ReportRow], today: DayKey) -> (ReportDate?, [DayKey]) {
+    static func find(_ rows: [ReportRow], today: DayKey) -> (ReportDate?, [ReportSuggestion]) {
         var stamps: [Stamp] = [], waiting: [Label] = []
         for row in rows {
             let (found, labels) = read(row.text)
@@ -328,19 +328,24 @@ enum ReportDates {
         let useful = stamps.filter { $0.label != .born }
         // Ein Geburtsdatum ohne Beschriftung steht oft ein zweites Mal mit da.
         let born = Set(stamps.filter { $0.label == .born }.flatMap(\.days))
-        let suggestions = Set(useful.flatMap(\.days)).subtracting(born).sorted(by: >).prefix(3)
+        let suggestions = suggested(useful, without: born)
+        let drawn = useful.filter { $0.label == .drawn }, days = Set(drawn.flatMap(\.days))
+        guard days.count == 1, let day = days.first, drawn.allSatisfy({ $0.days.count == 1 }) else { return (nil, suggestions) }
+        // Blut kommt nicht vor der Entnahme an: Dann ist eines von beiden falsch gelesen.
+        let later = useful.filter { ($0.label == .received || $0.label == .printed) && $0.days.count == 1 }.flatMap(\.days)
+        guard later.allSatisfy({ $0 >= day }) else { return (nil, suggestions) }
+        return (ReportDate(day: day, minutes: drawn.compactMap(\.minutes).first), suggestions)
+    }
 
-        for (label, source) in [(Label.drawn, ReportDate.Source.drawn), (.received, .received), (.printed, .printed)] {
-            let same = useful.filter { $0.label == label }
-            guard !same.isEmpty else { continue }
-            let days = Set(same.flatMap(\.days))
-            guard days.count == 1, let day = days.first, same.allSatisfy({ $0.days.count == 1 }) else { return (nil, Array(suggestions)) }
-            // Blut kommt nicht vor der Entnahme an: Dann ist eines von beiden falsch gelesen.
-            let later = useful.filter { ($0.label?.rawValue ?? 0) > label.rawValue && $0.days.count == 1 }.flatMap(\.days)
-            guard later.allSatisfy({ $0 >= day }) else { return (nil, Array(suggestions)) }
-            return (ReportDate(day: day, minutes: same.compactMap(\.minutes).first, source: source), Array(suggestions))
+    /// Entnahme vor Eingang vor Ausdruck, zuletzt was ohne Beschriftung dasteht. Jeder Tag nur einmal.
+    private static func suggested(_ stamps: [Stamp], without born: Set<DayKey>) -> [ReportSuggestion] {
+        var found: [ReportSuggestion] = []
+        let groups: [(label: Label?, source: ReportSuggestion.Source?)] = [(.drawn, .drawn), (.received, .received), (.printed, .printed), (nil, nil)]
+        for group in groups {
+            let days = Set(stamps.filter { $0.label == group.label }.flatMap(\.days)).subtracting(born)
+            for day in days.sorted(by: >) where !found.contains(where: { $0.day == day }) { found.append(ReportSuggestion(day: day, source: group.source)) }
         }
-        return (nil, Array(suggestions))
+        return Array(found.prefix(3))
     }
 
     private static func label(_ words: [String]) -> Label? {

@@ -484,6 +484,22 @@ final class LaborTests: XCTestCase {
         }
     }
 
+    /// Ohne Entnahme bleibt das Datum leer. Eingang und Ausdruck sind nur Vorschläge, gesichert wird erst mit Datum.
+    func testDatumVorschlag() {
+        let user = openReport("eingang"); user.tap("Werte auslesen")
+        user.expect("Datum wählen", timeout: 60); user.settle()
+        user.photograph("auslesen-ohne-datum", in: self)
+        let save = user.element("Sichern (6)", in: .button)
+        XCTAssertTrue(save.waitForExistence(timeout: 8)); XCTAssertFalse(save.isEnabled, "Ohne Datum lässt sich sichern")
+        let received = user.element("nehmen (Eingang)", in: .button), printed = user.element("nehmen (Druckdatum)", in: .button)
+        XCTAssertTrue(received.exists && printed.exists, "Ein Vorschlag fehlt")
+        XCTAssertLessThan(received.frame.minY, printed.frame.minY, "Der Eingang steht nicht zuerst")
+        user.tap("nehmen (Eingang)")
+        user.expect("Das ist der Eingang im Labor")
+        XCTAssertTrue(save.isEnabled, "Mit Datum lässt sich nicht sichern")
+        user.photograph("auslesen-eingang", in: self)
+    }
+
     /// Körperscan im Beispiel: Beim Körperfett fehlt das Komma, es ist nicht angekreuzt. Blutdruck bekommt eine Uhrzeit.
     func testScanAuslesen() {
         let user = openReport("scan"); user.tap("Werte auslesen")
@@ -515,11 +531,11 @@ final class LaborTests: XCTestCase {
     }
 
     func testAuslesenGross() {
-        for kind in ["scan", "leer"] {
+        for kind in ["scan", "eingang", "leer"] {
             let user = openReport(kind, options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
             user.expect("Werte übernehmen?"); user.photograph("gross-auslesen-angebot-\(kind)", in: self)
             user.tap("Werte auslesen")
-            user.expect(kind == "scan" ? "Datum" : "Keine Werte gefunden", timeout: 60); user.settle()
+            user.expect(kind == "leer" ? "Keine Werte gefunden" : "Datum", timeout: 60); user.settle()
             let small = user.smallTargets()
             XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
             user.photograph("gross-auslesen-\(kind)", pages: 6, in: self)

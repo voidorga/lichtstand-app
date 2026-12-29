@@ -157,7 +157,7 @@ private extension ReportReading {
         let reading = read([ReportPage(tables: [[["Test", "Result", "Unit", "Reference range"], ["Hemoglobin", "15.1", "g/dL", "13.5 - 17.5"], ["Total cholesterol", "188", "mg/dL", "< 200"]]], pieces: [
             ReportPiece("Collected: March 11, 2026 8:15 AM", left: 0.1, leftY: 0.05, right: 0.5, rightY: 0.05, height: 0.015)])])
         #expect(reading.only(.lab("hemoglobin"))?.text == "15,1" && reading.only(.lab("cholesterol"))?.high == "200")
-        #expect(reading.date == ReportDate(day: DayKey(year: 2026, month: 3, day: 11), minutes: 495, source: .drawn))
+        #expect(reading.date == ReportDate(day: DayKey(year: 2026, month: 3, day: 11), minutes: 495))
     }
 
     @Test func eigenerWert() {
@@ -182,17 +182,28 @@ private extension ReportReading {
 
     @Test func datumswahl() {
         let drawn = DayKey(year: 2026, month: 3, day: 11)
-        #expect(date("Eingang: 12.03.2026", "Ausdruck: 14.03.2026", "Entnahme: 11.03.2026 08:15").date == ReportDate(day: drawn, minutes: 495, source: .drawn))
-        #expect(date("Ausdruck: 14.03.2026", "Eingang: 12.03.2026").date?.source == .received)
-        #expect(date("Berichtsdatum 14.03.26").date == ReportDate(day: DayKey(year: 2026, month: 3, day: 14), minutes: nil, source: .printed))
+        #expect(date("Eingang: 12.03.2026", "Ausdruck: 14.03.2026", "Entnahme: 11.03.2026 08:15").date == ReportDate(day: drawn, minutes: 495))
+        #expect(date("Messdatum 11.03.26").date == ReportDate(day: drawn, minutes: nil))
         #expect(date("Entnahme Eingang Ausdruck", "11.03.2026 12.03.2026 14.03.2026").date?.day == drawn)
         #expect(date("Entnahme: 11. März 2026").date?.day == drawn)
+    }
+
+    /// Eingang und Ausdruck sind nicht der Tag der Messung. Sie werden nur vorgeschlagen, der Eingang zuerst.
+    @Test func ohneEntnahmeNurVorschlag() {
+        let received = DayKey(year: 2026, month: 3, day: 12), printed = DayKey(year: 2026, month: 3, day: 14)
+        let both = date("Ausdruck: 14.03.2026", "Eingang: 12.03.2026 08:15")
+        #expect(both.date == nil && both.suggestions == [ReportSuggestion(day: received, source: .received), ReportSuggestion(day: printed, source: .printed)])
+        let one = date("Berichtsdatum 14.03.26")
+        #expect(one.date == nil && one.suggestions == [ReportSuggestion(day: printed, source: .printed)])
+        // Derselbe Tag steht nur einmal da.
+        #expect(date("Eingang: 14.03.2026", "Ausdruck: 14.03.2026").suggestions == [ReportSuggestion(day: printed, source: .received)])
+        #expect(date("Musterstadt, 14.03.2026").suggestions == [ReportSuggestion(day: printed, source: nil)])
     }
 
     /// Im Zweifel bleibt es leer, heute ist nie eine Antwort.
     @Test func datumUnklar() {
         let both = date("Collected: 03/04/2026")
-        #expect(both.date == nil && Set(both.suggestions) == [DayKey(year: 2026, month: 3, day: 4), DayKey(year: 2026, month: 4, day: 3)])
+        #expect(both.date == nil && Set(both.suggestions.map(\.day)) == [DayKey(year: 2026, month: 3, day: 4), DayKey(year: 2026, month: 4, day: 3)])
         #expect(date("Collected: 03/14/2026").date?.day == DayKey(year: 2026, month: 3, day: 14))
         #expect(date("Entnahme: 11.03.2027").date == nil)
         #expect(date("Entnahme: 31.02.2026").date == nil)

@@ -7,6 +7,8 @@ import UIKit
 enum Probebefund: String {
     /// Zwei Seiten als PDF, Tabelle mit Linien.
     case linien
+    /// Eine Seite wie `linien`, aber nur mit Eingang und Ausdruck.
+    case eingang
     /// Foto ohne Linien, das Blatt liegt schief.
     case schief
     /// Foto eines Ausdrucks: Perspektive, Schatten, Falten, Unschärfe, Rauschen.
@@ -19,14 +21,15 @@ enum Probebefund: String {
     private static let page = CGRect(x: 0, y: 0, width: 595, height: 842)
 
     func document() throws -> NeuesDokument {
-        guard self == .linien else {
+        guard self == .linien || self == .eingang else {
             guard let data = photo().jpegData(compressionQuality: 0.6) else { throw DokumentFehler.unreadable }
             return try Dokumentleser.photos([data], title: "Probebefund")
         }
+        let pages = self == .linien ? 2 : 1
         let pdf = UIGraphicsPDFRenderer(bounds: Self.page).pdfData { context in
-            for number in 0...1 { context.beginPage(); draw(number, in: context.cgContext) }
+            for number in 0..<pages { context.beginPage(); draw(number, in: context.cgContext) }
         }
-        return NeuesDokument(pdf: pdf, pages: 2, title: "Probebefund", checksum: "probebefund")
+        return NeuesDokument(pdf: pdf, pages: pages, title: "Probebefund", checksum: "probebefund")
     }
 
     // MARK: Text
@@ -38,6 +41,7 @@ enum Probebefund: String {
     private var lines: [String] {
         switch self {
         case .linien, .schief, .papier: ["Musterlabor, Musterweg 12, 01234 Musterstadt", "Telefon 01234 567890   Befundnummer 4711-0815", "Entnahme: 14.11.2025 08:15   Eingang: 14.11.2025   Ausdruck: 17.11.2025"]
+        case .eingang: ["Musterlabor, Musterweg 12, 01234 Musterstadt", "Eingang: 14.11.2025   Ausdruck: 17.11.2025"]
         case .scan: ["Musterstudio, Musterweg 12, 01234 Musterstadt", "Messung: 14.11.2025 09:41"]
         case .leer: ["Musterpraxis, Musterweg 12, 01234 Musterstadt", "Telefon 01234 567890   Aktenzeichen 4711", "17.11.2025"]
         }
@@ -46,7 +50,7 @@ enum Probebefund: String {
     private func rows(_ number: Int) -> [[String]] {
         switch self {
         case .linien where number == 1: [Self.head, ["Vitamin D", "24", "ng/ml", "30 - 60"], ["Mustermarker", "34", "U/l", "13 - 60"]]
-        case .linien, .schief, .papier: Self.blood
+        case .linien, .eingang, .schief, .papier: Self.blood
         case .scan: [["Messung", "Ergebnis", "Einheit", "Normbereich"], ["Gewicht", "82,4", "kg", "62 - 84"], ["Körperfettanteil", "185", "%", "10 - 20"], ["Muskelmasse", "38,9", "kg", "31 - 40"], ["Blutdruck", "128/82", "mmHg", ""]]
         case .leer: [["Guten Tag,"], ["Ihre Kontrolle war ohne Auffälligkeiten."], ["Kommen Sie in 6 Monaten wieder."]]
         }
@@ -61,7 +65,7 @@ enum Probebefund: String {
         for (index, row) in rows(number).enumerated() {
             let y: CGFloat = 170 + CGFloat(index) * 30
             for (column, cell) in row.enumerated() { write(cell, x: [56, 230, 330, 420][min(column, 3)], y: y + 7, isBold: index == 0 && row.count > 1) }
-            if self == .linien || self == .scan, row.count > 1 {
+            if self == .linien || self == .eingang || self == .scan, row.count > 1 {
                 UIColor(Theme.onAccent).setStroke()
                 for (left, right) in [(50, 224), (224, 324), (324, 414), (414, 545)] { context.stroke(CGRect(x: left, y: Int(y), width: right - left, height: 30)) }
             }

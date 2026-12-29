@@ -77,16 +77,23 @@ public struct ReportUnknown: Sendable, Identifiable, Equatable {
     let row: ReportRow.Reading
 }
 
-/// Datum aus dem Dokument. Entnahme oder Messung vor Eingang vor Ausdruck.
+/// Tag der Entnahme oder Messung, wie er im Dokument steht. Eingang und Ausdruck sind nur Vorschläge.
 public struct ReportDate: Sendable, Equatable {
+    public let day: DayKey, minutes: Int?
+}
+
+/// Ein Datum aus dem Dokument, das die Person selbst antippen muss.
+public struct ReportSuggestion: Sendable, Hashable {
     public enum Source: Int, Sendable { case drawn, received, printed }
-    public let day: DayKey, minutes: Int?, source: Source
+    /// `source` ist `nil`, wenn nichts davorsteht.
+    public let day: DayKey, source: Source?
+    public init(day: DayKey, source: Source?) { self.day = day; self.source = source }
 }
 
 public struct ReportReading: Sendable, Equatable {
     public internal(set) var findings: [ReportFinding] = [], unknown: [ReportUnknown] = []
-    /// `nil`, wenn es nicht eindeutig ist. Dann nennt `suggestions`, was im Dokument steht.
-    public internal(set) var date: ReportDate?, suggestions: [DayKey] = []
+    /// `nil`, wenn keine Entnahme oder Messung eindeutig dasteht. Dann nennt `suggestions`, was sonst im Dokument steht.
+    public internal(set) var date: ReportDate?, suggestions: [ReportSuggestion] = []
 }
 
 public struct ReportReader: Sendable {
