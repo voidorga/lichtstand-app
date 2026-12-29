@@ -3,6 +3,9 @@
 set -uo pipefail
 data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
+# Nur Wegwerf-Branch: auf iOS 27 zuerst die Seiten, um die es geht, dann der Rest.
+k=-only-testing:LichtstandUITests/KopfleisteTests
+runs=("$k/testHauptseiten $k/testTagesseiten" "$k/testTagebuch $k/testLadefehler" "$k/testGrosseSchrift $k/testEinstellungen $k/testKoerper $k/testTraining")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
@@ -67,8 +70,11 @@ run_tests() {
 }
 result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
-  if [ "$n" -gt 0 ] || [[ "${runs[$n]}" == "$real"* ]]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
+  if [[ "${runs[$n]}" == "$real"* ]]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+  xcrun simctl list devices | grep -B99 "$phone" | grep -E "^-- |$phone" | tail -2; xcrun simctl list devices -j | python3 -c "import json,sys; sys.exit(0 if any('iOS-27' in r and any(x['udid']=='$phone' for x in l) for r,l in json.load(sys.stdin)['devices'].items()) else 1)" || { echo "::error::Kein iOS 27"; exit 1; }
+  # Direkt nach dem Hochfahren ist der Mac überlastet, dann hängt der erste Start.
+  if [ "$n" = 0 ]; then for _ in $(seq 60); do sysctl -n vm.loadavg | tr , . | awk '{ exit !($2 < 8) }' && break; sleep 15; done; fi
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   if [[ "${runs[$n]}" == "$real"* ]]; then
     # Auch für einen einzelnen Test daraus. Das Recht vergibt simctl nur an eine App, die schon da ist.
