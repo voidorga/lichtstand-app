@@ -74,7 +74,7 @@ extension LineBreaks {
         telefon|nummern testo|steron thrombo|zyten tipp|fehlers tisch|tennis trai|niertes trainings|frei trainings|minuten trainings|plan trainings|pläne
         trainings|punkte trainings|reize trainings|stand trainings|tag trainings|vorlagen trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
         treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf trizeps|maschine trizeps|strecken um|gekehrter um|gerechnet umlenk|rolle
-        um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
+        um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|günstiger un|verändert un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
         unter|brochen unter|fangen unter|halten unter|haltung unter|scheiden unter|schenkeln unter|schied unter|schiede unter|schied|lich unter|stützt
         unter|stützung unter|suchung un|ver|schlüsselt un|voll|ständig varia|bilität ver|bindungen ver|bundenen ver|fälschen ver|gangenen ver|gleich|bar
         ver|gleichen ver|gleichs|basis ver|gleichs|tage ver|gleichs|wert ver|gleichs|werte ver|glichener ver|kleinern ver|kleinert ver|kleinertes ver|letzungen
