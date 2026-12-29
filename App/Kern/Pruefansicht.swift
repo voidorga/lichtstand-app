@@ -121,6 +121,12 @@ enum Pruefansicht: String, CaseIterable {
     /// `-probedokument`: Unter „Dokument hinzufügen“ steht ein selbst gezeichnetes PDF, die Auswahl von iOS lässt sich im Test nicht sicher bedienen.
     static let addsSampleDocument = arguments.contains("-probedokument")
 
+    /// `-probebefund <art>`: Statt des Probedokuments kommt ein erfundener Befund, siehe `Probebefund`.
+    static let sampleReport: Probebefund? = {
+        guard let i = arguments.firstIndex(of: "-probebefund"), arguments.indices.contains(i + 1) else { return nil }
+        return Probebefund(rawValue: arguments[i + 1])
+    }()
+
     /// `-dokument-ohne-eintrag`: Beim Start liegt eine Dokumentdatei da, die in keiner Liste steht, wie nach einem Abbruch.
     static let losesDocumentEntry = arguments.contains("-dokument-ohne-eintrag")
 

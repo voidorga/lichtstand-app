@@ -142,7 +142,7 @@ struct LaborFeld: View {
         return choices
     }
 
-    private static func text(_ issue: LabIssue) -> String {
+    static func text(_ issue: LabIssue) -> String {
         switch issue {
         case .number(let problem): number(problem)
         case .range(let part, let problem):
@@ -260,6 +260,7 @@ struct LaborEintragView: View {
     /// Für die Rückfrage: der Tag, der gesichert wird, auch wenn das Blatt über Mitternacht offen blieb.
     private var drawnOn: String { day == model.day ? "heute" : day == model.day.adding(-1) ? "gestern" : "am \(LaborFormat.day(day))" }
     @State private var creates = false
+    @State private var way = DokumentWeg()
     @State private var closings = 0
     @State private var savings = 0
     @FocusState private var focus: LaborFocus?
@@ -346,6 +347,9 @@ struct LaborEintragView: View {
                 } show: { show($0) }
             }
         }
+        // Wer nichts selbst eingetippt hat, ist nach dem Sichern dort fertig.
+        .onChange(of: way.opens) { if way.opens { focus = nil } }
+        .dokumentWeg($way) { if filled.isEmpty { close() } }
         .interactiveDismissDisabled(!filled.isEmpty)
         .haptic(.tap, trigger: closings)
         .haptic(.tap, trigger: creates) { _, new in new }
@@ -373,6 +377,7 @@ struct LaborEintragView: View {
 
     private var form: some View {
         Form {
+            if search.isEmpty { DokumentWegZeile(way: $way) }
             Section {
                 LaborDatum(date: Binding(get: { date }, set: { date = $0; dateTouched = true }))
             } footer: {

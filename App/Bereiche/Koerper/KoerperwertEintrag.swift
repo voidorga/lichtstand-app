@@ -3,7 +3,7 @@ import LichtstandUI
 import SwiftUI
 
 /// Eingabefeld, das gerade offen ist. Nur der Blutdruck hat zwei.
-private struct WertFokus: Hashable { let kind: BodyKind, isLower: Bool }
+struct WertFokus: Hashable { let kind: BodyKind, isLower: Bool }
 
 /// Blatt „Körperwerte“: eine Messung, so viele Werte, wie man hat. Mit `entry` ändert es genau diesen.
 struct KoerperwertEintrag: View {
@@ -18,6 +18,7 @@ struct KoerperwertEintrag: View {
     @State private var savings = 0
     /// iOS fragt gerade nach dem Recht. Das Blatt bleibt so lange offen.
     @State private var isSaving = false
+    @State private var way = DokumentWeg()
     @FocusState private var focus: WertFokus?
 
     init(_ kinds: [BodyKind] = BodyKind.allCases) {
@@ -40,6 +41,7 @@ struct KoerperwertEintrag: View {
     var body: some View {
         NavigationStack {
             Form {
+                if entry == nil { DokumentWegZeile(way: $way) }
                 Section {
                     KoerperwertDatum(date: $date)
                 } footer: {
@@ -74,6 +76,8 @@ struct KoerperwertEintrag: View {
                 }
             }
         }
+        .onChange(of: way.opens) { if way.opens { focus = nil } }
+        .dokumentWeg($way) { if !isChanged { dismiss() } }
         .interactiveDismissDisabled(isChanged)
         .haptic(.tap, trigger: closings)
         .haptic(.tap, trigger: asksDiscard || asksDelete) { _, new in new }
@@ -143,7 +147,7 @@ private struct KoerperwertDatum: View {
 }
 
 /// Eine Zeile: Name, Zahl und Einheit, darunter was nicht stimmt.
-private struct KoerperwertFeld: View {
+struct KoerperwertFeld: View {
     @Binding var draft: BodyDraft
     let focus: FocusState<WertFokus?>.Binding
     @Environment(\.dynamicTypeSize) private var typeSize

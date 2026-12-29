@@ -40,8 +40,8 @@ grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.
   || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground, nightSkyBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 # „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
-# Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+# Ausgenommen sind Listen, in denen nur gesucht wird, auch die Namen aus Befunden, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Befundnamen|Probebefund|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
   while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
@@ -223,15 +223,15 @@ kit=Packages/LichtstandKit/Sources/LichtstandKit
 guarded "Laborwerte" \
   '[Ll]ab[A-Z]|[a-z]Lab([^a-z]|$)|Labor[A-Z]|[Pp]henoAge|laborwerte' \
   "Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an Coach, Uhr, Widgets, Mitteilungen oder Austausch." \
-  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift "$kit"/Modelle/Koerperwerte.swift \
+  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge,Befundnamen,Befundzeilen,Befundleser,Befundeintrag}.swift "$kit"/Modelle/Koerperwerte.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \
   'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
   "Die Liste bleibt in App/Bereiche/Koerper. Nach außen gehen nur die Tageswerte, die Fuellung.swift freigibt." \
-  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/Koerperspeicher.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
-  Packages/LichtstandKit/Sources/LichtstandHealth/HealthBody.swift App/Kern/{AppModel,Pruefansicht}.swift App/Bereiche/Labor/LaborKanarie.swift
+  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/{Koerperspeicher,Befundnamen,Befundeintrag}.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
+  Packages/LichtstandKit/Sources/LichtstandHealth/HealthBody.swift App/Kern/{AppModel,Pruefansicht}.swift App/Bereiche/Labor/{LaborKanarie,BefundModell,BefundPruefung}.swift
 
 # Abgelegte Dokumente enthalten alles, was ein Arzt oder ein Labor schreibt.
 guarded "Gesundheitsdokumente" \
@@ -248,6 +248,26 @@ hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.doc
 papers=$(grep -rlE 'HealthDocument|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Bereiche/Labor "$kit"/Daten/Befunde.swift | grep -v 'Kanarie\.swift$'; ls App/Bereiche/Labor/Dokument*.swift)
 hits=$(sort -u <<<"$papers" | tr '\n' '\0' | xargs -0 grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults')
 [ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der Dokumente. Lösung: Hinaus geht ein Dokument nur mit „Teilen“ oder dem Export, beides von Hand." "$hits"
+
+# Was die Texterkennung in einem Dokument liest, kennen nur diese Dateien, und keine davon sichert, sendet oder protokolliert.
+reader=("$kit"/Rechnung/{Befundnamen,Befundzeilen,Befundleser,Befundeintrag}.swift App/Bereiche/Labor/Befund{Erkennung,Modell,Pruefung}.swift)
+guarded "Erkannter Text aus Dokumenten" \
+  '(^|[^A-Za-z])Report(Piece|Page|Row|Reading|Finding|Unknown|Entry|Reader|Dates?|Names|Target|Comma|Doubt|Suggestion|ID)([^A-Za-z]|$)|Befund(Erkennung|Modell|Zuordnung|Pruefung)|Recognize(Documents|Text)Request|RecognizedTextObservation' \
+  "Gelesen wird ein Dokument nur in Befund*.swift, eingetragen erst auf der Prüfseite." "${reader[@]}"
+hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|NSLog|os_log|OSLog|Logger|print\(|dump\(|CSSearchable|UNMutable|UNNotification|serActivity|SharedContainer|UserDefaults|AppStorage|SceneStorage|Codable|JSONEncoder|FileManager|FileStore|\.write\(' "${reader[@]}" | grep -vE '^[^:]*:[0-9]+: *//')
+[ -n "$hits" ] && report "Erkannter Text aus einem Dokument würde gesichert, gesendet oder protokolliert. Lösung: weglassen, er lebt nur, solange die Prüfseite offen ist." "$hits"
+# Apples Modell sieht nur Namen von Zeilen, nie Wert, Datum oder den Rest der Seite.
+hits=$(grep -HnE '\.(source|page|row|findings|suggestions|pieces|tables|text)([^A-Za-z]|$)' App/Bereiche/Labor/BefundModell.swift)
+[ -n "$hits" ] && report "Mehr als der Name einer Zeile für Apples Modell. Lösung: nur row.name fragen, Werte lesen die festen Regeln." "$hits"
+# „\(row)“ oder String(describing: row) gäbe die ganze Zeile samt Wert mit.
+hits=$(grep -HnE '(^|[^A-Za-z.])(row|rows|unknown)([^A-Za-z.(:]|$)' App/Bereiche/Labor/BefundModell.swift | grep -vE 'for row in rows|let rows = unknown\.|guard !rows\.isEmpty')
+[ -n "$hits" ] && report "Eine ganze Zeile für Apples Modell. Lösung: nur row.name in den Text setzen." "$hits"
+
+# Apples Modell läuft nur auf dem iPhone. Ein anderes Modell oder Apples Server wäre ein Weg hinaus.
+guarded "Apples Sprachmodell" 'import FoundationModels' "GeraeteCoach benutzen, Dokumente kennt nur BefundModell." \
+  App/Bereiche/Assistent/{CoachDienste,EssenDienste}.swift App/Bereiche/Labor/BefundModell.swift
+hits=$(grep -E 'PrivateCloudCompute|LanguageModelSession\([^)]*model:|LanguageModelSession\($' <<<"$code")
+[ -n "$hits" ] && report "Sprachmodell, das nicht sicher auf dem iPhone läuft. Lösung: LanguageModelSession(instructions: …), das nimmt immer SystemLanguageModel.default." "$hits"
 
 guarded "Antworten zu Rauchen und Alkohol" \
   '[Ll]ifestyle|KnownHabits|AntwortEntwurf' \

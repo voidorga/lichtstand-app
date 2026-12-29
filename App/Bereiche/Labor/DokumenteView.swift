@@ -27,7 +27,7 @@ struct DokumenteView: View {
             ToolbarItem(placement: .topBarTrailing) { DokumentMenue(source: $source) { Image(systemName: "plus") }.accessibilityLabel("Dokument hinzufügen").disabled(isWorking) }
         }
         .dokumentAufnahme($source, isWorking: $isWorking) { kind = nil; opened = $0.id }
-        .navigationDestination(item: $opened) { DokumentView(id: $0) }
+        .navigationDestination(item: $opened) { DokumentView(id: $0, isNew: true) }
     }
 
     private var empty: some View {
@@ -63,7 +63,7 @@ struct DokumenteView: View {
     }
 }
 
-private struct DokumentZeile: View {
+struct DokumentZeile: View {
     let document: HealthDocument
 
     var body: some View {

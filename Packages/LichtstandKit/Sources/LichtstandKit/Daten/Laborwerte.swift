@@ -38,7 +38,7 @@ public struct LabMarker: Codable, Sendable, Identifiable, Hashable {
     public var units: [LabUnit]
     /// Grenzen in der Grundeinheit, nur gegen Tippfehler. Nie anzeigen, nie als Bewertung benutzen.
     public var low: Double, high: Double
-    /// Übliche Größenordnung in der Grundeinheit, nur um vertauschte Einheiten zu bemerken. Nie anzeigen.
+    /// Übliche Größenordnung in der Grundeinheit, nur um vertauschte Einheiten und ein verlorenes Komma zu bemerken. Nie anzeigen.
     public var anchor: Double?
     public var note: String
     public var isOwn: Bool { id.hasPrefix("eigen-") }

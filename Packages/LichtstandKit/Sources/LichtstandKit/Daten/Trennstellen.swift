@@ -5,7 +5,7 @@ extension LineBreaks {
     /// `|`: Hier darf ein Trennstrich stehen. Alles steht mit kleinem Anfangsbuchstaben da und gilt auch für den großen.
     /// `Scripts/pruefe.sh` verlangt jedes ab 10 Buchstaben, das die App zeigt.
     public static let longWords = """
-        abbau|produkt abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
+        abbau|produkt abge|legtes abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
         alltags|werte alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt an|gefangener an|geheftete an|gehobenem an|genommenen an|gestrengt
         an|gewinkelt an|gewinkelten an|gezogenen an|melde|verfahren an|strengend an|strengung an|vertraust an|weisungen apfel|schnitze apo|lipo|protein
@@ -123,6 +123,6 @@ extension LineBreaks {
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
         wach|phase um|benannt mes|sungen magne|sium an|meldung auf|wärmen
-        doku|menten probe|dokument arzt|briefe körper|scan körper|scans labor|bericht labor|berichte auffällig|keiten freund|lichen tri|glyceride körper|analyse wieder|gefundenes ge|wechselt muskel|masse körper|wasser knochen|masse viszeral|fett bauch|umfang körper|wert
+        doku|menten probe|dokument arzt|briefe körper|scan körper|scans labor|bericht labor|berichte auffällig|keiten freund|lichen tri|glyceride körper|analyse wieder|gefundenes ge|wechselt muskel|masse körper|wasser knochen|masse viszeral|fett bauch|umfang körper|wert körper|werten an|gekreuzt druck|datum
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }
