@@ -71,7 +71,7 @@ private struct StressNumbers: View {
 
     private var numbers: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.l)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.m))
-        layout {
+        return layout {
             number("Höchster", stress.highest, time(of: stress.curve.max { $0.value < $1.value }))
             number("Tiefster", stress.lowest, time(of: stress.curve.min { $0.value < $1.value }))
             number("Schnitt", stress.average, nil)
