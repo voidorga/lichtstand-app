@@ -44,6 +44,39 @@ final class BilderTests: XCTestCase {
         let sheet = Bediener("weckerStellen", options: ["-weckerprobe", "bereit"]); sheet.expect("Schlummern", timeout: 20); sheet.settle(); sheet.photograph("wecker-stellen", in: self)
     }
 
+    /// Weit unter dem Bild läuft das Motiv weiter: Der freie Rand sieht links anders aus als rechts. Bei „Transparenz reduzieren“ bleibt nur der Farbverlauf, dann sind beide gleich.
+    func testMuster() {
+        for screen in ["belastung", "erholung", "stress", "energie", "puls", "vitalwerte"] {
+            for hides in [false, true] {
+                let user = Bediener(screen, options: hides ? ["-transparenz-reduziert"] : []); user.expect("Heute, ", timeout: 20); user.settle()
+                for _ in 0..<2 { user.app.swipeUp() }
+                user.settle()
+                guard let share = marginDifference(user) else { XCTFail("\(screen): Kein Bild"); continue }
+                XCTAssertTrue(hides ? share == 0 : share > 0.15, "\(screen)\(hides ? " ohne Motiv" : ""): \(Int(share * 100)) % der Zeilen sind links und rechts verschieden")
+            }
+        }
+    }
+
+    /// Anteil der Bildzeilen, in denen sich der linke und der rechte Seitenrand sichtbar unterscheiden.
+    private func marginDifference(_ user: Bediener) -> Double? {
+        guard let picture = user.app.screenshot().image.cgImage else { return nil }
+        let scale = CGFloat(picture.width) / user.app.frame.width, height = user.app.frame.height
+        func column(_ x: CGFloat) -> [UInt8]? {
+            guard let strip = picture.cropping(to: CGRect(x: x * scale, y: 160 * scale, width: 2 * scale, height: (height - 260) * scale).integral) else { return nil }
+            var bytes = [UInt8](repeating: 0, count: strip.height * 4)
+            let isDrawn = bytes.withUnsafeMutableBytes { memory -> Bool in
+                guard let context = CGContext(data: memory.baseAddress, width: 1, height: strip.height, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                context.interpolationQuality = .medium
+                context.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: strip.height)); return true
+            }
+            return isDrawn ? bytes : nil
+        }
+        guard let left = column(6), let right = column(user.app.frame.width - 8), left.count == right.count, !left.isEmpty else { return nil }
+        let rows = left.count / 4
+        let different = (0..<rows).filter { row in (0..<3).contains { abs(Int(left[row * 4 + $0]) - Int(right[row * 4 + $0])) > 5 } }
+        return Double(different.count) / Double(rows)
+    }
+
     /// Schmaler Streifen am linken Rand auf Höhe des Datums, dort liegt ein funkelnder Stern und sonst nichts, was sich bewegt.
     private func sky(_ user: Bediener) -> Data? {
         guard let picture = user.app.screenshot().image.cgImage else { return nil }
