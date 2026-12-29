@@ -166,6 +166,8 @@ private struct AntwortKarten: View {
             .padding(Theme.Space.l).frame(maxWidth: .infinity, minHeight: 86).background(Theme.card, in: shape)
             .overlay { if isOn { shape.fill(Theme.accent.opacity(0.1)).strokeBorder(Theme.accent, lineWidth: 2) } }
             .contentShape(shape)
+            // Der Knopfstil blendet beim Loslassen, die Auswahl soll einfach wechseln.
+            .animation(nil, value: isOn)
         }
         .buttonStyle(.card(nil)).accessibilityLabel("\(option.name), \(option.text)").accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
