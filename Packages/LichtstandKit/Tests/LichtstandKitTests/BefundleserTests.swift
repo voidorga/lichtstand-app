@@ -260,6 +260,12 @@ private extension ReportReading {
             }
             return read([ReportPage(tables: [[cells]], pieces: pieces)]).findings.first?.doubts
         }
+        // Neben einem Vorwert mit Einheit ist „4g/dl“ der Wert selbst, und der war unsicher.
+        let old = [["Untersuchung", "Vorwert", "Ergebnis", "Referenzbereich"], ["Albumin", "4,1 g/dl", "4g/dl", "3,5 - 5,2"]]
+        var sheet = page(old)
+        sheet.pieces = sheet.pieces.map { ReportPiece($0.text, left: $0.left, leftY: $0.leftY, right: $0.right, rightY: $0.rightY, height: $0.height, isFaint: $0.text == "4g/dl") }
+        let albumins = read([sheet]).findings
+        #expect(albumins.map(\.text) == ["4"] && albumins.first?.doubts.contains(.unclear) == true)
         #expect(faint(2) == [] && faint(2, unit: "4g/l") == [] && faint(1) == [.unclear] && faint(3) == [.unclear])
     }
 

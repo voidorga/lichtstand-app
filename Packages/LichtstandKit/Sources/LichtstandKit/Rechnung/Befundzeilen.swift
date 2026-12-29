@@ -16,8 +16,11 @@ struct ReportRow: Sendable {
     var isFaint: Bool { cells.indices.contains { cells[$0].isFaint && !isMisreadUnit($0) } }
     /// „49/l“ gleich hinter dem Wert: Dass die Texterkennung hier unsicher war, sagt über die Zeile nichts.
     func isMisreadUnit(_ index: Int) -> Bool {
-        guard index > 1, ReportNames.microgram(cells[index].text) != nil else { return false }
-        return cells[index - 1].text.split(whereSeparator: \.isWhitespace).first.map { Self.number(String($0)) != nil } == true && !cells[index - 1].text.contains { "-–—−".contains($0) }
+        // Dieselbe Bedingung wie in `items`: Steht schon eine Einheit da oder davor mehr als der Wert, kann die 4 in „4g/dl“ eine Zahl sein.
+        guard index > 1, ReportNames.microgram(cells[index].text) != nil, !cells[..<index].contains(where: { $0.text.contains("/") }) else { return false }
+        let words = cells[index - 1].text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard let first = words.first, Self.number(first) != nil else { return false }
+        return words.count == 1 || words.count == 2 && Self.mark(words[1].lowercased()) != nil
     }
     /// Dieselbe Reihe, schlecht zu lesen.
     var faded: ReportRow { ReportRow(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true) }) }
