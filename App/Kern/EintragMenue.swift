@@ -30,15 +30,15 @@ private struct EintragMenueEbene: ViewModifier {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
-                ZStack(alignment: .bottom) {
-                    if isBuilt { menu(isOpen ? now : frame) }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .ignoresSafeArea()
-                .onChange(of: now, initial: true) { if isOpen { frame = now } }
-                .onChange(of: isOpen, initial: true) { _, opens in
-                    if opens { frame = now; if isBuilt { grow() } else { isBuilt = true } } else if isBuilt { shrink() }
-                }
+                // Die leere Fläche füllt den Bildschirm, das Menü liegt nur darauf. In sehr großer Schrift ist es höher als der Platz zwischen den sicheren
+                // Rändern. Bestimmte es die Größe selbst mit, schöbe `ignoresSafeArea` es um den Unterschied nach oben.
+                Color.clear.allowsHitTesting(false)
+                    .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { if isBuilt { menu(isOpen ? now : frame) } } }
+                    .ignoresSafeArea()
+                    .onChange(of: now, initial: true) { if isOpen { frame = now } }
+                    .onChange(of: isOpen, initial: true) { _, opens in
+                        if opens { frame = now; if isBuilt { grow() } else { isBuilt = true } } else if isBuilt { shrink() }
+                    }
             }
         }
     }
@@ -163,14 +163,12 @@ private struct EintragMenue: View {
         Group {
             if isLarge {
                 // In sehr großer Schrift wäre der Inhalt höher als ein kleiner Bildschirm. Wer am Anfang weiter nach unten zieht, schließt es.
-                // Die Höhe gibt eine leere Fläche vor. Gäbe sie der `ScrollView` selbst vor, säße das Glas 24 Punkt zu hoch.
-                Color.clear.frame(height: height == 0 ? room : min(height, room)).overlay {
-                    ScrollView { items.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 } }
-                        .scrollBounceBehavior(.always)
-                        .onScrollPhaseChange { old, new, context in
-                            if old == .interacting, new != .interacting, context.geometry.contentOffset.y + context.geometry.contentInsets.top < -40 { router.closeEntryMenu() }
-                        }
-                }
+                ScrollView { items.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 } }
+                    .scrollBounceBehavior(.always)
+                    .onScrollPhaseChange { old, new, context in
+                        if old == .interacting, new != .interacting, context.geometry.contentOffset.y + context.geometry.contentInsets.top < -40 { router.closeEntryMenu() }
+                    }
+                    .frame(height: height == 0 ? room : min(height, room))
             } else {
                 items.fixedSize(horizontal: false, vertical: true)
             }
