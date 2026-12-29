@@ -24,7 +24,16 @@ final class MenueWeg: NSObject {
     /// Ein Ereignis zwischen den Lagen, etwa „zu“.
     func note(_ text: String) { if Self.isOn { steps.append("\(time):\(text)") } }
 
-    func report() -> String { steps.joined(separator: " ") }
+    /// Wegwerf: was sonst noch auffällt, jedes nur einmal.
+    weak var bar: UITabBarController?
+    private var facts: [String] = [], isReset = false
+    func fact(_ text: String) { if Self.isOn, !facts.contains(text) { facts.append(text) } }
+    func report() -> String {
+        let items = (bar?.tabBar.items ?? []).map { $0.title ?? "-" }.joined(separator: ","), tabs = (bar?.tabs ?? []).map(\.title).joined(separator: ",")
+        let now = "gewaehlt\(bar?.selectedIndex ?? -9) items(\(items)) tabs(\(tabs)) zuhoerer:\(bar?.delegate.map { "\(type(of: $0))" } ?? "nil")"
+        defer { facts = [] }
+        return steps.joined(separator: " ") + " ‖ " + now + " ‖ " + facts.joined(separator: " ")
+    }
 
     private var time: Int { Int((CACurrentMediaTime() - start) * 1000) }
 
@@ -36,6 +45,7 @@ final class MenueWeg: NSObject {
             while let one = layer { opacity *= (one.presentation() ?? one).opacity; if one.isHidden { opacity = 0 }; layer = one.superlayer }
             now = "\(Int(top.rounded()))/\(Int((opacity * 100).rounded()))"
         }
+        if let bar { fact("sieht:\(bar.delegate.map { "\(type(of: $0))" } ?? "nil")") }
         guard now != last else { return }
         last = now; steps.append("\(time):\(now)")
     }

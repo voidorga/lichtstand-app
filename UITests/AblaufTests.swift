@@ -166,6 +166,32 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(user.isReachable(first), "Gleich wieder geöffnet, ist das Menü weg")
     }
 
+    func testWegZuhoerer() { measure("zuhoerer") }
+    func testWegDeckel() { measure("deckel") }
+    func testWegDeckelSpaet() { measure("deckelspaet") }
+    func testWegOhne() { measure("ohne") }
+
+    /// Wegwerf: misst X, Ziehen und Wischen mehrmals und schreibt alles ins Protokoll.
+    private func measure(_ way: String) {
+        continueAfterFailure = true
+        let user = Bediener("heute", options: ["-menue-weg", "-plus-weg", way]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars.firstMatch
+        let report = user.app.descendants(matching: .any)["menueweg"].firstMatch
+        user.settle()
+        for round in ["X1", "X2", "Ziehen1", "Wischen1", "Ziehen2", "Wischen2", "Ziehen3", "Wischen3", "Ziehen4", "Wischen4"] {
+            let open = bar.buttons["Eintragen"].exists ? bar.buttons["Eintragen"] : bar.buttons["Schließen"]
+            user.tap(open); _ = first.waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 1)
+            guard first.exists else { XCTFail("WEG \(way) \(round): Menü geht nicht auf \(report.label)"); continue }
+            if round.hasPrefix("X") { user.tap(bar.buttons["Schließen"]) } else {
+                let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), far = (bar.frame.midY - first.frame.midY) * (round.hasPrefix("Z") ? 0.5 : 0.9)
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: far)), withVelocity: XCUIGestureVelocity(rawValue: round.hasPrefix("Z") ? 300 : 2500), thenHoldForDuration: 0)
+            }
+            Thread.sleep(forTimeInterval: 2)
+            let label = bar.buttons["Eintragen"].exists ? "plus" : bar.buttons["Schließen"].exists ? "HAENGT" : "KEINELEISTE"
+            XCTFail("WEG \(way) \(round): \(label) menue \(first.exists) frage \(user.element("Frag Lichtstand", in: .button).exists) | \(report.label)")
+            if label != "plus" { user.photograph("weg-\(way)-\(round)", in: self) }
+        }
+    }
+
     /// Aufzeichnung von `MenueWeg`: „ms:Oberkante/Deckkraft“, dazwischen Ereignisse wie „ms:zu“.
     private struct MenuePath {
         struct Place { let top: Int, opacity: Int }

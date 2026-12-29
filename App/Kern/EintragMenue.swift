@@ -40,7 +40,7 @@ private struct EintragMenueEbene: ViewModifier {
     private var way: CGFloat { max(height - frame.bar, 1) }
 
     func body(content: Content) -> some View {
-        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.background { PlusOhneWechsel { router.toggleEntryMenu() } }.overlay {
+        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.background { PlusOhneWechsel(isOpen: isOpen) { router.toggleEntryMenu() } }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
@@ -114,7 +114,7 @@ private struct EintragMenueEbene: ViewModifier {
                 grip = nil
                 if value.translation.height > 60 || value.predictedEndTranslation.height > 160 {
                     speed = value.velocity.height / way
-                    router.closeEntryMenu()
+                    if PlusWeg.name == "deckelspaet" { DispatchQueue.main.async { router.closeEntryMenu() } } else { router.closeEntryMenu() }
                 } else {
                     grow()
                 }
