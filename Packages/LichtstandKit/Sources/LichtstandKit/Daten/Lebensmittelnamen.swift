@@ -19,7 +19,8 @@ enum FoodNames {
             return read(part, isAlcoholFree: isAlcoholFree, isVegan: isVegan)
         }
         // „Cola (Zero Sugar)“ und „Cola, 330 ml, light“.
-        for index in parts.indices.dropFirst() where parts[index].joint == .comma && parts[index].words.contains(where: isDiet(word:)) && parts[index].words.allSatisfy({ isDiet(word: $0) || ["sugar", "zucker"].contains($0) }) {
+        for index in parts.indices.dropFirst() where parts[index].joint == .comma && parts[index].words.contains(where: isDiet(word:)) {
+            guard kinds(in: parts[index].words.filter { !["sugar", "zucker"].contains($0) }).found.isEmpty else { continue }
             parts[index].kinds = []
             for other in 0..<index { parts[other].kinds = parts[other].kinds.map { $0 == .sweetDrink ? .dietDrink : $0 } }
         }
@@ -30,13 +31,16 @@ enum FoodNames {
         if parts.contains(where: { $0.isAfterWith && ($0.kinds.contains(where: \.isFish) || saysOtherwise($0.words)) }) {
             for index in parts.indices where !parts[index].isAfterWith { parts[index].kinds = parts[index].kinds.map { impliesMeat($0) ? .dish : $0 } }
         }
-        // „Burger (Falafel)“, „Döner/Hähnchen“ und „Lasagne, Gemüse“ in jeder Reihenfolge. Hinter „und“ beginnt ein eigenes Lebensmittel,
-        // und ab drei Teilen ist es eine Aufzählung: „Currywurst, Pommes, Gemüse“.
-        let listed = parts.count == 2 ? parts.indices.filter { parts[$0].joint == .comma && !parts[$0].isAfterWith } : []
-        let meatless = Set(listed.filter { index in
+        // „Burger (Falafel)“ und „Döner/Hähnchen“ nennen die Sorte, in jeder Reihenfolge. „Lasagne, Gemüse“ auch, aber ab drei Teilen ist es
+        // eine Aufzählung: „Currywurst, Pommes, Gemüse“. Hinter „und“ beginnt ein eigenes Lebensmittel.
+        let listed = parts.indices.filter { parts[$0].joint == .comma && !parts[$0].isAfterWith }
+        let isPair = parts.filter { !$0.kinds.isEmpty || $0.hasUnknown || $0.isWater }.count == 2
+        let meatless = listed.filter { index in
             saysOtherwise(parts[index].words) || parts[index].kinds.contains { $0.isFish || $0 == .legumes && !text.contains("carne") }
-        })
-        for index in listed where !meatless.subtracting([index]).isEmpty { parts[index].kinds = parts[index].kinds.map { impliesMeat($0) || $0 == .currywurst ? .dish : $0 } }
+        }
+        for index in listed where meatless.contains(where: { $0 != index && (isPair || abs($0 - index) == 1 && parts[max($0, index)].isVariety) }) {
+            parts[index].kinds = parts[index].kinds.map { impliesMeat($0) || $0 == .currywurst ? .dish : $0 }
+        }
         // „Currywurst aus Soja“.
         if parts.contains(where: { $0.isAfterWith && $0.words.contains(where: isSubstitute) }) { for index in parts.indices { parts[index].kinds = parts[index].kinds.map { $0 == .currywurst ? .dish : $0 } } }
         // Im „Hot Dog mit Würstchen“ steckt die Wurst schon.
@@ -82,10 +86,10 @@ enum FoodNames {
 
     /// Ein Teil des Namens mit dem, was er nennt.
     private struct Part {
-        let words: [String], joint: Joint, hasUnknown: Bool, isWater: Bool
+        let words: [String], joint: Joint, isVariety: Bool, hasUnknown: Bool, isWater: Bool
         var kinds: [FoodKind], isAfterWith = false
         init(_ segment: Segment, _ kinds: [FoodKind], hasUnknown: Bool = false, isWater: Bool = false) {
-            words = segment.words; joint = segment.joint; self.kinds = kinds; self.hasUnknown = hasUnknown; self.isWater = isWater
+            words = segment.words; joint = segment.joint; isVariety = segment.isVariety; self.kinds = kinds; self.hasUnknown = hasUnknown; self.isWater = isWater
         }
 
         /// Dahinter ist mit „mit“ vieles nur ein Geschmack: „Wasser mit Zitrone“, „Müsliriegel mit Nüssen“. In Hafermilch nicht.
@@ -268,12 +272,13 @@ enum FoodNames {
 
     /// Was zwei Teile verbindet: „mit“, „und“ oder nur ein Satzzeichen.
     private enum Joint { case with, and, comma }
-    private struct Segment { let words: [String], joint: Joint }
+    /// `isVariety`: steht in Klammern oder hinter einem Schrägstrich.
+    private struct Segment { let words: [String], joint: Joint, isVariety: Bool }
     private static let joints: [String: Joint] = ["mit": .with, "with": .with, "auf": .with, "aus": .with, "on": .with, "und": .and, "and": .and, "dazu": .and, "plus": .and]
 
     /// Die Lebensmittel eines Namens, jedes mit seinen Wörtern. „in Tomatensoße“ steht getrennt in `inside`, „ohne Salz“ fällt weg.
     private static func segments(_ text: String) -> (parts: [Segment], inside: [String]) {
-        var result: [Segment] = [], inside: [String] = [], current: [String] = [], word = "", isSkipping = false, skipsNext = false, joint = Joint.comma
+        var result: [Segment] = [], inside: [String] = [], current: [String] = [], word = "", isSkipping = false, skipsNext = false, joint = Joint.comma, isVariety = false
         func endWord() {
             defer { word = "" }
             guard !word.isEmpty else { return }
@@ -284,14 +289,15 @@ enum FoodNames {
             if isSkipping { inside.append(word) } else { current.append(word) }
         }
         func endSegment() {
-            if !current.isEmpty { result.append(Segment(words: current, joint: joint)); joint = .comma }
-            current = []; isSkipping = false; skipsNext = false
+            if !current.isEmpty { result.append(Segment(words: current, joint: joint, isVariety: isVariety)); joint = .comma }
+            current = []; isSkipping = false; skipsNext = false; isVariety = false
         }
         for character in text {
             if character.isLetter { word.append(character); continue }
             endWord()
             if !character.isWhitespace, !character.isNumber, !["%", "'", "’", ".", "!", "*", "\"", "„", "“"].contains(character) { endSegment() }
             if ["&", "+"].contains(character) { joint = .and }
+            if ["(", "[", "/"].contains(character) { isVariety = true }
         }
         endWord(); endSegment()
         return (result, inside)
