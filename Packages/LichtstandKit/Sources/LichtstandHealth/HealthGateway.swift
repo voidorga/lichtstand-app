@@ -22,16 +22,28 @@ public final class HealthGateway: @unchecked Sendable {
         do { try await store.requestAuthorization(toShare: HealthTypes.share, read: HealthTypes.read) } catch { throw HealthProblem.translate(error, while: .asking) }
     }
 
-    /// Ob Apple Health noch nie (oder für neue Datenarten noch nicht) gefragt hat. Eine Ablehnung beim Lesen verrät iOS nicht.
+    /// Eine Ablehnung beim Lesen verrät iOS nicht. Fehlt nach einem Update nur eine neue Datenart, bleibt alles Bisherige lesbar.
+    public func access() async -> HealthAccess {
+        guard Self.isAvailable else { return .asked }
+        if await mustAsk(for: HealthTypes.first) { return .neverAsked }
+        return await mustAsk(for: HealthTypes.read) ? .newTypes : .asked
+    }
+
     /// Gibt iOS keine Auskunft, weil jeder Zugriff fehlt, zählt das ebenso als „noch nicht erlaubt“.
-    public func needsAuthorization() async -> Bool {
-        guard Self.isAvailable else { return false }
-        return await withCheckedContinuation { continuation in
-            store.getRequestStatusForAuthorization(toShare: HealthTypes.share, read: HealthTypes.read) { status, error in
+    private func mustAsk(for read: Set<HKObjectType>) async -> Bool {
+        await withCheckedContinuation { continuation in
+            store.getRequestStatusForAuthorization(toShare: HealthTypes.share, read: read) { status, error in
                 continuation.resume(returning: status == .shouldRequest || error.map(HealthProblem.isMissingAccess) == true)
             }
         }
     }
+}
+
+public enum HealthAccess: Sendable {
+    case neverAsked
+    /// Schon verbunden, aber nach einem Update fehlt die Frage nach `HealthTypes.added`.
+    case newTypes
+    case asked
 }
 
 public enum HealthProblem: LocalizedError, Sendable {
@@ -106,7 +118,19 @@ enum HealthTypes {
         return types
     }
 
-    static var read: Set<HKObjectType> {
+    static var read: Set<HKObjectType> { first.union(added) }
+
+    /// Nach der ersten Fassung dazugekommen. Jede neue Datenart gehört hierher.
+    static var added: Set<HKObjectType> {
+        #if os(watchOS)
+        return []      // Die Uhr rechnet die HRV im Schlaf nicht und fragt deshalb nicht nach einzelnen Herzschlägen.
+        #else
+        return [HKSeriesType.heartbeat()]
+        #endif
+    }
+
+    /// Fest: Danach hat schon die erste Fassung gefragt. Käme etwas dazu, gälte nach dem Update die ganze App als nicht verbunden.
+    static var first: Set<HKObjectType> {
         let quantities: [HKQuantityTypeIdentifier] = [
             .heartRate, .restingHeartRate, .walkingHeartRateAverage, .heartRateVariabilitySDNN, .heartRateRecoveryOneMinute, .vo2Max,
             .respiratoryRate, .oxygenSaturation, .appleSleepingWristTemperature,
@@ -117,10 +141,6 @@ enum HealthTypes {
         ]
         var types: Set<HKObjectType> = [HKCategoryType(.sleepAnalysis), HKCategoryType(.appleStandHour), HKObjectType.workoutType()]
         for id in quantities { types.insert(HKQuantityType(id)) }
-        #if !os(watchOS)
-        // Einzelne Herzschläge für die HRV im Schlaf. Die Uhr rechnet sie nicht und fragt deshalb nicht danach.
-        types.insert(HKSeriesType.heartbeat())
-        #endif
         return types
     }
 }
