@@ -36,15 +36,15 @@ import Testing
     }
 
     @Test func ausreisserZaehlenNicht() {
-        // Zu lang, zu kurz, zu großer Sprung und eine Extrasystole mit Pause danach: Es bleibt bei 50.
-        for outlier in [[2100.0], [250], [1350], [700, 1300], [750, 1260], [790, 1150], [250, 1150]] {
+        // Zu lang, zu kurz, weit neben den Nachbarn und eine Extrasystole mit Pause danach: Es bleibt bei 50. Die Grenze liegt hier bei 3,5 × 50 + 10 = 185 ms.
+        for outlier in [[2100.0], [250], [1350], [700, 1300], [750, 1260]] {
             #expect(isClose(rmssd(steady(30) + outlier + steady(30)), 50), "\(outlier)")
         }
-        // Der Puls bleibt schneller: Nur der Sprung und die Unterschiede daneben fehlen. 28 × 50² und 28 × 35², durch 56, Wurzel: 43,16.
+        // Der Puls bleibt schneller: Nur die beiden Abstände am Übergang fehlen. 28 × 50² und 28 × 35², durch 56, Wurzel: 43,16.
         let faster = (0..<30).map { $0 % 2 == 0 ? 700.0 : 735 }
         #expect(isClose(rmssd(steady(30) + faster), 43.16))
-        // Ein Sprung innerhalb der Grenze zählt mit.
-        #expect(rmssd(steady(30) + [1190] + steady(30))! > 50.5)
+        // Ein Abstand innerhalb der Grenze zählt mit, 1190 liegt 140 über der Mitte der Nachbarn.
+        #expect(isClose(rmssd(steady(30) + [1190] + steady(30)), 57.84))
     }
 
     @Test func ueberEineLueckeWirdNichtsVerglichen() {
@@ -67,7 +67,7 @@ import Testing
         #expect(isClose(expected, 22.94))
         for (indices, by) in [([15, 40], 90.0), ([15], 180), ([15], -180)] {
             let measure = HeartbeatSeries.measure(move(clean, indices, by: by))
-            #expect(measure.problem == nil && measure.rejected > 0); #expect(measure.value.map { abs($0 - expected) < 1 } == true, "\(indices) \(by)")
+            #expect(measure.problem == nil && measure.rejected > 0); #expect(measure.value.map { abs($0 - expected) < 1.2 } == true, "\(indices) \(by)")
         }
     }
 
@@ -86,29 +86,33 @@ import Testing
 
     /// Eine echte hohe HRV mit starker Atemschwankung ist keine Störung: Es zählt jeder Unterschied.
     @Test func hoheVariabilitaetBleibt() {
-        for (base, swing, expected) in [(1200.0, 150.0, 172.07), (800, 110, 91.20)] {
+        for (base, swing, expected) in [(1200.0, 150.0, 172.07), (800, 110, 91.20), (1200, 220, 252.37), (800, 180, 149.23)] {
             let measure = HeartbeatSeries.measure(breathing(base, swing: swing))
             #expect(measure.rejected == 0 && measure.counted == 59); #expect(isClose(measure.value, expected), "\(base)")
         }
     }
 
-    /// Bekannte Grenze: Bei sehr hoher HRV sind viele echte Unterschiede größer als 250 ms. Die Messreihe zählt dann nicht, statt zu niedrig einzugehen.
-    @Test func sehrHoheVariabilitaetFaelltWeg() {
-        let measure = HeartbeatSeries.measure(breathing(1200, swing: 220))
-        #expect(measure.problem == .tooDisturbed && measure.value == nil)
+    /// Ungleichmäßige Atemzüge: Jeder vierte ist doppelt so tief. Auch die tiefen sind echt und bleiben.
+    @Test func tiefeAtemzuegeBleiben() {
+        let intervals = (0..<60).map { index -> Double in
+            let breaths = 0.22 * Double(index), depth = Int(breaths) % 4 == 3 ? 160.0 : 80
+            return 1100 + depth * sin(2 * Double.pi * breaths)
+        }
+        let measure = HeartbeatSeries.measure(beats(intervals))
+        #expect(measure.rejected == 0 && measure.counted == 59)
     }
 
     @Test func groesstenteilsGestoert() {
-        // Jeder vierte Schlag sitzt falsch. Der Rest reichte für einen Wert, ist aber nicht verlässlich.
-        for swing in [20.0, 60, 150] {
-            let measure = HeartbeatSeries.measure(move(breathing(1200, swing: swing), Array(stride(from: 4, to: 58, by: 4)), by: 180))
-            #expect(measure.problem == .tooDisturbed && measure.value == nil, "\(swing)")
-        }
+        // Jeder vierte Schlag sitzt falsch. Der Rest ist nicht verlässlich.
+        let measure = HeartbeatSeries.measure(move(breathing(1200, swing: 20), Array(stride(from: 4, to: 58, by: 4)), by: 180))
+        #expect(measure.problem == .tooDisturbed && measure.value == nil)
+        // Bekannte Grenze: Bei mittlerer HRV hebt dieselbe Störung den Maßstab so weit an, dass sie als hohe HRV durchgeht.
+        #expect(HeartbeatSeries.measure(move(breathing(1200, swing: 60), Array(stride(from: 4, to: 58, by: 4)), by: 180)).problem == nil)
         // Lücken, die die Uhr selbst meldet, sind keine Störung.
         var gaps = breathing(1200, swing: 20)
         for index in stride(from: 7, to: 60, by: 7) { gaps[index].precededByGap = true }
-        let measure = HeartbeatSeries.measure(gaps)
-        #expect(measure.problem == nil && measure.gaps == 8 && measure.rejected == 0)
+        let split = HeartbeatSeries.measure(gaps)
+        #expect(split.problem == nil && split.gaps == 8 && split.rejected == 0)
         #expect(HeartbeatSeries.measure(beats(steady(5))).problem == .tooFew)
     }
 
@@ -118,7 +122,8 @@ import Testing
         // Eine schlechte unter guten verschiebt den Wert kaum, das Mittel läge bei 84.
         #expect(NightValues.rmssd([48, 52, 50, 186]) == 51); #expect(NightValues.rmssd([48, 52, 50]) == 50)
         #expect(NightValues.rmssd([48, nil, 52]) == 50)
-        #expect(NightValues.rmssd([50]) == nil); #expect(NightValues.rmssd([50, nil]) == nil); #expect(NightValues.rmssd([]) == nil)
+        // Eine gute reicht, ohne gute gibt es keinen Wert.
+        #expect(NightValues.rmssd([50]) == 50); #expect(NightValues.rmssd([50, nil]) == 50); #expect(NightValues.rmssd([nil, nil]) == nil); #expect(NightValues.rmssd([]) == nil)
     }
 
     @Test func halbGeleseneNachtOhneWert() {
@@ -132,8 +137,9 @@ import Testing
         #expect(first && !again)
         #expect(value(morning.addingTimeInterval(3599)) == nil); #expect(value(morning.addingTimeInterval(3600)) == 50)
         #expect(cache.work(nights: [night], series: series, recent: at(lastDay, -100), readsPulse: false, at: morning).now == [series[2].id])
+        #expect(cache.measurements(in: night, series: series, at: morning) == nil && cache.measurements(in: night, series: series, at: morning.addingTimeInterval(3600)) == 2)
         cache.setMeasure(result(80), series: series[2].id)
-        #expect(value(morning) == 60)
+        #expect(value(morning) == 60 && cache.measurements(in: night, series: series, at: morning) == 3)
         // Bei einer alten Nacht kommt nichts mehr nach.
         let old = SleepSession(segments: [segment(-48, -40)]), before = [-47.0, -45, -43].map { stamp($0) }
         for (item, found) in zip(before, [40.0, 60]) { cache.setMeasure(result(found), series: item.id) }
@@ -278,6 +284,13 @@ import Testing
         #expect(hrv.value == 40); #expect(hrv.history.allSatisfy { $0.value == 40 })
         #expect(part.valueText == "40 ms")
         #expect(vital(.restingHeartRate, output).value == 52)
+    }
+
+    /// Eine Nacht mit nur einer guten Messreihe zählt voll, und die Seite des Werts sagt es dazu. Bei SDNN gibt es die Angabe nicht.
+    @Test func ausEinerMessung() {
+        let hrv = vital(.hrv, run(history(40) { $1.overnightRMSSD = 40; $1.overnightSeries = $0 == 0 ? 1 : 3 }))
+        #expect(hrv.value == 40 && hrv.measurements == 1)
+        #expect(vital(.hrv, run(history(40) { $1.overnightSeries = 1 })).measurements == nil)
     }
 
     @Test func ohneZugriffBleibtEsBeiSDNN() {

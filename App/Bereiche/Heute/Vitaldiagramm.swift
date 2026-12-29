@@ -185,6 +185,7 @@ struct VitalCard: View {
                 .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
             Text.ganz(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionText)
                 .font(.footnote).foregroundStyle(picked == nil && vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
+            if picked == nil, vital.measurements == 1 { Text.ganz("aus 1 Messung").font(.footnote).foregroundStyle(Theme.textSoft) }
         }
     }
 

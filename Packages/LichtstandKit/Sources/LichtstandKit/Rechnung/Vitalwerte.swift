@@ -56,7 +56,8 @@ struct VitalsModel {
             any = any || value != nil || stats != nil
             let recent = (history[kind] ?? []).suffix(30).filter { $0.day > day.number - 30 }.map(\.sample)
             return VitalReport(kind: kind, name: info.name, unit: info.unit, value: value, low: low, high: high,
-                               standing: Self.standing(kind, value: value, low: low, high: high), history: recent)
+                               standing: Self.standing(kind, value: value, low: low, high: high), history: recent,
+                               measurements: kind == .hrv && basis.variability == .rmssd && value != nil ? day.record.overnightSeries : nil)
         }
         return any ? reports : []
     }

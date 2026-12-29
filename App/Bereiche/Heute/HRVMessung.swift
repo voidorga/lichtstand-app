@@ -12,7 +12,7 @@ struct HRVMessungView: View {
     var body: some View {
         DetailPage(title: "So wurde gemessen", look: .glow(Theme.recovery), about: [
             "Die Apple Watch zeichnet nachts mehrmals etwa eine Minute lang jeden Herzschlag auf. Aus jeder dieser Messreihen entsteht ein Wert (RMSSD).",
-            "Eine Messreihe zählt nicht, wenn die Abstände zu oft springen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt, bei sehr hoher HRV können die Sprünge auch echt sein. Der RMSSD der Nacht ist die Mitte (Median) der guten. Unter zwei guten gibt es keinen.",
+            "Eine Messreihe zählt nicht, wenn zu viele Abstände aus der Reihe fallen oder zu wenige übrig sind. Meist wurden dann Schläge falsch erkannt. Der RMSSD der Nacht ist die Mitte (Median) der guten. Eine gute reicht, dann ist der Wert aber weniger sicher.",
             "Zum Vergleich steht daneben, was Apple Health für dieselbe Nacht liefert. RMSSD und SDNN sind verschiedene Maße, andere Zahlen sind deshalb normal. Diese Werte gehen in keine Rechnung ein.",
             "Diese Seite bleibt auf deinem iPhone. Auch der Assistent sieht sie nicht.",
         ], showsDay: false) {
@@ -139,24 +139,24 @@ private extension MeasuredNight {
     var countText: String {
         if series.isEmpty { return outside > 0 ? "Keine Messreihe im Schlaf" : "Keine Messreihe" }
         if isReading { return "Noch nicht alle Messreihen gelesen" }
-        return "\(counted) von \(series.count) Messreihen gezählt"
+        return "\(counted) von \(series.count) \(series.count == 1 ? "Messreihe" : "Messreihen") gezählt"
     }
     /// Warum die Nacht keinen Wert hat.
     var missingText: String? {
         if value != nil { return nil }
         if isReading { return "Es sind noch nicht alle Messreihen gelesen." }
         if series.isEmpty { return "In dieser Nacht gibt es keine Messreihe im Schlaf." }
-        return "Für einen Wert braucht es mindestens \(NightValues.minimumSeries) gute Messreihen."
+        return "Keine Messreihe dieser Nacht ist gut genug."
     }
 }
 
 private extension MeasuredNight.AppleSource {
     var text: String {
         switch self {
-        case .unknown: "Lichtstand findet diese Datenart auf deinem iPhone nicht. Es gibt sie erst ab iOS 27."
+        case .unknown: "Lichtstand findet diese Datenart auf deinem iPhone nicht. Ab iOS 27 sollte es sie geben."
         case .failed: "Das Lesen hat nicht geklappt."
-        case .empty: "Dein iPhone kennt die Datenart, es gibt aber keine Werte. Entweder misst deine Uhr sie nicht, oder die Freigabe in Apple Health fehlt."
-        case .found(let count): "\(count) \(count == 1 ? "Messung" : "Messungen") seit der ersten Nacht dieser Liste, auch am Tag."
+        case .empty: "Dein iPhone kennt die Datenart, es gibt aber keine Werte. Vielleicht misst deine Uhr sie nicht oder noch nicht, oder die Freigabe in Apple Health fehlt."
+        case .found(let count): "\(count) \(count == 1 ? "Messung" : "Messungen") in den Tagen dieser Liste, auch außerhalb des Schlafs."
         }
     }
 }
@@ -173,7 +173,7 @@ private extension MeasuredNight.Series {
     var reason: String? {
         guard let measure else { return hasFailed ? "Lässt sich zurzeit nicht lesen." : "Noch nicht gelesen." }
         switch measure.problem {
-        case .tooDisturbed: return "Zählt nicht: zu viele große Sprünge. Meist ist das eine Störung, bei sehr hoher HRV kann es echt sein."
+        case .tooDisturbed: return "Zählt nicht: Zu viele Abstände fallen aus der Reihe. Meist ist das eine Störung."
         case .tooFew: return "Zählt nicht, weil zu wenig übrig ist."
         case nil: return nil
         }
@@ -182,7 +182,7 @@ private extension MeasuredNight.Series {
 
 private extension SeriesMeasure {
     var detail: String {
-        "\(beats) \(beats == 1 ? "Schlag" : "Schläge"), \(gaps) \(gaps == 1 ? "Lücke" : "Lücken"), \(rejected) \(rejected == 1 ? "Sprung" : "Sprünge") aussortiert, \(counted) \(counted == 1 ? "Unterschied" : "Unterschiede") gezählt"
+        "\(beats) \(beats == 1 ? "Schlag" : "Schläge"), \(gaps) \(gaps == 1 ? "Lücke" : "Lücken"), \(rejected) \(rejected == 1 ? "Abstand" : "Abstände") aussortiert, \(counted) \(counted == 1 ? "Unterschied" : "Unterschiede") gezählt"
     }
 }
 

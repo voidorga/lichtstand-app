@@ -13,7 +13,7 @@ public struct NightCache: Codable, Sendable, Equatable {
     private struct Pulse: Codable, Equatable { var value: Double?, read: Date, wait: TimeInterval }
     private static let day: TimeInterval = 86_400, longestWait = 30 * day, hour: TimeInterval = 3600
     /// Erhöhen, wenn sich `HeartbeatSeries.measure` oder `NightValues.pulse` ändert. Alte Ergebnisse gelten dann nicht mehr.
-    static let current = 3
+    static let current = 4
     private var version = NightCache.current
     private var series: [String: SeriesMeasure] = [:], pulses: [String: Pulse] = [:]
     /// Wann eine Messreihe zum ersten Mal ohne Ergebnis blieb.
@@ -48,6 +48,11 @@ public struct NightCache: Codable, Sendable, Equatable {
     public func variability(in night: SleepSession, series stamps: [SeriesStamp], at now: Date) -> Double? {
         guard isComplete(night, series: stamps, at: now) else { return nil }
         return NightValues.rmssd(Self.asleep(stamps, in: night).map { measure(of: $0.id)?.value })
+    }
+    /// Aus wie vielen Messreihen dieser Wert entstand.
+    public func measurements(in night: SleepSession, series stamps: [SeriesStamp], at now: Date) -> Int? {
+        guard variability(in: night, series: stamps, at: now) != nil else { return nil }
+        return Self.asleep(stamps, in: night).filter { measure(of: $0.id)?.value != nil }.count
     }
     func isComplete(_ night: SleepSession, series stamps: [SeriesStamp], at now: Date) -> Bool {
         Self.asleep(stamps, in: night).allSatisfy { isSettled($0, at: now) }

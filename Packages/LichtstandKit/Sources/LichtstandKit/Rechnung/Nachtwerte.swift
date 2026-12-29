@@ -13,10 +13,10 @@ public struct Heartbeat: Sendable, Equatable {
 public struct SeriesMeasure: Codable, Sendable, Equatable {
     public enum Problem: String, Codable, Sendable {
         case tooFew
-        /// So viel aussortiert, dass auch der Rest nicht verlässlich ist. Bei sehr hoher HRV können die Sprünge echt sein.
+        /// So viel aussortiert, dass auch der Rest nicht verlässlich ist. Sehr unregelmäßige Schläge können auch echt sein.
         case tooDisturbed
     }
-    /// `gaps`: Lücken, die die Uhr meldet. `rejected`: Sprünge und unmögliche Abstände. `counted`: Unterschiede, aus denen `rmssd` entsteht.
+    /// `gaps`: Lücken, die die Uhr meldet. `rejected`: gestörte und unmögliche Abstände. `counted`: Unterschiede, aus denen `rmssd` entsteht.
     public var beats: Int, gaps: Int, rejected: Int, counted: Int
     /// In Millisekunden, auch wenn die Messreihe nicht zählt. `nil` unter 20 Unterschieden.
     public var rmssd: Double?
@@ -35,52 +35,45 @@ public struct SeriesMeasure: Codable, Sendable, Equatable {
 public enum HeartbeatSeries {
     /// Mögliche Abstände in Sekunden, 30 bis 200 Schläge pro Minute.
     static let intervals = 0.3...2.0
-    /// Ein Unterschied ist ein Sprung, wenn er eine der drei Grenzen übersteigt: 30 % des kürzeren Abstands, 250 ms oder das 5,2-Fache des halben
-    /// Quartilsabstands aller Unterschiede der Messreihe (plus 10 ms für sehr gleichmäßige). Bei ruhiger HRV fällt so schon ein leicht verschobener
-    /// Schlag auf, und eine hohe HRV mit starker Atemschwankung bleibt erhalten.
-    static let largestShare = 0.3, largestJump = 0.25, spreadFactor = 5.2, spreadFloor = 0.01
+    /// Ein Abstand ist gestört, wenn er vom örtlichen Median (je 5 Abstände davor und danach) weiter abweicht als das 3,5-Fache der mittleren
+    /// Abweichung dieser Messreihe (Median, plus 10 ms für sehr gleichmäßige) oder als 45 %. Der Maßstab wächst mit der HRV: Bei ruhiger fällt
+    /// schon ein leicht verschobener Schlag auf, und eine echte hohe HRV bleibt ganz erhalten. Eine feste Grenze in Millisekunden schnitt sie ab.
+    static let neighbours = 5, spreadFactor = 3.5, spreadFloor = 0.01, largestShare = 0.45
     static let minimumDifferences = 20
-    /// Größter Anteil von Sprüngen, bei dem die Messreihe noch zählt.
+    /// Größter Anteil gestörter Abstände, bei dem die Messreihe noch zählt.
     static let largestRejected = 0.15
 
     private struct Step {
         /// `nil` nach einer Lücke und bei einem unmöglichen Abstand.
-        var interval: Double?, isGap: Bool
-        var isImpossible: Bool { interval == nil && !isGap }
+        var interval: Double?, isGap: Bool, isRejected: Bool
     }
 
-    /// Über eine Lücke hinweg wird nichts verglichen. Neben einem Sprung fallen auch der Unterschied davor und der danach weg: Ein verschobener
-    /// Schlag verfälscht drei Unterschiede, und der erste und letzte sind nur halb so groß. Bleibt der Puls beim neuen Abstand, zählt es danach weiter.
+    /// Über eine Lücke und über einen gestörten Abstand hinweg wird nichts verglichen. Bleibt der Puls beim neuen Abstand, zählt es danach weiter.
     public static func measure(_ beats: [Heartbeat]) -> SeriesMeasure {
-        let steps: [Step] = zip(beats, beats.dropFirst()).map { previous, beat in
-            let interval = beat.time - previous.time
-            return Step(interval: !beat.precededByGap && intervals.contains(interval) ? interval : nil, isGap: beat.precededByGap)
+        var steps: [Step] = zip(beats, beats.dropFirst()).map { previous, beat in
+            let interval = beat.time - previous.time, isPossible = intervals.contains(interval)
+            return Step(interval: !beat.precededByGap && isPossible ? interval : nil, isGap: beat.precededByGap, isRejected: !beat.precededByGap && !isPossible)
         }
-        var changes: [Double?] = Array(repeating: nil, count: steps.count), caps: [Double] = Array(repeating: 0, count: steps.count)
-        for index in steps.indices.dropFirst() {
-            guard let now = steps[index].interval, let before = steps[index - 1].interval else { continue }
-            changes[index] = now - before
-            caps[index] = min(largestShare * min(now, before), largestJump)
+        let medians = steps.indices.map { localMedian(steps, at: $0) }
+        let distances = zip(steps, medians).map { step, median -> Double? in
+            guard let interval = step.interval, let median else { return nil }
+            return abs(interval - median)
         }
-        let known = changes.compactMap { $0 }, limit = spreadLimit(known)
-        /// Ob der Unterschied an dieser Stelle ein Sprung ist oder einen unmöglichen Abstand berührt.
-        var isDisturbed: [Bool] = Array(repeating: false, count: steps.count), jumps = 0
+        let limit = spreadFactor * (Maths.quantile(distances.compactMap { $0 }, 0.5) ?? 0) + spreadFloor
         for index in steps.indices {
-            if let change = changes[index], abs(change) > min(caps[index], limit) { isDisturbed[index] = true; jumps += 1 }
-            if steps[index].isImpossible || (index > 0 && steps[index - 1].isImpossible) { isDisturbed[index] = true }
+            if let distance = distances[index], let median = medians[index], distance > min(limit, largestShare * median) { steps[index].isRejected = true }
         }
         var counted: [Double] = [], used: Set<Int> = []      // `used`: Abstände, aus denen ein gezählter Unterschied entstand
-        for index in steps.indices {
-            let around = max(0, index - 1)...min(steps.count - 1, index + 1)
-            guard let change = changes[index], !around.contains(where: { isDisturbed[$0] }) else { continue }
-            counted.append(change); used.formUnion([index - 1, index])
+        for index in steps.indices.dropFirst() where !steps[index].isRejected && !steps[index - 1].isRejected {
+            guard let now = steps[index].interval, let before = steps[index - 1].interval else { continue }
+            counted.append(now - before); used.formUnion([index - 1, index])
         }
-        let impossible = steps.filter(\.isImpossible).count, rejected = jumps + impossible
+        let gaps = steps.filter(\.isGap).count, rejected = steps.filter(\.isRejected).count, possible = steps.count - gaps
         var problem: SeriesMeasure.Problem?
-        if known.count >= minimumDifferences, Double(rejected) > largestRejected * Double(known.count + impossible) {
+        if possible >= minimumDifferences, Double(rejected) > largestRejected * Double(possible) {
             problem = .tooDisturbed
         } else if counted.count < minimumDifferences { problem = .tooFew }
-        var measure = SeriesMeasure(beats: beats.count, gaps: steps.filter(\.isGap).count, rejected: rejected, counted: counted.count, rmssd: nil, problem: problem)
+        var measure = SeriesMeasure(beats: beats.count, gaps: gaps, rejected: rejected, counted: counted.count, rmssd: nil, problem: problem)
         if counted.count >= minimumDifferences {
             measure.rmssd = rootMeanSquare(counted) * 1000
             measure.sdnn = Maths.deviation(used.sorted().compactMap { steps[$0].interval }) * 1000
@@ -88,9 +81,11 @@ public enum HeartbeatSeries {
         return measure
     }
 
-    private static func spreadLimit(_ changes: [Double]) -> Double {
-        guard let low = Maths.quantile(changes, 0.25), let high = Maths.quantile(changes, 0.75) else { return 0 }
-        return spreadFactor * (high - low) / 2 + spreadFloor
+    /// Mitte der Abstände ringsum, ohne den an dieser Stelle. `nil` unter drei Nachbarn, dann lässt sich nichts beurteilen.
+    private static func localMedian(_ steps: [Step], at index: Int) -> Double? {
+        let around = max(0, index - neighbours)...min(steps.count - 1, index + neighbours)
+        let values = around.compactMap { $0 == index ? nil : steps[$0].interval }
+        return values.count < 3 ? nil : Maths.quantile(values, 0.5)
     }
 
     private static func rootMeanSquare(_ values: [Double]) -> Double {
@@ -124,14 +119,9 @@ public enum NightValues {
         return Maths.quantile(values, 0.5)
     }
 
-    /// So viele Messreihen müssen zählen. Eine einzelne lässt sich mit keiner anderen vergleichen.
-    public static let minimumSeries = 2
-
-    /// Median über die Messreihen der Nacht, die zählen. Eine schlechte unter guten verschiebt ihn kaum.
-    public static func rmssd(_ series: [Double?]) -> Double? {
-        let values = series.compactMap { $0 }
-        return values.count < minimumSeries ? nil : Maths.quantile(values, 0.5)
-    }
+    /// Median über die Messreihen der Nacht, die zählen. Eine reicht: Die Uhr misst in manchen Nächten nur ein- bis dreimal. Bei einer oder zwei
+    /// ist er gleich dem Mittel, ab dreien verschiebt ihn eine schlechte kaum.
+    public static func rmssd(_ series: [Double?]) -> Double? { Maths.quantile(series.compactMap { $0 }, 0.5) }
 }
 
 extension Array {
