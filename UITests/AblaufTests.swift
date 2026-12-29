@@ -134,7 +134,7 @@ final class AblaufTests: XCTestCase {
         let search = user.app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         user.tap(search); search.typeText("Banane")
-        user.creep(to: user.element("Banane", in: .button))
+        XCTAssertTrue(user.creep(to: user.element("Banane", in: .button)), "„Banane“ ist nicht zu erreichen")
         user.tap("Banane")
         user.tap(user.app.navigationBars.buttons["Eintragen"])
         user.expect("Banane eingetragen"); user.settle(); user.photograph("riesig-essen-score", in: self)
