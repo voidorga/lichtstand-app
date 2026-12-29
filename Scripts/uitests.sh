@@ -74,7 +74,7 @@ for ((n = 0; n < ${#runs[@]}; n++)); do
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl list devices | grep -B99 "$phone" | grep -E "^-- |$phone" | tail -2; xcrun simctl list devices -j | python3 -c "import json,sys; sys.exit(0 if any('iOS-27' in r and any(x['udid']=='$phone' for x in l) for r,l in json.load(sys.stdin)['devices'].items()) else 1)" || { echo "::error::Kein iOS 27"; exit 1; }
   # Direkt nach dem Hochfahren ist der Mac überlastet, dann hängt der erste Start.
-  if [ "$n" = 0 ]; then for _ in $(seq 60); do sysctl -n vm.loadavg | tr , . | awk '{ exit !($2 < 8) }' && break; sleep 15; done; fi
+  if [ "$n" = 0 ]; then for _ in $(seq 100); do sysctl -n vm.loadavg | tr , . | awk '{ exit !($2 < 8) }' && break; sleep 15; done; echo "Tests beginnen, Last $(sysctl -n vm.loadavg)"; fi
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   if [[ "${runs[$n]}" == "$real"* ]]; then
     # Auch für einen einzelnen Test daraus. Das Recht vergibt simctl nur an eine App, die schon da ist.
