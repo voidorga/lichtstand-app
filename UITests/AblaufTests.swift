@@ -61,6 +61,11 @@ final class AblaufTests: XCTestCase {
 
     /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
     /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
+    func testZeitlupe() {
+        let user = Bediener("heute", options: ["-zeitlupe"]); user.settle()
+        user.app.tabBars.buttons["Eintragen"].tap(); Thread.sleep(forTimeInterval: 12)
+        user.app.tabBars.buttons["Schließen"].tap(); Thread.sleep(forTimeInterval: 12)
+    }
     func testPlusMenue() {
         // Ein Fehler soll die übrigen Wege zum Schließen nicht verdecken.
         continueAfterFailure = true

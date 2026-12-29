@@ -1,5 +1,6 @@
 import LichtstandKit
 import LichtstandUI
+import Foundation
 import SwiftUI
 
 /// Das Menü hinter dem Plus. Es liegt auf der Seite, aber unter der Leiste von iOS: Die Leiste bleibt vorn und bedienbar, das Glas wächst aus ihr heraus.
@@ -15,7 +16,7 @@ private struct EintragMenueEbene: ViewModifier {
     /// Abstand zum Rand des Bildschirms. Die Leiste liegt etwas weiter innen, das Glas fasst sie ein.
     private static let margin: CGFloat = 12
     private var isOpen: Bool { router.isEntryMenuOpen && router.section == section }
-    private var motion: Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.16) }
+    private var motion: Animation { ProcessInfo.processInfo.arguments.contains("-zeitlupe") ? .spring(duration: 6, bounce: 0.16) : reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.16) }
 
     func body(content: Content) -> some View {
         content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.overlay {
