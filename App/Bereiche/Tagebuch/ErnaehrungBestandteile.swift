@@ -211,7 +211,8 @@ struct ErnaehrungEintragPunkte: View {
         if let reason = entry.reason { notes.append("\(reason.text(isToday: isToday)).") }
         if entry.lacksGroup, entry.reason != .noGroup { notes.append("Zu den übrigen Bestandteilen gibt es keine Angabe.") }
         if entry.lacksGroup { notes.append("Du kannst unter „Zählt als“ selbst wählen, was es ist.") }
-        let missing = FoodFactor.allCases.filter(entry.missing.contains)
+        // Was der Grund oder die fehlende Gruppe schon sagt, steht nicht noch einmal da.
+        let missing = FoodFactor.allCases.filter { entry.missing.contains($0) && entry.reason != .missing($0) && (entry.basis != .unknown || $0 == .salt) }
         if !missing.isEmpty { notes.append("Keine Angabe zu: \(missing.map(\.name).joined(separator: ", ")).") }
         switch entry.basis {
         case .name: notes.append("Was darin steckt, ist am Namen erkannt.")
