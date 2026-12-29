@@ -108,6 +108,22 @@ import Testing
         #expect(HeartZones.maxHeartRate(profile: adult, workouts: [spike], on: date, calendar: berlin) < 188)
     }
 
+    /// Apple Health liefert den Pulsverlauf nur für 60 Tage. Fiel ein hartes Training aus diesem Fenster, sank der Maximalpuls auf die Schätzung,
+    /// und dasselbe Training zählte plötzlich in höheren Zonen.
+    @Test func maximalpulsBleibtNachSechzigTagen() {
+        let hard = DayKey(number: lastDay.number - 61)
+        func zones(curve: Bool) -> [Double] {
+            run(history(70) { offset, r in
+                if offset == 0 { r.workouts = [workout(.running, from: 17, minutes: 30, pulse: 172)] }
+                guard r.day == hard else { return }
+                var w = workout(.running, r.day, from: 17, minutes: 20, pulse: 199)
+                if !curve { w.heartRate = []; w.recordedAverageHeartRate = 199 }
+                r.workouts = [w]
+            }).days[lastDay]!.load!.zoneMinutes
+        }
+        #expect(zones(curve: true) == zones(curve: false))
+    }
+
     @Test func fussballOhnePulsZaehltUeberAnstrengung() {
         // 90 Min. × Anstrengung 8 × 0,5 = 360.
         let base = today().load!, load = today { $0.workouts = [workout(.football, from: 19, minutes: 90, effort: 8)] }.load!
