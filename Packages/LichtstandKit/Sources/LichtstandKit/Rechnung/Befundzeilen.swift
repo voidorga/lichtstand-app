@@ -13,7 +13,7 @@ struct ReportRow: Sendable {
     init(_ cells: [Cell]) { self.cells = cells }
 
     var text: String { cells.map(\.text).joined(separator: " ") }
-    var isFaint: Bool { cells.contains(where: \.isFaint) }
+    var isFaint: Bool { cells.contains { $0.isFaint && !ReportNames.isMisreadUnit($0.text) } }
     /// Dieselbe Reihe, schlecht zu lesen.
     var faded: ReportRow { ReportRow(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true) }) }
 
@@ -166,11 +166,17 @@ struct ReportRow: Sendable {
                 size -= 1
             }
             if let hit { items.append(Item(kind: .unit(hit), cell: cell)); index += size; continue }
+            // Direkt hinter dem Wert ist „49/l“ die Einheit. In „3,5 - 4g/l“ ist die 4 eine Grenze.
+            if let last = items.last, last.number != nil || isMark(last), !items.contains(where: { $0.unit != nil }), items.contains(where: { $0.number != nil }), let form = ReportNames.microgram(token.text), units.contains(form) {
+                items.append(Item(kind: .unit(form), cell: cell)); index += 1; continue
+            }
             index += 1
             items += single(token, unit: unit, isFirst: !items.contains { $0.number != nil })
         }
         return joined(items)
     }
+
+    private static func isMark(_ item: Item) -> Bool { if case .mark = item.kind { true } else { false } }
 
     private static func single(_ token: Token, unit: (String) -> String?, isFirst: Bool) -> [Item] {
         let cell = token.cell, bare = token.text.trimmingCharacters(in: CharacterSet(charactersIn: "()[]{};:"))

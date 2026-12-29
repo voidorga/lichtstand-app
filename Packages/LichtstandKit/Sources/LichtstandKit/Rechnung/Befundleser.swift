@@ -209,7 +209,7 @@ public struct ReportReader: Sendable {
             if hits.isEmpty, name.count > 1 { hits = keys.indices.filter { keys[$0].contains(name) && (number.isEmpty || keys[$0].contains(number)) } }
             let all = Set(hits.isEmpty ? samples : hits.map { samples[$0] })
             // Welches Stück unsicher war, zeigt ohne passende Zeile nur der Text selbst. Einheiten stehen zu oft da.
-            let isFaint = hits.isEmpty ? row.cells.enumerated().contains { index, cell in (index == 0 || cell.text.contains(where: \.isNumber)) && faint.contains(Self.key(cell.text)) } : hits.contains { lines[$0].isFaint }
+            let isFaint = hits.isEmpty ? row.cells.enumerated().contains { index, cell in (index == 0 || cell.text.contains(where: \.isNumber)) && !ReportNames.isMisreadUnit(cell.text) && faint.contains(Self.key(cell.text)) } : hits.contains { lines[$0].isFaint }
             return (sample: all.count == 1 ? all.first ?? .unsure : .unsure, isFaint: isFaint)
         }
     }
@@ -314,8 +314,10 @@ public struct ReportReader: Sendable {
         let isKnown = !hits.isEmpty
         if let unit = value.unit { hits = hits.filter { ReportNames.unit(unit, for: $0, own: own) != nil } }
         if !hits.isEmpty { return Found(targets: hits, name: name, isExact: isExact, mayAssign: false, row: value, source: source, page: page) }
-        // Ohne bekannte Einheit ist es keine Messung, sondern Anschrift, Telefon oder Befundnummer.
-        guard value.unit != nil, name.filter(\.isLetter).count >= 3 else { return nil }
+        // Ohne bekannte Einheit ist es keine Messung, sondern Anschrift, Telefon oder Befundnummer. Steht die Zahl unter „Ergebnis“,
+        // ließ sich die Einheit nur nicht lesen: Dann fehlt die Zeile nicht still, sondern steht bei „Nicht übernommen“.
+        let isResult = row.cells.enumerated().contains { index, cell in index != nameCell && ReportRow.number(cell.text) != nil && columns?.kind(at: cell.x) == .result }
+        guard value.unit != nil || isResult, name.filter(\.isLetter).count >= 3 else { return nil }
         // Absolute Lymphozyten statt des Anteils: Der Name ist klar, die Einheit passt nicht. Da hilft auch kein Modell.
         return Found(targets: [], name: name, isExact: false, mayAssign: !urine && !isKnown && !ReportNames.isOther(ReportNames.words(name).joined()), row: value, source: source, page: page)
     }

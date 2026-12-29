@@ -153,7 +153,7 @@ private struct BefundPruefung: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
     }
 
     private func handButton(_ title: String, _ choice: VonHand) -> some View {
@@ -222,7 +222,7 @@ private struct BefundPruefung: View {
             }
         }
         .listSectionSpacing(Theme.Space.m)
-        .lichtForm(Theme.accent)
+        .unterLeisteAusblenden().lichtForm(Theme.accent)
     }
 
     /// „Seite 2 ließ sich nicht lesen.“
@@ -398,7 +398,7 @@ private struct BefundZeile: View {
 
     var body: some View {
         ZeichenReihe(alignment: .top, spacing: Theme.Space.xs) {
-            check
+            check.padding(.top, Theme.Space.s)
         } content: {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 head

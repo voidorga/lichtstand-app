@@ -241,6 +241,38 @@ private extension ReportReading {
         #expect(first("Vitamin D | 24 | ng/ml | 30 - 60")?.doubts == [])
     }
 
+    /// So kam „µg/l“ im Simulator an, dazu unsicher erkannt.
+    @Test func mikrogrammFalschGelesen() throws {
+        for unit in ["49/l", "4g/l", "49/I"] {
+            let found = try #require(first("Ferritin | 88 | \(unit) | 30 - 400"))
+            #expect(found.unit == "ug/l" && found.text == "88" && found.doubts == [], "\(unit)")
+        }
+        #expect(first("Ferritin 88 49/l 30 - 400")?.doubts == [])
+        // Als Wert und als Grenze bleibt die 4 eine Zahl.
+        let albumin = first("Albumin | 4g/dl | 3,5 - 5,2")
+        #expect(albumin?.text == "4" && albumin?.unit == "g/dl")
+        #expect(first("Albumin | 3,9 | 3,5 - 4g/dl")?.text == "3,9")
+        // Unsicher war nur die Einheit, dann bleibt der Wert ausgewählt. Eine unsichere Zahl nicht.
+        func faint(_ column: Int) -> [ReportDoubt]? {
+            let cells = ["Ferritin", "88", "49/l", "30 - 400"]
+            let pieces = cells.enumerated().map { index, text in
+                ReportPiece(text, left: 0.1 + Double(index) * 0.2, leftY: 0.2, right: 0.18 + Double(index) * 0.2, rightY: 0.2, height: 0.016, isFaint: index == column)
+            }
+            return read([ReportPage(tables: [[cells]], pieces: pieces)]).findings.first?.doubts
+        }
+        #expect(faint(2) == [] && faint(1) == [.unclear] && faint(3) == [.unclear])
+    }
+
+    /// Eine Tabellenzeile mit unlesbarer Einheit verschwindet nicht still.
+    @Test func unlesbareEinheitStehtDa() {
+        let head = ["Untersuchung", "Ergebnis", "Einheit", "Referenzbereich"], row = ["Mustermarker", "34", "?/?", "13 - 60"]
+        for reading in [table([head, row]), read([page([head, row])])] {
+            #expect(reading.findings.isEmpty && reading.unknown.map(\.name).first?.hasPrefix("Mustermarker") == true && reading.unknown.count == 1)
+        }
+        #expect(table([row]).unknown.isEmpty)
+        #expect(read([page([head, ["Telefon 01234 567890"]])]).unknown.isEmpty)
+    }
+
     /// Ein erfundener unauffälliger Befund. Alles darin ist ohne Zweifel, mit und ohne gedruckten Bereich: So fällt auf, wenn eine Regel zu streng wird.
     private let normal = [
         "Leukozyten|6,2|Tsd/µl|3,9 - 10,2", "Erythrozyten|4,92|Mio/µl|4,30 - 5,75", "Hämoglobin|15,1|g/dl|13,5 - 17,2", "Hämatokrit|44,8|%|39,5 - 50,5",

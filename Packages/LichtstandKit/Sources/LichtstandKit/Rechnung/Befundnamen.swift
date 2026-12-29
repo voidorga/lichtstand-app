@@ -130,6 +130,16 @@ enum ReportNames {
         return sameUnit[form] ?? form
     }
 
+    /// „49/l“ und „4g/l“: So liest die Texterkennung „µg/l“ oft. „4g/l“ kann auch ein Wert sein, das weiß nur, wer die Zeile kennt.
+    static func microgram(_ text: String) -> String? {
+        let form = unitForm(text)
+        guard let start = ["49/", "4g/"].first(where: form.hasPrefix) else { return nil }
+        let fixed = "ug/" + form.dropFirst(start.count)
+        return ["ug/l", "ug/dl", "ug/ml"].contains(fixed) ? fixed : nil
+    }
+    /// „49/l“ ist nie ein Wert. Dass die Texterkennung hier unsicher war, sagt über die Zeile nichts.
+    static func isMisreadUnit(_ text: String) -> Bool { text.hasPrefix("49") && microgram(text) != nil }
+
     static func unitForms(own: [LabMarker]) -> Set<String> {
         let names = (LabCatalog.all + own).flatMap(\.units).map(\.name) + BodyKind.allCases.flatMap(\.units)
         return Set(names.map(unitForm)).union(["kg/m2"]).subtracting([""])
