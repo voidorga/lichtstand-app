@@ -252,7 +252,8 @@ enum SleepScore {
     /// Nennt einen Grund nur, wenn er mindestens 3 Punkte kostet, und „kurz“ nur, wenn mindestens 20 Minuten fehlen. Sonst stünde bei verschobenen Zeiten ein falscher Grund da.
     static func headline(_ score: Double, parts: [ScorePart], missing: Double) -> String {
         let level = standing(score)
-        if level == .good { return "Sehr guter Schlaf" }
+        // Auch über 85 kann bei hohem Bedarf eine Stunde fehlen, und der Satz darunter nennt sie.
+        if level == .good { return missing >= 20 ? "Guter Schlaf, etwas kurz" : "Sehr guter Schlaf" }
         let costs = parts.map { ($0.weight * (100 - $0.points), $0.id) }.filter { $0.0 >= 3 && ($0.1 != "duration" || missing >= 20) }
         let weakest = costs.max { $0.0 < $1.0 }?.1
         let lead = level == .okay ? "Solide Nacht" : "Schwache Nacht"

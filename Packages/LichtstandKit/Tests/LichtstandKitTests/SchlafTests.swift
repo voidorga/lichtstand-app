@@ -260,6 +260,13 @@ import Testing
         #expect(short.headline == "Zu wenig Schlaf" && awake.headline.hasSuffix("lange wach"), "\(awake.headline)")
     }
 
+    /// Eine Stunde unter dem Bedarf und trotzdem über 85: Die Überschrift lobt nicht, was der Satz darunter einschränkt.
+    @Test func ueberschriftBeiHohemBedarf() {
+        for (missing, headline) in [(60.0, "Guter Schlaf, etwas kurz"), (20, "Guter Schlaf, etwas kurz"), (19, "Sehr guter Schlaf"), (-30, "Sehr guter Schlaf")] {
+            #expect(SleepScore.headline(89, parts: [], missing: missing) == headline, "\(missing)")
+        }
+    }
+
     /// Sie zählt im Wert, steht aber in keinem Teil und keiner Überschrift, die nach außen gehen können.
     @Test func bleibtAufDerSchlafseite() {
         let far = report { $0 == 0 ? 10 : 7 }
