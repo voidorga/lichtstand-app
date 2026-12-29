@@ -15,14 +15,16 @@ struct NightLakeBackdrop: View {
 
 /// Derselbe Sternenhimmel ohne Landschaft, hinter dem Wecker.
 struct StarryBackdrop: View {
-    var body: some View { ZStack { Backdrop(image: .sternenzelt, height: 460, shade: 0.08, ground: Theme.nightPage, isFilled: false); TwinklingStars() } }
+    /// Auf einem Blatt lägen die funkelnden Sterne auf Titel und Knöpfen.
+    var twinkles = true
+    var body: some View { ZStack { Backdrop(image: .sternenzelt, height: 460, shade: 0.08, ground: Theme.nightPage, isFilled: false); if twinkles { TwinklingStars() } } }
 }
 
 extension View {
     /// Sternenhimmel hinter einem Blatt, unten in der reinen Farbe des Grunds.
     func starrySheetBackground() -> some View {
         environment(\.cardSurface, .night)
-            .background { ZStack { PageGradient(tint: Ramp.sleep.end, ground: Theme.nightPage, rest: 0); StarryBackdrop().opacity(0.8) } }
+            .background { ZStack { PageGradient(tint: Ramp.sleep.end, ground: Theme.nightPage, rest: 0); StarryBackdrop(twinkles: false).opacity(0.8) } }
             .umbruchwache()
     }
 }

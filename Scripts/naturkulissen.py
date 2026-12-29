@@ -115,7 +115,7 @@ def sternhimmel(s, p, img, boden):
         x, y = r.random()*1000, r.random()*boden; h = .10+.90*r.random()**7; c = ton[r.integers(4)]; w = r.random()
         q = band[min(int(y*s.k), s.w-1), min(int(x*s.k), s.w-1)]
         if w > .42+q*.6: continue
-        if any(a <= x <= b and o <= y <= u for a, b, o, u in p['ruhig']): h *= .16
+        fern = min(max(a-x, x-b, o-y, y-u) for a, b, o, u in p['ruhig']); h *= .16+.84*min(max(fern/45, 0), 1)
         h *= 1-weich(np.array(y), boden-230, boden); g = .52+1.0*h; a, b = y*s.k, x*s.k; m = max(2, int(np.ceil(g*s.k*(7 if h > .62 else 3))))
         i, j = int(a), int(b)
         if i < m or j < m or i >= s.w-m-1 or j >= s.w-m-1: continue
@@ -141,13 +141,13 @@ def sternenzelt(s, p):
 
 TAG = dict(ton=(1.3, .56, .80, 1.2), sonne=(700, 395), himmel=[(0, '2f6196'), (.18, '5f94bd'), (.33, 'b9ced3'), (.43, 'f7d6aa'), (.55, 'f3b98a'), (1, 'f3b98a')], schein='ffe9bd', scheink=.85, wolkel='fff0dc', wolked='8fa6bd', wolkek=.75,
     felsd=['7f97b2', '476b86', '2a5660', '173f38'], felsl=['dccfc4', 'bfba9a', '8caa70', '5f8f4a'], schnee=[.9, .9, .2, 0], schneel='fff3e2', schneed='94aeca', dunst=.46, nebel='f0d9c0', wald='12332c', wasser='2a676d', glanz=.8)
-# Zurück, Titel, Knöpfe rechts und Datum auf jeder Breite von 375 bis 440 Punkt, das Datum auch in großer Schrift.
-RUHIG = [(45, 235, 125, 240), (320, 650, 125, 240), (670, 955, 125, 240), (225, 750, 255, 425)]
+# Zurück, Titel, Knöpfe rechts und Datum auf 375 bis 440 Punkt Breite, das Datum auch in großer Schrift. Daneben werden die Sterne allmählich heller.
+RUHIG = [(45, 235, 125, 240), (320, 650, 125, 260), (670, 955, 125, 240), (225, 750, 240, 425)]
 STERNE = dict(ton=(1.04, 1.0, .92, 1.05), rau=.36, rinne=170, mond=(830, 352, 23), sterne=5200, ruhig=RUHIG,
-    himmel=[(0, '070a20'), (.16, '101840'), (.32, '222f6a'), (.43, '465296'), (.51, '8580c2'), (1, '8580c2')], schein='d2d0ff', band=(250, 190), bandbreite=95, bandd='454590', bandl='bdb6f2', bandk=.5, wolkel='8f9dd4', schleier=.35,
+    himmel=[(0, '070a20'), (.16, '101840'), (.32, '222f6a'), (.43, '465296'), (.51, '8580c2'), (1, '8580c2')], schein='d2d0ff', band=(250, 190), bandbreite=95, bandd='454590', bandl='bdb6f2', bandk=.36, wolkel='8f9dd4', schleier=.35,
     ketten=[(470, 175, 210, 411, .30, .62), (492, 150, 250, 431, .06, .55), (500, 105, 230, 462, .98, .3), (508, 62, 190, 493, .34)],
     felsd=['3a427f', '262f66', '141d42', '080d22'], felsl=['5d61a6', '474c8e', '222d59', '101736'], schnee=[.45, .35, 0, 0], schneel='98a6dc', schneed='4a5897', dunst=.62, nebel='6c6cb2', wald='060a1a', wasser='0f1738', glanz=.95)
-ZELT = dict(STERNE, sterne=8200, bandk=.30, ruhig=[*RUHIG[:3], (60, 940, 255, 700)], himmel=[(0, '070a20'), (.2, '101840'), (.5, '222a62'), (1, '34397c')], band=(560, 330), bandbreite=130)
+ZELT = dict(STERNE, sterne=8200, bandk=.30, ruhig=[*RUHIG[:3], (60, 940, 240, 700)], himmel=[(0, '070a20'), (.2, '101840'), (.5, '222a62'), (1, '34397c')], band=(560, 330), bandbreite=130)
 SEE = dict(ton=(1.2, .70, .78, 1.15), sonne=(330, 455), himmel=[(0, '1d3a63'), (.2, '2f6288'), (.36, '6fa7b4'), (.46, 'cfd6c8'), (.53, 'f1d2b0'), (1, 'f1d2b0')], schein='ffe6c4', scheink=.75, weite=300, wolkel='e9e6e0', wolked='53789a', wolkek=.7,
     felsd=['4f7c92', '244f66'], felsl=['b3c3c0', '6d9a9c'], dunst=.45, nebel='d3dcd6', wasser='1f5670', glanz=.85)
 FELS = dict(ton=(1.35, .72, .66, 1.05), sonne=(360, 400), rau=.44, rinne=70, talk=.8, himmel=[(0, '3b3f6b'), (.18, '87607f'), (.33, 'd98e72'), (.45, 'f8c58a'), (1, 'f8c58a')], schein='ffe2a4', scheink=.9, wolkel='ffd2a6', wolked='7d567b', wolkek=.75,
