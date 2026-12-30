@@ -98,13 +98,23 @@ struct FotomappeProbe: View {
         try? FileManager.default.removeItem(at: folder)
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
-            let pictures = try Fotomappe.exportFiles(), document = JSONDokument(data: Data("{}".utf8), pictures: pictures)
-            guard document.isFolder else { return "ohne Bilder" }
+            let pictures = try Fotomappe.exportFiles()
+            guard !pictures.isEmpty else { return "ohne Bilder" }
+            // Ein Dokument heißt im Speicher der App nach seiner Kennung, im Export nach seinem Titel.
+            let paper = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+            defer { try? FileManager.default.removeItem(at: paper) }
+            try Data("Probe".utf8).write(to: paper)
+            let papers = ["Befund.pdf": paper], document = JSONDokument(data: Data("{}".utf8), papers: papers, pictures: pictures)
             try document.wrapper(as: .folder).write(to: folder, options: .atomic, originalContentsURL: nil)
-            for (name, original) in pictures {
-                guard try Data(contentsOf: folder.appending(path: "Bilder/\(name)")) == Data(contentsOf: original) else { return "\(name) ist verändert" }
+            let names = try FileManager.default.subpathsOfDirectory(atPath: folder.path).sorted().joined(separator: ", ")
+            for (place, files) in [("Dokumente", papers), ("Bilder", pictures)] {
+                for (name, original) in files {
+                    let copy = folder.appending(path: "\(place)/\(name)")
+                    guard FileManager.default.fileExists(atPath: copy.path) else { return "\(name) fehlt, da ist: \(names)" }
+                    guard try Data(contentsOf: copy) == Data(contentsOf: original) else { return "\(name) ist verändert" }
+                }
             }
-            return try FileManager.default.subpathsOfDirectory(atPath: folder.path).sorted().joined(separator: ", ")
+            return names
         } catch { return "Fehler: \(error.localizedDescription)" }
     }
 

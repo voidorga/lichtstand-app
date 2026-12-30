@@ -85,7 +85,7 @@ extension AblaufTests {
         openProfileInApp(user)
         user.tap("Bild hinzufügen"); user.tap("Foto auswählen"); XCTAssertTrue(crop(user).isThere(within: 20)); user.tap("Sichern"); XCTAssertTrue(isClosed(user)); user.expect("Bild ändern")
         // Derselbe Ordner, den „Daten sichern“ gleich anbietet, hier geschrieben und aufgelistet.
-        let probe = Bediener("fotomappe", options: Self.own), files = "Export: Bilder, Bilder/Profilbild.jpg, Lichtstand.json"
+        let probe = Bediener("fotomappe", options: Self.own), files = "Export: Bilder, Bilder/Profilbild.jpg, Dokumente, Dokumente/Befund.pdf, Lichtstand.json"
         XCTAssertTrue(probe.app.staticTexts[files].waitForExistence(timeout: 30), probe.element("Export:").label)
 
         user = Bediener(keepsData: true); user.tap("Einstellungen")

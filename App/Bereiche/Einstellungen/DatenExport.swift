@@ -21,7 +21,8 @@ struct JSONDokument: FileDocument {
         guard type == .folder else { return json }
         var parts = ["Lichtstand.json": json]
         for (name, files) in [("Dokumente", papers), ("Bilder", pictures)] where !files.isEmpty {
-            parts[name] = FileWrapper(directoryWithFileWrappers: try files.mapValues { try FileWrapper(url: $0) })
+            // Nur der Inhalt: `FileWrapper(url:)` brächte den Namen aus dem Speicher der App mit, und der gälte statt des Namens im Export.
+            parts[name] = FileWrapper(directoryWithFileWrappers: try files.mapValues { FileWrapper(regularFileWithContents: try Data(contentsOf: $0, options: .mappedIfSafe)) })
         }
         return FileWrapper(directoryWithFileWrappers: parts)
     }
