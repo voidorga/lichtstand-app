@@ -15,14 +15,16 @@ public struct OutgoingGoal: Sendable, Equatable {
 }
 
 extension PersonalGoal {
-    /// Was ein Sprachmodell davon lesen darf. `nil`, wenn darin etwas Geschütztes steht.
-    var shareable: String? { staysHere ? nil : Format.outgoing(text, max: Self.longest) }
+    /// Was ein Sprachmodell davon lesen darf. `nil`, wenn darin etwas Geschütztes steht oder es zu lang ist.
+    var shareable: String? { staysHere || isTooLong ? nil : Format.outgoing(text, max: Self.longest) }
 }
 
 /// Wer den Satz kennt. Steht beim Schreiben unter dem Satz.
 public enum GoalReach: Sendable, Equatable {
     /// Geschütztes: Er bleibt auf dem iPhone.
     case staysHere
+    /// Zu lang: Bis er gekürzt ist, kennt ihn niemand.
+    case tooLong
     /// Die Zustimmung zu Claude stammt aus der Zeit davor. Bis zu einem neuen Ja geht er nicht hinaus.
     case needsConsent
     /// Claude ist nicht eingerichtet.
@@ -32,6 +34,7 @@ public enum GoalReach: Sendable, Equatable {
     /// `offersClaude`: Die App ist mit Server gebaut.
     public init(_ goal: PersonalGoal?, _ consent: ClaudeConsent, offersClaude: Bool) {
         if goal?.staysHere == true { self = .staysHere }
+        else if goal?.isTooLong == true { self = .tooLong }
         else if !offersClaude || consent.covers(.goal) { self = .known }
         else { self = consent.isValid ? .needsConsent : .onlyHere }
     }
@@ -40,6 +43,7 @@ public enum GoalReach: Sendable, Equatable {
     public func note(isEmpty: Bool) -> String {
         switch self {
         case .staysHere: "Der Assistent kennt diesen Satz nicht. Er bleibt auf deinem iPhone, weil es darin um etwas Geschütztes geht: \(PersonalGoal.protected). Schon ein Wort dazu reicht."
+        case .tooLong: "Der Satz ist zu lang. Kürze ihn, dann kannst du ihn sichern."
         case .onlyHere where isEmpty: "Sobald du hier einen Satz sicherst, kennt ihn der Assistent. An Claude geht er erst, wenn du dort zustimmst."
         case .known where isEmpty: "Sobald du hier einen Satz sicherst, kennt ihn der Assistent."
         case .needsConsent: "Claude kennt diesen Satz erst, wenn du es erlaubst. Beim Sichern fragt dich die App danach."
@@ -51,6 +55,7 @@ public enum GoalReach: Sendable, Equatable {
     public var remark: String? {
         switch self {
         case .needsConsent: "Claude kennt dein Ziel noch nicht. Tippe hier, wenn du es erlauben willst."
+        case .tooLong: "Dein Ziel ist zu lang. Der Assistent kennt es erst, wenn du es kürzt."
         case .staysHere, .onlyHere, .known: nil
         }
     }
