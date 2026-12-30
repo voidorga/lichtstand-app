@@ -12,14 +12,14 @@ extension QuestionTopic {
     }
 
     /// Name eines Laborwerts und eine Zahl im selben Satz: „Mein Cholesterin ist 240, was kann ich essen?“, aber nicht „Müsli mit 14 mg Eisen“.
-    /// `isStrict`: Neben einem Notfall zählen auch Zahlwörter.
+    /// `isStrict`: Neben einem Notfall zählen auch Zahlwörter, und bei allem, was kein Mittel sein kann, jede Zahl: „Harnsäure 9 mg“.
     static func hasReportValue(_ text: String, isStrict: Bool = false) -> Bool {
         guard isStrict || text.contains(where: \.isNumber) || text.localizedCaseInsensitiveContains("hundert") else { return false }
         let sentences = text.replacingOccurrences(of: "[!?;\n]|\\.(?=\\s+\\p{Lu}|\\s*$)", with: "\u{1}", options: .regularExpression).components(separatedBy: "\u{1}")
         return sentences.contains { sentence in
             let found = MeasuredText(sentence), named = found.reportNames
             // „mg/l“ steht auch auf Mineralwasser, zusammen mit so einem Namen bleibt es trotzdem hier.
-            return named.contains(true) && (hasReportUnit(sentence) || hasUnit("(m?g|[µμu]g|mcg) ?(/|pro|je) ?(ml|l|liter)", in: sentence) || found.hasValue(named, isStrict: isStrict))
+            return named.contains(true) && (hasReportUnit(sentence) || hasUnit("(m?g|[µμu]g|mcg) ?(/|pro|je) ?(ml|l|liter)", in: sentence) || isStrict && found.namesMeasuredOnly && found.hasNumber(outside: named) || found.hasValue(named, isStrict: isStrict))
         }
     }
 
@@ -64,7 +64,7 @@ extension QuestionTopic {
     /// Neben einer möglichen Beschwerde schon, denn das Gerät zeigt einen Wert, und „Zucker“ zählt ohne „mein“.
     private static func reading(_ found: [String], at index: Int, beside concern: Concern?) -> QuestionTopic? {
         let word = found[index], isLoose = concern != nil
-        if ["tablett", "mittel", "medikament", "senker", "sirup"].contains(where: { word.contains($0) }) || !isLoose && word.contains("gerat") { return nil }
+        if MeasuredText.isMedicine(word) || !isLoose && word.contains("gerat") { return nil }
         if word.contains("blutdruck") || word.hasPrefix("systol") || word.hasPrefix("diastol") || Intake.distance(word, "blutdruck", limit: 1) <= 1 { return .bloodPressure }
         // Auch „unterzuckert“ und „Bluthochdruck“, nach dem Bau des Wortes.
         if isLoose, word.contains("zucker"), !MeasuredText.isProduct(word) { return .bloodGlucose }
@@ -105,9 +105,20 @@ struct MeasuredText {
     }
 
     /// Welche Wörter zum Namen eines Laborwerts gehören, nach der Laborliste der App.
-    var reportNames: [Bool] {
+    var reportNames: [Bool] { marks(of: QuestionTopic.reportNames) }
+    /// Ob ein Laborwert darin steht, den man nicht einnehmen kann. „Cholesterinsenker“ ist ein Mittel, „Magnesium“ und „Vitamin D“ auch.
+    var namesMeasuredOnly: Bool {
+        let named = marks(of: QuestionTopic.reportNames.filter { !$0.isRemedy })
+        return words.indices.contains { named[$0] && !Self.isMedicine(words[$0]) }
+    }
+    /// Ob außerhalb der Namen irgendeine Zahl steht, auch als Wort und mit jeder Einheit.
+    func hasNumber(outside named: [Bool]) -> Bool {
+        words.indices.contains { !named[$0] && (Int(words[$0]) != nil || words[$0].contains("hundert") || NumberWord.isPlain(raw[$0].lowercased())) }
+    }
+
+    private func marks(of names: [QuestionTopic.ReportName]) -> [Bool] {
         var named = words.map { $0.contains("cholesterin") && !Self.isProduct($0) }
-        for name in QuestionTopic.reportNames {
+        for name in names {
             for start in words.indices where start + name.words.count <= words.count {
                 let isHere = name.words.indices.allSatisfy { at in
                     let word = words[start + at]
@@ -147,6 +158,7 @@ struct MeasuredText {
     }
 
     static func isProduct(_ word: String) -> Bool { ["arm", "frei", "reich", "haltig", "bewusst", "tablett", "kapsel", "pulver"].contains { word.contains($0) } }
+    static func isMedicine(_ word: String) -> Bool { ["tablett", "mittel", "medikament", "senker", "sirup"].contains { word.contains($0) } }
     private static func isAmount(_ word: String) -> Bool { units.contains(word) || unitStarts.contains { word.hasPrefix($0) } }
 
     /// Zwischen Name und Wert.

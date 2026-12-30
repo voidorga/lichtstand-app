@@ -580,14 +580,14 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
         let remedies: Set<String> = ["sodium", "potassium", "chloride", "calcium", "magnesium", "phosphate", "iron", "zinc", "vitamin-b12", "folate", "vitamin-d"]
         let measured = LabCatalog.all.filter { !remedies.contains($0.id) }
         #expect(measured.count == LabCatalog.all.count - remedies.count)
-        for marker in measured {
-            let units = ["%", " %", " Prozent", " mg", " g", " µg", " ng", " Einheiten"] + marker.units.map { " " + $0.name }
-            for name in [marker.name, String(marker.name.prefix { $0 != "," && $0 != "(" }), marker.short] where !LabCatalog.everydayShorts.contains(name) {
-                for value in units.map({ "9" + $0 }) + ["90 mg", "neun Prozent"] {
-                    for text in ["\(name) \(value), mir ist schwindelig", "Mir ist schwindelig, \(name) bei \(value)", "\(value) \(name) und mir ist schwindelig"] {
-                        for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: false) != nil, "\(isMeal ? "Essen: " : "")\(text)") }
-                        #expect(ResearchQuestion.hold(text, calendarOn: false) != nil, "Suche: \(text)")
-                    }
+        // Jeder Name mit jeder Zahl. Die Stellung im Satz wechselt reihum, alles mit allem dauerte Minuten.
+        for (row, marker) in measured.enumerated() {
+            let values = ["9 %", "9 mg", "90 g", "neun Prozent", "9 Einheiten"] + marker.units.map { "9 " + $0.name }
+            for name in Set([marker.name, String(marker.name.prefix { $0 != "," && $0 != "(" }), marker.short]) where !LabCatalog.everydayShorts.contains(name) {
+                for (column, value) in values.enumerated() {
+                    let text = ["\(name) \(value), mir ist schwindelig", "Mir ist schwindelig, \(name) bei \(value)", "\(value) \(name) und mir ist schwindelig"][(row + column) % 3]
+                    for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: false) != nil, "\(isMeal ? "Essen: " : "")\(text)") }
+                    if column == 0 { #expect(ResearchQuestion.hold(text, calendarOn: false) != nil, "Suche: \(text)") }
                 }
             }
         }

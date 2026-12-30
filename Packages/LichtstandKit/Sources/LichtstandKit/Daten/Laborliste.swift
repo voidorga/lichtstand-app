@@ -23,6 +23,11 @@ public enum LabCatalog {
     /// Diese zählen nur genau so geschrieben: „ALT 45“, aber nicht „45 Jahre alt“.
     fileprivate static let exactShorts: Set<String> = ["ALT", "AST", "AP", "HS", "TP", "Fe", "Zn", "Alb", "Fol", "TG", "Glu", "Eos", "Baso"]
 
+    /// Stehen bei den Mineralstoffen und Vitaminen, nehmen kann man sie nicht: Speicher- und Transporteiweiße und ein Zwischenprodukt.
+    private static let measuredOnly: Set<String> = ["ferritin", "transferrin", "transferrin-saturation", "holo-tc", "homocysteine"]
+    /// Ob es den Wert auch als Mittel gibt: „Magnesium 300 mg“ ist eine Menge, „Harnsäure 9 mg“ nie.
+    static func isRemedy(_ marker: LabMarker) -> Bool { (marker.group == .minerals || marker.group == .vitamins) && !measuredOnly.contains(marker.id) }
+
     /// Suche über Name, Kürzel und Gruppe, ohne Groß/Klein und Umlaute. Namensanfang vor Kürzel vor Rest.
     public static func search(_ query: String, in markers: [LabMarker]) -> [LabMarker] {
         let needle = fold(query).trimmingCharacters(in: .whitespaces)
@@ -138,17 +143,18 @@ public enum LabCatalog {
 }
 
 extension QuestionTopic {
-    /// Name eines Laborwerts, zerlegt wie der Text, in dem er gesucht wird. `exact`: Es zählt nur diese Schreibweise.
+    /// Name eines Laborwerts, zerlegt wie der Text, in dem er gesucht wird. `exact`: Es zählt nur diese Schreibweise. `isRemedy`: auch ein Mittel.
     struct ReportName: Sendable {
-        let words: [String], exact: [String]?
-        init(_ name: String, isExact: Bool = false) { let text = MeasuredText(name); words = text.words; exact = isExact ? text.raw : nil }
+        let words: [String], exact: [String]?, isRemedy: Bool
+        init(_ name: String, isExact: Bool = false, isRemedy: Bool) { let text = MeasuredText(name); words = text.words; exact = isExact ? text.raw : nil; self.isRemedy = isRemedy }
     }
 
     /// Aus der Laborliste abgeleitet: Ein neuer Wert dort ist hier sofort bekannt. Dazu Nährstoffe, die auch im Befund stehen.
     static let reportNames: [ReportName] = LabCatalog.all.flatMap { marker -> [ReportName] in
         // „Bilirubin, gesamt“ und „Vitamin D (25-OH)“ nennt niemand ganz.
         let name = String(marker.name.prefix { $0 != "," && $0 != "(" })
-        let short = LabCatalog.everydayShorts.contains(marker.short) ? [] : [ReportName(marker.short, isExact: LabCatalog.exactShorts.contains(marker.short))]
-        return ([name] + (LabCatalog.spoken[marker.id] ?? [])).map { ReportName($0) } + short
-    } + ["Selen", "Jod", "Kupfer"].map { ReportName($0) }
+        let isRemedy = LabCatalog.isRemedy(marker)
+        let short = LabCatalog.everydayShorts.contains(marker.short) ? [] : [ReportName(marker.short, isExact: LabCatalog.exactShorts.contains(marker.short), isRemedy: isRemedy)]
+        return ([name] + (LabCatalog.spoken[marker.id] ?? [])).map { ReportName($0, isRemedy: isRemedy) } + short
+    } + ["Selen", "Jod", "Kupfer"].map { ReportName($0, isRemedy: true) }
 }
