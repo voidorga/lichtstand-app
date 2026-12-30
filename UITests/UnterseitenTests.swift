@@ -148,7 +148,7 @@ final class UnterseitenTests: XCTestCase {
         user.expect("Heutige Einträge", timeout: 30); user.settle()
         user.tap("Einträge verwalten"); user.settle()
         for name in ["Spät gegessen", "Spät trainiert", "Bildschirm im Bett"] { user.toggle("\(name) anzeigen") }
-        user.tap("Fertig"); user.settle()
+        user.tap("Schließen"); user.settle()
         let choose = user.element("Einträge auswählen", in: .button)
         XCTAssertTrue(choose.exists, "Unter „Nacht“ fehlt der Weg zur Auswahl")
         for _ in 0..<6 where !user.isReachable(choose) { user.app.swipeDown() }

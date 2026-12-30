@@ -76,7 +76,7 @@ struct KalenderView: View {
                 Text.ganz("Das geht nur, wenn Claude antwortet. Auswählen kannst du das in den Einstellungen unter „Assistent“.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
-        } header: { Text.ganz("Assistent") } footer: {
+        } header: { FormTitel("Assistent") } footer: {
             Text.ganz("Damit plant der Assistent dein Training um deine Termine herum. Braucht er sie für deine Frage, gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Claude.")
         }
         .listRowBackground(Theme.card)
@@ -126,7 +126,7 @@ struct KalenderView: View {
                 Hinweiszeile(text: problem)
                 if zugang.state == .on { Button(ganz: "Erneut versuchen") { zugang.retry() }.formularZeile() }
             }
-        } header: { Text.ganz("Training") } footer: {
+        } header: { FormTitel("Training") } footer: {
             Text.ganz("Lichtstand legt dafür einen eigenen Kalender „Lichtstand“ an. Jede Einheit deines laufenden Plans steht dort ganztägig, mit Titel und Dauer, zum Beispiel „Lockerer Lauf, 30 Minuten“. Eine Uhrzeit hat sie nicht, andere Werte stehen dort nicht. Mit iCloud erscheint er auch auf deinen anderen Geräten und bei allen, mit denen du ihn teilst.\(zugang.state == .left ? "" : "\n\nÄnderst du den Plan, ändert sich der Kalender mit. Umgekehrt nicht: Was du im Kalender an einem Training änderst, überschreibt Lichtstand.")")
         }
         .listRowBackground(Theme.card)

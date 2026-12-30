@@ -25,7 +25,9 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 | `ValueTile` | große Kachel für einen Messwert mit Skala oder Ring |
 | `InfoButton` | kleines „i“ statt erklärender Sätze unter Karten, in Kopfleisten mit `isInBar: true`. Rechts in `SectionHeader` steht es bündig mit der Karte, in einer eigenen Zeile mit `infoAtEdge()` |
 | `CompactSheet` | kleines gläsernes Blatt, so hoch wie sein Inhalt, mit `pinsActions` stehen die Handlungen fest darunter |
-| `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet |
+| `RisingPage` | ganze Seite, die von unten hochfährt und wieder verschwindet, bringt „Schließen“ mit. Auch für lange Formulare |
+| `FormTitel`, `Section(ganz:)` | Überschrift in Formularen, `info:` setzt ein „i“ daneben |
+| `hauptknopf(_:isLocked:action:)` in `App/Kern/Hauptknopf.swift` | Hauptknopf eines langen Formulars: weiß und fest am unteren Rand, beim Tippen oben rechts. Ausnahme: „Vorschläge holen“ rollt mit dem Satz darüber mit, dass der Text an Claude geht |
 | `glassCard`, `rowCard`, `GlassDisc` (unter `ScoreRing` und `TickGauge`) | Flächen mit Licht von oben auf der Kante. Flächen mit eigenem Grund nehmen `glassRim(radius:)`, eine selbst gezeichnete Kartenlinie meldet `Scripts/pruefe.sh`. `livingGlass()` steht einmal an der Wurzel: Das Glas leuchtet einmal auf, wenn man die App öffnet oder aus dem Hintergrund zurückholt, bewusst nicht bei jeder Seite und nicht beim Rollen. Danach folgt es der Neigung (`GlassTilt` rechnet, `Glaslicht.swift` zeichnet). Ruhig bleibt es bei „Bewegung reduzieren“, „Transparenz reduzieren“, im Energiesparmodus, auf der Uhr und in Widgets. `-neigung 0.3` stellt im Simulator eine feste Neigung ein |
 | `skeleton(_:_:)`, `SkeletonCard`, `SkeletonTile`, `SkeletonRow`, `SkeletonBlock` | Platzhalter beim Laden |
 | `SkeletonPage` | fertiger Platzhalter für eine ganze Seite, je Hauptseite einer, dazu `.detail` und `.list` für Unterseiten (`-pruefansicht platzhalter`) |

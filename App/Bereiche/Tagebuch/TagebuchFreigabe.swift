@@ -34,30 +34,28 @@ struct FreigabeSchalter: View {
 /// Nur diese Freigabe, erreichbar aus den Freigaben der eigenen KI. Die Seite „Einträge verwalten“ blendet mit ähnlichen Schaltern bloß ein und aus.
 struct TagebuchFreigabeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var showsNew = false
 
     private var hasOwn: Bool { model.data.tags.contains(where: \.isCustom) }
 
     var body: some View {
-        NavigationStack {
+        RisingPage {
             Form {
                 Section {
                     if hasOwn { FreigabeSchalter() } else {
                         Text.ganz("Du hast noch keine eigenen Einträge.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
                     Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { showsNew = true }.formularZeile()
-                } header: { Text.ganz("Deine eigenen Einträge") } footer: { Text.ganz(FreigabeSchalter.note) }
+                } header: { FormTitel("Deine eigenen Einträge") } footer: { Text.ganz(FreigabeSchalter.note) }
                 .listRowBackground(Theme.card)
                 Section {
                     paragraph("Geht immer mit", "Mitgelieferte Einträge wie „Schmerzen“, „Krank gefühlt“ oder „Alkohol“ gehören immer zum Bereich Journal. Das gilt auch, wenn du sie im Journal ausgeblendet hast.")
                     paragraph("Geht nie mit", "„Gefühl am Morgen“ und eigene Einträge, die hier aus sind. Und solche, an deren Namen Lichtstand Zyklus, Blutwerte, Blutdruck, Blutzucker oder den Wecker erkennt.")
-                } header: { Text.ganz("Was zum Bereich Journal gehört") }
+                } header: { FormTitel("Was zum Bereich Journal gehört") }
                 .listRowBackground(Theme.card)
             }
             .unterLeisteAusblenden().lichtForm(Theme.sleep)
             .navigationTitle("Für KI freigeben").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .sheet(isPresented: $showsNew) { TagebuchNeuView() }
         }
     }

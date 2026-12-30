@@ -359,6 +359,22 @@ final class GespraecheBilderTests: XCTestCase {
         showScreens(["textOhneClaude"], pages: 1, options: ["-umbruch"])
     }
 
+    /// Wer „Vorschläge holen“ antippen kann, sieht auch in größter Schrift, dass der Text hinausgeht.
+    func testTextGross() {
+        let user = Bediener("textLang", options: ["-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] + server("text"))
+        user.expect("Was weiß die andere KI über dich?", timeout: 20); user.settle()
+        let words = "Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst."
+        // In größter Schrift füllt das Feld den Bildschirm und rollt selbst. Ein Wisch in der Mitte bewegt nur den Text darin, deshalb am Rand daran vorbei.
+        XCTAssertTrue(user.creep(to: user.element("Ganzen Text zeigen", in: .button)), "Am Feld geht es nicht vorbei")
+        user.expectBelow(words)
+        let sentence = user.element(words, in: .staticText), button = user.element("Vorschläge holen", in: .button)
+        XCTAssertTrue(user.scroll(to: button), "„Vorschläge holen“ ist nicht zu erreichen")
+        user.settle(); user.photograph("textLang-gross", in: self)
+        let top = user.app.navigationBars.firstMatch.frame.maxY
+        XCTAssertTrue(sentence.frame.minY >= top && sentence.frame.maxY <= button.frame.minY && button.frame.maxY <= user.app.frame.maxY,
+                      "Satz und Knopf sind nicht zusammen zu sehen: Kopfleiste bis \(top), Satz \(sentence.frame), Knopf \(button.frame)")
+    }
+
     /// Gespräche, die diese Fassung nicht lesen kann, sind genannt und lassen sich löschen. Die anderen bleiben.
     func testUnlesbar() {
         showScreens(["gespraecheUnlesbar"], pages: 1, prefix: "gross-", options: ["-umbruch"] + server("text") + Self.large)

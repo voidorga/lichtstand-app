@@ -18,7 +18,7 @@ struct ProfilView: View {
             }
             if isLoaded { fields.disabled(model.data.settings.demoMode) }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
         .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
         .onChange(of: draft.birthDate) { updatePulse() }
@@ -34,8 +34,8 @@ struct ProfilView: View {
             GeburtsdatumFeld(date: $draft.birthDate)
             GeschlechtFeld(sex: $draft.sex)
             ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $draft.heightCm)
-        } footer: {
-            Text.ganz("Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel.")
+        } header: {
+            FormTitel("Über dich", info: ["Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel."])
         }
         .listRowBackground(Theme.card)
 
@@ -56,9 +56,9 @@ struct ProfilView: View {
                     Button(ganz: "Verworfene wieder zulassen") { model.update(\.pulsePeaks) { $0.restoreDismissed() } }
                 }
             }
-        } footer: {
-            Text.ganz("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training mindestens eine Minute gehalten hast. Stimmt er nicht, verwirf ihn, dann gilt der nächste. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
-        }
+        } header: {
+            FormTitel("Puls", info: ["Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training mindestens eine Minute gehalten hast. Stimmt er nicht, verwirf ihn, dann gilt der nächste. S/min steht für Schläge pro Minute."])
+        } footer: { Text.ganz("Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.") }
         .listRowBackground(Theme.card)
 
         Section {
@@ -70,8 +70,10 @@ struct ProfilView: View {
             } else {
                 LabeledContent { Text.ganz(Format.duration(recommendedSleep)) } label: { Text.ganz("Empfohlen").blassWennGesperrt() }
             }
+        } header: {
+            FormTitel("Schlaf", info: ["An deinem Schlafziel misst Lichtstand deinen Schlaf. Es ändert sich nicht von selbst. Zuschläge für Belastung und Schlafdefizit kommen immer dazu."])
         } footer: {
-            Text.ganz("An deinem Schlafziel misst Lichtstand deinen Schlaf. Es ändert sich nicht von selbst. Zuschläge für Belastung und Schlafdefizit kommen immer dazu.\(model.output.suggestedSleepGoal.map { " Vorschlag aus deinen letzten 90 Tagen: \(KoerperText.sentence(Format.duration($0)))" } ?? "")")
+            if let suggested = model.output.suggestedSleepGoal { Text.ganz("Vorschlag aus deinen letzten 90 Tagen: \(KoerperText.sentence(Format.duration(suggested)))") }
         }
         .listRowBackground(Theme.card)
     }

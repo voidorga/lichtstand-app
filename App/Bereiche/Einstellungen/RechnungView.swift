@@ -76,7 +76,6 @@ struct RechnungView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                PageTitle("Wie wird gerechnet?")
                 Text.ganz("Alles entsteht auf deinem iPhone. Wo die Forschung eine Formel hergibt, benutzt Lichtstand sie. Was wir selbst festgelegt haben, steht bei jedem Thema dabei.")
                     .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.Space.m)
                 ForEach(Self.topics) { topic in
@@ -85,8 +84,8 @@ struct RechnungView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground()
-        .navigationBarTitleDisplayMode(.inline)
+        .unterLeisteAusblenden().pageBackground()
+        .navigationTitle("Wie wird gerechnet?").navigationBarTitleDisplayMode(.inline)
     }
 
     private func row(_ topic: Topic) -> some View {
@@ -127,7 +126,7 @@ private struct RechnungThema: View {
             }
             .fixedSize(horizontal: false, vertical: true).padding(Theme.Space.l)
         }
-        .pageBackground(topic.color)
+        .unterLeisteAusblenden().pageBackground(topic.color)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -178,7 +177,7 @@ struct QuellenView: View {
                 source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen, eine Übersicht deines heutigen Tages, die zuletzt geöffnete Seite, Alter und Geschlecht und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto und im Gespräch Fotos, die du anhängst. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
             }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Datenquellen").navigationBarTitleDisplayMode(.inline)
     }
 

@@ -156,7 +156,6 @@ public struct SkeletonPage: View {
     @ViewBuilder private var entry: some View {
         block(rows: 2, height: 100)
         section { block(rows: 1, height: 100) }
-        section { block(rows: 1, height: 100) }
     }
 
     private var gaugeCard: some View {

@@ -355,6 +355,7 @@ struct Bediener {
 
     /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen
     /// iPhone bis unter die Kopfleiste, wo kein Tipp ankommt. Deshalb kleine Schritte, die am Ende halten, und notfalls einer zurück.
+    /// Steht unten eine Leiste fest (`untenFest`), endet die Seite für den Tipp an deren Oberkante.
     /// `side`: Anteil der Breite, an dem gezogen wird, sonst ganz am Rand neben allen Knöpfen.
     private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40, side: CGFloat = 0.02) -> Bool {
         func drag(from start: CGFloat, to end: CGFloat) {
@@ -362,16 +363,33 @@ struct Bediener {
             timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3) }
         }
         for _ in 0..<40 where !Haengewache.shared.isOver {
+            // Der Finger beginnt immer über der Leiste.
+            let bar = topOfBar(), start = min(0.7, bar.map { ($0 - 24) / app.frame.height } ?? 0.7)
             if target.exists {
                 let top = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0, height = place.screenPoint.y
+                if let bar, bar > top + 60 {
+                    // In größter Schrift ist ein Ziel oft höher als das, was über der Leiste frei bleibt. Dann zählt nur die Stelle für den Tipp.
+                    let isBetween = height > top + 16 && height < bar - 8
+                    if isBetween, isReachable(target) || target.frame.height > bar - top { return true }
+                    if isInBar(target) { return true }
+                    if isBetween || height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
+                    // Kein Schritt ist länger als der freie Platz, sonst spränge das Ziel darüber hinweg.
+                    drag(from: start, to: start - min(0.35, (bar - top) * 0.6 / app.frame.height))
+                    continue
+                }
                 if height > top + 16, isFree(target, margin: margin) { return true }
                 if height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
             }
-            drag(from: 0.7, to: 0.35)
+            drag(from: start, to: max(start - 0.35, 0.15))
         }
         // Am Ende der Seite geht es nicht weiter.
         return isReachable(target)
     }
+
+    private var bars: XCUIElementQuery { app.descendants(matching: .any).matching(identifier: "leiste-unten") }
+    /// Oberkante der Leiste, die unten fest steht. `nil`: Die Seite hat keine.
+    private func topOfBar() -> CGFloat? { bars.allElementsBoundByIndex.compactMap { self.place(of: $0) }.filter(app.frame.intersects).map(\.minY).min() }
+    private func isInBar(_ target: XCUIElement) -> Bool { isReachable(target) && bars.descendants(matching: target.elementType).matching(NSPredicate(format: "label == %@", target.label)).firstMatch.exists }
 
     /// Rollt in beide Richtungen, bis die Mitte frei liegt. Für Seiten, auf denen das Ziel auch weiter oben stehen kann.
     func reach(_ target: XCUIElement, side: CGFloat = 0.02) -> Bool { reach(target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), margin: app.frame.height > 800 ? 40 : 0, side: side) }
@@ -528,13 +546,18 @@ struct Bediener {
         if tab == "Eintragen" { _ = Rueckruf.wait(5) { isReachable(app.buttons["Wasser"].firstMatch) } }
     }
 
+    /// Titel eines offenen Blatts: die Kopfleiste einer ganzen Seite oder die Überschrift eines `CompactSheet`. Ein Knopf mit demselben Namen zählt nicht.
+    func sheetTitle(_ title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "(identifier == 'blatt-titel' AND label == %@) OR (elementType == %d AND identifier == %@)", title, XCUIElement.ElementType.navigationBar.rawValue, title)).firstMatch
+    }
+
     /// Öffnet über das Plus ein Eintragsblatt. `title`: seine Überschrift, wenn sie anders heißt als der Knopf.
     func openEntry(_ name: String, title: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         open(tab: "Eintragen", file: file, line: line)
         // Genau dieser Name: „250 ml Wasser eintragen“ enthält auch „Wasser“.
         let button = app.buttons[name].firstMatch
         guard button.waitForExistence(timeout: 8), isReachable(button) || reach(button, side: 0.06) else { XCTFail("„\(name)“ fehlt im Menü hinter dem Plus", file: file, line: line); return }
-        tap(button, file: file, line: line) { app.navigationBars[title ?? name].waitForExistence(timeout: 10) }
+        tap(button, file: file, line: line) { sheetTitle(title ?? name).waitForExistence(timeout: 10) }
     }
 
     /// Im Journal steht heute genau so viel Wasser, z. B. „250 ml“. „1.250 ml“ zählt nicht.

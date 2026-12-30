@@ -208,7 +208,7 @@ struct ErnaehrungEintragPunkte: View {
                 BestandteilLegende(showsBefore: entry.shownParts.contains { $0.fractionBefore > 0 }, showsHarmless: hasFreeRange).padding(.horizontal, -Theme.Space.s)
             }
             ForEach(notes, id: \.self) { (note: String) in Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
-        } header: { Text("Essen-Score").lineLimit(1) }
+        } header: { FormTitel("Essen-Score") }
     }
 
     private var hasFreeRange: Bool { entry.shownParts.contains { $0.factor.harmlessFraction > 0 } }

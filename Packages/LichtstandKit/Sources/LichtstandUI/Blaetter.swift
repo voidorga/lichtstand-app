@@ -60,6 +60,7 @@ public struct CompactSheet<Content: View, Actions: View>: View {
             .buttonStyle(.tap).accessibilityLabel(discards ? "Abbrechen" : "Schließen")
             Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("blatt-titel")     // so erkennen die Bedientests ein offenes Blatt ohne Kopfleiste
             Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true)
         }
         .padding(.horizontal, Theme.Space.m).padding(.top, Theme.Space.m).padding(.bottom, Theme.Space.xs)

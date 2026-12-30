@@ -81,7 +81,7 @@ struct HealthEinstellungenView: View {
                 if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(.vertical, Theme.Space.s)
-        } header: { Text("Rechte") } footer: {
+        } header: { FormTitel("Rechte") } footer: {
             Text.ganz("Erlaube am besten alles. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
         }
         .listRowBackground(Theme.card)
@@ -103,7 +103,7 @@ struct HealthEinstellungenView: View {
             }
             .formularZeile(isLocked: isAsking)
             if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
-        } header: { Text("Rechte") } footer: {
+        } header: { FormTitel("Rechte") } footer: {
             Text.ganz("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
         }
         .listRowBackground(Theme.card)
@@ -119,7 +119,7 @@ struct HealthEinstellungenView: View {
                 HStack { Text.ganz("Jetzt aktualisieren"); Spacer(); if model.isRefreshing { ProgressView() } }
             }
             .formularZeile(isLocked: model.isRefreshing)
-        } header: { Text("Daten") } footer: {
+        } header: { FormTitel("Daten") } footer: {
             Text.ganz(model.data.settings.demoMode ? "Im Demo-Modus zeigt Lichtstand Beispieldaten und liest nichts aus Apple Health." : "Ein längerer Zeitraum macht das Laden langsamer.")
         }
         .listRowBackground(Theme.card)

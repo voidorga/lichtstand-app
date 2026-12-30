@@ -78,7 +78,6 @@ struct KoerperwertEintrag: View {
         .haptic(.tap, trigger: closings)
         .haptic(.tap, trigger: asksDiscard || asksDelete) { _, new in new }
         .haptic(.success, trigger: savings)
-        .blattHoehe([.large])
         .onAppear { if kinds.count == 1, entry == nil { focus = WertFokus(kind: kinds[0], isLower: false) } }
     }
 
@@ -89,7 +88,7 @@ struct KoerperwertEintrag: View {
                     KoerperwertFeld(draft: Binding(get: { drafts[kind] ?? BodyDraft(kind) }, set: { drafts[kind] = $0 }), focus: $focus).formularZeile()
                 }
             } header: {
-                if self.kinds.count > 1 { Text.ganz(title) }
+                if self.kinds.count > 1 { FormTitel(title) }
             }
             .listRowBackground(Theme.card)
         }

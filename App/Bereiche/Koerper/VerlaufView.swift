@@ -76,7 +76,7 @@ private struct VerlaufErklaerung: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        KoerperBlatt(title: metric.shortName) {
+        CompactSheet(metric.shortName) { VStack(alignment: .leading, spacing: Theme.Space.l) {
             part(metric.name, metric.explanation(basis))
             if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else if metric != .sleepAccount {
                 part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
@@ -88,7 +88,7 @@ private struct VerlaufErklaerung: View {
             if !model.data.settings.demoMode, model.data.settings.historyDays < 2 * VerlaufView.Span.year.rawValue {
                 part("Gelesene Tage", "Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Für längere Vergleiche kannst du in den Einstellungen mehr wählen.")
             }
-        }
+        }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s) }
     }
 
     private func part(_ title: String, _ text: String) -> some View {

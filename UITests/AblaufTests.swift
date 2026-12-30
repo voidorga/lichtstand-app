@@ -237,11 +237,11 @@ final class AblaufTests: XCTestCase {
     /// Jeder Knopf öffnet genau sein Blatt. Danach ist die Seite wieder da, nicht das Menü. Gewicht und Stimmung melden sich über der Seite.
     func testPlusKnoepfe() {
         let user = Bediener("heute", options: ["-meldung-steht"])
-        for (name, title, close) in [("Wasser", "Wasser", "Fertig"), ("Koffein", "Koffein", "Fertig"), ("Mahlzeit", "Essen eintragen", "Fertig"), ("Training", "Training eintragen", "Abbrechen")] {
+        for (name, title, close) in [("Wasser", "Wasser", "Schließen"), ("Koffein", "Koffein", "Schließen"), ("Mahlzeit", "Essen eintragen", "Fertig"), ("Training", "Training eintragen", "Abbrechen")] {
             user.openEntry(name, title: title); user.settle()
             user.photograph("plus-\(name)", in: self)
-            user.tap(user.app.navigationBars[title].buttons[close])
-            XCTAssertTrue(user.app.navigationBars[title].waitForNonExistence(timeout: 8), "„\(title)“ schließt nicht"); user.settle()
+            user.tap(user.app.buttons[close].firstMatch)
+            XCTAssertTrue(user.sheetTitle(title).waitForNonExistence(timeout: 8), "„\(title)“ schließt nicht"); user.settle()
             XCTAssertFalse(user.app.buttons["250 ml Wasser eintragen"].exists, "Nach „\(title)“ geht das Menü wieder auf")
         }
         user.openEntry("Gewicht"); user.settle(); user.photograph("eintrag-Gewicht", in: self)
@@ -259,7 +259,7 @@ final class AblaufTests: XCTestCase {
     /// „Rückgängig“ steht auf jeder Seite frei über den Leisten und nimmt genau den Eintrag der Meldung zurück, auch wenn danach etwas dazukam.
     func testPlusRueckgaengig() {
         let user = Bediener(options: ["-meldung-steht"])
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("250 ml Wasser eingetragen")
         let undo = user.app.buttons["Rückgängig"].firstMatch, bar = user.element("Frag Lichtstand", in: .button)
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
@@ -272,8 +272,8 @@ final class AblaufTests: XCTestCase {
         // Der letzte Eintrag ist jetzt ein anderer. Nicht über das Plus: Öffnet sich das Menü, geht die Meldung weg.
         let row = user.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wasser' AND label CONTAINS '250 ml'")).firstMatch
         XCTAssertTrue(user.reach(row), "Die Zeile „Wasser“ ist nicht zu erreichen")
-        user.tap(row) { user.app.navigationBars["Wasser"].waitForExistence(timeout: 10) }
-        user.tap("500 ml"); user.expect("500 ml Wasser eingetragen"); user.tap("Fertig"); user.settle()
+        user.tap(row) { user.sheetTitle("Wasser").waitForExistence(timeout: 10) }
+        user.tap("500 ml"); user.expect("500 ml Wasser eingetragen"); user.tap("Schließen"); user.settle()
         user.expectWater("750 ml")
         user.tap(undo); user.expect("250 ml Wasser gelöscht")
         user.expectWater("500 ml")
@@ -283,7 +283,7 @@ final class AblaufTests: XCTestCase {
     /// Zwei schnelle Tipps auf eine Kapsel tragen einmal ein.
     func testPlusDoppeltippAufKapsel() {
         let user = Bediener(options: ["-meldung-steht"])
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen"); user.settle()
         user.app.buttons["250 ml Wasser eintragen"].firstMatch.doubleTap(); Thread.sleep(forTimeInterval: 3)
         user.expect("250 ml Wasser eingetragen")
@@ -298,7 +298,7 @@ final class AblaufTests: XCTestCase {
     /// Ein Doppeltipp auf das Plus öffnet nur das Menü. Der zweite Tipp trifft schon das X und darf es weder schließen noch etwas eintragen.
     func testPlusDoppeltippAufPlus() {
         let user = Bediener(options: ["-meldung-steht"])
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         let plus = user.app.tabBars.buttons["Eintragen"]
         XCTAssertTrue(plus.waitForExistence(timeout: 10), "Das Plus fehlt"); user.settle()
         plus.doubleTap(); Thread.sleep(forTimeInterval: 3)
@@ -333,7 +333,7 @@ final class AblaufTests: XCTestCase {
         // Danach lädt die App den neuen Tag, erst dann zählt der Tipp.
         Thread.sleep(forTimeInterval: 15); user.settle()
         user.photograph("mitternacht-plus", in: self)
-        user.tap(user.app.buttons["Stimmung"].firstMatch) { user.app.navigationBars["Stimmung"].waitForExistence(timeout: 10) }
+        user.tap(user.app.buttons["Stimmung"].firstMatch) { user.sheetTitle("Stimmung").waitForExistence(timeout: 10) }
         user.expect("Eintrag für gestern")
         user.photograph("mitternacht-plus-blatt", in: self)
     }
@@ -682,7 +682,7 @@ final class AblaufTests: XCTestCase {
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         user.type("180", into: height, at: cardEdge(beside: height, user))
         user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
-        user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.expect("Guten Tag, Kim!", timeout: 20); user.settle()
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
         user.photograph("name-begruessung", in: self)

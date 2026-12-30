@@ -25,13 +25,16 @@ private struct Platzhalterseite: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        if kind == .entry { CompactSheet("Eintragen") { SkeletonPage(kind) } } else { ganzeSeite }
+    }
+
+    private var ganzeSeite: some View {
         NavigationStack {
             switch kind {
             case .overview: page.toolbar { knopf }.scrollingBackdrop { SkyBackdrop(weather: weather, daytime: .at(model.clock)) }
             case .fitness: page.toolbar { knopf }.trainingScreen()
             case .biology: page.toolbar { knopf }.background { BioHimmel().ignoresSafeArea() }
-            case .entry:
-                page.toolbar { schliessen }.pageBackground().navigationTitle("Eintragen").blattHoehe([.medium])
+            case .entry: EmptyView()     // ein kleines Blatt ohne eigene Navigation
             case .journal: page.toolbar { knopf }.pageBackground()
             case .detail: page.toolbar { schliessen }.trainingScreen()
             case .list: page.toolbar { schliessen }.pageBackground(Theme.load, trailing: Theme.sleep)
@@ -45,7 +48,7 @@ private struct Platzhalterseite: View {
             .sharedBackgroundVisibility(.hidden)
     }
 
-    /// Eintragen, Plan und Änderungen öffnen sich als Blatt.
+    /// Plan und Änderungen öffnen sich als Blatt.
     private var schliessen: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
     }
@@ -53,7 +56,7 @@ private struct Platzhalterseite: View {
     private var weather: String? { model.data.settings.weatherEnabled ? WeatherService.shared.current?.symbol : nil }
 
     /// Derselbe Abstand wie auf der Seite, `testLaden` vergleicht die Titel.
-    private var top: Double { switch kind { case .journal: 26; case .entry: Theme.Space.l; case .biology: Theme.Space.xs; default: Theme.Space.s } }
+    private var top: Double { switch kind { case .journal: 26; case .biology: Theme.Space.xs; default: Theme.Space.s } }
 
     private var page: some View {
         ScrollView {

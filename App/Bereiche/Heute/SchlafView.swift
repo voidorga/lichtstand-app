@@ -104,36 +104,28 @@ struct SchlafView: View {
 private struct SleepNeedSheet: View {
     let sleep: SleepReport
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var showsGoal = false
 
     var body: some View {
         let gap = sleep.asleepMinutes - sleep.needMinutes
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    VStack(spacing: Theme.Space.m) {
-                        ValueLine(isOwn ? "Schlafziel" : "Empfehlung", Format.duration(sleep.goalMinutes))
-                        ValueLine("Bedarf", Format.duration(sleep.needMinutes))
-                        ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
-                        ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
-                        ValueLine("Schlafkonto aus 7 Tagen", TrendMetric.accountText(sleep.accountMinutes))
-                    }
-                    .font(.subheadline).glassCard()
-                    Text.ganz("Zu \(isOwn ? "deinem Schlafziel" : "der Empfehlung") kommen Belastung und Schlafdefizit dazu. Ein Nickerchen senkt das Defizit.")
-                        .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-                    if !model.data.settings.demoMode {
-                        Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
-                    }
+        CompactSheet("Schlafbedarf") {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                VStack(spacing: Theme.Space.m) {
+                    ValueLine(isOwn ? "Schlafziel" : "Empfehlung", Format.duration(sleep.goalMinutes))
+                    ValueLine("Bedarf", Format.duration(sleep.needMinutes))
+                    ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
+                    ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
+                    ValueLine("Schlafkonto aus 7 Tagen", TrendMetric.accountText(sleep.accountMinutes))
                 }
-                .padding(Theme.Space.l)
+                .font(.subheadline).glassCard()
+                Text.ganz("Zu \(isOwn ? "deinem Schlafziel" : "der Empfehlung") kommen Belastung und Schlafdefizit dazu. Ein Nickerchen senkt das Defizit.")
+                    .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
-            .starrySheetBackground()
-            .sheet(isPresented: $showsGoal) { SchlafzielBlatt() }
-            .navigationTitle("Schlafbedarf").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+        } actions: {
+            if !model.data.settings.demoMode {
+                Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
+            }
         }
-        .blattHoehe([.medium, .large])
     }
 
     private var isOwn: Bool { model.data.profile.ownSleepGoal != nil }
