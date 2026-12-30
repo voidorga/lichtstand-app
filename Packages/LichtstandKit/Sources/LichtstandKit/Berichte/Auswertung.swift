@@ -19,10 +19,11 @@ public struct TrainingAnalysis: Sendable {
     init(_ days: [DayContext], sessions: [StrengthSession], strength report: StrengthReport?, library: (String) -> Exercise?, now: Date, calendar: Calendar) {
         let last = days.last?.report
         let isCautious = last?.recovery?.standing == .attention || (last?.unusualVitals.count ?? 0) > 1
-        today = DayKey(now, calendar: calendar)
+        let day = DayKey(now, calendar: calendar)
+        today = day
         cardio = LoadBalance(.cardio, days: days, isCautious: isCautious, calendar: calendar)
         muscular = LoadBalance(.muscular, days: days, isCautious: isCautious, calendar: calendar)
-        muscles = report.map { MuscleStatus(sessions, freshness: $0.muscleFreshness, today: today, library: library, now: now, calendar: calendar) }
+        muscles = report.map { MuscleStatus(sessions, freshness: $0.muscleFreshness, today: day, library: library, now: now, calendar: calendar) }
         let workouts = days.flatMap(\.workouts)
         endurance = workouts.filter { $0.kind.isCardio }.map(EnduranceEntry.init).sorted { ($0.start, $0.id.uuidString) > ($1.start, $1.id.uuidString) }
         strength = StrengthEntry.all(sessions, workouts: workouts, library: library).sorted { ($0.start, $0.id.uuidString) > ($1.start, $1.id.uuidString) }
