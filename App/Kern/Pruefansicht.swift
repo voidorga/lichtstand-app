@@ -9,7 +9,7 @@ import SwiftUI
 enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
-    case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
+    case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, muskelnSaetze, trainingsbelastung, trainingsbelastungCardio, ausdauer, krafttraining, kraftMaximum, marker, katalog, puls, altersverlauf
     case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
@@ -289,7 +289,13 @@ enum Pruefansicht: String, CaseIterable {
         case .zyklusLadefehler: ZyklusView().task { model.cycle.show(problem: "Die Zyklusdaten aus Apple Health ließen sich nicht lesen.") }
         case .zyklusFaelle: ZyklusFaelle()
         case .zyklusMehr: ZyklusFaelle.Weitere()
-        case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
+        case .muskeln: TrainingMuskelnView()
+        case .muskelnSaetze: TrainingMuskelnView(page: .sets)
+        case .trainingsbelastung: TrainingBelastungView()
+        case .trainingsbelastungCardio: TrainingBelastungView(kind: .cardio)
+        case .ausdauer: TrainingAusdauerView()
+        case .krafttraining: TrainingKraftverlaufView()
+        case .kraftMaximum: TrainingKraftverlaufView(metric: .oneRepMax, period: .quarter)
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         case .labor: LaborwerteView()

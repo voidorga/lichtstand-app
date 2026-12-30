@@ -167,6 +167,15 @@ Regeln: Die Einrichtung setzt die Auswahl, sie ergänzt keine frühere. Jede Fre
 - Einen Satz mit denselben Vorgaben legt `StrengthSet.fresh` an, sonst ginge die eigene Pause verloren. Die Länge einer Pause sagt `ExerciseBlock.rest(after:)`, auch auf der Uhr.
 - Rückblick, Notizen, Satzzeiten, eigene Satzpausen und Unterbrechungen bleiben auf dem iPhone, nur Apple Health erfährt, wann ein Training angehalten war (`HealthWrite`). `Fuellung.swift` baut jedes Training und jede Routine für Assistent und eigene KI ohne sie neu auf. Das Kennzeichen, an dem das iPhone eine inzwischen geänderte Routine erkennt (`SentCopies.mark`), rechnet sie mit und bleibt hier. Nur der selbst ausgelöste Gesamtexport enthält sie.
 
+## Auswertungen
+
+- `EngineOutput.analysis` (`TrainingAnalysis` in `Berichte/Auswertung.swift`) trägt alles für Belastung je Art, Muskeln, Ausdauer und Krafttraining. Die Engine rechnet es einmal mit, die Seiten wählen nur Zeitraum, Sportart und Messgröße (`enduranceSummary`, `strengthSummary`). Eine andere Seite, die dieselben Werte zeigt, nimmt denselben Bericht.
+- Die Rechnung liegt in `Rechnung/Belastungsbereich.swift`, `Muskelgruppen.swift` und `Zeitraumwerte.swift`. Punkte, Zeitkonstanten und Grenzen kommen aus `TrainingLoad`, `TrainingStatus` und `StrengthSummary`.
+- Reichen die Daten nicht, fehlt der Teil im Bericht (`nil` oder leer), und die Seite zeigt ihren leeren Zustand. Einen Ersatzwert gibt es nicht.
+- Die Körperzeichnung sind eigene Formen in `Daten/Koerperformen.swift`. Sie liegen im Paket, damit Tests ihre Vollständigkeit unter Linux prüfen. Gezeichnet wird in `AuswertungKoerper.swift`, Farben stehen in `Theme.Analysis`.
+- Die Seiten sind `TrainingBelastungView`, `TrainingMuskelnView`, `TrainingAusdauerView` und `TrainingKraftverlaufView`, gemeinsame Teile beginnen mit `Auswertung…`. Diagramme und Körperbild haben je einen gesprochenen Satz für VoiceOver.
+- Nichts davon geht an Assistent, eigene KI, Server oder Export.
+
 ## Übungskatalog
 
 `ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät und ID, auch über Trennzeichen hinweg, in der Einzahl und über wenige Zweitnamen. Treffer am Wortanfang gehen vor Treffern mitten im Wort. Zur Uhr gehen nur die Übungen aus Routinen.

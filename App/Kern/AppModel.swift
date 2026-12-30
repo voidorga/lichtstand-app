@@ -292,7 +292,8 @@ final class AppModel {
             if userData.needsSample(for: .today) {
                 let day = DayKey.today
                 let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
-                guard accept(demo.input.records, hasAccess: true, for: ticket) else { return }
+                // Der erfundene Verlauf ist vollständig, davor gibt es nichts Ungelesenes.
+                guard accept(demo.input.records, hasAccess: true, days: .max, for: ticket) else { return }
                 userData.show(sample: UserCollections(demo: demo), for: day)
                 #if DEBUG
                 Pruefansicht.keepOnlyWatch(&userData); Pruefansicht.coverAge(&userData)
@@ -324,14 +325,15 @@ final class AppModel {
                 try await Pruefansicht.failOnce()
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
-                let read = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile, nightRound: health.nightRound)
+                let days = data.settings.historyDays
+                let read = try await health.loadRecords(days: days, profile: data.profile, nightRound: health.nightRound)
                 #if DEBUG
                 let loaded = Ladeprobe.completed(read)
                 #else
                 let loaded = read
                 #endif
                 Startmessung.mark(.healthRead)
-                guard accept(loaded, hasAccess: !needsHealthAccess, for: ticket) else { return }
+                guard accept(loaded, hasAccess: !needsHealthAccess, days: days, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
                 await recalculation.calculateNow()
             } catch {
@@ -354,8 +356,8 @@ final class AppModel {
     }
 
     /// Übernimmt ein Ladeergebnis. Kam währenddessen ein Eintrag dazu, bleibt die Anzeige, wie sie ist, und es wird neu geladen.
-    private func accept(_ loaded: [DayKey: DayRecord], hasAccess: Bool, for ticket: RecordCache.Ticket) -> Bool {
-        switch cache.take(loaded, hasAccess: hasAccess, for: ticket) {
+    private func accept(_ loaded: [DayKey: DayRecord], hasAccess: Bool, days: Int, for ticket: RecordCache.Ticket) -> Bool {
+        switch cache.take(loaded, hasAccess: hasAccess, days: days, for: ticket) {
         case .taken: return true
         case .outdated: refreshAgain = true; return false
         case .foreign: return false
@@ -404,7 +406,7 @@ final class AppModel {
         #endif
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
-            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm, pulsePeaks: data.pulsePeaks)
+            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm, pulsePeaks: data.pulsePeaks, readDays: cache.readDays)
         var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, bodyResults: data.bodyResults, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
         #if DEBUG
         next.isHeld = Pruefansicht.isHeld && phase == .ready

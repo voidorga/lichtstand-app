@@ -1,5 +1,24 @@
 import Foundation
 
+/// Ein Training mit seinen Rohpunkten.
+struct TrainingLoad {
+    var id: UUID, kind: WorkoutKind, title: String?, start: Date, end: Date
+    var cardio: Double, muscular: Double
+    /// Erledigte Arbeitssätze, `nil` ohne eingetragene Sätze.
+    var sets: Int?
+    /// Nur zum Anzeigen, deshalb ohne Unterbrechungen. Die Punkte entstehen aus `Workout.minutes`.
+    var minutes: Double, pulse: Double?
+
+    init(_ w: Workout, session: StrengthSession?, cardio: Double, muscular: Double) {
+        id = w.id; kind = w.kind; title = session?.title ?? w.title; start = w.start; end = w.end
+        self.cardio = cardio; self.muscular = muscular; sets = session?.workingSets; minutes = w.activeMinutes(in: session); pulse = w.averageHeartRate
+    }
+    init(_ s: StrengthSession, muscular: Double) {
+        id = s.id; kind = .strength; title = s.title; start = s.start; end = s.plausibleEnd
+        cardio = 0; self.muscular = muscular; sets = s.workingSets; minutes = s.activeSeconds(from: start, to: end) / 60
+    }
+}
+
 /// Belastung eines Tages in Rohpunkten.
 struct DayLoad {
     var cardio = 0.0, muscular = 0.0, everyday = 0.0
@@ -13,8 +32,8 @@ struct DayLoad {
     var moderate = 0.0, vigorous = 0.0, strengthMinutes = 0.0
     /// Trainings, die weder Puls noch Anstrengung noch Sätze haben.
     var unrated: [Workout] = []
-    /// Punkte je Trainingsart, für den Erholungsstand der Muskeln.
-    var byKind: [(kind: WorkoutKind, end: Date, points: Double)] = []
+    /// Jedes Training mit seinen Punkten, für den Erholungsstand der Muskeln und die Auswertungen.
+    var trainings: [TrainingLoad] = []
 
     var training: Double { cardio + muscular }
     var raw: Double { training + everyday }
@@ -59,7 +78,7 @@ struct DayLoad {
             } else if points == 0, measured.coverage == 0, session == nil { unrated.append(w) }
             if let session, usedSessions.insert(session.id).inserted { muscle = Self.points(for: session, library: library, bestLifts: bestLifts) }
             cardio += points; muscular += muscle
-            byKind.append((w.kind, w.end, points))
+            trainings.append(TrainingLoad(w, session: session, cardio: points, muscular: muscle))
             add(LoadEvent(start: w.start, end: w.end, points: points + muscle), to: day)
         }
         for s in day.sessions where !usedSessions.contains(s.id) {
@@ -69,6 +88,7 @@ struct DayLoad {
             muscular += points
             let end = min(s.plausibleEnd, day.limit)
             strengthMinutes += Maths.clamp(end.timeIntervalSince(s.start) / 60, 0, 240)
+            trainings.append(TrainingLoad(s, muscular: points))
             add(LoadEvent(start: s.start, end: end, points: points), to: day)
         }
         addEveryday(day, previous: previous, nextSleep: nextSleep, maximum: maximum, resting: resting)
