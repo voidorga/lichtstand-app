@@ -100,6 +100,26 @@ public extension TrainingPlan {
         return next
     }
 
+    /// Tage, auf die sich eine offene Einheit legen lässt: ab heute bis zum Ende des Plans. `nil`: gar nicht.
+    /// Die einzige einer Woche bleibt in ihrer Woche, sonst würde daraus eine Ruhewoche und alle Nummern dahinter verschöben sich.
+    func movableDays(for id: UUID, on today: DayKey) -> ClosedRange<DayKey>? {
+        guard status == .active, let week = weeks.firstIndex(where: { units in units.contains { $0.id == id && !$0.isDone } }) else { return nil }
+        let isOnly = weeks[week].count == 1, first = isOnly ? max(today, weekStart(week)) : max(today, start), last = isOnly ? weekStart(week + 1).adding(-1) : lastDay
+        return first <= last ? first...last : nil
+    }
+
+    /// Legt eine offene Einheit auf einen anderen Tag des Plans. War sie ausgelassen, ist sie dort wieder dran.
+    func moving(unit id: UUID, to day: DayKey) -> TrainingPlan {
+        let target = day.number - start.number
+        guard target >= 0, weeks.indices.contains(target / 7), let week = weeks.firstIndex(where: { units in units.contains { $0.id == id } }),
+              let index = weeks[week].firstIndex(where: { $0.id == id }), !weeks[week][index].isDone else { return self }
+        var next = self, unit = next.weeks[week].remove(at: index)
+        unit.weekday = target % 7 + 1; unit.isSkipped = nil; unit.doneOn = nil
+        next.weeks[target / 7].append(unit)
+        next.weeks[target / 7].sort { $0.weekday < $1.weekday }
+        return next
+    }
+
     /// Woche, ab der es nach einer Pause weitergeht: die letzte mit erledigten Einheiten, oder die nächste mit Einheiten, wenn dort nichts mehr offen ist.
     var trainingResumeWeek: Int {
         guard let last = weeks.lastIndex(where: { week in week.contains { $0.isDone } }) else { return 0 }

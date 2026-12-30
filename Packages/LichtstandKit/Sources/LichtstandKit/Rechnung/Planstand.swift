@@ -146,6 +146,17 @@ public enum PlanText {
         if hours == 0 { return "\(rest)min" }
         return rest == 0 ? "\(hours)h" : "\(hours)h \(rest)min"
     }
+    private static let months = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."]
+    /// „14. Dez.“ oder „14. Dez. 2026“.
+    public static func date(_ day: DayKey, hasYear: Bool = false) -> String { "\(day.day). \(months[min(max(day.month, 1), 12) - 1])" + (hasYear ? " \(day.year)" : "") }
+    /// „Mo. 28. Dez.“
+    public static func weekdayDate(_ day: DayKey) -> String { "\(["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."][day.weekday - 1]) \(date(day))" }
+    /// „21. bis 27. Dez.“, über den Monat hinaus „28. Dez. bis 3. Jan.“. Das Jahr steht nur einmal, wenn es dasselbe ist.
+    public static func range(_ first: DayKey, _ last: DayKey, hasYear: Bool = false) -> String {
+        let isSameYear = first.year == last.year
+        let start = isSameYear && first.month == last.month ? "\(first.day)." : date(first, hasYear: hasYear && !isSameYear)
+        return "\(start) bis \(date(last, hasYear: hasYear))"
+    }
     /// „acht“ mitten im Satz, ab dreizehn als Zahl.
     public static func number(_ n: Int) -> String {
         let words = ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]

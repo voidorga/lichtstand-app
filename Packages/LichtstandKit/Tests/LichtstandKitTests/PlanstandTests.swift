@@ -220,10 +220,40 @@ import Testing
     /// Ein Training für sich liegt auf der Skala des Tages und nie darüber.
     @Test func belastungJeTraining() throws {
         let training = LichtstandKitTests.workout(.running, from: 18, minutes: 40, effort: 6)
-        let output = run([lastDay: DayRecord(day: lastDay, workouts: [training])], strength: [session(hour: 10)])
+        var record = DayRecord(day: lastDay)
+        record.workouts = [training]
+        let output = run([lastDay: record], strength: [session(hour: 10)])
         let own = try #require(output.workoutLoads[training.id]), day = try #require(output.days[lastDay]?.load?.score)
         #expect(own > 0 && own < day && output.workoutLoads.count == 2)
         let plain = LichtstandKitTests.workout(.strength, from: 18, minutes: 40)
-        #expect(run([lastDay: DayRecord(day: lastDay, workouts: [plain])]).workoutLoads.isEmpty, "Ohne Puls, Anstrengung und Sätze gibt es keinen Wert")
+        record.workouts = [plain]
+        #expect(run([lastDay: record]).workoutLoads.isEmpty, "Ohne Puls, Anstrengung und Sätze gibt es keinen Wert")
+    }
+
+    /// Ein anderer Tag für eine Einheit. Die einzige einer Woche bleibt in ihrer Woche, sonst würde daraus eine Ruhewoche und alle Nummern dahinter verschöben sich.
+    @Test func einheitAufEinenAnderenTag() throws {
+        var plan = newPlan()
+        plan.weeks[1][1].isSkipped = true
+        let id = plan.weeks[1][1].id, range = try #require(plan.movableDays(for: id, on: today))
+        #expect(range == today...plan.lastDay)
+        let moved = plan.moving(unit: id, to: monday.adding(15))
+        #expect(moved.weeks[1].count == 1 && moved.weeks[2].map(\.weekday) == [1, 2, 4])
+        #expect(moved.weeks[2][1].id == id && moved.weeks[2][1].isSkipped == nil && moved.units(on: monday.adding(15)).map(\.id) == [id])
+        #expect(plan.moving(unit: id, to: monday.adding(40)) == plan && plan.moving(unit: UUID(), to: today) == plan)
+        plan.weeks[1].removeFirst()
+        #expect(plan.movableDays(for: id, on: today) == today...monday.adding(13))
+        plan.weeks[1][0].isDone = true
+        #expect(plan.movableDays(for: id, on: today) == nil && plan.moving(unit: id, to: today) == plan)
+        #expect(newPlan(status: .paused).movableDays(for: id, on: today) == nil)
+    }
+
+    @Test func datumstexte() {
+        func day(_ y: Int, _ m: Int, _ d: Int) -> DayKey { DayKey(year: y, month: m, day: d) }
+        #expect(PlanText.range(day(2026, 12, 21), day(2026, 12, 27)) == "21. bis 27. Dez.")
+        #expect(PlanText.range(day(2026, 12, 28), day(2027, 1, 3)) == "28. Dez. bis 3. Jan.")
+        #expect(PlanText.range(day(2026, 12, 21), day(2026, 12, 27), hasYear: true) == "21. bis 27. Dez. 2026")
+        #expect(PlanText.range(day(2026, 12, 28), day(2027, 1, 3), hasYear: true) == "28. Dez. 2026 bis 3. Jan. 2027")
+        #expect(PlanText.range(day(2026, 3, 30), day(2026, 4, 5), hasYear: true) == "30. März bis 5. Apr. 2026")
+        #expect(PlanText.date(day(2026, 12, 14), hasYear: true) == "14. Dez. 2026" && PlanText.weekdayDate(day(2026, 12, 28)) == "Mo. 28. Dez.")
     }
 }
