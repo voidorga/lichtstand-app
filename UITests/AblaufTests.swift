@@ -420,6 +420,11 @@ final class AblaufTests: XCTestCase {
         user.expect("Woche 3: ")
         user.tap("Plan ändern"); user.tap("Plan bearbeiten")
         XCTAssertFalse(user.element("Ab Montag").exists, "Ein laufender Plan ließe sich hier am Schutz für Erledigtes vorbei verschieben")
+        // Vergangenes bleibt: Dort gibt es weder Duplizieren noch Löschen.
+        user.tap(user.app.buttons["Woche 1"].firstMatch); user.tap("Optionen für Woche 1"); user.settle(); user.photograph("plan-editor-vergangen", in: self)
+        XCTAssertFalse(user.app.buttons["Woche duplizieren"].exists || user.app.buttons["Woche löschen"].exists, "Eine vergangene Woche lässt sich ändern")
+        user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))); user.settle()
+        user.tap(user.app.buttons["Woche 3"].firstMatch)
         user.tap("Optionen für Woche 3"); user.tap("Woche duplizieren")
         user.expect("Optionen für Woche 4"); user.settle(); user.photograph("plan-editor", in: self)
         user.tap("Einheit am Sonntag hinzufügen"); user.expect("Neue Einheit"); user.tap(user.app.buttons["Samstag"].firstMatch)

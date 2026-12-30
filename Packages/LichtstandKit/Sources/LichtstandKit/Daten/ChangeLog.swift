@@ -261,7 +261,7 @@ public struct EditableData: Sendable, Equatable {
         if let i = plans.firstIndex(where: { $0.id == plan.id }) { plans[i] = plan } else { plans.insert(plan, at: 0) }
         // Mitgelieferte Routinen kommen erst, wenn ein Plan startet, der sie braucht.
         if plan.status == .active { routines += StarterRoutines.missing(plan.trainingUnits.compactMap(\.routineID), in: routines) }
-        if stops, let i = plans.firstIndex(where: { $0.id == running?.id }) { plans[i].markDone(completed) }
+        if stops, let i = plans.firstIndex(where: { $0.id == running?.id }) { plans[i].takeTicks(completed, from: running) }
     }
 
     /// Der vorher laufende Plan, wenn diese Änderung ihm einen Haken gekostet haben kann, weil Trainings aus Apple Health gerade fehlen:
@@ -321,9 +321,9 @@ public struct EditableData: Sendable, Equatable {
             case .plan(let before, let after):
                 let now = plans.first { $0.id == (after ?? before)?.id }
                 var target = after
-                if let now { target?.markDone(now.doneUnits.subtracting(before?.doneUnits ?? [])) }
+                if let now { target?.takeTicks(now.doneUnits.subtracting(before?.doneUnits ?? []), from: now) }
                 // Hält der Plan dadurch selbst an, gilt dasselbe wie bei `save`.
-                if now?.status == .active, target?.status != .active { target?.markDone(completed) }
+                if now?.status == .active, target?.status != .active { target?.takeTicks(completed, from: now) }
                 return .plan(before: now, after: target)
             }
         }
@@ -349,6 +349,13 @@ public extension TrainingPlan {
 
     mutating func markDone(_ units: Set<UUID>) { setDone(units, true) }
 
+    /// Hakt `units` ab wie in `other` und behält den Tag, an dem sie dort erledigt sind. Hier kann ihre Woche oder ihr Wochentag ein anderer sein.
+    internal mutating func takeTicks(_ units: Set<UUID>, from other: TrainingPlan?) {
+        markDone(units)
+        guard let other else { return }
+        for (index, week) in other.weeks.enumerated() { for unit in week where units.contains(unit.id) { complete(unit.id, on: other.day(of: unit, week: index)) } }
+    }
+
     /// Derselbe Plan mit neuen Kennungen, wie ihn „Plan starten“ und „Von vorn beginnen“ anlegen. Start, Status und Haken zählen nicht.
     func isCopy(of other: TrainingPlan) -> Bool {
         func bare(_ plan: TrainingPlan) -> [[PlannedWorkout]] {
@@ -370,6 +377,8 @@ public extension TrainingPlan {
         if start != before.start { next.start = start }
         if status != before.status { next.status = status; next.pausedOn = pausedOn; next.finishedOn = finishedOn }
         if weeks != before.weeks { next.weeks = PlanMerge.weeks(weeks, since: before.weeks, onto: next.weeks) }
+        // Inzwischen Erledigtes behält seinen Tag, auch wenn diese Änderung es verschiebt.
+        if let now { next.takeTicks(now.doneUnits.subtracting(before.doneUnits), from: now) }
         return next
     }
 

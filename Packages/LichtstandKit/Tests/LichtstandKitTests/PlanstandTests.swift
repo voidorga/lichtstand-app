@@ -307,6 +307,46 @@ import Testing
         #expect(plan.trainingResumeWeek == 1)
     }
 
+    /// Verschoben, dann eine Einheit vorgezogen, dann „Rückgängig“: Der Plan steht wie vorher, das Training bleibt an seinem Tag.
+    @Test func rueckgaengigBehaeltDenTrainingstag() {
+        let before = newPlan(), after = before.moving(week: 1, to: monday.adding(14), completed: []), id = before.weeks[1][1].id
+        let record = ChangeRecord(id: UUID(), date: today.start(), source: .assistant, actionID: "change_plan", summary: "", edits: [.plan(before: before, after: after)], state: .applied)
+        var data = EditableData(plans: [after])
+        data.plans[0].complete(id, on: today)
+        for edit in data.undoing(record) { data.apply(edit) }
+        #expect(data.plans[0].weeks.count == 3 && data.plans[0].weeks[1][1].isDone && data.plans[0].weeks[1][1].doneOn == today)
+        // Ohne eigenes Datum gilt der Tag, an dem sie zuletzt stand.
+        data = EditableData(plans: [after])
+        data.plans[0].complete(id, on: monday.adding(17))
+        #expect(data.plans[0].weeks[2][1].doneOn == nil)
+        for edit in data.undoing(record) { data.apply(edit) }
+        #expect(data.plans[0].weeks[1][1].doneOn == monday.adding(17))
+    }
+
+    /// Inzwischen erledigt, und eine ältere Seite verschiebt den Rest: Das Erledigte bleibt an seinem Tag.
+    @Test func trainingstagUeberstehtSpaeteresVerschieben() {
+        let before = newPlan(), id = before.weeks[1][1].id
+        var data = EditableData(plans: [before])
+        data.plans[0].complete(id, on: monday.adding(10))
+        data.save(before.moving(week: 1, to: monday.adding(14), completed: []), since: before, completed: [], on: today)
+        #expect(data.plans[0].weeks.count == 4 && data.plans[0].weeks[2][1].isDone && data.plans[0].weeks[2][1].doneOn == monday.adding(10))
+    }
+
+    /// Im Editor eines laufenden Plans rückt nie Vergangenes oder Erledigtes.
+    @Test func wochenLoeschenUndDuplizieren() {
+        var plan = newPlan()
+        func rights(_ plan: TrainingPlan, _ completed: Set<UUID> = []) -> [String] {
+            plan.weeks.indices.map { (plan.canDuplicate(week: $0, on: today) ? "d" : "-") + (plan.canRemove(week: $0, on: today, completed: completed) ? "l" : "-") }
+        }
+        #expect(rights(plan) == ["--", "dl", "dl"])
+        #expect(rights(plan, [plan.weeks[1][0].id]) == ["--", "d-", "dl"], "durch ein Training belegt")
+        plan.weeks[2][0].isDone = true
+        #expect(rights(plan) == ["--", "dl", "d-"])
+        #expect(rights(newPlan(status: .draft)) == ["dl", "dl", "dl"])
+        plan.weeks = [plan.weeks[1]]; plan.status = .draft
+        #expect(rights(plan) == ["d-"], "Eine Woche bleibt")
+    }
+
     @Test func wochenHeissenUeberallGleich() {
         var plan = newPlan()
         plan.weeks.insert([], at: 1)

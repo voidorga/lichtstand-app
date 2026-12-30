@@ -55,6 +55,28 @@ public extension TrainingPlan {
         finishedOn = status == .finished ? today : nil
     }
 
+    // MARK: Was sich ändern lässt
+
+    /// Eine leere Woche, nach der noch Trainings kommen. Bekäme sie eine Einheit, hießen alle Wochen dahinter anders.
+    func isRest(_ week: Int) -> Bool { weeks.indices.contains(week) && weeks[week].isEmpty && weeks[week...].contains { !$0.isEmpty } }
+
+    /// Ein laufender Plan richtet sich nach dem Kalender, ein angehaltener danach, wo es weitergeht. Ein Entwurf hat noch keine Vergangenheit.
+    func isPast(_ week: Int, on today: DayKey) -> Bool {
+        switch status {
+        case .active: weekStart(week + 1) <= today
+        case .paused, .finished: week < trainingResumeWeek
+        case .draft: false
+        }
+    }
+
+    /// Eine Kopie käme gleich dahinter. Bei einer vergangenen Woche rückte damit Erledigtes und alles Laufende um eine Woche.
+    func canDuplicate(week: Int, on today: DayKey) -> Bool { weeks.indices.contains(week) && weeks.count < Self.mostWeeks && !isPast(week, on: today) }
+
+    /// Vergangenes und Wochen mit Erledigtem bleiben, ebenso die letzte. `completed`: auch die nur durch ein Training belegten Einheiten.
+    func canRemove(week: Int, on today: DayKey, completed: Set<UUID>) -> Bool {
+        weeks.indices.contains(week) && weeks.count > 1 && !isPast(week, on: today) && !weeks[week].contains { $0.isDone || completed.contains($0.id) }
+    }
+
     // MARK: Verschieben
 
     /// Die Woche, ab der sich ein laufender Plan verschieben lässt: die von `today`, solange darin etwas offen ist, sonst die nächste mit Offenem.
@@ -117,8 +139,8 @@ public extension TrainingPlan {
         guard status == .active, let week = weeks.firstIndex(where: { units in units.contains { $0.id == id && !$0.isDone } }) else { return nil }
         var from = week, to = week
         if weeks[week].count > 1 {
-            while from > 0, !weeks[from - 1].isEmpty { from -= 1 }
-            while to + 1 < weeks.count, !weeks[to + 1].isEmpty { to += 1 }
+            while from > 0, !isRest(from - 1) { from -= 1 }
+            while to + 1 < weeks.count, !isRest(to + 1) { to += 1 }
         }
         let first = max(today, weekStart(from)), last = weekStart(to).adding(6)
         return first <= last ? first...last : nil
@@ -128,7 +150,7 @@ public extension TrainingPlan {
     func moving(unit id: UUID, to day: DayKey) -> TrainingPlan {
         let target = day.number - start.number
         guard target >= 0, weeks.indices.contains(target / 7), let week = weeks.firstIndex(where: { units in units.contains { $0.id == id } }),
-              let index = weeks[week].firstIndex(where: { $0.id == id }), !weeks[week][index].isDone, !weeks[target / 7].isEmpty else { return self }
+              let index = weeks[week].firstIndex(where: { $0.id == id }), !weeks[week][index].isDone, !isRest(target / 7) else { return self }
         var next = self, unit = next.weeks[week].remove(at: index)
         unit.weekday = target % 7 + 1; unit.isSkipped = nil; unit.doneOn = nil
         next.weeks[target / 7].append(unit)

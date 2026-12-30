@@ -198,21 +198,24 @@ struct PlanEditor: View {
         week(shown)
     }
 
-    private static let mostWeeks = 52
     /// Nach dem Löschen der letzten Woche zeigt die Auswahl sonst ins Leere.
     private var shown: Int { min(chosen, max(0, draft.weeks.count - 1)) }
     private func addWeek() { draft.weeks.append([]); chosen = draft.weeks.count - 1 }
 
     private func week(_ index: Int) -> some View {
-        TrainingAbschnitt(PlanText.week(index, of: draft)) {
-            Menu {
-                Button("Woche duplizieren", systemImage: "plus.square.on.square") { duplicateWeek(index) }.disabled(draft.weeks.count >= Self.mostWeeks)
-                Button("Woche hinzufügen", systemImage: "plus") { addWeek() }.disabled(draft.weeks.count >= Self.mostWeeks)
-                if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { draft.weeks.remove(at: index) } }
-            } label: { Image(systemName: "ellipsis").tapSquare() }
-            .accessibilityLabel("Optionen für \(PlanText.week(index, of: draft))")
+        let canAdd = draft.weeks.count < TrainingPlan.mostWeeks, canDuplicate = draft.canDuplicate(week: index, on: model.day)
+        let canRemove = draft.canRemove(week: index, on: model.day, completed: model.completedUnits(in: draft))
+        return TrainingAbschnitt(PlanText.week(index, of: draft)) {
+            if canAdd || canDuplicate || canRemove {
+                Menu {
+                    if canDuplicate { Button("Woche duplizieren", systemImage: "plus.square.on.square") { duplicateWeek(index) } }
+                    if canAdd { Button("Woche hinzufügen", systemImage: "plus") { addWeek() } }
+                    if canRemove { Button("Woche löschen", systemImage: "trash", role: .destructive) { draft.weeks.remove(at: index) } }
+                } label: { Image(systemName: "ellipsis").tapSquare() }
+                .accessibilityLabel("Optionen für \(PlanText.week(index, of: draft))")
+            }
         } content: {
-            Wochenwahl(plan: draft, selection: Binding(get: { shown }, set: { chosen = $0 }), add: draft.weeks.count < Self.mostWeeks ? { addWeek() } : nil)
+            Wochenwahl(plan: draft, selection: Binding(get: { shown }, set: { chosen = $0 }), add: canAdd ? { addWeek() } : nil)
                 .padding(.bottom, Theme.Space.xs)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 ForEach(1...7, id: \.self) { weekday in day(weekday, week: index) }
