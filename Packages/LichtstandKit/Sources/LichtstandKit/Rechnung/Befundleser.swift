@@ -261,13 +261,19 @@ public struct ReportReader: Sendable {
         guard let known = leading(tokens.map(\.text)), !known.targets.isEmpty else { return nil }
         let items = ReportRow.items(Array(tokens.dropFirst(known.count)), units: units, allowsLitre: false)
         let isMeasured = items.contains { switch $0.kind { case .range, .unit: true; default: false } }
+        var isBare = false
         if Self.isLab(known.targets) {
             let words = items.filter { if case .word = $0.kind { true } else { false } }.count
-            guard isMeasured || known.length > 3 && words < 4 else { return nil }
+            // „CRP | < 5,0“ und „TSH | 1,84“: Eine Zahl in der nächsten Zelle gehört zum Wert, auch wenn die Einheit fehlt.
+            let beside = items.filter { $0.number != nil && $0.cell != tokens[0].cell }
+            guard isMeasured || !beside.isEmpty || known.length > 3 && words < 4 else { return nil }
+            isBare = !isMeasured && beside.contains { !"<≤>≥".contains($0.number?.first ?? " ") }
         } else {
             guard !hasTopic, items.contains(where: \.isMeasure), items.allSatisfy({ $0.number.map { "<≤>≥".contains($0.first ?? " ") } != false }) else { return nil }
         }
-        return missing(tokens.prefix(known.count).map(\.text).joined(separator: " "), known.targets, source: row.text, page: page)
+        var item = missing(tokens.prefix(known.count).map(\.text).joined(separator: " "), known.targets, source: row.text, page: page)
+        if isBare { item.reason = .unit }
+        return item
     }
 
     /// Bleibt ein bekannter Name ohne Zahl übrig und in der Spalte der Werte eine Zahl ohne Namen, ist wahrscheinlich alles um eine Zeile verrutscht, etwa auf einem schrägen Foto.
