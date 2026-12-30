@@ -20,7 +20,7 @@ struct DatenSichernView: View {
                 Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
                 if !model.userData.own.documents.isEmpty { Toggle(isOn: $includesDocuments) { FarbLabel("Mit deinen Dokumenten", "doc.text.fill", Theme.water) } }
                 Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
-                    .disabled(isPreparing || model.data.settings.demoMode || lacksValues)
+                    .disabled(isPreparing || lacksValues)
                     .fileExporter(isPresented: $isExporting, document: document, contentType: document?.isFolder == true ? .folder : .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                         document = nil
                         switch result {
@@ -39,7 +39,6 @@ struct DatenSichernView: View {
     }
 
     private var exportNote: String {
-        if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
         if lacksValues { return "Lichtstand liest gerade noch deine Tageswerte. Danach kannst du sie sichern." }
         let note = "Enthält alles, was du in Lichtstand eingetragen hast, den höchsten Puls deiner Trainings und deine Einstellungen.\(model.userData.own.documents.isEmpty ? "" : " Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter.")\(Fotomappe.shared.portrait == nil ? "" : " Dein Profilbild liegt als Datei daneben.") Verschlüsselt ist nichts davon."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note

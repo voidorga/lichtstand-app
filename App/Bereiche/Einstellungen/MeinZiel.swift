@@ -11,8 +11,7 @@ struct MeinZielAbschnitt: View {
     let open: () -> Void
 
     private var goal: PersonalGoal? { model.data.profile.personalGoal }
-    /// Beispieldaten sieht kein Assistent mit Claude, dort gibt es nichts zu sagen.
-    private var remark: String? { isEnabled && goal != nil ? MeinZielBlatt.reach(goal).remark : nil }
+    private var remark: String? { goal != nil ? MeinZielBlatt.reach(goal).remark : nil }
 
     var body: some View {
         Section {
@@ -34,7 +33,7 @@ struct MeinZielAbschnitt: View {
                 ZeichenReihe(alignment: .center, spacing: Theme.Space.s) { flag } content: { Text.ganz("Mein Ziel") }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.load)
                 Spacer(minLength: 0)
-                if isEnabled { Image(systemName: "pencil").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true) }
+                Image(systemName: "pencil").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
             }
             Text.ganz(goal.text).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
             if let remark { Text.ganz(remark).font(.footnote).foregroundStyle(Theme.textSoft) }

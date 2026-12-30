@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Eigenes Profilbild im Kreis, ohne eins der Platzhalter. Mit Beispieldaten steht immer der Platzhalter da, das eigene Bild gehört nicht zu ihnen.
+/// Eigenes Profilbild im Kreis, ohne eins der Platzhalter. In Bedientests mit Beispieldaten steht immer der Platzhalter da.
 struct ProfilFoto<Placeholder: View>: View {
     let size: CGFloat
     @ViewBuilder let placeholder: Placeholder
@@ -12,7 +12,7 @@ struct ProfilFoto<Placeholder: View>: View {
 
     var body: some View {
         ZStack {
-            if model.data.settings.demoMode {
+            if model.showsSamples {
                 placeholder
             } else if let portrait = photos.portrait {
                 // In einer Kopfleiste färbte iOS das Bild sonst einfarbig.
@@ -34,7 +34,7 @@ struct ProfilbildKnopf: View {
     @State private var isOpen = false
 
     var body: some View {
-        if model.data.settings.demoMode {
+        if model.showsSamples {
             ProfilKreis(profile: profile, size: 112)
         } else {
             Button { isOpen = true } label: {
