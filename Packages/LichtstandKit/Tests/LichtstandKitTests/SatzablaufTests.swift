@@ -1,0 +1,389 @@
+import Foundation
+import Testing
+@testable import LichtstandKit
+
+/// Satz und Pause im laufenden Training, Zeile für Zeile. Die Sekunden zählen ab dem Beginn des Trainings.
+@Suite struct SatzablaufTests {
+    private let start = at(lastDay, 18)
+    private func after(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
+    private func block(_ count: Int = 3, rest: Int = 90, group: Int? = nil) -> ExerciseBlock {
+        ExerciseBlock(exerciseID: "barbell-back-squat", sets: (0..<count).map { _ in StrengthSet(weightKg: 60, reps: 8) }, restSeconds: rest, supersetGroup: group)
+    }
+    private func training(_ blocks: ExerciseBlock...) -> StrengthSession { StrengthSession(title: "Beine", start: start, blocks: blocks) }
+    private func id(_ session: StrengthSession, _ set: Int, in block: Int = 0) -> UUID { session.blocks[block].sets[set].id }
+    private func rest(_ setID: UUID, until end: Double, of total: Double) -> SetRest { SetRest(setID: setID, end: after(end), total: total) }
+    /// Die App war zu: Übrig bleibt nur, was in der Datei steht.
+    private func restarted(_ session: StrengthSession, at seconds: Double) throws -> StrengthSession {
+        var again = try JSONDecoder().decode(StrengthSession.self, from: JSONEncoder().encode(session))
+        #expect(again == session)
+        again.recover(at: after(seconds))
+        return again
+    }
+
+    // MARK: Satz
+
+    /// So hakt die jetzige Oberfläche ab, so liefert es die Uhr: ohne begonnenen Satz.
+    @Test func direktAbhaken() {
+        var s = training(block())
+        let first = id(s, 0), pause = rest(first, until: 190, of: 90)
+        #expect(s.phase(at: start) == .ready)
+        let result = s.check(first, isTimed: false, at: after(100))
+        #expect(result == .done(.rest(pause)))
+        let set = s.blocks[0].sets[0]
+        #expect(set.done && set.startedAt == nil && set.finishedAt == after(100) && s.live?.lastSetID == first)
+        #expect(s.phase(at: after(189)) == .resting(pause) && s.restLeft(at: after(150)) == 40)
+        #expect(s.phase(at: after(190)) == .ready && s.restLeft(at: after(500)) == 0)
+    }
+
+    @Test func beginnenUndAbhaken() {
+        var s = training(block())
+        let first = id(s, 0)
+        s.startSet(first, at: after(100))
+        #expect(s.phase(at: after(120)) == .working(set: first, since: after(100)) && s.rest == nil)
+        // Ein zweiter Tipp auf denselben Satz stellt die Uhr nicht zurück.
+        s.startSet(first, at: after(130))
+        #expect(s.phase(at: after(130)) == .working(set: first, since: after(100)))
+        let result = s.check(first, isTimed: false, at: after(140))
+        #expect(result == .done(.rest(rest(first, until: 230, of: 90))))
+        #expect(s.blocks[0].sets[0].startedAt == after(100) && s.blocks[0].sets[0].finishedAt == after(140))
+    }
+
+    @Test func nieZweiGleichzeitig() {
+        var s = training(block())
+        let first = id(s, 0), second = id(s, 1), third = id(s, 2)
+        s.startSet(first, at: after(100)); s.startSet(second, at: after(120))
+        #expect(s.phase(at: after(130)) == .working(set: second, since: after(120)))
+        #expect(!s.blocks[0].sets[0].done && s.blocks[0].sets[0].startedAt == nil, "Der erste ist einfach wieder offen")
+        // Der nächste Satz beendet die Pause.
+        s.check(second, isTimed: false, at: after(150))
+        #expect(s.rest != nil)
+        s.startSet(third, at: after(160))
+        #expect(s.rest == nil && s.phase(at: after(161)) == .working(set: third, since: after(160)))
+        // Ein anderer wird abgehakt, während einer läuft: Dessen Beginn gehört nicht zu ihm.
+        s.check(first, isTimed: false, at: after(170))
+        #expect(s.blocks[0].sets[0].startedAt == nil && s.rest?.setID == first)
+        // Ein erledigter Satz beginnt nicht noch einmal.
+        let before = s
+        s.startSet(first, at: after(180)); s.startSet(UUID(), at: after(180))
+        #expect(s == before)
+    }
+
+    @Test func ohneMengeOderSatzPassiertNichts() {
+        var s = training(block())
+        s.blocks[0].sets[0].reps = 0; s.blocks[0].sets[1].seconds = 40
+        let empty = id(s, 0), timed = id(s, 1), before = s
+        let noReps = s.check(empty, isTimed: false, at: after(10)), noSeconds = s.check(empty, isTimed: true, at: after(10)), unknown = s.check(UUID(), isTimed: false, at: after(10))
+        #expect(noReps == .needsAmount && noSeconds == .needsAmount && unknown == .missing && s == before)
+        s.check(timed, isTimed: true, at: after(20))
+        #expect(s.blocks[0].sets[1].done)
+        // Nach dem Ende ändert kein Haken mehr etwas.
+        s.close(at: after(600))
+        let closed = s, late = s.check(id(s, 2), isTimed: false, at: after(700))
+        s.startSet(id(s, 2), at: after(700)); s.pauseTraining(at: after(700))
+        #expect(late == .missing && s == closed)
+    }
+
+    @Test func hakenWegnehmen() {
+        var s = training(block())
+        let first = id(s, 0), second = id(s, 1)
+        s.startSet(first, at: after(60)); s.check(first, isTimed: false, at: after(100))
+        let result = s.check(first, isTimed: false, at: after(110))
+        #expect(result == .reopened && s.rest == nil, "Die Pause gehörte zu diesem Satz")
+        #expect(s.blocks[0].sets[0] == StrengthSet(id: first, weightKg: 60, reps: 8), "wieder wie vorher, ohne alte Zeiten")
+        // Die Pause eines anderen Satzes läuft weiter.
+        s.check(first, isTimed: false, at: after(120)); s.check(second, isTimed: false, at: after(130)); s.check(first, isTimed: false, at: after(140))
+        #expect(s.rest == rest(second, until: 220, of: 90))
+    }
+
+    // MARK: Was danach kommt
+
+    @Test func supersatz() {
+        var s = training(block(2, group: 1), block(2, rest: 60, group: 1), block(1))
+        let steps = [
+            s.check(id(s, 0), isTimed: false, at: after(10)), s.check(id(s, 0, in: 1), isTimed: false, at: after(20)),
+            s.check(id(s, 1, in: 1), isTimed: false, at: after(30)), s.check(id(s, 1), isTimed: false, at: after(40)),
+        ]
+        #expect(steps[0] == .done(.partner(block: 1)) && steps[1] == .done(.rest(rest(id(s, 0, in: 1), until: 80, of: 60))))
+        #expect(steps[2] == .done(.partner(block: 0)) && steps[3] == .done(.rest(rest(id(s, 1), until: 130, of: 90))))
+    }
+
+    @Test func reduktionssatzEigenePauseUndEnde() {
+        var s = training(block(5, rest: 90))
+        s.blocks[0].sets[1].kind = .drop; s.blocks[0].sets[2].restSeconds = 30; s.blocks[0].sets[3].restSeconds = 0
+        var steps: [StrengthSession.CheckResult] = []
+        for i in 0..<5 {
+            steps.append(s.check(id(s, i), isTimed: false, at: after(Double(i) * 10)))
+            // Ohne Pause läuft auch keine alte weiter.
+            if i != 1 && i != 2 { #expect(s.rest == nil, "\(i)") }
+        }
+        #expect(steps[0] == .done(.dropSet) && steps[1] == .done(.rest(rest(id(s, 1), until: 100, of: 90))))
+        #expect(steps[2] == .done(.rest(rest(id(s, 2), until: 50, of: 30))) && steps[3] == .done(.ready) && steps[4] == .done(.allDone))
+    }
+
+    // MARK: Pause
+
+    @Test func fuenfzehnMehrOderWeniger() {
+        var s = training(block())
+        let first = id(s, 0)
+        s.adjustRest(by: 15, at: after(1))
+        #expect(s.live == nil, "Ohne Pause gibt es nichts zu verlängern")
+        s.check(first, isTimed: false, at: after(100))
+        s.adjustRest(by: 15, at: after(110))
+        #expect(s.rest == rest(first, until: 205, of: 105))
+        s.adjustRest(by: -15, at: after(110))
+        #expect(s.rest == rest(first, until: 190, of: 90))
+        s.adjustRest(by: -15, at: after(180))
+        #expect(s.rest == nil && s.phase(at: after(180)) == .ready && s.blocks[0].sets[0].done)
+    }
+
+    // MARK: Anhalten
+
+    @Test func anhaltenInDerPause() {
+        var s = training(block())
+        let first = id(s, 0)
+        s.check(first, isTimed: false, at: after(100))
+        s.pauseTraining(at: after(130)); s.pauseTraining(at: after(140))
+        #expect(s.phase(at: after(500)) == .paused(since: after(130)) && s.restLeft(at: after(500)) == 60 && s.interruptions?.count == 1)
+        s.adjustRest(by: 15, at: after(500))
+        #expect(s.restLeft(at: after(600)) == 75)
+        s.resumeTraining(at: after(1000)); s.resumeTraining(at: after(1200))
+        #expect(s.rest?.end == after(1075) && s.restLeft(at: after(1030)) == 45)
+        #expect(s.interruptions == [TrainingInterruption(start: after(130), end: after(1000))])
+        // War die Pause beim Anhalten schon vorbei, fängt sie nicht wieder an.
+        s.pauseTraining(at: after(1100)); s.resumeTraining(at: after(1200))
+        #expect(s.rest == nil && s.phase(at: after(1200)) == .ready)
+    }
+
+    @Test func anhaltenImSatz() {
+        var s = training(block())
+        let first = id(s, 0), second = id(s, 1)
+        s.startSet(first, at: after(100)); s.pauseTraining(at: after(130)); s.resumeTraining(at: after(300))
+        #expect(s.phase(at: after(310)) == .working(set: first, since: after(100)))
+        s.check(first, isTimed: false, at: after(340))
+        #expect(s.blocks[0].sets[0].finishedAt == after(340) && s.activeSeconds(from: after(100), to: after(340)) == 70, "Die Zeiten bleiben echt, abgezogen wird beim Rechnen")
+        // Play oder Haken setzt ein angehaltenes Training von selbst fort.
+        s.pauseTraining(at: after(350)); s.startSet(second, at: after(400))
+        #expect(s.interruptions?.last == TrainingInterruption(start: after(350), end: after(400)) && s.phase(at: after(401)) == .working(set: second, since: after(400)))
+        s.pauseTraining(at: after(410)); s.check(second, isTimed: false, at: after(450))
+        #expect(s.interruptions?.last?.end == after(450) && s.blocks[0].sets[1].startedAt == after(400) && s.rest?.end == after(540))
+    }
+
+    // MARK: Absturz und Neustart
+
+    @Test func neustartInDerPause() throws {
+        var s = training(block())
+        let first = id(s, 0)
+        s.check(first, isTimed: false, at: after(100))
+        #expect(try restarted(s, at: 150) == s)
+        let later = try restarted(s, at: 200)
+        #expect(later.rest == nil && later.phase(at: after(200)) == .ready && later.blocks == s.blocks && later.live?.lastSetID == first)
+        // Angehalten steht die Pause still, auch über Nacht.
+        s.pauseTraining(at: after(130))
+        var night = try restarted(s, at: 40_000)
+        #expect(night.phase(at: after(40_000)) == .paused(since: after(130)))
+        night.resumeTraining(at: after(40_010))
+        #expect(night.restLeft(at: after(40_010)) == 60)
+    }
+
+    @Test func neustartImSatz() throws {
+        var s = training(block())
+        let first = id(s, 0)
+        s.startSet(first, at: after(100))
+        #expect(try restarted(s, at: 100 + StrengthSession.longestSet).phase(at: after(1900)) == .working(set: first, since: after(100)))
+        let forgotten = try restarted(s, at: 101 + StrengthSession.longestSet)
+        #expect(forgotten.phase(at: after(1901)) == .ready && !forgotten.blocks[0].sets[0].done, "vergessen, nicht erledigt")
+        // Angehaltene Zeit zählt nicht als Satz.
+        s.pauseTraining(at: after(130))
+        var night = try restarted(s, at: 40_000)
+        night.resumeTraining(at: after(40_000))
+        #expect(night.phase(at: after(40_010)) == .working(set: first, since: after(100)) && night.activeSeconds(from: after(100), to: after(40_010)) == 40)
+        // Nach dem Fortsetzen endet der nächste Neustart ihn auch nicht zu früh.
+        #expect(try restarted(night, at: 40_010).phase(at: after(40_010)) == .working(set: first, since: after(100)))
+    }
+
+    // MARK: Uhr und Kalender
+
+    @Test func uhrZurueckgestellt() throws {
+        var s = training(block())
+        let first = id(s, 0), second = id(s, 1), hour = 3600.0
+        s.check(first, isTimed: false, at: after(100))
+        #expect(s.restLeft(at: after(-hour)) == 90, "nie länger als die ganze Pause")
+        let resting = try restarted(s, at: -hour)
+        #expect(resting.rest?.end == after(90 - hour) && resting.restLeft(at: after(-hour)) == 90)
+        s.startSet(second, at: after(200))
+        #expect(try restarted(s, at: -hour).phase(at: after(-hour)) == .working(set: second, since: after(-hour)))
+        s.check(second, isTimed: false, at: after(150))
+        #expect(s.blocks[0].sets[1].startedAt == after(150) && s.blocks[0].sets[1].finishedAt == after(150), "nie ein Ende vor dem Beginn")
+        s.pauseTraining(at: after(160))
+        #expect(try restarted(s, at: -hour).phase(at: after(-hour)) == .paused(since: after(-hour)))
+        s.resumeTraining(at: after(50))
+        #expect(s.interruptions == [TrainingInterruption(start: after(160), end: after(160))])
+    }
+
+    /// Mitternacht und beide Umstellungen der Uhr mitten in der Pause: Gespeichert sind Zeitpunkte, keine Uhrzeiten.
+    @Test(arguments: [(lastDay, 23.99), (DayKey(year: 2026, month: 10, day: 25), 2.99), (DayKey(year: 2026, month: 3, day: 29), 1.99)])
+    func mitternachtUndUmstellung(_ day: DayKey, _ hour: Double) throws {
+        let checked = at(day, hour)
+        var s = StrengthSession(title: "Spät", start: checked.addingTimeInterval(-600), blocks: [block()])
+        s.startSet(id(s, 0), at: checked.addingTimeInterval(-40)); s.check(id(s, 0), isTimed: false, at: checked)
+        var again = try JSONDecoder().decode(StrengthSession.self, from: JSONEncoder().encode(s))
+        again.recover(at: checked.addingTimeInterval(60))
+        let set = again.blocks[0].sets[0], length = try #require(set.finishedAt).timeIntervalSince(try #require(set.startedAt))
+        #expect(abs(again.restLeft(at: checked.addingTimeInterval(60)) - 30) < 0.001 && abs(length - 40) < 0.001)
+        // Die Uhr an der Wand geht dabei nicht einfach eine Minute weiter.
+        func minutes(_ date: Date) -> Int { berlin.component(.hour, from: date) * 60 + berlin.component(.minute, from: date) }
+        #expect(minutes(checked.addingTimeInterval(60)) - minutes(checked) != 1)
+    }
+
+    // MARK: Ende
+
+    @Test func beenden() {
+        var s = training(block())
+        s.startSet(id(s, 0), at: after(100)); s.pauseTraining(at: after(130))
+        var short = s
+        s.close(at: after(500))
+        #expect(s.end == after(500) && s.live == nil && s.interruptions == [TrainingInterruption(start: after(130), end: after(500))] && s.phase(at: after(501)) == .ready)
+        // Mindestens eine Minute, und nichts liegt nach dem Ende.
+        short.close(at: after(10))
+        #expect(short.end == after(60) && short.interruptions == nil)
+    }
+
+    @Test func vorschlagFuerDasEnde() {
+        var s = training(block())
+        #expect(s.suggestedEnd(at: after(9000)) == after(9000))
+        s.check(id(s, 0), isTimed: false, at: after(100))
+        #expect(s.suggestedEnd(at: after(2800)) == after(2800) && s.suggestedEnd(at: after(2801)) == after(100))
+    }
+}
+
+/// Dateien und Geräte mit einer anderen Fassung.
+@Suite struct TrainingsfassungenTests {
+    private let home = FileManager.default.temporaryDirectory.appendingPathComponent("training-\(UUID().uuidString)", isDirectory: true)
+    private var folder: URL { home.appendingPathComponent("eigene-daten", isDirectory: true) }
+    private func store() -> FileStore { FileStore(folder: folder, confidentialFolder: home.appendingPathComponent("vertraulich", isDirectory: true)) }
+    private func clean() { try? FileManager.default.removeItem(at: home) }
+    private func write(_ text: String) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: folder.appendingPathComponent("krafttrainings.json"))
+    }
+    private func written() throws -> String { try String(contentsOf: folder.appendingPathComponent("krafttrainings.json"), encoding: .utf8) }
+    private func names() throws -> [String] { try FileManager.default.subpathsOfDirectory(atPath: folder.path) }
+
+    private let sessionID = "10000000-0000-4000-8000-000000000001", setID = "30000000-0000-4000-8000-000000000001"
+    /// So schrieb es Fassung 1.0: ein laufendes Training mit einem erledigten und einem offenen Satz. Feste Zeichen, damit kein neues Feld hineinrutscht.
+    private func old(kind: String = "work", end: String = "") -> String {
+        #"[{"blocks":[{"exerciseID":"barbell-back-squat","id":"20000000-0000-4000-8000-000000000001","note":"","restSeconds":90,"sets":[{"done":true,"id":"\#(setID)","kind":"warmup","reps":8,"weightKg":40},{"done":false,"id":"30000000-0000-4000-8000-000000000002","kind":"\#(kind)","reps":5,"weightKg":60}]}],\#(end)"id":"\#(sessionID)","note":"","start":803000000,"title":"Beine"}]"#
+    }
+    private let begin = Date(timeIntervalSinceReferenceDate: 803_000_000)
+
+    /// Genau so legte die ältere App ihren Merker in `UserDefaults` ab.
+    private struct AltePause: Codable { var end: Date, total: TimeInterval }
+    private struct AlterMerker: Codable { var sessionID: UUID, planID: UUID?, unitID: UUID?, rest: AltePause?, lastSetAt: Date?, lastSetID: UUID? }
+
+    @Test(arguments: ["", #""effort":7,"end":803003600,"#]) func alteDateiBleibtGleich(_ end: String) throws {
+        defer { clean() }
+        try write(old(end: end))
+        var files = store(), data = UserData(own: try files.load())
+        let session = try #require(data.own.sessions.first), sets = session.blocks[0].sets
+        #expect(session.live == nil && session.reflection == nil && session.interruptions == nil && sets.allSatisfy { $0.startedAt == nil && $0.finishedAt == nil && $0.restSeconds == nil })
+        #expect(session.blocks[0].rest(after: sets[0]) == 90 && session.phase(at: begin) == .ready)
+        // Gelesen und zurückgeschrieben steht Zeichen für Zeichen dasselbe da, auch wenn sich daneben etwas ändert.
+        data.change(\.sessions) { $0.append(StrengthSession(title: "Neu", start: begin.addingTimeInterval(-9000), end: begin.addingTimeInterval(-6000))) }
+        data.change(\.sessions) { $0.removeLast() }
+        try files.save(data)
+        let text = try written(), isSame = text == old(end: end)
+        #expect(isSame, "\(text.prefix(300))")
+    }
+
+    @Test func laufendesTrainingAusDerAltenFassung() throws {
+        defer { clean() }
+        try write(old())
+        let plan = UUID(), unit = UUID(), checked = begin.addingTimeInterval(300)
+        let memo = AlterMerker(sessionID: try #require(UUID(uuidString: sessionID)), planID: plan, unitID: unit, rest: AltePause(end: checked.addingTimeInterval(90), total: 90), lastSetAt: checked, lastSetID: UUID(uuidString: setID))
+        let stored = try JSONEncoder().encode(memo)
+        var files = store(), data = UserData(own: try files.load())
+        let isNew = data.adoptOldTraining(stored)
+        try files.save(data)
+        var again = store()
+        let session = try #require(try again.load().sessions.first)
+        #expect(isNew && session.live?.planID == plan && session.live?.unitID == unit && session.live?.lastSetID == memo.lastSetID)
+        #expect(session.restLeft(at: checked.addingTimeInterval(30)) == 60 && session.rest?.setID == memo.lastSetID)
+        #expect(session.blocks[0].sets[0].finishedAt == checked && session.suggestedEnd(at: checked.addingTimeInterval(9000)) == checked)
+        // Ein zweites Mal, zu einem anderen Training, zu einem beendeten oder unlesbar: nichts.
+        let twice = data.adoptOldTraining(stored), broken = data.adoptOldTraining(Data("kaputt".utf8))
+        var other = memo; other.sessionID = UUID()
+        let foreign = data.adoptOldTraining(try JSONEncoder().encode(other))
+        try write(old(end: #""end":803003600,"#))
+        var ended = store(), endedData = UserData(own: try ended.load())
+        let late = endedData.adoptOldTraining(stored)
+        #expect(!twice && !broken && !foreign && !late && endedData.own.sessions[0].live == nil)
+    }
+
+    /// Eine Satzart, die erst eine spätere Fassung kennt, darf nicht die ganze Liste kosten.
+    @Test func unbekannteSatzart() throws {
+        defer { clean() }
+        let newer = old(kind: "hologram")
+        try write(newer)
+        var files = store(), data = UserData(own: try files.load())
+        #expect(data.own.sessions.first?.blocks[0].sets.map(\.kind) == [.warmup, .work])
+        data.change(\.sessions) { $0[0].title = "Rücken" }
+        try files.save(data)
+        let copy = try #require(try names().first { $0.hasPrefix("sicherung-") && $0.hasSuffix("krafttrainings.json") })
+        #expect(try String(contentsOf: folder.appendingPathComponent(copy), encoding: .utf8) == newer)
+        #expect(try written().contains("Rücken") && names().allSatisfy { !$0.contains("defekt") })
+    }
+
+    /// „Alle eigenen Daten löschen“ nimmt das laufende Training samt Pause mit. Neben den Dateien liegt nichts mehr davon.
+    @Test func loeschenNimmtDasLaufendeTrainingMit() throws {
+        defer { clean() }
+        try write(old())
+        var files = store(), data = UserData(own: try files.load())
+        data.change(\.sessions) { list in
+            let id = list[0].blocks[0].sets[1].id
+            list[0].check(id, isTimed: false, at: begin.addingTimeInterval(400))
+        }
+        data.change(\.exerciseNotes) { $0["barbell-back-squat"] = "Gurt enger" }
+        try files.save(data)
+        #expect(try written().contains("finishedAt"))
+        try files.erase()
+        var again = store()
+        let left = try again.load()
+        #expect(!FileManager.default.fileExists(atPath: folder.path) && left.sessions.isEmpty && left.exerciseNotes.isEmpty)
+    }
+
+    /// Eine Uhr mit der älteren App kennt „cooldown“ nicht und könnte sonst gar nichts mehr vom iPhone lesen.
+    @Test func aeltereUhrLiestAbkuehlen() throws {
+        let sets = [StrengthSet(kind: .warmup, reps: 10), StrengthSet(reps: 5), StrengthSet(kind: .cooldown, reps: 12)]
+        let routine = Routine(name: "Beine", blocks: [ExerciseBlock(exerciseID: "barbell-back-squat", sets: sets)])
+        let state = PhoneState(snapshot: Snapshot(day: lastDay), routines: [routine], exercises: [], maxHeartRate: 190)
+        #expect(state.routines[0].blocks[0].sets.map(\.kind) == [.warmup, .work, .warmup] && state.routines[0].blocks[0].sets.map(\.id) == sets.map(\.id))
+        let text = String(decoding: try JSONEncoder().encode(state), as: UTF8.self)
+        #expect(!text.contains("cooldown"))
+    }
+}
+
+/// Abkühlen zählt wie Aufwärmen nirgends als Arbeit.
+@Suite struct AbkuehlenTests {
+    @Test func zaehltNirgends() {
+        #expect(SetKind.allCases.filter { !$0.countsAsWork } == [.warmup, .cooldown])
+        let plain = session(sets: 4)
+        var cooled = plain
+        cooled.blocks[0].sets += [StrengthSet(kind: .cooldown, weightKg: 110, reps: 12, done: true), StrengthSet(kind: .cooldown, seconds: 300, done: true)]
+        let before = StrengthMath.progress(for: "barbell-back-squat", in: [plain]), after = StrengthMath.progress(for: "barbell-back-squat", in: [cooled])
+        #expect(cooled.volumeKg == plain.volumeKg && after.bestOneRepMax == before.bestOneRepMax && after.volumeCurve == before.volumeCurve && after.oneRepMaxCurve == before.oneRepMaxCurve)
+        #expect(cooled.blocks[0].sets.suffix(2).allSatisfy { DayLoad.setPoints($0, best: 120) == 0 })
+        let old = run(history(20), strength: [plain]).strength, new = run(history(20), strength: [cooled]).strength
+        #expect(old?.weeklySets[.quads] == 4 && new?.weeklySets == old?.weeklySets && new?.muscleFreshness == old?.muscleFreshness)
+    }
+
+    /// Eine Vorlage mit den Werten vom letzten Mal beginnt ohne dessen Zeiten.
+    @Test func zeitenGehenNichtInsNaechsteTraining() {
+        var last = session(sets: 2)
+        last.markPrivate(true)
+        var template = ExerciseBlock(exerciseID: "barbell-back-squat", sets: [StrengthSet(reps: 5), StrengthSet(reps: 5)])
+        template.sets[1].restSeconds = 45
+        let filled = StrengthMath.filled(template, from: [last]), shown = StrengthMath.progress(for: "barbell-back-squat", in: [last]).lastSets
+        #expect(filled.sets.map(\.weightKg) == [100, 100] && filled.sets.map(\.restSeconds) == [nil, 45])
+        #expect((filled.sets + shown).allSatisfy { $0.startedAt == nil && $0.finishedAt == nil })
+    }
+}

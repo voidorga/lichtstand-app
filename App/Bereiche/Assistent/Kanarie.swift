@@ -49,7 +49,7 @@ import SwiftUI
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person, .training]
 
     /// Der Name aus dem Profil geht in keine Anfrage.
     static let person = Kanarienprobe(
@@ -57,6 +57,22 @@ private extension Kanarienprobe {
         fill: { model in model.update(\.profile, recompute: false) { $0.name = "Kanarienname" }; return true },
         arrived: { model in model.data.profile.firstName == "Kanarienname" },
         words: ["Kanarienname"])
+
+    /// Rückblick, Notizen und Satzzeiten jedes Krafttrainings, dazu die eigenen Notizen zu Übungen.
+    static let training = Kanarienprobe(
+        clear: { model in
+            model.update(\.sessions, recompute: false) { list in for index in list.indices { list[index].markPrivate(false) } }
+            model.update(\.exerciseNotes, recompute: false) { $0 = [:] }
+        },
+        fill: { model in
+            let used = Set(model.data.sessions.flatMap(\.blocks).map(\.exerciseID))
+            guard !used.isEmpty else { return false }
+            model.update(\.sessions, recompute: false) { list in for index in list.indices { list[index].markPrivate(true) } }
+            model.update(\.exerciseNotes, recompute: false) { notes in for id in used { notes[id] = StrengthSession.privateMark } }
+            return true
+        },
+        arrived: { model in model.data.sessions.contains { $0.end != nil && $0.carriesPrivateMark } && !model.data.exerciseNotes.isEmpty },
+        words: [StrengthSession.privateMark])
 
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(

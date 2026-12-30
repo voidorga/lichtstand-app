@@ -30,7 +30,16 @@ public struct PhoneState: Codable, Sendable {
     /// Immer der echte Wecker, auch im Demo-Modus.
     public var wake: PhoneWake?
     public init(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date = Date(), wake: PhoneWake? = nil) {
-        self.snapshot = snapshot; self.routines = routines; self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent; self.wake = wake
+        self.snapshot = snapshot; self.routines = routines.map(\.readableByOlderWatch); self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent; self.wake = wake
+    }
+}
+
+extension Routine {
+    /// Eine ältere Uhr-App kennt „Abkühlen“ nicht und verlöre daran ihren ganzen Stand. Als Aufwärmsatz zählt es dort genauso wenig als Arbeit.
+    var readableByOlderWatch: Routine {
+        var copy = self
+        for b in copy.blocks.indices { for s in copy.blocks[b].sets.indices where copy.blocks[b].sets[s].kind == .cooldown { copy.blocks[b].sets[s].kind = .warmup } }
+        return copy
     }
 }
 

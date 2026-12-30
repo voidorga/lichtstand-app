@@ -67,17 +67,20 @@ enum TrainingText {
 }
 
 extension SetKind {
+    /// Zur Auswahl. Abkühlen kommt mit der neuen Trainingsseite dazu, gelesen und gezählt wird es schon.
+    static let offered: [SetKind] = [.warmup, .work, .drop, .failure]
     var trainingName: String {
         switch self {
         case .warmup: "Aufwärmsatz"
         case .work: "Arbeitssatz"
         case .drop: "Reduktionssatz"
         case .failure: "Bis zum Versagen"
+        case .cooldown: "Abkühlsatz"
         }
     }
     /// Kurzzeichen in der Satzzeile; Arbeitssätze zeigen ihre Nummer.
     var trainingMark: String? {
-        switch self { case .warmup: "A"; case .work: nil; case .drop: "R"; case .failure: "V" }
+        switch self { case .warmup: "A"; case .work: nil; case .drop: "R"; case .failure: "V"; case .cooldown: "K" }
     }
 }
 
@@ -288,9 +291,9 @@ struct TrainingBest: Identifiable { let id: String, name: String, text: String }
 
 /// Reine Regeln für Sätze und Blöcke, gemeinsam für laufendes Training und Routinen.
 enum TrainingSets {
-    /// Erledigte Sätze ohne Aufwärmen.
+    /// Erledigte Sätze ohne Aufwärmen und Abkühlen.
     static func counted(_ blocks: [ExerciseBlock], exerciseID: String) -> [StrengthSet] {
-        blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind != .warmup }
+        blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }
     }
     static func isTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { exercise?.isTimed ?? block.sets.contains { $0.seconds != nil } }
 }

@@ -105,9 +105,9 @@ struct KraftBlockKarte: View {
                 set: { new in if let i = block.sets.firstIndex(where: { $0.id == set.id }) { block.sets[i] = new } })
     }
 
-    /// Laufende Nummer ohne Aufwärmsätze.
+    /// Laufende Nummer ohne Aufwärmen und Abkühlen.
     private func number(of set: StrengthSet) -> Int {
-        let counted = block.sets.filter { $0.kind != .warmup }
+        let counted = block.sets.filter { $0.kind.countsAsWork }
         return (counted.firstIndex { $0.id == set.id } ?? 0) + 1
     }
 
@@ -173,7 +173,7 @@ struct KraftSatzZeile: View {
 
     private var kindMenu: some View {
         Menu {
-            Picker("Satzart", selection: $set.kind) { ForEach(SetKind.allCases, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
+            Picker("Satzart", selection: $set.kind) { ForEach(SetKind.offered, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
             Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
         } label: {
             Text.ganz(set.kind.trainingMark ?? "\(number)").font(.figure(18)).foregroundStyle(set.kind == .work ? Theme.text : Theme.strength)

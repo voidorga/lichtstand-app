@@ -220,7 +220,7 @@ private struct KraftPausenleiste: View {
         }
     }
 
-    private func timer(_ rest: KraftPause, now: Date) -> some View {
+    private func timer(_ rest: SetRest, now: Date) -> some View {
         let remaining = rest.remaining(at: now)
         return VStack(spacing: Theme.Space.s) {
             ViewThatFits(in: .horizontal) {
@@ -235,7 +235,7 @@ private struct KraftPausenleiste: View {
         .glassEffect(.regular, in: .rect(cornerRadius: 34))
     }
 
-    private func ring(_ rest: KraftPause, _ remaining: TimeInterval) -> some View {
+    private func ring(_ rest: SetRest, _ remaining: TimeInterval) -> some View {
         let scale = typeSize.frameScale
         return MiniRing(rest.total > 0 ? remaining / rest.total : 0, color: Theme.strength, lineWidth: 6)
             .overlay {

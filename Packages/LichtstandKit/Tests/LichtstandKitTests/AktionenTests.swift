@@ -195,6 +195,28 @@ import Testing
         #expect(after.blocks[0].workSets.allSatisfy { $0.weightKg == 80 } && Array(after.blocks.dropFirst()) == Array(old.blocks.dropFirst()))
     }
 
+    /// Abkühlen und eigene Pausen kennt der Aufruf nicht: Abkühlen bleibt am Ende, eine neue Pause gilt für jeden Satz.
+    @Test func routineBehaeltAbkuehlen() throws {
+        var other = world
+        let place = try #require(other.own.routines.indices.first), id: JSONValue = .string(other.own.routines[place].id.uuidString)
+        other.own.routines[place].blocks = [ExerciseBlock(exerciseID: "barbell-back-squat", sets: [
+            StrengthSet(kind: .warmup, weightKg: 20, reps: 10), StrengthSet(weightKg: 60, reps: 5, restSeconds: 45), StrengthSet(weightKg: 60, reps: 5), StrengthSet(kind: .cooldown, weightKg: 20, reps: 15),
+        ], restSeconds: 120)]
+        let old = other.own.routines[place].blocks[0]
+        func saved(weight: Double, rest: Double) throws -> ExerciseBlock {
+            let sent: JSONValue = ["exercise_id": "barbell-back-squat", "sets": 2, "reps": 5, "weight_kg": .number(weight), "rest_seconds": .number(rest)]
+            let outcome = try plan("save_routine", ["id": id, "name": "Neu", "blocks": .array([sent])], in: other.edit()).get()
+            guard case .routine(_, let after?)? = outcome.edits.first else { throw NoRoutine() }
+            return after.blocks[0]
+        }
+        let heavier = try saved(weight: 80, rest: 120)
+        #expect(heavier.sets.map(\.kind) == [.warmup, .work, .work, .cooldown] && heavier.workSets.allSatisfy { $0.weightKg == 80 })
+        #expect(try saved(weight: 60, rest: 120) == old, "Nur der Name ist neu")
+        let calmer = try saved(weight: 60, rest: 180)
+        #expect(calmer.restSeconds == 180 && calmer.sets.allSatisfy { $0.restSeconds == nil } && calmer.sets.map(\.id) == old.sets.map(\.id))
+    }
+    private struct NoRoutine: Error {}
+
     // MARK: Pläne
 
     @Test func planAnlegen() throws {

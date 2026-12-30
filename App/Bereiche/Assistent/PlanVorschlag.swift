@@ -278,7 +278,7 @@ private struct Routineninhalt: View {
     }
 
     private func details(_ block: ExerciseBlock) -> [String] {
-        let work = block.sets.filter { $0.kind != .warmup }, warmups = block.sets.count - work.count
+        let work = block.sets.filter { $0.kind.countsAsWork }, warmups = block.sets.filter { $0.kind == .warmup }.count
         let amounts = work.map { set in set.seconds.map { "\($0) Sek." } ?? "\(set.reps)" }, weights = work.map(\.weightKg)
         var parts: [String] = []
         if let first = amounts.first { parts.append(Set(amounts).count == 1 ? "\(work.count) × \(first)" : amounts.joined(separator: ", ")) }

@@ -65,8 +65,10 @@ private struct AnyKey: CodingKey {
     init(stringValue: String) { self.stringValue = stringValue }
     init?(intValue: Int) { return nil }
 }
-private extension Decoder {
+extension Decoder {
     var losses: ReadingLosses? { userInfo[ReadingLosses.key] as? ReadingLosses }
+}
+private extension Decoder {
     /// Zählt Felder, für die es hier keinen Namen gibt.
     func countUnknown<Key>(_ known: KeyedDecodingContainer<Key>) throws {
         guard let losses else { return }

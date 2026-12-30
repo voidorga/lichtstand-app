@@ -20,13 +20,37 @@ public struct Exercise: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
-public enum SetKind: String, Codable, Sendable, CaseIterable { case warmup, work, drop, failure }
+public enum SetKind: String, Codable, Sendable, CaseIterable {
+    case warmup, work, drop, failure, cooldown
+
+    /// Zählt als Arbeitssatz, also für Volumen, Bestwerte, Muskeln und Belastung. Die einzige Stelle, die das entscheidet.
+    public var countsAsWork: Bool {
+        switch self {
+        case .work, .drop, .failure: true
+        case .warmup, .cooldown: false
+        }
+    }
+
+    /// Eine Satzart aus einer neueren Fassung wird zum Arbeitssatz. Sonst wäre ihretwegen die ganze Datei unlesbar.
+    public init(from decoder: Decoder) throws {
+        let name = try decoder.singleValueContainer().decode(String.self)
+        if let kind = SetKind(rawValue: name) { self = kind } else { self = .work; decoder.losses?.count += 1 }
+    }
+}
 
 public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, kind: SetKind, weightKg: Double, reps: Int, seconds: Int?, done: Bool
-    public init(id: UUID = UUID(), kind: SetKind = .work, weightKg: Double = 0, reps: Int = 0, seconds: Int? = nil, done: Bool = false) {
-        self.id = id; self.kind = kind; self.weightKg = weightKg; self.reps = reps; self.seconds = seconds; self.done = done
+    /// Eigene Pause nach diesem Satz. Leer: die der Übung.
+    public var restSeconds: Int?
+    /// Wann der erledigte Satz begann und endete. Der Beginn fehlt, wenn er nur abgehakt wurde, in älteren Dateien fehlt beides.
+    public internal(set) var startedAt: Date?, finishedAt: Date?
+    public init(id: UUID = UUID(), kind: SetKind = .work, weightKg: Double = 0, reps: Int = 0, seconds: Int? = nil, done: Bool = false, restSeconds: Int? = nil) {
+        self.id = id; self.kind = kind; self.weightKg = weightKg; self.reps = reps; self.seconds = seconds; self.done = done; self.restSeconds = restSeconds
     }
+
+    var withoutTimes: StrengthSet { var copy = self; copy.startedAt = nil; copy.finishedAt = nil; return copy }
+    /// Wieder offen, ohne die alten Zeiten.
+    mutating func reopen() { done = false; startedAt = nil; finishedAt = nil }
 }
 
 public struct ExerciseBlock: Codable, Sendable, Identifiable, Hashable {
@@ -36,6 +60,8 @@ public struct ExerciseBlock: Codable, Sendable, Identifiable, Hashable {
     public init(id: UUID = UUID(), exerciseID: String, sets: [StrengthSet], restSeconds: Int = 120, note: String = "", supersetGroup: Int? = nil) {
         self.id = id; self.exerciseID = exerciseID; self.sets = sets; self.restSeconds = restSeconds; self.note = note; self.supersetGroup = supersetGroup
     }
+    /// Pause nach einem Satz dieser Übung.
+    public func rest(after set: StrengthSet) -> Int { set.restSeconds ?? restSeconds }
 }
 
 public struct Routine: Codable, Sendable, Identifiable, Hashable {
@@ -47,12 +73,18 @@ public struct Routine: Codable, Sendable, Identifiable, Hashable {
 public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, routineID: UUID?, title: String, start: Date, end: Date?, blocks: [ExerciseBlock], effort: Double?, note: String
     public var textsFromAI: [String]?
-    public init(id: UUID = UUID(), routineID: UUID? = nil, title: String, start: Date = Date(), end: Date? = nil, blocks: [ExerciseBlock] = [], effort: Double? = nil, note: String = "") {
-        self.id = id; self.routineID = routineID; self.title = title; self.start = start; self.end = end; self.blocks = blocks; self.effort = effort; self.note = note
+    /// Rückblick der Person auf das Training. Bleibt wie jede Notiz und jede Satzzeit auf dem iPhone.
+    public var reflection: String?
+    /// Wann das Training angehalten war, der Reihe nach. Nur die letzte Unterbrechung darf noch offen sein.
+    public internal(set) var interruptions: [TrainingInterruption]?
+    /// Was gerade läuft. Fehlt nach dem Ende. Geändert wird es nur in `Satzablauf.swift`.
+    public internal(set) var live: LiveTraining?
+    public init(id: UUID = UUID(), routineID: UUID? = nil, title: String, start: Date = Date(), end: Date? = nil, blocks: [ExerciseBlock] = [], effort: Double? = nil, note: String = "", live: LiveTraining? = nil) {
+        self.id = id; self.routineID = routineID; self.title = title; self.start = start; self.end = end; self.blocks = blocks; self.effort = effort; self.note = note; self.live = live
     }
-    /// Bewegte Last aller erledigten Arbeitssätze in kg (ohne Aufwärmsätze).
+    /// Bewegte Last aller erledigten Arbeitssätze in kg (ohne Aufwärmen und Abkühlen).
     public var volumeKg: Double {
-        blocks.flatMap(\.sets).filter { $0.done && $0.kind != .warmup }.reduce(0) { $0 + $1.weightKg * Double($1.reps) }
+        blocks.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }.reduce(0) { $0 + $1.weightKg * Double($1.reps) }
     }
 }
 

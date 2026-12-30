@@ -220,15 +220,19 @@ public enum ActionEngine {
                                                           user: exercise.isTimed ? "„\(exercise.name)“ zählt nach Zeit, nicht nach Wiederholungen." : "„\(exercise.name)“ zählt nach Wiederholungen, nicht nach Zeit."))
             }
             let count = value["sets"]?.int ?? 1, weight = value["weight_kg"]?.double ?? 0, rest = value["rest_seconds"]?.int ?? 0
-            // Aufwärmsätze, Notiz und Supersatz kennt der Aufruf nicht. Sie bleiben vom alten Stand der Übung.
+            // Aufwärmen, Abkühlen, Notiz und Supersatz kennt der Aufruf nicht. Sie bleiben vom alten Stand der Übung.
             let same = unused.firstIndex { $0.exerciseID == exerciseID }.map { unused.remove(at: $0) }
             var block = same ?? ExerciseBlock(id: Stable.id(context.changeID, "block-\(index)"), exerciseID: exerciseID, sets: [])
-            block.restSeconds = rest
+            // Die Pause gilt für die ganze Übung. Eigene Pausen einzelner Sätze widersprächen ihr.
+            if block.restSeconds != rest {
+                block.restSeconds = rest
+                for i in block.sets.indices { block.sets[i].restSeconds = nil }
+            }
             let first = block.workSets.first
             let isSame = block.workSets.count == count && first?.reps ?? 0 == reps ?? 0 && first?.seconds == seconds && first?.weightKg == weight
             if !isSame {
                 let work = (0..<count).map { number in StrengthSet(id: Stable.id(context.changeID, "set-\(index)-\(number)"), weightKg: weight, reps: reps ?? 0, seconds: seconds) }
-                block.sets = block.sets.filter { $0.kind == .warmup } + work
+                block.sets = block.sets.filter { $0.kind == .warmup } + work + block.sets.filter { $0.kind == .cooldown }
             }
             return block
         }

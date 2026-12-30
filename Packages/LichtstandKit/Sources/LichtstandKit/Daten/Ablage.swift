@@ -51,6 +51,7 @@ public extension UserCollections {
             CollectionFile("vorlagen", "Trainingsvorlagen", "routines", \.routines),
             CollectionFile("uebungen", "Eigene Übungen", "customExercises", \.customExercises),
             CollectionFile("krafttrainings", "Krafttrainings", "sessions", \.sessions),
+            CollectionFile("uebungsnotizen", "Notizen zu Übungen", "exerciseNotes", \.exerciseNotes),
             CollectionFile("plaene", "Trainingspläne", "plans", \.plans),
             CollectionFile("nachgetragen", "Nachgetragene Trainings", "manualWorkouts", \.manualWorkouts),
             // UUID als Schlüssel schriebe JSON als Liste, im Export soll es lesbar sein.

@@ -25,7 +25,7 @@ public extension ReadContext {
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
         checkIns = own.checkIns; foreign = ForeignTexts(own.foreignTexts)
-        customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+        customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }.map(\.shareable); strength = output.strength
         for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes, tags: own.tags).map(\.id)) }
         for metric in ChartMetric.allCases {
             chartDays[metric] = Set(Set(records.keys).union(output.days.keys).filter { Self.hasValue(metric, output.days[$0], records[$0]) })
@@ -176,6 +176,16 @@ extension TrainingPlan {
     }
 }
 extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
+private extension StrengthSession {
+    /// Neu aufgebaut statt gekürzt: Rückblick, Notizen, Satzzeiten und Unterbrechungen kommen gar nicht erst mit, auch kein künftiges Feld.
+    var shareable: StrengthSession {
+        let blocks: [ExerciseBlock] = self.blocks.map { block in
+            let sets: [StrengthSet] = block.sets.map { StrengthSet(id: $0.id, kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds, done: $0.done) }
+            return ExerciseBlock(id: block.id, exerciseID: block.exerciseID, sets: sets, restSeconds: block.restSeconds, supersetGroup: block.supersetGroup)
+        }
+        return StrengthSession(id: id, routineID: routineID, title: title.shareable, start: start, end: end, blocks: blocks, effort: effort)
+    }
+}
 private extension Exercise { var shareable: Exercise { var copy = self; copy.name = name.shareable; copy.hint = hint.shareable; return copy } }
 private extension MealEntry { var shareable: MealEntry { var copy = self; copy.food.name = food.name.shareable; copy.food.brand = food.brand?.shareable; return copy } }
 /// Fingerabdruck der Freigaben. Ändert er sich, stammen Werte und Verlauf eines Gesprächs noch von vorher.
