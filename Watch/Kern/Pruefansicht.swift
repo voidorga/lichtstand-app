@@ -23,7 +23,9 @@ enum Pruefansicht {
         return args[i + 1]
         #endif
     }()
-    static let page = name.flatMap(WatchModel.Page.init)
+    /// `standgeschaetzt`: die erste Seite, alle drei Werte nur geschätzt.
+    private static let isEstimated = name == "standgeschaetzt"
+    static let page: WatchModel.Page? = isEstimated ? .stand : name.flatMap(WatchModel.Page.init)
     static let training = name.flatMap(Training.init)
     static let wecker = name.flatMap(Wecker.init)
     /// `-unten`: Die Wecker-Seite beginnt am Ende, für Bilder des unteren Teils.
@@ -36,7 +38,7 @@ enum Pruefansicht {
         let routines = demo.routines.map { StrengthMath.filled($0, from: demo.input.strength) }
         // Wie vom iPhone: nur die Übungen, die in den Routinen vorkommen.
         let used = Set(routines.flatMap(\.blocks).map(\.exerciseID))
-        return PhoneState(snapshot: snapshot, routines: routines, exercises: ExerciseLibrary.all.filter { used.contains($0.id) }, maxHeartRate: 190)
+        return PhoneState(snapshot: isEstimated ? snapshot.withEverythingEstimated : snapshot, routines: routines, exercises: ExerciseLibrary.all.filter { used.contains($0.id) }, maxHeartRate: 190)
     }
 }
 #endif

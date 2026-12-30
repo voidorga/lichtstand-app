@@ -202,7 +202,7 @@ enum Pruefansicht: String, CaseIterable {
     @MainActor static func dropVariability(_ records: inout [DayKey: DayRecord]) {
         if arguments.contains("-ohne-hrv"), let last = records.keys.max() { records[last]?.dropVariability() }
     }
-    /// `-ringfall wenige|leer|training|dauer`: Die Beispieldaten ergeben geschätzte oder leere Ringe.
+    /// `-ringfall wenige|leer|training|dauer|nacht|frueher|ohneanstrengung`: Die Beispieldaten ergeben geschätzte oder leere Ringe.
     enum RingCase: String {
         /// Drei Nächte: Die Erholung ist geschätzt.
         case wenige
@@ -212,17 +212,27 @@ enum Pruefansicht: String, CaseIterable {
         case training
         /// Die Quelle nennt heute nur die Schlafdauer.
         case dauer
+        /// Kurz nach Mitternacht: frühere Tage haben Werte, heute noch nichts.
+        case nacht
+        /// Kein Apple Health, das letzte Training ist zwei Tage her.
+        case frueher
+        /// Kein Apple Health, heute ein Training ohne Puls und Anstrengung.
+        case ohneanstrengung
+
+        var lacksHealth: Bool { [.training, .frueher, .ohneanstrengung].contains(self) }
 
         func shape(_ records: inout [DayKey: DayRecord]) {
             guard let last = records.keys.max() else { return }
             switch self {
             case .wenige: records = records.filter { $0.key > last.adding(-3) }
             case .leer: records = [:]
-            case .training:
-                var only = DayRecord(day: last)
-                let start = last.start().addingTimeInterval(8 * 3600)
-                only.workouts = [Workout(kind: .running, start: start, end: start.addingTimeInterval(45 * 60), heartRate: [], effort: 6, isManual: true)]
-                records = [last: only]
+            case .nacht: records[last] = nil
+            case .training, .frueher, .ohneanstrengung:
+                let day = self == .frueher ? last.adding(-2) : last
+                var only = DayRecord(day: day)
+                let start = day.start().addingTimeInterval(8 * 3600)
+                only.workouts = [Workout(kind: .running, start: start, end: start.addingTimeInterval(45 * 60), heartRate: [], effort: self == .ohneanstrengung ? nil : 6, isManual: true)]
+                records = [day: only]
             case .dauer:
                 guard let night = records[last]?.sleep else { return }
                 records[last]?.sleep = SleepSession(segments: [SleepSegment(start: night.start, end: night.end, stage: .asleep)])

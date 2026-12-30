@@ -28,7 +28,9 @@ public struct ShareableSleep: Sendable {
     /// `nil`: nur geschätzt, das bleibt in der App.
     public let score: Double?, headline: String, parts: [ScorePart]
     public let asleepMinutes: Double, inBedMinutes: Double, needMinutes: Double, debtMinutes: Double, napMinutes: Double
-    public let efficiency: Double, awakenings: Int, stageMinutes: [SleepStage: Double]
+    /// `nil`: Die Quelle kennt keine Wachzeit, „100 %“ und „0“ wären erfunden.
+    public let efficiency: Double?, awakenings: Int?
+    public let stageMinutes: [SleepStage: Double]
     public let bedtime: Date, wakeTime: Date
     public let tonight: Tonight
 }

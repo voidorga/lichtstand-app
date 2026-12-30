@@ -19,7 +19,7 @@ struct BelastungView: View {
                 DetailHero(label: "Belastung", ring: report.loadRing, ramp: .load, headline: HeuteText.title(HeuteText.loadWord(load)), standing: load.standing, target: load.target.range)
             } else if ring.isEstimated { DetailHero(label: "Belastung", ring: ring, ramp: .load) }
             if ring.gap == .effort || !hasValues, let gap = ring.gap {
-                EmptyNote(symbol: "flame", title: "Keine Belastung berechnet", text: gap.text)
+                EmptyNote(symbol: "flame", title: "Keine Belastung berechnet", text: gap.text(model.healthSource))
             }
             if hasValues {
                 if let line = series[metric] {
@@ -83,7 +83,7 @@ enum LoadMetric: CaseIterable, Hashable {
     @MainActor func series(_ model: AppModel) -> DaySeries {
         switch self {
         case .load:
-            return model.series(grows: true) { model.report($0)?.load?.score } band: { model.report($0)?.load?.target.range }
+            return model.series(grows: true, of: .load) { model.report($0)?.load?.target.range }
         case .pulse: return model.series { model.dayPulse($0) }
         case .exercise, .energy, .steps:
             return model.series(grows: true) { (day: DayKey) in trend?.value(report: model.report(day), record: model.record(day)) } band: { trend?.usualRange(on: $0, model: model) }
@@ -165,6 +165,7 @@ private struct LoadOverview: View {
         .accessibilityElement(children: .combine)
     }
     private var stamp: String {
+        if metric == .load, series.points.last?.isEstimated == true { return "\(metric.name), \(Ring.mark)" }
         guard metric == .load, day == .today, let last = load?.curve.last else { return metric.name }
         return "Stand \(Format.clock(last.date))"
     }

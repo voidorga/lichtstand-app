@@ -72,7 +72,7 @@ enum RegelCoach {
     private static func training(_ model: AppModel) -> String {
         let isOverdone = model.output.training?.phase == .overreaching
         guard let load = model.today?.load else {
-            let reason = missing(model, "Für heute gibt es noch keinen Zielbereich. Er entsteht aus deiner Erholung und deinen letzten Belastungen, sobald Pulswerte von heute da sind.")
+            let reason = noLoad(.today, model) ?? missing(model, "Für heute gibt es noch keinen Zielbereich. Er entsteht aus deiner Erholung und deinen letzten Belastungen, sobald Pulswerte von heute da sind.")
             return ([reason] + planned(model, isCareful: isOverdone)).joined(separator: "\n\n")
         }
         // Mit den angezeigten Zahlen rechnen, damit die Abstände dazu passen.
@@ -97,7 +97,7 @@ enum RegelCoach {
         } else {
             lines.append("Du bist \(points(score - high)) darüber. Für heute reicht es.")
         }
-        if let open = unrated(.today, model) { lines.append(open) }
+        if let open = model.today?.openEffort { lines.append(open) }
         if let recovery = model.today?.recovery {
             lines.append("Deine Erholung: \(n(recovery.score)) %. \(KoerperText.sentence(recovery.headline))")
         } else {
@@ -106,6 +106,15 @@ enum RegelCoach {
         lines += planned(model, isCareful: load.isLimitOnly || isOverdone || score >= high)
         lines.append("Bei Schmerzen oder wenn du dich krank fühlst, mach Pause, egal was die Zahlen sagen.")
         return lines.joined(separator: "\n\n")
+    }
+
+    /// Warum es trotz eines Trainings keinen sicheren Wert gibt: Die Anstrengung fehlt, oder er ist nur geschätzt. Das hilft auch ohne Apple Health weiter.
+    static func noLoad(_ day: DayKey, _ model: AppModel) -> String? {
+        guard let report = model.report(day), report.load == nil else { return nil }
+        let estimate = report.onlyEstimated.contains(.load) ? "Die Belastung für \(name(day)) ist nur aus deinem Training geschätzt. Für einen sicheren Wert fehlen Puls und Schritte vom Rest des Tages." : nil
+        let open = report.openEffort.map { estimate == nil ? "Für \(name(day)) gibt es noch keine Belastung. \($0)" : $0 }
+        let lines = [estimate, open].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n\n")
     }
 
     /// Einheiten von heute. `isCareful` rät zum Verschieben oder zu einer lockeren Fassung.
@@ -124,7 +133,7 @@ enum RegelCoach {
     static func recovery(_ model: AppModel, on day: DayKey = .today) -> String {
         let unusual = unusual(model.report(day))
         guard let report = model.report(day)?.recovery else {
-            let reason = missing(model, "Für \(name(day)) gibt es \(model.report(day)?.recoveryRing.isEstimated == true ? "nur einen geschätzten" : "keinen") Erholungswert. \((model.report(day)?.recoveryGap ?? .night).text)")
+            let reason = missing(model, "Für \(name(day)) gibt es \(model.report(day)?.onlyEstimated.contains(.recovery) == true ? "nur einen geschätzten" : "keinen") Erholungswert. \((model.report(day)?.recoveryGap ?? .night).text)")
             return [reason, unusual].compactMap { $0 }.joined(separator: "\n\n")
         }
         var lines = ["Deine Erholung für \(name(day)) liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]

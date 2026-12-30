@@ -59,6 +59,29 @@ import Testing
         let awake = today { $0.sleep = sleep(until: at(lastDay, 7), hours: 7.5, awakeMinutes: 20, stages: false) }
         #expect(awake.sleep?.score != nil)
         #expect(today { $0.sleep = nil }.sleepRing == .missing(.night))
+        #expect(watch.sleep?.knowsWake == true && !sleepReport.knowsWake && awake.sleep?.knowsWake == true)
+    }
+
+    /// Zeigt eine Quelle ohne Phasen Wachzeit sonst als Lücke, ist eine Nacht ohne Lücke durchgeschlafen und sicher.
+    @Test func durchgeschlafenIstNichtUngemessen() throws {
+        func last(_ earlier: (DayKey) -> SleepSession) throws -> Ring {
+            try #require(run(history(20) { $1.sleep = $0 == 0 ? sleep(until: at($1.day, 7), hours: 7.5, stages: false) : earlier($1.day) }).days[lastDay]).sleepRing
+        }
+        func gap(_ day: DayKey) -> SleepSession {
+            SleepSession(segments: [SleepSegment(start: at(day, 0), end: at(day, 3), stage: .asleep), SleepSegment(start: at(day, 3.25), end: at(day, 7), stage: .asleep)])
+        }
+        guard case .sure = try last(gap) else { Issue.record("Die Quelle zeigt Wachzeit als Lücke"); return }
+        #expect(try reason(last { sleep(until: at($0, 7), hours: 7.5, stages: false) }) == .wakeUnknown, "Diese Quelle zeigte nie Wachzeit")
+        #expect(try reason(last { sleep(until: at($0, 7), hours: 7.5, awakeMinutes: 20) }) == .wakeUnknown, "Nächte mit Phasen kommen von einer anderen Quelle")
+    }
+
+    /// Fehlt auch die Wachzeit oder ist der Tag vorbei, macht die nächste Nacht den Wert nicht sicher. Dann steht auch nichts davon da.
+    @Test func keinVersprechenOhneGrund() throws {
+        let plain = today(3) { $0.sleep = sleep(until: at(lastDay, 7), hours: 7.5, stages: false) }
+        #expect(reason(plain.recoveryRing) == .nightsAndWake(3) && plain.recoveryGap == .wake)
+        let earlier = try #require(run(history(4)).days[lastDay.adding(-1)])
+        #expect(reason(earlier.recoveryRing) == .fewNights(3) && earlier.recoveryGap == .comparison(3))
+        for reason in [EstimateReason.nightsAndWake(3), .fewNights(3)] { #expect(!reason.text.contains("weiter") && !reason.text.contains("ist der Wert sicher")) }
     }
 
     /// In der Erholung steckt der Schlafwert als Teil. Ist er geschätzt, ist sie es auch.
@@ -84,12 +107,36 @@ import Testing
         #expect(run([lastDay: weighed]).days[lastDay]?.loadRing == .missing(.movement))
     }
 
-    // MARK: Geschätztes bleibt am Ring
+    /// Ein Training bringt Puls und aktive Energie mit. Beides allein sagt nichts über den übrigen Tag.
+    @Test func pulsNurAusDemTraining() throws {
+        func day(_ change: (inout DayRecord) -> Void) throws -> Ring {
+            var only = DayRecord(day: lastDay), run = workout(.running, from: 17, minutes: 45, pulse: 150)
+            run.energyKcal = 400; only.workouts = [run]
+            change(&only)
+            return try #require(LichtstandKitTests.run([lastDay: only]).days[lastDay]).loadRing
+        }
+        #expect(try reason(day { $0.heartRate = [Sample(at(lastDay, 17.2), 150), Sample(at(lastDay, 17.8), 110)]; $0.activeKcal = 402 }) == .trainingOnly)
+        for change: (inout DayRecord) -> Void in [{ $0.heartRate = [Sample(at(lastDay, 12), 70)] }, { $0.activeKcal = 700 }, { $0.steps = 3000 }] {
+            guard case .sure = try day(change) else { Issue.record("Der Alltag ist bekannt"); continue }
+        }
+        // Ohne Angabe am Training lässt sich dessen Anteil nicht abziehen.
+        #expect(try reason(day { $0.workouts[0].energyKcal = nil; $0.activeKcal = 700 }) == .trainingOnly)
+        // Ohne Training ist aktive Energie immer Alltag.
+        guard case .sure = try day({ $0.workouts = []; $0.activeKcal = 300 }) else { Issue.record("Aktive Energie ohne Training ist Alltag"); return }
+    }
 
-    /// Alle drei Werte geschätzt: Widgets, Uhr, Assistent, Export und Hinweise bekommen keinen davon.
-    @Test func geschaetztesGehtNichtHinaus() throws {
+    /// Fehlt die Anstrengung, steht genau diese Bitte bereit, auch für den Assistenten.
+    @Test func bitteUmDieAnstrengung() throws {
+        let open = try #require(trained([workout(.football, from: 19, minutes: 90)]))
+        #expect(open.openEffort?.contains("anstrengend") == true && open.onlyEstimated.isEmpty)
+        #expect(try #require(trained([workout(.running, from: 17, minutes: 45, effort: 6)])).openEffort == nil && today().openEffort == nil)
+    }
+
+    // MARK: Wo Geschätztes steht
+
+    /// Drei Nächte, heute nur die Schlafdauer und ein Training ohne Puls: Alle drei Werte sind geschätzt.
+    private func estimatedWorld() -> (world: World, last: DayRecord) {
         var world = World.shared
-        // Drei Nächte, heute nur die Schlafdauer und ein Training ohne Puls.
         world.records = world.records.filter { $0.key > lastDay.adding(-3) }
         world.own.sessions = []; world.own.meals = []; world.own.journal = []
         var last = DayRecord(day: lastDay)
@@ -98,22 +145,73 @@ import Testing
         last.workouts = [workout(.running, from: 17, minutes: 45, effort: 6)]
         world.records[lastDay] = last
         world.compute()
+        return (world, last)
+    }
+
+    /// Widgets und Uhr zeigen die Zahl nur zusammen mit „geschätzt“, eine ältere Uhr-App sieht sie gar nicht.
+    @Test func widgetsUndUhrKennzeichnen() throws {
+        let (world, last) = estimatedWorld(), report = try #require(world.output.days[lastDay])
+        let snapshot = Snapshot(output: world.output, day: lastDay, record: last, profile: world.own.profile, now: world.now)
+        let received = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(snapshot))
+        #expect(received == snapshot && snapshot.sleepMinutes == 360, "Die gemessene Dauer bleibt")
+        #expect(snapshot.load == nil && snapshot.targetHigh == nil && snapshot.recovery == nil && snapshot.sleep == nil)
+        for kind in RingKind.allCases {
+            let shown = try #require(received.reading(kind))
+            #expect(shown.isEstimated && shown == report.reading(kind) && shown.short("62") == "~62" && shown.full("62 Prozent") == "62 Prozent, geschätzt")
+        }
+        let full = Snapshot(output: run(history(40)), day: lastDay, record: nil, profile: adult, now: at(lastDay, 22))
+        for kind in RingKind.allCases { #expect(full.reading(kind)?.isEstimated == false && full.withEverythingEstimated.reading(kind)?.isEstimated == true) }
+        #expect(full.reading(.sleep)?.short("62") == "62" && full.reading(.sleep)?.full("62 Prozent") == "62 Prozent")
+        // Sind nur Schätzungen da, wäre „noch keine Werte“ falsch.
+        #expect(try #require(run([lastDay: { var only = DayRecord(day: lastDay); only.workouts = [workout(.running, from: 17, minutes: 45, effort: 6)]; return only }()]).days[lastDay]).onlyEstimated == [.load])
+        #expect(!snapshot.headline.hasPrefix("Noch keine Werte") && Snapshot(day: lastDay).reading(.load) == nil)
+    }
+
+    /// Im Verlauf sind geschätzte Tage gestrichelt, und ein Mittel mit ihnen heißt selbst geschätzt.
+    @Test func geschaetztesImVerlauf() throws {
+        let sure = ScoreReading(80), soft = ScoreReading(50, isEstimated: true)
+        #expect(ScoreReading.mean([sure, sure, sure, soft]) == sure, "Ab drei sicheren Tagen zählen nur sie")
+        #expect(ScoreReading.mean([sure, soft]) == ScoreReading(65, isEstimated: true) && ScoreReading.mean([sure, sure]) == sure && ScoreReading.mean([]) == nil)
+        func parts(_ marks: [Bool]) -> [String] { ScoreReading.stretches(marks).map { "\($0.first)-\($0.last)\($0.isEstimated ? "~" : "")" } }
+        #expect(parts([true, true, false, false, true, false, false]) == ["0-2~", "2-3", "3-5~", "5-6"])
+        #expect(parts([false, false, false]) == ["0-2"] && parts([true]).isEmpty && parts([]).isEmpty)
+        let days = run(history(8)).days
+        let kinds = (0..<8).reversed().map { days[lastDay.adding(-$0)]?.reading(.recovery)?.isEstimated }
+        #expect(kinds == [nil, true, true, true, true, false, false, false])
+    }
+
+    /// Assistent, eigene KI, Export und Hinweise bekommen keine geschätzte Zahl. Der eigene Assistent weiß aber, dass es eine gibt.
+    @Test func geschaetztesGehtNichtHinaus() throws {
+        let (world, _) = estimatedWorld()
         let report = try #require(world.output.days[lastDay]), set = RingSet(report, source: .connected)
         #expect(set.load.isEstimated && set.recovery.isEstimated && set.sleep.isEstimated)
         #expect(report.load == nil && report.recovery == nil && report.sleep?.score == nil)
 
-        let snapshot = Snapshot(output: world.output, day: lastDay, record: last, profile: world.own.profile, now: world.now)
-        #expect(snapshot.load == nil && snapshot.targetHigh == nil && snapshot.recovery == nil && snapshot.sleep == nil)
-        #expect(snapshot.sleepMinutes == 360, "Die gemessene Dauer bleibt")
         for id in ["get_sleep", "get_recovery", "get_load"] {
             for channel in [ActionSpec.Channel.assistant, .mcp] {
-                for row in world.get(id, period(1), channel)["days"]?.items ?? [] { #expect(row["score"]?.double == nil && (row["parts"]?.items ?? []).isEmpty, "\(id): \(row.string)") }
+                let rows = try #require(world.get(id, period(1), channel)["days"]?.items, "\(id)")
+                if id != "get_recovery" { #expect(!rows.isEmpty, "\(id) prüft nichts") }
+                for row in rows { #expect(row["score"]?.double == nil && (row["parts"]?.items ?? []).isEmpty, "\(id): \(row.string)") }
+                // Ohne Wachzeit wären „100 %“ und „0-mal wach“ erfunden.
+                if id == "get_sleep" { #expect(rows.allSatisfy { $0["asleep_min"]?.double == 360 && $0["efficiency_pct"]?.double == nil && $0["awakenings"]?.double == nil }) }
             }
         }
         let read = world.read
         for metric in [ChartMetric.sleepScore, .recovery, .load] { #expect(read.chartDays[metric]?.contains(lastDay) != true, "\(metric)") }
         #expect(!report.briefings.contains { $0.topic == .recovery }); #expect(!report.briefings.contains { $0.topic == .load })
         for briefing in report.briefings where briefing.topic == .sleep { #expect(!briefing.text.contains("%"), "\(briefing.text)") }
+        var facts = ChatFacts(world.own, page: nil, valuesFrom: nil, today: report, consent: .full)
+        let stamp = ChatOpening.stamp(facts, in: read)
+        #expect(stamp.contains("Heute nur geschätzt und deshalb ohne Zahl: Belastung, Erholung, Schlaf.") && !stamp.contains("%"), "\(stamp)")
+        facts.onlyEstimated = []
+        #expect(!ChatOpening.stamp(facts, in: read).contains("geschätzt"))
+    }
+
+    /// Die Dauer ist gemessen: Eine sehr kurze Nacht warnt auch ohne sicheren Schlafwert.
+    @Test func kurzeNachtWarntAuchGeschaetzt() throws {
+        func warns(_ hours: Double) throws -> Bool { try #require(durationOnly(hours).briefings.first { $0.topic == .sleep }).isWarning }
+        #expect(try warns(4) && !warns(7.5) && !warns(9))
+        #expect(durationOnly(4).sleep?.headline == "Zu wenig Schlaf" && durationOnly(4).sleep?.standing == .unknown)
     }
 
     /// Eine geschätzte Erholung verschiebt weder Ziel noch Obergrenze der Belastung.
@@ -143,10 +241,34 @@ import Testing
         #expect(set(early, .missing(.recovery(.night)), .missing(.night), .unavailable).reasons == ["Schlaf und Erholung brauchen Apple Health."])
     }
 
+    /// Kurz nach Mitternacht ist der neue Tag leer. Wer seit Wochen Werte hat, liest dann nichts vom Zugriff in der App Health.
+    @Test func nachMitternachtMitVorgeschichte() {
+        let night = lastDay.adding(1), output = run(history(30), now: at(night, 0.2))
+        let set = RingSet(output, on: night, today: night, source: .connected)
+        #expect(set.isEmpty && set.emptyNote?.title == "Für heute gibt es noch keine Werte" && set.emptyNote?.text.contains("App Health") == false)
+        #expect(RingSet(output, on: lastDay, today: night, source: .connected).emptyNote == nil)
+        let first = RingSet(EngineOutput(), on: night, today: night, source: .connected)
+        #expect(first.emptyNote?.title == "Noch keine Messwerte" && first.emptyNote?.text.contains("App Health") == true)
+    }
+
+    /// Ohne Apple Health sagt auch ein früherer Tag etwas, nach dem ersten Training steht nichts mehr vom ersten, und nirgends ein Rat zur Uhr.
+    @Test func ohneAppleHealth() {
+        var trained = DayRecord(day: lastDay.adding(-2)); trained.workouts = [workout(.running, lastDay.adding(-2), from: 17, minutes: 45, effort: 6)]
+        let output = run([trained.day: trained])
+        func set(_ day: DayKey, _ output: EngineOutput) -> RingSet { RingSet(output, on: day, today: lastDay, source: .unavailable) }
+        #expect(set(lastDay.adding(-1), output).emptyNote?.title == "Keine Belastung an diesem Tag" && set(lastDay, output).emptyNote?.title == "Heute noch keine Belastung")
+        #expect(set(lastDay, EngineOutput()).emptyNote?.title == "Noch keine Belastung" && set(trained.day, output).emptyNote == nil)
+        let all = [lastDay, lastDay.adding(-1), trained.day].map { set($0, output) }
+        for text in all.flatMap(\.reasons) + all.compactMap { $0.emptyNote?.text } + Self.gaps.map({ $0.text(.unavailable) }) {
+            #expect(!text.contains("Apple Watch") && !text.contains("ersten Training"), "\(text)")
+        }
+        #expect(set(lastDay, EngineOutput()).reasons.first == "Belastung zählt ab deinem ersten Training.")
+    }
+
     /// Jeder leere Ring nennt einen Grund, jeder geschätzte sagt es, auch für VoiceOver.
     @Test func jederZustandHatSeinenSatz() {
         for gap in Self.gaps { #expect(!gap.text.isEmpty && !gap.short.isEmpty && Ring.missing(gap).spoken == gap.short && Ring.missing(gap).shown == nil) }
-        for reason in [EstimateReason.nights(1), .nights(4), .wakeUnknown, .trainingOnly] {
+        for reason in [EstimateReason.nights(1), .nights(4), .fewNights(2), .nightsAndWake(2), .wakeUnknown, .trainingOnly] {
             #expect(reason.text.hasPrefix("Geschätzt") && Ring.estimated(EstimatedScore(61), reason).spoken == "61 Prozent, geschätzt")
         }
         #expect(Ring.sure(61).spoken == "61 Prozent" && RingKind.allCases.map(\.name) == ["Belastung", "Erholung", "Schlaf"])

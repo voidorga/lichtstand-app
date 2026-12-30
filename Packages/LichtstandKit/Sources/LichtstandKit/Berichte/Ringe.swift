@@ -1,8 +1,8 @@
 import Foundation
 
 // Die drei Ringe Belastung, Erholung und Schlaf. Jeder hat genau einen von drei Zuständen: sicher, geschätzt oder leer mit Grund.
-// Eine geschätzte Zahl ist nur in diesem Paket zu lesen (`package`). App, Uhr und Widgets können sie nur mit `RingTile` zeigen, und das schreibt „geschätzt“ dazu.
-// `DayReport.recovery`, `.load` und `SleepReport.score` kennen allein sichere Werte. So bleibt Geschätztes von selbst aus Assistent, Export, Uhr, Widgets und Mitteilungen.
+// Den Ring zeichnet `RingTile` und schreibt „geschätzt“ dazu. Verlauf, Widgets und Uhr lesen `ScoreReading`, dort steht `isEstimated` neben der Zahl.
+// `DayReport.recovery`, `.load` und `SleepReport.score` kennen allein sichere Werte. So bleibt Geschätztes von selbst aus Assistent, Export und Mitteilungen.
 
 public enum RingKind: String, Sendable, CaseIterable, Identifiable {
     case load, recovery, sleep
@@ -14,6 +14,8 @@ public enum RingKind: String, Sendable, CaseIterable, Identifiable {
 public enum EstimateReason: Codable, Sendable, Equatable {
     /// So viele Nächte zum Vergleich fehlen noch bis zum sicheren Wert.
     case nights(Int)
+    /// Wie `nights`, aber ohne Versprechen: an einem früheren Tag oder wenn auch die Wachzeit fehlt. Dann macht die nächste Nacht den Wert nicht sicher.
+    case fewNights(Int), nightsAndWake(Int)
     /// Die Quelle nennt nur die Schlafdauer. Das gilt für den Schlaf und für die Erholung, in der er mitzählt.
     case wakeUnknown
     /// Vom Tag sind nur Trainings bekannt.
@@ -23,6 +25,8 @@ public enum EstimateReason: Codable, Sendable, Equatable {
         switch self {
         case .nights(1): "Geschätzt aus wenigen Nächten. Mit einer weiteren Nacht mit HRV und Puls ist der Wert sicher."
         case .nights(let count): "Geschätzt aus wenigen Nächten. Nach \(count) weiteren Nächten mit HRV und Puls ist der Wert sicher."
+        case .fewNights: "Geschätzt aus wenigen Nächten. Für einen sicheren Wert gab es noch zu wenige zum Vergleich."
+        case .nightsAndWake: "Geschätzt aus wenigen Nächten. Für diese Nacht ist außerdem nur die Schlafdauer bekannt."
         case .wakeUnknown: "Geschätzt, weil für diese Nacht nur die Schlafdauer bekannt ist. Wie lange du wach warst, ist nicht gemessen."
         case .trainingOnly: "Geschätzt nur aus deinem Training. Puls und Schritte vom Rest des Tages fehlen."
         }
@@ -61,6 +65,15 @@ public enum RingGap: Codable, Sendable, Equatable {
         case .recovery(let gap): gap.text
         case .movement: "Für diesen Tag fehlen Puls, Schritte und Trainings."
         case .effort: "Für dein Training fehlt die Anstrengung. Trag sie ein, dann füllt sich der Ring."
+        }
+    }
+    /// Ohne Apple Health hilft kein Rat zur Uhr.
+    public func text(_ source: HealthSource) -> String {
+        guard source == .unavailable else { return text }
+        return switch self {
+        case .night, .recovery: "Schlaf und Erholung brauchen Apple Health. Auf diesem Gerät gibt es das nicht."
+        case .movement: "Für diesen Tag ist kein Training eingetragen."
+        case .effort: text
         }
     }
 }
@@ -105,11 +118,21 @@ public enum HealthSource: Sendable, Equatable {
 /// Die drei Ringe eines Tages samt den Sätzen dazu, für die Übersicht und das Ende der Einrichtung.
 public struct RingSet: Sendable, Equatable {
     public let load: Ring, recovery: Ring, sleep: Ring, source: HealthSource
+    private let isToday: Bool, hasValues: Bool, hasTrained: Bool
 
+    /// Für die Übersicht: Die Sätze wissen dann, ob es an anderen Tagen Werte gibt. Kurz nach Mitternacht ist der neue Tag leer, aber nicht der erste.
+    public init(_ output: EngineOutput, on day: DayKey, today: DayKey, source: HealthSource) {
+        let report = output.days[day], own = RingSet(report, source: source)
+        self.init(load: own.load, recovery: own.recovery, sleep: own.sleep, source: source, isToday: day == today,
+                  hasValues: output.days.values.contains { !RingSet($0, source: source).isEmpty }, hasTrained: output.days.values.contains { $0.loadRing.gap != .movement })
+    }
+    /// Nur dieser Tag, etwa am Ende der Einrichtung.
     public init(_ report: DayReport?, source: HealthSource) {
         self.init(load: report?.loadRing ?? .missing(.movement), recovery: report?.recoveryRing ?? .missing(.recovery(.night)), sleep: report?.sleepRing ?? .missing(.night), source: source)
     }
-    init(load: Ring, recovery: Ring, sleep: Ring, source: HealthSource) { self.load = load; self.recovery = recovery; self.sleep = sleep; self.source = source }
+    init(load: Ring, recovery: Ring, sleep: Ring, source: HealthSource, isToday: Bool = true, hasValues: Bool = false, hasTrained: Bool = false) {
+        self.load = load; self.recovery = recovery; self.sleep = sleep; self.source = source; self.isToday = isToday; self.hasValues = hasValues; self.hasTrained = hasTrained
+    }
 
     public subscript(kind: RingKind) -> Ring { switch kind { case .load: load; case .recovery: recovery; case .sleep: sleep } }
     private var all: [Ring] { [load, recovery, sleep] }
@@ -123,17 +146,29 @@ public struct RingSet: Sendable, Equatable {
         return nightsAreSure ? "Deine ersten Werte sind da." : "Deine ersten Werte sind da. Nach ein paar Nächten werden sie genauer."
     }
 
-    /// Karte, wenn noch gar nichts da ist. Fehlt nur die Anstrengung zu einem Training, sagt es `reasons`.
+    /// Karte, wenn für den Tag gar nichts da ist. Fehlt nur die Anstrengung zu einem Training, sagt es `reasons`.
+    /// Frühere Tage bekommen sie nur ohne Apple Health, sonst sagt es dort die Übersicht.
     public var emptyNote: (title: String, text: String)? {
         guard isEmpty, load.gap == .movement else { return nil }
-        if source == .unavailable { return ("Noch keine Belastung", "Trag ein Training ein, dann füllt sich der erste Ring. Schlaf und Erholung brauchen Apple Health.") }
+        if source == .unavailable {
+            let needs = "Schlaf und Erholung brauchen Apple Health."
+            if !isToday { return ("Keine Belastung an diesem Tag", "Für diesen Tag ist kein Training eingetragen. \(needs)") }
+            return hasTrained ? ("Heute noch keine Belastung", "Trag ein Training ein, dann füllt sich der Ring. \(needs)")
+                : ("Noch keine Belastung", "Trag ein Training ein, dann füllt sich der erste Ring. \(needs)")
+        }
+        guard isToday else { return nil }
+        if hasValues { return ("Für heute gibt es noch keine Werte", "Sobald Apple Health welche liefert, füllen sich deine Ringe.") }
         return ("Noch keine Messwerte", "Sobald Apple Health Werte liefert, füllen sich deine Ringe. Den Zugriff erlaubst du in der App Health: Profilbild, dann „Apps“.")
     }
 
     /// Je Grund ein Satz, warum ein Ring leer ist. Fehlt die Nacht, gilt ein Satz für Schlaf und Erholung.
     public var reasons: [String] {
         var result: [String] = []
-        if let gap = load.gap { result.append(gap == .movement && source != .connected ? "Belastung zählt ab deinem ersten Training." : "Belastung: \(gap.text)") }
+        if let gap = load.gap {
+            if gap != .movement || source == .connected { result.append("Belastung: \(gap.text)") }
+            else if hasTrained { result.append(isToday ? "Belastung: Für heute ist noch kein Training eingetragen." : "Belastung: Für diesen Tag ist kein Training eingetragen.") }
+            else { result.append("Belastung zählt ab deinem ersten Training.") }
+        }
         if source != .connected, sleep.gap != nil, recovery.gap != nil { return result + ["Schlaf und Erholung brauchen Apple Health."] }
         switch (sleep.gap, recovery.gap) {
         case (let night?, .recovery(.night)?): result.append("Schlaf und Erholung: \(night.text)")

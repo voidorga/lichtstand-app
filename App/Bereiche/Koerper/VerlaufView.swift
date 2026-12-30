@@ -34,7 +34,7 @@ struct VerlaufView: View {
     }
 
     @ViewBuilder private var content: some View {
-        let series = TrendSeries(metric, days: span.rawValue, model: model)
+        let series = TrendSeries(metric, days: span.rawValue, withEstimates: true, model: model)
         if model.hasFailed, series.points.isEmpty {
             LoadFailureNote()
         } else if series.points.isEmpty, model.isRefreshing {
@@ -141,7 +141,7 @@ private struct VerlaufDiagramm: View {
                 if let unit = shown.unit { Text.ganz(unit).font(.title3.weight(.semibold)).foregroundStyle(Theme.textSoft) }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
-            Text.ganz(dayText(point.day)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+            Text.ganz(dayText(point.day) + (point.isEstimated ? ", \(Ring.mark)" : "")).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
         }
         .accessibilityElement(children: .combine)
     }
@@ -149,8 +149,8 @@ private struct VerlaufDiagramm: View {
     /// Rechts die Einordnung. Beim Ziehen steht dort das Mittel des gewählten Tags.
     @ViewBuilder private func side(_ point: TrendPoint) -> some View {
         if selected != nil {
-            sideText("7-Tage-Mittel", metric.text(point.average, lower: point.lowerAverage))
-        } else if let range {
+            sideText(point.isAverageEstimated ? "7-Tage-Mittel, \(Ring.mark)" : "7-Tage-Mittel", metric.text(point.average, lower: point.lowerAverage))
+        } else if let range, !point.isEstimated {
             let place = metric.standing(point.value, in: range)
             VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 StandingLabel(place.text, place.standing)
@@ -196,21 +196,21 @@ private struct VerlaufDiagramm: View {
     private func tone(_ value: Double) -> Color { metric.tone(value) }
 
     private var scrubbed: ScrubPoint? {
-        selected.map { ScrubPoint(x: $0.date, y: $0.value, lower: $0.lower, value: metric.text($0.value, lower: $0.lower), caption: KoerperText.shortDate($0.day), color: tone($0.value), lowerColor: Theme.sleep) }
+        selected.map { ScrubPoint(x: $0.date, y: $0.value, lower: $0.lower, value: metric.text($0.value, lower: $0.lower), caption: KoerperText.shortDate($0.day) + ($0.isEstimated ? ", \(Ring.mark)" : ""), color: tone($0.value), lowerColor: Theme.sleep) }
     }
 
     private var chart: some View {
         Chart {
             bandMark
             if metric == .sleepAccount { RuleMark(y: .value("Null", 0.0)).foregroundStyle(Theme.textSoft).lineStyle(StrokeStyle(lineWidth: 1.2)) }
-            if hasPair { curve(\.lower, \.lowerAverage, name: "Unterer Wert") { _ in Theme.sleep } }
-            curve(\.shownValue, \.shownAverage, name: "Wert") { tone($0) }
+            if hasPair { curve(\.lower, \.lowerAverage, soft: \.isLowerEstimated, name: "Unterer Wert") { _ in Theme.sleep } }
+            curve(\.shownValue, \.shownAverage, soft: showsDays ? \.isEstimated : \.isAverageEstimated, name: "Wert") { tone($0) }
             meanMark
             endMark
         }
         .chartYScale(domain: bounds)
         .dateAxis(period)
-        .measuresMean(mean.map { metric.text($0) }, $measure)
+        .measuresMean(mean.map { shortMean($0) }, $measure)
         .chartYAxis {
             AxisMarks(position: .trailing, values: scale.values) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
@@ -234,29 +234,39 @@ private struct VerlaufDiagramm: View {
     }
 
     @ChartContentBuilder
-    private func curve(_ day: KeyPath<TrendPoint, Double?>, _ average: KeyPath<TrendPoint, Double?>, name: String, tone: @escaping (Double) -> Color) -> some ChartContent {
+    private func curve(_ day: KeyPath<TrendPoint, Double?>, _ average: KeyPath<TrendPoint, Double?>, soft: KeyPath<TrendPoint, Bool>, name: String, tone: @escaping (Double) -> Color) -> some ChartContent {
         let line: KeyPath<TrendPoint, Double?> = showsDays ? day : average
-        if !showsDays { ForEach(marks(day)) { mark in PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbolSize(8).foregroundStyle(tone(mark.value).opacity(0.38)) } }
-        let shown: [Mark] = marks(line)
-        let low: Double = shown.map(\.value).min() ?? 0, high: Double = shown.map(\.value).max() ?? 0
-        let gradient = LinearGradient(colors: (0...24).map { tone(low + (high - low) * Double($0) / 24) }, startPoint: .bottom, endPoint: .top)
-        ForEach(shown) { mark in
-            LineMark(x: .value("Tag", mark.date), y: .value(name, mark.value), series: .value("Reihe", name))
-                .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(gradient)
+        if !showsDays { ForEach(marks(day)) { mark in PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbolSize(8).foregroundStyle(tone(mark.value).opacity(mark.isEstimated ? 0.2 : 0.38)) } }
+        let shown: [Mark] = marks(line, soft)
+        ForEach(ScoreReading.stretches(shown.map(\.isEstimated))) { (stretch: ScoreReading.Stretch) in
+            let part: [Mark] = Array(shown[stretch.range]), style: LinearGradient = gradient(part, tone)
+            ForEach(part) { mark in
+                LineMark(x: .value("Tag", mark.date), y: .value(name, mark.value), series: .value("Reihe", "\(name) \(stretch.id)"))
+                    .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round, dash: EstimateKey.dash(stretch.isEstimated))).foregroundStyle(style)
+                    .opacity(EstimateKey.fade(stretch.isEstimated))
+            }
         }
         if showsDays {
             ForEach(marks(day)) { mark in
-                PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbol { HohlerPunkt(color: tone(mark.value)) }
+                PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbol { HohlerPunkt(color: tone(mark.value).opacity(EstimateKey.fade(mark.isEstimated))) }
             }
         }
     }
 
-    private struct Mark: Identifiable { let date: Date, value: Double; var id: Date { date } }
-    private func marks(_ path: KeyPath<TrendPoint, Double?>) -> [Mark] {
-        series.points.compactMap { point in point[keyPath: path].map { Mark(date: point.date, value: $0) } }
+    /// Der Verlauf gehört zur Höhe des Stücks, deshalb bekommt jedes seinen eigenen.
+    private func gradient(_ part: [Mark], _ tone: (Double) -> Color) -> LinearGradient {
+        let low: Double = part.map(\.value).min() ?? 0, high: Double = part.map(\.value).max() ?? 0
+        return LinearGradient(colors: (0...24).map { tone(low + (high - low) * Double($0) / 24) }, startPoint: .bottom, endPoint: .top)
+    }
+
+    private struct Mark: Identifiable { let date: Date, value: Double, isEstimated: Bool; var id: Date { date } }
+    private func marks(_ path: KeyPath<TrendPoint, Double?>, _ soft: KeyPath<TrendPoint, Bool> = \.isEstimated) -> [Mark] {
+        series.points.compactMap { point in point[keyPath: path].map { Mark(date: point.date, value: $0, isEstimated: point[keyPath: soft]) } }
     }
 
     private var mean: Double? { hasPair ? nil : series.mean }
+    /// In der Kapsel ist für „geschätzt“ kein Platz, dort steht „~“.
+    private func shortMean(_ mean: Double) -> String { ScoreReading(mean, isEstimated: series.isMeanEstimated).short(metric.text(mean)) }
 
     /// Ist im Diagramm kein Platz, bleibt die Linie. Die Zahl steht immer unter dem Diagramm in den Kennzahlen.
     private func meanPlace(_ mean: Double) -> MeanPlace {
@@ -269,19 +279,22 @@ private struct VerlaufDiagramm: View {
         if let mean {
             RuleMark(y: .value("Durchschnitt", mean))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3])).foregroundStyle(tone(mean))
-                .meanCapsule(selected == nil ? meanPlace(mean).spot : nil, metric.text(mean), tone(mean))
+                .meanCapsule(selected == nil ? meanPlace(mean).spot : nil, shortMean(mean), tone(mean))
         }
     }
 
     @ChartContentBuilder private var endMark: some ChartContent {
-        let value = showsDays ? last.value : last.average
+        let value = showsDays ? last.value : last.average, isSoft = showsDays ? last.isEstimated : last.isAverageEstimated
         PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(110).foregroundStyle(Theme.text)
-        PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(54).foregroundStyle(tone(value))
+        PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(54).foregroundStyle(tone(value).opacity(EstimateKey.fade(isSoft)))
     }
 
     private var spokenSummary: String {
         guard let mean = series.mean, let low = series.lowest, let high = series.highest else { return "keine Werte" }
-        return "Durchschnitt \(metric.text(mean, lower: series.lowerMean)), niedrigster Wert \(metric.text(low.value, lower: low.lower)), höchster Wert \(metric.text(high.value, lower: high.lower))"
+        func said(_ point: TrendPoint) -> String { ScoreReading(point.value, isEstimated: point.isEstimated).full(metric.text(point.value, lower: point.lower)) }
+        let count = series.points.filter(\.isEstimated).count
+        return "Durchschnitt \(ScoreReading(mean, isEstimated: series.isMeanEstimated).full(metric.text(mean, lower: series.lowerMean))), niedrigster Wert \(said(low)), höchster Wert \(said(high))"
+            + (count > 0 ? ", \(count) von \(series.points.count) Tagen geschätzt" : "")
     }
 
     // MARK: Legende
@@ -299,6 +312,7 @@ private struct VerlaufDiagramm: View {
         key(metric == .sleepAccount ? tone(last.value) : metric.color, hasPair ? "Systolisch, \(kind)" : kind)
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
         if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text.ganz("Üblicher Bereich") } }
+        if series.hasEstimates { EstimateKey() }
     }
     private func key(_ color: Color, _ text: String) -> some View { HStack(spacing: 6) { Capsule().fill(color).frame(width: 16, height: 3); Text.ganz(text) } }
 }
@@ -307,6 +321,7 @@ private extension TrendPoint {
     /// Dieselbe Kurvenfunktion zeichnet Pflichtwerte und den unteren Blutdruckwert.
     var shownValue: Double? { value }
     var shownAverage: Double? { average }
+    var isLowerEstimated: Bool { false }
 }
 
 /// Punkt mit dunkler Mitte auf der Linie.
@@ -320,7 +335,7 @@ private struct VerlaufKennzahlen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            row("Durchschnitt", series.mean.map { metric.text($0, lower: series.lowerMean) } ?? "–")
+            row(series.isMeanEstimated ? "Durchschnitt, \(Ring.mark)" : "Durchschnitt", series.mean.map { metric.text($0, lower: series.lowerMean) } ?? "–")
             Divider().overlay(Theme.line)
             changeRow
             Divider().overlay(Theme.line)
@@ -343,7 +358,7 @@ private struct VerlaufKennzahlen: View {
             row("Zum Zeitraum davor", small ? "unverändert" : metric.differenceText(change, lower: series.lowerChange),
                 detail: small ? nil : judgement(change), color: small ? Theme.text : changeColor(change))
         } else {
-            row("Zum Zeitraum davor", "zu wenige Werte")
+            row("Zum Zeitraum davor", series.isMeanEstimated ? "zu wenige sichere Werte" : "zu wenige Werte")
         }
     }
 
@@ -354,15 +369,16 @@ private struct VerlaufKennzahlen: View {
     private func judgement(_ change: Double) -> String? { isBetter(change).map { $0 ? "günstiger" : "ungünstiger" } }
     private func changeColor(_ change: Double) -> Color { isBetter(change).map { $0 ? Theme.good : Theme.attention } ?? Theme.text }
 
+    private func day(_ point: TrendPoint) -> String { KoerperText.date(point.day) + (point.isEstimated ? ", \(Ring.mark)" : "") }
     @ViewBuilder private var extremes: some View {
         if let high = series.highest, let low = series.lowest {
             switch metric.direction {
-            case .higher: row("Bestwert", metric.text(high.value), detail: KoerperText.date(high.day))
-            case .lower: row("Bestwert", metric.text(low.value), detail: KoerperText.date(low.day))
+            case .higher: row("Bestwert", metric.text(high.value), detail: day(high))
+            case .lower: row("Bestwert", metric.text(low.value), detail: day(low))
             case .none:
-                row("Höchster Wert", metric.text(high.value, lower: high.lower), detail: KoerperText.date(high.day))
+                row("Höchster Wert", metric.text(high.value, lower: high.lower), detail: day(high))
                 Divider().overlay(Theme.line)
-                row("Tiefster Wert", metric.text(low.value, lower: low.lower), detail: KoerperText.date(low.day))
+                row("Tiefster Wert", metric.text(low.value, lower: low.lower), detail: day(low))
             }
         }
     }

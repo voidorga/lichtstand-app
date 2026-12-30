@@ -42,9 +42,9 @@ wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weck
   wecker+gross weckerproblem+gross weckerproblem+gross+unten weckerakku+gross weckerklingelt+gross weckerklingelt+gross+unten
   weckerunklar+gross weckerunklar+gross+unten weckernoch+gross weckernoch+gross+unten weckeroffline+gross weckeroffline+gross+unten)
 normal=$(suche 'Series 11 (42mm)' 'Series 10 (42mm)' 'Series 11' 'Series 10' 'Apple Watch') || exit 1
-fotografiere "$normal" watch leer stand energie stress nacht training wasser auswahl lauf steuerung beenden satz pause uebungen fertig anstrengung \
+fotografiere "$normal" watch leer stand standgeschaetzt energie stress nacht training wasser auswahl lauf steuerung beenden satz pause uebungen fertig anstrengung \
   "${wecker[@]}"
 # Die kleinste Uhr nur auf den dichten Seiten
-if klein=$(suche '(40mm)' '(41mm)'); then fotografiere "$klein" watch-klein stand stress nacht wasser lauf steuerung satz pause anstrengung \
+if klein=$(suche '(40mm)' '(41mm)'); then fotografiere "$klein" watch-klein stand standgeschaetzt stress nacht wasser lauf steuerung satz pause anstrengung \
   "${wecker[@]}"; fi
 exit $fail

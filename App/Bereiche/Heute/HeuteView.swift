@@ -100,8 +100,8 @@ struct HeuteView: View {
             TodayVitals(vitals: report.vitals)
         } else if model.isRefreshing {
             Wartezeile(text: "Lichtstand liest deine Werte …").font(.subheadline).glassCard()
-        } else if model.phase == .ready, model.selectedDay != .today {
-            // Für heute steht das schon unter den Ringen.
+        } else if model.phase == .ready, model.selectedDay != .today, model.healthSource != .unavailable {
+            // Für heute und ohne Apple Health steht das schon unter den Ringen.
             EmptyNote(symbol: "calendar", title: "Keine Werte an diesem Tag",
                       text: "Apple Health hat für diesen Tag nichts aufgezeichnet.",
                       actionTitle: "Zu heute") { model.selectedDay = .today }
@@ -265,17 +265,18 @@ private struct RingRow: View {
     }
 }
 
-/// Unter den Ringen: warum einer leer ist, oder für heute die Karte, solange noch gar nichts da ist.
+/// Unter den Ringen: warum einer leer ist, oder eine Karte, solange für den Tag noch gar nichts da ist.
 private struct RingNote: View {
     let reload: () async -> Void
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let rings = RingSet(model.selected, source: model.healthSource)
+        let rings = RingSet(model.output, on: model.selectedDay, today: .today, source: model.healthSource)
         // Vor der ersten Verbindung sagt es die Karte zum Zugriff, nach einem Ladefehler die Karte dazu.
         if rings.source != .notConnected, model.phase == .ready || model.lacksHealth, model.selected != nil || !model.isRefreshing {
-            if model.selectedDay == .today, let note = rings.emptyNote {
-                if rings.source == .unavailable { EmptyNote(symbol: "flame", title: note.title, text: note.text) } else {
+            if let note = rings.emptyNote {
+                if model.selectedDay != .today { EmptyNote(symbol: "calendar", title: note.title, text: note.text, actionTitle: "Zu heute") { model.selectedDay = .today } }
+                else if rings.source == .unavailable { EmptyNote(symbol: "flame", title: note.title, text: note.text) } else {
                     EmptyNote(symbol: "heart.text.clipboard", title: note.title, text: note.text, actionTitle: "Neu laden") { Task { await reload() } }
                 }
             } else if model.selected != nil, !rings.reasons.isEmpty {

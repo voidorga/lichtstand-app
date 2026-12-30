@@ -64,17 +64,24 @@ enum Metric: String, CaseIterable {
     var ramp: Ramp {
         switch self { case .recovery: .recovery; case .energy: .energy; case .load: .load; case .sleep: .sleep; case .stress: .stress }
     }
-    func value(_ snapshot: Snapshot?) -> Double? {
+    private func reading(_ snapshot: Snapshot?) -> ScoreReading? {
         switch self {
-        case .recovery: snapshot?.recovery
-        case .load: snapshot?.load
-        case .sleep: snapshot?.sleep
-        case .energy: snapshot?.energy
-        case .stress: snapshot?.stress
+        case .recovery: snapshot?.reading(.recovery)
+        case .load: snapshot?.reading(.load)
+        case .sleep: snapshot?.reading(.sleep)
+        case .energy: snapshot?.energy.map { ScoreReading($0) }
+        case .stress: snapshot?.stress.map { ScoreReading($0) }
         }
     }
-    func text(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded()))" } ?? "–" }
-    func spoken(_ snapshot: Snapshot?) -> String { value(snapshot).map { "\(Int($0.rounded())) \(isPercent ? "Prozent" : "von 100")" } ?? "keine Daten" }
+    func value(_ snapshot: Snapshot?) -> Double? { reading(snapshot)?.value }
+    func isEstimated(_ snapshot: Snapshot?) -> Bool { reading(snapshot)?.isEstimated == true }
+    /// „~62“ bei einem geschätzten Wert. `namesEstimate`: Das Wort steht schon daneben, dann reicht die Zahl.
+    func text(_ snapshot: Snapshot?, namesEstimate: Bool = false) -> String {
+        guard let reading = reading(snapshot) else { return "–" }
+        let number = "\(Int(reading.value.rounded()))"
+        return namesEstimate ? number : reading.short(number)
+    }
+    func spoken(_ snapshot: Snapshot?) -> String { reading(snapshot).map { $0.full("\(Int($0.value.rounded())) \(isPercent ? "Prozent" : "von 100")") } ?? "keine Daten" }
     /// Die drei Hauptwerte sind Prozentwerte, Energie und Stress Punkte auf einer Skala bis 100.
     var isPercent: Bool { self != .energy && self != .stress }
     /// Wert mit Einheit für Zeilen: „74 %“.
@@ -89,8 +96,8 @@ enum Metric: String, CaseIterable {
     }
     /// Zielbereich, nur bei der Belastung.
     func target(_ snapshot: Snapshot?) -> LoadTarget? { self == .load ? snapshot?.target : nil }
-    /// Ziel der Belastung, beim Stress der Hinweis auf das Tagesmittel.
-    func note(_ snapshot: Snapshot?) -> String? { self == .stress && snapshot?.stressIsAverage == true ? "Mittel" : target(snapshot)?.text }
+    /// „geschätzt“, sonst das Ziel der Belastung, beim Stress der Hinweis auf das Tagesmittel.
+    func note(_ snapshot: Snapshot?) -> String? { isEstimated(snapshot) ? Ring.mark : self == .stress && snapshot?.stressIsAverage == true ? "Mittel" : target(snapshot)?.text }
 }
 
 /// Ring für Widgets und Komplikationen. Einfarbig und getönt zählt nur die Deckkraft, deshalb liegen Rille und Ziel dort durchscheinend unter dem Stand.
@@ -139,6 +146,8 @@ struct WidgetTicks: View {
 struct MetricRing: View {
     let metric: Metric, snapshot: Snapshot?, size: CGFloat
     var showsSymbol = false, showsUnit = false
+    /// Neben dem Ring steht „geschätzt“, sonst trägt die Zahl ein „~“.
+    var namesEstimate = false
 
     var body: some View {
         GeometryReader { geo in
@@ -147,7 +156,7 @@ struct MetricRing: View {
                 WidgetRing(fraction: (metric.value(snapshot) ?? 0) / 100, ramp: metric.ramp, lineWidth: width * 0.11, target: metric.target(snapshot)?.range)
                 VStack(spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 1) {
-                        Text.ganz(metric.text(snapshot)).font(.figure(size))
+                        Text.ganz(metric.text(snapshot, namesEstimate: namesEstimate)).font(.figure(size))
                         if showsUnit, metric.isPercent, metric.value(snapshot) != nil { Text("%").font(.system(size: size * 0.6, weight: .semibold)) }
                     }.lineLimit(1).minimumScaleFactor(0.5)
                     if showsSymbol { Image(systemName: metric.symbol).font(.system(size: size * 0.5)).foregroundStyle(metric.color) }

@@ -22,13 +22,13 @@ struct SchlafView: View {
                 facts(sleep)
                 PartsSection(parts: sleep.allParts, color: Theme.sleep)
             } else {
-                EmptyNote(symbol: "moon.zzz", title: "Keine Nacht aufgezeichnet", text: "Trage deine Apple Watch im Schlaf und schalte in der Health-App den Schlaffokus ein.")
+                EmptyNote(symbol: "moon.zzz", title: "Keine Nacht aufgezeichnet", text: model.healthSource == .unavailable ? RingGap.night.text(.unavailable) : "Trage deine Apple Watch im Schlaf und schalte in der Health-App den Schlaffokus ein.")
                 if asksForGoal { goalRow }
             }
             if let naps = record?.naps, !naps.isEmpty { napSection(naps) }
             SleepAccountSection()
             if model.selectedDay == .today { TonightSection(plan: model.selected?.sleep?.tonight) }
-            TwoWeekSection(title: "Schlafwert, 14 Tage", ramp: .sleepTrend, metric: .sleepScore, isClose: true, text: { "\(Format.number($0)) %" }) { $0.sleep?.score }
+            TwoWeekSection(title: "Schlafwert, 14 Tage", ramp: .sleepTrend, metric: .sleepScore, ring: .sleep, isClose: true, text: { "\(Format.number($0)) %" })
         }
         // Die Uhr verweist für den Wecker hierher.
         .toolbar { ToolbarItem(placement: .topBarTrailing) { WeckerSymbol() } }
@@ -84,8 +84,10 @@ struct SchlafView: View {
                 StatTile("Zeit im Bett", value: HeuteText.compactDuration(sleep.inBedMinutes))
                 StatTile("Ins Bett", value: Format.time(sleep.bedtime), unit: "Uhr")
                 StatTile("Aufgewacht", value: Format.time(sleep.wakeTime), unit: "Uhr")
-                StatTile("Effizienz", value: Format.number(sleep.efficiency * 100), unit: "%")
-                StatTile("Wachphasen", value: Format.number(Double(sleep.awakenings)), unit: "ab 5 Min.")
+                if sleep.knowsWake {
+                    StatTile("Effizienz", value: Format.number(sleep.efficiency * 100), unit: "%")
+                    StatTile("Wachphasen", value: Format.number(Double(sleep.awakenings)), unit: "ab 5 Min.")
+                }
                 if let latency = sleep.latencyMinutes { StatTile("Einschlafen", value: HeuteText.compactDuration(latency)) }
             }
         }

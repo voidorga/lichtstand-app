@@ -19,9 +19,9 @@ struct ErholungView: View {
             }
             ZyklusHinweis(vitals: report?.vitals ?? [])
             if let gap = (report?.recoveryRing ?? .missing(.recovery(.night))).gap {
-                EmptyNote(symbol: "leaf", title: "Keine Erholung berechnet", text: gap.text)
+                EmptyNote(symbol: "leaf", title: "Keine Erholung berechnet", text: gap.text(model.healthSource))
             }
-            TwoWeekSection(title: "14 Tage", ramp: .recovery, metric: .recovery, text: { "\(Format.number($0)) %" }) { $0.recovery?.score }
+            TwoWeekSection(title: "14 Tage", ramp: .recovery, metric: .recovery, ring: .recovery, text: { "\(Format.number($0)) %" })
         }
     }
 

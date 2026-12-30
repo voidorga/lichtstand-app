@@ -18,6 +18,8 @@ public struct ChatFacts: Sendable, Equatable {
     var valuesFrom: Date?
     /// Warum Messwerte aus Apple Health fehlen. `nil`: Sie sind geladen.
     var gap: HealthGap?
+    /// Von heute nur geschätzt. Claude erfährt das, aber keine Zahl.
+    var onlyEstimated: Set<RingKind> = []
     /// Was der Assistent sich gemerkt hat, und ob er sich in diesem Gespräch etwas merken darf.
     var memories: [Memory] = [], remembers = true
     /// Das Ziel aus dem Profil. Es hängt nicht am Gedächtnis.
