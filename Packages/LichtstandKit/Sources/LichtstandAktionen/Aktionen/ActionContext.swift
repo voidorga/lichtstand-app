@@ -65,6 +65,8 @@ public struct ReadContext: Sendable {
     public var valuesFrom: Date?
     /// Kennungen dessen, was der Nutzer je Bereich zurückgenommen hat. Gehen nie hinaus.
     var undone: [ShareArea: Set<UUID>] = [:]
+    /// Kennzeichen der ganzen Pläne und Routinen, auch mit dem, was `routines` weglässt. Nur für den Vergleich auf dem iPhone, sie gehen nie hinaus.
+    var marks: [UUID: String] = [:]
     var days: [DayKey: ShareableDay] = [:]
     var bodyAge: ShareableBodyAge?
     var phase: String?
