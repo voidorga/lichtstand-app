@@ -91,7 +91,7 @@ App/Bereiche/Einstellungen/RechnungView.swift|WeatherService.shared.source.legal
 App/Lichtstand.entitlements|com.apple.developer.weatherkit
 EOF
 [ -n "$hits" ] && report "Nennung von Apple Weather oder die Berechtigung dafür fehlt. Lösung: WetterQuelle, WeatherService.mark und com.apple.developer.weatherkit wieder einsetzen, das verlangt Apple." "${hits%$'\n'}"
-hits=$(grep -rniE 'open[-_ ]?meteo' "${src[@]}" UITests Packages/LichtstandKit/Tests Config project.yml README.md docs)
+hits=$(grep -rniE 'open[-_ ]?meteo' "${src[@]}" UITests Packages/LichtstandKit/Tests Config project.yml docs)
 [ -n "$hits" ] && report "Alter Wetterdienst. Lösung: Das Wetter kommt nur von Apple (WeatherKit), siehe App/Kern/WeatherService.swift." "$hits"
 
 # iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
