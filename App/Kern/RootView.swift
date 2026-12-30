@@ -9,6 +9,7 @@ struct RootView: View {
     @State private var isShowingNotice = false
     @State private var place = Place.section(.heute)
     @State private var target = Mitteilungsziel.shared
+    @State private var flight = Ringflug.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Ziele der unteren Leiste: die vier Bereiche und das Plus.
@@ -140,8 +141,16 @@ struct RootView: View {
         return .welcome
     }
 
-    @ViewBuilder private var main: some View {
-        if model.data.settings.onboardingDone { tabs } else { StartView(step: Self.firstStep) }
+    /// Nach „Lichtstand öffnen“ liegt die Einrichtung noch kurz über der Übersicht, bis deren Ringe angekommen sind.
+    private var main: some View {
+        ZStack {
+            if model.data.settings.onboardingDone { tabs.accessibilityHidden(flight.phase == .waiting) }
+            if !model.data.settings.onboardingDone || flight.isOn {
+                StartView(step: Self.firstStep).opacity(flight.phase == .fading ? 0 : 1).animation(.easeInOut(duration: 0.35), value: flight.phase)
+                    .allowsHitTesting(!flight.isOn).accessibilityHidden(flight.phase == .flying || flight.phase == .fading)
+            }
+            if flight.showsCopies { RingflugEbene(flight: flight) }
+        }
     }
 
     private var tabs: some View {

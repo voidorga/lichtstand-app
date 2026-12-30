@@ -15,7 +15,7 @@ public extension GoalPlan.Input {
         case .weight(let kg): Self.short(kg) + " kg"
         case .activity(let level): level.title
         case .steps(let steps): Text.number(steps) + " Schritte"
-        case .burned(let days): "Verbrauch aus \(Text.count(days, "Tag", "Tagen"))"
+        case .burned: "Bewegung aus Apple Health"
         case .weightGoal(let kg): "Zielgewicht \(Self.short(kg)) kg"
         }
     }
@@ -45,8 +45,10 @@ public struct GoalSteps: Sendable, Equatable {
         guard let basal = plan.basal, let movement = plan.movement else { return nil }
         values = plan.inputs.filter { if case .weightGoal = $0 { false } else { true } }
         func list(_ inputs: [GoalPlan.Input]) -> String? { inputs.isEmpty ? nil : inputs.map(\.listed).joined(separator: ", ") }
+        // Fehlen Angaben für den Grundbedarf, kommt auch er aus dem gemessenen Verbrauch.
+        let isRestMeasured = plan.basalInputs.contains { if case .burned = $0 { true } else { false } }
         steps = [
-            Step(id: 0, name: "Grundbedarf", value: "\(Text.number(basal)) kcal", detail: list(plan.basalInputs)),
+            Step(id: 0, name: "Grundbedarf", value: "\(Text.number(basal)) kcal", detail: isRestMeasured ? "Ruheverbrauch aus Apple Health" : list(plan.basalInputs)),
             Step(id: 1, name: "Bewegung", value: "\(movement < 0 ? "−" : "+") \(Text.number(abs(movement))) kcal", detail: list(plan.movementInputs)),
             Step(id: 2, name: "Kalorienziel", value: "\(Text.number(plan.goal.kcal)) kcal", detail: Self.correction(plan)),
             Step(id: 3, name: "Protein, Kohlenhydrate, Fett", value: nil, detail: nil),
@@ -89,6 +91,8 @@ public enum GoalShow {
     public static let back = 0.48
     /// Wann jeder der vier Schritte fertig ist, dann das Ergebnis, die Aufteilung und das Ende.
     public static let ticks = [1.9, 3.1, 4.0, 5.0], result = 5.45, split = 6.05, end = 7.6
+    /// So lange laufen die Ziele danach ein, erst dann zählen Tipps.
+    public static let settling = 0.85
     static let marks = [0.0, 37, 62, 82, 100], start = 0.3
 
     public static func departure(_ index: Int) -> Double { lead + Double(index) * beat }

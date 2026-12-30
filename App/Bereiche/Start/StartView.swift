@@ -11,16 +11,22 @@ struct StartView: View {
     @State private var step: StartStep
     @State private var answers = StartAnswers()
     @State private var isBusy = false
+    /// Im Feld der offenen Seite steht etwas Unmögliches.
+    @State private var isWrong = false
     /// Läuft, solange die Seite gerade erst erscheint.
     @State private var arrival: Task<Void, Never>?
     /// Apple Health ließ sich nicht fragen. „Weiter“ geht dann ohne.
     @State private var problem: String?
     @State private var hasAsked = false
     @State private var values = StartWerte()
+    /// Profil, mit dem `values.today` gerechnet ist.
+    @State private var countedProfile: UserProfile?
     @State private var isLoading = false
     @State private var loading: Task<Void, Never>?
-    @State private var takesOffer = false
+    @State private var run = Berechnung()
     @State private var wantsWeather = false
+    @State private var flight = Ringflug.shared
+    @State private var height: CGFloat = 874
 
     init(step: StartStep = .welcome) { _step = State(initialValue: step) }
 
@@ -38,14 +44,28 @@ struct StartView: View {
         return HealthGateway.isAvailable
     }
 
+    /// In großer Schrift, auf kurzen Bildschirmen schon früher, stehen die Angaben untereinander statt um die Kugel.
+    private var isList: Bool { typeSize.isAccessibilitySize || height < 740 && typeSize > .xLarge }
+    private var isLeaving: Bool { flight.isOn && flight.flies }
+
+    private var suggestion: GoalSuggestion { answers.suggestion(records: values.records ?? [:]) }
+    private var steps: GoalSteps? { GoalSteps(suggestion.plan) }
+
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            page.id(step).transition(reducesMotion ? .opacity : AnyTransition(.blurReplace)).frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Neben dem Rollbereich statt darüber: So liegt nie Text unter den Knöpfen, und der Himmel bleibt ganz zu sehen.
-            footer.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.m)
+        ZStack {
+            StartHimmel(step: step).opacity(isLeaving && flight.phase != .waiting ? 0 : 1).animation(.easeInOut(duration: 1.1).delay(0.3), value: flight.phase)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom }) { height = $0 }
+            if step == .calculate || step == .goals && run.phase == .done && run.isVisible, let steps {
+                StartBerechnen(run: run, steps: steps, goal: suggestion.plan.goal, title: values.records == nil ? "Deine Angaben sind da" : "Deine Daten sind da", isCalm: reducesMotion, isList: isList) { showGoals() }
+            }
+            VStack(spacing: 0) {
+                header.opacity(run.coversHeader ? 0 : 1).animation(.easeInOut(duration: 0.3).delay(run.phase == .done ? 0.25 : 0), value: run.coversHeader).accessibilityHidden(run.coversHeader).abgang(isLeaving)
+                page.id(step).transition(reducesMotion ? .opacity : AnyTransition(.blurReplace)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Neben dem Rollbereich statt darüber: So liegt nie Text unter den Knöpfen, und der Himmel bleibt ganz zu sehen.
+                footer.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.m).abgang(isLeaving)
+            }
+            .allowsHitTesting(run.phase != .done || run.isOpen)
         }
-        .background { StartHimmel(step: step) }
         .umbruchwache()
     }
 
@@ -53,7 +73,7 @@ struct StartView: View {
         ZStack {
             StartFortschritt(step: step)
             HStack {
-                if let previous = step.previous {
+                if let previous = step.previous(canCalculate: steps != nil) {
                     Button { go(previous) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 44, height: 44).contentShape(.circle) }
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
                 }
@@ -69,21 +89,30 @@ struct StartView: View {
         case .name: StartName(name: $answers.name)
         case .birthday: StartGeburtstag(birthday: $answers.birthday)
         case .sex: StartGeschlecht(sex: $answers.sex)
-        case .body: StartKoerper(height: $answers.heightCm, weight: $answers.weightKg)
+        case .body: StartKoerper(height: $answers.heightCm, weight: $answers.weightKg, isWrong: $isWrong)
+        case .activity: StartAktivitaet(activity: $answers.activity)
         case .focus: StartSchwerpunkt(focus: $answers.focus)
-        case .goals: StartZiele(answers: $answers)
         case .reminders: StartErinnerungen(answers: $answers)
         case .health: StartHealth(isAvailable: hasHealth, problem: problem)
+        // Kugel und goldene Seite liegen hinter Kopf und Knöpfen, siehe `body`.
+        case .calculate: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+        case .goals: StartZiele(answers: $answers, isWrong: $isWrong, suggestion: suggestion, hasHealth: hasHealth, run: run.phase == .done && !isPlain ? run : nil)
         case .finish:
-            StartEnde(name: answers.profile.firstName, values: values, isLoading: isLoading, offer: GoalOffer(answers, records: values.records), hasHealth: hasHealth,
-                      takesOffer: $takesOffer, wantsWeather: $wantsWeather) { if typeSize.isAccessibilitySize { finishRest } }
+            StartEnde(name: answers.profile.firstName, values: values, isLoading: isLoading, hasHealth: hasHealth, waitsForNight: waitsForNight, isLeaving: isLeaving, showsRings: !flight.showsCopies,
+                      wantsWeather: $wantsWeather) { if typeSize.isAccessibilitySize { finishRest } }
         }
     }
 
     private var welcome: some View {
-        StartSeite(title: "Dein Körper,\nklar gelesen", text: "Schlaf, Erholung und Belastung auf einen Blick.", isLarge: true) {
-            LightOrb(isMoving: true).frame(width: 148, height: 148).shadow(color: Theme.load.opacity(0.35), radius: 36, y: 14)
+        StartSeite(title: "Dein Körper,\nklar gelesen", isLarge: true) {
+            LightOrb(isMoving: true).frame(width: 148, height: 148).shadow(color: Theme.load.opacity(0.42), radius: 23, y: 10)
         } content: { EmptyView() }
+    }
+
+    private var waitsForNight: Bool {
+        var settings = AppSettings()
+        answers.apply(to: &settings)
+        return !isLoading && (settings.notifyMorning || settings.notifyBedtime) && !Reminders.knowsTimes(today: values.today)
     }
 
     // MARK: Knöpfe
@@ -92,14 +121,30 @@ struct StartView: View {
     private var footer: some View {
         VStack(spacing: Theme.Space.xs) {
             switch step {
-            case .welcome: primary("Los geht’s") { go(.name) }
-            case .health: primary("Weiter") { if hasHealth, problem == nil { askHealth() } else { go(.finish) } }
+            case .welcome: StartKnoepfe { once { go(.name) } }
+            case .health: primary("Weiter") { if hasHealth, problem == nil { askHealth() } else { advance() } }
+            case .calculate: calculateButton
             case .finish: finishButtons
-            case .name, .birthday, .sex, .body, .focus, .goals, .reminders:
-                primary("Weiter") { answers.confirm(step); advance() }.disabled(lacksChoice)
+            case .name, .birthday, .sex, .body, .activity, .focus, .goals, .reminders:
+                primary("Weiter") { confirm() }.disabled(lacksChoice)
                 secondary("Überspringen") { answers.skip(step); advance() }
             }
         }
+        // Auf der Seite „Ziele“ kommen die Knöpfe zuletzt, wenn sie aus dem Berechnen entsteht.
+        .auftritt(showsFooter && run.phase == .done ? 0.65 : 0, isIn: showsFooter)
+    }
+
+    private var showsFooter: Bool { isPlain || !run.coversHeader && (run.phase != .done || run.isHandedOver) }
+
+    /// Halten muss niemand: Der Knopf startet dieselbe Rechnung. In großer Schrift ist er der einzige Weg.
+    @ViewBuilder private var calculateButton: some View {
+        let count = steps?.values.count ?? 0
+        Group {
+            if isList { primary("Ziele berechnen") { run.begin(count, isFree: true) { showGoals() } } } else {
+                secondary("Ohne Halten berechnen") { run.begin(count, isFree: true) { showGoals() } }
+            }
+        }
+        .disabled(run.isFree || run.phase != .idle).opacity(run.phase == .idle || run.phase == .holding ? 1 : 0).animation(.easeInOut(duration: 0.3), value: run.phase)
     }
 
     @ViewBuilder private var finishButtons: some View {
@@ -114,7 +159,9 @@ struct StartView: View {
     }
 
     /// Auf Seiten mit Karten zählt „Weiter“ erst mit einer Wahl.
-    private var lacksChoice: Bool { step == .sex && answers.sex == nil || step == .focus && answers.focus == nil }
+    private var lacksChoice: Bool {
+        switch step { case .sex: answers.sex == nil; case .activity: answers.activity == nil; case .focus: answers.focus == nil; default: false }
+    }
 
     /// Der zweite Tipp eines Doppeltipps träfe schon die nächste Seite und bestätigte dort etwa den Startwert des Rads.
     private func once(_ action: () -> Void) {
@@ -137,16 +184,39 @@ struct StartView: View {
 
     // MARK: Ablauf
 
-    private func advance() { if let next = step.next { go(next) } }
+    /// „Weiter“ mit Unmöglichem im Feld schließt nur die Tastatur. Darunter steht dann, was fehlt.
+    private func confirm() {
+        guard !isWrong else { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); return }
+        answers.confirm(step, records: values.records ?? [:]); advance()
+    }
+
+    private func advance() { if let next = step.next(canCalculate: steps != nil) { go(next) } }
 
     private func go(_ next: StartStep) {
-        problem = nil; arrival?.cancel()
+        arrive()
+        // Auch wer von den Zielen weitergeht und zurückkommt, soll die Zahl nicht noch einmal fliegen sehen.
+        if next == .calculate || step == .calculate || step == .goals { run.reset() }
+        if next == .finish { count() }
+        withAnimation(reducesMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.5)) { step = next }
+    }
+
+    private func arrive() {
+        problem = nil; isWrong = false; arrival?.cancel()
         // In Stücken statt auf einmal: Stockt die App beim Seitenwechsel, kommt der zweite Tipp später an, und jedes Stück wartet, bis sie wieder reagiert.
         arrival = Task {
             for _ in 0..<4 { try? await Task.sleep(for: .milliseconds(100)) }
             if !Task.isCancelled { arrival = nil }
         }
-        withAnimation(reducesMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.5)) { step = next }
+    }
+
+    /// Ohne wandernde Zahl: bei „Bewegung reduzieren“ und in großer Schrift.
+    private var isPlain: Bool { reducesMotion || isList }
+
+    /// Die goldene Seite gibt an die Ziele ab. Deren Teile kommen einzeln herein, deshalb wechselt die Seite selbst ohne Übergang.
+    private func showGoals() {
+        guard step == .calculate else { return }
+        arrive()
+        if isPlain { withAnimation(.easeInOut(duration: 0.4)) { step = .goals } } else { step = .goals }
     }
 
     /// Wer ablehnt, tut das im Dialog von iOS. Der verrät es nicht, danach geht es in jedem Fall weiter.
@@ -155,42 +225,70 @@ struct StartView: View {
         Task {
             defer { isBusy = false }
             #if DEBUG
-            if Pruefansicht.skipsHealthDialog { load(); go(.finish); return }
+            if Pruefansicht.skipsHealthDialog { load(); await waitForValues(10); advance(); return }
             #endif
-            do { try await model.health.requestAuthorization(); hasAsked = true; load(); go(.finish) } catch { problem = error.localizedDescription }
+            do { try await model.health.requestAuthorization() } catch { problem = error.localizedDescription; return }
+            hasAsked = true; load()
+            // Die nächsten Seiten rechnen mit den Werten. Dauert das Lesen länger, geht es ohne sie weiter, und sie kommen nach.
+            await waitForValues(10); advance()
         }
+    }
+
+    private func waitForValues(_ seconds: Double) async {
+        let start = Date()
+        while isLoading, Date().timeIntervalSince(start) < seconds { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
     /// Scheitert das Lesen, bleiben die Ringe leer. Den Fehler zeigt danach die Übersicht.
     private func load() {
         loading?.cancel()
-        isLoading = true; values = StartWerte(); takesOffer = false
+        isLoading = true; values = StartWerte(); countedProfile = nil
         let profile = answers.profile, days = min(model.data.settings.historyDays, StartWerte.days)
         loading = Task {
-            let found = (try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)) ?? [:]
+            let found = try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)
             guard !Task.isCancelled else { return }
             #if DEBUG
-            let read = Ladeprobe.completed(found)
+            values.records = found.map(Ladeprobe.completed)
             #else
-            let read = found
+            values.records = found
             #endif
-            let now = Date()
-            let output = await Task.detached(priority: .userInitiated) { Engine.run(EngineInput(records: read, profile: profile), now: now) }.value
-            guard !Task.isCancelled else { return }
-            values = StartWerte(records: read, today: output.days[.today]); isLoading = false
+            await evaluate()
         }
+    }
+
+    /// Die Ringe rechnen mit den Angaben, die am Ende gelten. Wer zurückgegangen ist und etwas geändert hat, sieht es hier.
+    private func count() {
+        var profile = answers.profile, counted = countedProfile
+        profile.kcalGoal = nil; counted?.kcalGoal = nil; profile.weightGoalKg = nil; counted?.weightGoalKg = nil
+        guard !isLoading, values.records != nil, profile != counted else { return }
+        isLoading = true; loading = Task { await evaluate() }
+    }
+
+    private func evaluate() async {
+        let profile = answers.profile, records = values.records ?? [:], now = Date()
+        let output = await Task.detached(priority: .userInitiated) { Engine.run(EngineInput(records: records, profile: profile), now: now) }.value
+        guard !Task.isCancelled else { return }
+        values.today = output.days[.today]; countedProfile = profile; isLoading = false
     }
 
     private func finish() {
         isBusy = true
-        // Die App liest gleich selbst alles, zweimal zugleich wäre nur langsamer.
-        loading?.cancel()
         Task {
+            await waitForValues(4)
+            // Die App liest gleich selbst alles, zweimal zugleich wäre nur langsamer.
+            loading?.cancel()
             // Vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
-            var known: Sample?
+            var known: Sample?, first = isLoading ? nil : values.records
             if hasAsked, answers.weight != nil { known = try? await model.health.latestWeight() }
-            if let weight = answers.weightToEnter(known: known) { await model.enter(LocalValue(kind: .weight, amount: weight, date: Date())) }
-            await model.finishOnboarding(answers, takesMeasuredGoal: takesOffer, weather: wantsWeather)
+            if let weight = answers.weightToEnter(known: known) {
+                await model.enter(LocalValue(kind: .weight, amount: weight, date: Date()))
+                first?[.today, default: DayRecord(day: .today)].weightKg = weight
+            }
+            flight.hold(RingSet(values.today, source: hasHealth ? .connected : .unavailable), target: values.today?.load?.target.range, flies: !reducesMotion && !typeSize.isAccessibilitySize)
+            model.finishOnboarding(answers, weather: wantsWeather)
+            // Ohne gelesene Werte steht in der Übersicht erst der Platzhalter. Darauf wartet niemand, ohne Apple Health ist er sofort weg.
+            if first != nil || !hasHealth { await model.loadAfterOnboarding(first: first) } else { let model = model; Task { await model.loadAfterOnboarding(first: nil) } }
+            await flight.land()
             isBusy = false
         }
     }

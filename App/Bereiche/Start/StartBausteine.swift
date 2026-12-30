@@ -5,6 +5,7 @@ import SwiftUI
 /// Aufbau jeder Seite der Einrichtung: Bild, Überschrift, höchstens ein Satz, Inhalt. Steht in der Mitte, solange alles passt, sonst rollt es.
 struct StartSeite<Art: View, Content: View>: View {
     let title: String, text: String?, isLarge: Bool, art: Art, content: Content
+    @Environment(\.startHeading) private var showsHeading
 
     /// `isLarge`: Überschrift der ersten Seite.
     init(title: String, text: String? = nil, isLarge: Bool = false, @ViewBuilder art: () -> Art = { EmptyView() }, @ViewBuilder content: () -> Content) {
@@ -20,7 +21,7 @@ struct StartSeite<Art: View, Content: View>: View {
                         Text.ganz(title).font(.system(isLarge ? .largeTitle : .title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                         if let text { Text.ganz(text).font(.callout).foregroundStyle(Theme.text.opacity(0.78)) }
                     }
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.center).auftritt(0, isIn: showsHeading)
                     content
                 }
                 .fixedSize(horizontal: false, vertical: true)

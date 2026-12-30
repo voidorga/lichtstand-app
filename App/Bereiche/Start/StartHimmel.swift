@@ -12,7 +12,7 @@ struct StartHimmel: View {
         case .welcome: 0
         case .name: 0.45
         case .birthday: 0.85
-        case .sex, .body, .focus, .goals, .reminders, .finish: 1
+        case .sex, .body, .activity, .focus, .reminders, .calculate, .goals, .finish: 1
         case .health: 0.7
         }
     }

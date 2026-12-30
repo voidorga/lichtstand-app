@@ -8,7 +8,7 @@ struct StartName: View {
     @Binding var name: String
 
     var body: some View {
-        StartSeite(title: "Wie heißt du?", text: "Damit begrüßt dich Lichtstand. Dein Name bleibt auf dem iPhone.") {
+        StartSeite(title: "Wie möchtest du genannt werden?") {
             StartFeld { NameFeld(name: $name, box: $0) }
         }
     }
@@ -19,7 +19,7 @@ struct StartGeburtstag: View {
     private var range: ClosedRange<Date> { DayKey.today.adding(-365 * 110).start()...DayKey.today.start() }
 
     var body: some View {
-        StartSeite(title: "Wann bist du geboren?", text: "Dein Alter bestimmt Pulszonen und Schlafbedarf.") {
+        StartSeite(title: "Wann bist du geboren?") {
             DatePicker(selection: $birthday, in: range, displayedComponents: .date) { Text.ganz("Geburtsdatum") }
                 .datePickerStyle(.wheel).labelsHidden().environment(\.locale, Locale(identifier: "de_DE")).frame(maxWidth: .infinity)
         }
@@ -31,7 +31,7 @@ struct StartGeschlecht: View {
     private static let options: [StartAuswahl<Sex>.Option] = [.init(value: .female, name: "Weiblich"), .init(value: .male, name: "Männlich"), .init(value: .unspecified, name: "Keine Angabe")]
 
     var body: some View {
-        StartSeite(title: "Dein biologisches Geschlecht?", text: "Danach richten sich Kalorienziel und Vergleichswerte. Ohne Angabe gelten mittlere Werte.") {
+        StartSeite(title: "Dein biologisches Geschlecht?") {
             StartAuswahl(options: Self.options, selection: $sex)
         }
     }
@@ -40,15 +40,34 @@ struct StartGeschlecht: View {
 struct StartKoerper: View {
     @Binding var height: Double?
     @Binding var weight: Double?
+    /// In einem der Felder steht etwas Unmögliches.
+    @Binding var isWrong: Bool
+    @State private var isHeightWrong = false
+    @State private var isWeightWrong = false
 
     var body: some View {
-        StartSeite(title: "Wie groß und schwer bist du?", text: "Daraus entsteht dein Kalorienziel. Das Gewicht zählt als Messung von heute.") {
+        StartSeite(title: "Wie groß und schwer\nbist du?") {
             VStack(spacing: 10) {
-                StartFeld { ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $height, box: $0) }
-                StartFeld { ZahlFeld(title: "Gewicht", unit: "kg", range: 20...350, value: $weight, box: $0) }
+                StartFeld { ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $height, isWrong: $isHeightWrong, box: $0) }
+                StartFeld { ZahlFeld(title: "Gewicht", unit: "kg", range: 20...350, value: $weight, isWrong: $isWeightWrong, box: $0) }
             }
         }
+        .onChange(of: isHeightWrong || isWeightWrong) { _, isWrong in self.isWrong = isWrong }
     }
+}
+
+struct StartAktivitaet: View {
+    @Binding var activity: ActivityLevel?
+    private var options: [StartAuswahl<ActivityLevel>.Option] {
+        ActivityLevel.allCases.map { StartAuswahl<ActivityLevel>.Option(value: $0, name: $0.title, detail: $0.detail, symbol: $0.symbol, color: $0.color) }
+    }
+
+    var body: some View { StartSeite(title: "Wie aktiv bist du?") { StartAuswahl(options: options, selection: $activity) } }
+}
+
+private extension ActivityLevel {
+    var symbol: String { switch self { case .sitting: "sofa.fill"; case .light: "shoeprints.fill"; case .active: "figure.run"; case .veryActive: "flame.fill" } }
+    var color: Color { switch self { case .sitting: Theme.sleep; case .light: Theme.recovery; case .active: Theme.load; case .veryActive: Theme.alert } }
 }
 
 struct StartSchwerpunkt: View {
@@ -58,7 +77,7 @@ struct StartSchwerpunkt: View {
     }
 
     var body: some View {
-        StartSeite(title: "Was ist dir am wichtigsten?", text: "Das steht in deiner Übersicht als Erstes unter den Ringen.") {
+        StartSeite(title: "Was ist dir am wichtigsten?") {
             StartAuswahl(options: options, selection: $focus)
         }
     }
@@ -75,12 +94,13 @@ extension Focus {
 struct StartErinnerungen: View {
     @Binding var answers: StartAnswers
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isDenied = false
     /// Je Schalter zählt der letzte Tipp, auch während die Erlaubnis noch aussteht.
     @State private var taps = Turns<WritableKeyPath<StartAnswers, Bool>>()
 
     var body: some View {
-        StartSeite(title: "Willst du erinnert werden?", text: "Beides lässt sich später in den Einstellungen ändern.") {
+        StartSeite(title: "Willst du erinnert werden?") {
             VStack(spacing: 10) {
                 StartSchalter(symbol: "sunrise.fill", color: Theme.load, title: "Morgenbericht", text: "Morgens, sobald deine Nacht ausgewertet ist.", isOn: binding(\.remindsMorning))
                 StartSchalter(symbol: "bed.double.fill", color: Theme.sleep, title: "Zeit fürs Bett", text: "Eine halbe Stunde vor deiner Schlafenszeit.", isOn: binding(\.remindsBedtime))
@@ -94,6 +114,8 @@ struct StartErinnerungen: View {
                 }
             }
         }
+        // Wer die Mitteilungen gerade in den iPhone-Einstellungen erlaubt hat, soll den alten Hinweis nicht mehr sehen.
+        .onChange(of: scenePhase) { _, phase in if phase == .active, isDenied { Task { isDenied = await Reminders.isDenied() } } }
     }
 
     private func binding(_ path: WritableKeyPath<StartAnswers, Bool>) -> Binding<Bool> {
