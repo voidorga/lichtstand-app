@@ -11,7 +11,18 @@ public struct PersonalGoal: Codable, Sendable, Equatable {
         text = Memory.tidied(Self.cut(Memory.tidied(typed)))
         if text.isEmpty { return nil }
     }
-    /// Kürzt beim Tippen, ohne ein Zeichen zu zerteilen.
+    /// Länge, wie sie gesichert würde. Über `longest` lässt sich der Satz nicht sichern.
+    public static func length(_ typed: String) -> Int { Memory.tidied(typed).unicodeScalars.count }
+    /// Was nach einer Eingabe im Feld steht. Es bleibt ein Satz ohne Absatz: Die Eingabetaste schließt nur die Tastatur, eingefügte Absätze werden Leerzeichen.
+    /// Zu Langes bleibt stehen: Kürzte die App beim Tippen, zeigte das Feld etwas anderes, als sie sichert, und die Schreibmarke spränge.
+    public static func entered(_ new: String, after old: String) -> (text: String, isReturn: Bool) {
+        guard let line = new.firstIndex(where: \.isNewline) else { return (new, false) }
+        // Bei der Eingabetaste stand alles hinter dem Absatz schon vorher da. Davor kann sie zugleich das letzte Wort berichtigt haben.
+        let rest = new[new.index(after: line)...]
+        if !rest.contains(where: \.isNewline), old.hasSuffix(rest) { return (String(new[..<line] + rest), true) }
+        return (String(new.map { $0.isNewline ? " " : $0 }), false)
+    }
+    /// Kürzt, ohne ein Zeichen zu zerteilen.
     public static func cut(_ typed: String) -> String {
         var count = 0
         return String(typed.prefix { count += $0.unicodeScalars.count; return count <= longest })
