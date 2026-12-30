@@ -256,7 +256,7 @@ extension RegelCoach {
         var lines = ["Deine Energie \(day == .today ? "liegt gerade" : "für \(name(day)) lag am Ende") bei \(balance.current) von 100. \(KoerperText.sentence(report.headline))"]
         lines.append("So kommt sie zustande:\n• um Mitternacht: \(balance.start)\n• durch Schlaf und Ruhe geladen: +\(balance.charged)\n• durch den Tag verbraucht: −\(balance.drained)")
         if let sleep = model.report(day)?.sleep, sleep.needMinutes - sleep.asleepMinutes >= 20 {
-            lines.append(KoerperText.sentence("In der Nacht davor fehlten dir \(Format.duration(sleep.needMinutes - sleep.asleepMinutes)) bis zu deinem Schlafbedarf"))
+            lines.append(KoerperText.sentence("In der Nacht davor \(Shortfall.verb(minutes: sleep.needMinutes - sleep.asleepMinutes)) dir \(Format.duration(sleep.needMinutes - sleep.asleepMinutes)) bis zu deinem Schlafbedarf"))
         }
         return lines.joined(separator: "\n\n")
     }

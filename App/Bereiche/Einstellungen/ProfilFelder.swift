@@ -63,18 +63,19 @@ struct GeschlechtFeld: View {
     }
 }
 
-/// Zahl mit erlaubtem Bereich. Übernimmt nur gültige Werte und sagt, wenn etwas nicht passt.
+/// Zahl mit erlaubtem Bereich. Passt das Getippte nicht, steht das darunter, und es gilt kein Wert: Aus „70,5“ ohne Komma würde sonst still die 70 davor.
 struct ZahlFeld: View {
     let title: String, unit: String, range: ClosedRange<Double>
     @Binding var value: Double?
+    /// Meldet, ob gerade etwas Unmögliches im Feld steht. Dann darf kein „Weiter“ oder „Sichern“ gehen.
+    var isWrong: Binding<Bool>? = nil
     /// Wie bei `NameFeld`.
     var box: FocusState<Bool>.Binding? = nil
     @State private var text = ""
     @FocusState private var isFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var parsed: Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
-    private var isValid: Bool { text.isEmpty || parsed.map { range.contains($0) } == true }
+    private var typed: TypedNumber { TypedNumber(text, in: range) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -87,7 +88,7 @@ struct ZahlFeld: View {
                     Text.ganz(unit).foregroundStyle(Theme.textFaint)
                 }
             }
-            if !isValid && !isFocused {
+            if typed == .wrong, !isFocused {
                 Text.ganz("Bitte einen Wert von \(Format.number(range.lowerBound)) bis \(Format.number(range.upperBound)) eintragen.")
                     .font(.footnote).foregroundStyle(Theme.attention)
             }
@@ -97,7 +98,8 @@ struct ZahlFeld: View {
         .onTapGesture { isFocused = true }
         .onAppear { text = value.map { Format.number($0, digits: $0.rounded() == $0 ? 0 : 1).replacingOccurrences(of: ".", with: "") } ?? "" }
         .onChange(of: text) {
-            if text.isEmpty { value = nil } else if let parsed, range.contains(parsed) { value = parsed }
+            value = typed.value
+            isWrong?.wrappedValue = typed == .wrong
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {

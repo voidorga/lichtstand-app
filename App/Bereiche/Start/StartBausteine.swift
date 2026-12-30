@@ -2,12 +2,12 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Aufbau jeder Seite der Einrichtung: Bild, Überschrift, ein Satz, Inhalt. Steht in der Mitte, solange alles passt, sonst rollt es.
+/// Aufbau jeder Seite der Einrichtung: Bild, Überschrift, höchstens ein Satz, Inhalt. Steht in der Mitte, solange alles passt, sonst rollt es.
 struct StartSeite<Art: View, Content: View>: View {
-    let title: String, text: String, isLarge: Bool, art: Art, content: Content
+    let title: String, text: String?, isLarge: Bool, art: Art, content: Content
 
     /// `isLarge`: Überschrift der ersten Seite.
-    init(title: String, text: String, isLarge: Bool = false, @ViewBuilder art: () -> Art = { EmptyView() }, @ViewBuilder content: () -> Content) {
+    init(title: String, text: String? = nil, isLarge: Bool = false, @ViewBuilder art: () -> Art = { EmptyView() }, @ViewBuilder content: () -> Content) {
         self.title = title; self.text = text; self.isLarge = isLarge; self.art = art(); self.content = content()
     }
 
@@ -18,7 +18,7 @@ struct StartSeite<Art: View, Content: View>: View {
                     art
                     VStack(spacing: Theme.Space.s) {
                         Text.ganz(title).font(.system(isLarge ? .largeTitle : .title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                        Text.ganz(text).font(.callout).foregroundStyle(Theme.text.opacity(0.78))
+                        if let text { Text.ganz(text).font(.callout).foregroundStyle(Theme.text.opacity(0.78)) }
                     }
                     .multilineTextAlignment(.center)
                     content
@@ -62,7 +62,7 @@ struct StartFeld<Field: View>: View {
 
 /// Antworten als Karten untereinander, genau eine gilt.
 struct StartAuswahl<Value: Hashable>: View {
-    struct Option { let value: Value, name: String; var symbol: String?; var color = Theme.accent }
+    struct Option { let value: Value, name: String; var detail: String?; var symbol: String?; var color = Theme.accent }
     let options: [Option]
     @Binding var selection: Value?
 
@@ -82,7 +82,11 @@ struct StartAuswahl<Value: Hashable>: View {
                             .frame(width: 42, height: 42).background(option.color.opacity(0.16), in: .circle).accessibilityHidden(true)
                     }
                 } content: {
-                    Text.ganz(option.name).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text.ganz(option.name).font(.headline).foregroundStyle(Theme.text)
+                        if let detail = option.detail { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft) }
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(isOn ? Theme.selected : Theme.textFaint)
@@ -94,7 +98,7 @@ struct StartAuswahl<Value: Hashable>: View {
             // Der Knopfstil blendet beim Loslassen, die Auswahl soll einfach wechseln.
             .animation(nil, value: isOn)
         }
-        .buttonStyle(.card(nil)).accessibilityLabel(option.name).accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .buttonStyle(.card(nil)).accessibilityLabel(option.name).accessibilityValue(option.detail ?? "").accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -121,6 +125,7 @@ struct StartPunkt: View {
 struct StartSchalter: View {
     let symbol: String, color: Color, title: String, text: String
     @Binding var isOn: Bool
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -129,7 +134,7 @@ struct StartSchalter: View {
                     Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(color)
                         .frame(width: 42, height: 42).background(color.opacity(0.16), in: .circle).accessibilityHidden(true)
                 } content: {
-                    Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).blassWennGesperrt()
                 }
             }
             .toggleStyle(SchalterStil()).tint(Theme.accent)

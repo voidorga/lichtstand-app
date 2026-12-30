@@ -114,7 +114,7 @@ private struct SleepNeedSheet: View {
                     ValueLine(isOwn ? "Schlafziel" : "Empfehlung", Format.duration(sleep.goalMinutes))
                     ValueLine("Bedarf", Format.duration(sleep.needMinutes))
                     ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
-                    ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
+                    ValueLine(gap < 0 ? "Es \(Shortfall.verb(minutes: gap))" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
                     ValueLine("Schlafkonto aus 7 Tagen", TrendMetric.accountText(sleep.accountMinutes))
                 }
                 .font(.subheadline).glassCard()

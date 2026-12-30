@@ -3,9 +3,13 @@ import SwiftUI
 
 /// Begleiter der App: eine Glaskugel, in der warmes Licht steht. Mit `isMoving` schwappt es leicht.
 public struct LightOrb: View {
-    let isMoving: Bool
+    let isMoving: Bool, filled: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    public init(isMoving: Bool = false) { self.isMoving = isMoving }
+    /// `filled`: wie weit das Licht über seinen üblichen Stand gestiegen ist, 1 ist randvoll. Lässt sich animieren.
+    public init(isMoving: Bool = false, filled: Double = 0) { self.isMoving = isMoving; self.filled = min(max(filled, 0), 1) }
+
+    /// Abstand der Oberkante von oben, etwas über den Rand hinaus, damit auch die Welle verschwindet.
+    private func level(_ rest: Double) -> Double { rest - (rest + 0.06) * filled }
 
     public var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !isMoving || reduceMotion)) { time in
@@ -15,8 +19,8 @@ public struct LightOrb: View {
                 ZStack {
                     Circle().fill(RadialGradient(colors: [Theme.orbTop, Theme.orbBottom], center: .init(x: 0.35, y: 0.25), startRadius: 0, endRadius: size * 0.85))
                     ZStack {
-                        Liquid(phase: phase + 1.6, level: 0.45).fill(Ramp.orb.end.opacity(0.55))
-                        Liquid(phase: phase, level: 0.49).fill(LinearGradient(colors: Ramp.orb.colors, startPoint: .init(x: 0.5, y: 0.42), endPoint: .bottom))
+                        Liquid(phase: phase + 1.6, level: level(0.45)).fill(Ramp.orb.end.opacity(0.55))
+                        Liquid(phase: phase, level: level(0.49)).fill(LinearGradient(colors: Ramp.orb.colors, startPoint: .init(x: 0.5, y: 0.42), endPoint: .bottom))
                     }.clipShape(Circle()).padding(size * 0.075)
                     Ellipse().fill(.white.opacity(0.35)).frame(width: size * 0.3, height: size * 0.12).blur(radius: size * 0.012)
                         .rotationEffect(.degrees(-24)).offset(x: -size * 0.15, y: -size * 0.27)
@@ -31,7 +35,9 @@ public struct LightOrb: View {
 
 /// Fläche mit einer sanften Welle als Oberkante. `level` ist ihr Abstand von oben, 0…1.
 private struct Liquid: Shape {
-    let phase: Double, level: Double
+    let phase: Double
+    var level: Double
+    nonisolated var animatableData: Double { get { level } set { level = newValue } }
     func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.maxY))

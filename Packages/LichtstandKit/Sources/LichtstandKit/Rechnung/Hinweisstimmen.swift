@@ -250,13 +250,13 @@ enum BriefingVoice {
 
     private static func sleep(_ s: BriefingFacts.Sleep, _ persona: Persona) -> [Wording] {
         guard persona != .analytic else { return analyticSleep(s) }
-        let titles = sleepTitles(s, persona), gap = Text.duration(abs(s.gap))
+        let titles = sleepTitles(s, persona), gap = Text.duration(abs(s.gap)), lacked = Shortfall.verb(minutes: s.gap), was = Text.isSingular(minutes: s.gap) ? "war" : "waren"
         let lengths: [String], tails: [String?]
         switch persona {
         case .friendly:
             lengths = s.isExact ? ["Du hast genau so viel geschlafen, wie du brauchst", "Dein Schlaf war genau lang genug", "Du hast deinen Bedarf genau getroffen"]
-                : s.isAlmost ? ["Bis zu deinem Bedarf fehlten bloß \(gap)", "Dein Bedarf war bis auf \(gap) gedeckt", "Fast genau so viel, wie du brauchst, es fehlten \(gap)"]
-                : s.isShort ? ["Dir fehlten \(gap) bis zu deinem Bedarf", "Für deinen Bedarf hättest du \(gap) mehr gebraucht", "Ganz gereicht hat es nicht, es fehlten \(gap)"]
+                : s.isAlmost ? ["Bis zu deinem Bedarf \(lacked) bloß \(gap)", "Dein Bedarf war bis auf \(gap) gedeckt", "Fast genau so viel, wie du brauchst, es \(lacked) \(gap)"]
+                : s.isShort ? ["Dir \(lacked) \(gap) bis zu deinem Bedarf", "Für deinen Bedarf hättest du \(gap) mehr gebraucht", "Ganz gereicht hat es nicht, es \(lacked) \(gap)"]
                 : ["Du hast \(gap) mehr geschlafen, als du brauchst", "Du hattest \(gap) mehr Schlaf als nötig", "Dein Bedarf war gedeckt, sogar mit \(gap) obendrauf"]
             tails = switch s.tail {
             case .need(let need)?: ["Gönn dir heute Nacht \(Text.duration(need)) Schlaf", "Heute Nacht brauchst du \(Text.duration(need)), nimm dir die Zeit", "Heute Nacht dürfen es \(Text.duration(need)) sein"]
@@ -265,8 +265,8 @@ enum BriefingVoice {
             }
         case .direct:
             lengths = s.isExact ? ["Bedarf genau gedeckt", "Genau so viel wie nötig", "Die Dauer passt"]
-                : s.isAlmost ? ["Bedarf fast gedeckt, \(gap) fehlten", "Bis auf \(gap) lang genug", "Bedarf bis auf \(gap) gedeckt"]
-                : s.isShort ? ["Dir fehlten \(gap)", "\(gap) unter deinem Bedarf", "Es waren \(gap) zu wenig"] : ["\(gap) über deinem Bedarf", "Bedarf gedeckt, plus \(gap)", "Du hattest \(gap) mehr als nötig"]
+                : s.isAlmost ? ["Bedarf fast gedeckt, \(gap) \(lacked)", "Bis auf \(gap) lang genug", "Bedarf bis auf \(gap) gedeckt"]
+                : s.isShort ? ["Dir \(lacked) \(gap)", "\(gap) unter deinem Bedarf", "Es \(was) \(gap) zu wenig"] : ["\(gap) über deinem Bedarf", "Bedarf gedeckt, plus \(gap)", "Du hattest \(gap) mehr als nötig"]
             tails = switch s.tail {
             case .need(let need)?: ["Heute Nacht: \(Text.duration(need))", "Heute Nacht brauchst du \(Text.duration(need))", "Plan für heute Nacht \(Text.duration(need)) ein"]
             case .lightsOut(let clock, _)?: ["Licht aus um \(clock)\u{A0}Uhr", "Mach um \(clock)\u{A0}Uhr das Licht aus", "Für genug Schlaf: Licht aus um \(clock)\u{A0}Uhr"]
@@ -274,8 +274,8 @@ enum BriefingVoice {
             }
         default:
             lengths = s.isExact ? ["Du hast so viel geschlafen, wie dein Körper braucht", "Die Dauer entsprach deinem Bedarf", "Dein Bedarf war gedeckt"]
-                : s.isAlmost ? ["Dein Bedarf war fast gedeckt, es fehlten \(gap)", "Die Dauer lag \(gap) unter deinem Bedarf", "Bis auf \(gap) hast du deinen Bedarf erreicht"]
-                : s.isShort ? ["Bis zu deinem Bedarf fehlten \(gap)", "Du hast \(gap) weniger geschlafen, als du brauchst", "Die Nacht war \(gap) kürzer als dein Bedarf"]
+                : s.isAlmost ? ["Dein Bedarf war fast gedeckt, es \(lacked) \(gap)", "Die Dauer lag \(gap) unter deinem Bedarf", "Bis auf \(gap) hast du deinen Bedarf erreicht"]
+                : s.isShort ? ["Bis zu deinem Bedarf \(lacked) \(gap)", "Du hast \(gap) weniger geschlafen, als du brauchst", "Die Nacht war \(gap) kürzer als dein Bedarf"]
                 : ["Du hast \(gap) länger geschlafen, als nötig war", "Dein Bedarf war gedeckt, mit \(gap) Reserve", "Die Nacht war \(gap) länger als dein Bedarf"]
             tails = switch s.tail {
             case .need(let need)?: ["Für heute Nacht sind \(Text.duration(need)) ein gutes Maß", "Plane für heute Nacht in Ruhe \(Text.duration(need)) ein", "Heute Nacht braucht dein Körper \(Text.duration(need))"]
@@ -339,9 +339,9 @@ enum BriefingVoice {
     }
 
     private static func analyticSleep(_ s: BriefingFacts.Sleep) -> [Wording] {
-        let asleep = Text.duration(s.asleep), need = Text.duration(s.need), gap = Text.duration(abs(s.gap))
+        let asleep = Text.duration(s.asleep), need = Text.duration(s.need), gap = Text.duration(abs(s.gap)), lacked = Shortfall.verb(minutes: s.gap), was = Text.isSingular(minutes: s.gap) ? "war" : "waren"
         let rank = switch s.standing { case .good: "Gut geschlafen"; case .attention: "Schwache Nacht"; case .okay: "Solide Nacht"; case .unknown: "Deine Nacht" }
-        let compared = s.isExact ? "Das passt genau" : s.gap > 0 ? "Es fehlten \(gap)" : "Das waren \(gap) mehr"
+        let compared = s.isExact ? "Das passt genau" : s.gap > 0 ? "Es \(lacked) \(gap)" : "Das \(was) \(gap) mehr"
         // Die Regelmäßigkeit zählt auch, steht hier aber nie. Deshalb nicht „die meisten Punkte“.
         let cause: String? = switch s.cause {
         case .duration: "Abzug gab es für die Dauer"
