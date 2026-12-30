@@ -18,7 +18,7 @@ public struct GoalSuggestion: Sendable, Equatable {
         case noMovement
         /// Bewegung ist da, aber der übliche Tag unbekannt: Gewicht, Größe oder Alter fehlt.
         case lacksBody
-        /// Der übliche Tag ist nur geschätzt. Aktive Tage heben das Ziel, ruhige senken es noch nicht.
+        /// Der übliche Tag ist nur geschätzt, oder an keinem Tag gab es durchgehend Puls. Aktive Tage heben das Ziel, ruhige senken es noch nicht.
         case raises
         case raisesAndLowers
     }
@@ -36,6 +36,13 @@ public struct GoalSuggestion: Sendable, Equatable {
                                                          steps: past.compactMap(\.steps).filter { $0 > 0 }, age: age, previousCaffeine: []))
         goal = profile.adjustsGoal(on: today) ? plan.goal(for: .init(current, end: DayKey(number: today.number + 1).start(calendar), now: now)) : plan.goal
         let hasMovement = current?.activeKcal != nil || past.contains { $0.activeKcal != nil }
-        daily = !hasMovement ? .noMovement : plan.usualMovement == nil ? .lacksBody : plan.lowersGoal ? .raisesAndLowers : .raises
+        // Gesenkt wird nur an Tagen mit Puls. Gab es zuletzt keinen, verspricht der Schalter es auch nicht.
+        func isWorn(_ record: DayRecord) -> Bool {
+            let end = DayKey(number: record.day.number + 1).start(calendar)
+            return GoalPlan.Movement(record, end: end, now: end).isWorn
+        }
+        if !hasMovement { daily = .noMovement } else if plan.usualMovement == nil { daily = .lacksBody } else {
+            daily = plan.lowersGoal && (past.contains(where: isWorn) || current.map(isWorn) == true) ? .raisesAndLowers : .raises
+        }
     }
 }

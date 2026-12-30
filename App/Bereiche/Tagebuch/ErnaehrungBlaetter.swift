@@ -135,7 +135,7 @@ struct ErnaehrungZieleSheet: View {
                 } header: {
                     FormTitel("Kalorien", info: ["Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität. Kennt Apple Health mindestens 3 Tage, zählt dein gemessener Verbrauch.",
                                                  "Passt sich das Ziel jeden Tag an, startet es mit deinem üblichen Tag. Es steigt, sobald du dich mehr bewegt hast als sonst am ganzen Tag. An ruhigen Tagen sinkt es ab 20 Uhr. Dafür braucht es Messungen von 3 Tagen und Puls über den Tag.",
-                                                 "Es ändert sich höchstens um ein Fünftel und sinkt nie unter 1.400 kcal. Dein Protein und vergangene Tage bleiben gleich."])
+                                                 "Es ändert sich höchstens um ein Fünftel und sinkt nie unter 1.400 kcal. Dein Protein bleibt gleich."])
                 }
                 .listRowBackground(Theme.card)
                 activitySection
