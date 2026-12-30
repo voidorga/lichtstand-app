@@ -25,7 +25,7 @@ struct StartZiele: View {
         VStack(spacing: 2) {
             HStack(spacing: 0) {
                 Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true)
-                Text.ganz("Kalorien am Tag").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity)
+                Text.ganz("Kalorien am Tag").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 InfoButton("Deine Ziele", "Lichtstand rechnet mit Gewicht, Größe, Alter und Geschlecht. Fehlt etwas davon, steht hier ein Richtwert.",
                            "Willst du abnehmen, sind es 300 kcal weniger, aber nie unter 1.400. Willst du zunehmen, sind es 250 mehr.",
                            "Protein richtet sich nach deinem Gewicht. Ohne Gewicht passt es sich an, sobald eines da ist.")

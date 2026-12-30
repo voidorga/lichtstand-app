@@ -46,7 +46,7 @@ final class AblaufTests: XCTestCase {
         user.expect("Guten Tag, Kim!", timeout: 20); user.settle()
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
         let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
-        food.expectBelow("128"); food.photograph("einrichtung-ziele-danach", in: self)
+        food.expectBelow("128"); food.settle(); food.photograph("einrichtung-ziele-danach", in: self)
         let home = Bediener("heute", options: ["-eigene", "-zugriffgefragt", "-nacht"]), focus = home.app.buttons["schwerpunkt"].firstMatch
         XCTAssertTrue(focus.waitForExistence(timeout: 30), "Der Schwerpunkt fehlt in der Übersicht"); home.settle()
         XCTAssertTrue(focus.label.contains("Schwerpunkt Schlaf"), "Falscher Schwerpunkt: \(focus.label)")
@@ -95,12 +95,16 @@ final class AblaufTests: XCTestCase {
         user.expect("klar gelesen", timeout: 20); see("01-start", user, pages: 2, prefix: "einrichtung-gross-"); user.tap("Los geht")
         for (step, name) in [(2, "02-name"), (3, "03-geburtstag"), (4, "04-geschlecht"), (5, "05-koerper"), (6, "06-schwerpunkt"), (7, "07-ziele"), (8, "08-erinnerungen")] {
             user.expect("Schritt \(step) von 10")
-            see(name, user, pages: 3, prefix: "einrichtung-gross-")
+            see(name, user, pages: step == 7 ? 5 : 3, prefix: "einrichtung-gross-")
+            // Eine Zeile ist rund 64 Punkt hoch. Höher heißt, das Wort ist mitten drin getrennt.
+            if let word = [5: "Gewicht", 7: "Zielgewicht"][step] {
+                XCTAssertLessThan(user.app.staticTexts[word].firstMatch.frame.height, 90, "„\(word)“ ist mitten im Wort getrennt")
+            }
             XCTAssertTrue(user.isReachable(user.app.buttons["Weiter"].firstMatch), "\(name): „Weiter“ ist nicht zu sehen")
             user.tap("Überspringen")
         }
         user.expect("Schritt 9 von 10"); see("09-health", user, pages: 2, prefix: "einrichtung-gross-"); user.tap("Weiter")
-        user.expect("Alles bereit", timeout: 20); see("10-fertig", user, pages: 5, prefix: "einrichtung-gross-")
+        user.expect("Alles bereit", timeout: 20); see("10-fertig", user, pages: 8, prefix: "einrichtung-gross-")
         user.tap("Lichtstand öffnen"); user.expect("Wie heißt du?", timeout: 20)
     }
 
