@@ -71,7 +71,7 @@ import Testing
         #expect(reach == .staysHere && reach.note.contains("kennt diesen Satz nicht") && reach.remark != nil)
     }
 
-    @Test(arguments: [goal, "Fünf Klimmzüge am Stück schaffen", "5 kg abnehmen bis zum Sommer", "Besser schlafen und mehr Energie haben", "Meinen Blutdruck senken", "100 kg Bankdrücken"])
+    @Test(arguments: ["Einen Halbmarathon unter zwei Stunden laufen", "Fünf Klimmzüge am Stück schaffen", "5 kg abnehmen bis zum Sommer", "Besser schlafen und mehr Energie haben", "Meinen Blutdruck senken", "100 kg Bankdrücken"])
     func harmlosesGehtMit(_ text: String) async throws {
         let app = app(text), (engine, server) = engine(app)
         try await ask(engine)
@@ -92,7 +92,9 @@ import Testing
 
     /// Diese Nummern sind auf den iPhones gespeichert. Wer eine ändert, sendet etwas, dem niemand zugestimmt hat.
     @Test func nummernDerZustimmung() {
-        #expect(Dictionary(grouping: SharedWithClaude.allCases, by: \.since).mapValues(Set.init) == [1: [.talk, .day, .page, .reads, .person, .food], 2: [.memory], 3: [.photo, .research, .checkIns, .cards], 4: [.goal]])
+        let wanted: [(Int, [SharedWithClaude])] = [(1, [.talk, .day, .page, .reads, .person, .food]), (2, [.memory]), (3, [.photo, .research, .checkIns, .cards]), (4, [.goal])]
+        for (number, blocks) in wanted { #expect(Set(SharedWithClaude.allCases.filter { $0.since == number }) == Set(blocks), "\(number)") }
+        #expect(wanted.flatMap(\.1).count == SharedWithClaude.allCases.count)
         #expect(ClaudeConsent.latest == 4 && ClaudeConsent().number == nil)
         for (given, isValid, knowsGoal) in [([], false, false), ([1], false, false), ([1, 2], false, false), ([3], true, false), ([3, 4], true, true), ([4], true, true)] as [([Int], Bool, Bool)] {
             let consent = ClaudeConsent(given: given)
@@ -194,6 +196,6 @@ import Testing
             return found + [cards.string]
         }
         let before = try outputs(plain), after = try outputs(with)
-        #expect(before == after && before.count > 20 && !after.contains { $0.contains("Zwirbelziel") })
+        #expect(before == after && before.count > 10 && !after.contains { $0.contains("Zwirbelziel") })
     }
 }

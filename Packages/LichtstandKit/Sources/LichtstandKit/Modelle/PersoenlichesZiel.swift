@@ -25,12 +25,13 @@ public extension Memory {
     /// Das Ziel nimmt in Gesprächen denselben Weg wie Gemerktes. So gilt jede Sperre für Geändertes und Gelöschtes auch dafür. Das Gedächtnis vergibt die Nummer 0 nie.
     static func goal(_ text: String) -> Memory { Memory(number: 0, text: text, date: Date(timeIntervalSince1970: 0), isOwn: true) }
     var isGoal: Bool { number == 0 }
+    /// Was davon ein altes Gespräch sperrt.
+    enum Outdated: Sendable { case memory, goal }
 }
 
 public extension [Memory] {
-    enum Outdated: Sendable { case memory, goal }
     /// Was hier nicht mehr genau so unter `allowed` steht. Gemerktes geht vor.
-    func outdated(by allowed: [Memory]) -> Outdated? {
+    func outdated(by allowed: [Memory]) -> Memory.Outdated? {
         guard isOutdated(by: allowed) else { return nil }
         return filter { !$0.isGoal }.isOutdated(by: allowed) ? .memory : .goal
     }

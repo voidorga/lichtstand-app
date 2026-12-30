@@ -235,7 +235,7 @@ struct ChatLog: Sendable {
 
     /// Gemerktes aus dem Verlauf, das es so nicht mehr gibt oder das gerade nicht hinausdarf. Dann geht dieser Verlauf nie wieder hinaus.
     /// `gone`: Zeilen, die der Assistent in der laufenden Antwort selbst gelöscht hat. Diese eine Antwort darf er noch zu Ende bringen.
-    func outdated(by allowed: [Memory], except gone: [Memory] = []) -> [Memory].Outdated? { (memories + draft.memories).outdated(by: allowed + gone) }
+    func outdated(by allowed: [Memory], except gone: [Memory] = []) -> Memory.Outdated? { (memories + draft.memories).outdated(by: allowed + gone) }
 
     /// Fotos im Verlauf, auch solche, von denen nach einem Neustart nur der Platzhalter blieb.
     var photos: Int { Self.photos(in: wire) }
