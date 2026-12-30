@@ -248,6 +248,8 @@ public struct ReportReader: Sendable {
         return found
     }
 
+    private static let links: Set<String> = ["von", "bei", "mit", "auf", "lag", "liegt", "ist", "war", "beträgt", "betrug", "jetzt", "aktuell"]
+
     /// „CRP 12, TSH 1,84“ im Arztbrief: mehrere Laborwerte in einem Satz, oft ohne Einheit. Übernommen wird davon nichts, aber keiner fehlt still.
     private func listed(_ row: ReportRow, besides: [Found], page: Int) -> [Found] {
         let tokens = row.tokens.map(\.text).filter { !["=", ":"].contains($0) }
@@ -260,8 +262,12 @@ public struct ReportReader: Sendable {
                 if known.count == halves.count, known.allSatisfy({ Self.isLab($0.targets) }) { pairs += known; index += 2; continue }
             }
             let rest = Array(tokens[index...])
-            if let known = leading(rest), Self.isLab(known.targets), known.count < rest.count, let number = ReportRow.number(rest[known.count]) {
-                pairs.append((name: rest.prefix(known.count).joined(separator: " "), length: known.length, number: number, targets: known.targets)); index += known.count + 1; continue
+            if let known = leading(rest), Self.isLab(known.targets) {
+                // „ein TSH von 1,84“, „Ferritin lag bei 64“
+                let gap = rest.dropFirst(known.count).prefix { Self.links.contains($0.lowercased()) }.count, place = known.count + gap
+                if gap < 4, place < rest.count, let number = ReportRow.number(rest[place]) {
+                    pairs.append((name: rest.prefix(known.count).joined(separator: " "), length: known.length, number: number, targets: known.targets)); index += place + 1; continue
+                }
             }
             if tokens[index].contains(where: \.isLetter) { words += 1 }
             index += 1
@@ -327,6 +333,8 @@ public struct ReportReader: Sendable {
             guard let known = leading(tokens.map(\.text)), !known.targets.isEmpty else { return nil }
             let items = ReportRow.items(Array(tokens.dropFirst(known.count)), units: units, allowsLitre: true)
             guard let number = items.compactMap(\.number).first, let unit = items.compactMap(\.unit).first else { return nil }
+            // Fett und Wasser druckt ein Körperscan auch in Kilogramm, das ist keine fremde Zahl.
+            if unit == "kg", known.targets.contains(where: { $0 == .body(.bodyFat) || $0 == .body(.bodyWater) }) { return nil }
             return (known.targets, number, unit)
         }
         return all.indices.filter { index in
@@ -348,6 +356,8 @@ public struct ReportReader: Sendable {
                 values += numbers; heights.append(row.y); if numbers.isEmpty { empty.append(index) }
                 if let number = numbers.first { reach = max(reach, number.x - first.left) }
             } else if ReportDates.without(row.text) == row.text, let groups = grid.groups(row.cells), !groups.contains(where: \.isSigned) { alone += numbers.map { (cell: $0, row: index) } }
+            // „Seite 1 von 2 | 112 mg/dl“: Neben fremdem Text steht eine übrige Zahl genauso.
+            else { alone += numbers.filter { ReportRow.items(ReportRow([$0]).tokens, units: units, allowsLitre: false).contains { $0.unit != nil } }.map { (cell: $0, row: index) } }
         }
         // Steht jeder Wert im selben Stück wie sein Name, kann nichts verrutschen.
         guard reach > 0 else { return false }
