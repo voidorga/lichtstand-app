@@ -133,8 +133,15 @@ struct RootView: View {
         #endif
     }
 
+    private static var firstStep: StartStep {
+        #if DEBUG
+        if Pruefansicht.startsAtFinish { return .finish }
+        #endif
+        return .welcome
+    }
+
     @ViewBuilder private var main: some View {
-        if model.data.settings.onboardingDone { tabs } else { StartView() }
+        if model.data.settings.onboardingDone { tabs } else { StartView(step: Self.firstStep) }
     }
 
     private var tabs: some View {

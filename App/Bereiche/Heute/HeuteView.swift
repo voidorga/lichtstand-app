@@ -97,9 +97,10 @@ struct HeuteView: View {
             if !model.hasFailed { HealthAccessCard() }
             TodayNutrition(report: model.selected?.nutrition)
         } else if let report = model.selected {
+            if let focus { SchwerpunktKarte(focus: focus, report: report) }
             HinweisStapel(items: Kartenvorrat.shared.items(report.briefings, on: .overview, day: report.day, model), persona: model.data.settings.persona).id(report.day)
             StressAndEnergy(report: report)
-            TodayNutrition(report: report.nutrition)
+            if focus != .food { TodayNutrition(report: report.nutrition) }
             TodayVitals(vitals: report.vitals)
         } else if model.isRefreshing {
             Wartezeile(text: "Lichtstand liest deine Werte …").font(.subheadline).glassCard()
@@ -107,6 +108,8 @@ struct HeuteView: View {
             emptyDay
         }
     }
+
+    private var focus: Focus? { model.data.settings.focus }
 
     @ViewBuilder private var emptyDay: some View {
         if model.selectedDay == .today {

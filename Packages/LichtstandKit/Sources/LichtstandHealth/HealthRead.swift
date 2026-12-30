@@ -39,6 +39,14 @@ extension HealthGateway {
     /// So viele ältere Trainings werden trotzdem ganz gelesen.
     static let olderPeaks = 8
 
+    /// Letzte Messung des Gewichts, egal aus welcher App. Darf Lichtstand sie nicht lesen, sieht das aus, als gäbe es keine.
+    public func latestWeight() async throws -> Sample? {
+        guard Self.isAvailable else { return nil }
+        let newest = SortDescriptor(\HKQuantitySample.startDate, order: .reverse)
+        let found = try await HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))], sortDescriptors: [newest], limit: 1).result(for: store)
+        return found.first.map { Sample($0.startDate, $0.quantity.doubleValue(for: .gramUnit(with: .kilo))) }
+    }
+
     /// Alle Messwerte der letzten `days` Tage. Tage ohne jede Messung fehlen im Ergebnis.
     public func loadRecords(days: Int, profile: UserProfile, nightRound: Int) async throws -> [DayKey: DayRecord] {
         guard Self.isAvailable else { throw HealthProblem.unavailable }

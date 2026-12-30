@@ -71,18 +71,21 @@ struct ZahlFeld: View {
     var box: FocusState<Bool>.Binding? = nil
     @State private var text = ""
     @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var parsed: Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
     private var isValid: Bool { text.isEmpty || parsed.map { range.contains($0) } == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text.ganz(title).foregroundStyle(Theme.text)
-                Spacer()
-                TextField(leise: "–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 90)
-                    .focused($isFocused).focused(box: box).accessibilityLabel("\(title) in \(unit)")
-                Text.ganz(unit).foregroundStyle(Theme.textFaint)
+            // In größter Schrift steht der Name darüber, sonst bliebe für „Zielgewicht“ zu wenig Platz.
+            ZeichenReihe(alignment: .center) { Text.ganz(title).foregroundStyle(Theme.text) } content: {
+                HStack {
+                    Spacer(minLength: 0)
+                    TextField(leise: "–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 90)
+                        .focused($isFocused).focused(box: box).accessibilityLabel("\(title) in \(unit)")
+                    Text.ganz(unit).foregroundStyle(Theme.textFaint)
+                }
             }
             if !isValid && !isFocused {
                 Text.ganz("Bitte einen Wert von \(Format.number(range.lowerBound)) bis \(Format.number(range.upperBound)) eintragen.")

@@ -664,9 +664,13 @@ final class AppModel {
         await refresh()
     }
 
-    func finishOnboarding(profile: UserProfile, weather: Bool) async {
-        update(\.profile, recompute: false) { $0 = profile; $0.name = UserProfile.trimmed(profile.name) }
-        update(\.settings, recompute: false) { $0.onboardingDone = true; $0.weatherEnabled = weather }
+    /// `takesMeasuredGoal`: statt des bestätigten Kalorienziels gilt eines, das täglich aus den Messwerten entsteht.
+    func finishOnboarding(_ answers: StartAnswers, takesMeasuredGoal: Bool, weather: Bool) async {
+        update(\.profile, recompute: false) { $0 = answers.profile; if takesMeasuredGoal { $0.kcalGoal = nil } }
+        update(\.settings, recompute: false) { answers.apply(to: &$0); $0.onboardingDone = true; $0.weatherEnabled = weather }
+        #if DEBUG
+        Pruefansicht.startsAtFinish = false
+        #endif
         NachtFrage.skipToday()
         recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
         // Das erste Laden nach der Einrichtung liest alles und dauert am längsten.

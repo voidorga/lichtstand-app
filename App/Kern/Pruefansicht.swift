@@ -10,7 +10,7 @@ enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
-    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case startEnde, startZiele, startHealth, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
     case seitenfolge
@@ -84,6 +84,12 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
+
+    /// `-start-fertig`: Die Einrichtung öffnet gleich ihre letzte Seite, für Tests, denen es um etwas danach geht. Gilt nur für das erste Mal.
+    @MainActor static var startsAtFinish = arguments.contains("-start-fertig")
+
+    /// `-ohne-dialog`: Die Einrichtung öffnet den Dialog von Apple Health nicht. Je Simulator kommt er nur einmal, und ihn braucht nur ein Test.
+    static let skipsHealthDialog = arguments.contains("-ohne-dialog")
 
     /// `-meldung-steht`: Was sonst nach Sekunden verschwindet, bleibt bis zum Ruf, siehe `Kurzmeldung`.
     static let holdsNotices = arguments.contains("-meldung-steht")
@@ -216,6 +222,7 @@ enum Pruefansicht: String, CaseIterable {
         case .start: StartView()
         case .startEnde: StartView(step: .finish)
         case .startZiele: StartView(step: .goals)
+        case .startHealth: StartView(step: .health)
         case .assistent: AssistentView()
         case .gespraech: GespraechBeispiel()
         case .gespraechsprobe: Gespraechsprobe()

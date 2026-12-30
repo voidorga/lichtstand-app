@@ -150,8 +150,8 @@ final class AktionenTests: XCTestCase {
 
     /// Eigene Daten: Die Zeile und der Eintrag überstehen einen Neustart, danach nimmt „Rückgängig“ genau ihn zurück.
     func testNeustartUndRueckgaengig() {
-        var user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        var user = Bediener(options: ["-start-fertig"])
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen"); user.tap("250 ml"); user.expectWater("250 ml")
         openCoach(user)
         write("300 ml Wasser", user)
@@ -175,8 +175,8 @@ final class AktionenTests: XCTestCase {
 
     /// Meldet Apple Health beim Start einen Fehler, stehen die eigenen Einträge trotzdem da.
     func testEigeneWerteTrotzLadefehler() {
-        var user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        var user = Bediener(options: ["-start-fertig"])
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen"); user.tap("250 ml"); user.expectWater("250 ml"); user.settle()
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler"])

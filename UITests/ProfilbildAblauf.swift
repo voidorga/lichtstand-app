@@ -13,7 +13,7 @@ extension AblaufTests {
 
     /// Von der Einrichtung bis zum Profil, in der ganzen App.
     private func openProfileInApp(_ user: Bediener) {
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        user.tap("Lichtstand öffnen")
         user.tap("Einstellungen"); user.tap("Profil"); XCTAssertTrue(user.app.navigationBars["Profil"].waitForExistence(timeout: 10), "Das Profil öffnet sich nicht")
     }
 
@@ -81,7 +81,7 @@ extension AblaufTests {
 
     /// „Alle eigenen Daten löschen“ nimmt das Bild mit, auch von der Platte. In der ganzen App: Dort steht nach dem Löschen wieder „Los geht“.
     func testProfilbildLoeschen() {
-        var user = Bediener(options: ["-bild-probe", "berge"])
+        var user = Bediener(options: ["-start-fertig", "-bild-probe", "berge"])
         openProfileInApp(user)
         user.tap("Bild hinzufügen"); user.tap("Foto auswählen"); XCTAssertTrue(crop(user).isThere(within: 20)); user.tap("Sichern"); XCTAssertTrue(isClosed(user)); user.expect("Bild ändern")
         // Derselbe Ordner, den „Daten sichern“ gleich anbietet, hier geschrieben und aufgelistet.
@@ -94,7 +94,7 @@ extension AblaufTests {
         user.tap(user.app.navigationBars["Daten sichern"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
         user.tap("Alle eigenen Daten löschen"); user.expect("Profilbild,"); user.settle(); user.photograph("profilbild-alles-loeschen", in: self)
         user.tap(user.app.alerts.buttons["Löschen"].firstMatch); user.expect("Los geht", timeout: 20)
-        user = Bediener(keepsData: true); openProfileInApp(user); user.expect("Bild hinzufügen")
+        user = Bediener(keepsData: true, options: ["-start-fertig"]); openProfileInApp(user); user.expect("Bild hinzufügen")
     }
 
     /// Größte Schrift: Alles ist zu erreichen und groß genug, der Ausschnitt lässt sich nur mit Knöpfen einstellen.

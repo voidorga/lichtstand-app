@@ -6,6 +6,7 @@ import SwiftUI
 struct UebersichtEinstellungenView: View {
     var body: some View {
         Form {
+            SchwerpunktAbschnitt()
             WetterAbschnitt()
         }
         .unterLeisteAusblenden().lichtForm()
@@ -13,7 +14,27 @@ struct UebersichtEinstellungenView: View {
     }
 
     /// Zweite Zeile in den Einstellungen.
-    static func summary(_ settings: AppSettings) -> String { settings.weatherEnabled ? "Wetter an" : "Wetter aus" }
+    static func summary(_ settings: AppSettings) -> String {
+        [settings.focus.map { "Schwerpunkt \($0.name)" }, settings.weatherEnabled ? "Wetter an" : "Wetter aus"].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+private struct SchwerpunktAbschnitt: View {
+    @Environment(AppModel.self) private var model
+    private static let options: [(value: Focus?, name: String)] = [
+        (value: nil, name: "Keiner"), (value: .sleep, name: Focus.sleep.name), (value: .recovery, name: Focus.recovery.name),
+        (value: .training, name: Focus.training.name), (value: .food, name: Focus.food.name),
+    ]
+    private var selection: Binding<Focus?> {
+        Binding(get: { model.data.settings.focus }, set: { focus in model.update(\.settings, recompute: false) { $0.focus = focus } })
+    }
+
+    var body: some View {
+        Section {
+            MenueFeld(title: "Schwerpunkt", selection: selection, options: Self.options)
+        } header: { FormTitel("Schwerpunkt") } footer: { Text.ganz("Dieser Bereich steht als Erstes unter den Ringen.") }
+        .listRowBackground(Theme.card)
+    }
 }
 
 private struct WetterAbschnitt: View {
