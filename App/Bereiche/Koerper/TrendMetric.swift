@@ -200,7 +200,15 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// Was nötig ist, damit Werte entstehen.
-    var missingHint: String {
+    func missingHint(_ source: HealthSource) -> String {
+        guard source == .unavailable else { return hintWithHealth }
+        return switch self {
+        case .weight, .bodyFat, .leanMass, .bloodPressure, .bloodGlucose: "Trag deine Messungen hier ein, dann erscheint der Verlauf."
+        case .load: "Trag Trainings mit ihrer Anstrengung ein, dann erscheint der Verlauf."
+        default: HealthSource.noHealth
+        }
+    }
+    private var hintWithHealth: String {
         switch self {
         case .weight, .bodyFat, .leanMass: "Trag den Wert hier ein oder verbinde eine Waage mit Apple Health, dann erscheint er hier."
         case .vo2Max: "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
@@ -439,7 +447,8 @@ struct TrendSeries {
     let mean: Double?, previousMean: Double?
     /// Zu wenige sichere Tage: Auch das Mittel ist dann geschätzt.
     let isMeanEstimated: Bool
-    var hasEstimates: Bool { points.contains { $0.isEstimated } }
+    /// Ob im Diagramm etwas Geschätztes zu sehen ist. `showsMeans`: Dort steht das 7-Tage-Mittel, und in das zählen auch die sechs Tage vor dem Zeitraum.
+    func hasEstimates(showsMeans: Bool) -> Bool { points.contains { $0.isEstimated || showsMeans && $0.isAverageEstimated } }
     let lowerMean: Double?, previousLowerMean: Double?
     let highest: TrendPoint?, lowest: TrendPoint?
 

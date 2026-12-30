@@ -132,17 +132,22 @@ struct DayLoad {
                 walking = [LoadEvent(start: min(from, day.limit), end: max(to, min(from, day.limit)), points: points)]
             }
         }
-        knowsEveryday = r.steps != nil || r.stepSamples != nil || Self.knowsPulse(day, previous) || Self.knowsEnergy(day, previous)
+        knowsEveryday = r.steps != nil || r.stepSamples != nil || Self.knowsPulse(day, previous, nextSleep) || Self.knowsEnergy(day, previous)
         hasData = hasData || knowsEveryday || !r.heartRate.isEmpty || r.activeKcal != nil
         let a = pulse.reduce(0) { $0 + $1.points }, b = walking.reduce(0) { $0 + $1.points }
         everyday = max(a, b)
         for e in a >= b ? pulse : walking { add(e, to: day) }
     }
 
-    /// Puls nur aus einem Training, samt der Minuten danach, sagt nichts über den übrigen Tag.
-    private static func knowsPulse(_ day: DayContext, _ previous: DayContext?) -> Bool {
-        let trained = day.trainingSpans(tail: 600) + (previous?.trainingSpans(tail: 600) ?? [])
-        return day.record.heartRate.contains { sample in !trained.contains { $0.contains(sample.date) } }
+    /// Puls nur aus einem Training, samt der Minuten danach, oder nur aus dem Schlaf sagt nichts über den übrigen Tag.
+    /// Wer die Uhr nur nachts trägt, hat sie kurz vor dem Einschlafen und nach dem Aufwachen noch an, deshalb zählt je eine halbe Stunde zum Schlaf.
+    private static func knowsPulse(_ day: DayContext, _ previous: DayContext?, _ nextSleep: SleepSession?) -> Bool {
+        var blocked: [Span] = day.trainingSpans(tail: 600)
+        if let previous { blocked += previous.trainingSpans(tail: 600) }
+        var asleep: [Span] = day.sleepSpans
+        if let nextSleep { asleep.append(Span(nextSleep)) }
+        blocked += asleep.map { Span(start: $0.start.addingTimeInterval(-1800), end: $0.end.addingTimeInterval(1800)) }
+        return day.record.heartRate.contains { sample in !blocked.contains { $0.contains(sample.date) } }
     }
     /// Aktive Energie, die über die der Trainings hinausgeht. Nennt ein Training keine, lässt sich das nicht trennen.
     private static func knowsEnergy(_ day: DayContext, _ previous: DayContext?) -> Bool {
@@ -150,7 +155,9 @@ struct DayLoad {
         let trainings = ((previous?.workouts ?? []) + day.workouts).filter { day.share(of: $0) > 0 }
         guard !trainings.isEmpty || !day.sessions.isEmpty else { return true }
         guard !trainings.isEmpty, trainings.allSatisfy({ $0.energyKcal != nil }) else { return false }
-        return kcal - trainings.reduce(0) { $0 + ($1.energyKcal ?? 0) * day.share(of: $1) } >= 10
+        var trained = 0.0
+        for workout in trainings { trained += (workout.energyKcal ?? 0) * day.share(of: workout) }
+        return kcal - trained >= 10
     }
 
     /// Verteilt die Punkte eines Zeitraums auf die Viertelstunden. Was über den Tag hinausragt, landet am Rand.

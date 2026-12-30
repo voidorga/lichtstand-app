@@ -62,17 +62,28 @@ import Testing
         #expect(watch.sleep?.knowsWake == true && !sleepReport.knowsWake && awake.sleep?.knowsWake == true)
     }
 
-    /// Zeigt eine Quelle ohne Phasen Wachzeit sonst als Lücke, ist eine Nacht ohne Lücke durchgeschlafen und sicher.
+    /// Zeigt eine Quelle ohne Phasen Wachzeit sonst als Lücke, ist eine Nacht ohne Lücke durchgeschlafen und sicher. Eine einzelne Lücke beweist das nicht.
     @Test func durchgeschlafenIstNichtUngemessen() throws {
-        func last(_ earlier: (DayKey) -> SleepSession) throws -> Ring {
-            try #require(run(history(20) { $1.sleep = $0 == 0 ? sleep(until: at($1.day, 7), hours: 7.5, stages: false) : earlier($1.day) }).days[lastDay]).sleepRing
+        /// `nights` Nächte ohne Phasen vor heute, davon in den ersten `gaps` eine Lücke. Heute steht der Schlaf an einem Stück da.
+        func last(_ nights: Int, gaps: Int, staged: Bool = false) throws -> DayReport {
+            let records = history(nights + 1) { offset, record in
+                let plain = sleep(until: at(record.day, 7), hours: 7.5, awakeMinutes: staged && offset > 0 ? 20 : 0, stages: staged && offset > 0)
+                let halves = [SleepSegment(start: at(record.day, 0), end: at(record.day, 3), stage: .asleep), SleepSegment(start: at(record.day, 3.25), end: at(record.day, 7), stage: .asleep)]
+                record.sleep = offset > nights - gaps ? SleepSession(segments: halves) : plain
+            }
+            return try #require(run(records).days[lastDay])
         }
-        func gap(_ day: DayKey) -> SleepSession {
-            SleepSession(segments: [SleepSegment(start: at(day, 0), end: at(day, 3), stage: .asleep), SleepSegment(start: at(day, 3.25), end: at(day, 7), stage: .asleep)])
+        for (nights, gaps, isSure) in [(19, 1, false), (2, 2, false), (3, 3, true), (6, 3, false), (6, 4, true), (19, 9, false), (19, 10, true), (19, 0, false)] {
+            let report = try last(nights, gaps: gaps)
+            #expect(report.sleepRing.isEstimated != isSure && report.sleep?.knowsWake == isSure, "\(gaps) von \(nights)")
         }
-        guard case .sure = try last(gap) else { Issue.record("Die Quelle zeigt Wachzeit als Lücke"); return }
-        #expect(try reason(last { sleep(until: at($0, 7), hours: 7.5, stages: false) }) == .wakeUnknown, "Diese Quelle zeigte nie Wachzeit")
-        #expect(try reason(last { sleep(until: at($0, 7), hours: 7.5, awakeMinutes: 20) }) == .wakeUnknown, "Nächte mit Phasen kommen von einer anderen Quelle")
+        #expect(try reason(last(19, gaps: 0, staged: true).sleepRing) == .wakeUnknown, "Nächte mit Phasen kommen von einer anderen Quelle")
+        // Nach 60 Tagen zählt die alte Quelle nicht mehr.
+        let old = history(70) { offset, record in
+            if offset == 0 { record.sleep = sleep(until: at(record.day, 7), hours: 7.5, stages: false) }
+            if offset > 60 { record.sleep = sleep(until: at(record.day, 7), hours: 7.5, awakeMinutes: 20, stages: false) }
+        }
+        #expect(try reason(#require(run(old).days[lastDay]).sleepRing) == .wakeUnknown)
     }
 
     /// Fehlt auch die Wachzeit oder ist der Tag vorbei, macht die nächste Nacht den Wert nicht sicher. Dann steht auch nichts davon da.
@@ -119,6 +130,9 @@ import Testing
         for change: (inout DayRecord) -> Void in [{ $0.heartRate = [Sample(at(lastDay, 12), 70)] }, { $0.activeKcal = 700 }, { $0.steps = 3000 }] {
             guard case .sure = try day(change) else { Issue.record("Der Alltag ist bekannt"); continue }
         }
+        // Die Uhr nur nachts: Puls im Schlaf und kurz davor und danach ist kein Alltag.
+        #expect(try reason(day { $0.sleep = sleep(until: at(lastDay, 7), hours: 7); $0.heartRate = [Sample(at(lastDay, 3), 52), Sample(at(lastDay, 7.3), 70)] }) == .trainingOnly)
+        #expect(try day { $0.workouts = []; $0.sleep = sleep(until: at(lastDay, 7), hours: 7); $0.heartRate = [Sample(at(lastDay, 3), 52)] } == .missing(.movement))
         // Ohne Angabe am Training lässt sich dessen Anteil nicht abziehen.
         #expect(try reason(day { $0.workouts[0].energyKcal = nil; $0.activeKcal = 700 }) == .trainingOnly)
         // Ohne Training ist aktive Energie immer Alltag.
@@ -189,8 +203,11 @@ import Testing
 
         for id in ["get_sleep", "get_recovery", "get_load"] {
             for channel in [ActionSpec.Channel.assistant, .mcp] {
-                let rows = try #require(world.get(id, period(1), channel)["days"]?.items, "\(id)")
-                if id != "get_recovery" { #expect(!rows.isEmpty, "\(id) prüft nichts") }
+                let all = try #require(world.get(id, period(3), channel)["days"]?.items, "\(id)")
+                let rows = all.filter { $0["date"] == .string(lastDay.description) }
+                // Beim Schlaf bleibt die gemessene Dauer. Die Belastung hat nur Felder aus dem sicheren Wert, dort fehlt der Tag ganz, die sicheren Tage davor stehen da.
+                if id == "get_sleep" { #expect(rows.count == 1, "\(id) prüft nichts") }
+                if id == "get_load" { #expect(rows.isEmpty && all.contains { $0["score"]?.double != nil }, "\(id): \(all.count)") }
                 for row in rows { #expect(row["score"]?.double == nil && (row["parts"]?.items ?? []).isEmpty, "\(id): \(row.string)") }
                 // Ohne Wachzeit wären „100 %“ und „0-mal wach“ erfunden.
                 if id == "get_sleep" { #expect(rows.allSatisfy { $0["asleep_min"]?.double == 360 && $0["efficiency_pct"]?.double == nil && $0["awakenings"]?.double == nil }) }
@@ -203,6 +220,12 @@ import Testing
         var facts = ChatFacts(world.own, page: nil, valuesFrom: nil, today: report, consent: .full)
         let stamp = ChatOpening.stamp(facts, in: read)
         #expect(stamp.contains("Heute nur geschätzt und deshalb ohne Zahl: Belastung, Erholung, Schlaf.") && !stamp.contains("%"), "\(stamp)")
+        #expect(CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false).days[lastDay]?.onlyEstimated == Set(RingKind.allCases))
+        // Auch eine geschätzte Zahl vom Ring ist persönlich: Vor der Suche im Netz steht der Hinweis.
+        for kind in RingKind.allCases {
+            let number = try #require(report.reading(kind)).value
+            #expect(PersonalHint.values(nil, report).contains { $0.number == number && $0.words.contains("score") }, "\(kind)")
+        }
         facts.onlyEstimated = []
         #expect(!ChatOpening.stamp(facts, in: read).contains("geschätzt"))
     }
@@ -249,6 +272,9 @@ import Testing
         #expect(RingSet(output, on: lastDay, today: night, source: .connected).emptyNote == nil)
         let first = RingSet(EngineOutput(), on: night, today: night, source: .connected)
         #expect(first.emptyNote?.title == "Noch keine Messwerte" && first.emptyNote?.text.contains("App Health") == true)
+        // Ein selbst eingetragenes Training ist kein Messwert, der Weg zum Zugriff bleibt stehen.
+        var own = DayRecord(day: lastDay); own.workouts = [workout(.running, from: 17, minutes: 45, effort: 6)]
+        #expect(RingSet(run([lastDay: own], now: at(night, 0.2)), on: night, today: night, source: .connected).emptyNote?.title == "Noch keine Messwerte")
     }
 
     /// Ohne Apple Health sagt auch ein früherer Tag etwas, nach dem ersten Training steht nichts mehr vom ersten, und nirgends ein Rat zur Uhr.

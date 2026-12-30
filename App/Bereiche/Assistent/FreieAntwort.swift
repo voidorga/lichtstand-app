@@ -113,8 +113,8 @@ extension RegelCoach {
         let today = model.today
         let usable = CoachFrage.allCases.filter { question in
             switch question {
-            case .training: today?.load != nil
-            case .recovery: today?.recovery != nil
+            case .training: today?.load != nil || today?.onlyEstimated.contains(.load) == true || today?.openEffort != nil
+            case .recovery: today?.recovery != nil || today?.onlyEstimated.contains(.recovery) == true
             case .bedtime, .sleep: today?.sleep != nil
             case .stress: today?.stress != nil
             case .form: model.output.training != nil
@@ -172,7 +172,7 @@ extension RegelCoach {
         guard !known.isEmpty else {
             let lines = [soft, report.openEffort].compactMap { $0 }
             if !lines.isEmpty { return lines.joined(separator: "\n\n") }
-            return missing(model, "Für \(name(day)) habe ich noch keine Werte. Trage die Apple Watch tagsüber und nachts, dann entstehen sie von selbst.")
+            return missing(model, "Für \(name(day)) habe ich noch keine Werte.", advice: "Trage die Apple Watch tagsüber und nachts, dann entstehen sie von selbst.")
         }
         var lines = ["Dein Stand für \(name(day)):\n" + known.joined(separator: "\n")]
         if let unusual = unusual(report) { lines.append(unusual) }
@@ -190,12 +190,12 @@ extension RegelCoach {
 
     private static func night(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day)?.sleep else {
-            return missing(model, "Für \(nightName(day)) gibt es keine Schlafdaten. Trage die Apple Watch beim Schlafen und schalte das Schlaftracking ein.")
+            return missing(model, "Für \(nightName(day)) gibt es keine Schlafdaten.", advice: "Trage die Apple Watch beim Schlafen und schalte das Schlaftracking ein.")
         }
         let gap = report.needMinutes - report.asleepMinutes
         let need: String = abs(gap) < 5 ? "genau dein Bedarf" : "\(Format.duration(abs(gap))) \(gap > 0 ? "unter" : "über") deinem Bedarf"
         var lines = [report.score.map { "Dein Schlafwert für \(nightName(day)) liegt bei \(n($0)) %." }
-            ?? "Für \(nightName(day)) gibt es keinen sicheren Schlafwert, gemessen ist nur die Dauer."].map { "\($0) \(KoerperText.sentence(report.headline))" }
+            ?? "Für \(nightName(day)) ist der Schlafwert nur geschätzt, gemessen ist die Dauer."].map { "\($0) \(KoerperText.sentence(report.headline))" }
         lines.append(KoerperText.sentence("Du hast von \(Format.time(report.bedtime)) bis \(Format.time(report.wakeTime)) Uhr \(Format.duration(report.asleepMinutes)) geschlafen, \(need)"))
         let losing = report.parts.filter { !$0.isUsual && $0.points < 80 }.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }.prefix(2)
         if !losing.isEmpty { lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n")) }
@@ -207,7 +207,7 @@ extension RegelCoach {
         let sleep = model.report(day)?.sleep, minutes = sleep?.stageMinutes ?? [:], shares = sleep?.stageShares ?? [:]
         let shown: [SleepStage] = [.deep, .rem, .core].filter { (minutes[$0] ?? 0) >= 1 }
         guard !shown.isEmpty else {
-            return missing(model, "Für \(nightName(day)) gibt es keine Schlafphasen. Die Apple Watch misst sie, wenn du sie beim Schlafen trägst.")
+            return missing(model, "Für \(nightName(day)) gibt es keine Schlafphasen.", advice: "Die Apple Watch misst sie, wenn du sie beim Schlafen trägst.")
         }
         // Dieselben Anteile wie auf der Schlafseite: an der ganzen Nacht, wache Zeit eingeschlossen.
         var rows: [String] = shown.map { "• \($0.name): \(Format.duration(minutes[$0] ?? 0)), \(shares[$0] ?? 0) % der Nacht" }
@@ -217,7 +217,7 @@ extension RegelCoach {
 
     private static func vitals(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day), report.vitals.contains(where: { $0.value != nil }) else {
-            return missing(model, "Für \(nightName(day)) gibt es keine Vitalwerte. Die Apple Watch misst sie nachts, wenn du sie beim Schlafen trägst.")
+            return missing(model, "Für \(nightName(day)) gibt es keine Vitalwerte.", advice: "Die Apple Watch misst sie nachts, wenn du sie beim Schlafen trägst.")
         }
         let rows: [String] = report.vitals.compactMap { vital in describe(vital).map { "• \($0)" } }
         var lines = ["Deine Vitalwerte für \(nightName(day)):\n" + rows.joined(separator: "\n")]
@@ -245,7 +245,7 @@ extension RegelCoach {
 
     private static func load(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day)?.load else {
-            return noLoad(day, model) ?? missing(model, "Für \(name(day)) gibt es keine Belastung. Dafür braucht Lichtstand Pulswerte von dem Tag.")
+            return noLoad(day, model) ?? missing(model, "Für \(name(day)) gibt es keine Belastung.", advice: "Dafür braucht Lichtstand Pulswerte von dem Tag.", withoutHealth: enterTraining)
         }
         var lines = ["Deine Belastung für \(name(day)) liegt bei \(n(report.score)) %, \(goal(report)). \(KoerperText.sentence(report.headline))"]
         let workouts = (model.record(day)?.workouts ?? []).map { "• \($0.title ?? $0.kind.name), \(Format.duration($0.minutes))" }
@@ -256,7 +256,7 @@ extension RegelCoach {
 
     private static func energy(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day)?.energy else {
-            return missing(model, "Für \(name(day)) gibt es keinen Energiewert. Er braucht eine Nacht und Pulswerte mit der Apple Watch.")
+            return missing(model, "Für \(name(day)) gibt es keinen Energiewert.", advice: "Er braucht eine Nacht und Pulswerte mit der Apple Watch.")
         }
         let balance = report.balance
         var lines = ["Deine Energie \(day == .today ? "liegt gerade" : "für \(name(day)) lag am Ende") bei \(balance.current) von 100. \(KoerperText.sentence(report.headline))"]
@@ -316,7 +316,7 @@ extension RegelCoach {
     private static func measure(_ metric: TrendMetric, _ day: DayKey, _ model: AppModel) -> String {
         func value(_ day: DayKey) -> Double? { metric.value(report: model.report(day), record: model.record(day)) }
         guard let last = (0..<90).lazy.map({ day.adding(-$0) }).first(where: { value($0) != nil }), let latest = value(last) else {
-            return missing(model, "Zu \(metric.name) habe ich keine Werte. \(metric.missingHint)")
+            return missing(model, "Zu \(metric.name) habe ich keine Werte. \(metric.missingHint(model.healthSource))")
         }
         let isRunning = last == .today && metric.needsFullDay
         var text = "\(metric.name): \(metric.text(latest, lower: metric.lowerValue(record: model.record(last)))) (\(name(last))\(isRunning ? ", bis jetzt" : ""))."
