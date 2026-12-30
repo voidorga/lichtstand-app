@@ -180,6 +180,25 @@ final class BilderTests: XCTestCase {
         }
     }
 
+    /// Beim Rollen wird nur verschoben. Vorher ruckelten diese Seiten: Kippte die Hand, malte SwiftUI bis zu 300 Glaskanten in der Sekunde neu, und manche Blöcke des Motivs bei jedem Schritt.
+    /// Zählen statt Zeit messen, denn wie schnell der Mac zeichnet, sagt nichts über ein iPhone.
+    func testRollen() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("erholung", "Heute, "), ("belastung", "Heute, "), ("stress", "Heute, ")] {
+            let user = Bediener(screen, options: ["-wackeln"]); user.expect(sign, timeout: 20); user.settle()
+            guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
+            for _ in 0..<3 { user.app.swipeUp() }
+            for _ in 0..<3 { user.app.swipeDown() }
+            for _ in 0..<2 { user.app.swipeUp() }
+            guard let after = user.drawings() else { XCTFail("\(screen): Die App antwortet nach dem Rollen nicht"); continue }
+            let tilts = after.tilts - before.tilts, rims = after.rims - before.rims
+            XCTContext.runActivity(named: "ROLLEN \(screen): \(tilts) Neigungen, \(rims) Kanten, \(after.blocks) Blöcke") { _ in }
+            XCTAssertGreaterThan(tilts, 30, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
+            XCTAssertLessThan(rims, 10, "\(screen): Die Glaskanten zeichnen sich beim Rollen neu")
+            // Die längste Seite hat neun, dazu zwei Vorrat.
+            XCTAssertLessThanOrEqual(after.blocks, 12, "\(screen): Das Motiv entsteht beim Rollen immer wieder neu")
+        }
+    }
+
     /// Weit unter dem Bild läuft das Motiv weiter: Der freie Rand sieht links anders aus als rechts. Bei „Transparenz reduzieren“ bleibt nur der Farbverlauf, dann sind beide gleich.
     func testMuster() {
         for screen in ["belastung", "erholung", "stress", "energie", "puls", "vitalwerte"] {

@@ -1,8 +1,9 @@
 import LichtstandUI
 import SwiftUI
+import UIKit
 
 /// Motiv, das unter dem Bild einer Seite leise bis ans Ende weiterläuft. Jedes Stück ist aus seiner Nummer gewürfelt: keine Kachel, keine Wiederholung, und beim Zurückrollen steht alles wieder da.
-enum PagePattern: Equatable {
+enum PagePattern: Hashable, Sendable {
     /// Beginnt bei `from` Punkten unter dem Seitenanfang und wird über das erste Stück allmählich voll.
     case stars(from: CGFloat)
     case dunes, hills, peaks, bands
@@ -35,45 +36,46 @@ enum PagePattern: Equatable {
         return first...max(first, Int(((top + visible - start) / step).rounded(.up)) + 1)
     }
 
-    func draw(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    func draw(_ piece: Int, with brush: PatternBrush) {
+        let size = CGSize(width: brush.width, height: height)
         switch self {
-        case .stars: Self.drawStars(piece, in: context, size: size)
-        case .dunes: Self.drawDunes(piece, in: context, size: size, color: color)
-        case .hills: Self.drawHills(piece, in: context, size: size, color: color)
-        case .peaks: Self.drawPeaks(piece, in: context, size: size, color: color)
-        case .bands: Self.drawBands(piece, in: context, size: size, color: color)
+        case .stars: Self.drawStars(piece, with: brush, size: size)
+        case .dunes: Self.drawDunes(piece, with: brush, size: size)
+        case .hills: Self.drawHills(piece, with: brush, size: size)
+        case .peaks: Self.drawPeaks(piece, with: brush, size: size)
+        case .bands: Self.drawBands(piece, with: brush, size: size)
         }
     }
 
     /// Kleine, matte Sterne. Menge, Größe und Helligkeit stehen nur hier.
-    private static func drawStars(_ piece: Int, in context: GraphicsContext, size: CGSize) {
+    private static func drawStars(_ piece: Int, with brush: PatternBrush, size: CGSize) {
         var dice = Dice(piece, salt: 5)
         for _ in 0..<Int(dice.roll(34, 58)) {
             let x = dice.roll(0, size.width), y = dice.roll(1.5, size.height - 1.5), light = pow(dice.roll(0, 1), 4), radius = 0.5 + 0.8 * light
             let fade: Double = piece == 0 ? y / Double(size.height) : 1
-            context.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(Theme.text.opacity((0.18 + 0.37 * light) * fade)))
+            brush.dot(at: CGPoint(x: x, y: y), radius: radius, light: (0.18 + 0.37 * light) * fade)
         }
     }
 
     /// Weiche Kämme mit einer Schattenseite, deren Grenze schräg den Hang hinabläuft.
-    private static func drawDunes(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func drawDunes(_ piece: Int, with brush: PatternBrush, size: CGSize) {
         var dice = Dice(piece, salt: 1); let width = Double(size.width)
         let first = dice.roll(0, 2 * .pi), second = dice.roll(0, 2 * .pi), swing = dice.roll(0.9, 1.3), lift = dice.roll(26, 40)
         func crest(_ x: Double) -> Double {
             let u: Double = x / 390 * .pi * swing
             return 74 + lift * sin(u + first) + 11 * sin(u * 2.3 + second)
         }
-        fill(under: crest, every: 4, in: context, size: size, shade: Shade(color: color, from: 0.25, dark: 0.26, start: 34, end: 250, blur: 0.8))
+        fill(under: crest, every: 4, with: brush, size: size, shade: Shade(color: brush.tint, from: 0.25, dark: 0.26, start: 34, end: 250, blur: 0.8))
         let ridge = dice.roll(0.2, 0.8) * width, isRight = dice.roll(0, 1) >= 0.5, side: Double = isRight ? -1 : 1, edge = isRight ? width + 8 : -8
         var shadow = [CGPoint(x: edge, y: Double(size.height) - 20)]
         for t in stride(from: 1.0, through: 0, by: -0.05) { shadow.append(CGPoint(x: ridge + side * (34 * sin(t * 3.1) + 70 * t), y: crest(ridge) + t * 200)) }
         for x in stride(from: ridge, through: edge, by: isRight ? 4 : -4) { shadow.append(CGPoint(x: x, y: crest(x))) }
         shadow.append(CGPoint(x: edge, y: crest(edge)))
-        fill(shadow, in: context, shade: Shade(color: Theme.page, from: 0.2, start: 30, end: 230, blur: 2))
+        fill(shadow, with: brush, shade: Shade(color: brush.page, from: 0.2, start: 30, end: 230, blur: 2))
     }
 
     /// Bewaldete Hänge, die mal von links und mal von rechts ins Tal fallen.
-    private static func drawHills(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func drawHills(_ piece: Int, with brush: PatternBrush, size: CGSize) {
         var dice = Dice(piece, salt: 2); let width = Double(size.width)
         let isLeft = piece.isMultiple(of: 2) == (dice.roll(0, 1) < 0.8), waves = [dice.roll(0, 2 * .pi), dice.roll(0, 2 * .pi), dice.roll(0, 2 * .pi)]
         let reach = dice.roll(0.55, 0.85), lift = dice.roll(70, 100), wide = width / 390
@@ -85,11 +87,11 @@ enum PagePattern: Equatable {
             y += 1.6 * sin(u * 57 + waves[2])
             return y
         }
-        fill(under: crest, every: 3, in: context, size: size, shade: Shade(color: color, from: 0.3, dark: 0.3, start: 34, end: 250, blur: 0.9))
+        fill(under: crest, every: 3, with: brush, size: size, shade: Shade(color: brush.tint, from: 0.3, dark: 0.3, start: 34, end: 250, blur: 0.9))
     }
 
     /// Ein Bergkamm mit zwei oder drei Gipfeln, die beiden großen mit einer hellen Schneeflanke.
-    private static func drawPeaks(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func drawPeaks(_ piece: Int, with brush: PatternBrush, size: CGSize) {
         struct Summit { let x, y, left, right: Double }
         var dice = Dice(piece, salt: 3); let width = Double(size.width)
         let start = dice.roll(-0.1, 0.35)
@@ -109,7 +111,7 @@ enum PagePattern: Equatable {
             let floor: Double = 215 + noise(coarse, (x + 20) / 34) * 8
             return min(slope(x), floor) + rough * calm
         }
-        fill(under: crest, every: 2, in: context, size: size, shade: Shade(color: color, from: 0.15, dark: 0.34, start: 24, end: 290, blur: 0.8))
+        fill(under: crest, every: 2, with: brush, size: size, shade: Shade(color: brush.tint, from: 0.15, dark: 0.34, start: 24, end: 290, blur: 0.8))
         for summit in main where summit.y <= slope(summit.x) + 1 {
             let reach = dice.roll(46, 80), foot = crest(summit.x + reach)
             var snow = (0...14).map { step in let x = summit.x + reach * Double(step) / 14; return CGPoint(x: x, y: crest(x)) }
@@ -117,41 +119,32 @@ enum PagePattern: Equatable {
             snow.append(CGPoint(x: summit.x + reach * 0.44 + dice.roll(-5, 5), y: summit.y + (foot - summit.y) * 0.86))
             snow.append(CGPoint(x: summit.x + reach * 0.30 + dice.roll(-5, 5), y: foot + dice.roll(4, 26)))
             snow.append(CGPoint(x: summit.x + reach * 0.10 + dice.roll(-3, 5), y: summit.y + (foot - summit.y) * 0.55))
-            fill(snow, in: context, shade: Shade(color: Theme.text, from: 0.1, start: 20, end: 185, blur: 1.2))
+            fill(snow, with: brush, shade: Shade(color: brush.text, from: 0.1, start: 20, end: 185, blur: 1.2))
         }
     }
 
     /// Weiche Lichtbänder wie im `Schleier` darüber.
-    private static func drawBands(_ piece: Int, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func drawBands(_ piece: Int, with brush: PatternBrush, size: CGSize) {
         var dice = Dice(piece, salt: 4)
         let first = dice.roll(0, 2 * .pi), second = dice.roll(0, 2 * .pi), swing = dice.roll(1, 1.5), tilt = dice.roll(-50, 50)
         func crest(_ x: Double) -> Double {
             let u: Double = x / 390, wave: Double = 42 * sin(u * .pi * swing + first), ripple: Double = 14 * sin(u * .pi * 2.9 + second)
             return 100 + wave + ripple + tilt * (u - 0.5)
         }
-        fill(under: crest, every: 6, in: context, size: size, shade: Shade(color: color, from: 0.23, dark: 0.3, start: 50, end: 300, blur: 9))
+        fill(under: crest, every: 6, with: brush, size: size, shade: Shade(color: brush.tint, from: 0.23, dark: 0.3, start: 50, end: 300, blur: 9))
     }
 
     /// Farbe am Kamm, die nach unten ausläuft. Dazwischen dunkelt `dark` ab: So hebt sich der nächste Kamm ab, ohne dass die Seite heller wird und weiße Schrift schlechter zu lesen ist.
-    private struct Shade { let color: Color, from: Double; var dark = 0.0; let start, end, blur: Double }
+    struct Shade { let color: CGColor, from: Double; var dark = 0.0; let start, end, blur: Double }
 
-    private static func fill(under crest: (Double) -> Double, every step: Double, in context: GraphicsContext, size: CGSize, shade: Shade) {
+    private static func fill(under crest: (Double) -> Double, every step: Double, with brush: PatternBrush, size: CGSize, shade: Shade) {
         let rim = 8 + shade.blur * 5, right = Double(size.width) + rim
         var points = stride(from: -rim, through: right, by: step).map { CGPoint(x: $0, y: crest($0)) }
         points += [CGPoint(x: right, y: Double(size.height)), CGPoint(x: -rim, y: Double(size.height))]
-        fill(points, in: context, shade: shade)
+        brush.fill(points, shade: shade)
     }
 
-    private static func fill(_ points: [CGPoint], in context: GraphicsContext, shade: Shade) {
-        var soft = context; soft.addFilter(.blur(radius: shade.blur))
-        var stops = [Gradient.Stop(color: shade.color.opacity(shade.from), location: 0)]
-        if shade.dark > 0 {
-            stops += [Gradient.Stop(color: Theme.page.opacity(shade.dark), location: 0.55), Gradient.Stop(color: Theme.page.opacity(0), location: 1)]
-        } else {
-            stops.append(Gradient.Stop(color: shade.color.opacity(0), location: 1))
-        }
-        soft.fill(Path { $0.addLines(points); $0.closeSubpath() }, with: .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: 0, y: shade.start), endPoint: CGPoint(x: 0, y: shade.end)))
-    }
+    private static func fill(_ points: [CGPoint], with brush: PatternBrush, shade: Shade) { brush.fill(points, shade: shade) }
 
     /// Zufall, der zur selben Nummer immer dasselbe liefert (SplitMix64).
     struct Dice {
@@ -171,8 +164,7 @@ enum PagePattern: Equatable {
 /// Wie weit eine Seite gerollt ist. Eigener Typ, damit beim Rollen nur der Hintergrund neu entsteht und nicht die Seite.
 @Observable @MainActor final class ScrollPlace { var y: CGFloat = 0 }
 
-/// Das Motiv unter dem Bild, in Blöcken fester Höhe. Jeder Block wird einmal gezeichnet und beim Rollen nur verschoben. Fehlt bei „Transparenz reduzieren“ und erhöhtem Kontrast.
-/// Vier feste Plätze statt `ForEach` und `GeometryReader`: Damit hing die Schlafseite, SwiftUI rechnete neben dem `TimelineView` der funkelnden Sterne endlos. Das prüft `testRechenzeit`.
+/// Das Motiv unter dem Bild, in Blöcken fester Höhe. Fehlt bei „Transparenz reduzieren“ und erhöhtem Kontrast.
 struct PagePatternLayer: View {
     let pattern: PagePattern, color: Color, place: ScrollPlace
     @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
@@ -187,41 +179,118 @@ struct PagePatternLayer: View {
 
     var body: some View {
         if !isHidden {
-            Color.clear
-                .overlay(alignment: .top) {
-                    ZStack(alignment: .top) { block(at: 0); block(at: 1); block(at: 2); block(at: 3) }
-                }
-                .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+            PatternPlane(pattern: pattern, color: color, y: place.y).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
         }
-    }
-
-    /// Der Block, der gerade auf diesem Platz liegt. Verlässt einer oben den Bildschirm, rückt sein Platz unten nach.
-    private func block(at slot: Int) -> some View {
-        let first = Int((place.y / PatternBlock.height).rounded(.down)), number = first + ((slot - first) % 4 + 4) % 4
-        return PatternBlock(pattern: pattern, number: number, color: color).equatable()
-            .frame(height: PatternBlock.height)
-            .offset(y: CGFloat(number) * PatternBlock.height - place.y)
-            // Ein Block, der unten nachrückt, fliegt nie sichtbar durchs Bild.
-            .animation(nil, value: number)
     }
 }
 
-/// Ein Block der Seite mit allen Stücken, die hineinragen. Gleich, solange Nummer und Farbe gleich sind, dann zeichnet SwiftUI ihn nicht neu.
-private struct PatternBlock: View, Equatable {
+private struct PatternPlane: UIViewRepresentable {
+    let pattern: PagePattern, color: Color, y: CGFloat
+    func makeUIView(context: Context) -> PatternView { PatternView() }
+    func updateUIView(_ view: PatternView, context: Context) { view.show(pattern, tint: color.resolve(in: context.environment), at: y) }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: PatternView, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
+}
+
+/// Verschiebt fertige Bilder. Mit `Canvas` zeichnete SwiftUI manche Blöcke bei jedem Schritt neu und wartete dabei auf die Grafikeinheit, dann ruckelte das Rollen. Das prüft `testRollen`.
+private final class PatternView: UIView {
+    private final class Slot { let layer = CALayer(); var key: PatternBlock?; var work: Task<Void, Never>? }
     /// Drei Blöcke sind höher als jedes iPhone, der vierte ist der angeschnittene am Rand.
-    static let height: CGFloat = 340
-    let pattern: PagePattern, number: Int, color: Color
-    var body: some View {
-        Canvas { context, size in
-            let top = CGFloat(number) * Self.height
-            for piece in pattern.pieces(from: top, height: Self.height) {
-                let y = pattern.top(of: piece) - top
-                guard y < Self.height, y + pattern.height > 0 else { continue }
-                var part = context
-                part.opacity = pattern.strength(of: piece)
-                part.translateBy(x: 0, y: y)
-                pattern.draw(piece, in: part, size: CGSize(width: size.width, height: pattern.height), color: color)
-            }
+    private let slots = (0..<4).map { _ in Slot() }
+    private var pattern: PagePattern?, tint: Color.Resolved?, y: CGFloat = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false; clipsToBounds = true
+        for slot in slots { layer.addSublayer(slot.layer) }
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    func show(_ pattern: PagePattern, tint: Color.Resolved, at y: CGFloat) { self.pattern = pattern; self.tint = tint; self.y = y; arrange() }
+    override func layoutSubviews() { super.layoutSubviews(); arrange() }
+    override func didMoveToWindow() { super.didMoveToWindow(); arrange() }
+
+    private func arrange() {
+        guard let pattern, let tint, window != nil, bounds.width > 0 else { return }
+        let scale = traitCollection.displayScale, height = PatternBlock.height, first = Int((y / height).rounded(.down))
+        func block(_ number: Int) -> PatternBlock { PatternBlock(pattern: pattern, number: number, width: bounds.width, scale: scale, tint: tint) }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        var hasNew = false
+        for number in first..<first + slots.count {
+            let slot = slots[(number % slots.count + slots.count) % slots.count], key = block(number)
+            if slot.key != key { fill(slot, with: key); hasNew = true }
+            // Auf ganze Bildpunkte, sonst zeigte sich zwischen zwei Blöcken eine feine Naht.
+            slot.layer.frame = CGRect(x: 0, y: ((CGFloat(number) * height - y) * scale).rounded() / scale, width: bounds.width, height: height)
         }
+        CATransaction.commit()
+        // Die nächsten entstehen, bevor sie gebraucht werden.
+        if hasNew { for number in [first + slots.count, first + slots.count + 1, first - 1] where number >= 0 { PatternStore.shared.prepare(block(number)) } }
+    }
+
+    private func fill(_ slot: Slot, with key: PatternBlock) {
+        slot.key = key; slot.work?.cancel()
+        slot.layer.contents = PatternStore.shared.ready(key)
+        guard slot.layer.contents == nil else { return }
+        slot.work = Task { [weak slot] in
+            guard let image = await PatternStore.shared.image(key), let slot, slot.key == key else { return }
+            CATransaction.begin(); CATransaction.setDisableActions(true); slot.layer.contents = image; CATransaction.commit()
+            let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 0; fade.duration = 0.2
+            slot.layer.add(fade, forKey: "erscheinen")
+        }
+    }
+}
+
+/// Fertige Blöcke, höchstens 48 MB. Wird der Speicher knapp, räumt iOS sie weg, dann entstehen sie neu.
+@MainActor private final class PatternStore {
+    static let shared = PatternStore()
+    private let images = NSCache<NSNumber, Entry>()
+    private var works: [PatternBlock: Task<CGImage?, Never>] = [:]
+    private final class Entry { let key: PatternBlock, image: CGImage; init(_ key: PatternBlock, _ image: CGImage) { self.key = key; self.image = image } }
+
+    private init() { images.totalCostLimit = 48 << 20 }
+
+    func ready(_ key: PatternBlock) -> CGImage? {
+        guard let entry = images.object(forKey: key.hashValue as NSNumber), entry.key == key else { return nil }
+        return entry.image
+    }
+    func prepare(_ key: PatternBlock) { if ready(key) == nil { _ = work(key) } }
+    func image(_ key: PatternBlock) async -> CGImage? {
+        if let image = ready(key) { return image }
+        return await work(key).value
+    }
+
+    private func work(_ key: PatternBlock) -> Task<CGImage?, Never> {
+        if let running = works[key] { return running }
+        #if DEBUG
+        Zeichenzaehler.blocks += 1
+        #endif
+        let work = Task { () -> CGImage? in
+            let image = await Task.detached(priority: .userInitiated) { key.image() }.value
+            if let image { images.setObject(Entry(key, image), forKey: key.hashValue as NSNumber, cost: image.bytesPerRow * image.height) }
+            works[key] = nil
+            return image
+        }
+        works[key] = work
+        return work
+    }
+}
+
+/// Ein Block der Seite mit allen Stücken, die hineinragen.
+struct PatternBlock: Hashable, Sendable {
+    static let height: CGFloat = 340
+    let pattern: PagePattern, number: Int, width: CGFloat, scale: CGFloat, tint: Color.Resolved
+
+    /// Rechnet das Bild. Dauert einige Millisekunden, deshalb nie auf dem Hauptthread.
+    func image() -> CGImage? {
+        // Weiche Flächen brauchen nicht jeden Bildpunkt, Sterne schon.
+        var detail = scale
+        if case .stars = pattern {} else { detail = min(scale, 2) }
+        guard let canvas = PatternBrush.canvas(width: width, height: Self.height, scale: detail) else { return nil }
+        let top = CGFloat(number) * Self.height
+        for piece in pattern.pieces(from: top, height: Self.height) {
+            let y = pattern.top(of: piece) - top
+            guard y < Self.height, y + pattern.height > 0 else { continue }
+            pattern.draw(piece, with: PatternBrush(canvas: canvas, width: width, top: y, strength: pattern.strength(of: piece), tint: tint.cgColor))
+        }
+        return canvas.makeImage()
     }
 }

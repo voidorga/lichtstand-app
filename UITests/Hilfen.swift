@@ -165,18 +165,26 @@ struct Bediener {
         guard let end = workingTime(), end.clock > start.clock else { return nil }
         return (end.work - start.work) / (end.clock - start.clock)
     }
+    /// Was seit dem Start beim Rollen neu entstand: nachgestellte Neigungen, dabei gemalte Glaskanten und gerechnete Blöcke des Motivs.
+    func drawings() -> (tilts: Int, rims: Int, blocks: Int)? {
+        guard let part = report()?.components(separatedBy: "Gerollt ").last else { return nil }
+        let numbers = part.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        return numbers.count >= 3 ? (numbers[0], numbers[1], numbers[2]) : nil
+    }
+
     private func workingTime() -> (work: Double, clock: Double)? {
+        guard let part = report()?.components(separatedBy: "Prozessor ").last else { return nil }
+        let numbers = part.replacingOccurrences(of: " s", with: "").components(separatedBy: " von ").compactMap { Double($0) }
+        return numbers.count == 2 ? (work: numbers[0], clock: numbers[1]) : nil
+    }
+    /// Frische Meldung vom `Bewegungsmelder`.
+    private func report() -> String? {
         let field = app.descendants(matching: .any)["bewegungen"].firstMatch
         // Jede Meldung nennt die Uhrzeit, eine neue lautet deshalb immer anders als die vorige.
         let last = field.exists ? (try? field.snapshot())?.label : nil
         Self.call("lichtstand.bewegungen")
         for _ in 0..<20 {
-            if field.waitForExistence(timeout: 1), let label = (try? field.snapshot())?.label, label != last {
-                guard let part = label.components(separatedBy: "Prozessor ").last else { return nil }
-                let numbers = part.replacingOccurrences(of: " s", with: "").components(separatedBy: " von ").compactMap { Double($0) }
-                guard numbers.count == 2 else { return nil }
-                return (work: numbers[0], clock: numbers[1])
-            }
+            if field.waitForExistence(timeout: 1), let label = (try? field.snapshot())?.label, label != last { return label }
             Thread.sleep(forTimeInterval: 0.2)
         }
         return nil
