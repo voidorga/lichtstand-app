@@ -6,7 +6,11 @@ final class BilderTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
     func testHauptseiten() { showScreens(["heute", "tagebuch", "training", "koerper"], pages: 7) }
-    func testTagesdetails() { showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "hrv", "hrvBeispiele", "hrvMessung", "hrvMessnacht", "hrvWeitAuseinander", "puls"], pages: 5) }
+    func testTagesdetails() {
+        showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "hrv", "hrvBeispiele", "hrvMessung", "hrvMessnacht", "hrvWeitAuseinander", "puls"], pages: 5)
+        // Zwei Zahlen nebeneinander stehen in größter Schrift untereinander.
+        showScreens(["hrv", "hrvBeispiele"], pages: 6, prefix: "riesig-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
     /// Strich, Punkt und Wert beim Streichen, fest eingeblendet.
     func testStreichen() { showScreens(["erholung", "stress", "belastung", "energie", "puls"], pages: 4, prefix: "streichen-", options: ["-streichen"]) }
     func testWeitereSeiten() { showScreens(["ernaehrung", "einblicke", "verlauf", "trainingsdetail", "einstellungen"], pages: 4) }
