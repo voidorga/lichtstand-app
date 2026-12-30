@@ -261,7 +261,7 @@ private final class PatternView: UIView {
     private func work(_ key: PatternBlock) -> Task<CGImage?, Never> {
         if let running = works[key] { return running }
         #if DEBUG
-        Zeichenzaehler.blocks += 1
+        Zeichenzaehler.drew(key)
         #endif
         let work = Task { () -> CGImage? in
             let image = await Task.detached(priority: .userInitiated) { key.image() }.value
