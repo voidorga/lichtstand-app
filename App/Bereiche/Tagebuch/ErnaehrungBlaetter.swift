@@ -122,7 +122,7 @@ struct ErnaehrungZieleSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Protein") {
+                Section(ganz: "Protein") {
                     Stepper(value: $protein, in: 0.8...3.0, step: 0.1) { Text.ganz("\(Format.number(protein, digits: 1)) g je kg Körpergewicht") }
                 }
                 .listRowBackground(Theme.card)
@@ -133,18 +133,13 @@ struct ErnaehrungZieleSheet: View {
                     }
                     dailyToggle
                 } header: {
-                    HStack {
-                        Text("Kalorien")
-                        Spacer()
-                        InfoButton("Kalorienziel", "Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität. Kennt Apple Health mindestens 3 Tage, zählt dein gemessener Verbrauch.",
-                                   "Passt sich das Ziel jeden Tag an, startet es mit deinem üblichen Tag. Bewegst du dich mehr, steigt es, an ruhigen Tagen sinkt es am Abend, höchstens um ein Fünftel und nie unter 1.400 kcal. Dein Protein bleibt gleich.")
-                            .infoAtEdge()
-                    }
+                    FormTitel("Kalorien", info: ["Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität. Kennt Apple Health mindestens 3 Tage, zählt dein gemessener Verbrauch.",
+                                                 "Passt sich das Ziel jeden Tag an, startet es mit deinem üblichen Tag. Bewegst du dich mehr, steigt es, an ruhigen Tagen sinkt es am Abend, höchstens um ein Fünftel und nie unter 1.400 kcal. Dein Protein bleibt gleich."])
                 }
                 .listRowBackground(Theme.card)
                 activitySection
                 weightSection
-                Section("Wasser") {
+                Section(ganz: "Wasser") {
                     Stepper(value: $water, in: 1000...6000, step: 250) { Text.ganz("\(Format.number(water)) ml am Tag") }
                 }
                 .listRowBackground(Theme.card)
@@ -200,7 +195,7 @@ struct ErnaehrungZieleSheet: View {
                 .formularZeile().accessibilityAddTraits(activity == level ? .isSelected : [])
             }
         } header: {
-            Text("Wie aktiv bist du?")
+            FormTitel("Wie aktiv bist du?")
         } footer: {
             Text.ganz("Zählt, bis Apple Health deinen Verbrauch an 3 Tagen kennt.")
         }
@@ -214,13 +209,8 @@ struct ErnaehrungZieleSheet: View {
             Toggle(ganz: "Gewichtsziel", isOn: $hasWeightGoal)
             if hasWeightGoal { TagebuchZahlFeld(title: "Zielgewicht", unit: "kg", text: $weight) }
         } header: {
-            HStack {
-                Text("Gewicht")
-                Spacer()
-                InfoButton("Gewichtsziel", "Mit einem Ziel passt Lichtstand das automatische Kalorienziel an. Ein festes Kalorienziel bleibt, wie es ist.",
-                           "Liegt das Ziel mehr als 1 kg unter deinem Gewicht, sind es 300 kcal weniger, aber nie unter 1.400 kcal.", "Liegt es mehr als 1 kg darüber, sind es 250 kcal mehr.")
-                    .infoAtEdge()
-            }
+            FormTitel("Gewicht", info: ["Mit einem Ziel passt Lichtstand das automatische Kalorienziel an. Ein festes Kalorienziel bleibt, wie es ist.",
+                                        "Liegt das Ziel mehr als 1 kg unter deinem Gewicht, sind es 300 kcal weniger, aber nie unter 1.400 kcal.", "Liegt es mehr als 1 kg darüber, sind es 250 kcal mehr."])
         } footer: {
             if let weightNote { Text.ganz(weightNote) }
         }
