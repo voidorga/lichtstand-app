@@ -31,9 +31,14 @@ enum ReportLayout {
     private static func folded(_ words: String) -> Set<String> { Set(words.split(separator: " ").map { ReportNames.fold(String($0)) }) }
     private static let limbs = folded("arm arme bein beine rumpf torso oberkörper kopf links rechts arm arms leg legs trunk head left right android gynoid")
     private static let goalStarts = ["ziel", "ideal", "soll", "wunsch", "target", "goal", "optimal", "empfohl", "recommend", "normalgewicht"]
-    private static let changeWords = folded("differenz diff delta change changes trend verlust loss gain")
-    private static let earlierStarts = ["vorher", "vorwert", "vorig", "vorherig", "letzt", "zuletzt", "previous", "fruher"]
-    private static let status = folded("normal standard hoch niedrig gut sehr erhöht optimal unter über high low under over good fair poor h l")
+    private static let changeWords = folded("differenz diff delta unterschied change changes difference trend verlust loss gain")
+    private static let earlierStarts = ["vorher", "vorwert", "vorig", "vorherig", "letzt", "zuletzt", "previous", "fruher", "start"]
+    /// Sagt, wann gemessen wurde, und steht deshalb auch zwischen Name und Wert.
+    private static let moments: Set<String> = ["vor", "seit", "heute", "gestern", "since", "today", "yesterday"]
+    private static let foods = ["kohlenhydrat", "carb", "nahrstoff", "nahrwert", "makronahr", "macronutr"]
+    /// „Dein Ziel: Muskelaufbau“ sagt, worauf jemand trainiert, nicht, was darunter steht.
+    private static let plans = ["aufbau", "abbau", "abnehmen", "zunehmen", "halten", "fitness"]
+    private static let status = folded("normal standard hoch niedrig gut sehr leicht stark deutlich erhöht optimal unter über high low under over slightly very good fair poor h l untergewicht normalgewicht übergewicht")
     private static let wholeEnds = ["analyse", "analysis", "zusammensetzung", "composition", "ubersicht", "overview", "messung", "messwerte", "korperwerte", "laborwerte", "ergebnis", "ergebnisse", "results", "parameter", "ganzkorper", "gesamtkorper"]
     static let totals = folded("gesamt total whole ganzkörper aktuell heute current")
     /// Gemessen, aber ohne Platz in Lichtstand. Gehen nicht an Apples Modell, es würde sie einem ähnlichen Wert zuschlagen.
@@ -62,6 +67,16 @@ enum ReportLayout {
 
     /// Ab hier geht es wieder um den ganzen Körper.
     static func isWhole(_ words: [String]) -> Bool { ReportNames.isBloodHeading(words) || words.contains { word in wholeEnds.contains { word.hasSuffix($0) } } }
+
+    static func isMoment(_ text: String) -> Bool { ReportNames.words(text).first.map(moments.contains) == true }
+    static func isFood(_ words: [String]) -> Bool { words.contains { word in foods.contains { word.hasPrefix($0) } } }
+
+    /// Eine Überschrift, kein Satz: „Zielwerte“ und „Veränderung seit der letzten Messung“, nicht „Keine Änderung der Medikation nötig“ oder „Ziel: Abnehmen“.
+    static func isHeading(_ text: String, _ words: [String], _ topic: Topic) -> Bool {
+        guard topic != .segment else { return true }
+        if ["kein", "keine", "no"].contains(words.first ?? "") || words.contains(where: { word in plans.contains { word.hasSuffix($0) } }) { return false }
+        return text.lastIndex(of: ":").map { !text[$0...].contains(where: \.isLetter) } ?? true
+    }
 
     static func reason(_ topic: Topic) -> ReportReason { switch topic { case .segment: .segment; case .goal: .goal; case .change: .change } }
 
@@ -180,15 +195,25 @@ extension ReportRow {
         }
         func drop(_ index: Int, _ reason: ReportReason?) { dropped.insert(index); if let unit = unit(of: index) { dropped.insert(unit) }; if let reason { sieve.reason = reason } }
 
+        func isBeforeArrow(_ index: Int) -> Bool {
+            let next = (unit(of: index) ?? index) + 1
+            guard items.indices.contains(next + 1), case .word(let text) = items[next].kind else { return false }
+            return ["→", "➔", "➜", "➞", "⇒", "->", "=>"].contains(text) && items[next + 1].number != nil
+        }
+
         let exact = items.indices.filter { items[$0].number?.first.map { "<≤>≥".contains($0) } == false }
         for index in exact {
             if kind(index) == .change { drop(index, .change); continue }
             if kind(index) == .goal { drop(index, .goal); continue }
+            // „72,0 → 71,3 kg“: Vor dem Pfeil steht der frühere Wert.
+            if isBeforeArrow(index) { drop(index, .earlier); continue }
             guard index > 0 else { continue }
             if case .word(let text) = items[index - 1].kind {
                 let words = ReportNames.words(text)
                 if words.contains(where: ReportLayout.isGoal) { drop(index, .goal) } else if words.contains(where: ReportLayout.isChange) { drop(index, .change) } else if ReportLayout.isEarlier(words) { drop(index, .earlier) }
             } else if isBody, items[index].isUnclear, items[index - 1].kind == .mark(.high) { drop(index, .change) }
+            // „71,3 kg ▼ 0,7 kg“: Hinter dem Wert zeigt das Dreieck auf die Veränderung.
+            else if isBody, items[index - 1].kind == .mark(.high) || items[index - 1].kind == .mark(.low), let first = exact.first, first < index, let one = value(first), let two = value(index), two < one { drop(index, .change) }
         }
         // „55 70 85 100 115 130“: die Skala unter einem Balken.
         if isBody {
@@ -246,7 +271,7 @@ struct ReportGrid {
     let fits: (String, String?, [ReportTarget]) -> ReportRow.Fit
 
     func arranged(_ rows: [ReportRow]) -> [ReportRow] {
-        var next = reversed(columnNames(rows)), replaced: [Int: [ReportRow]] = [:], gone: Set<Int> = []
+        var next = reversed(columnNames(histories(rows))), replaced: [Int: [ReportRow]] = [:], gone: Set<Int> = []
         // Namen ohne Zahl, darüber oder darunter die Zahlen.
         let names: [(index: Int, labels: [Label])] = next.indices.compactMap { index in
             guard !next[index].isArranged, next[index].columns == nil, let labels = labels(next[index]), labels.contains(where: { !$0.targets.isEmpty }) else { return nil }
@@ -257,7 +282,9 @@ struct ReportGrid {
         guard max(down, up) > 0, down != up else { return next }
         let isDown = down > up, isLoose = abs(down - up) < 2
         for (place, found) in zip(names, isDown ? below : above) where !found.isEmpty {
-            replaced[place.index] = found.map { joined($0.label, $0.group.cells, y: next[place.index].y, isLoose: isLoose) }
+            // Folgt gleich noch eine Zahl, die genauso passt, ist es ein Verlauf ohne Datum. Welche gilt, steht nirgends.
+            let isSeries = isDown && found.count == 1 && next.indices.contains(place.index + 2) && groups(next[place.index + 2].cells).map { $0.count == 1 && fit(found[0].label, $0[0]) == .fits } == true
+            replaced[place.index] = found.map { joined($0.label, $0.group.cells, y: next[place.index].y, isLoose: isLoose || isSeries) }
             gone.insert(place.index + (isDown ? 1 : -1))
         }
         next = next.indices.flatMap { index in replaced[index] ?? (gone.contains(index) ? [] : [next[index]]) }
@@ -267,70 +294,179 @@ struct ReportGrid {
     // MARK: Kacheln aus einer App
 
     /// Name, daneben klein die Veränderung, darunter groß der Messwert, darunter eine Skala. Welche Zahl gilt, zeigen Lage und Schriftgröße, nicht die Zeile:
-    /// Dort steht neben dem Namen nur die Veränderung. `rest`: was zu keiner Kachel gehört.
-    func tiles(_ pieces: [ReportPiece]) -> (rows: [ReportRow], rest: [ReportPiece]) {
+    /// Dort steht neben dem Namen nur die Veränderung. Manche Apps setzen die große Zahl über den Namen. `rest`: was zu keiner Kachel gehört.
+    func tiles(_ all: [ReportPiece]) -> (rows: [ReportRow], rest: [ReportPiece]) {
+        let pieces = parted(united(all)), names = pieces.map(tileName)
         func y(_ index: Int) -> Double { (pieces[index].leftY + pieces[index].rightY) / 2 }
         func isLevel(_ one: Int, _ two: Int) -> Bool { abs(y(one) - y(two)) < 0.5 * max(pieces[one].height, pieces[two].height) }
-        var found: [(name: Int, label: Label, value: Int, isLoose: Bool)] = []
+        /// Die Veränderung gleich rechts neben dem Namen.
+        func beside(_ name: Int) -> Int? {
+            pieces.indices.filter { $0 != name && isLevel($0, name) && pieces[$0].left > pieces[name].right && pieces[$0].left - pieces[name].right < 0.12 && figure(pieces[$0].text) != nil }.min { pieces[$0].left < pieces[$1].left }
+        }
+        /// Linksbündig oder mittig unter Name und Veränderung.
+        func isAligned(_ index: Int, _ name: Int) -> Bool {
+            let slack = max(0.04, pieces[name].height), middle: Double = (pieces[index].left + pieces[index].right) / 2
+            if abs(pieces[index].left - pieces[name].left) < slack { return true }
+            func isCentered(_ right: Double) -> Bool { let center: Double = (pieces[name].left + right) / 2; return abs(center - middle) < slack }
+            return isCentered(pieces[name].right) || beside(name).map { isCentered(pieces[$0].right) } == true
+        }
+        func isBig(_ index: Int, _ name: Int) -> Bool { pieces[index].height >= 1.3 * pieces[name].height }
+
+        struct Tile { let name: Int, label: Label, value: Int, upper: Int?; var isLoose: Bool }
+        var down: [Tile] = [], up: [Tile] = [], votes = (down: 0, up: 0)
         for name in pieces.indices {
-            guard let label = tileName(pieces[name]) else { continue }
-            let high = pieces[name].height
-            let below = pieces.indices.filter { $0 != name && abs(pieces[$0].left - pieces[name].left) < max(0.04, high) && y($0) > y(name) + 0.6 * high && y($0) - y(name) < 6 * high }.sorted { y($0) < y($1) }
-            // Bis zum nächsten Namen in derselben Spalte.
-            let own = below.prefix { figure(pieces[$0].text) != nil }
-            if let value = own.first(where: { pieces[$0].height >= 1.3 * high }) { found.append((name, label, value, false)); continue }
+            guard var label = names[name] else { continue }
+            let high = pieces[name].height, column = pieces.indices.filter { $0 != name && isAligned($0, name) }
+            // „Viszerales“ und darunter „Fett“: ein Name in zwei Zeilen.
+            var upper: Int?
+            if let above = column.filter({ y($0) < y(name) - 0.6 * high && y(name) - y($0) < 1.7 * high && abs(pieces[$0].height - high) < 0.2 * high }).max(by: { y($0) < y($1) }), let whole = twoLines(pieces[above], pieces[name]) { label = whole; upper = above }
+            let below = column.filter { y($0) > y(name) + 0.6 * high && y($0) - y(name) < 6 * high }.sorted { y($0) < y($1) }
+            // Bis zum nächsten Namen in derselben Spalte. „vor 3 Tagen“ darf dazwischenstehen.
+            var isUpper = false
+            let own = below.filter { !ReportLayout.isMoment(pieces[$0].text) }.prefix { figure(pieces[$0].text) != nil }
+            let under = own.first { isBig($0, name) }
+            if let over = column.filter({ y($0) < y(name) - 0.6 * high }).max(by: { y($0) < y($1) }), isBig(over, name), y(name) - y(over) < 1.5 * high + 1.2 * pieces[over].height, let number = figure(pieces[over].text), number.count == 1 {
+                up.append(Tile(name: name, label: label, value: over, upper: upper, isLoose: false))
+                let isNearer = under.map { y(name) - y(over) < 0.8 * (y($0) - y(name)) } ?? true
+                if isNearer, !label.targets.isEmpty, fits(number.text, (number.unit ?? label.unit).map(ReportNames.unitForm), label.targets) == .fits { isUpper = true; votes.up += 1 }
+            }
+            if let under { down.append(Tile(name: name, label: label, value: under, upper: upper, isLoose: false)); if !label.targets.isEmpty, !isUpper { votes.down += 1 }; continue }
             // Gleich große Schrift: Auch dann ist unklar, welche der beiden Zahlen gilt. Es bleibt bei der unteren, aber nicht ausgewählt.
             guard let value = own.first, !label.targets.isEmpty, y(value) - y(name) < 3 * high, let number = figure(pieces[value].text), number.count == 1, fits(number.text, (number.unit ?? label.unit).map(ReportNames.unitForm), label.targets) == .fits,
-                  pieces.indices.contains(where: { $0 == name ? pieces[$0].text.contains(where: \.isNumber) : isLevel($0, name) && pieces[$0].left > pieces[name].right && pieces[$0].left - pieces[name].right < 0.12 && figure(pieces[$0].text) != nil }) else { continue }
-            found.append((name, label, value, true))
+                  let near = pieces[name].text.contains(where: \.isNumber) ? name : beside(name), pieces[value].height >= 0.85 * pieces[near].height else { continue }
+            down.append(Tile(name: name, label: label, value: value, upper: upper, isLoose: true))
         }
-        guard found.contains(where: { !$0.label.targets.isEmpty }) else { return ([], pieces) }
+        // Zahl über oder unter dem Namen: Auf einer Seite gilt für alle Kacheln dasselbe.
+        var found = down
+        if votes.up > 0, votes.up >= votes.down {
+            found = up
+            if votes.up - votes.down < 2 { for index in found.indices { found[index].isLoose = true } }
+        }
+        guard found.contains(where: { !$0.label.targets.isEmpty }) else { return ([], all) }
+        func left(_ tile: Tile) -> Double { min(pieces[tile.name].left, pieces[tile.value].left) }
+        func top(_ tile: Tile) -> Double { min(y(tile.name) - 0.6 * pieces[tile.name].height, y(tile.value) - 0.6 * pieces[tile.value].height) }
+        // Name oder Wert einer Kachel gehört nie zur Nachbarin. Ein bekannter Name ohne Kachel bleibt für die Zeilen übrig.
+        let taken = Set(found.flatMap { [$0.name, $0.value] } + pieces.indices.filter { names[$0]?.targets.isEmpty == false })
         var used: Set<Int> = [], rows: [ReportRow] = []
         for tile in found {
             let name = pieces[tile.name], value = pieces[tile.value]
-            let end = found.filter { pieces[$0.name].left > name.left + 0.15 && abs(y($0.name) - y(tile.name)) < 5 * value.height }.map { pieces[$0.name].left - 0.02 }.min() ?? .infinity
-            let bottom = found.filter { abs(pieces[$0.name].left - name.left) < 0.1 && y($0.name) > y(tile.name) }.map { y($0.name) }.min() ?? .infinity
-            let inside = pieces.indices.filter { pieces[$0].left > name.left - 0.02 && pieces[$0].left < end && y($0) < bottom - 0.3 * name.height && y($0) > y(tile.name) - 0.6 * name.height }
             guard let number = figure(value.text) else { continue }
+            let end = found.filter { left($0) > left(tile) + 0.15 && abs(y($0.name) - y(tile.name)) < 5 * value.height }.map { left($0) - 0.02 }.min() ?? .infinity
+            let bottom = found.filter { top($0) > top(tile) + 0.5 * name.height && left($0) > left(tile) - 0.1 && left($0) < min(end, left(tile) + 0.15) }.map(top).min() ?? .infinity
+            let inside = pieces.indices.filter { !taken.contains($0) && pieces[$0].left > left(tile) - 0.02 && pieces[$0].left < end && y($0) < bottom && y($0) > top(tile) }
+            let behind = inside.filter { isLevel($0, tile.value) && pieces[$0].left >= value.right - 0.01 }.sorted { pieces[$0].left < pieces[$1].left }
             var unit = number.unit
-            if unit == nil { unit = inside.filter { isLevel($0, tile.value) && pieces[$0].left >= value.right - 0.01 }.sorted { pieces[$0].left < pieces[$1].left }.first.map { pieces[$0].text }.flatMap { units.contains(ReportNames.unitForm($0)) || Self.energy.contains($0.lowercased()) ? $0 : nil } }
-            var row = joined(tile.label, [ReportRow.Cell(text: [number.text, unit].compactMap { $0 }.joined(separator: " "), x: value.left, isFaint: value.isFaint)], y: y(tile.name), isLoose: tile.isLoose)
+            if unit == nil { unit = behind.first.map { pieces[$0].text }.flatMap { isUnit($0) ? $0 : nil } }
+            // Klebt klein noch eine Ziffer am Wert, fehlt ihm wahrscheinlich das Komma.
+            let isCut = behind.first.map { pieces[$0].left - value.right < 0.02 && pieces[$0].text.first?.isNumber == true } == true
+            // Mehrere Zahlen im großen Text: Was davon gilt, entscheidet die Zeile, nicht die Lage.
+            let text = number.count > 1 ? value.text : [number.text, unit].compactMap { $0 }.joined(separator: " ")
+            var row = joined(tile.label, [ReportRow.Cell(text: text, x: value.left, isFaint: value.isFaint)], y: y(tile.name), isLoose: tile.isLoose || isCut)
             row.isTile = true
             rows.append(row)
-            used.formUnion([tile.name, tile.value])
+            used.formUnion([tile.name, tile.value] + [tile.upper].compactMap { $0 })
             // Veränderung und Einstufung stehen auf Höhe von Name und Wert, die Skala darunter.
-            for index in inside where isLevel(index, tile.name) || isLevel(index, tile.value) || y(index) - y(tile.value) < 3 * max(value.height, name.height) && figure(pieces[index].text) != nil && pieces[index].height < value.height { used.insert(index) }
+            let base = max(y(tile.name), y(tile.value))
+            for index in inside where isLevel(index, tile.name) || isLevel(index, tile.value) || y(index) - base < 3 * max(value.height, name.height) && figure(pieces[index].text) != nil && pieces[index].height < value.height { used.insert(index) }
         }
         return (rows, pieces.indices.filter { !used.contains($0) }.map { pieces[$0] })
     }
 
+    // MARK: Zerteiltes und Zusammengeklebtes
+
+    /// „71“ groß und „,3 kg“ klein daneben: eine Zahl in zwei Stücken. Nachsehen soll trotzdem jemand.
+    private func united(_ pieces: [ReportPiece]) -> [ReportPiece] {
+        var next = pieces
+        for tail in pieces where tail.text.first.map({ ",.".contains($0) }) == true && tail.text.dropFirst().first?.isNumber == true {
+            guard let head = next.firstIndex(where: { $0.text.count < 5 && $0.text.allSatisfy(\.isNumber) && abs(($0.rightY - tail.leftY)) < 0.7 * $0.height && tail.left - $0.right > -0.5 * $0.height && tail.left - $0.right < 0.5 * $0.height }) else { continue }
+            let one = next[head]
+            next[head] = ReportPiece(one.text + tail.text, left: one.left, leftY: one.leftY, right: tail.right, rightY: one.rightY, height: one.height, isFaint: true)
+            next.removeAll { $0 == tail }
+        }
+        return next
+    }
+
+    /// „Gewicht ▼ 0,7 kg Körperfett ▼ 3,4 %“ und darunter „71,3 kg 22,4 %“: zwei Kacheln, als ein Stück gelesen.
+    private func parted(_ pieces: [ReportPiece]) -> [ReportPiece] {
+        var next: [ReportPiece] = [], cuts: [(piece: ReportPiece, lefts: [Double])] = []
+        func cut(_ piece: ReportPiece, _ starts: [Int], _ words: [String], lefts: [Double]?) -> [ReportPiece] {
+            let bounds = [0] + starts + [words.count], width = (piece.right - piece.left) / Double(max(piece.text.count, 1))
+            return zip(bounds, bounds.dropFirst()).enumerated().map { place, range in
+                let text = words[range.0..<range.1].joined(separator: " "), left = lefts?[place] ?? piece.left + width * Double(words[..<range.0].joined(separator: " ").count + min(range.0, 1))
+                return ReportPiece(text, left: left, leftY: piece.leftY, right: left + width * Double(text.count), rightY: piece.rightY, height: piece.height, isFaint: piece.isFaint)
+            }
+        }
+        for piece in pieces {
+            let words = piece.text.split(whereSeparator: \.isWhitespace).map(String.init)
+            guard words.count > 3, known(words) != nil else { next.append(piece); continue }
+            var starts: [Int] = [], last = 0
+            for index in words.indices.dropFirst(2) where words[(last + 1)..<index].contains(where: { bare($0) != nil }) && words[index].contains(where: \.isLetter) && known(Array(words[index...])) != nil { starts.append(index); last = index }
+            guard !starts.isEmpty else { next.append(piece); continue }
+            let parts = cut(piece, starts, words, lefts: nil)
+            next += parts; cuts.append((piece, parts.map(\.left)))
+        }
+        guard !cuts.isEmpty else { return pieces }
+        return next.flatMap { piece -> [ReportPiece] in
+            let words = piece.text.split(whereSeparator: \.isWhitespace).map(String.init), starts = words.indices.filter { bare(words[$0]) != nil }
+            guard starts.first == 0, let names = cuts.first(where: { $0.lefts.count == starts.count && abs($0.piece.left - piece.left) < 0.04 && piece.leftY > $0.piece.leftY && piece.leftY - $0.piece.leftY < 6 * $0.piece.height && piece.height >= 1.3 * $0.piece.height }) else { return [piece] }
+            return cut(piece, Array(starts.dropFirst()), words, lefts: names.lefts)
+        }
+    }
+
     private static let energy: Set<String> = ["kj"]
+    private func isUnit(_ text: String) -> Bool { units.contains(ReportNames.unitForm(text)) || Self.energy.contains(text.lowercased()) }
 
     /// „82,4 kg“, auch mit der Einstufung dahinter. `nil`, wenn der Text nicht mit einer Zahl beginnt.
     private func figure(_ text: String) -> (text: String, unit: String?, count: Int)? {
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard let first = words.first(where: { word in word.contains { $0.isLetter || $0.isNumber } }), first.contains(where: \.isNumber) else { return nil }
-        let count = words.filter { bare($0) != nil }.count
-        if let number = bare(first) {
-            let next = words.drop { $0 != first }.dropFirst().first
-            return (number, next.flatMap { units.contains(ReportNames.unitForm($0)) || Self.energy.contains($0.lowercased()) ? $0 : nil }, max(count, 1))
-        }
+        guard let first = words.first(where: { word in word.contains { $0.isLetter || $0.isNumber } }), first.contains(where: \.isNumber), ReportDates.without(text) == text else { return nil }
+        let count = words.filter { bare($0) != nil }.count, next = words.drop { $0 != first }.dropFirst().first
+        // „124/79 mmHg“
+        let halves = first.split(separator: "/", omittingEmptySubsequences: false)
+        if halves.count == 2, halves.allSatisfy({ (2...3).contains($0.count) && $0.allSatisfy(\.isNumber) }) { return (first, next.flatMap { isUnit($0) ? $0 : nil }, count + 1) }
+        if let number = bare(first) { return (number, next.flatMap { isUnit($0) ? $0 : nil }, max(count, 1)) }
         // „82,4kg“
         let figures = String(first.prefix { "0123456789.,".contains($0) }), unit = String(first.dropFirst(figures.count))
-        guard let number = bare(figures), units.contains(ReportNames.unitForm(unit)) || Self.energy.contains(unit.lowercased()) else { return nil }
+        guard let number = bare(figures), isUnit(unit) else { return nil }
         return (number, unit, count + 1)
+    }
+
+    /// Der bekannte Name am Anfang, so lang wie möglich: „Vitamin D“, „Vitamin B12“.
+    private func known(_ words: [String], _ piece: ReportPiece? = nil) -> Label? {
+        for count in stride(from: min(words.count, 5), to: 0, by: -1) {
+            // „Body Fat Mass“ ist nicht „Body Fat“. Dahinter darf nur ein Zeichen oder die Veränderung stehen.
+            if words.indices.contains(count), words[count].filter(\.isLetter).count > 1, !words[count].contains(where: \.isNumber) { continue }
+            let cell = ReportRow.Cell(text: words[..<count].joined(separator: " "), x: piece.map { ($0.left + $0.right) / 2 } ?? 0, isFaint: piece?.isFaint ?? false, left: piece?.left, height: piece?.height)
+            if let label = label(cell), !label.targets.isEmpty { return label }
+        }
+        return nil
     }
 
     /// Der Name einer Kachel, ohne Dreieck und Veränderung dahinter. Das Dreieck liest die Texterkennung auch als „A“ oder „V“.
     private func tileName(_ piece: ReportPiece) -> Label? {
         var words = piece.text.split(whereSeparator: \.isWhitespace).map(String.init)
         guard words.first?.contains(where: \.isLetter) == true else { return nil }
+        // Ein Symbol vor dem Namen wird zu einem einzelnen Buchstaben.
+        if let known = known(words, piece) ?? (words[0].count == 1 ? known(Array(words.dropFirst()), piece) : nil) { return known }
         words = Array(words.prefix { word in word.contains(where: \.isLetter) && !word.contains(where: \.isNumber) || units.contains(ReportNames.unitForm(word.filter { !"()[]".contains($0) })) })
         while words.count > 1, let last = words.last, last.filter(\.isLetter).count == 1, !units.contains(ReportNames.unitForm(last)), !"()[]".contains(last.first ?? " ") { words.removeLast() }
-        let cell = ReportRow.Cell(text: words.joined(separator: " "), x: (piece.left + piece.right) / 2, isFaint: piece.isFaint, left: piece.left)
-        if let known = label(cell) { return known }
+        let cell = ReportRow.Cell(text: words.joined(separator: " "), x: (piece.left + piece.right) / 2, isFaint: piece.isFaint, left: piece.left, height: piece.height)
+        if let extra = label(cell) { return extra }
         guard cell.text.filter(\.isLetter).count > 2, words.count < 5, !ReportLayout.isStatus(ReportNames.words(cell.text)) else { return nil }
         return Label(cell: cell, name: cell.text, targets: [], unit: nil, hasForeignUnit: false)
+    }
+
+    /// „Viszerales | Fett“, „Ideales | Gewicht“. Nur, wenn beides zusammen etwas anderes heißt als die untere Zeile allein.
+    private func twoLines(_ upper: ReportPiece, _ lower: ReportPiece) -> Label? {
+        let above = upper.text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard above.count < 3, !above.isEmpty, !upper.text.contains(where: \.isNumber), tileName(upper)?.targets.isEmpty != false, let below = tileName(lower) else { return nil }
+        let name = above.joined(separator: " ") + " " + below.name, words = ReportNames.words(name)
+        let cell = ReportRow.Cell(text: name, x: below.cell.x, isFaint: upper.isFaint || lower.isFaint, left: lower.left, height: lower.height)
+        if let label = label(cell), !label.targets.isEmpty { return Label(cell: cell, name: label.name, targets: label.targets, unit: label.unit ?? below.unit, hasForeignUnit: label.hasForeignUnit) }
+        // „Protein“ über „Fett“ sind zwei Zeilen einer Liste, „Subkutanes“ gehört zum Wort darunter.
+        let isAdjective = above.last.map { word in ["es", "-", "ous", "al"].contains { word.hasSuffix($0) } } == true
+        guard isAdjective, !below.targets.isEmpty, ReportLayout.isExtra(words) || ReportLayout.topic(words) != nil || ReportLayout.isEarlier(words) else { return nil }
+        return Label(cell: cell, name: name, targets: [], unit: below.unit, hasForeignUnit: false)
     }
 
     private func joined(_ label: Label, _ cells: [ReportRow.Cell], y: Double, isLoose: Bool) -> ReportRow {
@@ -379,7 +515,9 @@ struct ReportGrid {
 
     /// Je Name die nächste Zahl der Zeile `index`, jede Zahl nur einmal.
     private func pairs(_ labels: [Label], _ rows: [ReportRow], at index: Int) -> [(label: Label, group: Group)] {
-        guard rows.indices.contains(index), !rows[index].isArranged, let groups = groups(rows[index].cells) else { return [] }
+        guard rows.indices.contains(index), !rows[index].isArranged, let all = groups(rows[index].cells) else { return [] }
+        // Deutlich kleiner als der Name: die Achse einer Kurve oder die Veränderung.
+        let groups = all.filter { group in !labels.contains { label in (group.cells[0].height ?? 1) < 0.75 * (label.cell.height ?? 0) } }
         if labels.count == 1, let first = groups.first, abs(first.left - labels[0].cell.left) < (isTable ? 0.5 : 0.3) {
             return [(labels[0], groups.count == 1 ? first : Group(cells: rows[index].cells, isSigned: first.isSigned))]
         }
@@ -397,6 +535,34 @@ struct ReportGrid {
     }
 
     private func score(_ pairs: [(label: Label, group: Group)]) -> Int { pairs.reduce(0) { $0 + ($1.label.targets.isEmpty ? 0 : fit($1.label, $1.group) == .fits ? 1 : -1) } }
+
+    // MARK: Verlauf unter einem Namen
+
+    /// „Gewicht“ und darunter je Zeile ein Tag mit seinem Wert, egal in welcher Reihenfolge. Es zählt der neueste.
+    private func histories(_ rows: [ReportRow]) -> [ReportRow] {
+        var next: [ReportRow] = [], index = 0
+        while index < rows.count {
+            let head = rows[index]
+            index += 1
+            next.append(head)
+            guard head.cells.count == 1, let label = labels(head)?.first else { continue }
+            var lines: [(days: [DayKey], group: Group)] = []
+            while index < rows.count {
+                let cells = rows[index].cells.compactMap { cell -> ReportRow.Cell? in
+                    let text = ReportDates.without(cell.text).trimmingCharacters(in: .whitespaces)
+                    return text.contains { $0.isLetter || $0.isNumber } ? ReportRow.Cell(text: text, x: cell.x, isFaint: cell.isFaint, left: cell.left, height: cell.height) : nil
+                }
+                guard ReportDates.without(rows[index].text) != rows[index].text, let groups = groups(cells), groups.count == 1 else { break }
+                lines.append((ReportDates.days(in: rows[index].text), groups[0])); index += 1
+            }
+            guard !lines.isEmpty else { continue }
+            // Ohne Jahr oder mit zwei Werten vom selben Tag ist offen, welcher der neueste ist.
+            let last = lines.flatMap(\.days).max(), newest = lines.filter { $0.days.first == last }, isClear = lines.count == 1 || lines.allSatisfy { $0.days.count == 1 } && newest.count == 1
+            next.removeLast()
+            next.append(joined(label, (isClear ? newest.first ?? lines[0] : lines[0]).group.cells, y: head.y, isLoose: !isClear))
+        }
+        return next
+    }
 
     // MARK: Namen als Überschrift der Spalten
 

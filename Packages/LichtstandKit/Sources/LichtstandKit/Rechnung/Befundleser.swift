@@ -113,6 +113,8 @@ public struct ReportReading: Sendable, Equatable {
         let isClear = findings.contains { !$0.doubts.contains(where: \.isDeep) }
         let lost = unknown.filter { [.unknown, .unit, .impossible].contains($0.reason) }.count
         if findings.isEmpty, unknown.contains(where: { $0.reason == .impossible }) { return false }
+        // Laborwerte verschwinden nie: Unklares steht dort einzeln zum Ankreuzen.
+        if findings.contains(where: { if case .lab = $0.target { true } else { false } }) { return true }
         return isClear || findings.count + lost < 3
     }
 
@@ -161,6 +163,8 @@ public struct ReportReader: Sendable {
             // Auf der nächsten Seite kann der Urin weitergehen.
             if let last = around.samples.last { sample = last == .blood ? .blood : .unsure }
         }
+        // „Kohlenhydrate 45 %, Eiweiß 25 %, Fett 30 %“ ist Essen und kein Körperfett.
+        if rows.contains(where: { ReportLayout.isFood(ReportNames.words($0.text)) }) { found = found.map { $0.isBareFat ? $0.asFood : $0 } }
         var reading = sorted(found)
         (reading.date, reading.suggestions) = ReportDates.find(rows, today: today)
         return reading
@@ -199,6 +203,9 @@ public struct ReportReader: Sendable {
     private struct Found {
         let targets: [ReportTarget], name: String, isExact: Bool, mayAssign: Bool, row: ReportRow.Reading, source: String, page: Int
         var reason = ReportReason.unknown, context = ""
+        /// Nur „Fett“, ohne „Körper“ davor.
+        var isBareFat: Bool { targets == [.body(.bodyFat)] && ["fett", "fat"].contains(ReportNames.words(name).joined()) }
+        var asFood: Found { Found(targets: [], name: name, isExact: false, mayAssign: false, row: row, source: source, page: page, reason: .unknown, context: context) }
         var key: String { targets.isEmpty ? ReportNames.words(name).joined() : targets.map(\.key).joined(separator: "+") }
     }
 
@@ -236,7 +243,9 @@ public struct ReportReader: Sendable {
             if !ReportLayout.isAdjusted(ReportNames.words(rest.joined(separator: " "))), rest.allSatisfy({ $0.hasPrefix("(") || $0.hasPrefix("[") }) {
                 // „Lean Mass (g)“: So gibt Lichtstand den Wert nicht an. „(FFM)“ ist nur das Kürzel.
                 let isForeign = unit == nil && rest.contains { $0.filter(\.isLetter).count < 3 && targets(ReportNames.words($0)) == nil }
-                return made(tokens.prefix(known.count).joined(separator: " "), known.targets, isForeign: isForeign)
+                // „Gewicht (Ziel)“: Der Zusatz bleibt am Namen, sonst sähe es aus wie das Gewicht von heute.
+                let added = ReportNames.words(rest.joined(separator: " ")), isOther = ReportLayout.topic(added) != nil || ReportLayout.isEarlier(added)
+                return made((tokens.prefix(known.count) + (isOther ? rest : [])).joined(separator: " "), known.targets, isForeign: isForeign)
             }
         }
         let words = ReportNames.words(zip(tokens, forms).filter { !units.contains($1) }.map(\.0).joined(separator: " "))
@@ -260,7 +269,7 @@ public struct ReportReader: Sendable {
         guard !all.contains(where: { $0.words.contains { $0.contains(where: \.isNumber) } || $0.words.count > 6 }) else { return nil }
         let found = all.compactMap { cell, words -> (x: Double, topic: ReportLayout.Topic?)? in
             guard label(cell) == nil else { return nil }
-            if let topic = ReportLayout.topic(words), !ReportLayout.isStatus(words) { return (cell.x, topic) }
+            if let topic = ReportLayout.topic(words), !ReportLayout.isStatus(words) { return ReportLayout.isHeading(row.text, ReportNames.words(row.text), topic) ? (cell.x, topic) : nil }
             return ReportLayout.isWhole(words) ? (cell.x, nil) : nil
         }
         return found.isEmpty ? nil : found
@@ -440,7 +449,10 @@ public struct ReportReader: Sendable {
         let hasRange = !(value.low + value.high).isEmpty
         // Worum es geht, sagt zuerst der Name selbst, dann der Abschnitt. Arm und Bein stehen manchmal hinter der Einheit.
         let nameWords = ReportNames.words(name)
-        var subject = (known != nil && added.isEmpty ? nil : ReportLayout.topic(nameWords)) ?? topic
+        // Ein Abschnitt mit Zielen oder Veränderungen gilt nur für Körperwerte. Beim Blut stehen solche Wörter in Hinweisen zwischen den Zeilen.
+        var subject = (known != nil && added.isEmpty ? nil : ReportLayout.topic(nameWords)) ?? (known == nil || isBody ? topic : nil)
+        // „Startgewicht“
+        if known == nil, subject == nil, value.unit != nil, ReportLayout.isEarlier(nameWords) { return skipped(.earlier, value) }
         if isDivisible, subject == nil, ReportNames.words(row.text).contains(where: ReportLayout.isLimb) { subject = .segment }
         if let subject, subject != .segment || known == nil || isDivisible, value.unit != nil || known != nil { return skipped(ReportLayout.reason(subject), value) }
         var hits: [ReportTarget] = [], isExact = true

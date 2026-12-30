@@ -9,8 +9,10 @@ struct ReportRow: Sendable {
         var isFaint = false
         /// Linke Kante.
         var left: Double
+        /// Höhe der Schrift, in Tabellen unbekannt.
+        var height: Double?
 
-        init(text: String, x: Double, isFaint: Bool = false, left: Double? = nil) { self.text = text; self.x = x; self.isFaint = isFaint; self.left = left ?? x }
+        init(text: String, x: Double, isFaint: Bool = false, left: Double? = nil, height: Double? = nil) { self.text = text; self.x = x; self.isFaint = isFaint; self.left = left ?? x; self.height = height }
     }
     var cells: [Cell]
     /// Höhe auf der Seite.
@@ -33,7 +35,7 @@ struct ReportRow: Sendable {
         return words.count == 1 || words.count == 2 && Self.mark(words[1].lowercased()) != nil
     }
     /// Dieselbe Reihe, schlecht zu lesen.
-    var faded: ReportRow { with(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true, left: $0.left) }) }
+    var faded: ReportRow { with(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true, left: $0.left, height: $0.height) }) }
     /// Andere Zellen, sonst gleich.
     func with(_ cells: [Cell]) -> ReportRow { var row = self; row.cells = cells; return row }
 
@@ -89,7 +91,7 @@ struct ReportRow: Sendable {
         }
         func height(_ row: [Placed]) -> Double { row.map { ($0.leftY + $0.rightY) / 2 }.reduce(0, +) / Double(row.count) }
         return rows.sorted { height($0) < height($1) }.map { row in
-            var one = ReportRow(row.map { Cell(text: $0.piece.text, x: ($0.left + $0.right) / 2, isFaint: $0.piece.isFaint, left: $0.left) })
+            var one = ReportRow(row.map { Cell(text: $0.piece.text, x: ($0.left + $0.right) / 2, isFaint: $0.piece.isFaint, left: $0.left, height: $0.piece.height) })
             one.y = height(row)
             return one
         }
@@ -118,6 +120,7 @@ struct ReportRow: Sendable {
     }
 
     private static let resultWords: Set<String> = Set(["ergebnis", "ergebnisse", "wert", "resultat", "messwert", "result", "results", "value", "aktuell", "istwert", "heute", "jetzt", "neu", "current", "today", "now"].map(ReportNames.fold))
+    private static let firstWords: Set<String> = ["erste", "start", "anfang", "first"]
     private static let otherWords: Set<String> = Set(["einheit", "einheiten", "unit", "units", "untersuchung", "untersuchungen", "parameter", "analyse", "analyt", "test", "bezeichnung", "messung", "name", "material", "flag", "kommentar", "korperzusammensetzung"].map(ReportNames.fold))
 
     /// `nil`, wenn es keine Kopfzeile ist. „Vorwert 12.01.26“ gehört dazu, dann müssen aber drei Spalten bekannt sein.
@@ -126,7 +129,10 @@ struct ReportRow: Sendable {
         let isDated = text.contains(where: \.isNumber), bare = isDated ? cells.map { ReportDates.without($0.text) } : cells.map(\.text)
         guard !bare.contains(where: { $0.contains(where: \.isNumber) }) else { return nil }
         if isDated, let dated = datedColumns(bare) { return dated }
-        let all = zip(cells, bare).map { cell, text in (kind: Self.kind(ReportNames.words(text)), x: cell.x) }
+        var all = zip(cells, bare).map { cell, text in (kind: Self.kind(ReportNames.words(text)), x: cell.x) }
+        // „Erste Messung | Letzte Messung“: Hier ist die letzte die jetzige.
+        let first = bare.indices.filter { ReportNames.words(bare[$0]).contains(where: Self.firstWords.contains) }, last = bare.indices.filter { ReportNames.words(bare[$0]).contains { $0.hasPrefix("letzt") || $0 == "last" } }
+        if first.count == 1, last.count == 1, !all.contains(where: { $0.kind == .result }) { all[first[0]].kind = .earlier; all[last[0]].kind = .result }
         guard all.contains(where: { $0.kind == .result }), all.filter({ $0.kind != nil }).count > (isDated ? 2 : 1) else { return nil }
         return Columns(all: all.map { (kind: $0.kind ?? .other, x: $0.x) })
     }
