@@ -53,7 +53,15 @@ enum Pruefansicht: String, CaseIterable {
     static let isFresh = arguments.contains("-frisch")
 
     /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
-    static let hasWeather = arguments.contains("-wetter")
+    static let hasWeather = arguments.contains("-wetter") || weatherSample.map { $0 != .off } == true
+
+    /// `-wetterfall <fall>`: was statt Standort und Netz kommt. „aus“: Wetter aus, nach dem Einschalten kommt festes. „abend“: Die Sonne geht gleich unter,
+    /// egal wie spät es ist. „fehler“: Erst „Erneut versuchen“ gelingt.
+    enum WeatherSample: String { case fixed = "fest", off = "aus", evening = "abend", denied = "gesperrt", failed = "fehler" }
+    static let weatherSample: WeatherSample? = {
+        guard let i = arguments.firstIndex(of: "-wetterfall"), arguments.indices.contains(i + 1) else { return arguments.contains("-wetter") ? .fixed : nil }
+        return WeatherSample(rawValue: arguments[i + 1])
+    }()
 
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil

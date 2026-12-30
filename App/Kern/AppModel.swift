@@ -158,7 +158,7 @@ final class AppModel {
             if let peaks = Pruefansicht.pulsePeaks { userData.change(\.pulsePeaks) { $0 = peaks } }
             // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
             userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
-            if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
+            if Pruefansicht.hasWeather { await WeatherService.shared.refresh() }
         }
         #endif
         forgetValues()
@@ -641,7 +641,7 @@ final class AppModel {
 
     /// Sichert zuerst das eigene Profil, damit es nach den Beispieldaten schon da ist.
     func finishOnboarding(profile: UserProfile, demo: Bool, weather: Bool) async {
-        update(\.profile, recompute: false) { $0 = profile }
+        update(\.profile, recompute: false) { $0 = profile; $0.name = UserProfile.trimmed(profile.name) }
         update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
         NachtFrage.skipToday()
         recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg

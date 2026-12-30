@@ -9,7 +9,7 @@ import SwiftUI
 final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
     enum Sheet: Identifiable {
-        case schnellEintrag, assistent, einstellungen, aenderungen, plan(UUID), routine(Routine)
+        case schnellEintrag, assistent, einstellungen, aenderungen, plan(UUID), routine(Routine), score(DayScore)
         /// Frage nach der letzten Nacht, mit dem Tag der Antworten.
         case nacht(DayKey)
         var id: String {
@@ -21,8 +21,10 @@ final class AppRouter {
             case .plan(let id): "plan \(id)"
             case .routine(let routine): "routine \(routine.id)"
             case .nacht(let day): "nacht \(day)"
+            case .score(let score): "score \(score.id)"
             }
         }
+        var isScore: Bool { if case .score = self { true } else { false } }
     }
     var section: Section
     /// Reihenfolge der Blätter. Von außen öffnet `show`, das gilt auch, während noch eines schließt.
@@ -55,7 +57,11 @@ final class AppRouter {
     }
     /// Ein Blatt ist ganz zu. Jetzt kommt das gewünschte, danach das Gespräch, aus dem es kam.
     func closed() { flow.closed(); if sheet == nil, next == nil { timesClear += 1 } }
-    func show(_ wanted: Sheet) { flow.show(wanted) }
+    /// Aus Belastung, Erholung oder Schlaf heraus schließt erst deren Blatt und kommt danach wieder.
+    func show(_ wanted: Sheet) {
+        guard let sheet, sheet.isScore else { flow.show(wanted); return }
+        if !wanted.isScore { flow.openAlone(wanted, returningTo: sheet) }
+    }
 
     /// Öffnet das Gespräch, auf Wunsch gleich mit einer Frage.
     func ask(_ question: CoachQuestion? = nil, inNewTalk: Bool = false) { startsNewTalk = inNewTalk; self.question = question; show(.assistent) }

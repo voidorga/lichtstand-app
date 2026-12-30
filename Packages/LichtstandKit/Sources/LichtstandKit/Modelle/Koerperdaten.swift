@@ -170,6 +170,11 @@ public struct UserProfile: Codable, Sendable, Equatable {
     public var seenAgeWeek: DayKey?
     public init() {}
 
+    /// Für die Begrüßung. `nil`: kein Name, Leerraum zählt nicht. Verlässt das iPhone nie.
+    public var firstName: String? { name.split(whereSeparator: \.isWhitespace).first.map(String.init) }
+    /// Ein getippter Name ohne Leerraum am Rand.
+    public static func trimmed(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     public func age(on date: Date = Date(), calendar: Calendar = .current) -> Double? {
         birthDate.map { date.timeIntervalSince($0) / (365.2425 * 86_400) }
     }

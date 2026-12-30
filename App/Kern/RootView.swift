@@ -168,6 +168,7 @@ struct RootView: View {
                 } }
             case .routine(let routine): RoutineEditor(routine: routine)
             case .nacht(let day): NachtBlatt(day: day)
+            case .score(let score): RisingPage { score.page }
             }
         }
         // Die Leiste gibt es erst nach Einrichtung und Laden der eigenen Daten. Beides gilt damit auch für die Frage nach der Nacht.

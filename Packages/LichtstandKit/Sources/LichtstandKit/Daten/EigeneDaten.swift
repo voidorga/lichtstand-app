@@ -232,6 +232,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var assistantCards = false
     /// Das Journal hat schon die kürzere Vorgabe. In älteren Dateien fehlt das, dann stellt `settle` einmal um.
     var hasNewJournal = true
+    /// „Nicht jetzt“ auf die Frage nach dem Namen. Die Übersicht fragt dann nicht mehr.
+    public var skipsNameQuestion = false
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -256,7 +258,11 @@ public struct AppSettings: Codable, Sendable, Equatable {
         cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
         assistantCards = try c.decodeIfPresent(Bool.self, forKey: .assistantCards) ?? d.assistantCards
         hasNewJournal = try c.decodeIfPresent(Bool.self, forKey: .hasNewJournal) ?? false
+        skipsNameQuestion = try c.decodeIfPresent(Bool.self, forKey: .skipsNameQuestion) ?? d.skipsNameQuestion
     }
+
+    /// Ob die Übersicht nach dem Namen fragt. Mit Beispieldaten nie, dort gehört das Profil zum Beispiel.
+    public func asksForName(_ profile: UserProfile) -> Bool { onboardingDone && !demoMode && !skipsNameQuestion && profile.firstName == nil }
 
     /// Fassung 1.0 merkte sich den Namen des Modells. Opus war dort voreingestellt, deshalb zählt es nur, wenn Claude auch gewählt war.
     private static func wasThorough(_ decoder: Decoder, _ coach: CoachProvider) -> Bool {

@@ -30,11 +30,7 @@ struct ProfilView: View {
 
     @ViewBuilder private var fields: some View {
         Section {
-            HStack {
-                Text("Name").foregroundStyle(Theme.text)
-                TextField(leise: "Optional", text: $draft.name).multilineTextAlignment(.trailing).textContentType(.givenName).submitLabel(.done)
-            }
-            .blassWennGesperrt()
+            NameFeld(name: $draft.name)
             GeburtsdatumFeld(date: $draft.birthDate)
             GeschlechtFeld(sex: $draft.sex)
             ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $draft.heightCm)
@@ -103,7 +99,7 @@ struct ProfilView: View {
     private func save() {
         guard isLoaded, !model.data.settings.demoMode else { return }
         var changed = model.data.profile
-        changed.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        changed.name = UserProfile.trimmed(draft.name)
         changed.birthDate = draft.birthDate; changed.sex = draft.sex; changed.heightCm = draft.heightCm
         changed.maxHeartRateOverride = draft.maxHeartRateOverride; changed.sleepNeedOverride = draft.sleepNeedOverride
         guard changed != model.data.profile else { return }

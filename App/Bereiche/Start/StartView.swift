@@ -83,17 +83,18 @@ struct StartView: View {
     }
 
     private var profilePage: some View {
-        StartSeite(title: "Ein paar Angaben", text: "Nur, was die Rechnung braucht. Alles ist freiwillig und später änderbar.") {
+        StartSeite(title: "Ein paar Angaben", text: "Alles ist freiwillig und später änderbar.") {
             EmptyView()
         } content: {
-            StartFeld(note: "Für Pulszonen, Schlafbedarf und biologisches Alter. Ohne Datum gibt es kein biologisches Alter.") {
+            StartFeld { NameFeld(name: $profile.name, box: $0) }
+            StartFeld(InfoButton("Geburtsdatum", "Für Pulszonen, Schlafbedarf und biologisches Alter. Ohne Datum gibt es kein biologisches Alter."), isTyped: false) { _ in
                 GeburtsdatumFeld(date: $profile.birthDate)
             }
-            StartFeld(note: "Vergleichswerte für Tiefschlaf und Ausdauer unterscheiden sich nach Geschlecht. Ohne Angabe gelten mittlere Werte.") {
+            StartFeld(InfoButton("Biologisches Geschlecht", "Vergleichswerte für Tiefschlaf und Ausdauer unterscheiden sich nach Geschlecht. Ohne Angabe gelten mittlere Werte."), isTyped: false) { _ in
                 GeschlechtFeld(sex: $profile.sex)
             }
-            StartFeld(note: "Für dein Kalorienziel.") {
-                ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $profile.heightCm)
+            StartFeld(InfoButton("Größe", "Für dein Kalorienziel.")) {
+                ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $profile.heightCm, box: $0)
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -253,19 +254,29 @@ private struct StartSeite<Art: View, Content: View>: View {
     }
 }
 
-/// Eingabekarte mit Erklärung darunter.
+/// Eingabekarte, auf Wunsch mit „i“ daneben. In den Bedienungshilfe-Größen steht es darunter, sonst bliebe dem Feld zu wenig Breite.
 private struct StartFeld<Field: View>: View {
-    let note: String, field: Field
+    let info: InfoButton?, field: (FocusState<Bool>.Binding) -> Field
+    /// Ein Feld zum Tippen: Dann öffnet es auch der Rand der Karte.
+    let isTyped: Bool
+    @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(note: String, @ViewBuilder field: () -> Field) { self.note = note; self.field = field() }
+    init(_ info: InfoButton? = nil, isTyped: Bool = true, @ViewBuilder field: @escaping (FocusState<Bool>.Binding) -> Field) { self.info = info; self.isTyped = isTyped; self.field = field }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            VStack(alignment: .leading, spacing: 0) { field }
-                .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xs)
-                .glassCard(padding: 0)
-            Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.l)
+        if isTyped { card.tippKasten($isFocused) } else { card }
+    }
+
+    private var card: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        return layout {
+            VStack(alignment: .leading, spacing: 0) { field($isFocused) }.frame(maxWidth: .infinity)
+            // Die Tippfläche ragt in das Polster der Karte, das Zeichen steht dann bündig.
+            if let info { info.padding(typeSize.isAccessibilitySize ? .leading : .trailing, -Theme.Space.m) }
         }
+        .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+        .glassCard(padding: 0)
     }
 }
 

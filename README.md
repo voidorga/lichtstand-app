@@ -27,7 +27,7 @@ Mac-Jobs laufen nur auf Ansage, siehe `AGENTS.md`.
 
 ## Fremde Quellen und Dienste
 
-- Wetter: [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort.
+- Wetter (abschaltbar): [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Übertragen wird nur ein auf etwa einen Kilometer gerundeter Standort. Denselben gerundeten Standort bekommt Apple, um den Ortsnamen zu liefern. Mit dem Wetter kommen Auf- und Untergang der Sonne, danach richtet sich der Himmel der Übersicht.
 - Lebensmittelsuche: [Open Food Facts](https://world.openfoodfacts.org/), ODbL. Übertragen wird nur der Suchbegriff oder Barcode.
 - Übungsliste: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), Unlicense. Namen und Hinweise sind eigene Texte, Bilder werden nicht übernommen.
 - Claude: wird nur mit ausdrücklicher Zustimmung angesprochen, über einen eigenen Server. Was dabei übertragen werden darf, legt der Vertrag in `Vertrag/` fest.

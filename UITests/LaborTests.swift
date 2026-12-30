@@ -443,7 +443,7 @@ final class LaborTests: XCTestCase {
         user.expect("Los geht", timeout: 20)
         // Eine übrig gebliebene Datei käme beim nächsten Start als „Wiedergefundenes Dokument“ zurück.
         user = restart()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.open(tab: "Biologie"); openDocuments(user)
         user.expect("Noch keine Dokumente")
     }

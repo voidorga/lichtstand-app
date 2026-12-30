@@ -259,6 +259,7 @@ private struct WetterAbschnitt: View {
             if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
                 Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention)
             }
+            if let source = WeatherService.source { Link(destination: source) { Text.ganz("Wetterdaten von Open-Meteo.com").tapArea() }.formularZeile() }
         } header: { Text("Wetter") } footer: {
             Text.ganz(WeatherService.privacy)
         }

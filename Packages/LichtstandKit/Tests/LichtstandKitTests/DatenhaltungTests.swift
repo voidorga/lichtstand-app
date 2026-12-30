@@ -176,6 +176,19 @@ import Testing
         #expect(old.onboardingDone && !old.demoMode && old.historyDays == 365 && old.coach == .rules)
     }
 
+    /// Eine Datei aus der Zeit vor der Frage nach dem Namen fragt einmal nach, „Nicht jetzt“ übersteht das Speichern.
+    @Test func frageNachDemNamen() throws {
+        var settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true,"weatherEnabled":true}"#.utf8)), profile = UserProfile()
+        #expect(!settings.skipsNameQuestion && settings.weatherEnabled && settings.asksForName(profile))
+        profile.name = " \n"; #expect(settings.asksForName(profile) && profile.firstName == nil, "Leerraum ist kein Name")
+        profile.name = "  Kim Beispiel "; #expect(!settings.asksForName(profile) && profile.firstName == "Kim" && UserProfile.trimmed(profile.name) == "Kim Beispiel")
+        profile.name = ""; settings.demoMode = true; #expect(!settings.asksForName(profile), "Beispieldaten fragen nicht")
+        settings.demoMode = false; settings.skipsNameQuestion = true
+        let read = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(read == settings && read.skipsNameQuestion && !read.asksForName(profile))
+        #expect(!AppSettings().asksForName(profile), "In der Einrichtung steht das Feld schon da")
+    }
+
     // MARK: Laden und Eintragen gleichzeitig
 
     private func loaded(water: Double?) -> [DayKey: DayRecord] { var r = DayRecord(day: lastDay); r.waterMl = water; return [lastDay: r] }
