@@ -73,9 +73,26 @@ hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "
 hits=$(grep -rlF '.searchable(' App --include='*.swift' | xargs grep -lE 'placement: \.(confirmation|cancellation)Action' | xargs -r grep -LF '.searchPresentationToolbarBehavior(.avoidHidingContent)')
 [ -n "$hits" ] && report "Suchfeld in einem Blatt mit Knopf in der oberen Leiste, beim Suchen verschwindet er. Lösung: .searchPresentationToolbarBehavior(.avoidHidingContent) hinter .searchable." "$hits"
 
-# Open-Meteo verlangt die Nennung mit Verweis und Lizenz, sie steht im WetterBlatt.
+# Apple verlangt bei WeatherKit das Zeichen „ Weather“ und den Verweis auf die Rechtsseite, beides steht in WetterQuelle.
 hits=$(grep -rnE '\.temperature\b' App --include='*.swift' | grep -vE '^App/(Kern/WeatherService|Bereiche/Heute/Wetter)\.swift:')
-[ -n "$hits" ] && report "Temperatur ohne Weg zur Quelle. Lösung: WetterKapsel oder WetterKopf benutzen, ein Tipp darauf öffnet das WetterBlatt mit Verweis und Lizenz." "$hits"
+[ -n "$hits" ] && report "Temperatur ohne Weg zur Quelle. Lösung: WetterKapsel oder WetterKopf benutzen, ein Tipp darauf öffnet das WetterBlatt mit WetterQuelle." "$hits"
+hits=""
+while IFS='|' read -r path part; do grep -qsF -- "$part" "$path" || hits+="$path: $part"$'\n'; done <<'EOF'
+App/Kern/WeatherService.swift|static let mark = "\u{F8FF} Weather"
+App/Kern/WeatherService.swift|https://weatherkit.apple.com/legal-attribution.html
+App/Kern/WeatherService.swift|answer.legalPageURL
+App/Bereiche/Heute/Wetter.swift|WetterQuelle()
+App/Bereiche/Heute/Wetter.swift|Link(destination: source.legalPage)
+App/Bereiche/Heute/Wetter.swift|Text.ganz(WeatherService.mark, spoken: "Apple Weather")
+App/Bereiche/Heute/Wetter.swift|.sheet(isPresented: $isOpen) { WetterBlatt() }
+App/Bereiche/Einstellungen/UebersichtEinstellungenView.swift|WetterQuelle(
+App/Bereiche/Einstellungen/RechnungView.swift|\(WeatherService.mark)
+App/Bereiche/Einstellungen/RechnungView.swift|WeatherService.shared.source.legalPage
+App/Lichtstand.entitlements|com.apple.developer.weatherkit
+EOF
+[ -n "$hits" ] && report "Nennung von Apple Weather oder die Berechtigung dafür fehlt. Lösung: WetterQuelle, WeatherService.mark und com.apple.developer.weatherkit wieder einsetzen, das verlangt Apple." "${hits%$'\n'}"
+hits=$(grep -rniE 'open[-_ ]?meteo' "${src[@]}" UITests Packages/LichtstandKit/Tests Config project.yml docs)
+[ -n "$hits" ] && report "Alter Wetterdienst. Lösung: Das Wetter kommt nur von Apple (WeatherKit), siehe App/Kern/WeatherService.swift." "$hits"
 
 # iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
 hits=$(grep -rn 'presentationDetents(' App --include='*.swift')

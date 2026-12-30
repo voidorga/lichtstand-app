@@ -65,7 +65,7 @@ extension LineBreaks {
         scheiben|lenken schien|beine schien|beinen schiff|schaukel schild|drüse schild|drüsen|hormon schild|drüsen|hormons schlaf|bedarf schlaf|blöcke
         schlaf|daten schlaf|dauer schlaf|defizit schlaf|effizienz schlafens|zeit schlaf|fokus schlaf|konto schlaf|messung schlaf|phasen schlaf|position schlaf|regel|mäßigkeit
         schlaf|tracking schlaf|verlauf schlaf|wert schlaf|zimmer schlag|anfall schlangen|stütz schlech|terem schlitten|griffe schlitten|zug schluss|zeichen
-        schlüssel|bund schnee|schauer schritt|stellung schritt|weite schrägbank|drücken schräg|brust|presse schulter|ablage schulter|blatt schulter|blatt|zug
+        schlüssel|bund schnee|schauer schritt|stellung schritt|weite schnee|regen schnee|sturm schnee|treiben schrägbank|drücken schräg|brust|presse schulter|ablage schulter|blatt schulter|blatt|zug
         schulter|blätter schulter|breit schulter|drücken schulter|heben schulter|höhe schulter|presse schulter|tippen schwanger|schaft schweine|schnitzel
         schwung|drücken schwäch|sten schät|zungen schätzungs|weise seil|klettern seil|springen seiten|wechsel seit|sprünge silben|trennung sitz|polster
         skater|sprung ski|langlauf snow|boarden sonntag|abend spazier|gang speicher|form speise|karte sperr|bildschirm spiri|tuose sprach|modell sprung|kniebeuge
@@ -74,7 +74,7 @@ extension LineBreaks {
         tages|durch|schnitt tages|mittel tages|planung tages|summen tages|verlauf tages|werten team|training technik|übung teilchen|zahl telefon|Seelsorge
         telefon|nummern testo|steron thrombo|zyten tipp|fehlers tisch|tennis trai|niertes trainings|frei trainings|minuten trainings|plan trainings|pläne
         trocken|obst trainings|punkte trainings|reize trainings|stand trainings|tag trainings|vorlagen trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
-        treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf trizeps|maschine trizeps|strecken um|gekehrter um|gerechnet umlenk|rolle
+        treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf tropen|sturm trizeps|maschine trizeps|strecken um|gekehrter um|gerechnet umlenk|rolle
         um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|günstiger un|verändert un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
         unter|brochen unter|fangen unter|halten unter|haltung unter|scheiden unter|schenkeln unter|schied unter|schiede unter|schied|lich unter|stützt
         unter|stützung unter|suchung un|ver|schlüsselt un|voll|ständig varia|bilität ver|bindungen ver|bundenen ver|fälschen ver|gangenen ver|gleich|bar

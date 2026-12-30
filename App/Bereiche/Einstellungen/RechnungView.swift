@@ -169,8 +169,8 @@ struct QuellenView: View {
     var body: some View {
         Form {
             source("Apple Health", "Schlaf, Puls, Aktivität, Trainings und Körperwerte. Lichtstand liest und schreibt nur, was du in Apple Health erlaubst.", links: [])
-            source("Open-Meteo", "Wetterdaten von Open-Meteo.com, Lizenz CC BY 4.0. Übertragen wird nur dein auf etwa einen Kilometer gerundeter Standort. Den Ortsnamen liefert Apple.",
-                   links: [("Open-Meteo.com", "https://open-meteo.com/"), ("Lizenz CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de")])
+            source("Apple Wetter", "Wetterdaten von \(WeatherService.mark). Übertragen wird nur dein auf etwa einen Kilometer gerundeter Standort, auch für den Ortsnamen.",
+                   links: [("Quellen der Wetterdaten", WeatherService.shared.source.legalPage.absoluteString)])
             source("Open Food Facts", "Lebensmittel und Nährwerte von den Beitragenden zu Open Food Facts. Die Datenbank steht unter der Open Database License (ODbL). Übertragen werden nur Suchbegriff oder Strichcode. Angaben können Fehler enthalten.",
                    links: [("Open Food Facts", "https://world.openfoodfacts.org/"), ("Lizenz ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")])
             if ServerZugang.shared.isConfigured {
