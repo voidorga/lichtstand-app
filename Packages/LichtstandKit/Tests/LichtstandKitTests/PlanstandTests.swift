@@ -274,6 +274,14 @@ import Testing
         #expect(plan.weeks[1][3].isDone && plan.weeks[1][3].doneOn == nil)
     }
 
+    /// Eine Stunde auf der Uhr, 20 Minuten davon angehalten: Woche und Zusammenfassung zählen 40.
+    @Test func unterbrechungenZaehlenNicht() {
+        let plan = newPlan(), training = workout(monday, minutes: 60)
+        let progress = PlanProgress(plan, today: today, minutes: { $0.minutes - 20 }) { $0 == monday ? [training] : [] }
+        #expect(progress.weeks[0].reachedMinutes == 40)
+        #expect(PlanSummary(plan, progress, today: today) { _ in nil }.minutes == 40)
+    }
+
     /// Eine Seite sichert noch mit dem Stand von vor dem Training: Der Tag des Trainings bleibt.
     @Test func trainingstagUeberstehtSpaeteresSichern() {
         let before = newPlan(), id = before.weeks[1][1].id

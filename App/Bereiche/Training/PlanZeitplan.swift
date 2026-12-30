@@ -178,7 +178,7 @@ struct PlanEinheitZeile: View {
         switch item.state {
         case .done:
             guard let workout = item.workout else { return PlanText.time(Double(unit.targetMinutes)) }
-            return PlanWorte.values(workout, load: model.output.workoutLoads[workout.id])
+            return PlanWorte.values(workout, minutes: item.reachedMinutes, load: model.output.workoutLoads[workout.id])
         case .skipped: return "Ausgelassen"
         case .today, .upcoming, .waiting: return TrainingText.joined([PlanText.time(Double(unit.targetMinutes))] + (routine.map(PlanWorte.amount) ?? []))
         }
@@ -209,14 +209,15 @@ struct PlanEinheitZeile: View {
 
 extension PlanWorte {
     /// „Belastung 46 · 262 kcal“, ohne gemessene Kalorien mit der Dauer.
-    static func values(_ workout: Workout, load: Double?) -> String {
-        let amount = workout.energyKcal.flatMap { $0 >= 1 ? "\(Format.number($0)) kcal" : nil } ?? "\(Int(workout.minutes.rounded())) min"
+    static func values(_ workout: Workout, minutes: Double, load: Double?) -> String {
+        let amount = workout.energyKcal.flatMap { $0 >= 1 ? "\(Format.number($0)) kcal" : nil } ?? "\(Int(minutes.rounded())) min"
         return TrainingText.joined([load.map { "Belastung \(Format.number($0))" }, amount].compactMap { $0 })
     }
 }
 
 /// Ein Training, das nicht im Plan stand.
 private struct PlanZusatzZeile: View {
+    @Environment(AppModel.self) private var model
     let workout: Workout
     var body: some View {
         NavigationLink { TrainingDetailView(workout: workout) } label: {
@@ -231,7 +232,7 @@ private struct PlanZusatzZeile: View {
         }
         .buttonStyle(.tap).modifier(PlanZeilenRand())
     }
-    private var amount: String { workout.trainingKilometers.map { "\(Format.number($0, digits: 1)) km" } ?? "\(Int(workout.minutes.rounded())) min" }
+    private var amount: String { workout.trainingKilometers.map { "\(Format.number($0, digits: 1)) km" } ?? "\(Int(model.activeMinutes(of: workout).rounded())) min" }
 }
 
 private struct PlanRuheZeile: View {

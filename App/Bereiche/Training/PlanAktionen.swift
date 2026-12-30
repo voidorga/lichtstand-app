@@ -10,7 +10,7 @@ extension AppModel {
     func planProgress(_ plan: TrainingPlan) -> PlanProgress {
         // Einmal nach Tagen geordnet: Ein Plan über ein Jahr ginge sonst jede Krafteinheit 364 Mal durch.
         let sessions = Dictionary(grouping: finishedSessions) { DayKey($0.start) }
-        return PlanProgress(plan, today: day) { day in trainingActivities(on: day, sessions: sessions[day] ?? []) }
+        return PlanProgress(plan, today: day, minutes: { self.activeMinutes(of: $0) }) { day in trainingActivities(on: day, sessions: sessions[day] ?? []) }
     }
 
     func setPlan(_ plan: TrainingPlan, to status: TrainingPlan.Status) {

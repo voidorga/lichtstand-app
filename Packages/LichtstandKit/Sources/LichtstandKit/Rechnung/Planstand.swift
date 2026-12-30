@@ -9,9 +9,11 @@ public struct PlanProgress: Sendable, Equatable {
         public let unit: PlannedWorkout, day: DayKey, state: State
         /// Das Training dazu. Fehlt bei Offenem und meist bei von Hand Abgehaktem.
         public let workout: Workout?
+        /// Dauer dieses Trainings ohne Unterbrechungen.
+        public let trained: Double?
         public var id: UUID { unit.id }
         /// Gemessene Dauer. Von Hand abgehakt zählt die geplante, eine andere gibt es nicht.
-        public var reachedMinutes: Double { state == .done ? workout?.minutes ?? Double(unit.targetMinutes) : 0 }
+        public var reachedMinutes: Double { state == .done ? trained ?? Double(unit.targetMinutes) : 0 }
     }
 
     public struct Week: Sendable, Equatable, Identifiable {
@@ -40,8 +42,8 @@ public struct PlanProgress: Sendable, Equatable {
     public var units: [Unit] { weeks.flatMap(\.units) }
     public var done: Int { completed.count }
 
-    /// `workouts` liefert die Trainings eines Kalendertages.
-    public init(_ plan: TrainingPlan, today: DayKey, workouts: (DayKey) -> [Workout]) {
+    /// `workouts` liefert die Trainings eines Kalendertages, `minutes` deren Dauer ohne Unterbrechungen.
+    public init(_ plan: TrainingPlan, today: DayKey, minutes: (Workout) -> Double = { $0.minutes }, workouts: (DayKey) -> [Workout]) {
         let isRunning = plan.status == .active, resume = plan.status == .paused ? plan.trainingResumeWeek : nil
         // Nur der laufende Plan gleicht sich mit Trainings ab. Bei allen anderen zählt, was beim Anhalten festgehalten wurde.
         let byDay = plan.unitsByDay
@@ -72,7 +74,8 @@ public struct PlanProgress: Sendable, Equatable {
             let start = plan.weekStart(index)
             let shown = units.map { unit -> Unit in
                 let day = plan.day(of: unit, week: index)
-                return Unit(unit: unit, day: day, state: state(unit, index, day), workout: found.workouts[unit.id])
+                let workout = found.workouts[unit.id]
+                return Unit(unit: unit, day: day, state: state(unit, index, day), workout: workout, trained: workout.map(minutes))
             }
             return Week(index: index, number: plan.weekNumber(index), start: start, units: shown.sorted { ($0.day, $0.workout?.start ?? .distantFuture) < ($1.day, $1.workout?.start ?? .distantFuture) },
                         extra: (0..<7).flatMap { extra[DayKey(number: start.number + $0)] ?? [] })
@@ -110,7 +113,7 @@ public struct PlanSummary: Sendable, Equatable {
         weeks = progress.weeks.filter { $0.number != nil && $0.start <= end }.count
         done = progress.done; total = progress.units.count
         let workouts = progress.units.compactMap(\.workout).sorted { $0.start < $1.start }
-        minutes = workouts.reduce(0) { $0 + $1.minutes }
+        minutes = progress.units.reduce(0) { $0 + ($1.trained ?? 0) }
         var seen: Set<UUID> = []
         sessions = workouts.compactMap(session).filter { seen.insert($0.id).inserted }
         var weights: [String: [Double]] = [:]
