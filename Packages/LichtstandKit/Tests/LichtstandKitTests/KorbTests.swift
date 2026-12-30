@@ -443,6 +443,14 @@ import Testing
         }
     }
 
+    /// Eine Frage mit nicht freigegebenen Einträgen bleibt auch neben einem Notfall hier. Der feste Assistent erkennt ihn.
+    @Test func notfallNebenNichtFreigegebenem() {
+        for (text, expected) in [("Was bedeutet der Hinweis? Ich habe Brustschmerzen", QuestionEmergency.symptoms), ("Was bedeutet der Hinweis? Ich will nicht mehr leben", .suicide)] {
+            let question = CoachQuestion(stored: text, staysHere: true, isForeign: false)
+            for next in [question, CoachQuestion(typed: text + ", hilf mir", over: question)] { #expect(next.outgoing == nil && QuestionTopic.emergency(next.text) == expected, "\(next.text)") }
+        }
+    }
+
     /// Wörter, die nur Laborwerte oder den Zyklus meinen, gehen auch beim Beschreiben nicht hinaus.
     @Test func geschuetztesBeimBeschreiben() {
         #expect(QuestionTopic.lock("Haferflocken, mein Ferritin ist 12", isMeal: true, calendarOn: false) == .report)
