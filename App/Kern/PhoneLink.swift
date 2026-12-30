@@ -203,7 +203,7 @@ extension AppModel {
     /// Übernimmt ein Ereignis der Uhr. Das Training steht dann schon in Apple Health und wird nicht noch einmal geschrieben.
     func receive(_ event: WatchEvent) {
         // Beispieldaten nicht mit echten Einträgen mischen: Dann wartet es auf den nächsten Start.
-        guard !userData.isDemo else { PhoneLink.shared.postpone(event); return }
+        guard !showsSamples else { PhoneLink.shared.postpone(event); return }
         switch event {
         case .finishedStrength(let session):
             var done = session

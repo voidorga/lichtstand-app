@@ -34,6 +34,14 @@ final class AppModel {
     /// Die eigenen Daten. Nur Bedientests und Bilder zeigen stattdessen Beispieldaten (`UserData.isDemo`), gespeichert werden immer nur die eigenen.
     private(set) var userData = UserData()
     var data: UserCollections { userData.shown }
+    /// Ob Beispieldaten zu sehen sind: nur in Bedientests und Bildern, eingeschaltet in `start()`. In der ausgelieferten App immer `false`.
+    var showsSamples: Bool {
+        #if DEBUG
+        return userData.isDemo
+        #else
+        return false
+        #endif
+    }
     private(set) var records: [DayKey: DayRecord] = [:]
     private(set) var output = EngineOutput()
     private var days = ShownDays(today: AppModel.startDay)
@@ -98,7 +106,7 @@ final class AppModel {
         #if DEBUG
         if let fixed = Pruefansicht.fixedClock { return fixed }
         // Die Beispieldaten reichen immer bis zum Abend.
-        if userData.isDemo { return DemoData.clock() }
+        if showsSamples { return DemoData.clock() }
         #endif
         return Date()
     }
@@ -131,6 +139,7 @@ final class AppModel {
         _ = Zuruf.listens; _ = Zuruf.reportsTouches
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
         if Pruefansicht.breaksPlans { await store.breakPlans() }
+        if Pruefansicht.hadDemoMode { await store.addOldDemoMode() }
         if Pruefansicht.holdsLoading { await Halt.laden.wait() }
         #endif
         // Der Wecker richtet sich nur nach einer Sammlung, die wirklich gelesen wurde.
@@ -181,7 +190,7 @@ final class AppModel {
     }
 
     /// Eigene Daten sind lesbar und eingerichtet: Bis Apple Health gelesen ist, zeigt die App Platzhalter statt des Ladebildschirms.
-    private var showsPlaceholders: Bool { isLoaded && !userData.isDemo && data.settings.onboardingDone }
+    private var showsPlaceholders: Bool { isLoaded && !showsSamples && data.settings.onboardingDone }
 
     /// Bringt Unterbrochenes zu Ende. Danach kennt jedes Gespräch, was aus seinen Vorschlägen gemerkt wurde.
     private func recoverActions() async {
@@ -197,7 +206,7 @@ final class AppModel {
         #if DEBUG
         if NachgestellterServer.isOn { return false }
         #endif
-        return userData.isDemo
+        return showsSamples
     }
 
     /// Wer im Gespräch wirklich antwortet. Ohne Server ist Claude nie dabei.
@@ -281,11 +290,11 @@ final class AppModel {
     }
 
     /// Eigene Daten, aber Trainings aus Apple Health kennt die App noch nicht.
-    var lacksValues: Bool { !userData.isDemo && data.settings.onboardingDone && cache.lacksValues }
+    var lacksValues: Bool { !showsSamples && data.settings.onboardingDone && cache.lacksValues }
 
     private func load() async {
         var ticket = cache.ticket
-        if userData.isDemo {
+        if showsSamples {
             #if DEBUG
             guard await loadSamples(ticket) else { return }
             #endif
@@ -419,14 +428,14 @@ final class AppModel {
 
     private func show(_ done: Calculation) {
         records = done.input.records; output = done.output
-        if isLoaded, !userData.isDemo, pulsePeaks != data.pulsePeaks { let peaks = pulsePeaks; update(\.pulsePeaks, recompute: false) { $0 = peaks } }
+        if isLoaded, !showsSamples, pulsePeaks != data.pulsePeaks { let peaks = pulsePeaks; update(\.pulsePeaks, recompute: false) { $0 = peaks } }
         refreshCycle()
         // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
         // Kam beim Rechnen etwas dazu, veröffentlicht erst die nächste Rechnung. `settledNow` gibt es beim ersten Laden noch nicht.
         guard let loaded = cache.loaded, recalculation.isUpToDate else { return }
         Abgleich.shared.changed()
         // Beispielwerte kommen nie auf Widgets und Uhr.
-        guard !userData.isDemo else { return }
+        guard !showsSamples else { return }
         let snapshot = Snapshot(output: output, day: .today, record: records[.today], profile: done.input.profile, now: done.now)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
@@ -466,13 +475,13 @@ final class AppModel {
 
     /// Selbst gelöscht: Auch alte Kopien der Datei verschwinden. `keys`: Namen der Sammlungen.
     func removeCopies(of keys: Set<String>) {
-        guard !userData.isDemo else { return }
+        guard !showsSamples else { return }
         Task { do { try await store.removeCopies(of: keys) } catch { notice = "Eine alte Kopie ließ sich nicht löschen: \(error.localizedDescription)" } }
     }
 
     /// Ziel im Profil gelöscht: Der Satz verschwindet auch aus alten Kopien. Erst sichern, denn dabei kann noch eine Kopie entstehen. Misslingt das, hat es `save` schon gemeldet.
     func removeGoalFromCopies() {
-        guard !userData.isDemo else { return }
+        guard !showsSamples else { return }
         Task { try? await saveNow(); do { try await store.removeGoalFromCopies() } catch { notice = "Dein Ziel ließ sich nicht aus einer alten Kopie löschen: \(error.localizedDescription)" } }
     }
 
@@ -525,7 +534,7 @@ final class AppModel {
     func enter(_ value: LocalValue) async {
         var isWritten = true, problem: Error?
         let ticket = cache.beginWrite()
-        if userData.isDemo {
+        if showsSamples {
             if value.drink != nil { demoDrinks.append(value) }
         } else {
             do { try await write(value) }
@@ -550,7 +559,7 @@ final class AppModel {
         if Pruefansicht.isHeld { await Halt.zuruecknehmen.wait() }
         #endif
         let ticket = cache.beginWrite(), entry = Sample(value.date, value.amount), day = DayKey(value.date)
-        if userData.isDemo {
+        if showsSamples {
             let isThere = demoDrinks.contains { $0.id == value.id }
             demoDrinks.removeAll { $0.id == value.id }
             if isThere { cache.endWrite(ticket) { $0[day]?.remove(drink, entry) } } else { cache.endWrite(ticket, nil) }
@@ -595,7 +604,7 @@ final class AppModel {
     func removeLast(_ drink: Drink, on day: DayKey) async -> Double? {
         let removed: Sample?
         let ticket = cache.beginWrite()
-        if userData.isDemo {
+        if showsSamples {
             let index = demoDrinks.lastIndex { $0.drink == drink && DayKey($0.date) == day }
             removed = index.map { let entry = demoDrinks.remove(at: $0); return Sample(entry.date, entry.amount) }
         } else if let local = data.localValues.filter({ $0.drink == drink && DayKey($0.date) == day }).max(by: { $0.date < $1.date }) {
@@ -630,12 +639,12 @@ final class AppModel {
         let meal = MealEntry(id: entry.id, date: entry.date, slot: entry.slot, food: data.foods.grouped(entry.food), grams: entry.grams)
         update(\.meals) { $0.append(meal) }
         update(\.foods, recompute: false) { $0.use(meal.food) }
-        guard !userData.isDemo else { return }
+        guard !showsSamples else { return }
         Task { do { try await health.saveMeal(meal) } catch { reportUnsynced("Die Mahlzeit", error) } }
     }
     func deleteMeal(_ meal: MealEntry) {
         update(\.meals) { $0.removeAll { $0.id == meal.id } }
-        guard !userData.isDemo else { return }
+        guard !showsSamples else { return }
         Task { try? await health.deleteMeals([meal.id]) }
     }
 
@@ -649,7 +658,7 @@ final class AppModel {
     func finishSession(_ session: StrengthSession) async {
         var done = session; if done.end == nil { done.end = Date() }
         update(\.sessions) { list in list.removeAll { $0.id == done.id }; list.append(done) }
-        guard !userData.isDemo else { return }
+        guard !showsSamples else { return }
         do { try await health.saveStrengthSession(done, bodyWeightKg: records.values.sorted { $0.day > $1.day }.lazy.compactMap(\.weightKg).first) }
         catch { reportUnsynced("Das Training", error) }
         await refresh()

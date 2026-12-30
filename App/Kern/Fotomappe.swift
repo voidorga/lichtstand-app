@@ -56,7 +56,7 @@ enum FotoFehler: LocalizedError {
     func setPortrait(_ photo: CleanPhoto, _ model: AppModel, generation: Int) async throws {
         let start = erasures
         guard let picture = await Self.ready(photo.data) else { throw FotoFehler.unreadable }
-        guard model.dataGeneration == generation, !model.isErasing, !model.userData.isDemo else { throw FotoFehler.outdated }
+        guard model.dataGeneration == generation, !model.isErasing, !model.showsSamples else { throw FotoFehler.outdated }
         let store = Self.store
         let stored: StoredPhoto
         do {

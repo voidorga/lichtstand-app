@@ -18,7 +18,7 @@ extension AppModel: ActionHost {
     /// Gemerktes und das Ziel aus dem Profil, soweit es gerade an Claude darf.
     var sharedLines: [Memory] { data.sharedLines(ServerZugang.shared.consent) }
     func chatFacts(_ consent: ClaudeConsent, usesMemory: Bool = true, isConfidential: Bool = false) -> ChatFacts {
-        ChatFacts(data, page: lastPage, valuesFrom: userData.isDemo ? clock : lastRefresh, gap: needsHealthAccess ? .noAccess : cache.loaded == nil ? .notLoaded : nil,
+        ChatFacts(data, page: lastPage, valuesFrom: showsSamples ? clock : lastRefresh, gap: needsHealthAccess ? .noAccess : cache.loaded == nil ? .notLoaded : nil,
                   consent: consent, usesMemory: usesMemory, isConfidential: isConfidential)
     }
 
@@ -48,7 +48,7 @@ extension AppModel: ActionHost {
     func report(_ problem: String) { notice = problem }
 
     func writeMealToHealth(_ meal: MealEntry) async -> Bool {
-        guard !userData.isDemo else { return false }
+        guard !showsSamples else { return false }
         do { return try await health.saveMeal(meal, isRepeatable: true) } catch {
             reportUnsynced("Die Mahlzeit", error)
             // Ohne Recht oder ohne Apple Health wurde nichts versucht. Bei jedem anderen Fehler ist es offen.
@@ -57,7 +57,7 @@ extension AppModel: ActionHost {
     }
 
     func deleteMealsFromHealth(_ ids: [UUID]) async throws {
-        if !userData.isDemo { try await health.deleteMeals(ids) }
+        if !showsSamples { try await health.deleteMeals(ids) }
     }
 
     // Änderungen einer verbundenen KI. Beispieldaten kennen keinen Server.

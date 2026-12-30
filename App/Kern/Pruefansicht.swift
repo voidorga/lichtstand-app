@@ -153,6 +153,8 @@ enum Pruefansicht: String, CaseIterable {
     }()
     /// Die Plandatei ist beim Start beschädigt.
     static let breaksPlans = arguments.contains("-plaene-defekt")
+    /// `-alter-demo-modus`: Vor dem Update war der frühere Demo-Modus eingeschaltet.
+    static let hadDemoMode = arguments.contains("-alter-demo-modus")
     /// `-kalender <fall>`: was im nachgestellten Kalender steht, siehe `NachgestellterKalender`.
     static let calendarSample: String? = {
         guard let i = arguments.firstIndex(of: "-kalender"), arguments.indices.contains(i + 1) else { return nil }
