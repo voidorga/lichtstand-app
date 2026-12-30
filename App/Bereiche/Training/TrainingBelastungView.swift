@@ -65,7 +65,7 @@ struct TrainingBelastungView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                     Text.ganz(part.title ?? part.kind.name).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(part.points > 0 ? "+\(part.points)" : "< 1").fixedSize().foregroundStyle(Theme.text)
+                    Text("+\(part.points)").fixedSize().foregroundStyle(Theme.text)
                 }
                 .massSchrift(15, .semibold)
                 Text.ganz(detail(part)).massSchrift(13).foregroundStyle(Theme.Analysis.faint)
@@ -76,7 +76,7 @@ struct TrainingBelastungView: View {
         .padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(part.title ?? part.kind.name)
-        .accessibilityValue("\(part.points > 0 ? TrainingText.count(part.points, "Punkt", "Punkte") : "Unter 1 Punkt"), \(detail(part))")
+        .accessibilityValue("\(TrainingText.count(part.points, "Punkt", "Punkte")), \(detail(part))")
     }
 
     private func detail(_ part: LoadBalance.Part) -> String {

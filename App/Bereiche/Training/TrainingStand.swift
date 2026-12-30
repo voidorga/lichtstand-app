@@ -224,7 +224,7 @@ struct TrainingVolumenKarte: View {
     var body: some View {
         let weeks = Array((report?.weeklyVolume ?? []).suffix(12))
         TrainingAbschnitt("Kraftvolumen") {
-            NavigationLink { TrainingKraftverlaufView() } label: { LinkText("Alle anzeigen") }
+            NavigationLink { TrainingKraftverlaufView() } label: { LinkText("Verlauf ansehen") }
         } content: {
             NavigationLink { TrainingKraftverlaufView() } label: {
                 if weeks.contains(where: { $0.value > 0 }) { card(weeks).glassCard() } else {
