@@ -48,8 +48,6 @@ private struct ChoiceSheet: View {
     @Environment(WatchModel.self) private var model
     @Environment(TrainingRunner.self) private var runner
     @Environment(\.dismiss) private var dismiss
-    /// Ausgewählt, während das iPhone Beispieldaten zeigt: erst nachfragen.
-    @State private var asked: TrainingChoice?
 
     var body: some View {
         NavigationStack {
@@ -63,15 +61,7 @@ private struct ChoiceSheet: View {
             }
             .navigationTitle(title)
         }
-        .confirmationDialog("Echt aufzeichnen?", isPresented: isAsking, titleVisibility: .visible, presenting: asked) { choice in
-            Button("Training starten") { start(choice) }
-            Button("Abbrechen", role: .cancel) { asked = nil }
-        } message: { _ in
-            Text("Dein iPhone zeigt Beispieldaten. Das Training kommt trotzdem in Apple Health. In Lichtstand siehst du es, wenn der Demo-Modus aus ist.")
-        }
     }
-
-    private var isAsking: Binding<Bool> { Binding(get: { asked != nil }, set: { if !$0 { asked = nil } }) }
 
     private func start(_ choice: TrainingChoice) {
         dismiss()
@@ -95,9 +85,7 @@ private struct ChoiceSheet: View {
     }
 
     private func row(_ choice: TrainingChoice, detail: String? = nil) -> some View {
-        Button {
-            if model.isDemo { asked = choice } else { start(choice) }
-        } label: {
+        Button { start(choice) } label: {
             HStack(spacing: Theme.Space.s) {
                 SportIcon(choice.symbol, color: choice.kind.color)
                 VStack(alignment: .leading, spacing: 1) {
