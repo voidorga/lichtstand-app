@@ -6,15 +6,16 @@ struct TrainingLoad {
     var cardio: Double, muscular: Double
     /// Erledigte Arbeitssätze, `nil` ohne eingetragene Sätze.
     var sets: Int?
+    /// Nur zum Anzeigen, deshalb ohne Unterbrechungen. Die Punkte entstehen aus `Workout.minutes`.
     var minutes: Double, pulse: Double?
 
     init(_ w: Workout, session: StrengthSession?, cardio: Double, muscular: Double) {
         id = w.id; kind = w.kind; title = session?.title ?? w.title; start = w.start; end = w.end
-        self.cardio = cardio; self.muscular = muscular; sets = session?.workingSets; minutes = w.minutes; pulse = w.averageHeartRate
+        self.cardio = cardio; self.muscular = muscular; sets = session?.workingSets; minutes = w.activeMinutes(in: session); pulse = w.averageHeartRate
     }
     init(_ s: StrengthSession, muscular: Double) {
         id = s.id; kind = .strength; title = s.title; start = s.start; end = s.plausibleEnd
-        cardio = 0; self.muscular = muscular; sets = s.workingSets; minutes = end.timeIntervalSince(start) / 60
+        cardio = 0; self.muscular = muscular; sets = s.workingSets; minutes = s.activeSeconds(from: start, to: end) / 60
     }
 }
 

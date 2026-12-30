@@ -51,6 +51,18 @@ import Testing
         #expect(TrainingStatus.share(age: 6, count: 6, days: 7) == 0)
     }
 
+    /// Die Dauer eines Krafttrainings ist überall die ohne Unterbrechungen, auch in den Beiträgen und mit Aufzeichnung der Uhr.
+    @Test func beitragOhneUnterbrechungen() throws {
+        var paused = session(ago(0), sets: 10)
+        let end = try #require(paused.end), whole = end.timeIntervalSince(paused.start) / 60
+        paused.interruptions = [TrainingInterruption(start: end.addingTimeInterval(-600), end: end)]
+        var watch = workout(.strength, ago(0), from: 18, minutes: 60)
+        watch.start = paused.start; watch.end = end
+        #expect(TrainingLoad(paused, muscular: 5).minutes == whole - 10)
+        #expect(TrainingLoad(watch, session: paused, cardio: 5, muscular: 5).minutes == whole - 10)
+        #expect(TrainingLoad(watch, session: nil, cardio: 5, muscular: 5).minutes == whole)
+    }
+
     @Test func eigenerBereich() throws {
         #expect(LoadBalance.range(usual: 36.7) == 29...55 && LoadBalance.range(usual: 7) == 6...11)
         let balance = try #require(steady().analysis?.muscular), range = try #require(balance.range)
