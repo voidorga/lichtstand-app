@@ -151,7 +151,7 @@ final class AblaufTests: XCTestCase {
             user.photograph("schwerpunkt-\(picture)", in: self)
             if name == "Essen" {
                 XCTAssertLessThan(food.firstMatch.frame.minY, stress.frame.minY, "„Essen“ steht nicht vorn")
-                XCTAssertEqual(food.count, 1, "Die Karte Ernährung steht doppelt da")
+                XCTAssertEqual(user.app.staticTexts.matching(identifier: "Ernährung").count, 1, "Die Karte Ernährung steht doppelt da")
             }
         }
         let focus = user.app.buttons["schwerpunkt"].firstMatch
