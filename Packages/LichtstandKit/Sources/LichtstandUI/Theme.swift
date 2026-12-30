@@ -93,16 +93,15 @@ public enum Theme {
     public enum Analysis {
         /// Auswahlleiste, gewählt ist `Fitness.button`.
         public static let segmentGround = hex(0x17181B)
-        public static let soft = hex(0xC3C4CB), faint = hex(0xA9AAB2), sentence = hex(0xE4E5EA), chipText = hex(0xDFE0E5), link = hex(0x7DB1FF)
-        /// Werte je Art und die Zeichen dazu.
-        public static let muscular = hex(0xEA854B), cardio = hex(0x4FC79A), strengthSign = hex(0xFFA62B), cardioSign = hex(0x25C4A0)
+        public static let sentence = hex(0xE4E5EA), link = hex(0x7DB1FF)
+        /// Werte je Art und das Zeichen für Ausdauer, das für Kraft ist `Fitness.tint`.
+        public static let muscular = hex(0xEA854B), cardio = hex(0x4FC79A), cardioSign = hex(0x25C4A0)
         /// Eigener Bereich hinter der Kurve und der Zustand darin.
         public static let band = hex(0x7BC290).opacity(0.15), optimal = hex(0x8FD8AB)
         // Muskeln: Erholung und Menge der Sätze.
         public static let ready = hex(0x5FC85A), waiting = hex(0xF1A842), high = hex(0xF1A842), middle = hex(0xC08A40), low = hex(0x8D6D42)
         /// Körperbild, die kleinen Bilder in der Liste sind etwas heller.
         public static let silhouette = hex(0x3C3E47), muscle = hex(0x5B5E69), smallSilhouette = hex(0x44464F), smallMuscle = hex(0x61646F)
-        public static let pictureSign = hex(0xD3D4DA)
         /// Grundlinie der Balken.
         public static let baseline = Color.white.opacity(0.14)
     }

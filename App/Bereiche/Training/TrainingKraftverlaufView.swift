@@ -33,7 +33,7 @@ struct TrainingKraftverlaufView: View {
                     NavigationLink { UebungDetailView(exerciseID: trend.exerciseID) } label: { row(trend) }.buttonStyle(.card)
                 }
             }
-            .padding(.vertical, 6).padding(.horizontal, Theme.Space.l).glassCard(padding: 0, radius: 27)
+            .padding(.vertical, 6).padding(.horizontal, Theme.Space.l).fitnessCard(padding: 0)
         }
     }
 
@@ -49,9 +49,9 @@ struct TrainingKraftverlaufView: View {
                 .padding(.bottom, 8)
             AuswertungBalken(bars: summary.bars, step: period.step, color: Theme.Analysis.muscular, name: chartName(isTons: isTons),
                              label: { label($0, isTons: isTons) }, value: { full($0) }, selection: $selection)
-            Text.ganz(AuswertungText.axis(unit(isTons: isTons), period.step)).massSchrift(13).foregroundStyle(Theme.Analysis.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+            Text.ganz(AuswertungText.axis(unit(isTons: isTons), period.step)).massSchrift(13).foregroundStyle(Theme.Fitness.mid).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
         }
-        .glassCard(radius: 27)
+        .fitnessCard()
     }
 
     private func total(_ summary: StrengthPeriod) -> String {
@@ -90,11 +90,11 @@ struct TrainingKraftverlaufView: View {
     // MARK: Übungen
 
     @ViewBuilder private func row(_ trend: ExerciseTrend) -> some View {
-        let picture = AuswertungGeraet(exercise: model.exercise(trend.exerciseID)), curve = AuswertungVerlauf(samples: trend.values)
+        let picture = UebungsBild(model.exercise(trend.exerciseID)?.equipment, size: 42), curve = AuswertungVerlauf(samples: trend.values)
         let names = VStack(alignment: .leading, spacing: 0) {
             Text.ganz(model.exerciseName(trend.exerciseID)).massSchrift(15, .semibold).foregroundStyle(Theme.text)
             if let change = trend.shownChange {
-                Text.ganz(change == 0 ? "gleich" : "\(change > 0 ? "+" : "−")\(trend.text(abs(change)))").massSchrift(13).foregroundStyle(change > 0 ? Theme.Analysis.optimal : Theme.Analysis.soft)
+                Text.ganz(change == 0 ? "gleich" : "\(change > 0 ? "+" : "−")\(trend.text(abs(change)))").massSchrift(13).foregroundStyle(change > 0 ? Theme.Analysis.optimal : Theme.Fitness.mid)
             }
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -126,7 +126,7 @@ struct TrainingKraftverlaufView: View {
         AuswertungLeer(title: "Noch kein Krafttraining", text: "Nach dem ersten siehst du hier Gewicht, Sätze und wie sich deine Übungen entwickeln.",
                        main: ("Training starten", { flow.startFree(model) }),
                        second: ("Früheres Training nachtragen", { flow.entry = TrainingEintragVorgabe(kind: .strength, day: model.day) })) {
-            AuswertungLeerZeichen(Theme.Analysis.strengthSign, isDashed: true) { GeraeteBild(kind: .weights, size: 43) }
+            AuswertungLeerZeichen(Theme.Fitness.tint, isDashed: true) { GeraetZeichen(nil, size: 43) }
         }
     }
 }

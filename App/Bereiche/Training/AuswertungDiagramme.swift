@@ -17,7 +17,7 @@ struct AuswertungKopf: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.m))
         layout {
             Text.ganz(value).massSchrift(26, .semibold).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
-            Text.ganz(detail).massSchrift(14).foregroundStyle(Theme.Analysis.soft).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+            Text.ganz(detail).massSchrift(14).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore).accessibilityLabel(spoken ?? "\(value), \(detail)")
@@ -134,8 +134,8 @@ struct AuswertungKurve: View {
         .chartYScale(domain: 0...balance.ceiling)
         .chartYAxis {
             AxisMarks(position: .trailing, values: levels) { value in
-                AxisGridLine().foregroundStyle(isEdge(value.as(Double.self)) ? Theme.Fitness.rim : Color.clear)
-                AxisValueLabel { if let number = value.as(Double.self) { Text(verbatim: Format.number(number)).font(.caption2).foregroundStyle(Theme.Analysis.faint) } }
+                AxisGridLine().foregroundStyle(isEdge(value.as(Double.self)) ? Theme.Fitness.line : Color.clear)
+                AxisValueLabel { if let number = value.as(Double.self) { Text(verbatim: Format.number(number)).font(.caption2).foregroundStyle(Theme.Fitness.soft) } }
             }
         }
         .markAxis(first...last) { isLarge in marks(isLarge: isLarge) }

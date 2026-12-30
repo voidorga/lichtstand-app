@@ -34,7 +34,7 @@ struct TrainingAusdauerView: View {
         tiles(summary).padding(.top, 10)
         if !summary.entries.isEmpty {
             AuswertungTitel("Trainings")
-            LazyVStack(spacing: 0) { ForEach(summary.entries) { entry in row(entry) } }.padding(.vertical, 6).padding(.horizontal, Theme.Space.l).glassCard(padding: 0, radius: 27)
+            LazyVStack(spacing: 0) { ForEach(summary.entries) { entry in row(entry) } }.padding(.vertical, 6).padding(.horizontal, Theme.Space.l).fitnessCard(padding: 0)
         }
     }
 
@@ -54,9 +54,9 @@ struct TrainingAusdauerView: View {
             AuswertungBalken(bars: summary.bars, step: period.step, color: Theme.Analysis.cardio, name: "\(unit) je \(period.stepName)",
                              label: { isDistance ? AuswertungText.kilometers($0) : Format.number($0) }, value: { isDistance ? "\(AuswertungText.kilometers($0)) km" : "\(Format.number($0)) min" },
                              selection: $selection)
-            Text.ganz(AuswertungText.axis(unit, period.step)).massSchrift(13).foregroundStyle(Theme.Analysis.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+            Text.ganz(AuswertungText.axis(unit, period.step)).massSchrift(13).foregroundStyle(Theme.Fitness.mid).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
         }
-        .glassCard(radius: 27)
+        .fitnessCard()
     }
 
     // MARK: Tempo und Puls
@@ -78,13 +78,13 @@ struct TrainingAusdauerView: View {
 
     private func tile(_ title: String, _ value: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text.ganz(title, isNarrow: true).massSchrift(13).foregroundStyle(Theme.Analysis.faint)
+            Text.ganz(title, isNarrow: true).massSchrift(13).foregroundStyle(Theme.Fitness.soft)
             Text.ganz(value).massSchrift(20, .semibold).foregroundStyle(Theme.text)
-            Text.ganz(detail, isNarrow: true).massSchrift(13).foregroundStyle(Theme.Analysis.soft)
+            Text.ganz(detail, isNarrow: true).massSchrift(13).foregroundStyle(Theme.Fitness.mid)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.vertical, 12).padding(.horizontal, 14).glassCard(padding: 0, radius: 27)
+        .padding(.vertical, 12).padding(.horizontal, 14).fitnessCard(padding: 0)
         .accessibilityElement(children: .combine)
     }
 
@@ -97,13 +97,13 @@ struct TrainingAusdauerView: View {
         return ZeichenReihe(alignment: .center, spacing: 13) { AuswertungSportart(kind: entry.kind, size: 42) } content: {
             VStack(alignment: .leading, spacing: 0) {
                 Text.ganz(title).massSchrift(15, .semibold).foregroundStyle(Theme.text)
-                Text.ganz(detail).massSchrift(13).foregroundStyle(Theme.Analysis.faint)
+                Text.ganz(detail).massSchrift(13).foregroundStyle(Theme.Fitness.soft)
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if let pace = entry.pace {
                 VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                     Text(pace.trainingValue).fixedSize().massSchrift(15, .semibold).foregroundStyle(Theme.text)
-                    Text(pace.shortUnit).fixedSize().massSchrift(13).foregroundStyle(Theme.Analysis.faint)
+                    Text(pace.shortUnit).fixedSize().massSchrift(13).foregroundStyle(Theme.Fitness.soft)
                 }
             }
         }

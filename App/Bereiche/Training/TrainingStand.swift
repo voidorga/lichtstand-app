@@ -141,7 +141,7 @@ struct TrainingMuskelKarte: View {
 
     var body: some View {
         TrainingAbschnitt("Muskeln") {
-            NavigationLink { TrainingMuskelnView() } label: { LinkText("Alle anzeigen") }
+            NavigationLink { TrainingMuskelnView() } label: { LinkText("Muskeln ansehen") }
         } content: {
             if let report, !report.weeklySets.isEmpty {
                 NavigationLink { TrainingMuskelnView() } label: { TrainingMuskelTafel(report: report, limit: 5) }.buttonStyle(.card)

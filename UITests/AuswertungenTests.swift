@@ -31,7 +31,7 @@ final class AuswertungenTests: XCTestCase {
     /// Jede Seite ist von der Hauptseite aus zu erreichen, und zurück geht es auch.
     func testWege() {
         let user = Bediener("training")
-        for (card, title) in [("Verhältnis", "Trainingsbelastung"), ("Ausdauer nach Intensität", "Ausdauer"), ("Alle anzeigen", "Muskeln"), ("Verlauf ansehen", "Krafttraining")] {
+        for (card, title) in [("Verhältnis", "Trainingsbelastung"), ("Ausdauer nach Intensität", "Ausdauer"), ("Muskeln ansehen", "Muskeln"), ("Verlauf ansehen", "Krafttraining")] {
             user.tap(card)
             let bar = user.app.navigationBars[title]
             XCTAssertTrue(bar.waitForExistence(timeout: 10), "„\(card)“ öffnet „\(title)“ nicht")

@@ -74,6 +74,6 @@ struct AuswertungMuskelbild: View {
     var body: some View {
         let window = BodyShape.window(group)
         KoerperZeichnung(side: window.side, window: window) { $0 == group ? color : nil }
-            .frame(width: 42, height: 42).background(Theme.Fitness.card).clipShape(.rect(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
+            .frame(width: 42, height: 42).background(Theme.Fitness.rimSoft).clipShape(.rect(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
     }
 }

@@ -27,14 +27,14 @@ struct TrainingBelastungView: View {
             header(balance).opacity(selection == nil ? 1 : 0)
             AuswertungKurve(balance: balance, color: color, name: kind == .cardio ? "Belastung Cardio" : "Belastung muskulär", selection: $selection)
         }
-        .glassCard(radius: 27)
+        .fitnessCard()
         AuswertungSatz(balance.sentence).padding(.top, 16)
         if !balance.parts.isEmpty {
             AuswertungTitel("Das steckt drin")
-            VStack(spacing: 0) { ForEach(balance.parts) { part in row(part) } }.padding(.vertical, 6).padding(.horizontal, Theme.Space.l).glassCard(padding: 0, radius: 27)
+            VStack(spacing: 0) { ForEach(balance.parts) { part in row(part) } }.padding(.vertical, 6).padding(.horizontal, Theme.Space.l).fitnessCard(padding: 0)
             Text.ganz(kind == .cardio ? "Zählt Dauer und Puls aller Trainings. Ältere Trainings zählen jeden Tag etwas weniger."
                                       : "Zählt Sätze, Gewicht und Anstrengung. Ältere Trainings zählen jeden Tag etwas weniger.")
-                .massSchrift(13).lineSpacing(2).foregroundStyle(Theme.Analysis.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 12).padding(.horizontal, 6)
+                .massSchrift(13).lineSpacing(2).foregroundStyle(Theme.Fitness.mid).fixedSize(horizontal: false, vertical: true).padding(.top, 12).padding(.horizontal, 6)
         }
     }
 
@@ -49,7 +49,7 @@ struct TrainingBelastungView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let range = balance.range {
                 VStack(alignment: isLarge ? .leading : .trailing, spacing: 0) {
-                    Text.ganz("Optimal für dich").massSchrift(13).foregroundStyle(Theme.Analysis.soft)
+                    Text.ganz("Optimal für dich").massSchrift(13).foregroundStyle(Theme.Fitness.mid)
                     Text.ganz("\(range.lowerBound) bis \(range.upperBound)").massSchrift(16, .semibold).foregroundStyle(Theme.text)
                 }
             }
@@ -68,7 +68,7 @@ struct TrainingBelastungView: View {
                     Text("+\(part.points)").fixedSize().foregroundStyle(Theme.text)
                 }
                 .massSchrift(15, .semibold)
-                Text.ganz(detail(part)).massSchrift(13).foregroundStyle(Theme.Analysis.faint)
+                Text.ganz(detail(part)).massSchrift(13).foregroundStyle(Theme.Fitness.soft)
                 AuswertungAnteil(share: part.share, color: part.kind.isStrength ? Theme.Analysis.muscular : Theme.Analysis.cardio, height: 5, ground: Theme.Fitness.line).padding(.top, 5)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -94,7 +94,7 @@ struct TrainingBelastungView: View {
     private var empty: some View {
         AuswertungLeer(title: "Noch keine Belastung", text: "Nach dem ersten Training siehst du hier, ob du genug machst oder eine Pause brauchst.",
                        main: ("Training starten", { flow.startFree(model) }), second: ("Früheres Training nachtragen", { flow.entry = TrainingEintragVorgabe(day: model.day) })) {
-            AuswertungLeerZeichen(Theme.Analysis.strengthSign) { GeraeteBild(kind: .trend, size: 43) }
+            AuswertungLeerZeichen(Theme.Fitness.tint) { VerlaufZeichen(size: 43) }
         }
     }
 }

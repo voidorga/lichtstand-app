@@ -110,7 +110,7 @@ struct AuswertungSchalter<Value: Hashable>: View {
     private func segment(_ value: Value, _ title: String) -> some View {
         let isOn = selection == value
         return Button { withAnimation(reducesMotion ? nil : .smooth(duration: 0.2)) { selection = value } } label: {
-            Text(title).lineLimit(1).minimumScaleFactor(0.7).massSchrift(14, .semibold).foregroundStyle(isOn ? Theme.text : Theme.Analysis.soft)
+            Text(title).lineLimit(1).minimumScaleFactor(0.7).massSchrift(14, .semibold).foregroundStyle(isOn ? Theme.text : Theme.Fitness.mid)
                 .padding(.horizontal, 4).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.Fitness.button : Color.clear, in: .rect(cornerRadius: 22, style: .continuous)).contentShape(.rect(cornerRadius: 22))
         }
@@ -148,7 +148,7 @@ struct AuswertungFilter<Value: Hashable>: View {
     private func chip(_ value: Value, _ title: String) -> some View {
         let isOn = selection == value
         return Button { selection = value } label: {
-            Text(title).fixedSize().massSchrift(14, .semibold).foregroundStyle(isOn ? Theme.page : Theme.Analysis.chipText)
+            Text(title).fixedSize().massSchrift(14, .semibold).foregroundStyle(isOn ? Theme.page : Theme.Fitness.bright)
                 .padding(.horizontal, 15).padding(.vertical, 6).frame(minHeight: 36)
                 .background(isOn ? Theme.selected : Theme.Fitness.line, in: .capsule).tapArea()
         }
@@ -158,59 +158,19 @@ struct AuswertungFilter<Value: Hashable>: View {
 
 // MARK: Zeichen
 
-/// Gezeichnete Zeichen für Geräte und Verlauf, Striche im Feld 24 × 24.
-struct GeraeteZeichen: Shape {
-    enum Kind { case weights, cable, machine, trend }
-    let kind: Kind
+/// Steigende Linie mit Spitze, gezeichnet auf 24 × 24 Punkt.
+struct VerlaufZeichen: View {
+    let size: CGFloat
+    var body: some View { Linie().stroke(style: StrokeStyle(lineWidth: 1.9 * size / 24, lineCap: .round, lineJoin: .round)).frame(width: size, height: size) }
 
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        func lines(_ points: [(Double, Double)], isClosed: Bool = false) {
-            path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
-            if isClosed { path.closeSubpath() }
-        }
-        switch kind {
-        case .weights:
-            lines([(3, 10), (3, 14)]); lines([(6, 7), (6, 17)]); lines([(18, 7), (18, 17)]); lines([(21, 10), (21, 14)]); lines([(6, 12), (18, 12)])
-        case .cable:
-            lines([(19, 21), (19, 3), (9, 3)]); lines([(15.5, 21), (21, 21)]); lines([(6.5, 5.5), (6.5, 14)]); lines([(3.5, 18.5), (9.5, 18.5), (6.5, 14)], isClosed: true)
-            path.addEllipse(in: CGRect(x: 6.5, y: 3, width: 5, height: 5))
-        case .machine:
-            lines([(4, 4), (20, 4)]); lines([(12, 4), (12, 8)]); lines([(5, 21), (19, 21)])
-            for top in [8.0, 11.5, 15.0] { path.addRect(CGRect(x: 7, y: top, width: 10, height: 3.5)) }
-        case .trend:
-            lines([(4, 18), (9.5, 12), (13, 15), (20, 7)]); lines([(15, 7), (20, 7), (20, 12)])
-        }
-        return path.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 24, y: rect.height / 24))
-    }
-}
-
-struct GeraeteBild: View {
-    let kind: GeraeteZeichen.Kind, size: CGFloat
-    var body: some View {
-        GeraeteZeichen(kind: kind).stroke(style: StrokeStyle(lineWidth: (kind == .weights ? 2.4 : 1.9) * size / 24, lineCap: .round, lineJoin: .round)).frame(width: size, height: size)
-    }
-}
-
-/// Womit eine Übung ausgeführt wird, auf dunklem Grund.
-struct AuswertungGeraet: View {
-    let exercise: Exercise?
-    var body: some View {
-        sign.foregroundStyle(Theme.Analysis.pictureSign).frame(width: 42, height: 42)
-            .background(Theme.Fitness.picture, in: .rect(cornerRadius: 11, style: .continuous)).accessibilityHidden(true)
-    }
-
-    @ViewBuilder private var sign: some View {
-        if exercise?.isTimed == true { figure("figure.core.training") } else {
-            switch exercise?.equipment {
-            case .bodyweight, .band: figure("figure.strengthtraining.functional")
-            case .cable: GeraeteBild(kind: .cable, size: 24)
-            case .machine: GeraeteBild(kind: .machine, size: 24)
-            case .barbell, .dumbbell, .kettlebell, .other, nil: GeraeteBild(kind: .weights, size: 24)
-            }
+    private struct Linie: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.addLines([CGPoint(x: 4, y: 18), CGPoint(x: 9.5, y: 12), CGPoint(x: 13, y: 15), CGPoint(x: 20, y: 7)])
+            path.addLines([CGPoint(x: 15, y: 7), CGPoint(x: 20, y: 7), CGPoint(x: 20, y: 12)])
+            return path.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 24))
         }
     }
-    private func figure(_ name: String) -> some View { Image(systemName: name).font(.system(size: 19, weight: .semibold)) }
 }
 
 /// Runde Fläche mit dem Zeichen der Sportart: Kraft orange, Bewegung grün.
@@ -218,11 +178,11 @@ struct AuswertungSportart: View {
     let kind: WorkoutKind, size: CGFloat
     var body: some View {
         Group {
-            if kind == .strength { GeraeteBild(kind: .weights, size: size * 0.6) } else { Image(systemName: kind.symbol).font(.system(size: size * 0.48, weight: .semibold)) }
+            if kind == .strength { GeraetZeichen(nil, size: size * 0.6) } else { Image(systemName: kind.symbol).font(.system(size: size * 0.48, weight: .semibold)) }
         }
         .foregroundStyle(tone).frame(width: size, height: size).background(tone.opacity(0.15), in: .circle).accessibilityHidden(true)
     }
-    private var tone: Color { kind.isStrength ? Theme.Analysis.strengthSign : Theme.Analysis.cardioSign }
+    private var tone: Color { kind.isStrength ? Theme.Fitness.tint : Theme.Analysis.cardioSign }
 }
 
 /// Schmaler Balken für einen Anteil von 0 bis 1.
@@ -249,7 +209,7 @@ struct AuswertungLeer<Zeichen: View>: View {
         VStack(spacing: 0) {
             sign().accessibilityHidden(true)
             Text.ganz(title).massSchrift(21, .semibold).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            Text.ganz(text).massSchrift(16).lineSpacing(3).foregroundStyle(Theme.Analysis.soft).fixedSize(horizontal: false, vertical: true)
+            Text.ganz(text).massSchrift(16).lineSpacing(3).foregroundStyle(Theme.Fitness.mid).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6).padding(.bottom, 24).padding(.horizontal, typeSize.isAccessibilitySize ? 0 : 22)
             Button(action: main.action) { Text.ganz(main.title).massSchrift(16, .semibold).padding(.horizontal, 14) }
                 .buttonStyle(.fitness).fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)

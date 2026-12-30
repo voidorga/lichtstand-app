@@ -35,21 +35,22 @@ struct TrainingMuskelnView: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 20))
             layout { legend("Bereit", Theme.Analysis.ready); legend("Braucht noch Zeit", Theme.Analysis.waiting) }.frame(maxWidth: .infinity).accessibilityHidden(true)
         }
-        .padding(.vertical, 14).padding(.horizontal, 12).glassCard(padding: 0, radius: 27)
+        .padding(.vertical, 14).padding(.horizontal, 12).fitnessCard(padding: 0)
         AuswertungSatz(status.recoveryText(planned: planned, now: model.clock)).padding(.top, 12).padding(.bottom, 10)
         list {
-            group("Braucht noch Zeit", status.recovery.filter { !$0.isReady }, Theme.Analysis.waiting)
-            group("Bereit", status.recovery.filter { $0.isReady }, Theme.Analysis.ready)
+            let waiting = status.recovery.filter { !$0.isReady }
+            group("Braucht noch Zeit", waiting, Theme.Analysis.waiting, top: 4)
+            group("Bereit", status.recovery.filter { $0.isReady }, Theme.Analysis.ready, top: waiting.isEmpty ? 4 : 12)
         }
     }
 
     private func legend(_ name: String, _ color: Color) -> some View {
-        HStack(spacing: 7) { Circle().fill(color).frame(width: 10, height: 10); Text.ganz(name).massSchrift(13).foregroundStyle(Theme.Analysis.chipText) }
+        HStack(spacing: 7) { Circle().fill(color).frame(width: 10, height: 10); Text.ganz(name).massSchrift(13).foregroundStyle(Theme.Fitness.bright) }
     }
 
-    @ViewBuilder private func group(_ title: String, _ items: [MuscleStatus.Recovery], _ color: Color) -> some View {
+    @ViewBuilder private func group(_ title: String, _ items: [MuscleStatus.Recovery], _ color: Color, top: CGFloat) -> some View {
         if !items.isEmpty {
-            Text.ganz(title).massSchrift(13, .semibold).foregroundStyle(Theme.Analysis.faint).accessibilityAddTraits(.isHeader).padding(.top, 4).padding(.bottom, 2)
+            Text.ganz(title).massSchrift(13, .semibold).foregroundStyle(Theme.Fitness.soft).accessibilityAddTraits(.isHeader).padding(.top, top).padding(.bottom, 2)
             ForEach(items) { item in row(item.group, share: item.freshness, value: percent(item.freshness), color: color, tint: color) }
         }
     }
@@ -70,13 +71,13 @@ struct TrainingMuskelnView: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 5))
             layout {
                 Text.ganz(Format.number(Double(status.totalSets))).massSchrift(26, .semibold).foregroundStyle(Theme.text)
-                Text.ganz(status.totalSets == 1 ? "Satz" : "Sätze").massSchrift(15).foregroundStyle(Theme.Analysis.soft)
-                Text.ganz("\(MuscleStatus.setDays) Tage").massSchrift(13).foregroundStyle(Theme.Analysis.faint).frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
+                Text.ganz(status.totalSets == 1 ? "Satz" : "Sätze").massSchrift(15).foregroundStyle(Theme.Fitness.mid)
+                Text.ganz("\(MuscleStatus.setDays) Tage").massSchrift(13).foregroundStyle(Theme.Fitness.soft).frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
             }
             .padding(.horizontal, 6).accessibilityElement(children: .combine)
             AuswertungKoerper(name: "Sätze je Muskel") { group in byGroup[group].flatMap { tone($0.amount) } } spoken: { group in byGroup[group].map { TrainingText.count($0.count, "Satz", "Sätze") } }
         }
-        .padding(.vertical, 14).padding(.horizontal, 12).glassCard(padding: 0, radius: 27)
+        .padding(.vertical, 14).padding(.horizontal, 12).fitnessCard(padding: 0)
         AuswertungSatz(status.setsText).padding(.top, 12).padding(.bottom, 10)
         list {
             ForEach(status.sets) { item in
@@ -93,11 +94,11 @@ struct TrainingMuskelnView: View {
     // MARK: Liste
 
     private func list<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
-        VStack(alignment: .leading, spacing: 0) { rows() }.padding(.vertical, page == .sets ? 8 : 12).padding(.horizontal, Theme.Space.l).glassCard(padding: 0, radius: 27)
+        VStack(alignment: .leading, spacing: 0) { rows() }.padding(.vertical, page == .sets ? 8 : 12).padding(.horizontal, Theme.Space.l).fitnessCard(padding: 0)
     }
 
     @ViewBuilder private func row(_ group: MuscleGroup, share: Double, value: String, color: Color, tint: Color?) -> some View {
-        let picture = AuswertungMuskelbild(group: group, color: tint), bar = AuswertungAnteil(share: share, color: color, height: 6, ground: Theme.Fitness.rim)
+        let picture = AuswertungMuskelbild(group: group, color: tint), bar = AuswertungAnteil(share: share, color: color, height: 6, ground: Theme.Fitness.line)
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 6) {
@@ -124,7 +125,7 @@ struct TrainingMuskelnView: View {
 
     private var empty: some View {
         VStack(spacing: 24) {
-            AuswertungKoerper(name: "Noch ohne Werte").padding(.vertical, 14).padding(.horizontal, 12).glassCard(padding: 0, radius: 27)
+            AuswertungKoerper(name: "Noch ohne Werte").padding(.vertical, 14).padding(.horizontal, 12).fitnessCard(padding: 0)
             AuswertungLeer(title: "Noch keine Muskeln trainiert", text: "Nach dem ersten Krafttraining färben sich hier die Muskeln, die noch Zeit brauchen.",
                            main: ("Training starten", { flow.startFree(model) }),
                            second: ("Früheres Training nachtragen", { flow.entry = TrainingEintragVorgabe(kind: .strength, day: model.day) })) { EmptyView() }
