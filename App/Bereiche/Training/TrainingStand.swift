@@ -14,7 +14,7 @@ struct TrainingStandKarte: View {
             InfoButton("Trainingsstand", "Fitness ist deine Last der letzten 42 Tage, Ermüdung die der letzten 7. Ein Verhältnis von 1 heißt: so viel wie gewohnt. Liegt es deutlich darüber, steigerst du dich schneller, als dein Körper es kennt.")
         } content: {
             if let report {
-                NavigationLink { TrainingBelastungView() } label: { curves(report).glassCard() }.buttonStyle(.card)
+                curves(report).glassCard()
                 if report.focusLow + report.focusHigh + report.focusAnaerobic > 0 {
                     NavigationLink { TrainingAusdauerView() } label: { focus(report).glassCard() }.buttonStyle(.card)
                 } else { endurance }
@@ -40,18 +40,24 @@ struct TrainingStandKarte: View {
     private func curves(_ report: TrainingStatusReport) -> some View {
         let isTooMuch = report.phase == .overreaching, ratio = report.ratio.map { Format.number($0, digits: 2) } ?? "–"
         return VStack(alignment: .leading, spacing: Theme.Space.l) {
-            HStack(spacing: 14) {
-                TrainingSymbol(report.phase.trainingSymbol, color: isTooMuch ? Theme.attention : Theme.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(report.phase.trainingName).font(.headline).foregroundStyle(isTooMuch ? Theme.attention : Theme.text)
-                    Text.ganz(report.headline).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            // Das Diagramm steht neben dem Link statt darin: Sonst wäre es für VoiceOver nicht einzeln da, und Streichen und Öffnen kämen sich in die Quere.
+            NavigationLink { TrainingBelastungView() } label: {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    HStack(spacing: 14) {
+                        TrainingSymbol(report.phase.trainingSymbol, color: isTooMuch ? Theme.attention : Theme.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text.ganz(report.phase.trainingName).font(.headline).foregroundStyle(isTooMuch ? Theme.attention : Theme.text)
+                            Text.ganz(report.headline).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        TrainingPfeil()
+                    }
+                    TrainingWerte(values: [TrainingWerte.Wert("Fitness", Format.number(report.fitness), unit: "Pkt."), TrainingWerte.Wert("Ermüdung", Format.number(report.fatigue), unit: "Pkt."),
+                                           TrainingWerte.Wert("Verhältnis", ratio)])
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                TrainingPfeil()
+                .contentShape(.rect).accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
-            TrainingWerte(values: [TrainingWerte.Wert("Fitness", Format.number(report.fitness), unit: "Pkt."), TrainingWerte.Wert("Ermüdung", Format.number(report.fatigue), unit: "Pkt."),
-                                   TrainingWerte.Wert("Verhältnis", ratio)])
+            .buttonStyle(.card)
             chart(report).padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
             legends { legend("Fitness", Theme.accent); legend("Ermüdung", Theme.load) }.accessibilityHidden(true)
         }
@@ -226,12 +232,13 @@ struct TrainingVolumenKarte: View {
         TrainingAbschnitt("Kraftvolumen") {
             NavigationLink { TrainingKraftverlaufView() } label: { LinkText("Verlauf ansehen") }
         } content: {
-            NavigationLink { TrainingKraftverlaufView() } label: {
-                if weeks.contains(where: { $0.value > 0 }) { card(weeks).glassCard() } else {
+            // Die Karte selbst ist kein Link, sonst wäre das Diagramm für VoiceOver nicht einzeln da.
+            if weeks.contains(where: { $0.value > 0 }) { card(weeks).glassCard() } else {
+                NavigationLink { TrainingKraftverlaufView() } label: {
                     EmptyNote(symbol: "chart.bar", title: "Noch kein Volumen", text: "Gewicht mal Wiederholungen aller Arbeitssätze, Woche für Woche. Es erscheint nach deinem ersten Krafttraining mit Gewicht.")
                 }
+                .buttonStyle(.card)
             }
-            .buttonStyle(.card)
         }
     }
 

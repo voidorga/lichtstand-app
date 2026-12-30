@@ -8,12 +8,15 @@ struct TrainingKraftverlaufView: View {
     @Environment(TrainingAblauf.self) private var flow
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var metric: StrengthPeriod.Metric
-    @State private var period: AnalysisPeriod
+    @State private var chosen: AnalysisPeriod
     @State private var selection: Date?
 
-    init(metric: StrengthPeriod.Metric = .weight, period: AnalysisPeriod = .month) { _metric = State(initialValue: metric); _period = State(initialValue: period) }
+    init(metric: StrengthPeriod.Metric = .weight, period: AnalysisPeriod = .month) { _metric = State(initialValue: metric); _chosen = State(initialValue: period) }
 
     private static let metrics: [(value: StrengthPeriod.Metric, name: String)] = [(.weight, "Gewicht"), (.sets, "Sätze"), (.duration, "Dauer"), (.oneRepMax, "1RM")]
+
+    /// Der gewählte Zeitraum. Liest Lichtstand inzwischen weniger Tage, sind es 30 Tage.
+    private var period: AnalysisPeriod { AnalysisPeriod.available(days: model.data.settings.historyDays, until: model.day).contains(chosen) ? chosen : .month }
 
     var body: some View {
         AuswertungSeite {
@@ -24,7 +27,7 @@ struct TrainingKraftverlaufView: View {
 
     @ViewBuilder private func filled(_ summary: StrengthPeriod) -> some View {
         AuswertungSchalter(name: "Wert", options: Self.metrics, selection: $metric)
-        AuswertungSchalter(name: "Zeitraum", options: AnalysisPeriod.trainingChoices, selection: $period).padding(.top, 12).padding(.bottom, 14)
+        AuswertungSchalter(name: "Zeitraum", options: AnalysisPeriod.trainingChoices(model), selection: Binding(get: { period }, set: { chosen = $0 })).padding(.top, 12).padding(.bottom, 14)
         chart(summary)
         if !summary.trends.isEmpty {
             AuswertungTitel("So entwickeln sich deine Übungen")
@@ -45,7 +48,7 @@ struct TrainingKraftverlaufView: View {
         let trainings = TrainingText.count(summary.trainings, "Training", "Trainings")
         return VStack(alignment: .leading, spacing: 0) {
             AuswertungKopf(value: total(summary), detail: summary.exerciseID.map { model.exerciseName($0) } ?? trainings, isHidden: selection != nil,
-                           spoken: metric == .duration ? "\(AuswertungText.spokenDuration(summary.total)), \(trainings)" : nil)
+                           spoken: spokenTotal(summary, trainings))
                 .padding(.bottom, 8)
             AuswertungBalken(bars: summary.bars, step: period.step, color: Theme.Analysis.muscular, name: chartName(isTons: isTons),
                              label: { label($0, isTons: isTons) }, value: { full($0) }, selection: $selection)
@@ -54,17 +57,15 @@ struct TrainingKraftverlaufView: View {
         .fitnessCard()
     }
 
-    private func total(_ summary: StrengthPeriod) -> String {
-        switch metric {
-        case .weight, .oneRepMax: "\(Format.number(summary.total)) kg"
-        case .sets: TrainingText.count(Int(summary.total), "Satz", "Sätze")
-        case .duration: AuswertungText.duration(summary.total)
-        }
+    private func total(_ summary: StrengthPeriod) -> String { summary.total.map { full($0) } ?? "–" }
+
+    /// Nur wo die Kurzform nicht verständlich ist.
+    private func spokenTotal(_ summary: StrengthPeriod, _ trainings: String) -> String? {
+        guard let total = summary.total else { return summary.trainings > 0 ? "Keine Angabe, \(trainings)" : "Kein Training" }
+        return metric == .duration ? "\(AuswertungText.spokenDuration(total)), \(trainings)" : nil
     }
 
-    private func label(_ value: Double, isTons: Bool) -> String {
-        metric == .weight && isTons ? "\(Format.number(value / 1000, digits: 1)) t" : Format.number(value)
-    }
+    private func label(_ value: Double, isTons: Bool) -> String { metric == .weight ? StrengthPeriod.weightLabel(value, inTons: isTons) : Format.number(value) }
 
     private func full(_ value: Double) -> String {
         switch metric {

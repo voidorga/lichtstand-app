@@ -83,7 +83,11 @@ enum AuswertungText {
 }
 
 extension AnalysisPeriod {
-    static let trainingChoices: [(value: AnalysisPeriod, name: String)] = [(.week, "7 Tage"), (.month, "30 Tage"), (.quarter, "3 Monate"), (.year, "Jahr")]
+    /// Zur Auswahl steht nur, was Lichtstand aus Apple Health liest.
+    @MainActor static func trainingChoices(_ model: AppModel) -> [(value: AnalysisPeriod, name: String)] {
+        available(days: model.data.settings.historyDays, until: model.day).map { (value: $0, name: $0.trainingName) }
+    }
+    private var trainingName: String { switch self { case .week: "7 Tage"; case .month: "30 Tage"; case .quarter: "3 Monate"; case .year: "Jahr" } }
 }
 
 // MARK: Auswahl

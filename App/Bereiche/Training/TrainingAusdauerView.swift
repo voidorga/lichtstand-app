@@ -9,11 +9,14 @@ struct TrainingAusdauerView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// `nil`: alle Sportarten.
     @State private var kind: WorkoutKind?
-    @State private var period: AnalysisPeriod
+    @State private var chosen: AnalysisPeriod
     @State private var selection: Date?
     @State private var showsHealth = false
 
-    init(period: AnalysisPeriod = .month) { _period = State(initialValue: period) }
+    init(period: AnalysisPeriod = .month) { _chosen = State(initialValue: period) }
+
+    /// Der gewählte Zeitraum. Liest Lichtstand inzwischen weniger Tage, sind es 30 Tage.
+    private var period: AnalysisPeriod { AnalysisPeriod.available(days: model.data.settings.historyDays, until: model.day).contains(chosen) ? chosen : .month }
 
     var body: some View {
         AuswertungSeite {
@@ -29,7 +32,7 @@ struct TrainingAusdauerView: View {
         if kinds.count > 1 {
             AuswertungFilter(name: "Sportart", options: choices(kinds), selection: $kind).padding(.top, -6).padding(.bottom, 8)
         }
-        AuswertungSchalter(name: "Zeitraum", options: AnalysisPeriod.trainingChoices, selection: $period).padding(.bottom, 14)
+        AuswertungSchalter(name: "Zeitraum", options: AnalysisPeriod.trainingChoices(model), selection: Binding(get: { period }, set: { chosen = $0 })).padding(.bottom, 14)
         chart(summary)
         tiles(summary).padding(.top, 10)
         if !summary.entries.isEmpty {
@@ -46,10 +49,11 @@ struct TrainingAusdauerView: View {
 
     private func chart(_ summary: EnduranceSummary) -> some View {
         let isDistance = summary.showsKilometers, unit = isDistance ? "Kilometer" : "Minuten"
+        let isEmpty = summary.entries.isEmpty, trainings = TrainingText.count(summary.entries.count, "Training", "Trainings")
         let duration = AuswertungText.duration(summary.minutes), length = "\(AuswertungText.kilometers(summary.kilometers)) km"
         return VStack(alignment: .leading, spacing: 0) {
-            AuswertungKopf(value: isDistance ? length : duration, detail: isDistance ? duration : TrainingText.count(summary.entries.count, "Training", "Trainings"), isHidden: selection != nil,
-                           spoken: isDistance ? "\(AuswertungText.kilometers(summary.kilometers)) Kilometer in \(AuswertungText.spokenDuration(summary.minutes))" : AuswertungText.spokenDuration(summary.minutes))
+            AuswertungKopf(value: isEmpty ? "–" : isDistance ? length : duration, detail: isDistance && !isEmpty ? duration : trainings, isHidden: selection != nil,
+                           spoken: isEmpty ? "Kein Training" : isDistance ? "\(AuswertungText.kilometers(summary.kilometers)) Kilometer in \(AuswertungText.spokenDuration(summary.minutes))" : AuswertungText.spokenDuration(summary.minutes))
                 .padding(.bottom, 8)
             AuswertungBalken(bars: summary.bars, step: period.step, color: Theme.Analysis.cardio, name: "\(unit) je \(period.stepName)",
                              label: { isDistance ? AuswertungText.kilometers($0) : Format.number($0) }, value: { isDistance ? "\(AuswertungText.kilometers($0)) km" : "\(Format.number($0)) min" },

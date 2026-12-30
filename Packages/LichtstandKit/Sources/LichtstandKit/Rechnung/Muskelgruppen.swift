@@ -80,14 +80,14 @@ public struct MuscleStatus: Sendable {
         public var readyAt: Date
         public var isReady: Bool { MuscleStatus.isReady(freshness) }
     }
-    public enum Amount: Sendable, CaseIterable { case none, low, middle, high }
+    public enum Amount: Sendable, CaseIterable { case low, middle, high }
     public struct Sets: Sendable, Identifiable {
         public var group: MuscleGroup
         public var id: MuscleGroup { group }
         public var count: Int
         /// Anteil an der Gruppe mit den meisten Sätzen, 0…1.
         public var share: Double
-        public var amount: Amount { count == 0 ? .none : share >= 0.8 ? .high : share >= 0.4 ? .middle : .low }
+        public var amount: Amount { share >= 0.8 ? .high : share >= 0.4 ? .middle : .low }
     }
 
     /// Ab so viel Erholung gilt ein Muskel als bereit.
@@ -98,8 +98,10 @@ public struct MuscleStatus: Sendable {
 
     /// Am wenigsten erholt zuerst. Unterarme stehen nur dabei, wenn sie in den letzten 30 Tagen eigene Sätze hatten.
     public var recovery: [Recovery]
-    /// Meiste Sätze zuerst. Jeder Satz zählt einmal, beim ersten Hauptmuskel der Übung.
+    /// Meiste Sätze zuerst, nur Gruppen mit Sätzen. Jeder Satz zählt einmal, beim ersten Hauptmuskel der Übung.
     public var sets: [Sets]
+    /// Gruppen ohne einen Satz in dieser Zeit.
+    public var untrained: [MuscleGroup]
     public var totalSets: Int { sets.reduce(0) { $0 + $1.count } }
 
     init(_ sessions: [StrengthSession], freshness: [Muscle: Double], today: DayKey, library: (String) -> Exercise?, now: Date, calendar: Calendar) {
@@ -114,7 +116,8 @@ public struct MuscleStatus: Sendable {
         let shown = MuscleGroup.allCases.filter { $0 != .forearms || (counts[$0] ?? 0) > 0 }
         let most = max(counts.values.max() ?? 0, 1)
         // `sorted` ist nicht stabil, deshalb entscheidet bei Gleichstand die Stelle in der Liste.
-        sets = shown.enumerated().map { (place: $0.offset, value: Sets(group: $0.element, count: counts[$0.element] ?? 0, share: Double(counts[$0.element] ?? 0) / Double(most))) }
+        untrained = shown.filter { (counts[$0] ?? 0) == 0 }
+        sets = shown.enumerated().filter { (counts[$0.element] ?? 0) > 0 }.map { (place: $0.offset, value: Sets(group: $0.element, count: counts[$0.element] ?? 0, share: Double(counts[$0.element] ?? 0) / Double(most))) }
             .sorted { ($0.value.count, $1.place) > ($1.value.count, $0.place) }.map { $0.value }
         recovery = shown.enumerated().map { (place: Int, group: MuscleGroup) -> (place: Int, value: Recovery) in
             let muscles = Muscle.allCases.filter { MuscleGroup($0) == group }
@@ -141,11 +144,18 @@ public struct MuscleStatus: Sendable {
         return need(waiting) + (waiting.count < recovery.count ? " Alles andere ist bereit." : "")
     }
 
-    /// „heute Abend“, „morgen“, „Freitag“ oder „zum 8. Januar“.
+    /// „heute Mittag“, „morgen“, „Freitag“ oder „zum 8.1.“.
     private static func moment(_ date: Date, now: Date, calendar: Calendar) -> String {
         let day = DayKey(date, calendar: calendar), days = day.number - DayKey(now, calendar: calendar).number
         switch days {
-        case ...0: return "heute Abend"
+        case ...0:
+            switch calendar.component(.hour, from: date) {
+            case ..<5: return "heute Nacht"
+            case ..<11: return "heute Morgen"
+            case ..<14: return "heute Mittag"
+            case ..<18: return "heute Nachmittag"
+            default: return "heute Abend"
+            }
         case 1: return "morgen"
         case 2...6: return ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"][day.weekday - 1]
         default: return "zum \(day.day).\(day.month)."
@@ -155,18 +165,18 @@ public struct MuscleStatus: Sendable {
     /// Satz unter dem Körperbild mit den Sätzen: wer am wenigsten bekommt.
     public var setsText: String {
         guard totalSets > 0 else { return "In den letzten 30 Tagen gab es keine Sätze." }
-        let weak = sets.reversed().filter { ($0.amount == .none || $0.amount == .low) && $0.group != .forearms }
-        let empty = weak.filter { $0.count == 0 }
+        let empty = Array(untrained.reversed())
+        let weak = empty + sets.reversed().filter { $0.amount == .low && $0.group != .forearms }.map { $0.group }
         let advice = "Eine Übung mehr je Woche gleicht das aus."
         if empty.count > 2 {
-            return "\(empty[0].group.name), \(empty[1].group.name) und \(Text.count(empty.count - 2, "weitere Gruppe", "weitere Gruppen")) bekommen gerade keine Sätze."
+            return "\(empty[0].name), \(empty[1].name) und \(Text.count(empty.count - 2, "weitere Gruppe", "weitere Gruppen")) bekommen gerade keine Sätze."
         }
         switch weak.count {
         case 0: return "Deine Muskeln bekommen ähnlich viele Sätze."
         case 1:
-            let subject = MuscleGroup.subject([weak[0].group])
+            let subject = MuscleGroup.subject([weak[0]])
             return "\(subject.text) \(subject.isPlural ? "bekommen" : "bekommt") am wenigsten. \(advice)"
-        default: return "\(weak[0].group.name) und \(weak[1].group.name) bekommen am wenigsten. \(advice)"
+        default: return "\(weak[0].name) und \(weak[1].name) bekommen am wenigsten. \(advice)"
         }
     }
 }

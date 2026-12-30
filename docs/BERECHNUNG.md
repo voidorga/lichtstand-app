@@ -319,13 +319,13 @@ Alles hier entsteht aus denselben Rohpunkten, Mitteln und Frischewerten wie Bela
 - **Optimaler Bereich:** das 0,8- bis 1,5-Fache des eigenen Mittels mit 42 Tagen Zeitkonstante. Das sind dieselben Grenzen wie beim Trainingsstand, dort steht auch die Quelle und was an ihr umstritten ist. Darunter heißt es „zu wenig“, darüber „zu viel“.
 - **Ohne Bereich** und ohne Urteil, solange es weniger als 14 Tage oder in 42 Tagen weniger als 3 Tage mit einem Training dieser Art gibt oder das eigene Mittel unter 3 Punkten liegt. Dort würde schon ein kurzes Training aus „zu wenig“ ein „zu viel“ machen.
 - **Beitrag eines Trainings:** sein Anteil am heutigen Wert. Alle Beiträge ergeben zusammen den gerundeten Wert (`WholeShares`), wer auf 0 rundet, steht nicht in der Liste.
-- **Satz darunter:** rät bei niedriger Erholung oder mehreren auffälligen Vitalwerten nie zu mehr Training.
+- **Satz darunter:** rät bei niedriger Erholung oder mehreren auffälligen Vitalwerten nie zu mehr Training und nennt die Erholung dann nicht gut.
 
 **Muskelerholung:** fasst die Muskeln des Katalogs zu Gruppen zusammen. Eine Gruppe ist so erholt wie ihr am wenigsten erholter Muskel (Frische aus „Kraft“). Ab 70 % gilt sie als bereit. Wann das so weit ist, folgt aus demselben Abklingen. Unterarme stehen nur dabei, wenn sie eigene Sätze hatten.
 
-**Sätze je Muskel:** abgeschlossene Arbeitssätze der letzten 30 Tage. Jeder Satz zählt einmal, beim ersten Hauptmuskel der Übung. Verglichen wird mit der Gruppe, die am meisten bekommt: ab 80 % viel, ab 40 % mittel, darunter wenig.
+**Sätze je Muskel:** abgeschlossene Arbeitssätze der letzten 30 Tage. Jeder Satz zählt einmal, beim ersten Hauptmuskel der Übung. Verglichen wird mit der Gruppe, die am meisten bekommt: ab 80 % viel, ab 40 % mittel, darunter wenig. Gruppen ohne Sätze stehen nicht in der Liste, der Satz darüber nennt sie.
 
-**Zeiträume:** 7 Tage, 30 Tage, 3 Monate und 12 Kalendermonate, heute eingeschlossen. Wochen beginnen am Montag. Der erste Balken zählt erst ab Beginn des Zeitraums, so ergeben alle Balken zusammen die Zahl darüber.
+**Zeiträume:** 7 Tage, 30 Tage, 3 Monate und 12 Kalendermonate, heute eingeschlossen. Wochen beginnen am Montag. Der erste Balken zählt erst ab Beginn des Zeitraums, so ergeben alle Balken zusammen die Zahl darüber. Zur Auswahl stehen nur Zeiträume, die ganz in den gelesenen Tagen liegen (`historyDays`). Hat ein Training den gezeigten Wert nicht, etwa Eigengewicht oder nur eine Aufzeichnung der Uhr, heißt es „Keine Angabe“ und ohne jeden Wert „–“, nie 0.
 
 - **Tempo:** gesamte Zeit durch gesamte Strecke der Sportart, auf die die meiste Zeit mit gemessener Strecke entfällt. Über mehrere Sportarten wird nicht gemittelt.
 - **Durchschnittspuls:** nach Dauer gewichtet.

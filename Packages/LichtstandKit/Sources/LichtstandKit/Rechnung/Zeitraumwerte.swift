@@ -20,6 +20,11 @@ public enum AnalysisPeriod: String, Sendable, CaseIterable, Identifiable {
         }
     }
 
+    /// Zeiträume, die ganz in den gelesenen Tagen liegen, heute eingeschlossen. Ein längerer sähe nach weniger Training aus, als es war.
+    public static func available(days: Int, until today: DayKey) -> [AnalysisPeriod] {
+        allCases.filter { today.number - $0.start(until: today).number < days }
+    }
+
     /// Der Erste des Monats, `months` Monate später.
     private static func shifted(_ day: DayKey, by months: Int) -> DayKey {
         let index = day.year * 12 + day.month - 1 + months
@@ -45,12 +50,18 @@ public enum AnalysisPeriod: String, Sendable, CaseIterable, Identifiable {
 /// Ein Balken: Tag, Woche ab Montag oder Monat. Der erste zählt erst ab Beginn des Zeitraums, so ergeben alle zusammen die Summe darüber.
 public struct AnalysisBar: Sendable, Identifiable, Hashable {
     public var day: DayKey, value: Double
+    /// Trainings in dieser Zeit, auch solche ohne den gezeigten Wert.
+    public var trainings: Int
     public var id: DayKey { day }
+    /// Was statt eines Werts dasteht: Ein Training ohne diese Angabe ist kein Tag ohne Training.
+    public var missing: String? { value > 0 ? nil : trainings > 0 ? "Keine Angabe" : "Kein Training" }
 
-    static func make(_ period: AnalysisPeriod, until today: DayKey, _ values: [(day: DayKey, value: Double)], combine: (Double, Double) -> Double = { $0 + $1 }) -> [AnalysisBar] {
-        var sums: [DayKey: Double] = [:]
+    /// `trained`: der Tag jedes Trainings im Zeitraum.
+    static func make(_ period: AnalysisPeriod, until today: DayKey, _ values: [(day: DayKey, value: Double)], trained: [DayKey], combine: (Double, Double) -> Double = { $0 + $1 }) -> [AnalysisBar] {
+        var sums: [DayKey: Double] = [:], counts: [DayKey: Int] = [:]
+        for day in trained { counts[period.bucket(day), default: 0] += 1 }
         for entry in values { let key = period.bucket(entry.day); sums[key] = combine(sums[key] ?? 0, entry.value) }
-        return period.buckets(until: today).map { AnalysisBar(day: $0, value: sums[$0] ?? 0) }
+        return period.buckets(until: today).map { AnalysisBar(day: $0, value: sums[$0] ?? 0, trainings: counts[$0] ?? 0) }
     }
 }
 
@@ -133,7 +144,7 @@ public extension TrainingAnalysis {
         // Der Puls zählt nach Dauer, ein kurzes Training verschiebt das Mittel sonst zu stark.
         var beats = 0.0, measured = 0.0
         for e in entries { if let pulse = e.averagePulse, e.minutes > 0 { beats += pulse * e.minutes; measured += e.minutes } }
-        return EnduranceSummary(kilometers: kilometers, minutes: minutes, showsKilometers: showsKilometers, bars: AnalysisBar.make(period, until: today, values),
+        return EnduranceSummary(kilometers: kilometers, minutes: minutes, showsKilometers: showsKilometers, bars: AnalysisBar.make(period, until: today, values, trained: values.map { $0.day }),
                                 pace: pace, paceKind: main, isMixed: Set(entries.map(\.kind)).count > 1, averagePulse: measured > 0 ? beats / measured : nil,
                                 highestPulse: entries.compactMap(\.highestPulse).max(), entries: entries)
     }
@@ -189,13 +200,18 @@ public struct ExerciseTrend: Sendable, Identifiable {
 /// Krafttraining in einem Zeitraum.
 public struct StrengthPeriod: Sendable {
     public enum Metric: String, Sendable, CaseIterable, Identifiable { case weight, sets, duration, oneRepMax; public var id: String { rawValue } }
-    /// Summe des Zeitraums, beim geschätzten Maximum der beste Wert. In kg, Sätzen oder Minuten.
-    public var total: Double
+    /// Summe des Zeitraums, beim geschätzten Maximum der beste Wert. In kg, Sätzen oder Minuten. `nil`, wenn kein Training dazu etwas sagt.
+    public var total: Double?
     public var trainings: Int
     public var bars: [AnalysisBar]
     /// Beim geschätzten Maximum die Übung, die Zahl und Balken zeigen: die am häufigsten trainierte.
     public var exerciseID: String?
     public var trends: [ExerciseTrend]
+
+    /// Gewicht über einem Balken. In Tonnen, außer es wären weniger als 0,1: Dort stünde sonst „0,0 t“.
+    public static func weightLabel(_ kilograms: Double, inTons: Bool) -> String {
+        inTons && kilograms >= 100 ? "\(Text.number(kilograms / 1000, 1)) t" : inTons ? "\(Text.number(kilograms)) kg" : Text.number(kilograms)
+    }
 }
 
 public extension TrainingAnalysis {
@@ -205,7 +221,7 @@ public extension TrainingAnalysis {
         func day(_ entry: StrengthEntry) -> DayKey { DayKey(entry.start, calendar: calendar) }
         let trends = Self.trends(entries, isOneRepMax: metric == .oneRepMax)
 
-        var values: [(day: DayKey, value: Double)] = [], total = 0.0, exerciseID: String?
+        var values: [(day: DayKey, value: Double)] = [], exerciseID: String?
         switch metric {
         case .weight: values = entries.map { (day: day($0), value: $0.volume) }
         case .sets: values = entries.map { (day: day($0), value: Double($0.sets)) }
@@ -213,11 +229,11 @@ public extension TrainingAnalysis {
         case .oneRepMax:
             exerciseID = trends.first?.exerciseID
             values = (trends.first?.values ?? []).map { (day: DayKey($0.date, calendar: calendar), value: $0.value) }
-            total = values.map { $0.value }.max() ?? 0
-            return StrengthPeriod(total: total, trainings: entries.count, bars: AnalysisBar.make(period, until: today, values) { max($0, $1) }, exerciseID: exerciseID, trends: trends)
+            let bars = AnalysisBar.make(period, until: today, values, trained: entries.map(day)) { max($0, $1) }
+            return StrengthPeriod(total: values.map { $0.value }.max(), trainings: entries.count, bars: bars, exerciseID: exerciseID, trends: trends)
         }
-        total = values.reduce(0.0) { $0 + $1.value }
-        return StrengthPeriod(total: total, trainings: entries.count, bars: AnalysisBar.make(period, until: today, values), exerciseID: nil, trends: trends)
+        let sum = values.reduce(0.0) { $0 + $1.value }
+        return StrengthPeriod(total: sum > 0 ? sum : nil, trainings: entries.count, bars: AnalysisBar.make(period, until: today, values, trained: entries.map(day)), exerciseID: nil, trends: trends)
     }
 
     /// Häufigste Übung zuerst, bei Gleichstand die zuletzt trainierte. `entries`: das neueste zuerst.

@@ -5,10 +5,10 @@ import Testing
 /// Auswertungen im Bereich Fitness: Belastung je Art, Muskeln, Ausdauer, Krafttraining.
 @Suite struct AuswertungTests {
     /// Ob die Balken zusammen die Zahl darüber ergeben.
-    private func isSum(_ bars: [AnalysisBar], _ total: Double) -> Bool {
+    private func isSum(_ bars: [AnalysisBar], _ total: Double?) -> Bool {
         var sum = 0.0
         for bar in bars { sum += bar.value }
-        return abs(sum - total) < 0.001
+        return abs(sum - (total ?? 0)) < 0.001
     }
     private func ago(_ days: Int) -> DayKey { DayKey(number: lastDay.number - days) }
 
@@ -149,19 +149,22 @@ import Testing
         let status = try #require(out.analysis?.muscles)
         #expect(status.totalSets == 8 && status.sets.first?.group == .thighs && status.sets.first?.count == 6)
         #expect(status.sets.first { $0.group == .biceps }?.count == 2 && status.sets.first { $0.group == .biceps }?.amount == .low)
-        #expect(status.sets.first { $0.group == .glutes }?.amount == MuscleStatus.Amount.none)
+        // In der Liste stehen nur Gruppen mit Sätzen, die anderen nennt der Satz.
+        #expect(status.sets.map(\.count) == [6, 2] && status.untrained.contains(.glutes) && !status.untrained.contains(.forearms))
         #expect(status.setsText.contains("weitere Gruppen") && status.setsText.contains("keine Sätze"))
     }
 
     @Test func satzUnterDenSaetzen() throws {
         var status = try #require(run(history(20), strength: [session()]).analysis?.muscles)
-        func set(_ counts: [(MuscleGroup, Int)]) { status.sets = counts.map { MuscleStatus.Sets(group: $0.0, count: $0.1, share: Double($0.1) / Double(counts[0].1)) } }
+        func set(_ counts: [(MuscleGroup, Int)], untrained: [MuscleGroup] = []) { status.untrained = untrained; status.sets = counts.map { MuscleStatus.Sets(group: $0.0, count: $0.1, share: Double($0.1) / Double(counts[0].1)) } }
         set([(.thighs, 24), (.back, 23), (.biceps, 6), (.glutes, 5)])
         #expect(status.setsText == "Gesäß und Bizeps bekommen am wenigsten. Eine Übung mehr je Woche gleicht das aus.")
         set([(.thighs, 24), (.back, 23), (.biceps, 6)])
         #expect(status.setsText.hasPrefix("Der Bizeps bekommt am wenigsten."))
         set([(.thighs, 24), (.back, 23)])
         #expect(status.setsText == "Deine Muskeln bekommen ähnlich viele Sätze.")
+        set([(.thighs, 24), (.back, 23), (.biceps, 6)], untrained: [.glutes])
+        #expect(status.setsText.hasPrefix("Gesäß und Bizeps bekommen am wenigsten."))
     }
 
     // MARK: Zeiträume
@@ -248,7 +251,72 @@ import Testing
         var open = session(ago(0), hour: 21)
         open.end = nil
         let summary = try #require(run(history(20), strength: [open]).analysis).strengthSummary(.duration, .month, calendar: berlin)
-        #expect(summary.total == 0 && summary.trainings == 1)
+        #expect(summary.total == nil && summary.trainings == 1 && summary.bars.last?.missing == "Keine Angabe")
+    }
+
+    /// Fehlt nur die Angabe, heißt es nicht „Kein Training“, und oben steht keine Null.
+    @Test func trainingOhneAngabeIstKeinTagOhneTraining() throws {
+        // Heute Kniebeugen, vor zwei Tagen Liegestütze ohne Gewicht, vor vier nur eine Aufzeichnung der Uhr.
+        let own = [session(ago(0), sets: 3, weight: 60), session(ago(20), sets: 3, weight: 60), session(ago(2), exercise: "push-up", sets: 2, weight: 0, reps: 12)]
+        let out = run(history(30) { if $0 == 4 { $1.workouts = [workout(.strength, $1.day, from: 8, minutes: 50, pulse: 110)] } }, strength: own)
+        let analysis = try #require(out.analysis)
+        func missing(_ metric: StrengthPeriod.Metric) -> [String?] { analysis.strengthSummary(metric, .week, calendar: berlin).bars.map { $0.missing } }
+        let none = "Kein Training", unknown = "Keine Angabe"
+        #expect(missing(.weight) == [none, none, unknown, none, unknown, none, nil])
+        #expect(missing(.sets) == [none, none, unknown, none, nil, none, nil])
+        #expect(missing(.duration) == [none, none, nil, none, nil, none, nil])
+        // Beim Maximum zeigen die Balken nur die häufigste Übung.
+        #expect(missing(.oneRepMax) == [none, none, unknown, none, unknown, none, nil])
+
+        let watchOnly = run(history(30) { if $0 == 4 { $1.workouts = [workout(.strength, $1.day, from: 8, minutes: 50, pulse: 110)] } })
+        let recorded = try #require(watchOnly.analysis)
+        for metric in [StrengthPeriod.Metric.weight, .sets, .oneRepMax] {
+            let summary = recorded.strengthSummary(metric, .month, calendar: berlin)
+            #expect(summary.total == nil && summary.trainings == 1)
+        }
+        #expect(recorded.strengthSummary(.duration, .month, calendar: berlin).total == 50)
+    }
+
+    @Test func ausdauerOhneStreckeIstKeinTagOhneTraining() throws {
+        let out = run(history(20) { offset, r in
+            var one = workout(.running, r.day, from: 18, minutes: 30, pulse: 140)
+            if offset == 1 { one.distanceMeters = 5000 }
+            if offset == 1 || offset == 3 { r.workouts = [one] }
+        })
+        let summary = try #require(out.analysis).enduranceSummary(nil, .week, calendar: berlin)
+        let missing: [String?] = summary.bars.map { $0.missing }
+        #expect(missing == ["Kein Training", "Kein Training", "Kein Training", "Keine Angabe", "Kein Training", nil, "Kein Training"])
+    }
+
+    /// Bei niedriger Erholung behauptet kein Satz, sie sei gut.
+    @Test func vorsichtigNenntErholungNichtGut() {
+        func text(_ kind: LoadBalance.Kind, _ isCautious: Bool) -> String { LoadBalance.sentence(kind, state: .optimal, isUpperHalf: true, week: [], isCautious: isCautious) }
+        #expect(text(.muscular, true) == "Du trainierst genug, um stärker zu werden.")
+        #expect(text(.cardio, true) == "Du trainierst genug, um ausdauernder zu werden.")
+        #expect(text(.cardio, false) == "Du trainierst genug, um ausdauernder zu werden, und erholst dich gut dazwischen.")
+    }
+
+    @Test func nurGeleseneZeitraeume() {
+        let end = DayKey(year: 2026, month: 12, day: 30)
+        #expect(AnalysisPeriod.available(days: 90, until: end) == [.week, .month])
+        #expect(AnalysisPeriod.available(days: 180, until: end) == [.week, .month, .quarter])
+        #expect(AnalysisPeriod.available(days: 365, until: end) == AnalysisPeriod.allCases)
+        // Der erste Tag gehört dazu: 1. Oktober bis 30. Dezember sind 91 Tage.
+        #expect(AnalysisPeriod.available(days: 91, until: end).contains(.quarter))
+    }
+
+    @Test func tageszeitBisZurErholung() throws {
+        var status = try #require(run(history(20), strength: [session()]).analysis?.muscles)
+        let now = at(lastDay, 0.5)
+        for (hour, name) in [(3.0, "heute Nacht"), (5.0, "heute Morgen"), (12.0, "heute Mittag"), (15.0, "heute Nachmittag"), (20.0, "heute Abend")] {
+            status.recovery = [MuscleStatus.Recovery(group: .chest, freshness: 0.6, readyAt: at(lastDay, hour))]
+            #expect(status.recoveryText(now: now, calendar: berlin) == "Die Brust braucht bis \(name).")
+        }
+    }
+
+    @Test func kleinesGewichtUeberDemBalken() {
+        #expect(StrengthPeriod.weightLabel(40, inTons: true) == "40 kg" && StrengthPeriod.weightLabel(100, inTons: true) == "0,1 t")
+        #expect(StrengthPeriod.weightLabel(5300, inTons: true) == "5,3 t" && StrengthPeriod.weightLabel(640, inTons: false) == "640")
     }
 
     // MARK: Körperzeichnung

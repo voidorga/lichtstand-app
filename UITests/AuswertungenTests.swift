@@ -31,6 +31,12 @@ final class AuswertungenTests: XCTestCase {
     /// Jede Seite ist von der Hauptseite aus zu erreichen, und zurück geht es auch.
     func testWege() {
         let user = Bediener("training")
+        // Beide Diagramme stehen für VoiceOver einzeln da und stecken in keinem Knopf.
+        for chart in ["Fitness und Ermüdung der letzten 90 Tage", "Kraftvolumen der letzten 12 Wochen"] {
+            user.expectBelow(chart)
+            XCTAssertFalse(user.element(chart, in: .button).exists, "„\(chart)“ steckt in einem Knopf")
+        }
+        user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.settle()
         for (card, title) in [("Verhältnis", "Trainingsbelastung"), ("Ausdauer nach Intensität", "Ausdauer"), ("Muskeln ansehen", "Muskeln"), ("Verlauf ansehen", "Krafttraining")] {
             user.tap(card)
             let bar = user.app.navigationBars[title]

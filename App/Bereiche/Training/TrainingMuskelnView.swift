@@ -51,7 +51,7 @@ struct TrainingMuskelnView: View {
     @ViewBuilder private func group(_ title: String, _ items: [MuscleStatus.Recovery], _ color: Color, top: CGFloat) -> some View {
         if !items.isEmpty {
             Text.ganz(title).massSchrift(13, .semibold).foregroundStyle(Theme.Fitness.soft).accessibilityAddTraits(.isHeader).padding(.top, top).padding(.bottom, 2)
-            ForEach(items) { item in row(item.group, share: item.freshness, value: percent(item.freshness), color: color, tint: color) }
+            ForEach(items) { item in row(item.group, share: item.freshness, value: percent(item.freshness), color: color) }
         }
     }
 
@@ -75,20 +75,20 @@ struct TrainingMuskelnView: View {
                 Text.ganz("\(MuscleStatus.setDays) Tage").massSchrift(13).foregroundStyle(Theme.Fitness.soft).frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
             }
             .padding(.horizontal, 6).accessibilityElement(children: .combine)
-            AuswertungKoerper(name: "Sätze je Muskel") { group in byGroup[group].flatMap { tone($0.amount) } } spoken: { group in byGroup[group].map { TrainingText.count($0.count, "Satz", "Sätze") } }
+            AuswertungKoerper(name: "Sätze je Muskel") { group in byGroup[group].map { tone($0.amount) } } spoken: { group in
+                byGroup[group].map { TrainingText.count($0.count, "Satz", "Sätze") } ?? (status.untrained.contains(group) ? "keine Sätze" : nil)
+            }
         }
         .padding(.vertical, 14).padding(.horizontal, 12).fitnessCard(padding: 0)
         AuswertungSatz(status.setsText).padding(.top, 12).padding(.bottom, 10)
-        list {
-            ForEach(status.sets) { item in
-                row(item.group, share: item.share, value: TrainingText.count(item.count, "Satz", "Sätze"), color: tone(item.amount) ?? Theme.Analysis.low, tint: tone(item.amount))
-            }
+        if !status.sets.isEmpty {
+            list { ForEach(status.sets) { item in row(item.group, share: item.share, value: TrainingText.count(item.count, "Satz", "Sätze"), color: tone(item.amount)) } }
         }
     }
 
-    /// Mehr Sätze, kräftigere Farbe. Ohne Sätze bleibt der Muskel grau.
-    private func tone(_ amount: MuscleStatus.Amount) -> Color? {
-        switch amount { case .none: nil; case .low: Theme.Analysis.low; case .middle: Theme.Analysis.middle; case .high: Theme.Analysis.high }
+    /// Mehr Sätze, kräftigere Farbe.
+    private func tone(_ amount: MuscleStatus.Amount) -> Color {
+        switch amount { case .low: Theme.Analysis.low; case .middle: Theme.Analysis.middle; case .high: Theme.Analysis.high }
     }
 
     // MARK: Liste
@@ -97,8 +97,8 @@ struct TrainingMuskelnView: View {
         VStack(alignment: .leading, spacing: 0) { rows() }.padding(.vertical, page == .sets ? 8 : 12).padding(.horizontal, Theme.Space.l).fitnessCard(padding: 0)
     }
 
-    @ViewBuilder private func row(_ group: MuscleGroup, share: Double, value: String, color: Color, tint: Color?) -> some View {
-        let picture = AuswertungMuskelbild(group: group, color: tint), bar = AuswertungAnteil(share: share, color: color, height: 6, ground: Theme.Fitness.line)
+    @ViewBuilder private func row(_ group: MuscleGroup, share: Double, value: String, color: Color) -> some View {
+        let picture = AuswertungMuskelbild(group: group, color: color), bar = AuswertungAnteil(share: share, color: color, height: 6, ground: Theme.Fitness.line)
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 6) {

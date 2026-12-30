@@ -60,15 +60,16 @@ extension LoadBalance {
         return (needed / step).rounded(.up) * step
     }
 
-    /// `week`: Trainings der letzten 7 Tage. `isCautious`: Bei niedriger Erholung oder auffälligen Werten rät kein Satz zu mehr.
+    /// `week`: Trainings der letzten 7 Tage. `isCautious`: Bei niedriger Erholung oder auffälligen Werten rät kein Satz zu mehr, und keiner nennt die Erholung gut.
     static func sentence(_ kind: Kind, state: State?, isUpperHalf: Bool, week: [WorkoutKind], isCautious: Bool) -> String {
         let runs = week.filter { $0 == .running }.count, isRunner = runs > 0 && 2 * runs >= week.count
         let more = isRunner ? (runs == 1 ? "Ein zweiter Lauf in der Woche" : "Ein Lauf mehr in der Woche") : "Eine Einheit mehr in der Woche"
+        let rested = isCautious ? "." : ", und erholst dich gut dazwischen."
         switch (state, kind) {
         case (nil, _): return "Nach zwei Wochen mit drei Trainings siehst du hier deinen Bereich."
-        case (.optimal?, .muscular): return "Du trainierst genug, um stärker zu werden, und erholst dich gut dazwischen."
+        case (.optimal?, .muscular): return "Du trainierst genug, um stärker zu werden" + rested
         case (.optimal?, .cardio):
-            if isUpperHalf { return "Du trainierst genug, um ausdauernder zu werden, und erholst dich gut dazwischen." }
+            if isUpperHalf { return "Du trainierst genug, um ausdauernder zu werden" + rested }
             let holds = isRunner ? "Deine Läufe halten deine Ausdauer." : "Dein Training hält deine Ausdauer."
             return isCautious ? holds : "\(holds) \(more) bringt dich weiter in den grünen Bereich."
         case (.low?, .muscular):

@@ -99,12 +99,12 @@ struct AuswertungBalken: View {
     private var point: ScrubPoint? {
         guard let selection, !bars.isEmpty else { return nil }
         let index = min(max(Int((selection.timeIntervalSince(Self.origin) / Self.unit).rounded(.down)), 0), bars.count - 1), bar = bars[index]
-        return ScrubPoint(x: middle(index), y: bar.value > 0 ? bar.value : nil, value: bar.value > 0 ? value(bar.value) : "Kein Training", caption: AuswertungText.caption(bar, step), color: color)
+        return ScrubPoint(x: middle(index), y: bar.value > 0 ? bar.value : nil, value: bar.missing ?? value(bar.value), caption: AuswertungText.caption(bar, step), color: color)
     }
 
     private var spoken: String {
-        let filled = bars.filter { $0.value > 0 }
-        return filled.isEmpty ? "Kein Training" : filled.map { "\(AuswertungText.caption($0, step)): \(value($0.value))" }.joined(separator: ", ")
+        let trained = bars.filter { $0.value > 0 || $0.trainings > 0 }
+        return trained.isEmpty ? "Kein Training" : trained.map { "\(AuswertungText.caption($0, step)): \($0.missing ?? value($0.value))" }.joined(separator: ", ")
     }
 }
 
