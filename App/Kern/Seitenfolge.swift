@@ -54,7 +54,7 @@ struct Seitenfolge: View {
         case .rechnungThema: NavigationStack(path: .constant([0])) { Color.clear.navigationDestination(for: Int.self) { _ in RechnungView.zyklus() } }
         case .quellen: NavigationStack { QuellenView() }
         case .kalenderblatt: CalendarSheet()
-        case .koerperBlatt: if let report = model.output.bioAge { VertrauenBlatt(report: report, trust: model.trust(in: report)) {} }
+        case .koerperBlatt: if let report = model.output.shareableBioAge { VertrauenBlatt(report: report, trust: model.trust(in: report)) {} }
         case .naehrwerte: if let report = model.report(.today)?.nutrition { ErnaehrungWerteBlatt(report: report) }
         case .qualitaet: if let report = model.report(.today)?.nutrition { ErnaehrungScoreBlatt(report: report, isToday: true) }
         case .mengeEssen: if let food = model.data.meals.last?.food { NavigationStack { EssenMengeView(food: food, day: .today, date: nil) { _ in } } }
