@@ -4,38 +4,42 @@ import SwiftUI
 
 /// Was man an einer Übung im laufenden Training tun kann.
 enum KraftSchritt {
-    case press(StrengthSet), addSet, note, detail, replace, moveUp, moveDown, reorder, skip, linkNext, unlink, remove, plates(Double)
+    case press(StrengthSet), choose(StrengthSet), rest(StrengthSet), restForAll, addSet, note, detail, replace, reorder, skip, link, unlink, remove
 }
 
-/// Karte einer Übung: Kopf mit Uhr und Menü, Notiz, Sätze mit den Pausen dazwischen, darunter „Fortschritt“ und „Satz hinzufügen“.
+/// Karte einer Übung: Kopf mit Uhr und Menü, letztes Mal, Notiz, Sätze mit den Pausen dazwischen, darunter „Fortschritt“ und „Satz hinzufügen“.
 struct KraftUebungKarte: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    let control: KraftSteuerung, block: ExerciseBlock, position: Int
+    let control: KraftSteuerung, block: ExerciseBlock
     let focus: FocusState<SatzFeld?>.Binding
     let perform: (KraftSchritt) -> Void
 
     private static let shape = RoundedRectangle(cornerRadius: 27, style: .continuous)
     private var exercise: Exercise? { model.exercise(block.exerciseID) }
     private var name: String { model.exerciseName(block.exerciseID) }
-    private var isTimed: Bool { TrainingSets.isTimed(block, exercise) }
-    private var count: Int { control.session.blocks.count }
+    private var isLinked: Bool { block.supersetGroup != nil }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let record = control.record(of: block.exerciseID)
+        return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 head
-                KraftNotizKnopf("Notiz hinzufügen", note: note, name: "Notiz zu \(name)") { perform(.note) }.padding(.top, Theme.Space.xs).padding(.bottom, 6)
-                if block.sets.isEmpty {
-                    Text.ganz("Noch keine Sätze.").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.vertical, Theme.Space.s)
+                if let last = TrainingText.lastTime(control.lastSets[block.exerciseID] ?? []) { lastTime(last).padding(.top, 10) }
+                // Im Supersatz zählt die Höhe: Dort steht nur eine Notiz, die es schon gibt. Neu geht es über „…“.
+                if isLinked, note.isEmpty { Color.clear.frame(height: 10) } else {
+                    KraftNotizKnopf("Notiz hinzufügen", note: note, name: "Notiz zu \(name)") { perform(.note) }.padding(.top, Theme.Space.xs).padding(.bottom, 3)
                 }
-                ForEach(block.sets) { set in row(set) }
+                if block.sets.isEmpty {
+                    Text.ganz("Noch keine Sätze.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).padding(.vertical, Theme.Space.s)
+                }
+                ForEach(block.sets) { set in row(set, isRecord: set.id == record) }
             }
-            .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.l).padding(.bottom, 19)
-            .background(Theme.Fitness.inner, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.card, lineWidth: 1) }
+            .padding(.horizontal, 15).padding(.top, 15).padding(.bottom, Theme.Space.s)
+            .background(Theme.Fitness.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
             foot
         }
-        .background(Theme.Fitness.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.knob, lineWidth: 1) }
+        .background(Theme.Fitness.inner, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.glass, lineWidth: 1) }
         .accessibilityElement(children: .contain).accessibilityLabel(name)
     }
 
@@ -47,85 +51,71 @@ struct KraftUebungKarte: View {
     @ViewBuilder private var head: some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                HStack(spacing: 0) { picture; Spacer(minLength: 0); buttons }
+                HStack(spacing: 0) { UebungsBild(exercise?.equipment); Spacer(minLength: 0); buttons }
                 names
             }
         } else {
-            HStack(spacing: 10) { picture; names.frame(maxWidth: .infinity, alignment: .leading); buttons }
+            HStack(spacing: 10) { UebungsBild(exercise?.equipment); names.frame(maxWidth: .infinity, alignment: .leading); buttons }
         }
-    }
-
-    private var picture: some View {
-        Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.Fitness.pictureSign)
-            .frame(width: 41, height: 41).background(Theme.Fitness.picture, in: .rect(cornerRadius: 11, style: .continuous)).accessibilityHidden(true)
-    }
-    private var symbol: String {
-        if exercise?.isTimed == true { return "figure.core.training" }
-        return exercise?.equipment == .bodyweight ? "figure.strengthtraining.functional" : "dumbbell.fill"
     }
 
     private var names: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text.ganz(name).font(.callout.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text.ganz(facts).font(.footnote).foregroundStyle(Theme.textSoft)
-            if let last { Text.ganz("Letztes Mal \(TrainingText.result(last))").font(.footnote).foregroundStyle(Theme.textSoft) }
+            Text.ganz(TrainingText.joined([exercise?.equipment.fitnessName, TrainingText.count(block.sets.count, "Satz", "Sätze")].compactMap { $0 }))
+                .font(.footnote).foregroundStyle(Theme.Fitness.soft)
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
-    private var facts: String {
-        let parts: [String?] = [exercise?.equipment.name, TrainingText.count(block.sets.count, "Satz", "Sätze"), control.session.blocks.groupName(of: block)]
-        return TrainingText.joined(parts.compactMap { $0 })
-    }
-    /// Der passende Satz vom letzten Mal, für den nächsten offenen Satz dieser Übung, sonst für den letzten.
-    private var last: StrengthSet? {
-        guard let set = block.sets.first(where: { !$0.done }) ?? block.sets.last else { return nil }
-        return StrengthMath.previous(for: set, in: block.sets, last: control.lastSets[block.exerciseID] ?? [])
+
+    private func lastTime(_ text: String) -> some View {
+        Label(ganz: "Letztes Mal \(text)", systemImage: "arrow.uturn.backward").labelStyle(ZeichenUeberText()).font(.footnote).foregroundStyle(Theme.Fitness.mid)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
 
-    private var buttons: some View { HStack(spacing: -3) { restMenu; menu }.padding(.trailing, -5.5) }
+    private var buttons: some View { HStack(spacing: -1) { rest; menu }.padding(.trailing, -5.5).padding(.vertical, -5.5) }
 
     /// Uhr: Pause für alle Sätze dieser Übung, hell gefüllt, solange sie an ist.
-    private var restMenu: some View {
+    private var rest: some View {
         let isOn = block.restSeconds > 0
-        return Menu {
-            Picker("Pause nach jedem Satz", selection: Binding(get: { block.restSeconds }, set: { control.changeRest(ofBlock: block.id, to: $0) })) {
-                ForEach(TrainingText.restChoices(with: block.restSeconds), id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
-            }
-        } label: { FitnessKreis("stopwatch", size: 33, fill: isOn ? Theme.Fitness.active : Theme.Fitness.knob, hasRim: false) }
-            .buttonStyle(.plain).accessibilityLabel("Pause bei \(name)").accessibilityValue(isOn ? TrainingText.spokenTime(block.restSeconds) : "Aus")
+        return Button { perform(.restForAll) } label: { FitnessKreis("stopwatch", size: 33, fill: isOn ? Theme.Fitness.active : Theme.Fitness.knob, hasRim: false) }
+            .buttonStyle(.tap).accessibilityLabel("Pause bei \(name)").accessibilityValue(isOn ? TrainingText.spokenTime(block.restSeconds) : "Aus")
     }
 
     private var menu: some View {
         Menu {
-            if exercise != nil { Button("Ausführung und Verlauf", systemImage: "info.circle") { perform(.detail) } }
-            if exercise?.equipment == .barbell { Button("Scheiben berechnen", systemImage: "circle.circle") { perform(.plates(plateTarget)) } }
+            Section {
+                Button("Notiz zur Übung", systemImage: "doc.text") { perform(.note) }
+                Button("Übung tauschen", systemImage: "arrow.left.arrow.right") { perform(.replace) }
+                if isLinked { Button("Supersatz lösen", systemImage: "link") { perform(.unlink) } } else if control.session.blocks.count > 1 {
+                    Button("Zu Supersatz verbinden", systemImage: "link") { perform(.link) }
+                }
+                if control.session.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "list.bullet") { perform(.reorder) } }
+                Button("Pausen ändern", systemImage: "stopwatch") { perform(.restForAll) }
+            }
             Section {
                 if control.canSkip(block.id), block.sets.contains(where: { !$0.done }) { Button("Übung überspringen", systemImage: "forward.end") { perform(.skip) } }
-                Button("Übung tauschen", systemImage: "arrow.triangle.2.circlepath") { perform(.replace) }
+                Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) }
             }
-            Section {
-                if position + 1 < count { Button("Mit nächster verbinden", systemImage: "link") { perform(.linkNext) } }
-                if block.supersetGroup != nil { Button("Verbindung lösen", systemImage: "link.badge.plus") { perform(.unlink) } }
-            }
-            Section {
-                if position > 0 { Button("Nach oben", systemImage: "arrow.up") { perform(.moveUp) } }
-                if position + 1 < count { Button("Nach unten", systemImage: "arrow.down") { perform(.moveDown) } }
-                if count > 1 { Button("Alle umsortieren", systemImage: "arrow.up.arrow.down") { perform(.reorder) } }
-            }
-            Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) }
         } label: { FitnessKreis("ellipsis", size: 33, fill: Theme.Fitness.knob, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Optionen für \(name)")
     }
-    private var plateTarget: Double { (block.sets.first { !$0.done && $0.weightKg > 0 } ?? block.sets.last { $0.weightKg > 0 })?.weightKg ?? 20 }
 
     // MARK: Sätze
 
-    private func row(_ set: StrengthSet) -> some View {
-        let title = block.sets.title(of: set)
+    private func row(_ set: StrengthSet, isRecord: Bool) -> some View {
+        let title = block.sets.title(of: set), isTimed = set.isTimed, stand = stand(of: set)
+        let showsRest = showsRest(after: set), rest = restStand(after: set)
+        // Neben der Pause steht der Rekord erst, wenn sie vorbei ist, sonst fehlte dort der Platz für −15 und +15.
+        let isBesideRest = showsRest && rest != .running && rest != .planned
         return VStack(spacing: 0) {
-            KraftZeile(set: binding(set), title: title, mark: set.kind.trainingMark ?? "\(block.sets.number(of: set))", isTimed: isTimed, stand: stand(of: set), focus: focus,
-                       press: { perform(.press(set)) }, remove: { change { $0.sets.removeAll { $0.id == set.id } } })
-            if showsRest(after: set) { KraftPause(control: control, set: set, planned: block.rest(after: set), title: title, stand: restStand(after: set)) }
+            KraftZeile(set: binding(set), title: title, mark: set.kind.trainingMark ?? "\(block.sets.number(of: set))", isTimed: isTimed,
+                       hasNoWeight: exercise?.equipment == .bodyweight, stand: stand, focus: focus, press: { perform(.press(set)) }, choose: { perform(.choose(set)) })
+            if stand == .running, isTimed, let goal = set.seconds, goal > 0 { KraftHalten(control: control, goal: goal) }
+            if isRecord, !isBesideRest { KraftRekord().padding(.vertical, Theme.Space.xs) }
+            if showsRest {
+                KraftPause(control: control, set: set, planned: block.rest(after: set), title: title, stand: rest, isRecord: isRecord && isBesideRest) { perform(.rest(set)) }
+            } else if set.id != block.sets.last?.id { Color.clear.frame(height: Theme.Space.xs) }
         }
         .id(set.id)
     }
@@ -147,14 +137,8 @@ struct KraftUebungKarte: View {
         return control.session.restTaken(after: set.id).map { .taken($0) } ?? .over
     }
 
-    private func change(_ change: (inout ExerciseBlock) -> Void) {
-        guard var new = control.block(block.id) else { return }
-        change(&new)
-        control.replace(new)
-    }
     private func binding(_ set: StrengthSet) -> Binding<StrengthSet> {
-        Binding(get: { control.block(block.id)?.sets.first { $0.id == set.id } ?? set },
-                set: { new in change { block in if let i = block.sets.firstIndex(where: { $0.id == new.id }) { block.sets[i] = new } } })
+        Binding(get: { control.block(block.id)?.sets.first { $0.id == set.id } ?? set }, set: { control.change($0) })
     }
 
     // MARK: Fuß
@@ -164,36 +148,52 @@ struct KraftUebungKarte: View {
         return layout {
             if exercise != nil {
                 footButton("Fortschritt", "chart.xyaxis.line", spoken: "Fortschritt bei \(name)") { perform(.detail) }
-                if !typeSize.isAccessibilitySize { Theme.Fitness.glass.frame(width: 1, height: 18).accessibilityHidden(true) }
+                if !typeSize.isAccessibilitySize { Theme.Fitness.buttonRim.frame(width: 1, height: 18).accessibilityHidden(true) }
             }
             footButton("Satz hinzufügen", "plus", spoken: "Satz hinzufügen bei \(name)") { perform(.addSet) }
         }
-        .padding(.vertical, 4.5)
+        .padding(.horizontal, 6).padding(.vertical, 4)
     }
     private func footButton(_ title: String, _ symbol: String, spoken: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(ganz: title, systemImage: symbol).labelStyle(ZeichenUeberText()).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                .multilineTextAlignment(.center).padding(.horizontal, Theme.Space.s).tapArea(maxWidth: .infinity)
+                .multilineTextAlignment(.center).tapArea(maxWidth: .infinity)
         }
         .buttonStyle(.tap).accessibilityLabel(spoken)
     }
 }
 
-/// Zwischen zwei Übungen: verbindet sie zum Supersatz oder Zirkel und trennt sie wieder.
-struct KraftKette: View {
-    let isLinked: Bool, group: String?, press: () -> Void
+/// Übungen eines Supersatzes oder Zirkels: links ein Balken, darüber die Runde.
+struct KraftGruppe<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
-        HStack(spacing: 11.5) {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(ganz: title, systemImage: "link").labelStyle(ZeichenUeberText()).font(.footnote.weight(.semibold)).foregroundStyle(Theme.Fitness.tintText)
+                .multilineTextAlignment(.leading).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0, content: content)
+        }
+        .padding(.leading, Theme.Space.m)
+        .overlay(alignment: .leading) { Capsule().fill(Theme.Fitness.workSign).frame(width: 4).padding(.vertical, 26).accessibilityHidden(true) }
+    }
+}
+
+/// Zwischen zwei Übungen: verbindet sie zum Supersatz oder Zirkel und trennt sie wieder.
+struct KraftKette: View {
+    let isLinked: Bool, press: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
             line
             Button(action: press) {
-                FitnessKreis("link", fill: isLinked ? Theme.Fitness.active : Theme.Fitness.glass, sign: isLinked ? Theme.text : Theme.Fitness.mid)
+                FitnessKreis("link", size: 36, fill: isLinked ? Theme.Fitness.chain : Theme.Fitness.chip, sign: isLinked ? Theme.Fitness.tintText : Theme.Fitness.mid)
             }
             .buttonStyle(.tap(.toggle))
-            .accessibilityLabel(isLinked ? "Verbindung mit der nächsten Übung lösen" : "Mit der nächsten Übung verbinden").accessibilityValue(isLinked ? group ?? "" : "")
+            .accessibilityLabel(isLinked ? "Supersatz lösen" : "Zu Supersatz verbinden").accessibilityHint(isLinked ? "Trennt die Übung darüber von der darunter" : "Verbindet die Übung darüber mit der darunter")
             line
         }
-        .padding(.horizontal, Theme.Space.l).padding(.vertical, 11.5)
+        .padding(.horizontal, 14).padding(.vertical, 5)
     }
     private var line: some View { Theme.Fitness.line.frame(height: 1).frame(maxWidth: .infinity).accessibilityHidden(true) }
 }

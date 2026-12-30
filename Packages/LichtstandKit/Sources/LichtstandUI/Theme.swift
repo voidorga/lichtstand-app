@@ -81,9 +81,10 @@ public enum Theme {
         public static let inner = Color.white.opacity(0.02), rimSoft = Color.white.opacity(0.04), card = Color.white.opacity(0.05), group = Color.white.opacity(0.07)
         public static let chip = Color.white.opacity(0.09), line = Color.white.opacity(0.09), knob = Color.white.opacity(0.1), rim = Color.white.opacity(0.11)
         public static let glass = Color.white.opacity(0.12), open = Color.white.opacity(0.14), barRim = Color.white.opacity(0.15), buttonRim = Color.white.opacity(0.17)
-        /// Rand des Satzes, der gerade läuft oder dran ist.
-        /// `grip`: Griff oben an einer Seite, die sich herunterziehen lässt.
+        /// `grip`: Griff oben an einer Seite, die sich herunterziehen lässt. `current`: Rand des Satzes, der gerade läuft oder dran ist.
         public static let grip = Color.white.opacity(0.24), current = Color.white.opacity(0.55)
+        /// Schatten unter der Leiste, und so dunkel wird die App hinter der Trainingsseite beim Herunterziehen.
+        public static let shade = Color.black.opacity(0.28)
         /// Die laufende Pause.
         public static let restFill = Color.white
     }
