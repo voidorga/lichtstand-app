@@ -170,6 +170,8 @@ public struct UserProfile: Codable, Sendable, Equatable {
     public var lifestyle: Lifestyle?
     /// Montag der zuletzt aufgedeckten Wochenrechnung des biologischen Alters. `nil`: Es war noch keine zu sehen.
     public var seenAgeWeek: DayKey?
+    /// `nil`: keins eingetragen, auch in Dateien aus der Zeit davor.
+    public var personalGoal: PersonalGoal?
     public init() {}
 
     /// Für die Begrüßung. `nil`: kein Name, Leerraum zählt nicht. Verlässt das iPhone nie.

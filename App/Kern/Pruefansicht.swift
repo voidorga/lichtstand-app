@@ -20,6 +20,8 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
     case fotospuren
+    /// Prüft den Speicher für eigene Fotos im Simulator.
+    case fotomappe
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
     case eigeneKI
@@ -251,6 +253,7 @@ enum Pruefansicht: String, CaseIterable {
         case .koerperwertEintrag: KoerperwertEintrag()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()
+        case .fotomappe: FotomappeProbe()
         case .kalenderZustimmung: KalenderZustimmung {}
         case .kalenderEcht: KalenderEchtprobe()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())

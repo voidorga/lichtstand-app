@@ -182,7 +182,7 @@ public final class ChatEngine {
 
         while true {
             // Die letzte Sperre direkt vor dem Senden: Gelöschtes oder Geändertes steht noch im Verlauf, auch wenn es eben erst geschah.
-            guard !log.isOutdated(by: host.chatFacts.memories, except: gone) else { reply.parts = settled; return fail(.memoryChanged) }
+            if let old = log.outdated(by: host.chatFacts.lines, except: gone) { reply.parts = settled; return fail(old == .goal ? .goalChanged : .memoryChanged) }
             guard !log.isRevoked(by: host.sharedCalendars) else { reply.parts = settled; return fail(.calendarChanged) }
             let answer: ServerAnswer
             do {

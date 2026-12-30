@@ -102,6 +102,9 @@ hits=$(grep -rnE 'Format\.time\([^"]*\)( |\\u\{A0\})Uhr' App --include='*.swift'
 # Eine Animation ohne Ende hält jeden Bedientest 60 Sekunden je Schritt auf und kostet Akku.
 hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift')
 [ -n "$hits" ] && report "Animation ohne Ende. Lösung: ProgressView oder eine Animation, die endet." "$hits"
+# `FileWrapper(url:)` bringt den Namen aus dem Speicher mit: Im Export hieß das Profilbild deshalb anders als angekündigt.
+hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Bereiche/Einstellungen/DatenExport\.swift:[0-9]+:        let file = try FileWrapper\(url: url\)$')
+[ -n "$hits" ] && report "Datei im Export unter fremdem Namen. Lösung: JSONDokument.file(_:as:) benutzen, das setzt den Namen." "$hits"
 
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
@@ -292,7 +295,7 @@ done
 # Ordner aus `src`, den es nicht mehr gibt, ist ein Fehler, damit nichts still veraltet.
 for path in "${src[@]}" UITests; do [ -d "$path" ] || report "Ordner fehlt. Lösung: src in Scripts/pruefe.sh anpassen." "$path"; done
 # In den Einstiegsdateien zählen nur diese Ausdrücke nicht, alles andere darin wird geprüft.
-entries='^App/Bereiche/(Einstellungen/(EinstellungenView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
+entries='^App/Bereiche/(Einstellungen/(EinstellungenView|DatenSichernView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
 fixed='Zyklus(Einstieg|Zeile|Hinweis|Blatt|EinstellungenView)\(|ZyklusText\.exportNote|settings\.cycle\.(isOn|onToday)|userData\.own\.cycle\.isEmpty|entersLab|LaborEintragView\(|LaborAbschnitt\(|Formel heißt PhenoAge|Neun Laborwerte nach PhenoAge'
 # Die beiden Symbolnamen und die Übungs-ID des Fahrrad-Crunch werden vor der Suche entfernt, der Rest der Zeile zählt.
 code=$(find . -name '*.swift' -not -path '*/.*' -not -path '*/Tests/*' -not -path './UITests/*' -not -path './build/*' -print0 \
@@ -315,6 +318,15 @@ guarded "Laborwerte" \
   App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge,Befundnamen,Befundaufbau,Befundzeilen,Befundleser,Befundeintrag}.swift "$kit"/Modelle/Koerperwerte.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
+# „Mein Ziel“ aus dem Profil. An Claude geht es nur als OutgoingGoal, und das entsteht nur mit einer Zustimmung, die es nennt.
+aktionen=Packages/LichtstandKit/Sources/LichtstandAktionen
+guarded "Ziel aus dem Profil" \
+  '[Pp]ersonalGoal|OutgoingGoal|GoalReach|MeinZiel' \
+  "Den Satz kennen nur das Profil und der eigene Assistent. Eine verbundene KI, Aktionen, Export für die KI, Abgleich, Karten, Widgets, Uhr und Mitteilungen bekommen ihn nie." \
+  App/Bereiche/Einstellungen/{MeinZiel,ProfilKopf,ProfilView,ProfilZielwerte}.swift App/Bereiche/Assistent/{CoachKontext,Kanarie}.swift \
+  "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/{DemoDaten,Dateiablage}.swift \
+  "$aktionen"/Aktionen/{OutgoingGoal,Fuellung,ChatOpening,CoachValues}.swift "$aktionen"/Gespraech/ChatLog.swift
+
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \
   'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text|Estimate)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
@@ -326,12 +338,12 @@ guarded "Eigene Körperwerte" \
 guarded "Gesundheitsdokumente" \
   'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)|path: "befunde"' \
   "Dokumente bleiben in App/Bereiche/Labor und gehen an kein Sprachmodell, keinen Server, keine Uhr und kein Widget." \
-  App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift
+  App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/DatenSichernView.swift
 # In diesen Dateien entsteht auch, was an den Assistenten geht. Dort sind nur ganze, feste Zeilen erlaubt.
 erlaubt='let unlisted = isLoaded \? Dokumentmappe\.store\.unlisted\(in: userData\.own\.documents\) : \[\]$|if Pruefansicht\.losesDocumentEntry \{ try\? Dokumentmappe\.store\.add\(Data\("%PDF"\.utf8\), as: UUID\(\)\) \}$|try Dokumentmappe\.store\.erase\(\)$'
 erlaubt+='|case \.dokument: if let document = model\.data\.documents\.first \{ DokumentView\(id: document\.id\) \}$|if !model\.userData\.own\.documents\.isEmpty \{ Toggle\(isOn: \$includesDocuments\) \{ FarbLabel\("Mit deinen Dokumenten", "doc\.text\.fill", Theme\.water\) \} \}$'
 erlaubt+='|let chosen = includesDocuments \? model\.userData\.own\.documents : \[\], names = chosen\.exportNames$|let all = Dictionary\(uniqueKeysWithValues: chosen\.map \{ [^;]*Dokumentmappe\.store\.url\(\$0\.id\)\) \}\)$|let note = "[^;]*model\.userData\.own\.documents\.isEmpty [^;]*"$'
-hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/DatenSichernView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
 [ -n "$hits" ] && report "Gesundheitsdokumente in einer Datei, aus der auch der Assistent liest. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
 # Kein Weg hinaus in jeder Datei unter Labor/, die Dokumente kennt.
 papers=$(grep -rlE 'HealthDocument|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Bereiche/Labor "$kit"/Daten/Befunde.swift | grep -v 'Kanarie\.swift$'; ls App/Bereiche/Labor/Dokument*.swift)
@@ -357,6 +369,28 @@ guarded "Apples Sprachmodell" 'import FoundationModels' "GeraeteCoach benutzen, 
   App/Bereiche/Assistent/{CoachDienste,EssenDienste}.swift App/Bereiche/Labor/BefundModell.swift
 hits=$(grep -E 'PrivateCloudCompute|LanguageModelSession\([^)]*model:|LanguageModelSession\($' <<<"$code")
 [ -n "$hits" ] && report "Sprachmodell, das nicht sicher auf dem iPhone läuft. Lösung: LanguageModelSession(instructions: …), das nimmt immer SystemLanguageModel.default." "$hits"
+
+# Eigene Fotos, die bleiben (Fotomappe). Auch dass es eins gibt, erfährt niemand.
+fotos='Fotomappe|FotoFehler|Fotoleser|FotoBeispiel|Photo(Store|Kind|Crop)([^A-Za-z]|$)|StoredPhoto|CleanPhoto|ProfilFoto|Profilbild[A-Z]|ProfilKreis|Profil(Karte|Kopf|Knopf)\(|"fotos["/]|\.portrait([^A-Za-z]|$)'
+guarded "Eigene Fotos" "$fotos" \
+  "Sie bleiben in Fotomappe.swift und den Ansichten, die sie zeigen, und gehen an kein Sprachmodell, keinen Server, keine Uhr, kein Widget und in keine Mitteilung." \
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/{Fotomappe,Kopfleiste,LocalStore,Pruefansicht}.swift \
+  App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie,DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift
+# Wie bei den Dokumenten: In diesen Dateien sind nur ganze, feste Zeilen erlaubt.
+erlaubt='try Fotomappe\.store\.erase\(\)$|Fotomappe\.shared\.forget\(\)$|case \.fotomappe: FotomappeProbe\(\)$|ProfilFoto\(size: 33\) \{$|let picture = Fotomappe\.shared\.portrait == nil \? "" : "Profilbild, "$'
+erlaubt+='|ProfilKnopf\(\)$|ProfilKopf\(profile: draft\)$|Section \{ NavigationLink \{ ProfilView\(\) \} label: \{ ProfilKarte\(profile: model\.data\.profile\) \} \}$'
+erlaubt+='|do \{ pictures = try Fotomappe\.exportFiles\(\) \} catch \{[^{}]*\}$|let note = "[^;]*\\\(Fotomappe\.shared\.portrait == nil \? "" : " Dein Profilbild liegt als Datei daneben\."\)[^;\\]*"$'
+hits=$(grep -HnE "$fotos" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+[ -n "$hits" ] && report "Eigene Fotos in einer Datei, die mehr als Bilder zeigt. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
+hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|UIActivity|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults|AppStorage|PhoneLink|WCSession|SnapshotPublisher|WidgetCenter|Abgleich|SyncEngine|ServerZugang|ServerSession|(^|[^A-Za-z])ImageRenderer|PHPhotoLibrary|UIImageWriteToSavedPhotosAlbum' \
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/Fotomappe.swift App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie}.swift)
+[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der eigenen Fotos. Lösung: Hinaus geht ein Foto nur mit dem Export, von Hand." "$hits"
+# Der Speicher nimmt nur gereinigte Fotos und liegt nur an einer Stelle. Woanders entsteht aus einem Bild nur in festen Dateien eine Bilddatei.
+hits=$(grep -rnE 'PhotoStore\(' App Packages/LichtstandKit/Sources --include='*.swift' | grep -vE '^App/(Kern/Fotomappe|Bereiche/Einstellungen/FotoBeispiel)\.swift:')
+[ -n "$hits" ] && report "Zweiter Fotospeicher. Lösung: Fotomappe.store benutzen und in PhotoKind eine Art ergänzen." "$hits"
+hits=$(grep -rnE '(jpeg|png|heic|heif)(Data|Representation)\(|CGImageDestination|UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary' App Packages/LichtstandKit/Sources --include='*.swift' \
+  | grep -vE '^App/(Kern/Fotomappe|Bereiche/(Einstellungen/(ProfilbildBlatt|FotoBeispiel)|Tagebuch/EssenFoto|Assistent/Probefoto|Koerper/AltersVerlauf|Labor/Dokumentmappe))\.swift:')
+[ -n "$hits" ] && report "Neue Stelle, die aus einem Bild eine Datei macht. Lösung: Ein Foto, das bleiben soll, geht nur mit Fotoleser und Fotomappe.store. Bleibt es nicht, die Datei hier bewusst erlauben." "$hits"
 
 guarded "Antworten zu Rauchen und Alkohol" \
   '[Ll]ifestyle|KnownHabits|AntwortEntwurf' \
@@ -437,11 +471,11 @@ guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
   "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
   "$kit"/Daten/{EigeneDaten,Ablage,Dateiablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
-  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift App/Kern/Kalender/KalenderEchtprobe.swift
+  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenSichernView}.swift App/Kern/Kalender/KalenderEchtprobe.swift
 
 # Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
-  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
+  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{DatenSichernView,DatenExport}.swift
 
 # Was nach außen geht (Aktionen, Export für die eigene KI, Vertrag mit dem Server), kennt nur den eigenen Datentyp aus dem Modul
 # LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.

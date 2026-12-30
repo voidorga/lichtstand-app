@@ -55,7 +55,7 @@ final class AppModel {
     var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
-    @ObservationIgnored private var isErasing = false
+    @ObservationIgnored private(set) var isErasing = false
     /// Wechselt mit den Beispieldaten und beim Löschen von allem. Was davor begann und länger dauert, gehört danach nirgends mehr hin.
     @ObservationIgnored private(set) var dataGeneration = 0
     @ObservationIgnored private var planReading = PlanReading.none
@@ -456,6 +456,12 @@ final class AppModel {
     func removeCopies(of keys: Set<String>) {
         guard !userData.isDemo else { return }
         Task { do { try await store.removeCopies(of: keys) } catch { notice = "Eine alte Kopie ließ sich nicht löschen: \(error.localizedDescription)" } }
+    }
+
+    /// Ziel im Profil gelöscht: Der Satz verschwindet auch aus alten Kopien. Erst sichern, denn dabei kann noch eine Kopie entstehen. Misslingt das, hat es `save` schon gemeldet.
+    func removeGoalFromCopies() {
+        guard !userData.isDemo else { return }
+        Task { try? await saveNow(); do { try await store.removeGoalFromCopies() } catch { notice = "Dein Ziel ließ sich nicht aus einer alten Kopie löschen: \(error.localizedDescription)" } }
     }
 
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.

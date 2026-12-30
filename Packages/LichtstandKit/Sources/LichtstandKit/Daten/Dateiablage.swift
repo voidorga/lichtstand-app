@@ -147,6 +147,19 @@ public struct FileStore: Sendable {
         }
     }
 
+    /// Das Ziel im Profil ist gelöscht: Der Satz verschwindet auch aus den Kopien. Die Kopien selbst bleiben, darin können Angaben stehen, die es sonst nicht mehr gibt.
+    public func removeGoalFromCopies() throws {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        for entry in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+            let name = entry.lastPathComponent, isFolder = name.hasPrefix("sicherung-")
+            guard isFolder || name.hasPrefix(Self.profileFile + ".defekt-") else { continue }
+            let copy = isFolder ? entry.appendingPathComponent(Self.profileFile) : entry
+            guard FileManager.default.fileExists(atPath: copy.path), let rest = PersonalGoal.removed(from: try Data(contentsOf: copy)) else { continue }
+            try rest.write(to: copy, options: Self.options)
+        }
+    }
+    private static let profileFile = "profil.json"
+
     public mutating func erase() throws {
         for folder in [folder, confidentialFolder] where FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
         written = [:]; unread = []; stamps = [:]; shortened = []

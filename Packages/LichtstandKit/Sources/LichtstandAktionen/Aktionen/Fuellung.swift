@@ -97,15 +97,22 @@ private extension UserCollections {
 public extension ChatFacts {
     /// Vom Profil nur das Alter in ganzen Jahren und das Geschlecht.
     /// `usesMemory`: ob dieses Gespräch Gemerktes kennt. Ausgeschaltet ist es immer leer.
-    init(_ own: UserCollections, page: ShownPage?, valuesFrom: Date?, gap: HealthGap? = nil, usesMemory: Bool = true, isConfidential: Bool = false) {
+    /// `consent`: ohne Vorgabewert, davon hängt ab, ob das Ziel aus dem Profil mitgeht.
+    init(_ own: UserCollections, page: ShownPage?, valuesFrom: Date?, gap: HealthGap? = nil, consent: ClaudeConsent, usesMemory: Bool = true, isConfidential: Bool = false) {
         let sex: String? = switch own.profile.sex { case .female: "weiblich"; case .male: "männlich"; case .unspecified: nil }
         self.init(ageYears: own.profile.age().map { Int($0) }, sex: sex, page: page, valuesFrom: valuesFrom, gap: gap)
+        personalGoal = OutgoingGoal(own.profile.personalGoal, consent)
         let isOn = usesMemory && own.settings.usesMemory
         memories = isOn ? own.memories.shareable : []; remembers = isOn && !isConfidential
         self.isConfidential = isConfidential; foreign = ForeignTexts(own.foreignTexts)
         let typed = Memory.tidied(String(own.settings.toneWish.prefix(Persona.longestWish)))
         wish = PrivateWords.hide(memory: typed) ? "" : typed
     }
+}
+
+public extension UserCollections {
+    /// Sätze über die Person, die gerade an Claude dürfen: Gemerktes und das Ziel. Daran misst ein Gespräch, ob es weitergehen kann.
+    func sharedLines(_ consent: ClaudeConsent) -> [Memory] { sharedMemories + [OutgoingGoal(profile.personalGoal, consent)?.line].compactMap { $0 } }
 }
 
 public extension CoachValues {
@@ -122,6 +129,7 @@ public extension CoachValues {
         // Dieser Text geht ungefragt an das Modell auf dem iPhone.
         plan = own.plans.first { $0.status == .active }.map { ForeignTexts(own.foreignTexts).neutral($0.shareable) }; self.completed = completed
         insights = ShareableJournal(tags: own.tags, entries: [], insights: output.insights).readable(in: .assistant).insights
+        personalGoal = own.profile.personalGoal?.shareable
         biologicalAge = output.shareableBioAge.map { ($0.biological, $0.chronological) }
     }
 }

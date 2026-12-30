@@ -27,15 +27,18 @@ actor LocalStore {
 
     /// Nach dem Löschen eines Gesprächs oder einer gemerkten Zeile: auch die alten Kopien davon.
     func removeCopies(of keys: Set<String>) throws { try files.removeCopies(of: keys) }
+    func removeGoalFromCopies() throws { try files.removeGoalFromCopies() }
 
     /// Löscht alle eigenen Einträge samt Sicherungen, Zustimmungen und Merker, den Stand für Widgets und Uhr und geplante Erinnerungen.
     func erase(number: Int) async throws {
         latest = max(latest, number)
         try files.erase()
         try Dokumentmappe.store.erase()
+        try Fotomappe.store.erase()
         if let app = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: app) }
         // Der Wecker zuletzt: Er hängt als Einziges an einem Dienst von iOS, der vielleicht nicht antwortet.
         await Wecker.shared.eraseAll {
+            Fotomappe.shared.forget()
             PhoneLink.shared.forget()
             SnapshotPublisher.clear()
             PhoneLink.shared.forgetPending()
