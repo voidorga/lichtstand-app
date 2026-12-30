@@ -91,7 +91,7 @@ extension LineBreaks {
         zurück|schieben zurück|schnellen zurück|setzen zurück|steigen zurück|stoßen zurück|werfen zurück|ziehen zusammen|bringen zusammen|drücken
         zusammen|fassen zusammen|führen zusammen|gefasst zusammen|gehören zusammen|hang zusammen|hänge zusammen|hängen zusammen|hängt zusammen|pressen
         zusammen|schlagen zusammen|setzung zusammen|ziehen zusatz|gewicht zu|sätz|liche zwirbel|wort zwischen|blutung zwischen|durch zwischen|produkt diffe|rence normal|gewicht über|gewicht unter|gewicht
-        zyklus|daten zyklus|hälfte zyklus|hälften zyklus|kalender über|schrift über|gelegtem überkopf|kniebeuge überkopf|kniebeugen überkopf|tragen überkopf|wurf
+        zyklus|daten zyklus|hälfte zyklus|hälften zyklus|kalender von|einander muskel|protein über|schrift über|gelegtem überkopf|kniebeuge überkopf|kniebeugen überkopf|tragen überkopf|wurf
         über|lastung über|schneiden über|schreibt über|schrieben über|springen über|strecken über|tragung über|wiegend überzug|maschine übungs|liste
         akku|hinweis auf|zeichnen bewegungs|sensor hallen|fußball zwischen|datei zwischen|stand
         mindes|tens ände|rungen mahl|zeiten blut|zucker hinzu|fügen vital|werte lang|hantel kettle|bell zu|stimmung ober|körper ge|schlafen ab|gelaufen

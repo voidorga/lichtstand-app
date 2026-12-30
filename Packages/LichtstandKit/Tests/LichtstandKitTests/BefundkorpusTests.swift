@@ -127,7 +127,7 @@ struct ReportCase: Sendable, CustomTestStringConvertible {
         Muskelmasse rechter Arm|3,7 kg
         Fett % Rumpf|19,8 %|8,6 kg
         Muskelmasse Rumpf|33,4 kg
-        """, truth: whole(["body.leanMass": "67,2 kg", "body.muscleMass": "63,8 kg", "body.bodyWater": "59,7 %", "body.boneMass": "3,4 kg", "body.visceralFat": "6 Stufe", "body.bmi": "25,2"])),
+        """, truth: whole(["body.leanMass": "67,2 kg", "body.muscleMass": "63,8 kg", "body.bodyWater": "59,7 %", "body.boneMass": "3,4 kg", "body.visceralFat": "6 Stufe", "body.bmi": "25,2", "body.basalRate": "1890 kcal"])),
         ReportCase("Segmente mit Überschrift je Körperteil", """
         Gewicht|82,4 kg
         Körperfett|18,4 %

@@ -25,7 +25,7 @@ public enum ReportReason: Hashable, Sendable {
 }
 
 /// Welche Werte aus demselben Dokument einander widersprechen.
-public enum ReportConflict: Hashable, Sendable { case fat, lean, muscle, water, bone, bmi }
+public enum ReportConflict: Hashable, Sendable { case fat, lean, muscle, water, bone, bmi, ffmi, protein, basalRate }
 
 enum ReportLayout {
     /// `maybe`: Darüber steht ein Satz mit „Ziel“ oder „Veränderung“. Was darunter steht, wird gezeigt, aber nicht ausgewählt.
@@ -53,8 +53,11 @@ enum ReportLayout {
     private static let fatMass: Set<String> = ["fettmasse", "korperfettmasse", "bodyfatmass", "fatmass", "fettmassefm", "fatmassfm"], heights: Set<String> = ["grosse", "korpergrosse", "height"]
 
     static func isExtra(_ words: [String]) -> Bool { let name = words.joined(); return extraStarts.contains { name.hasPrefix($0) } }
+    /// Das biologische Alter einer Waage steht oft ohne Einheit da und bleibt trotzdem nicht still weg.
+    static func isDeviceAge(_ words: [String]) -> Bool { ["biologischesalter", "biologicalage"].contains(words.joined()) }
     static func isFatMass(_ words: [String]) -> Bool { fatMass.contains(words.joined()) }
     static func isHeight(_ words: [String]) -> Bool { heights.contains(words.joined()) }
+    static func isAdjusted(_ words: [String]) -> Bool { words.contains { word in ["normiert", "normalis", "normaliz", "adjust", "korrigiert"].contains { word.hasPrefix($0) } } }
     static func isStatus(_ words: [String]) -> Bool { !words.isEmpty && words.allSatisfy(status.contains) }
     static func isEarlier(_ words: [String]) -> Bool { words.contains { word in earlierStarts.contains { word.hasPrefix($0) } || ["erste", "erstes", "first"].contains(word) } }
 
@@ -104,6 +107,9 @@ enum ReportLayout {
         case .visceralFat: unit == "cm²" ? 5...500 : 1...60
         case .waist: 40...220
         case .bmi: 10...80
+        case .ffmi: 9...40
+        case .muscleProtein: 3...35
+        case .basalRate: 600...5000
         case .bloodPressure, .bloodGlucose: kind.limits(in: unit)
         }
     }
@@ -115,7 +121,7 @@ enum ReportLayout {
     // MARK: Werte gegeneinander
 
     /// Alles in kg, l, cm und %. Was fehlt, wird nicht geprüft.
-    struct Body: Sendable { var weight, fat, fatMass, lean, muscle, musclePart, water, waterPart, bone, bmi, height: Double? }
+    struct Body: Sendable { var weight, fat, fatMass, lean, muscle, musclePart, water, waterPart, bone, bmi, height, ffmi, protein, basalRate: Double? }
 
     /// Die Spannen lassen Platz für Rundung und dafür, dass die Hersteller Muskeln, Magermasse und Wasser verschieden abgrenzen.
     static func conflicts(_ body: Body) -> [(conflict: ReportConflict, kinds: Set<BodyKind>)] {
@@ -142,6 +148,15 @@ enum ReportLayout {
                 if !(1.1...2.4).contains(height) || abs(weight / (height * height) - bmi) > 0.6 { found.append((.bmi, [.weight, .bmi])) }
             }
         }
+        // FFMI durch BMI ist Magermasse durch Gewicht. Platz bleibt für die normierte Fassung mancher Geräte. Beide Formeln dürfen abweichen, nur Unsinn fällt auf.
+        let lean = body.lean ?? body.weight.flatMap { weight in body.fat.map { weight * (1 - $0 / 100) } }
+        if let lean, let ffmi = body.ffmi {
+            let height = body.height.map { $0 / 100 } ?? body.weight.flatMap { weight in body.bmi.map { (weight / $0).squareRoot() } }
+            if let height, height > 1, abs(lean / (height * height) - ffmi) > 3 { found.append((.ffmi, [.ffmi])) }
+        }
+        if let ffmi = body.ffmi, let bmi = body.bmi, ffmi > bmi + 2 { found.append((.ffmi, [.ffmi])) }
+        if let lean, let protein = body.protein, !(0.08...0.32).contains(protein / lean) { found.append((.protein, [.muscleProtein])) }
+        if let lean, let rate = body.basalRate, !(0.65...1.5).contains(rate / BodyFormula.basalRate(leanKg: lean)) { found.append((.basalRate, [.basalRate])) }
         if let lean = body.lean, let muscle = body.muscle, muscle > lean * 1.015 { found.append((.muscle, [.leanMass, .muscleMass])) }
         if let fat = body.fat, let muscle = body.musclePart, fat + muscle > 101.5 { found.append((.muscle, [.bodyFat, .muscleMass])) }
         if let fat = body.fat, let water = body.waterPart, water > 0.85 * (100 - fat) + 1 || water < 0.5 * (100 - fat) { found.append((.water, [.bodyFat, .bodyWater])) }
@@ -156,7 +171,8 @@ enum ReportLayout {
         case .weight, .bmi: return part > 0.12
         case .bodyFat: return abs(value - last) > 8
         case .leanMass, .waist: return part > 0.15
-        case .muscleMass, .bodyWater: return part > 0.2
+        case .muscleMass, .bodyWater, .muscleProtein, .basalRate: return part > 0.2
+        case .ffmi: return part > 0.15
         case .boneMass: return part > 0.3
         case .visceralFat: return part > 0.6 && abs(value - last) > 3
         case .bloodPressure, .bloodGlucose: return false
@@ -448,7 +464,7 @@ struct ReportGrid {
         }
     }
 
-    private static let energy: Set<String> = ["kcal", "kj"]
+    private static let energy: Set<String> = ["kj"]
     private func isUnit(_ text: String) -> Bool { units.contains(ReportNames.unitForm(text)) || Self.energy.contains(text.lowercased()) }
 
     /// „82,4 kg“, auch mit der Einstufung dahinter. `nil`, wenn der Text nicht mit einer Zahl beginnt.

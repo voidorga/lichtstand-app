@@ -566,6 +566,9 @@ private struct BefundZeile: View {
         case .conflict(.water): "Das Körperwasser passt nicht zu den anderen Werten. Vergleiche sie mit dem Dokument."
         case .conflict(.bone): "Knochenmasse und Gewicht passen nicht zusammen. Vergleiche sie mit dem Dokument."
         case .conflict(.bmi): "Gewicht, Größe und BMI passen nicht zusammen. Vergleiche sie mit dem Dokument."
+        case .conflict(.ffmi): "Der FFMI passt nicht zu den anderen Werten. Vergleiche ihn mit dem Dokument."
+        case .conflict(.protein): "Das Muskelprotein passt nicht zur Magermasse. Vergleiche es mit dem Dokument."
+        case .conflict(.basalRate): "Der Grundumsatz passt nicht zur Magermasse. Vergleiche ihn mit dem Dokument."
         case .sample: "Auf der Seite stehen auch Werte aus dem Urin. Ist dieser aus dem Blut?"
         }
     }

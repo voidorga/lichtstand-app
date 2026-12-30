@@ -204,9 +204,9 @@ final class DokumenteTests: BiologieTestfall {
             let user = openReport(kind)
             user.expect("So steht es im Dokument", timeout: 60); user.settle()
             user.photograph("auslesen-\(kind)", in: self)
-            XCTAssertTrue(user.element("Sichern (6)", in: .button).exists, "\(kind): Nicht alle sechs Werte sind angekreuzt")
+            XCTAssertTrue(user.element("Sichern (9)", in: .button).exists, "\(kind): Nicht alle neun Werte sind angekreuzt")
             // In der Reihenfolge der Seite: Gesucht wird nur nach unten.
-            for (key, value) in [("bodyFat", "15,2"), ("weight", "78,6"), ("muscleMass", "37,9"), ("bmi", "24,3"), ("leanMass", "66,7"), ("bodyWater", "61,3")] {
+            for (key, value) in [("bodyFat", "15,2"), ("weight", "78,6"), ("muscleMass", "37,9"), ("bmi", "24,3"), ("ffmi", "20,6"), ("leanMass", "66,7"), ("muscleProtein", "12,1"), ("bodyWater", "61,3"), ("basalRate", "1840")] {
                 XCTAssertTrue(isFound("body.\(key)", user), "\(kind): \(key) fehlt")
                 XCTAssertTrue(user.app.buttons["befund-body.\(key)"].firstMatch.isSelected, "\(kind): \(key) ist nicht angekreuzt")
                 XCTAssertTrue(user.element(value).exists, "\(kind): \(key) ist nicht \(value)")
@@ -330,7 +330,9 @@ final class DokumenteTests: BiologieTestfall {
         user.expect("Biologisches Alter", timeout: 20)
         openMenu("Eigene Körperwerte", user)
         user.expect("Muskelmasse"); user.settle()
-        user.photograph("koerperwerte-liste", pages: 2, in: self)
+        user.photograph("koerperwerte-liste", pages: 3, in: self)
+        // Wert vom Gerät und eigene Rechnung stehen beide da und heißen verschieden.
+        for text in ["FFMI, berechnet", "Grundumsatz, berechnet", "laut Gerät"] { user.expectBelow(text) }
 
         // Das Bild endet unten auf der Seite, der neue Tag steht ganz oben.
         user.app.swipeDown(velocity: .fast); user.app.swipeDown(velocity: .fast); user.settle()

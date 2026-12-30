@@ -77,7 +77,7 @@ Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten.
 
 ## Körperwerte
 
-Körperwerte (`BodyKind`) trägt man auf der Seite Biologie ein. `BodyBook` (`Rechnung/Koerperspeicher.swift`) fragt beim ersten Eintrag einer Art nach dem Recht, solange das Blatt offen ist, sichert dann sofort in Lichtstand, vergleicht mit Apple Health und schreibt dorthin (`HealthBody`). Danach liegt der Wert nur noch dort, deshalb liest die Liste „Eigene Körperwerte“ ihn von da. Für Muskelmasse, Körperwasser, Knochenmasse und Viszeralfett hat Apple Health keine Datenart, sie bleiben in Lichtstand, ebenso alle Laborwerte: Dafür gibt es dort außer Blutzucker nichts Passendes.
+Körperwerte (`BodyKind`) trägt man auf der Seite Biologie ein. `BodyBook` (`Rechnung/Koerperspeicher.swift`) fragt beim ersten Eintrag einer Art nach dem Recht, solange das Blatt offen ist, sichert dann sofort in Lichtstand, vergleicht mit Apple Health und schreibt dorthin (`HealthBody`). Danach liegt der Wert nur noch dort, deshalb liest die Liste „Eigene Körperwerte“ ihn von da. Für Muskelmasse, Körperwasser, Knochenmasse, Viszeralfett, FFMI und Muskelprotein hat Apple Health keine Datenart, und der Grundumsatz passt nicht zur Ruheenergie dort (Verbrauch über eine Zeit, ein Eintrag würde den Tagesverbrauch verfälschen). Sie bleiben in Lichtstand, ebenso alle Laborwerte: Dafür gibt es dort außer Blutzucker nichts Passendes.
 
 ## Zyklus
 

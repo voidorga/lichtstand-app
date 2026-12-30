@@ -396,7 +396,8 @@ public struct ReportReader: Sendable {
         func made(_ name: String, _ targets: [ReportTarget], isForeign: Bool = false) -> ReportGrid.Label { ReportGrid.Label(cell: cell, name: name, targets: targets, unit: unit, hasForeignUnit: isForeign) }
         if let known = leading(tokens) {
             let rest = zip(tokens, forms).dropFirst(known.count).filter { !units.contains($1) }.map(\.0)
-            if rest.allSatisfy({ $0.hasPrefix("(") || $0.hasPrefix("[") }) {
+            // „FFMI (normiert)“ ist ein anderer Wert.
+            if !ReportLayout.isAdjusted(ReportNames.words(rest.joined(separator: " "))), rest.allSatisfy({ $0.hasPrefix("(") || $0.hasPrefix("[") }) {
                 // „Lean Mass (g)“: So gibt Lichtstand den Wert nicht an. „(FFM)“ ist nur das Kürzel.
                 let isForeign = unit == nil && rest.contains { $0.filter(\.isLetter).count < 3 && targets(ReportNames.words($0)) == nil }
                 // „Gewicht (Ziel)“: Der Zusatz bleibt am Namen, sonst sähe es aus wie das Gewicht von heute.
@@ -439,7 +440,7 @@ public struct ReportReader: Sendable {
         return known.contains { limits($0, unit: unit).contains(value.value) } ? .fits : .impossible
     }
 
-    private static func needsUnit(_ target: ReportTarget) -> Bool { switch target { case .body(.bmi), .body(.visceralFat), .body(.bloodPressure): false; default: true } }
+    private static func needsUnit(_ target: ReportTarget) -> Bool { switch target { case .body(.bmi), .body(.ffmi), .body(.visceralFat), .body(.bloodPressure): false; default: true } }
 
     // MARK: Blut oder Urin
 
@@ -564,6 +565,7 @@ public struct ReportReader: Sendable {
         // Eine Zahl in der nächsten Spalte ist der Wert: „Apolipoprotein B | 100“.
         let end = tokens.firstIndex { $0.cell != first.cell && ReportRow.number($0.text) != nil } ?? tokens.count
         var known = leading(tokens[..<end].map(\.text))
+        if known?.targets == [.body(.basalRate)] { tokens = Self.inKilocalories(tokens) }
         func rest(after count: Int) -> [ReportRow.Item] { ReportRow.items(Array(tokens.dropFirst(count)), units: units, allowsLitre: known?.targets.contains(.body(.bodyWater)) == true) }
         var items = rest(after: known?.count ?? 0)
         // „Apolipoprotein B 100 mg/dl“ in einem Stück: Ohne die 100 bliebe kein Wert.
@@ -586,6 +588,8 @@ public struct ReportReader: Sendable {
             if let reason = sieve.reason, !sieve.items.contains(where: { $0.number != nil }) { return skipped(reason) }
             items = sieve.items; isUnsure = sieve.isUnsure
         }
+        // Kilojoule kennt Lichtstand nicht. Ohne die Einheit sähe die Zahl wie Kilokalorien aus.
+        if known?.targets == [.body(.basalRate)], original.allSatisfy({ $0.unit == nil }), row.text.lowercased().contains("kj") { return skipped(.unit) }
         guard var value = ReportRow.reading(items, columns: columns, nameCell: nameCell, isPressure: isPressure, cells: row.cells, isSame: { isSame($0, $1, $2, $3, known?.targets ?? []) }) else {
             // „23,5 - 23,3“: kein Bereich, denn der wäre aufsteigend. Vielleicht vorher und jetzt.
             let isBackwards = row.text.firstMatch(of: #/(\d+(?:[.,]\d+)?)\s*[-–—]\s*(\d+(?:[.,]\d+)?)/#).map { (Self.exact(String($0.output.1)) ?? 0) >= (Self.exact(String($0.output.2)) ?? .infinity) } == true
@@ -629,11 +633,23 @@ public struct ReportReader: Sendable {
         // Ohne bekannte Einheit ist es keine Messung, sondern Anschrift, Telefon oder Befundnummer. Steht die Zahl unter „Ergebnis“ und ein Bereich dabei,
         // ließ sich die Einheit nur nicht lesen: Dann fehlt die Zeile nicht still, sondern steht bei „Nicht übernommen“.
         let isResult = hasRange && items.contains { $0.number != nil && $0.cell != nameCell && columns?.kind(at: row.cells[$0.cell].x) == .result }
-        guard value.unit != nil || isResult || row.isTile, name.filter(\.isLetter).count >= 3 else { return nil }
+        guard value.unit != nil || isResult || row.isTile || ReportLayout.isDeviceAge(nameWords), name.filter(\.isLetter).count >= 3 else { return nil }
         // Absolute Lymphozyten statt des Anteils: Der Name ist klar, die Einheit passt nicht. Da hilft auch kein Modell.
         let isExtra = ReportLayout.isExtra(nameWords), reason: ReportReason = urine ? .sample : isExtra ? .notKept : isKnown || value.unit == nil ? .unit : .unknown
         let mayAssign: Bool = reason == .unknown && !ReportNames.isOther(nameWords.joined())
         return Found(targets: [], name: name, isExact: false, mayAssign: mayAssign, row: value, source: source, page: page, reason: reason)
+    }
+
+    /// „6.544 kJ 1.564 kcal“: Es zählen die Kilokalorien. „1 564 kcal“ ist eine Zahl.
+    private static func inKilocalories(_ tokens: [ReportRow.Token]) -> [ReportRow.Token] {
+        var kept: [ReportRow.Token] = []
+        let hasBoth = tokens.contains { $0.text.lowercased().contains("kcal") }
+        for token in tokens {
+            if hasBoth, token.text.lowercased() == "kj", let last = kept.last, ReportRow.number(last.text) != nil { kept.removeLast(); continue }
+            if let last = kept.last, last.cell == token.cell, last.text.count == 1, last.text.allSatisfy(\.isNumber), token.text.count == 3, token.text.allSatisfy(\.isNumber) { kept[kept.count - 1] = ReportRow.Token(text: last.text + token.text, cell: token.cell); continue }
+            kept.append(token)
+        }
+        return kept
     }
 
     /// „GOT 37 °C“: die Temperatur beim Messen, kein Wert.
@@ -731,6 +747,9 @@ public struct ReportReader: Sendable {
             case .bodyWater: if unit == "%" { body.waterPart = value } else { body.water = value }
             case .boneMass: body.bone = value
             case .bmi: body.bmi = value
+            case .ffmi: body.ffmi = value
+            case .muscleProtein: body.protein = value
+            case .basalRate: body.basalRate = value
             case .visceralFat, .waist, .bloodPressure, .bloodGlucose: break
             }
         }
@@ -758,8 +777,10 @@ public struct ReportReader: Sendable {
 
     /// `nil`: So kann es bei einem Menschen nicht stimmen, auch nicht mit einem Komma.
     private func finding(_ row: ReportRow.Reading, id: Int, targets: [ReportTarget], number: Int, source: String, page: Int, context: String, doubts: [ReportDoubt]) -> ReportFinding? {
-        var doubts = doubts
+        var doubts = doubts, row = row
         let target = targets[0]
+        // „1.840 kcal“ kann nur 1840 heißen.
+        if target == .body(.basalRate) { row.text = ReportComma.joined(row.text) }
         if row.unit == nil, Self.needsUnit(target) { doubts.append(.noUnit) }
         let limits = limits(target, unit: row.unit)
         if let better = ReportComma.grouping(row, limits: limits) { doubts.append(.grouping(better)) }

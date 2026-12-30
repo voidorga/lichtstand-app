@@ -93,7 +93,7 @@ struct Probe: Sendable {
         Probe("K18 zwei Kacheln je Zeile in einem Stück", screen: [("Gewicht ▼ 0,7 kg Körperfett ▼ 3,4 %", 16, 150, 11), ("71,3 kg 22,4 %", 16, 170, 20), ("Muskelmasse ▲ 0,9 kg Knochenmasse ▲ 1,1 kg", 16, 250, 11), ("34,2 kg 2,8 kg", 16, 270, 20)], truth: fourTruth),
         Probe("K19 Kacheln je Körperteil ohne Überschrift", screen: tiles([("Gewicht", "0,7 kg", "71,3 kg"), ("Muskelmasse", "0,9 kg", "34,2 kg"), ("Arm links", "0,1 kg", "3,1 kg"), ("Arm rechts", "0,1 kg", "3,2 kg"), ("Rumpf", "0,4 kg", "24,6 kg"), ("Bein links", "0,2 kg", "9,1 kg")], columns: 2, name: 11, change: 9, value: 20), truth: ["body.weight": "71,3 kg", "body.muscleMass": "34,2 kg"]),
         Probe("K20 zwei Verlaufskurven mit Achse", screen: [("Gewicht (kg)", 16, 150, 14), ("76", 16, 180, 9), ("74", 16, 220, 9), ("72", 16, 260, 9), ("Jan", 60, 285, 9), ("Mär", 160, 285, 9), ("Körperfett (%)", 16, 330, 14), ("30", 16, 360, 9), ("25", 16, 400, 9), ("20", 16, 440, 9), ("Jan", 60, 465, 9), ("Mär", 160, 465, 9)], truth: [:]),
-        Probe("K21 englische Studio-App", screen: tiles([("Weight", "1.4 kg", "71.3 kg"), ("Body Fat", "3.4 %", "22.4 %"), ("Skeletal Muscle Mass", "0.9 kg", "34.2 kg"), ("Body Water", "26.1 %", "54.1 %"), ("FFMI", "0.2", "18.1"), ("Metabolic Age", "", "31")], columns: 2, name: 11, change: 9, value: 20), truth: more(["body.muscleMass": "34,2 kg", "body.bodyWater": "54,1 %"])),
+        Probe("K21 englische Studio-App", screen: tiles([("Weight", "1.4 kg", "71.3 kg"), ("Body Fat", "3.4 %", "22.4 %"), ("Skeletal Muscle Mass", "0.9 kg", "34.2 kg"), ("Body Water", "26.1 %", "54.1 %"), ("FFMI", "0.2", "18.1"), ("Metabolic Age", "", "31")], columns: 2, name: 11, change: 9, value: 20), truth: more(["body.muscleMass": "34,2 kg", "body.bodyWater": "54,1 %", "body.ffmi": "18,1"])),
         // MARK: Listen und Berichte vom Körper
         Probe("B01 Liste einer Waage, englisch", """
         Weight|71.3kg|Normal
@@ -109,7 +109,7 @@ struct Probe: Sendable {
         Protein|17.2%|Normal
         BMR|1564kcal|Normal
         Metabolic Age|31
-        """, truth: more(["body.bmi": "23,3", "body.visceralFat": "5 Stufe", "body.bodyWater": "54,1 %", "body.muscleMass": "52,5 kg", "body.boneMass": "2,8 kg"])),
+        """, truth: more(["body.bmi": "23,3", "body.visceralFat": "5 Stufe", "body.bodyWater": "54,1 %", "body.muscleMass": "52,5 kg", "body.boneMass": "2,8 kg", "body.basalRate": "1564 kcal"])),
         Probe("B02 Pfund statt Kilogramm", """
         Weight|157.2|lb
         Body Fat|35.2 lb|22.4 %
@@ -359,7 +359,7 @@ struct Probe: Sendable {
             for (key, value) in open.sorted(by: { $0.key < $1.key }) { print("KORPUS    fehlt \(key) \(value)") }
         }
         // Stand nach der Prüfung. Wer eine Regel ändert, darf keinen Aufbau verlieren.
-        #expect(sum[0] >= 170 && sum[2] <= 2)
+        #expect(sum[0] >= 172 && sum[2] <= 2)
         print("KORPUS SUMME aus \(Probe.all.count): richtig \(sum[0]), davon ausgewählt \(sum[1]), falsch \(sum[2]), nicht übernommen \(sum[3]), falsch ausgewählt \(sum[4])")
     }
 
