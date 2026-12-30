@@ -112,6 +112,7 @@ final class AppModel {
         // Auch ein Lauf im Hintergrund räumt auf.
         guard !isLoaded else { Gespraeche.shared.prune(self); await refresh(); return }
         isStarting = true; defer { isStarting = false }
+        Mitteilungsdienst.finishErasing()
         #if DEBUG
         _ = Zuruf.listens; _ = Zuruf.reportsTouches
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
@@ -272,7 +273,7 @@ final class AppModel {
         }
         guard cache.isCurrent(ticket) else { return }
         lastRefresh = Date(); finishLoading(.ready)
-        await Reminders.reschedule(settings: data.settings, today: today)
+        Reminders.reschedule(settings: data.settings, today: today)
     }
 
     /// Übernimmt ein Ladeergebnis. Kam währenddessen ein Eintrag dazu, bleibt die Anzeige, wie sie ist, und es wird neu geladen.
