@@ -80,6 +80,15 @@ public enum StrengthMath {
 }
 
 enum StrengthSummary {
+    /// Ermüdung in harten Sätzen zu Frische 0…1.
+    static func freshness(fatigue: Double) -> Double { Maths.clamp(exp(-fatigue / 7), 0, 1) }
+    /// Wann ein Muskel die Frische `target` erreicht, `now`, wenn er schon so weit ist. Dieselbe Formel, nach der Zeit aufgelöst.
+    static func date(reaching target: Double, freshness: Double, of muscle: Muscle, now: Date) -> Date {
+        guard freshness < target, target < 1, target > 0 else { return now }
+        let fatigue: Double = -log(max(freshness, 1e-6)), allowed: Double = -log(target)
+        return now.addingTimeInterval(muscle.recoveryHours * 3600 * log(fatigue / allowed))
+    }
+
     static func report(_ sessions: [StrengthSession], days: [DayContext], library: (String) -> Exercise?, now: Date, calendar: Calendar) -> StrengthReport? {
         guard let first = sessions.map(\.start).min() else { return nil }
         let weekAgo = now.addingTimeInterval(-7 * 86_400)
@@ -100,12 +109,12 @@ enum StrengthSummary {
         }
         // Ausdauer belastet Muskeln mit: 40 Rohpunkte entsprechen etwa einem harten Satz.
         for d in days where d.end > now.addingTimeInterval(-14 * 86_400) {
-            for item in d.load?.byKind ?? [] {
+            for item in d.load?.trainings ?? [] {
                 let hours = max(0, now.timeIntervalSince(item.end) / 3600)
-                for (m, share) in item.kind.muscleShares { fatigue[m, default: 0] += item.points / 40 * share * exp(-hours / m.recoveryHours) }
+                for (m, share) in item.kind.muscleShares { fatigue[m, default: 0] += item.cardio / 40 * share * exp(-hours / m.recoveryHours) }
             }
         }
-        let freshness = Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, Maths.clamp(exp(-(fatigue[$0] ?? 0) / 7), 0, 1)) })
+        let freshness = Dictionary(uniqueKeysWithValues: Muscle.allCases.map { ($0, Self.freshness(fatigue: fatigue[$0] ?? 0)) })
 
         let monday = DayKey(now, calendar: calendar).monday, firstMonday = DayKey(first, calendar: calendar).monday
         var volume: [Int: Double] = [:]

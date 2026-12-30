@@ -106,6 +106,8 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     public var volumeKg: Double {
         blocks.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }.reduce(0) { $0 + $1.weightKg * Double($1.reps) }
     }
+    /// Erledigte Arbeitssätze.
+    var workingSets: Int { blocks.reduce(0) { $0 + $1.sets.filter { $0.done && $0.kind.countsAsWork }.count } }
 }
 
 public struct PlannedWorkout: Codable, Sendable, Identifiable, Hashable {

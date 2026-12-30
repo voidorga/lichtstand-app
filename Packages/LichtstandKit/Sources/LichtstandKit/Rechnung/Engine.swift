@@ -28,6 +28,8 @@ public struct EngineOutput: Sendable {
     public var shareableBioAge: BioAgeReport?
     public var insights: [JournalInsight] = []
     public var strength: StrengthReport?
+    /// Auswertungen im Bereich Fitness. Sie stehen nur dort und gehen an keinen Assistenten, Server oder Export.
+    public var analysis: TrainingAnalysis?
     /// Vorschlag für das Schlafziel aus den letzten 90 Tagen. Er ändert nichts, bis ihn jemand übernimmt.
     public var suggestedSleepGoal: Double?
     /// Welche Größen „HRV“ und „Ruhepuls“ auf allen Tagen meinen. Texte dazu richten sich danach.
@@ -135,6 +137,7 @@ public enum Engine {
         output.bioAge = profile.lifestyle?.hasAnswers == true ? BioAge.report(days, input: input, today: today, now: now, calendar: calendar) : output.shareableBioAge
         output.insights = Insights.find(days, input: input, today: today)
         output.strength = StrengthSummary.report(sessions, days: days, library: library, now: now, calendar: calendar)
+        output.analysis = TrainingAnalysis(days, sessions: sessions, strength: output.strength, library: library, now: now, calendar: calendar)
         for i in days.indices {
             let isToday = days[i].key == today
             days[i].report.briefings = Briefings.make(days[i], isToday: isToday, training: isToday ? output.training : nil, insight: isToday ? output.insights.first : nil, now: now, calendar: calendar)
