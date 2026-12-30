@@ -21,7 +21,9 @@ public struct LiveTraining: Codable, Sendable, Hashable {
 /// Pause nach einem Satz. Gespeichert wird ihr Ende.
 public struct SetRest: Codable, Sendable, Hashable {
     /// Der Satz davor. Fehlt nur nach der Übernahme aus einer älteren Fassung.
-    public internal(set) var setID: UUID?, end: Date, total: TimeInterval
+    public internal(set) var setID: UUID?
+    public internal(set) var end: Date
+    public internal(set) var total: TimeInterval
 
     /// Nie mehr als die ganze Pause, auch wenn jemand die Uhr zurückstellt.
     public func remaining(at now: Date) -> TimeInterval { min(total, max(0, end.timeIntervalSince(now))) }
