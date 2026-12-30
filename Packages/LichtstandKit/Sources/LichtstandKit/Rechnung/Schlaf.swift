@@ -252,7 +252,9 @@ enum SleepScore {
     /// Der Teil, der die meisten Punkte kostet. Er zählt nur, wenn er mindestens 3 Punkte kostet, und die Dauer nur, wenn mindestens 20 Minuten fehlen.
     /// Sonst stünde bei verschobenen Zeiten ein falscher Grund da. Überschrift und Hinweis nennen damit denselben.
     static func costliest(_ parts: [ScorePart], missing: Double) -> String? {
-        parts.map { ($0.weight * (100 - $0.points), $0.id) }.filter { $0.0 >= 3 && ($0.1 != "duration" || missing >= 20) }.max { $0.0 < $1.0 }?.1
+        func cost(_ part: ScorePart) -> Double { part.weight * (100 - part.points) }
+        let counted: [ScorePart] = parts.filter { (part: ScorePart) -> Bool in cost(part) >= 3 && (part.id != "duration" || missing >= 20) }
+        return counted.max { cost($0) < cost($1) }?.id
     }
 
     static func headline(_ score: Double, parts: [ScorePart], missing: Double) -> String {

@@ -456,7 +456,7 @@ import Testing
         let part = try #require(run(history(40)).days[lastDay]?.recovery?.parts.first { $0.id == "heartRate" })
         #expect(part.name == "Ruhepuls")
         func marker(_ name: BioAgeReport.Marker.Name) -> BioAgeReport.Marker {
-            BioAgeReport.Marker(id: "", group: .fitness, name: name.rawValue, valueText: "", targetText: "", years: 0, isMeasured: true)
+            BioAgeReport.Marker(id: "", group: .fitness, name: name.rawValue, valueText: "", targetText: "", years: 0, isMeasured: true, missingTrust: 0)
         }
         #expect(marker(.restingHeartRate).title(NightBasis(pulse: .sleep)) == "Ruhepuls (Apple Health)")
         #expect(marker(.restingHeartRate).title(NightBasis(pulse: .appleHealth)) == "Ruhepuls"); #expect(marker(.steps).title(NightBasis()) == "Schritte")
