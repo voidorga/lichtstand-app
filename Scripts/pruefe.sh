@@ -622,6 +622,9 @@ hits=$(perl -0777 -ne '
 [ -n "$hits" ] && report "Kurze Meldung mit fester Dauer. Lösung: await Kurzmeldung.wait(.seconds(…)), im Test nach dem Hinsehen Bediener.release(.meldung)." "$hits"
 halts() { sed -n '/enum Halt: String/,/^ *}$/p' "$1" | grep -oE '^ *case [a-z, ]+' | sed 's/case//' | tr -d ' ' | tr ',' '\n' | sort; }
 [ -n "$(halts App/Kern/Zuruf.swift)" ] && [ "$(halts App/Kern/Zuruf.swift)" = "$(halts UITests/Hilfen.swift)" ] || report "Test und App kennen verschiedene Halte, ein Ruf ginge ins Leere. Lösung: beide Listen „enum Halt“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
+# Geht beim Umbau oder Zusammenführen ein Blatt verloren, setzt der Knopf davor nur noch einen Schalter, den niemand liest.
+hits=$(find App Watch WatchWidgets Widgets WidgetsAnsichten KomplikationAnsichten -name '*.swift' -print0 | xargs -0 perl Scripts/tote-schalter.pl 2>&1)
+[ -n "$hits" ] && report "Schalter ohne Wirkung, der Knopf dazu täte nichts. Lösung: das Blatt, Ziel oder die Bedingung dazu ergänzen (.sheet(isPresented: …)) oder den Schalter entfernen." "$hits"
 # Knöpfe in Kopfleisten sind weiß, das „i“ unter Karten ist grau.
 hits=$(perl -0777 -ne 's/"(?:[^"\\\n]|\\.)*"/"\"" . ("x" x (length($&) - 2)) . "\""/ge; while (/(?:\.toolbar|\bToolbarItem(?:Group)?)\s*(\((?:[^()]++|(?1))*\))?\s*(\{(?:[^{}]++|(?2))*\})/g) { my ($at, $bar) = ($-[2], $2); while ($bar =~ /\bInfoButton(\((?:[^()]++|(?1))*\))/g) { next if index($1, "isInBar: true") >= 0; my $n = 1 + (substr($_, 0, $at + $-[0]) =~ tr/\n//); print "$ARGV:$n\n" } }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Graues „i“ in einer Kopfleiste. Lösung: InfoButton(…, isInBar: true)." "$hits"

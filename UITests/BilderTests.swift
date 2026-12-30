@@ -134,6 +134,13 @@ final class BilderTests: XCTestCase {
         user = Bediener("schlaf", options: own); user.expect("Schlafkonto", timeout: 20); user.settle()
         XCTAssertFalse(user.element("Schlafziel festlegen").exists, "Das Ziel ist nach dem Neustart weg")
 
+        // Danach führt nur noch „Schlafbedarf“ zum Ziel.
+        user = Bediener("schlaf", options: own + ["-nacht"]); user.expect("Schlafbedarf letzte Nacht", timeout: 20); user.settle()
+        user.tap("Schlafbedarf letzte Nacht"); user.expect("Schlafkonto aus 7 Tagen"); user.settle(); user.photograph("schlafbedarf-eigene", in: self)
+        user.tap("Schlafziel ändern"); user.expect("Empfohlen für Erwachsene"); user.expect("8 Std. 15 Min."); user.settle(); user.photograph("schlafziel-aus-bedarf", in: self)
+        user.tap(user.app.buttons["Mehr"].firstMatch); user.expect("8 Std. 30 Min."); user.tap("Übernehmen"); user.settle()
+        user.expect("8 Std. 30 Min.")
+
         // Mit Beispieldaten gibt es einen Vorschlag, und der Bedarf nennt die Empfehlung.
         user = Bediener("schlafziel"); user.expect("Vorschlag aus 90 Tagen", timeout: 20); user.settle(); user.photograph("schlafziel-vorschlag", in: self)
         user = Bediener("schlaf"); user.expect("Schlafphasen", timeout: 20); user.settle()

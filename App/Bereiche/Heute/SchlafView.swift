@@ -126,6 +126,7 @@ private struct SleepNeedSheet: View {
                 Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
             }
         }
+        .sheet(isPresented: $showsGoal) { SchlafzielBlatt() }
     }
 
     private var isOwn: Bool { model.data.profile.ownSleepGoal != nil }

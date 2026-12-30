@@ -24,12 +24,16 @@ import LichtstandKit
         Gespraeche.shared.open(new.id, model)
     }
 
-    /// Was Apple Health liefert, mit dem Lauf von heute.
+    /// Was Apple Health liefert, mit dem Lauf von heute oder der letzten Nacht.
     static func completed(_ records: [DayKey: DayRecord]) -> [DayKey: DayRecord] {
-        guard Pruefansicht.hasWaitingPlan else { return records }
         var all = records
         let today = DayKey.today, start = today.start()
-        all[today, default: DayRecord(day: today)].workouts.append(Workout(kind: .running, start: start.addingTimeInterval(3600), end: start.addingTimeInterval(5400)))
+        if Pruefansicht.hasWaitingPlan {
+            all[today, default: DayRecord(day: today)].workouts.append(Workout(kind: .running, start: start.addingTimeInterval(3600), end: start.addingTimeInterval(5400)))
+        }
+        if Pruefansicht.hasNight {
+            all[today, default: DayRecord(day: today)].sleep = SleepSession(segments: [SleepSegment(start: start.addingTimeInterval(-3600), end: start.addingTimeInterval(21_600), stage: .core)])
+        }
         return all
     }
 }
