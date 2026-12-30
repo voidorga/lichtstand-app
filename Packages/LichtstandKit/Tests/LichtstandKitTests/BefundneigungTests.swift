@@ -155,8 +155,11 @@ import Testing
                 print("NEIGUNG # \(one.name) | r \(right) | a \(picked) | f \(wrong) | n \(open.count) | FA \(bad)\(reading.isUnderstood ? "" : " | NICHT VERSTANDEN") | Neigung \(Double(Int(tilt * 1000)) / 1000)")
                 // Gerades Blatt mit schiefer Zeile, schiefes Blatt mit einer langen Zeile, nur kurze Stücke: Alles steht da.
                 if ["S1", "S2", "S3", "S6", "S7", "S8"].contains(String(one.name.prefix(2))) { #expect(open.isEmpty && picked == right && wrong == 0, "\(one.name): fehlt \(open.keys.sorted()), \(notes)") }
-                // Was fehlt, steht mit einem Grund da.
-                if part == "Lücken" { #expect(reading.unknown.contains { $0.reason == .noNumber } || open.isEmpty, "\(one.name): fehlt still") }
+                // Was fehlt, steht mit einem Grund da oder zur Prüfung ohne Häkchen.
+                if part == "Lücken" {
+                    let asked = Set(reading.findings.compactMap { ReportEntry($0, own: []) }.filter { !$0.isSelected(.new, last: nil) }.map(\.target.key))
+                    #expect(reading.unknown.contains { $0.reason == .noNumber } || open.keys.allSatisfy(asked.contains), "\(one.name): fehlt still")
+                }
                 for note in notes { print("NEIGUNG    \(note)") }
                 for line in reading.unknown { print("NEIGUNG    - \(line.reason): „\(line.source)“") }
                 if !open.isEmpty { print("NEIGUNG    fehlt \(open.map { "\($0.key) \($0.value)" }.sorted())") }
