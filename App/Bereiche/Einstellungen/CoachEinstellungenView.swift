@@ -55,9 +55,8 @@ struct CoachEinstellungenView: View {
 
     private var talkSection: some View {
         Section {
-            if model.coach == .claude {
-                NavigationLink { PersoenlichkeitView() } label: { Einstellwert(title: "Persönlichkeit", value: model.data.settings.persona.name) }.formularZeile()
-            }
+            // Auch ohne Claude: Die festen Hinweise auf der Übersicht klingen danach.
+            NavigationLink { PersoenlichkeitView() } label: { Einstellwert(title: "Persönlichkeit", value: model.data.settings.persona.name) }.formularZeile()
             // Gemerktes lässt sich immer ansehen und löschen, auch wenn gerade ein anderer antwortet.
             if model.coach == .claude || !model.data.memories.lines.isEmpty {
                 NavigationLink { GedaechtnisView() } label: { Einstellwert(title: "Was ich mir merke", value: remembered) }.formularZeile()

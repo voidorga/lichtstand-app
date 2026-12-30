@@ -22,6 +22,9 @@ struct RecoveryModel {
         temperature.add(day.number, day.record.wristTemperature)
     }
 
+    /// Ab hier heißt es „Bereit für einen starken Tag“.
+    static let strong = 85.0
+
     /// Der Puls zählt einmal, und zwar derselbe wie unter „Ruhepuls“ bei den Vitalwerten.
     private func pulse(_ day: DayContext, _ night: Night) -> Double? { basis.pulse == .sleep ? night.heartRate : basis.pulse(of: day.record) }
 
@@ -88,7 +91,7 @@ struct RecoveryModel {
         let missing = 1 - parts.reduce(0) { $0 + $1.weight }
         let score = Maths.clamp(parts.reduce(0) { $0 + $1.points * $1.weight } + missing * Self.normal, 0, 100)
         return .success(RecoveryReport(score: score, standing: score >= 70 ? .good : score >= 45 ? .okay : .attention,
-                                       headline: score >= 85 ? "Bereit für einen starken Tag" : score >= 70 ? "Gut erholt" : score >= 45 ? "Teilweise erholt" : "Dein Körper braucht Ruhe",
+                                       headline: score >= Self.strong ? "Bereit für einen starken Tag" : score >= 70 ? "Gut erholt" : score >= 45 ? "Teilweise erholt" : "Dein Körper braucht Ruhe",
                                        parts: parts, baselineCoverage: min(1, Double(nights) / 30)))
     }
 

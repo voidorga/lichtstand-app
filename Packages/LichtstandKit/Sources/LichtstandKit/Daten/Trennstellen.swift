@@ -123,9 +123,12 @@ extension LineBreaks {
         beid|händig beid|beinig be|antworte bauch|nabel basket|ball aus|weichen aus|rechnen aus|gefüllt aus|bleiben auf|teilung auf|stellen auf|steigen
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
-        wach|phase um|benannt mes|sungen mess|reihen herz|schlag aus|sortiert magne|sium an|meldung auf|wärmen
+        wach|phase um|benannt mes|sungen mess|reihen herz|schlag aus|sortiert magne|sium an|meldung auf|wärmen ab|schalten ab|weichungen an|gebracht aus|geruhter aus|gewogener aus|klingen
         doku|menten probe|dokument arzt|briefe körper|scan körper|scans labor|bericht labor|berichte auffällig|keiten freund|lichen tri|glyceride körper|analyse wieder|gefundenes ge|wechselt muskel|masse körper|wasser knochen|masse viszeral|fett bauch|umfang körper|wert
         ge|trocknetes hülsen|früchte hülsen|früchten pflanzen|öle un|gesät|tigten ver|arbeitetes zu|gesetzter ab|geleitet gesamt|zucker un|bedenk|lich dokumen|tation zu|gesetzten
         grenz|werte grenz|werten um|rechnung zusammen|hing emp|feh|lungen pflanzen|öl gesät|tigten schwings|hackl zu|gesetz|tem aus|drücklich ein|stufung curry|wurst salami|pizza fach|gesell|schaften ver|tretbar zar|garza|deh dahinter|steht
+        durch|atmen ein|gestuft ein|stufung for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
+        un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
+        aller|dings dran|bleibst
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

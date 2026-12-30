@@ -97,7 +97,7 @@ struct HeuteView: View {
             if !model.hasFailed { HealthAccessCard() }
             TodayNutrition(report: model.selected?.nutrition)
         } else if let report = model.selected {
-            HinweisStapel(items: Kartenvorrat.shared.items(report.briefings, on: .overview, day: report.day, model)).id(report.day)
+            HinweisStapel(items: Kartenvorrat.shared.items(report.briefings, on: .overview, day: report.day, model), persona: model.data.settings.persona).id(report.day)
             StressAndEnergy(report: report)
             TodayNutrition(report: report.nutrition)
             TodayVitals(vitals: report.vitals)
