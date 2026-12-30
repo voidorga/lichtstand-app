@@ -109,29 +109,47 @@ struct ReportRow: Sendable {
     /// Bis hierhin ist die gemeldete Neigung nur Rauschen: Auf einem deutlich schiefen Blatt lagen die Enden eines kurzen Stücks um 0,0013 auseinander, in die falsche Richtung.
     private static func isLevel(_ piece: ReportPiece) -> Bool { abs(piece.rightY - piece.leftY) < 0.002 }
 
-    /// Neigung nach dem linken Rand der Namen: Auf einem gedrehten Blatt wandert er von Zeile zu Zeile, auch wenn jedes Stück als waagrecht gemeldet ist.
+    /// Neigung nach den Rändern der Spalten: Auf einem gedrehten Blatt wandern sie von Zeile zu Zeile, auch wenn jedes Stück als waagrecht gemeldet ist.
     struct Margin { let angle: Double, error: Double }
+    private struct Edge { let x: Double, angle: Double, error: Double }
 
-    static func margin(_ names: [ReportPiece]) -> Margin? {
+    /// Gemessen an Namen und Werten zusammen. Bei einem gedrehten Blatt wandern beide gleich. Schaut die Kamera schräg von unten, laufen die Spalten aufeinander zu,
+    /// und nur in der Mitte des Bilds steht die Neigung der Zeilen. Eingerückte Namen verschieben nur die eine Spalte.
+    static func margin(_ names: [ReportPiece], _ values: [ReportPiece]) -> Margin? {
+        guard let one = edge(column(names), \.left), let two = [edge(column(values), \.left), edge(column(values), \.right)].compactMap({ $0 }).min(by: { $0.error < $1.error }) else { return nil }
+        let apart: Double = two.x - one.x, off: Double = two.angle - one.angle
+        guard abs(apart) > 0.15 else { return Margin(angle: (one.angle + two.angle) / 2, error: max(one.error, two.error) + abs(off) / 2) }
+        let share: Double = (0.5 - one.x) / apart
+        return Margin(angle: one.angle + share * off, error: abs(1 - share) * one.error + abs(share) * two.error + 0.15 * abs(off))
+    }
+
+    /// Die linke von mehreren Spalten.
+    private static func column(_ pieces: [ReportPiece]) -> [ReportPiece] {
+        var columns: [[ReportPiece]] = []
+        for piece in pieces.sorted(by: { $0.left < $1.left }) {
+            if let last = columns.last?.last, piece.left - last.left < 0.05 { columns[columns.count - 1].append(piece) } else { columns.append([piece]) }
+        }
+        return columns.first { $0.count > 2 } ?? []
+    }
+
+    private static func edge(_ pieces: [ReportPiece], _ side: KeyPath<ReportPiece, Double>) -> Edge? {
         func y(_ piece: ReportPiece) -> Double { (piece.leftY + piece.rightY) / 2 }
-        guard names.count > 2, let top = names.map(y).min(), let bottom = names.map(y).max(), bottom - top > 0.03 else { return nil }
+        guard pieces.count > 2, let top = pieces.map(y).min(), let bottom = pieces.map(y).max(), bottom - top > 0.03 else { return nil }
         let height: Double = bottom - top
         var slopes: [Double] = []
-        for one in names {
-            for two in names where y(two) - y(one) > height / 3 {
-                let slope: Double = (two.left - one.left) / (y(two) - y(one))
-                // Darüber stehen die beiden in verschiedenen Spalten.
-                if abs(slope) < 0.2 { slopes.append(slope) }
+        for one in pieces {
+            for two in pieces where y(two) - y(one) > height / 3 {
+                let slope: Double = (two[keyPath: side] - one[keyPath: side]) / (y(two) - y(one))
+                if abs(slope) < 0.35 { slopes.append(slope) }
             }
         }
         guard slopes.count > 2 else { return nil }
         let middle: Double = slopes.sorted()[slopes.count / 2], spread: Double = slopes.map { abs($0 - middle) }.sorted()[slopes.count / 2]
-        // Namen in der Mitte oder verschieden weit eingerückt zeigen keinen Rand.
-        guard spread < 0.03 else { return nil }
-        return Margin(angle: -atan(middle), error: 0.004 + 0.004 / height + spread)
+        let x: Double = pieces.map { $0[keyPath: side] }.reduce(0, +) / Double(pieces.count)
+        return Edge(x: x, angle: -atan(middle), error: 0.004 + 0.004 / height + spread)
     }
 
-    /// Neigung des Blatts. Zeigt der Rand der Namen deutlich etwas anderes als die Stücke selbst, gilt der Rand, wenn dabei auch genug auf einer Höhe liegt:
+    /// Neigung des Blatts. Zeigen die Ränder deutlich etwas anderes als die Stücke selbst, gelten die Ränder, wenn dabei auch genug auf einer Höhe liegt:
     /// Auf einem schrägen Foto passen die Zeilen um eine verschoben oft fast genauso gut.
     static func tilt(_ pieces: [ReportPiece], margin: Margin?) -> Double {
         let angle = tilt(pieces)
