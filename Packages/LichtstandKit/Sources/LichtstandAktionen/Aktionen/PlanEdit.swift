@@ -103,7 +103,7 @@ enum PlanEditor {
             case "remove_week":
                 try requireOpen(week)
                 guard plan.weeks.count > 1 else { throw ActionFailure.invalid(.both("Die letzte Woche eines Plans bleibt.")) }
-                guard !plan.weeks[week - 1].contains(where: isDone) else { throw ActionFailure.invalid(.both("Woche \(week) enthält erledigte Einheiten und bleibt.")) }
+                guard !plan.weeks[week - 1].contains(where: isDone) else { throw ActionFailure.invalid(.init("Woche \(week) enthält erledigte Einheiten und bleibt.", user: "\(userName(week)) enthält erledigte Einheiten und bleibt.")) }
                 let count = plan.weeks.remove(at: week - 1).count
                 return "\(name(week)) entfällt" + (count == 0 ? "" : count == 1 ? " mit 1 Einheit" : " mit \(count) Einheiten")
             default: throw ActionFailure.invalid(.both("Unbekannte Änderung."))
@@ -122,7 +122,7 @@ enum PlanEditor {
                   let week = plan.weeks.firstIndex(where: { $0.contains { $0.id == id } }), let index = plan.weeks[week].firstIndex(where: { $0.id == id })
             else { throw ActionFailure.notFound(.init("Die Einheit \(text) ist in dieser Liste schon entfernt.", user: "Diese Einheit ist schon entfernt.")) }
             guard !isDone(before.1) else { throw ActionFailure.invalid(.both("„\(before.1.title)“ ist schon erledigt und bleibt, wie sie ist.")) }
-            guard !isPast(before.0 + 1, in: original) else { throw ActionFailure.invalid(.both("Woche \(before.0 + 1) ist vorbei und bleibt, wie sie ist.")) }
+            guard !isPast(before.0 + 1, in: original) else { throw ActionFailure.invalid(.init("Woche \(before.0 + 1) ist vorbei und bleibt, wie sie ist.", user: "\(userName(before.0 + 1)) ist vorbei und bleibt, wie sie ist.")) }
             guard edit["revision"]?.text?.lowercased() == before.1.revision(week: before.0 + 1) else {
                 throw ActionFailure.conflict(.init("„\(before.1.title)“ (\(text)) wurde inzwischen geändert. Lies den Plan neu.", user: "„\(before.1.title)“ wurde inzwischen geändert."))
             }
@@ -133,11 +133,11 @@ enum PlanEditor {
         private func routine(_ text: String) throws -> UUID { try PlanBuilder.routine(text, in: context) }
 
         private func requireOpen(_ week: Int) throws {
-            guard plan.weeks.indices.contains(week - 1) else { throw ActionFailure.invalid(.both("Woche \(week) gibt es nicht, der Plan hat \(plan.weeks.count).")) }
-            guard !isPast(week, in: plan) else { throw ActionFailure.invalid(.both("Woche \(week) ist vorbei und bleibt, wie sie ist.")) }
+            guard plan.weeks.indices.contains(week - 1) else { throw ActionFailure.invalid(.init("Woche \(week) gibt es nicht, der Plan hat \(plan.weeks.count).", user: hasRest(before: week) ? "Diese Woche gibt es im Plan nicht." : "Woche \(week) gibt es nicht, der Plan hat \(plan.weeks.count).")) }
+            guard !isPast(week, in: plan) else { throw ActionFailure.invalid(.init("Woche \(week) ist vorbei und bleibt, wie sie ist.", user: "\(userName(week)) ist vorbei und bleibt, wie sie ist.")) }
         }
         private func checkRoom(_ week: Int) throws {
-            guard plan.weeks[week - 1].count <= PlanLimits.unitsPerWeek else { throw ActionFailure.invalid(.both("Woche \(week) hätte mehr als \(PlanLimits.unitsPerWeek) Einheiten.")) }
+            guard plan.weeks[week - 1].count <= PlanLimits.unitsPerWeek else { throw ActionFailure.invalid(.init("Woche \(week) hätte mehr als \(PlanLimits.unitsPerWeek) Einheiten.", user: "\(userName(week)) hätte mehr als \(PlanLimits.unitsPerWeek) Einheiten.")) }
         }
 
         /// Ein laufender Plan richtet sich nach dem Kalender, ein angehaltener danach, wo es weitergeht. Ein Entwurf hat noch keine Vergangenheit.
@@ -159,10 +159,20 @@ enum PlanEditor {
         private func title(_ unit: PlannedWorkout) -> String { showsDates || !unit.title.shareable.isEmpty ? unit.title : "Einheit" }
 
         /// „Woche 4“, auf der Karte „Woche 4 (ab 28.12.)“. Ein angehaltener oder beendeter Plan hat kein festes Datum.
+        /// Das Modell zählt jede Woche, die Planseite keine Ruhewochen. Liegt eine davor, steht auf der Karte deshalb nur das Datum oder die Nummer der Planseite.
         private func name(_ week: Int) -> String {
-            guard showsDates, plan.status == .active || plan.status == .draft else { return "Woche \(week)" }
-            let monday = plan.start.adding((week - 1) * 7)
-            return "Woche \(week) (ab \(monday.day).\(monday.month).)"
+            guard showsDates else { return "Woche \(week)" }
+            let isShifted = hasRest(before: week)
+            guard plan.status == .active || plan.status == .draft else { return "Woche \(isShifted ? original.weeks.prefix(week - 1).filter { !$0.isEmpty }.count + 1 : week)" }
+            let monday = plan.start.adding((week - 1) * 7), date = "\(monday.day).\(monday.month)."
+            return isShifted ? "Woche ab \(date)" : "Woche \(week) (ab \(date))"
+        }
+        private func hasRest(before week: Int) -> Bool { original.weeks.prefix(max(0, week - 1)).contains { $0.isEmpty } }
+        /// Dieselbe Woche in einem Satz für den Nutzer.
+        private func userName(_ week: Int) -> String {
+            var editor = self
+            editor.showsDates = hasRest(before: week)
+            return editor.name(week)
         }
 
         /// Für die Karte: welche Einheit gemeint ist und was jetzt gilt. Einheiten mit gleichem Namen stehen in mehreren Wochen.

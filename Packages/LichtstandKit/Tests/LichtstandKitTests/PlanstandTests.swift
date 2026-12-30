@@ -259,6 +259,64 @@ import Testing
         #expect(newPlan(status: .paused).movableDays(for: id, on: today) == nil)
     }
 
+    /// Freitags geplant, mittwochs gemacht: Es steht am Mittwoch, einmal, und die Einheit vom Mittwoch bleibt offen.
+    @Test func vorgezogenesTrainingZaehltEinmal() {
+        var plan = newPlan()
+        plan.weeks[1].append(unit(3)); plan.weeks[1].append(unit(5))
+        let early = plan.weeks[1][3].id, training = workout(today, minutes: 40)
+        plan.complete(early, on: today)
+        let week = PlanProgress(plan, today: today) { $0 == today ? [training] : [] }.weeks[1]
+        let done = week.units.first { $0.id == early }
+        #expect(done?.day == today && done?.state == .done && done?.workout == training && done?.reachedMinutes == 40)
+        #expect(week.extra.isEmpty && week.units.first { $0.unit.weekday == 3 }?.state == .today)
+        // Am geplanten Tag braucht es kein Datum, und der Haken lässt sich zurücknehmen.
+        plan.complete(early, on: monday.adding(11))
+        #expect(plan.weeks[1][3].isDone && plan.weeks[1][3].doneOn == nil)
+    }
+
+    /// Eine Seite sichert noch mit dem Stand von vor dem Training: Der Tag des Trainings bleibt.
+    @Test func trainingstagUeberstehtSpaeteresSichern() {
+        let before = newPlan(), id = before.weeks[1][1].id
+        var data = EditableData(plans: [before]), renamed = before
+        data.plans[0].complete(id, on: today)
+        renamed.name = "Neu"
+        data.save(renamed, since: before, completed: [], on: today)
+        #expect(data.plans[0].name == "Neu" && data.plans[0].weeks[1][1].isDone && data.plans[0].weeks[1][1].doneOn == today)
+    }
+
+    /// In Woche 2 etwas verpasst, in Woche 3 pausiert: Weiter geht es in Woche 3, und gleich fortgesetzt verschiebt sich nichts.
+    @Test func verpasstesVerschiebtBeimFortsetzenNichts() {
+        var plan = newPlan(status: .paused)
+        plan.weeks[0][0].isDone = true; plan.weeks[0][1].isDone = true; plan.weeks[1][0].isDone = true
+        plan.pausedOn = monday.adding(15)
+        #expect(plan.trainingResumeWeek == 2)
+        #expect(plan.resumed(on: monday.adding(15)).weeks == plan.weeks && plan.resumed(on: monday.adding(15)).start == plan.start)
+        // Zwei Wochen später rückt nur die dritte.
+        let later = plan.resumed(on: monday.adding(28))
+        #expect(later.weeks.count == 5 && later.weekNumber(4) == 3 && later.weeks[1] == plan.weeks[1])
+        // Ohne den Tag, etwa aus einer älteren Datei, zählt weiter die letzte mit Erledigtem.
+        plan.pausedOn = nil
+        #expect(plan.trainingResumeWeek == 1)
+    }
+
+    @Test func wochenHeissenUeberallGleich() {
+        var plan = newPlan()
+        plan.weeks.insert([], at: 1)
+        #expect(plan.weeks.indices.map { PlanText.week($0, of: plan) } == ["Woche 1", "Ruhewoche", "Woche 2", "Woche 3"])
+        #expect(plan.weeks.indices.map { PlanText.weekMark($0, of: plan) } == ["1", "zZ", "2", "3"])
+        plan.weeks = [[], []]
+        #expect(PlanText.week(1, of: plan) == "Woche 2" && PlanText.weekMark(0, of: plan) == "1")
+    }
+
+    /// In eine Ruhewoche oder darüber hinweg geht keine Einheit, sonst hießen alle Wochen dahinter anders.
+    @Test func einheitBleibtVorDerRuhewoche() {
+        var plan = newPlan()
+        plan.weeks.insert([], at: 2)
+        #expect(plan.movableDays(for: plan.weeks[1][1].id, on: today) == today...monday.adding(13))
+        #expect(plan.movableDays(for: plan.weeks[3][0].id, on: today) == monday.adding(21)...monday.adding(27))
+        #expect(plan.moving(unit: plan.weeks[1][1].id, to: monday.adding(15)) == plan)
+    }
+
     @Test func datumstexte() {
         func day(_ y: Int, _ m: Int, _ d: Int) -> DayKey { DayKey(year: y, month: m, day: d) }
         #expect(PlanText.range(day(2026, 12, 21), day(2026, 12, 27)) == "21. bis 27. Dez.")

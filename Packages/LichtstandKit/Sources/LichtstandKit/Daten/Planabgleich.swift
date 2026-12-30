@@ -13,7 +13,8 @@ enum PlanMerge {
             guard let was = old[unit.id], let there = current[unit.id], there.unit.isDone != was.unit.isDone else { return unit }
             var next = unit
             next.isDone = there.unit.isDone
-            if !next.isDone { next.doneOn = nil }
+            // Der Tag des Trainings gehört zum Haken. Hat die spätere Änderung die Woche verschoben, steht er dort schon.
+            next.doneOn = next.isDone ? there.unit.doneOn ?? next.doneOn : nil
             return next
         }
         // Inzwischen kamen höchstens Haken dazu: Dann gilt der Plan genau so, wie er auf der Seite stand, auch in seiner Reihenfolge.

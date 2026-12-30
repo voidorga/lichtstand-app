@@ -15,6 +15,17 @@ public extension TrainingPlan {
     /// So viele Wochen kann ein Plan mit seinen Pausen haben.
     static let mostWeeks = 52
 
+    /// Hakt eine Einheit über ein Training ab. Lag es an einem anderen Tag als geplant, gilt der: Sonst stünde es dort als zusätzliches da,
+    /// und eine passende Einheit jenes Tages wäre miterledigt.
+    mutating func complete(_ id: UUID, on day: DayKey) {
+        for w in weeks.indices {
+            for u in weeks[w].indices where weeks[w][u].id == id {
+                weeks[w][u].setDone(true)
+                weeks[w][u].doneOn = day == weekStart(w).adding(weeks[w][u].weekday - 1) ? nil : day
+            }
+        }
+    }
+
     /// Montag einer Woche.
     func weekStart(_ week: Int) -> DayKey { DayKey(number: start.number + week * 7) }
     var lastDay: DayKey { DayKey(number: start.number + max(1, weeks.count) * 7 - 1) }
@@ -101,10 +112,15 @@ public extension TrainingPlan {
     }
 
     /// Tage, auf die sich eine offene Einheit legen lässt: ab heute bis zum Ende des Plans. `nil`: gar nicht.
-    /// Die einzige einer Woche bleibt in ihrer Woche, sonst würde daraus eine Ruhewoche und alle Nummern dahinter verschöben sich.
+    /// Die einzige einer Woche bleibt in ihrer Woche, und in oder über eine Ruhewoche geht es nicht: Sonst verschöben sich alle Nummern dahinter.
     func movableDays(for id: UUID, on today: DayKey) -> ClosedRange<DayKey>? {
         guard status == .active, let week = weeks.firstIndex(where: { units in units.contains { $0.id == id && !$0.isDone } }) else { return nil }
-        let isOnly = weeks[week].count == 1, first = isOnly ? max(today, weekStart(week)) : max(today, start), last = isOnly ? weekStart(week + 1).adding(-1) : lastDay
+        var from = week, to = week
+        if weeks[week].count > 1 {
+            while from > 0, !weeks[from - 1].isEmpty { from -= 1 }
+            while to + 1 < weeks.count, !weeks[to + 1].isEmpty { to += 1 }
+        }
+        let first = max(today, weekStart(from)), last = weekStart(to).adding(6)
         return first <= last ? first...last : nil
     }
 
@@ -112,7 +128,7 @@ public extension TrainingPlan {
     func moving(unit id: UUID, to day: DayKey) -> TrainingPlan {
         let target = day.number - start.number
         guard target >= 0, weeks.indices.contains(target / 7), let week = weeks.firstIndex(where: { units in units.contains { $0.id == id } }),
-              let index = weeks[week].firstIndex(where: { $0.id == id }), !weeks[week][index].isDone else { return self }
+              let index = weeks[week].firstIndex(where: { $0.id == id }), !weeks[week][index].isDone, !weeks[target / 7].isEmpty else { return self }
         var next = self, unit = next.weeks[week].remove(at: index)
         unit.weekday = target % 7 + 1; unit.isSkipped = nil; unit.doneOn = nil
         next.weeks[target / 7].append(unit)
@@ -120,8 +136,13 @@ public extension TrainingPlan {
         return next
     }
 
-    /// Woche, ab der es nach einer Pause weitergeht: die letzte mit erledigten Einheiten, oder die nächste mit Einheiten, wenn dort nichts mehr offen ist.
+    /// Woche, ab der es nach einer Pause weitergeht: die, in der sie begann, oder die nächste mit Offenem. Davor Verpasstes bleibt verpasst.
+    /// Ältere Dateien kennen den Tag nicht. Dann ist es die letzte mit erledigten Einheiten, oder die nächste, wenn dort nichts mehr offen ist.
     var trainingResumeWeek: Int {
+        if let pausedOn {
+            let first = max(0, pausedOn.days(since: start)) / 7
+            if let week = weeks.indices.first(where: { index in index >= first && weeks[index].contains { !$0.isDone && $0.isSkipped != true } }) { return week }
+        }
         guard let last = weeks.lastIndex(where: { week in week.contains { $0.isDone } }) else { return 0 }
         guard weeks[last].allSatisfy({ $0.isDone || $0.isSkipped == true }) else { return last }
         return weeks.indices.first { $0 > last && !weeks[$0].isEmpty } ?? last

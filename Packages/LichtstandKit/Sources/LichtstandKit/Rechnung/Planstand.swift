@@ -134,6 +134,12 @@ public struct PlanSummary: Sendable, Equatable {
 }
 
 public enum PlanText {
+    /// „Woche 3“ oder „Ruhewoche“, überall gleich gezählt. Solange ein neuer Plan ganz leer ist, zählt die Stelle.
+    public static func week(_ index: Int, of plan: TrainingPlan) -> String { number(index, of: plan).map { "Woche \($0)" } ?? "Ruhewoche" }
+    /// Dasselbe in einem kleinen Kreis: „3“ oder „zZ“.
+    public static func weekMark(_ index: Int, of plan: TrainingPlan) -> String { number(index, of: plan).map(String.init) ?? "zZ" }
+    private static func number(_ index: Int, of plan: TrainingPlan) -> Int? { plan.trainingWeeks == 0 ? index + 1 : plan.weekNumber(index) }
+
     /// „Acht Wochen geschafft“, ab dreizehn als Zahl.
     public static func finished(weeks: Int) -> String {
         let words = ["Eine", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun", "Zehn", "Elf", "Zwölf"]

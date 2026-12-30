@@ -116,7 +116,7 @@ public struct PlannedWorkout: Codable, Sendable, Identifiable, Hashable {
     public var textsFromAI: [String]?
     /// Bewusst ausgelassen. Ein Training desselben Tages geht vor. `nil` auch in älteren Dateien.
     public var isSkipped: Bool?
-    /// Der Tag, an dem sie erledigt wurde, wenn ihre Woche danach verschoben wurde. Sonst ergibt er sich aus Woche und Wochentag.
+    /// Der Tag, an dem sie erledigt wurde, wenn er nicht der geplante ist: Sie wurde vorgezogen, nachgeholt oder ihre Woche danach verschoben.
     public var doneOn: DayKey?
     public init(id: UUID = UUID(), weekday: Int, title: String, kind: WorkoutKind, routineID: UUID? = nil, targetMinutes: Int = 60, isDone: Bool = false) {
         self.id = id; self.weekday = weekday; self.title = title; self.kind = kind; self.routineID = routineID; self.targetMinutes = targetMinutes; self.isDone = isDone

@@ -292,6 +292,24 @@ import Testing
         #expect(change([edit("move", target(3, 0), ["week": 5, "weekday": 1])]).isInvalid)
     }
 
+    /// Das Modell zählt jede Woche mit, die Planseite keine Ruhewochen. Auf der Karte steht deshalb nie eine Nummer, die dort anders heißt.
+    @Test func ruhewocheVerwechseltKeineNummer() throws {
+        var world = world
+        world.own.plans[0].weeks.insert([], at: 2)
+        let unit = world.own.plans[0].weeks[3][0], monday = world.own.plans[0].start.adding(21), date = "Woche ab \(monday.day).\(monday.month)."
+        let move = edit("move", ["unit_id": .string(unit.id.uuidString), "revision": .string(unit.revision(week: 4))], ["week": 4, "weekday": 6])
+        func row(_ world: World) throws -> PlanChange? {
+            try ActionEngine.review(["plan_id": .string(world.own.plans[0].id.uuidString), "edits": [move]], skipping: [], in: world.edit()).get().changes.first
+        }
+        let running = try row(world)
+        #expect(running?.text == "\(unit.title), Woche 4: Montag → Samstag" && running?.shown == "\(unit.title), \(date): Montag → Samstag", "\(running?.shown ?? "")")
+        guard case .invalid(let reason)? = change([edit("remove_week", [:], ["week": 4])], completed: [unit.id], in: world).failure else { Issue.record("nicht abgelehnt"); return }
+        #expect(reason.model.hasPrefix("Woche 4 enthält") && reason.user.hasPrefix("\(date) enthält"), "\(reason.user)")
+        // Angehalten hat er kein festes Datum, dann gilt die Nummer der Planseite.
+        world.own.plans[0].status = .paused
+        #expect(try row(world)?.shown == "\(unit.title), Woche 3: Montag → Samstag")
+    }
+
     @Test func veralteteRevisionIstEinKonflikt() throws {
         let stale = edit("move", target(3, 0), ["week": 3, "weekday": 2]), fine = edit("remove", target(4, 0))
         var world = world
