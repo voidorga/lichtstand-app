@@ -32,7 +32,7 @@ struct RechercheKarte: View {
             case .open, .cut, .failed, .nothing: editor
             case .searching: searching
             case .declined: declined
-            case .found(let findings): RechercheErgebnis(question: card.question, findings: findings, help: help)
+            case .found(let findings): RechercheErgebnis(question: card.question, findings: findings)
             }
         }
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -103,7 +103,7 @@ struct RechercheKarte: View {
     private var warnings: [String] {
         guard card.isEditable else { return [] }
         let now = prospect
-        return [soundsUrgent ? card.helpNote : nil, now.warning, now.canContinue && tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
+        return [now.warning, now.canContinue && tooMany > 0 ? "Die Frage ist zu lang." : nil].compactMap { $0 }
     }
 
     /// Was VoiceOver sagt, sobald sich der Zustand ändert, bei einem Fehler mit dem Grund.
@@ -112,15 +112,14 @@ struct RechercheKarte: View {
         case .open, .declined, .cut: nil
         case .searching: "Sucht im Netz"
         case .failed: status ?? "Die Suche hat nicht geklappt"
-        case .nothing: urgent + (status ?? "")
-        case .found(let findings): "\(urgent)Aus dem Netz: \(findings.paragraphs.joined(separator: " "))"
+        case .nothing: status
+        case .found(let findings): "Aus dem Netz: \(findings.paragraphs.joined(separator: " "))"
         }
     }
 
     @ViewBuilder private var editor: some View {
         let prospect = self.prospect
         head("Im Netz suchen", "Vorschlag vom Assistenten")
-        help
         if let status { hint(status) }
         if let warning = prospect.warning { hint(warning) }
         TextField(leise: "Frage für die Suche", text: question, axis: .vertical).lineLimit(1...40).font(.body).foregroundStyle(Theme.text).submitLabel(.done).focused($isTyping)
@@ -136,7 +135,7 @@ struct RechercheKarte: View {
         }
         if needsSetup {
             Button { showsSetup = true } label: { Text.ganz(card.problem?.code == .noConsent ? "Zustimmung ansehen" : ServerZugang.shared.codeTitle) }.buttonStyle(.main)
-        } else if card.emergency == nil { go.buttonStyle(.main) } else { go.buttonStyle(GleicherKnopf()) }
+        } else { go.buttonStyle(.main) }
         Button { isTyping = false; talk.decline(research: id, model) } label: { Text.ganz("Nicht suchen") }.buttonStyle(GleicherKnopf())
     }
 
@@ -152,7 +151,7 @@ struct RechercheKarte: View {
     private var status: String? {
         switch card.state {
         case .cut: "Die Suche wurde nicht fertig."
-        case .nothing: "Dazu gibt es keine Quelle, die sich hier zeigen lässt." + (needsHelp || !prospect.canContinue ? "" : " Stell die Frage anders.")
+        case .nothing: "Dazu gibt es keine Quelle, die sich hier zeigen lässt." + (!prospect.canContinue ? "" : " Stell die Frage anders.")
         case .failed where card.problem?.isOver(at: now) == true: nil
         // Der Rat, es noch einmal zu versuchen, ginge hier ins Leere.
         case .failed where !prospect.canContinue: nil
@@ -161,20 +160,10 @@ struct RechercheKarte: View {
         }
     }
 
-    /// Klingt die Frage nach einem Notfall oder verwies Claude bei der Suche auf Hilfe, steht sie über allem, vor der Suche und danach.
-    @ViewBuilder private var help: some View {
-        if let note = card.helpNote { Notrufblock(note: note, calls: HelpLine.offered(note: note, ownAnswer: nil), main: card.mainLines) }
-    }
-    private var needsHelp: Bool { card.helpNote != nil }
-    private var soundsUrgent: Bool { QuestionTopic.needsHelpFirst(card.question) }
-    /// Was VoiceOver vor dem Ergebnis sagt, wenn Claude auf Hilfe verwies.
-    private var urgent: String { card.needsHelp ? (card.helpNote ?? "") + " " : "" }
-
     // MARK: Übrige Zustände
 
     @ViewBuilder private var searching: some View {
         head("Sucht im Netz", nil)
-        help
         Text.ganz("„\(card.question)“").font(.subheadline).foregroundStyle(Theme.textSoft)
         ProgressView().tint(Theme.textSoft).frame(maxWidth: .infinity).accessibilityLabel("Sucht im Netz")
         if isLong { Text.ganz("Das kann länger als eine halbe Minute dauern. Du kannst inzwischen weiterfragen.").font(.footnote).foregroundStyle(Theme.textSoft) }
@@ -183,7 +172,6 @@ struct RechercheKarte: View {
 
     @ViewBuilder private var declined: some View {
         head("Nicht im Netz gesucht", nil)
-        help
         Button { talk.reopen(research: id, model) } label: { Text.ganz("Doch suchen").font(.subheadline.weight(.semibold)).underline().foregroundStyle(Theme.text) }
             .buttonStyle(TextButtonStyle(alignment: .leading)).padding(.vertical, -Theme.Space.s).padding(.leading, typeSize.isAccessibilitySize ? 0 : RechercheKopf.textEdge)
     }
@@ -222,14 +210,13 @@ private struct RechercheKopf: View {
 }
 
 /// Text und Quellen von fremden Seiten. Alles ist reiner Text, nur die Quellen lassen sich antippen.
-private struct RechercheErgebnis<Help: View>: View {
-    let question: String, findings: WebFindings, help: Help
+private struct RechercheErgebnis: View {
+    let question: String, findings: WebFindings
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         RechercheKopf(title: "Aus dem Netz", note: "„\(question)“")
-        help
         ForEach(findings.paragraphs.indices, id: \.self) { index in
             paragraph(findings.paragraphs[index])
         }
@@ -240,7 +227,7 @@ private struct RechercheErgebnis<Help: View>: View {
         if findings.hidden > 0 {
             Text.ganz(findings.hidden == 1 ? "Eine weitere Quelle wird hier nicht gezeigt." : "\(findings.hidden) weitere Quellen werden hier nicht gezeigt.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
-        Text.ganz("Zusammengefasst von Claude aus fremden Seiten, nicht aus deinen Werten. Kein Ersatz für ärztlichen Rat.").font(.footnote).foregroundStyle(Theme.textSoft)
+        Text.ganz("Zusammengefasst von Claude aus fremden Seiten, nicht aus deinen Werten.").font(.footnote).foregroundStyle(Theme.textSoft)
     }
 
     /// Aufzählungen rücken ein wie im Gespräch, der Text bleibt reiner Text.

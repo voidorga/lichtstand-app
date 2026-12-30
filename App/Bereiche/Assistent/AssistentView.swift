@@ -27,7 +27,7 @@ struct AssistentView: View {
     @State private var byHand: DayKey?
     @State private var checking: Basket?
     @State private var emptying: Basket?
-    /// Sichtbare Höhe des Gesprächs und gemessene Höhen: der Fragen je Frage, der Notrufblöcke je Antwort.
+    /// Sichtbare Höhe des Gesprächs und gemessene Höhen je Frage und je zurückgehaltener Beschreibung.
     @State private var visibleHeight: CGFloat = 0
     /// Das Feld einer Karte wurde gerade angetippt und soll ganz zu sehen sein.
     @State private var showsField = false
@@ -38,15 +38,13 @@ struct AssistentView: View {
     private static let failureID = UUID(), waysID = UUID()
     /// Zählt mit, wie oft in dieser Runde gerollt wurde und ob sie zur Ruhe gekommen ist.
     @State private var scrolling = ChatScroll.Round()
-    /// Ein Finger bewegt das Gespräch, oder hat es eben getan.
-    @State private var drag: ChatScroll.Drag?
 
     init() {}
 
     private var provider: AppSettings.CoachProvider { model.coach }
     private var talk: CoachGespraech { talks.current }
     /// Sonst steht die Startseite da.
-    private var showsConversation: Bool { !talk.messages.isEmpty || talk.failure != nil || talk.failureNote != nil }
+    private var showsConversation: Bool { !talk.messages.isEmpty || talk.failure != nil }
 
     var body: some View {
         #if DEBUG
@@ -54,7 +52,7 @@ struct AssistentView: View {
         #endif
         NavigationStack {
             content.unterLeisteAusblenden()
-                // Ein Gespräch endet schon über dem Übergang. Damit kennt ihn jedes Rollziel: Kein Notrufknopf und keine Zeile mit der Schreibmarke bleibt darin stehen.
+                // Ein Gespräch endet schon über dem Übergang. Damit kennt ihn jedes Rollziel: Kein Knopf und keine Zeile mit der Schreibmarke bleibt darin stehen.
                 .untenFest(distance: showsConversation ? Theme.Space.xl : 0) { input }
                 #if DEBUG
                 .overlay(alignment: .topLeading) { RollZaehlerAnzeige() }
@@ -70,7 +68,7 @@ struct AssistentView: View {
             FotoBlatt(used: talk.photos) { attach($0, to: target) } leave: { wayOut = $0; picking = nil }
         }
         // Läuft ein vertrauliches Gespräch ab, gehört ein eben gewähltes Foto nicht ins nächste.
-        .onChange(of: talk.id) { picking = nil; wayOut = nil; drag = nil }
+        .onChange(of: talk.id) { picking = nil; wayOut = nil }
         .sheet(item: $byHand) { day in EssenEintragenView(day: day) }
         .sheet(item: $checking) { EssenSchaetzungView(checking: $0.record, meals: $0.foods) }
         .rueckfrage("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), presenting: emptying) { basket in
@@ -97,10 +95,10 @@ struct AssistentView: View {
             askPending()
         }
         .onChange(of: talk.failure) {
-            if let failure = talk.failure { announce([talk.failureNote, failure.message].compactMap { $0 }.joined(separator: " ")) }
+            if let failure = talk.failure { announce(failure.message) }
         }
         .onChange(of: talk.messages.count) {
-            // Antworten ohne Sprachmodell und Vorrangfälle sind sofort da, `isAnswering` ändert sich dabei nicht.
+            // Antworten ohne Sprachmodell sind sofort da, `isAnswering` ändert sich dabei nicht.
             if let last = talk.messages.last, last.role == .coach, last.state == .done, last.isOwn { announce(last.spoken) }
         }
     }
@@ -143,7 +141,7 @@ struct AssistentView: View {
     /// Der Inhalt des Feldes ist jetzt die Frage.
     private func send(_ question: CoachQuestion, withoutClaude: Bool = false) {
         talk.entry = CoachGespraech.Eingabe()
-        // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Hilfe.
+        // Die Tastatur gäbe sonst zu wenig Höhe für Frage und Antwort.
         isTyping = false
         talks.ask(question, model, withoutClaude: withoutClaude)
     }
@@ -178,9 +176,9 @@ struct AssistentView: View {
 
     // MARK: Korb und Foto
 
-    /// Im Notfall weicht auch der Korb, ebenso beim Tippen mit Foto oder in sehr großer Schrift: Sonst bliebe auf kleinen iPhones nichts vom Gespräch. Seine Zeile dort führt weiter zur Prüfseite.
+    /// Beim Tippen mit Foto und in sehr großer Schrift weicht der Korb: Sonst bliebe auf kleinen iPhones nichts vom Gespräch. Seine Zeile dort führt weiter zur Prüfseite.
     private var basket: Basket? {
-        guard let basket = model.actions.basket(in: talk.id), !hidesExtras, !(isTyping && attached != nil), !(typeSize.isAccessibilitySize && (isTyping || attached != nil)) else { return nil }
+        guard let basket = model.actions.basket(in: talk.id), !(isTyping && attached != nil), !(typeSize.isAccessibilitySize && (isTyping || attached != nil)) else { return nil }
         return basket
     }
 
@@ -220,7 +218,7 @@ struct AssistentView: View {
     /// Fehlerkarte, wenn die erste Frage zurückkam.
     @ViewBuilder private var confidentialLine: some View {
         if let lifetime = talk.lifetime, showsConversation {
-            Label { Text.ganz(hidesExtras ? "Vertraulich" : "Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }.labelStyle(ZeichenUeberText())
+            Label { Text.ganz("Vertraulich, noch \(lifetime.title) ohne Nutzung") } icon: { Image(systemName: "eye.slash.fill") }.labelStyle(ZeichenUeberText())
                 .font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         }
     }
@@ -362,7 +360,7 @@ struct AssistentView: View {
         }
     }
 
-    /// Nach dem Absenden steht die Frage oben, darunter Hinweis, Nummern und der Anfang der Antwort.
+    /// Nach dem Absenden steht die Frage oben, darunter der Anfang der Antwort.
     private var conversation: some View {
         ScrollViewReader { reader in
             ScrollView {
@@ -372,7 +370,7 @@ struct AssistentView: View {
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             // Von einer gescheiterten Antwort ohne Inhalt bliebe nur eine Lücke vor der Fehlerkarte.
                             if !message.isBlank, !(isLast && message.isUnfinished && talk.failure != nil) { NachrichtZeile(talk: talk, message: message, check: { checking = $0 }, measuredText: { note($0, message.heldID) }) { note($0, message.id) } }
-                            if isLast, talk.failure == nil, !message.isEmergency, !message.suggestions.isEmpty {
+                            if isLast, talk.failure == nil, !message.suggestions.isEmpty {
                                 AssistentFragen(questions: message.suggestions) { talks.ask($0, model) }.padding(.horizontal, -Theme.Space.l)
                             }
                             if isLast, message.isHeld, talk.entry.isEmpty {
@@ -391,29 +389,15 @@ struct AssistentView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             // Höhe ohne Kopfleiste, Eingabe und Tastatur.
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { resize(to: new) } }
-            .onScrollPhaseChange { _, phase, context in
-                let place = Double(context.geometry.contentOffset.y)
-                if phase == .interacting { scrolling.settle(turn); showsField = false; drag = .grabbed(after: drag, turn: turn, at: place, isTyping: isTyping) }
-                if phase == .idle { drag?.rest(at: place) }
-            }
-            .task(id: drag) {
-                guard let done = drag, done.isResting else { return }
-                // Geht die Tastatur in dieser Zeit zu, beginnt die Aufgabe mit dem neuen Stand von vorn.
-                if done.mayStillClose { try? await Task.sleep(for: .milliseconds(500)) }
-                guard !Task.isCancelled else { return }
-                if done.isOwn, done.turn == turn { scrolling.leave(turn) }
-                drag = nil
-            }
-            // Ob zuerst das Feld den Fokus meldet oder zuerst die Höhe schrumpft, ist egal: Beides öffnet die Runde.
-            .onChange(of: isTyping) { if isTyping { showHelpAgain() } else { drag?.closeKeyboard(); scrolling.close(turn) } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, visibleHeight) { visibleHeight = new } }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { scrolling.settle(turn); showsField = false } }
             .onChange(of: talk.editedResearch) { showsField = talk.editedResearch != nil }
             // Wer weiterschreibt, will die Zeile sehen, auch wenn er vorher gerollt hat.
             .onChange(of: editedQuestion) { showsField = talk.editedResearch != nil }
             // Beim Ändern der Frage für die Suche bleibt deren Feld über der Tastatur. Mit jedem Buchstaben neu: Die Frage bekommt eine Zeile mehr, oder darüber erscheint eine Warnung.
             .task(id: [talk.editedResearch?.uuidString ?? "", "\(Int(visibleHeight))", "\(keyboardMoves)", editedQuestion ?? ""]) {
                 guard let id = talk.editedResearch else { return }
-                scrolling.leave(turn)
+                scrolling.settle(turn)
                 try? await Task.sleep(for: calm)
                 // Wer selbst rollt, etwa um die Tastatur zu schließen, wird nicht mehr bewegt.
                 guard !Task.isCancelled, showsField else { return }
@@ -438,17 +422,6 @@ struct AssistentView: View {
         }
     }
 
-    /// Nimmt die Tastatur Platz weg, muss der Notrufhinweis der letzten Antwort trotzdem ganz zu sehen sein, auch lange nach dem letzten Rollen.
-    private func resize(to height: CGFloat) {
-        if height < visibleHeight, isTyping { showHelpAgain() }
-        visibleHeight = height
-    }
-
-    private func showHelpAgain() {
-        guard drag?.holds != true, talk.editedResearch == nil, talk.failureNote != nil || talk.messages.last?.calls.isEmpty == false else { return }
-        scrolling.reopen(turn)
-    }
-
     /// Die Frage für die Suche, die gerade jemand ändert.
     private var editedQuestion: String? { talk.editedResearch.flatMap { id in talk.messages.first { $0.id == id }?.research?.question } }
 
@@ -461,15 +434,14 @@ struct AssistentView: View {
 
     private var lastQuestion: CoachGespraech.Message? { talk.messages.last { $0.role == .user } }
 
-    /// Mit der Zahl der Nummern: Kommt die Hilfe erst nach einer abgelehnten Eintragung dazu, wird auch nach der Ruhe neu gerollt.
-    private var turn: String { "\(talk.messages.last?.id.uuidString ?? "") \(talk.failure != nil) \(talk.messages.last?.calls.count ?? 0)" }
+    private var turn: String { "\(talk.messages.last?.id.uuidString ?? "") \(talk.failure != nil)" }
 
     /// So lange muss die Lage gleich bleiben, bevor gerollt wird. Fährt die Tastatur noch, beendet erst ihre Meldung das Warten. Bliebe sie aus, geht es nach einer Sekunde weiter.
     private var calm: Duration { keyboardMoves ? .seconds(1) : .milliseconds(100) }
 
     /// Alles, wovon das Rollziel abhängt, und ob die Tastatur ruht.
     private var layout: [String] {
-        let parts: [UUID?] = [lastQuestion?.id, talk.messages.last?.id, held?.heldID, held == nil ? nil : Self.waysID]
+        let parts: [UUID?] = [lastQuestion?.id, held?.heldID, held == nil ? nil : Self.waysID]
         let measured = parts.map { $0.flatMap { heights[$0] } ?? 0 }
         let sizes = ([visibleHeight, failureHeight] + measured).map { "\(Int($0))" }
         return [turn] + sizes + [keyboardMoves ? "fährt" : "ruht"]
@@ -490,36 +462,12 @@ struct AssistentView: View {
         return max(0, visibleHeight - question - 2 * Theme.Space.l)
     }
 
-    /// Die Frage. Passt die Hilfe darunter nicht mehr ganz hin, die Hilfe. Karten und Text einer laufenden Antwort zählen nicht mit: Sie wächst nach unten, ohne dass etwas springt.
+    /// Die Frage. Was darunter wächst, zählt nicht mit, so springt nichts. Nach einem Fehler dessen Karte: Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
     private var scrollTarget: Rollziel? {
-        let last = talk.messages.last, failed = talk.failureNote != nil
-        // Ohne Netz ist die Frage wieder im Feld, darüber steht höchstens eine ältere Antwort.
-        if failed { return Rollziel(id: Self.failureID) }
-        // Mit Tastatur reicht der Platz selten für mehr als den Hinweis, dann geht er allem vor.
-        if scrolling.isAgain(turn), let last, !last.calls.isEmpty { return helpTarget }
-        // Auch unter einem Notrufhinweis: Die 112 steht unten immer da, der Weg aus dem Fehler nur auf der Karte. Nur bei einer Ablehnung geht der Hinweis vor.
-        if let failure = talk.failure {
-            if let last, !last.calls.isEmpty,
-               ChatScroll.putsHelpFirst(isRefused: failure.code == .refused, visible: Double(visibleHeight), help: Double(heights[last.id] ?? 0), card: Double(failureHeight), gap: Double(Theme.Space.xl)) {
-                return Rollziel(id: last.id)
-            }
-            return Rollziel(id: Self.failureID, anchor: failureHeight > visibleHeight ? .top : nil)
-        }
-        if !isSecondAnswer, let question = lastQuestion, let held { return target(held, below: question) }
-        return helpTarget
-    }
-
-    /// Frage und Hinweis zusammen, sonst der Hinweis. Passt auch er nicht ganz, steht der Anfang seines Satzes oben.
-    private var helpTarget: Rollziel? {
-        let last = talk.messages.last
-        if isSecondAnswer, let last { return Rollziel(id: last.id) }
+        if talk.failure != nil { return Rollziel(id: Self.failureID, anchor: failureHeight > visibleHeight ? .top : nil) }
+        if isSecondAnswer, let last = talk.messages.last { return Rollziel(id: last.id) }
         guard let question = lastQuestion else { return nil }
-        let reply = last.flatMap { $0.role == .coach && !$0.calls.isEmpty ? $0 : nil }
-        let help = reply.flatMap { heights[$0.id] }
-        switch ChatScroll.target(visible: Double(visibleHeight), question: Double(heights[question.id] ?? 0), help: help.map(Double.init), gaps: Double(Theme.Space.xl + Theme.Space.l)) {
-        case .question: return Rollziel(id: question.id)
-        case .help: return Rollziel(id: reply?.id ?? question.id)
-        }
+        return held.map { target($0, below: question) } ?? Rollziel(id: question.id)
     }
 
     /// Zurückgehaltene Beschreibung, unter der die Knöpfe gerade stehen.
@@ -528,8 +476,7 @@ struct AssistentView: View {
     /// Der Satz, warum die Beschreibung hier bleibt, und seine Knöpfe gehören zusammen. In sehr großer Schrift zählt der Anfang des Satzes.
     private func target(_ held: CoachGespraech.Message, below question: CoachGespraech.Message) -> Rollziel {
         func height(_ id: UUID) -> CGFloat { heights[id] ?? 0 }
-        let help = held.calls.isEmpty ? 0 : height(held.id) + Theme.Space.s
-        let above = height(question.id) + Theme.Space.xl + help, part = height(held.heldID) + Theme.Space.xl + height(Self.waysID)
+        let above = height(question.id) + Theme.Space.xl, part = height(held.heldID) + Theme.Space.xl + height(Self.waysID)
         return switch ChatScroll.piece(visible: Double(visibleHeight), above: Double(above), height: Double(part)) {
         case .everything: Rollziel(id: question.id)
         case .whole: Rollziel(id: Self.waysID, anchor: .bottom)
@@ -548,13 +495,10 @@ struct AssistentView: View {
     }
 
     @ViewBuilder private var failureCard: some View {
-        if talk.failure != nil || talk.failureNote != nil {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                if let note = talk.failureNote { Notrufblock(note: note, calls: HelpLine.offered(note: note, ownAnswer: nil)) }
-                if let failure = talk.failure { FehlerKarte(original: failure, fitting: fitting, help: help) }
-            }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
-            .id(Self.failureID)
+        if let failure = talk.failure {
+            FehlerKarte(original: failure, fitting: fitting, help: help)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if let new = changed($0, failureHeight) { failureHeight = new } }
+                .id(Self.failureID)
         }
     }
 
@@ -578,8 +522,8 @@ struct AssistentView: View {
                                      wayOut: talk.needsWayOut(model.data.changes) ? { help($0) } : nil, ask: { talks.ask($0, model) }, follow: { talks.ask(following: $0, model) })
                     .accessibilityElement(children: .contain).accessibilityIdentifier("vorschlaege")
             }
-            if talk.restartNote != nil || talk.hasCarry(model), !hidesExtras, !isEditingResearch, !talk.isAnswering { restartLine }
-            if let reason = talks.continuation(model).text, !hidesExtras, !isEditingResearch {
+            if talk.restartNote != nil || talk.hasCarry(model), !isEditingResearch, !talk.isAnswering { restartLine }
+            if let reason = talks.continuation(model).text, !isEditingResearch {
                 Label { Text.ganz(reason) } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText()).font(.footnote).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
             }
@@ -587,9 +531,7 @@ struct AssistentView: View {
             if !isEditingResearch {
                 if let basket { Esskorb(basket: basket, check: { isTyping = false; checking = basket }, empty: { emptying = basket }).padding(.horizontal, Theme.Space.l) }
                 if let attached {
-                    // Beim Tippen brauchen die Knöpfe „Notruf 112“ und „TelefonSeelsorge“ den Platz, auf dem kleinen iPhone lägen sie sonst unter der Leiste.
-                    let needsRoom = typeSize.isAccessibilitySize || talk.failureNote != nil || talk.messages.last?.calls.isEmpty == false
-                    AnhangLeiste(attached: attached, showsQuestions: !(isTyping && needsRoom), isDisabled: talk.isAnswering, ask: { send($0) }, remove: { talk.entry.removePhoto() })
+                    AnhangLeiste(attached: attached, showsQuestions: !(isTyping && typeSize.isAccessibilitySize), isDisabled: talk.isAnswering, ask: { send($0) }, remove: { talk.entry.removePhoto() })
                 }
                 VStack(spacing: 0) {
                     // Auf der Startseite stehen sie als Karten. Beim Tippen bleibt der Platz für den Verlauf. Ob einer offen ist, prüft die Zeile jede Minute selbst.
@@ -598,17 +540,10 @@ struct AssistentView: View {
                                      plus: provider == .claude ? { isTyping = false; picking = Fotoziel(id: talk.id) } : nil, send: { send() }, stop: { talk.stop() }).padding(.horizontal, Theme.Space.l)
                 }
             }
-            // Immer allein in der Zeile: Daneben läse sich jeder andere Text in sie hinein.
-            Notrufzeile.talk.padding(.top, isEditingResearch ? 0 : -Theme.Space.m)
         }
-        .padding(.top, Theme.Space.m)
+        // Beim Ändern der Frage für die Suche steht hier meist nichts, dann bleibt auch kein leerer Streifen über der Tastatur.
+        .padding(.vertical, isEditingResearch && !isConfidential ? 0 : Theme.Space.m)
         .accessibilityElement(children: .contain).accessibilityIdentifier("eingabe")
-    }
-
-    /// Vorschläge weichen im Notfall immer, auch auf einer Karte „Im Netz suchen“, sonst bei sehr großer Schrift, wenn die Hilfe den Platz braucht.
-    private var hidesExtras: Bool {
-        guard let last = talk.messages.last else { return false }
-        return last.isEmergency || last.research?.isUrgent == true || typeSize.isAccessibilitySize && !last.calls.isEmpty
     }
 
     /// Solange die Tastatur zum Feld auf der Karte gehört, braucht dieses den Platz. Der Entwurf bleibt, „Abbrechen“ einer Antwort auch.
@@ -620,7 +555,7 @@ struct AssistentView: View {
     /// Solange eine Karte auf eine Entscheidung wartet, gehört ihr der Platz: Auf dem kleinen iPhone lägen ihre Knöpfe sonst unter der Leiste.
     private func showsStrip(hasBasket: Bool) -> Bool {
         guard !talk.waitsForDecision(model.data.changes) else { return false }
-        return talk.failure == nil && talk.failureNote == nil && !hidesExtras && !isEditingResearch && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && !(typeSize.isAccessibilitySize && !talks.shownCheckIns(model, isLarge: true).isEmpty) && talk.messages.last.map { $0.suggestions.isEmpty && !$0.isHeld } ?? false
+        return talk.failure == nil && !isEditingResearch && attached == nil && !(isTyping && typeSize.isAccessibilitySize) && !((isTyping || typeSize.isAccessibilitySize) && hasBasket) && !(typeSize.isAccessibilitySize && !talks.shownCheckIns(model, isLarge: true).isEmpty) && talk.messages.last.map { $0.suggestions.isEmpty && !$0.isHeld } ?? false
     }
 
     /// Was aus dem beendeten Gespräch bleibt: Erledigtes und das Ende der letzten Antwort, das sich weglassen lässt.
@@ -652,11 +587,11 @@ struct AssistentView: View {
 private extension CoachGespraech.Message {
     /// Claude ist gescheitert, bevor etwas dastand.
     var isBlank: Bool {
-        guard calls.isEmpty, let reply, reply.parts.isEmpty, case .failed(_, false) = reply.state else { return false }
+        guard let reply, reply.parts.isEmpty, case .failed(_, false) = reply.state else { return false }
         return true
     }
     /// Nach einem Neustart: Von dieser Antwort war noch nichts da.
-    var isUnfinished: Bool { role == .coach && state == .stopped && text.isEmpty && calls.isEmpty && change == nil && reply?.parts.isEmpty ?? true }
+    var isUnfinished: Bool { role == .coach && state == .stopped && text.isEmpty && change == nil && reply?.parts.isEmpty ?? true }
 }
 
 extension Fotoanhang {
@@ -861,7 +796,7 @@ private struct NachrichtZeile: View {
     let check: (Basket) -> Void
     /// Höhe des Satzes, mit dem die App eine Beschreibung zurückhält.
     let measuredText: (CGFloat) -> Void
-    /// Höhe der Frage oder des Notrufblocks.
+    /// Höhe der Frage.
     let measured: (CGFloat) -> Void
 
     var body: some View {
@@ -880,16 +815,15 @@ private struct NachrichtZeile: View {
             .accessibilityLabel(!hasPhoto ? "Du: \(message.text)" : message.question?.photo == nil ? "Du: \(message.text) \(FotoImGespraech.lost)" : "Du, mit Foto: \(message.text)")
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
         } else if message.reply != nil {
-            ClaudeAntwort(talk: talk, message: message, check: check, measured: measured)
+            ClaudeAntwort(talk: talk, message: message, check: check)
         } else {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 // Wie bei Claude: In sehr großer Schrift gehört die Breite dem Text.
                 if !typeSize.isAccessibilitySize { LightOrb(isMoving: message.state == .running).frame(width: 28, height: 28) }
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    if !message.calls.isEmpty { Notrufblock(note: message.note, calls: message.calls, main: message.mainCalls, measured: measured) }
                     if message.text.isEmpty, message.state == .running {
                         Text.ganz("Lichtstand denkt nach").font(.subheadline).foregroundStyle(Theme.textSoft).padding(.top, 4)
-                    } else if !message.isEmergency, let change = model.data.changes.first(where: { $0.id == message.change }) {
+                    } else if let change = model.data.changes.first(where: { $0.id == message.change }) {
                         Aktionszeile(record: change).padding(Theme.Space.m).glassCard(padding: 0, radius: 22)
                     } else if message.isHeld {
                         AntwortText(message.text).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredText($0) }.id(message.heldID)
@@ -915,14 +849,11 @@ private struct ClaudeAntwort: View {
     let talk: CoachGespraech
     let message: CoachGespraech.Message
     let check: (Basket) -> Void
-    let measured: (CGFloat) -> Void
 
     var body: some View {
-        let parts = message.reply?.parts ?? [], hasHelp = !message.calls.isEmpty
-        let order = parts.shownOrder, first = hasHelp ? nil : order.first { if case .change = parts[$0] { false } else { true } }
+        let parts = message.reply?.parts ?? []
+        let order = parts.shownOrder, first = order.first { if case .change = parts[$0] { false } else { true } }
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            // Bleibt an derselben Stelle stehen, während die Antwort darunter wächst.
-            if hasHelp { beside(true) { Notrufblock(note: message.note, calls: message.calls, measured: measured) } }
             ForEach(order, id: \.self) { index in
                 switch parts[index] {
                 case .text(let text): beside(index == first) {
@@ -940,7 +871,7 @@ private struct ClaudeAntwort: View {
                 case .research: if let card = message.research { RechercheKarte(talk: talk, id: message.id, card: card) }
                 }
             }
-            if hasFooter(parts) { beside(first == nil && !hasHelp) { footer(parts) } }
+            if hasFooter(parts) { beside(first == nil) { footer(parts) } }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -1079,7 +1010,8 @@ extension ServerProblem.Remedy {
         switch self {
         case .retry: "Nochmal versuchen"
         case .newChat: "Neues Gespräch"
-        case .withoutClaude: "Antwort ohne Claude"
+        // Auch für das Modell auf dem iPhone.
+        case .withoutClaude: Gespraeche.shared.current.stage.begun?.provider == .onDevice ? "Antwort ohne Sprachmodell" : "Antwort ohne Claude"
         case .signIn: ServerZugang.shared.codeTitle
         case .settings: "Assistent einstellen"
         case .describe: "Beschreiben"

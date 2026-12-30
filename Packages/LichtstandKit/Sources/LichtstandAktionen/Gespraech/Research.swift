@@ -32,13 +32,16 @@ public struct ResearchQuestion: Sendable, Equatable {
     public static let longest = ResearchForm.longestQuestion
     public let text: String
 
-    /// Warum eine Frage nicht hinausgeht. Dieselben Sperren wie im Gespräch, nur hält der Notrufblock hier nichts auf, er steht darüber.
+    /// Warum eine Frage nicht hinausgeht. Dieselben Sperren wie im Gespräch.
     /// `.report` hebt der Nutzer mit „Trotzdem suchen“ auf, die anderen nur, indem er die Frage ändert.
     public enum Hold: Sendable { case period, reading, report }
     public static func hold(_ typed: String, calendarOn: Bool) -> Hold? {
-        if calendarOn, QuestionTopic.mentionsPeriodTopic(typed) { return .period }
-        if !QuestionTopic.readings(in: typed).isEmpty { return .reading }
-        return QuestionTopic.mentionsBloodReport(typed) ? .report : nil
+        switch QuestionTopic.lock(typed, calendarOn: calendarOn) {
+        case .period: .period
+        case .reading: .reading
+        case .report: .report
+        case nil: nil
+        }
     }
 
     /// Der einzige Weg aus der App hinaus. `isCleared`: Der Nutzer hat bei einem Laborwort „Trotzdem suchen“ angetippt.

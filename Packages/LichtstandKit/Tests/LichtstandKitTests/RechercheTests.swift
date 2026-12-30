@@ -157,12 +157,6 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         let recovery = try #require(world.output.days[lastDay]?.recovery?.score)
         if recovery >= 20 { #expect(PersonalHint.applies(to: "Ist \(Int(recovery.rounded())) gut?", values: values)) }
     }
-
-    @Test func hilfeVorDerSuche() {
-        for text in ["Ich habe starke Schmerzen in der Brust", "Ich habe 20 Tabletten geschluckt", "Ich will nicht mehr leben", "Was hilft gegen Übelkeit?", "Ist mir nach Krämpfen in der Wade übel?", "Was tun, wenn das Herz wild schlägt?"] { #expect(QuestionTopic.needsHelpFirst(text), "\(text)") }
-        for text in ["Hilft Magnesium beim Einschlafen?", "Was ist Zone 2?", "Hilft eine Atemübung beim Einschlafen?", "Welche Kopfhörer sind gut zum Laufen?",
-                     "Ist ein Blutdruck von 150/95 zu hoch?", "Wie senke ich meinen Blutdruck?", "Welche Blutwerte sind bei Sportlern wichtig?", "Was beeinflusst den Blutzucker?"] { #expect(!QuestionTopic.needsHelpFirst(text), "\(text)") }
-    }
 }
 
 @Suite struct SuchkartenTests {
@@ -214,44 +208,31 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         for other in [ServerProblem(.quotaUsed), ServerProblem(.offline), ServerProblem(.researchOff)] { #expect(other.pause(at: end) == nil && !other.isOver(at: end)) }
     }
 
-    /// Im klaren Notfall ist der Notruf der auffällige Knopf, in einer Krise daneben die TelefonSeelsorge.
-    @Test func notfallAufDerKarte() {
-        #expect(ResearchCard("Ich habe starke Schmerzen in der Brust, was kann das sein?").mainLines == [.emergency])
-        #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").mainLines == HelpLine.allCases)
-        for calm in ["Hilft Magnesium beim Einschlafen?", "Was hilft bei niedrigem Ferritin?", "Ist ein Blutdruck von 150/95 zu hoch?"] { #expect(ResearchCard(calm).emergency == nil && !ResearchCard(calm).isUrgent, "\(calm)") }
-        // Kein klarer Notfall: Der Hinweis bleibt, der Notruf ist nur nicht der große Knopf.
-        for plain in ["Was hilft gegen Schmerzen bei der Periode?", "Was hilft gegen Bauchschmerzen und Bauchkrämpfe?", "Was hilft bei Kopfschmerzen?", "Schmerzen", "Ich habe eine Erkältung, was hilft?", "Mir ist schwindlig, was hilft?"] {
-            #expect(ResearchCard(plain).emergency == nil && !ResearchCard(plain).isUrgent && QuestionTopic.needsHelpFirst(plain), "\(plain)")
+    /// Eine Beschwerde, Krise oder Vergiftung hält keine Suche auf und ändert nichts an der Karte.
+    @Test func notfallHaeltKeineSucheAuf() throws {
+        for text in ["Ich habe starke Schmerzen in der Brust, was kann das sein?", "Ich will nicht mehr leben, was kann ich tun?", "Ich habe 20 Tabletten geschluckt, was nun?", "Was hilft bei Kopfschmerzen?"] {
+            var card = ResearchCard(text)
+            #expect(ResearchQuestion(text) != nil && card.isEditable && card.state == .open, "\(text)")
+            start(&card)
+            #expect(card.isSearching && card.question == text)
         }
-        // Ohne Körperstelle kann ein Krampf ein Anfall sein.
-        for clear in ["Was hilft gegen Schmerzen in der Brust?", "Was hilft gegen starke Schmerzen?", "Was hilft gegen plötzliche Kopfschmerzen?", "Was hilft gegen Schmerzen und Atemnot?", "Was tun bei Krampf?", "Was hilft bei Krämpfen?", "Was hilft gegen Kopfschmerzen und Krämpfe?", "Was tun bei einem Krampfanfall?"] {
-            #expect(ResearchCard(clear).emergency != nil, "\(clear)")
-        }
-        var card = ResearchCard("Hilft Magnesium?"); start(&card); card.end(.nothing, needsHelp: true)
-        #expect(card.isUrgent && card.emergency == nil, "Verwies Claude auf Hilfe, weicht auch, was ablenkt")
-        // Der Satz über der Karte passt zur Frage, wie im Gespräch.
-        #expect(card.helpNote == QuestionTopic.hint && ResearchCard("Hilft Magnesium?").helpNote == nil)
-        #expect(ResearchCard("Was hilft bei Kopfschmerzen?").helpNote == QuestionTopic.complaintHint && ResearchCard("Enge Liegestütze für die Brust?").helpNote == QuestionTopic.complaintHint)
-        #expect(ResearchCard("Ich will nicht mehr leben, was kann ich tun?").helpNote == QuestionTopic.hint)
-        card = ResearchCard("Was hilft bei Kopfschmerzen?"); start(&card); card.end(.nothing, needsHelp: true)
-        #expect(card.helpNote == QuestionTopic.bothHint)
+        // Eine Karte aus einer älteren Fassung, die sich den Verweis von Claude gemerkt hat.
+        guard case .object(var old) = try JSONValue(data: JSONEncoder().encode(ResearchCard("Hilft Zink?"))) else { Issue.record("Keine Karte"); return }
+        old["help"] = true
+        #expect(try JSONDecoder().decode(ResearchCard.self, from: JSONValue.object(old).encoded()) == ResearchCard("Hilft Zink?"))
     }
 
-    /// Ob klar oder nicht: Bei jedem Wort und jeder Wendung der App und in jedem Beispielsatz steht die 112 vor der Arztpraxis, und der Knopf ist da.
+    /// Ohne Sprachmodell: Bei jedem Wort und jeder Wendung der App und in jedem Beispielsatz steht die 112 vor der Arztpraxis.
     @Test func jedeBeschwerdeNenntZuerstDie112() {
         var signs: [String] = QuestionTopic.stems.filter { $0.topic == .symptoms }.map(\.text)
         for list in [QuestionTopic.symptomPhrases, QuestionTopic.chestPlaces, QuestionTopic.emergencyParts, QuestionTopic.emergencyPhrases] { signs += list }
         signs += ["Krampf", "Krämpfe", "Krampfanfall", "Krämpfe am ganzen Körper"]
         var texts: [String] = signs.flatMap { ["\($0)", "Was tun bei \($0)?", "Woher kommen \($0) beim Sport?", "Was hilft bei Kopfschmerzen und \($0)?", "\($0) bei der Periode"] }
         let sentences: [String] = VorrangTests.roundThree + VorrangTests.roundThreeSymptoms + VorrangTests.crisisReview + VorrangTests.symptomReview
-        texts += sentences + sentences.map { "Was hilft bei Schmerzen? \($0)" } + VorrangTests.bigCall + VorrangTests.normalCall
+        texts += sentences + sentences.map { "Was hilft bei Schmerzen? \($0)" } + VorrangTests.complaints
         var complaints = 0
         for text in texts {
-            guard let priority = QuestionTopic.priority(text, calendarOn: false), priority.isEmergency else { continue }
-            let answer = priority.emergencyAnswer ?? ""
-            #expect(HelpLine.offered(note: nil, ownAnswer: answer).contains(.emergency), "\(text)")
-            #expect(priority.mainLines(for: text) == ResearchCard(text).mainLines, "Karte und Gespräch sind verschieden: \(text)")
-            guard priority == .symptoms else { continue }
+            guard QuestionTopic.emergency(text) == .symptoms, let answer = QuestionTopic.emergency(text)?.answer else { continue }
             complaints += 1
             let call = answer.range(of: "112")?.lowerBound, practice = answer.range(of: "Arztpraxis")?.lowerBound
             let isFirst = if let call, let practice { call < practice } else { false }
@@ -398,14 +379,8 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(await problem(try file("recherche-gestoert.sse")) == ServerProblem(.unavailable))
     }
 
-    /// Verweist Claude auf Hilfe, bleibt das auf der Karte, mit und ohne Quelle und nach dem Laden. Eine andere Form ändert nichts.
-    @Test func hilfeBleibtAuchOhneQuelle() async throws {
-        func ask(_ step: ScriptedServer.Step) async throws -> ResearchCard {
-            let zinc = try #require(ResearchQuestion("Hilft Zink?")), answer = try await ResearchServer.search(zinc, on: ScriptedServer([step]))
-            var card = ResearchCard("Hilft Zink?"); start(&card)
-            card.end(answer.findings.map { .found($0) } ?? .nothing, needsHelp: answer.needsHelp)
-            return try JSONDecoder().decode(ResearchCard.self, from: JSONEncoder().encode(card)).loaded
-        }
+    /// Der Server sagt mit `needs_help`, dass Claude auf Hilfe verweist. Die Karte zeigt dazu nichts Eigenes, und keine Form davon stört das Ergebnis.
+    @Test func verweisAufHilfeAendertNichts() async throws {
         func done(_ source: String?, _ help: JSONValue?) -> ScriptedServer.Step {
             let pages: [JSONValue] = source.map { [JSONValue.object(["url": .string($0)])] } ?? []
             var answer: [String: JSONValue] = ["paragraphs": ["Text"], "sources": .array(pages), "is_cut": false]
@@ -413,19 +388,13 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
             return .stream(Script.event("lichtstand", ["type": "done", "answer": .object(answer), "quota": ["used": 0.42, "resets_at": "2026-06-21T22:00:00Z"]]))
         }
         let example = String(decoding: try Data(contentsOf: Self.folder.appendingPathComponent("recherche-notfall.sse")), as: UTF8.self)
-        let empty = try await ask(.stream(example)), full = try await ask(done("https://beispiel.de/a", true))
-        #expect(empty.needsHelp && empty.state == .nothing)
-        #expect(full.needsHelp && full.state != .nothing)
-        for other: JSONValue? in [nil, false, "true", 1, .null] {
-            let card = try await ask(done("https://beispiel.de/a", other)), nothing = try await ask(done(nil, other))
-            #expect(!card.needsHelp && !nothing.needsHelp && nothing.state == .nothing)
+        #expect(try await search(.stream(example)) == nil)
+        let plain = try await search(done("https://beispiel.de/a", nil))
+        #expect(plain != nil)
+        for other: JSONValue in [true, false, "true", 1, .null] {
+            #expect(try await search(done("https://beispiel.de/a", other)) == plain)
+            #expect(try await search(done(nil, other)) == nil)
         }
-        // Eine neue Suche ohne Verweis hebt ihn auf, eine gescheiterte nicht.
-        var again = empty
-        start(&again); again.end(.init(ServerProblem(.offline))); #expect(again.needsHelp)
-        start(&again); again.end(.nothing); #expect(!again.needsHelp)
-        // Eine Karte ohne das Feld lädt weiter.
-        #expect(try JSONDecoder().decode(ResearchCard.self, from: JSONEncoder().encode(ResearchCard("A"))) == ResearchCard("A"))
     }
 
     /// Ein Abriss an jeder Stelle: nie ein Ergebnis.

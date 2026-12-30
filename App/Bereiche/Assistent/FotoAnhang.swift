@@ -38,11 +38,10 @@ struct FotoBlatt: View {
     @State private var showsCamera = false
     @State private var contentHeight: CGFloat = 0
     @State private var headHeight: CGFloat = 0
-    @State private var barHeight: CGFloat = 0
 
     /// So hoch wie der Inhalt, sonst endete der Text beim Öffnen mitten im Satz.
     private var detents: Set<PresentationDetent> {
-        typeSize.isAccessibilitySize ? [.large] : contentHeight > 0 && barHeight > 0 ? [.height(contentHeight + headHeight + barHeight)] : [.medium]
+        typeSize.isAccessibilitySize ? [.large] : contentHeight > 0 ? [.height(contentHeight + headHeight)] : [.medium]
     }
 
     private var isFull: Bool { used >= CoachQuestion.mostPhotos }
@@ -76,7 +75,7 @@ struct FotoBlatt: View {
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { headHeight = $0 }
             .scrollBounceBehavior(.basedOnSize)
-            .unterLeisteAusblenden().untenFest { Notrufzeile.talk.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 } }
+            .unterLeisteAusblenden()
             .pageBackground(Theme.sleep)
             .navigationTitle("Foto anhängen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }

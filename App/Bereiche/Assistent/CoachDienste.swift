@@ -39,7 +39,7 @@ struct CoachFehler: LocalizedError, Equatable {
         return copy
     }
 
-    static let declined = CoachFehler(message: "Das Sprachmodell hat diese Frage abgelehnt. Formuliere sie anders.", remedy: nil)
+    static let declined = CoachFehler(message: "Das Sprachmodell hat diese Frage abgelehnt. Lichtstand kann es ohne Sprachmodell versuchen, oder du fragst anders.", remedies: [.withoutClaude])
 }
 
 // MARK: Auf dem Gerät
@@ -68,7 +68,7 @@ enum GeraeteCoach {
     }
 
     static func answer(_ question: OutgoingText, context: String, history: [CoachRound], onText: (String) -> Void) async throws {
-        if let reason = unavailableReason { throw CoachFehler(message: reason, remedy: .settings) }
+        if let reason = unavailableReason { throw CoachFehler(message: reason, remedies: [.settings, .withoutClaude]) }
         do {
             try await run(question, context: context, history: Array(history.suffix(2)), onText: onText)
         } catch where isContextOverflow(error) {
@@ -101,8 +101,8 @@ enum GeraeteCoach {
         let name = caseName(error)
         if isContextOverflow(error) { return CoachFehler(message: "Die Frage ist zu lang für das Sprachmodell auf dem Gerät. Kürze sie.", remedy: nil) }
         if name.contains("guardrailviolation") || name.contains("refusal") { return CoachFehler.declined }
-        if name.contains("ratelimited") || name.contains("concurrentrequests") { return CoachFehler(message: "Das Sprachmodell ist gerade ausgelastet. Warte einen Moment.", remedy: .retry) }
+        if name.contains("ratelimited") || name.contains("concurrentrequests") { return CoachFehler(message: "Das Sprachmodell ist gerade ausgelastet. Warte einen Moment.", remedies: [.retry, .withoutClaude]) }
         if name.contains("unsupportedlanguage") { return CoachFehler(message: "Das Sprachmodell versteht diese Sprache nicht. Frag auf Deutsch.", remedy: nil) }
-        return CoachFehler(message: "Das Sprachmodell auf dem Gerät konnte nicht antworten: \(error.localizedDescription)", remedy: .retry)
+        return CoachFehler(message: "Das Sprachmodell auf dem Gerät konnte nicht antworten: \(error.localizedDescription)", remedies: [.retry, .withoutClaude])
     }
 }

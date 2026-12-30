@@ -3,94 +3,6 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Hinweis und Nummern zum Antippen, immer vor der Antwort.
-struct Notrufblock: View {
-    let note: String?, calls: [HelpLine]
-    /// Diese Nummern stehen als auffällige Knöpfe da, gleich groß. Für einen klaren Notfall, siehe `Priority.mainLines`.
-    var main: [HelpLine] = []
-    var measured: (CGFloat) -> Void = { _ in }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if let note { Text.ganz(note.withGluedNumbers, spoken: note).font(.footnote).foregroundStyle(Theme.textSoft) }
-            if !main.isEmpty { sideBySide { loud } }
-            if main.count < calls.count { sideBySide { quiet } }
-        }
-        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
-    }
-
-    private func sideBySide(@ViewBuilder _ buttons: () -> some View) -> some View {
-        let column = VStack(alignment: .leading, spacing: Theme.Space.s) { buttons() }
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Space.s) { buttons() }
-            // Untereinander darf die Schrift eher kleiner werden als abgeschnitten, und zwar in allen Knöpfen gleich.
-            column
-            column.dynamicTypeSize(...DynamicTypeSize.accessibility3)
-            column.dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            column.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            column.minimumScaleFactor(0.6)
-        }
-    }
-
-    /// Hörer und Name sind ein Text: Muss er schrumpfen, werden beide zusammen kleiner.
-    private static func title(_ line: HelpLine) -> Text { Text("\(Image(systemName: "phone.fill"))\u{A0}\u{A0}\(line.title)").typesettingLanguage(Umbruchwache.language) }
-
-    private var loud: some View {
-        ForEach(main, id: \.self) { line in
-            Link(destination: line.url) {
-                Self.title(line).lineLimit(1)
-            }
-            .buttonStyle(.main).accessibilityLabel(line.spoken)
-        }
-    }
-
-    private var quiet: some View {
-        ForEach(calls.filter { !main.contains($0) }, id: \.self) { line in
-            Link(destination: line.url) {
-                Self.title(line).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
-                    .lineLimit(1).padding(.horizontal, Theme.Space.m).tapArea().background(Theme.cardStrong, in: .capsule)
-            }
-            // In einer Formularzeile löste sonst ein Tipp irgendwo alle Knöpfe aus.
-            .buttonStyle(.borderless).accessibilityLabel(line.spoken)
-        }
-    }
-}
-
-/// Die 112, fest in der Ansicht. Sie hängt an keinem Zustand und an keiner Erkennung: Wer etwas schreibt, das die App nicht versteht, sieht sie trotzdem.
-struct Notrufzeile: View {
-    /// `lead` gehört zum Knopf und steht mit der Nummer immer in einer Zeile, sonst läse man „Im 112 Notfall“.
-    let text: String, lead: String, action: String
-    /// Größer nähme die Zeile auf kleinen iPhones dem Eingabefeld und den Antworten den Platz.
-    private static let largest = DynamicTypeSize.xxxLarge
-    static let talk = Notrufzeile(text: "Kein Ersatz für ärztlichen Rat.", lead: "Im\u{A0}Notfall", action: "112")
-    static let meal = Notrufzeile(text: "Giftiges oder zu viele Tabletten geschluckt?", lead: "", action: "Ruf\u{A0}die\u{A0}112")
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Space.xs) { sentence.lineLimit(1); call }
-            // Die Nummer als eigene Zeile darunter. Beim Essen beginnt der Satz erst, wo der Grund ganz deckt, sonst stößt „Schätzen“ an ihn. Ihre Tippfläche ist höher als ihre Schrift und darf unter den Satz ragen.
-            VStack(spacing: -Theme.Space.m) { sentence.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, lead.isEmpty ? Theme.Space.m + Theme.Space.xs : Theme.Space.xs); call }
-        }
-        .font(.caption).frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.l)
-        .dynamicTypeSize(...Self.largest)
-    }
-
-    private var sentence: some View { Text.ganz(text, upTo: Self.largest).foregroundStyle(Theme.textSoft) }
-
-    private var call: some View {
-        Link(destination: HelpLine.emergency.url) {
-            HStack(spacing: Theme.Space.xs) {
-                if !lead.isEmpty { Text.ganz(lead).foregroundStyle(Theme.textSoft) }
-                Text.ganz(action).fontWeight(.semibold).underline().foregroundStyle(Theme.text)
-            }
-            .fixedSize().tapArea(isWide: true)
-        }
-        .buttonStyle(.borderless).accessibilityLabel(lead.isEmpty ? "112 anrufen" : "Im Notfall 112 anrufen").accessibilityInputLabels(["112", "Ruf die 112", "112 anrufen"]).accessibilityIdentifier("notruf-fest")
-        .accessibilityShowsLargeContentViewer { Label("Notruf 112", systemImage: "phone.fill") }
-    }
-}
-
 extension View {
     /// Lässt den Inhalt enden, bevor er unter Uhrzeit und Kopfleiste rollt. Ausgeblendet statt zugedeckt: So bleibt der farbige Seitengrund, wie er ist.
     /// Der Übergang liegt in der Lücke unter den Knöpfen und nimmt der Seite keine Höhe. `isBelowPills`: Dort liegen Filter, dann beginnt er erst
@@ -217,10 +129,9 @@ struct AntwortText: View {
 }
 
 extension String {
-    /// Nur für die Anzeige: Zahl und Einheit, „Im Notfall“ und die Nummer der TelefonSeelsorge bleiben in einer Zeile.
+    /// Nur für die Anzeige: Zahl und Einheit, „Im Notfall“ und eine Telefonnummer mit Vorwahl bleiben in einer Zeile.
     var withGluedNumbers: String {
-        let number = HelpLine.counseling.rawValue
-        return replacingOccurrences(of: number, with: number.replacingOccurrences(of: " ", with: "\u{A0}")).replacingOccurrences(of: "Im Notfall", with: "Im\u{A0}Notfall").tidyUnits
+        replacing(#/\b0\d{2,4}(?: \d{1,8})+\b/#) { $0.output.replacingOccurrences(of: " ", with: "\u{A0}") }.replacingOccurrences(of: "Im Notfall", with: "Im\u{A0}Notfall").tidyUnits
     }
 
     /// Eine Zahl bleibt bei dem kurzen Wort danach: „4 Wochen“, „30 Min.“, „28. Dez.“, „4 von 5“, „6 × 2“, „110 kcal“. Lange Wörter dürfen in die nächste Zeile.

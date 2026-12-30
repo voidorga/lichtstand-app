@@ -5,7 +5,7 @@ import UIKit
 // Hauptknopf für lange Formulare. Kleine Blätter nehmen `CompactSheet`, dort steht er als Handlung darin.
 
 extension View {
-    /// Ein breiter weißer Knopf, der unten fest steht. Solange die Tastatur offen ist, steht er oben rechts: So bleiben die Schreibzeile und eine Zeile mit dem Notruf zu sehen.
+    /// Ein breiter weißer Knopf, der unten fest steht. Solange die Tastatur offen ist, steht er oben rechts: So bleibt die Schreibzeile zu sehen.
     /// Hinter `unterLeisteAusblenden()` und vor `lichtForm()` setzen.
     func hauptknopf(_ title: String, isLocked: Bool = false, action: @escaping @MainActor () -> Void) -> some View {
         modifier(Hauptknopf(title: title, isLocked: isLocked, action: action, above: EmptyView()))

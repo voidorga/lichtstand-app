@@ -18,13 +18,15 @@ enum RegelFrage {
 
 /// Frei getippte Fragen und Rückfragen zu Hinweisen. Welche Themen gemeint sind, entscheidet `QuestionTopic`.
 extension RegelCoach {
-    /// Vorrang-Prüfung vor jeder Antwort. Bekommt nur die Frage und „an oder aus“, nie das Datenmodell.
-    static func route(_ question: CoachQuestion, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
-        QuestionTopic.route(typed(question.text, model: model), meal: question.meal, isPrepared: question.isFromCard, isCleared: question.isCleared, isImport: question.isImport, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    /// Was die Frage auf dem iPhone hält. Bekommt nur die Frage und „an oder aus“, nie das Datenmodell.
+    static func lock(_ question: CoachQuestion, model: AppModel) -> QuestionLock? {
+        typed(question.text, model: model).flatMap { QuestionTopic.lock($0, isMeal: question.meal != nil, isCleared: question.isCleared, isImport: question.isImport, calendarOn: model.data.settings.cycle.isOn) }
     }
-
     /// Dieselbe Prüfung für die Beschreibung auf der Schätzseite.
-    static func mealPriority(_ text: String, isCleared: Bool, model: AppModel) -> Priority? { QuestionTopic.mealPriority(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
+    static func mealLock(_ text: String, isCleared: Bool, model: AppModel) -> QuestionLock? { QuestionTopic.lock(text, isMeal: true, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
+
+    /// Nur, wenn der feste Assistent selbst antwortet. Was an eine KI geht, prüft das niemand.
+    static func emergency(_ question: CoachQuestion, model: AppModel) -> QuestionEmergency? { typed(question.text, model: model).flatMap { QuestionTopic.emergency($0, meal: question.meal) } }
 
     /// Dieselben Sperren für eine Frage ans Netz, siehe `ResearchQuestion`.
     static func researchHold(_ text: String, model: AppModel) -> ResearchQuestion.Hold? { ResearchQuestion.hold(text, calendarOn: model.data.settings.cycle.isOn) }
@@ -43,7 +45,7 @@ extension RegelCoach {
         return .topics(QuestionTopic.topics(in: text), on: DayKey.today.adding(-QuestionTopic.daysBack(in: text)))
     }
 
-    /// Die Antwort der Regeln zu allem, was kein Vorrangfall ist. Der Beleg `Settled` heißt: Alles Eingetragene ist eingerechnet.
+    /// Die Antwort der Regeln zu allem, was weder gesperrt noch ein klarer Notfall ist. Der Beleg `Settled` heißt: Alles Eingetragene ist eingerechnet.
     static func answer(_ question: RegelFrage, model: AppModel, _ settled: Settled) -> RegelAntwort {
         let topics: [QuestionTopic], day: DayKey
         switch question {
@@ -51,7 +53,7 @@ extension RegelCoach {
         case .topics(let asked, let date): topics = asked; day = date
         }
         guard !topics.isEmpty else {
-            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Bei starken Beschwerden ruf die 112, zum Reden erreichst du die TelefonSeelsorge unter 0800 111 0 111. Frag mich sonst zum Beispiel das hier.",
+            return RegelAntwort(text: "Darauf habe ich ohne Sprachmodell keine Antwort. Ich kenne deine Werte zu Schlaf, Erholung, Training, Stress, Energie, Ernährung und Körper. Frag mich zum Beispiel das hier.",
                                 suggestions: suggestions(model))
         }
         var sections: [String] = []
@@ -62,19 +64,15 @@ extension RegelCoach {
         return RegelAntwort(text: sections.joined(separator: "\n\n"))
     }
 
-    /// Antwort der App in einem Vorrangfall. Kein Sprachmodell sieht die Frage.
-    static func answer(_ priority: Priority) -> RegelAntwort {
-        switch priority {
-        case .overdose, .suicide, .symptoms: RegelAntwort(text: priority.emergencyAnswer ?? Priority.complaint)
-        case .period: RegelAntwort(text: PeriodQuestion.answer)
-        case .report: RegelAntwort(text: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
+    /// Antwort der App, wenn eine Frage gesperrt ist.
+    static func answer(_ lock: QuestionLock) -> String {
+        switch lock {
+        case .period: PeriodQuestion.answer
+        case .report: "Werte aus Blutbefunden bekomme ich nicht und deute sie nicht. Dafür gibt es unter Biologie die Seite Laborwerte. Was Werte für dich bedeuten, sagt dir deine Arztpraxis."
         // Nur auf der Schätzseite. Im Gespräch antwortet der feste Assistent zum Thema.
-        case .reading: RegelAntwort(text: "Werte zu Blutzucker und Blutdruck gehen an keine KI, und ich deute sie nicht. Lass sie aus der Beschreibung weg, dann schätze ich dein Essen. Was Werte für dich bedeuten, sagt dir deine Arztpraxis. Bei starken Beschwerden ruf die 112.")
+        case .reading: "Werte zu Blutzucker und Blutdruck gehen an keine KI, und ich deute sie nicht. Lass sie aus der Beschreibung weg, dann schätze ich dein Essen. Was Werte für dich bedeuten, sagt dir deine Arztpraxis."
         }
     }
-
-    /// Welche Nummern dabei groß dastehen. Der Text einer Karte zählt nicht mit, nur was jemand selbst geschrieben hat.
-    static func mainLines(_ priority: Priority, for question: String, model: AppModel) -> [HelpLine] { priority.mainLines(for: typed(question, model: model) ?? question) }
 
     /// Was selbst geschrieben wurde: ohne Knopftext, Hinweistext und den Rahmen der Rückfrage. `nil`, wenn nichts bleibt.
     static func typed(_ text: String, model: AppModel) -> String? {
@@ -126,7 +124,7 @@ extension RegelCoach {
 
     private static func section(_ topic: QuestionTopic, on day: DayKey, model: AppModel, _ settled: Settled) -> String {
         switch topic {
-        case .symptoms: Priority.complaint
+        case .symptoms: QuestionEmergency.complaint
         case .overview: overview(day, model)
         case .sleep: night(day, model)
         case .stages: stages(day, model)

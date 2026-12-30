@@ -48,12 +48,10 @@ struct EssenSchaetzungView: View {
     @State private var isReviewing = false
     @State private var failure: CoachFehler?
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Notfall, Zyklus oder Messwert in der Beschreibung. Dann schätzt niemand, und die App antwortet selbst.
-    @State private var urgent: Priority?
+    /// Zyklus oder Messwert in der Beschreibung: Dann geht nichts hinaus, und die App sagt, warum.
+    @State private var lock: QuestionLock?
     /// Dafür hat die Person „Trotzdem schätzen“ gewählt. Ein geänderter Text wird wieder geprüft.
     @State private var cleared: String?
-    /// Ein Mittel ist eingenommen, ohne erkannte gefährliche Menge: Die Nummern stehen dabei, gleich wie die Schätzung ausgeht.
-    @State private var hint: String?
     @State private var cameraDenied = false
     @State private var showCamera = false
     @State private var showSettings = false
@@ -88,8 +86,6 @@ struct EssenSchaetzungView: View {
     var body: some View {
         NavigationStack {
             content
-                // Außerhalb von `content`: Sie steht bei Eingabe, Schätzung, Prüfung und jedem Fehler da.
-                .untenFest { Notrufzeile.meal }
                 .umbruchwache()
                 .navigationTitle(!isReviewing ? "Essen schätzen" : isEstimated ? "Schätzung" : "Zutaten")
                 .navigationBarTitleDisplayMode(.inline)
@@ -128,7 +124,7 @@ struct EssenSchaetzungView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if isReviewing { review } else if let urgent { help(urgent) } else if isWorking { working } else { entrance }
+        if isReviewing { review } else if let lock { locked(lock) } else if isWorking { working } else { entrance }
     }
 
     @ViewBuilder private func destination(_ sheet: SchaetzBlatt) -> some View {
@@ -155,29 +151,21 @@ struct EssenSchaetzungView: View {
         failure = nil; isReviewing = true
     }
 
-    // MARK: Notfall
+    // MARK: Sperre
 
-    private func help(_ priority: Priority) -> some View {
-        let isHeld = priority == .report, answer = isHeld ? RegelCoach.held(provider) : RegelCoach.answer(priority).text
+    private func locked(_ lock: QuestionLock) -> some View {
+        let isHeld = lock == .report
         return page {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
-                if isHeld { hintBlock } else { Notrufblock(note: nil, calls: HelpLine.offered(note: nil, ownAnswer: answer), main: RegelCoach.mainLines(priority, for: trimmed, model: model)) }
-                AntwortText(answer)
+                AntwortText(isHeld ? RegelCoach.held(provider) : RegelCoach.answer(lock))
                 if isHeld { Button(ganz: "Trotzdem schätzen") { cleared = trimmed; start() }.buttonStyle(.main) }
-                Knopfkarte([("Beschreibung ändern", { urgent = nil }), ("Von Hand eintragen", addByHand)])
+                Knopfkarte([("Beschreibung ändern", { self.lock = nil }), ("Von Hand eintragen", addByHand)])
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    @ViewBuilder private var hintBlock: some View {
-        if let hint { Notrufblock(note: hint, calls: HelpLine.offered(note: hint, ownAnswer: nil)) }
-    }
-    @ViewBuilder private var hintSection: some View {
-        if hint != nil { Section { hintBlock }.listRowBackground(Theme.card) }
-    }
-
-    private func addByHand() { urgent = nil; isReviewing = true; sheet = .search }
+    private func addByHand() { lock = nil; isReviewing = true; sheet = .search }
 
     // MARK: Eingabe
 
@@ -198,7 +186,6 @@ struct EssenSchaetzungView: View {
     private func byHand(_ text: String, _ action: String, isMain: Bool = false, open: @escaping () -> Void) -> some View {
         page {
             VStack(spacing: Theme.Space.l) {
-                hintBlock
                 Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if isMain { Button(ganz: action, action: open).buttonStyle(.main) }
                 if !items.isEmpty {
@@ -220,7 +207,6 @@ struct EssenSchaetzungView: View {
 
     private var form: some View {
         Form {
-            hintSection
             if let failure { failureSection(failure) }
             if !items.isEmpty {
                 Section { Button(ganz: "Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.formularZeile() }
@@ -251,13 +237,9 @@ struct EssenSchaetzungView: View {
                 Text.ganz(provider == .claude
                     ? "Text und Foto gehen über unseren Server an Claude. Du prüfst alles, erst dann steht es im Tagebuch."
                     : "Apples Sprachmodell schätzt auf deinem iPhone. Du prüfst alles, erst dann steht es im Tagebuch.")
-                    .padding(.bottom, Theme.Space.xl)
             }
             .listRowBackground(Theme.card)
         }
-        // Mit dem großen Hinweis rückt alles enger zusammen, sonst läge „Schätzen“ halb im Übergang über der 112.
-        .listSectionSpacing(hint == nil ? ListSectionSpacing.default : .compact)
-        .contentMargins(.top, hint == nil ? nil : CGFloat(Theme.Space.s), for: .scrollContent)
         .unterLeisteAusblenden().lichtForm()
     }
 
@@ -265,10 +247,10 @@ struct EssenSchaetzungView: View {
     private var isPaused: Bool { failure?.code.map { [.quotaUsed, .aiOff, .budgetUsed].contains($0) } ?? false }
 
     /// Ein neuer Versuch brächte sicher nur denselben Satz: Kontingent leer bis zu einem bekannten Zeitpunkt, oder ein Foto, obwohl für heute alle verbraucht sind.
-    /// Klingt der Text nach einem Notfall oder etwas Geschütztem, bleibt der Knopf frei, denn das beantwortet die App selbst.
+    /// Klingt der Text nach etwas Geschütztem, bleibt der Knopf frei, denn das beantwortet die App selbst.
     private var isLocked: Bool {
         guard provider == .claude, let failure, failure.pause(at: Gespraeche.now) != nil || failure.code == .photoLimit && photo != nil else { return false }
-        return RegelCoach.mealPriority(trimmed, isCleared: cleared == trimmed, model: model) == nil && (hint != nil || QuestionTopic.mealHint(trimmed) == nil)
+        return RegelCoach.mealLock(trimmed, isCleared: cleared == trimmed, model: model) == nil
     }
 
     /// Die Sperre endet auch bei offener Seite: Satz weg, Knopf frei.
@@ -364,7 +346,6 @@ struct EssenSchaetzungView: View {
 
     private var working: some View {
         VStack(spacing: Theme.Space.l) {
-            hintBlock.padding(.horizontal, Theme.Space.l)
             ProgressView(ganz: "Schätzung läuft")
             Knopfkarte([("Zurück zur Beschreibung", { request = nil })]).padding(.horizontal, Theme.Space.l)
         }
@@ -372,11 +353,11 @@ struct EssenSchaetzungView: View {
         .pageBackground()
     }
 
-    /// Der einzige Weg zu einer Schätzung: erst die Prüfung auf Notfall, Zyklus und Laborwerte, dann das Modell, auch das auf dem iPhone.
+    /// Der einzige Weg zu einer Schätzung: erst die Prüfung auf Zyklus und Messwerte, dann das Modell, auch das auf dem iPhone.
     private func start() {
         failure = nil
-        urgent = RegelCoach.mealPriority(trimmed, isCleared: cleared == trimmed, model: model); hint = QuestionTopic.mealHint(trimmed)
-        guard urgent == nil else { return }
+        lock = RegelCoach.mealLock(trimmed, isCleared: cleared == trimmed, model: model)
+        guard lock == nil else { return }
         request = SchaetzAnfrage(text: trimmed, jpeg: provider == .claude ? photo?.jpeg : nil)
     }
 
@@ -392,8 +373,6 @@ struct EssenSchaetzungView: View {
         } catch {
             guard !Task.isCancelled else { return }
             if !(error is CancellationError) { failure = Self.readable(error) }
-            // Wie bei „kein Essen“: Was ein Modell nicht schätzen will, hat vielleicht jemand geschluckt.
-            if Self.isRefusal(error) { hint = QuestionTopic.helpNote(afterRefusal: hint) }
         }
         self.request = nil
     }
@@ -410,8 +389,6 @@ struct EssenSchaetzungView: View {
     private func show(_ raw: MealEstimate, hadPhoto: Bool) {
         let result = EstimateCheck.review(raw, own: ownFoods)
         guard raw.isFood else {
-            // Wer etwas beschreibt, das kein Essen ist, hat vielleicht genau das geschluckt.
-            hint = QuestionTopic.helpNote(afterRefusal: hint)
             failure = CoachFehler(message: hadPhoto ? "Auf dem Foto ist kein Essen zu erkennen. Nimm ein anderes oder beschreib dein Essen."
                 : "In der Beschreibung kommt kein Essen vor. Nenne, was du gegessen oder getrunken hast.", remedy: nil)
             return
@@ -427,8 +404,6 @@ struct EssenSchaetzungView: View {
 
     /// Eigene Lebensmittel und Gerichte, deren Werte vor jeder Schätzung gehen.
     private var ownFoods: [Food] { model.data.foods.filter { $0.origin == .own } + model.data.recipes.compactMap(\.food) }
-
-    private static func isRefusal(_ error: Error) -> Bool { (error as? ServerProblem)?.code == .refused || (error as? CoachFehler) == .declined }
 
     private static func readable(_ error: Error) -> CoachFehler {
         if let problem = error as? ServerProblem {
@@ -452,7 +427,6 @@ struct EssenSchaetzungView: View {
 
     private var review: some View {
         Form {
-            hintSection
             // Am alten Tag gleich oben: Der Satz unten steht oft außer Sicht.
             if day != model.day { Section { notice("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))", "calendar") }.listRowBackground(Theme.card) }
             if !isSaving, let text = changed ?? alreadyEaten {
@@ -481,8 +455,8 @@ struct EssenSchaetzungView: View {
             Section {
                 TagebuchUhrzeit(day: day, latest: planned?.date, date: Binding(get: { date }, set: { time = $0 }))
             } footer: {
-                // Ohne Uhrzeit, die steht direkt darüber. Am Rollende steht die Zeile über dem Übergang zur 112, nicht darin.
-                Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))").padding(.bottom, Theme.Space.xl)
+                // Ohne Uhrzeit, die steht direkt darüber.
+                Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
             }
             .listRowBackground(Theme.card)
         }

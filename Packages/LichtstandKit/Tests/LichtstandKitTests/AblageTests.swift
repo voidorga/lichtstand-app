@@ -216,7 +216,10 @@ import Testing
         let one = list.all[0], two = list.all[1], parts = try #require(one.items[1].parts)
         #expect(one.shownTitle == "Schlaf" && one.isPinned && one.provider == .claude && one.persona == .calm && one.usesMemory && parts.count == 4)
         #expect(one.chat?.wire.count == 2 && one.chat?.asksFirst == true && one.chat?.memories.map(\.code) == ["m1"] && one.chat?.hints.count == 1 && one.chat?.midway == nil)
-        #expect(two.origin == .card("sleep") && two.chat == nil && two.items[0].staysHere && two.items[1].isEmergency && two.items[1].calls == ["112"])
+        #expect(two.origin == .card("sleep") && two.chat == nil && two.items[0].staysHere && two.items[1].text == "Setz dich hin.")
+        // Hinweis und Nummern aus der alten Antwort fallen weg, ohne dass etwas als verloren gilt.
+        let kept = String(decoding: try JSONEncoder().encode(list), as: UTF8.self)
+        #expect(!kept.contains("mainCalls") && !kept.contains("\"calls\"") && !kept.contains("isEmergency"))
         #expect(try JSONDecoder().decode(ConversationList.self, from: JSONEncoder().encode(list)) == list)
     }
 

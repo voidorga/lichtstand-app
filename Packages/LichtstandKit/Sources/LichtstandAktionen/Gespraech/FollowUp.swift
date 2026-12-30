@@ -2,7 +2,7 @@ import Foundation
 import LichtstandKit
 
 /// Anschlussfragen nach einer Antwort: eine feste Tabelle nach der zuletzt benutzten Aktion, ohne Anfrage an ein Modell.
-/// Nur harmlose Wörter, sonst stünde unter der eigenen Frage der App der Hinweis mit den Notrufnummern.
+/// Nur Wörter, die keine Sperre auslösen, sonst bliebe die eigene Frage der App auf dem iPhone.
 public enum FollowUp {
     public static let most = 3
 

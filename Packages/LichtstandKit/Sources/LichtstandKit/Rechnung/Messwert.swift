@@ -33,7 +33,7 @@ extension QuestionTopic {
         return topics
     }
 
-    /// Text aus einer anderen KI, Satz für Satz: So lässt `MemoryImport` weg, was hierbleibt, und so prüft `priority` den Rest. Als Ganzes geprüft
+    /// Text aus einer anderen KI, Satz für Satz: So lässt `MemoryImport` weg, was hierbleibt, und so prüft `lock` den Rest. Als Ganzes geprüft
     /// hielte ein Wort aus einem Satz mit einer Zahl aus einem anderen den ganzen Text an.
     public static func staysHere(imported text: String) -> Bool { sentences(text).contains { mentionsBloodReport($0) || !readings(in: $0).isEmpty } }
 

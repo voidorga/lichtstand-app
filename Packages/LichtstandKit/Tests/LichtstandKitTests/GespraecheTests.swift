@@ -995,7 +995,7 @@ import Testing
         for spec in ActionCatalog.all {
             let questions = FollowUp.questions(after: spec.id)
             #expect(questions.count <= FollowUp.most && (spec.kind == .write || ["get_changes", "suggest_research"].contains(spec.id) || !questions.isEmpty), "\(spec.id)")
-            for question in questions { #expect(!QuestionTopic.needsHint(question, calendarOn: true), "\(question)") }
+            for question in questions { #expect(QuestionTopic.lock(question, calendarOn: true) == nil && !QuestionTopic.mayNeedCare(question), "\(question)") }
         }
         func read(_ id: String, _ isFailed: Bool = false) -> ReplyPart { .read(ReadActivity(actionID: id, title: "", lines: [], isFailed: isFailed)) }
         let reply = ChatReply(parts: [read("get_sleep"), read("get_plans"), .text("Fertig."), read("get_load", true)], state: .done)

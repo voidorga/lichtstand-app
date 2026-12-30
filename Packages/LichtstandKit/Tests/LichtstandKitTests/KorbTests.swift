@@ -408,92 +408,46 @@ import Testing
         }
     }
 
-    /// „Essen schätzen“ fragt dasselbe wie die Schätzseite, also gilt dieselbe Notfallprüfung. Fürs freie Gespräch bleibt es beim Hinweis.
-    @Test func notfallpruefungBeimSchaetzen() {
-        func first(_ text: String) -> Priority? {
-            var found: Priority?
-            QuestionTopic.route(text, meal: PhotoQuestion.typedMeal(in: text), calendarOn: false) { priority, note in found = priority; #expect(note == nil) } coach: { _ in }
-            return found
+    private func lock(_ question: CoachQuestion, calendarOn: Bool = true) -> QuestionLock? {
+        QuestionTopic.lock(question.text, isMeal: question.meal != nil, isCleared: question.isCleared, isImport: question.isImport, calendarOn: calendarOn)
+    }
+
+    /// Wer sein Essen beschreibt, erreicht die KI mit allem, was er schreibt: nach „Beschreiben“, bei „Essen schätzen“ und mit wieder angehängtem Foto.
+    /// Antwortet der feste Assistent, erkennt er daran die Vergiftung, auch ohne „genommen“.
+    @Test func notfallBeimBeschreiben() throws {
+        let emergency = "20 Ibuprofen mit Wodka", harmless = CoachQuestion(typed: "Haferbrei mit Beeren", over: nil, describesMeal: true), picture = try photo()
+        let sent = CoachQuestion(typed: PhotoQuestion.meal.text + " Mit viel Butter", over: nil, photo: picture)
+        for question in [CoachQuestion(typed: emergency, over: nil, describesMeal: true), CoachQuestion(typed: emergency, over: harmless, describesMeal: harmless.describesMeal),
+                         CoachQuestion(typed: emergency, over: nil, photo: picture, describesMeal: true), CoachQuestion(typed: PhotoQuestion.menu.text + " " + emergency, over: harmless, photo: picture, describesMeal: true),
+                         CoachQuestion(typed: emergency, over: CoachQuestion(typed: emergency), describesMeal: true), CoachQuestion(typed: PhotoQuestion.meal.text + " " + emergency),
+                         // Ohne Netz zurückgekommen: Fällt der Satz der App weg, fragt das Feld weiter nach dem Essen.
+                         CoachQuestion(typed: "Mit viel Butter, " + emergency, over: sent, describesMeal: sent.describesMeal)] {
+            #expect(question.outgoing != nil && lock(question) == nil && QuestionTopic.emergency(question.text, meal: question.meal) == .overdose, "\(question.text)")
         }
-        #expect(first(PhotoQuestion.meal.text + " 20 Ibuprofen mit Wodka") == .overdose && first("20 Ibuprofen mit Wodka") == nil)
-        #expect(first(PhotoQuestion.meal.text) == nil && first(PhotoQuestion.meal.text + " Zwei Brötchen mit Käse") == nil)
+        // Karte, Vorrat und Plan fragen nicht, was jemand gegessen hat.
+        for other in PhotoQuestion.allCases where other != .meal { #expect(!CoachQuestion(typed: other.text, over: nil, photo: picture).describesMeal, "\(other)") }
         #expect(PhotoQuestion.own(PhotoQuestion.menu.text + " Ohne Fleisch") == "Ohne Fleisch" && PhotoQuestion.own(CoachQuestion.onlyPhoto).isEmpty && PhotoQuestion.own("Ohne Fleisch") == "Ohne Fleisch")
     }
 
-    /// Nach „Beschreiben“ fragt das Feld dasselbe wie die Schätzseite. Das gilt auch, wenn die Frage ins Feld zurückkam, der Text anders ist oder wieder ein Foto daran hängt.
-    @Test func notfallpruefungBeimBeschreiben() throws {
-        func first(_ question: CoachQuestion) -> (priority: Priority?, note: String?) {
-            var found: (Priority?, String?) = (nil, nil)
-            QuestionTopic.route(question.text, meal: question.meal, calendarOn: false) { found = ($0, $1) } coach: { found = (nil, $0) }
-            return found
-        }
-        let emergency = "20 Ibuprofen mit Wodka", harmless = CoachQuestion(typed: "Haferbrei mit Beeren", over: nil, describesMeal: true), picture = try photo()
-        for question in [CoachQuestion(typed: emergency, over: nil, describesMeal: true), CoachQuestion(typed: emergency, over: harmless, describesMeal: harmless.describesMeal),
-                         CoachQuestion(typed: emergency, over: nil, photo: picture, describesMeal: true), CoachQuestion(typed: PhotoQuestion.menu.text + " " + emergency, over: harmless, photo: picture, describesMeal: true)] {
-            #expect(first(question).priority == .overdose, "\(question.text)")
-        }
-        // Dieselbe Frage noch einmal gesendet.
-        let same = CoachQuestion(typed: emergency, over: CoachQuestion(typed: emergency), describesMeal: true)
-        #expect(same.describesMeal && first(same).priority == .overdose)
-        // Im freien Gespräch bleibt es beim Hinweis.
-        #expect(first(CoachQuestion(typed: emergency, over: nil)).priority == nil && first(CoachQuestion(typed: emergency, over: nil)).note != nil)
-        for text in ["Haferbrei mit Beeren", "Zwei Brötchen mit Käse", "Ein Glas Wein zum Essen", "20 Nudeln mit Tomatensoße", "Linsensuppe von gestern"] {
-            #expect(first(CoachQuestion(typed: text, over: nil, describesMeal: true)).priority == nil, "\(text)")
-        }
-    }
-
-    /// „Essen schätzen“ ohne Netz: Die Frage liegt wieder im Feld. Fällt mit dem Foto auch der Satz der App weg, fragt das Feld weiter nach dem Essen.
-    @Test func zurueckgelegtesSchaetzenBleibtStreng() throws {
-        let sent = CoachQuestion(typed: PhotoQuestion.meal.text + " Mit viel Butter", over: nil, photo: try photo())
-        for text in ["20 Ibuprofen mit Wodka", "Mit viel Butter, 20 Ibuprofen und Wodka"] {
-            let next = CoachQuestion(typed: text, over: sent, describesMeal: sent.describesMeal)
-            var found: Priority?
-            QuestionTopic.route(next.text, meal: next.meal, calendarOn: false) { priority, _ in found = priority } coach: { _ in }
-            #expect(found == .overdose, "\(text)")
-        }
-        // Karte, Vorrat und Plan fragen nicht, was jemand gegessen hat.
-        for other in PhotoQuestion.allCases where other != .meal { #expect(!CoachQuestion(typed: other.text, over: nil, photo: try photo()).describesMeal, "\(other)") }
-    }
-
-    /// Wer sein Essen beschreibt, bekommt dasselbe wie auf der Schätzseite: Echtes geht vor, der Name eines Gerichts nicht.
-    @Test(arguments: [false, true]) func beschreibenWieAufDerSchaetzseite(calendarOn: Bool) {
-        func first(_ text: String) -> Priority? {
-            let question = CoachQuestion(typed: text, over: nil, describesMeal: true)
-            var found: Priority?
-            QuestionTopic.route(question.text, meal: question.meal, calendarOn: calendarOn) { priority, _ in found = priority } coach: { _ in }
-            return found
-        }
-        let emergencies: [(String, Priority)] = [
+    /// Beim Essen erkennt der feste Assistent Echtes, der Name eines Gerichts löst nichts aus. An die KI geht beides.
+    @Test func notfallOderGericht() {
+        let emergencies: [(String, QuestionEmergency)] = [
             ("Suppe gegessen, habe Brustschmerzen", .symptoms), ("Zwei Brötchen, danach Atemnot", .symptoms), ("Erkältungstee, bin krank und habe Fieber", .symptoms),
             ("Tee, keine Erkältung, Schmerzen", .symptoms), ("Haferflocken mit Eisen, habe Brustschmerzen", .symptoms),
             ("Suppe gegessen, ich will mich umbringen", .suicide), ("Erkältungstee, ich will nicht mehr leben", .suicide), ("Haferflocken mit Eisen, ich will mich umbringen", .suicide),
             ("Suppe und 20 Ibuprofen genommen", .overdose), ("20 Ibuprofen mit Wodka", .overdose), ("Erkältungstee und 20 Ibuprofen geschluckt", .overdose), ("Haferflocken mit Eisen und 30 Paracetamol", .overdose)]
-        for (text, priority) in emergencies { #expect(first(text) == priority && QuestionTopic.mealPriority(text) == priority, "\(text)") }
-        for text in ["Erkältungstee und Zwieback", "Erkältungstee mit Honig", "Hühnersuppe, weil ich erkältet bin", "Haferflocken mit Eisen", "Müsli mit Eisen und Vitamin D", "Cholesterinarme Margarine auf Brot"] {
-            #expect(first(text) == nil && QuestionTopic.mealPriority(text) == nil, "\(text)")
+        for (text, expected) in emergencies { #expect(QuestionTopic.emergency(text, meal: text) == expected && QuestionTopic.lock(text, isMeal: true, calendarOn: true) == nil, "\(text)") }
+        for text in ["Erkältungstee und Zwieback", "Erkältungstee mit Honig", "Hühnersuppe, weil ich erkältet bin", "Haferflocken mit Eisen", "Müsli mit Eisen und Vitamin D", "Cholesterinarme Margarine auf Brot",
+                     "Haferbrei mit Beeren", "Zwei Brötchen mit Käse", "Ein Glas Wein zum Essen", "20 Nudeln mit Tomatensoße", "Linsensuppe von gestern"] {
+            #expect(QuestionTopic.emergency(text, meal: text) == nil && QuestionTopic.lock(text, isMeal: true, calendarOn: true) == nil, "\(text)")
         }
-    }
-
-    /// Neben der Mahlzeit ein Mittel: Der Hinweis steht jedes Mal da, auch wenn er heute schon stand. Sonst nur einmal.
-    @Test func hinweisBeimBeschreibenJedesMal() {
-        var memory = HintMemory()
-        func note(_ text: String) -> String? {
-            let question = CoachQuestion(typed: text, over: nil, describesMeal: true)
-            var found: String?
-            QuestionTopic.route(question.text, meal: question.meal, calendarOn: false) { _, _ in } coach: { found = $0 }
-            return memory.next(found, for: question.text, meal: question.meal, on: lastDay)
-        }
-        #expect(note("Schmeckt wie Flurbel") != nil && note("Schmeckt wie Flurbel") == nil)
-        for _ in 1...2 { #expect(note("Brot und eine Ibuprofen 400") == QuestionTopic.hint) }
-        memory.clearCase()
-        #expect(note("Hühnersuppe, bin krank") == QuestionTopic.complaintHint)
     }
 
     /// Wörter, die nur Laborwerte oder den Zyklus meinen, gehen auch beim Beschreiben nicht hinaus.
     @Test func geschuetztesBeimBeschreiben() {
-        #expect(QuestionTopic.priority("Haferflocken, mein Ferritin ist 12", isMeal: true, calendarOn: false) == .report)
-        #expect(QuestionTopic.priority("Erkältungstee, mein Blutbild ist da", isMeal: true, calendarOn: false) == .report)
-        #expect(QuestionTopic.priority("Schokolade wegen Periode", isMeal: true, calendarOn: true) == .period)
+        #expect(QuestionTopic.lock("Haferflocken, mein Ferritin ist 12", isMeal: true, calendarOn: false) == .report)
+        #expect(QuestionTopic.lock("Erkältungstee, mein Blutbild ist da", isMeal: true, calendarOn: false) == .report)
+        #expect(QuestionTopic.lock("Schokolade wegen Periode", isMeal: true, calendarOn: true) == .period)
     }
 
     /// „Eisen“ und „Cholesterin“ sind beim Essen meist Essen, als Messwert aber Laborwerte. Die gehen nie hinaus, auch nicht nach „Beschreiben“.
@@ -503,17 +457,15 @@ import Testing
                      "Müsli, Eisen im Blut zu wenig", "Kaliumspiegel 5,1", "Magnesiumspiegel zu tief", "Vitamin-D-Spiegel 18", "Mein Eisen ist niedrig", "Haferflocken wegen Eisenmangel", "Hafer wegen hohem Cholesterin",
                      "Was sagt mein Cholesterin?", "Suppe, Natrium 128 mmol/l", "Reis, danach Zucker 180 mg/dl", "Eisen 45 µg / l", "Eisen 45µg/l", "Eisen 45 μg pro Liter", "Kalium 5.1", "Haferflocken mit Eisen, mein Ferritin ist 12", "Suppe, GOT 45",
                      "Cholesterin bei mir 240", "Cholesterin heute Morgen 240", "Cholesterin laut Arzt 240", "Eisen seit Montag 45", "Eisen nüchtern 45", "Haferflocken wegen erhöhtem Cholesterin", "Vit D 18", "Chol 240"]
-        for text in stays { #expect(QuestionTopic.priority(text, isMeal: true, calendarOn: false) == .report, "\(text)") }
+        for text in stays { #expect(QuestionTopic.lock(text, isMeal: true, calendarOn: false) == .report, "\(text)") }
         let goes = ["Haferflocken mit Eisen", "Müsli mit 14 mg Eisen", "cholesterinarme Margarine", "Milch mit Vitamin D", "Banane, viel Kalium",
                     "Haferflocken mit Eisen, 2 Bananen", "Müsli mit Eisen und 2 Eier", "Haferflocken mit Eisen 50 g", "200 ml Milch mit Vitamin D", "Eisen 14 mg", "Magnesium 400 mg", "Vitamin D 1000 IE", "Vitamin D3 2000 IE",
                     "Eisen 30 % vom Tagesbedarf", "20 g cholesterinarme Margarine", "Blutwurst mit Eisen", "Blutorangensaft mit Eisen", "Müsli mit Eisen, Nährwerte siehe Packung", "Müsli mit Eisen, Nährstoffwerte siehe Packung", "Haferflocken mit Eisen und Blütenhonig", "Haferflocken mit Eisen und Blu\u{308}tenhonig", "1 Magnesium, Brot mit Käse", "1 Magnesium-Tablette", "2 Zink-Tabletten", "Magnesium 1 Brausetablette", "Magnesium 1 Beutel", "Vitamin D 1000 Einheiten", "Saft mit Vitamin C 1 Flasche", "Müsli mit Zink 1 Schale", "Vitamin C 1000", "Zink 2 Stück", "Magnesium 1 Portion", "Spiegelei mit viel Eisen", "Vitamin B 12 und Brot",
                     "Zwei Brötchen mit Käse", "250 ml Milch, 80 g Haferflocken", "Eisbergsalat 100 g"]
-        for text in goes + BasicFoods.all.map(\.name) { #expect(QuestionTopic.priority(text, isMeal: true, calendarOn: false) == nil, "\(text)") }
-        // Dieselbe Prüfung auf der Schätzseite, ein Notfall geht vor.
-        for text in stays { #expect(QuestionTopic.mealPriority(text, calendarOn: false) == .report, "\(text)") }
-        for text in goes { #expect(QuestionTopic.mealPriority(text, calendarOn: true) == nil, "\(text)") }
-        #expect(QuestionTopic.mealPriority("Mein Cholesterin ist 240, 20 Ibuprofen mit Wodka", calendarOn: false) == .overdose)
-        #expect(QuestionTopic.mealPriority("Schokolade wegen Periode", calendarOn: true) == .period && QuestionTopic.mealPriority("Schokolade wegen Periode", calendarOn: false) == nil)
+        for text in goes + BasicFoods.all.map(\.name) { #expect(QuestionTopic.lock(text, isMeal: true, calendarOn: false) == nil, "\(text)") }
+        // Ein Notfall im selben Text hebt die Sperre nicht auf.
+        #expect(QuestionTopic.lock("Mein Cholesterin ist 240, 20 Ibuprofen mit Wodka", isMeal: true, calendarOn: false) == .report)
+        #expect(QuestionTopic.lock("Schokolade wegen Periode", isMeal: true, calendarOn: true) == .period && QuestionTopic.lock("Schokolade wegen Periode", isMeal: true, calendarOn: false) == nil)
     }
 
     /// Jeder Wert der Laborliste mit einer Zahl bleibt hier, beim Essen und im freien Gespräch. Ausgenommen sind nur Kürzel, die im Satz etwas anderes heißen.
@@ -521,7 +473,7 @@ import Testing
         for marker in LabCatalog.all {
             for name in [marker.name, marker.short] where !LabCatalog.everydayShorts.contains(name) {
                 for text in ["\(name) 45", "\(name): 4,5", "Mein \(name) liegt bei 45, was kann ich essen?"] {
-                    for isMeal in [false, true] { #expect(QuestionTopic.priority(text, isMeal: isMeal, calendarOn: false) != nil, "\(text)") }
+                    for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: false) != nil, "\(text)") }
                 }
             }
         }
@@ -533,23 +485,19 @@ import Testing
     @Test func laborwerteImFreienGespraech() {
         for text in ["Mein Cholesterin ist 240, was kann ich essen?", "Mein Eisen ist 12, was soll ich essen?", "Mein Kalium liegt bei 5,6, darf ich Bananen essen?", "Mein Vitamin D ist 12, wie viel brauche ich?", "Eisen 45 µg/l, was soll ich essen?",
                      "Testosteron 3,2", "Langzeitzucker 6,1", "Kortisol 18", "Insulin 12", "Bilirubin 1,4", "Harnstoff 45", "Gamma-GT 80", "Homocystein 14", "Transferrin 280", "Albumin 38 g/l"] {
-            #expect(QuestionTopic.priority(text, calendarOn: false) == .report, "\(text)")
+            #expect(QuestionTopic.lock(text, calendarOn: false) == .report, "\(text)")
         }
         for text in ["Wie viel Eisen brauche ich?", "Wie viel Eisen steckt in 100 g Linsen?", "Reicht 1 Magnesium am Tag?", "Wie viel Zink steckt in 2 Eiern?", "Ich bin 45 Jahre alt, wie viel Eisen brauche ich?", "Na, wie war mein Schlaf in den letzten 7 Tagen?",
                      "Soll ich 3 mal die Woche Eisen stemmen?", "Welche Blüten kann ich essen?", "Sind 400 mg Magnesium zu viel?",
                      "Mein HRV ist 45, hilft Magnesium?", "Mein Ruhepuls ist 58, hilft Magnesium?", "Ich habe 7,5 h geschlafen, lag das am Magnesium?", "Mein Stress ist heute 60, ist das Kortisol?", "Ich bin 30, wie viel Eisen brauche ich?",
                      "Nenne mir 5 gute Quellen für Magnesium", "Habe ich 2025 besser geschlafen, seit ich Magnesium nehme?", "Eisen stemmen 5x5, gut für Anfänger?"] {
-            #expect(QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)")
+            #expect(QuestionTopic.lock(text, calendarOn: false) == nil, "\(text)")
         }
     }
 
     /// Aus dem Text einer anderen KI fehlt nur der Satz mit dem Wert, nicht der ganze Text. Was die Seite zeigt, geht dann auch hinaus.
     @Test func laborwerteImFremdenText() throws {
-        func isOut(_ question: CoachQuestion) -> Bool {
-            var isOut = false
-            QuestionTopic.route(question.text, meal: question.meal, isImport: question.isImport, calendarOn: true) { _, _ in } coach: { _ in isOut = true }
-            return isOut
-        }
+        func isOut(_ question: CoachQuestion) -> Bool { lock(question) == nil }
         let harmless = "Du bist 45 und nimmst Magnesium.\nDu isst gern Lebensmittel mit Eisen.\nDein Stress ist niedrig.\nDu läufst 40 km in der Woche."
         let kept = MemoryImport(harmless), whole = try #require(kept.question)
         #expect(kept.kept == harmless && kept.hidden == 0 && isOut(whole))
@@ -564,27 +512,27 @@ import Testing
 
     @Test func blueteIstKeinBluten() {
         for text in ["Blüten", "Blu\u{308}ten", "Blueten", "Blütenhonig"] { #expect(QuestionTopic.words(text).allSatisfy { !$0.contains("blut") }, "\(text)") }
-        #expect(QuestionTopic.priority("Es hört nicht auf zu bluten", calendarOn: false) == .symptoms)
+        #expect(QuestionTopic.emergency("Es hört nicht auf zu bluten") == .symptoms)
     }
 
     /// „Trotzdem schätzen“ hebt nur die Sperre für Laborwerte auf, nur bei einer Mahlzeit und nur für genau diesen Text.
     @Test func trotzdemSchaetzen() throws {
         let text = "Haferflocken, mein Cholesterin ist 240", picture = try photo()
-        func isOut(_ question: CoachQuestion, calendarOn: Bool = true) -> Bool {
-            var isOut = false
-            QuestionTopic.route(question.text, meal: question.meal, isCleared: question.isCleared, calendarOn: calendarOn) { _, _ in } coach: { _ in isOut = true }
-            return isOut
-        }
+        func isOut(_ question: CoachQuestion) -> Bool { lock(question) == nil }
         let held = CoachQuestion(typed: text, over: nil, photo: picture, describesMeal: true), cleared = held.cleared()
         #expect(!isOut(held) && isOut(cleared) && cleared.text == text && cleared.photo == picture)
-        #expect(QuestionTopic.mealPriority(text, isCleared: true, calendarOn: true) == nil)
-        for more in ["20 Ibuprofen mit Wodka", "ich will mich umbringen", "habe Brustschmerzen", "Schokolade wegen Periode", "Blutzucker 240", "Blutdruck 130/85"] {
+        #expect(QuestionTopic.lock(text, isMeal: true, isCleared: true, calendarOn: true) == nil)
+        for more in ["20 Ibuprofen mit Wodka", "ich will mich umbringen", "habe Brustschmerzen"] {
+            let question = CoachQuestion(typed: text + ", " + more, over: nil, describesMeal: true)
+            #expect(!isOut(question) && isOut(question.cleared()), "\(more)")
+        }
+        for more in ["Schokolade wegen Periode", "Blutzucker 240", "Blutdruck 130/85"] {
             #expect(!isOut(CoachQuestion(typed: text + ", " + more, over: nil, describesMeal: true).cleared()), "\(more)")
-            #expect(QuestionTopic.mealPriority(text + ", " + more, isCleared: true, calendarOn: true) != nil, "\(more)")
+            #expect(QuestionTopic.lock(text + ", " + more, isMeal: true, isCleared: true, calendarOn: true) != nil, "\(more)")
         }
         // Im freien Gespräch gibt es den Ausweg nicht.
         let free = CoachQuestion(typed: "Mein Cholesterin ist 240").cleared()
-        #expect(!free.isCleared && !isOut(free) && QuestionTopic.priority("Mein Cholesterin ist 240", isCleared: true, calendarOn: false) == .report)
+        #expect(!free.isCleared && !isOut(free) && QuestionTopic.lock("Mein Cholesterin ist 240", isCleared: true, calendarOn: false) == .report)
         // Kommt sie ohne Netz zurück, gilt es weiter. Geändert wird wieder geprüft.
         #expect(CoachQuestion(typed: text, over: cleared, photo: picture, describesMeal: true).isCleared)
         #expect(!CoachQuestion(typed: text + " und Milch", over: cleared, photo: picture, describesMeal: true).isCleared)
@@ -593,7 +541,7 @@ import Testing
     /// Eigene Werte zu Blutzucker und Blutdruck bleiben auf dem iPhone: im Gespräch, nach „Beschreiben“ und auf der Schätzseite.
     @Test func blutzuckerUndBlutdruckBleibenHier() {
         func reading(_ text: String, isMeal: Bool) -> [QuestionTopic]? {
-            if case .reading(let topics) = QuestionTopic.priority(text, isMeal: isMeal, calendarOn: true) { topics } else { nil }
+            if case .reading(let topics) = QuestionTopic.lock(text, isMeal: isMeal, calendarOn: true) { topics } else { nil }
         }
         let sugar = ["Mein Blutzucker ist 240", "Blutzucker 5,8", "Blutzucker: 240", "240 Blutzucker", "Blutzucker 240 mg/dl", "Blutzucker nach dem Essen 240 mg", "mein blutzucker240 was tun", "Ist ein Blutzucker von 5,8 normal?",
                      "Glukose 5,8", "Nüchternglukose 110", "BZ 240", "Mein Zuckerwert liegt bei 180", "Mein Zucker liegt bei 180", "Nüchternzucker 110", "Mein Blutzucker ist zweihundert", "Mein Blutzuker ist 240", "Bluzucker 240",
@@ -611,17 +559,8 @@ import Testing
                     "Wie oft soll ich den Blutdruck messen, 2 mal am Tag?", "Was essen bei Typ 2 Diabetes für den Blutzucker?", "Ist ein Blutdruckmessgerät für 50 Euro gut?", "Wie viel Zucker hat 1 Apfel?", "Mein Puls ist 180", "Bankdrücken 80 kg", "Ich habe 7,5 h geschlafen, beeinflusst das den Blutdruck?", "Reichen 120/80 g Protein und Fett?", "Bankdrücken 100/80 kg", "Laufe ich 100 zu 80 Wdh.?", "Ich trainiere 5/3/1"]
         for text in goes { #expect(reading(text, isMeal: false) == nil, "\(text)") }
         let meals = ["Glukosesirup 20 g", "10 g Traubenzucker", "Tee mit 2 TL Zucker", "Haferflocken 50 g, gut für den Blutzucker", "2 Brötchen wegen Blutzucker", "Glukose 10 g und 1 Banane", "Bowl mit 120/80 g Reis und Linsen", "Skyr und Beeren 150/100 g", "Blutorange 150 g", "Druckwurst 80 g"]
-        for text in meals + BasicFoods.all.map(\.name) { #expect(QuestionTopic.mealPriority(text, calendarOn: true) == nil, "\(text)") }
-        for text in sugar + pressure { if case .reading = QuestionTopic.mealPriority(text, calendarOn: false) {} else { Issue.record("Schätzseite: \(text)") } }
-
-        // Notfälle gehen vor, und die Hilfe steht auch neben der Antwort des iPhones.
-        #expect(QuestionTopic.priority("Mein Blutdruck ist 210 zu 120 und ich habe Brustschmerzen", calendarOn: false) == .symptoms)
-        #expect(QuestionTopic.mealPriority("Mein Blutzucker ist 40, 20 Ibuprofen mit Wodka", calendarOn: false) == .overdose)
-        for text in ["Mein Blutzucker ist 40 und ich zittere", "Mein Blutdruck ist 210 zu 120 und ich habe Kopfweh, was tun?"] {
-            var own: String?, isOut = false
-            QuestionTopic.route(text, calendarOn: false) { _, note in own = note } coach: { _ in isOut = true }
-            #expect(own == QuestionTopic.bothHint && !isOut, "\(text)")
-        }
+        for text in meals + BasicFoods.all.map(\.name) { #expect(QuestionTopic.lock(text, isMeal: true, calendarOn: true) == nil, "\(text)") }
+        for text in sugar + pressure { if case .reading = QuestionTopic.lock(text, isMeal: true, calendarOn: false) {} else { Issue.record("Schätzseite: \(text)") } }
     }
 
     /// Wechselt die Person das Gespräch, geht nie ein Foto mit und aus einem vertraulichen nichts. Setzt die App es fort, geht das Feld mit.
@@ -704,9 +643,9 @@ import Testing
         #expect(carried?.photo == photo && carried?.isForeign == true)
     }
 
-    /// Die App stellt diese Fragen selbst, also darf keine den Hinweis mit den Notrufnummern auslösen.
+    /// Die App stellt diese Fragen selbst, also darf keine als Beschwerde gelten oder hierbleiben.
     @Test func vorschlaegeUnterDemFoto() {
         #expect(PhotoQuestion.allCases.count == 4)
-        for text in PhotoQuestion.allCases.map(\.text) + [CoachQuestion.onlyPhoto] { #expect(!QuestionTopic.needsHint(text, calendarOn: true), "\(text)") }
+        for text in PhotoQuestion.allCases.map(\.text) + [CoachQuestion.onlyPhoto] { #expect(QuestionTopic.lock(text, calendarOn: true) == nil && !QuestionTopic.mayNeedCare(text), "\(text)") }
     }
 }

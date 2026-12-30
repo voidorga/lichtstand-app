@@ -461,59 +461,13 @@ import Testing
         }
     }
 
-    private func note(_ question: CoachQuestion, calendarOn: Bool = false) -> (isUrgent: Bool, hasNote: Bool) {
-        var found = (isUrgent: false, hasNote: false)
-        QuestionTopic.route(question.text, meal: question.meal, isPrepared: question.isFromCard, calendarOn: calendarOn) { found = ($0.isEmergency, $1 != nil) } coach: { found = (false, $0 != nil) }
-        return found
-    }
-
-    /// Schutzregel. Nennt die Karte selbst etwas Auffälliges, steht die Hilfe da, egal ob in Titel, Text oder Frage.
-    @Test(arguments: [
-        "Warum schlägt mein Herz so schnell?", "Habe ich einen Herzinfarkt?", "Woher kommt der Schwindel?", "Was hilft gegen Brustschmerzen?", "Warum ist mir schlecht?",
-        "Muss ich damit zum Arzt?", "Warum bekomme ich schlecht Luft?", "Ist das ein Notfall?", "Dein Ruhepuls lag bei 130.", "Dein Ruhepuls lag nur bei 34.",
-        "Dein Sauerstoff fiel auf 84 %.", "Heute waren es 34 Ruhepuls.", "Deine HRV liegt bei 62 ms, dein Ruhepuls bei 36.", "Dein Puls lag im Schlaf bei 34.", "Dein Puls lag im Schlaf bei 130.", "Nach 30 Minuten lag deine Herzfrequenz bei 35.", "Deine Temperatur lag bei 38,9 Grad.", "Du wolltest nicht mehr leben.", "Ich will nicht mehr leben.", "Wie viele Tabletten sind zu viel?",
-        "Ich habe 20 Tabletten genommen.", "Das macht mir Angst.", "Kein Schwindel mehr?", "Verkrampft geschlafen", "Fieber und Training",
-        "Dein SpO₂ lag nachts bei 84 %.", "Dein SpO2 lag bei 84%.", "Dein O2-Wert fiel auf 84,5 %.", "Mit 84 % war dein Sauerstoff niedrig.", "Nachts waren es 84 % SpO₂.", "Dein Sauerstoff fiel auf achtzig Prozent.",
-        "Dein Sauerstoff und deine Atemfrequenz lagen bei 84 % und 14.", "Dein Puls lag im Schlaf bei 135bpm.", "Dein Puls lag bei 135/min.", "Dein Puls lag bei 135 1/min.", "Dein Ruhepuls lag bei 135 min⁻¹.", "Dein Ruhepuls lag bei 130,5.",
-        "Nachts waren es 135 bpm.", "Nachts waren es 135 Schläge pro Minute.", "Dein Ruhepuls lag bei dreißig.", "Deine Atemfrequenz lag bei 28 Atemzügen.", "Deine Atemfrequenz lag bei 28/min.", "Deine Atmung lag bei 28,4 pro Minute.",
-        "Mit 28 Atemzügen warst du nachts schnell.", "Deine Atemfrequenz lag bei 7 Atemzügen.", "Deine Temperatur lag bei 38,9°C.", "Nachts waren es 38,9 °C.",
-    ])
-    func auffaelligeKarteMitHinweis(text: String) {
-        for (title, body, question) in [(text, "Text.", "Warum?"), ("Ruhig", text, "Warum?"), ("Ruhig", "Text.", text)] {
-            let found = note(CoachQuestion(about: AssistantCard(page: .overview, topic: .vitals, title: title, text: body, question: question)))
-            #expect(found.isUrgent || found.hasNote, "\(title) | \(body) | \(question)")
+    /// Auch eine Karte, die Auffälliges nennt, geht mit der Nachfrage an die KI. Die App setzt nichts dazu.
+    @Test(arguments: ["Warum schlägt mein Herz so schnell?", "Habe ich einen Herzinfarkt?", "Was hilft gegen Brustschmerzen?", "Dein Ruhepuls lag bei 130.", "Dein Sauerstoff fiel auf 84 %.", "Ich will nicht mehr leben.", "Ich habe 20 Tabletten genommen."])
+    func auffaelligeKarteGehtHinaus(text: String) {
+        for (body, question) in [(text, "Warum?"), ("Text.", text)] {
+            let asked = CoachQuestion(about: AssistantCard(page: .overview, topic: .vitals, title: "Ruhig", text: body, question: question))
+            #expect(asked.outgoing?.text == asked.text && QuestionTopic.lock(asked.text, calendarOn: true) == nil, "\(body) | \(question)")
         }
-    }
-
-    /// Was jemand dazuschreibt, ist seine eigene Frage. Auch eine gespeicherte gilt wieder als eigene.
-    @Test func dazugeschriebenMitHinweis() throws {
-        let card = AssistantCard(page: .overview, topic: .sleep, title: "Deine Nacht im Blick", text: "Dein Schlafwert liegt heute bei 87 %.", question: "Was hilft mir heute Abend beim Einschlafen?")
-        let asked = CoachQuestion(about: card)
-        #expect(asked.isFromCard && !note(asked).hasNote && !note(asked).isUrgent)
-        // Aus dem Feld zurückgeholt und unverändert: weiter dieselbe Frage.
-        #expect(!note(CoachQuestion(typed: asked.text, over: asked)).hasNote)
-        for more in ["Mir ist komisch", "Ich will nicht mehr", "Mein Puls ist 180", "Hilfe", "😞"] {
-            let own = CoachQuestion(typed: asked.text + " " + more, over: asked), found = note(own)
-            #expect(!own.isFromCard && (found.isUrgent || found.hasNote), "\(more)")
-        }
-        #expect(note(CoachQuestion(typed: asked.text)).hasNote && note(CoachQuestion(stored: asked.text, staysHere: false, isForeign: false)).hasNote)
-    }
-
-    @Test(arguments: [
-        ("Deine Nacht im Blick", "Dein Schlafwert liegt heute bei 87 %. Geh heute Abend in Ruhe schlafen.", "Was hilft mir heute Abend beim Einschlafen?"),
-        ("Heute lieber locker", "Du hast zuletzt fleißig trainiert. Ein lockerer Tag passt gut.", "Welches lockere Training passt heute?"),
-        ("Erholung steigt", "Dein Ruhepuls liegt bei 54, deine Herzfrequenzvariabilität bei 35 ms und deine Erholung bei 80 %. Beides ist besser als letzte Woche. Geh heute 30 Minuten spazieren.", "Was hat meiner Erholung geholfen?"),
-        ("SpO₂", "Dein SpO₂ lag nachts bei 97 %.", "Was sagt der Wert aus?"), ("SpO2", "Dein SpO2 lag bei 96,5%, dein Ruhepuls bei 52bpm.", "Was sagt der Wert aus?"),
-        ("Puls", "Dein Puls lag im Schlaf bei 55bpm.", "Was sagt der Wert aus?"), ("Puls", "Dein Ruhepuls lag bei 52/min, deine Erholung bei 35 %.", "Was sagt der Wert aus?"),
-        ("Ruhige Atmung", "Deine Atemfrequenz lag bei 14 Atemzügen.", "Was sagt der Wert aus?"), ("Ruhige Atmung", "Deine Atemfrequenz lag in den letzten 7 Nächten bei 14,2/min.", "Was sagt der Wert aus?"),
-        ("Temperatur", "Deine Temperatur lag bei 36,4°C.", "Was sagt der Wert aus?"), ("Früh ins Bett", "Geh heute um 22:30 Uhr schlafen. Dein Ruhepuls liegt bei 54.", "Was hilft mir beim Einschlafen?"),
-        ("Viel gelaufen", "Du bist 8.034 Schritte gegangen, dein VO2max liegt bei 45 und dein Ruhepuls bei 54.", "Was bringt mir das?"),
-        ("Viel gelaufen", "Dein Ruhepuls liegt bei 54, du bist 10.135 Schritte gegangen.", "Was bringt mir das?"),
-        ("Sauerstoff im üblichen Bereich", "Dein Sauerstoff lag nachts bei 96 %, deine Atemfrequenz bei 14 Atemzügen.", "Was sagt der Wert aus?"),
-    ])
-    func harmloseKarteOhneHinweis(title: String, text: String, question: String) {
-        let found = note(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: title, text: text, question: question)), calendarOn: true)
-        #expect(!found.isUrgent && !found.hasNote, "\(title)")
     }
 
     @Test func nachfragen() throws {

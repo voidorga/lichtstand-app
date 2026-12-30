@@ -17,27 +17,8 @@ public struct ResearchCard: Codable, Sendable, Equatable {
     public let proposed: String
     public private(set) var question: String
     public private(set) var state = State.open
-    /// Claude verwies bei der letzten Suche auf die 112 oder die TelefonSeelsorge. Fehlt in älteren Karten.
-    private var help: Bool?
-    public var needsHelp: Bool { help ?? false }
 
     public init(_ proposed: String) { self.proposed = proposed; question = proposed }
-
-    /// Die Frage klingt klar nach einem Notfall. Dann ist der Notruf der auffällige Knopf, nicht „Suchen“.
-    /// „Was hilft gegen Schmerzen bei der Periode?“ ist keiner: Dort stehen dieselben Nummern als kleine Knöpfe.
-    public var emergency: Priority? {
-        guard let first = QuestionTopic.priority(question, calendarOn: false), first.isEmergency else { return nil }
-        return first.mainLines(for: question).isEmpty ? nil : first
-    }
-    /// Die Nummern, die dann groß dastehen.
-    public var mainLines: [HelpLine] { emergency?.mainLines(for: question) ?? [] }
-    /// Der Hinweis über der Karte, vor der Suche und danach. `nil`: Weder klingt die Frage danach, noch verwies Claude auf Hilfe.
-    public var helpNote: String? {
-        let own = QuestionTopic.needsHelpFirst(question) ? QuestionTopic.helpNote(for: question) : nil
-        return needsHelp ? QuestionTopic.helpNote(afterRefusal: own) : own
-    }
-    /// Darunter steht nichts, was ablenkt.
-    public var isUrgent: Bool { needsHelp || emergency != nil }
 
     public var isSearching: Bool { state == .searching }
     public var isEdited: Bool { question != proposed }
@@ -52,12 +33,8 @@ public struct ResearchCard: Codable, Sendable, Equatable {
         return true
     }
     public mutating func stop() { if isSearching { state = .open } }
-    /// Nur, solange gesucht wird: Nach „Abbrechen“ kommt nichts mehr an. Eine gescheiterte Suche nimmt einen früheren Verweis auf Hilfe nicht weg.
-    public mutating func end(_ new: State, needsHelp: Bool = false) {
-        guard isSearching else { return }
-        state = new
-        switch new { case .found, .nothing: help = needsHelp ? true : nil; case .open, .searching, .cut, .declined, .failed: break }
-    }
+    /// Nur, solange gesucht wird: Nach „Abbrechen“ kommt nichts mehr an.
+    public mutating func end(_ new: State) { if isSearching { state = new } }
     public mutating func decline() { if isEditable { state = .declined } }
     public mutating func reopen() { if state == .declined { state = .open } }
 
