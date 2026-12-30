@@ -103,7 +103,7 @@ struct Zugangsschritt: View {
         if server.needsApple, flow.problem?.code != .appleOff || server.isApple {
             PageTitle(server.access == .expired ? "Anmeldung abgelaufen" : "Anmelden",
                       subtitle: server.access == .expired ? "Melde dich neu an, dann geht es weiter." : needsCode ? "Melde dich an, um Lichtstand Intelligence zu benutzen." : "Melde dich an, um deine eigene KI zu verbinden.", alignment: .center)
-            AppleKnopf(flow: flow) { if !needsCode || !server.needsInvite { done() } }
+            AppleKnopf(flow: flow, done: { if !needsCode || !server.needsInvite { done() } })
         } else {
             EinladungsCode.heading
             EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: showsKeyboard, done: done)
