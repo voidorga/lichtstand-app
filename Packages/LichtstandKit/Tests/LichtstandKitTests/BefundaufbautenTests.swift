@@ -358,6 +358,8 @@ struct Probe: Sendable {
             for line in Self.skipped(reading) { print("KORPUS    - \(line)") }
             for (key, value) in open.sorted(by: { $0.key < $1.key }) { print("KORPUS    fehlt \(key) \(value)") }
         }
+        // Stand nach der Prüfung. Wer eine Regel ändert, darf keinen Aufbau verlieren.
+        #expect(sum[0] >= 170 && sum[2] <= 2)
         print("KORPUS SUMME aus \(Probe.all.count): richtig \(sum[0]), davon ausgewählt \(sum[1]), falsch \(sum[2]), nicht übernommen \(sum[3]), falsch ausgewählt \(sum[4])")
     }
 

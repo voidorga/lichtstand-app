@@ -291,9 +291,10 @@ struct ReportGrid {
         }
         /// Linksbündig oder mittig unter Name und Veränderung.
         func isAligned(_ index: Int, _ name: Int) -> Bool {
-            let slack = max(0.04, pieces[name].height), middle = (pieces[index].left + pieces[index].right) / 2
+            let slack = max(0.04, pieces[name].height), middle: Double = (pieces[index].left + pieces[index].right) / 2
             if abs(pieces[index].left - pieces[name].left) < slack { return true }
-            return [pieces[name].right, beside(name).map { pieces[$0].right }].compactMap { $0 }.contains { abs((pieces[name].left + $0) / 2 - middle) < slack }
+            func isCentered(_ right: Double) -> Bool { let center: Double = (pieces[name].left + right) / 2; return abs(center - middle) < slack }
+            return isCentered(pieces[name].right) || beside(name).map { isCentered(pieces[$0].right) } == true
         }
         func isBig(_ index: Int, _ name: Int) -> Bool { pieces[index].height >= 1.3 * pieces[name].height }
 
