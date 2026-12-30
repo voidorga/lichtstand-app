@@ -226,9 +226,11 @@ private struct DaySelection: ViewModifier {
     }
 }
 
-/// 14 Tage eines Werts. Antippen öffnet den langen Verlauf, Streichen zeigt einen einzelnen Tag.
+/// 14 Tage eines Werts. Antippen öffnet den langen Verlauf, wenn es einen gibt, Streichen zeigt einen einzelnen Tag.
 struct TwoWeekSection: View {
-    let title: String, ramp: Ramp, metric: TrendMetric
+    let title: String, ramp: Ramp
+    /// Ohne Angabe gibt es keinen langen Verlauf, etwa beim Essen-Score.
+    var metric: TrendMetric?
     /// Wächst der Wert über den Tag, zählt der laufende Tag nicht zum Durchschnitt.
     var grows = false
     /// Skala eng um die eigenen Werte statt 0 bis 100. Die Farbe gehört weiter zum Wert selbst.
@@ -248,7 +250,7 @@ struct TwoWeekSection: View {
                 if series.count < 2 {
                     Text.ganz("Ab dem zweiten Tag mit Werten siehst du hier deinen Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
                 } else {
-                    TrendCardHead(caption: "Durchschnitt", value: series.average.map(text) ?? "–", isHidden: selection != nil)
+                    TrendCardHead(caption: "Durchschnitt", value: series.average.map(text) ?? "–", opens: metric != nil, isHidden: selection != nil)
                     let bounds = isClose ? close(series) : 0...100
                     DayLine(name: title, series: series, ramp: ramp, bounds: bounds, marks: isClose ? DaySeries.marks(bounds) : [0, 50, 100],
                             surface: surface.fill, height: 230, isRich: true, text: text, selection: $selection)
@@ -266,15 +268,19 @@ struct TwoWeekSection: View {
     }
 }
 
-/// Karte mit einem Diagramm, die beim Antippen den langen Verlauf öffnet.
+/// Karte mit einem Diagramm, die beim Antippen den langen Verlauf öffnet. Ohne Verlauf bleibt sie eine ruhende Karte.
 struct TrendCard<Content: View>: View {
-    let metric: TrendMetric
+    let metric: TrendMetric?
     @ViewBuilder let content: () -> Content
     var body: some View {
-        NavigationLink { VerlaufView(metric: metric) } label: {
-            VStack(alignment: .leading, spacing: Theme.Space.m) { content() }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading).glassCard()
-        }
-        .buttonStyle(.card).accessibilityHint("Öffnet den längeren Verlauf")
+        if let metric {
+            NavigationLink { VerlaufView(metric: metric) } label: { card }
+                .buttonStyle(.card).accessibilityHint("Öffnet den längeren Verlauf")
+        } else { card }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) { content() }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading).glassCard()
     }
 }
 
@@ -282,11 +288,12 @@ struct TrendCard<Content: View>: View {
 struct TrendCardHead: View {
     let caption: String, value: String
     var color = Theme.text
+    var opens = true
     let isHidden: Bool
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.s) {
             ChartReadout(caption: caption, value: value, color: color)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
+            if opens { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true) }
         }
         .opacity(isHidden ? 0 : 1).animation(.smooth(duration: 0.15), value: isHidden)
     }
