@@ -6,7 +6,7 @@ import Testing
 /// Konten wie auf unserem Server, Fehlerformen wie bei Supabase (Quelltext 2.200 und 2.201).
 private final class AccountServer: ServerTransport, TokenStore, @unchecked Sendable {
     typealias Kind = ServerCall.Kind
-    struct Account { var apple: String?, needsInvite: Bool }
+    struct Account { var apple: String? = nil; var needsInvite: Bool }
     private let lock = NSLock()
     private var token: ServerToken?, sent: [ServerRequest] = [], count = 0
     /// Zugang und wem er gehört.

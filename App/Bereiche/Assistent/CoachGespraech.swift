@@ -421,7 +421,7 @@ final class CoachGespraech {
             let note = QuestionTopic.helpNote(afterRefusal: messages[index].note)
             messages[index].note = note; messages[index].calls = HelpLine.offered(note: note, ownAnswer: nil)
         }
-        if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
+        Task { await ServerZugang.shared.accessFailed(problem) }
         // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch. Ist das Feld
         // nicht zu sehen oder schon benutzt, bleibt sie mit dem Fehler im Gespräch. Auch die Aufgabe eines Check-ins: Die hat hier niemand getippt.
         if Gespraeche.shared.takesBack(self), [.offline, .notLoaded, .photosFull].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question, !question.isCheckIn {

@@ -25,7 +25,7 @@ final class Abgleich {
         #endif
         let engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { Abgleich.shared.isBlocked }, values: { try await Abgleich.shared.values() }, save: { Abgleich.save($0) },
-            readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Task { await ServerZugang.shared.accountIsGone() } },
+            readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Abgleich.shared.accountIsGone($0) },
             signInLost: { Task { await ServerZugang.shared.refreshAccess() } },
             takeChanges: { await Abgleich.shared.inbox?.run() }, rightsShrank: { Task { await Abgleich.shared.inbox?.sweep() } }))
         self.engine = engine
@@ -80,6 +80,20 @@ final class Abgleich {
         try FileManager.default.createDirectory(at: removalsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         // Auch im Hintergrund lesbar, sobald das iPhone einmal entsperrt war.
         try JSONEncoder().encode(removals).write(to: removalsFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Nach „Nur hier löschen“ ist das Konto jetzt auch auf dem Server weg. Ohne frischen Beleg konnte er bei Apple nichts widerrufen.
+    private func accountIsGone(_ result: AccountDeletion) {
+        Task { await ServerZugang.shared.accountIsGone() }
+        if result == .appleRemains { model?.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK") }
+    }
+
+    /// Löscht die Kopie und trennt jede Verbindung. Kehrt erst zurück, wenn der Server das bestätigt hat, sonst wirft es.
+    func separate() async throws {
+        guard let engine else { return }
+        try await engine.stopEverything()
+        await engine.run()
+        if engine.isStopping { throw engine.problem ?? ServerProblem(.unavailable) }
     }
 
     // MARK: Anlässe

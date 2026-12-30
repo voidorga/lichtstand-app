@@ -24,10 +24,12 @@ final class AppModel {
     private(set) var lacksHealth = false
     var hasFailed: Bool { if case .failed = phase { true } else { false } }
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
-    var notice: String? { didSet { noticeTitle = nil } }
+    var notice: String? { didSet { noticeTitle = nil; noticeButton = nil } }
     /// Überschrift über genau diesem `notice`, sonst „Hinweis“. Nur `tell` setzt sie, jeder weitere Hinweis beginnt ohne.
     private(set) var noticeTitle: String?
-    func tell(_ text: String, title: String) { notice = text; noticeTitle = title }
+    /// Aufschrift des Knopfs darunter, sonst „Verstanden“.
+    private(set) var noticeButton: String?
+    func tell(_ text: String, title: String, button: String? = nil) { notice = text; noticeTitle = title; noticeButton = button }
     /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
     var finishedAnswer: FinishedAnswer?
 
@@ -226,6 +228,23 @@ final class AppModel {
         #endif
         isServerConnected = true
         await settleAccess()
+        // Fragt iOS nach der Erlaubnis bei Apple. Darauf wartet der Start nicht.
+        Task { await leaveIfRevoked() }
+    }
+
+    /// Nach dem Abmelden, dem Löschen des Kontos oder dem Ende der Zustimmung. Pläne aus Gesprächen bleiben.
+    func answerWithoutClaude() {
+        if data.settings.coach == .claude { update(\.settings, recompute: false) { $0.coach = .rules } }
+        Gespraeche.shared.forgetAll(keepsPlan: true)
+    }
+
+    /// Hat jemand Lichtstand in den iPhone-Einstellungen von seinem Apple-Konto getrennt, meldet sich die App hier ab. Gelöscht wird dabei nichts.
+    func leaveIfRevoked() async {
+        guard isServerConnected, let user = await ServerZugang.shared.appleUser(), await AppleAnmeldung.isRevoked(user) else { return }
+        // Klappt es nicht, versucht es das nächste Öffnen wieder.
+        guard (try? await ServerZugang.shared.signOut(only: user)) == true else { return }
+        answerWithoutClaude()
+        tell("Du hast Lichtstand in den iPhone-Einstellungen von deinem Apple-Konto getrennt. Deine Werte und Einträge sind noch da. Im Profil kannst du dich wieder anmelden.", title: "Abgemeldet")
     }
 
     /// Fehlt der Zugang zu Claude, antwortet Lichtstand selbst und sagt warum. Im Hintergrund wartet das: Dort sähe den Hinweis niemand.
@@ -234,7 +253,7 @@ final class AppModel {
         isSettlingAccess = true; defer { isSettlingAccess = false }
         let access = await ServerZugang.shared.knownAccess()
         let lost = LostAccess(isClaudeChosen: userData.own.settings.coach == .claude, hasServer: ServerZugang.shared.isConfigured, access: access, hasOldKey: ZugangsTresor.hasOldKey())
-        if let note = lost.note {
+        if let note = lost.note(offersApple: ServerZugang.offersApple) {
             userData.change(\.settings) { $0.coach = .rules }
             notice = note
             // Endet die App vor dem Sichern, ist der alte Schlüssel noch da und das nächste Öffnen sagt dasselbe.

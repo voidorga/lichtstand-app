@@ -1,0 +1,177 @@
+import LichtstandAktionen
+import LichtstandUI
+import SwiftUI
+
+/// „Konto“ im Profil: mit Apple anmelden, Einladungscode eingeben, abmelden, löschen. Fehlt ganz, wenn die App ohne Server oder ohne Anmeldung mit Apple gebaut ist.
+/// Ein Zugang nur mit Code bekommt kein „Abmelden“, er wäre danach verloren, sondern den Knopf von Apple.
+struct KontoAbschnitt: View {
+    /// Der Vorname von Apple, nur bei der allerersten Anmeldung.
+    let named: (String) -> Void
+    @Environment(AppModel.self) private var model
+    @State private var server = ServerZugang.shared
+    @State private var flow = KontoAblauf()
+    @State private var showsCode = false
+    @State private var asksToLeave = false
+    @State private var asksToLeaveOwnAI = false
+    @State private var asksToDelete = false
+    @State private var failure: ServerProblem?
+
+    var body: some View {
+        if server.showsAccount {
+            if server.access != .ready { signedOut } else if server.isApple { signedIn } else { onlyHere }
+        }
+    }
+
+    private var header: some View {
+        FormTitel("Konto").task { await server.refreshAccess(); await server.loadAccount() }
+    }
+
+    // MARK: Ohne Konto
+
+    private var signedOut: some View {
+        Section { apple("Melde dich an, um Lichtstand Intelligence zu benutzen.") } header: { header }.listRowBackground(Theme.card)
+    }
+
+    private func apple(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.text.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+            AppleKnopf(flow: flow, named: named)
+        }
+        .listRowInsets(EdgeInsets(top: Theme.Space.l, leading: Theme.Space.l, bottom: Theme.Space.l, trailing: Theme.Space.l))
+    }
+
+    // MARK: Zugang nur mit Code
+
+    @ViewBuilder private var onlyHere: some View {
+        Section { KontoZeile(title: "Lichtstand Intelligence", value: "Freigeschaltet") } header: { header }.listRowBackground(Theme.card)
+        // Angeboten wird das Verknüpfen nur, wenn der Server es schon kennt.
+        if ServerZugang.offersApple, server.account?.hasApple != nil {
+            Section { apple("Dein Zugang gilt bisher nur auf diesem iPhone. Mit Apple behältst du ihn auch auf einem neuen.") }.listRowBackground(Theme.card)
+        }
+    }
+
+    // MARK: Angemeldet mit Apple
+
+    @ViewBuilder private var signedIn: some View {
+        Section {
+            ZeichenReihe(alignment: .center) { Image(systemName: "apple.logo").foregroundStyle(Theme.text).accessibilityHidden(true) } content: {
+                HStack(spacing: Theme.Space.s) {
+                    Text.ganz("Mit Apple angemeldet").foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            access
+            Button { if hasOwnAI { asksToLeaveOwnAI = true } else { asksToLeave = true } } label: { KontoWartezeile(title: "Abmelden", isWaiting: flow.step == .signingOut) }
+                .formularZeile(isLocked: flow.isBusy)
+                .rueckfrage("Abmelden?", isPresented: $asksToLeave) {
+                    Button("Abmelden", role: .destructive) { signOut(separates: false) }
+                    Button("Abbrechen", role: .cancel) { asksToLeave = false }
+                } message: { Text("Deine Werte und Einträge bleiben auf dem iPhone. Lichtstand Intelligence und deine eigene KI ruhen, bis du dich wieder anmeldest.") }
+                .rueckfrage("Abmelden?", isPresented: $asksToLeaveOwnAI) {
+                    Button("Erst trennen und löschen") { signOut(separates: true) }
+                    Button("Nur abmelden") { signOut(separates: false) }
+                    Button("Abbrechen", role: .cancel) { asksToLeaveOwnAI = false }
+                } message: { Text("Deine eigene KI ist noch verbunden. Auf dem Server liegt eine Kopie der freigegebenen Werte.") }
+        } header: { header }
+        .listRowBackground(Theme.card)
+        Section {
+            Button { asksToDelete = true } label: {
+                KontoWartezeile(title: flow.step == .deleting ? "Konto wird gelöscht" : "Konto löschen", isWaiting: flow.step == .deleting).foregroundStyle(flow.isBusy ? Theme.textSoft : Theme.alert)
+            }
+            .formularZeile(isLocked: flow.isBusy)
+            .rueckfrage("Konto löschen?", isPresented: $asksToDelete) {
+                Button("Löschen", role: .destructive, action: delete)
+                Button("Abbrechen", role: .cancel) { asksToDelete = false }
+            } message: { Text("Das Konto und alles auf dem Server wird gelöscht. Deine Werte und Einträge auf dem iPhone bleiben. Apple fragt gleich noch einmal nach.") }
+            .rueckfrage("Löschen nicht bestätigt", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }), presenting: failure) { _ in
+                Button("Nochmal", action: delete)
+                Button("Abbrechen", role: .cancel) { failure = nil }
+            } message: { Text($0.deletionText()) }
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    /// Das Blatt hängt außen: Mit dem gültigen Code wird aus dem Knopf eine Zeile, und es ginge sonst mitten im Schließen verloren.
+    private var access: some View {
+        ZStack {
+            if server.needsInvite {
+                Button { showsCode = true } label: { KontoZeile(title: "Lichtstand Intelligence", value: "Code eingeben", valueColor: flow.isBusy ? Theme.textSoft : Theme.accent, titleColor: flow.isBusy ? Theme.textSoft : Theme.text) }
+                    .formularZeile(isLocked: flow.isBusy)
+            } else {
+                KontoZeile(title: "Lichtstand Intelligence", value: "Freigeschaltet", titleColor: flow.isBusy ? Theme.textSoft : Theme.text)
+            }
+        }
+        .sheet(isPresented: $showsCode) { KontoCode() }
+    }
+
+    /// Dort liegt eine Kopie, oder eine KI ist verbunden.
+    private var hasOwnAI: Bool { Abgleich.shared.engine.map { $0.hasSomething && !$0.isUnchecked } ?? false }
+
+    private func signOut(separates: Bool) { Task { await flow.signOut(separates: separates, model) } }
+
+    private func delete() {
+        Task {
+            switch await flow.delete(model) {
+            case .cancelled: break
+            case .done(.complete): model.tell("Dein Konto auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Konto gelöscht", button: "OK")
+            case .done(.appleRemains): model.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK")
+            // Dann steht hier wieder der Knopf von Apple, und die Rückfrage hätte keinen Platz mehr.
+            case .failed(let problem) where server.access != .ready: model.tell(problem.text(), title: "Nicht gelöscht")
+            case .failed(let problem): failure = problem
+            }
+        }
+    }
+}
+
+/// Seite für den Einladungscode zu einem Konto mit Apple.
+private struct KontoCode: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var isSending = false
+
+    var body: some View {
+        RisingPage {
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: Theme.Space.xl) {
+                        EinladungsCode.heading
+                        EinladungsCode(reader: reader, isSending: $isSending) { dismiss() }
+                    }
+                    .padding(Theme.Space.xl)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().pageBackground()
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .interactiveDismissDisabled(isSending)
+    }
+}
+
+/// Titel und Stand nebeneinander, untereinander, wenn es eng wird.
+private struct KontoZeile: View {
+    let title: String, value: String
+    var valueColor = Theme.textSoft, titleColor = Theme.text
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.s) { name; Spacer(minLength: Theme.Space.s); state }
+            VStack(alignment: .leading, spacing: 2) { name; state }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private var name: some View { Text.ganz(title).foregroundStyle(titleColor) }
+    private var state: some View { Text.ganz(value).foregroundStyle(valueColor) }
+}
+
+/// Zeile, an deren Ende sich etwas dreht, solange der Server noch nicht geantwortet hat.
+private struct KontoWartezeile: View {
+    let title: String, isWaiting: Bool
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Text.ganz(title).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if isWaiting { ProgressView().accessibilityHidden(true) }
+        }
+        .contentShape(.rect)
+    }
+}

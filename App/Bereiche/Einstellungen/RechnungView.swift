@@ -176,6 +176,10 @@ struct QuellenView: View {
             if ServerZugang.shared.isConfigured {
                 source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen, eine Übersicht deines heutigen Tages, die zuletzt geöffnete Seite, Alter und Geschlecht und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto und im Gespräch Fotos, die du anhängst. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
             }
+            if ServerZugang.shared.showsAccount {
+                source("Mit Apple anmelden", "Nur, wenn du dich anmeldest. Unser Server bekommt von Apple eine Kennung, keinen Namen und keine E-Mail-Adresse. Deinen Vornamen behält dein iPhone.",
+                       links: [("Datenschutz bei Apple", "https://www.apple.com/legal/privacy/data/de/sign-in-with-apple/")])
+            }
         }
         .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Datenquellen").navigationBarTitleDisplayMode(.inline)

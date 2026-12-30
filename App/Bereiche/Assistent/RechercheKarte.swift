@@ -146,7 +146,7 @@ struct RechercheKarte: View {
     }
 
     /// Erst die Zustimmung oder der Code, vorher ginge jede Suche ins Leere. Ist beides da, steht wieder „Suchen“ da.
-    private var needsSetup: Bool { [.unauthorized, .noConsent].contains(card.problem?.code) && !ServerZugang.shared.isReady && prospect.canContinue }
+    private var needsSetup: Bool { [.unauthorized, .inviteRequired, .noConsent].contains(card.problem?.code) && !ServerZugang.shared.isReady && prospect.canContinue }
 
     /// Wie der letzte Versuch endete.
     private var status: String? {
@@ -156,7 +156,7 @@ struct RechercheKarte: View {
         case .failed where card.problem?.isOver(at: now) == true: nil
         // Der Rat, es noch einmal zu versuchen, ginge hier ins Leere.
         case .failed where !prospect.canContinue: nil
-        case .failed: needsSetup || ![.unauthorized, .noConsent].contains(card.problem?.code) ? card.problem?.researchText() : nil
+        case .failed: needsSetup || ![.unauthorized, .inviteRequired, .noConsent].contains(card.problem?.code) ? card.problem?.researchText() : nil
         default: nil
         }
     }

@@ -205,7 +205,7 @@ private struct DatenAbschnitt: View {
                 }
             if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention) }
         } header: { FormTitel("Deine Daten") } footer: {
-            Text.ganz("„Alle eigenen Daten löschen“ entfernt alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.\([.on, .left, .noPermission, .notAsked].contains(KalenderZugang.shared.state) ? " Der Kalender „Lichtstand“ bleibt auch stehen. Löschen kannst du ihn unter „Kalender“." : "")")
+            Text.ganz("„Alle eigenen Daten löschen“ entfernt alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch \(accessName)\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.\([.on, .left, .noPermission, .notAsked].contains(KalenderZugang.shared.state) ? " Der Kalender „Lichtstand“ bleibt auch stehen. Löschen kannst du ihn unter „Kalender“." : "")")
         }
         .listRowBackground(Theme.card)
     }
@@ -220,19 +220,33 @@ private struct DatenAbschnitt: View {
     }
 
     private var hasCopy: Bool { Abgleich.shared.engine?.hasSomething == true }
+    private var accessName: String { ServerZugang.shared.isApple ? "dein Konto" : "deinen Zugang" }
 
     /// Zuerst der Server, dann das iPhone. Andersherum bliebe die Kopie dort liegen, ohne dass hier noch jemand davon weiß.
     private func erase(onlyHere: Bool = false) async {
         guard !isErasing else { return }
         isErasing = true; problem = nil; defer { isErasing = false }
         let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
-        var rest: String?
+        let access = server.isApple ? "dein Konto" : "dein Zugang"
+        var rest: String?, remains = ""
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
             do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
-            rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
+            rest = hadCopy ? "Die Kopie und \(access) auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "\(access.prefix(1).uppercased())\(access.dropFirst()) auf dem Server wird gelöscht, sobald er erreichbar ist."
         } else {
-            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+            do {
+                // Nur mit einem frischen Beleg widerruft Apple die Erlaubnis. Wer dort abbricht, löscht nichts.
+                var confirmation: AppleConfirmation?
+                if server.isApple, server.access == .ready {
+                    confirmation = try await AppleAnmeldung.confirmDeletion()
+                    if confirmation == nil { return }
+                }
+                switch try await server.deleteAccount(confirmation) {
+                case .complete?: break
+                case .appleRemains?: remains = " \(ServerProblem.appleRemains)"
+                case nil: rest = ServerZugang.accountRemains
+                }
+            } catch { asksForPhoneOnly = true; return }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
         Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
@@ -247,7 +261,7 @@ private struct DatenAbschnitt: View {
         if let rest {
             app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
         } else if hadCopy || hadAccess {
-            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht")
+            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : access) auf dem Server sind gelöscht.\(remains)", title: "Alles gelöscht")
         }
     }
 }

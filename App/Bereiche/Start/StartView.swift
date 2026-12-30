@@ -21,6 +21,7 @@ struct StartView: View {
     @State private var loading: Task<Void, Never>?
     @State private var takesOffer = false
     @State private var wantsWeather = false
+    @State private var account = KontoAblauf()
 
     init(step: StartStep = .welcome) { _step = State(initialValue: step) }
 
@@ -92,7 +93,7 @@ struct StartView: View {
     private var footer: some View {
         VStack(spacing: Theme.Space.xs) {
             switch step {
-            case .welcome: primary("Los geht’s") { go(.name) }
+            case .welcome: StartKonto(flow: account) { if answers.name.isEmpty { answers.name = $0 } } next: { once { go(.name) } }
             case .health: primary("Weiter") { if hasHealth, problem == nil { askHealth() } else { go(.finish) } }
             case .finish: finishButtons
             case .name, .birthday, .sex, .body, .focus, .goals, .reminders:

@@ -6,4 +6,6 @@ SERVER_HOST =
 SERVER_KEY =
 // Rechnername der Seite, auf der man den Code für die eigene KI eingibt. Lichtstand zeigt ihn neben der Zahl. Leer heißt: ohne Adresse.
 SERVER_PAGE =
+// YES zeigt „Mit Apple fortfahren“ auf der Startseite und im Profil. Erst einschalten, wenn „Anmeldung mit Apple einschalten“ in docs/TESTFLIGHT.md erledigt ist. Leer heißt: aus.
+SERVER_APPLE =
 #include? "Local.xcconfig"

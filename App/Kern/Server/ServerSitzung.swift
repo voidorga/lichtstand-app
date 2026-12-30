@@ -79,6 +79,8 @@ final class ServerZugang {
     /// Nummer der letzten Zustimmung, wenn sie gar nicht mehr gilt. Die Seite sagt dann, was neu ist.
     var olderConsent: Int? { consent.isValid ? nil : consent.number }
     private(set) var access = ServerSession.Access.none
+    /// Was der Schlüsselbund über die Anmeldung weiß. `nil` ohne Zugang.
+    private(set) var signIn: ServerSession.SignIn?
     private(set) var account: AccountState?
     private(set) var quota: Quota?
     private(set) var problem: ServerProblem?
@@ -86,9 +88,29 @@ final class ServerZugang {
 
     var isConfigured: Bool { session != nil }
     /// Alles da, um Claude zu fragen.
-    var isReady: Bool { isConfigured && hasConsent && access == .ready }
-    /// Die Taste zum Einladungscode, überall gleich benannt.
-    var codeTitle: String { access == .expired ? "Neuen Code eingeben" : "Code eingeben" }
+    var isReady: Bool { isConfigured && hasConsent && access == .ready && !needsInvite }
+    /// Die Taste zum nächsten Schritt der Anmeldung, überall gleich benannt.
+    var codeTitle: String { needsApple ? (access == .expired ? "Neu anmelden" : "Anmelden") : access == .expired ? "Neuen Code eingeben" : "Code eingeben" }
+
+    // MARK: Konto
+
+    /// Schalter für neue Anmeldungen mit Apple: Bau-Einstellung `SERVER_APPLE`. Aus, bis Server und Apple dafür eingerichtet sind. Wer schon ein Konto hat, behält es.
+    static let offersApple: Bool = {
+        #if DEBUG
+        if NachgestellterServer.isOn { return NachgestelltesApple.fall != nil }
+        #endif
+        return ServerAdresse.current != nil && ServerAdresse.hasApple
+    }()
+    /// Das Konto hängt an Apple und nicht nur an diesem iPhone.
+    var isApple: Bool { signIn?.appleUser != nil }
+    /// Ein Konto, dem für Claude noch der Einladungscode fehlt.
+    var needsInvite: Bool { access == .ready && signIn?.needsInvite == true }
+    /// Der nächste Schritt ist die Anmeldung mit Apple. Ein abgelaufenes Konto mit Apple kommt nur so zurück.
+    var needsApple: Bool { access == .expired && isApple || access != .ready && Self.offersApple }
+    /// Ob das Profil den Abschnitt „Konto“ zeigt.
+    var showsAccount: Bool { isConfigured && (Self.offersApple || isApple) }
+    /// Kennung bei Apple. `nil` ohne ein Konto, das daran hängt.
+    func appleUser() async -> String? { (try? await session?.signIn())?.appleUser }
     /// Zustimmung und keine Beispieldaten. `ServerSession` fragt das direkt vor jeder Anfrage.
     private var mayAsk: Bool { hasConsent && !isDemo() }
 
@@ -119,11 +141,20 @@ final class ServerZugang {
         guard let session else { return ServerSession.Access.none }
         let known = await session.knownAccess()
         // Sonst zeigte die Oberfläche weiter den Stand vom Start, etwa aus der Zeit vor dem ersten Entsperren.
-        if let known, known != access { access = known }
+        if let known, known != access { await refreshAccess() }
         return known
     }
 
-    func refreshAccess() async { access = await session?.access() ?? ServerSession.Access.none }
+    func refreshAccess() async {
+        signIn = try? await session?.signIn()
+        access = await session?.access() ?? ServerSession.Access.none
+    }
+
+    /// Nach einer Antwort, die am Zugang liegen kann: Dann zeigen alle Seiten den nächsten Schritt. Ob nur der Code fehlt, weiß der Server.
+    func accessFailed(_ problem: ServerProblem) async {
+        if problem.code == .unauthorized { await refreshAccess() }
+        if problem.code == .inviteRequired { await loadAccount() }
+    }
 
     func setConsent(_ isGiven: Bool) {
         consent = isGiven ? .full : ClaudeConsent()
@@ -152,15 +183,64 @@ final class ServerZugang {
         await loadAccount()
     }
 
-    /// Kontingent und Fotos von heute. Ohne Zustimmung fragt es nicht.
+    /// Kontingent, Fotos von heute und ob dem Konto noch etwas fehlt. Nennt dem Server nur die Anmeldung, keine Werte.
     func loadAccount() async {
-        guard let session, isReady, !isLoading else { return }
-        isLoading = true; defer { isLoading = false }
-        do {
-            let state = try await session.account()
-            account = state; quota = state.quota; problem = nil
-        } catch { problem = error as? ServerProblem }
+        // Ohne Zustimmung und ohne den Abschnitt „Konto“ braucht das niemand.
+        guard let session, access == .ready, hasConsent || showsAccount, !isDemo(), !isLoading else { return }
+        await fetchAccount(session)
         await refreshAccess()
+    }
+    private func fetchAccount(_ session: ServerSession) async {
+        isLoading = true; defer { isLoading = false }
+        do { take(try await session.account()) } catch { problem = error as? ServerProblem }
+    }
+    /// Ohne Einladungscode sagt das Kontingent nichts.
+    private func take(_ state: AccountState) { account = state; quota = state.needsInvite ? nil : state.quota; problem = nil }
+
+    /// Meldet mit Apple an oder verknüpft den Zugang, der bisher nur an diesem iPhone hängt.
+    func continueWithApple(_ proof: AppleProof, replaces: Bool) async throws {
+        guard let session else { throw ServerProblem(.unavailable) }
+        Abgleich.shared.pairing?.reset()
+        try await session.continueWithApple(proof, replaces: replaces)
+        account = nil; quota = nil
+        // Erst fragen, dann zeigen: Sonst stünde bei einem Konto, das längst freigeschaltet ist, kurz „Code eingeben“ da.
+        await fetchAccount(session)
+        await refreshAccess()
+        // Zustimmung und Freigaben gelten nur für die Anmeldung, für die sie gegeben wurden. Das entscheidet der Abgleich.
+        Abgleich.shared.changed()
+    }
+
+    /// Schaltet Claude für das angemeldete Konto frei.
+    func redeem(_ code: InviteCode) async throws {
+        guard let session else { throw ServerProblem(.unavailable) }
+        do { take(try await session.redeem(code)) } catch { await refreshAccess(); throw error }
+        await refreshAccess()
+    }
+
+    /// Meldet dieses iPhone ab, auch ohne Netz. Auf dem Server wird nichts gelöscht. `only`: nur, wenn noch dieses Apple-Konto angemeldet ist, sonst `false`.
+    @discardableResult func signOut(only user: String? = nil) async throws -> Bool {
+        guard let session else { return false }
+        if let user, await appleUser() != user { return false }
+        try await session.signOut()
+        await isSignedOut(isDeleted: false)
+        return true
+    }
+
+    /// Löscht das Konto. Antwortet der Server nicht oder ist die Anmeldung abgelaufen, bleibt alles, wie es ist.
+    func deleteAppleAccount(_ confirmation: AppleConfirmation) async throws -> AccountDeletion {
+        guard let session else { throw ServerProblem(.unavailable) }
+        do {
+            let result = try await session.deleteAccount(confirmation)
+            await isSignedOut(isDeleted: true)
+            return result
+        } catch { await refreshAccess(); throw error }
+    }
+
+    /// Zustimmung und Freigaben enden mit der Anmeldung. Was auf dem Server liegen bleibt, merkt sich der Abgleich.
+    private func isSignedOut(isDeleted: Bool) async {
+        setConsent(false)
+        await Abgleich.shared.engine?.forget(isDeleted: isDeleted); Abgleich.shared.pairing?.reset()
+        await accountIsGone()
     }
 
     /// Stand aus der letzten Antwort.
@@ -172,26 +252,26 @@ final class ServerZugang {
     /// Nach „Nur hier löschen“ hat der Abgleich das Konto nachträglich gelöscht.
     func accountIsGone() async { account = nil; quota = nil; problem = nil; await refreshAccess() }
 
-    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `false`: Nur dieses iPhone hat den Zugang vergessen.
-    func deleteAccount() async throws -> Bool {
-        guard let session else { return true }
+    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `nil`: Nur dieses iPhone hat den Zugang vergessen.
+    func deleteAccount(_ confirmation: AppleConfirmation? = nil) async throws -> AccountDeletion? {
+        guard let session else { return .complete }
         await refreshAccess()
         let engine = Abgleich.shared.engine
         // Gesperrter Schlüsselbund heißt nicht „kein Konto“.
         guard access != .unreadable else { throw ServerProblem(.notSaved) }
-        guard access != .none else { await engine?.forget(isDeleted: false); return true }
-        var isDeleted = false
+        guard access != .none else { await engine?.forget(isDeleted: false); return .complete }
+        var result: AccountDeletion?
         if access != .expired {
-            do { try await session.deleteAccount(); isDeleted = true } catch {
+            do { result = try await session.deleteAccount(confirmation) } catch {
                 // Dass die Anmeldung abgelaufen ist, zeigt sich manchmal erst jetzt.
                 await refreshAccess()
                 guard access == .expired else { throw error }
             }
         }
-        if !isDeleted { try await session.forget() }
+        if result == nil { try await session.forget() }
         // Mit dem Konto sind auch die Kopie und alle Verbindungen gelöscht. Sonst bleibt ein Hinweis, was dort noch liegt.
-        await engine?.forget(isDeleted: isDeleted); Abgleich.shared.pairing?.reset()
+        await engine?.forget(isDeleted: result != nil); Abgleich.shared.pairing?.reset()
         await accountIsGone()
-        return isDeleted
+        return result
     }
 }

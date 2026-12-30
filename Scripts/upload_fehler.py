@@ -6,7 +6,7 @@ import re, sys
 HINTS = [
     (r'cloud signing permission|cloud-managed', 'Der Schlüssel darf nicht für die Verteilung signieren. Lösung: Teamschlüssel mit der Rolle Admin (Schritt 4).'),
     (r'authentication failed|not_authorized|unauthorized|status(?: code)?:? 40[13]|credentials', 'Apple nimmt den Schlüssel nicht an. Lösung: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 und APPLE_TEAM_ID prüfen (Schritt 4).'),
-    (r'application-groups|app groups|healthkit|no profiles? for|provisioning profile', 'Kennungen oder Berechtigungen passen nicht. Lösung: Haken und App Group bei allen vier App IDs prüfen (Schritt 2).'),
+    (r'application-groups|app groups|healthkit|applesignin|sign in with apple|no profiles? for|provisioning profile', 'Kennungen oder Berechtigungen passen nicht. Lösung: Haken und App Group bei allen vier App IDs prüfen, „Sign in with Apple“ nur bei der App selbst (Schritt 2).'),
     (r'app record|no suitable application|downloading app information', 'App Store Connect kennt die App nicht. Lösung: App mit dieser Bundle ID anlegen (Schritt 3).'),
     (r'agreement', 'Ein Vertrag fehlt oder ist abgelaufen. Lösung: in App Store Connect und auf developer.apple.com annehmen.'),
     (r'already been used|redundant binary|bundle version must be higher|previously uploaded', 'Diese Build-Nummer gibt es schon. Lösung: Workflow neu starten.'),

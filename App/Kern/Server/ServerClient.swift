@@ -10,9 +10,12 @@ struct ServerAdresse: Sendable {
         #if DEBUG
         if NachgestellterServer.isOn { return ServerAdresse(host: "server.invalid", key: "test") }
         #endif
-        func value(_ name: String) -> String { (Bundle.main.object(forInfoDictionaryKey: name) as? String ?? "").trimmingCharacters(in: .whitespaces) }
         return ServerAdresse(host: value("LSServerHost"), key: value("LSServerKey"))
     }()
+
+    /// `SERVER_APPLE = YES`: Der Server und das Entwicklerkonto sind für die Anmeldung mit Apple eingerichtet.
+    static let hasApple = value("LSServerApple") == "YES"
+    private static func value(_ name: String) -> String { (Bundle.main.object(forInfoDictionaryKey: name) as? String ?? "").trimmingCharacters(in: .whitespaces) }
 
     private init?(host: String, key: String) {
         guard !host.isEmpty, !key.isEmpty, let base = URL(string: "https://\(host)"), base.host() == host else { return nil }

@@ -93,6 +93,7 @@ struct EigeneKIEinrichtung: View {
     @State private var chosen: Set<ShareArea> = []
     @State private var isSending = false
     @State private var isFinishing = false
+    @State private var flow = KontoAblauf()
     @State private var problem: ServerProblem?
 
     var body: some View {
@@ -105,7 +106,7 @@ struct EigeneKIEinrichtung: View {
                     }
                 }
         }
-        .interactiveDismissDisabled(isSending || isFinishing)
+        .interactiveDismissDisabled(isSending || isFinishing || flow.isBusy)
         // Wer abbricht, hat nicht zugestimmt.
         .onDisappear { engine.disagree() }
         .task { await server.refreshAccess() }
@@ -186,8 +187,7 @@ struct EigeneKIEinrichtung: View {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
-                    PageTitle(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", subtitle: EinladungsCode.note(isExpired: server.access == .expired), alignment: .center)
-                    EinladungsCode(reader: reader, isSending: $isSending, done: finish)
+                    Zugangsschritt(reader: reader, flow: flow, isSending: $isSending, needsCode: false, done: finish)
                 }
                 .padding(Theme.Space.l)
             }

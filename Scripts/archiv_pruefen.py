@@ -6,7 +6,7 @@ import os, pathlib, plistlib, re, subprocess, sys
 archive, prefix, number = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 app = archive / 'Products/Applications/Lichtstand.app'
 watch = app / 'Watch/LichtstandWatch.app'
-health = 'com.apple.developer.healthkit'
+health, apple = 'com.apple.developer.healthkit', 'com.apple.developer.applesignin'
 bundles = {  # Ordner: (Kennung, braucht Health)
     app: ('lichtstand', True),
     app / 'PlugIns/LichtstandWidgets.appex': ('lichtstand.widgets', False),
@@ -31,6 +31,8 @@ for path, (identifier, needs_health) in bundles.items():
     rights = plistlib.loads(run('codesign', '-d', '--entitlements', '-', '--xml', str(path)) or plistlib.dumps({}))
     check(rights.get('com.apple.security.application-groups') == [f'group.{prefix}.lichtstand'], f'{name}: App Group fehlt in der Signatur')
     check(rights.get(health, False) == needs_health, f'{name}: Health-Berechtigung falsch')
+    # Nur die App selbst meldet an. Widgets und Uhr brauchen dafür nichts.
+    check(rights.get(apple) == (['Default'] if path == app else None), f'{name}: Berechtigung „Mit Apple anmelden“ falsch. Lösung: App/Lichtstand.entitlements')
     check(not rights.get('get-task-allow'), f'{name}: ist als Debug-Fassung signiert')
     binary = path / info['CFBundleExecutable']
     archs = run('lipo', '-archs', str(binary)).decode().split()
@@ -45,16 +47,19 @@ check(len(versions) == 1, f'Verschiedene Versionen: {versions}')
 if app.is_dir():
     info = plistlib.loads((app / 'Info.plist').read_bytes())
     check('ITSAppUsesNonExemptEncryption' in info, 'Angabe zur Verschlüsselung fehlt, App Store Connect würde bei jedem Build fragen')
-    for setting, key in (('SERVER_HOST', 'LSServerHost'), ('SERVER_KEY', 'LSServerKey'), ('SERVER_PAGE', 'LSServerPage')):
+    for setting, key in (('SERVER_HOST', 'LSServerHost'), ('SERVER_KEY', 'LSServerKey'), ('SERVER_PAGE', 'LSServerPage'), ('SERVER_APPLE', 'LSServerApple')):
         wanted = os.environ.get(setting, '')
         check(not wanted or info.get(key) == wanted, f'{key} ist nicht der Wert aus {setting}, Claude und die eigene KI gingen nicht')
     host, key, page = (info.get(name, '') for name in ('LSServerHost', 'LSServerKey', 'LSServerPage'))
     check(bool(host) == bool(key), 'SERVER_HOST und SERVER_KEY gehören zusammen, einer davon fehlt')
     for setting, value in (('SERVER_HOST', host), ('SERVER_PAGE', page)):
         check(re.fullmatch(r'[A-Za-z0-9.-]*', value), f'{setting} ist kein Rechnername. Lösung: ohne „https:“, Port und Pfad eintragen')
+    offers_apple = info.get('LSServerApple', '')
+    check(offers_apple in ('', 'YES'), 'SERVER_APPLE ist weder leer noch YES, der Knopf fehlte dann ohne Meldung')
+    check(not offers_apple or host, 'SERVER_APPLE ohne SERVER_HOST: Ohne Server gibt es kein Konto')
     # Alles in der App lässt sich auslesen. Ein geheimer Schlüssel öffnete dort die Daten aller Konten.
     check(not key or key.startswith('sb_publishable_'), 'SERVER_KEY ist nicht der öffentliche Schlüssel. Lösung: den eintragen, der mit „sb_publishable_“ beginnt')
-    print(f"Claude: {'dabei' if host else 'nicht dabei, SERVER_HOST fehlt'}. Eigene KI: {'dabei' if host and page else 'nicht dabei, SERVER_HOST oder SERVER_PAGE fehlt'}.")
+    print(f"Claude: {'dabei' if host else 'nicht dabei, SERVER_HOST fehlt'}. Eigene KI: {'dabei' if host and page else 'nicht dabei, SERVER_HOST oder SERVER_PAGE fehlt'}. Anmeldung mit Apple: {'dabei' if offers_apple else 'aus, SERVER_APPLE ist leer'}.")
     check((app / 'PrivacyInfo.xcprivacy').is_file(), 'PrivacyInfo.xcprivacy fehlt in der App')
     check(any((archive / 'dSYMs').glob('Lichtstand.app.dSYM')), 'Symbole für Absturzberichte fehlen')
 

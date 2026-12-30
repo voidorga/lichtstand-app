@@ -13,6 +13,7 @@ struct ClaudeEinrichtung: View {
     @State private var isSending = false
     @State private var isFinished = false
     @State private var isTyping = false
+    @State private var flow = KontoAblauf()
 
     var body: some View {
         NavigationStack {
@@ -22,8 +23,7 @@ struct ClaudeEinrichtung: View {
                         // Mit Tastatur stünde sonst nur ihr unterer Teil unter dem X.
                         if !isTyping { LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true) }
                         if isFinished { finished } else if !server.hasConsent { consent } else {
-                            heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note(isExpired: server.access == .expired))
-                            EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: $isTyping, done: finish)
+                            Zugangsschritt(reader: reader, flow: flow, isSending: $isSending, showsKeyboard: $isTyping, done: finish)
                         }
                     }
                     .padding(Theme.Space.l)
@@ -34,8 +34,9 @@ struct ClaudeEinrichtung: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .interactiveDismissDisabled(isSending)
-        .task { await server.refreshAccess(); if server.isReady { finish() } }
+        .interactiveDismissDisabled(isSending || flow.isBusy)
+        // Bei einem Konto mit Apple weiß nur der Server, ob der Code noch fehlt.
+        .task { await server.refreshAccess(); if server.isApple { await server.loadAccount() }; if server.isReady { finish() } }
     }
 
     private func heading(_ title: String, _ text: String) -> some View {
@@ -87,10 +88,36 @@ struct ClaudeEinrichtung: View {
     }
 }
 
-/// Feld für den Einladungscode mit „Verbinden“. Meldet das iPhone beim Server an, für den Assistenten und für die eigene KI.
+/// Was für den Zugang noch fehlt: zuerst das Konto mit Apple, dann der Einladungscode. Für den Assistenten und die eigene KI.
+struct Zugangsschritt: View {
+    let reader: ScrollViewProxy, flow: KontoAblauf
+    @Binding var isSending: Bool
+    var showsKeyboard = Binding.constant(false)
+    /// Die eigene KI braucht nur ein Konto, keinen Code.
+    var needsCode = true
+    let done: () -> Void
+    @State private var server = ServerZugang.shared
+
+    var body: some View {
+        // Kennt der Server die Anmeldung mit Apple noch nicht, geht es wie früher mit dem Code allein.
+        if server.needsApple, flow.problem?.code != .appleOff || server.isApple {
+            PageTitle(server.access == .expired ? "Anmeldung abgelaufen" : "Anmelden",
+                      subtitle: server.access == .expired ? "Melde dich neu an, dann geht es weiter." : needsCode ? "Melde dich an, um Lichtstand Intelligence zu benutzen." : "Melde dich an, um deine eigene KI zu verbinden.", alignment: .center)
+            AppleKnopf(flow: flow) { if !needsCode || !server.needsInvite { done() } }
+        } else {
+            EinladungsCode.heading
+            EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: showsKeyboard, done: done)
+        }
+    }
+}
+
+/// Feld für den Einladungscode mit „Verbinden“. Schaltet das Konto mit Apple frei oder meldet, ohne eins, dieses iPhone beim Server an.
 struct EinladungsCode: View {
-    static func note(isExpired: Bool) -> String {
-        isExpired ? "Dein alter Code gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen." : "Gib den Code mit 10 Zeichen ein, den du bekommen hast. Er gilt für dieses iPhone."
+    @MainActor static var heading: PageTitle {
+        let server = ServerZugang.shared, isExpired = server.access == .expired
+        return PageTitle(isExpired ? "Anmeldung abgelaufen" : "Einladungscode",
+                         subtitle: isExpired ? "Dein alter Code gilt nicht mehr. Bitte die Person, die dich eingeladen hat, um einen neuen."
+                             : "Gib den Code mit 10 Zeichen ein, den du bekommen hast. Er gilt für \(server.isApple ? "dein Konto" : "dieses iPhone").", alignment: .center)
     }
     /// Der Verlauf, in dem das Feld liegt.
     let reader: ScrollViewProxy
@@ -117,8 +144,7 @@ struct EinladungsCode: View {
                 Text.ganz(SyncText.expired(engine.state, now: Date())).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let problem {
-                Label { Text.ganz(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
-                    .labelStyle(ZeichenUeberText()).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Text.ganz(problem.codeText()).font(.footnote).foregroundStyle(Theme.attention).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             } else if InviteCode.hasForeign(code) {
                 Text.ganz("Im Code kommen nur Buchstaben und Ziffern vor, aber kein I, L, O, 0 und 1.").font(.subheadline).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -142,7 +168,8 @@ struct EinladungsCode: View {
         isSending = true; problem = nil
         Task {
             defer { isSending = false }
-            do { try await ServerZugang.shared.signUp(invite); isTyping = false; done() } catch { problem = error as? ServerProblem ?? ServerProblem(.unavailable) }
+            let server = ServerZugang.shared
+            do { if server.isApple { try await server.redeem(invite) } else { try await server.signUp(invite) }; isTyping = false; done() } catch { problem = error as? ServerProblem ?? ServerProblem(.unavailable) }
         }
     }
 }

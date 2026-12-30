@@ -1,0 +1,67 @@
+import AuthenticationServices
+import LichtstandAktionen
+import LichtstandUI
+import SwiftUI
+
+/// „Mit Apple fortfahren“ samt Warten, Fehler und der Frage nach einem anderen Konto. Den Knopf zeichnet Apple, das verlangen dessen Regeln.
+struct AppleKnopf: View {
+    let flow: KontoAblauf
+    /// Auf der Startseite geht es auch ohne Konto weiter. Der Fehler steht dort über dem Knopf.
+    var canSkip = false
+    /// Der Vorname, den Apple nur beim ersten Mal nennt.
+    var named: (String) -> Void = { _ in }
+    var done: () -> Void = {}
+    @State private var nonce = ""
+    @ScaledMetric(relativeTo: .headline) private var height = 50.0
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if canSkip { note }
+            button
+            if !canSkip { note }
+        }
+        .rueckfrage("Dieses Apple-Konto wird schon benutzt", isPresented: Binding(get: { flow.taken != nil }, set: { if !$0 { flow.dropTaken() } }), presenting: flow.taken) { answer in
+            Button("Dort anmelden") { signIn(answer, replaces: true) }
+            Button("Abbrechen", role: .cancel) { flow.dropTaken() }
+        } message: { _ in Text("Es gehört zu einem anderen Lichtstand-Konto. Hier wurde nichts geändert.") }
+    }
+
+    @ViewBuilder private var note: some View {
+        if let problem = flow.problem {
+            Text.ganz(problem.appleText(canSkip: canSkip)).font(.footnote).foregroundStyle(Theme.attention).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+        }
+    }
+
+    private var button: some View {
+        SignInWithAppleButton(.continue) { request in
+            nonce = AppleAnmeldung.newNonce()
+            AppleAnmeldung.prepare(request, nonce: nonce)
+        } onCompletion: { result in
+            do { if let answer = try AppleAnmeldung.read(result, nonce: nonce) { received(answer) } else { flow.forgetProblem() } } catch { flow.fail(error) }
+        }
+        .signInWithAppleButtonStyle(.white)
+        #if DEBUG
+        .accessibilityHidden(NachgestellterServer.isOn)
+        .overlay { if NachgestellterServer.isOn { NachgestellterAppleKnopf(received: received) { flow.forgetProblem() } } }
+        #endif
+        // Die Schrift darin wächst mit der Höhe des Knopfs.
+        .frame(height: min(height, 64)).clipShape(MainButtonStyle.shape)
+        .overlay {
+            if flow.step == .signingIn {
+                MainButtonStyle.shape.fill(Theme.selected).overlay { ProgressView().tint(Theme.onAccent) }.accessibilityElement(children: .ignore).accessibilityLabel("Wird angemeldet")
+            }
+        }
+        .disabled(flow.isBusy)
+    }
+
+    private func received(_ answer: AppleAntwort) {
+        // Sofort: Scheitert danach der Server, nennt Apple den Namen beim zweiten Mal nicht mehr.
+        if let name = answer.firstName, !name.isEmpty { named(name) }
+        signIn(answer, replaces: false)
+    }
+
+    private func signIn(_ answer: AppleAntwort, replaces: Bool) {
+        Task { if await flow.signIn(answer, replaces: replaces) { done() } }
+    }
+}

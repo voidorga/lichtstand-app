@@ -58,7 +58,9 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     }()
     static let isOn = fall != nil
     static let isMoved = isOn && Pruefansicht.arguments.contains("-server-umzug")
-    static let isSignedIn = isOn && !isMoved && !Pruefansicht.arguments.contains("-server-neu")
+    /// Es gibt einen Zugang, und Claude ist damit frei.
+    static let isSignedIn = hasAccess && !NachgestelltesApple.needsInvite
+    private static let hasAccess = isOn && !isMoved && !Pruefansicht.arguments.contains("-server-neu") && (NachgestelltesApple.fall == nil || NachgestelltesApple.isSignedIn)
     static let hasOldKey = Pruefansicht.arguments.contains("-alter-schluessel")
 
     /// Schlüsselbund im Arbeitsspeicher, damit kein Test etwas auf dem Simulator hinterlässt.
@@ -67,9 +69,9 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         private let lock = NSLock()
         private var token: ServerToken?
         init() {
-            guard isSignedIn else { return }
+            guard hasAccess else { return }
             let seconds: Double = [.abgelaufen, .kiAbgelaufen, .kiAbgelaufenVerbunden].contains(fall) ? -60 : 3600
-            let text = #"{"access":"a","refresh":"r","expires":\#(Date().timeIntervalSinceReferenceDate + seconds),"isExpired":false,"signIn":"test"}"#
+            let text = #"{"access":"a","refresh":"r","expires":\#(Date().timeIntervalSinceReferenceDate + seconds),"isExpired":false,"signIn":"test"\#(NachgestelltesApple.savedFields)}"#
             token = try? JSONDecoder().decode(ServerToken.self, from: Data(text.utf8))
         }
         func read() throws -> ServerToken? { lock.withLock { token } }
@@ -115,6 +117,14 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     }
 
     private func answer(_ path: String, _ method: String, _ body: JSONValue) async {
+        if NachgestelltesApple.fall != nil, let kind = NachgestelltesKonto.kind(path, method, body) {
+            if NachgestelltesKonto.isHeld { await Halt.antwort.wait { !Self.lock.withLock { isStopped } } }
+            switch Self.lock.withLock({ NachgestelltesKonto.answer(kind, body) }) {
+            case .json(let status, let fields): await reply(status, fields)
+            case .fail(let code): fail(code)
+            }
+            return
+        }
         switch path {
         case "/auth/v1/signup":
             if Self.fall == .falscherCode { await reply(403, ["message": "invite_invalid"]) } else { await reply(200, Self.token) }
@@ -125,7 +135,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case _ where path.hasPrefix("/functions/v1/sync") || path.hasPrefix("/functions/v1/connect") || path.hasPrefix("/auth/v1/oauth") || path.hasPrefix("/auth/v1/user"):
             await copy(path, method, body)
         case "/functions/v1/account":
-            await reply(200, ["features": ["ai": true, "sync": .bool(Self.fall != .kiPause), "mcp_read": .bool(Self.fall != .kiPause)], "models": ["standard", "thorough"], "quota": Self.quota(Self.fall == .kontingent ? 1 : 0.42), "photos_left": Self.fall == .fotoLeer ? 0 : 27, "sharing": Self.numbers])
+            await reply(200, Self.account)
         case "/functions/v1/ai": await ask(body)
         default: await reply(404, ["type": "error", "code": "not_found"])
         }
@@ -142,6 +152,11 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     private static let token: JSONValue = ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600]
     private static var nextMonday: DayKey { DayKey.today.trainingMonday.adding(7) }
+    static var account: JSONValue {
+        let state: JSONValue = ["features": ["ai": true, "sync": .bool(fall != .kiPause), "mcp_read": .bool(fall != .kiPause)], "models": ["standard", "thorough"], "quota": quota(fall == .kontingent ? 1 : 0.42), "photos_left": fall == .fotoLeer ? 0 : 27, "sharing": numbers]
+        guard NachgestelltesApple.fall != nil, let fields = state.fields else { return state }
+        return .object(fields.merging(NachgestelltesKonto.fields) { $1 })
+    }
     private static func quota(_ used: Double) -> JSONValue {
         let monday = nextMonday.start()
         return ["used": .number(used), "resets_at": .string(monday.formatted(.iso8601))]

@@ -42,7 +42,7 @@ extension CoachGespraech {
             return (answer.findings.map { ResearchCard.State.found($0) } ?? .nothing, answer.needsHelp)
         } catch {
             let problem = error as? ServerProblem ?? ServerProblem(.unavailable)
-            if problem.code == .unauthorized { await ServerZugang.shared.refreshAccess() }
+            await ServerZugang.shared.accessFailed(problem)
             return (ResearchCard.State(problem), false)
         }
     }
