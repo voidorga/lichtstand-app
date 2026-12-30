@@ -29,7 +29,7 @@ public struct SunTimes: Sendable, Equatable {
     /// sonst gälte nach dem letzten Untergang davor den ganzen Tag Nacht.
     public init(days: [(start: Date, sunrise: Date?, sunset: Date?)], isDay: Bool, now: Date) {
         let today = days.last { $0.start <= now }, hasTimes = today?.sunrise != nil && today?.sunset != nil
-        self.init(sunrises: hasTimes ? days.map(\.sunrise) : [], sunsets: hasTimes ? days.map(\.sunset) : [], isDay: isDay)
+        self.init(sunrises: hasTimes ? days.map { $0.sunrise } : [], sunsets: hasTimes ? days.map { $0.sunset } : [], isDay: isDay)
     }
 
     public func light(at now: Date) -> Light {
