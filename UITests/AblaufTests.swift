@@ -296,6 +296,7 @@ final class AblaufTests: XCTestCase {
             XCTAssertFalse(report.label.contains("ueberhoert"), "\(round): Der zweite Tipp erreicht die Leiste: \(report.label)")
             guard plus.waitForExistence(timeout: 5) else { user.photograph("doppeltipp-\(round)", in: self); return XCTFail("\(round): Nach einem Doppeltipp auf das X fehlt das Plus") }
         }
+        user.tap(plus); XCTAssertTrue(first.waitForExistence(timeout: 8), "Zuletzt öffnet das Plus das Menü nicht")
     }
 
     /// In großer Schrift steht „Rückgängig“ unter dem Text.

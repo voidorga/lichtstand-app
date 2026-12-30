@@ -61,7 +61,7 @@ private final class PlusWaechter: NSObject, UITabBarControllerDelegate {
     }
 
     /// Fängt weitere Tipps auf das Plus ab, bevor die Leiste sie sieht, solange die App sie ohnehin überhört.
-    /// Lehnt sie einen Tipp ab, auf den nichts folgt, lässt iOS 27 den runden Knopf manchmal vor den Bedienungshilfen versteckt (gemessen 7 von 20). Zu sehen ist er, VoiceOver fand ihn aber nicht mehr.
+    /// Lehnt sie einen Tipp ab, auf den nichts folgt, lässt iOS 27 den runden Knopf manchmal vor den Bedienungshilfen versteckt (gemessen 7 von 20). Zu sehen war er, Bedientests fanden ihn aber nicht mehr, VoiceOver vermutlich auch nicht.
     private func cover(_ bar: UITabBarController) {
         guard lid == nil, let place = plusFrame(in: bar) else { return }
         let lid = UIControl(frame: place)
