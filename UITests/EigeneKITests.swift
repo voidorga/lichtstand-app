@@ -227,7 +227,7 @@ final class EigeneKITests: XCTestCase {
         user.expect("Das Löschen auf dem Server ging nicht mehr", timeout: 20); user.expect("Entferne Lichtstand"); show("eigene-ki-rest", user, pages: 2)
         user.tap("Verstanden"); gone("Das Löschen auf dem Server", user)
         user = open("kiRest", screen: "einstellungen")
-        user.expect("Hinweis zu deiner früheren Kopie", timeout: 20)
+        user.expectBelow("Deine eigene KI"); user.expect("Hinweis zu deiner früheren Kopie", timeout: 20)
     }
 
     // MARK: Verwalten
@@ -292,7 +292,7 @@ final class EigeneKITests: XCTestCase {
         user.expect("Deine Anmeldung ist abgelaufen", timeout: 30); user.expect("Neu einrichten"); user.expect("Eine verbundene KI kann die Werte auf dem Server weiter lesen"); XCTAssertFalse(user.element("Übertragung beenden").exists || user.app.staticTexts["Verbunden"].exists || user.app.buttons["Freigaben"].exists || user.element("von 9 Bereichen").exists, "Ohne Anmeldung steht ein Knopf oder Abschnitt ohne Wirkung da"); show("eigene-ki-abgelaufen", user)
         user.tap("Neu einrichten"); user.expect("Was darf deine KI sehen?")
         user.toggle("Schlafwert, Dauer"); user.settle(); user.tap("Weiter"); user.tap("Zustimmen"); user.expect("Anmeldung abgelaufen"); user.expect("Dein alter Code gilt nicht mehr"); user.expect("Trennen und Löschen gehen von hier nicht mehr"); user.settle(); user.photograph("eigene-ki-neuer-code", in: self)
-        user = open("kiAbgelaufen", screen: "einstellungen"); user.expect("Deine eigene KI"); user.expect("Anmeldung abgelaufen", timeout: 30); show("eigene-ki-einstellungen-abgelaufen", user)
+        user = open("kiAbgelaufen", screen: "einstellungen"); user.expectBelow("Deine eigene KI"); user.expect("Anmeldung abgelaufen", timeout: 30); show("eigene-ki-einstellungen-abgelaufen", user)
         // Eine bekannte Verbindung steht noch da, aber ohne Weg zu einem Trennen, das nicht mehr ankommt.
         user = open("kiAbgelaufenVerbunden")
         user.expect("Von hier nicht mehr zu trennen", timeout: 30); XCTAssertFalse(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch.exists, "Die Verbindung lässt sich noch öffnen"); show("eigene-ki-abgelaufen-verbunden", user, pages: 2)
@@ -310,13 +310,14 @@ final class EigeneKITests: XCTestCase {
         user.tap("Übertragung beenden und Kopie löschen"); user.tap(user.app.buttons["Beenden und löschen"].firstMatch)
         gone("Kopie wird gelöscht", user); XCTAssertGreaterThan(requests(user), 0, "Mit Beispieldaten ging das Löschen nicht")
         user = open(nil, screen: "einstellungen")
-        user.expect("Wecker"); user.settle()
+        // Die Zeile stünde direkt darüber.
+        user.expectBelow("Änderungen"); user.settle()
         XCTAssertFalse(user.element("Deine eigene KI").exists, "Ohne Server steht die Zeile da")
         user = open("kiVerbunden", screen: "einstellungen")
-        user.expect("Deine eigene KI"); user.expect("3\u{A0}Verbindungen", timeout: 20); show("eigene-ki-einstellungen", user)
+        user.expectBelow("Deine eigene KI"); user.expect("3\u{A0}Verbindungen", timeout: 20); show("eigene-ki-einstellungen", user)
         user.tap("Deine eigene KI"); user.expect("Zuletzt übertragen")
         user = open("ki", screen: "einstellungen")
-        user.expect("Deine eigene KI"); user.expect("Nicht verbunden", timeout: 20); user.settle(); user.photograph("eigene-ki-einstellungen-nicht-verbunden", in: self)
+        user.expectBelow("Deine eigene KI"); user.expect("Nicht verbunden", timeout: 20); user.settle(); user.photograph("eigene-ki-einstellungen-nicht-verbunden", in: self)
         user = open("kiLeer")
         user.tap("Freigaben"); user.tap("Eigene Journal-Einträge auswählen"); user.expect("Du hast noch keine eigenen Einträge"); user.expect("auch, wenn du sie im Journal ausgeblendet hast"); show("eigene-ki-eigene-eintraege-leer", user)
         XCTAssertFalse(user.app.switches.matching(NSPredicate(format: "label CONTAINS 'anzeigen'")).firstMatch.exists, "Hier stehen Schalter zum Ausblenden")
@@ -334,14 +335,14 @@ final class EigeneKITests: XCTestCase {
     /// Zuerst der Server. Ist er nicht erreichbar, bleibt alles, bis der Nutzer „Nur hier löschen“ wählt.
     func testAllesLoeschen() {
         var user = open("kiOffline", screen: "einstellungen")
-        user.expect("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
+        user.expectBelow("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
         user.expect("lässt sich gerade nicht löschen", timeout: 20); user.settle(); user.photograph("eigene-ki-alles-loeschen", in: self)
         user.tap(user.app.alerts.buttons["Später nochmal"].firstMatch); user.settle()
         user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
         user.expect("lässt sich gerade nicht löschen", timeout: 20); user.tap(user.app.alerts.buttons["Nur hier löschen"].firstMatch)
         user.expect("Nur hier gelöscht", timeout: 20); user.expect("Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist"); user.settle(); user.photograph("eigene-ki-nur-hier-geloescht", in: self)
         user = open("kiVerbunden", screen: "einstellungen")
-        user.expect("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
+        user.expectBelow("Deine eigene KI"); user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
         user.expect("Deine Daten auf diesem iPhone und die Kopie auf dem Server sind gelöscht", timeout: 20); user.settle(); user.photograph("eigene-ki-alles-geloescht-hinweis", in: self)
         user.tap(user.app.alerts.buttons["Verstanden"].firstMatch)
         // Hier liegt die Seite nicht in einem Blatt und bleibt stehen. Mit dem Zugang verschwindet der Satz über den Server.

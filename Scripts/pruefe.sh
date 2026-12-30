@@ -292,7 +292,7 @@ done
 # Ordner aus `src`, den es nicht mehr gibt, ist ein Fehler, damit nichts still veraltet.
 for path in "${src[@]}" UITests; do [ -d "$path" ] || report "Ordner fehlt. Lösung: src in Scripts/pruefe.sh anpassen." "$path"; done
 # In den Einstiegsdateien zählen nur diese Ausdrücke nicht, alles andere darin wird geprüft.
-entries='^App/Bereiche/(Einstellungen/(EinstellungenView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
+entries='^App/Bereiche/(Einstellungen/(EinstellungenView|DatenSichernView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
 fixed='Zyklus(Einstieg|Zeile|Hinweis|Blatt|EinstellungenView)\(|ZyklusText\.exportNote|settings\.cycle\.(isOn|onToday)|userData\.own\.cycle\.isEmpty|entersLab|LaborEintragView\(|LaborAbschnitt\(|Formel heißt PhenoAge|Neun Laborwerte nach PhenoAge'
 # Die beiden Symbolnamen und die Übungs-ID des Fahrrad-Crunch werden vor der Suche entfernt, der Rest der Zeile zählt.
 code=$(find . -name '*.swift' -not -path '*/.*' -not -path '*/Tests/*' -not -path './UITests/*' -not -path './build/*' -print0 \
@@ -326,12 +326,12 @@ guarded "Eigene Körperwerte" \
 guarded "Gesundheitsdokumente" \
   'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)|path: "befunde"' \
   "Dokumente bleiben in App/Bereiche/Labor und gehen an kein Sprachmodell, keinen Server, keine Uhr und kein Widget." \
-  App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift
+  App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/DatenSichernView.swift
 # In diesen Dateien entsteht auch, was an den Assistenten geht. Dort sind nur ganze, feste Zeilen erlaubt.
 erlaubt='let unlisted = isLoaded \? Dokumentmappe\.store\.unlisted\(in: userData\.own\.documents\) : \[\]$|if Pruefansicht\.losesDocumentEntry \{ try\? Dokumentmappe\.store\.add\(Data\("%PDF"\.utf8\), as: UUID\(\)\) \}$|try Dokumentmappe\.store\.erase\(\)$'
 erlaubt+='|case \.dokument: if let document = model\.data\.documents\.first \{ DokumentView\(id: document\.id\) \}$|if !model\.userData\.own\.documents\.isEmpty \{ Toggle\(isOn: \$includesDocuments\) \{ FarbLabel\("Mit deinen Dokumenten", "doc\.text\.fill", Theme\.water\) \} \}$'
 erlaubt+='|let chosen = includesDocuments \? model\.userData\.own\.documents : \[\], names = chosen\.exportNames$|let all = Dictionary\(uniqueKeysWithValues: chosen\.map \{ [^;]*Dokumentmappe\.store\.url\(\$0\.id\)\) \}\)$|let note = "[^;]*model\.userData\.own\.documents\.isEmpty [^;]*"$'
-hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/DatenSichernView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
 [ -n "$hits" ] && report "Gesundheitsdokumente in einer Datei, aus der auch der Assistent liest. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
 # Kein Weg hinaus in jeder Datei unter Labor/, die Dokumente kennt.
 papers=$(grep -rlE 'HealthDocument|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Bereiche/Labor "$kit"/Daten/Befunde.swift | grep -v 'Kanarie\.swift$'; ls App/Bereiche/Labor/Dokument*.swift)
@@ -417,11 +417,11 @@ guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
   "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
   "$kit"/Daten/{EigeneDaten,Ablage,Dateiablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
-  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift App/Kern/Kalender/KalenderEchtprobe.swift
+  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenSichernView}.swift App/Kern/Kalender/KalenderEchtprobe.swift
 
 # Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
-  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
+  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{DatenSichernView,DatenExport}.swift
 
 # Was nach außen geht (Aktionen, Export für die eigene KI, Vertrag mit dem Server), kennt nur den eigenen Datentyp aus dem Modul
 # LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.

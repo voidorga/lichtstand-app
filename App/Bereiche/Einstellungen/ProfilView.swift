@@ -9,9 +9,11 @@ struct ProfilView: View {
     @State private var draft = UserProfile()
     @State private var isLoaded = false
     @State private var computedPulse: Double?
+    @State private var goal: ProfilZiel?
 
     var body: some View {
         Form {
+            ProfilKopf(profile: draft)
             if model.data.settings.demoMode {
                 Section { Text.ganz("Im Demo-Modus gehört dieses Profil zu den Beispieldaten und lässt sich nicht ändern. Schalte den Demo-Modus in den Einstellungen aus, um dein eigenes einzutragen.").foregroundStyle(Theme.textSoft) }
                     .listRowBackground(Theme.card)
@@ -20,6 +22,7 @@ struct ProfilView: View {
         }
         .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $goal) { $0.sheet }
         .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
         .onChange(of: draft.birthDate) { updatePulse() }
         .onChange(of: model.awaitsFirstValues) { updatePulse() }
@@ -29,6 +32,8 @@ struct ProfilView: View {
     }
 
     @ViewBuilder private var fields: some View {
+        // Erst sichern: Das Blatt rechnet mit Alter, Größe und Geschlecht aus dem gespeicherten Profil.
+        ProfilZielwerte(age: draft.age()) { save(); goal = $0 }
         Section {
             NameFeld(name: $draft.name)
             GeburtsdatumFeld(date: $draft.birthDate)
@@ -60,22 +65,6 @@ struct ProfilView: View {
             FormTitel("Puls", info: ["Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training mindestens eine Minute gehalten hast. Stimmt er nicht, verwirf ihn, dann gilt der nächste. S/min steht für Schläge pro Minute."])
         } footer: { Text.ganz("Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.") }
         .listRowBackground(Theme.card)
-
-        Section {
-            Toggle(isOn: automaticSleep) { Text.ganz("Schlafziel nach Empfehlung").blassWennGesperrt() }
-            if let own = draft.ownSleepGoal {
-                Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: SleepGoal.limits, step: SleepGoal.step) {
-                    Text.ganz(Format.duration(own)).monospacedDigit().blassWennGesperrt()
-                }
-            } else {
-                LabeledContent { Text.ganz(Format.duration(recommendedSleep)) } label: { Text.ganz("Empfohlen").blassWennGesperrt() }
-            }
-        } header: {
-            FormTitel("Schlaf", info: ["An deinem Schlafziel misst Lichtstand deinen Schlaf. Es ändert sich nicht von selbst. Zuschläge für Belastung und Schlafdefizit kommen immer dazu."])
-        } footer: {
-            if let suggested = model.output.suggestedSleepGoal { Text.ganz("Vorschlag aus deinen letzten 90 Tagen: \(KoerperText.sentence(Format.duration(suggested)))") }
-        }
-        .listRowBackground(Theme.card)
     }
 
     private var estimatedPulse: Double { HeartZones.estimatedMaximum(age: draft.age()) }
@@ -92,18 +81,14 @@ struct ProfilView: View {
     private var automaticPulse: Binding<Bool> {
         Binding(get: { draft.maxHeartRateOverride == nil }, set: { draft.maxHeartRateOverride = $0 ? nil : automaticValue.rounded() })
     }
-    private var recommendedSleep: Double { SleepGoal(age: draft.age()).recommended }
-    private var automaticSleep: Binding<Bool> {
-        Binding(get: { draft.ownSleepGoal == nil }, set: { draft.sleepNeedOverride = $0 ? nil : model.output.suggestedSleepGoal ?? recommendedSleep })
-    }
 
-    /// Schreibt nur die Felder dieser Seite zurück, die Ernährungsziele gehören zum Journal.
+    /// Schreibt nur die Felder dieser Seite zurück. Die Zielwerte speichern ihre Blätter selbst, ein alter Stand von hier nähme sie zurück.
     private func save() {
         guard isLoaded, !model.data.settings.demoMode else { return }
         var changed = model.data.profile
         changed.name = UserProfile.trimmed(draft.name)
         changed.birthDate = draft.birthDate; changed.sex = draft.sex; changed.heightCm = draft.heightCm
-        changed.maxHeartRateOverride = draft.maxHeartRateOverride; changed.sleepNeedOverride = draft.sleepNeedOverride
+        changed.maxHeartRateOverride = draft.maxHeartRateOverride
         guard changed != model.data.profile else { return }
         model.update(\.profile) { $0 = changed }
     }

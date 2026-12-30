@@ -3,8 +3,8 @@ import LichtstandHealth
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
-import UIKit
 
+/// Oben das Profil, darunter die Gruppen. Schalter mit Erklärung stehen auf eigenen Seiten.
 struct EinstellungenView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -14,12 +14,13 @@ struct EinstellungenView: View {
     var body: some View {
         NavigationStack {
             Form {
-                profile
-                personal
-                NachrichtenAbschnitt()
-                WetterAbschnitt()
+                Section { NavigationLink { ProfilView() } label: { ProfilKarte(profile: model.data.profile) } }
+                    .listRowBackground(Theme.card)
+                general
+                connections
+                assistant
                 DatenAbschnitt()
-                about
+                help
             }
             .unterLeisteAusblenden().lichtForm()
             .navigationTitle("Einstellungen").navigationBarTitleDisplayMode(.inline)
@@ -27,31 +28,16 @@ struct EinstellungenView: View {
         }
     }
 
-    /// Große Karte mit Anfangsbuchstaben, führt zum Profil.
-    private var profile: some View {
+    private var general: some View {
         Section {
-            NavigationLink { ProfilView() } label: {
-                HStack(spacing: Theme.Space.l) {
-                    ZStack {
-                        Circle().fill(LinearGradient(colors: Ramp.accent.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                        if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 26)) } else { Text.ganz(initials).font(.system(size: 23, weight: .semibold)) }
-                    }
-                    .foregroundStyle(Theme.onAccent).frame(width: 62, height: 62)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text.ganz(model.data.profile.name.isEmpty ? "Dein Profil" : model.data.profile.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text.ganz(profileText).font(.subheadline).foregroundStyle(Theme.textSoft)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, Theme.Space.s)
-                .accessibilityElement(children: .ignore).accessibilityLabel("Profil, \(model.data.profile.name.isEmpty ? "" : model.data.profile.name + ", ")\(profileText)")
+            NavigationLink { UebersichtEinstellungenView() } label: {
+                FarbLabel("Übersicht", "square.grid.2x2.fill", Theme.accent, detail: UebersichtEinstellungenView.summary(model.data.settings))
             }
-        }
+            MitteilungenZeile()
+            NavigationLink { WeckerView() } label: { alarmLabel }
+            NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "circle.dashed", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
+        } header: { FormTitel("Allgemein") }
         .listRowBackground(Theme.card)
-    }
-
-    private var initials: String {
-        model.data.profile.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
     /// Klingelt der Wecker nicht, steht es hier in derselben Farbe wie auf seiner Seite.
@@ -60,27 +46,38 @@ struct EinstellungenView: View {
         return FarbLabel("Wecker", "alarm.fill", Theme.load, detail: display.settings(now: now), detailColor: isBroken ? WakeTone.warn.color : Theme.textSoft)
     }
 
-    private var personal: some View {
+    private var connections: some View {
         Section {
             NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
+            NavigationLink { KalenderView() } label: { FarbLabel("Kalender", "calendar.badge.clock", Theme.water, detail: KalenderView.summary(model)) }
+        } header: { FormTitel("Verbindungen") }
+        .listRowBackground(Theme.card)
+    }
+
+    private var assistant: some View {
+        Section {
             NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
             if Abgleich.shared.isOffered {
                 NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
             }
-            NavigationLink { WeckerView() } label: { alarmLabel }
-            NavigationLink { KalenderView() } label: { FarbLabel("Kalender", "calendar.badge.clock", Theme.water, detail: KalenderView.summary(model)) }
-            NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "calendar", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
+            NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
+        } header: { FormTitel("Assistent und KI") } footer: {
+            Text.ganz("Unter „Änderungen“ steht, was Assistent und KI geändert haben. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
     }
 
-    private var about: some View {
+    private var help: some View {
         Section {
             NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
             NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
-            LabeledContent { Text.ganz(versionText) } label: { FarbLabel("Version", "info", Theme.textFaint) }
-        } header: { FormTitel("Über Lichtstand") } footer: {
-            Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
+        } header: { FormTitel("Hilfe und Rechtliches") } footer: {
+            VStack(spacing: Theme.Space.xs) {
+                Text.ganz("Version \(versionText)")
+                Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, Theme.Space.l)
         }
         .listRowBackground(Theme.card)
     }
@@ -92,9 +89,9 @@ struct EinstellungenView: View {
         return (info?["CFBundleVersion"] as? String).map { "\(version) (\($0))" } ?? version
     }
 
-    private var profileText: String {
-        let profile = model.data.profile
-        return profile.age().map { "\(Int($0)) Jahre" } ?? "Geburtsdatum fehlt"
+    private var changesText: String? {
+        let waiting = model.data.changes.filter { $0.state == .waiting }.count
+        return waiting == 0 ? nil : waiting == 1 ? "1 wartet auf dich" : "\(waiting) warten auf dich"
     }
 
     private var healthText: String {
@@ -189,136 +186,32 @@ extension AppModel {
     }
 }
 
-// MARK: Benachrichtigungen
-
-private struct NachrichtenAbschnitt: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var isDenied = false
-    /// Je Schalter zählt der letzte Tipp, auch während die Erlaubnis noch aussteht.
-    @State private var taps = Turns<WritableKeyPath<AppSettings, Bool>>()
-
-    var body: some View {
-        Section {
-            Toggle(isOn: binding(\.notifyMorning)) { FarbLabel("Morgenbericht", "sunrise.fill", Theme.load) }
-            Toggle(isOn: binding(\.notifyBedtime)) { FarbLabel("Zeit fürs Bett", "bed.double.fill", Theme.sleep) }
-            if isDenied {
-                Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
-                Button(ganz: "iPhone-Einstellungen öffnen") {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                }
-            }
-        } header: { FormTitel("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
-        .listRowBackground(Theme.card)
-        .task { isDenied = await Reminders.isDenied() }
-        // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.
-        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await checkAgain() } } }
-    }
-
-    private var note: String? {
-        let settings = model.data.settings
-        if settings.demoMode { return "Im Demo-Modus kommen keine Mitteilungen." }
-        guard settings.notifyMorning || settings.notifyBedtime, !Reminders.knowsTimes(today: model.today) else { return nil }
-        return "Die Uhrzeiten entstehen aus deinem Schlaf. Sobald die erste Nacht ausgewertet ist, geht es los."
-    }
-
-    private func checkAgain() async {
-        let wasDenied = isDenied
-        isDenied = await Reminders.isDenied()
-        if wasDenied && !isDenied { Reminders.reschedule(settings: model.data.settings, today: model.today) }
-    }
-
-    private func binding(_ path: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {
-        Binding(get: { model.data.settings[keyPath: path] }, set: { isOn in let tap = taps.begin(path); Task { await set(path, isOn, tap) } })
-    }
-
-    private func set(_ path: WritableKeyPath<AppSettings, Bool>, _ isOn: Bool, _ tap: Turn) async {
-        if isOn {
-            let isAllowed = await Reminders.requestPermission()
-            guard tap.isCurrent else { return }
-            guard isAllowed else { isDenied = true; return }
-        }
-        isDenied = false
-        model.update(\.settings, recompute: false) { $0[keyPath: path] = isOn }
-        Reminders.reschedule(settings: model.data.settings, today: model.today)
-    }
-}
-
-// MARK: Wetter
-
-private struct WetterAbschnitt: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Section {
-            Toggle(isOn: Binding(get: { model.data.settings.weatherEnabled }, set: { isOn in
-                model.update(\.settings, recompute: false) { $0.weatherEnabled = isOn }
-                if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() }
-            })) { FarbLabel("Wetter anzeigen", "cloud.sun.fill", Theme.water) }
-            if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
-                Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention)
-            }
-            if let source = WeatherService.source { Link(destination: source) { Text.ganz("Wetterdaten von Open-Meteo.com").tapArea() }.formularZeile() }
-        } header: { FormTitel("Wetter") } footer: {
-            Text.ganz(WeatherService.privacy)
-        }
-        .listRowBackground(Theme.card)
-    }
-}
-
 // MARK: Daten
 
 private struct DatenAbschnitt: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
-    @State private var includesHealth = false
-    @State private var includesDocuments = false
-    @State private var isPreparing = false
-    @State private var document: JSONDokument?
-    /// Einträge, zu denen es keine Datei mehr gab.
-    @State private var missingDocuments = 0
-    @State private var isExporting = false
+    @State private var asksForDemo = false
     @State private var asksToErase = false
     @State private var isErasing = false
     /// Der Server ließ sich nicht erreichen: später oder nur hier löschen?
     @State private var asksForPhoneOnly = false
-    @State private var message: String?
+    /// Warum nichts gelöscht wurde.
+    @State private var problem: String?
+
+    private var isDemo: Bool { model.data.settings.demoMode }
 
     var body: some View {
         Section {
-            Toggle(isOn: Binding(get: { model.data.settings.demoMode }, set: { model.switchDemo($0, router) })) { FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength) }
-        } footer: {
-            Text.ganz("Zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.")
-        }
-        .listRowBackground(Theme.card)
-
-        Section {
-            NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
-        } header: { FormTitel("Daten") } footer: {
-            Text.ganz("Was der Assistent oder deine eigene KI geändert hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
-        }
-        .listRowBackground(Theme.card)
-
-        Section {
-            Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
-            if !model.userData.own.documents.isEmpty { Toggle(isOn: $includesDocuments) { FarbLabel("Mit deinen Dokumenten", "doc.text.fill", Theme.water) } }
-            Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
-                .disabled(isPreparing || model.data.settings.demoMode || lacksValues)
-                .fileExporter(isPresented: $isExporting, document: document, contentType: document?.papers.isEmpty == false ? .folder : .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
-                    document = nil
-                    switch result {
-                    case .success: message = missingDocuments == 0 ? "Deine Daten sind gesichert." : "Deine Daten sind gesichert, aber \(missingDocuments == 1 ? "ein Dokument fehlte" : "\(missingDocuments) Dokumente fehlten")."
-                    case .failure(let error): message = "Sichern fehlgeschlagen: \(error.localizedDescription)"
-                    }
-                }
-            if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
-        } header: { FormTitel("Export") } footer: {
-            Text.ganz(exportNote)
-        }
-        .listRowBackground(Theme.card)
-
-        Section {
+            NavigationLink { DatenSichernView() } label: { FarbLabel("Daten sichern", "square.and.arrow.down", Theme.accent, detail: isDemo ? "Im Demo-Modus gesperrt" : "Export als Datei") }
+            // Während der Rückfrage steht der Schalter schon an und springt nur bei „Abbrechen“ zurück.
+            Toggle(isOn: Binding(get: { isDemo || asksForDemo }, set: { if $0 { asksForDemo = true } else { model.switchDemo(false, router) } })) {
+                FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength, detail: isDemo ? "Du siehst Beispieldaten. Was du jetzt einträgst, wird nicht behalten." : nil)
+            }
+            .rueckfrage("Demo-Modus einschalten?", isPresented: $asksForDemo) {
+                Button("Einschalten") { model.switchDemo(true, router) }
+                Button("Abbrechen", role: .cancel) { asksForDemo = false }
+            } message: { Text("Er zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.") }
             Button(role: .destructive) { asksToErase = true } label: {
                 HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }
@@ -333,26 +226,12 @@ private struct DatenAbschnitt: View {
                 } message: {
                     Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
                 }
-        } footer: {
-            Text.ganz("Löscht alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.\([.on, .left, .noPermission, .notAsked].contains(KalenderZugang.shared.state) ? " Der Kalender „Lichtstand“ bleibt auch stehen. Löschen kannst du ihn unter „Kalender“." : "")")
+            if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention) }
+        } header: { FormTitel("Deine Daten") } footer: {
+            Text.ganz("„Alle eigenen Daten löschen“ entfernt alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch deinen Zugang\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.\([.on, .left, .noPermission, .notAsked].contains(KalenderZugang.shared.state) ? " Der Kalender „Lichtstand“ bleibt auch stehen. Löschen kannst du ihn unter „Kalender“." : "")")
         }
         .listRowBackground(Theme.card)
     }
-
-    private var changesText: String? {
-        let waiting = model.data.changes.filter { $0.state == .waiting }.count
-        return waiting == 0 ? nil : waiting == 1 ? "1 wartet auf dich" : "\(waiting) warten auf dich"
-    }
-
-    private var exportNote: String {
-        if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
-        if lacksValues { return "Lichtstand liest gerade noch deine Tageswerte. Danach kannst du sie sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, den höchsten Puls deiner Trainings und deine Einstellungen.\(model.userData.own.documents.isEmpty ? "" : " Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter.") Verschlüsselt ist nichts davon."
-        return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
-    }
-
-    /// Die Tageswerte sollen mit, sind aber noch nicht gelesen. Die Datei wäre unvollständig, ohne dass es jemand merkt.
-    private var lacksValues: Bool { includesHealth && model.awaitsFirstValues }
 
     /// Wartende Einträge liegen auch bei ausgeschaltetem Zyklus in Lichtstand.
     private var hasPeriodData: Bool { model.data.settings.cycle.isOn || !model.userData.own.cycle.isEmpty }
@@ -362,33 +241,17 @@ private struct DatenAbschnitt: View {
         return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, höchster Puls, Wecker, Laborwerte, Dokumente, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
     }
 
-    private func export() {
-        isPreparing = true; message = nil
-        let package = UserExport(model.userData, records: includesHealth ? model.records : nil)
-        let chosen = includesDocuments ? model.userData.own.documents : [], names = chosen.exportNames
-        let all = Dictionary(uniqueKeysWithValues: chosen.map { (names[$0.id] ?? "\($0.id).pdf", Dokumentmappe.store.url($0.id)) })
-        let papers = all.filter { FileManager.default.fileExists(atPath: $0.value.path) }
-        missingDocuments = all.count - papers.count
-        Task {
-            defer { isPreparing = false }
-            do {
-                let data = try await Task.detached(priority: .userInitiated) { try package.json() }.value
-                document = JSONDokument(data: data, papers: papers); isExporting = true
-            } catch { message = "Export fehlgeschlagen: \(error.localizedDescription)" }
-        }
-    }
-
     private var hasCopy: Bool { Abgleich.shared.engine?.hasSomething == true }
 
     /// Zuerst der Server, dann das iPhone. Andersherum bliebe die Kopie dort liegen, ohne dass hier noch jemand davon weiß.
     private func erase(onlyHere: Bool = false) async {
         guard !isErasing else { return }
-        isErasing = true; defer { isErasing = false }
+        isErasing = true; problem = nil; defer { isErasing = false }
         let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
         var rest: String?
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
-            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { message = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
             rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
         } else {
             do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
