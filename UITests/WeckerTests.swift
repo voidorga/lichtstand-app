@@ -21,7 +21,6 @@ final class WeckerTests: XCTestCase {
         continueAfterFailure = true
         showScreens(["wecker"], pages: 3, prefix: "bereit-", options: ["-weckerprobe", "bereit"])
         showScreens(["wecker"], pages: 1, prefix: "abgelehnt-", options: ["-weckerprobe", "abgelehnt"])
-        showScreens(["wecker", "weckerStellen"], pages: 2, prefix: "demo-")
         showScreens(["weckerStellen"], pages: 2, options: ["-weckerprobe", "bereit"])
     }
 
@@ -30,9 +29,9 @@ final class WeckerTests: XCTestCase {
         continueAfterFailure = true
         let cases = [("bereit", "iPhone gestellt, Uhr bereit", false, "Klingelt spätestens"), ("aus", "Aus", false, "Bewegung"), ("leer", "Kein Wecker gestellt", false, "Noch kein Wecker"),
                      ("abgelehnt", "Klingelt nicht, Erlaubnis fehlt", true, "Die Erlaubnis fehlt"), ("fehler", "Nicht gestellt", true, "Verlass dich nicht auf ihn"),
-                     ("ablauf", "App läuft ab", true, "läuft vorher ab"), ("demo", "Beispiel, klingelt nicht", false, "Du siehst ein Beispiel")]
+                     ("ablauf", "App läuft ab", true, "läuft vorher ab")]
         for (state, sentence, warns, page) in cases {
-            let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state]), symbol = user.element("Wecker, ", in: .button)
+            let user = Bediener("schlaf", options: ["-weckerprobe", state]), symbol = user.element("Wecker, ", in: .button)
             XCTAssertTrue(symbol.waitForExistence(timeout: 20), "\(state): Das Symbol fehlt"); user.settle()
             XCTAssertTrue(symbol.label.contains(sentence), "\(state): \(symbol.label)")
             XCTAssertEqual(symbol.label.contains("Achtung"), warns, "\(state): \(symbol.label)")
@@ -46,9 +45,9 @@ final class WeckerTests: XCTestCase {
         continueAfterFailure = true
         let promise = "Aufstehen mit deinem Wecker"
         let sentences = [("bereit", promise), ("abgelehnt", "Dein Wecker klingelt nicht, die Erlaubnis fehlt"), ("fehler", "Dein Wecker ist nicht gestellt"),
-                         ("ablauf", "die App läuft vorher ab"), ("aus", "Dein Wecker ist aus"), ("demo", "er klingelt nicht")]
+                         ("ablauf", "die App läuft vorher ab"), ("aus", "Dein Wecker ist aus")]
         for (state, sentence) in sentences {
-            let user = Bediener("schlaf", options: state == "demo" ? [] : ["-weckerprobe", state], environment: Bediener.noon)
+            let user = Bediener("schlaf", options: ["-weckerprobe", state], environment: Bediener.noon)
             XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "Die Schlafseite bleibt leer")
             // Auf der Karte stehen nur drei Werte, der Satz zum Wecker steht hinter dem „i“.
             let info = user.element("Erklärung zu Heute Nacht", in: .button)
@@ -234,7 +233,6 @@ final class WeckerTests: XCTestCase {
             showScreens(["schlaf", "einstellungen"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state])
         }
         for state in ["abgelehnt", "fehler", "ablauf"] { showScreens(["heute"], pages: 1, prefix: "\(state)-", options: ["-weckerprobe", state]) }
-        showScreens(["schlaf", "einstellungen"], pages: 1, prefix: "demo-")
     }
 
     func testGrosseSchrift() {
@@ -373,18 +371,6 @@ final class WeckerTests: XCTestCase {
         let next = Bediener(keepsData: true, options: ["-weckerprobe", "uhrfehlt"])
         openAlarm(next)
         next.expect("Noch kein Wecker")
-    }
-
-    func testDemo() {
-        let user = Bediener("wecker")
-        user.expect("Nur ein Beispiel. Er klingelt nicht")
-        user.expect("Du siehst ein Beispiel, es klingelt nicht")
-        XCTAssertFalse(user.element("Klingelt spätestens").exists, "Der Beispielwecker verspricht zu klingeln")
-        user.tap("Ändern")
-        user.app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "05")
-        confirm(user)
-        user.expect("05:")
-        XCTAssertFalse(user.element("Klingelt spätestens").exists, "Der Beispielwecker verspricht zu klingeln")
     }
 
     private func expectRinging(_ user: Bediener, _ time: String, file: StaticString = #filePath, line: UInt = #line) {

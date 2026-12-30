@@ -59,11 +59,11 @@ final class CheckInTests: XCTestCase {
         user.tap(user.app.alerts.buttons["Löschen"]); XCTAssertTrue(user.element("Check-in löschen", in: .button).waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
     }
 
-    /// Ohne Claude und mit Beispieldaten kommt nichts, und die Seite sagt es.
+    /// Ohne Server und ohne Zustimmung kommt nichts, und die Seite sagt es.
     func testOhneClaude() {
         let user = Bediener("checkIns", options: ["-umbruch"])
-        user.expect("Nicht mit Beispieldaten", timeout: 20); user.settle(); user.photograph("checkins-beispieldaten", in: self)
-        XCTAssertFalse(user.element("Eigener Check-in").exists, "Anlegen geht, obwohl nichts käme"); XCTAssertTrue(user.app.buttons["Demo-Modus ausschalten"].isHittable, "Der Weg aus dem Demo-Modus fehlt")
+        user.expect("Dafür brauchst du Claude", timeout: 20); user.settle(); user.photograph("checkins-ohne-claude", in: self)
+        XCTAssertFalse(user.element("Eigener Check-in").exists, "Anlegen geht, obwohl nichts käme")
         Bediener("checkIns", options: server("text") + ["-server-neu"]).expect("Check-ins beantwortet nur Claude", timeout: 20)
     }
 
@@ -237,10 +237,10 @@ final class CheckInTests: XCTestCase {
         }
     }
 
-    /// Ausgeschaltet, ohne Zustimmung, ohne Kontingent, ohne Netz und mit Beispieldaten stehen die festen Texte da, ohne Meldung.
+    /// Ausgeschaltet, ohne Zustimmung, ohne Kontingent, ohne Netz und ohne Server stehen die festen Texte da, ohne Meldung.
     func testKartenFehlen() {
         for (name, options) in [("aus", server("text")), ("ohne-zustimmung", server("text") + ["-server-neu", "-karten"]), ("kontingent", server("kontingent") + ["-karten"]),
-                                ("offline", server("offlineImmer") + ["-karten"]), ("beispiel", ["-umbruch", "-karten"])] {
+                                ("offline", server("offlineImmer") + ["-karten"]), ("ohne-server", ["-umbruch", "-karten"])] {
             let user = Bediener("heute", options: options)
             XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "hinweis").firstMatch.waitForExistence(timeout: 30), "\(name): Der feste Hinweis fehlt")
             user.settle(); Thread.sleep(forTimeInterval: 4)
