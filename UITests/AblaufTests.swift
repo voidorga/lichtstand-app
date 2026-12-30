@@ -5,42 +5,112 @@ import XCTest
 final class AblaufTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    func testErsterStartOhneDaten() {
-        let user = Bediener()
-        user.tap("Los geht")
-        user.photograph("ablauf-start-profil", in: self)
-        user.tap("Weiter")
-        user.photograph("ablauf-start-health", in: self)
-        user.tap("Später")
-        user.expect("Deine Ziele"); user.expect("115 g")
-        user.photograph("ablauf-start-ziele", in: self)
-        let weight = user.app.textFields["Gewicht in kg"].firstMatch
-        XCTAssertTrue(weight.isThere(within: 10), "Ohne Apple Health fehlt das Feld für das Gewicht")
-        user.type("80", into: weight); user.expect("128 g"); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
-        user.photograph("ablauf-start-ziele-gewicht", in: self)
-        user.tap("Weiter")
-        user.photograph("ablauf-start-ende", in: self)
+    /// Der ganze Weg mit Antworten auf jeder Seite. Zurück behält, was eingetragen ist, und danach steht alles dort, wo es hingehört.
+    func testEinrichtung() {
+        let user = Bediener(options: ["-ohne-dialog", "-nacht", "-umbruch"])
+        user.expect("klar gelesen", timeout: 20); user.settle(); user.photograph("einrichtung-01-start", in: self)
+        user.tap("Los geht"); user.expect("Schritt 2 von 10")
+        // Getippt wird auf den Rand der Karte, nicht auf das Feld.
+        let name = user.app.textFields["Name"], height = user.app.textFields["Größe in cm"], weight = user.app.textFields["Gewicht in kg"]
+        user.type(" Kim ", into: name, at: cardEdge(beside: name, user))
+        user.photograph("einrichtung-02-name-tastatur", in: self)
+        user.app.typeText("\n")
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Die Tastatur bleibt offen")
+        see("02-name", user)
+        user.tap("Weiter"); user.expect("Schritt 3 von 10"); see("03-geburtstag", user)
+        user.tap("Weiter"); user.expect("Schritt 4 von 10"); user.settle()
+        XCTAssertFalse(user.app.buttons["Weiter"].firstMatch.isEnabled, "„Weiter“ geht ohne Wahl")
+        user.tap("Männlich"); see("04-geschlecht", user)
+        user.tap("Weiter"); user.expect("Schritt 5 von 10")
+        user.type("180", into: height, at: cardEdge(beside: height, user))
+        user.type("80", into: weight, at: cardEdge(beside: weight, user))
+        user.photograph("einrichtung-05-koerper-tastatur", in: self)
+        user.tap(user.app.buttons["Fertig"].firstMatch); see("05-koerper", user)
+        user.tap("Weiter"); user.expect("Schritt 6 von 10")
+        user.tap("Zurück"); user.expect("Schritt 5 von 10"); user.settle()
+        XCTAssertEqual(height.value as? String, "180", "Zurück vergisst die Größe"); XCTAssertEqual(weight.value as? String, "80", "Zurück vergisst das Gewicht")
+        user.tap("Weiter"); user.expect("Schritt 6 von 10"); user.tap("Schlaf"); see("06-schwerpunkt", user)
+        user.tap("Weiter"); user.expect("Schritt 7 von 10"); user.expect("128 g"); see("07-ziele", user)
+        user.tap("Weiter"); user.expect("Schritt 8 von 10"); see("08-erinnerungen", user)
+        user.tap("Weiter"); user.expect("Schritt 9 von 10"); see("09-health", user)
+        for other in ["Später", "Überspringen"] { XCTAssertFalse(user.element(other).exists, "Neben dem Knopf zum Dialog von Apple Health steht „\(other)“") }
+        user.tap("Erklärung zu Apple Health"); user.expect("Geschrieben werden"); user.settle(); user.photograph("einrichtung-09-health-erklaerung", in: self)
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
+        user.tap("Weiter"); user.expect("Alles bereit, Kim", timeout: 20)
+        // Aus der einen Nacht gibt es einen Schlafwert, für die Erholung fehlt der Vergleich.
+        user.expect("Deine ersten Werte sind da", timeout: 30); user.expect("Erholung noch kein Wert")
+        XCTAssertFalse(user.element("Schlaf noch kein Wert").exists, "Der Ring „Schlaf“ ist trotz der Nacht leer")
+        user.settle(); user.photograph("einrichtung-10-fertig", pages: 2, in: self)
         user.tap("Lichtstand öffnen")
+        user.expect("Guten Tag, Kim!", timeout: 20); user.settle()
+        XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
+        let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
+        food.expectBelow("128"); food.photograph("einrichtung-ziele-danach", in: self)
+        let home = Bediener("heute", options: ["-eigene", "-zugriffgefragt", "-nacht"]), focus = home.app.buttons["schwerpunkt"].firstMatch
+        XCTAssertTrue(focus.waitForExistence(timeout: 30), "Der Schwerpunkt fehlt in der Übersicht"); home.settle()
+        XCTAssertTrue(focus.label.contains("Schwerpunkt Schlaf"), "Falscher Schwerpunkt: \(focus.label)")
+        XCTAssertLessThan(focus.frame.minY, home.app.staticTexts["Stress und Energie"].firstMatch.frame.minY, "Der Schwerpunkt steht nicht vorn")
+        home.photograph("einrichtung-schwerpunkt-danach", in: self)
+    }
+
+    /// Bild einer Seite der Einrichtung, dazu die Größe ihrer Knöpfe.
+    private func see(_ name: String, _ user: Bediener, pages: Int = 1, prefix: String = "einrichtung-") {
+        user.settle(); user.photograph(prefix + name, pages: pages, in: self)
+        let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "\(prefix)\(name): Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+    }
+
+    /// „Überspringen“ auf jeder Frage, bis zur Seite von Apple Health.
+    private func skipQuestions(_ user: Bediener) {
+        user.tap("Los geht")
+        for next in 3...9 { user.tap("Überspringen"); user.expect("Schritt \(next) von 10") }
+    }
+
+    /// Alles überspringen erfindet nichts: kein Name, kein Geburtstag, kein Schwerpunkt, und die Seiten der App bleiben ohne Fehler leer.
+    func testErsterStartOhneDaten() {
+        let user = Bediener(options: ["-ohne-dialog"])
+        skipQuestions(user); user.tap("Weiter")
+        user.expect("Alles bereit", timeout: 20); user.expect("nach 3 Nächten", timeout: 30)
+        for score in ["Belastung", "Erholung", "Schlaf"] { user.expect("\(score) noch kein Wert") }
+        user.settle(); user.photograph("einrichtung-leer-fertig", pages: 2, in: self)
+        user.tap("Lichtstand öffnen"); user.expect("Wie heißt du?", timeout: 20)
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
             user.open(tab: tab)
             XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
             user.photograph("leer-\(tab)", pages: 4, in: self)
         }
-        let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
-        food.expectBelow("128"); food.photograph("ablauf-start-ziele-danach", in: self)
+        let settings = Bediener("einstellungen", options: ["-eigene"])
+        settings.tap("Profil, "); settings.expect("Eintragen"); settings.settle(); settings.photograph("einrichtung-leer-profil", in: self)
+        XCTAssertFalse(settings.element("Geburtsdatum entfernen").exists, "Der Startwert des Rads gilt als Geburtstag")
+        let home = Bediener("heute", options: ["-eigene", "-zugriffgefragt", "-nacht"])
+        home.expect("Stress und Energie", timeout: 30)
+        XCTAssertFalse(home.app.buttons["schwerpunkt"].exists, "Ohne Wahl steht ein Schwerpunkt da")
+    }
+
+    /// In größter Schrift ist jede Seite ganz zu lesen und „Weiter“ immer zu erreichen.
+    func testEinrichtungGroessteSchrift() {
+        continueAfterFailure = true
+        let user = Bediener(options: ["-ohne-dialog", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        user.expect("klar gelesen", timeout: 20); see("01-start", user, pages: 2, prefix: "einrichtung-gross-"); user.tap("Los geht")
+        for (step, name) in [(2, "02-name"), (3, "03-geburtstag"), (4, "04-geschlecht"), (5, "05-koerper"), (6, "06-schwerpunkt"), (7, "07-ziele"), (8, "08-erinnerungen")] {
+            user.expect("Schritt \(step) von 10")
+            see(name, user, pages: 3, prefix: "einrichtung-gross-")
+            XCTAssertTrue(user.isReachable(user.app.buttons["Weiter"].firstMatch), "\(name): „Weiter“ ist nicht zu sehen")
+            user.tap("Überspringen")
+        }
+        user.expect("Schritt 9 von 10"); see("09-health", user, pages: 2, prefix: "einrichtung-gross-"); user.tap("Weiter")
+        user.expect("Alles bereit", timeout: 20); see("10-fertig", user, pages: 5, prefix: "einrichtung-gross-")
+        user.tap("Lichtstand öffnen"); user.expect("Wie heißt du?", timeout: 20)
     }
 
     /// Geht durch den echten Rechte-Dialog von iOS und lädt danach aus Apple Health.
     func testAppleHealthVerbinden() {
         let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Zugriff erlauben")
+        skipQuestions(user); user.tap("Weiter")
         // Der Dialog gehört iOS und folgt der Sprache des Geräts, nicht der App.
         user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-dialog", self))
         user.tapFirst(["Allow", "Erlauben"])
-        Thread.sleep(forTimeInterval: 3)
-        user.expect("Deine Ziele", timeout: 20)
-        user.photograph("health-danach", in: self)
-        user.tap("Weiter")
+        user.expect("Alles bereit", timeout: 20); user.expect("Erholung noch kein Wert", timeout: 60)
+        user.settle(); user.photograph("health-danach", in: self)
         user.tap("Lichtstand öffnen")
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
             user.open(tab: tab)
@@ -51,10 +121,41 @@ final class AblaufTests: XCTestCase {
     }
 
     func testErsterStartMitBeispieldaten() {
-        let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter")
+        let user = Bediener(options: ["-start-fertig"])
         user.tap("Mit Beispieldaten ansehen")
         user.expect("Erholung", timeout: 20)
+    }
+
+    /// Ohne Apple Health auf dem Gerät bleiben die Beispieldaten.
+    func testEinrichtungOhneAppleHealth() {
+        let user = Bediener("startHealth", options: ["-ohnehealth"])
+        user.expect("gibt es kein Apple Health", timeout: 20); user.settle(); user.photograph("einrichtung-ohne-health", in: self)
+        user.tap("Weiter"); user.expect("Schritt 10 von 10"); user.expect("Mit Beispieldaten ansehen"); user.settle()
+        XCTAssertFalse(user.element("Lichtstand öffnen").exists, "Ohne Apple Health öffnet sich eine leere App")
+        user.photograph("einrichtung-ohne-health-fertig", in: self)
+    }
+
+    /// Der Schwerpunkt lässt sich in den Einstellungen wechseln, die Karte steht danach einmal und vorn.
+    func testSchwerpunktAendern() {
+        let user = Bediener("heute"), food = user.app.staticTexts["Ernährung"], stress = user.app.staticTexts["Stress und Energie"].firstMatch
+        user.expect("Stress und Energie", timeout: 30); user.settle()
+        XCTAssertGreaterThan(food.firstMatch.frame.minY, stress.frame.minY, "Ohne Schwerpunkt steht Ernährung schon vorn")
+        for (name, picture) in [("Essen", "essen"), ("Training", "training")] {
+            user.tap("Einstellungen")
+            let menu = user.app.buttons["Schwerpunkt"].firstMatch
+            XCTAssertTrue(user.scroll(to: menu), "Der Schwerpunkt fehlt in den Einstellungen"); user.settle()
+            if name == "Essen" { user.photograph("schwerpunkt-einstellung", in: self) }
+            user.tap(menu); user.tap(user.app.buttons[name].firstMatch); user.settle()
+            user.tap(user.app.navigationBars["Einstellungen"].buttons["Schließen"]); user.settle()
+            user.photograph("schwerpunkt-\(picture)", in: self)
+            if name == "Essen" {
+                XCTAssertLessThan(food.firstMatch.frame.minY, stress.frame.minY, "„Essen“ steht nicht vorn")
+                XCTAssertEqual(food.count, 1, "Die Karte Ernährung steht doppelt da")
+            }
+        }
+        let focus = user.app.buttons["schwerpunkt"].firstMatch
+        XCTAssertTrue(focus.waitForExistence(timeout: 10) && focus.label.contains("Schwerpunkt Training"), "Die Karte für das Training fehlt")
+        user.tap(focus) { user.app.navigationBars["Belastung"].waitForExistence(timeout: 10) }
     }
 
     /// Der Mitteilungsdienst von iOS antwortet nie. Start und Bedienung warten nicht darauf.
@@ -258,8 +359,8 @@ final class AblaufTests: XCTestCase {
 
     /// „Rückgängig“ steht auf jeder Seite frei über den Leisten und nimmt genau den Eintrag der Meldung zurück, auch wenn danach etwas dazukam.
     func testPlusRueckgaengig() {
-        let user = Bediener(options: ["-meldung-steht"])
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        let user = Bediener(options: ["-meldung-steht", "-start-fertig"])
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("250 ml Wasser eingetragen")
         let undo = user.app.buttons["Rückgängig"].firstMatch, bar = user.element("Frag Lichtstand", in: .button)
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
@@ -282,8 +383,8 @@ final class AblaufTests: XCTestCase {
 
     /// Zwei schnelle Tipps auf eine Kapsel tragen einmal ein.
     func testPlusDoppeltippAufKapsel() {
-        let user = Bediener(options: ["-meldung-steht"])
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        let user = Bediener(options: ["-meldung-steht", "-start-fertig"])
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen"); user.settle()
         user.app.buttons["250 ml Wasser eintragen"].firstMatch.doubleTap(); Thread.sleep(forTimeInterval: 3)
         user.expect("250 ml Wasser eingetragen")
@@ -297,8 +398,8 @@ final class AblaufTests: XCTestCase {
 
     /// Ein Doppeltipp auf das Plus öffnet nur das Menü. Der zweite Tipp trifft schon das X und darf es weder schließen noch etwas eintragen.
     func testPlusDoppeltippAufPlus() {
-        let user = Bediener(options: ["-meldung-steht"])
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        let user = Bediener(options: ["-meldung-steht", "-start-fertig"])
+        user.tap("Lichtstand öffnen")
         let plus = user.app.tabBars.buttons["Eintragen"]
         XCTAssertTrue(plus.waitForExistence(timeout: 10), "Das Plus fehlt"); user.settle()
         plus.doubleTap(); Thread.sleep(forTimeInterval: 3)
@@ -360,8 +461,8 @@ final class AblaufTests: XCTestCase {
 
     /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
     func testEigenerEintragUeberlebtDemoModus() {
-        let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        let user = Bediener(options: ["-start-fertig"])
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen")
         user.tap("250 ml")
         user.expectWater("250 ml")
@@ -686,32 +787,10 @@ final class AblaufTests: XCTestCase {
 
     // MARK: Name
 
-    /// In der Einrichtung ist der Name das erste Feld. Leerraum am Rand zählt nicht.
-    func testNameInDerEinrichtung() {
-        let user = Bediener()
-        user.tap("Los geht")
-        // Getippt wird auf den Rand der Karte, nicht auf das Feld.
-        let name = user.app.textFields["Name"], height = user.app.textFields["Größe in cm"]
-        user.type(" Kim ", into: name, at: cardEdge(beside: name, user))
-        user.photograph("name-einrichtung-tastatur", in: self)
-        user.app.typeText("\n")
-        XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Die Tastatur bleibt offen")
-        user.settle(); user.photograph("name-einrichtung", in: self)
-        let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
-        user.tap("Erklärung zu Größe"); user.expect("Für dein Kalorienziel"); user.settle(); user.photograph("angaben-erklaerung", in: self)
-        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
-        user.type("180", into: height, at: cardEdge(beside: height, user))
-        user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
-        user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
-        user.expect("Guten Tag, Kim!", timeout: 20); user.settle()
-        XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
-        user.photograph("name-begruessung", in: self)
-    }
-
-    /// Das Polster links in der Karte: Sie beginnt 16 Punkt vom Rand, ihr Inhalt weitere 16 daneben.
+    /// Das Polster links in der Karte: Sie beginnt 24 Punkt vom Rand, ihr Inhalt weitere 16 daneben.
     private func cardEdge(beside field: XCUIElement, _ user: Bediener) -> XCUICoordinate {
         _ = field.waitForExistence(timeout: 8); user.settle()
-        return user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 23, dy: field.frame.midY))
+        return user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 31, dy: field.frame.midY))
     }
 
     /// Ohne Namen fragt die Übersicht. Leerraum lässt sich nicht speichern.

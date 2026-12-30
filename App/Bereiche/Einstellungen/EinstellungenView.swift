@@ -16,6 +16,7 @@ struct EinstellungenView: View {
             Form {
                 profile
                 personal
+                SchwerpunktAbschnitt()
                 NachrichtenAbschnitt()
                 WetterAbschnitt()
                 DatenAbschnitt()
@@ -186,6 +187,26 @@ extension AppModel {
             await setDemoMode(isOn)
             Reminders.reschedule(settings: data.settings, today: today)
         }
+    }
+}
+
+// MARK: Übersicht
+
+private struct SchwerpunktAbschnitt: View {
+    @Environment(AppModel.self) private var model
+    private static let options: [(value: Focus?, name: String)] = [
+        (value: nil, name: "Keiner"), (value: .sleep, name: Focus.sleep.name), (value: .recovery, name: Focus.recovery.name),
+        (value: .training, name: Focus.training.name), (value: .food, name: Focus.food.name),
+    ]
+    private var selection: Binding<Focus?> {
+        Binding(get: { model.data.settings.focus }, set: { focus in model.update(\.settings, recompute: false) { $0.focus = focus } })
+    }
+
+    var body: some View {
+        Section {
+            MenueFeld(title: "Schwerpunkt", selection: selection, options: Self.options)
+        } header: { FormTitel("Übersicht") } footer: { Text.ganz("Dieser Bereich steht als Erstes unter den Ringen.") }
+        .listRowBackground(Theme.card)
     }
 }
 

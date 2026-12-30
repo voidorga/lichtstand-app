@@ -368,7 +368,7 @@ final class WeckerTests: XCTestCase {
         user.expect("Los geht")
         user.app.terminate()
 
-        let next = Bediener(keepsData: true, options: ["-weckerprobe", "uhrfehlt"])
+        let next = Bediener(keepsData: true, options: ["-weckerprobe", "uhrfehlt", "-start-fertig"])
         openAlarm(next)
         next.expect("Noch kein Wecker")
     }
@@ -391,14 +391,14 @@ final class WeckerTests: XCTestCase {
     }
 
     private func openFresh(_ state: String, options: [String] = []) -> Bediener {
-        let user = Bediener(options: ["-weckerprobe", state] + options)
+        let user = Bediener(options: ["-weckerprobe", state, "-start-fertig"] + options)
         openAlarm(user)
         return user
     }
 
     /// Vom ersten Bildschirm nach der Installation bis zur Wecker-Seite.
     private func openAlarm(_ user: Bediener) {
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        user.tap("Lichtstand öffnen")
         user.tap("Einstellungen")
         user.tap("Wecker")
     }

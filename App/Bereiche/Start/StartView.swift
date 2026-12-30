@@ -3,52 +3,55 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Einstieg in fünf Schritten: Begrüßung, Profil, Apple Health, Ziele, Abschluss.
+/// Einrichtung: eine Frage je Seite, die Reihenfolge steht in `StartStep`. Was gilt, entscheidet `StartAnswers`.
 struct StartView: View {
-    enum Step: Int, CaseIterable { case welcome, profile, health, goals, finish }
-
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var step: Step
-    @State private var profile = UserProfile()
-    @State private var hasAsked = false
+    @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var step: StartStep
+    @State private var answers = StartAnswers()
     @State private var isBusy = false
+    /// Apple Health ließ sich nicht fragen. „Weiter“ geht dann ohne.
     @State private var problem: String?
+    @State private var hasAsked = false
+    @State private var values = StartWerte()
+    @State private var isLoading = false
+    @State private var loading: Task<Void, Never>?
+    @State private var takesOffer = false
     @State private var wantsWeather = false
-    /// Verlauf aus Apple Health, nur für die Ziele.
-    @State private var records: [DayKey: DayRecord] = [:]
-    @State private var isLoadingRecords = false
-    @State private var weight: Double?
 
-    init(step: Step = .welcome) { _step = State(initialValue: step) }
+    init(step: StartStep = .welcome) { _step = State(initialValue: step) }
 
-    var body: some View {
-        page
-            .safeAreaBar(edge: .top, spacing: 0) { header }
-            .untenFest { buttons.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l) }
-            .background { backdrop }
+    private var reducesMotion: Bool {
+        #if DEBUG
+        if Pruefansicht.reducesMotion { return true }
+        #endif
+        return systemReducesMotion
     }
 
-    /// Himmel zur Begrüßung und zum Abschluss, dazwischen ruhiges Graphit.
-    @ViewBuilder private var backdrop: some View {
-        switch step {
-        case .welcome, .finish: SkyBackdrop(weather: nil, daytime: .at(Date()))
-        case .profile: Color.clear.pageBackground(Theme.sleep, strength: 0.26)
-        case .health: Color.clear.pageBackground(Theme.food, strength: 0.22)
-        case .goals: Color.clear.pageBackground(Theme.nutrition, strength: 0.22)
+    private var hasHealth: Bool {
+        #if DEBUG
+        if case .unavailable? = Pruefansicht.loadProblem { return false }
+        #endif
+        return HealthGateway.isAvailable
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            page.id(step).transition(reducesMotion ? .opacity : AnyTransition(.blurReplace)).frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Neben dem Rollbereich statt darüber: So liegt nie Text unter den Knöpfen, und der Himmel bleibt ganz zu sehen.
+            footer.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.m)
         }
+        .background { StartHimmel(step: step) }
+        .umbruchwache()
     }
 
     private var header: some View {
         ZStack {
-            HStack(spacing: 6) {
-                ForEach(Step.allCases, id: \.self) { item in
-                    Capsule().fill(item.rawValue <= step.rawValue ? Theme.selected : Theme.text.opacity(0.25)).frame(width: item == step ? 30 : 18, height: 5)
-                }
-            }
-            .accessibilityElement(children: .ignore).accessibilityLabel("Schritt \(step.rawValue + 1) von \(Step.allCases.count)")
+            StartFortschritt(step: step)
             HStack {
-                if let previous = Step(rawValue: step.rawValue - 1) {
+                if let previous = step.previous {
                     Button { go(previous) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.circle) }
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
                 }
@@ -61,122 +64,60 @@ struct StartView: View {
     @ViewBuilder private var page: some View {
         switch step {
         case .welcome: welcome
-        case .profile: profilePage
-        case .health: healthPage
-        case .goals: goalsPage
-        case .finish: finishPage
+        case .name: StartName(name: $answers.name)
+        case .birthday: StartGeburtstag(birthday: $answers.birthday)
+        case .sex: StartGeschlecht(sex: $answers.sex)
+        case .body: StartKoerper(height: $answers.heightCm, weight: $answers.weightKg)
+        case .focus: StartSchwerpunkt(focus: $answers.focus)
+        case .goals: StartZiele(answers: $answers)
+        case .reminders: StartErinnerungen(answers: $answers)
+        case .health: StartHealth(isAvailable: hasHealth, problem: problem)
+        case .finish:
+            StartEnde(name: answers.profile.firstName, values: values, isLoading: isLoading, offer: GoalOffer(answers, records: values.records), hasHealth: hasHealth,
+                      takesOffer: $takesOffer, wantsWeather: $wantsWeather) { if typeSize.isAccessibilitySize { finishRest } }
         }
     }
-
-    // MARK: Seiten
 
     private var welcome: some View {
-        StartSeite(title: "Willkommen bei Lichtstand", text: "Schlaf, Erholung und Belastung auf einen Blick, berechnet aus Apple Health.") {
-            LightOrb(isMoving: true).frame(width: 136, height: 136).shadow(color: Theme.load.opacity(0.35), radius: 36, y: 14).frame(maxWidth: .infinity).padding(.vertical, Theme.Space.xs)
-        } content: {
-            StartPunkt(symbol: "flame.fill", color: Theme.load, title: "Belastung", text: "Wie viel du deinem Körper zumutest.")
-            StartPunkt(symbol: "leaf.fill", color: Theme.recovery, title: "Erholung", text: "Wie bereit er heute ist.")
-            StartPunkt(symbol: "moon.fill", color: Theme.sleep, title: "Schlaf", text: "Wie gut die Nacht zu deinem Bedarf passte.")
-            StartPunkt(symbol: "lock.fill", color: Theme.accent, title: "Bleibt auf deinem iPhone", text: ServerZugang.shared.isConfigured
-                ? "Alles wird hier berechnet. Nur wenn du den Assistenten mit Claude einschaltest, gehen die Werte für deine Frage über unseren Server." : "Alles wird hier berechnet, ohne Konto und ohne Lichtstand-Server.")
-        }
-    }
-
-    private var profilePage: some View {
-        StartSeite(title: "Ein paar Angaben", text: "Alles ist freiwillig und später änderbar.") {
-            EmptyView()
-        } content: {
-            StartFeld { NameFeld(name: $profile.name, box: $0) }
-            StartFeld(InfoButton("Geburtsdatum", "Für Pulszonen, Schlafbedarf und biologisches Alter. Ohne Datum gibt es kein biologisches Alter."), isTyped: false) { _ in
-                GeburtsdatumFeld(date: $profile.birthDate)
-            }
-            StartFeld(InfoButton("Biologisches Geschlecht", "Vergleichswerte für Tiefschlaf und Ausdauer unterscheiden sich nach Geschlecht. Ohne Angabe gelten mittlere Werte."), isTyped: false) { _ in
-                GeschlechtFeld(sex: $profile.sex)
-            }
-            StartFeld(InfoButton("Größe", "Für dein Kalorienziel.")) {
-                ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $profile.heightCm, box: $0)
-            }
-        }
-        .scrollDismissesKeyboard(.interactively)
-    }
-
-    private var healthPage: some View {
-        StartSeite(title: "Apple Health verbinden", text: HealthGateway.isAvailable
-                   ? "Lichtstand liest deine Messwerte aus Apple Health und schreibt nur, was du hier einträgst."
-                   : "Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.") {
-            IconRing("heart.fill", color: Theme.food).frame(width: 132, height: 132).frame(maxWidth: .infinity)
-        } content: {
-            if HealthGateway.isAvailable {
-                StartPunkt(symbol: "arrow.down", color: Theme.accent, title: "Lesen", text: "Schlaf, Puls, einzelne Herzschläge, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
-                StartPunkt(symbol: "arrow.up", color: Theme.water, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
-                Text.ganz("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
-                    .font(.footnote).foregroundStyle(Theme.textSoft)
-                if hasAsked { Label(ganz: "Anfrage abgeschlossen", systemImage: "checkmark.circle.fill").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.good) }
-            }
-            if let problem { Label(ganz: problem, systemImage: "exclamationmark.triangle").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.attention) }
-        }
-    }
-
-    private var goalsPage: some View {
-        StartSeite(title: "Deine Ziele", text: "Aus deinen Angaben berechnet.") {
-            EmptyView()
-        } content: {
-            StartZiele(profile: $profile, typedWeight: $weight, records: records, isLoading: isLoadingRecords)
-        }
-        .scrollDismissesKeyboard(.interactively)
-    }
-
-    private var finishPage: some View {
-        StartSeite(title: "Alles bereit", text: "Schlaf und Belastung siehst du sofort, wenn Werte da sind. Erholung und Stress brauchen mindestens zwei Nächte mit der Apple Watch.") {
-            VStack(spacing: Theme.Space.l) {
-                HStack(alignment: .top, spacing: Theme.Space.m) {
-                    ring(46, .load, "Belastung", target: 45...65)
-                    ring(72, .recovery, "Erholung")
-                    ring(81, .sleep, "Schlaf")
-                }
-                Text.ganz("Beispiel für deine Übersicht").font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-            .frame(maxWidth: .infinity).accessibilityHidden(true)
-        } content: {
-            StartPunkt(symbol: "applewatch", color: Theme.accent, title: "Nachts tragen", text: "Lade die Uhr am besten abends kurz auf, dann misst sie die ganze Nacht.")
-            StartWetter(isOn: $wantsWeather)
-        }
-    }
-
-    private func ring(_ value: Double, _ ramp: Ramp, _ name: String, target: ClosedRange<Double>? = nil) -> some View {
-        VStack(spacing: Theme.Space.s) {
-            ScoreRing(value: value, ramp: ramp, target: target).frame(maxWidth: 109)
-            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
-                // Sonst schrumpft nur der längste Name.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        }
+        StartSeite(title: "Dein Körper,\nklar gelesen", text: "Schlaf, Erholung und Belastung auf einen Blick.", isLarge: true) {
+            LightOrb(isMoving: true).frame(width: 148, height: 148).shadow(color: Theme.load.opacity(0.35), radius: 36, y: 14)
+        } content: { EmptyView() }
     }
 
     // MARK: Knöpfe
 
-    @ViewBuilder private var buttons: some View {
+    /// Hauptknopf, darunter ein zweiter und Kleingedrucktes, wo es das gibt.
+    private var footer: some View {
         VStack(spacing: Theme.Space.xs) {
             switch step {
-            case .welcome: primary("Los geht’s") { go(.profile) }
-            case .profile: primary("Weiter") { go(.health) }
-            case .health:
-                if HealthGateway.isAvailable && !hasAsked {
-                    primary("Zugriff erlauben", action: askHealth)
-                    secondary("Später") { go(.goals) }
-                } else {
-                    primary("Weiter") { go(.goals) }
-                }
-            case .goals: primary("Weiter") { go(.finish) }
-            case .finish:
-                if HealthGateway.isAvailable {
-                    primary("Lichtstand öffnen") { finish(demo: false) }
-                    secondary("Mit Beispieldaten ansehen") { finish(demo: true) }
-                } else {
-                    primary("Mit Beispieldaten ansehen") { finish(demo: true) }
-                }
+            case .welcome: primary("Los geht’s") { go(.name) }
+            case .health: primary("Weiter") { if hasHealth, problem == nil { askHealth() } else { go(.finish) } }
+            case .finish: finishButtons
+            case .name, .birthday, .sex, .body, .focus, .goals, .reminders:
+                primary("Weiter") { answers.confirm(step); advance() }.disabled(lacksChoice)
+                secondary("Überspringen") { answers.skip(step); advance() }
             }
         }
     }
+
+    @ViewBuilder private var finishButtons: some View {
+        if hasHealth {
+            primary("Lichtstand öffnen") { finish(demo: false) }
+        } else {
+            primary("Mit Beispieldaten ansehen") { finish(demo: true) }
+        }
+        if !typeSize.isAccessibilitySize { finishRest }
+    }
+
+    /// In den Bedienungshilfe-Größen am Ende der Seite, sonst bliebe über den Knöpfen kaum Platz zum Lesen.
+    @ViewBuilder private var finishRest: some View {
+        if hasHealth { secondary("Mit Beispieldaten ansehen") { finish(demo: true) } }
+        Text.ganz("Lichtstand ersetzt keinen ärztlichen Rat.").font(.caption).foregroundStyle(Theme.text.opacity(0.78)).multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Auf Seiten mit Karten zählt „Weiter“ erst mit einer Wahl.
+    private var lacksChoice: Bool { step == .sex && answers.sex == nil || step == .focus && answers.focus == nil }
 
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -192,129 +133,58 @@ struct StartView: View {
         Button(action: action) { Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle()).disabled(isBusy)
     }
 
-    private func go(_ next: Step) {
+    // MARK: Ablauf
+
+    private func advance() { if let next = step.next { go(next) } }
+
+    private func go(_ next: StartStep) {
         problem = nil
-        if reduceMotion { step = next } else { withAnimation(.smooth(duration: 0.35)) { step = next } }
+        withAnimation(reducesMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.5)) { step = next }
     }
 
+    /// Wer ablehnt, tut das im Dialog von iOS. Der verrät es nicht, danach geht es in jedem Fall weiter.
     private func askHealth() {
-        isBusy = true; problem = nil
+        isBusy = true
         Task {
             defer { isBusy = false }
-            do { try await model.health.requestAuthorization(); hasAsked = true; loadRecords(); go(.goals) } catch { problem = error.localizedDescription }
+            #if DEBUG
+            if Pruefansicht.skipsHealthDialog { load(); go(.finish); return }
+            #endif
+            do { try await model.health.requestAuthorization(); hasAsked = true; load(); go(.finish) } catch { problem = error.localizedDescription }
         }
     }
 
-    /// Scheitert das Lesen, rechnen die Ziele mit den Angaben. Den Fehler zeigt danach die Übersicht.
-    private func loadRecords() {
-        isLoadingRecords = true
-        Task {
-            defer { isLoadingRecords = false }
-            // Meist reichen die letzten Wochen. Nur wer lange nicht auf der Waage war, wartet auf den ganzen Verlauf.
-            for days in [30, model.data.settings.historyDays] where GoalSuggestion(profile: profile, records: records).weight == nil {
-                records = (try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)) ?? [:]
-            }
+    /// Scheitert das Lesen, bleiben die Ringe leer. Den Fehler zeigt danach die Übersicht.
+    private func load() {
+        loading?.cancel()
+        isLoading = true; values = StartWerte(); takesOffer = false
+        let profile = answers.profile, days = min(model.data.settings.historyDays, StartWerte.days)
+        loading = Task {
+            let found = (try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)) ?? [:]
+            guard !Task.isCancelled else { return }
+            #if DEBUG
+            let read = Ladeprobe.completed(found)
+            #else
+            let read = found
+            #endif
+            let now = Date()
+            let output = await Task.detached(priority: .userInitiated) { Engine.run(EngineInput(records: read, profile: profile), now: now) }.value
+            guard !Task.isCancelled else { return }
+            values = StartWerte(records: read, today: output.days[.today]); isLoading = false
         }
     }
 
     private func finish(demo: Bool) {
         isBusy = true
+        // Die App liest gleich selbst alles, zweimal zugleich wäre nur langsamer.
+        loading?.cancel()
         Task {
             // Vor dem Umschalten auf Beispieldaten und vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
-            if let weight, GoalSuggestion(profile: profile, records: records).weight == nil { await model.enter(LocalValue(kind: .weight, amount: weight, date: Date())) }
-            await model.finishOnboarding(profile: profile, demo: demo, weather: wantsWeather)
+            var known: Sample?
+            if hasAsked, answers.weight != nil { known = try? await model.health.latestWeight() }
+            if let weight = answers.weightToEnter(known: known) { await model.enter(LocalValue(kind: .weight, amount: weight, date: Date())) }
+            await model.finishOnboarding(answers, takesMeasuredGoal: takesOffer, demo: demo, weather: wantsWeather)
             isBusy = false
         }
-    }
-}
-
-private struct StartSeite<Art: View, Content: View>: View {
-    let title: String, text: String, art: Art, content: Content
-
-    init(title: String, text: String, @ViewBuilder art: () -> Art, @ViewBuilder content: () -> Content) {
-        self.title = title; self.text = text; self.art = art(); self.content = content()
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                art
-                VStack(spacing: Theme.Space.s) {
-                    Text.ganz(title).font(.system(.title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft)
-                }
-                .multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 10) { content }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            // Unten so viel, wie der Übergang der festen Knöpfe hoch ist.
-            .padding([.top, .horizontal], Theme.Space.l).padding(.bottom, Theme.Space.xl)
-        }
-        .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden(isBelowPills: true)
-    }
-}
-
-/// Eingabekarte, auf Wunsch mit „i“ daneben. In den Bedienungshilfe-Größen steht es darunter, sonst bliebe dem Feld zu wenig Breite.
-private struct StartFeld<Field: View>: View {
-    let info: InfoButton?, field: (FocusState<Bool>.Binding) -> Field
-    /// Ein Feld zum Tippen: Dann öffnet es auch der Rand der Karte.
-    let isTyped: Bool
-    @FocusState private var isFocused: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    init(_ info: InfoButton? = nil, isTyped: Bool = true, @ViewBuilder field: @escaping (FocusState<Bool>.Binding) -> Field) { self.info = info; self.isTyped = isTyped; self.field = field }
-
-    var body: some View {
-        if isTyped { card.tippKasten($isFocused) } else { card }
-    }
-
-    private var card: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
-        return layout {
-            VStack(alignment: .leading, spacing: 0) { field($isFocused) }.frame(maxWidth: .infinity)
-            // Die Tippfläche ragt in das Polster der Karte, das Zeichen steht dann bündig.
-            if let info { info.padding(typeSize.isAccessibilitySize ? .leading : .trailing, -Theme.Space.m) }
-        }
-        .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-        .glassCard(padding: 0)
-    }
-}
-
-/// Wetter gleich beim Einstieg einschalten. Die Frage von iOS nach dem Standort kommt direkt beim Umlegen.
-private struct StartWetter: View {
-    @Binding var isOn: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Toggle(isOn: $isOn) {
-                HStack(spacing: Theme.Space.m) {
-                    Image(systemName: "cloud.sun.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.water)
-                        .frame(width: 42, height: 42).background(Theme.water.opacity(0.16), in: .circle).accessibilityHidden(true)
-                    Text.ganz("Wetter anzeigen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                }
-            }
-            .tint(Theme.accent)
-            Text.ganz(WeatherService.privacy).font(.footnote).foregroundStyle(Theme.textSoft)
-            if isOn, let problem = WeatherService.shared.problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention) }
-        }
-        .glassCard(padding: 14, radius: 22)
-        .onChange(of: isOn) { _, isOn in if isOn { Task { await WeatherService.shared.refresh() } } else { WeatherService.shared.stop() } }
-    }
-}
-
-private struct StartPunkt: View {
-    let symbol: String, color: Color, title: String, text: String
-
-    var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(color)
-                .frame(width: 42, height: 42).background(color.opacity(0.16), in: .circle).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text.ganz(text).font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .glassCard(padding: 14, radius: 22).accessibilityElement(children: .combine)
     }
 }

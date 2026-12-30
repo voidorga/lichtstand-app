@@ -46,6 +46,20 @@ Das Gespräch und die Einstellungen sind in dieser Zeit schon offen. Was dort Me
 
 `awaitsFirstValues` ist nur für die Anzeige. Wer Werte liest, wartet weiter auf `Settled`. Wie lange was dauert, steht im Protokoll unter der Kategorie „Start“ (`Startmessung`), in Instruments als Signpost.
 
+## Einrichtung
+
+`StartView` zeigt eine Frage je Seite. Reihenfolge und Antworten sind reine Logik im Kit (`Einrichtung.swift`):
+
+- `StartStep` nennt die zehn Seiten: Start, Name, Geburtstag, Geschlecht, Größe und Gewicht, Schwerpunkt, Ziele, Erinnerungen, Apple Health, Fertig. Der Himmel dahinter (`StartHimmel`) wandert mit ihnen vom Abend über die Nacht in den Tag.
+- `StartAnswers` trennt den Entwurf auf der Seite von dem, was mit „Weiter“ bestätigt ist. Nur Bestätigtes kommt in Profil und Einstellungen, „Überspringen“ nimmt es zurück, der Entwurf bleibt für „Zurück“ stehen.
+- Die Ziele rechnen nur mit den Antworten, denn Apple Health kommt erst danach. Ein bestätigtes Kalorienziel steht fest in `UserProfile.kcalGoal`. Ergeben die Messwerte etwas anderes, fragt die letzte Seite (`GoalOffer`), statt es zu ändern.
+- Das Gewicht wird beim Öffnen der App als Messung eingetragen, außer Apple Health kennt denselben Wert schon aus den letzten 30 Tagen (`weightToEnter`).
+- Neben der Seite vor dem Dialog von Apple Health steht nach Apples Regeln nur ein Knopf („Weiter“). Ablehnen lässt sich im Dialog, danach geht es in jedem Fall weiter.
+- Die Ringe am Ende zeigen nur echte Werte. `StartView` liest dafür 90 Tage und rechnet sie mit `Engine`, danach liest die App selbst alles.
+- Der Schwerpunkt (`AppSettings.focus`) ist die erste Karte unter den Ringen der Übersicht (`SchwerpunktKarte`) und steht auch in den Einstellungen. Ohne Wahl bleibt die Übersicht, wie sie ist.
+
+Bedientests, denen es um etwas danach geht, öffnen mit `-start-fertig` gleich die letzte Seite. `-ohne-dialog` lässt die Frage von Apple Health aus.
+
 ## Datenhaltung
 
 - `UserCollections` enthält alles, was der Nutzer einträgt. Geändert wird es nur über `AppModel.update(…)`, das auch sichert und neu rechnet. `LocalStore` schreibt über `FileStore` eine JSON-Datei je Sammlung. Was beim Start nicht lesbar war, wird nie überschrieben.

@@ -8,15 +8,15 @@ final class KopfleisteTests: XCTestCase {
     private static let tabs = [(screen: "heute", tab: "Übersicht"), (screen: "tagebuch", tab: "Journal"), (screen: "training", tab: "Fitness"), (screen: "koerper", tab: "Biologie")]
     private static let backdrops: Set = ["heute", "koerper", "erholung", "schlaf", "start", "zyklus"]
     /// Seiten mit einer eigenen Leiste unter dem Kopf, dazu etwas, das darin steht. Dort beginnt der Übergang erst darunter (`isBelowPills`).
-    private static let ownBars = ["uebungen": "Muskel", "katalog": "Muskel", "laborEintrag": "Alle", "start": "Schritt 1 von 5"]
+    private static let ownBars = ["uebungen": "Muskel", "katalog": "Muskel", "laborEintrag": "Alle", "start": "Schritt 1 von 10"]
 
     /// Seiten, die ganz auf den Bildschirm passen und deshalb nicht rollen, je Gerät. Jede andere Seite, die nicht rollt, macht den Test rot.
     /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
     private static let fitsLarge: Set = [
         "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "muskeln", "naehrwerte",
-        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
+        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "start-gross", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
     ]
-    private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "scheiben", "zyklusEinstellungen"]
+    private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "scheiben", "start", "zyklusEinstellungen"]
 
     /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
     private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }

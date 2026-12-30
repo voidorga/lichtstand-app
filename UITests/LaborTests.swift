@@ -442,8 +442,8 @@ final class LaborTests: XCTestCase {
         user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
         user.expect("Los geht", timeout: 20)
         // Eine übrig gebliebene Datei käme beim nächsten Start als „Wiedergefundenes Dokument“ zurück.
-        user = restart()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        user = restart(options: ["-start-fertig"])
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Biologie"); openDocuments(user)
         user.expect("Noch keine Dokumente")
     }
@@ -562,8 +562,8 @@ final class LaborTests: XCTestCase {
 
     /// Neu installiert, ohne Beispieldaten, auf der Seite Biologie.
     private func start(options: [String] = []) -> Bediener {
-        let user = Bediener(options: options)
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        let user = Bediener(options: ["-start-fertig"] + options)
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Biologie")
         return user
     }
