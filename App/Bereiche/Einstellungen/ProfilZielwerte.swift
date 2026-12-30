@@ -2,14 +2,13 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Welches Blatt die Karte „Mein Ziel“ oder eine Zeile unter „Zielwerte“ öffnet. Die Blätter der Zielwerte gibt es auch auf ihrer eigenen Seite.
+/// Welches Blatt eine Zeile unter „Zielwerte“ öffnet. Die Blätter der Zielwerte gibt es auch auf ihrer eigenen Seite.
 enum ProfilZiel: String, Identifiable {
-    case personal, sleep, nutrition
+    case sleep, nutrition
     var id: String { rawValue }
 
     @MainActor @ViewBuilder var sheet: some View {
         switch self {
-        case .personal: MeinZielBlatt()
         case .sleep: SchlafzielBlatt()
         case .nutrition: ErnaehrungZieleSheet()
         }

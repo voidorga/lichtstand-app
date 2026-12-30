@@ -53,18 +53,11 @@ private struct NachrichtenAbschnitt: View {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
-        } footer: { if let note { Text.ganz(note) } }
+        } footer: { if model.data.settings.demoMode { Text.ganz("Im Demo-Modus kommen keine Mitteilungen.") } }
         .listRowBackground(Theme.card)
         .task { isDenied = await Reminders.isDenied() }
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await checkAgain() } } }
-    }
-
-    private var note: String? {
-        let settings = model.data.settings
-        if settings.demoMode { return "Im Demo-Modus kommen keine Mitteilungen." }
-        guard settings.notifyMorning || settings.notifyBedtime, !Reminders.knowsTimes(today: model.today) else { return nil }
-        return "Die Uhrzeiten entstehen aus deinem Schlaf. Sobald die erste Nacht ausgewertet ist, geht es los."
     }
 
     private func checkAgain() async {

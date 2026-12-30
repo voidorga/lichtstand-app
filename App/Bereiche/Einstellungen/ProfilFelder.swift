@@ -23,16 +23,16 @@ struct NameFeld: View {
     }
 }
 
-/// Geburtsdatum, das auch fehlen darf.
+/// Geburtsdatum in der Einrichtung, es darf auch fehlen. Im Profil steht `GeburtsdatumZeile`.
 struct GeburtsdatumFeld: View {
     @Binding var date: Date?
 
-    private static let suggestion = DayKey(year: 2000, month: 1, day: 1).start()
-    private var range: ClosedRange<Date> { DayKey.today.adding(-365 * 110).start()...DayKey.today.start() }
+    static let suggestion = DayKey(year: 2000, month: 1, day: 1).start()
+    static var range: ClosedRange<Date> { DayKey.today.adding(-365 * 110).start()...DayKey.today.start() }
 
     var body: some View {
         if let current = date {
-            DatePicker(selection: Binding(get: { current }, set: { date = $0 }), in: range, displayedComponents: .date) { Text.ganz("Geburtsdatum") }
+            DatePicker(selection: Binding(get: { current }, set: { date = $0 }), in: Self.range, displayedComponents: .date) { Text.ganz("Geburtsdatum") }
                 .foregroundStyle(Theme.text).tint(Theme.accent)
                 .environment(\.locale, Locale(identifier: "de_DE"))
                 .blassWennGesperrt().formularZeile()

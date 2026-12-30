@@ -118,9 +118,9 @@ final class KalenderTests: XCTestCase {
     /// Ohne „Zustimmen“ bleibt alles aus, danach ist noch kein Kalender gewählt.
     func testZustimmung() {
         let user = open("kalender", "bereit", more: ["-frisch"])
-        user.toggle(Self.reading); user.expect("Darf Claude Termine lesen?"); show("zustimmung", user, pages: 3)
+        user.toggle(Self.reading); user.expect("Darf Lichtstand Intelligence deine Termine lesen?"); show("zustimmung", user, pages: 3)
         user.tap("Nicht jetzt"); user.expect(Self.entering); XCTAssertFalse(isOn(Self.reading, user), "Ohne Zustimmung an")
-        user.toggle(Self.reading); user.expect("Darf Claude Termine lesen?"); user.tap("Zustimmen")
+        user.toggle(Self.reading); user.expect("Darf Lichtstand Intelligence deine Termine lesen?"); user.tap("Zustimmen")
         user.expect("Wähle mindestens einen Kalender"); user.settle()
         XCTAssertTrue(["Arbeit", "Familie", "Feiertage"].allSatisfy { !isOn($0, user) }, "Ein Kalender ist schon gewählt")
         show("keiner-gewaehlt", user)

@@ -19,7 +19,7 @@ extension PersonalGoal {
     var shareable: String? { staysHere ? nil : Format.outgoing(text, max: Self.longest) }
 }
 
-/// Wer den Satz kennt. Steht am Eingabefeld und an der Karte im Profil.
+/// Wer den Satz kennt. Steht beim Schreiben unter dem Satz.
 public enum GoalReach: Sendable, Equatable {
     /// Geschütztes: Er bleibt auf dem iPhone.
     case staysHere
@@ -47,12 +47,11 @@ public enum GoalReach: Sendable, Equatable {
         case .known: "Der Assistent kennt diesen Satz."
         }
     }
-    /// Kurz, für die Karte im Profil. `nil`: nichts Besonderes.
+    /// Kurz, unter dem fertigen Satz im Profil. `nil`: nichts zu entscheiden. Dass ein geschützter Satz hierbleibt, sagt `note` beim Schreiben.
     public var remark: String? {
         switch self {
-        case .staysHere: "Bleibt auf deinem iPhone, weil es um etwas Geschütztes geht: \(PersonalGoal.protected)."
         case .needsConsent: "Claude kennt dein Ziel noch nicht. Tippe hier, wenn du es erlauben willst."
-        case .onlyHere, .known: nil
+        case .staysHere, .onlyHere, .known: nil
         }
     }
 }

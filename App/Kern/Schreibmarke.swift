@@ -13,12 +13,13 @@ enum Schreibmarke {
         return (field.bounds.height, caret.maxY - field.bounds.minY)
     }
 
-    /// Rollt die Seite, bis die Zeile frei liegt. `margin`: so viel Abstand nach unten, dort kann ein Übergang liegen.
+    /// Rollt die Seite, bis die Zeile frei liegt. `margin`: so viel Abstand nach unten, dort kann ein Übergang liegen oder etwas, das mit zu sehen sein soll. Die Zeile selbst geht vor.
     static func reveal(margin: CGFloat, isAnimated: Bool) {
         guard let field = active, let caret = caret(in: field), let page = page(around: field) else { return }
         let line = field.convert(caret, to: page), shown = page.bounds.inset(by: page.adjustedContentInset)
+        let room = min(margin, max(shown.height - line.height, 0))
         var top = page.contentOffset.y
-        if line.maxY + margin > shown.maxY { top += line.maxY + margin - shown.maxY } else if line.minY < shown.minY { top -= shown.minY - line.minY }
+        if line.maxY + room > shown.maxY { top += line.maxY + room - shown.maxY } else if line.minY < shown.minY { top -= shown.minY - line.minY }
         let last = page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height
         top = max(min(top, last), -page.adjustedContentInset.top)
         if abs(top - page.contentOffset.y) > 1 { page.setContentOffset(CGPoint(x: page.contentOffset.x, y: top), animated: isAnimated) }
@@ -56,21 +57,24 @@ enum Schreibmarke {
 }
 
 private struct SchreibzeileSichtbar: ViewModifier {
-    let text: String
+    let text: String, margin: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.onChange(of: text) {
-            Task {
-                // Erst muss das Feld seine neue Höhe haben.
-                try? await Task.sleep(for: .milliseconds(100))
-                Schreibmarke.reveal(margin: Theme.Space.xl, isAnimated: !reduceMotion)
-            }
+        content.onChange(of: text) { show() }.onChange(of: margin) { show() }
+    }
+
+    private func show() {
+        Task {
+            // Erst muss das Feld seine neue Höhe haben.
+            try? await Task.sleep(for: .milliseconds(100))
+            Schreibmarke.reveal(margin: margin, isAnimated: !reduceMotion)
         }
     }
 }
 
 extension View {
     /// Für lange Texte auf einer rollenden Seite, etwa im Gedächtnis oder als Aufgabe eines Check-ins. Die kurzen Notizen im Training haben es nicht. Die Zeile, in der jemand schreibt, bleibt beim Tippen über Tastatur und Leiste.
-    func schreibzeileSichtbar(_ text: String) -> some View { modifier(SchreibzeileSichtbar(text: text)) }
+    /// `margin`: so viel darunter soll mit zu sehen sein.
+    func schreibzeileSichtbar(_ text: String, margin: CGFloat = Theme.Space.xl) -> some View { modifier(SchreibzeileSichtbar(text: text, margin: margin)) }
 }

@@ -37,7 +37,7 @@ final class UnterseitenTests: XCTestCase {
         user = Bediener("verwalten")
         user.tap("Eigenen Eintrag anlegen"); user.settle(); user.photograph("eintrag-neu", in: self)
         user = Bediener("einstellungen")
-        user.tap("Assistent"); user.expect("Ohne Sprachmodell"); user.settle(); user.photograph("einstellungen-assistent", in: self)
+        user.tap("Lichtstand Intelligence"); user.expect("Ohne Sprachmodell"); user.settle(); user.photograph("einstellungen-assistent", in: self)
     }
 
     /// Heute steht in der Mitte der Wochenleiste und ist gewählt, die Tage danach sind gesperrt. Darunter stehen die drei Gruppen, zurück geht es in Wochen.

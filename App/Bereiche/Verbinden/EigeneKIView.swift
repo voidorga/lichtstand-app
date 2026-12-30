@@ -73,7 +73,7 @@ private struct EigeneKIInhalt: View {
         ScrollView {
             VStack(spacing: Theme.Space.xl) {
                 LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
-                PageTitle("Verbinde deine KI mit deinen Werten", alignment: .center)
+                PageTitle("Lichtstand MCP", alignment: .center)
                 if let left = engine.leftover {
                     VStack(alignment: .leading, spacing: Theme.Space.m) { rest(left) }.glassCard()
                 } else if engine.hasConfirmedStop {

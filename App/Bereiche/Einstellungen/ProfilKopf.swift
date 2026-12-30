@@ -49,14 +49,18 @@ struct ProfilKarte: View {
     }
 }
 
-/// Kopf der Profilseite.
+/// Kopf der Profilseite, ohne Karte: Bild, Name und das eigene Ziel.
 struct ProfilKopf: View {
     let profile: UserProfile
+    @Binding var goal: ZielEntwurf?
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Section {
             ProfilbildKnopf(profile: profile).frame(maxWidth: .infinity)
-                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+            MeinZielAbschnitt(draft: $goal).disabled(model.data.settings.demoMode)
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
         }
     }
 }

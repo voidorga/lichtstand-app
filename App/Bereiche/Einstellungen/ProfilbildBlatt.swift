@@ -69,8 +69,6 @@ struct ProfilbildBlatt: View {
         }
         .disabled(isReading).glassCard(padding: 0)
         if isDenied { denied }
-        Text.ganz("Nur für dich. Dein Bild geht nie an den Assistenten, eine verbundene KI oder unseren Server.")
-            .font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var picker: some View {

@@ -1053,7 +1053,7 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
         #expect(!LostAccess.later.mayForgetOldKey && LostAccess.nothing.mayForgetOldKey && LostAccess.oldKey.mayForgetOldKey)
         #expect(LostAccess.nothing.note == nil && LostAccess.later.note == nil)
         #expect(LostAccess.oldKey.note?.contains("API-Schlüssel") == true && LostAccess.missing.note?.contains("Schlüssel") == false)
-        #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Assistent“") == true)
+        #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Lichtstand Intelligence“") == true)
 
         let store = FakeStore(); store.isLocked = true
         let session = ServerSession(transport: FakeTransport { _ in (500, "") }, store: store, isAllowed: { true })
