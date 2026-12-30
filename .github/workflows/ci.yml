@@ -26,7 +26,8 @@ jobs:
     outputs: { liste: "${{ steps.teile.outputs.liste }}", alle: "${{ steps.teile.outputs.alle }}", schluessel: "${{ steps.teile.outputs.schluessel }}" }
     runs-on: ubuntu-latest
     container: swift:6.2
-    timeout-minutes: 15
+    # Bauen und 1.320 Tests brauchen rund 14 Minuten, auf einem langsamen Rechner mehr.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - name: Mac-Teile bestimmen
