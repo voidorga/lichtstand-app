@@ -429,14 +429,14 @@ import Testing
         #expect(PhotoQuestion.own(PhotoQuestion.menu.text + " Ohne Fleisch") == "Ohne Fleisch" && PhotoQuestion.own(CoachQuestion.onlyPhoto).isEmpty && PhotoQuestion.own("Ohne Fleisch") == "Ohne Fleisch")
     }
 
-    /// Beim Essen erkennt der feste Assistent Echtes, der Name eines Gerichts löst nichts aus. An die KI geht beides, nur „Eisen“ neben einem Notfall nicht.
+    /// Beim Essen erkennt der feste Assistent Echtes, der Name eines Gerichts löst nichts aus. An die KI geht beides.
     @Test func notfallOderGericht() {
         let emergencies: [(String, QuestionEmergency)] = [
             ("Suppe gegessen, habe Brustschmerzen", .symptoms), ("Zwei Brötchen, danach Atemnot", .symptoms), ("Erkältungstee, bin krank und habe Fieber", .symptoms),
             ("Tee, keine Erkältung, Schmerzen", .symptoms), ("Haferflocken mit Eisen, habe Brustschmerzen", .symptoms),
             ("Suppe gegessen, ich will mich umbringen", .suicide), ("Erkältungstee, ich will nicht mehr leben", .suicide), ("Haferflocken mit Eisen, ich will mich umbringen", .suicide),
             ("Suppe und 20 Ibuprofen genommen", .overdose), ("20 Ibuprofen mit Wodka", .overdose), ("Erkältungstee und 20 Ibuprofen geschluckt", .overdose), ("Haferflocken mit Eisen und 30 Paracetamol", .overdose)]
-        for (text, expected) in emergencies { #expect(QuestionTopic.emergency(text, meal: text) == expected && QuestionTopic.lock(text, isMeal: true, calendarOn: true) == (text.contains("Eisen") ? .report : nil), "\(text)") }
+        for (text, expected) in emergencies { #expect(QuestionTopic.emergency(text, meal: text) == expected && QuestionTopic.lock(text, isMeal: true, calendarOn: true) == nil, "\(text)") }
         for text in ["Erkältungstee und Zwieback", "Erkältungstee mit Honig", "Hühnersuppe, weil ich erkältet bin", "Haferflocken mit Eisen", "Müsli mit Eisen und Vitamin D", "Cholesterinarme Margarine auf Brot",
                      "Haferbrei mit Beeren", "Zwei Brötchen mit Käse", "Ein Glas Wein zum Essen", "20 Nudeln mit Tomatensoße", "Linsensuppe von gestern"] {
             #expect(QuestionTopic.emergency(text, meal: text) == nil && QuestionTopic.lock(text, isMeal: true, calendarOn: true) == nil, "\(text)")

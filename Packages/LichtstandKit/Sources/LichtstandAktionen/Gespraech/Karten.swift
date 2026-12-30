@@ -176,19 +176,8 @@ struct CardCheck {
     /// Wonach „ein Punkt“ ein Wert ist und nicht „ein Punkt, der auffällt“.
     private static let compared: Set<String> = ["mehr", "weniger", "höher", "niedriger", "besser", "schlechter", "über", "unter", "zugelegt", "verloren", "gewonnen"]
     private static let comparing: Set<String> = ["um", "nur", "noch", "plus", "minus", "fast", "knapp"]
-    /// Aus Zahlwörtern gebaut, etwa „fünfundachtzig“, „dreizehn“, „dritte“, „zweimal“ und „Dreitagesschnitt“.
-    private static let spoken: String = {
-        let part = "(?:eins|ein|zwei|zwo|drei|vier|fünf|fuenf|sechs|sech|sieben|sieb|acht|neun|zehn|elf|zwölf|zwoelf|zwanzig|drei(?:ß|ss)ig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig|hundert|tausend|million(?:en)?)"
-        let ending = #"(?:s?te[nmrs]?|e[nrs]?|mal|malig\p{L}*|fach\p{L}*|tel\p{L}*|drittel\p{L}*|prozent\p{L}*|(?:tag|täg|nacht|nächt|woche|wöch|stund|stünd|minut|minüt|jahr|jähr)\p{L}*)"#
-        return "^(?:dritt(?:e[nmrs]?|el\\p{L}*)|dutzend\\p{L}*|halb(?:(?:stund|stünd|tag|täg|jahr|jähr|ier)\\p{L}*)?|\(part)(?:(?:und)?\(part))*(?:einhalb)?\(ending)?)$"
-    }()
-    /// „einmal“ und „einfach“ sind keine Zahlen.
-    private static let harmless = #"^ein(?:mal|malig\p{L}*|fach\p{L}*|e[nmrs]?|te[nr]?)?$"#
     /// Ein Zahlwort, das nicht in `words` steht. Dann fällt die Karte, statt dass die Zahl ungeprüft dasteht.
-    private static func isUnreadable(_ word: String) -> Bool {
-        let plain = word.precomposedStringWithCanonicalMapping
-        return plain.range(of: spoken, options: .regularExpression) != nil && plain.range(of: harmless, options: .regularExpression) == nil
-    }
+    private static func isUnreadable(_ word: String) -> Bool { NumberWord.isBuilt(word) }
 
     /// Dahinter ist die Zahl eine Aufzählung im Text und kein Wert: „Zwei Dinge fallen auf“.
     private static let listed: Set<String> = ["dinge", "dingen", "werte", "werten", "sachen", "tipps", "ideen"]

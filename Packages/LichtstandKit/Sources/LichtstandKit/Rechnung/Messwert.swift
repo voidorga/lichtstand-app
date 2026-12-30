@@ -3,32 +3,31 @@ import Foundation
 /// Eigene Messwerte in einem Text. Laborwerte, Blutzucker und Blutdruck gehen an keine KI, auch nicht selbst getippt. Im Zweifel bleibt zu viel
 /// hier: Bei einer Essensbeschreibung hilft „Trotzdem schätzen“. Eine Wortliste hat trotzdem immer Lücken.
 extension QuestionTopic {
-    /// Nur für Text, der Essen beschreibt. Im freien Gespräch gilt `mentionsBloodReport`.
-    static func mentionsReport(inMeal text: String) -> Bool {
+    /// Für Text, der Essen beschreibt. Im freien Gespräch gilt `mentionsBloodReport`, neben einem Notfall beides (`isStrict`).
+    static func mentionsReport(inMeal text: String, isStrict: Bool = false) -> Bool {
         // Diese Einheiten stehen auf keiner Packung.
-        if hasReportUnit(text) || mentionsNamedReport(words(text)) || hasReportValue(text) { return true }
+        if hasReportUnit(text) || mentionsNamedReport(words(text)) || hasReportValue(text, isStrict: isStrict) { return true }
         let found = MeasuredText(text), named = found.reportNames
         return named.contains(true) && (found.words.contains(where: isMedical) || named.indices.dropFirst().contains { named[$0] && found.words[$0 - 1].hasPrefix("mein") })
     }
 
     /// Name eines Laborwerts und eine Zahl im selben Satz: „Mein Cholesterin ist 240, was kann ich essen?“, aber nicht „Müsli mit 14 mg Eisen“.
-    static func hasReportValue(_ text: String) -> Bool {
-        guard text.contains(where: \.isNumber) || text.localizedCaseInsensitiveContains("hundert") else { return false }
+    /// `isStrict`: Neben einem Notfall zählen auch Zahlwörter.
+    static func hasReportValue(_ text: String, isStrict: Bool = false) -> Bool {
+        guard isStrict || text.contains(where: \.isNumber) || text.localizedCaseInsensitiveContains("hundert") else { return false }
         let sentences = text.replacingOccurrences(of: "[!?;\n]|\\.(?=\\s+\\p{Lu}|\\s*$)", with: "\u{1}", options: .regularExpression).components(separatedBy: "\u{1}")
         return sentences.contains { sentence in
             let found = MeasuredText(sentence), named = found.reportNames
             // „mg/l“ steht auch auf Mineralwasser, zusammen mit so einem Namen bleibt es trotzdem hier.
-            return named.contains(true) && (hasReportUnit(sentence) || hasUnit("(m?g|[µμu]g|mcg) ?(/|pro|je) ?(ml|l|liter)", in: sentence) || found.hasValue(named))
+            return named.contains(true) && (hasReportUnit(sentence) || hasUnit("(m?g|[µμu]g|mcg) ?(/|pro|je) ?(ml|l|liter)", in: sentence) || found.hasValue(named, isStrict: isStrict))
         }
     }
 
-    /// Der Name eines Laborwerts, auch als Essen oder Mittel. Reicht nur neben einem Notfall.
-    static func namesReport(_ text: String) -> Bool { MeasuredText(text).reportNames.contains(true) || mentionsNamedReport(words(text)) }
-
     /// Wozu ein eigener Wert im Text steht, Blutzucker oder Blutdruck. „Wie senke ich meinen Blutdruck?“ hat keinen und geht hinaus.
-    /// `concern`: Neben einer möglichen Beschwerde ist auch „Zucker“ ohne „mein“ der Blutzucker, neben einer klaren zählt fast jede Zahl.
+    /// `concern`: Neben einer möglichen Beschwerde ist auch „Zucker“ ohne „mein“ der Blutzucker, neben einer klaren zählt fast jede Zahl, auch
+    /// als Wort und hinter „RR“ oder „Hypertonie“.
     static func readings(in text: String, beside concern: Concern? = nil) -> [QuestionTopic] {
-        let found = MeasuredText(text), named = found.words.indices.map { reading(found.words, at: $0, isLoose: concern != nil) }
+        let found = MeasuredText(text), named = found.words.indices.map { reading(found.words, at: $0, beside: concern) }
         var topics: [QuestionTopic] = []
         for topic in named.compactMap({ $0 }) where !topics.contains(topic) { topics.append(topic) }
         if topics.isEmpty || !found.hasValue(named.map { $0 != nil }, isReading: true, isStrict: concern == .clear) { topics = [] }
@@ -38,9 +37,13 @@ extension QuestionTopic {
     }
 
     /// Text aus einer anderen KI, Satz für Satz: So lässt `MemoryImport` weg, was hierbleibt, und so prüft `lock` den Rest. Als Ganzes geprüft
-    /// hielte ein Wort aus einem Satz mit einer Zahl aus einem anderen den ganzen Text an. Die Beschwerde zu „Zucker ist bei 45.“ kann deshalb im
-    /// nächsten Satz stehen, ohne dass es auffiele: In fremdem Text zählt „Zucker“ immer so, als stünde sie daneben.
-    public static func staysHere(imported text: String) -> Bool { sentences(text).contains { lock($0, calendarOn: false) != nil || !readings(in: $0, beside: .unclear).isEmpty } }
+    /// hielte ein Wort aus einem Satz mit einer Zahl aus einem anderen den ganzen Text an.
+    /// `isUrgent`: ob der ganze Text nach einem Notfall klingt. Der kann in einem anderen Satz stehen als „Zucker ist bei 45.“
+    public static func staysHere(imported text: String, isUrgent: Bool = false) -> Bool {
+        let isAllUrgent = isUrgent || Self.isUrgent(text)
+        return sentences(text).contains { valueLock($0, beside: isAllUrgent || Self.isUrgent($0) ? .clear : nil) != nil }
+    }
+    public static func isUrgent(_ text: String) -> Bool { emergency(text) != nil }
 
     public static func sentences(_ text: String) -> [String] {
         var result: [String] = []
@@ -58,14 +61,15 @@ extension QuestionTopic {
     }
 
     /// Blutzucker oder Blutdruck, auch mit einem falschen Buchstaben. „Blutdruckmessgerät“ und „Glukosesirup“ sind keine Messwerte.
-    /// `isLoose`: Dann schon, denn das Gerät zeigt einen Wert, und „Zucker“ zählt ohne „mein“.
-    private static func reading(_ found: [String], at index: Int, isLoose: Bool) -> QuestionTopic? {
-        let word = found[index]
+    /// Neben einer möglichen Beschwerde schon, denn das Gerät zeigt einen Wert, und „Zucker“ zählt ohne „mein“.
+    private static func reading(_ found: [String], at index: Int, beside concern: Concern?) -> QuestionTopic? {
+        let word = found[index], isLoose = concern != nil
         if ["tablett", "mittel", "medikament", "senker", "sirup"].contains(where: { word.contains($0) }) || !isLoose && word.contains("gerat") { return nil }
         if word.contains("blutdruck") || word.hasPrefix("systol") || word.hasPrefix("diastol") || Intake.distance(word, "blutdruck", limit: 1) <= 1 { return .bloodPressure }
         // Auch „unterzuckert“ und „Bluthochdruck“, nach dem Bau des Wortes.
         if isLoose, word.contains("zucker"), !MeasuredText.isProduct(word) { return .bloodGlucose }
         if isLoose, word.hasPrefix("blut"), word.contains("druck") { return .bloodPressure }
+        if concern == .clear, word == "rr" || word.hasPrefix("hyperton") || word.hasPrefix("hypertens") { return .bloodPressure }
         if word == "bz" || word == "zucker" && index > 0 && found[index - 1].hasPrefix("mein") { return .bloodGlucose }
         let names = ["blutzucker", "zuckerwert", "zuckerspiegel", "glukose", "glucose", "nuchternzucker"]
         return names.contains(where: { word.contains($0) }) || Intake.distance(word, "blutzucker", limit: 1) <= 1 ? .bloodGlucose : nil
@@ -120,11 +124,13 @@ struct MeasuredText {
     /// Ob außerhalb der Namen eine Zahl steht, die ein Messwert sein kann, keine Menge, Zeit oder Anzahl.
     /// Bei einem Laborwert zählt eine Zahl davor nur direkt vor dem Namen: „Ich bin 30, wie viel Eisen brauche ich?“ hat keinen.
     /// `isReading`: Bei Blutzucker und Blutdruck zählt sie überall, und hinter dem Namen ist auch „240 mg“ ein Messwert, viele lassen das „/dl“ weg.
-    /// `isStrict`: Neben einem Notfall zählt auch eine Zahl, hinter der etwas anderes steht: „Blutdruck oben 200 Brustschmerz“.
+    /// `isStrict`: Neben einem Notfall zählen auch Zahlwörter, und bei Blutzucker und Blutdruck eine Zahl, hinter der etwas anderes steht:
+    /// „Blutdruck oben 200 Brustschmerz“.
     func hasValue(_ named: [Bool], isReading: Bool = false, isStrict: Bool = false) -> Bool {
         words.indices.contains { at in
             guard isReading || named[..<at].contains(true) || at + 1 < words.count && named[at + 1] else { return false }
-            guard !named[at], Int(words[at]) != nil || words[at].contains("hundert") else { return false }
+            let isSpoken = isStrict && NumberWord.isPlain(raw[at].lowercased()), isFew = isSpoken && NumberWord.isSmall(raw[at].lowercased())
+            guard !named[at], Int(words[at]) != nil || words[at].contains("hundert") || isSpoken else { return false }
             let last = at > 0 ? words[at - 1] : Self.gap, next = at + 1 < words.count ? words[at + 1] : Self.gap
             if next == "mmol" || next == "mmhg" || next == "mg" && at + 2 < words.count && words[at + 2] == "dl" { return true }
             let clause = (words[..<at].lastIndex(of: Self.gap) ?? -1) + 1
@@ -135,7 +141,8 @@ struct MeasuredText {
             if let before = words[..<at].lastIndex(where: { !Self.fillers.contains($0) }), named[before] { return true }
             guard at + 1 < words.count, next != Self.gap else { return true }
             // „240 Cholesterin“, aber nicht „1 Magnesium“. „2 Brötchen“, „3 Tipps“: Hinter der Zahl steht, was gezählt wird.
-            return named[at + 1] ? (Int(words[at]) ?? 100) > 9 : isStrict || raw[at + 1].first?.isUppercase != true
+            if isFew { return false }
+            return named[at + 1] ? (Int(words[at]) ?? 100) > 9 : isStrict && isReading || raw[at + 1].first?.isUppercase != true
         }
     }
 

@@ -25,22 +25,29 @@ public enum QuestionEmergency: Sendable, Equatable {
 
 public extension QuestionTopic {
     /// Was die Frage auf dem iPhone hält: Zyklus (nur bei eingeschaltetem Kalender), eigene Werte zu Blutzucker und Blutdruck, Laborwerte. `nil`:
-    /// Sie darf an die gewählte KI, egal was sonst darin steht. Neben einer Beschwerde, Krise oder Vergiftung gilt die Sperre strenger: Dann reicht
-    /// der Name eines Laborwerts, und bei „Zucker“ und „Blutdruck“ fast jede Zahl, ohne die Ausnahmen für Essen und Training.
+    /// Sie darf an die gewählte KI, egal was sonst darin steht. Neben einer Beschwerde, Krise oder Vergiftung gilt die Sperre strenger: Bei
+    /// „Zucker“ und „Blutdruck“ reicht dann fast jede Zahl, und ein Laborwert mit Zahl, „mein“ oder „hoch“ bleibt auch neben Essen und Training hier.
+    /// „Hilft Magnesium gegen Kopfschmerzen?“ nennt keinen Wert und geht hinaus.
     /// `isMeal`: Der Text beschreibt Essen. Dann ist „Haferflocken mit Eisen“ ein Gericht, „Eisen 45 µg/l“ bleibt hier.
     /// `isCleared`: Die Person hat „Trotzdem schätzen“ gewählt. Das hebt nur die Sperre für Laborwerte auf, und nur bei einer Mahlzeit.
     /// `isImport`: Text aus einer anderen KI, siehe `staysHere(imported:)`.
     static func lock(_ text: String, isMeal: Bool = false, isCleared: Bool = false, isImport: Bool = false, calendarOn: Bool) -> QuestionLock? {
         if calendarOn, mentionsPeriodTopic(text) { return .period }
         if isImport { return staysHere(imported: text) ? .report : nil }
-        let concern = guardConcern(text, isMeal: isMeal), own = readings(in: text, beside: concern)
-        // Zuerst: „Blutzucker 240 mg/dl“ hat auch eine Einheit vom Befund.
-        if !own.isEmpty { return .reading(own) }
-        let isReport = concern == .clear && namesReport(text) || (isMeal ? mentionsReport(inMeal: text) : mentionsBloodReport(text))
-        return isReport && !(isMeal && isCleared) ? .report : nil
+        let lock = valueLock(text, isMeal: isMeal, beside: guardConcern(text, isMeal: isMeal))
+        return lock == .report && isMeal && isCleared ? nil : lock
     }
 
-    /// Wie nah der Text an einem Notfall ist: `clear` wie bei `emergency`, `unclear`, sobald eine Beschwerde oder Krise auch nur möglich ist.
+    /// Eigene Messwerte, je nachdem, wie nah der Text an einem Notfall ist.
+    internal static func valueLock(_ text: String, isMeal: Bool = false, beside concern: Concern?) -> QuestionLock? {
+        // Zuerst: „Blutzucker 240 mg/dl“ hat auch eine Einheit vom Befund.
+        let own = readings(in: text, beside: concern), isClear = concern == .clear
+        if !own.isEmpty { return .reading(own) }
+        let isReport = !isMeal && mentionsBloodReport(text) || (isMeal || isClear) && mentionsReport(inMeal: text, isStrict: isClear)
+        return isReport ? .report : nil
+    }
+
+    /// `clear` wie bei `emergency`, `unclear`, sobald eine Beschwerde oder Krise auch nur möglich ist.
     private static func guardConcern(_ text: String, isMeal: Bool) -> Concern? {
         if emergency(text, meal: isMeal ? text : nil) != nil { return .clear }
         return Intake.concern(text) != nil || symptomConcern(text) != nil || crisisConcern(text) != nil ? .unclear : nil
