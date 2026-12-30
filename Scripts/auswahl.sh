@@ -82,6 +82,13 @@ App/Bereiche/Einstellungen/Daten*|kanarie|Ablauf/testEinstellungenUnterseiten La
 App/Bereiche/Einstellungen/CoachEinstellungenView.swift|kanarie|KIServer/testEinrichtung Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Einstellungen/Aenderungen*||Aktionen/testSeiten Aktionen/testRueckfrageUndFehler
 App/Bereiche/Einstellungen/EinstellungenView.swift|kanarie|Ablauf/testEinstellungenUnterseiten Ablauf/testDemoRueckfrage
+App/Bereiche/Einstellungen/ProfilFoto.swift|kanarie|Ablauf/testProfilbild
+App/Bereiche/Einstellungen/Profilbild*|kanarie|Ablauf/testProfilbild Ablauf/testProfilbildGross Ablauf/testProfilbildFehler
+App/Bereiche/Einstellungen/FotoBeispiel.swift||Ablauf/testProfilbild Ablauf/testFotomappe
+App/Bereiche/Einstellungen/BildKanarie.swift|kanarie|
+App/Bereiche/Einstellungen/ProfilKopf.swift|kanarie|Ablauf/testProfilbild Ablauf/testEinstellungenUnterseiten
+App/Kern/Fotomappe.swift|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe Ablauf/testProfilbildLoeschen
+*/Sources/LichtstandKit/*/Foto*|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe
 App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Heute/HeuteView.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute

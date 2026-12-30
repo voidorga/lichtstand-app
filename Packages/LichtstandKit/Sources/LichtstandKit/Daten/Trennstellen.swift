@@ -14,7 +14,7 @@ extension LineBreaks {
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten
         auf|schlagen auf|schreibst aufwärm|satz aufwärm|sätze ausdauer|basis ausdauer|training ausein|ander auseinander|gleiten auseinander|ziehen
         ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet aus|geschaltet
-        aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
+        aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|schnitt aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
         bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
         bein|schlagen bein|schläge bein|schwung bein|strecker beispiel|daten beispiel|wecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
@@ -101,7 +101,7 @@ extension LineBreaks {
         rück|gängig nach|tragen liege|stütz körper|fett hand|rücken ge|schlecht ge|sättigte blut|werten bäuch|lings aus|geführt arzt|praxis wider|stand
         wach|phasen vor|schläge ver|glichen ver|gleicht ver|bundene unter|griff über|nommen über|nimmst über|nehmen trai|nieren spätes|tens sicher|heit
         seit|licher schwä|chere profil|bild kreuz|heben inter|valle ent|lastung donners|tag be|schreibt zenti|meter weg|drücken vor|gebeugt ver|standen
-        ver|gleiche um|benennen stress|wert schlum|mern mit|teilung man|schette mager|masse kraft|werte holz|hacker hand|fläche ge|sprächen front|heben
+        ver|gleiche ver|größern ver|größert um|benennen stress|wert schlum|mern mit|teilung man|schette mager|masse kraft|werte holz|hacker hand|fläche ge|sprächen front|heben
         er|scheinen erreich|bar ein|richten brust|mitte aus|gewählt ärzt|lichen an|genommen an|geheftet zusätz|lich zu|geklappt ziga|retten wochen|tage
         weit|sprung waden|heben vor|schlägt vorhe|riger vor|handene vier|füßler ver|rechnen ver|bindest unter|sucht un|bekannte tages|ziele tages|werte
         tages|licht sitz|sprung seit|liches schien|bein rutsch|pads regel|mäßig medi|tation lese|rechte kontin|gent kern|schlaf hammer|curl ge|schützte

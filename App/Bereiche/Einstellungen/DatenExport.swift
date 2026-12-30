@@ -9,12 +9,18 @@ struct JSONDokument: FileDocument {
     let data: Data
     /// PDFs der Dokumente nach ihrem Namen im Export. Mit ihnen wird aus der Datei ein Ordner.
     var papers: [String: URL] = [:]
-    init(data: Data, papers: [String: URL] = [:]) { self.data = data; self.papers = papers }
+    /// Eigene Fotos nach ihrem Namen im Export, auch mit ihnen wird es ein Ordner.
+    var pictures: [String: URL] = [:]
+    var isFolder: Bool { !papers.isEmpty || !pictures.isEmpty }
+    init(data: Data, papers: [String: URL] = [:], pictures: [String: URL] = [:]) { self.data = data; self.papers = papers; self.pictures = pictures }
     init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         let json = FileWrapper(regularFileWithContents: data)
         guard configuration.contentType == .folder else { return json }
-        let files = FileWrapper(directoryWithFileWrappers: try papers.mapValues { try FileWrapper(url: $0) })
-        return FileWrapper(directoryWithFileWrappers: ["Lichtstand.json": json, "Dokumente": files])
+        var parts = ["Lichtstand.json": json]
+        for (name, files) in [("Dokumente", papers), ("Bilder", pictures)] where !files.isEmpty {
+            parts[name] = FileWrapper(directoryWithFileWrappers: try files.mapValues { try FileWrapper(url: $0) })
+        }
+        return FileWrapper(directoryWithFileWrappers: parts)
     }
 }

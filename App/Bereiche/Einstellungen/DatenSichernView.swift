@@ -21,7 +21,7 @@ struct DatenSichernView: View {
                 if !model.userData.own.documents.isEmpty { Toggle(isOn: $includesDocuments) { FarbLabel("Mit deinen Dokumenten", "doc.text.fill", Theme.water) } }
                 Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                     .disabled(isPreparing || model.data.settings.demoMode || lacksValues)
-                    .fileExporter(isPresented: $isExporting, document: document, contentType: document?.papers.isEmpty == false ? .folder : .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
+                    .fileExporter(isPresented: $isExporting, document: document, contentType: document?.isFolder == true ? .folder : .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                         document = nil
                         switch result {
                         case .success: message = missingDocuments == 0 ? "Deine Daten sind gesichert." : "Deine Daten sind gesichert, aber \(missingDocuments == 1 ? "ein Dokument fehlte" : "\(missingDocuments) Dokumente fehlten")."
@@ -41,7 +41,7 @@ struct DatenSichernView: View {
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
         if lacksValues { return "Lichtstand liest gerade noch deine Tageswerte. Danach kannst du sie sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, den höchsten Puls deiner Trainings und deine Einstellungen.\(model.userData.own.documents.isEmpty ? "" : " Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter.") Verschlüsselt ist nichts davon."
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, den höchsten Puls deiner Trainings und deine Einstellungen.\(model.userData.own.documents.isEmpty ? "" : " Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter.")\(Fotomappe.shared.portrait == nil ? "" : " Dein Profilbild liegt als Datei daneben.") Verschlüsselt ist nichts davon."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
     }
 
@@ -58,11 +58,14 @@ struct DatenSichernView: View {
         let all = Dictionary(uniqueKeysWithValues: chosen.map { (names[$0.id] ?? "\($0.id).pdf", Dokumentmappe.store.url($0.id)) })
         let papers = all.filter { FileManager.default.fileExists(atPath: $0.value.path) }
         missingDocuments = all.count - papers.count
+        var pictures: [String: URL] = [:]
+        do { pictures["Profilbild.jpg"] = try Fotomappe.portraitFile() } catch { isPreparing = false; message = "Dein Profilbild ließ sich nicht lesen. Versuch es noch einmal."; return }
+        let chosenPictures = pictures
         Task {
             defer { isPreparing = false }
             do {
                 let data = try await Task.detached(priority: .userInitiated) { try package.json() }.value
-                document = JSONDokument(data: data, papers: papers); isExporting = true
+                document = JSONDokument(data: data, papers: papers, pictures: chosenPictures); isExporting = true
             } catch { message = "Export fehlgeschlagen: \(error.localizedDescription)" }
         }
     }
