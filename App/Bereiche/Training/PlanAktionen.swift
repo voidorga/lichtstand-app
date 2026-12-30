@@ -124,7 +124,7 @@ struct PlanMenue: View {
                 Section {
                     if isRunning { Button("Pausieren", systemImage: "pause") { action = .pause }.disabled(isLocked) }
                     if isRunning { Button("Plan wechseln", systemImage: "arrow.left.arrow.right") { action = .change }.disabled(isLocked) }
-                    Button("Plan beenden", systemImage: "flag.checkered") { action = .finish }.disabled(isLocked)
+                    Button("Plan beenden", systemImage: "flag") { action = .finish }.disabled(isLocked)
                 }
             }
             Section { Button("Plan löschen", systemImage: "trash", role: .destructive) { action = .delete } }
@@ -211,7 +211,7 @@ struct PlanWechselBlatt: View {
     var body: some View {
         CompactSheet("Plan wechseln", look: .fitness) {
             Text.ganz("„\(current.name)“ wird pausiert. Du kannst später dort weitermachen.").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).frame(maxWidth: .infinity, alignment: .leading)
             VStack(spacing: 9) {
                 ForEach(others) { plan in
                     PlanWahl(plan.name, detail: detail(plan), isOn: plan.id == target?.id) { chosen = plan.id } sign: {
@@ -221,10 +221,14 @@ struct PlanWechselBlatt: View {
                     }
                 }
                 PlanNeuMenue(way: Binding(get: { way }, set: { way = $0; dismiss() })) {
-                    PlanKnopftext(title: "Neuen Plan erstellen", symbol: "plus").font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
-                        .tapArea(maxWidth: .infinity).frame(minHeight: 58)
-                        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.Plan.dashed, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
-                        .contentShape(.rect)
+                    HStack(spacing: Theme.Space.m) {
+                        Image(systemName: "plus").frame(width: 40).accessibilityHidden(true)
+                        Text.ganz("Neuen Plan erstellen").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
+                    .padding(.horizontal, Theme.Space.l).tapArea(maxWidth: .infinity, alignment: .leading).frame(minHeight: 58)
+                    .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.Plan.dashed, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.tap)
             }
@@ -260,7 +264,7 @@ struct PlanStartBlatt: View {
     var body: some View {
         CompactSheet("Startdatum ändern", look: .fitness) {
             Text.ganz("Erledigte Trainings behalten ihren Tag. Alle offenen Wochen rücken mit.").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).frame(maxWidth: .infinity, alignment: .leading)
             VStack(spacing: 9) {
                 PlanWahl("Mo. \(TrainingText.longDate(plan.start.start()))", detail: "So läuft der Plan jetzt", isOn: choice == .now) { choice = .now }
                 PlanWahl("Eine Woche später", detail: detail(monday.adding(7)), isOn: choice == .later) { choice = .later }

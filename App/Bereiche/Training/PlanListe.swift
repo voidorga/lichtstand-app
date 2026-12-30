@@ -18,7 +18,8 @@ struct PlaeneView: View {
             .planGrund()
             .navigationTitle("Trainingspläne").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { PlanNeuMenue(way: $way) { Image(systemName: "plus") }.accessibilityLabel("Neuen Plan erstellen") }
+                // Ohne Plan steht der Weg groß in der Mitte.
+                if !model.data.plans.isEmpty { ToolbarItem(placement: .topBarTrailing) { PlanNeuMenue(way: $way) { Image(systemName: "plus") }.accessibilityLabel("Neuen Plan erstellen") } }
             }
             .planWeg($way)
     }

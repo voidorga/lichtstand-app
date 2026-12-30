@@ -167,7 +167,7 @@ struct VorDemStart: View {
                 if unit.kind.isStrength {
                     if routine != nil { Button("Routine bearbeiten", systemImage: "pencil") { sheet = .edit } }
                     if !model.data.routines.isEmpty { Button("Andere Routine nehmen", systemImage: "arrow.left.arrow.right") { sheet = .routine }.disabled(isLocked) }
-                    Button("Einstellungen", systemImage: "slider.horizontal.3") { sheet = .settings }
+                    Button("Einstellungen", systemImage: "gearshape") { sheet = .settings }
                 }
             }
             if item.day >= model.day {

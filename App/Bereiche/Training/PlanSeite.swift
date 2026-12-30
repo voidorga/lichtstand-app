@@ -64,7 +64,7 @@ private struct PlanUebersicht: View {
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 arc.padding(.top, 22).padding(.bottom, isResting || plan.canStart ? 24 : 14)
                 if plan.canStart || plan.status == .finished { start } else if progress.isOver {
-                    TrainingHauptknopf("Plan beenden", symbol: "flag.checkered") { action = .finish }.disabled(model.isWaiting(plan)).padding(.bottom, Theme.Space.l)
+                    TrainingHauptknopf("Plan beenden", symbol: "flag") { action = .finish }.disabled(model.isWaiting(plan)).padding(.bottom, Theme.Space.l)
                 }
                 VStack(alignment: .leading, spacing: 11) {
                     GeaendertVon(planID: plan.id)
