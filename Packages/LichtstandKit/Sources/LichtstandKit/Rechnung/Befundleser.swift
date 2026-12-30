@@ -232,6 +232,7 @@ public struct ReportReader: Sendable {
                 }
             }
             if header != nil { continue }
+            let start = found.count
             for part in split(row) {
                 guard let x = part.cells.first?.x else { continue }
                 guard var item = read(part, columns: row.isArranged ? nil : columns, sample: samples[index], topic: topics[index](x), page: page) else {
@@ -242,8 +243,42 @@ public struct ReportReader: Sendable {
                 item.context = [line("Überschrift", title), line("Spalten", head), line("Zeile davor", index > 0 ? rows[index - 1].text : nil), line("Zeile danach", index + 1 < rows.count ? rows[index + 1].text : nil)].compactMap { $0 }.joined(separator: "\n")
                 found.append(item)
             }
+            if samples[index] != .urine { found += listed(row, besides: Array(found[start...]), page: page) }
         }
         return found
+    }
+
+    /// „CRP 12, TSH 1,84“ im Arztbrief: mehrere Laborwerte in einem Satz, oft ohne Einheit. Übernommen wird davon nichts, aber keiner fehlt still.
+    private func listed(_ row: ReportRow, besides: [Found], page: Int) -> [Found] {
+        let tokens = row.tokens.map(\.text).filter { !["=", ":"].contains($0) }
+        var pairs: [(name: String, length: Int, number: String, targets: [ReportTarget])] = [], index = 0, words = 0
+        while index < tokens.count {
+            // „GOT/GPT 23/31“
+            let halves = tokens[index].split(separator: "/").map(String.init)
+            if halves.count > 1, index + 1 < tokens.count, tokens[index + 1].first?.isNumber == true {
+                let known = halves.compactMap { half in leading([half]).map { (name: half, length: $0.length, number: tokens[index + 1], targets: $0.targets) } }
+                if known.count == halves.count, known.allSatisfy({ Self.isLab($0.targets) }) { pairs += known; index += 2; continue }
+            }
+            let rest = Array(tokens[index...])
+            if let known = leading(rest), Self.isLab(known.targets), known.count < rest.count, let number = ReportRow.number(rest[known.count]) {
+                pairs.append((name: rest.prefix(known.count).joined(separator: " "), length: known.length, number: number, targets: known.targets)); index += known.count + 1; continue
+            }
+            if tokens[index].contains(where: \.isLetter) { words += 1 }
+            index += 1
+        }
+        guard let first = pairs.first else { return [] }
+        if pairs.count == 1 {
+            // Ein Kürzel aus ein oder zwei Buchstaben braucht eine Zahl, die passen kann: „Hb 14,2“, aber nicht „Fe 12“.
+            let isLikely = first.length > 2 || (first.number.contains(where: { ",.".contains($0) }) || first.number.count > 2) && fit(first.number, nil, first.targets) == .fits
+            guard words < 3, isLikely, !(first.number.count > 4 && first.number.allSatisfy(\.isNumber)) else { return [] }
+        }
+        return pairs.compactMap { pair in
+            let name = ReportNames.words(pair.name)
+            guard !besides.contains(where: { !Set($0.targets + $0.waiting).isDisjoint(with: pair.targets) || ReportNames.words($0.name).starts(with: name) }) else { return nil }
+            var item = missing(pair.name.trimmingCharacters(in: CharacterSet(charactersIn: " :;,.")), pair.targets, source: row.text, page: page)
+            item.reason = .unit
+            return item
+        }
     }
 
     private func missing(_ name: String, _ targets: [ReportTarget], source: String, page: Int) -> Found {
@@ -278,13 +313,30 @@ public struct ReportReader: Sendable {
         return item
     }
 
-    /// Der linke Rand der bekannten Namen.
+    /// Die Ränder der bekannten Namen und der Zahlen.
     private func margin(_ pieces: [ReportPiece]) -> ReportRow.Margin? {
-        ReportRow.margin(pieces.filter { piece in leading(piece.text.split(whereSeparator: \.isWhitespace).map(String.init)).map { $0.length > 2 && !$0.targets.isEmpty } == true })
+        let grid = grid(isTable: false)
+        return ReportRow.margin(pieces.filter { piece in leading(piece.text.split(whereSeparator: \.isWhitespace).map(String.init)).map { $0.length > 2 && !$0.targets.isEmpty } == true },
+                                pieces.filter { grid.groups([ReportRow.Cell(text: $0.text, x: 0)]) != nil })
+    }
+
+    /// Wie viele Zahlen nicht zum Namen ihrer Zeile passen, aber zum Namen direkt darüber oder darunter: „LDH 139 mmol/l“ über „Natrium“.
+    private func strangers(_ rows: [ReportRow]) -> Int {
+        let all = rows.compactMap { row -> (targets: [ReportTarget], number: String, unit: String)? in
+            let tokens = row.tokens
+            guard let known = leading(tokens.map(\.text)), !known.targets.isEmpty else { return nil }
+            let items = ReportRow.items(Array(tokens.dropFirst(known.count)), units: units, allowsLitre: true)
+            guard let number = items.compactMap(\.number).first, let unit = items.compactMap(\.unit).first else { return nil }
+            return (known.targets, number, unit)
+        }
+        return all.indices.filter { index in
+            let one = all[index]
+            return fit(one.number, one.unit, one.targets) != .fits && [index - 1, index + 1].contains { all.indices.contains($0) && fit(one.number, one.unit, all[$0].targets) == .fits }
+        }.count
     }
 
     /// Kann auf dieser Seite alles um eine Zeile verrutscht sein, etwa auf einem schrägen Foto? Dann steht jeder Wert neben einem fremden Namen und passt oft trotzdem.
-    /// Zuerst zählt, was sich messen lässt: der Rand der Namen und lange Zeilen gegen die Neigung, mit der gelesen wurde. Reicht das nicht, zählen die Folgen:
+    /// Zuerst zählt, was sich messen lässt: die Ränder der Spalten und lange Zeilen gegen die Neigung, mit der gelesen wurde. Reicht das nicht, zählen die Folgen:
     /// eine Zahl, die nicht zu ihrem Namen passt, ein bekannter Name ohne Zahl und in der Spalte der Werte eine Zahl ohne Namen, oder eine andere Neigung, bei der alles viel besser zusammenliegt.
     private func isShifted(_ rows: [ReportRow], _ found: [Found], pieces: [ReportPiece], margin: ReportRow.Margin?) -> Bool {
         func hasNumber(_ cell: ReportRow.Cell) -> Bool { ReportRow.items(ReportRow([cell]).tokens, units: units, allowsLitre: false).contains { $0.number != nil } }
@@ -299,6 +351,9 @@ public struct ReportReader: Sendable {
         }
         // Steht jeder Wert im selben Stück wie sein Name, kann nichts verrutschen.
         guard reach > 0 else { return false }
+        // Von der Seite fotografiert laufen die Zeilen auseinander, das zeigen die Ränder nicht. Dann stehen aber fremde Zahlen neben den Namen, und Namen bleiben übrig.
+        let foreign = strangers(rows)
+        if foreign > 1 || foreign == 1 && found.contains(where: { $0.reason == .noNumber }) { return true }
         let gaps = zip(heights, heights.dropFirst()).map { $1 - $0 }.filter { $0 > 0.004 }.sorted()
         if !gaps.isEmpty {
             // Ab diesem Fehler im Winkel läge ein Wert näher an der Nachbarzeile als an seiner eigenen.
