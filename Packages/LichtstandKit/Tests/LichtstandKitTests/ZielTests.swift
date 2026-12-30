@@ -31,10 +31,10 @@ import Testing
     @Test func leerUndGekuerzt() {
         #expect(PersonalGoal("") == nil && PersonalGoal(" \n ") == nil)
         #expect(PersonalGoal("  Zehn\nKilometer  ")?.text == "Zehn Kilometer")
-        #expect(PersonalGoal(String(repeating: "a", count: 500))?.text.count == PersonalGoal.longest)
+        #expect(PersonalGoal(String(repeating: "a", count: 5000))?.text.count == PersonalGoal.most)
         // Ein zusammengesetztes Zeichen wird nie zerteilt.
-        let family = String(repeating: "👨‍👩‍👧‍👦", count: 60), cut = PersonalGoal.cut(family)
-        #expect(cut.unicodeScalars.count <= PersonalGoal.longest && !cut.isEmpty && cut.allSatisfy { $0 == "👨‍👩‍👧‍👦" })
+        let family = String(repeating: "👨‍👩‍👧‍👦", count: 300), cut = PersonalGoal.cut(family)
+        #expect(cut.unicodeScalars.count <= PersonalGoal.most && !cut.isEmpty && cut.allSatisfy { $0 == "👨‍👩‍👧‍👦" })
     }
 
     /// Die Eingabetaste schreibt nie einen Absatz, auch mitten im Satz oder wenn sie zugleich ein Wort berichtigt. Eingefügtes bleibt getrennt.
@@ -42,7 +42,8 @@ import Testing
         for (old, new, text, isReturn) in [
             ("Zehn Kilometer", "Zehn Kilometer\n", "Zehn Kilometer", true), ("Zehn Kilometr", "Zehn Kilometer\n", "Zehn Kilometer", true),
             ("Zehn Kilometer!", "Zehn \nKilometer!", "Zehn Kilometer!", true), ("Zehn", "Zehn Kilometer", "Zehn Kilometer", false),
-            ("", "Laufen\nSchwimmen", "Laufen Schwimmen", false), ("Mehr !", "Mehr Laufen\nSchwimmen !", "Mehr Laufen Schwimmen !", false), ("", "A\nB\n", "A B ", false)
+            ("", "Laufen\nSchwimmen", "Laufen Schwimmen", false), ("Mehr !", "Mehr Laufen\nSchwimmen !", "Mehr Laufen Schwimmen !", false), ("", "A\nB\n", "A B ", false),
+            ("Schwimmen", "Laufen\nSchwimmen", "Laufen Schwimmen", true), ("Zehn Kilometr!", "Zehn Kilometer\n!", "Zehn Kilometer!", true)
         ] {
             let entry = PersonalGoal.entered(new, after: old)
             #expect(entry.text == text && entry.isReturn == isReturn, "\(new.debugDescription)")
@@ -50,6 +51,16 @@ import Testing
         // Zu Langes bleibt beim Tippen stehen, gezählt wird es wie beim Sichern.
         let long = String(repeating: "a", count: 125)
         #expect(PersonalGoal.entered(long + "\n", after: long).text == long && PersonalGoal.length(" \(long)  ") == 125)
+    }
+
+    /// Wer mit zu langem Satz die Seite verlässt, behält ihn ganz, aber hinaus geht nichts davon. Gekürzt würde aus „Zyklus“ an der Grenze „Zyklu“, das keine Sperre mehr erkennt.
+    @Test func zuLangesBleibtHier() throws {
+        let start = String(repeating: "a", count: PersonalGoal.longest - 6), hidden = try #require(PersonalGoal(start + " Zyklus")), long = try #require(PersonalGoal(start + " Kilometer"))
+        #expect(hidden.isTooLong && GoalReach(hidden, .full, offersClaude: true) == .staysHere && OutgoingGoal(hidden, .full) == nil)
+        #expect(long.text.hasSuffix(" Kilometer") && long.shareable == nil && OutgoingGoal(long, .full) == nil)
+        let reach = GoalReach(long, .full, offersClaude: true)
+        #expect(reach == .tooLong && reach.remark != nil && reach.note(isEmpty: false).contains("zu lang"))
+        #expect(PersonalGoal(String(repeating: "a", count: PersonalGoal.longest))?.isTooLong == false)
     }
 
     @Test func speichernLadenExport() throws {

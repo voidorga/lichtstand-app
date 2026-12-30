@@ -14,9 +14,8 @@ struct ZielEntwurf {
     var opensKeyboard = true
 
     init(_ goal: PersonalGoal?) { text = goal?.text ?? ""; before = goal }
-    /// Zu Langes ist hier gekürzt. „Sichern“ geht dann nicht, nur beim Verlassen der Seite bleibt so wenigstens der Anfang.
     var typed: PersonalGoal? { PersonalGoal(text) }
-    var isTooLong: Bool { PersonalGoal.length(text) > PersonalGoal.longest }
+    var isTooLong: Bool { typed?.isTooLong == true }
 }
 
 extension AppModel {
