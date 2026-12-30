@@ -41,6 +41,8 @@ enum ChatOpening {
             let day = DayKey(from, calendar: context.calendar)
             sentences.append("Werte von \(day == context.today ? "" : "\(date(day)), ")\(from.clock(context.calendar)) Uhr.")
         }
+        let estimated = RingKind.allCases.filter(facts.onlyEstimated.contains).map(\.name)
+        if facts.gap == nil, !estimated.isEmpty { sentences.append("Heute nur geschätzt und deshalb ohne Zahl: \(estimated.joined(separator: ", ")).") }
         let more = sentences.isEmpty ? "" : ". " + sentences.joined(separator: " ")
         return "[Stand: \(Format.weekday(context.today.weekday)), \(date(context.today)), \(context.now.clock(context.calendar)) Uhr\(more)]"
     }

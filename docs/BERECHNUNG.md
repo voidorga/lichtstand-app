@@ -12,7 +12,7 @@ Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
 ## Grundregeln
 
 - **Fehlt eine Messung, fehlt der Wert** (`nil`), nie eine 0. Fehlt ein Bestandteil eines Scores, verteilt sich sein Gewicht anteilig auf die übrigen. Ausnahme ist die [Erholung](#erholung).
-- **Sicher, geschätzt oder leer:** Belastung, Erholung und Schlaf haben je Tag genau einen dieser Zustände (`Ring`). Reichen die Messungen nur knapp, rechnet dieselbe Formel mit dem, was da ist, und unter dem Ring steht „geschätzt“. Fehlt das Nötigste, bleibt der Ring leer („–“), und die App nennt den Grund. Einen erfundenen Startwert gibt es nie. Ab wann was gilt, steht bei [Schlaf](#sicher-oder-geschätzt), [Erholung](#erholung) und [Belastung](#belastung). Geschätzte Werte stehen nur am Ring und auf seiner Seite. Assistent, eigene KI, Export für die KI, Widgets, Uhr, Mitteilungen, Verläufe, Hinweise und Einblicke kennen sie nicht.
+- **Sicher, geschätzt oder leer:** Belastung, Erholung und Schlaf haben je Tag genau einen dieser Zustände (`Ring`). Reichen die Messungen nur knapp, rechnet dieselbe Formel mit dem, was da ist, und unter dem Ring steht „geschätzt“. Fehlt das Nötigste, bleibt der Ring leer („–“), und die App nennt den Grund. Einen erfundenen Startwert gibt es nie. Ab wann was gilt, steht bei [Schlaf](#sicher-oder-geschätzt), [Erholung](#erholung) und [Belastung](#belastung). Geschätzte Werte stehen am Ring, auf seiner Seite, im Verlauf, in Widgets und auf der Uhr, immer mit „geschätzt“ oder „~“ davor. Im Durchschnitt eines Zeitraums zählen ab 3 sicheren Tagen nur die sicheren, sonst alle, und er heißt dann selbst geschätzt (eigene Festlegung). Assistent, eigene KI, Export für die KI, Mitteilungen, Hinweise und Einblicke bekommen die Zahl nicht. Der eigene Assistent erfährt nur, dass ein Wert geschätzt ist.
 - **Kurven** sind Stützpunkte `x→Punkte`, dazwischen linear, außerhalb gilt der Randwert.
 - **Persönlicher üblicher Bereich:** Mittel und Streuung der 60 Tage *vor* dem bewerteten Tag, der Tag selbst zählt nicht. Bei wenigen Nächten wird die Streuung zu einem festen Vorwert gezogen, der wie 5 zusätzliche Nächte wirkt. So entstehen am Anfang keine Ausschläge aus Zufall. `z` ist der Abstand vom Mittel in Streuungen.
 - **HRV wird logarithmiert**, weil sie schief verteilt ist. Üblich in der Sportforschung: [Plews 2013](https://pubmed.ncbi.nlm.nih.gov/23852425/).
@@ -48,7 +48,9 @@ Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
 
 ### Sicher oder geschätzt
 
-Sicher ist der Score, wenn die Wachzeit der Nacht bekannt ist: aus Schlafphasen, aus gemessenen Wachphasen oder aus Lücken im Schlaf. Nennt die Quelle nur eine Schlafdauer am Stück, fehlen Effizienz und Durchschlafen (zusammen 27 %) und meist auch Tiefschlaf und REM (12 %). Der Score beruht dann vor allem auf der Dauer und sagt nicht, ob die Nacht ruhig war. Deshalb heißt er „geschätzt“ (eigene Festlegung). Dauer, Bedarf und Bettzeit gelten auch dann, und für die [Energie](#energie) der Nacht zählt der Score weiter mit, dort steht er nirgends. Ohne Nacht bleibt der Ring leer.
+Sicher ist der Score, wenn die Wachzeit der Nacht bekannt ist: aus Schlafphasen, aus gemessenen Wachphasen oder aus Lücken im Schlaf. Nennt die Quelle nur eine Schlafdauer am Stück, fehlen Effizienz und Durchschlafen (zusammen 27 %) und meist auch Tiefschlaf und REM (12 %). Der Score beruht dann vor allem auf der Dauer und sagt nicht, ob die Nacht ruhig war. Deshalb heißt er „geschätzt“ (eigene Festlegung). Dauer, Bedarf und Bettzeit gelten auch dann, und für die [Energie](#energie) der Nacht zählt der Score weiter mit, dort steht er nirgends. Ohne Nacht bleibt der Ring leer. Effizienz und Wachphasen fehlen dann in App und Export. Die Warnung bei sehr kurzem Schlaf bleibt, weil die Dauer gemessen ist: Sie kommt, wenn die Dauer allein unter 70 Punkten läge.
+
+Manche Quellen zeigen Wachzeit nur als Lücke. Hat in den 60 Tagen davor eine Nacht ohne Phasen Wachzeit gezeigt, gilt eine Nacht ohne Lücke deshalb als durchgeschlafen und ist sicher. Nächte mit Phasen zählen dafür nicht. Grenze: Wer in dieser Zeit die Quelle ohne Phasen wechselt, bekommt eine Nacht mit bloßer Dauer als sicher.
 
 Eigene Vergleichsnächte braucht der Schlaf nicht: Er misst am Bedarf, nicht an der Gewohnheit. Er ist deshalb schon nach der ersten Nacht mit Wachzeit sicher.
 
@@ -189,6 +191,8 @@ Nachgestellt mit 40.000 Nächten (Streuung der ln-HRV 0,18, Puls 3 S/min, HRV au
 
 Nach einer Nacht liegt der Wert also meist nah genug, um eine Richtung zu zeigen, kann aber um eine halbe Stufe danebenliegen. Eine Stufe ist 25 Punkte breit. Ab 5 Nächten ist der Fehler halb so groß, die eigenen Nächte wiegen so viel wie der Vorwert der Streuung, und auch die Bereiche der [Vitalwerte](#vitalwerte) beginnen dort. Die Grenze ist eine eigene Festlegung, die Simulation zeigt nur den Rechenfehler, nicht die Messfehler der Uhr.
 
+Wann der Wert sicher wird, sagt die App nur heute und nur, wenn allein Nächte fehlen.
+
 Ist der Schlaf der Nacht nur geschätzt, ist es die Erholung auch, weil er zu 25 % darin steckt. Eine geschätzte Erholung verschiebt weder Zielbereich noch Obergrenze der Belastung und zählt nicht für die [Energie](#energie).
 
 **Ohne HRV oder ohne Puls gibt es keinen Score,** die App nennt dann, was fehlt (`RecoveryGap`). So macht es auch Bevel. Die übrigen Teile allein sagen zu wenig.
@@ -250,7 +254,7 @@ Apple Health liefert der App den Pulsverlauf nur für 60 Tage. Deshalb merkt sie
 
 **Nur eine Obergrenze** gibt es bei Erholung unter 45 oder ab zwei auffälligen Vitalwerten (ohne Schlafdauer). Der Bereich beginnt dann bei 0 und endet bei Mittel + (Erholung − 64) × 0,4, mindestens 6 und höchstens 16 Punkte unter dem Mittel, aber nie unter 25 (rund 9000 Schritte), damit ein normaler Alltag hineinpasst. Die App fordert an solchen Tagen nicht zum Training auf.
 
-**Ab wann:** Sicher ist der Wert, sobald vom Tag Puls, Schritte oder aktive Energie gemessen sind. Gibt es nur Trainings, etwa ohne Apple Health, ist er ab dem ersten Training geschätzt: Der Alltag fehlt, der wahre Wert liegt also eher höher. Ein Training ohne Puls und ohne Anstrengung ergibt allein keinen Wert, früher stand dort 0 %. Für die Gewohnheit, aus der der Zielbereich entsteht, zählen auch solche Tage.
+**Ab wann:** Sicher ist der Wert, sobald vom Alltag etwas gemessen ist: Schritte, Puls außerhalb der Trainings und der 10 Minuten danach oder mindestens 10 kcal aktive Energie mehr als in den Trainings. Puls und Energie aus einem Training allein sagen nichts über den übrigen Tag. Nennt ein Training seine Energie nicht, zählt die des Tages nicht als Alltag. Gibt es nur Trainings, etwa ohne Apple Health, ist er ab dem ersten Training geschätzt: Der Alltag fehlt, der wahre Wert liegt also eher höher. Ein Training ohne Puls und ohne Anstrengung ergibt allein keinen Wert, früher stand dort 0 %. Für die Gewohnheit, aus der der Zielbereich entsteht, zählen auch solche Tage.
 
 **Grenzen:** Ein Training ohne Puls und ohne Anstrengung zählt nicht; die App bittet dann um die Anstrengung. Der Zielbereich ist eine Orientierung, kein Trainingsplan.
 

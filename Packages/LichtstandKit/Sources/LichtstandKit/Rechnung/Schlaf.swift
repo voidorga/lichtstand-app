@@ -22,7 +22,8 @@ struct Night {
         return (wakingHeartRate - heartRate) / wakingHeartRate
     }
 
-    init?(day: DayContext, previous: DayContext?, basis: NightBasis) {
+    /// `sourceShowsWake`: Die Quelle hat in den Nächten davor Wachzeit gezeigt, siehe `SleepModel.showsWake`.
+    init?(day: DayContext, previous: DayContext?, basis: NightBasis, sourceShowsWake: Bool = false) {
         guard let session = day.record.sleep, session.asleepMinutes > 0,
               let first = session.segments.first(where: { $0.stage.isAsleep }), let last = session.segments.last(where: { $0.stage.isAsleep }) else { return nil }
         self.session = session
@@ -36,7 +37,7 @@ struct Night {
             if gap > 0 { awake += gap; if gap >= 5 { long += 1 } }
             cursor = max(cursor, s.end)
         }
-        let knowsWake = session.hasStages || awake > 0 || session.segments.contains { $0.stage == .awake }
+        let knowsWake = session.hasStages || sourceShowsWake || awake > 0 || session.segments.contains { $0.stage == .awake }
         awakeAfterOnset = knowsWake ? awake : nil
         awakenings = long
         var minutes = Dictionary(grouping: session.segments, by: \.stage).mapValues { $0.reduce(0) { $0 + $1.minutes } }.filter { $0.value > 0 }
@@ -78,8 +79,14 @@ struct SleepModel {
     private var efficiencies = Baseline(), latencies = Baseline()
     private var wakeTimes: [(day: Int, isWeekend: Bool, minutes: Double)] = []
     private var rhythm: [(day: Int, onset: Double, wake: Double)] = []
+    /// Letzte Nacht ohne Phasen, in der trotzdem Wachzeit stand, als Abschnitt oder als Lücke.
+    private var lastWakeWithoutStages: Int?
 
     init(profile: UserProfile) { self.profile = profile }
+
+    /// Zeigt eine Quelle ohne Phasen sonst Wachzeit, ist eine Nacht ohne eine einzige Lücke durchgeschlafen und nicht ungemessen.
+    /// Nächte mit Phasen zählen dafür nicht, sie kommen von einer anderen Quelle.
+    func showsWake(before day: Int) -> Bool { lastWakeWithoutStages.map { day - $0 <= 60 } ?? false }
 
     /// Das gewählte Schlafziel, ohne Wahl die Empfehlung für das Alter. Kurze Nächte senken es nie.
     func goal(age: Double?) -> Double {
@@ -142,6 +149,7 @@ struct SleepModel {
         balance.add(day.number, goal - night.asleep - day.napMinutes)
         let times = Self.times(night, calendar: calendar)
         rhythm.append((day.number, times.onset, times.wake))
+        if !night.session.hasStages, (night.awakeAfterOnset ?? 0) > 0 || night.session.minutes(.awake) > 0 { lastWakeWithoutStages = day.number }
         if night.awakeAfterOnset != nil { efficiencies.add(day.number, night.efficiency) }
         if let l = night.latency { latencies.add(day.number, min(l, 60)) }
         // Uhrzeit dort, wo geschlafen wurde: Nach einer Reise wären die Nächte davor sonst um Stunden verschoben.
@@ -185,6 +193,8 @@ enum SleepScore {
         let shown = score.rounded()
         return shown > 85 ? .good : shown >= 70 ? .okay : .attention
     }
+    /// Allein wegen der Dauer schwach. Sie ist gemessen, deshalb gilt das auch, wenn der Wert nur geschätzt ist.
+    static func isTooShort(_ asleep: Double, need: Double) -> Bool { standing(durationPoints(asleep / max(need, 1))) == .attention }
     /// Name des Teils, der nur auf der Schlafseite steht.
     static let regularityID = "regularity"
 
@@ -279,7 +289,7 @@ enum SleepScore {
         // Ohne Wachzeit ist nicht bekannt, wie ruhig die Nacht war. Hinter dem Wert stehen dann vor allem Dauer und Regelmäßigkeit.
         let isSure = night.awakeAfterOnset != nil
         return SleepReport(score: isSure ? score : nil, standing: isSure ? standing(score) : .unknown,
-                           headline: isSure ? headline(score, parts: parts, missing: missing) : missing >= 20 ? "Kürzer als dein Bedarf" : "Dein Bedarf ist gedeckt",
+                           headline: isSure ? headline(score, parts: parts, missing: missing) : isTooShort(night.asleep, need: need.total) ? "Zu wenig Schlaf" : missing >= 20 ? "Kürzer als dein Bedarf" : "Dein Bedarf ist gedeckt",
                            estimate: isSure ? nil : Estimated(SleepEstimate(score: score, parts: parts), .wakeUnknown), parts: isSure ? parts : [], regularity: all.first { $0.id == regularityID },
                            asleepMinutes: night.asleep, inBedMinutes: night.inBed, needMinutes: need.total, goalMinutes: need.goal, accountMinutes: account, napMinutes: day.napMinutes,
                            efficiency: night.efficiency, latencyMinutes: night.latency, awakenings: night.awakenings, stageMinutes: night.stages,

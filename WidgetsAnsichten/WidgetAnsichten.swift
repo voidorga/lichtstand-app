@@ -82,7 +82,7 @@ struct EinWertView: View {
         if entry.metric == .stress, mode == .fullColor {
             TickGauge(value: today?.stress, word: today?.stress.map(stressWord) ?? "Kein Wert").accessibilityLabel(Metric.stress.label(today))
         } else {
-            MetricRing(metric: entry.metric, snapshot: today, size: 26, showsUnit: true)
+            MetricRing(metric: entry.metric, snapshot: today, size: 26, showsUnit: true, namesEstimate: true)
         }
     }
 
@@ -135,8 +135,12 @@ struct DreiWerteView: View {
             HStack(spacing: Theme.Space.l) {
                 ForEach(three, id: \.self) { metric in
                     VStack(spacing: 4) {
-                        MetricRing(metric: metric, snapshot: stand.today, size: 24, showsUnit: true).frame(maxHeight: .infinity)
+                        MetricRing(metric: metric, snapshot: stand.today, size: 24, showsUnit: true, namesEstimate: true).frame(maxHeight: .infinity)
                         Text(metric.name).font(.caption.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7).accessibilityHidden(true)
+                        // Ist einer geschätzt, bekommen alle drei die Zeile, sonst wären die Ringe verschieden groß.
+                        if three.contains(where: { $0.isEstimated(stand.today) }) {
+                            Text(metric.isEstimated(stand.today) ? Ring.mark : " ").font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7).accessibilityHidden(true)
+                        }
                     }.frame(maxWidth: .infinity)
                 }
             }

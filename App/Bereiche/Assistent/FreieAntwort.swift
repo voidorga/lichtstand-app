@@ -165,10 +165,19 @@ extension RegelCoach {
         add("Belastung", report.load.map { "\(n($0.score)) %, \(goal($0))" })
         add("Stress", report.stress.map { "im Schnitt \(n($0.average)) von 100" })
         add("Energie", report.energy.map { day == .today ? "\(n($0.current)) von 100" : "\(n($0.atWake)) von 100 beim Aufwachen" })
-        guard !known.isEmpty else { return missing(model, "Für \(name(day)) habe ich noch keine Werte. Trage die Apple Watch tagsüber und nachts, dann entstehen sie von selbst.") }
+        // Sonst hieße es „noch ohne Wert“, obwohl am Ring eine Zahl steht.
+        let estimated = RingKind.allCases.filter(report.onlyEstimated.contains).map(\.name)
+        unknown.removeAll(where: estimated.contains)
+        let soft = estimated.isEmpty ? nil : "Nur geschätzt: \(estimated.joined(separator: ", ")). Die Zahlen stehen auf der Übersicht an den Ringen."
+        guard !known.isEmpty else {
+            let lines = [soft, report.openEffort].compactMap { $0 }
+            if !lines.isEmpty { return lines.joined(separator: "\n\n") }
+            return missing(model, "Für \(name(day)) habe ich noch keine Werte. Trage die Apple Watch tagsüber und nachts, dann entstehen sie von selbst.")
+        }
         var lines = ["Dein Stand für \(name(day)):\n" + known.joined(separator: "\n")]
         if let unusual = unusual(report) { lines.append(unusual) }
         if let recovery = report.recovery { lines.append(KoerperText.sentence(recovery.headline)) }
+        if let soft { lines.append(soft) }
         if !unknown.isEmpty { lines.append("Noch ohne Wert: \(unknown.joined(separator: ", ")).") }
         return lines.joined(separator: "\n\n")
     }
@@ -236,21 +245,13 @@ extension RegelCoach {
 
     private static func load(_ day: DayKey, _ model: AppModel) -> String {
         guard let report = model.report(day)?.load else {
-            let isEstimated = model.report(day)?.loadRing.isEstimated == true
-            return missing(model, isEstimated ? "Für \(name(day)) ist die Belastung nur aus deinem Training geschätzt, sie steht auf der Übersicht. Für einen sicheren Wert fehlen Puls und Schritte vom Rest des Tages."
-                : "Für \(name(day)) gibt es keine Belastung. Dafür braucht Lichtstand Pulswerte von dem Tag.")
+            return noLoad(day, model) ?? missing(model, "Für \(name(day)) gibt es keine Belastung. Dafür braucht Lichtstand Pulswerte von dem Tag.")
         }
         var lines = ["Deine Belastung für \(name(day)) liegt bei \(n(report.score)) %, \(goal(report)). \(KoerperText.sentence(report.headline))"]
         let workouts = (model.record(day)?.workouts ?? []).map { "• \($0.title ?? $0.kind.name), \(Format.duration($0.minutes))" }
         if !workouts.isEmpty { lines.append("Deine Trainings:\n" + workouts.joined(separator: "\n")) }
-        if let open = unrated(day, model) { lines.append(open) }
+        if let open = model.report(day)?.openEffort { lines.append(open) }
         return lines.joined(separator: "\n\n")
-    }
-
-    /// Hinweis auf ein Training ohne Anstrengung. Er ist das einzige, was zur Belastung nicht im Bericht selbst steht.
-    static func unrated(_ day: DayKey, _ model: AppModel) -> String? {
-        guard let report = model.report(day) else { return nil }
-        return report.briefings.first { $0.topic == .load && $0.title != report.load?.headline }?.text
     }
 
     private static func energy(_ day: DayKey, _ model: AppModel) -> String {

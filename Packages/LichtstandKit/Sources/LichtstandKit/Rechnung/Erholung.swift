@@ -45,7 +45,8 @@ struct RecoveryModel {
     }
 
     /// `vitals`: Berichte desselben Tages. Die Einordnung jedes Vitalwerts kommt von dort, die Punkte zählen nur für den Score.
-    func report(_ day: DayContext, sleep: [ScorePart], vitals: [VitalReport]) -> Rated<RecoveryReport> {
+    /// `isToday`: Nur dann kommen noch Nächte dazu, die den Wert sicher machen.
+    func report(_ day: DayContext, sleep: [ScorePart], vitals: [VitalReport], isToday: Bool) -> Rated<RecoveryReport> {
         guard let night = day.night else { return .missing(.recovery(.night)) }
         func vital(_ kind: VitalReport.Kind) -> VitalReport? { vitals.first { $0.kind == kind } }
         func standing(_ kind: VitalReport.Kind) -> Standing { vital(kind)?.standing ?? .unknown }
@@ -93,7 +94,10 @@ struct RecoveryModel {
         let report = RecoveryReport(score: score, standing: score >= 70 ? .good : score >= 45 ? .okay : .attention,
                                     headline: score >= Self.strong ? "Bereit für einen starken Tag" : score >= 70 ? "Gut erholt" : score >= 45 ? "Teilweise erholt" : "Dein Körper braucht Ruhe",
                                     parts: parts, baselineCoverage: min(1, Double(nights) / 30))
-        if nights < Self.sureNights { return .estimated(Estimated(report, .nights(Self.sureNights - nights))) }
+        if nights < Self.sureNights {
+            let count = Self.sureNights - nights
+            return .estimated(Estimated(report, night.awakeAfterOnset == nil ? .nightsAndWake(count) : isToday ? .nights(count) : .fewNights(count)))
+        }
         // Ein geschätzter Schlafwert steckt als Teil darin und käme sonst mit hinaus.
         return night.awakeAfterOnset == nil ? .estimated(Estimated(report, .wakeUnknown)) : .sure(report)
     }

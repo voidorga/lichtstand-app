@@ -65,7 +65,7 @@ public enum Engine {
             let isToday = days[i].key == today
             let age = HeartZones.plausibleAge(profile, on: days[i].start, calendar: calendar)
             weight = days[i].record.weightKg ?? weight
-            days[i].night = Night(day: days[i], previous: previous, basis: basis)
+            days[i].night = Night(day: days[i], previous: previous, basis: basis, sourceShowsWake: sleep.showsWake(before: days[i].number))
 
             // Schlaf: Bedarf dieser Nacht aus dem Vortag.
             let need = sleep.need(for: days[i].number, age: age, loadBefore: previous?.load?.score)
@@ -75,7 +75,7 @@ public enum Engine {
             }
 
             days[i].report.vitals = vitals.report(days[i])
-            days[i].report.ratedRecovery = recovery.report(days[i], sleep: parts ?? [], vitals: days[i].report.vitals)
+            days[i].report.ratedRecovery = recovery.report(days[i], sleep: parts ?? [], vitals: days[i].report.vitals, isToday: isToday)
             recovery.add(days[i])
 
             // Eine nur geschätzte Erholung verschiebt weder Ziel noch Obergrenze der Belastung.
