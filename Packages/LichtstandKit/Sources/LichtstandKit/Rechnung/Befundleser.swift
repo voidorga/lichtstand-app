@@ -220,10 +220,10 @@ public struct ReportReader: Sendable {
         for (index, row) in rows.enumerated() {
             if let new = row.columns { columns = new; head = row.text; continue }
             if row.cells.count == 1, !row.text.contains(where: \.isNumber) { title = row.text }
-            // Ein Laborwert, dessen Zahl nicht zuzuordnen war, fehlt nicht still.
+            // Ein Laborwert, dessen Zahl nicht zuzuordnen war, fehlt nicht still. Ein Körperwert auch nicht, wenn seine Nachbarn eine haben.
             if samples[index] != .urine, !row.tokens.contains(where: { ReportRow.number($0.text) != nil }) {
                 for cell in row.cells {
-                    guard let label = label(cell), label.targets.contains(where: { if case .lab = $0 { true } else { false } }) else { continue }
+                    guard let label = label(cell), row.isMissing || label.targets.contains(where: { if case .lab = $0 { true } else { false } }) else { continue }
                     var item = Found(targets: [], name: label.name, isExact: false, mayAssign: false, row: ReportRow.Reading(), source: cell.text, page: page, reason: .unclear)
                     item.waiting = label.targets
                     found.append(item)

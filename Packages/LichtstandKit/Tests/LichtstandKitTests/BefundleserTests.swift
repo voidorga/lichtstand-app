@@ -219,6 +219,46 @@ private extension ReportReading {
         #expect(!row.isFar(last: last(61), previous: nil) && row.isFar(last: last(400), previous: nil))
     }
 
+    // MARK: So liefert iOS das erfundene Blatt `kacheln`
+
+    /// Gemessen auf dem Mac: Text, linke und rechte Mitte, Höhe. Kurze Stücke sind trotz der Neigung genau waagrecht.
+    private static let leaning: [(String, Double, Double, Double, Double, Double)] = [
+        ("Musterstudio, Musterweg 12, 01234 Musterstadt", 0.1265, 0.1198, 0.5697, 0.1375, 0.0294), ("Messung: 14.11.2025 09:41", 0.1268, 0.1592, 0.3776, 0.1592, 0.0294), ("Gewicht", 0.1298, 0.3228, 0.2153, 0.3228, 0.0265),
+        ("Körperfett", 0.4042, 0.3313, 0.5103, 0.3321, 0.0324), ("Muskelmasse", 0.5605, 0.3400, 0.6962, 0.3410, 0.0266), ("76,2 kg", 0.1268, 0.3700, 0.2006, 0.3700, 0.0266),
+        ("18,4 %", 0.4012, 0.3803, 0.4720, 0.3803, 0.0294), ("38,1 kg", 0.5605, 0.3862, 0.6313, 0.3862, 0.0294), ("+0,6 kg", 0.1268, 0.4172, 0.1976, 0.4172, 0.0265),
+        ("-0,4%", 0.3982, 0.4289, 0.4690, 0.4289, 0.0265), ("+0,3 kg", 0.5575, 0.4364, 0.6313, 0.4364, 0.0295), ("Knochenmasse", 0.1239, 0.4660, 0.2685, 0.4656, 0.0294),
+        ("Viszeralfett", 0.3982, 0.4768, 0.5103, 0.4755, 0.0265), ("Körperwasser", 0.5545, 0.4814, 0.6873, 0.4827, 0.0265), ("3,4 kg", 0.1239, 0.5130, 0.1829, 0.5130, 0.0236),
+        ("6", 0.3982, 0.5203, 0.4159, 0.5203, 0.0207), ("59,7%", 0.5546, 0.5292, 0.6254, 0.5292, 0.0266), ("+0,1 kg", 0.1209, 0.5616, 0.1917, 0.5616, 0.0266),
+        ("+0,2 %", 0.5516, 0.5746, 0.6254, 0.5752, 0.0295), ("Segmentanalyse", 0.1178, 0.6076, 0.2745, 0.6076, 0.0266), ("Muskelmasse Rumpf", 0.1146, 0.6551, 0.3101, 0.6563, 0.0283),
+        ("21,4 kg", 0.3894, 0.6663, 0.4602, 0.6663, 0.0295), ("Muskelmasse rechter Arm", 0.1147, 0.7007, 0.3690, 0.7078, 0.0252), ("2,7 kg", 0.3894, 0.7119, 0.4484, 0.7119, 0.0265),
+        ("Veränderung seit der letzten Messung", 0.1147, 0.7462, 0.4576, 0.7611, 0.0196), ("Gewicht", 0.1150, 0.7945, 0.1917, 0.7945, 0.0206), ("0,6 kg", 0.3894, 0.8063, 0.4454, 0.8063, 0.0206),
+    ]
+    /// Dasselbe Blatt gerade. Die einzelnen Ziffern „6“ und „0“ fehlen.
+    private static let level: [(String, Double, Double, Double, Double, Double)] = [
+        ("Musterstudio, Musterweg 12, 01234 Musterstadt", 0.1032, 0.1356, 0.5457, 0.1356, 0.0295), ("Messung: 14.11.2025 09:41", 0.1032, 0.1695, 0.3540, 0.1695, 0.0265), ("Gewicht", 0.1150, 0.3347, 0.1976, 0.3345, 0.0266),
+        ("Körperfett", 0.3894, 0.3360, 0.4956, 0.3360, 0.0295), ("Muskelmasse", 0.5428, 0.3346, 0.6814, 0.3346, 0.0266), ("76,2 kg", 0.1150, 0.3848, 0.1858, 0.3848, 0.0265),
+        ("18,4%", 0.3864, 0.3848, 0.4572, 0.3848, 0.0265), ("38,1 kg", 0.5457, 0.3848, 0.6195, 0.3848, 0.0265), ("+0,6 kg", 0.1150, 0.4319, 0.1888, 0.4319, 0.0266),
+        ("-0,4%", 0.3864, 0.4319, 0.4572, 0.4319, 0.0266), ("+0,3 kg", 0.5487, 0.4319, 0.6254, 0.4319, 0.0324), ("Knochenmasse", 0.1150, 0.4776, 0.2566, 0.4776, 0.0236),
+        ("Viszeralfett", 0.3864, 0.4776, 0.4985, 0.4776, 0.0294), ("Körperwasser", 0.5428, 0.4798, 0.6784, 0.4784, 0.0265), ("3,4 kg", 0.1150, 0.5262, 0.1770, 0.5262, 0.0265),
+        ("59,7%", 0.5457, 0.5264, 0.6165, 0.5261, 0.0265), ("+0,1 kg", 0.1150, 0.5725, 0.1859, 0.5744, 0.0265), ("+0,2 %", 0.5487, 0.5719, 0.6195, 0.5719, 0.0295),
+        ("Segmentanalyse", 0.1150, 0.6191, 0.2684, 0.6191, 0.0294), ("Muskelmasse Rumpf", 0.1121, 0.6678, 0.3068, 0.6678, 0.0265), ("21,4 kg", 0.3835, 0.6693, 0.4602, 0.6693, 0.0295),
+        ("Muskelmasse rechter Arm", 0.1150, 0.7135, 0.3599, 0.7135, 0.0177), ("2,7 kg", 0.3894, 0.7149, 0.4484, 0.7149, 0.0265), ("Veränderung seit der letzten Messung", 0.1180, 0.7621, 0.4602, 0.7621, 0.0206),
+        ("Gewicht", 0.1180, 0.8077, 0.1947, 0.8077, 0.0177), ("0,6 kg", 0.3923, 0.8091, 0.4514, 0.8094, 0.0206),
+    ]
+
+    @Test(arguments: [true, false], [true, false]) func kachelnWieErkannt(isLeaning: Bool, hasFigure: Bool) {
+        let pieces = (isLeaning ? Self.leaning : Self.level).filter { hasFigure || $0.0 != "6" }.map { ReportPiece($0.0, left: $0.1, leftY: $0.2, right: $0.3, rightY: $0.4, height: $0.5) }
+        let table = [["Gewicht", "Körperfett", "Muskelmasse"], ["76,2 kg", "18,4 %", "38,1 kg"], ["+0,6 kg", "-0,4%", "+0,3 kg"], ["Knochenmasse", "Viszeralfett", "Körperwasser"], ["3,4 kg", isLeaning && hasFigure ? "6" : "", "59,7%"], ["+0,1 kg", "", "+0,2 %"],
+                     ["Segmentanalyse"], ["Muskelmasse Rumpf", "21,4 kg", ""], ["Muskelmasse rechter Arm\n2,7 kg"], ["Veränderung seit der letzten Messung", ""], ["Gewicht", "0,6 kg"]]
+        for tables in [[], [table]] {
+            let reading = read([ReportPage(tables: tables, pieces: pieces)]), hasFat = isLeaning && hasFigure
+            let values = Dictionary(reading.findings.map { ($0.target.key, $0.text) }) { $1 }
+            #expect(values == ["body.weight": "76,2", "body.bodyFat": "18,4", "body.muscleMass": "38,1", "body.boneMass": "3,4", "body.bodyWater": "59,7"].merging(hasFat ? ["body.visceralFat": "6"] : [:]) { $1 }, "\(isLeaning) \(tables.count)")
+            #expect(chosen(reading).count == (hasFat ? 6 : 5), "\(isLeaning) \(tables.count): \(reading.findings.map { ($0.source, $0.doubts) })")
+            #expect(reading.unknown.contains { $0.name == "Viszeralfett" && $0.reason == .unclear } == !hasFat && reading.unknown.count == (hasFat ? 3 : 4), "\(isLeaning) \(tables.count): \(reading.unknown.map { ($0.source, $0.reason) })")
+        }
+    }
+
     // MARK: Kacheln einer Waagen-App
 
     /// Wie die Texterkennung das Dreieck liefert: gar nicht, als Zeichen oder als Buchstaben, einzeln oder mit Name und Veränderung in einem Stück.

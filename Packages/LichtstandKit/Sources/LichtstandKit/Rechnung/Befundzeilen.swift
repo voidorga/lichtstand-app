@@ -21,6 +21,8 @@ struct ReportRow: Sendable {
     var isArranged = false, isLoose = false
     /// Aus einer Kachel (`ReportGrid.tiles`): Auch ohne Einheit ist es eine Messung.
     var isTile = false
+    /// Nur der Name: Die Namen daneben haben eine Zahl bekommen, dieser nicht.
+    var isMissing = false
 
     init(_ cells: [Cell]) { self.cells = cells }
 
@@ -63,7 +65,7 @@ struct ReportRow: Sendable {
     /// Dieselben Stücke, als läge das Blatt gerade.
     static func straight(_ pieces: [ReportPiece]) -> [ReportPiece] {
         let angle = tilt(pieces), cosine = cos(angle), sine = sin(angle)
-        return pieces.map { piece in
+        return leaned(pieces, by: angle).map { piece in
             ReportPiece(piece.text, left: piece.left * cosine + piece.leftY * sine, leftY: piece.leftY * cosine - piece.left * sine,
                         right: piece.right * cosine + piece.rightY * sine, rightY: piece.rightY * cosine - piece.right * sine, height: piece.height, isFaint: piece.isFaint)
         }
@@ -72,7 +74,7 @@ struct ReportRow: Sendable {
     /// Setzt einzeln erkannte Zeilenstücke zu Reihen zusammen, auch wenn das Blatt schief liegt.
     static func lines(_ pieces: [ReportPiece]) -> [ReportRow] {
         let angle = tilt(pieces), cosine = cos(angle), sine = sin(angle)
-        let placed = pieces.map { piece in
+        let placed = leaned(pieces, by: angle).map { piece in
             Placed(piece: piece, left: piece.left * cosine + piece.leftY * sine, leftY: piece.leftY * cosine - piece.left * sine,
                    right: piece.right * cosine + piece.rightY * sine, rightY: piece.rightY * cosine - piece.right * sine)
         }
@@ -97,13 +99,24 @@ struct ReportRow: Sendable {
         }
     }
 
-    /// Neigung des Blatts: der mittlere Winkel, lange Stücke zählen mehr.
+    /// Kurze Stücke meldet die Texterkennung auch auf einem schiefen Blatt genau waagrecht. Ihre Mitte stimmt, die Neigung kommt vom Blatt.
+    private static func leaned(_ pieces: [ReportPiece], by angle: Double) -> [ReportPiece] {
+        guard angle != 0 else { return pieces }
+        return pieces.map { piece in
+            guard isLevel(piece) else { return piece }
+            let rise: Double = (piece.right - piece.left) / 2 * tan(angle)
+            return ReportPiece(piece.text, left: piece.left, leftY: piece.leftY - rise, right: piece.right, rightY: piece.rightY + rise, height: piece.height, isFaint: piece.isFaint)
+        }
+    }
+    private static func isLevel(_ piece: ReportPiece) -> Bool { abs(piece.rightY - piece.leftY) < 0.0001 }
+
+    /// Neigung des Blatts: der mittlere Winkel. Lange Stücke zählen viel mehr, denn bei kurzen misst die Texterkennung ihn schlecht oder gar nicht.
     static func tilt(_ pieces: [ReportPiece]) -> Double {
         var long: [(angle: Double, weight: Double)] = [], total = 0.0
         for piece in pieces {
             let width: Double = piece.right - piece.left, rise: Double = piece.rightY - piece.leftY
             guard width > piece.height * 3 else { continue }
-            long.append((angle: atan2(rise, width), weight: width)); total += width
+            long.append((angle: atan2(rise, width), weight: width * width)); total += width * width
         }
         var sum = 0.0
         for item in long.sorted(by: { $0.angle < $1.angle }) { sum += item.weight; if sum >= total / 2 { return item.angle } }

@@ -297,6 +297,13 @@ struct ReportGrid {
             // Folgt gleich noch eine Zahl, die genauso passt, ist es ein Verlauf ohne Datum. Welche gilt, steht nirgends.
             let isSeries = isDown && found.count == 1 && next.indices.contains(place.index + 2) && groups(next[place.index + 2].cells).map { $0.count == 1 && fit(found[0].label, $0[0]) == .fits } == true
             replaced[place.index] = found.map { joined($0.label, $0.group.cells, y: next[place.index].y, isLoose: isLoose || isSeries) }
+            // Eine einzelne Ziffer übersieht die Texterkennung manchmal. Dann fehlt der Wert nicht still.
+            if found.count > 1 {
+                for label in place.labels where !label.targets.isEmpty && !found.contains(where: { $0.label.cell.left == label.cell.left }) {
+                    var row = ReportRow([label.cell]); row.y = next[place.index].y; row.isMissing = true
+                    replaced[place.index]?.append(row)
+                }
+            }
             gone.insert(place.index + (isDown ? 1 : -1))
         }
         next = next.indices.flatMap { index in replaced[index] ?? (gone.contains(index) ? [] : [next[index]]) }
