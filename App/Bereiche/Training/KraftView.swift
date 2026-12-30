@@ -48,7 +48,7 @@ struct KraftView: View {
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
         .rueckfrage("Training beenden?", isPresented: $asksFinish) {
             if control.doneSets > 0 { Button("Beenden und sichern") { sheet = .finish } }
-            Button("Training verwerfen") { asksDiscard = true }
+            Button("Training verwerfen", role: .destructive) { asksDiscard = true }
             Button("Abbrechen", role: .cancel) { asksFinish = false }
         } message: { Text(finishText) }
         .rueckfrage("Training verwerfen?", isPresented: $asksDiscard) {
