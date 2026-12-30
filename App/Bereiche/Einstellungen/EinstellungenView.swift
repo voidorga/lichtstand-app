@@ -342,7 +342,7 @@ private struct DatenAbschnitt: View {
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
         if lacksValues { return "Lichtstand liest gerade noch deine Tageswerte. Danach kannst du sie sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt."
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, den höchsten Puls deiner Trainings und deine Einstellungen. Die Datei ist nicht verschlüsselt."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
     }
 
@@ -354,7 +354,7 @@ private struct DatenAbschnitt: View {
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, höchster Puls, Wecker, Laborwerte, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
     }
 
     private func export() {

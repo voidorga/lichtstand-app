@@ -88,11 +88,12 @@ struct BiomarkerKopf: View {
 /// Ein Marker als Karte: Name, Messwert, Beitrag in Jahren.
 struct MarkerKarte: View {
     let marker: BioAgeReport.Marker
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text.ganz(marker.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                Text.ganz(marker.title(model.output.basis)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 Text.ganz(marker.isMeasured ? marker.valueText : "Keine Messwerte").scaledFigure(19, relativeTo: .headline).foregroundStyle(marker.isMeasured ? Theme.text : Theme.textFaint)
                 if marker.isMeasured { Text.ganz(marker.koerperEffect).font(.footnote.weight(.semibold)).foregroundStyle(marker.koerperColor) }
             }
@@ -106,6 +107,7 @@ struct MarkerKarte: View {
 /// Erklärt die Prozentzahl und zeigt, welche Marker fehlen.
 struct VertrauenBlatt: View {
     let report: BioAgeReport
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         let missing = report.markers.filter { !$0.isMeasured }, measured = report.markers.filter(\.isMeasured)
@@ -118,7 +120,7 @@ struct VertrauenBlatt: View {
                 VStack(spacing: Theme.Space.s) {
                     ForEach(missing) { marker in
                         NavigationLink { MarkerDetailView(marker: marker) } label: {
-                            HStack { Text.ganz(marker.name).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(minLength: Theme.Space.s); ArrowBox() }.rowCard()
+                            HStack { Text.ganz(marker.title(model.output.basis)).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(minLength: Theme.Space.s); ArrowBox() }.rowCard()
                         }
                         .buttonStyle(.card)
                     }
@@ -128,7 +130,7 @@ struct VertrauenBlatt: View {
                 SectionHeader("Gemessen")
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     ForEach(measured) { marker in
-                        Label { Text.ganz(marker.name).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.subheadline)
+                        Label { Text.ganz(marker.title(model.output.basis)).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.subheadline)
                     }
                 }
                 .glassCard()

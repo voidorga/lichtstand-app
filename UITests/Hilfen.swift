@@ -158,6 +158,30 @@ struct Bediener {
         case meldung
     }
 
+    /// Anteil eines Prozessorkerns, den die App rechnet, während niemand etwas tut. 1 heißt: dauernd.
+    func load(over seconds: TimeInterval = 5) -> Double? {
+        guard let start = workingTime() else { return nil }
+        Thread.sleep(forTimeInterval: seconds)
+        guard let end = workingTime(), end.clock > start.clock else { return nil }
+        return (end.work - start.work) / (end.clock - start.clock)
+    }
+    private func workingTime() -> (work: Double, clock: Double)? {
+        let field = app.descendants(matching: .any)["bewegungen"].firstMatch
+        // Jede Meldung nennt die Uhrzeit, eine neue lautet deshalb immer anders als die vorige.
+        let last = field.exists ? (try? field.snapshot())?.label : nil
+        Self.call("lichtstand.bewegungen")
+        for _ in 0..<20 {
+            if field.waitForExistence(timeout: 1), let label = (try? field.snapshot())?.label, label != last {
+                guard let part = label.components(separatedBy: "Prozessor ").last else { return nil }
+                let numbers = part.replacingOccurrences(of: " s", with: "").components(separatedBy: " von ").compactMap { Double($0) }
+                guard numbers.count == 2 else { return nil }
+                return (work: numbers[0], clock: numbers[1])
+            }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return nil
+    }
+
     /// Schreibt ins Protokoll, was sich in der App gerade bewegt. `Scripts/ruhe.sh` und die Bilder nennen sonst nur, dass etwas hing, nicht was.
     private func noteMovement(_ occasion: String) {
         Self.call("lichtstand.bewegungen")

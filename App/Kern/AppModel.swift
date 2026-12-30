@@ -62,6 +62,7 @@ final class AppModel {
     @ObservationIgnored private var saveNumber = 0
     @ObservationIgnored private var observer: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
+    @ObservationIgnored private var hasAskedForNewTypes = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
     @ObservationIgnored private var toldAboutDenial = false
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
@@ -102,6 +103,8 @@ final class AppModel {
     func entered(_ day: DayKey) -> DayRecord? { cache.day(day, with: data.localValues) }
     /// Tage aufsteigend, die Daten haben; höchstens `count` bis heute.
     func recentDays(_ count: Int) -> [DayReport] { (0..<count).reversed().compactMap { output.days[DayKey.today.adding(-$0)] } }
+    /// Höchster gehaltener Puls je Training, die gemerkten und die aus den geladenen Trainings.
+    var pulsePeaks: [PulsePeak] { data.pulsePeaks.merged(with: output.pulsePeaks) }
     var allWorkouts: [Workout] { records.values.flatMap(\.workouts).sorted { $0.start > $1.start } }
     var exercises: [Exercise] { ExerciseLibrary.all + data.customExercises }
     func exercise(_ id: String) -> Exercise? { ExerciseLibrary.find(id) ?? data.customExercises.first { $0.id == id } }
@@ -140,6 +143,7 @@ final class AppModel {
         #if DEBUG
         if Pruefansicht.current != nil {
             userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            if let peaks = Pruefansicht.pulsePeaks { userData.change(\.pulsePeaks) { $0 = peaks } }
             // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
             userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
             if Pruefansicht.hasWeather { WeatherService.shared.show(.init(temperature: 4, symbol: "cloud.fill", text: "Bedeckt", place: "Hamburg")) }
@@ -226,9 +230,25 @@ final class AppModel {
     /// Zeigt den Rechte-Dialog von iOS und lädt danach neu.
     func requestHealthAccess() async {
         do { try await health.requestAuthorization() } catch { notice = error.localizedDescription; return }
+        await healthAnswered()
+    }
+
+    private func healthAnswered() async {
         toldAboutDenial = false
         await refresh()
         observeHealth()      // sofort beobachten statt erst beim nächsten Versuch
+    }
+
+    /// Nach einem Update: fragt nur nach den neuen Datenarten, die Seiten bleiben, wie sie sind. iOS zeigt den Dialog nach einer Antwort nie wieder.
+    /// Höchstens einmal je Start und nicht im Hintergrund, dort käme kein Dialog.
+    private func askForNewTypes() {
+        #if DEBUG
+        guard Pruefansicht.current == nil, !Pruefansicht.hasAskedForHealth else { return }
+        #endif
+        guard !hasAskedForNewTypes, UIApplication.shared.applicationState != .background else { return }
+        hasAskedForNewTypes = true
+        // Scheitert es, schweigt die App: Niemand hat hier etwas angetippt, und beim nächsten Start fragt sie wieder.
+        Task { if (try? await health.requestAuthorization()) != nil { await healthAnswered() } }
     }
 
     private func connectWatch() { PhoneLink.shared.onEvent = { [weak self] event in self?.receive(event) } }
@@ -260,18 +280,21 @@ final class AppModel {
             }
             await recalculation.calculateNow()
         } else if data.settings.onboardingDone {
-            let needsAccess = await health.needsAuthorization()
+            let access = await health.access()
             guard cache.isCurrent(ticket) else { return }
-            needsHealthAccess = needsAccess
+            needsHealthAccess = access == .neverAsked
             #if DEBUG
             if Pruefansicht.hasAskedForHealth { needsHealthAccess = false }
             #endif
+            if access == .newTypes { askForNewTypes() }
             await handOverLocalValues()
             await handOverCycle(reports: false)
             guard cache.isCurrent(ticket) else { return }
             ticket = cache.ticket
             let cycleValues = await loadCycle()
             let cycleTicket = ticket
+            // Wurde inzwischen alles gelöscht, darf dieses Laden nichts mehr merken. Von hier bis zum Aufruf unten wartet nichts.
+            guard cache.isCurrent(ticket) else { return }
             do {
                 #if DEBUG
                 if Pruefansicht.holdsLoading, awaitsFirstValues { await Halt.laden.wait() }
@@ -279,7 +302,7 @@ final class AppModel {
                 try await Pruefansicht.failOnce()
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
-                let read = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
+                let read = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile, nightRound: health.nightRound)
                 #if DEBUG
                 let loaded = Ladeprobe.completed(read)
                 #else
@@ -354,11 +377,11 @@ final class AppModel {
     private var calculation: Calculation {
         var records = cache.records
         #if DEBUG
-        Pruefansicht.markBlood(&records)
+        Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records)
         #endif
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
-            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm)
+            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm, pulsePeaks: data.pulsePeaks)
         var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
         #if DEBUG
         next.isHeld = Pruefansicht.isHeld && phase == .ready
@@ -368,6 +391,7 @@ final class AppModel {
 
     private func show(_ done: Calculation) {
         records = done.input.records; output = done.output
+        if isLoaded, !done.isDemo, !userData.isDemo, pulsePeaks != data.pulsePeaks { let peaks = pulsePeaks; update(\.pulsePeaks, recompute: false) { $0 = peaks } }
         refreshCycle()
         // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
         // Kam beim Rechnen etwas dazu, veröffentlicht erst die nächste Rechnung. `settledNow` gibt es beim ersten Laden noch nicht.
@@ -376,7 +400,7 @@ final class AppModel {
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
-                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, workouts: allWorkouts, on: done.now))
+                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now))
         Abgleich.shared.changed()
     }
 
@@ -615,6 +639,7 @@ final class AppModel {
         let before = userData
         userData = UserData(); forgetValues(); needsHealthAccess = false; finishLoading(.ready)
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
+        await health.forgetNights()
         saveNumber += 1
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
         catch {

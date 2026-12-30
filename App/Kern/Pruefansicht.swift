@@ -8,10 +8,10 @@ import SwiftUI
 /// Start: `-pruefansicht schlaf`
 enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, eintrag, assistent, einstellungen
-    case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
+    case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
-    case wecker, weckerStellen
+    case wecker, weckerStellen, schlafziel
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
@@ -96,6 +96,16 @@ enum Pruefansicht: String, CaseIterable {
     /// `-plan-wartet`: ein Vorschlag zu einem Plan, dessen Haken nur aus Apple Health kommt, siehe `Ladeprobe`.
     static let hasWaitingPlan = arguments.contains("-plan-wartet")
 
+    /// `-streichen`: Die Diagramme auf Schlaf, Erholung, Stress, Belastung, Energie und Puls öffnen sich, als läge schon ein Finger darauf. So sind Strich und Punkt auf einem Bild zu sehen.
+    static let showsScrub = arguments.contains("-streichen")
+
+    /// `-funkeln`: Die Sterne bewegen sich auch im Simulator. Sonst stehen sie dort still, damit Bilder vergleichbar bleiben.
+    static let twinkles = arguments.contains("-funkeln")
+    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, bisher nur für die Sterne.
+    static let reducesMotion = arguments.contains("-bewegung-reduziert")
+    /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, bisher nur für das Motiv unter dem Bild (`PagePatternLayer`).
+    static let reducesTransparency = arguments.contains("-transparenz-reduziert")
+
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")
 
@@ -131,6 +141,15 @@ enum Pruefansicht: String, CaseIterable {
         for day in records.keys { records[day]?.markBlood(isMarked) }
     }
 
+    /// `-ohne-hrv`: Die letzte Nacht der Beispieldaten hat keine HRV.
+    @MainActor static func dropVariability(_ records: inout [DayKey: DayRecord]) {
+        if arguments.contains("-ohne-hrv"), let last = records.keys.max() { records[last]?.dropVariability() }
+    }
+    /// `-hoechstpuls`: zwei gemerkte Höchstwerte aus älteren Trainings.
+    static let pulsePeaks: [PulsePeak]? = arguments.contains("-hoechstpuls") ? [204.0, 199].enumerated().map { index, bpm in
+        PulsePeak(id: UUID(), date: DayKey.today.adding(-80 - 7 * index).start().addingTimeInterval(18 * 3600), bpm: bpm)
+    } : nil
+
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
     }
@@ -165,6 +184,7 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzungOhneWerte: KanarienSchaetzung(isMarked: false)
         case .schaetzungMitWerten: KanarienSchaetzung(isMarked: true)
         case .weckerStellen: WeckerStellenSheet()
+        case .schlafziel: SchlafzielBlatt()
         case .laborEintrag: LaborEintragView()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()
@@ -184,6 +204,9 @@ enum Pruefansicht: String, CaseIterable {
         case .stress: StressView()
         case .energie: EnergieView()
         case .vitalwerte: VitalwerteView()
+        case .hrvMessung: HRVMessungView()
+        case .hrvMessnacht: MessnachtBeispiel()
+        case .hrvEineMessung: MessnachtBeispiel(isUncertain: true)
         case .ernaehrung: ErnaehrungView()
         case .einblicke: EinblickeView()
         case .verlauf: VerlaufView(metric: .hrv)

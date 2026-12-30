@@ -124,17 +124,17 @@ enum RegelCoach {
     static func recovery(_ model: AppModel, on day: DayKey = .today) -> String {
         let unusual = unusual(model.report(day))
         guard let report = model.report(day)?.recovery else {
-            let reason = missing(model, "Für \(name(day)) gibt es keinen Erholungswert. Dafür braucht Lichtstand die Nacht davor mit der Apple Watch und mindestens zwei weitere Nächte als Vergleich.")
+            let reason = missing(model, "Für \(name(day)) gibt es keinen Erholungswert. \((model.report(day)?.recoveryGap ?? .night).text)")
             return [reason, unusual].compactMap { $0 }.joined(separator: "\n\n")
         }
         var lines = ["Deine Erholung für \(name(day)) liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
-        // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 58 Punkte und gilt nicht als Bremse.
+        // Größter Verlust: fehlende Punkte mal Anteil am Ergebnis. Ein ganz üblicher Wert bringt 67 Punkte und gilt nicht als Bremse.
         let sorted = report.parts.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }
         let losing = sorted.filter { !$0.isUsual && $0.points < 55 && (100 - $0.points) * $0.weight >= 3 }.prefix(2)
         if losing.isEmpty { lines.append("Kein Bestandteil zieht den Wert deutlich herunter.") } else {
             lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n"))
         }
-        if let best = report.parts.filter({ $0.standing == .good }).max(by: { $0.points * $0.weight < $1.points * $1.weight }) {
+        if let best = report.support {
             lines.append("Das stützt dich:\n" + bullet(best))
         }
         if let unusual { lines.append(unusual) }
@@ -151,7 +151,7 @@ enum RegelCoach {
             ? "Du brauchst heute Nacht \(Format.duration(plan.needMinutes)) Schlaf. Wann du dafür ins Bett solltest, steht auf der Seite Schlaf unter „Heute Nacht“."
             : "Geh gegen \(Format.time(plan.bedtime)) Uhr ins Bett. Dann kommst du bis \(Format.time(plan.wakeTime)) Uhr auf deinen Bedarf von \(Format.duration(plan.needMinutes)) Schlaf."]
         if !plan.reasons.isEmpty { lines.append("So kommt der Bedarf zustande:\n" + plan.reasons.map { "• \($0)" }.joined(separator: "\n")) }
-        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der letzten 14 Nächte beträgt \(Format.duration(report.debtMinutes))")) }
+        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der letzten 7 Tage beträgt \(Format.duration(report.debtMinutes))")) }
         return lines.joined(separator: "\n\n")
     }
 
@@ -161,7 +161,7 @@ enum RegelCoach {
         for metric in metrics {
             let series = TrendSeries(metric, days: 7, model: model)
             guard let change = series.change, let mean = series.mean else { continue }
-            if abs(change) < metric.noticeableDifference { same.append(metric.name) } else {
+            if !metric.isNoticeable(change, from: mean - change) { same.append(metric.name) } else {
                 changed.append("• \(metric.name): \(metric.differenceText(change)), jetzt im Schnitt \(metric.text(mean))")
             }
         }

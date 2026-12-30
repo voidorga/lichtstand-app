@@ -22,7 +22,8 @@ struct DaySeries {
 
     func point(at date: Date?) -> Point? {
         guard let date else { return nil }
-        let key = DayKey(date)
+        // Am rechten Rand des Diagramms beginnt schon der nächste Tag.
+        let key = min(DayKey(date), points.last?.day ?? DayKey(date))
         return points.first { $0.day == key }
     }
 
@@ -84,8 +85,12 @@ struct DayLine: View {
     /// Fläche hinter dem Diagramm, füllt die hohlen Punkte.
     var surface = Theme.card
     var height: CGFloat = 170
-    /// Nennt den Durchschnitt über dem Diagramm, wenn darin kein Platz ist. Nur nötig, wo ihn die Seite nicht ohnehin nennt.
+    /// Nennt den Durchschnitt über dem Diagramm, wenn darin kein Platz ist, und hält dort den Platz für den Wert beim Streichen frei. Nur nötig, wo ihn die Seite nicht ohnehin nennt.
     var namesMean = false
+    /// Fläche unter der Linie, größere Punkte, Farbe nach dem Wert auf 0 bis 100 und `scrub` statt der Auswahl von iOS, damit die Karte darunter antippbar bleibt.
+    var isRich = false
+    /// `false` für Werte ohne Skala von 0 bis 100, etwa Schritte: Dann gehört die Farbe zur Höhe im Diagramm.
+    var isPercent = true
     let text: (Double) -> String
     @Binding var selection: Date?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -98,7 +103,17 @@ struct DayLine: View {
         guard let point = series.point(at: selection) else { return known.last }
         return known.first { $0.day == point.day }
     }
-    private func tone(_ value: Double) -> Color { ramp.color(at: (value - bounds.lowerBound) / max(bounds.upperBound - bounds.lowerBound, 0.001)) }
+    private func tone(_ value: Double) -> Color {
+        isRich && isPercent ? ramp.color(at: value / 100) : ramp.color(at: (value - bounds.lowerBound) / max(bounds.upperBound - bounds.lowerBound, 0.001))
+    }
+    /// Von unten nach oben über die ganze Höhe des Diagramms, `fade` macht ihn unten durchsichtig.
+    private func gradient(fade: Bool = false) -> LinearGradient {
+        let stops = (0...12).map { (step: Int) -> Gradient.Stop in
+            let place = Double(step) / 12, color = tone(bounds.lowerBound + (bounds.upperBound - bounds.lowerBound) * place)
+            return Gradient.Stop(color: fade ? color.opacity(0.04 + 0.4 * place) : color, location: place)
+        }
+        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
+    }
     private var domain: ClosedRange<Date> {
         let first = series.points.first?.day ?? .today, last = series.points.last?.day ?? .today
         return first.start()...last.adding(1).start()
@@ -108,36 +123,60 @@ struct DayLine: View {
         let known = series.known, pick = picked, samples = known.map { MeanMeasure.Sample(date: $0.date, value: $0.value) }
         let place = mean.map { measure.place($0, in: domain, bounds, isLarge: typeSize.isAccessibilitySize, points: samples, curves: [samples]) } ?? .unknown
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if namesMean, place == .caption, let mean { Text.ganz("Durchschnitt \(text(mean))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            if namesMean { caption(place == .caption ? mean : nil) }
             chart(known, pick, selection == nil ? place.spot : nil)
         }
+    }
+
+    /// Steht dort, wo beim Streichen der Wert erscheint, und macht ihm so lange Platz.
+    private func caption(_ mean: Double?) -> some View {
+        ZStack(alignment: .leading) {
+            Color.clear.frame(height: ScrubPoint.labelRoom - Theme.Space.s)
+            if let mean { Text.ganz("Durchschnitt \(text(mean))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+        }
+        .opacity(selection == nil ? 1 : 0)
     }
 
     private func chart(_ known: [DaySeries.Known], _ pick: DaySeries.Known?, _ spot: LabelSpot?) -> some View {
         Chart {
             band
-            if selection != nil, let pick {
+            if isRich { area(known) }
+            if !isRich, selection != nil, let pick {
                 RuleMark(x: .value("Auswahl", pick.date)).foregroundStyle(Theme.textFaint).lineStyle(StrokeStyle(lineWidth: 1))
             }
             averageLine
             line(known)
-            dots(known.filter { $0.day != pick?.day })
-            if let pick { bigDot(pick) }
+            dots(known.filter { $0.day != pick?.day || isRich && selection != nil })
+            if let pick, !isRich || selection == nil { bigDot(pick) }
             averageLabel(spot)
         }
         .chartYScale(domain: bounds)
-        .chartXSelection(value: $selection)
         .dayAxis(domain, every: 4).valueAxis(marks)
         .measuresMean(mean.map(text), $measure)
         .frame(height: height)
-        .sensoryFeedback(.selection, trigger: series.point(at: selection)?.day)
+        .modifier(DaySelection(selection: $selection, point: isRich ? touched : nil, scrubs: isRich, day: series.point(at: selection)?.day))
         .chartSummary("\(name), \(known.count) von \(series.points.count) Tagen mit Werten\(series.average.map { ", Durchschnitt \(text($0))" } ?? "")")
+    }
+
+    /// Was am Finger steht: der Tag mit seinem Wert oder eine Lücke.
+    private var touched: ScrubPoint? {
+        guard let point = series.point(at: selection) else { return nil }
+        let caption = HeuteText.shortDay(point.date)
+        guard let value = point.value else { return .missing(at: point.date, caption: caption, value: "Keine Daten") }
+        return ScrubPoint(x: point.date, y: value, value: text(value), caption: caption, color: tone(value))
+    }
+
+    @ChartContentBuilder private func area(_ known: [DaySeries.Known]) -> some ChartContent {
+        ForEach(known) { (point: DaySeries.Known) in
+            AreaMark(x: .value("Tag", point.date), yStart: .value("Boden", bounds.lowerBound), yEnd: .value(name, point.value), series: .value("Reihe", "Wert"))
+                .foregroundStyle(gradient(fade: true)).alignsMarkStylesWithPlotArea()
+        }
     }
 
     @ChartContentBuilder private var band: some ChartContent {
         ForEach(series.points) { (point: DaySeries.Point) in
             if let range = point.band {
-                AreaMark(x: .value("Tag", point.date), yStart: .value("Von", range.lowerBound), yEnd: .value("Bis", range.upperBound))
+                AreaMark(x: .value("Tag", point.date), yStart: .value("Von", range.lowerBound), yEnd: .value("Bis", range.upperBound), series: .value("Reihe", "Bereich"))
                     .foregroundStyle(ramp.middle.opacity(0.13)).interpolationMethod(.monotone)
             }
         }
@@ -146,8 +185,8 @@ struct DayLine: View {
     @ChartContentBuilder private func line(_ known: [DaySeries.Known]) -> some ChartContent {
         ForEach(known) { (point: DaySeries.Known) in
             LineMark(x: .value("Tag", point.date), y: .value(name, point.value))
-                .foregroundStyle(LinearGradient(colors: ramp.colors, startPoint: .bottom, endPoint: .top))
-                .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                .foregroundStyle(gradient())
+                .lineStyle(StrokeStyle(lineWidth: isRich ? 3 : 2.4, lineCap: .round, lineJoin: .round))
                 .alignsMarkStylesWithPlotArea()
         }
     }
@@ -155,7 +194,7 @@ struct DayLine: View {
     @ChartContentBuilder private func dots(_ known: [DaySeries.Known]) -> some ChartContent {
         ForEach(known) { (point: DaySeries.Known) in
             PointMark(x: .value("Tag", point.date), y: .value(name, point.value))
-                .symbol { Circle().fill(surface).overlay { Circle().strokeBorder(tone(point.value), lineWidth: 1.8) }.frame(width: 8, height: 8) }
+                .symbol { Circle().fill(surface).overlay { Circle().strokeBorder(tone(point.value), lineWidth: isRich ? 2.4 : 1.8) }.frame(width: isRich ? 10 : 8, height: isRich ? 10 : 8) }
         }
     }
 
@@ -176,12 +215,24 @@ struct DayLine: View {
     }
 }
 
-/// 14 Tage eines Werts mit Auswahl per Finger und Verweis auf den langen Verlauf.
+/// Auswahl eines Tages: mit `scrub` auf Karten zum Antippen, sonst mit der Auswahl von iOS.
+private struct DaySelection: ViewModifier {
+    @Binding var selection: Date?
+    let point: ScrubPoint?, scrubs: Bool, day: DayKey?
+    @ViewBuilder func body(content: Content) -> some View {
+        if scrubs { content.scrub($selection, at: point) } else {
+            content.chartXSelection(value: $selection).sensoryFeedback(.selection, trigger: day)
+        }
+    }
+}
+
+/// 14 Tage eines Werts. Antippen öffnet den langen Verlauf, Streichen zeigt einen einzelnen Tag.
 struct TwoWeekSection: View {
-    let title: String, ramp: Ramp
-    var metric: TrendMetric?
+    let title: String, ramp: Ramp, metric: TrendMetric
     /// Wächst der Wert über den Tag, zählt der laufende Tag nicht zum Durchschnitt.
     var grows = false
+    /// Skala eng um die eigenen Werte statt 0 bis 100. Die Farbe gehört weiter zum Wert selbst.
+    var isClose = false
     var text: (Double) -> String = { Format.number($0) }
     let value: (DayReport) -> Double?
     @Environment(AppModel.self) private var model
@@ -189,29 +240,54 @@ struct TwoWeekSection: View {
     @State private var selection: Date?
 
     var body: some View {
-        let own = metric.map { (metric: TrendMetric) in { (day: DayKey) -> ClosedRange<Double>? in metric.usualRange(on: day, model: model) } }
-        let series = model.series(grows: grows, value: { (day: DayKey) in model.report(day).flatMap(value) }, band: own)
+        // Ohne Band: Der übliche Bereich steht im langen Verlauf.
+        let series = model.series(grows: grows, value: { (day: DayKey) in model.report(day).flatMap(value) }, band: { _ in nil })
         VStack(alignment: .leading, spacing: Abstand.header) {
-            SectionHeader(title) { if let metric { TrendLink(metric: metric) } }
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
+            SectionHeader(title)
+            TrendCard(metric: metric) {
                 if series.count < 2 {
                     Text.ganz("Ab dem zweiten Tag mit Werten siehst du hier deinen Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
                 } else {
-                    readout(series)
-                    DayLine(name: title, series: series, ramp: ramp, surface: surface.fill, text: text, selection: $selection)
-                    if series.points.last?.band != nil {
-                        Text.ganz("Das Band zeigt deinen üblichen Bereich.").font(.footnote).foregroundStyle(Theme.textFaint)
-                    }
+                    TrendCardHead(caption: "Durchschnitt", value: series.average.map(text) ?? "–", isHidden: selection != nil)
+                    let bounds = isClose ? close(series) : 0...100
+                    DayLine(name: title, series: series, ramp: ramp, bounds: bounds, marks: isClose ? DaySeries.marks(bounds) : [0, 50, 100],
+                            surface: surface.fill, height: 230, isRich: true, text: text, selection: $selection)
+                        #if DEBUG
+                        .onAppear { if Pruefansicht.showsScrub { selection = series.known[series.count / 2].date } }
+                        #endif
                 }
             }
-            .glassCard()
         }
     }
 
-    private func readout(_ series: DaySeries) -> some View {
-        guard let pick = series.point(at: selection) else {
-            return ChartReadout(caption: "Durchschnitt", value: series.average.map(text) ?? "–")
+    private func close(_ series: DaySeries) -> ClosedRange<Double> {
+        let own = series.bounds(fromZero: false), low = max(0, min(own.lowerBound, own.upperBound - 20))
+        return low...max(min(own.upperBound, 100), low + 1)
+    }
+}
+
+/// Karte mit einem Diagramm, die beim Antippen den langen Verlauf öffnet.
+struct TrendCard<Content: View>: View {
+    let metric: TrendMetric
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        NavigationLink { VerlaufView(metric: metric) } label: {
+            VStack(alignment: .leading, spacing: Theme.Space.m) { content() }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading).glassCard()
         }
-        return ChartReadout(caption: HeuteText.shortDay(pick.date), value: pick.value.map(text) ?? "keine Daten")
+        .buttonStyle(.card).accessibilityHint("Öffnet den längeren Verlauf")
+    }
+}
+
+/// Wert über dem Diagramm einer `TrendCard`, rechts der Pfeil. Beim Streichen macht beides der Anzeige am Finger Platz.
+struct TrendCardHead: View {
+    let caption: String, value: String
+    var color = Theme.text
+    let isHidden: Bool
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.s) {
+            ChartReadout(caption: caption, value: value, color: color)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
+        }
+        .opacity(isHidden ? 0 : 1).animation(.smooth(duration: 0.15), value: isHidden)
     }
 }

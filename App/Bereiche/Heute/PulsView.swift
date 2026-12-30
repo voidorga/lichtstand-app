@@ -40,11 +40,10 @@ struct PulsView: View {
     }
 
     private func day(_ samples: [Sample]) -> some View {
-        let pick = samples.nearest(to: selection), awake = model.pulseSamples(model.selectedDay).map(\.value)
+        let awake = model.pulseSamples(model.selectedDay).map(\.value)
         return CardSection(title: "Verlauf des Tages") {
-            ChartReadout(caption: pick.map { "Um \(Format.clock($0.date))" } ?? "Durchschnitt ohne Schlaf",
-                         value: (pick?.value ?? model.dayPulse(model.selectedDay)).map { "\(Format.number($0)) S/min" } ?? "–")
-            chart(samples, pick)
+            ChartReadout(caption: "Durchschnitt ohne Schlaf", value: model.dayPulse(model.selectedDay).map { "\(Format.number($0)) S/min" } ?? "–")
+            chart(samples).padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
             if let high = awake.max(), let low = awake.min() {
                 TileGrid {
                     StatTile("Höchster, wach", value: Format.number(high), unit: "S/min")
@@ -54,7 +53,14 @@ struct PulsView: View {
         }
     }
 
-    private func chart(_ samples: [Sample], _ pick: Sample?) -> some View {
+    /// Der nächste Messwert, höchstens eine Viertelstunde entfernt. Sonst wurde dort nichts gemessen.
+    private func point(_ samples: [Sample]) -> ScrubPoint? {
+        guard let selection, let sample = samples.nearest(to: selection) else { return nil }
+        guard abs(sample.date.timeIntervalSince(selection)) <= 900 else { return .missing(at: selection, caption: Format.clock(selection), value: selection > model.clock ? "Kommt noch" : "Nicht gemessen") }
+        return ScrubPoint(x: sample.date, y: sample.value, value: "\(Format.number(sample.value)) S/min", caption: Format.clock(sample.date), color: Theme.load)
+    }
+
+    private func chart(_ samples: [Sample]) -> some View {
         let values = samples.map(\.value)
         let low = max(((values.min() ?? 40) / 10).rounded(.down) * 10 - 10, 0), high = ((values.max() ?? 100) / 10).rounded(.up) * 10 + 10
         return Chart {
@@ -63,13 +69,14 @@ struct PulsView: View {
                     .foregroundStyle(LinearGradient(colors: Ramp.load.colors, startPoint: .bottom, endPoint: .top)).alignsMarkStylesWithPlotArea()
                     .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
             }
-            selectionMark(pick)
         }
         .chartYScale(domain: low...high)
-        .chartXSelection(value: $selection)
         .hourAxis(model.selectedDay.interval).valueAxis(DaySeries.marks(low...high))
-        .frame(height: 200)
-        .sensoryFeedback(.selection, trigger: pick?.date)
+        .frame(height: 210)
+        .scrub($selection, at: point(samples))
+        #if DEBUG
+        .onAppear { if Pruefansicht.showsScrub { selection = samples.max { $0.value < $1.value }?.date } }
+        #endif
         .chartSummary("Puls im Tagesverlauf, zwischen \(Format.number(values.min() ?? 0)) und \(Format.number(values.max() ?? 0)) Schlägen pro Minute")
     }
 
@@ -83,10 +90,11 @@ private struct PulseWeeks: View {
     let series: DaySeries
     @State private var selection: Date?
     var body: some View {
-        let pick = series.point(at: selection), bounds = series.bounds(fromZero: false)
+        let bounds = series.bounds(fromZero: false)
         CardSection(title: "14 Tage") {
-            ChartReadout(caption: pick.map { HeuteText.shortDay($0.date) } ?? "Durchschnitt", value: text(pick == nil ? series.average : pick?.value))
-            DayLine(name: "Puls am Tag", series: series, ramp: .load, bounds: bounds, marks: DaySeries.marks(bounds), text: { Format.number($0) }, selection: $selection)
+            ChartReadout(caption: "Durchschnitt", value: text(series.average)).opacity(selection == nil ? 1 : 0)
+            DayLine(name: "Puls am Tag", series: series, ramp: .load, bounds: bounds, marks: DaySeries.marks(bounds), isRich: true, isPercent: false,
+                    text: { "\(Format.number($0)) S/min" }, selection: $selection)
         }
     }
     private func text(_ value: Double?) -> String { value.map { "\(Format.number($0)) S/min" } ?? "keine Daten" }

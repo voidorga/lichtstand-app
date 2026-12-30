@@ -10,7 +10,7 @@ public enum Standing: String, Codable, Sendable { case good, okay, attention, un
 public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
     public var id: String, name: String
     public var points: Double            // 0…100, wie gut dieser Teil für sich ist
-    public var weight: Double            // Anteil am Score, Summe aller Teile = 1
+    public var weight: Double            // Anteil am Score, Summe aller Teile = 1. In der Erholung fehlt der Anteil nicht gemessener Teile
     public var valueText: String         // z. B. "6 Std. 25 Min."
     public var comparison: String?       // z. B. "28 Min. unter deinem Bedarf"
     public var standing: Standing
@@ -25,9 +25,16 @@ public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
 public struct SleepReport: Codable, Sendable {
     public var score: Double             // 0…100
     public var standing: Standing, headline: String
+    /// Ohne die Regelmäßigkeit. Ihr Gewicht fehlt dann in der Summe.
     public var parts: [ScorePart]
+    /// Zählt im Wert mit, steht aber nur auf der Schlafseite: Sie erzählt von den üblichen Schlafzeiten und geht an keine KI.
+    public var regularity: ScorePart?
+    /// Für die Schlafseite, Summe der Gewichte = 1.
+    public var allParts: [ScorePart] { parts + [regularity].compactMap { $0 } }
     public var asleepMinutes: Double, inBedMinutes: Double, needMinutes: Double
-    public var debtMinutes: Double       // gewichtetes Defizit der letzten 14 Nächte, ≥ 0
+    public var goalMinutes: Double       // Schlafziel, ohne Wahl die Empfehlung für das Alter
+    public var accountMinutes: Double    // gewichtetes Schlafkonto der letzten 7 Tage, unter 0 fehlt Schlaf
+    public var debtMinutes: Double { max(0, -accountMinutes) }
     public var napMinutes: Double
     public var efficiency: Double        // 0…1
     public var latencyMinutes: Double?
@@ -47,6 +54,7 @@ public struct TonightPlan: Codable, Sendable {
 
 public struct RecoveryReport: Codable, Sendable {
     /// Alle Namen der Bestandteile. Sie stehen als Aufzählung im Vertrag, ein neuer braucht dort die nächste Nummer.
+    /// „Puls im Schlaf“ vergibt die App nicht mehr: Dieselbe Zahl heißt überall „Ruhepuls“. Im Vertrag und in gespeicherten Gesprächen steht er noch.
     public enum PartName: String, Sendable, CaseIterable {
         case hrv = "Variabilität (HRV)", sleepingHeartRate = "Puls im Schlaf", restingHeartRate = "Ruhepuls", sleep = "Schlaf"
         case respiration = "Atemfrequenz", temperature = "Handgelenktemperatur", oxygen = "Sauerstoffsättigung"
@@ -55,6 +63,28 @@ public struct RecoveryReport: Codable, Sendable {
     public var parts: [ScorePart]
     /// 0…1: wie viel der Vergleichsbasis vorhanden ist (volle Basis = 1).
     public var baselineCoverage: Double
+}
+
+/// Was für die Erholung fehlt. Ohne HRV oder ohne Puls gibt es keinen Wert, die übrigen Teile allein sagen zu wenig.
+public enum RecoveryGap: Error, Codable, Sendable, Equatable {
+    case night, variability, pulse, heart
+    /// So viele Nächte fehlen noch zum Vergleich.
+    case comparison(Int)
+
+    /// Für VoiceOver am Ring auf der Übersicht.
+    public var short: String {
+        switch self { case .night: "keine Daten"; case .variability: "HRV fehlt"; case .pulse: "Puls fehlt"; case .heart: "Werte fehlen"; case .comparison: "noch unklar" }
+    }
+    public var text: String {
+        switch self {
+        case .night: "Für diese Nacht fehlt die Schlafmessung. Trage deine Apple Watch beim Schlafen."
+        case .variability: "Für diese Nacht fehlt eine gute Messung der HRV. Ohne sie gibt es keinen Wert."
+        case .pulse: "Für diese Nacht fehlt der Puls. Ohne ihn gibt es keinen Wert."
+        case .heart: "Für diese Nacht fehlen HRV und Puls. Trage deine Apple Watch beim Schlafen."
+        case .comparison(1): "Zum Vergleich fehlt noch eine Nacht mit HRV und Puls."
+        case .comparison(let nights): "Zum Vergleich fehlen noch \(nights) Nächte mit HRV und Puls."
+        }
+    }
 }
 
 /// Ziel der Belastung mit den Worten dafür, überall gleich.
@@ -94,7 +124,7 @@ public struct StressReport: Codable, Sendable {
     public var current: Double?, average: Double, highest: Double, lowest: Double   // 0…100
     public var standing: Standing, headline: String
     public var updated: Date?
-    public var curve: [Sample]           // je 15 Minuten; Trainings sind ausgelassen
+    public var curve: [Sample]           // je 15 Minuten; Schlaf, Trainings und viel Bewegung sind ausgelassen, siehe `StressCourse`
     public var minutesLow: Double, minutesMedium: Double, minutesHigh: Double
     /// Der Wert, den alle Oberflächen zeigen: die frische Messung, sonst das Tagesmittel.
     public var shown: Double { current ?? average }
@@ -128,6 +158,8 @@ public struct VitalReport: Codable, Sendable, Identifiable {
     public var value: Double?, low: Double?, high: Double?   // persönlicher Normalbereich
     public var standing: Standing
     public var history: [Sample]         // letzte 30 Tage
+    /// Aus wie vielen Messungen der Wert entstand. Nur bei der HRV als RMSSD bekannt.
+    public var measurements: Int?
 }
 
 public struct TrainingStatusReport: Codable, Sendable {
@@ -153,6 +185,11 @@ public struct BioAgeReport: Codable, Sendable {
         public var id: String, group: Group, name: String, valueText: String, targetText: String
         public var years: Double         // negativ = verjüngt
         public var isMeasured: Bool
+        /// Name in der Oberfläche. Das biologische Alter rechnet immer mit dem Ruhepuls aus Apple Health. Heißt sonst der Puls im Schlaf
+        /// „Ruhepuls“, steht die Herkunft dabei.
+        public func title(_ basis: NightBasis) -> String {
+            name == Name.restingHeartRate.rawValue && basis.pulse == .sleep ? "\(name) (Apple Health)" : name
+        }
     }
     public var chronological: Double, biological: Double
     public var delta: Double { biological - chronological }
@@ -216,7 +253,11 @@ public struct DayReport: Codable, Sendable, Identifiable {
     public var id: DayKey { day }
     public var day: DayKey
     public var sleep: SleepReport?, recovery: RecoveryReport?, load: LoadReport?
+    /// Warum es keine Erholung gibt.
+    public var recoveryGap: RecoveryGap?
     public var stress: StressReport?, energy: EnergyReport?
+    /// Der ganze Tag fürs Stressdiagramm, auch Schlaf und Training. Nur für die Anzeige: Kennzahlen, Assistent und Widgets nehmen `stress`.
+    public var stressCourse: StressCourse?
     public var vitals: [VitalReport]
     public var nutrition: NutritionReport?
     public var briefings: [Briefing]
@@ -265,6 +306,16 @@ public struct Snapshot: Codable, Sendable, Equatable {
 }
 
 public extension SleepReport {
+    /// Phasen in fester Reihenfolge. Misst die Uhr Phasen, steht auch eine ohne Minuten da, sonst nur, was es wirklich gibt.
+    var shownStages: [SleepStage] {
+        func minutes(_ stage: SleepStage) -> Double { stageMinutes[stage] ?? 0 }
+        let isMeasured: Bool = minutes(.deep) > 0 || minutes(.rem) > 0
+        let order: [SleepStage] = [.awake, .rem, .core, .deep, .asleep]
+        return order.filter { (stage: SleepStage) -> Bool in
+            if isMeasured, stage != .asleep { return true }
+            return minutes(stage) > 0
+        }
+    }
     /// Anteile an der ganzen Nacht in Prozent, wache Zeit eingeschlossen. Zusammen ergeben sie immer 100.
     var stageShares: [SleepStage: Int] {
         let shown = SleepStage.allCases.filter { $0 != .inBed && (stageMinutes[$0] ?? 0) > 0 }

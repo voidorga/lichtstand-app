@@ -9,7 +9,7 @@ func expectSane(_ out: EngineOutput) throws {
         for s in [r.sleep?.score, r.recovery?.score, r.load?.score, r.load?.targetLow, r.load?.targetHigh, r.stress?.average, r.stress?.highest, r.stress?.lowest, r.energy?.current, r.energy?.atWake, r.nutrition?.qualityScore].compactMap({ $0 }) {
             #expect((0...100).contains(s))
         }
-        for p in (r.sleep?.parts ?? []) + (r.recovery?.parts ?? []) + (r.nutrition?.parts ?? []) { #expect((0...100).contains(p.points)) }
+        for p in (r.sleep?.allParts ?? []) + (r.recovery?.parts ?? []) + (r.nutrition?.parts ?? []) { #expect((0...100).contains(p.points)) }
         for s in (r.load?.curve ?? []) + (r.stress?.curve ?? []) + (r.energy?.curve ?? []) + (r.energy?.forecast ?? []) { #expect((0...100).contains(s.value)) }
         #expect(r.briefings.count <= 4); #expect(Set(r.briefings.map(\.id)).count == r.briefings.count)
         #expect(!r.briefings.contains { $0.text.contains("..") || $0.text.contains("nan") })
@@ -98,7 +98,7 @@ func expectSane(_ out: EngineOutput) throws {
         func pick() -> Double? { let i = Int(random.next() % 12); return i < bad.count ? bad[i] : nil }
         for _ in 0..<15 {
             let records = history(25) { _, r in
-                r.overnightHRV = pick(); r.overnightHeartRate = pick(); r.restingHeartRate = pick(); r.respiratoryRate = pick(); r.oxygenSaturation = pick(); r.wristTemperature = pick()
+                r.overnightHRV = pick(); r.overnightRMSSD = pick(); r.overnightHeartRate = pick(); r.restingHeartRate = pick(); r.respiratoryRate = pick(); r.oxygenSaturation = pick(); r.wristTemperature = pick()
                 r.steps = pick(); r.activeKcal = pick(); r.basalKcal = pick(); r.vo2Max = pick(); r.weightKg = pick(); r.bodyFat = pick(); r.leanMassKg = pick(); r.waterMl = pick(); r.caffeineMg = pick(); r.bloodGlucose = pick()
                 if let v = pick() { r.heartRate = r.heartRate.enumerated().map { $0.offset % 7 == 0 ? Sample($0.element.date, v) : $0.element }; r.hrv = [Sample(at(r.day, 10), v)] }
                 if let v = pick() { r.workouts = [workout(.running, r.day, from: 17, minutes: 30, pulse: v, effort: v), workout(.other, r.day, from: 19, minutes: -10, effort: v)]; r.workouts[1].end = at(r.day, 20); r.workouts[1].recordedAverageHeartRate = v }
@@ -114,12 +114,15 @@ func expectSane(_ out: EngineOutput) throws {
     @Test func aeltereDatenBleibenLesbar() throws {
         var r = record(lastDay); r.workouts = [workout(.running, from: 17, minutes: 30, pulse: 140)]
         let text = try #require(String(data: JSONEncoder().encode(r), encoding: .utf8))
-        #expect(!text.contains("bloodGlucose") && !text.contains("timeZoneID") && !text.contains("recordedAverageHeartRate"))
+        #expect(!text.contains("bloodGlucose") && !text.contains("timeZoneID") && !text.contains("overnightRMSSD") && !text.contains("recordedAverageHeartRate"))
         let back = try JSONDecoder().decode(DayRecord.self, from: Data(text.utf8))
-        #expect(back.bloodGlucose == nil && back.sleep == r.sleep && back.workouts == r.workouts)
-        r.bloodGlucose = 95; r.sleep?.timeZoneID = "Asia/Tokyo"; r.workouts[0].recordedAverageHeartRate = 141
+        #expect(back.bloodGlucose == nil && back.overnightRMSSD == nil && back.sleep == r.sleep && back.workouts == r.workouts)
+        r.overnightRMSSD = 41; r.bloodGlucose = 95; r.sleep?.timeZoneID = "Asia/Tokyo"; r.workouts[0].recordedAverageHeartRate = 141
         let new = try JSONDecoder().decode(DayRecord.self, from: JSONEncoder().encode(r))
         #expect(new.bloodGlucose == 95 && new.sleep?.timeZoneID == "Asia/Tokyo" && new.workouts[0].recordedAverageHeartRate == 141)
+        #expect(new.overnightRMSSD == 41)
+        var single = DayRecord(day: lastDay); single.overnightRMSSD = 41; #expect(!single.isEmpty)
+        single.overnightRMSSD = 900; #expect(single.sanitized(key: lastDay, until: at(lastDay, 22)).overnightRMSSD == nil)
         var only = DayRecord(day: lastDay); only.bloodGlucose = 95; #expect(!only.isEmpty)
         only.bloodGlucose = -3; #expect(only.sanitized(key: lastDay, until: at(lastDay, 22)).bloodGlucose == nil)
     }

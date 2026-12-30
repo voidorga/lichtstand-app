@@ -122,6 +122,8 @@ public struct Ramp: Sendable {
     public static let load = Ramp(0xFCE998, 0xF7B955, 0xEE7A35)
     public static let recovery = Ramp(0xF0F268, 0xB6E048, 0x469A2A)
     public static let sleep = Ramp(0xBAD2FB, 0x8794E2, 0x5C52CE)
+    /// Schlafwert im Verlauf: schwache Nächte rot und orange, mittlere gelb, gute blau bis violett.
+    public static let sleepTrend = Ramp(stops: [(0, 0xF2453D), (0.45, 0xF2653D), (0.6, 0xFB9A3C), (0.7, 0xF5DC4A), (0.8, 0x6CC6F0), (0.9, 0x7C8CF5), (1, 0x8A63F2)])
     public static let energy = Ramp(0x4F9E2B, 0x82C23A, 0xB5E04A)
     /// Niedrig blau, dann grün, gelb und orange, hoch rot. Passt zu den Grenzen 40 und 70.
     public static let stress = Ramp(stops: [(0, 0x4C8DFF), (0.3, 0x45CF8B), (0.48, 0xF5DC4A), (0.64, 0xFB9A3C), (0.85, 0xF2453D), (1, 0xF2453D)])

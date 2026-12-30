@@ -3,7 +3,7 @@ import Foundation
 import HealthKit
 import LichtstandKit
 
-private extension HKUnit {
+extension HKUnit {
     static var perMinute: HKUnit { HKUnit.count().unitDivided(by: .minute()) }
     static var millisecond: HKUnit { .secondUnit(with: .milli) }
     static var milligramPerDeciliter: HKUnit { HKUnit.gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci)) }
@@ -31,13 +31,16 @@ private struct Buckets: Sendable {
 }
 
 extension HealthGateway {
-    /// Minutenpuls nur für die letzten Wochen: Ältere Tage brauchen ihn nicht mehr, und das Laden bleibt schnell.
+    /// Pulsverlauf des Tages nur für die letzten Wochen: Ältere Tage brauchen ihn nicht mehr, und das Laden bleibt schnell.
+    /// Den Puls älterer Nächte liest `NightMemory` in denselben Schritten.
     private static let minuteHeartRateDays = 70
     /// Pulsverlauf nur für neuere Trainings. Bei älteren reicht der Durchschnitt, den Apple Health mitliefert.
     private static let workoutHeartRateDays = 60
+    /// So viele ältere Trainings werden trotzdem ganz gelesen.
+    static let olderPeaks = 8
 
     /// Alle Messwerte der letzten `days` Tage. Tage ohne jede Messung fehlen im Ergebnis.
-    public func loadRecords(days: Int, profile: UserProfile) async throws -> [DayKey: DayRecord] {
+    public func loadRecords(days: Int, profile: UserProfile, nightRound: Int) async throws -> [DayKey: DayRecord] {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let now = Date(), today = DayKey(now)
         let first = today.adding(-(max(days, 1) - 1))
@@ -47,8 +50,8 @@ extension HealthGateway {
         async let daily = dailyValues(from: start, to: now)
         async let stand = standHours(from: start, to: now)
         async let sleep = sleepSessions(from: nightStart, to: now)
-        async let recentHeart = buckets(.heartRate, unit: .perMinute, minutes: 5, from: recentStart, to: now)
-        async let olderHeart = buckets(.heartRate, unit: .perMinute, minutes: 30, from: nightStart, to: recentStart)
+        async let recentHeart = buckets(.heartRate, unit: .perMinute, minutes: NightValues.pulseMinutes, from: recentStart, to: now)
+        async let heartbeats = heartbeatSeries(from: nightStart, to: now)
         async let breathing = buckets(.respiratoryRate, unit: .perMinute, minutes: 30, from: nightStart, to: now)
         async let oxygen = buckets(.oxygenSaturation, unit: .percent(), minutes: 30, from: nightStart, to: now)
         async let variability = spans(.heartRateVariabilitySDNN, unit: .millisecond, from: nightStart, to: now)
@@ -69,26 +72,27 @@ extension HealthGateway {
         }
         for (day, hours) in try await stand { edit(day) { $0.standHours = hours } }
 
-        let heart = try await recentHeart, heartBefore = try await olderHeart
-        for sample in heart.samples { edit(DayKey(sample.date)) { $0.heartRate.append(sample) } }
+        let heart = try await recentHeart.samples
+        for sample in heart { edit(DayKey(sample.date)) { $0.heartRate.append(sample) } }
         for sample in try await stepQuarters where sample.value > 0 { edit(DayKey(sample.date)) { $0.stepSamples = ($0.stepSamples ?? []) + [sample] } }
         for item in try await caffeine { edit(DayKey(item.start)) { $0.caffeineSamples = ($0.caffeineSamples ?? []) + [Sample(item.start, item.value)] } }
-        let hrv = try await variability
-        for item in hrv { edit(DayKey(item.start)) { $0.hrv.append(Sample(item.start, item.value)) } }
+        let hrv = try await variability.map { Sample($0.start, $0.value) }
+        for sample in hrv { edit(DayKey(sample.date)) { $0.hrv.append(sample) } }
         for workout in try await trainings { edit(DayKey(workout.start)) { $0.workouts.append(workout) } }
 
         let breaths = try await breathing, saturation = try await oxygen, warmth = try await temperature
-        for (day, night) in SleepMerge.byDay(try await sleep) {
+        let nights = SleepMerge.byDay(try await sleep), series = try await heartbeats
+        let finished = await finishedNights(nights.values.compactMap(\.main), series: series, recent: recentStart, readsPulse: !heart.isEmpty, round: nightRound)
+        let stamps = series.map(\.stamp)
+        for (day, night) in nights {
             edit(day) { record in
                 record.sleep = night.main
                 record.naps = night.others
                 guard let main = night.main else { return }
-                let gaps = main.gaps
-                let own = hrv.filter { item in
-                    item.start >= main.start && item.start <= main.end && !gaps.contains { item.start > $0.start && item.start < $0.end }
-                }
-                record.overnightHRV = Self.median(own.map(\.value))
-                record.overnightHeartRate = (main.start >= recentStart ? heart : heartBefore).mean(in: main)
+                record.overnightHRV = NightValues.sdnn(hrv, in: main)
+                record.overnightRMSSD = finished.variability(in: main, series: stamps, at: Date())
+                record.overnightSeries = finished.measurements(in: main, series: stamps, at: Date())
+                record.overnightHeartRate = main.start >= recentStart ? NightValues.pulse(heart, in: main) : finished.pulse(in: main)
                 record.respiratoryRate = breaths.mean(in: main)
                 record.oxygenSaturation = saturation.mean(in: main)
                 record.wristTemperature = Self.bestOverlap(warmth, with: main)
@@ -149,7 +153,7 @@ extension HealthGateway {
     }
 
     /// Statistik in festen Abständen. HealthKit rechnet dabei doppelte Quellen (iPhone und Uhr) selbst heraus.
-    private func statistics(_ id: HKQuantityTypeIdentifier, unit: HKUnit, option: HKStatisticsOptions, interval: DateComponents,
+    func statistics(_ id: HKQuantityTypeIdentifier, unit: HKUnit, option: HKStatisticsOptions, interval: DateComponents,
                             anchor: Date, from: Date, to: Date) async throws -> [Sample] {
         try await orEmpty([]) {
             let predicate = HKQuery.predicateForSamples(withStart: from, end: to, options: [])
@@ -225,11 +229,13 @@ extension HealthGateway {
         let kept = Self.withoutDuplicates(found)
         guard !kept.isEmpty else { return [] }
 
+        // Von älteren Trainings nur die mit dem höchsten Puls: Dort steht der Maximalpuls, den die App sich noch nicht gemerkt hat.
+        let hardest = Set(kept.filter { $0.startDate < heartRateFrom }.sorted { Self.highestHeartRate(of: $0) > Self.highestHeartRate(of: $1) }.prefix(Self.olderPeaks).map(\.uuid))
         async let effortValues = efforts()
         async let recoveryValues = spans(.heartRateRecoveryOneMinute, unit: .perMinute, from: from, to: to)
         let pulse = try await withThrowingTaskGroup(of: (UUID, [Sample]).self) { group in
             // Ohne Durchschnitt (manche importierten Trainings) wird der Verlauf auch weiter zurück gelesen.
-            for workout in kept where workout.startDate >= heartRateFrom || Self.averageHeartRate(of: workout) == nil {
+            for workout in kept where workout.startDate >= heartRateFrom || hardest.contains(workout.uuid) || Self.averageHeartRate(of: workout) == nil {
                 let id = workout.uuid, start = workout.startDate, end = workout.endDate
                 group.addTask {
                     (id, try await self.statistics(.heartRate, unit: .perMinute, option: .discreteAverage, interval: DateComponents(second: 15), anchor: start, from: start, to: end))
@@ -258,6 +264,10 @@ extension HealthGateway {
 
     private static func averageHeartRate(of workout: HKWorkout) -> Double? {
         workout.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: .perMinute)
+    }
+
+    private static func highestHeartRate(of workout: HKWorkout) -> Double {
+        workout.statistics(for: HKQuantityType(.heartRate))?.maximumQuantity()?.doubleValue(for: .perMinute) ?? 0
     }
 
     static func sessionID(of workout: HKWorkout) -> UUID? {
@@ -325,12 +335,6 @@ extension HealthGateway {
         do { return try await work() }
         catch let error as HKError where error.code == .errorNoData || HealthProblem.isMissingAccess(error) { return empty }
         catch { throw HealthProblem.translate(error, while: .reading) }
-    }
-
-    private static func median(_ values: [Double]) -> Double? {
-        guard !values.isEmpty else { return nil }
-        let sorted = values.sorted(), middle = sorted.count / 2
-        return sorted.count % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
     }
 
     private static func bestOverlap(_ spans: [Span], with session: SleepSession) -> Double? {

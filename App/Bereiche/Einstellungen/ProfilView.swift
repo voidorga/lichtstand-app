@@ -23,6 +23,7 @@ struct ProfilView: View {
         .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
         .onChange(of: draft.birthDate) { updatePulse() }
         .onChange(of: model.awaitsFirstValues) { updatePulse() }
+        .onChange(of: model.pulsePeaks) { updatePulse() }
         .onDisappear(perform: save)
         .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
     }
@@ -51,21 +52,30 @@ struct ProfilView: View {
                 }
             } else {
                 LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt").blassWennGesperrt() }
+                if isPulseMeasured, let peak = model.pulsePeaks.highest() {
+                    LabeledContent { Text.ganz(peak.date.formatted(Date.FormatStyle(locale: KoerperText.german).day().month(.abbreviated).year())) } label: { Text.ganz("Erreicht am").blassWennGesperrt() }
+                    Button(ganz: "Messwert verwerfen", role: .destructive) { model.update(\.pulsePeaks) { $0.dismiss(peak) } }
+                }
+                if model.pulsePeaks.contains(where: \.isDismissed) {
+                    Button(ganz: "Verworfene wieder zulassen") { model.update(\.pulsePeaks) { $0.restoreDismissed() } }
+                }
             }
         } footer: {
-            Text.ganz("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training sicher erreicht hast. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
+            Text.ganz("Automatisch gilt die Formel 208 minus 0,7 mal Alter\(draft.birthDate == nil ? ", ohne Geburtsdatum mit 30 Jahren" : "") oder der höhere Puls, den du in einem Training mindestens eine Minute gehalten hast. Stimmt er nicht, verwirf ihn, dann gilt der nächste. S/min steht für Schläge pro Minute. Kennst du deinen gemessenen Maximalpuls, trage ihn ein. Er bestimmt deine Pulszonen.")
         }
         .listRowBackground(Theme.card)
 
         Section {
-            Toggle(isOn: automaticSleep) { Text.ganz("Schlafbedarf automatisch").blassWennGesperrt() }
-            if let own = draft.sleepNeedOverride {
-                Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: 300...660, step: 15) {
+            Toggle(isOn: automaticSleep) { Text.ganz("Schlafziel nach Empfehlung").blassWennGesperrt() }
+            if let own = draft.ownSleepGoal {
+                Stepper(value: Binding(get: { own }, set: { draft.sleepNeedOverride = $0 }), in: SleepGoal.limits, step: SleepGoal.step) {
                     Text.ganz(Format.duration(own)).monospacedDigit().blassWennGesperrt()
                 }
+            } else {
+                LabeledContent { Text.ganz(Format.duration(recommendedSleep)) } label: { Text.ganz("Empfohlen").blassWennGesperrt() }
             }
         } footer: {
-            Text.ganz("Automatisch geht Lichtstand von der Empfehlung für dein Alter aus und passt sie an deine längeren Nächte an. Zuschläge für Belastung und Schlafdefizit kommen in beiden Fällen dazu.")
+            Text.ganz("An deinem Schlafziel misst Lichtstand deinen Schlaf. Es ändert sich nicht von selbst. Zuschläge für Belastung und Schlafdefizit kommen immer dazu.\(model.output.suggestedSleepGoal.map { " Vorschlag aus deinen letzten 90 Tagen: \(KoerperText.sentence(Format.duration($0)))" } ?? "")")
         }
         .listRowBackground(Theme.card)
     }
@@ -75,18 +85,18 @@ struct ProfilView: View {
     private var automaticValue: Double { computedPulse ?? estimatedPulse }
     private var isPulseMeasured: Bool { automaticValue > estimatedPulse + 0.5 }
 
-    /// Geht alle Trainings durch, deshalb nur beim Öffnen und nach einer Änderung des Geburtsdatums.
     private func updatePulse() {
         var profile = draft
         profile.maxHeartRateOverride = nil
-        computedPulse = HeartZones.maxHeartRate(profile: profile, workouts: model.allWorkouts, on: Date())
+        computedPulse = HeartZones.maxHeartRate(profile: profile, peaks: model.pulsePeaks, on: Date())
     }
 
     private var automaticPulse: Binding<Bool> {
         Binding(get: { draft.maxHeartRateOverride == nil }, set: { draft.maxHeartRateOverride = $0 ? nil : automaticValue.rounded() })
     }
+    private var recommendedSleep: Double { SleepGoal(age: draft.age()).recommended }
     private var automaticSleep: Binding<Bool> {
-        Binding(get: { draft.sleepNeedOverride == nil }, set: { draft.sleepNeedOverride = $0 ? nil : 480 })
+        Binding(get: { draft.ownSleepGoal == nil }, set: { draft.sleepNeedOverride = $0 ? nil : model.output.suggestedSleepGoal ?? recommendedSleep })
     }
 
     /// Schreibt nur die Felder dieser Seite zurück, die Ernährungsziele gehören zum Journal.

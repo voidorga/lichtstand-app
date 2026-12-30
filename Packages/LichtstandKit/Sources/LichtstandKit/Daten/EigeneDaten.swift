@@ -16,6 +16,7 @@ public struct UserCollections: Sendable {
     public var plans: [TrainingPlan] = []
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
+    public var pulsePeaks: [PulsePeak] = []       // höchster gehaltener Puls je Training
     public var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
     public var wakeAlarm = WakeAlarm()
     public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund

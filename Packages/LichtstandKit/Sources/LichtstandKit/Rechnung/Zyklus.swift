@@ -21,9 +21,16 @@ public struct CycleReport: Sendable, Equatable {
         public var id: DayKey { start }
     }
     public struct Comparison: Sendable, Equatable, Identifiable {
-        public var kind: VitalReport.Kind, difference: Double, cycles: Int    // zweite minus erste Hälfte
+        public var kind: VitalReport.Kind, difference: Double, usual: Double, cycles: Int    // zweite minus erste Hälfte, Mittel der ersten
         public var id: VitalReport.Kind { kind }
-        public init(kind: VitalReport.Kind, difference: Double, cycles: Int) { self.kind = kind; self.difference = difference; self.cycles = cycles }
+        public init(kind: VitalReport.Kind, difference: Double, usual: Double, cycles: Int) {
+            self.kind = kind; self.difference = difference; self.usual = usual; self.cycles = cycles
+        }
+        /// Kleinere Unterschiede sind Rauschen.
+        public var isNoticeable: Bool {
+            let smallest = switch kind { case .wristTemperature: 0.05; case .hrv: VariabilityStep.noticeable(usual: usual); default: 1.0 }
+            return abs(difference) >= smallest
+        }
     }
 
     public var today: DayKey, state: State, marks: [DayKey: CycleMark], foreignOnly: Set<DayKey>
@@ -85,7 +92,7 @@ public enum CycleModel {
         let state = state(cycles, pauses: data.pauses, today: today, estimates: estimates)
         let foreign = Set(data.other.keys.filter { data.own[$0] == nil })
         return CycleReport(today: today, state: state, marks: marks, foreignOnly: foreign, cycles: cycles,
-                           comparison: state == .off ? [] : comparison(cycles, records: records), pauses: data.pauses)
+                           comparison: state == .off ? [] : comparison(cycles, records: records, basis: NightBasis(records: records, today: today)), pauses: data.pauses)
     }
 
     static func periodStarts(_ marks: [DayKey: CycleMark]) -> [DayKey] {
@@ -163,12 +170,12 @@ public enum CycleModel {
     }
 
     /// Je abgeschlossenem gezählten Zyklus: Mittel der zweiten minus Mittel der ersten Hälfte, ab zwei Zyklen.
-    private static func comparison(_ cycles: [CycleReport.Cycle], records: [DayKey: DayRecord]) -> [CycleReport.Comparison] {
+    private static func comparison(_ cycles: [CycleReport.Cycle], records: [DayKey: DayRecord], basis: NightBasis) -> [CycleReport.Comparison] {
         let sources: [(VitalReport.Kind, (DayRecord) -> Double?)] = [
-            (.wristTemperature, { $0.wristTemperature }), (.restingHeartRate, { $0.restingHeartRate }), (.hrv, { $0.overnightHRV }),
+            (.wristTemperature, { $0.wristTemperature }), (.restingHeartRate, basis.pulse(of:)), (.hrv, basis.variability(of:)),
         ]
         return sources.compactMap { kind, value in
-            var differences: [Double] = []
+            var differences: [Double] = [], firsts: [Double] = []
             for cycle in cycles where cycle.use == .counted {
                 guard let length = cycle.length else { continue }
                 var early: [Double] = [], late: [Double] = []
@@ -178,10 +185,10 @@ public enum CycleModel {
                     if away >= firstHalf { early.append(found) } else if away <= secondHalf { late.append(found) }
                 }
                 guard early.count >= 4, late.count >= 4, let low = Maths.mean(early), let high = Maths.mean(late) else { continue }
-                differences.append(high - low)
+                differences.append(high - low); firsts.append(low)
             }
-            guard differences.count >= 2, let mean = Maths.mean(differences) else { return nil }
-            return .init(kind: kind, difference: mean, cycles: differences.count)
+            guard differences.count >= 2, let mean = Maths.mean(differences), let usual = Maths.mean(firsts) else { return nil }
+            return .init(kind: kind, difference: mean, usual: usual, cycles: differences.count)
         }
     }
 

@@ -207,7 +207,7 @@ enum DayScore: String, CaseIterable, Identifiable {
         switch self { case .load: report?.load?.score; case .recovery: report?.recovery?.score; case .sleep: report?.sleep?.score }
     }
     func word(_ report: DayReport?) -> String {
-        switch self { case .load: HeuteText.loadWord(report?.load); case .recovery: HeuteText.recoveryWord(report?.recovery); case .sleep: HeuteText.sleepWord(report?.sleep) }
+        switch self { case .load: HeuteText.loadWord(report?.load); case .recovery: report?.recovery == nil ? report?.recoveryGap?.short ?? HeuteText.recoveryWord(nil) : HeuteText.recoveryWord(report?.recovery); case .sleep: HeuteText.sleepWord(report?.sleep) }
     }
     @MainActor @ViewBuilder var page: some View {
         switch self { case .load: BelastungView(); case .recovery: ErholungView(); case .sleep: SchlafView() }
@@ -279,7 +279,7 @@ private struct RingRow: View {
     }
 
     private func spoken(_ score: DayScore, _ report: DayReport?) -> String {
-        guard let value = score.value(report) else { return "keine Daten" }
+        guard let value = score.value(report) else { return score.word(report) }
         let goal = score == .load ? report?.load.map { ", \($0.target.text) Prozent" } ?? "" : ""
         return "\(Format.number(value)) Prozent, \(score.word(report))\(goal)"
     }

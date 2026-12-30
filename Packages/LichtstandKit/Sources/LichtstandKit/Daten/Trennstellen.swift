@@ -5,6 +5,7 @@ extension LineBreaks {
     /// `|`: Hier darf ein Trennstrich stehen. Alles steht mit kleinem Anfangsbuchstaben da und gilt auch für den großen.
     /// `Scripts/pruefe.sh` verlangt jedes ab 10 Buchstaben, das die App zeigt.
     public static let longWords = """
+        schlaf|ziel wechseln|den
         abbau|produkt abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
         alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt an|gefangener an|geheftete an|gehobenem an|genommenen an|gestrengt
@@ -42,7 +43,7 @@ extension LineBreaks {
         halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur
         hand|trainer hand|wandern hand|wechsel hantel|scheibe hantel|schwung haselnuss|mus haupt|muskel haupt|muskeln haupt|schlaf haupt|straße
         haut|temperatur hebel|maschine heran|ziehen heraus|suchen herein|ziehen herunter|rutschen herunter|steigen herz|frequenz herz|frequenz|varia|bilität
-        herz|infarkt herz|schlägen hier|bleiben hinder|nissen hinter|grund hintergrund|aktuali|sierung hinzu|gefügt hoch|drücken hoch|schieben hoch|springen
+        herz|infarkt herz|schläge herz|schlägen hier|bleiben hinder|nissen hinter|grund hintergrund|aktuali|sierung hinzu|gefügt hoch|drücken hoch|schieben hoch|springen
         hoch|steigen hoch|wuchten hoch|zureißen holo|trans|cobalamin homo|cystein hähnchen|brust hämoglobin|konzen|tration hämo|globins höchst|grenzen
         hüft|strecken innen|rotation innen|schenkel instal|liere intelli|gence internet|verbindung intervall|training irgend|einem kalender|alter kalender|probe
         kalorien|ziel kalorien|ziels kamera|zugriff kanarien|stoff kartoffel|chips kasten|schritte kasten|sprung kettle|bells kicher|erbsen kidney|bohnen
@@ -62,7 +63,7 @@ extension LineBreaks {
         reihen|folge richtungs|wechsel rinder|steak rollschuh|laufen rotations|wurf ruhepuls|werte rumpf|drehen rumpf|training rumä|nisches rutsch|festen
         rücken|lehne rücken|strecken rücken|strecker rückwärts|gang rückwärts|gehen sandsack|stoß satz|zeichen sauerstoff|sättigung scheiben|drücken
         scheiben|lenken schien|beine schien|beinen schiff|schaukel schild|drüse schild|drüsen|hormon schild|drüsen|hormons schlaf|bedarf schlaf|blöcke
-        schlaf|daten schlaf|dauer schlaf|defizit schlaf|effizienz schlafens|zeit schlaf|fokus schlaf|phasen schlaf|position schlaf|regel|mäßigkeit
+        schlaf|daten schlaf|dauer schlaf|defizit schlaf|effizienz schlafens|zeit schlaf|fokus schlaf|konto schlaf|messung schlaf|phasen schlaf|position schlaf|regel|mäßigkeit
         schlaf|tracking schlaf|verlauf schlaf|wert schlaf|zimmer schlag|anfall schlangen|stütz schlech|terem schlitten|griffe schlitten|zug schluss|zeichen
         schlüssel|bund schnee|schauer schritt|stellung schritt|weite schrägbank|drücken schräg|brust|presse schulter|ablage schulter|blatt schulter|blatt|zug
         schulter|blätter schulter|breit schulter|drücken schulter|heben schulter|höhe schulter|presse schulter|tippen schwanger|schaft schweine|schnitzel
@@ -74,12 +75,12 @@ extension LineBreaks {
         telefon|nummern testo|steron thrombo|zyten tipp|fehlers tisch|tennis trai|niertes trainings|frei trainings|minuten trainings|plan trainings|pläne
         trainings|punkte trainings|reize trainings|stand trainings|tag trainings|vorlagen trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
         treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf trizeps|maschine trizeps|strecken um|gekehrter um|gerechnet umlenk|rolle
-        um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
+        um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|günstiger un|verändert un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
         unter|brochen unter|fangen unter|halten unter|haltung unter|scheiden unter|schenkeln unter|schied unter|schiede unter|schied|lich unter|stützt
         unter|stützung unter|suchung un|ver|schlüsselt un|voll|ständig varia|bilität ver|bindungen ver|bundenen ver|fälschen ver|gangenen ver|gleich|bar
         ver|gleichen ver|gleichs|basis ver|gleichs|tage ver|gleichs|wert ver|gleichs|werte ver|glichener ver|kleinern ver|kleinert ver|kleinertes ver|letzungen
         ver|längerung ver|läss|licher ver|schieben ver|schieden ver|schiedene ver|schlüsselt ver|schobenes ver|schwinden ver|schwindet ver|ständ|lich
-        ver|teilungs|breite ver|traulich ver|trauliche ver|traulichen ver|traulicher ver|trauliches ver|weigerst ver|weigerte ver|änderung ver|öffent|lichte
+        ver|teilungs|breite ver|traulich ver|trauliche ver|traulichen ver|traulicher ver|trauliches ver|weigerst ver|worfene ver|weigerte ver|änderung ver|öffent|lichte
         viertel|stunde vital|werten vollkorn|brot vollkorn|nudeln vollkorn|reis vollmilch|schokolade voll|ständig vorbei|führen vor|bereitet vor|gebeugtes
         vor|genommen vor|geschlagen vor|handenen vor|schlagen vorschlag|hammer vor|sichtige vor|strecken vorwärts|drücken vorüber|gehend waage|rechten
         wach|zustand waden|drücken waden|maschine wahr|scheinlich wande|rungen wasser|gymnastik wasser|haushalt wechsel|griff wechsel|haft wechsel|sprung
@@ -111,7 +112,7 @@ extension LineBreaks {
         türki|sches tief|sprung text|blöcke tages|ziels tages|stand tages|menge systo|lisch strich|code stres|siger still|stand stick|stoff stern|stütz
         steige|rung stabi|lität sprung|haft sicht|baren seit|neigen schöpf|wurf scho|nender schmet|tern schlich|ter schleu|dert schleu|dern schlech|ter
         ruder|gerät rinder|hack rich|tungen reis|pfanne puten|brust pausen|ende ohr|stöpsel nied|rigste niedri|gere nähr|werten mozza|rella milli|liter
-        mess|werten mess|punkte mess|grenze mehr|deutig marghe|rita mager|quark leuko|zyten leich|teste latis|simus kraft|sätze knie|beugen knäcke|brot
+        mess|werten mess|fehler mess|punkte mess|grenze mehr|deutig marghe|rita mager|quark leuko|zyten leich|teste latis|simus kraft|sätze knie|beugen knäcke|brot
         klimm|zügen kartof|feln kampf|sport kamera|bild joch|tragen inten|sität in|einander hütten|käse hüft|senken hüft|beuger hüft|beugen hormo|nelle
         hoch|tragen hoch|stoßen hoch|rollen hoch|führen hoch|federn hoch|curlen hinzu|sehen hinaus|geht häufigs|tes hand|tücher hämo|globin hämato|krit
         halte|übung hals|ansatz hafer|drink günsti|gere grund|liste grund|lagen grund|kraft gewohn|heit gewich|tete ge|trocknet gesund|heit ge|streckte
@@ -122,6 +123,6 @@ extension LineBreaks {
         beid|händig beid|beinig be|antworte bauch|nabel basket|ball aus|weichen aus|rechnen aus|gefüllt aus|bleiben auf|teilung auf|stellen auf|steigen
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
-        wach|phase um|benannt mes|sungen magne|sium an|meldung auf|wärmen
+        wach|phase um|benannt mes|sungen mess|reihen herz|schlag aus|sortiert magne|sium an|meldung auf|wärmen
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

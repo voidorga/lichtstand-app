@@ -17,9 +17,10 @@ struct WeckerSymbol: View {
     private func icon(_ sign: WakeSign, isOn: Bool) -> some View {
         Image(systemName: isOn ? "alarm.fill" : "alarm").foregroundStyle(Theme.text)
             .overlay(alignment: .topTrailing) {
+                // Nicht höher setzen: Die Kopfleiste schneidet das Zeichen in großer Schrift sonst oben ab.
                 if sign.warns {
                     Image(systemName: "exclamationmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(Theme.onAccent, Theme.attention)
-                        .font(.system(size: 13, weight: .bold)).offset(x: 6, y: -5)
+                        .font(.system(size: 13, weight: .bold)).offset(x: 6, y: -2)
                 }
             }
     }

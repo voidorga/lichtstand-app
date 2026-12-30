@@ -48,6 +48,7 @@ struct DayContext {
         return result
     }
     var sleepSpans: [Span] { ([record.sleep].compactMap { $0 } + record.naps).map(Span.init) }
+    func middle(ofBin b: Int) -> Date { start.addingTimeInterval((Double(b) + 0.5) * Self.binSeconds) }
     func bin(_ date: Date) -> Int { min(max(Int(date.timeIntervalSince(start) / Self.binSeconds), 0), binCount - 1) }
 }
 
@@ -112,6 +113,7 @@ extension DayRecord {
             return w
         }
         r.overnightHRV = inRange(overnightHRV, 4, 300)
+        r.overnightRMSSD = inRange(overnightRMSSD, 4, 300)
         r.overnightHeartRate = inRange(overnightHeartRate, 25, 180)
         r.restingHeartRate = inRange(restingHeartRate, 25, 150)
         r.respiratoryRate = inRange(respiratoryRate, 4, 45)
@@ -132,7 +134,7 @@ extension DayRecord {
 
     var isEmpty: Bool {
         sleep == nil && naps.isEmpty && workouts.isEmpty && heartRate.isEmpty && hrv.isEmpty
-            && [overnightHRV, overnightHeartRate, restingHeartRate, respiratoryRate, oxygenSaturation, wristTemperature, steps, distanceMeters,
+            && [overnightHRV, overnightRMSSD, overnightHeartRate, restingHeartRate, respiratoryRate, oxygenSaturation, wristTemperature, steps, distanceMeters,
                 activeKcal, basalKcal, exerciseMinutes, standHours, daylightMinutes, vo2Max, walkingHeartRate, walkingSpeed, weightKg, bodyFat,
                 leanMassKg, systolic, diastolic, bloodGlucose, waterMl, caffeineMg].allSatisfy { $0 == nil }
     }
@@ -154,6 +156,8 @@ extension StrengthSession {
 }
 
 extension Workout {
+    /// Uhr und App haben dieselbe Krafteinheit festgehalten.
+    func covers(_ s: StrengthSession) -> Bool { strengthSessionID == s.id || (kind.isStrength && s.start < end && s.plausibleEnd > start) }
     var hasOnlyAverageHeartRate: Bool { heartRate.isEmpty && recordedAverageHeartRate != nil }
 }
 

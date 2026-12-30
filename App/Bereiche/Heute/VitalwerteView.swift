@@ -19,7 +19,7 @@ struct VitalwerteView: View {
                     }
                 }
                 Text.ganz("Lichtstand ist kein Medizinprodukt und stellt keine Diagnosen. Bei Beschwerden wende dich an eine Ärztin oder einen Arzt.")
-                    .font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .font(.footnote).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             } else {
                 EmptyNote(symbol: "heart", title: "Keine Vitalwerte", text: "Die Apple Watch misst sie vor allem nachts. Trage sie im Schlaf und prüfe in der Health-App, ob Lichtstand lesen darf.")
             }
@@ -37,7 +37,7 @@ struct VitalwerteView: View {
             PageTitle(state.headline, alignment: .center)
             if !state.outside.isEmpty {
                 Text.ganz(state.outside.map { "\($0.name) \($0.positionWord)" }.joined(separator: ", "))
-                    .font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .font(.subheadline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity).padding(.vertical, Theme.Space.s)
@@ -45,10 +45,10 @@ struct VitalwerteView: View {
     }
 }
 
-private extension VitalReport {
+extension VitalReport {
     /// Einordnung für die Karte, ausgeschrieben.
     var statusText: String {
-        guard let value else { return "Keine Messung" }
+        guard let value else { return "Kein Wert" }
         if let low, value < low { return "Unter deinem Bereich" }
         if let high, value > high { return "Über deinem Bereich" }
         switch standing {

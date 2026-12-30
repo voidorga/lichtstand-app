@@ -117,6 +117,20 @@ struct Stats: Equatable {
     func z(_ value: Double, prior: Double) -> Double { (value - mean) / shrunkDeviation(prior: prior) }
 }
 
+extension Stats {
+    /// Weiter als so viele Streuungen von der Mitte entfernt, zählt ein Wert nur bis zu dieser Grenze.
+    static let clip = 2.5
+
+    /// Mittel und Streuung, die einzelne gestörte Nächte kaum verschieben: Werte weit weg vom Median werden an die Grenze gezogen.
+    /// Der Abstand misst sich am mittleren Abstand zum Median, der selbst nicht auf Ausreißer hört.
+    static func robust(_ values: [Double], prior: Double) -> Stats? {
+        guard let middle = Maths.quantile(values, 0.5), let distance = Maths.quantile(values.map { abs($0 - middle) }, 0.5) else { return nil }
+        let reach = clip * Stats(count: values.count, mean: middle, deviation: 1.4826 * distance).shrunkDeviation(prior: prior)
+        let clipped = values.map { Maths.clamp($0, middle - reach, middle + reach) }
+        return Maths.mean(clipped).map { Stats(count: values.count, mean: $0, deviation: Maths.deviation(clipped)) }
+    }
+}
+
 /// Gleitender Vergleichszeitraum. Werte kommen in Tagesfolge, gelesen wird nur das Fenster davor.
 struct Baseline {
     private var entries: [(day: Int, value: Double)] = []
@@ -143,6 +157,12 @@ struct Baseline {
         let v = values(before: day, window: window)
         guard v.count >= max(1, minimum), let m = Maths.mean(v) else { return nil }
         return Stats(count: v.count, mean: m, deviation: Maths.deviation(v))
+    }
+
+    /// Dein üblicher Bereich für einen Wert der Nacht, robust gegen einzelne gestörte Nächte.
+    func usual(before day: Int, prior: Double, minimum: Int = 1) -> Stats? {
+        let v = values(before: day)
+        return v.count >= max(1, minimum) ? Stats.robust(v, prior: prior) : nil
     }
 }
 

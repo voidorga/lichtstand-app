@@ -6,7 +6,7 @@ import SwiftUI
 enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     case sleepScore, recovery, load, energy, stress
     case restingHeartRate, hrv, walkingHeartRate, bloodPressure, vo2Max
-    case sleepDuration, respiratoryRate, oxygenSaturation, wristTemperature
+    case sleepDuration, sleepAccount, respiratoryRate, oxygenSaturation, wristTemperature
     case steps, distance, walkingSpeed, exerciseMinutes, activeEnergy, standHours, daylight
     case weight, bodyFat, leanMass, bloodGlucose
 
@@ -21,7 +21,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .sleepScore, .recovery, .load, .energy, .stress: .scores
         case .restingHeartRate, .hrv, .walkingHeartRate, .bloodPressure, .vo2Max: .heart
-        case .sleepDuration, .respiratoryRate, .oxygenSaturation, .wristTemperature: .night
+        case .sleepDuration, .sleepAccount, .respiratoryRate, .oxygenSaturation, .wristTemperature: .night
         case .steps, .distance, .walkingSpeed, .exerciseMinutes, .activeEnergy, .standHours, .daylight: .movement
         case .weight, .bodyFat, .leanMass, .bloodGlucose: .body
         }
@@ -42,6 +42,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .hrv: "Herzfrequenzvariabilität"
         case .restingHeartRate: "Ruhepuls"
         case .sleepDuration: "Schlafdauer"
+        case .sleepAccount: "Schlafkonto"
         case .steps: "Schritte"
         case .vo2Max: "VO₂max"
         case .weight: "Gewicht"
@@ -82,6 +83,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .hrv: "waveform.path.ecg"
         case .restingHeartRate: "heart.fill"
         case .sleepDuration: "bed.double.fill"
+        case .sleepAccount: "plusminus"
         case .steps: "figure.walk"
         case .vo2Max: "lungs.fill"
         case .weight: "scalemass.fill"
@@ -104,7 +106,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
 
     var color: Color {
         switch self {
-        case .sleepScore, .sleepDuration, .respiratoryRate, .oxygenSaturation, .wristTemperature: Theme.sleep
+        case .sleepScore, .sleepDuration, .sleepAccount, .respiratoryRate, .oxygenSaturation, .wristTemperature: Theme.sleep
         case .recovery, .hrv, .restingHeartRate: Theme.recovery
         case .energy: Theme.energy
         case .load, .activeEnergy, .daylight: Theme.load
@@ -127,9 +129,18 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// Farbe eines einzelnen Werts. Das Schlafkonto trennt Plus und Minus.
+    func tone(_ value: Double) -> Color {
+        if self == .sleepAccount { return Self.accountColor(value) }
+        if self == .sleepScore { return Ramp.sleepTrend.color(at: value / 100) }
+        return ramp?.color(at: value / 100) ?? color
+    }
+    /// Defizit dunkelorange, Plus grün, in Karte und Verlauf gleich.
+    static func accountColor(_ value: Double) -> Color { value < 0 ? Ramp.load.end : Theme.good }
+
     var direction: Direction {
         switch self {
-        case .sleepScore, .recovery, .energy, .hrv, .steps, .vo2Max, .oxygenSaturation, .distance, .walkingSpeed, .exerciseMinutes, .standHours, .daylight: .higher
+        case .sleepScore, .sleepAccount, .recovery, .energy, .hrv, .steps, .vo2Max, .oxygenSaturation, .distance, .walkingSpeed, .exerciseMinutes, .standHours, .daylight: .higher
         case .stress, .restingHeartRate, .walkingHeartRate: .lower
         case .load, .sleepDuration, .weight, .bodyFat, .leanMass, .respiratoryRate, .wristTemperature, .activeEnergy, .bloodPressure, .bloodGlucose: .none
         }
@@ -152,16 +163,22 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var explanation: String {
+    /// `basis` sagt, welche Größe hinter HRV und Ruhepuls steht.
+    func explanation(_ basis: NightBasis) -> String {
         switch self {
         case .sleepScore: "Dein Schlafwert von 0 bis 100 % für die Nacht, die an diesem Tag endete."
         case .recovery: "Wie gut dein Körper am Morgen erholt war, von 0 bis 100 %, gemessen an deinen eigenen üblichen Werten."
         case .load: "Wie stark ein ganzer Tag deinen Körper gefordert hat, von 0 bis 100 %. Mehr ist nicht automatisch besser."
         case .energy: "Wie voll dein Energievorrat am Morgen war, von 0 bis 100. Schlaf füllt ihn, Belastung und Stress des Vortags leeren ihn."
         case .stress: "Der Tagesdurchschnitt deiner körperlichen Anspannung aus Puls und Herzfrequenzvariabilität. Trainings zählen nicht mit."
-        case .hrv: "Wie unterschiedlich lang die Abstände zwischen deinen Herzschlägen sind (SDNN). Vergleiche den Wert nur mit dir selbst."
-        case .restingHeartRate: "Dein Puls in Ruhe, in Schlägen pro Minute (S/min). Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
+        case .hrv: basis.variability == .rmssd
+            ? "Wie unterschiedlich lang die Abstände zwischen deinen Herzschlägen im Schlaf sind, gemessen als RMSSD. Apple Health zeigt mit SDNN ein anderes Maß, die Zahlen sind deshalb verschieden. Vergleiche den Wert nur mit dir selbst."
+            : "Wie unterschiedlich lang die Abstände zwischen deinen Herzschlägen im Schlaf sind, gemessen als SDNN. Vergleiche den Wert nur mit dir selbst."
+        case .restingHeartRate: basis.pulse == .sleep
+            ? "Dein Durchschnittspuls im Schlaf, in Schlägen pro Minute (S/min). Apple Health berechnet den Ruhepuls anders. Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
+            : "Dein Ruhepuls aus Apple Health, in Schlägen pro Minute (S/min). Sinkt er über Wochen, ist das oft ein Zeichen besserer Ausdauer."
         case .sleepDuration: "Die Zeit, die du im Hauptschlaf wirklich geschlafen hast, ohne Wachphasen."
+        case .sleepAccount: "Wie viel Schlaf dir aus den 7 Tagen bis dahin fehlt oder wie viel du über deinem Schlafziel liegst. Nickerchen zählen mit, ältere Tage immer weniger."
         case .steps: "Schritte pro Tag von iPhone und Apple Watch."
         case .vo2Max: "Schätzung deiner Ausdauer durch die Apple Watch. Sie entsteht bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case .weight: "Dein Gewicht aus Apple Health. Einzelne Tage schwanken durch Wasser und Essen, achte auf die Linie."
@@ -193,7 +210,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
             "Trage die Apple Watch tagsüber und prüfe, ob Lichtstand den Wert in Apple Health lesen darf."
         case .steps: "Schritte kommen vom iPhone oder der Apple Watch. Prüfe, ob Lichtstand sie in Apple Health lesen darf."
         case .load, .stress: "Dafür braucht Lichtstand Pulswerte. Trage die Apple Watch tagsüber und beim Training."
-        case .sleepScore, .recovery, .energy, .hrv, .restingHeartRate, .sleepDuration, .respiratoryRate, .oxygenSaturation, .wristTemperature:
+        case .sleepScore, .recovery, .energy, .hrv, .restingHeartRate, .sleepDuration, .sleepAccount, .respiratoryRate, .oxygenSaturation, .wristTemperature:
             "Trage die Apple Watch nachts mit eingeschaltetem Schlaftracking, dann erscheint der Wert hier."
         }
     }
@@ -208,9 +225,11 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .load: return report?.load?.score
         case .energy: return report?.energy?.atWake
         case .stress: return report?.stress?.average
-        case .hrv: return vital(.hrv) ?? record?.overnightHRV
-        case .restingHeartRate: return vital(.restingHeartRate) ?? record?.restingHeartRate
+        // Nur der Vitalwert: In `record` stehen beide Größen, und der Verlauf darf sie nicht mischen (`NightBasis`).
+        case .hrv: return vital(.hrv)
+        case .restingHeartRate: return vital(.restingHeartRate)
         case .sleepDuration: return report?.sleep.map { $0.asleepMinutes / 60 }
+        case .sleepAccount: return report?.sleep.map { $0.accountMinutes / 60 }
         case .steps: return record?.steps
         case .vo2Max: return record?.vo2Max
         case .weight: return record?.weightKg
@@ -247,7 +266,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
 
     private var unit: String {
         switch self {
-        case .energy, .stress, .sleepDuration, .steps, .exerciseMinutes, .daylight: ""
+        case .energy, .stress, .sleepDuration, .sleepAccount, .steps, .exerciseMinutes, .daylight: ""
         case .sleepScore, .recovery, .load: " %"
         case .hrv: " ms"
         case .restingHeartRate, .walkingHeartRate: " S/min"
@@ -267,12 +286,18 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
 
     /// Umrechnung in Minuten für Werte, die als Dauer erscheinen.
     private var minutesPerUnit: Double? {
-        switch self { case .sleepDuration: 60; case .exerciseMinutes, .daylight: 1; default: nil }
+        switch self { case .sleepDuration, .sleepAccount: 60; case .exerciseMinutes, .daylight: 1; default: nil }
     }
 
     func text(_ value: Double) -> String {
+        if self == .sleepAccount { return Self.accountText(value * 60) }
         if let minutesPerUnit { return Format.duration(value * minutesPerUnit) }
         return Format.number(value, digits: digits) + unit
+    }
+    /// „−3 Std. 10 Min.“, „+45 Min.“
+    static func accountText(_ minutes: Double) -> String {
+        let whole = minutes.rounded()
+        return (whole < 0 ? "−" : whole > 0 ? "+" : "") + Format.duration(abs(whole))
     }
     /// Mit unterem Wert als Paar: „122/78 mmHg“.
     func text(_ value: Double, lower: Double?) -> String {
@@ -286,7 +311,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     }
     func axisText(_ value: Double, _ scale: AxisScale) -> String {
         let number = Format.number(value, digits: scale.digits)
-        if self == .sleepDuration { return number + " Std." }
+        if self == .sleepDuration || self == .sleepAccount { return number + " Std." }
         return minutesPerUnit != nil ? number + " Min." : number
     }
 
@@ -325,7 +350,8 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     /// Dein üblicher Bereich an diesem Tag. Vitalwerte bringen ihn aus dem Rechenkern mit. Für alles andere gilt hier dieselbe Breite:
     /// Mittel ± 1,5 Streuungen der 60 Tage davor, ab 5 Werten. Medizinische Messwerte bekommen keinen.
     @MainActor func usualRange(on day: DayKey, model: AppModel) -> ClosedRange<Double>? {
-        guard medicalNote == nil else { return nil }
+        // Ein Konto hat keinen üblichen Bereich, sein Maß ist die Null.
+        guard medicalNote == nil, self != .sleepAccount else { return nil }
         if let vital {
             guard let report = model.report(day)?.vitals.first(where: { $0.kind == vital }), let low = report.low, let high = report.high, high > low else { return nil }
             return self == .sleepDuration ? low / 60...high / 60 : low...high
@@ -359,13 +385,19 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         return (isAbove ? "Über deinem Bereich" : "Unter deinem Bereich", standing)
     }
 
-    /// Kleinster Unterschied, der als Veränderung gilt.
+    /// Zählt der Unterschied zum Mittel davor als Veränderung? Bei der HRV entscheidet der Anteil am eigenen Wert.
+    func isNoticeable(_ change: Double, from previous: Double) -> Bool {
+        abs(change) >= (self == .hrv ? VariabilityStep.noticeable(usual: previous) : noticeableDifference)
+    }
+
+    /// Kleinster Unterschied, der als Veränderung gilt, und der kleinste Platz über und unter einer Linie im Diagramm.
     var noticeableDifference: Double {
         switch self {
         case .sleepScore, .recovery, .load, .energy, .stress: 1
         case .hrv: 1
         case .restingHeartRate: 0.5
         case .sleepDuration: 5.0 / 60
+        case .sleepAccount: 10.0 / 60
         case .steps: 200
         case .vo2Max, .weight, .bodyFat, .leanMass, .respiratoryRate, .oxygenSaturation: 0.2
         case .wristTemperature: 0.05
