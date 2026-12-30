@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Erzeugt den Weckton der App: App/Weckton.wav. Nur neu ausführen, wenn sich der Klang ändern soll.
 Tiefe Rechteckpulse mit 520 Hz im Wechsel mit hohen Tönen um 3 kHz, dort ist das Ohr am empfindlichsten.
-Laut ab dem ersten Ton, kein Einblenden, die Muster wechseln. Unter 30 Sekunden, sonst spielt iOS den Standardton."""
+Laut ab dem ersten Ton, kein Einblenden, die Muster wechseln. Unter 30 Sekunden: Das verlangt iOS bei Mitteilungen, für Wecker nennt Apple keine Grenze."""
 import math, pathlib, struct, wave
 
 RATE = 44100

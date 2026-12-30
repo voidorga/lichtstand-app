@@ -108,6 +108,7 @@ App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/te
 App/Bereiche/Wecker/*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
 App/Kern/Wecker*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
 App/Kern/AlarmKitDienst.swift|kanarie|Wecker/testStellenAendernAusschalten
+App/Weckton.wav||Wecker/testStellenAendernAusschalten
 App/Bereiche/Zyklus/*|kanarie|Zyklus/testKanarie Zyklus/testBilder Zyklus/testEinstiege
 App/Kern/ZyklusStand.swift|kanarie|Zyklus/testKanarie Zyklus/testEinstiege
 App/Kern/FoodSearch.swift||Ablauf/testMahlzeitEintragen

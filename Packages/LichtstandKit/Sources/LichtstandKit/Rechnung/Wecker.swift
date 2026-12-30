@@ -61,17 +61,24 @@ public struct PhoneAlarm: Hashable, Sendable, Identifiable {
 
         // Wird ein Termin erst kurz vorher gestellt, kommt ein Wecker mit festem Zeitpunkt dazu. Er bleibt, bis er geklingelt hat.
         var near: PhoneAlarm?
+        // So kurz vorher bleibt ein Wecker mit anderem Ton, bis er geklingelt hat. Getauscht wird danach.
+        var kept: [PhoneAlarm] = []
         if let next = alarm.next(after: now, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
            done.map({ abs($0.occurrence.timeIntervalSince(next)) > 60 }) ?? true {
             let both = ringers(alarm, at: next, sound: sound, calendar: calendar)
-            if let usual = both.first, let fixed = both.last, existing[fixed.id] != nil || existing[usual.id] == nil { near = fixed }
+            if let usual = both.first, let fixed = both.last, existing[fixed.id] != nil || existing[usual.id] == nil {
+                if existing[usual.id] == nil, existing[fixed.id] == nil {
+                    kept = Sound.allCases.filter { $0 != sound }.flatMap { ringers(alarm, at: next, sound: $0, calendar: calendar) }.filter { existing[$0.id] != nil }
+                }
+                if kept.isEmpty { near = fixed }
+            }
         }
         if alarm.weekdays.isEmpty {
             guard let day = alarm.onceDay, alarm.next(after: now, calendar: calendar) != nil, doneDay == nil else { return [] }
-            return [near ?? make(alarm, .once(day), sound)]
+            return kept.isEmpty ? [near ?? make(alarm, .once(day), sound)] : kept
         }
         var result = alarm.weekdays.map { day -> PhoneAlarm in
-            guard let done, day == doneDay?.weekday else { return make(alarm, .weekly(day), sound) }
+            guard let done, day == doneDay?.weekday else { return kept.first { $0.rule == .weekly(day) } ?? make(alarm, .weekly(day), sound) }
             // Ersatz: Diese Uhrzeit ist gerade vorbei, er klingelt also erst in einer Woche. So bleibt der Wochentag besetzt,
             // auch wenn die App nie wieder läuft.
             let earlier = done.accepted.addingTimeInterval(-120), time = calendar.dateComponents([.hour, .minute], from: earlier)
@@ -79,6 +86,7 @@ public struct PhoneAlarm: Hashable, Sendable, Identifiable {
                               rule: .weekly(DayKey(earlier, calendar: calendar).weekday), sound: sound)
         }
         if let near { result.append(near) }
+        result += kept.filter { if case .fixed = $0.rule { true } else { false } }
         return result
     }
 
