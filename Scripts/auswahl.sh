@@ -74,7 +74,7 @@ App/Bereiche/Assistent/Persoenlichkeit*|kanarie|GespraecheBilder/testPersoenlich
 App/Bereiche/Assistent/GespraechsDiagramm.swift|kanarie|Gespraeche/testDiagramm
 App/Bereiche/Assistent/Gespraeche*|kanarie|Gespraeche/testListe Gespraeche/testVertraulich
 App/Bereiche/Assistent/ClaudeEinrichtung.swift|kanarie|KIServer/testEinrichtung
-App/Bereiche/Assistent/Aktionszeile.swift|kanarie|Aktionen/testCoachTraegtEin Aktionen/testHinweisUeberAktionszeile
+App/Bereiche/Assistent/Aktionszeile.swift|kanarie|Aktionen/testCoachTraegtEin Aktionen/testZuVielAufEinmal
 App/Bereiche/Assistent/*|kanarie|Ablauf/testAssistentAntwortet KIServer/testMahlzeitPruefen
 */LichtstandAktionen/*|kanarie gemeinsam|Aktionen/testVorschlagUebernehmenUndZuruecknehmen KIServer/testMahlzeitPruefen
 App/Kern/ActionHost.swift|kanarie|Aktionen/testVorschlagUebernehmenUndZuruecknehmen

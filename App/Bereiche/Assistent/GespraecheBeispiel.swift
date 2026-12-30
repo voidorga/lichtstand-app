@@ -119,7 +119,7 @@ struct GespraechBeispiel: View {
         var answer = Conversation.Item(isQuestion: false, text: "")
         if isEmergency {
             // Die echte Antwort der App, damit das Bild nie etwas anderes zeigt.
-            answer.text = RegelCoach.emergency(CoachQuestion(typed: question), model: model)?.answer ?? "Kein Notfall erkannt"; answer.isOwn = true
+            answer.text = QuestionTopic.emergency(question)?.answer ?? "Kein Notfall erkannt"; answer.isOwn = true
         } else if fall == .unterbrochen { answer.isCut = true } else { answer.parts = [.text("Du hast recht gleichmäßig geschlafen, nur am Wochenende etwas länger.")] }
         talk.items = [Conversation.Item(isQuestion: true, text: question), answer]
         talk.isUnread = fall == .ungelesen

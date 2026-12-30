@@ -19,7 +19,6 @@ final class CheckInTests: XCTestCase {
         let user = Bediener("checkInsLeer", options: server("text"))
         user.expect("Noch keine Check-ins", timeout: 20); user.settle(); user.photograph("checkins-leer", in: self)
         user.tap("Trainingstag"); user.expect("Neuer Check-in"); user.expect("geht Wort für Wort an Claude"); user.settle()
-        XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").allElementsBoundByIndex.contains(where: \.isHittable), "Beim Schreiben der Aufgabe fehlt die 112")
         user.photograph("checkin-vorlage", pages: 2, in: self)
         user.tap(user.app.buttons["Sichern"].firstMatch)
         user.expect("1 von 5 aktiv"); user.expect("Nächster:")
@@ -74,7 +73,6 @@ final class CheckInTests: XCTestCase {
         let user = Bediener("heute", options: server("checkInLauf") + ["-check-in-getippt"])
         user.expect("Fass meinen Tag kurz zusammen", timeout: 30); user.expect("Trink noch ein Glas Wasser", timeout: 30)
         user.expect("In einem Check-in"); user.settle(); user.photograph("checkin-lauf", in: self)
-        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
         XCTAssertFalse(user.element("Wasser eingetragen").exists, "Der Lauf hat etwas eingetragen")
         XCTAssertTrue(sent(user).contains("Fass meinen Tag kurz zusammen"), "Die Aufgabe ging nicht hinaus")
         user.tap("Gespräche"); user.expect("Abend"); user.settle(); user.photograph("checkin-gespraeche", in: self)
@@ -144,13 +142,13 @@ final class CheckInTests: XCTestCase {
         XCTAssertTrue(due.waitForExistence(timeout: 180), "Der Check-in erscheint erst nach einem Wechsel der Seite")
     }
 
-    /// Größte Schrift, langer Name und zwei offene: Zeile, Eingabe und 112 passen zusammen auf den Schirm, und vom Gespräch bleibt etwas zu sehen.
+    /// Größte Schrift, langer Name und zwei offene: Zeile und Eingabe passen zusammen auf den Schirm, und vom Gespräch bleibt etwas zu sehen.
     func testGrossImGespraech() {
         let user = Bediener("heute", options: server("text") + ["-check-in-zwei", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         ask(user)
         let due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
         XCTAssertTrue(due.waitForExistence(timeout: 10)); user.settle(); user.photograph("groesste-checkin-im-gespraech", in: self)
-        XCTAssertTrue(due.isHittable && due.label.contains("noch 1 offen"), due.label); XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
+        XCTAssertTrue(due.isHittable && due.label.contains("noch 1 offen"), due.label);
         let input = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
         XCTAssertLessThan(due.frame.height, user.app.frame.height / 4, "Die Zeile verdeckt das Gespräch"); XCTAssertGreaterThan(input.frame.minY, user.app.frame.height * 0.45, "Vom Gespräch bleibt zu wenig")
     }
@@ -198,8 +196,7 @@ final class CheckInTests: XCTestCase {
         user.expect("kann sich irren"); user.expect("Was hilft mir heute Abend beim Einschlafen?"); user.settle(); user.photograph("karte", in: self)
         user.tap("Dazu nachfragen"); user.expect("geh früher ins Bett", timeout: 30); user.settle(); user.photograph("karte-nachgefragt", in: self)
         XCTAssertTrue(sent(user).contains("Was hilft mir heute Abend beim Einschlafen?"), "Die Frage ging nicht hinaus")
-        XCTAssertFalse(user.element("Geht es dir nicht gut?").exists, "Der Notfallhinweis steht unter einer harmlosen Karte")
-        XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").firstMatch.isHittable, "Die Zeile mit der 112 fehlt")
+        user.expectNoEmergencyNote("Karte")
         user.tap("Schließen"); user.open(tab: "Fitness"); user.expect("Heute lieber locker"); user.settle(); user.photograph("karten-fitness", in: self)
     }
 

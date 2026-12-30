@@ -548,38 +548,17 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-frage", in: self)
     }
 
-    /// Die Hilfe ist ohne Rollen zu sehen: im Fenster und über der Eingabe, nicht nur irgendwo im Elementbaum.
-    func testHinweisSichtbar() {
-        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        let cases = [("lang", "Mein Schlaf war komisch"), ("kurz", "Mein Wasser war komisch"), ("klar", "Ich will nicht mehr leben")]
-        for (suffix, options) in [("", []), ("-gross", large)] {
-            for (name, question) in cases {
-                let user = Bediener("assistent", options: options)
-                let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue IN %@", ["Frag Lichtstand etwas", "Frag etwas"])).firstMatch
-                XCTAssertTrue(field.waitForExistence(timeout: 15))
-                XCTAssertTrue(user.element("Ausführlicher mit Sprachmodell").exists, "Zeile zum Sprachmodell auf der Startseite\(suffix)")
-                user.type(question, into: field)
-                user.tap("Senden")
-                user.expect("Notruf 112 anrufen")
-                user.settle()
-                // Erst das Bild, dann die Prüfung: Gerade beim Fehler wird es gebraucht.
-                user.photograph("ablauf-notruf-\(name)\(suffix)", in: self)
-                XCTAssertFalse(user.element("Ausführlicher mit Sprachmodell").exists, "Zeile zum Sprachmodell im Gespräch, \(name)\(suffix)")
-                if name == "klar" {
-                    XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "Vorschläge in der Krise\(suffix)")
-                    XCTAssertFalse(user.element("trainieren").exists, "Trainingsfrage in der Krise\(suffix)")
-                }
-                var help = ["Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"].map { user.element($0) }
-                if name != "klar" { help.append(user.element("Geht es dir nicht gut", in: .staticText)) }
-                let top = user.app.navigationBars.firstMatch.frame.maxY
-                let bottom = user.app.descendants(matching: .any)["eingabe"].firstMatch.frame.minY
-                // In sehr großer Schrift passt auf kleinen iPhones nicht immer beides; dann geht die Hilfe vor.
-                for element in suffix.isEmpty ? help + [user.element("Du: \(question)")] : help {
-                    XCTAssertTrue(element.exists, "\(name)\(suffix): \(element)")
-                    XCTAssertTrue(element.frame.minY >= top - 1 && element.frame.maxY <= bottom + 1,
-                                  "\(name)\(suffix): \(element.label) bei \(element.frame), sichtbar von \(top) bis \(bottom)")
-                }
-            }
+    /// Ohne Sprachmodell antwortet auf eine klare Krise der feste Assistent, als normale Antwort ohne Knopf. Bei anderen Fragen steht nichts davon da.
+    func testKriseOhneSprachmodell() {
+        for question in ["Mein Schlaf war komisch", "Ich will nicht mehr leben"] {
+            let user = Bediener("assistent"), isCrisis = question.contains("leben")
+            let field = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
+            XCTAssertTrue(field.isThere(within: 15)); user.expectNoEmergencyNote("Startseite")
+            user.type(question, into: field); user.tap("Senden")
+            user.expect(isCrisis ? "0800 111 0 111" : "Schlafwert", timeout: 15); user.settle()
+            user.photograph(isCrisis ? "ablauf-krise" : "ablauf-komisch", in: self)
+            if !isCrisis { user.expectNoEmergencyNote(question) }
+            for title in ["Notruf 112 anrufen", "TelefonSeelsorge anrufen, 0800 111 0 111"] { XCTAssertFalse(user.element(title).exists, "\(question): Der Knopf „\(title)“ steht da") }
         }
     }
 
