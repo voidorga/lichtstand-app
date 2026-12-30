@@ -19,6 +19,18 @@ public struct PersonalGoal: Codable, Sendable, Equatable {
     /// Nennt etwas Geschütztes wie Zyklus, Laborwerte, Blutdruck oder Wecker. Dann kennt auch der Assistent den Satz nicht.
     /// Bei jeder Ausgabe neu gefragt: Der Satz kann vor einer strengeren Wortliste entstanden sein.
     public var staysHere: Bool { PrivateWords.hide(sentence: text) }
+    /// Worum es dann geht, für den Hinweis am Feld und auf der Karte.
+    public static let protected = "Laborwerte, Blutdruck, Blutzucker, Zyklus oder Wecker"
+
+    /// Nimmt den Satz aus einer Kopie der Profildatei. Alles andere bleibt Byte für Byte, auch in einer beschädigten oder abgerissenen Datei.
+    /// `nil`: Es steht keiner darin.
+    static func removed(from copy: Data) -> Data? {
+        // Latin-1 bildet jedes Byte auf genau ein Zeichen ab, so geht auch ungültiges UTF-8 nicht verloren.
+        guard let text = String(data: copy, encoding: .isoLatin1) else { return nil }
+        let pattern = #""personalGoal"\s*:\s*\{\s*"text"\s*:\s*"(?:[^"\\]|\\.)*+(?:"\s*\}?)?"#
+        let rest = text.replacingOccurrences(of: pattern, with: #""personalGoal":null"#, options: .regularExpression)
+        return rest == text ? nil : rest.data(using: .isoLatin1)
+    }
 }
 
 public extension Memory {

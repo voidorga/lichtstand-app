@@ -675,10 +675,11 @@ final class AblaufTests: XCTestCase {
     /// „Mein Ziel“ eintragen, ändern und löschen. Es steht im Profil und auf der Karte in den Einstellungen, auch nach dem Verlassen der Seite.
     func testMeinZiel() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch"])
-        user.tap("Profil"); user.expect("Was möchtest du erreichen?"); user.settle(); user.photograph("ziel-leer", in: self)
-        user.tap("Was möchtest du erreichen?"); let sheet = user.sheetTitle("Mein Ziel")
+        user.tap("Profil"); user.expect("Worauf arbeitest du hin?"); user.settle(); user.photograph("ziel-leer", in: self)
+        user.tap("Worauf arbeitest du hin?"); let sheet = user.sheetTitle("Mein Ziel")
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "Das Blatt geht nicht auf")
         XCTAssertFalse(user.app.buttons["Sichern"].firstMatch.isEnabled, "Leer lässt sich nichts sichern"); XCTAssertFalse(user.app.buttons["Ziel löschen"].exists)
+        user.expect("Sobald du hier einen Satz sicherst")
         user.type("Einen Halbmarathon laufen", into: goalField(user)); user.expect("Der Assistent kennt diesen Satz"); user.expect("25 von 120 Zeichen")
         user.settle(); user.photograph("ziel-eingabe", in: self); save(sheet, user)
         user.expect("Einen Halbmarathon laufen"); user.settle(); user.photograph("ziel-profil", in: self)
@@ -696,13 +697,13 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(user.element("und mehr").exists, "Verworfenes wurde gesichert")
         user.tap("Mein Ziel, "); user.tap("Ziel löschen"); user.expect("Das lässt sich nicht rückgängig machen"); user.settle(); user.photograph("ziel-loeschen", in: self)
         user.tap(user.app.buttons["Löschen"].firstMatch); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
-        user.expect("Was möchtest du erreichen?"); XCTAssertFalse(user.element("Halbmarathon").exists, "Das Ziel steht noch da")
+        user.expect("Worauf arbeitest du hin?"); XCTAssertFalse(user.element("Halbmarathon").exists, "Das Ziel steht noch da")
     }
 
     /// Die Zustimmung zu Claude stammt aus der Zeit vor dem Ziel: Die App fragt beim Sichern. Ohne Ja bleibt der Satz da und wartet, danach fragt sie nicht mehr.
     func testZielAlteZustimmung() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-server-nachgestellt", "text", "-zustimmung-ohne-ziel"]), sheet = user.sheetTitle("Mein Ziel")
-        user.tap("Profil"); user.tap("Was möchtest du erreichen?"); user.type("Zehn Kilometer am Stück", into: goalField(user)); user.expect("Claude kennt diesen Satz erst")
+        user.tap("Profil"); user.tap("Worauf arbeitest du hin?"); user.type("Zehn Kilometer am Stück", into: goalField(user)); user.expect("Claude kennt diesen Satz erst")
         user.tap(user.app.buttons["Sichern"].firstMatch); user.expect("Darf Claude dein Ziel kennen?"); user.settle(); user.photograph("ziel-zustimmung", in: self)
         user.tap("Nur auf dem iPhone"); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
         user.expect("Claude kennt dein Ziel noch nicht"); user.settle(); user.photograph("ziel-wartet", in: self)
@@ -714,7 +715,7 @@ final class AblaufTests: XCTestCase {
     /// Der längste Satz in größter Schrift, im Blatt, im Profil und in den Einstellungen.
     func testMeinZielGross() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        user.tap("Profil"); user.tap("Was möchtest du erreichen?")
+        user.tap("Profil"); user.tap("Worauf arbeitest du hin?")
         // 125 Zeichen, bei 120 ist Schluss.
         user.type(String(repeating: "Jeden Tag etwas mehr laufen. ", count: 4) + "Und dann!", into: goalField(user)); user.settle(); user.photograph("ziel-gross-eingabe", pages: 3, in: self)
         user.expectBelow("120 von 120 Zeichen")

@@ -321,7 +321,7 @@ guarded "Ziel aus dem Profil" \
   '[Pp]ersonalGoal|OutgoingGoal|GoalReach|MeinZiel' \
   "Den Satz kennen nur das Profil und der eigene Assistent. Eine verbundene KI, Aktionen, Export für die KI, Abgleich, Karten, Widgets, Uhr und Mitteilungen bekommen ihn nie." \
   App/Bereiche/Einstellungen/{MeinZiel,ProfilKopf,ProfilView,ProfilZielwerte}.swift App/Bereiche/Assistent/{CoachKontext,Kanarie}.swift \
-  "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/DemoDaten.swift \
+  "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/{DemoDaten,Dateiablage}.swift \
   "$aktionen"/Aktionen/{OutgoingGoal,Fuellung,ChatOpening,CoachValues}.swift "$aktionen"/Gespraech/ChatLog.swift
 
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.

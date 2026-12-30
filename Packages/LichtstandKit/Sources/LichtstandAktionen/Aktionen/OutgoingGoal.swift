@@ -36,9 +36,12 @@ public enum GoalReach: Sendable, Equatable {
         else { self = consent.isValid ? .needsConsent : .onlyHere }
     }
 
-    public var note: String {
+    /// `isEmpty`: Im Feld steht noch nichts.
+    public func note(isEmpty: Bool) -> String {
         switch self {
-        case .staysHere: "Der Assistent kennt diesen Satz nicht. Er bleibt auf deinem iPhone, weil darin etwas Geschütztes vorkommt, zum Beispiel Laborwerte, Zyklus oder Blutdruck."
+        case .staysHere: "Der Assistent kennt diesen Satz nicht. Er bleibt auf deinem iPhone, weil es darin um etwas Geschütztes geht: \(PersonalGoal.protected). Schon ein Wort dazu reicht."
+        case .onlyHere where isEmpty: "Sobald du hier einen Satz sicherst, kennt ihn der Assistent. An Claude geht er erst, wenn du dort zustimmst."
+        case .known where isEmpty: "Sobald du hier einen Satz sicherst, kennt ihn der Assistent."
         case .needsConsent: "Claude kennt diesen Satz erst, wenn du es erlaubst. Beim Sichern fragt dich die App danach."
         case .onlyHere: "Der Assistent kennt diesen Satz. An Claude geht er erst, wenn du dort zustimmst."
         case .known: "Der Assistent kennt diesen Satz."
@@ -47,7 +50,7 @@ public enum GoalReach: Sendable, Equatable {
     /// Kurz, für die Karte im Profil. `nil`: nichts Besonderes.
     public var remark: String? {
         switch self {
-        case .staysHere: "Bleibt auf deinem iPhone, weil es um geschützte Werte geht."
+        case .staysHere: "Bleibt auf deinem iPhone, weil es um etwas Geschütztes geht: \(PersonalGoal.protected)."
         case .needsConsent: "Claude kennt dein Ziel noch nicht. Tippe hier, wenn du es erlauben willst."
         case .onlyHere, .known: nil
         }

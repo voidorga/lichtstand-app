@@ -458,6 +458,12 @@ final class AppModel {
         Task { do { try await store.removeCopies(of: keys) } catch { notice = "Eine alte Kopie ließ sich nicht löschen: \(error.localizedDescription)" } }
     }
 
+    /// Ziel im Profil gelöscht: Der Satz verschwindet auch aus alten Kopien. Erst sichern, denn dabei kann noch eine Kopie entstehen. Misslingt das, hat es `save` schon gemeldet.
+    func removeGoalFromCopies() {
+        guard !userData.isDemo else { return }
+        Task { try? await saveNow(); do { try await store.removeGoalFromCopies() } catch { notice = "Dein Ziel ließ sich nicht aus einer alten Kopie löschen: \(error.localizedDescription)" } }
+    }
+
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
     func changeUserData(_ change: (inout UserData) -> Void) { change(&userData); save() }
 

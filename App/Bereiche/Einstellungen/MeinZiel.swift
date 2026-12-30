@@ -7,6 +7,7 @@ import SwiftUI
 struct MeinZielAbschnitt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
     let open: () -> Void
 
     private var goal: PersonalGoal? { model.data.profile.personalGoal }
@@ -16,23 +17,43 @@ struct MeinZielAbschnitt: View {
     var body: some View {
         Section {
             Button(action: open) {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    HStack(alignment: .top, spacing: Theme.Space.s) {
-                        ZeichenReihe(alignment: .center, spacing: Theme.Space.s) { Image(systemName: "flag") } content: { Text.ganz("Mein Ziel") }
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.load)
-                        Spacer(minLength: 0)
-                        if isEnabled { Image(systemName: goal == nil ? "plus" : "pencil").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true) }
-                    }
-                    Text.ganz(goal?.text ?? "Was möchtest du erreichen?").font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
-                    if goal == nil { Text.ganz("Schreib es in einem Satz auf.").font(.subheadline).foregroundStyle(Theme.textSoft) }
-                    if let remark { Text.ganz(remark).font(.footnote).foregroundStyle(Theme.textSoft) }
-                }
+                Group { if let goal { card(goal) } else { invitation } }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Theme.Space.s).contentShape(.rect)
             }
             .buttonStyle(.plain).formularZeile().accessibilityHint(goal == nil ? "Öffnet das Feld zum Eintragen" : "Öffnet das Feld zum Ändern")
         }
-        .listRowBackground(ZStack { Theme.card; LinearGradient(colors: [Theme.load.opacity(0.22), .clear], startPoint: .topLeading, endPoint: .bottomTrailing) })
+        .listRowBackground(ZStack { Theme.card; if goal != nil { LinearGradient(colors: [Theme.load.opacity(0.22), .clear], startPoint: .topLeading, endPoint: .bottomTrailing) } })
+    }
+
+    private var flag: some View { Image(systemName: "flag").foregroundStyle(Theme.load).accessibilityHidden(true) }
+
+    private func card(_ goal: PersonalGoal) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(alignment: .top, spacing: Theme.Space.s) {
+                ZeichenReihe(alignment: .center, spacing: Theme.Space.s) { flag } content: { Text.ganz("Mein Ziel") }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.load)
+                Spacer(minLength: 0)
+                if isEnabled { Image(systemName: "pencil").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true) }
+            }
+            Text.ganz(goal.text).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
+            if let remark { Text.ganz(remark).font(.footnote).foregroundStyle(Theme.textSoft) }
+        }
+    }
+
+    /// Noch kein Ziel: eine schlanke Zeile. In den Bedienungshilfe-Größen steht alles untereinander.
+    private var invitation: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.m))
+        return layout {
+            ZeichenReihe(alignment: .center) { flag } content: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text.ganz("Mein Ziel").foregroundStyle(Theme.text)
+                    Text.ganz("Worauf arbeitest du hin?").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if isEnabled { Text.ganz("Eintragen").foregroundStyle(Theme.accent) }
+        }
     }
 }
 
@@ -49,6 +70,7 @@ struct MeinZielBlatt: View {
     private var saved: PersonalGoal? { model.data.profile.personalGoal }
     private var typed: PersonalGoal? { PersonalGoal(text) }
     private var reach: GoalReach { Self.reach(typed) }
+    private var note: String { reach.note(isEmpty: typed == nil) }
 
     static func reach(_ goal: PersonalGoal?) -> GoalReach {
         let server = ServerZugang.shared
@@ -65,8 +87,8 @@ struct MeinZielBlatt: View {
                     .background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.row)).tippKasten($isTyping)
                 Group {
                     if reach == .staysHere {
-                        Label { Text.ganz(reach.note).foregroundStyle(Theme.text) } icon: { Image(systemName: "lock.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
-                    } else { Text.ganz(reach.note) }
+                        Label { Text.ganz(note).foregroundStyle(Theme.text) } icon: { Image(systemName: "lock.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
+                    } else { Text.ganz(note) }
                     Text.ganz("\(text.unicodeScalars.count) von \(PersonalGoal.longest) Zeichen")
                 }
                 .font(.footnote).foregroundStyle(Theme.textSoft)
@@ -91,7 +113,7 @@ struct MeinZielBlatt: View {
             guard !isLoaded else { return }
             text = saved?.text ?? ""; isLoaded = true; isTyping = saved == nil
         }
-        .onChange(of: reach) { _, new in if new == .staysHere { AccessibilityNotification.Announcement(new.note).post() } }
+        .onChange(of: reach) { _, new in if new == .staysHere { AccessibilityNotification.Announcement(new.note(isEmpty: false)).post() } }
     }
 
     /// Ein geleertes Feld löscht das Ziel. Kennt die Zustimmung zu Claude den Satz noch nicht, fragt die App vorher.
@@ -100,7 +122,10 @@ struct MeinZielBlatt: View {
     }
 
     private func store(_ goal: PersonalGoal?) {
-        if goal != saved { model.update(\.profile, recompute: false) { $0.personalGoal = goal } }
+        if goal != saved {
+            model.update(\.profile, recompute: false) { $0.personalGoal = goal }
+            if goal == nil { model.removeGoalFromCopies() }
+        }
         dismiss()
     }
 }

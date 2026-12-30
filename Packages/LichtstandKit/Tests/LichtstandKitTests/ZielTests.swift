@@ -61,17 +61,17 @@ import Testing
 
     // MARK: Geschütztes
 
-    @Test(arguments: ["Mein Ferritin über 100 bringen", "Zyklus regelmäßiger bekommen", "Blutdruck unter 130/80 halten", "Blutzucker bei 95 halten", "LDL 100 mg/dl erreichen", "Meine Laborwerte verbessern", "Schwanger werden"])
+    @Test(arguments: ["Mein Ferritin über 100 bringen", "Zyklus regelmäßiger bekommen", "Blutdruck unter 130/80 halten", "Meinen Blutdruck senken", "Ohne Wecker aufwachen", "Blutzucker bei 95 halten", "LDL 100 mg/dl erreichen", "Meine Laborwerte verbessern", "Schwanger werden"])
     func geschuetztesBleibtHier(_ text: String) async throws {
         let app = app(text), (engine, server) = engine(app)
         try await ask(engine)
         #expect(server.calls.count == 1 && !server.bodies[0].string.contains(text) && !server.bodies[0].string.contains("[Ziel. "))
         #expect(app.coachValues(Settled()).personalGoal == nil)
         let reach = GoalReach(app.world.own.profile.personalGoal, .full, offersClaude: true)
-        #expect(reach == .staysHere && reach.note.contains("kennt diesen Satz nicht") && reach.remark != nil)
+        #expect(reach == .staysHere && reach.note(isEmpty: false).contains("kennt diesen Satz nicht") && reach.remark != nil)
     }
 
-    @Test(arguments: ["Einen Halbmarathon unter zwei Stunden laufen", "Fünf Klimmzüge am Stück schaffen", "5 kg abnehmen bis zum Sommer", "Besser schlafen und mehr Energie haben", "Meinen Blutdruck senken", "100 kg Bankdrücken"])
+    @Test(arguments: ["Einen Halbmarathon unter zwei Stunden laufen", "Fünf Klimmzüge am Stück schaffen", "5 kg abnehmen bis zum Sommer", "Besser schlafen und mehr Energie haben", "100 kg Bankdrücken"])
     func harmlosesGehtMit(_ text: String) async throws {
         let app = app(text), (engine, server) = engine(app)
         try await ask(engine)
@@ -120,6 +120,8 @@ import Testing
         #expect(GoalReach(goal, ClaudeConsent(given: [3]), offersClaude: true) == .needsConsent && GoalReach(goal, ClaudeConsent(), offersClaude: true) == .onlyHere)
         #expect(GoalReach(goal, ClaudeConsent(), offersClaude: false) == .known && GoalReach(nil, .full, offersClaude: true) == .known)
         #expect(GoalReach.needsConsent.remark != nil && GoalReach.known.remark == nil)
+        // Ein leeres Feld behauptet nicht, dass der Assistent schon etwas kennt.
+        for reach in [GoalReach.onlyHere, .known] { #expect(reach.note(isEmpty: true).hasPrefix("Sobald du hier einen Satz sicherst") && reach.note(isEmpty: false).hasPrefix("Der Assistent kennt diesen Satz.")) }
     }
 
     // MARK: Geändert, gelöscht
