@@ -68,7 +68,7 @@ enum ReportLayout {
     static func isLimb(_ word: String) -> Bool { limbs.contains(word) || word.hasPrefix("segment") || word.hasPrefix("linke") || word.hasPrefix("rechte") }
 
     /// Ab hier geht es wieder um den ganzen Körper.
-    static func isWhole(_ words: [String]) -> Bool { ["aktuell", "current"].contains { words.first?.hasPrefix($0) == true } || ReportNames.isBloodHeading(words) || words.contains { word in wholeEnds.contains { word.hasSuffix($0) } } }
+    static func isWhole(_ words: [String]) -> Bool { ["aktuell", "current"].map(ReportNames.fold).contains { words.first?.hasPrefix($0) == true } || ReportNames.isBloodHeading(words) || words.contains { word in wholeEnds.contains { word.hasSuffix($0) } } }
 
     static func isArrow(_ text: String) -> Bool { ["→", "➔", "➜", "➞", "⇒", "->", "=>"].contains(text) }
     static func isMoment(_ text: String) -> Bool { ReportNames.words(text).first.map(moments.contains) == true }
@@ -352,7 +352,7 @@ struct ReportGrid {
             let isOpen = pieces.indices.contains { isBig($0, index) && figure(pieces[$0].text) != nil && y($0) > y(index) + 0.6 * one.height && y($0) - y(index) < 6 * one.height && pieces[$0].left < right && pieces[$0].right > one.left }
             return isOpen ? ReportPiece(one.text, left: one.left, leftY: one.leftY, right: one.right, rightY: one.rightY, height: one.height, isFaint: true) : one
         }
-        guard found.contains(where: { !$0.label.targets.isEmpty }) else { return ([], pieces.count == all.count ? pieces.indices.map(doubted) : all) }
+        guard found.contains(where: { !$0.label.targets.isEmpty || $0.upper != nil }) else { return ([], pieces.count == all.count ? pieces.indices.map(doubted) : all) }
         func left(_ tile: Tile) -> Double { min(pieces[tile.name].left, pieces[tile.value].left) }
         func top(_ tile: Tile) -> Double { min(y(tile.name) - 0.6 * pieces[tile.name].height, y(tile.value) - 0.6 * pieces[tile.value].height) }
         // Name oder Wert einer Kachel gehört nie zur Nachbarin. Ein bekannter Name ohne Kachel bleibt für die Zeilen übrig.

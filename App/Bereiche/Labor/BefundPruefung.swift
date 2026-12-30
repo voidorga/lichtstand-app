@@ -557,6 +557,7 @@ private struct BefundZeile: View {
         case .noUnit: "Die Einheit steht nicht dabei. Prüfe sie."
         case .name: "Im Dokument heißt der Wert etwas anders. Passt er?"
         case .meaning: "Welcher Wert ist gemeint?"
+        case .goal: "Darüber steht etwas von einem Ziel oder einer Veränderung. Ist das wirklich gemessen?"
         case .layout: "Name und Zahl stehen getrennt. Gehören sie zusammen?"
         case .conflict(.fat): "Gewicht, Körperfett und Fettmasse passen nicht zusammen. Vergleiche sie mit dem Dokument."
         case .conflict(.lean): "Gewicht, Körperfett und Magermasse passen nicht zusammen. Vergleiche sie mit dem Dokument."
