@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Laufendes Krafttraining. Vollbild, der eigene NavigationStack trägt nur die Leiste über der Tastatur.
+/// Laufendes Krafttraining. Ein Blatt über der ganzen App, das sich am Kopf herunterziehen lässt.
 struct KraftView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -10,46 +10,52 @@ struct KraftView: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var control: KraftSteuerung
     @State private var sheet: KraftBlatt?
+    @State private var asksFinish = false
     @State private var asksDiscard = false
     @State private var blockToRemove: UUID?
     /// Geräte mit Balken für die Home-Geste halten unten schon Platz frei.
     @State private var hasHomeBar = true
-    /// Was vor dem Umschalten zwischen Wiederholungen und Dauer dastand.
-    @State private var amounts = SetAmounts()
+    /// So weit ist die Seite gerade heruntergezogen.
+    @State private var pulled: CGFloat = 0
+    @State private var isLeaving = false
+    @GestureState private var isPulling = false
     @FocusState private var focus: SatzFeld?
 
     init(session: StrengthSession) { _control = State(initialValue: KraftSteuerung(session: session)) }
 
     var body: some View {
-        NavigationStack {
+        ZStack {
+            // Beim Ziehen wird die App dahinter sichtbar, abgedunkelt.
+            Theme.Fitness.shade.opacity(isLeaving ? 0 : 1).ignoresSafeArea()
+            Theme.Fitness.behind.opacity(1 - Double(min(pulled, 60) / 60)).ignoresSafeArea()
             ScrollViewReader { reader in
-                page
-                    .safeAreaInset(edge: .bottom, spacing: Theme.Space.s) { bottom { showCurrent(reader) } }
+                page { showCurrent(reader) }
                     .onAppear { control.attach(model); setVisible(true); Task { showCurrent(reader) } }
                     // Rollt nur, wenn der Satz nicht zu sehen ist, etwa bei der nächsten Übung im Supersatz.
                     .onChange(of: control.current?.id) { if focus == nil { showCurrent(reader) } }
             }
-            .background { KraftGrund(isWorking: control.stage == .working) }
+            .background { KraftGrund(stage: control.stage) }
             .umbruchwache()
-            .toolbar(.hidden, for: .navigationBar)
-            .toolbar { keyboard }
+            .offset(y: pulled)
         }
         .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasHomeBar = $0 }
-        .interactiveDismissDisabled()
-        .accessibilityAction(.escape) { minimize() }
-        .haptic(.success, trigger: control.restEndedCount)
-        .haptic(.toggle, trigger: control.checkedCount)
-        .haptic(.warning, trigger: control.refusedCount)
+        .presentationBackground(.clear)
+        .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal).accessibilityAction(.escape) { minimize() }
+        .modifier(KraftSignale(control: control))
+        .onChange(of: isPulling) { _, isDown in if isDown { finishTyping() } else { springBack() } }
         .onDisappear { control.saveNow(); setVisible(false) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }
-        .onChange(of: control.restSoundCount) { if model.data.settings.strength.playsSound { KraftTon.play() } }
-        .onChange(of: control.restEndedCount) { AccessibilityNotification.Announcement("Pause vorbei").post() }
-        .onChange(of: control.hint) { _, hint in if let hint { AccessibilityNotification.Announcement(hint).post() } }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
+        .rueckfrage("Training beenden?", isPresented: $asksFinish) {
+            if control.doneSets > 0 { Button("Beenden und sichern") { sheet = .finish } }
+            Button("Training verwerfen") { asksDiscard = true }
+            Button("Abbrechen", role: .cancel) { asksFinish = false }
+        } message: { Text(finishText) }
         .rueckfrage("Training verwerfen?", isPresented: $asksDiscard) {
             Button("Verwerfen", role: .destructive) { control.discard(); dismiss() }
+            if control.doneSets > 0 { Button("Lieber sichern") { sheet = .finish } }
             Button("Abbrechen", role: .cancel) { asksDiscard = false }
-        } message: { Text("Alle Sätze dieser Einheit gehen verloren.") }
+        } message: { Text(discardText) }
         .rueckfrage("Übung entfernen?", isPresented: Binding(get: { blockToRemove != nil }, set: { if !$0 { blockToRemove = nil } }), presenting: blockToRemove) { id in
             Button("Entfernen", role: .destructive) { control.edit { $0.blocks.removeBlock(id) } }
             Button("Abbrechen", role: .cancel) { blockToRemove = nil }
@@ -61,39 +67,81 @@ struct KraftView: View {
         UIApplication.shared.isIdleTimerDisabled = visible
         KraftMitteilung.isTrainingVisible = visible
     }
-    private func minimize() { control.saveNow(); dismiss() }
-    private func finish() { finishTyping(); sheet = .finish }
 
     private func showCurrent(_ reader: ScrollViewProxy) {
         guard let id = control.current?.id else { return }
         withAnimation(reducesMotion ? nil : .easeInOut(duration: 0.35)) { reader.scrollTo(id) }
     }
 
-    // MARK: Inhalt
+    // MARK: Verkleinern und beenden
 
-    private var page: some View {
-        ScrollView { content.padding(.horizontal, Theme.Space.l).padding(.top, 7).padding(.bottom, Theme.Space.xl) }
-            .scrollDismissesKeyboard(.interactively)
-            .unterLeisteAusblenden(isBelowPills: true)
-            .safeAreaBar(edge: .top) { KraftKopf(control: control, finish: finish) { menu } }
+    private func minimize() { control.saveNow(); dismiss() }
+
+    /// Am Kopf nach unten ziehen, wie es jedes Blatt von iOS kann.
+    private var pull: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($isPulling) { _, isDown, _ in isDown = true }
+            .onChanged { finger in if !isLeaving { pulled = max(0, finger.translation.height) } }
+            .onEnded { finger in
+                guard pulled > 140 || finger.predictedEndTranslation.height > 400 else { return }
+                isLeaving = true
+                minimize()
+            }
+    }
+    /// Auch wenn iOS die Geste abbricht.
+    private func springBack() {
+        guard !isLeaving else { return }
+        withAnimation(reducesMotion ? nil : .spring(duration: 0.35)) { pulled = 0 }
     }
 
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            notes.padding(.bottom, 7)
-            if control.session.blocks.isEmpty {
-                EmptyNote(symbol: "dumbbell", title: "Noch keine Übung", text: "Füg deine erste Übung hinzu. Werte vom letzten Mal stehen dann schon drin.",
-                          actionTitle: "Übung hinzufügen") { sheet = .add }
-            } else {
-                ForEach(Array(control.session.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }
-                Button(ganz: "Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit).padding(.top, Theme.Space.l)
+    /// Ist alles erledigt, geht es ohne Rückfrage zum Abschluss.
+    private func finish() {
+        finishTyping()
+        if control.openSets == 0, control.doneSets > 0 { sheet = .finish } else { asksFinish = true }
+    }
+    private var finishText: String {
+        let open = control.openSets, done = control.doneSets
+        guard done > 0 else { return "Noch kein Satz ist erledigt, es gibt nichts zu sichern." }
+        return "\(open) von \(open + done) Sätzen \(open == 1 ? "ist" : "sind") noch offen. Nur erledigte Sätze werden gesichert."
+    }
+    private var discardText: String {
+        let done = control.doneSets, end = "Das lässt sich nicht zurücknehmen."
+        switch done {
+        case 0: return "Noch kein Satz ist erledigt. \(end)"
+        case 1: return "Dein erledigter Satz wird gelöscht. \(end)"
+        default: return "Deine \(TrainingText.word(done)) erledigten Sätze werden gelöscht. \(end)"
+        }
+    }
+
+    // MARK: Inhalt
+
+    private var hasSets: Bool { control.doneSets + control.openSets > 0 }
+
+    private func page(show: @escaping () -> Void) -> some View {
+        ScrollView { content.padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xl) }
+            .scrollDismissesKeyboard(.interactively)
+            .unterLeisteAusblenden(isBelowPills: true)
+            .safeAreaBar(edge: .top) { KraftKopf(control: control, minimize: minimize, finish: finish) { menu }.gesture(pull) }
+            .overlay { if focus == nil, hasSets || control.isPaused { KraftVerlauf(stage: control.stage) } }
+            // Der Abstand hält den Satz, zu dem gerollt wird, über dem Verlauf.
+            .safeAreaInset(edge: .bottom, spacing: focus == nil ? 36 : Theme.Space.s) { bottom(show: show) }
+    }
+
+    @ViewBuilder private var content: some View {
+        if control.session.blocks.isEmpty {
+            KraftLeer(recent: model.recentExercises(3), search: { present(.add) }, add: { control.add([$0]) }).disabled(control.isPaused)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                notes.padding(.top, Theme.Space.s).padding(.bottom, 7)
+                VStack(alignment: .leading, spacing: 0) { ForEach(runs) { run in exercises(run) } }
+                    .opacity(control.isPaused ? 0.5 : 1).disabled(control.isPaused)
             }
         }
     }
 
     /// Nebeneinander, solange beide in eine Zeile passen. Ein geschriebener Text bekommt die ganze Breite.
     @ViewBuilder private var notes: some View {
-        let reflection = KraftNotizKnopf("Rückblick hinzufügen", symbol: "square.and.pencil", note: control.session.reflection ?? "", name: "Rückblick") { present(.note(.reflection)) }
+        let reflection = KraftNotizKnopf("Rückblick hinzufügen", symbol: "star", note: control.session.reflection ?? "", name: "Rückblick") { present(.note(.reflection)) }
         let note = KraftNotizKnopf("Notiz hinzufügen", note: control.session.note, name: "Notiz zum Training") { present(.note(.session)) }
         if (control.session.reflection ?? "").isEmpty, control.session.note.isEmpty {
             ViewThatFits(in: .horizontal) {
@@ -105,15 +153,34 @@ struct KraftView: View {
         }
     }
 
-    @ViewBuilder private func card(_ block: ExerciseBlock, at index: Int) -> some View {
-        let blocks = control.session.blocks
-        KraftUebungKarte(control: control, block: block, position: index, focus: $focus) { perform($0, on: block.id) }
-        if index + 1 < blocks.count {
-            let isLinked = block.supersetGroup != nil && blocks[index + 1].supersetGroup == block.supersetGroup
-            KraftKette(isLinked: isLinked, group: blocks.groupName(of: block)) {
-                control.edit { if isLinked { $0.blocks.separate(after: block.id) } else { $0.blocks.linkWithNext(block.id) } }
-            }
+    /// Aufeinanderfolgende Übungen, die zusammengehören.
+    private struct Lauf: Identifiable { let id: UUID, group: Int?; var blocks: [ExerciseBlock] }
+    private var runs: [Lauf] {
+        var result: [Lauf] = []
+        for block in control.session.blocks {
+            if let group = block.supersetGroup, result.last?.group == group { result[result.count - 1].blocks.append(block) } else { result.append(Lauf(id: block.id, group: block.supersetGroup, blocks: [block])) }
         }
+        return result
+    }
+
+    @ViewBuilder private func exercises(_ run: Lauf) -> some View {
+        if let before = previous(of: run.id) { KraftKette(isLinked: false) { control.edit { $0.blocks.linkWithNext(before) } } }
+        if run.group != nil { KraftGruppe(title: title(of: run)) { cards(run) } } else { cards(run) }
+    }
+    private func cards(_ run: Lauf) -> some View {
+        ForEach(run.blocks) { block in
+            if block.id != run.id, let before = previous(of: block.id) { KraftKette(isLinked: true) { control.edit { $0.blocks.separate(after: before) } } }
+            KraftUebungKarte(control: control, block: block, focus: $focus) { perform($0, on: block.id) }
+        }
+    }
+    private func previous(of id: UUID) -> UUID? {
+        let blocks = control.session.blocks
+        guard let i = blocks.firstIndex(where: { $0.id == id }), i > 0 else { return nil }
+        return blocks[i - 1].id
+    }
+    private func title(of run: Lauf) -> String {
+        let name = control.session.blocks.groupName(of: run.blocks[0]) ?? "Supersatz"
+        return run.group.flatMap { control.session.currentRound(ofGroup: $0) }.map { "\(name) · Runde \($0.now) von \($0.total)" } ?? name
     }
 
     // MARK: Leisten
@@ -121,28 +188,36 @@ struct KraftView: View {
     private var menu: some View {
         Menu {
             Section {
+                if control.isPaused { Button("Weiter trainieren", systemImage: "play") { control.resume() } } else { Button("Training pausieren", systemImage: "pause") { finishTyping(); control.pause() } }
                 Button("Übung hinzufügen", systemImage: "plus") { present(.add) }
-                if control.session.blocks.count > 1 { Button("Übungen sortieren", systemImage: "arrow.up.arrow.down") { present(.reorder) } }
+                if control.session.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "list.bullet") { present(.reorder) } }
+                Button("Notiz zum Training", systemImage: "doc.text") { present(.note(.session)) }
             }
-            Section {
-                if control.isPaused { Button("Training fortsetzen", systemImage: "play") { control.resume() } } else { Button("Training pausieren", systemImage: "pause") { control.pause() } }
-                Button("Training verkleinern", systemImage: "chevron.down") { minimize() }
-                Button("Einstellungen", systemImage: "gearshape") { present(.settings) }
-            }
-            Button("Training verwerfen", systemImage: "trash", role: .destructive) { finishTyping(); asksDiscard = true }
-        } label: { KraftKreis("ellipsis") }
-            .buttonStyle(.plain).accessibilityLabel("Mehr zum Training")
+            Section { Button("Einstellungen", systemImage: "gearshape") { present(.settings) } }
+            Section { Button("Training verwerfen", systemImage: "trash", role: .destructive) { finishTyping(); asksDiscard = true } }
+        } label: { FitnessKreis("ellipsis") }
+            .buttonStyle(.plain).accessibilityLabel("Training ändern")
     }
 
-    /// Beim Tippen macht die Leiste der Tastatur Platz, ein Hinweis bleibt darüber stehen. Ohne Sätze gibt es nichts zu starten.
+    /// Beim Tippen steht hier die Leiste der Tastatur, angehalten die beiden Knöpfe, ein Hinweis bleibt darüber. Ohne Sätze gibt es nichts zu starten.
     @ViewBuilder private func bottom(show: @escaping () -> Void) -> some View {
-        let showsBar = focus == nil && control.doneSets + control.openSets > 0
-        if showsBar || control.hint != nil {
+        if focus != nil || control.isPaused || hasSets || control.hint != nil {
             VStack(spacing: Theme.Space.s) {
-                if let hint = control.hint { KraftHinweis(text: hint) }
-                if showsBar { KraftLeiste(control: control, pulse: nil, press: pressMain, show: show) }
+                if let hint = control.hint { KraftHinweis(text: hint).padding(.horizontal, 18) }
+                if let focus, let block = control.session.blocks.block(containing: focus.setID), let set = control.set(focus.setID) {
+                    KraftEingabe(part: focus.part, stepText: TrainingSets.stepText(focus, block: block, weightStep: weightStep(focus)), showsPlates: showsPlates(focus), isTimed: set.isTimed, step: step, plates: openPlates,
+                                 count: { control.count(byTime: $0, from: set.id) }, next: next)
+                } else if control.isPaused {
+                    VStack(spacing: 9) {
+                        Button(ganz: "Weiter trainieren", systemImage: "play.fill") { control.resume() }.buttonStyle(.fitness)
+                        Button(ganz: "Training beenden", action: finish).buttonStyle(.fitness(.second))
+                    }
+                    .padding(.horizontal, 20)
+                } else if hasSets {
+                    KraftLeiste(control: control, pulse: nil, press: pressMain, show: show).padding(.horizontal, 18)
+                }
             }
-            .padding(.horizontal, 20).padding(.bottom, hasHomeBar ? 0 : Theme.Space.m)
+            .padding(.bottom, hasHomeBar ? 0 : Theme.Space.m)
             .accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten")
         }
     }
@@ -155,45 +230,26 @@ struct KraftView: View {
         }
     }
 
-    private var weightStep: Double {
-        guard let focus, let block = control.session.blocks.block(containing: focus.setID) else { return 2.5 }
-        return model.exercise(block.exerciseID)?.trainingWeightStep ?? 2.5
+    // MARK: Tippen
+
+    private func exercise(_ field: SatzFeld) -> Exercise? { control.session.blocks.block(containing: field.setID).flatMap { model.exercise($0.exerciseID) } }
+    private func weightStep(_ field: SatzFeld) -> Double { exercise(field)?.trainingWeightStep ?? 2.5 }
+    private func showsPlates(_ field: SatzFeld) -> Bool { field.part == .weight && exercise(field)?.equipment == .barbell }
+
+    private func step(_ up: Bool) {
+        guard let field = focus else { return }
+        let amount = weightStep(field)
+        control.edit { $0.blocks.step(field, up: up, weightStep: amount) }
     }
-    private var keyboard: some ToolbarContent {
-        TrainingTastatur(field: focus, stepText: stepText, showsPlates: showsPlates, isLast: nextField == nil, timed: timed,
-                         step: { up in step(up) },
-                         plates: { openPlates() },
-                         next: { focus = nextField },
-                         done: { finishTyping() })
-    }
-    private var nextField: SatzFeld? { focus.flatMap { control.session.blocks.field(after: $0, weightless: model.weightless) } }
-    /// Umschalter zwischen Wiederholungen und Dauer. Er gilt für alle offenen Sätze der Übung.
-    private var timed: Binding<Bool>? {
-        guard let focus, focus.part == .amount, let block = control.session.blocks.block(containing: focus.setID), let set = block.sets.first(where: { $0.id == focus.setID }), !set.done else { return nil }
-        return Binding(get: { set.isTimed }, set: { new in
-            control.edit { session in if let i = session.blocks.firstIndex(where: { $0.id == block.id }) { amounts.change(&session.blocks[i].sets, toSeconds: new) } }
-        })
+    private func openPlates() { if let set = focus.flatMap({ control.set($0.setID) }) { present(.plates(set.weightKg)) } }
+    /// Vom Gewicht zu den Wiederholungen, danach ist der Satz fertig eingetragen.
+    private func next() {
+        guard let field = focus, field.part == .weight else { finishTyping(); return }
+        focus = SatzFeld(setID: field.setID, part: .amount)
     }
     private func finishTyping() {
         focus = nil
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-    }
-    private var stepText: String {
-        guard let focus, let block = control.session.blocks.block(containing: focus.setID) else { return "" }
-        return TrainingSets.stepText(focus, block: block, weightStep: weightStep)
-    }
-    private var showsPlates: Bool {
-        guard let focus, focus.part == .weight, let block = control.session.blocks.block(containing: focus.setID) else { return false }
-        return model.exercise(block.exerciseID)?.equipment == .barbell
-    }
-    private func step(_ up: Bool) {
-        guard let field = focus else { return }
-        let amount = weightStep
-        control.edit { $0.blocks.step(field, up: up, weightStep: amount) }
-    }
-    private func openPlates() {
-        guard let field = focus, let set = control.session.blocks.flatMap(\.sets).first(where: { $0.id == field.setID }) else { return }
-        present(.plates(set.weightKg))
     }
 
     // MARK: Aktionen
@@ -204,22 +260,26 @@ struct KraftView: View {
     private func perform(_ action: KraftSchritt, on id: UUID) {
         switch action {
         case .press(let set):
-            if set.done { control.reopen(set.id) } else if control.session.runningSet?.setID == set.id { focus = control.finishSet() } else { focus = nil; control.start(set.id) }
+            if set.done { control.reopen(set.id) } else if control.session.runningSet?.setID == set.id { focus = control.finishSet() } else { finishTyping(); control.start(set.id) }
+        case .choose(let set): present(.kind(set.id))
+        case .rest(let set): present(.rest(set.id))
+        case .restForAll: present(.restForAll(id))
         case .addSet:
-            let timed = control.block(id).map { TrainingSets.startsTimed($0, model.exercise($0.exerciseID)) } ?? false
-            control.edit { $0.blocks.addSet(to: id, timed: timed) }
+            guard let block = control.block(id) else { return }
+            let isTimed = block.sets.last?.isTimed ?? model.exercise(block.exerciseID)?.isTimed ?? false
+            control.edit { $0.blocks.addSet(to: id, timed: isTimed) }
         case .note: present(.note(.exercise(id)))
-        case .moveUp: control.edit { $0.blocks.shift(id, by: -1) }
-        case .moveDown: control.edit { $0.blocks.shift(id, by: 1) }
+        case .detail: if let block = control.block(id) { present(.detail(block.exerciseID)) }
+        case .replace: present(.replace(id))
         case .reorder: present(.reorder)
         case .skip: control.skip(id)
-        case .linkNext: control.edit { $0.blocks.linkWithNext(id) }
+        case .link:
+            // Mit der nächsten Übung, bei der letzten mit der davor.
+            let first = control.session.blocks.last?.id == id ? previous(of: id) : id
+            if let first { control.edit { $0.blocks.linkWithNext(first) } }
         case .unlink: control.edit { $0.blocks.unlink(id) }
-        case .replace: present(.replace(id))
         case .remove:
             if control.block(id)?.sets.contains(where: \.done) == true { finishTyping(); blockToRemove = id } else { control.edit { $0.blocks.removeBlock(id) } }
-        case .detail: if let block = control.block(id) { present(.detail(block.exerciseID)) }
-        case .plates(let weight): present(.plates(weight))
         }
     }
 
@@ -230,17 +290,78 @@ struct KraftView: View {
             UebungsAuswahl(title: "Übung tauschen", allowsMany: false) { if let exercise = $0.first { control.replaceExercise(in: id, with: exercise) } }
         case .detail(let id): UebungDetailSheet(exerciseID: id)
         case .plates(let weight): ScheibenRechner(weight: weight)
-        case .reorder: TrainingReihenfolge(blocks: control.session.blocks, name: control.session.title) { blocks in control.edit { $0.blocks = blocks } }
+        case .reorder: KraftReihenfolge(control: control)
         case .finish: KraftAbschluss(control: control, close: { self.sheet = nil; dismiss() })
         case .settings: KraftEinstellungen()
         case .note(let topic): KraftNotizBlatt(control: control, topic: topic)
+        case .kind(let id):
+            if let block = control.session.blocks.block(containing: id), let set = control.set(id) {
+                KraftSatzart(title: block.sets.title(of: set), subtitle: model.exerciseName(block.exerciseID), kind: set.kind,
+                             choose: { kind in control.edit { $0.blocks.setKind(kind, of: id) } }, remove: { control.removeSet(id) })
+            }
+        case .rest(let id):
+            if let block = control.session.blocks.block(containing: id), let set = control.set(id) {
+                let name = model.exerciseName(block.exerciseID)
+                KraftPausenblatt("Pause nach \(block.sets.title(of: set))", subtitle: name, exercise: name, seconds: block.rest(after: set)) { seconds, isForAll in
+                    if isForAll { control.changeRest(ofBlock: block.id, to: seconds) } else { control.changeRest(after: id, to: seconds) }
+                }
+            }
+        case .restForAll(let id):
+            if let block = control.block(id) {
+                KraftPausenblatt("Pause nach jedem Satz", subtitle: model.exerciseName(block.exerciseID), seconds: block.restSeconds) { seconds, _ in control.changeRest(ofBlock: id, to: seconds) }
+            }
+        }
+    }
+}
+
+/// Haptik, Ton und Ansagen der Trainingsseite.
+private struct KraftSignale: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let control: KraftSteuerung
+    func body(content: Content) -> some View {
+        content
+            .haptic(.success, trigger: control.restEndedCount)
+            .haptic(.toggle, trigger: control.checkedCount)
+            .haptic(.warning, trigger: control.refusedCount)
+            .onChange(of: control.restSoundCount) { if model.data.settings.strength.playsSound { KraftTon.play() } }
+            .onChange(of: model.data.settings.strength.playsSound) { control.soundChanged() }
+            .onChange(of: control.restEndedCount) { AccessibilityNotification.Announcement("Pause vorbei").post() }
+            .onChange(of: control.hint) { _, hint in if let hint { AccessibilityNotification.Announcement(hint).post() } }
+    }
+}
+
+/// Training ohne Übung: der Weg zur Suche und die zuletzt benutzten Übungen.
+private struct KraftLeer: View {
+    let recent: [Exercise], search: () -> Void, add: (Exercise) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 0) {
+                GeraetZeichen(.barbell, size: 43).foregroundStyle(Theme.Fitness.tint).frame(width: 72, height: 72)
+                    .overlay { Circle().strokeBorder(Theme.Fitness.tint.opacity(0.5), style: StrokeStyle(lineWidth: 2, dash: [6, 4])) }
+                Text.ganz("Womit fängst du an?").font(.title3.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader).padding(.top, 18)
+                Text.ganz("Such dir eine Übung aus.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.Fitness.mid).padding(.top, 5).padding(.bottom, 20)
+                Button(ganz: "Übung hinzufügen", systemImage: "plus", action: search).buttonStyle(.fitness)
+            }
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 60)
+            if !recent.isEmpty {
+                Text.ganz("Zuletzt benutzt").font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader).padding(.top, 34).padding(.bottom, 10).padding(.horizontal, Theme.Space.xs)
+                VStack(spacing: Theme.Space.s) {
+                    ForEach(recent) { exercise in
+                        FitnessUebung(exercise.name, detail: exercise.equipment.fitnessName, equipment: exercise.equipment) {
+                            Button { add(exercise) } label: { FitnessKreis("plus", size: 36, fill: Theme.Fitness.knob, hasRim: false) }
+                                .buttonStyle(.tap(.select)).accessibilityLabel("\(exercise.name) hinzufügen").padding(-4)
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 /// Blätter über dem laufenden Training.
 enum KraftBlatt: Identifiable, Hashable {
-    case add, replace(UUID), detail(String), plates(Double), reorder, finish, settings, note(KraftNotiz)
+    case add, replace(UUID), detail(String), plates(Double), reorder, finish, settings, note(KraftNotiz), kind(UUID), rest(UUID), restForAll(UUID)
     var id: Self { self }
 }
 
@@ -248,13 +369,6 @@ extension Exercise {
     /// Übliche Sprünge je Gerät.
     var trainingWeightStep: Double {
         switch equipment { case .barbell, .machine, .cable: 2.5; case .dumbbell, .kettlebell: 2; case .bodyweight, .band, .other: 1 }
-    }
-}
-
-extension TrainingSets {
-    static func stepText(_ field: SatzFeld, block: ExerciseBlock, weightStep: Double) -> String {
-        if field.part == .weight { return TrainingText.weight(weightStep) }
-        return block.sets.first { $0.id == field.setID }?.seconds == nil ? "1" : "5"
     }
 }
 
@@ -278,21 +392,13 @@ struct KraftAbschluss: View {
     var body: some View {
         NavigationStack {
             TrainingSeite {
-                if control.doneSets == 0 { nothingDone } else { summary(result) }
+                summary(result)
             }
             .scrollDismissesKeyboard(.interactively)
             .trainingScreen()
-            .navigationTitle(control.doneSets == 0 ? "Training beenden" : "Geschafft").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Geschafft").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zurück") { dismiss() } } }
         }
-    }
-
-    @ViewBuilder private var nothingDone: some View {
-        EmptyNote(symbol: "checkmark.circle", title: "Noch kein Satz abgehakt",
-                  text: "Gespeichert werden nur erledigte Sätze. Geh zurück und hak sie ab, oder verwirf die Einheit.",
-                  actionTitle: "Zurück zum Training") { dismiss() }
-        Button(ganz: "Einheit verwerfen", role: .destructive) { control.discard(); close() }
-            .buttonStyle(TextButtonStyle()).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func summary(_ done: StrengthSession) -> some View {
@@ -365,7 +471,7 @@ struct ScheibenRechner: View {
             .navigationTitle("Scheiben").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() } }
-                TrainingTastatur(field: focus, stepText: "2,5", showsPlates: false, isLast: true, step: { up in weight = min(max(weight + (up ? 2.5 : -2.5), 0), 999) },
+                TrainingTastatur(field: focus, stepText: "2,5", showsPlates: false, step: { up in weight = min(max(weight + (up ? 2.5 : -2.5), 0), 999) },
                                  plates: { focus = nil }, next: { focus = nil }, done: { focus = nil })
             }
         }

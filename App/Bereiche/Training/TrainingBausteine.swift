@@ -237,13 +237,14 @@ struct TrainingZahlenfeld: View {
 /// Zahl zum Tippen mit deutschem Komma, ohne Kasten und eigene Schrift. Hält den getippten Text, solange er zum Wert passt.
 struct TrainingZahl: View {
     @Binding var value: Double
-    /// `empty`: was ohne Wert dasteht.
+    /// `empty`: was ohne Wert dasteht, in `emptyColor`.
     let decimals: Bool, maximum: Double, label: String, empty: String
+    var emptyColor = Theme.textSoft
     let focus: FocusState<SatzFeld?>.Binding, field: SatzFeld
     @State private var text = ""
 
     var body: some View {
-        TextField(leise: empty, text: $text)
+        TextField(leise: empty, text: $text, color: emptyColor)
             .keyboardType(decimals ? .decimalPad : .numberPad)
             .focused(focus, equals: field)
             .accessibilityLabel(label)
@@ -274,64 +275,23 @@ struct TrainingZahl: View {
     }
 }
 
-/// Leiste über der Tastatur: bei Wiederholungen der Umschalter auf Dauer, Schritte, Scheiben, dann weiter zum nächsten Feld oder fertig.
+/// Leiste über der Tastatur: Schritte, Scheiben, weiter, fertig.
 struct TrainingTastatur: ToolbarContent {
-    /// `timed`: nach Zeit oder nach Wiederholungen. Ohne Angabe gibt es den Umschalter nicht. `isLast`: danach kommt kein Feld mehr.
-    let field: SatzFeld?, stepText: String, showsPlates: Bool, isLast: Bool
-    var timed: Binding<Bool>?
+    let field: SatzFeld?, stepText: String, showsPlates: Bool
     let step: (Bool) -> Void, plates: () -> Void, next: () -> Void, done: () -> Void
     @State private var steps = 0
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .keyboard) {
-            if field != nil { keys } else {
-                Spacer()
-                Button("Fertig", action: done).fontWeight(.semibold)
+            if field != nil {
+                Button { step(false); steps += 1 } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger").haptic(.select, trigger: steps)
+                Button { step(true); steps += 1 } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
+                if showsPlates { Button(action: plates) { Image(systemName: "circle.circle") }.accessibilityLabel("Scheiben berechnen") }
             }
+            Spacer()
+            if field != nil { Button(action: next) { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
+            Button("Fertig", action: done).fontWeight(.semibold)
         }
-        .sharedBackgroundVisibility(field == nil ? .automatic : .hidden)
-    }
-
-    private var keys: some View {
-        HStack(spacing: 7) {
-            if let timed { unit(timed) }
-            Button { step(false); steps += 1 } label: { key("−\(stepText)") }.accessibilityLabel("\(stepText) weniger").haptic(.select, trigger: steps)
-            Button { step(true); steps += 1 } label: { key("+\(stepText)") }.accessibilityLabel("\(stepText) mehr")
-            if showsPlates { Button(action: plates) { key("Scheiben") }.accessibilityLabel("Scheiben berechnen") }
-            if !isLast { Button(action: next) { key("Weiter", isMain: true) }.accessibilityLabel("Nächstes Feld") }
-            Button(action: done) {
-                if isLast { key("Fertig", isMain: true) } else {
-                    Image(systemName: "keyboard.chevron.compact.down").font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.text).frame(width: 40).tapArea()
-                }
-            }
-            .accessibilityLabel("Fertig")
-        }
-        .buttonStyle(.tap(nil)).frame(maxWidth: .infinity)
-        // iOS zeichnet die Tastatur darunter immer gleich groß.
-        .dynamicTypeSize(...DynamicTypeSize.large)
-    }
-
-    private func key(_ text: String, isMain: Bool = false) -> some View {
-        Text(text).lineLimit(1).fixedSize().font(.system(.subheadline, weight: .semibold).monospacedDigit()).foregroundStyle(isMain ? Theme.onAccent : Theme.text)
-            .padding(.horizontal, 10).tapArea(isWide: true, maxWidth: .infinity)
-            .background(isMain ? Theme.selected : Theme.Fitness.glass, in: .capsule).contentShape(.capsule)
-    }
-
-    private func unit(_ timed: Binding<Bool>) -> some View {
-        HStack(spacing: 0) {
-            half("Wdh.", spoken: "Wiederholungen", isOn: !timed.wrappedValue) { timed.wrappedValue = false }
-            half("Dauer", spoken: "Dauer", isOn: timed.wrappedValue) { timed.wrappedValue = true }
-        }
-        .background(Theme.Fitness.segment, in: .capsule)
-        .haptic(.select, trigger: timed.wrappedValue)
-        .accessibilityElement(children: .contain).accessibilityLabel("Zählt in")
-    }
-    private func half(_ text: String, spoken: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(text).lineLimit(1).fixedSize().font(.system(.subheadline, weight: .semibold)).foregroundStyle(isOn ? Theme.text : Theme.Fitness.soft)
-                .padding(.horizontal, 9).tapArea(isWide: true).background(isOn ? Theme.Fitness.button : .clear, in: .capsule).contentShape(.capsule)
-        }
-        .accessibilityLabel(spoken).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -347,7 +307,7 @@ struct TrainingReihenfolge: View {
     var body: some View {
         NavigationStack {
             List {
-                Text.ganz("Halte eine Übung fest und zieh sie an ihren Platz.").font(.subheadline).foregroundStyle(Theme.Fitness.soft).multilineTextAlignment(.center)
+                Text.ganz("Halte eine Übung fest und zieh sie an ihren Platz.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).modifier(FreieZeile(bottom: Theme.Space.s))
                 ForEach(blocks) { block in row(block) }.onMove { from, to in move { $0.move(fromOffsets: from, toOffset: to) } }
             }
@@ -374,14 +334,14 @@ struct TrainingReihenfolge: View {
     private func row(_ block: ExerciseBlock) -> some View {
         let exercise = model.exercise(block.exerciseID), index = blocks.firstIndex { $0.id == block.id } ?? 0
         return HStack(spacing: Theme.Space.m) {
-            ZeichenReihe(alignment: .center) { UebungsBild(exercise, size: 40) } content: {
+            ZeichenReihe(alignment: .center) { UebungsBild(exercise?.equipment, size: 40) } content: {
                 VStack(alignment: .leading, spacing: 1) {
                     Text.ganz(model.exerciseName(block.exerciseID)).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text.ganz(detail(block, exercise)).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz(detail(block, exercise)).font(.footnote).foregroundStyle(Theme.Fitness.mid)
                 }
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
-            Image(systemName: "equal").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.Fitness.quiet).accessibilityHidden(true)
+            Image(systemName: "equal").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.Fitness.soft).accessibilityHidden(true)
         }
         .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 60)
         .background(Theme.card, in: .rect(cornerRadius: 22, style: .continuous))
@@ -396,7 +356,7 @@ struct TrainingReihenfolge: View {
     }
 
     private func detail(_ block: ExerciseBlock, _ exercise: Exercise?) -> String {
-        TrainingText.joined([exercise?.equipment.name, TrainingText.count(block.sets.count, "Satz", "Sätze"), blocks.groupName(of: block)].compactMap { $0 })
+        TrainingText.joined([exercise?.equipment.fitnessName, TrainingText.count(block.sets.count, "Satz", "Sätze"), blocks.groupName(of: block)].compactMap { $0 })
     }
 }
 

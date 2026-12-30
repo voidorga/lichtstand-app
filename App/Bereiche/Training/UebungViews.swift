@@ -60,7 +60,7 @@ struct UebungDetailView: View {
     private var head: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.m)) : AnyLayout(HStackLayout(spacing: 14))
         return layout {
-            UebungsBild(exercise, size: 62, radius: 17)
+            UebungsBild(exercise?.equipment, size: 62, radius: 17)
             VStack(alignment: .leading, spacing: 3) {
                 Text.ganz(model.exerciseName(exerciseID)).scaledFigure(25, relativeTo: .title2).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 if let exercise { Text.ganz(exercise.facts(Exercise.groupNames(exercise.primary + exercise.secondary))).font(.subheadline).foregroundStyle(Theme.textSoft) }
@@ -161,7 +161,7 @@ private struct UebungFortschritt: View {
                     Text.ganz(measure.shown(summary.highest)).scaledFigure(25, relativeTo: .title2).foregroundStyle(Theme.text)
                     if let change = summary.change { note(change) }
                 } else {
-                    Text.ganz("In diesem Zeitraum hast du diese Übung nicht trainiert.").font(.subheadline).foregroundStyle(Theme.Fitness.soft)
+                    Text.ganz("In diesem Zeitraum hast du diese Übung nicht trainiert.").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
                 }
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
@@ -173,8 +173,8 @@ private struct UebungFortschritt: View {
         let text: String, color: Color
         switch change {
         case .up(let value, let since): text = "\(measure.shown(value)) mehr als \(ExerciseHistory.roughDate(since, now: now))"; color = Theme.good
-        case .same(let since): text = "So viel wie \(ExerciseHistory.roughDate(since, now: now))"; color = Theme.Fitness.soft
-        case .down(let value): text = "Zuletzt \(measure.shown(value)) weniger"; color = Theme.Fitness.soft
+        case .same(let since): text = "So viel wie \(ExerciseHistory.roughDate(since, now: now))"; color = Theme.Fitness.mid
+        case .down(let value): text = "Zuletzt \(measure.shown(value)) weniger"; color = Theme.Fitness.mid
         }
         return Text.ganz(text).font(.footnote).foregroundStyle(color)
     }
@@ -184,7 +184,7 @@ private struct UebungFortschritt: View {
             Picker("Zeitraum", selection: Binding(get: { period }, set: { chosenPeriod = $0 })) { ForEach(ExerciseHistory.Period.allCases) { item in Text(item.name).tag(item) } }
         } label: {
             HStack(spacing: 6) { Text(period.name).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
-                .font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.text).padding(.horizontal, 13).frame(minHeight: 30).background(Theme.Fitness.rim, in: .capsule).tapArea(alignment: .top)
+                .font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.text).padding(.horizontal, 13).frame(minHeight: 30).background(Theme.Fitness.chip, in: .capsule).tapArea(alignment: .top)
         }
         .buttonStyle(.plain).accessibilityLabel("Zeitraum").accessibilityValue(period.name)
     }
@@ -201,7 +201,7 @@ private struct UebungFortschritt: View {
     }
     private func tile(_ symbol: String, _ title: String, _ value: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.Fitness.sign).frame(height: 20).padding(.bottom, 6).accessibilityHidden(true)
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.Fitness.tint).frame(height: 20).padding(.bottom, 6).accessibilityHidden(true)
             Text.ganz(title).font(.footnote).foregroundStyle(Theme.textSoft)
             Text.ganz(value).scaledFigure(20, relativeTo: .title3).foregroundStyle(Theme.text)
             Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft)
@@ -211,10 +211,10 @@ private struct UebungFortschritt: View {
 
     @ViewBuilder private var last: some View {
         if let entry = history.entries.first {
-            ZeichenReihe(alignment: .center) { KraftKreis("stopwatch", size: 41, fill: Theme.Fitness.line, hasRim: false) } content: {
+            ZeichenReihe(alignment: .center) { FitnessKreis("stopwatch", size: 41, fill: Theme.Fitness.line, hasRim: false) } content: {
                 VStack(alignment: .leading, spacing: 1) {
                     Text.ganz("Letztes Mal, \(TrainingText.shortDate(entry.date))").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text)
-                    Text.ganz(TrainingText.parts([TrainingText.results(entry.sets), entry.volumeText])).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz(TrainingText.parts([TrainingText.lastTime(entry.sets), entry.volumeText])).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -246,16 +246,6 @@ extension TrainingText {
         return "\(weekday). \(date.formatted(calendar.isDate(date, equalTo: Date(), toGranularity: .year) ? style : style.year()))"
     }
     static func parts(_ parts: [String?]) -> String { parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
-    /// Sätze mit gleichem Gewicht zusammen: „60 kg × 8, 8, 8, 7“.
-    static func results(_ sets: [StrengthSet]) -> String {
-        let groups: [String] = ExerciseHistory.groups(sets).map { group in
-            let amounts: String = group.map { "\($0.seconds ?? $0.reps)" }.joined(separator: ", ")
-            guard let first = group.first else { return "" }
-            let unit: String = first.isTimed ? " Sek." : first.weightKg > 0 ? "" : " Wdh."
-            return first.weightKg > 0 ? "\(weight(first.weightKg)) kg × \(amounts)\(unit)" : "\(amounts)\(unit)"
-        }
-        return groups.joined(separator: " · ")
-    }
 }
 
 /// Linie mit einem Punkt je Training, der letzte hell. Darunter nur das erste und das letzte Datum.
@@ -294,7 +284,7 @@ private struct UebungKurve: View {
         }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { (_: AxisValue) in
-                AxisGridLine().foregroundStyle(Theme.Fitness.rim)
+                AxisGridLine().foregroundStyle(Theme.Fitness.chip)
                 AxisValueLabel().font(.caption).foregroundStyle(Theme.textSoft)
             }
         }
@@ -324,7 +314,7 @@ private struct UebungVerlauf: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(entries) { entry in
-                if entry.id != entries.first?.id { Theme.Fitness.chip.frame(height: 1).accessibilityHidden(true) }
+                if entry.id != entries.first?.id { Theme.Fitness.group.frame(height: 1).accessibilityHidden(true) }
                 row(entry)
             }
         }
@@ -341,7 +331,7 @@ private struct UebungVerlauf: View {
         .fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.m).accessibilityElement(children: .combine)
     }
     private func date(_ entry: ExerciseHistory.Entry) -> some View { Text.ganz(TrainingText.namedDate(entry.date)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text) }
-    private func detail(_ entry: ExerciseHistory.Entry) -> some View { Text.ganz(TrainingText.parts([entry.title, entry.volumeText])).font(.footnote).foregroundStyle(Theme.Fitness.soft) }
+    private func detail(_ entry: ExerciseHistory.Entry) -> some View { Text.ganz(TrainingText.parts([entry.title, entry.volumeText])).font(.footnote).foregroundStyle(Theme.Fitness.mid) }
 
     private func tile(_ set: StrengthSet, isRecord: Bool) -> some View {
         let text = TrainingText.result(set)
@@ -349,9 +339,9 @@ private struct UebungVerlauf: View {
             if isRecord { Image(systemName: "trophy").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true) }
             Text.ganz(text, spoken: isRecord ? "\(text), Bestwert" : text)
         }
-        .font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(isRecord ? Theme.Fitness.best : Theme.text)
+        .font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(isRecord ? Theme.Fitness.tintText : Theme.text)
         .padding(.horizontal, 9).padding(.vertical, Theme.Space.xs)
-        .background(isRecord ? Theme.Fitness.sign.opacity(0.18) : Theme.Fitness.tile, in: .rect(cornerRadius: 10, style: .continuous))
+        .background(isRecord ? Theme.Fitness.tintFill : Theme.Fitness.tile, in: .rect(cornerRadius: 10, style: .continuous))
     }
 }
 

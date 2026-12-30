@@ -1,5 +1,12 @@
 import Foundation
 
+/// Der beste Satz, den es bei einer Übung je gab, mit dem bisherigen Bestwert.
+public struct StrengthRecord: Equatable, Sendable {
+    /// `maximum`: geschätztes Einwiederholungsmaximum in Kilogramm.
+    public enum Value: Equatable, Sendable { case seconds(Int, before: Int), maximum(Double, before: Double), reps(Int, before: Int) }
+    public let setID: UUID, value: Value
+}
+
 public enum StrengthMath {
     /// Geschätztes Einwiederholungsmaximum nach Epley: Gewicht × (1 + Wdh. / 30). Eine Wiederholung ist das Gewicht selbst.
     public static func oneRepMax(weight: Double, reps: Int) -> Double {
@@ -10,6 +17,34 @@ public enum StrengthMath {
     /// Bester Schätzwert eines Trainings. Über 12 Wiederholungen ist die Formel zu ungenau.
     static func best(_ sets: [StrengthSet]) -> Double? {
         sets.filter { $0.done && $0.kind.countsAsWork && $0.weightKg > 0 && (1...12).contains($0.reps) }.map { oneRepMax(weight: $0.weightKg, reps: $0.reps) }.max()
+    }
+
+    /// Ob diese Sätze einer Übung alle früheren schlagen, und welcher davon. Beim ersten Mal gibt es keinen Rekord, sonst wäre jeder Satz einer.
+    /// Verglichen wird nur Gleiches: Zeit mit Zeit, Schätzwert mit Schätzwert und Wiederholungen nur, wenn nie ein Gewicht dabei war.
+    public static func record(in now: [StrengthSet], since before: [StrengthSet]) -> StrengthRecord? {
+        let new = now.filter { $0.done && $0.kind.countsAsWork }, old = before.filter { $0.done && $0.kind.countsAsWork }
+        if let best = new.filter(\.isTimed).max(by: { ($0.seconds ?? 0) < ($1.seconds ?? 0) }), new.allSatisfy(\.isTimed) {
+            guard let seconds = best.seconds, let was = old.compactMap(\.seconds).max(), seconds > was else { return nil }
+            return StrengthRecord(setID: best.id, value: .seconds(seconds, before: was))
+        }
+        let rated = new.compactMap { set in self.best([set]).map { (set: set, value: $0) } }
+        if let best = rated.max(by: { $0.value < $1.value }) {
+            // Kleiner als die angezeigte Stelle ist kein Unterschied.
+            guard let was = self.best(old), best.value > was + 0.05 else { return nil }
+            return StrengthRecord(setID: best.set.id, value: .maximum(best.value, before: was))
+        }
+        let counted = new.filter { !$0.isTimed }, was = old.filter { !$0.isTimed }
+        guard (counted + was).allSatisfy({ $0.weightKg == 0 }), let best = counted.max(by: { $0.reps < $1.reps }), let most = was.map(\.reps).max(), best.reps > most else { return nil }
+        return StrengthRecord(setID: best.id, value: .reps(best.reps, before: most))
+    }
+
+    /// Erledigte Arbeitssätze, zusammengefasst, solange das Gewicht gleich bleibt: für „60 kg × 8, 8 · 62,5 kg × 6“.
+    public static func runs(_ sets: [StrengthSet]) -> [[StrengthSet]] {
+        var result: [[StrengthSet]] = []
+        for set in sets where set.done && set.kind.countsAsWork {
+            if let last = result.last?.last, last.weightKg == set.weightKg, last.isTimed == set.isTimed { result[result.count - 1].append(set) } else { result.append([set]) }
+        }
+        return result
     }
 
     public static func progress(for exerciseID: String, in sessions: [StrengthSession]) -> ExerciseProgress {
@@ -34,8 +69,10 @@ public enum StrengthMath {
 
     /// Vorlage mit den Gewichten und Wiederholungen vom letzten Mal, Satzart für Satzart. Kennungen und Pausen bleiben.
     /// Wurden zuletzt weniger Sätze geschafft, übernehmen die übrigen das Gewicht, wenn sie genauso schwer geplant sind.
+    /// Zählte ein Satz zuletzt Wiederholungen statt Zeit, gilt das wieder, außer die Vorlage wurde danach umgestellt (`countingSetAt`).
     public static func filled(_ block: ExerciseBlock, from sessions: [StrengthSession]) -> ExerciseBlock {
         let last = progress(for: block.exerciseID, in: sessions).lastSets
+        let keepsCounting: Bool = block.countingSetAt.map { set in !sessions.contains { $0.start > set && $0.blocks.contains { $0.exerciseID == block.exerciseID && $0.sets.contains(where: \.done) } } } ?? false
         var result = block, carried: [SetKind: (planned: Double, used: Double)] = [:]
         for i in block.sets.indices {
             let set = block.sets[i]
@@ -46,8 +83,9 @@ public enum StrengthMath {
             }
             carried[set.kind] = (set.weightKg, before.weightKg)
             result.sets[i].weightKg = before.weightKg
-            // Zählt die Vorlage inzwischen anders, etwa nach Zeit, gilt ihre eigene Vorgabe.
-            if before.isTimed == set.isTimed { result.sets[i].reps = before.reps; result.sets[i].seconds = before.seconds }
+            if keepsCounting, before.isTimed != set.isTimed { continue }
+            result.sets[i].reps = before.reps
+            result.sets[i].seconds = before.seconds ?? (before.reps > 0 ? nil : block.sets[i].seconds)
         }
         return result
     }

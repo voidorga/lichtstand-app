@@ -7,72 +7,72 @@ struct KraftZeile: View {
     /// `ready`: als Nächstes dran.
     enum Stand { case open, ready, running, done }
     @Binding var set: StrengthSet
-    /// `title`: zum Vorlesen, „Satz 2“ oder „Aufwärmsatz 1“.
-    let title: String, mark: String, showsWeight: Bool, stand: Stand
+    /// `title`: zum Vorlesen, „Satz 2“ oder „Aufwärmsatz 1“. `hasNoWeight`: Übung ohne Gerät, dort steht ohne Zusatzgewicht „ohne“. `showsWeight`: `false` bei Übungen, die nur Wiederholungen zählen.
+    let title: String, mark: String, isTimed: Bool, hasNoWeight: Bool, showsWeight: Bool, stand: Stand
     let focus: FocusState<SatzFeld?>.Binding
-    let press: () -> Void, remove: () -> Void
+    /// `choose` öffnet die Satzart.
+    let press: () -> Void, choose: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .callout) private var grown: CGFloat = 37
-
-    /// Wiederholungen oder Sekunden. Das sagt der Satz selbst, an der Tastatur lässt er sich umstellen.
-    private var isTimed: Bool { self.set.isTimed }
 
     var body: some View {
         // Neben Nummer und Knopf bliebe in sehr großer Schrift für „112,5 kg“ kein Platz.
         if typeSize >= .xxxLarge {
             VStack(spacing: Theme.Space.s) {
-                HStack { kindMenu; Spacer(minLength: 0); button }
+                HStack { kind; Spacer(minLength: 0); button }
                 if showsWeight { weight }
                 amount
             }
             .padding(.vertical, Theme.Space.xs)
         } else {
-            HStack(spacing: Theme.Space.s) { kindMenu; if showsWeight { weight }; amount; button }
+            HStack(spacing: 9) { kind; if showsWeight { weight }; amount; button }
         }
     }
 
     // MARK: Aussehen
 
     private var isDone: Bool { stand == .done }
+    private var isCurrent: Bool { stand == .ready || stand == .running }
     /// Wächst mit der Schrift, aber nicht über eine sinnvolle Größe für Kreise hinaus.
     private var height: CGFloat { min(grown, 64) }
-    private var rim: Color { stand == .ready || stand == .running ? Theme.Fitness.current : Theme.Fitness.rim }
+    private var rim: Color { isDone ? .clear : isCurrent ? Theme.Fitness.current : Theme.Fitness.open }
+    private var rimWidth: CGFloat { isCurrent ? 1.5 : 1 }
     private var text: Color { isDone ? Theme.Fitness.doneText : Theme.text }
-    /// Auf Grün deckender, sonst wäre die Einheit dort kaum zu lesen.
-    private var unitOpacity: Double { isDone ? 0.82 : 0.6 }
 
     /// Runde Fläche, deren Tippfläche nicht mehr Platz nimmt als der Kreis.
-    private func circle(fill: Color, rim: Color, @ViewBuilder _ content: () -> some View) -> some View {
-        content().frame(width: height, height: height).background(fill, in: .circle).overlay { Circle().strokeBorder(rim, lineWidth: 1) }.tapArea(isWide: true)
+    private func circle(fill: Color, @ViewBuilder _ content: () -> some View) -> some View {
+        content().frame(width: height, height: height).background(fill, in: .circle).overlay { Circle().strokeBorder(rim, lineWidth: rimWidth) }.tapArea(isWide: true)
     }
     private var slack: CGFloat { max(0, (44 - height) / 2) }
 
     private func box(_ field: SatzFeld, @ViewBuilder _ content: () -> some View) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous), isFocused = focus.wrappedValue == field
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous), isFocused = focus.wrappedValue == field
         return HStack(spacing: Theme.Space.xs, content: content)
             .font(.callout.weight(.semibold).monospacedDigit()).foregroundStyle(text)
-            .frame(maxWidth: .infinity, minHeight: height)
-            .background(isDone ? Theme.Fitness.done : .clear, in: shape)
-            .overlay { shape.strokeBorder(isFocused ? Theme.text : isDone ? .clear : rim, lineWidth: isFocused ? 1.5 : 1) }
+            .frame(maxWidth: .infinity, minHeight: height - 1)
+            .background(isFocused ? Theme.Fitness.glass : isDone ? Theme.Fitness.done : .clear, in: shape)
+            .overlay { shape.strokeBorder(isFocused ? Theme.text : rim, lineWidth: isFocused ? 2 : rimWidth) }
             // Die ganze Fläche öffnet das Feld, auch der Rand darüber und darunter.
             .tapArea(maxWidth: .infinity).onTapGesture { focus.wrappedValue = field }
     }
-    private func unit(_ name: String) -> some View { Text(name).lineLimit(1).fixedSize().opacity(unitOpacity).accessibilityHidden(true) }
+    private func unit(_ name: String) -> some View {
+        Text(name).lineLimit(1).fixedSize().fontWeight(.medium).foregroundStyle(isDone ? Theme.Fitness.doneText : Theme.Fitness.unit).accessibilityHidden(true)
+    }
 
     // MARK: Felder
 
     private var weight: some View {
-        let field = SatzFeld(setID: set.id, part: .weight)
+        let field = SatzFeld(setID: set.id, part: .weight), isEmpty = hasNoWeight && set.weightKg == 0
         return box(field) {
-            TrainingZahl(value: $set.weightKg, decimals: true, maximum: 999, label: "\(title), Gewicht in Kilogramm", empty: "—", focus: focus, field: field).fixedSize()
-            if set.weightKg > 0 { unit("kg") }
+            TrainingZahl(value: $set.weightKg, decimals: true, maximum: 999, label: "\(title), Gewicht in Kilogramm", empty: isEmpty ? "ohne" : "0", emptyColor: text, focus: focus, field: field).fixedSize()
+            if !isEmpty { unit("kg") }
         }
     }
 
     private var amount: some View {
         let field = SatzFeld(setID: set.id, part: .amount)
         return box(field) {
-            TrainingZahl(value: amountValue, decimals: false, maximum: isTimed ? 3600 : 999, label: "\(title), \(isTimed ? "Sekunden" : "Wiederholungen")", empty: "0", focus: focus, field: field).fixedSize()
+            TrainingZahl(value: amountValue, decimals: false, maximum: isTimed ? 3600 : 999, label: "\(title), \(isTimed ? "Sekunden" : "Wiederholungen")", empty: "0", emptyColor: text, focus: focus, field: field).fixedSize()
             unit(isTimed ? "Sek." : "Wdh.")
         }
     }
@@ -84,28 +84,26 @@ struct KraftZeile: View {
 
     // MARK: Knöpfe
 
-    private var kindMenu: some View {
-        Menu {
-            Picker("Satzart", selection: $set.kind) { ForEach(SetKind.offered, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
-            Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
-        } label: {
-            circle(fill: isDone ? Theme.Fitness.done : .clear, rim: isDone ? .clear : rim) {
+    private var kind: some View {
+        Button(action: choose) {
+            circle(fill: isDone ? Theme.Fitness.done : .clear) {
                 Text(mark).lineLimit(1).minimumScaleFactor(0.5).font(.callout.weight(.semibold).monospacedDigit()).foregroundStyle(text)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap)
         .accessibilityLabel(set.kind.countsAsWork ? "\(title), \(set.kind.trainingName)" : title).accessibilityHint("Satzart ändern oder Satz löschen")
         .padding(.horizontal, -slack)
     }
 
     private var button: some View {
         Button(action: press) {
-            circle(fill: isDone ? Theme.Fitness.doneMark : .clear, rim: isDone ? .clear : rim) {
+            circle(fill: isDone ? Theme.Fitness.doneMark : .clear) {
                 Image(systemName: stand == .running || isDone ? "checkmark" : "play.fill").font(.system(size: height * 0.42, weight: .semibold))
-                    .foregroundStyle(isDone ? Theme.onAccent : Theme.text)
+                    .foregroundStyle(isDone ? Theme.Fitness.doneSign : Theme.text)
             }
         }
-        .buttonStyle(.plain).accessibilityLabel(buttonName)
+        // Die Haptik spielt die Trainingsseite, auch für den Knopf in der Leiste.
+        .buttonStyle(.tap(nil)).accessibilityLabel(buttonName)
         .padding(.horizontal, -slack)
     }
     private var buttonName: String {
@@ -117,69 +115,97 @@ struct KraftZeile: View {
     }
 }
 
+/// Unter einem laufenden Satz nach Zeit: wie viel schon gehalten ist.
+struct KraftHalten: View {
+    let control: KraftSteuerung, goal: Int
+    var body: some View {
+        VStack(spacing: Theme.Space.s) {
+            KraftTakt(start: control.clockStart) { now in
+                GeometryReader { place in
+                    Capsule().fill(Theme.Fitness.workSign).frame(width: place.size.width * min(1, CGFloat(control.workingSeconds(at: now)) / CGFloat(max(1, goal))))
+                }
+                .frame(height: 6).background(Theme.Fitness.glass, in: .capsule)
+            }
+            .padding(.horizontal, 46).accessibilityHidden(true)
+            Text.ganz("Zählt herunter und danach weiter, bis du abhakst.").font(.footnote).foregroundStyle(Theme.Fitness.mid)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.s)
+    }
+}
+
+/// Der Satz ist der beste, den es bei dieser Übung je gab.
+struct KraftRekord: View {
+    var body: some View {
+        Label(ganz: "Neuer Rekord", systemImage: "trophy").labelStyle(ZeichenUeberText()).font(.footnote.weight(.semibold)).foregroundStyle(Theme.Fitness.tintText)
+            .padding(.horizontal, 10).padding(.vertical, Theme.Space.xs).background(Theme.Fitness.tintFill, in: .rect(cornerRadius: 10, style: .continuous))
+    }
+}
+
 /// Die Pause zwischen zwei Sätzen, auch nach dem letzten. Vorher steht dort die geplante, danach in Grün die wirkliche.
 struct KraftPause: View {
     enum Stand: Equatable { case planned, running, over, taken(TimeInterval) }
-    let control: KraftSteuerung, set: StrengthSet, planned: Int, title: String, stand: Stand
+    let control: KraftSteuerung, set: StrengthSet, planned: Int, title: String, stand: Stand, isRecord: Bool
+    /// Öffnet das Blatt für diese Pause.
+    let change: () -> Void
 
     /// Der Abstand zu den Zeilen ist kleiner als die Tippfläche, sie ragt deshalb darüber hinaus.
     static let overlap: CGFloat = 6
+    /// Angehalten steht die Restzeit still und lässt sich nicht ändern.
+    private var isCounting: Bool { stand == .running && !control.isPaused }
 
     var body: some View {
-        HStack(spacing: 0) {
-            line(from: .leading)
-            if stand == .running { step("−15", "15 Sekunden kürzer", by: -15) }
+        HStack(spacing: isCounting ? Theme.Space.s : 0) {
+            line
+            if isCounting { step("−15", "15 Sekunden kürzer", by: -15) }
             capsule
-            if stand == .running { step("+15", "15 Sekunden länger", by: 15) }
-            line(from: .trailing)
+            if isRecord { KraftRekord().padding(.leading, Theme.Space.s) }
+            if isCounting { step("+15", "15 Sekunden länger", by: 15) }
+            line
         }
         .padding(.vertical, -Self.overlap)
     }
 
-    /// Läuft nach außen aus.
-    private func line(from edge: UnitPoint) -> some View {
-        LinearGradient(colors: [Theme.Fitness.line.opacity(0), Theme.Fitness.line], startPoint: edge, endPoint: edge == .leading ? .trailing : .leading)
-            .frame(height: 1).frame(maxWidth: .infinity).accessibilityHidden(true)
-    }
+    private var line: some View { Theme.Fitness.line.frame(height: 1).frame(maxWidth: .infinity).accessibilityHidden(true) }
 
     private func step(_ text: String, _ name: String, by seconds: TimeInterval) -> some View {
         Button { control.extendRest(by: seconds) } label: {
-            Text(text).lineLimit(1).fixedSize().font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.s).tapArea(isWide: true)
+            Text(text).lineLimit(1).fixedSize().font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+                .frame(minWidth: 50, minHeight: 32).background(Theme.Fitness.glass, in: .capsule).tapArea(isWide: true)
         }
         .buttonStyle(.tap).accessibilityLabel(name)
     }
 
     @ViewBuilder private var capsule: some View {
         switch stand {
-        case .planned: menu { label(planned == 0 ? "Aus" : TrainingText.running(planned)) }.accessibilityLabel("Pause nach \(title)").accessibilityValue(planned == 0 ? "Aus" : TrainingText.spokenTime(planned))
+        case .planned:
+            Button(action: change) { label(planned == 0 ? "Aus" : TrainingText.running(planned)).tapArea(isWide: true) }
+                .buttonStyle(.tap).accessibilityLabel("Pause nach \(title)").accessibilityValue(planned == 0 ? "Aus" : TrainingText.spokenTime(planned)).accessibilityHint("Pause ändern")
+        case .running where control.isPaused:
+            KraftTakt(start: control.clockStart) { now in still("noch \(TrainingText.running(left(at: now)))", TrainingText.spokenTime(left(at: now)), name: "Pause angehalten") }
         case .running:
-            // Der Takt umschließt nur Text und Wert, sonst schlösse sich ein offenes Menü jede Sekunde.
-            menu {
-                KraftTakt(start: control.clockStart) { now in label(TrainingText.running(left(at: now)), fill: Theme.Fitness.restFill, text: Theme.onAccent, rim: .clear) }
+            KraftTakt(start: control.clockStart) { now in
+                Text(TrainingText.running(left(at: now))).lineLimit(1).fixedSize().font(.headline.monospacedDigit()).foregroundStyle(Theme.page)
+                    .padding(.horizontal, 10).frame(minWidth: 74, minHeight: 34).background(Theme.Fitness.restFill, in: .rect(cornerRadius: 12, style: .continuous))
+                    .tapArea(isWide: true).accessibilityElement(children: .ignore).accessibilityLabel("Pause läuft").accessibilityValue(TrainingText.spokenTime(left(at: now)))
+                    .accessibilityAddTraits(.updatesFrequently)
             }
-            .accessibilityLabel("Pause läuft").accessibilityHint("Pause ändern oder überspringen")
-        case .over: label(TrainingText.running(planned)).tapArea(isWide: true).accessibilityElement(children: .ignore).accessibilityLabel("Pause nach \(title)").accessibilityValue("\(TrainingText.spokenTime(planned)), vorbei")
+        case .over: still(TrainingText.running(planned), "\(TrainingText.spokenTime(planned)), vorbei", name: "Pause nach \(title)")
         case .taken(let seconds):
-            label(TrainingText.running(Int(seconds.rounded())), text: Theme.Fitness.doneText).tapArea(isWide: true)
-                .accessibilityElement(children: .ignore).accessibilityLabel("Pause nach \(title)").accessibilityValue(TrainingText.spokenTime(Int(seconds.rounded())))
+            let whole = Int(seconds.rounded())
+            still(TrainingText.running(whole), TrainingText.spokenTime(whole), name: "Pause nach \(title)", color: Theme.Fitness.doneText)
         }
     }
 
     private func left(at now: Date) -> Int { Int(control.session.restLeft(at: now).rounded(.up)) }
 
-    private func menu(@ViewBuilder _ label: () -> some View) -> some View {
-        Menu {
-            if stand == .running { Button("Pause überspringen", systemImage: "forward.end.fill") { control.stopRest() } }
-            Picker("Pause nach diesem Satz", selection: Binding(get: { planned }, set: { control.changeRest(after: set.id, to: $0) })) {
-                ForEach(TrainingText.restChoices(with: planned), id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
-            }
-        } label: { label().tapArea(isWide: true) }
-        .buttonStyle(.plain)
+    /// Nur zum Ansehen.
+    private func still(_ time: String, _ spoken: String, name: String, color: Color = Theme.Fitness.bright) -> some View {
+        label(time, color: color).tapArea(isWide: true).accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(spoken)
     }
-
-    private func label(_ time: String, fill: Color = .clear, text: Color = Theme.text, rim: Color = Theme.Fitness.rim) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-        return Text(time).lineLimit(1).fixedSize().font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(text)
-            .padding(.horizontal, 9).padding(.vertical, 2.5).background(fill, in: shape).overlay { shape.strokeBorder(rim, lineWidth: 1) }
+    private func label(_ time: String, color: Color = Theme.Fitness.bright) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        return Text(time).lineLimit(1).fixedSize().font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+            .padding(.horizontal, 10).padding(.vertical, 3).overlay { shape.strokeBorder(Theme.Fitness.open, lineWidth: 1) }
     }
 }

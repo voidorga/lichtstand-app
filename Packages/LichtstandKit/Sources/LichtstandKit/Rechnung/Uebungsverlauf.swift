@@ -28,7 +28,7 @@ public struct ExerciseHistory: Sendable {
         public var title: String {
             switch self {
             case .weight: "Höchstes Gewicht"
-            case .bestSet: "Bester Satz"
+            case .bestSet: "Bester Satz, kg × Wdh."
             case .volume: "Bewegt im Training"
             case .oneRepMax: "1RM, geschätzt"
             case .reps: "Meiste Wiederholungen"
@@ -64,21 +64,14 @@ public struct ExerciseHistory: Sendable {
     public let entries: [Entry]
 
     public init(_ exerciseID: String, in sessions: [StrengthSession]) {
-        var best: [Bool: StrengthSet] = [:], entries: [Entry] = []
+        var before: [StrengthSet] = [], entries: [Entry] = []
         for session in sessions.sorted(by: { $0.start < $1.start }) {
             let blocks: [ExerciseBlock] = session.blocks.filter { $0.exerciseID == exerciseID }
             let sets: [StrengthSet] = blocks.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }
             guard !sets.isEmpty else { continue }
-            var record: UUID?
-            // Sätze nach Zeit und nach Wiederholungen lassen sich nicht vergleichen, jede Art hat ihren eigenen Bestwert.
-            for isTimed in [false, true] {
-                guard let top = Self.best(sets.filter { $0.isTimed == isTimed }) else { continue }
-                if let old = best[isTimed] {
-                    guard Self.isBetter(top, than: old) else { continue }
-                    if record == nil { record = top.id }
-                }
-                best[isTimed] = top
-            }
+            // Dieselbe Rechnung wie „Neuer Rekord“ im Training.
+            let record: UUID? = StrengthMath.record(in: sets, since: before)?.setID
+            before += sets
             let volume: Double = sets.reduce(0) { $0 + $1.weightKg * Double($1.reps) }
             entries.append(Entry(id: session.id, date: session.start, title: session.title, sets: sets.map(\.withoutTimes), volumeKg: volume, recordID: record))
         }
@@ -168,15 +161,6 @@ public struct ExerciseHistory: Sendable {
         let part: String = day <= 10 ? "Anfang" : day <= 20 ? "Mitte" : "Ende"
         let text: String = "\(part) \(months[month - 1])"
         return year == calendar.component(.year, from: now) ? text : "\(text) \(year)"
-    }
-
-    /// Sätze hintereinander mit gleichem Gewicht, für „60 kg × 8, 8, 8, 7“.
-    public static func groups(_ sets: [StrengthSet]) -> [[StrengthSet]] {
-        var groups: [[StrengthSet]] = []
-        for set in sets {
-            if let last = groups.last?.last, last.weightKg == set.weightKg, last.isTimed == set.isTimed { groups[groups.count - 1].append(set) } else { groups.append([set]) }
-        }
-        return groups
     }
 }
 

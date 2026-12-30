@@ -85,10 +85,10 @@ struct EigeneUebungView: View {
             title("Zählt in")
             FitnessSegment(name: "Zählt in", options: [(.weight, "kg und Wdh."), (.repsOnly, "Nur Wdh."), (.seconds, "Dauer")], selection: $draft.unit)
             title("Gerät")
-            FitnessReihe { ForEach(devices, id: \.self) { item in FitnessWahl(item.choiceName, isOn: draft.equipment == item) { draft.equipment = item } } }
+            FitnessReihe { ForEach(devices, id: \.self) { item in FitnessWahl(item.fitnessName, isOn: draft.equipment == item) { draft.equipment = item } } }
                 .padding(.horizontal, -Theme.Space.l)
             muscles.padding(.top, Theme.Space.m)
-            Text.ganz("Tipp auf einen Muskel, um ihn zu wählen. So zählt die Übung in deiner Muskelerholung mit.").font(.footnote).foregroundStyle(Theme.Fitness.soft)
+            Text.ganz("Tipp auf einen Muskel, um ihn zu wählen. So zählt die Übung in deiner Muskelerholung mit.").font(.footnote).foregroundStyle(Theme.Fitness.mid)
                 .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6).padding(.top, Theme.Space.m)
             title("Ausführung")
             TextField(leise: "Worauf willst du achten?", text: $draft.hint, axis: .vertical).lineLimit(2...8).focused($focus, equals: .hint).accessibilityLabel("Ausführung").foregroundStyle(Theme.text)
@@ -126,7 +126,7 @@ struct EigeneUebungView: View {
                 Text.ganz(name).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Menu {
                     ForEach(draft.roles.unused) { muscle in Button(muscle.shortName) { draft.roles.assign(muscle, isPrimary: isPrimary) } }
-                } label: { KraftKreis("plus", size: 28, fill: Theme.Fitness.line, hasRim: false) }
+                } label: { FitnessKreis("plus", size: 28, fill: Theme.Fitness.line, hasRim: false) }
                     .buttonStyle(.plain).accessibilityLabel(isPrimary ? "Hauptmuskel hinzufügen" : "Helfenden Muskel hinzufügen")
             }
             KapselFluss { ForEach(chosen) { muscle in capsule(muscle, isPrimary: isPrimary) } }

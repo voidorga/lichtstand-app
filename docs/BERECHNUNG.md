@@ -576,6 +576,9 @@ Die Zuordnung der Lebensmittel, die Anteile an Fleisch in Gerichten, die Regeln 
 
 - **Geschätzter Bestwert (1RM):** Epley, `Gewicht × (1 + Wiederholungen ÷ 30)`, bei einer Wiederholung das Gewicht selbst. Für Bestwerte zählen nur Sätze mit 1 bis 12 Wiederholungen, darüber wird die Schätzung ungenau.
 - **Muskelfrische:** `e^(−Ermüdung ÷ 7)`. Jeder harte Satz ermüdet den Hauptmuskel voll und Hilfsmuskeln halb. Die Ermüdung klingt mit einer Zeitkonstante von 38 Std. (große Muskeln) bzw. 28 Std. (kleine) ab. Ausdauer zählt mit: 40 Rohpunkte entsprechen etwa einem Satz. Eigene Festlegungen.
+- **Bester Satz:** erst das Gewicht, bei gleichem Gewicht die Wiederholungen oder Sekunden. Der Pokal im Verlauf einer Übung folgt dagegen derselben Rechnung wie „Neuer Rekord“ im Training: Schätzwert, ohne Gewicht Wiederholungen, bei Dauer Sekunden.
+- **Kurve einer Übung:** ein Wert je Training aus erledigten Arbeitssätzen, höchstes Gewicht, Gewicht × Wiederholungen des besten Satzes, bewegtes Gewicht, Schätzwert, meiste Wiederholungen oder längste Dauer. „Mehr als Anfang November“ vergleicht den höchsten Wert im Zeitraum mit dem ersten.
+- **Dauer einer Routine:** je Übung 60 Sek. zum Aufbauen, je Satz 40 Sek. oder seine eingestellte Dauer, dazu die Pausen ohne die letzte, auf 5 Min. gerundet. Eigene Schätzung.
 - **Scheiben:** größte zuerst, je Seite. Geht ein Gewicht nicht genau auf, zeigt die App die nächstkleinere mögliche Beladung.
 
 **Grenzen:** Die Frische beschreibt nur erfasstes Training, keinen Muskelkater und keine Verletzung.

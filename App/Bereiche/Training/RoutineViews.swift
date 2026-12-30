@@ -47,7 +47,7 @@ struct RoutinenView: View {
 
     private var empty: some View {
         FitnessLeer("Noch keine Routine", "Leg deine Übungen einmal fest und starte sie danach mit einem Tipp.", isDashed: true) {
-            GeraetZeichen(equipment: .barbell, size: 36)
+            GeraetZeichen(.barbell, size: 36)
         } actions: {
             FitnessKnopf("Routine anlegen") { sheet = .edit(Routine(name: "")) }.frame(maxWidth: 260)
             FitnessLink("Ohne Routine starten") { flow.start(TrainingStart(title: "Freies Training"), model: model) }
@@ -86,7 +86,7 @@ struct RoutinenView: View {
             Button("Kategorie ändern", systemImage: "square.grid.2x2") { sheet = .category(routine) }
             Button("Duplizieren", systemImage: "plus.square.on.square") { duplicate(routine) }
             Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { toDelete = routine } }
-        } label: { KraftKreis("ellipsis", size: 38, fill: Theme.Fitness.faint, hasRim: false) }
+        } label: { FitnessKreis("ellipsis", size: 38, fill: Theme.Fitness.group, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Optionen für \(routine.name)")
     }
 
@@ -130,7 +130,7 @@ private struct RoutineKarte<Options: View>: View {
                         // Das Zeichen hängt am Text, sonst stünde es bei zwei Zeilen neben beiden.
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text.ganz(routine.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
-                            if routine.isPinned == true { Image(systemName: "pin").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.Fitness.sign) }
+                            if routine.isPinned == true { Image(systemName: "pin").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.Fitness.tint) }
                         }
                         Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft)
                     }
@@ -141,13 +141,13 @@ private struct RoutineKarte<Options: View>: View {
             .buttonStyle(.card)
             .accessibilityLabel(routine.name).accessibilityValue(routine.isPinned == true ? "Angeheftet, \(detail)" : detail).accessibilityHint("Öffnet die Routine zum Bearbeiten")
             HStack(spacing: 6) {
-                Button(action: start) { KraftKreis("play.fill", size: 38, fill: Theme.Fitness.glass, hasRim: false) }.buttonStyle(.tap).accessibilityLabel("\(routine.name) starten")
+                Button(action: start) { FitnessKreis("play.fill", size: 38, fill: Theme.Fitness.knob, hasRim: false) }.buttonStyle(.tap).accessibilityLabel("\(routine.name) starten")
                 menu
             }
         }
         .padding(.vertical, Theme.Space.xs).padding(.leading, 14).padding(.trailing, 5)
         .background(Theme.card, in: .rect(cornerRadius: 25, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(Theme.Fitness.card, lineWidth: 1) }
+        .overlay { RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
     }
 }
 
@@ -191,9 +191,8 @@ struct KategorieBlatt: View {
     }
 
     var body: some View {
-        CompactSheet("Kategorie", pinsActions: true, discards: true) {
+        CompactSheet("Kategorie", subtitle: name.isEmpty ? nil : name, look: .fitness, pinsActions: true, discards: true) {
             VStack(spacing: Theme.Space.s) {
-                if !name.isEmpty { Text.ganz(name).font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).padding(.top, -Theme.Space.m).padding(.bottom, Theme.Space.s) }
                 ForEach(names, id: \.self) { item in
                     let count = RoutineShelf.count(item, in: model.data.routines)
                     row(item, detail: count == 0 ? nil : TrainingText.count(count, "Routine", "Routinen"), isOn: !isWriting && RoutineShelf.isSame(chosen, item)) { choose(item) }
@@ -217,14 +216,14 @@ struct KategorieBlatt: View {
             HStack(spacing: Theme.Space.m) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text.ganz(title).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
-                    if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.Fitness.soft) }
+                    if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.Fitness.mid) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if isOn { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.onAccent).frame(width: 26, height: 26).background(Theme.selected, in: .circle) }
             }
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(minHeight: 58)
-            .background(isOn ? Theme.cardStrong : Theme.Fitness.faint, in: shape)
-            .overlay { shape.strokeBorder(isOn ? Theme.selected : Theme.Fitness.card, lineWidth: isOn ? 2 : 1) }.contentShape(shape)
+            .background(isOn ? Theme.cardStrong : Theme.Fitness.group, in: shape)
+            .overlay { shape.strokeBorder(isOn ? Theme.selected : Theme.Fitness.rimSoft, lineWidth: isOn ? 2 : 1) }.contentShape(shape)
         }
         .buttonStyle(.card(nil)).accessibilityAddTraits(isOn ? .isSelected : [])
     }

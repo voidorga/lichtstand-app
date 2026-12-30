@@ -190,9 +190,9 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
     }
     private func sets(_ weight: Double, _ reps: Int...) -> [StrengthSet] { reps.map { StrengthSet(weightKg: weight, reps: $0) } }
 
-    /// Der Pokal steht nur an dem Satz, der besser war als alles davor, nie im ersten Training und höchstens einmal je Training.
+    /// Der Pokal steht an demselben Satz wie „Neuer Rekord“ im Training, nie im ersten Training und höchstens einmal je Training.
     @Test func bestwerte() {
-        let all = [training(35, sets(52.5, 8, 8)), training(28, sets(55, 8, 8, 7)), training(21, sets(55, 8, 8)), training(14, sets(55, 9) + sets(50, 12)), training(7, sets(50, 20)), training(0, sets(57.5, 5, 6, 6))]
+        let all = [training(35, sets(52.5, 8, 8)), training(28, sets(55, 8, 8, 7)), training(21, sets(55, 8, 8)), training(14, sets(55, 9) + sets(50, 12)), training(7, sets(50, 20)), training(0, sets(57.5, 5, 8, 6))]
         let entries = history(all.reversed()).entries
         #expect(entries.map(\.id) == all.reversed().map(\.id) && entries[0].title == "Beine")
         func record(_ entry: ExerciseHistory.Entry) -> Int? { entry.sets.firstIndex { $0.id == entry.recordID } }
@@ -264,11 +264,6 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
         #expect(text(11, 4) == "Anfang November" && text(3, 11) == "Mitte März" && text(5, 21) == "Ende Mai" && text(12, 31, 2025) == "Ende Dezember 2025")
     }
 
-    @Test func gleicheGewichteZusammen() {
-        let groups = ExerciseHistory.groups(sets(60, 8, 8) + sets(50, 10) + sets(60, 6) + [StrengthSet(weightKg: 60, seconds: 20)])
-        #expect(groups.map(\.count) == [2, 1, 1, 1] && ExerciseHistory.groups([]).isEmpty)
-    }
-
     /// Umschalten an der Tastatur: Ein Fehltipp kostet nichts, erledigte Sätze bleiben.
     @Test func wiederholungenOderDauer() {
         var list = sets(60, 12, 10) + [StrengthSet(weightKg: 60, reps: 9, done: true)], memory = SetAmounts()
@@ -284,13 +279,15 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
         #expect(hold[0].reps == 8 && !hold[0].isTimed)
     }
 
-    /// Die Vorgabe der Routine gilt, wenn zuletzt anders gezählt wurde. Vorher wurden aus 40 Sekunden 8 Wiederholungen mit 40 Sekunden.
-    @Test func vorlageMitAndererZaehlung() {
-        let last = [training(7, sets(60, 8))], hold = ExerciseBlock(exerciseID: squat, sets: [StrengthSet(weightKg: 20, seconds: 40)])
-        let filled = StrengthMath.filled(hold, from: last).sets[0]
-        #expect(filled.seconds == 40 && filled.reps == 0 && filled.weightKg == 60)
-        let back = StrengthMath.filled(ExerciseBlock(exerciseID: squat, sets: [StrengthSet(reps: 5)]), from: [training(7, [StrengthSet(weightKg: 20, seconds: 30)])]).sets[0]
-        #expect(back.seconds == nil && back.reps == 5 && back.weightKg == 20)
+    /// Wer eine Routine auf Dauer umstellt, beginnt damit, auch wenn zuletzt Wiederholungen zählten. Hat danach ein Training anders gezählt, gilt wieder das.
+    @Test func umgestellteRoutineGilt() {
+        let before = training(7, sets(60, 8)), after = training(1, sets(65, 6))
+        var hold = ExerciseBlock(exerciseID: squat, sets: [StrengthSet(weightKg: 20, seconds: 40)])
+        func filled(_ sessions: [StrengthSession]) -> [Int] { let set = StrengthMath.filled(hold, from: sessions).sets[0]; return [set.reps, set.seconds ?? -1, Int(set.weightKg)] }
+        #expect(filled([before]) == [8, -1, 60])
+        hold.countingSetAt = before.start.addingTimeInterval(86_400)
+        #expect(filled([before]) == [0, 40, 60])
+        #expect(filled([before, after]) == [6, -1, 65])
     }
 
     @Test func schritte() {

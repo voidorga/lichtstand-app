@@ -124,7 +124,7 @@ final class UebungenTests: XCTestCase {
         user.expect("Ganzkörper A"); user.settle(); see(small: user, "in der Liste der Routinen")
         user.photograph("routinen-liste", in: self)
         user.tap("Optionen für Ganzkörper A"); user.expect("Kategorie ändern"); user.settle(); user.photograph("routinen-menue", in: self)
-        user.tap("Kategorie ändern"); XCTAssertTrue(user.sheetTitle("Kategorie").waitForExistence(timeout: 8))
+        user.tap("Kategorie ändern"); XCTAssertTrue(user.sheetTitle("Kategorie").isThere(within: 8))
         user.tap("Neue Kategorie"); user.type("Zu Hause", into: user.app.textFields["Name der Kategorie"])
         user.settle(); see(small: user, "bei der Kategorie"); user.photograph("routinen-kategorie", in: self)
         user.tap("Übernehmen"); XCTAssertTrue(user.sheetTitle("Kategorie").waitForNonExistence(timeout: 8))
@@ -139,7 +139,7 @@ final class UebungenTests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 8)); user.settle(); user.photograph("routinen-loeschen", in: self)
         user.tap(alert.buttons["Routine löschen"]) { alert.waitForNonExistence(timeout: 8) }
         XCTAssertTrue(user.app.buttons["Ganzkörper A (Kopie)"].waitForNonExistence(timeout: 8), "Die gelöschte Routine steht noch da")
-        user.tap(user.app.buttons["Ganzkörper A starten"]); user.expect("Mehr zum Training", timeout: 15)
+        user.tap(user.app.buttons["Ganzkörper A starten"]); user.expect("Training ändern", timeout: 15)
     }
 
     /// Menü einer Übung, Notiz, Reihenfolge und der Umschalter zwischen Wiederholungen und Dauer.
@@ -154,12 +154,12 @@ final class UebungenTests: XCTestCase {
         user.photograph("routine-reihenfolge", in: self); user.tap("Fertig")
         XCTAssertTrue(user.sheetTitle("Reihenfolge").waitForNonExistence(timeout: 8))
         let amount = user.app.textFields.matching(NSPredicate(format: "label ENDSWITH %@", "Wiederholungen")).firstMatch
-        XCTAssertTrue(user.scroll(to: amount)); user.tap(amount); user.expect("Nächstes Feld"); user.settle(); see(small: user, "über der Tastatur")
+        XCTAssertTrue(user.scroll(to: amount)); user.tap(amount); user.expect("Weiter"); user.settle(); see(small: user, "über der Tastatur")
         user.photograph("routine-tastatur", in: self)
         user.tap(user.app.buttons["Dauer"]); user.settle()
         XCTAssertTrue(user.app.textFields.matching(NSPredicate(format: "label ENDSWITH %@", "Sekunden")).firstMatch.exists, "Der Umschalter wirkt nicht")
         user.photograph("routine-tastatur-dauer", in: self)
-        user.tap(user.app.buttons["Wiederholungen"]); user.tap(user.app.buttons["Fertig"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
+        user.tap(user.app.buttons["Wiederholungen"]); user.tap(user.app.buttons["Weiter"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
         user.tap("Namen ändern"); XCTAssertTrue(user.app.textFields["Name der Routine"].waitForExistence(timeout: 8)); user.settle()
         user.photograph("routine-umbenennen", in: self)
     }
@@ -171,7 +171,7 @@ final class UebungenTests: XCTestCase {
         user.tap("Routine anlegen"); user.expect("Noch keine Übungen"); user.settle()
         XCTAssertFalse(user.app.buttons["Sichern"].isEnabled, "Eine leere Routine lässt sich sichern")
         user.photograph("routine-neu", in: self)
-        user.tap("Abbrechen"); user.tap("Ohne Routine starten"); user.expect("Mehr zum Training", timeout: 15)
+        user.tap("Abbrechen"); user.tap("Ohne Routine starten"); user.expect("Training ändern", timeout: 15)
     }
 
     // MARK: Größte Schrift

@@ -33,11 +33,7 @@ private struct UebungsListe: View {
 
     private var isActive: Bool { !cleanQuery.isEmpty || !filter.isEmpty }
     private var cleanQuery: String { query.trimmingCharacters(in: .whitespaces) }
-    private var recent: [Recent] {
-        var seen = Set<String>()
-        let ids = model.finishedSessions.sorted { $0.start > $1.start }.prefix(12).flatMap(\.blocks).map(\.exerciseID).filter { seen.insert($0).inserted }
-        return ids.prefix(8).compactMap { model.exercise($0) }.map(Recent.init)
-    }
+    private var recent: [Recent] { model.recentExercises(8).map(Recent.init) }
 
     var body: some View {
         let matches = search.matches(query, filter: filter)
@@ -76,11 +72,11 @@ private struct UebungsListe: View {
 
     private var field: some View {
         HStack(spacing: 0) {
-            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.Fitness.soft).padding(.trailing, Theme.Space.m).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.Fitness.mid).padding(.trailing, Theme.Space.m).accessibilityHidden(true)
             TextField(leise: "Übung suchen", text: $query).submitLabel(.search).autocorrectionDisabled().focused($isSearching).foregroundStyle(Theme.text)
                 .accessibilityLabel("Übung suchen").accessibilityAddTraits(.isSearchField)
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(Theme.Fitness.quiet).tapSquare() }
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(Theme.Fitness.soft).tapSquare() }
                     .buttonStyle(.tap).accessibilityLabel("Suche löschen")
             }
         }
@@ -128,7 +124,7 @@ private struct UebungsListe: View {
 
     private func row(_ exercise: Exercise, hasLine: Bool = true) -> some View {
         VStack(spacing: 0) {
-            Rectangle().fill(hasLine ? Theme.Fitness.faint : .clear).frame(height: 1).accessibilityHidden(true)
+            Rectangle().fill(hasLine ? Theme.Fitness.group : .clear).frame(height: 1).accessibilityHidden(true)
             HStack(spacing: Theme.Space.s) {
                 NavigationLink { UebungDetailView(exerciseID: exercise.id, plus: plus) } label: { UebungsZeile(exercise: exercise) }.buttonStyle(.card)
                 circle(exercise)
@@ -142,11 +138,11 @@ private struct UebungsListe: View {
         case .pick(let chosen, _):
             let isOn = chosen.wrappedValue.contains(exercise.id)
             Button { chosen.wrappedValue.toggle(exercise.id) } label: {
-                KraftKreis(isOn ? "checkmark" : "plus", size: 36, fill: isOn ? Theme.selected : Theme.Fitness.rim, sign: isOn ? Theme.onAccent : Theme.text, hasRim: false)
+                FitnessKreis(isOn ? "checkmark" : "plus", size: 36, fill: isOn ? Theme.selected : Theme.Fitness.chip, sign: isOn ? Theme.onAccent : Theme.text, hasRim: false)
             }
             .buttonStyle(.tap(nil)).accessibilityLabel("\(exercise.name) auswählen").accessibilityAddTraits(isOn ? .isSelected : [])
         case .choose(let action):
-            Button { action(exercise) } label: { KraftKreis("arrow.left.arrow.right", size: 36, fill: Theme.Fitness.rim, hasRim: false) }
+            Button { action(exercise) } label: { FitnessKreis("arrow.left.arrow.right", size: 36, fill: Theme.Fitness.chip, hasRim: false) }
                 .buttonStyle(.tap).accessibilityLabel("\(exercise.name) nehmen")
         }
     }
@@ -173,7 +169,7 @@ private struct UebungsZeile: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             // In sehr großer Schrift braucht der Name den Platz.
-            if !typeSize.isAccessibilitySize { UebungsBild(exercise, size: 44, radius: 12) }
+            if !typeSize.isAccessibilitySize { UebungsBild(exercise.equipment, size: 44, radius: 12) }
             VStack(alignment: .leading, spacing: 1) {
                 Text.ganz(exercise.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text)
                 Text.ganz(exercise.facts(Exercise.groupNames(exercise.primary))).font(.footnote).foregroundStyle(Theme.textSoft)
@@ -188,7 +184,7 @@ extension Exercise {
     /// „Eigene“ unterscheidet sie von einer gleichnamigen aus dem Katalog.
     func facts(_ muscles: String) -> String {
         var parts: [String] = id.hasPrefix("eigen-") ? ["Eigene"] : []
-        parts.append(equipment.choiceName)
+        parts.append(equipment.fitnessName)
         if !muscles.isEmpty { parts.append(muscles) }
         return parts.joined(separator: " · ")
     }
@@ -206,7 +202,7 @@ private struct UebungsFilterBlatt: View {
     }
 
     var body: some View {
-        CompactSheet("Filter", pinsActions: true, discards: true) {
+        CompactSheet("Filter", look: .fitness, pinsActions: true, discards: true) {
             VStack(alignment: .leading, spacing: 0) {
                 if typeSize.isAccessibilitySize { clear }
                 title("Muskel")
@@ -217,14 +213,14 @@ private struct UebungsFilterBlatt: View {
                 title("Gerät").padding(.top, Theme.Space.l)
                 KapselFluss(spacing: Theme.Space.s) {
                     FitnessWahl("Alle", isOn: draft.equipment.isEmpty) { draft.equipment = [] }
-                    ForEach(Equipment.choices, id: \.self) { item in FitnessWahl(item.choiceName, isOn: draft.equipment.contains(item)) { draft.toggle(item) } }
+                    ForEach(Equipment.choices, id: \.self) { item in FitnessWahl(item.fitnessName, isOn: draft.equipment.contains(item)) { draft.toggle(item) } }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } actions: {
             FitnessKnopf("\(TrainingText.count(count(draft), "Übung", "Übungen")) zeigen") { apply(draft); dismiss() }
         }
-        .overlay(alignment: .topTrailing) { if !typeSize.isAccessibilitySize { clear.padding(.top, Theme.Space.m).padding(.trailing, Theme.Space.l) } }
+        .overlay(alignment: .topTrailing) { if !typeSize.isAccessibilitySize { clear.padding(.top, 15).padding(.trailing, 18) } }
     }
 
     @ViewBuilder private var clear: some View { if !draft.isEmpty { FitnessLink("Leeren") { draft = ExerciseFilter() } } }

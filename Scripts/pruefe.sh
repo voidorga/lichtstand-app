@@ -167,6 +167,7 @@ ohne_maske=(
   App/Bereiche/Zyklus/ZyklusFaelle.swift          # Prüfansicht, nur beim Entwickeln
   App/Kern/Ladeseite.swift                        # Platzhalter, rollt nicht (scrollDisabled)
   App/Kern/EintragMenue.swift                     # Menü hinter dem Plus, liegt unten in eigenem Glas und reicht nie bis zur Uhrzeit
+  App/Bereiche/Training/KraftBlaetter.swift       # Reihenfolge: rollt nicht selbst (scrollDisabled), das macht das Blatt mit seiner Maske
   App/Kern/UebersichtProbe.swift                  # Prüfansicht, nur beim Entwickeln
   App/Kern/BausteineProbe.swift                   # Prüfansicht, nur beim Entwickeln
 )

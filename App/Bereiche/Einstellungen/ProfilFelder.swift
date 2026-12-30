@@ -113,8 +113,8 @@ private extension View {
 
 extension TextField where Label == Text {
     /// Eingabefeld mit gut lesbarem Platzhalter. Der graue Text von iOS ist auf dunklen Karten zu blass.
-    init(leise title: String, text: Binding<String>, axis: Axis = .horizontal) {
-        self.init(title, text: text, prompt: Text(verbatim: title).typesettingLanguage(Umbruchwache.language).foregroundStyle(Theme.textSoft), axis: axis)
+    init(leise title: String, text: Binding<String>, axis: Axis = .horizontal, color: Color = Theme.textSoft) {
+        self.init(title, text: text, prompt: Text(verbatim: title).typesettingLanguage(Umbruchwache.language).foregroundStyle(color), axis: axis)
     }
 }
 

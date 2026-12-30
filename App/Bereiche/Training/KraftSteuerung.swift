@@ -11,7 +11,7 @@ enum KraftMitteilung {
 
     /// Ergibt `false`, wenn keine Mitteilung kommt, weil der Nutzer sie abgelehnt oder iOS sie nicht angenommen hat.
     /// Ohne `async`: Ein `cancel` danach gilt auch dann, wenn hier noch nichts gestellt ist.
-    static func schedule(at end: Date, text: String) -> Task<Bool, Never> {
+    static func schedule(at end: Date, text: String, playsSound: Bool) -> Task<Bool, Never> {
         Mitteilungsdienst.run(.rest) { turn in
             guard await Mitteilungsdienst.requestPermission() else { return false }
             let seconds = end.timeIntervalSinceNow
@@ -19,7 +19,7 @@ enum KraftMitteilung {
             let content = UNMutableNotificationContent()
             content.title = "Pause vorbei"
             content.body = text
-            content.sound = .default
+            content.sound = playsSound ? .default : nil
             content.interruptionLevel = .active
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
             return await Mitteilungsdienst.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger), turn)
@@ -43,6 +43,8 @@ final class KraftSteuerung {
     /// Kurzer Hinweis über der Leiste, z. B. zum Supersatz.
     private(set) var hint: String?
     private(set) var lastSets: [String: [StrengthSet]] = [:]
+    /// Alles, was je Übung vor diesem Training geschafft war, für den Rekord.
+    @ObservationIgnored private var earlier: [String: [StrengthSet]] = [:]
 
     @ObservationIgnored private var model: AppModel?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -52,6 +54,8 @@ final class KraftSteuerung {
     @ObservationIgnored private var isClosed = false
     /// Geänderte Sätze, wie sie vorher geplant waren. Danach richtet sich, welche beim Ausfüllen mitgehen.
     @ObservationIgnored private var planned: [UUID: StrengthSet] = [:]
+    /// Was vor dem Umschalten zwischen Wiederholungen und Dauer dastand, damit es beim Zurückschalten wiederkommt.
+    @ObservationIgnored private var switched: [UUID: StrengthSet] = [:]
 
     init(session: StrengthSession) { self.session = session }
 
@@ -61,6 +65,7 @@ final class KraftSteuerung {
         // Der gesicherte Stand ist neuer als eine übergebene Kopie.
         if let stored = model.data.sessions.first(where: { $0.id == session.id && $0.end == nil }) { session = stored }
         for block in session.blocks { loadLast(block.exerciseID) }
+        for i in session.blocks.indices where model.exercise(session.blocks[i].exerciseID)?.isTimed == true { session.blocks[i].countHoldsByTime() }
         session.recover(at: Date())
         if let rest = session.restToAwait(at: Date()) { waitForRest(rest) }
         saveNow()
@@ -98,7 +103,11 @@ final class KraftSteuerung {
     func activeSeconds(at now: Date) -> Int { Int(session.activeSeconds(from: session.start, to: now) + 0.05) }
     /// So lange läuft der begonnene Satz schon.
     func workingSeconds(at now: Date) -> Int { session.runningSet.map { Int(session.activeSeconds(from: $0.start, to: now) + 0.05) } ?? 0 }
-    private func set(_ id: UUID) -> StrengthSet? { session.blocks.block(containing: id)?.sets.first { $0.id == id } }
+    /// Der Satz, der den bisherigen Bestwert dieser Übung schlägt.
+    func record(of exerciseID: String) -> UUID? {
+        StrengthMath.record(in: TrainingSets.counted(session.blocks, exerciseID: exerciseID), since: earlier[exerciseID] ?? [])?.setID
+    }
+    func set(_ id: UUID) -> StrengthSet? { session.blocks.block(containing: id)?.sets.first { $0.id == id } }
 
     // MARK: Ändern
 
@@ -117,8 +126,23 @@ final class KraftSteuerung {
             if let was = old[set.id], was.weightKg != set.weightKg || was.reps != set.reps { planned[set.id] = was }
         }
     }
-    func replace(_ block: ExerciseBlock) {
-        edit { if let i = $0.blocks.firstIndex(where: { $0.id == block.id }) { $0.blocks[i] = block } }
+    func change(_ set: StrengthSet) {
+        edit { session in
+            for b in session.blocks.indices { if let s = session.blocks[b].sets.firstIndex(where: { $0.id == set.id }) { session.blocks[b].sets[s] = set } }
+        }
+    }
+    func removeSet(_ id: UUID) { edit { session in for b in session.blocks.indices { session.blocks[b].sets.removeAll { $0.id == id } } } }
+
+    /// Nach Zeit oder nach Wiederholungen, für diesen und die folgenden offenen Sätze der Übung.
+    func count(byTime: Bool, from id: UUID) {
+        guard let block = session.blocks.block(containing: id), let i = session.blocks.firstIndex(where: { $0.id == block.id }) else { return }
+        for set in block.sets where set.isTimed != byTime {
+            var known = switched[set.id] ?? set
+            if set.isTimed { known.seconds = set.seconds } else { known.reps = set.reps }
+            switched[set.id] = known
+        }
+        let known = switched
+        edit { $0.blocks[i].count(byTime: byTime, from: id, earlier: known) }
     }
 
     func add(_ exercises: [Exercise]) {
@@ -155,8 +179,8 @@ final class KraftSteuerung {
 
     /// Haken am laufenden Satz. Fehlen die Wiederholungen, bleibt er offen, und das Feld dafür kommt zurück.
     func finishSet() -> SatzFeld? {
-        guard let running = session.runningSet, let block = session.blocks.block(containing: running.setID) else { return nil }
-        let id = running.setID, timed = block.sets.first { $0.id == id }?.isTimed ?? false
+        guard let running = session.runningSet, let current = set(running.setID) else { return nil }
+        let timed = current.isTimed, id = running.setID
         let fills = model?.data.settings.strength.fillsSets == true, plan = planned[id]
         var result = StrengthSession.CheckResult.missing
         step {
@@ -188,7 +212,7 @@ final class KraftSteuerung {
     private func text(for next: StrengthSession.NextStep) -> String? {
         switch next {
         case .partner(let index): "Ohne Pause weiter: \(model?.exerciseName(session.blocks[index].exerciseID) ?? "nächste Übung")"
-        case .dropSet: "Reduktionssatz: Gewicht runter, ohne Pause weiter."
+        case .dropSet: "Dropsatz: Gewicht runter, ohne Pause weiter."
         case .rest, .ready, .allDone: nil
         }
     }
@@ -197,11 +221,11 @@ final class KraftSteuerung {
 
     private var nextText: String {
         guard let next = session.upcoming else { return "Weiter geht's." }
-        return "Weiter mit \(model?.exerciseName(session.blocks[next.block].exerciseID) ?? "der nächsten Übung"), Satz \(next.set + 1)."
+        let block = session.blocks[next.block]
+        return "Weiter mit \(model?.exerciseName(block.exerciseID) ?? "der nächsten Übung"), \(block.sets.title(of: block.sets[next.set]))."
     }
 
     func extendRest(by seconds: TimeInterval) { step { $0.adjustRest(by: seconds, at: Date()) } }
-    func stopRest() { step { $0.endRest() } }
     func changeRest(after setID: UUID, to seconds: Int) { step { $0.changeRest(after: setID, to: seconds, at: Date()) } }
     func changeRest(ofBlock id: UUID, to seconds: Int) { step { $0.changeRest(ofBlock: id, to: seconds, at: Date()) } }
 
@@ -216,13 +240,16 @@ final class KraftSteuerung {
         refreshDisplay()
     }
 
+    /// Der Ton wurde an- oder ausgeschaltet: Die schon gestellte Mitteilung soll es wissen.
+    func soundChanged() { if session.restToAwait(at: Date()) != nil { restChanged() } }
+
     /// Mitteilung und Warten folgen der Pause.
     private func restChanged() {
         restTask?.cancel(); noticeTask?.cancel()
         KraftMitteilung.cancel()
         guard let rest = session.restToAwait(at: Date()) else { return }
         waitForRest(rest)
-        let notice = KraftMitteilung.schedule(at: rest.end, text: nextText)
+        let notice = KraftMitteilung.schedule(at: rest.end, text: nextText, playsSound: model?.data.settings.strength.playsSound ?? true)
         noticeTask = Task { [weak self] in
             let isPlanned = await notice.value
             if !Task.isCancelled { self?.notificationsDenied = !isPlanned }
@@ -270,6 +297,7 @@ final class KraftSteuerung {
     private func loadLast(_ exerciseID: String) {
         guard lastSets[exerciseID] == nil, let model else { return }
         lastSets[exerciseID] = model.progress(exerciseID).lastSets
+        earlier[exerciseID] = model.finishedSessions.filter { $0.id != session.id && $0.start < session.start }.flatMap { TrainingSets.counted($0.blocks, exerciseID: exerciseID) }
     }
 
     private func scheduleSave() {

@@ -69,6 +69,8 @@ public struct ExerciseBlock: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, exerciseID: String, sets: [StrengthSet], restSeconds: Int, note: String
     /// Blöcke mit gleicher Nummer bilden einen Supersatz.
     public var supersetGroup: Int?
+    /// Wann die Person in der Routine zwischen Wiederholungen und Dauer umgestellt hat. Danach zählt die Vorlage, nicht das letzte Mal. Fehlt in älteren Dateien.
+    public var countingSetAt: Date?
     public init(id: UUID = UUID(), exerciseID: String, sets: [StrengthSet], restSeconds: Int = 120, note: String = "", supersetGroup: Int? = nil) {
         self.id = id; self.exerciseID = exerciseID; self.sets = sets; self.restSeconds = restSeconds; self.note = note; self.supersetGroup = supersetGroup
     }

@@ -6,69 +6,13 @@ import SwiftUI
 
 // MARK: Zeichen
 
-/// Strichzeichen je Gerät auf einem Feld von 24 × 24. Übungsbilder gibt es noch nicht.
-struct GeraetForm: Shape {
-    let equipment: Equipment
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        func line(_ points: (CGFloat, CGFloat)..., closed: Bool = false) {
-            path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
-            if closed { path.closeSubpath() }
-        }
-        switch equipment {
-        case .barbell, .dumbbell, .other:
-            line((3, 10), (3, 14)); line((6, 7), (6, 17)); line((18, 7), (18, 17)); line((21, 10), (21, 14)); line((6, 12), (18, 12))
-        case .machine:
-            line((4, 4), (20, 4)); line((12, 4), (12, 8)); line((5, 21), (19, 21))
-            for top in [8, 11.5, 15] as [CGFloat] { path.addRect(CGRect(x: 7, y: top, width: 10, height: 3.5)) }
-        case .cable:
-            line((19, 21), (19, 3), (9, 3)); line((15.5, 21), (21, 21))
-            path.addEllipse(in: CGRect(x: 6.5, y: 3, width: 5, height: 5))
-            line((6.5, 5.5), (6.5, 14)); line((3.5, 18.5), (9.5, 18.5), (6.5, 14), closed: true)
-        case .kettlebell:
-            path.addEllipse(in: CGRect(x: 5.5, y: 8.5, width: 13, height: 12))
-            path.move(to: CGPoint(x: 8.5, y: 9.5))
-            path.addCurve(to: CGPoint(x: 15.5, y: 9.5), control1: CGPoint(x: 6.5, y: 2), control2: CGPoint(x: 17.5, y: 2))
-        case .bodyweight:
-            path.addEllipse(in: CGRect(x: 9, y: 3, width: 6, height: 6))
-            path.move(to: CGPoint(x: 5, y: 20))
-            path.addCurve(to: CGPoint(x: 12, y: 11.5), control1: CGPoint(x: 5, y: 15), control2: CGPoint(x: 7.5, y: 11.5))
-            path.addCurve(to: CGPoint(x: 19, y: 20), control1: CGPoint(x: 16.5, y: 11.5), control2: CGPoint(x: 19, y: 15))
-        case .band:
-            path.addEllipse(in: CGRect(x: 3.5, y: 8, width: 17, height: 8))
-            line((3.5, 9), (3.5, 15)); line((20.5, 9), (20.5, 15))
-        }
-        return path.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 24, y: rect.height / 24))
-    }
-}
-
-struct GeraetZeichen: View {
-    let equipment: Equipment, size: CGFloat
-    var body: some View {
-        GeraetForm(equipment: equipment).stroke(style: StrokeStyle(lineWidth: size / 24 * (isBar ? 2.4 : 2), lineCap: .round, lineJoin: .round))
-            .frame(width: size, height: size).accessibilityHidden(true)
-    }
-    private var isBar: Bool { [.barbell, .dumbbell, .other].contains(equipment) }
-}
-
-/// Bild einer Übung: das Zeichen ihres Geräts auf dunklem Grund.
-struct UebungsBild: View {
-    let exercise: Exercise?, size: CGFloat, radius: CGFloat
-    init(_ exercise: Exercise?, size: CGFloat = 41, radius: CGFloat = 11) { self.exercise = exercise; self.size = size; self.radius = radius }
-    var body: some View {
-        GeraetZeichen(equipment: exercise?.equipment ?? .other, size: size * 0.58).foregroundStyle(Theme.Fitness.pictureSign)
-            .frame(width: size, height: size).background(Theme.Fitness.picture, in: .rect(cornerRadius: radius, style: .continuous)).accessibilityHidden(true)
-    }
-}
-
 /// Oranges Zeichen einer Routine. Übt sie überwiegend ohne Gerät, steht dort eine Person.
 struct RoutineBild: View {
     @Environment(AppModel.self) private var model
     let routine: Routine?, size: CGFloat
     var body: some View {
-        GeraetZeichen(equipment: equipment, size: size * 0.6).foregroundStyle(Theme.Fitness.sign)
-            .frame(width: size, height: size).background(Theme.Fitness.sign.opacity(0.15), in: .circle).accessibilityHidden(true)
+        GeraetZeichen(equipment, size: size * 0.6).foregroundStyle(Theme.Fitness.tint)
+            .frame(width: size, height: size).background(Theme.Fitness.tint.opacity(0.15), in: .circle).accessibilityHidden(true)
     }
     private var equipment: Equipment {
         let used: [Equipment] = (routine?.blocks ?? []).compactMap { model.exercise($0.exerciseID)?.equipment }
@@ -87,7 +31,7 @@ struct FitnessKapsel: View {
             Text.ganz(title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if hasArrow { Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).accessibilityHidden(true) }
         }
-        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(isOn ? Theme.onAccent : Theme.Fitness.bright)
         .padding(.horizontal, 15).padding(.vertical, 6).frame(minHeight: 36)
         .background(isOn ? Theme.selected : Theme.Fitness.line, in: .rect(cornerRadius: 18, style: .continuous))
         .tapArea(isWide: true)
@@ -174,7 +118,7 @@ struct FitnessSegment<Value: Hashable>: View {
     private func field(_ value: Value, _ title: String) -> some View {
         let isOn = selection == value
         return Button { selection = value } label: {
-            Text(title).lineLimit(1).minimumScaleFactor(0.75).font(.system(.subheadline, weight: .semibold)).foregroundStyle(isOn ? Theme.text : Theme.Fitness.soft)
+            Text(title).lineLimit(1).minimumScaleFactor(0.75).font(.system(.subheadline, weight: .semibold)).foregroundStyle(isOn ? Theme.text : Theme.Fitness.mid)
                 .padding(.horizontal, Theme.Space.xs).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.Fitness.button : .clear, in: .capsule).contentShape(.capsule)
         }
@@ -199,17 +143,6 @@ struct FitnessKnopfText: View {
             if let symbol { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).accessibilityHidden(true) }
             Text.ganz(title)
         }
-        .frame(minHeight: 38)
-    }
-}
-
-/// Dunklerer Knopf links neben dem Hauptknopf.
-struct FitnessNebenStil: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-            .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 50)
-            .background(Theme.Fitness.side, in: MainButtonStyle.shape).overlay { MainButtonStyle.shape.strokeBorder(Theme.Fitness.barRim) }.contentShape(MainButtonStyle.shape)
-            .opacity(configuration.isPressed ? 0.75 : 1).pressHaptic(isPressed: configuration.isPressed)
     }
 }
 
@@ -231,7 +164,7 @@ extension View {
     func fitnessKarte(horizontal: CGFloat = Theme.Space.l, vertical: CGFloat = Theme.Space.l, radius: CGFloat = 27) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return padding(.horizontal, horizontal).padding(.vertical, vertical).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: shape).overlay { shape.strokeBorder(Theme.Fitness.card, lineWidth: 1) }
+            .background(Theme.card, in: shape).overlay { shape.strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
     }
     /// Eingabekasten mit einer Zeile. Danach `tippKasten`.
     func fitnessFeld() -> some View {
@@ -255,7 +188,7 @@ struct FitnessLeer<Sign: View, Actions: View>: View {
                 .overlay { if isDashed { Circle().strokeBorder(Theme.Fitness.current, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) } }
                 .accessibilityHidden(true)
             Text.ganz(title).font(.system(.title3, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 18).accessibilityAddTraits(.isHeader)
-            Text.ganz(text).font(.callout).foregroundStyle(Theme.Fitness.soft).padding(.top, 6).frame(maxWidth: 270)
+            Text.ganz(text).font(.callout).foregroundStyle(Theme.Fitness.mid).padding(.top, 6).frame(maxWidth: 270)
             VStack(spacing: Theme.Space.s) { actions() }.padding(.top, 22)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).padding(.top, 44)

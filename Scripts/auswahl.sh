@@ -102,7 +102,7 @@ App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail Uebungen/t
 App/Bereiche/Training/MuskelKarte.swift||Uebungen/testUebungsseite Uebungen/testEigeneUebung
 App/Bereiche/Training/Plan*||Unterseiten/testTrainingsseiten
 App/Bereiche/Training/Routine*||Uebungen/testRoutineBearbeiten Uebungen/testRoutinenOrdnen Uebungen/testLeer Uebungen/testNeueUebungInRoutine Uebungen/testGrosseSchrift KIServer/testRoutineOeffnenUndZurueck
-App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testPauseAendern Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testTippenUndAusfuellen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/testTrainingsseiten
 App/Bereiche/Wecker/*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
 App/Kern/Wecker*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten

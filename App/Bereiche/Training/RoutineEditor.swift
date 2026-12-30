@@ -35,8 +35,9 @@ struct RoutineEditor: View {
                 .scrollDismissesKeyboard(.interactively)
                 .unterLeisteAusblenden().pageBackground()
                 .fitnessUnten { if focus == nil, !isNaming { actions } }
+                .untenFest(distance: Theme.Space.s) { input }
                 .navigationTitle(isNew ? "Neue Routine" : "Routine").navigationBarTitleDisplayMode(.inline)
-                .toolbar { bar; keyboard }
+                .toolbar { bar }
         }
         .interactiveDismissDisabled(draft != original)
         .onChange(of: isNaming) { if !isNaming { isRenaming = false } }
@@ -76,7 +77,7 @@ struct RoutineEditor: View {
                     Text.ganz(facts).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Button { rename() } label: { KraftKreis("pencil", size: 36, fill: Theme.Fitness.line, hasRim: false) }.buttonStyle(.tap).accessibilityLabel("Namen ändern")
+                Button { rename() } label: { FitnessKreis("pencil", size: 36, fill: Theme.Fitness.line, hasRim: false) }.buttonStyle(.tap).accessibilityLabel("Namen ändern")
             }
             .padding(.leading, Theme.Space.xs)
         }
@@ -98,7 +99,7 @@ struct RoutineEditor: View {
         return VStack(spacing: 0) {
             RoutineBild(routine: nil, size: 56)
             Text.ganz("Noch keine Übungen").font(.system(.title3, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 14).accessibilityAddTraits(.isHeader)
-            Text.ganz("Such dir Übungen aus. Gewicht, Wiederholungen und Pausen trägst du danach ein.").font(.subheadline).foregroundStyle(Theme.Fitness.soft).padding(.top, 6)
+            Text.ganz("Such dir Übungen aus. Gewicht, Wiederholungen und Pausen trägst du danach ein.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).padding(.top, 6)
             FitnessKnopf("Übung hinzufügen", symbol: "plus") { open(.add) }.padding(.top, 18)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
@@ -112,7 +113,7 @@ struct RoutineEditor: View {
         let isLinked = !isLast && block.supersetGroup != nil && draft.blocks[index + 1].supersetGroup == block.supersetGroup
         RoutineUebungKarte(block: binding(block), group: draft.blocks.groupName(of: block), count: draft.blocks.count, focus: $focus) { perform($0, on: block) }
         if !isLast {
-            KraftKette(isLinked: isLinked, group: draft.blocks.groupName(of: block)) {
+            KraftKette(isLinked: isLinked) {
                 if isLinked { draft.blocks.separate(after: block.id) } else { draft.blocks.linkWithNext(block.id) }
             }
         }
@@ -128,7 +129,7 @@ struct RoutineEditor: View {
     @ViewBuilder private var actions: some View {
         if draft.blocks.isEmpty { saveButton } else {
             NebenUndHaupt {
-                Button { open(.add) } label: { FitnessKnopfText("Übung", symbol: "plus") }.buttonStyle(FitnessNebenStil()).accessibilityLabel("Übung hinzufügen")
+                Button { open(.add) } label: { FitnessKnopfText("Übung", symbol: "plus") }.buttonStyle(.fitness(.second)).accessibilityLabel("Übung hinzufügen")
             } main: { saveButton }
         }
     }
@@ -154,30 +155,25 @@ struct RoutineEditor: View {
         }
     }
 
-    private var focused: (block: ExerciseBlock, exercise: Exercise?)? {
-        guard let focus, let block = draft.blocks.block(containing: focus.setID) else { return nil }
-        return (block, model.exercise(block.exerciseID))
+    /// Beim Tippen dieselbe Leiste wie im laufenden Training.
+    @ViewBuilder private var input: some View {
+        if let focus, let block = draft.blocks.block(containing: focus.setID), let set = block.sets.first(where: { $0.id == focus.setID }) {
+            let exercise = model.exercise(block.exerciseID), weightStep: Double = exercise?.trainingWeightStep ?? 2.5
+            KraftEingabe(part: focus.part, stepText: TrainingSets.stepText(focus, block: block, weightStep: weightStep), showsPlates: focus.part == .weight && exercise?.equipment == .barbell, isTimed: set.isTimed,
+                         step: { up in draft.blocks.step(focus, up: up, weightStep: weightStep) }, plates: openPlates, count: { count(byTime: $0, in: block.id) }, next: next)
+                .accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten")
+        }
     }
-    private var weightStep: Double { focused?.exercise?.trainingWeightStep ?? 2.5 }
-    private var nextField: SatzFeld? { focus.flatMap { draft.blocks.field(after: $0, weightless: model.weightless) } }
-
-    private var keyboard: some ToolbarContent {
-        TrainingTastatur(field: focus, stepText: stepText, showsPlates: focus?.part == .weight && focused?.exercise?.equipment == .barbell, isLast: nextField == nil, timed: timed,
-                         step: { up in if let field = focus { draft.blocks.step(field, up: up, weightStep: weightStep) } },
-                         plates: { openPlates() },
-                         next: { focus = nextField },
-                         done: { finishTyping() })
+    /// Vom Gewicht zu den Wiederholungen, danach ist der Satz fertig eingetragen.
+    private func next() {
+        guard let field = focus, field.part == .weight else { finishTyping(); return }
+        focus = SatzFeld(setID: field.setID, part: .amount)
     }
-    private var stepText: String {
-        guard let focus, let block = focused?.block else { return "" }
-        return TrainingSets.stepText(focus, block: block, weightStep: weightStep)
-    }
-    /// Umschalter zwischen Wiederholungen und Dauer. Er gilt für alle Sätze der Übung.
-    private var timed: Binding<Bool>? {
-        guard let focus, focus.part == .amount, let block = focused?.block, let set = block.sets.first(where: { $0.id == focus.setID }) else { return nil }
-        return Binding(get: { set.isTimed }, set: { new in
-            if let i = draft.blocks.firstIndex(where: { $0.id == block.id }) { amounts.change(&draft.blocks[i].sets, toSeconds: new) }
-        })
+    /// Wiederholungen oder Dauer, für alle Sätze der Übung.
+    private func count(byTime: Bool, in id: UUID) {
+        guard let i = draft.blocks.firstIndex(where: { $0.id == id }) else { return }
+        amounts.change(&draft.blocks[i].sets, toSeconds: byTime)
+        draft.blocks[i].countingSetAt = Date()
     }
     private func openPlates() {
         guard let field = focus, let set = draft.blocks.flatMap(\.sets).first(where: { $0.id == field.setID }) else { return }
@@ -269,7 +265,7 @@ private struct RoutineNotizKnopf: View {
     let note: String, action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label(ganz: note.isEmpty ? "Notiz hinzufügen" : note, systemImage: "doc.text").labelStyle(ZeichenUeberText()).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text)
+            Label(ganz: note.isEmpty ? "Notiz hinzufügen" : note, systemImage: "doc.text").labelStyle(ZeichenUeberText()).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.Fitness.bright)
                 .multilineTextAlignment(.leading).lineLimit(6).padding(.horizontal, Theme.Space.xs).tapArea()
         }
         .buttonStyle(.tap).accessibilityLabel(note.isEmpty ? "Notiz hinzufügen" : "Notiz zur Routine").accessibilityValue(note).accessibilityHint(note.isEmpty ? "" : "Zum Ändern tippen")
@@ -283,9 +279,9 @@ private struct RoutineNotizBlatt: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isFocused: Bool
     var body: some View {
-        CompactSheet(title) {
+        CompactSheet(title, look: .fitness) {
             TextField(leise: prompt, text: $text, axis: .vertical).lineLimit(3...8).focused($isFocused).accessibilityLabel("Notiz").foregroundStyle(Theme.text)
-                .padding(Theme.Space.m).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.row)).tippKasten($isFocused)
+                .padding(Theme.Space.m).background(Theme.Fitness.field, in: .rect(cornerRadius: 18, style: .continuous)).tippKasten($isFocused)
         } actions: {
             Button(ganz: "Fertig") { dismiss() }.buttonStyle(.fitness)
         }
@@ -317,7 +313,7 @@ private struct RoutineUebungKarte: View {
                 head
                 if !block.note.isEmpty {
                     Button { perform(.note) } label: {
-                        Text.ganz(block.note).font(.footnote).foregroundStyle(Theme.Fitness.soft).multilineTextAlignment(.leading).lineLimit(6).tapArea(maxWidth: .infinity, alignment: .leading)
+                        Text.ganz(block.note).font(.footnote).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.leading).lineLimit(6).tapArea(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.tap).accessibilityLabel("Notiz zu \(name)").accessibilityValue(block.note)
                 }
@@ -332,7 +328,7 @@ private struct RoutineUebungKarte: View {
                 }
             }
             .padding(Theme.Space.l)
-            .background(Theme.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.card, lineWidth: 1) }
+            .background(Theme.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
             foot
         }
         .background(Theme.Fitness.inner, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.glass, lineWidth: 1) }
@@ -344,17 +340,17 @@ private struct RoutineUebungKarte: View {
     @ViewBuilder private var head: some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                HStack(spacing: 0) { UebungsBild(exercise); Spacer(minLength: 0); buttons }
+                HStack(spacing: 0) { UebungsBild(exercise?.equipment); Spacer(minLength: 0); buttons }
                 names
             }
         } else {
-            HStack(spacing: 10) { UebungsBild(exercise); names.frame(maxWidth: .infinity, alignment: .leading); buttons }
+            HStack(spacing: 10) { UebungsBild(exercise?.equipment); names.frame(maxWidth: .infinity, alignment: .leading); buttons }
         }
     }
     private var names: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text.ganz(name).font(.callout.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Text.ganz(TrainingText.joined([exercise?.equipment.name, TrainingText.count(block.sets.count, "Satz", "Sätze"), group].compactMap { $0 })).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(TrainingText.joined([exercise?.equipment.fitnessName, TrainingText.count(block.sets.count, "Satz", "Sätze"), group].compactMap { $0 })).font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
@@ -373,7 +369,7 @@ private struct RoutineUebungKarte: View {
             })) {
                 ForEach(TrainingText.restChoices(with: block.restSeconds), id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
-        } label: { KraftKreis("stopwatch", size: 33, fill: isOn ? Theme.Fitness.button : Theme.Fitness.line, hasRim: false) }
+        } label: { FitnessKreis("stopwatch", size: 33, fill: isOn ? Theme.Fitness.button : Theme.Fitness.line, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Pause bei \(name)").accessibilityValue(isOn ? TrainingText.spokenTime(block.restSeconds) : "Aus")
     }
 
@@ -387,7 +383,7 @@ private struct RoutineUebungKarte: View {
             if count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { perform(.reorder) } }
             if exercise != nil { Button("Fortschritt ansehen", systemImage: "chart.line.uptrend.xyaxis") { perform(.detail) } }
             Section { Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) } }
-        } label: { KraftKreis("ellipsis", size: 33, fill: Theme.Fitness.line, hasRim: false) }
+        } label: { FitnessKreis("ellipsis", size: 33, fill: Theme.Fitness.line, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Optionen für \(name)")
     }
 
@@ -416,7 +412,7 @@ private struct RoutineUebungKarte: View {
         return layout {
             if exercise != nil {
                 footButton("Fortschritt", "chart.line.uptrend.xyaxis", spoken: "Fortschritt bei \(name)") { perform(.detail) }
-                if !typeSize.isAccessibilitySize { Theme.Fitness.glass.frame(width: 1, height: 18).accessibilityHidden(true) }
+                if !typeSize.isAccessibilitySize { Theme.Fitness.open.frame(width: 1, height: 18).accessibilityHidden(true) }
             }
             footButton("Satz hinzufügen", "plus", spoken: "Satz hinzufügen bei \(name)") { perform(.addSet) }
         }
@@ -461,7 +457,7 @@ private struct RoutineSatz: View {
             .background(Theme.Fitness.picture, in: shape).overlay { if isFocused { shape.strokeBorder(Theme.text, lineWidth: 1.5) } }
             .tapArea(maxWidth: .infinity)
     }
-    private func unit(_ name: String) -> some View { Text(name).lineLimit(1).fixedSize().foregroundStyle(Theme.textSoft).accessibilityHidden(true) }
+    private func unit(_ name: String) -> some View { Text(name).lineLimit(1).fixedSize().foregroundStyle(Theme.Fitness.unit).accessibilityHidden(true) }
 
     private func number(_ part: SatzFeld.Part, value: Binding<Double>, decimals: Bool, maximum: Double, name: String, unit text: String?) -> some View {
         let field = SatzFeld(setID: set.id, part: part)
@@ -503,7 +499,7 @@ private struct RoutineSatz: View {
             Picker("Satzart", selection: $set.kind) { ForEach(SetKind.offered, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
             Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
         } label: {
-            Text(mark).lineLimit(1).minimumScaleFactor(0.5).font(.system(.subheadline, weight: .semibold).monospacedDigit()).foregroundStyle(self.set.kind == .work ? Theme.text : Theme.Fitness.best)
+            Text(mark).lineLimit(1).minimumScaleFactor(0.5).font(.system(.subheadline, weight: .semibold).monospacedDigit()).foregroundStyle(self.set.kind == .work ? Theme.text : Theme.Fitness.tintText)
                 .frame(width: 34, height: 34).background(Theme.Fitness.picture, in: .circle).tapSquare()
         }
         .buttonStyle(.plain)
