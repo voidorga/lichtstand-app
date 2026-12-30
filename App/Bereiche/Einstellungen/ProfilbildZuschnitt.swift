@@ -39,16 +39,20 @@ struct ProfilbildZuschnitt: View {
         return parts.joined(separator: ", ")
     }
 
+    // In drei Stufen, eine einzige Kette ist dem Typprüfer von Xcode zu lang.
     private var picture: some View {
-        let scale = side / CGFloat(crop.side)
-        return Theme.page.frame(width: side, height: side)
-            .overlay(alignment: .topLeading) {
-                Image(uiImage: image).resizable().interpolation(.high).frame(width: CGFloat(crop.width) * scale, height: CGFloat(crop.height) * scale)
-                    .offset(x: -CGFloat(crop.left) * scale, y: -CGFloat(crop.top) * scale)
-            }
-            .overlay { shade }
-            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .contentShape(.rect)
+        adjustable
+            .accessibilityAction(named: "Nach links schieben") { change { $0.move(right: -Self.step, down: 0) } }
+            .accessibilityAction(named: "Nach rechts schieben") { change { $0.move(right: Self.step, down: 0) } }
+            .accessibilityAction(named: "Nach oben schieben") { change { $0.move(right: 0, down: -Self.step) } }
+            .accessibilityAction(named: "Nach unten schieben") { change { $0.move(right: 0, down: Self.step) } }
+            .accessibilityAction(named: "Vergrößern") { change { $0.magnify(by: Self.zoomStep) } }
+            .accessibilityAction(named: "Verkleinern") { change { $0.magnify(by: 1 / Self.zoomStep) } }
+            .accessibilityIdentifier("ausschnitt")
+    }
+
+    private var adjustable: some View {
+        photo
             // Vorrang vor dem Rollen des Blatts.
             .highPriorityGesture(gesture)
             .onChange(of: isTouched) { if !isTouched { lastWay = .zero; lastZoom = 1 } }
@@ -61,13 +65,19 @@ struct ProfilbildZuschnitt: View {
                 @unknown default: break
                 }
             }
-            .accessibilityAction(named: "Nach links schieben") { change { $0.move(right: -Self.step, down: 0) } }
-            .accessibilityAction(named: "Nach rechts schieben") { change { $0.move(right: Self.step, down: 0) } }
-            .accessibilityAction(named: "Nach oben schieben") { change { $0.move(right: 0, down: -Self.step) } }
-            .accessibilityAction(named: "Nach unten schieben") { change { $0.move(right: 0, down: Self.step) } }
-            .accessibilityAction(named: "Vergrößern") { change { $0.magnify(by: Self.zoomStep) } }
-            .accessibilityAction(named: "Verkleinern") { change { $0.magnify(by: 1 / Self.zoomStep) } }
-            .accessibilityIdentifier("ausschnitt")
+    }
+
+    private var photo: some View {
+        let scale: CGFloat = side / CGFloat(crop.side)
+        let width: CGFloat = CGFloat(crop.width) * scale, height: CGFloat = CGFloat(crop.height) * scale
+        let left: CGFloat = -CGFloat(crop.left) * scale, top: CGFloat = -CGFloat(crop.top) * scale
+        return Theme.page.frame(width: side, height: side)
+            .overlay(alignment: .topLeading) {
+                Image(uiImage: image).resizable().interpolation(.high).frame(width: width, height: height).offset(x: left, y: top)
+            }
+            .overlay { shade }
+            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .contentShape(.rect)
     }
 
     /// Was außerhalb des Kreises liegt, ist nachher nicht zu sehen.
