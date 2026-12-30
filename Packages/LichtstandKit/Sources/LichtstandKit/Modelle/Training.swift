@@ -43,7 +43,8 @@ public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     /// Eigene Pause nach diesem Satz. Leer: die der Übung.
     public var restSeconds: Int?
     /// Wann der erledigte Satz begann und endete. Der Beginn fehlt, wenn er nur abgehakt wurde, in älteren Dateien fehlt beides.
-    public internal(set) var startedAt: Date?, finishedAt: Date?
+    public internal(set) var startedAt: Date?
+    public internal(set) var finishedAt: Date?
     public init(id: UUID = UUID(), kind: SetKind = .work, weightKg: Double = 0, reps: Int = 0, seconds: Int? = nil, done: Bool = false, restSeconds: Int? = nil) {
         self.id = id; self.kind = kind; self.weightKg = weightKg; self.reps = reps; self.seconds = seconds; self.done = done; self.restSeconds = restSeconds
     }

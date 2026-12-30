@@ -29,7 +29,8 @@ public struct SetRest: Codable, Sendable, Hashable {
 
 /// So lange war das Training angehalten.
 public struct TrainingInterruption: Codable, Sendable, Hashable {
-    public internal(set) var start: Date, end: Date?
+    public internal(set) var start: Date
+    public internal(set) var end: Date?
 }
 
 public extension StrengthSession {
