@@ -103,6 +103,10 @@ hits=$(grep -rnE 'Format\.time\([^"]*\)( |\\u\{A0\})Uhr' App --include='*.swift'
 hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift')
 [ -n "$hits" ] && report "Animation ohne Ende. Lösung: ProgressView oder eine Animation, die endet." "$hits"
 
+# Das Motiv hinter den Tagesseiten liegt unter einer rollenden Seite. Als `Canvas` zeichnete SwiftUI es beim Rollen manchmal bei jedem Schritt neu.
+hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift App/Kern/Musterpinsel.swift)
+[ -n "$hits" ] && report "Motiv als Canvas, das ruckelt beim Rollen. Lösung: in PatternBlock.image() mit PatternBrush malen." "$hits"
+
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
 [ -n "$hits" ] && report "Klammer direkt hinter „…“, das bricht falsch um. Lösung: „…“ oder „…“ schreiben oder ein Wort dazwischensetzen." "$hits"

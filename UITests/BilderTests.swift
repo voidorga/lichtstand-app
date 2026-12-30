@@ -172,9 +172,9 @@ final class BilderTests: XCTestCase {
                 for place in screen == "weckerStellen" ? ["oben"] : ["oben", "gerollt"] {
                     if place == "gerollt" { user.app.swipeUp(); user.settle() }
                     guard var load = user.load() else { XCTFail("\(screen) \(place): Die App antwortet nicht"); continue }
-                    // Direkt nach dem Start rechnet manchmal noch etwas anderes. Was dauernd rechnet, fällt auch beim dritten Mal auf.
-                    for _ in 0..<2 where !hides && load - (plain[place] ?? 0) >= 0.15 {
-                        XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) noch einmal nach \(Int(load * 100)) %") { _ in }
+                    // Mit und ohne Motiv schwankt es manchmal um 30 %. Deshalb zählt der kleinste von bis zu drei Werten, was dauernd rechnet, fällt auch dann auf.
+                    for _ in 0..<2 where load >= 0.1 {
+                        XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) \(hides ? "ohne" : "mit") Motiv noch einmal nach \(Int(load * 100)) %") { _ in }
                         load = min(load, user.load() ?? load)
                     }
                     XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) \(hides ? "ohne" : "mit") Motiv: \(Int(load * 100)) %") { _ in }
@@ -200,6 +200,7 @@ final class BilderTests: XCTestCase {
             XCTAssertGreaterThan(tilts, 30, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
             XCTAssertLessThan(rims, 10, "\(screen): Die Glaskanten zeichnen sich beim Rollen neu")
             // Auf langen Seiten darf der Speicher einen Block vergessen, bis die Seite zurückrollt.
+            XCTAssertGreaterThanOrEqual(after.blocks, 4, "\(screen): Das Motiv wird nicht mitgezählt")
             XCTAssertLessThanOrEqual(after.most, 3, "\(screen): Das Motiv entsteht beim Rollen immer wieder neu")
         }
     }

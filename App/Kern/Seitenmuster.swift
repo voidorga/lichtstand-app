@@ -191,7 +191,7 @@ private struct PatternPlane: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: PatternView, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
 }
 
-/// Verschiebt fertige Bilder. Mit `Canvas` zeichnete SwiftUI manche Blöcke bei jedem Schritt neu und wartete dabei auf die Grafikeinheit, dann ruckelte das Rollen. Das prüft `testRollen`.
+/// Verschiebt fertige Bilder. Mit `Canvas` zeichnete SwiftUI manche Blöcke bei jedem Schritt neu und wartete dabei auf die Grafikeinheit, dann ruckelte das Rollen. `Scripts/pruefe.sh` lässt hier deshalb keinen `Canvas` zu.
 private final class PatternView: UIView {
     private final class Slot { let layer = CALayer(); var key: PatternBlock?; var work: Task<Void, Never>? }
     /// Drei Blöcke sind höher als jedes iPhone, der vierte ist der angeschnittene am Rand.
@@ -227,19 +227,26 @@ private final class PatternView: UIView {
     }
 
     private func fill(_ slot: Slot, with key: PatternBlock) {
+        // Wechselt nur die Farbe, bleibt das alte Bild stehen, bis das neue fertig ist.
+        let isSame = slot.key.map { $0.number == key.number && $0.pattern == key.pattern } ?? false, image = PatternStore.shared.ready(key)
         slot.key = key; slot.work?.cancel()
-        slot.layer.contents = PatternStore.shared.ready(key)
-        guard slot.layer.contents == nil else { return }
+        if image != nil || !isSame { slot.layer.contents = image }
+        guard image == nil else { return }
         slot.work = Task { [weak slot] in
-            guard let image = await PatternStore.shared.image(key), let slot, slot.key == key else { return }
+            let image = await PatternStore.shared.image(key)
+            guard let slot, slot.key == key else { return }
+            // Ohne Bild versucht es der nächste Schritt noch einmal.
+            guard let image else { slot.key = nil; return }
+            let isFirst = slot.layer.contents == nil
             CATransaction.begin(); CATransaction.setDisableActions(true); slot.layer.contents = image; CATransaction.commit()
+            guard isFirst else { return }
             let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 0; fade.duration = 0.2
             slot.layer.add(fade, forKey: "erscheinen")
         }
     }
 }
 
-/// Fertige Blöcke, höchstens 48 MB. Wird der Speicher knapp, räumt iOS sie weg, dann entstehen sie neu.
+/// Vorrat fertiger Blöcke, rund 48 MB. Was darüber hinausgeht, räumt iOS weg, auf sehr langen Seiten entsteht es beim Zurückrollen im Hintergrund neu.
 @MainActor private final class PatternStore {
     static let shared = PatternStore()
     private let images = NSCache<NSNumber, Entry>()
@@ -279,7 +286,7 @@ struct PatternBlock: Hashable, Sendable {
     static let height: CGFloat = 340
     let pattern: PagePattern, number: Int, width: CGFloat, scale: CGFloat, tint: Color.Resolved
 
-    /// Rechnet das Bild. Dauert einige Millisekunden, deshalb nie auf dem Hauptthread.
+    /// Rechnet das Bild, nie auf dem Hauptthread.
     func image() -> CGImage? {
         // Weiche Flächen brauchen nicht jeden Bildpunkt, Sterne schon.
         var detail = scale

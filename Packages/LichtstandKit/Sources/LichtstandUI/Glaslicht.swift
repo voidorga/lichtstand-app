@@ -110,7 +110,11 @@ private final class GlassMotion {
     private var hasLit = false
     private var work: Task<Void, Never>?
 
-    func show(_ edge: EdgeLight) { edges[ObjectIdentifier(edge)] = edge; update() }
+    func show(_ edge: EdgeLight) {
+        // Unter einer anderen Seite hat sie alles verpasst, auch ein ruhig gestelltes Licht.
+        if edge.place != GlassLight.shared.place { edge.place = GlassLight.shared.place }
+        edges[ObjectIdentifier(edge)] = edge; update()
+    }
     func hide(_ edge: EdgeLight) { edges[ObjectIdentifier(edge)] = nil; update() }
     func adapt(_ stage: LivingGlass.Stage) { self.stage = stage; update() }
 
