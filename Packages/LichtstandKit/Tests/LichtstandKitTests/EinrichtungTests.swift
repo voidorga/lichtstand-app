@@ -148,7 +148,7 @@ import Testing
         let values = stride(from: 0.0, through: GoalShow.end, by: 0.02).map { time in GoalShow.percent(at: time, done: GoalShow.ticks.filter { $0 <= time }.count) }
         #expect(zip(values, values.dropFirst()).allSatisfy { $0 <= $1 } && values.first == 0 && values.last == 100)
         #expect(GoalShow.percent(at: 9, done: 3) < 100 && GoalShow.percent(at: GoalShow.ticks[3], done: 4) == 100 && GoalShow.percent(at: 9, done: 1) < 62, "Der Balken eilt den Haken voraus")
-        #expect(GoalShow.path(0) == 0 && abs(GoalShow.path(1) - 1) < 0.0001 && GoalShow.arrival(1) - GoalShow.arrival(0) == GoalShow.beat)
+        #expect(GoalShow.path(0) == 0 && abs(GoalShow.path(1) - 1) < 0.0001 && abs(GoalShow.arrival(1) - GoalShow.arrival(0) - GoalShow.beat) < 0.0001)
     }
 
     // MARK: Zahlenfeld
