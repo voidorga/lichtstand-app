@@ -14,12 +14,27 @@ struct TrainingStandKarte: View {
             InfoButton("Trainingsstand", "Fitness ist deine Last der letzten 42 Tage, Ermüdung die der letzten 7. Ein Verhältnis von 1 heißt: so viel wie gewohnt. Liegt es deutlich darüber, steigerst du dich schneller, als dein Körper es kennt.")
         } content: {
             if let report {
-                curves(report).glassCard()
-                if report.focusLow + report.focusHigh + report.focusAnaerobic > 0 { focus(report).glassCard() }
+                NavigationLink { TrainingBelastungView() } label: { curves(report).glassCard() }.buttonStyle(.card)
+                if report.focusLow + report.focusHigh + report.focusAnaerobic > 0 {
+                    NavigationLink { TrainingAusdauerView() } label: { focus(report).glassCard() }.buttonStyle(.card)
+                } else { endurance }
             } else {
-                EmptyNote(symbol: "chart.xyaxis.line", title: "Noch kein Trainingsstand", text: "Dafür braucht es mindestens 14 Tage mit Daten und drei Trainings. Eingetragene Einheiten zählen mit.")
+                NavigationLink { TrainingBelastungView() } label: { emptyNote }.buttonStyle(.card)
+                endurance
             }
         }
+    }
+
+    private var emptyNote: some View {
+        EmptyNote(symbol: "chart.xyaxis.line", title: "Noch kein Trainingsstand", text: "Dafür braucht es mindestens 14 Tage mit Daten und drei Trainings. Eingetragene Einheiten zählen mit.")
+    }
+
+    /// Weg zur Ausdauer, solange es keine Verteilung der Intensität gibt.
+    private var endurance: some View {
+        NavigationLink { TrainingAusdauerView() } label: {
+            TrainingZeile(symbol: "figure.run", title: "Ausdauer", detail: "") { TrainingPfeil() }.glassCard()
+        }
+        .buttonStyle(.card)
     }
 
     private func curves(_ report: TrainingStatusReport) -> some View {
@@ -32,6 +47,7 @@ struct TrainingStandKarte: View {
                     Text.ganz(report.headline).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                TrainingPfeil()
             }
             .accessibilityElement(children: .combine)
             TrainingWerte(values: [TrainingWerte.Wert("Fitness", Format.number(report.fitness), unit: "Pkt."), TrainingWerte.Wert("Ermüdung", Format.number(report.fatigue), unit: "Pkt."),
@@ -89,9 +105,13 @@ struct TrainingStandKarte: View {
         let shares = [Share(name: "Locker", note: "bis Zone 2", value: report.focusLow, color: Theme.zone(1)), Share(name: "Zügig bis hart", note: "Zone 3 und 4", value: report.focusHigh, color: Theme.zone(2)),
                       Share(name: "Maximal", note: "Zone 5", value: report.focusAnaerobic, color: Theme.zone(4))]
         return VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz("Ausdauer nach Intensität").font(.headline).foregroundStyle(Theme.text)
-                Text.ganz("Letzte 28 Tage").font(.footnote).foregroundStyle(Theme.textSoft)
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text.ganz("Ausdauer nach Intensität").font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz("Letzte 28 Tage").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                TrainingPfeil()
             }
             GeometryReader { geo in
                 HStack(spacing: 3) {
@@ -115,44 +135,34 @@ struct TrainingStandKarte: View {
 
 // MARK: Muskeln
 
-/// Meistbeanspruchte Muskeln, dahinter die ganze Liste.
+/// Meistbeanspruchte Muskeln, dahinter Erholung und Sätze aller Muskeln.
 struct TrainingMuskelKarte: View {
     let report: StrengthReport?
 
     var body: some View {
         TrainingAbschnitt("Muskeln") {
-            if let report { NavigationLink { TrainingMuskelnView(report: report) } label: { LinkText("Alle anzeigen") } }
+            NavigationLink { TrainingMuskelnView() } label: { LinkText("Alle anzeigen") }
         } content: {
             if let report, !report.weeklySets.isEmpty {
-                NavigationLink { TrainingMuskelnView(report: report) } label: { TrainingMuskelTafel(report: report, limit: 5) }.buttonStyle(.card)
+                NavigationLink { TrainingMuskelnView() } label: { TrainingMuskelTafel(report: report, limit: 5) }.buttonStyle(.card)
             } else {
-                EmptyNote(symbol: "dumbbell", title: "Diese Woche noch keine Sätze", text: "Starte oben eine Routine. Jeder abgehakte Satz zählt für die beteiligten Muskeln.")
+                NavigationLink { TrainingMuskelnView() } label: {
+                    EmptyNote(symbol: "dumbbell", title: "Diese Woche noch keine Sätze", text: "Starte oben eine Routine. Jeder abgehakte Satz zählt für die beteiligten Muskeln.")
+                }
+                .buttonStyle(.card)
             }
         }
     }
 }
 
-struct TrainingMuskelnView: View {
-    let report: StrengthReport
-    var body: some View {
-        TrainingSeite {
-            TrainingAbschnitt("Letzte 7 Tage") {
-                InfoButton("Sätze und Frische", "Gezählt werden die Sätze der letzten 7 Tage ohne Aufwärmen, Nebenmuskeln zählen halb. Die Frische ist eine Schätzung aus Sätzen, Anstrengung und Zeit: 100 % heißt wieder ganz erholt.")
-            } content: { TrainingMuskelTafel(report: report, limit: nil) }
-        }
-        .trainingScreen(Theme.strength)
-        .navigationTitle("Muskeln").navigationBarTitleDisplayMode(.inline)
-    }
-}
-
 /// Balken je Muskel: Länge für die Sätze, Ring für die Frische.
 private struct TrainingMuskelTafel: View {
-    let report: StrengthReport, limit: Int?
+    let report: StrengthReport, limit: Int
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var muscles: [Muscle] {
         let sorted = Muscle.allCases.sorted { (report.weeklySets[$0] ?? 0) > (report.weeklySets[$1] ?? 0) }
-        return Array(sorted.prefix(limit ?? sorted.count))
+        return Array(sorted.prefix(limit))
     }
 
     var body: some View {
@@ -214,9 +224,14 @@ struct TrainingVolumenKarte: View {
     var body: some View {
         let weeks = Array((report?.weeklyVolume ?? []).suffix(12))
         TrainingAbschnitt("Kraftvolumen") {
-            if weeks.contains(where: { $0.value > 0 }) { card(weeks).glassCard() } else {
-                EmptyNote(symbol: "chart.bar", title: "Noch kein Volumen", text: "Gewicht mal Wiederholungen aller Arbeitssätze, Woche für Woche. Es erscheint nach deinem ersten Krafttraining mit Gewicht.")
+            NavigationLink { TrainingKraftverlaufView() } label: { LinkText("Alle anzeigen") }
+        } content: {
+            NavigationLink { TrainingKraftverlaufView() } label: {
+                if weeks.contains(where: { $0.value > 0 }) { card(weeks).glassCard() } else {
+                    EmptyNote(symbol: "chart.bar", title: "Noch kein Volumen", text: "Gewicht mal Wiederholungen aller Arbeitssätze, Woche für Woche. Es erscheint nach deinem ersten Krafttraining mit Gewicht.")
+                }
             }
+            .buttonStyle(.card)
         }
     }
 

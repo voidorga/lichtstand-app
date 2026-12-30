@@ -4,6 +4,12 @@ import Testing
 
 /// Auswertungen im Bereich Fitness: Belastung je Art, Muskeln, Ausdauer, Krafttraining.
 @Suite struct AuswertungTests {
+    /// Ob die Balken zusammen die Zahl darüber ergeben.
+    private func isSum(_ bars: [AnalysisBar], _ total: Double) -> Bool {
+        var sum = 0.0
+        for bar in bars { sum += bar.value }
+        return abs(sum - total) < 0.001
+    }
     private func ago(_ days: Int) -> DayKey { DayKey(number: lastDay.number - days) }
 
     /// Jeden zweiten Tag ein Training: abwechselnd Kniebeugen und Laufen mit Puls.
@@ -192,12 +198,15 @@ import Testing
         let runs = analysis.enduranceSummary(.running, .month, calendar: berlin)
         #expect(runs.kilometers == 10 && runs.minutes == 64 && runs.entries.count == 2 && !runs.isMixed && runs.showsKilometers)
         #expect(runs.pace == Pace(value: 6.4, unit: .minutesPerKilometer) && runs.highestPulse == 150)
-        #expect(abs(try #require(runs.averagePulse) - (150 * 36 + 140 * 28) / 64) < 0.001)
+        // Nach Dauer gewichtet: (150 × 36 + 140 × 28) / 64.
+        let pulse = try #require(runs.averagePulse)
+        #expect(abs(pulse - 145.625) < 0.001)
         let all = analysis.enduranceSummary(nil, .month, calendar: berlin)
         #expect(all.isMixed && all.paceKind == .running && all.kilometers == 30)
         for period in AnalysisPeriod.allCases {
             let summary = analysis.enduranceSummary(nil, period, calendar: berlin)
-            #expect(abs(summary.bars.reduce(0) { $0 + $1.value } - summary.kilometers) < 0.001 && summary.bars.count == period.buckets(until: lastDay).count)
+            #expect(isSum(summary.bars, summary.kilometers))
+            #expect(summary.bars.count == period.buckets(until: lastDay).count)
         }
         let empty = analysis.enduranceSummary(.cycling, .week, calendar: berlin)
         #expect(empty.entries.isEmpty && empty.pace == nil && empty.averagePulse == nil && empty.bars.allSatisfy { $0.value == 0 })
@@ -206,7 +215,7 @@ import Testing
     @Test func ohneStreckeZaehlenMinuten() throws {
         let out = run(history(20) { if $0 == 1 { $1.workouts = [workout(.tennis, $1.day, from: 18, minutes: 45, pulse: 140)] } })
         let summary = try #require(out.analysis).enduranceSummary(nil, .month, calendar: berlin)
-        #expect(!summary.showsKilometers && summary.bars.reduce(0) { $0 + $1.value } == 45 && summary.pace == nil)
+        #expect(!summary.showsKilometers && isSum(summary.bars, 45) && summary.pace == nil)
         #expect(Pace(.cycling, kilometers: 20, minutes: 60) == Pace(value: 20, unit: .kilometersPerHour) && Pace(.running, kilometers: 0, minutes: 10) == nil)
     }
 
@@ -216,19 +225,21 @@ import Testing
         let out = run(history(60) { if $0 == 5 { $1.workouts = [workout(.strength, $1.day, from: 8, minutes: 50, pulse: 110)] } }, strength: own)
         let analysis = try #require(out.analysis)
         let weight = analysis.strengthSummary(.weight, .month, calendar: berlin)
-        #expect(weight.total == 60 * 15 + 62.5 * 15 + 65 * 20 && weight.trainings == 5)
+        // 60 × 15 + 62,5 × 15 + 65 × 20.
+        #expect(weight.total == 3137.5)
+        #expect(weight.trainings == 5)
         let squat = try #require(weight.trends.first)
         #expect(squat.exerciseID == "barbell-back-squat" && squat.latest == 65 && squat.change == 5 && squat.values.count == 3)
         let pushUp = try #require(weight.trends.first { $0.exerciseID == "push-up" })
         #expect(pushUp.measure == .reps && pushUp.latest == 12 && pushUp.change == nil)
         #expect(analysis.strengthSummary(.sets, .month, calendar: berlin).total == 12)
-        #expect(analysis.strengthSummary(.duration, .month, calendar: berlin).total == 4 * 60 + 50)
+        #expect(analysis.strengthSummary(.duration, .month, calendar: berlin).total == 290)
         let best = analysis.strengthSummary(.oneRepMax, .month, calendar: berlin)
         #expect(best.exerciseID == "barbell-back-squat" && best.total == StrengthMath.oneRepMax(weight: 65, reps: 5) && best.trends.count == 1)
         for metric in [StrengthPeriod.Metric.weight, .sets, .duration] {
             for period in AnalysisPeriod.allCases {
                 let summary = analysis.strengthSummary(metric, period, calendar: berlin)
-                #expect(abs(summary.bars.reduce(0) { $0 + $1.value } - summary.total) < 0.001)
+                #expect(isSum(summary.bars, summary.total))
             }
         }
     }
@@ -238,5 +249,32 @@ import Testing
         open.end = nil
         let summary = try #require(run(history(20), strength: [open]).analysis).strengthSummary(.duration, .month, calendar: berlin)
         #expect(summary.total == 0 && summary.trainings == 1)
+    }
+
+    // MARK: Körperzeichnung
+
+    /// Ein unlesbarer Pfad ergäbe eine leere Fläche, und der Muskel fehlte still im Bild.
+    @Test func koerperzeichnungIstVollstaendig() {
+        for side in BodyShape.Side.allCases {
+            let shapes = BodyShape.all(side)
+            #expect(shapes.first?.fill == .silhouette)
+            for shape in shapes {
+                #expect(shape.steps.count > 3 && shape.steps.last == .close)
+                let isInside = shape.spots.allSatisfy { (spot: BodyShape.Spot) -> Bool in spot.x >= 60 && spot.x <= 120 && spot.y >= 2 && spot.y <= 258 }
+                #expect(isInside)
+            }
+        }
+        #expect(BodyShape.parse("M1 2Q3 4") == nil && BodyShape.parse("M1") == nil && BodyShape.parse("M1 2L3 4Z")?.count == 3)
+    }
+
+    /// Jede Gruppe ist im Körperbild zu sehen und liegt ganz in ihrem kleinen Bild.
+    @Test func jedeGruppeIstZuSehen() {
+        for group in MuscleGroup.allCases {
+            let window = BodyShape.window(group), shapes = BodyShape.all(window.side).filter { $0.fill == .group(group) }
+            #expect(!shapes.isEmpty, "\(group.name)")
+            let right = window.x + window.size, bottom = window.y + window.size, spots: [BodyShape.Spot] = shapes.flatMap { $0.spots }
+            let isInside = spots.allSatisfy { (spot: BodyShape.Spot) -> Bool in spot.x <= right && spot.y >= window.y && spot.y <= bottom }
+            #expect(isInside, "\(group.name)")
+        }
     }
 }
