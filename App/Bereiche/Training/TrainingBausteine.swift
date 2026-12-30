@@ -331,7 +331,7 @@ struct TrainingReihenfolge: View {
             .navigationTitle("Reihenfolge").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Übernehmen") { save(blocks); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { save(blocks); dismiss() } }
             }
         }
     }

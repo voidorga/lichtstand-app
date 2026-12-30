@@ -170,8 +170,8 @@ struct RootView: View {
             case .nacht(let day): NachtBlatt(day: day)
             }
         }
-        // Die Leiste gibt es erst nach Einrichtung und Laden. Beides gilt damit auch für die Frage nach der Nacht.
-        .task(id: scenePhase == .active ? router.timesClear : nil) { if scenePhase == .active { await NachtFrage.askIfDue(model, router) } }
+        // Die Leiste steht schon mit Platzhaltern da. Die Frage nach der Nacht kommt erst, wenn alles geladen ist.
+        .task(id: scenePhase == .active && model.isFullyLoaded ? router.timesClear : nil) { if scenePhase == .active { await NachtFrage.askIfDue(model, router) } }
     }
 }
 
