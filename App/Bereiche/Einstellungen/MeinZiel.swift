@@ -121,8 +121,9 @@ struct MeinZielBlatt: View {
 
     /// Es bleibt ein Satz ohne Absatz: Die Eingabetaste schließt die Tastatur, eingefügte Absätze werden Leerzeichen.
     private func tidy(_ old: String, _ new: String) {
-        let line = String(new.map { $0.isNewline ? " " : $0 }), isReturn = new.count == old.count + 1 && new.filter { !$0.isNewline } == old
-        let short = isReturn ? old : PersonalGoal.cut(line)
+        // Die Taste kann zugleich das letzte Wort berichtigen, dann ist außer dem Absatz am Ende noch mehr neu.
+        let plain = new.filter { !$0.isNewline }, isReturn = new.count == plain.count + 1 && (plain == old || new.last?.isNewline == true)
+        let short = PersonalGoal.cut(isReturn ? plain : String(new.map { $0.isNewline ? " " : $0 }))
         if isReturn { isTyping = false }
         if short != text { text = short }
     }

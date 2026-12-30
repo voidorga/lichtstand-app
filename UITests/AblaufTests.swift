@@ -681,7 +681,9 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(user.app.buttons["Sichern"].firstMatch.isEnabled, "Leer lässt sich nichts sichern"); XCTAssertFalse(user.app.buttons["Ziel löschen"].exists)
         user.expect("Sobald du hier einen Satz sicherst")
         user.type("Einen Halbmarathon laufen", into: goalField(user)); user.expect("Der Assistent kennt diesen Satz"); user.expect("25 von 120 Zeichen")
-        user.settle(); user.photograph("ziel-eingabe", in: self); save(sheet, user)
+        user.settle(); user.photograph("ziel-eingabe", in: self)
+        user.app.typeText("\n"); XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
+        user.expect("25 von 120 Zeichen"); save(sheet, user)
         user.expect("Einen Halbmarathon laufen"); user.settle(); user.photograph("ziel-profil", in: self)
         user.tap(user.app.navigationBars["Profil"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
         user.expect("Einen Halbmarathon laufen"); user.settle(); user.photograph("ziel-einstellungen", in: self)
@@ -721,7 +723,8 @@ final class AblaufTests: XCTestCase {
         // Beim Tippen steht „Sichern“ über der Tastatur, und die Eingabetaste schließt sie, statt einen Absatz zu schreiben.
         let button = user.app.buttons["Sichern"].firstMatch, keyboard = user.app.keyboards.firstMatch
         XCTAssertTrue(keyboard.exists, "Die Tastatur ist schon zu"); XCTAssertLessThanOrEqual(button.frame.maxY, keyboard.frame.minY, "„Sichern“ liegt unter der Tastatur")
-        user.type("\n", into: goalField(user)); XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
+        XCTAssertTrue(user.isReachable(button), "„Sichern“ ist verdeckt")
+        user.app.typeText("\n"); XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
         user.settle(); user.photograph("ziel-gross-fertig", pages: 3, in: self)
         user.expectBelow("120 von 120 Zeichen")
         let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe im Blatt: \(small.joined(separator: ", "))")
