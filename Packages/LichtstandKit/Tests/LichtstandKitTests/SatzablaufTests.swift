@@ -147,6 +147,34 @@ import Testing
         #expect(s.blocks[1] == before.blocks[1], "andere Übung")
     }
 
+    /// Bei Halteübungen gehen die Sekunden mit.
+    @Test func ausfuellenNachZeit() {
+        var s = training(ExerciseBlock(exerciseID: "plank", sets: [StrengthSet(seconds: 45), StrengthSet(seconds: 45), StrengthSet(seconds: 30)], restSeconds: 60))
+        let planned = s.blocks[0].sets[0]
+        s.blocks[0].sets[0].seconds = 60
+        s.fillOpenSets(after: planned.id, planned: planned)
+        #expect(s.blocks[0].sets.map(\.seconds) == [60, 60, 30])
+    }
+
+    /// Auch nach einem Neustart füllt der geänderte Satz die folgenden gleichen, bei Halteübungen mit der Vorgabe statt der gehaltenen Zeit.
+    @Test func ausfuellenNachNeustart() throws {
+        var s = training(block())
+        let first = id(s, 0)
+        s.edit { $0.blocks[0].sets[0].weightKg = 62.5 }
+        s.startSet(first, at: after(10))
+        s = try restarted(s, at: 20)
+        s.edit { $0.blocks[0].sets[0].reps = 10 }
+        var off = s
+        off.finishSet(isTimed: false, at: after(40))
+        #expect(off.blocks[0].sets[1].weightKg == 60 && off.live?.planned == nil, "Ausgeschaltet bleiben die anderen, wie sie sind")
+        s.finishSet(isTimed: false, fills: true, at: after(40))
+        #expect(s.blocks[0].sets.map(\.weightKg) == [62.5, 62.5, 62.5] && s.blocks[0].sets.map(\.reps) == [10, 10, 10] && s.live?.planned == nil)
+        var hold = training(ExerciseBlock(exerciseID: "plank", sets: [StrengthSet(seconds: 45), StrengthSet(seconds: 45), StrengthSet(seconds: 30)], restSeconds: 60))
+        hold.edit { $0.blocks[0].sets[0].seconds = 60 }
+        hold.startSet(id(hold, 0), at: after(0)); hold.finishSet(isTimed: true, fills: true, at: after(52))
+        #expect(hold.blocks[0].sets.map(\.seconds) == [52, 60, 30])
+    }
+
     @Test func ueberspringen() throws {
         var s = training(block(2), block(1), block(1))
         let first = id(s, 0)
@@ -216,6 +244,34 @@ import Testing
         #expect(s.finishSet(isTimed: true, at: after(52)) != .needsAmount && s.blocks[0].sets[1].seconds == 42)
     }
 
+    /// An einem erledigten Satz gibt es nichts umzuschalten, und die offenen danach bleiben, wie sie sind.
+    @Test func umschaltenNurBeiOffenenSaetzen() {
+        var s = training(block())
+        s.check(id(s, 0), isTimed: false, at: after(5))
+        let before = s.blocks
+        s.blocks[0].count(byTime: true, from: id(s, 0))
+        #expect(s.blocks == before)
+    }
+
+    /// Umgeschaltet gilt als geplant, was dann dasteht. Ein vorher geändertes Gewicht geht trotzdem mit.
+    @Test func umschaltenUndAusfuellen() throws {
+        var s = training(block())
+        let first = id(s, 0)
+        s.edit { $0.blocks[0].sets[0].weightKg = 62.5 }
+        s.edit { $0.count(byTime: true, from: first) }
+        #expect(s.blocks[0].sets.map(\.seconds) == [30, 30, 30])
+        s = try restarted(s, at: 5)
+        var back = s
+        back.edit { $0.count(byTime: false, from: first) }
+        #expect(back.blocks[0].sets.map(\.reps) == [8, 8, 8], "Zurückgeschaltet steht wieder da, was vorher galt, auch nach einem Neustart")
+        s.edit { $0.blocks[0].sets[0].seconds = 45 }
+        s.startSet(first, at: after(10)); s.finishSet(isTimed: true, fills: true, at: after(30))
+        #expect(s.blocks[0].sets.map(\.seconds) == [20, 45, 45] && s.blocks[0].sets.map(\.weightKg) == [62.5, 62.5, 62.5])
+        let done = s.blocks
+        s.edit { $0.count(byTime: false, from: first) }
+        #expect(s.blocks == done, "Ein erledigter Satz schaltet nichts um")
+    }
+
     @Test func halteuebungOhneAngabeZaehltNachZeit() {
         var hold = ExerciseBlock(exerciseID: "plank", sets: [StrengthSet(), StrengthSet(reps: 5), StrengthSet(seconds: 40), StrengthSet(done: true)])
         hold.countHoldsByTime()
@@ -270,6 +326,55 @@ import Testing
         #expect(s.rest == running)
         s.changeRest(after: first, to: 30, at: after(140))
         #expect(s.rest == nil, "Länger als gewünscht ist sie schon gelaufen")
+    }
+
+    /// Eine Pause gibt es nur nach einem Satz, der noch da ist, und solange danach etwas offen ist. Egal, wer die Sätze löscht.
+    @Test func pauseEndetMitIhrenSaetzen() {
+        var s = training(block(2), block(1))
+        let first = id(s, 0), second = id(s, 1)
+        s.startSet(first, at: after(10)); s.finishSet(isTimed: false, at: after(40))
+        let resting = s
+        #expect(s.rest != nil)
+        for b in s.blocks.indices { s.blocks[b].sets.removeAll { !$0.done } }
+        #expect(s.rest == nil && s.phase(at: after(41)) == .ready, "nichts mehr offen")
+        s = resting
+        s.blocks[0].sets.removeFirst()
+        #expect(s.rest == nil, "der Satz davor ist weg")
+        s = resting
+        s.blocks[0].sets.removeLast()
+        #expect(s.rest == resting.rest, "die andere Übung ist noch offen")
+        s = resting
+        s.startSet(second, at: after(50)); s.blocks[0].sets.removeLast()
+        #expect(s.live?.activity == nil, "der begonnene Satz ist weg")
+        // Eine Datei aus der Zeit davor.
+        s = resting; s.live = nil
+        for b in s.blocks.indices { s.blocks[b].sets.removeAll { !$0.done } }
+        s.live = resting.live
+        s.recover(at: after(41))
+        #expect(s.rest == nil)
+    }
+
+    /// Die Mitteilung nennt den Satz danach. Wechselt der, muss sie neu gestellt werden, auch wenn die Pause gleich bleibt.
+    @Test func mitteilungFolgtDemNaechstenSatz() throws {
+        let bench = ExerciseBlock(exerciseID: "bench", sets: [StrengthSet(reps: 5)]), row = ExerciseBlock(exerciseID: "row", sets: [StrengthSet(reps: 5)])
+        var s = training(block(3), bench, row)
+        s.startSet(id(s, 0), at: after(10)); s.finishSet(isTimed: false, at: after(40))
+        func changes(_ session: StrengthSession, _ change: (inout StrengthSession) -> Void) -> Bool {
+            var other = session
+            change(&other)
+            return other.rest == session.rest && other.restNotice(at: after(50)) != session.restNotice(at: after(50))
+        }
+        let notice = try #require(s.restNotice(at: after(50)))
+        #expect(notice.exerciseID == "barbell-back-squat" && notice.kinds == [.work, .work])
+        #expect(changes(s) { $0.skip($0.blocks[0].id, at: after(50)) }, "überspringen")
+        #expect(changes(s) { $0.blocks[0].exerciseID = "front-squat" }, "tauschen")
+        #expect(changes(s) { $0.blocks[0].sets[1].kind = .cooldown }, "andere Satzart")
+        #expect(!changes(s) { $0.edit { $0.blocks[0].sets[1].weightKg = 70 } }, "Ein anderes Gewicht ändert den Text nicht")
+        for _ in 0..<2 { s.blocks[0].sets.removeLast() }
+        #expect(changes(s) { $0.blocks[1].sets.removeAll() }, "löschen")
+        #expect(changes(s) { $0.blocks.swapAt(1, 2) }, "sortieren")
+        s.pauseTraining(at: after(45))
+        #expect(s.restNotice(at: after(50)) == nil)
     }
 
     @Test func pauseDerUebungAendern() {
@@ -348,6 +453,15 @@ import Testing
         #expect(s.interruptions?.last == TrainingInterruption(start: after(350), end: after(400)) && s.phase(at: after(401)) == .working(set: second, since: after(400)))
         s.pauseTraining(at: after(410)); s.check(second, isTimed: false, at: after(450))
         #expect(s.interruptions?.last?.end == after(450) && s.blocks[0].sets[1].startedAt == after(400) && s.rest?.end == after(540))
+    }
+
+    /// Abschluss, Liste und Seite eines Trainings zeigen dieselbe Dauer. Rechnungen nehmen weiter die ganze Zeit.
+    @Test func dauerOhneUnterbrechungen() {
+        var s = training(block())
+        s.pauseTraining(at: after(600)); s.resumeTraining(at: after(1800))
+        s.close(at: after(3600))
+        let workout = Workout(kind: .strength, start: start, end: after(3600))
+        #expect(workout.activeMinutes(in: s) == 40 && workout.activeMinutes(in: nil) == 60 && workout.minutes == 60)
     }
 
     // MARK: Absturz und Neustart
@@ -558,6 +672,7 @@ import Testing
         full.textsFromAI = ["Beine"]
         full.markPrivate(true)
         full.live?.activity = .rest(SetRest(setID: UUID(), end: begin, total: 90)); full.live?.lastSetID = UUID(); full.live?.nextSetID = UUID()
+        full.live?.planned = [UUID(): StrengthSet(weightKg: 60, reps: 8)]; full.live?.switched = [UUID(): StrengthSet(seconds: 30)]
         func empty(_ value: Any) -> [String] {
             Mirror(reflecting: value).children.compactMap { child in
                 let inner = Mirror(reflecting: child.value)

@@ -380,6 +380,7 @@ private struct TrainingTag: View {
 
 /// Aktivität als Karte: Sportart, Titel, Zeit und die drei wichtigsten Werte.
 private struct TrainingAktivitaet: View {
+    @Environment(AppModel.self) private var model
     let workout: Workout
 
     var body: some View {
@@ -399,7 +400,7 @@ private struct TrainingAktivitaet: View {
     }
 
     private var values: [TrainingWerte.Wert] {
-        [TrainingWerte.Wert("Dauer", Format.duration(workout.minutes)), value("Puls", workout.averageHeartRate, unit: "S/min"), value("Anstrengung", workout.effort, unit: "von 10")]
+        [TrainingWerte.Wert("Dauer", Format.duration(model.activeMinutes(of: workout))), value("Puls", workout.averageHeartRate, unit: "S/min"), value("Anstrengung", workout.effort, unit: "von 10")]
     }
 
     private func value(_ label: String, _ number: Double?, unit: String) -> TrainingWerte.Wert {

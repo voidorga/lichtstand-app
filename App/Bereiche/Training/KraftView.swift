@@ -32,7 +32,7 @@ struct KraftView: View {
                 page { showCurrent(reader) }
                     .onAppear { control.attach(model); setVisible(true); Task { showCurrent(reader) } }
                     // Rollt nur, wenn der Satz nicht zu sehen ist, etwa bei der nächsten Übung im Supersatz.
-                    .onChange(of: control.current?.id) { if focus == nil { showCurrent(reader) } }
+                    .onChange(of: control.current?.id) { Task { await control.rowSettled(); if focus == nil { showCurrent(reader) } } }
             }
             .background { KraftGrund(stage: control.stage) }
             .umbruchwache()
@@ -47,13 +47,13 @@ struct KraftView: View {
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
         .rueckfrage("Training beenden?", isPresented: $asksFinish) {
-            if control.doneSets > 0 { Button("Beenden und sichern") { sheet = .finish } }
-            Button("Training verwerfen", role: .destructive) { asksDiscard = true }
+            if control.doneSets > 0 { Button("Beenden und sichern") { afterQuestion { sheet = .finish } } }
+            Button("Training verwerfen", role: .destructive) { afterQuestion { asksDiscard = true } }
             Button("Abbrechen", role: .cancel) { asksFinish = false }
         } message: { Text(finishText) }
         .rueckfrage("Training verwerfen?", isPresented: $asksDiscard) {
             Button("Verwerfen", role: .destructive) { control.discard(); dismiss() }
-            if control.doneSets > 0 { Button("Lieber sichern") { sheet = .finish } }
+            if control.doneSets > 0 { Button("Lieber sichern") { afterQuestion { sheet = .finish } } }
             Button("Abbrechen", role: .cancel) { asksDiscard = false }
         } message: { Text(discardText) }
         .rueckfrage("Übung entfernen?", isPresented: Binding(get: { blockToRemove != nil }, set: { if !$0 { blockToRemove = nil } }), presenting: blockToRemove) { id in
@@ -67,6 +67,9 @@ struct KraftView: View {
         UIApplication.shared.isIdleTimerDisabled = visible
         KraftMitteilung.isTrainingVisible = visible
     }
+
+    /// Öffnet das Nächste erst, wenn die Rückfrage davor ganz weg ist. Mitten im Schließen nähme iOS es nicht an.
+    private func afterQuestion(_ open: @escaping () -> Void) { Task { await Rueckfragen.closed(); open() } }
 
     private func showCurrent(_ reader: ScrollViewProxy) {
         guard let id = control.current?.id else { return }
@@ -205,11 +208,11 @@ struct KraftView: View {
             VStack(spacing: Theme.Space.s) {
                 if let hint = control.hint { KraftHinweis(text: hint).padding(.horizontal, 18) }
                 if let focus, let block = control.session.blocks.block(containing: focus.setID), let set = control.set(focus.setID) {
-                    KraftEingabe(part: focus.part, stepText: TrainingSets.stepText(focus, block: block, weightStep: weightStep(focus)), showsPlates: showsPlates(focus), isTimed: set.isTimed, step: step, plates: openPlates,
+                    KraftEingabe(part: focus.part, stepText: TrainingSets.stepText(focus, block: block, weightStep: weightStep(focus)), showsPlates: showsPlates(focus), isTimed: set.done ? nil : set.isTimed, step: step, plates: openPlates,
                                  count: { control.count(byTime: $0, from: set.id) }, next: next)
                 } else if control.isPaused {
                     VStack(spacing: 9) {
-                        Button(ganz: "Weiter trainieren", systemImage: "play.fill") { control.resume() }.buttonStyle(.fitness)
+                        Button(ganz: "Weiter trainieren", systemImage: "play.fill", action: resume).buttonStyle(.fitness)
                         Button(ganz: "Training beenden", action: finish).buttonStyle(.fitness(.second))
                     }
                     .padding(.horizontal, 20)
@@ -221,7 +224,10 @@ struct KraftView: View {
             .accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten")
         }
     }
+    /// Danach steht an dieser Stelle wieder die Leiste. Ein zweiter Tipp soll dort nicht schon den Satz beginnen.
+    private func resume() { if control.accepts(.bar) { control.resume() } }
     private func pressMain() {
+        guard control.accepts(.bar) else { return }
         switch control.stage {
         case .paused: control.resume()
         case .allDone: finish()
@@ -260,6 +266,7 @@ struct KraftView: View {
     private func perform(_ action: KraftSchritt, on id: UUID) {
         switch action {
         case .press(let set):
+            guard control.accepts(.set(set.id)) else { return }
             if set.done { control.reopen(set.id) } else if control.session.runningSet?.setID == set.id { focus = control.finishSet() } else { finishTyping(); control.start(set.id) }
         case .choose(let set): present(.kind(set.id))
         case .rest(let set): present(.rest(set.id))

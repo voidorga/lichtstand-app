@@ -54,6 +54,59 @@ final class KraftTests: XCTestCase {
         user.expect("Aufwärmsatz 1 starten")
     }
 
+    /// Nach Play steht an derselben Stelle der Haken. Der zweite Tipp eines Doppeltipps zählt nicht, der nächste gewollte schon.
+    func testDoppeltippZaehltEinmal() {
+        let user = begin()
+        func twice(_ name: String, then expected: String, file: StaticString = #filePath, line: UInt = #line) {
+            let target = user.app.buttons[name].firstMatch
+            XCTAssertTrue(target.isThere(within: 8), "„\(name)“ fehlt", file: file, line: line)
+            target.doubleTap(); Thread.sleep(forTimeInterval: 3)
+            XCTAssertTrue(user.element(expected).exists, "Nach dem Doppeltipp auf „\(name)“ fehlt „\(expected)“", file: file, line: line)
+        }
+        twice("Aufwärmsatz 1 starten", then: "Aufwärmsatz 1 läuft")
+        twice("Aufwärmsatz 1 abhaken", then: "Aufwärmsatz 1 wieder öffnen")
+        user.expect("Pause läuft")
+        twice("Nächsten Satz starten", then: "Aufwärmsatz 2 läuft")
+        twice("Satz abhaken", then: "Aufwärmsatz 2 wieder öffnen")
+        user.expect("Pause läuft"); user.expect("Satz 1 starten")
+        // Angehalten steht dort, wo danach die Leiste ist, „Weiter trainieren“.
+        user.tap("Training ändern"); user.tap("Training pausieren"); user.expect("Weiter trainieren"); user.settle()
+        twice("Weiter trainieren", then: "Pause läuft")
+        user.photograph("kraft-doppeltipp", in: self)
+    }
+
+    /// An einem erledigten Satz lassen sich die Wiederholungen ändern, aber nicht mehr auf Dauer umschalten. Das träfe sonst still die offenen danach.
+    func testErledigtenSatzNichtUmschalten() {
+        let user = begin()
+        user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.expect("Pause läuft")
+        user.type("7", into: field("Aufwärmsatz 1, Wiederholungen", user)); user.settle()
+        XCTAssertTrue(user.app.buttons["Weiter"].exists, "Die Leiste über der Tastatur fehlt")
+        XCTAssertFalse(user.app.buttons["Dauer"].exists, "Ein erledigter Satz lässt sich auf Dauer umschalten")
+        user.photograph("kraft-tastatur-erledigt", in: self); see(small: user, "über der Tastatur bei einem erledigten Satz")
+        closeKeyboard(user)
+        XCTAssertTrue(field("Aufwärmsatz 2, Wiederholungen", user).exists, "Der offene Satz danach zählt nach Zeit")
+    }
+
+    /// Die Pause endet, sobald danach nichts mehr offen ist. Sonst stünde Play da und täte nichts.
+    func testLetzteOffeneSaetzeLoeschen() {
+        let user = begin("Freies Training")
+        guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
+        user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft")
+        let open = user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " starten", "Nächsten Satz starten"))
+        for _ in 0..<8 where open.count > 0 {
+            let before = open.count, name = String(open.firstMatch.label.dropLast(" starten".count))
+            guard let number = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", "))) else { return XCTFail("Die Nummer von „\(name)“ fehlt") }
+            user.tap(number) { user.sheetTitle(name).waitForExistence(timeout: 8) }
+            user.settle(); user.tap("Satz löschen")
+            XCTAssertTrue(user.sheetTitle(name).waitForNonExistence(timeout: 8)); user.settle()
+            XCTAssertEqual(open.count, before - 1, "„\(name)“ steht noch da")
+        }
+        XCTAssertFalse(user.element("Pause läuft").exists, "Die Pause läuft weiter, obwohl nichts mehr offen ist")
+        user.expect("Alle Sätze erledigt"); user.photograph("kraft-nichts-mehr-offen", in: self)
+        user.tap("Zum Abschluss"); user.expect("Training sichern")
+    }
+
     func testPauseAendern() {
         let user = begin()
         user.tap("Pause nach Aufwärmsatz 1")
@@ -110,6 +163,18 @@ final class KraftTests: XCTestCase {
         user.drag(from: 0.115, to: 0.6, x: 0.3)
         user.expect("Läuft gerade"); user.settle(); user.photograph("kraft-heruntergezogen", in: self)
         user.tap("Weitermachen"); user.expect("Training ändern")
+    }
+
+    /// Ein vor dem Verkleinern geändertes Gewicht füllt auch danach noch die folgenden gleichen Sätze.
+    func testAusfuellenNachDemVerkleinern() {
+        let user = begin()
+        user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
+        user.type("162,5", into: field("Satz 1, Gewicht in Kilogramm", user))
+        user.tap(user.app.buttons["Weiter"]) { user.app.buttons["Dauer"].waitForExistence(timeout: 8) }
+        closeKeyboard(user)
+        user.tap("Training verkleinern"); user.expect("Läuft gerade"); user.tap("Weitermachen"); user.expect("Training ändern"); user.settle()
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
+        XCTAssertTrue(waitFor(field("Satz 2, Gewicht in Kilogramm", user), value: "162,5"), "Der nächste gleiche Satz ist nach dem Weitermachen nicht ausgefüllt")
     }
 
     func testRueckblickUndNotizen() {
@@ -274,6 +339,20 @@ final class KraftTests: XCTestCase {
     func testTauschenEntfernenVerwerfen() {
         let user = begin()
         user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.expect("Pause läuft")
+        // Von der ersten Rückfrage zur zweiten und wieder zurück, dann von der zweiten zum Abschluss.
+        let question = user.app.alerts["Training beenden?"], discard = user.app.alerts["Training verwerfen?"]
+        func askTwice() {
+            user.tap("Fertig")
+            XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
+            user.tap(question.buttons["Training verwerfen"]) { discard.waitForExistence(timeout: 8) }
+            XCTAssertFalse(question.exists, "Beide Rückfragen stehen da"); user.settle()
+        }
+        askTwice()
+        user.tap(discard.buttons["Abbrechen"]) { discard.waitForNonExistence(timeout: 8) }
+        user.expect("Pause läuft")
+        askTwice()
+        user.tap(discard.buttons["Lieber sichern"]) { user.element("Training sichern", in: .button).waitForExistence(timeout: 8) }
+        user.settle(); user.tap("Zurück"); user.expect("Pause läuft"); user.settle()
         user.tap("Optionen für Kniebeuge"); user.tap("Übung entfernen")
         let alert = user.app.alerts["Übung entfernen?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 8), "Erledigte Sätze verschwinden ohne Rückfrage")
@@ -283,7 +362,6 @@ final class KraftTests: XCTestCase {
         XCTAssertTrue(user.sheetTitle("Übung tauschen").waitForExistence(timeout: 10)); user.settle()
         user.tap("Abbrechen"); XCTAssertTrue(user.sheetTitle("Übung tauschen").waitForNonExistence(timeout: 8))
         user.tap("Training ändern"); user.tap("Training verwerfen")
-        let discard = user.app.alerts["Training verwerfen?"]
         XCTAssertTrue(discard.waitForExistence(timeout: 8)); user.settle()
         user.photograph("kraft-verwerfen", in: self)
         XCTAssertTrue(discard.staticTexts["Dein erledigter Satz wird gelöscht. Das lässt sich nicht zurücknehmen."].exists && discard.buttons["Lieber sichern"].exists, "Die Rückfrage nennt nicht, was verloren geht")

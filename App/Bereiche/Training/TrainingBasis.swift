@@ -67,8 +67,6 @@ enum TrainingText {
         let named = parts.filter { $0.0 > 0 }.map { count($0.0, $0.1, $0.2) }
         return named.isEmpty ? "0 Sekunden" : named.joined(separator: ", ")
     }
-    /// Zur Auswahl für die Pause nach einem Satz, dazu der Wert, der gerade gilt.
-    static func restChoices(with current: Int) -> [Int] { Set([0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, current]).sorted() }
     static func rest(_ seconds: Int) -> String { seconds == 0 ? "Keine Pause" : "\(clock(seconds)) Min. Pause" }
 
     static func result(_ set: StrengthSet) -> String {
@@ -163,6 +161,9 @@ extension AppModel {
             return shared > 0 && shared > shorter * 0.5
         }
     }
+
+    /// Dauer zum Anzeigen, überall dieselbe: bei einer Krafteinheit ohne die Zeit, in der sie angehalten war, wie im Abschluss.
+    func activeMinutes(of workout: Workout) -> Double { workout.activeMinutes(in: strengthSession(for: workout)) }
 
     /// Trainings des Tages, dazu Krafteinheiten, die (noch) nicht als Training aus Apple Health zurückkamen.
     func trainingActivities(on day: DayKey) -> [Workout] {

@@ -82,7 +82,9 @@ public struct Routine: Codable, Sendable, Identifiable, Hashable {
 }
 
 public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
-    public var id: UUID, routineID: UUID?, title: String, start: Date, end: Date?, blocks: [ExerciseBlock], effort: Double?, note: String
+    public var id: UUID, routineID: UUID?, title: String, start: Date, end: Date?, effort: Double?, note: String
+    /// Mit einem Satz geht auch, was an ihm hing: ein begonnener Satz oder die Pause danach.
+    public var blocks: [ExerciseBlock] { didSet { settle() } }
     public var textsFromAI: [String]?
     /// Rückblick der Person auf das Training. Bleibt wie jede Notiz und jede Satzzeit auf dem iPhone.
     public var reflection: String?
