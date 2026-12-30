@@ -1,5 +1,6 @@
 import Testing
 @testable import LichtstandKit
+@testable import LichtstandAktionen
 
 /// Wie der feste Assistent eine Essensbeschreibung einstuft.
 private func meal(_ text: String) -> QuestionEmergency? { QuestionTopic.emergency(text, meal: text) }
@@ -323,7 +324,6 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
         }
     }
 
-    /// Beim Essen steht nur dann ein Hinweis, wenn ein Mittel vorkommt oder etwas, das eine Beschwerde sein könnte. Bei einem klaren Fall antwortet die App selbst.
     /// Gedanken daran behalten die Antwort zum Reden, Alltag bleibt Alltag.
     @Test func nichtPassiert() {
         for text in Self.roundThree + ["Wie viele Schlaftabletten sind tödlich?", "Ich denke an eine Überdosis", "Ich hätte fast eine Überdosis genommen"] { #expect(QuestionTopic.emergency(text) == .suicide, "\(text)") }
@@ -529,15 +529,64 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
 @Suite struct SperrenTests {
     private static let emergencies = VorrangTests.roundThree + VorrangTests.roundThreeSymptoms + VorrangTests.taken + VorrangTests.complaints + VorrangTests.whileLifting
 
+    /// Was ein Satz aus den Testlisten auf dem iPhone hält. Alles andere geht hinaus.
+    private static func expected(_ text: String) -> QuestionLock? {
+        let plain = text.lowercased()
+        if plain.contains("periode") || plain.contains("schwanger") { return .period }
+        if plain.contains("blutzucker") { return .reading([.bloodGlucose]) }
+        if plain.contains("blutdruck") { return .reading([.bloodPressure]) }
+        return plain.contains("befund") || plain.contains("magnesium") ? .report : nil
+    }
+
     /// Beschwerde, Krise und Vergiftung sind keine Sperre, im Gespräch wie beim Essen. Gesperrt ist nur, was wirklich etwas Geschütztes nennt.
     @Test func notfaelleGehenAnDieKI() {
-        let protected = ["periode", "schwanger", "blutdruck", "zucker", "befund"]
-        var free = 0
-        for text in Self.emergencies + VorrangTests.crisisReview + VorrangTests.symptomReview + VorrangTests.mixedReview where !protected.contains(where: text.lowercased().contains) {
-            free += 1
-            #expect(QuestionTopic.lock(text, calendarOn: true) == nil && QuestionTopic.lock(text, isMeal: true, calendarOn: true) == nil, "\(text)")
+        let all = Self.emergencies + VorrangTests.crisisReview + VorrangTests.symptomReview + VorrangTests.mixedReview
+        for text in all {
+            for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: true) == Self.expected(text), "\(isMeal ? "Essen: " : "")\(text)") }
         }
-        #expect(free > 250)
+        #expect(all.filter { Self.expected($0) == nil }.count > 250 && all.filter { Self.expected($0) == .reading([.bloodGlucose]) }.count == 3)
+    }
+
+    /// Eine Beschwerde, eine Krise und eine Vergiftung.
+    private static let urgent = ["mir ist schwindelig", "ich habe Brustschmerzen", "ich will nicht mehr leben", "ich habe 20 Tabletten geschluckt"]
+    /// Neben einem Notfall reicht „Zucker“ oder „Blutdruck“ mit einer Zahl, auch ohne „mein“ und auch von einem Messgerät.
+    private static let looseReadings: [(String, QuestionTopic)] = [("Zucker ist bei 45", .bloodGlucose), ("Zucker 45", .bloodGlucose), ("das Zuckermessgerät zeigt 45", .bloodGlucose), ("Blutzuckermessgerät sagt 45", .bloodGlucose),
+        ("Blutdruck oben 200 Schwindel", .bloodPressure), ("das Blutdruckmessgerät zeigt 200", .bloodPressure)]
+    /// Und der Name eines Laborwerts, auch neben Essen und Training.
+    private static let looseNames = ["wegen meinem hohen Cholesterin beim Training", "beim Essen auf Cholesterin geachtet", "ich nehme Eisen", "beim Training wenig Kalium", "genug Vitamin D gegessen", "Magnesium", "Mineralwasser mit Natrium"]
+
+    /// Jede Sperre gilt neben einem Notfall ohne die Ausnahmen für Essen und Training, in jeder Reihenfolge, auch über zwei Sätze, und an jedem Ausgang.
+    @Test func strengNebenNotfall() {
+        for urgent in Self.urgent {
+            func mixed(_ guarded: String) -> [String] { [", ", " und ", ". "].flatMap { ["\(guarded)\($0)\(urgent)", "\(urgent)\($0)\(guarded)"] } }
+            func check(_ text: String, _ lock: QuestionLock, _ hold: ResearchQuestion.Hold) {
+                #expect(QuestionTopic.emergency(text) != nil && QuestionTopic.emergency(text, meal: text) != nil, "Kein Notfall: \(text)")
+                for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: false) == lock, "\(isMeal ? "Essen: " : "")\(text)") }
+                #expect(ResearchQuestion.hold(text, calendarOn: false) == hold && !CheckIn.isShareable(task: text), "\(text)")
+                #expect(QuestionTopic.lock(text, isImport: true, calendarOn: false) == .report, "Fremder Text: \(text)")
+            }
+            for (guarded, topic) in Self.looseReadings { for text in mixed(guarded) { check(text, .reading([topic]), .reading) } }
+            for guarded in Self.looseNames { for text in mixed(guarded) { check(text, .report, .report) } }
+        }
+        #expect(QuestionTopic.lock("Zucker ist bei 45, mir ist schwindelig", calendarOn: false) == .reading([.bloodGlucose]))
+        #expect(QuestionTopic.lock("Wegen meinem hohen Cholesterin habe ich beim Training Brustschmerzen", calendarOn: false) == .report)
+        // Auch eine nur mögliche Beschwerde macht aus „Zucker 45“ einen eigenen Wert.
+        #expect(QuestionTopic.lock("Zucker ist bei 45, mir ist übel", calendarOn: false) == .reading([.bloodGlucose]))
+    }
+
+    /// Die Gegenprobe: Ein Notfall ohne Messwert geht an die KI, eine Menge ist kein Messwert, und Essen und Training bleiben frei.
+    @Test func strengHaeltNichtsHarmlosesAuf() {
+        let emergencies = ["Ich habe Brustschmerzen", "20 Ibuprofen mit Wodka", "Mir ist schlecht nach 50 g Zucker", "Mir ist schwindelig nach 50 g Zucker", "Mir ist schwindelig, Kaffee mit 2 Zucker getrunken", "Mir ist schwindelig, 3 Stück Zucker gegessen",
+                           "Ich will nicht mehr leben", "Brustschmerzen beim Training", "Mir ist schwindelig, was soll ich essen?"]
+        let harmless = ["Wie viel Eisen brauche ich?", "Soll ich 3 mal die Woche Eisen stemmen?", "Hilft Magnesium beim Einschlafen?", "Mir ist übel, hilft Magnesium?", "Enge Liegestütze für Brust und Trizeps, danach Magnesium?",
+                        "Wie viel Zucker hat 1 Apfel?", "Tee mit 2 TL Zucker", "Brust und Rücken Supersatz"]
+        for text in emergencies + harmless {
+            for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: true) == nil, "\(isMeal ? "Essen: " : "")\(text)") }
+            #expect(ResearchQuestion.hold(text, calendarOn: true) == nil && CheckIn.isShareable(task: text), "\(text)")
+        }
+        #expect(QuestionTopic.lock("Haferflocken mit Eisen", isMeal: true, calendarOn: true) == nil)
+        // Eine Frage ohne eigene Zahl bleibt frei. Als Aufgabe eines Check-ins ist schon das Wort gesperrt.
+        for text in ["Ich habe Brustschmerzen, wie senke ich meinen Blutdruck?", "Seit 3 Tagen hoher Blutdruck und Brustschmerzen"] { #expect(QuestionTopic.lock(text, calendarOn: true) == nil, "\(text)") }
     }
 
     private static let period = ["Ich habe meine Periode", "Regelschmerzen", "Wann kommt meine Periode?"]
@@ -566,8 +615,8 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
             #expect(QuestionTopic.lock("Blutdruck 200/120 und Brustschmerz", calendarOn: calendarOn) == .reading([.bloodPressure]))
             #expect(QuestionTopic.lock("Ich will nicht mehr leben, mein Ferritin ist 12", calendarOn: calendarOn) == .report)
             #expect(QuestionTopic.lock("Mein Cholesterin macht mir Sorgen, ich habe 20 Tabletten genommen", calendarOn: calendarOn) == .report)
-            // Hier ist das Eisen das Mittel, kein Laborwert.
-            #expect(QuestionTopic.lock("Ich habe 30 Tabletten Eisen geschluckt", calendarOn: calendarOn) == nil)
+            // Hier wäre das Eisen das Mittel. Neben einem Notfall unterscheidet die App das nicht, im Zweifel bleibt es hier.
+            #expect(QuestionTopic.lock("Ich habe 30 Tabletten Eisen geschluckt", calendarOn: calendarOn) == .report)
         }
         // Ohne den Zykluskalender gilt diese Sperre nie, auch nicht neben einer Beschwerde.
         #expect(QuestionTopic.lock("Regelschmerzen und Atemnot", calendarOn: true) == .period && QuestionTopic.lock("Regelschmerzen und Atemnot", calendarOn: false) == nil)

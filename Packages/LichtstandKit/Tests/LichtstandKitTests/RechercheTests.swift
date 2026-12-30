@@ -344,7 +344,7 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(goes("Was hilft bei Schmerzen während der Periode?", calendarOn: false), "Ohne Kalender gilt dieselbe Regel wie im Gespräch")
         #expect(ResearchQuestion.hold("Was hilft bei niedrigem Ferritin?", calendarOn: true) == .report)
         #expect(!goes("Was hilft bei niedrigem Ferritin?") && goes("Was hilft bei niedrigem Ferritin?", isCleared: true))
-        // Die Gegenprobe: Harmloses, eine Sachfrage zum Blutdruck und ein Notfall gehen hinaus, der Notrufblock steht darüber.
+        // Die Gegenprobe: Harmloses, eine Sachfrage zum Blutdruck und ein Notfall gehen hinaus.
         for text in ["Hilft Magnesium beim Einschlafen?", "Wie senke ich meinen Blutdruck?", "Ich habe starke Schmerzen in der Brust, was kann das sein?"] { #expect(goes(text), "\(text)") }
         #expect(!goes("", isCleared: true) && !goes(String(repeating: "a", count: 201), isCleared: true))
     }

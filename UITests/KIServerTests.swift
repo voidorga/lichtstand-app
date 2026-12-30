@@ -656,10 +656,10 @@ final class KIServerTests: XCTestCase {
         user.tap(user.app.buttons["Schätzen"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 20) }
     }
 
-    /// Wie viele Anfragen der nachgestellte Server bisher bekam.
     /// Was zuletzt an den nachgestellten Server ging.
     private func sent(_ user: Bediener) -> String { user.element("Anfragen an den Server:").value as? String ?? "" }
 
+    /// Wie viele Anfragen der nachgestellte Server bisher bekam.
     private func requests(_ user: Bediener) -> Int {
         let counter = user.element("Anfragen an den Server:")
         guard counter.waitForExistence(timeout: 5) else { return -1 }
