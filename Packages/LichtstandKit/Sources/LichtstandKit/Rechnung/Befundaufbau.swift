@@ -74,7 +74,11 @@ enum ReportLayout {
     static func isWhole(_ words: [String]) -> Bool { ["aktuell", "current"].map(ReportNames.fold).contains { words.first?.hasPrefix($0) == true } || ReportNames.isBloodHeading(words) || words.contains { word in wholeEnds.contains { word.hasSuffix($0) } } }
 
     static func isArrow(_ text: String) -> Bool { ["→", "➔", "➜", "➞", "⇒", "->", "=>"].contains(text) }
-    static func isMoment(_ text: String) -> Bool { ReportNames.words(text).first.map(moments.contains) == true }
+    static func isMoment(_ text: String) -> Bool {
+        let rest = ReportDates.without(text)
+        if rest != text, !rest.contains(where: { $0.isLetter || $0.isNumber }) { return true }
+        return ReportNames.words(text).first.map(moments.contains) == true
+    }
     static func isFood(_ words: [String]) -> Bool { words.contains { word in foods.contains { word.hasPrefix($0) } } }
 
     /// Eine Überschrift, kein Satz: „Zielwerte“ und „Veränderung seit der letzten Messung“, nicht „Keine Änderung der Medikation nötig“ oder „Ziel: Abnehmen“.
@@ -483,6 +487,11 @@ struct ReportGrid {
         var words = piece.text.split(whereSeparator: \.isWhitespace).map(String.init)
         guard words.first?.contains(where: \.isLetter) == true else { return nil }
         // Ein Symbol vor dem Namen wird zu einem einzelnen Buchstaben.
+        // „Ø Gewicht“ ist kein Symbol, sondern ein Mittel aus mehreren Tagen.
+        if ["Ø", "ø", "⌀", "∅"].contains(words[0]), words.count > 1 {
+            let name = "Durchschnitt " + words.dropFirst().joined(separator: " ")
+            return Label(cell: ReportRow.Cell(text: name, x: (piece.left + piece.right) / 2, isFaint: piece.isFaint, left: piece.left, height: piece.height), name: name, targets: [], unit: nil, hasForeignUnit: false)
+        }
         if let known = known(words, piece) ?? (words[0].count == 1 ? known(Array(words.dropFirst()), piece) : nil) { return known }
         words = Array(words.prefix { word in word.contains(where: \.isLetter) && !word.contains(where: \.isNumber) || units.contains(ReportNames.unitForm(word.filter { !"()[]".contains($0) })) })
         while words.count > 1, let last = words.last, last.filter(\.isLetter).count == 1, !units.contains(ReportNames.unitForm(last)), !"()[]".contains(last.first ?? " ") { words.removeLast() }
