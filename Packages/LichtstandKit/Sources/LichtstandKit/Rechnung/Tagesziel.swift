@@ -24,9 +24,9 @@ public enum ActivityLevel: String, Codable, Sendable, CaseIterable, Identifiable
     /// Gesamtverbrauch ÷ Grundbedarf.
     var factor: Double {
         switch self {
-        case .sitting: 1.3
-        case .light: 1.45
-        case .active: 1.65
+        case .sitting: 1.4
+        case .light: 1.5
+        case .active: 1.7
         case .veryActive: 1.9
         }
     }
@@ -65,12 +65,14 @@ public struct GoalPlan: Sendable, Equatable {
     public let source: Source
     /// Grundbedarf und Bewegung in kcal, auf 10 gerundet. `nil` beim eigenen Ziel und beim Richtwert, dort gibt es keine Teile.
     public let basal: Double?, movement: Double?
-    /// Was Zielgewicht und die Grenzen von 1.400 und 5.000 kcal ändern. Grundbedarf + Bewegung + Korrektur ergibt genau `goal.kcal`.
+    /// Was Zielgewicht und die Grenzen von 1.400 und 5.000 kcal ändern, 0 beim eigenen Ziel. Gibt es Grundbedarf und Bewegung, ergeben sie mit der Korrektur genau `goal.kcal`.
     public let correction: Double
     public let goal: Nutrients
     public let basalInputs: [Input], movementInputs: [Input], goalInputs: [Input], proteinInputs: [Input]
     /// Aktive Energie eines üblichen Tages, wie Apple Health sie zählt. `nil`: unbekannt, dann passt sich nichts an.
     let usualMovement: Double?
+    /// Der übliche Tag ist gemessen. Ein geschätzter reicht nur zum Anheben: Ein iPhone allein zählt weniger, dort sähe jeder Tag ruhig aus.
+    let lowersGoal: Bool
 
     /// Alle benutzten Angaben, jede einmal.
     public var inputs: [Input] {
@@ -102,11 +104,11 @@ extension GoalPlan {
         var own: [Input] = []
         if formula != nil, let weight, let height, let age = context.age { own = [.age(Int(age))]; own += sexInput; own += [.height(height), .weight(weight)] }
 
-        var source = Source.reference, basal: Double?, usual: Double?
+        var source = Source.reference, basal: Double?, usual: Double?, isMeasured = false
         var total: Double = switch profile.sex { case .male: 2500; case .female: 2000; case .unspecified: 2250 }
         var basalInputs: [Input] = [], movementInputs: [Input] = [], goalInputs: [Input] = sexInput
         if context.active.count >= Self.neededDays, let active = Maths.mean(context.active), let resting = Maths.mean(context.resting) {
-            source = .measured; total = active + resting; usual = active
+            source = .measured; total = active + resting; usual = active; isMeasured = true
             let days = Input.burned(days: context.active.count)
             // Passt der Grundbedarf aus den Angaben nicht unter den gemessenen Verbrauch, zählt der gemessene.
             if let formula, formula <= total { basal = formula; basalInputs = own } else { basal = resting; basalInputs = [days] }
@@ -131,8 +133,10 @@ extension GoalPlan {
         } else {
             var shift = 0.0
             if let target = profile.weightGoalKg, let weight { shift = target < weight - 1 ? -300 : target > weight + 1 ? 250 : 0 }
-            if shift != 0, let target = profile.weightGoalKg, let weight { goalInputs += [.weightGoal(target), .weight(weight)] }
-            kcal = (Maths.clamp(total + shift, Self.lowest, Self.highest) / 10).rounded() * 10
+            func limited(_ value: Double) -> Double { (Maths.clamp(value, Self.lowest, Self.highest) / 10).rounded() * 10 }
+            kcal = limited(total + shift)
+            // Hebt eine Grenze die Wirkung ganz auf, hat das Zielgewicht nichts bestimmt.
+            if kcal != limited(total), let target = profile.weightGoalKg, let weight { goalInputs += [.weightGoal(target), .weight(weight)] }
         }
         // Erst runden, dann abziehen: So geht die Rechnung mit den gezeigten Zahlen auf.
         let shownTotal = (total / 10).rounded() * 10, shownBasal = basal.map { ($0 / 10).rounded() * 10 }
@@ -140,7 +144,7 @@ extension GoalPlan {
         correction = source == .own ? 0 : kcal - shownTotal
         self.basalInputs = basalInputs; self.movementInputs = movementInputs; self.goalInputs = goalInputs
         if let weight { proteinInputs = [.weight(weight)] } else if let height { proteinInputs = [.height(height)] } else { proteinInputs = [] }
-        usualMovement = usual
+        usualMovement = usual; lowersGoal = isMeasured
 
         let heavy = weight ?? height.map { 23 * pow($0 / 100, 2) } ?? 72
         let protein = min(heavy * Maths.clamp(profile.proteinPerKg, 0.5, 4), kcal * 0.4 / 4).rounded()
@@ -148,32 +152,75 @@ extension GoalPlan {
                          sugar: (kcal * 0.045).rounded(), saturatedFat: (kcal * 0.10 / 9).rounded(), salt: 6).shared(kcal)
     }
 
-    /// Mit „Jeden Tag anpassen“ das Ziel für diesen Tag, sonst immer `goal`.
-    func goal(for day: Movement, profile: UserProfile) -> Nutrients { profile.adjustsGoalDaily ? goal(for: day) : goal }
-
-    /// Was heute an Bewegung da ist und wie weit der Tag ist.
+    /// Was an einem Tag an Bewegung da ist und wie weit er ist.
     struct Movement {
-        var active: Double?, resting: Double?
-        /// Stunden seit Mitternacht.
-        var hours: Double
-        var isOver = false
+        var active: Double?
+        /// Uhrzeit in Stunden, 24: Der Tag ist vorbei.
+        var hour: Double
+        /// Stunden der Uhr (8 = 8 bis 9 Uhr), in denen Puls gemessen wurde.
+        var pulseHours: Set<Int>
     }
+
+    /// Tagsüber darf höchstens so eine Stunde ohne Puls sein, etwa zum Laden. Fehlt mehr, ist der Tag unbekannt und nicht ruhig.
+    private static let daytime = 8..<20, missingHours = 1
+    /// Zeit, über die sich die Bewegung eines üblichen Tages verteilt.
+    private static let waking = 6..<22
+    private static let evening = 20.0, quiet = 0.75
 
     /// Das Ziel für einen bestimmten Tag. Gleich `goal`, solange nichts anzupassen ist.
     func goal(for day: Movement) -> Nutrients {
         guard let usual = usualMovement, let active = day.active, active.isFinite else { return goal }
-        let share = day.isOver ? 1 : Maths.clamp((day.hours - 6) / 16, 0, 1), expected = usual * share
-        var change = active - expected
-        if change < 0 {
-            // Senken erst am Abend, nur bei deutlich weniger und nur, wenn der Tag wirklich aufgezeichnet ist.
-            let isEvening = day.isOver || day.hours >= 20, isRecorded = active + (day.resting ?? 0) >= NutritionModel.leastBurned
-            if !isEvening || !isRecorded || active >= expected * 0.75 { change = 0 }
+        // Nur was über den ganzen üblichen Tag hinausgeht, hebt das Ziel. So fällt ein erhöhtes nie zurück.
+        var change = max(0, active - usual)
+        if change == 0, lowersGoal, day.hour >= Self.evening, Self.daytime.filter({ !day.pulseHours.contains($0) }).count <= Self.missingHours {
+            // Erwartet wird nur Bewegung aus vollen Stunden mit Puls. Es zählt nur, was unter drei Vierteln davon liegt, sonst spränge das Ziel an der Grenze.
+            let measured = Self.waking.filter { Double($0 + 1) <= day.hour && day.pulseHours.contains($0) }.count
+            let expected = usual * Double(measured) / Double(Self.waking.count)
+            change = min(0, active - expected * Self.quiet)
         }
-        // Auf Zehner nach innen gerundet, damit die Grenze von einem Fünftel hält.
-        let top = (goal.kcal * 6 / 50).rounded(.down) * 10, bottom = (goal.kcal * 4 / 50).rounded(.up) * 10
-        let moved = change == 0 ? goal.kcal : Maths.clamp(((goal.kcal + change) / 10).rounded() * 10, bottom, top)
-        let kcal = max(Self.lowest, moved)
+        guard change != 0 else { return goal }
+        // Auf Zehner nach innen gerundet, damit die Grenze von einem Fünftel hält. Ein kleineres eigenes Ziel als 1.400 ist selbst die Untergrenze.
+        let top: Double = (goal.kcal * 6 / 50).rounded(.down) * 10, fifth: Double = (goal.kcal * 4 / 50).rounded(.up) * 10
+        let bottom: Double = max(fifth, min(Self.lowest, goal.kcal)), moved: Double = ((goal.kcal + change) / 10).rounded() * 10
+        let kcal = Maths.clamp(moved, bottom, max(bottom, top))
         return kcal == goal.kcal ? goal : goal.shared(kcal)
+    }
+}
+
+extension GoalPlan.Movement {
+    /// Die Uhrzeit zählt vom Ende des Tages her: So stimmt sie auch, wenn nachts die Uhr umgestellt wurde.
+    init(_ record: DayRecord?, end: Date, now: Date) {
+        func hour(_ date: Date) -> Double { 24 - end.timeIntervalSince(date) / 3600 }
+        self.init(active: record?.activeKcal, hour: min(24, hour(now)), pulseHours: Set((record?.heartRate ?? []).map { Int(hour($0.date).rounded(.down)) }))
+    }
+}
+
+/// Zeitraum, in dem „Jeden Tag anpassen“ eingeschaltet war. Tage davor und danach behalten ihr Ziel.
+struct GoalAdjustment: Codable, Sendable, Equatable {
+    let since: DayKey
+    /// Tag des Ausschaltens, er zählt nicht mehr dazu. `nil`: noch an.
+    var until: DayKey?
+}
+
+public extension UserProfile {
+    /// „Jeden Tag anpassen“ ist eingeschaltet. Ohne Bewegung aus Apple Health bleibt es ohne Wirkung.
+    var adjustsGoalDaily: Bool { goalAdjustments?.last.map { $0.until == nil } ?? false }
+
+    /// Gilt ab `day`, dem heutigen Tag. Vergangene Tage ändern sich weder beim Ein- noch beim Ausschalten.
+    mutating func adjustGoalDaily(_ isOn: Bool, from day: DayKey) {
+        guard isOn != adjustsGoalDaily else { return }
+        var all = goalAdjustments ?? []
+        if !isOn {
+            all[all.count - 1].until = day
+            if all[all.count - 1].since >= day { all.removeLast() }
+        } else if all.last?.until == day {
+            all[all.count - 1].until = nil
+        } else { all.append(GoalAdjustment(since: day)) }
+        goalAdjustments = all.isEmpty ? nil : all
+    }
+
+    internal func adjustsGoal(on day: DayKey) -> Bool {
+        goalAdjustments?.contains { period in period.since <= day && period.until.map { day < $0 } ?? true } ?? false
     }
 }
 

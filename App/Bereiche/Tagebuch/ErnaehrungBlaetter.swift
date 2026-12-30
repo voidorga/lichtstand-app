@@ -107,8 +107,8 @@ struct ErnaehrungZieleSheet: View {
     @State private var kcal = 2200.0
     @State private var activity: ActivityLevel?
     @State private var adjustsDaily = false
-    /// Apple Health kennt Bewegung. Steht beim Öffnen fest, sonst rechnete jede Eingabe neu.
-    @State private var canAdjust = false
+    /// Was „Jeden Tag anpassen“ bewirkt. Steht beim Öffnen fest, sonst rechnete jede Eingabe neu. `nil`: Apple Health liest noch.
+    @State private var daily: GoalSuggestion.DailyEffect?
     @State private var water = 2500.0
     @State private var hasWeightGoal = false
     /// Das Einsetzen der gespeicherten Werte ist keine Bedienung.
@@ -133,8 +133,7 @@ struct ErnaehrungZieleSheet: View {
                     }
                     dailyToggle
                 } header: {
-                    FormTitel("Kalorien", info: ["Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität. Kennt Apple Health mindestens 3 Tage, zählt dein gemessener Verbrauch.",
-                                                 "Passt sich das Ziel jeden Tag an, startet es mit deinem üblichen Tag. Bewegst du dich mehr, steigt es, an ruhigen Tagen sinkt es am Abend, höchstens um ein Fünftel und nie unter 1.400 kcal. Dein Protein bleibt gleich."])
+                    FormTitel("Kalorien", info: ["Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität. Kennt Apple Health mindestens 3 Tage, zählt dein gemessener Verbrauch."] + GoalSuggestion.dailyInfo)
                 }
                 .listRowBackground(Theme.card)
                 activitySection
@@ -160,7 +159,9 @@ struct ErnaehrungZieleSheet: View {
         .onChange(of: model.awaitsFirstValues) { checkMovement() }
     }
 
-    /// Ohne Bewegung aus Apple Health grau und aus. Die gespeicherte Wahl bleibt dabei erhalten.
+    private var canAdjust: Bool { daily == .raises || daily == .raisesAndLowers }
+
+    /// Grau und aus, solange es nichts bewirkt. Die gespeicherte Wahl bleibt dabei erhalten.
     private var dailyToggle: some View {
         Toggle(isOn: canAdjust ? $adjustsDaily : .constant(false)) {
             VStack(alignment: .leading, spacing: 2) {
@@ -173,9 +174,7 @@ struct ErnaehrungZieleSheet: View {
     }
 
     private var dailyNote: String {
-        if canAdjust { return "An aktiven Tagen mehr, an ruhigen weniger" }
-        if model.awaitsFirstValues { return "Lichtstand liest gerade Apple Health" }
-        return model.needsHealthAccess || model.lacksHealth ? "Braucht Apple Health" : "Noch keine Bewegung aus Apple Health"
+        daily?.note(hasHealth: !model.needsHealthAccess && !model.lacksHealth) ?? "Lichtstand liest gerade Apple Health"
     }
 
     private var activitySection: some View {
@@ -202,7 +201,7 @@ struct ErnaehrungZieleSheet: View {
         .listRowBackground(Theme.card)
     }
 
-    private func checkMovement() { canAdjust = !model.awaitsFirstValues && GoalSuggestion(profile: model.data.profile, records: model.records).canAdjustDaily }
+    private func checkMovement() { daily = model.awaitsFirstValues ? nil : GoalSuggestion(profile: model.data.profile, records: model.records).daily }
 
     private var weightSection: some View {
         Section {
@@ -245,7 +244,7 @@ struct ErnaehrungZieleSheet: View {
             profile.proteinPerKg = protein
             profile.kcalGoal = automatic ? nil : kcal
             profile.activity = activity
-            profile.adjustsGoalDaily = adjustsDaily
+            profile.adjustGoalDaily(adjustsDaily, from: model.day)
             profile.waterGoalMl = water
             profile.weightGoalKg = hasWeightGoal ? weightGoal : nil
         }

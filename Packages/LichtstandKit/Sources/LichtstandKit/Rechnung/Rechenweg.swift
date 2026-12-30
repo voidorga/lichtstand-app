@@ -81,6 +81,26 @@ public extension GoalSuggestion {
     }
 }
 
+public extension GoalSuggestion {
+    /// Unter „Deine Ziele“ und im Blatt „Ziele“.
+    static let dailyInfo = [
+        "Passt sich das Ziel jeden Tag an, startet es mit deinem üblichen Tag. Es steigt, sobald du dich mehr bewegt hast als sonst am ganzen Tag. An ruhigen Tagen sinkt es ab 20 Uhr. Dafür braucht es Messungen von 3 Tagen und Puls über den Tag.",
+        "Es ändert sich höchstens um ein Fünftel und sinkt nie unter 1.400 kcal. Dein Protein und vergangene Tage bleiben gleich.",
+    ]
+}
+
+public extension GoalSuggestion.DailyEffect {
+    /// Satz unter „Jeden Tag anpassen“. `hasHealth`: Lichtstand darf in Apple Health lesen.
+    func note(hasHealth: Bool) -> String {
+        switch self {
+        case .raisesAndLowers: "An aktiven Tagen mehr, an ruhigen weniger"
+        case .raises: "An aktiven Tagen mehr"
+        case .lacksBody: "Braucht Gewicht, Größe und Alter"
+        case .noMovement: hasHealth ? "Noch keine Bewegung aus Apple Health" : "Braucht Apple Health"
+        }
+    }
+}
+
 /// Zeitplan der Seite „Berechnen“, in Sekunden. Nur die Dauer ist künstlich, Schritte und Zahlen kommen aus `GoalSteps`.
 public enum GoalShow {
     /// Abstand zwischen zwei Werten und die Dauer eines Flugs in die Kugel.
