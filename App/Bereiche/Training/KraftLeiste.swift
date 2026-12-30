@@ -47,7 +47,9 @@ struct KraftLeiste: View {
 
     // MARK: Leiste
 
-    private var bar: some View {
+    /// Der Takt umschließt den ganzen Knopf, damit auch VoiceOver die aktuelle Zeit liest.
+    private var bar: some View { KraftTakt(start: control.clockStart) { now in bar(at: now) } }
+    private func bar(at now: Date) -> some View {
         Button(action: show) {
             HStack(spacing: Theme.Space.s) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -55,9 +57,7 @@ struct KraftLeiste: View {
                         KraftBalken(isWorking: isWorking)
                         KraftEineZeile(text: name).font(.subheadline.weight(.bold))
                     }
-                    KraftTakt(start: control.clockStart) { now in
-                        Text(time(at: now)).lineLimit(1).font(.subheadline.weight(.semibold).monospacedDigit())
-                    }
+                    Text(time(at: now)).lineLimit(1).font(.subheadline.weight(.semibold).monospacedDigit())
                 }
                 if let pulse {
                     HStack(spacing: Theme.Space.xs) {
@@ -72,7 +72,7 @@ struct KraftLeiste: View {
             .overlay { Capsule().strokeBorder(Theme.Fitness.barRim, lineWidth: 1) }
         }
         .buttonStyle(.card)
-        .accessibilityLabel(spokenName).accessibilityValue(spokenValue).accessibilityHint("Zeigt den Satz auf der Seite").accessibilityAddTraits(.updatesFrequently)
+        .accessibilityLabel(spokenName).accessibilityValue(spokenValue(at: now)).accessibilityHint("Zeigt den Satz auf der Seite").accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("trainingsleiste")
     }
 
@@ -136,10 +136,10 @@ struct KraftLeiste: View {
         case .paused, .allDone: name
         }
     }
-    private var spokenValue: String {
+    private func spokenValue(at now: Date) -> String {
         switch stage {
-        case .working: TrainingText.spokenTime(control.workingSeconds(at: Date()))
-        case .resting: "Noch \(TrainingText.spokenTime(Int(control.session.restLeft(at: Date()).rounded(.up))))"
+        case .working: TrainingText.spokenTime(control.workingSeconds(at: now))
+        case .resting: "Noch \(TrainingText.spokenTime(Int(control.session.restLeft(at: now).rounded(.up))))"
         case .ready, .paused: ""
         case .allDone: TrainingText.count(control.doneSets, "Satz", "Sätze")
         }

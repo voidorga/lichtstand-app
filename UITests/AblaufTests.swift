@@ -70,10 +70,10 @@ final class AblaufTests: XCTestCase {
     func testTrainingspauseOhneMitteilungsdienst() {
         let user = Bediener("training", options: ["-mitteilungen-haengen", "-meldung-steht"])
         user.tap("Ganzkörper A starten")
-        user.tap("Satz 1 erledigt")
-        user.tap("Pause überspringen")
-        XCTAssertTrue(user.element("Pause überspringen").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
-        user.tap("Beenden")
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
+        user.tap("Pause läuft"); user.tap("Pause überspringen")
+        XCTAssertTrue(user.element("Pause läuft").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
+        user.tap("Fertig")
         user.photograph("ablauf-kraft-ohne-mitteilungen", in: self)
     }
 
@@ -517,13 +517,13 @@ final class AblaufTests: XCTestCase {
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training", options: ["-meldung-steht"])
         user.tap("Ganzkörper A starten")
-        user.expect("Beenden")
-        user.photograph("ablauf-kraft-start", pages: 2, in: self)
-        user.app.swipeDown(velocity: .fast)
-        user.tap("Satz 1 erledigt")
+        user.expect("Mehr zum Training"); user.settle()
+        user.photograph("ablauf-kraft-start", in: self)
+        user.tap("Nächsten Satz starten"); user.expect("Satz abhaken"); user.settle()
+        user.photograph("ablauf-kraft-satz", in: self)
+        user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
         user.photograph("ablauf-kraft-pause", in: self)
-        user.tap("Pause überspringen")
-        user.tap("Beenden")
+        user.tap("Fertig")
         user.photograph("ablauf-kraft-ende", pages: 2, in: self)
     }
 
