@@ -17,6 +17,10 @@ extension AblaufTests {
         user.tap("Einstellungen"); user.tap("Profil"); XCTAssertTrue(user.app.navigationBars["Profil"].waitForExistence(timeout: 10), "Das Profil öffnet sich nicht")
     }
 
+    private func backToSettings(_ user: Bediener) {
+        user.tap(user.app.navigationBars["Profil"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
+    }
+
     private func crop(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any)["ausschnitt"].firstMatch }
     private func isClosed(_ user: Bediener) -> Bool { user.sheetTitle("Profilbild").waitForNonExistence(timeout: 15) }
 
@@ -94,6 +98,7 @@ extension AblaufTests {
     }
 
     /// Größte Schrift: Alles ist zu erreichen und groß genug, der Ausschnitt lässt sich nur mit Knöpfen einstellen.
+    /// Danach Bild, Name und Ziel zusammen, im Profil und auf der Karte in den Einstellungen, in normaler und größter Schrift.
     func testProfilbildGross() {
         var user = openProfile(["-frisch", "-umbruch", "-bild-probe", "berge"] + Self.largest)
         user.tap("Bild hinzufügen"); user.expect("Foto auswählen"); user.settle(); user.photograph("riesig-profilbild-blatt", pages: 4, in: self)
@@ -104,6 +109,18 @@ extension AblaufTests {
         XCTAssertTrue(user.reach(user.app.buttons["Vergrößern"].firstMatch), "„Vergrößern“ ist nicht zu erreichen")
         user.photograph("riesig-profilbild-ausschnitt", pages: 3, in: self)
         user.tap("Sichern"); XCTAssertTrue(isClosed(user)); user.settle(); user.photograph("riesig-profilbild-profil", in: self)
+
+        user = openProfile(["-umbruch"]); user.tap("Worauf arbeitest du hin?"); user.type("Einen Halbmarathon laufen", into: goalField(user))
+        user.tap(user.app.buttons["Sichern"].firstMatch); XCTAssertTrue(user.sheetTitle("Mein Ziel").waitForNonExistence(timeout: 10), "Das Blatt zum Ziel ist noch offen")
+        typeName("Alex", user); backToSettings(user)
+        user.expect("Profil, Alex, Einen Halbmarathon laufen"); user.settle(); user.photograph("bild-und-ziel-einstellungen", in: self)
+        user.tap("Profil"); user.expect("Bild ändern"); user.settle()
+        let places = [user.element("Bild ändern", in: .button), user.element("Mein Ziel, ", in: .button), user.element("Zielwerte")].map(\.frame.minY)
+        XCTAssertEqual(places, places.sorted(), "Auf dem Profil stehen Bild, Ziel und Zielwerte nicht in dieser Reihenfolge")
+        user.photograph("bild-und-ziel-profil", pages: 3, in: self)
+
+        user = openProfile(["-umbruch"] + Self.largest); user.expect("Bild ändern"); user.settle(); user.photograph("riesig-bild-und-ziel-profil", pages: 4, in: self)
+        backToSettings(user); user.settle(); user.photograph("riesig-bild-und-ziel-einstellungen", pages: 2, in: self)
     }
 
     /// Echte Fotos verkleinern und schneiden, Ort weg, Gerätesicherung umschalten.

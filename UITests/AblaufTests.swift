@@ -637,14 +637,14 @@ final class AblaufTests: XCTestCase {
             page.settle()
             let small = page.smallTargets()
             XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe auf „\(title)“: \(small.joined(separator: ", "))")
-            page.photograph("einstellungen-gross-\(name)", pages: name == "profil" ? 9 : 4, in: self)
+            page.photograph("einstellungen-gross-\(name)", pages: name == "profil" ? 11 : 4, in: self)
         }
     }
 
     /// Die Zielwerte öffnen die vorhandenen Blätter und zeigen danach den neuen Stand. Das Profil sichert beim Verlassen und nimmt sie nicht zurück.
     func testProfilZielwerte() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt"]), sleep = user.element("Schlaf, ", in: .button)
-        user.tap("Profil"); user.expect("Nach Empfehlung"); user.expect("2,5 l"); user.expectBelow("Kein Ziel"); user.settle(); user.photograph("zielwerte", in: self)
+        user.tap("Profil"); user.expect("Nach Empfehlung"); user.expectBelow("2,5 l"); user.expectBelow("Kein Ziel"); user.settle(); user.photograph("zielwerte", in: self)
         user.tap(sleep); user.expect("Empfohlen für Erwachsene")
         XCTAssertFalse(user.element("Der Empfehlung folgen").exists, "Ohne eigenes Ziel gilt die Empfehlung schon")
         user.tap(user.app.buttons["Mehr"].firstMatch); user.expect("8 Std. 15 Min."); user.tap("Übernehmen")
@@ -652,7 +652,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(sleep.label.contains("8 Std. 15 Min."), "Die Zeile zeigt das neue Ziel nicht: \(sleep.label)")
 
         // Beim Verlassen sichert die Seite Name und Größe, das neue Schlafziel bleibt.
-        user.type("Alex", into: user.app.textFields["Name"].firstMatch); user.settle()
+        typeName("Alex", user); user.settle()
         user.tap(user.app.navigationBars["Profil"].buttons.firstMatch); user.expect("Alex"); user.settle(); user.photograph("zielwerte-karte", in: self)
         user.tap("Profil"); user.settle()
         XCTAssertTrue(sleep.label.contains("8 Std. 15 Min."), "Nach dem Verlassen ist das Schlafziel weg: \(sleep.label)")
@@ -735,10 +735,15 @@ final class AblaufTests: XCTestCase {
     }
 
     /// Überschrift, Karte und Feld heißen gleich, gemeint ist das Feld.
-    private func goalField(_ user: Bediener) -> XCUIElement {
+    func goalField(_ user: Bediener) -> XCUIElement {
         let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Mein Ziel' AND elementType IN {49, 52}")).firstMatch
         XCTAssertTrue(field.isThere(within: 8), "Das Feld für das Ziel fehlt")
         return field
+    }
+    /// Das Feld steht unter Bild, Ziel und Zielwerten, je nach iPhone also unter dem Rand.
+    func typeName(_ name: String, _ user: Bediener) {
+        let field = user.app.textFields["Name"].firstMatch
+        XCTAssertTrue(user.reach(field), "Das Feld für den Namen ist nicht zu erreichen"); user.type(name, into: field)
     }
     /// Hinter dem letzten Buchstaben, damit Getipptes dort landet.
     private func endOfGoal(_ user: Bediener) -> XCUICoordinate { goalField(user).coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)) }

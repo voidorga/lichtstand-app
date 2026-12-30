@@ -86,7 +86,8 @@ App/Bereiche/Einstellungen/ProfilFoto.swift|kanarie|Ablauf/testProfilbild
 App/Bereiche/Einstellungen/Profilbild*|kanarie|Ablauf/testProfilbild Ablauf/testProfilbildGross Ablauf/testProfilbildFehler
 App/Bereiche/Einstellungen/FotoBeispiel.swift||Ablauf/testProfilbild Ablauf/testFotomappe
 App/Bereiche/Einstellungen/BildKanarie.swift|kanarie|
-App/Bereiche/Einstellungen/ProfilKopf.swift|kanarie|Ablauf/testProfilbild Ablauf/testEinstellungenUnterseiten
+App/Bereiche/Einstellungen/ProfilKopf.swift|kanarie|Ablauf/testProfilbild Ablauf/testProfilbildGross Ablauf/testEinstellungenUnterseiten
+App/Bereiche/Einstellungen/MeinZiel.swift|kanarie|Ablauf/testMeinZiel Ablauf/testMeinZielGross Ablauf/testZielAlteZustimmung
 App/Kern/Fotomappe.swift|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe Ablauf/testProfilbildLoeschen
 */Sources/LichtstandKit/*/Foto*|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe
 App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
