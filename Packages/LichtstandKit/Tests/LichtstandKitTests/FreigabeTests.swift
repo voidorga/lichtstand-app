@@ -40,7 +40,8 @@ import Testing
         world.own.labMarkers = [marker]
         world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: lab, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: lab, unit: "mg/dl")]
         world.own.cycle = (0..<5).map { CycleEntry(day: lastDay.adding(-$0), mark: .heavy) }
-        // Rückblick, Notizen und Satzzeiten vom Krafttraining, dazu die eigene Notiz zu jeder Übung.
+        // Rückblick, Notizen und Satzzeiten vom Krafttraining, Notizen und Satzpausen der Routinen, dazu die eigene Notiz zu jeder Übung.
+        for index in world.own.routines.indices { world.own.routines[index].markPrivate(true) }
         for index in world.own.sessions.indices { world.own.sessions[index].markPrivate(true) }
         for id in Set(world.own.sessions.flatMap(\.blocks).map(\.exerciseID)) { world.own.exerciseNotes[id] = StrengthSession.privateMark }
         for (index, name) in hiddenNames.enumerated() {
@@ -67,6 +68,7 @@ import Testing
         #expect(marked.carriesMarks(on: lastDay))
         // Vom Krafttraining bleibt schon vor jeder Ausgabe alles Private weg.
         #expect(marked.own.sessions.contains { $0.carriesPrivateMark } && !marked.own.exerciseNotes.isEmpty && marked.read.sessions == clean.read.sessions)
+        #expect(marked.own.routines.contains { $0.carriesPrivateMark } && marked.read.routines == clean.read.routines)
         #expect(after.values.allSatisfy { !$0.contains(StrengthSession.privateMark) })
         #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
         // Gleicher Text heißt: kein geschützter Wert kommt vor und keiner hat etwas verschoben.

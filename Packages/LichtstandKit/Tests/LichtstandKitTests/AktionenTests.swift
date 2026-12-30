@@ -210,7 +210,7 @@ import Testing
             return after.blocks[0]
         }
         let heavier = try saved(weight: 80, rest: 120)
-        #expect(heavier.sets.map(\.kind) == [.warmup, .work, .work, .cooldown] && heavier.workSets.allSatisfy { $0.weightKg == 80 })
+        #expect(heavier.sets.map(\.kind) == [.warmup, .work, .work, .cooldown] && heavier.workSets.allSatisfy { $0.weightKg == 80 } && heavier.sets.map(\.restSeconds) == [nil, 45, nil, nil])
         #expect(try saved(weight: 60, rest: 120) == old, "Nur der Name ist neu")
         let calmer = try saved(weight: 60, rest: 180)
         #expect(calmer.restSeconds == 180 && calmer.sets.allSatisfy { $0.restSeconds == nil } && calmer.sets.map(\.id) == old.sets.map(\.id))

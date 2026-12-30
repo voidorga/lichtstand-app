@@ -16,6 +16,13 @@ public struct LiveTraining: Codable, Sendable, Hashable {
     public internal(set) var lastSetID: UUID?
 
     public init(planID: UUID? = nil, unitID: UUID? = nil) { self.planID = planID; self.unitID = unitID }
+
+    /// Kennt diese Fassung nicht, was gerade läuft, bleibt wenigstens die Planeinheit.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self), losses = decoder.losses
+        planID = c.lenient(.planID, losses); unitID = c.lenient(.unitID, losses)
+        activity = c.lenient(.activity, losses); lastSetID = c.lenient(.lastSetID, losses)
+    }
 }
 
 /// Pause nach einem Satz. Gespeichert wird ihr Ende.
@@ -58,6 +65,9 @@ public extension StrengthSession {
         }
     }
 
+    /// Die Pause, deren Ende die App abwartet und meldet. `nil`, wenn keine läuft oder das Training angehalten ist: Dann steht sie still.
+    func restToAwait(at now: Date) -> SetRest? { if case .resting(let rest) = phase(at: now) { return rest } else { return nil } }
+
     /// Restzeit der Pause. Ist das Training angehalten, steht sie still.
     func restLeft(at now: Date) -> TimeInterval { rest?.remaining(at: openInterruption?.start ?? now) ?? 0 }
 
@@ -89,7 +99,8 @@ public extension StrengthSession {
         setActivity(.set(LiveTraining.RunningSet(setID: id, start: now)))
     }
 
-    /// Hakt einen Satz ab oder öffnet ihn wieder. Er muss vorher nicht begonnen sein, dann fehlt nur sein Beginn.
+    /// Hakt einen Satz ab oder öffnet ihn wieder. Er muss vorher nicht begonnen sein, dann fehlt nur sein Beginn. Das brauchen ältere Dateien,
+    /// die Uhr und die jetzige Oberfläche. Die neue Trainingsseite des iPhones bietet es nicht an: dort immer erst Play, dann Haken.
     /// Ohne Wiederholungen oder, wenn die Übung nach Zeit zählt, ohne Sekunden ändert sich nichts.
     @discardableResult
     mutating func check(_ id: UUID, isTimed: Bool, at now: Date) -> CheckResult {
@@ -132,10 +143,11 @@ public extension StrengthSession {
     /// Verlängert oder verkürzt die laufende Pause. Bleibt nichts übrig, endet sie.
     mutating func adjustRest(by seconds: TimeInterval, at now: Date) {
         guard var rest else { return }
-        let moment = openInterruption?.start ?? now
-        rest.end = rest.end.addingTimeInterval(seconds)
-        guard rest.end > moment else { setActivity(nil); return }
-        rest.total = max(rest.total + seconds, rest.end.timeIntervalSince(moment))
+        // Von der angezeigten Restzeit aus, nicht vom gespeicherten Ende: Nach einer zurückgestellten Uhr liegt das weit in der Zukunft.
+        let moment = openInterruption?.start ?? now, before = rest.remaining(at: moment), left = before + seconds
+        guard before > 0, left > 0 else { setActivity(nil); return }
+        rest.end = moment.addingTimeInterval(left)
+        rest.total = max(rest.total + seconds, left)
         setActivity(.rest(rest))
     }
     /// Übersprungen oder abgelaufen.
@@ -180,12 +192,18 @@ public extension StrengthSession {
         }
     }
 
-    /// Beendet das Training. Danach läuft nichts mehr, und jede Unterbrechung hat ein Ende.
+    /// Beendet das Training. Danach läuft nichts mehr, jede Unterbrechung hat ein Ende, und keine Satzzeit liegt nach dem gewählten Ende.
     mutating func close(at moment: Date) {
         let last = max(moment, start.addingTimeInterval(60))
         end = last; live = nil
         let parts: [TrainingInterruption] = (interruptions ?? []).filter { $0.start < last }.map { TrainingInterruption(start: $0.start, end: min($0.end ?? last, last)) }
         interruptions = parts.isEmpty ? nil : parts
+        for b in blocks.indices {
+            for s in blocks[b].sets.indices {
+                blocks[b].sets[s].startedAt = blocks[b].sets[s].startedAt.map { min($0, last) }
+                blocks[b].sets[s].finishedAt = blocks[b].sets[s].finishedAt.map { min($0, last) }
+            }
+        }
     }
 
     // MARK: Hilfen

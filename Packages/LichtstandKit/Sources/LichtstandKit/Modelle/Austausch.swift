@@ -43,6 +43,22 @@ extension Routine {
     }
 }
 
+public extension StrengthSession {
+    /// Gibt Sätzen, die `readableByOlderWatch` als Aufwärmen verschickt hat, ihre Art zurück. Die Uhr vergibt neue Kennungen, behält aber Übungen
+    /// und Sätze in ihrer Reihenfolge und hängt höchstens welche an. Passt die Routine nicht mehr dazu, bleibt es beim Aufwärmen, das genauso wenig zählt.
+    func restoringCooldown(from routines: [Routine]) -> StrengthSession {
+        guard let routine = routines.first(where: { $0.id == routineID }) else { return self }
+        let sent = routine.readableByOlderWatch
+        var copy = self
+        for b in copy.blocks.indices where routine.blocks.indices.contains(b) && routine.blocks[b].exerciseID == copy.blocks[b].exerciseID {
+            let kinds: [SetKind] = sent.blocks[b].sets.map(\.kind), received: [SetKind] = copy.blocks[b].sets.prefix(kinds.count).map(\.kind)
+            guard received == kinds else { continue }
+            for s in kinds.indices { copy.blocks[b].sets[s].kind = routine.blocks[b].sets[s].kind }
+        }
+        return copy
+    }
+}
+
 /// Watch → iPhone (als `transferUserInfo`, geht auch ohne Verbindung nicht verloren).
 public enum WatchEvent: Codable, Sendable {
     /// Auf der Uhr beendetes Krafttraining. Das HealthKit-Training hat die Uhr schon gesichert.

@@ -180,7 +180,7 @@ extension AppModel {
         if last.isEmpty {
             sets = (0..<3).map { _ in StrengthSet(reps: exercise.isTimed ? 0 : 8, seconds: exercise.isTimed ? 30 : nil) }
         } else {
-            sets = last.map { StrengthSet(kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds) }
+            sets = last.map(\.fresh)
         }
         return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: exercise.isTimed ? 60 : 120)
     }
@@ -335,7 +335,7 @@ extension Array where Element == ExerciseBlock {
         guard let i = firstIndex(where: { $0.id == id }) else { return }
         let last = self[i].sets.last
         self[i].sets.append(StrengthSet(kind: last?.kind == .failure ? .failure : .work, weightKg: last?.weightKg ?? 0,
-                                        reps: last?.reps ?? (timed ? 0 : 8), seconds: timed ? (last?.seconds ?? 30) : nil))
+                                        reps: last?.reps ?? (timed ? 0 : 8), seconds: timed ? (last?.seconds ?? 30) : nil, restSeconds: last?.restSeconds))
     }
 
     /// Reihenfolge der Eingabefelder für „Weiter“.

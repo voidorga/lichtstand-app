@@ -101,7 +101,7 @@ struct Lenient<Value: Decodable>: Decodable {
         if value == nil { decoder.losses?.count += 1 }
     }
 }
-private extension KeyedDecodingContainer {
+extension KeyedDecodingContainer {
     func lenient<Value: Decodable>(_ key: Key, _ losses: ReadingLosses?) -> Value? {
         do { return try decodeIfPresent(Value.self, forKey: key) } catch { losses?.count += 1; return nil }
     }

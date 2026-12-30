@@ -429,11 +429,15 @@ guarded "Privates aus dem Krafttraining" \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
   App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
-hits=$(grep -rnE '\.done = (true|false)' App --include='*.swift')
+# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
+hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
+  grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)
 [ -n "$hits" ] && report "Satz am Ablauf vorbei abgehakt. Lösung: StrengthSession.check(_:isTimed:at:) benutzen, dort stehen Zeiten, Pause und nächster Schritt." "$hits"
 hits=$(grep -rnE 'UserDefaults|@SceneStorage|@AppStorage' App/Bereiche/Training --include='*.swift' | grep -vE '@AppStorage\("training\.(stange|scheiben)"\)')
 [ -n "$hits" ] && report "Zustand eines Trainings neben seiner Datei. Lösung: in StrengthSession oder LiveTraining ablegen, dann übersteht er den Neustart und verschwindet beim Löschen." "$hits"
-hits=$(grep -rnE '(!= *|not *)\.(warmup|cooldown)([^A-Za-z]|$)' "${src[@]}" --include='*.swift')
+# Verglichen, verneint oder als Liste: `!= .warmup`, `.warmup !=`, `!(… == .warmup)`, `![.warmup].contains(…)`, `[.work, .drop].contains(…)`.
+kinds='(SetKind)?\.(warmup|cooldown)([^A-Za-z]|$)'
+hits=$(grep -rnE "!=[[:space:]]*$kinds|(SetKind)?\.(warmup|cooldown)[[:space:]]*!=|![[:space:]]*\([^()]*==[[:space:]]*$kinds|![[:space:]]*\[[^]]*$kinds|\[[^]]*\.(work|drop|failure)([^A-Za-z][^]]*)?\][[:space:]]*\.contains" "${src[@]}" --include='*.swift')
 [ -n "$hits" ] && report "Eigene Regel, welcher Satz als Arbeit zählt. Lösung: SetKind.countsAsWork, sonst zählt Abkühlen an dieser Stelle mit." "$hits"
 
 # Was nach außen geht (Aktionen, Export für die eigene KI, Vertrag mit dem Server), kennt nur den eigenen Datentyp aus dem Modul

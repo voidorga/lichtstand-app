@@ -175,16 +175,17 @@ extension TrainingPlan {
         return copy
     }
 }
-extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
-private extension StrengthSession {
-    /// Neu aufgebaut statt gekürzt: Rückblick, Notizen, Satzzeiten und Unterbrechungen kommen gar nicht erst mit, auch kein künftiges Feld.
-    var shareable: StrengthSession {
-        let blocks: [ExerciseBlock] = self.blocks.map { block in
-            let sets: [StrengthSet] = block.sets.map { StrengthSet(id: $0.id, kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds, done: $0.done) }
-            return ExerciseBlock(id: block.id, exerciseID: block.exerciseID, sets: sets, restSeconds: block.restSeconds, supersetGroup: block.supersetGroup)
-        }
-        return StrengthSession(id: id, routineID: routineID, title: title.shareable, start: start, end: end, blocks: blocks, effort: effort)
+private extension ExerciseBlock {
+    /// Neu aufgebaut statt gekürzt: Notiz, Satzzeiten und eigene Satzpausen kommen gar nicht erst mit, auch kein künftiges Feld.
+    var shareable: ExerciseBlock {
+        let sets: [StrengthSet] = self.sets.map { StrengthSet(id: $0.id, kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds, done: $0.done) }
+        return ExerciseBlock(id: id, exerciseID: exerciseID, sets: sets, restSeconds: restSeconds, supersetGroup: supersetGroup)
     }
+}
+extension Routine { var shareable: Routine { Routine(id: id, name: name.shareable, blocks: blocks.map(\.shareable)) } }
+private extension StrengthSession {
+    /// Ebenso ohne Rückblick, Notiz und Unterbrechungen.
+    var shareable: StrengthSession { StrengthSession(id: id, routineID: routineID, title: title.shareable, start: start, end: end, blocks: blocks.map(\.shareable), effort: effort) }
 }
 private extension Exercise { var shareable: Exercise { var copy = self; copy.name = name.shareable; copy.hint = hint.shareable; return copy } }
 private extension MealEntry { var shareable: MealEntry { var copy = self; copy.food.name = food.name.shareable; copy.food.brand = food.brand?.shareable; return copy } }

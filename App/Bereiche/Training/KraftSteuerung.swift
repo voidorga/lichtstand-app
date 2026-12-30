@@ -58,13 +58,14 @@ final class KraftSteuerung {
         if let stored = model.data.sessions.first(where: { $0.id == session.id && $0.end == nil }) { session = stored }
         for block in session.blocks { loadLast(block.exerciseID) }
         session.recover(at: Date())
-        if let rest { waitForRest(rest) }
+        if let rest = session.restToAwait(at: Date()) { waitForRest(rest) }
         saveNow()
         KraftAnzeige.start(session, stand: stand)
     }
 
     // MARK: Lesen
 
+    /// Zum Anzeigen, auch angehalten. Worauf gewartet und was gemeldet wird, sagt `restToAwait`.
     var rest: SetRest? { session.rest }
     var doneSets: Int { session.blocks.flatMap(\.sets).filter(\.done).count }
     var openSets: Int { session.blocks.flatMap(\.sets).filter { !$0.done }.count }
@@ -148,10 +149,11 @@ final class KraftSteuerung {
 
     /// Ein Schritt im Ablauf. Anders als beim Tippen in ein Feld wird sofort gesichert, damit ein Absturz höchstens den laufenden Moment kostet.
     private func step(_ change: (inout StrengthSession) -> Void) {
-        let before = session
+        let before = session, now = Date()
         change(&session)
         guard session != before else { return }
-        if session.rest != before.rest { restChanged() }
+        // Auch Anhalten und Fortsetzen zählen dazu, obwohl die Pause selbst dabei stehen bleibt.
+        if session.restToAwait(at: now) != before.restToAwait(at: now) { restChanged() }
         saveNow()
         refreshDisplay()
     }
@@ -160,7 +162,7 @@ final class KraftSteuerung {
     private func restChanged() {
         restTask?.cancel(); noticeTask?.cancel()
         KraftMitteilung.cancel()
-        guard let rest else { return }
+        guard let rest = session.restToAwait(at: Date()) else { return }
         waitForRest(rest)
         let notice = KraftMitteilung.schedule(at: rest.end, text: nextText)
         noticeTask = Task { [weak self] in
@@ -191,7 +193,7 @@ final class KraftSteuerung {
             stand.exercise = model?.exerciseName(block.exerciseID)
             stand.set = next.set + 1; stand.sets = block.sets.count
         }
-        if let rest { stand.restStart = rest.end.addingTimeInterval(-rest.total); stand.restEnd = rest.end }
+        if let rest = session.restToAwait(at: Date()) { stand.restStart = rest.end.addingTimeInterval(-rest.total); stand.restEnd = rest.end }
         return stand
     }
 

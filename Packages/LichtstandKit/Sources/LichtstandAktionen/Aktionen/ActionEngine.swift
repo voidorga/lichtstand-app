@@ -231,7 +231,10 @@ public enum ActionEngine {
             let first = block.workSets.first
             let isSame = block.workSets.count == count && first?.reps ?? 0 == reps ?? 0 && first?.seconds == seconds && first?.weightKg == weight
             if !isSame {
-                let work = (0..<count).map { number in StrengthSet(id: Stable.id(context.changeID, "set-\(index)-\(number)"), weightKg: weight, reps: reps ?? 0, seconds: seconds) }
+                let pauses: [Int?] = block.workSets.map(\.restSeconds)
+                let work: [StrengthSet] = (0..<count).map { number in
+                    StrengthSet(id: Stable.id(context.changeID, "set-\(index)-\(number)"), weightKg: weight, reps: reps ?? 0, seconds: seconds, restSeconds: number < pauses.count ? pauses[number] : nil)
+                }
                 block.sets = block.sets.filter { $0.kind == .warmup } + work + block.sets.filter { $0.kind == .cooldown }
             }
             return block

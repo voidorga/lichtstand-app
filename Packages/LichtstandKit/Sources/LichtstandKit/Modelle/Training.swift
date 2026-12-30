@@ -39,7 +39,9 @@ public enum SetKind: String, Codable, Sendable, CaseIterable {
 }
 
 public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
-    public var id: UUID, kind: SetKind, weightKg: Double, reps: Int, seconds: Int?, done: Bool
+    public var id: UUID, kind: SetKind, weightKg: Double, reps: Int, seconds: Int?
+    /// Außerhalb des Pakets nicht zu setzen: Abgehakt wird mit `StrengthSession.check`, dort stehen Zeiten, Pause und nächster Schritt.
+    public internal(set) var done: Bool
     /// Eigene Pause nach diesem Satz. Leer: die der Übung.
     public var restSeconds: Int?
     /// Wann der erledigte Satz begann und endete. Der Beginn fehlt, wenn er nur abgehakt wurde, in älteren Dateien fehlt beides.
@@ -48,6 +50,11 @@ public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     public init(id: UUID = UUID(), kind: SetKind = .work, weightKg: Double = 0, reps: Int = 0, seconds: Int? = nil, done: Bool = false, restSeconds: Int? = nil) {
         self.id = id; self.kind = kind; self.weightKg = weightKg; self.reps = reps; self.seconds = seconds; self.done = done; self.restSeconds = restSeconds
     }
+
+    /// Neuer offener Satz mit denselben Vorgaben, auch der eigenen Pause.
+    public var fresh: StrengthSet { StrengthSet(kind: kind, weightKg: weightKg, reps: reps, seconds: seconds, restSeconds: restSeconds) }
+    /// Nur für die Uhr, die bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf hat (`StrengthFlow`).
+    public mutating func markDone() { done = true }
 
     var withoutTimes: StrengthSet { var copy = self; copy.startedAt = nil; copy.finishedAt = nil; return copy }
     /// Wieder offen, ohne die alten Zeiten.
@@ -82,6 +89,18 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     public internal(set) var live: LiveTraining?
     public init(id: UUID = UUID(), routineID: UUID? = nil, title: String, start: Date = Date(), end: Date? = nil, blocks: [ExerciseBlock] = [], effort: Double? = nil, note: String = "", live: LiveTraining? = nil) {
         self.id = id; self.routineID = routineID; self.title = title; self.start = start; self.end = end; self.blocks = blocks; self.effort = effort; self.note = note; self.live = live
+    }
+    /// Was gerade läuft und wann angehalten war, ist weniger wert als das Training: Kennt diese Fassung davon etwas nicht, fehlt nur das,
+    /// und die alte Datei bleibt als Kopie. Ein neues Feld gehört auch hierher, sonst schlägt `jedesFeldUeberstehtDieDatei` an.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self), losses = decoder.losses
+        id = try c.decode(UUID.self, forKey: .id); routineID = try c.decodeIfPresent(UUID.self, forKey: .routineID); title = try c.decode(String.self, forKey: .title)
+        start = try c.decode(Date.self, forKey: .start); end = try c.decodeIfPresent(Date.self, forKey: .end)
+        blocks = try c.decode([ExerciseBlock].self, forKey: .blocks); effort = try c.decodeIfPresent(Double.self, forKey: .effort); note = try c.decode(String.self, forKey: .note)
+        textsFromAI = try c.decodeIfPresent([String].self, forKey: .textsFromAI); reflection = try c.decodeIfPresent(String.self, forKey: .reflection)
+        let parts: [Lenient<TrainingInterruption>] = c.lenient(.interruptions, losses) ?? [], known: [TrainingInterruption] = parts.compactMap(\.value)
+        interruptions = known.isEmpty ? nil : known
+        live = c.lenient(.live, losses)
     }
     /// Bewegte Last aller erledigten Arbeitssätze in kg (ohne Aufwärmen und Abkühlen).
     public var volumeKg: Double {

@@ -221,7 +221,7 @@ private struct KraftPausenleiste: View {
     }
 
     private func timer(_ rest: SetRest, now: Date) -> some View {
-        let remaining = rest.remaining(at: now)
+        let remaining = control.session.restLeft(at: now)
         return VStack(spacing: Theme.Space.s) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Space.m) { ring(rest, remaining); Spacer(minLength: 0); buttons }
