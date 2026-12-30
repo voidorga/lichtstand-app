@@ -62,7 +62,7 @@ private struct SetView: View {
     }
 
     private var exercise: Exercise? { model.state?.exercises.first { $0.id == block.exerciseID } }
-    private var isTimed: Bool { set.isTimed || exercise?.isTimed == true && set.reps == 0 }
+    private var isTimed: Bool { self.set.isTimed || exercise?.isTimed == true && self.set.reps == 0 }
     private var weightStep: Double {
         switch exercise?.equipment { case .barbell, .machine, .cable: 1.25; default: 1 }
     }
