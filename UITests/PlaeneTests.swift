@@ -37,7 +37,7 @@ final class PlaeneTests: XCTestCase {
         user.tap(user.app.buttons["Auslassen"].firstMatch); user.expect("Ganzkörper A doch machen"); picture(user, "einheit-ausgelassen")
         user.tap("Ganzkörper A doch machen"); XCTAssertTrue(user.element("Ganzkörper A doch machen").waitForNonExistence(timeout: 8), "Die Einheit bleibt ausgelassen")
         openUnit(user); user.tap(user.app.buttons["Starten"].firstMatch)
-        XCTAssertTrue(user.app.buttons["Mehr zum Training"].firstMatch.waitForExistence(timeout: 15), "Das Training beginnt nicht"); picture(user, "einheit-gestartet")
+        user.expect("Training ändern"); user.settle(); picture(user, "einheit-gestartet")
     }
 
     /// Ohne Plan führt der Knopf zu den Vorlagen, und die gestartete steht danach in der Liste.
