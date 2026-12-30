@@ -510,14 +510,20 @@ final class AblaufTests: XCTestCase {
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training", options: ["-meldung-steht"])
         user.tap("Ganzkörper A starten")
-        user.expect("Mehr zum Training"); user.settle()
+        user.expect("Training ändern"); user.settle()
         user.photograph("ablauf-kraft-start", in: self)
         user.tap("Nächsten Satz starten"); user.expect("Satz abhaken"); user.settle()
         user.photograph("ablauf-kraft-satz", in: self)
         user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
         user.photograph("ablauf-kraft-pause", in: self)
         user.tap("Fertig")
-        user.photograph("ablauf-kraft-ende", pages: 2, in: self)
+        let question = user.app.alerts["Training beenden?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8), "Mit offenen Sätzen endet das Training ohne Rückfrage"); user.settle()
+        user.photograph("ablauf-kraft-beenden", in: self)
+        user.tap(question.buttons["Beenden und sichern"]) { user.app.navigationBars["Geschafft"].waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("ablauf-kraft-ende", pages: 2, in: self)
+        user.tap("Training sichern")
+        XCTAssertTrue(user.app.navigationBars["Geschafft"].waitForNonExistence(timeout: 10) && user.element("Training ändern").waitForNonExistence(timeout: 10), "Nach dem Sichern bleibt das Training offen")
     }
 
     func testAssistentAntwortet() {

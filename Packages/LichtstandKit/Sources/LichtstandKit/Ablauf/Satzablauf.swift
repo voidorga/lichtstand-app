@@ -104,12 +104,19 @@ public extension StrengthSession {
         return activeSeconds(from: finished, to: next)
     }
 
-    /// Ob nach diesem Satz überhaupt eine Pause kommt: nicht vor einem Reduktionssatz und in einem Supersatz erst nach der letzten Übung der Runde.
+    /// Ob nach diesem Satz überhaupt eine Pause kommt: nicht vor einem Dropsatz und in einem Supersatz erst nach der letzten Übung der Runde.
     func expectsRest(after id: UUID) -> Bool {
         guard let place = self.place(of: id) else { return false }
         let block = blocks[place.block], next = place.set + 1
         if let group = block.supersetGroup, blocks[(place.block + 1)...].contains(where: { $0.supersetGroup == group && $0.sets.indices.contains(place.set) }) { return false }
         return !(block.sets.indices.contains(next) && block.sets[next].kind == .drop)
+    }
+
+    /// Runde eines Supersatzes oder Zirkels: die erste, in der noch ein Satz offen ist. `nil`, wenn alles darin erledigt ist.
+    func currentRound(ofGroup group: Int) -> (now: Int, total: Int)? {
+        let members = blocks.filter { $0.supersetGroup == group }
+        guard let next = members.compactMap({ $0.sets.firstIndex { !$0.done } }).min(), let total = members.map(\.sets.count).max() else { return nil }
+        return (next + 1, total)
     }
 
     /// Vorschlag für das Ende: jetzt, oder der letzte Satz, wenn der über 45 Minuten her ist.
@@ -172,7 +179,7 @@ public extension StrengthSession {
         return .done(next)
     }
 
-    /// Alles erledigt, nächste Übung im Supersatz, Reduktionssatz ohne Pause oder Pause.
+    /// Alles erledigt, nächste Übung im Supersatz, Dropsatz ohne Pause oder Pause.
     private func nextStep(after place: (block: Int, set: Int), at now: Date) -> NextStep {
         let block = blocks[place.block], s = place.set
         guard blocks.contains(where: { $0.sets.contains { !$0.done } }) else { return .allDone }
@@ -318,6 +325,20 @@ public extension StrengthSession {
         return nil
     }
     private func isOpen(_ id: UUID) -> Bool { place(of: id).map { !blocks[$0.block].sets[$0.set].done } ?? false }
+}
+
+public extension ExerciseBlock {
+    /// Zählt diesen und die folgenden offenen Sätze nach Zeit oder nach Wiederholungen. `earlier`: was in der anderen Zählweise schon dastand.
+    mutating func count(byTime: Bool, from id: UUID, earlier: [UUID: StrengthSet] = [:]) {
+        guard let first = sets.firstIndex(where: { $0.id == id }) else { return }
+        for s in sets.indices where s >= first && !sets[s].done && sets[s].isTimed != byTime {
+            let was = earlier[sets[s].id]
+            sets[s].seconds = byTime ? was?.seconds ?? 30 : nil
+            sets[s].reps = byTime ? 0 : was.map(\.reps).flatMap { $0 > 0 ? $0 : nil } ?? 8
+        }
+    }
+    /// Bei einer Halteübung zählt ein offener Satz ohne jede Angabe nach Zeit. So stand er in älteren Fassungen.
+    mutating func countHoldsByTime() { for s in sets.indices where !sets[s].done && sets[s].reps == 0 && !sets[s].isTimed { sets[s].seconds = 0 } }
 }
 
 /// Merker älterer Fassungen zum laufenden Training. Er lag neben den Dateien und wird beim ersten Start einmal übernommen.

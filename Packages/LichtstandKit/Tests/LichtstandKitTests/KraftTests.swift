@@ -42,6 +42,45 @@ import Testing
         #expect(StrengthMath.filled(falling, from: [session(sets: 1, weight: 105)]).sets.map(\.weightKg) == [105, 80, 80])
     }
 
+    // MARK: Rekord und letztes Mal
+
+    private func done(_ kg: Double, _ reps: Int, seconds: Int? = nil, kind: SetKind = .work) -> StrengthSet { StrengthSet(kind: kind, weightKg: kg, reps: reps, seconds: seconds, done: true) }
+
+    @Test func rekordNurWennWirklichBesser() {
+        let before = [done(60, 8), done(60, 8)], better = done(62.5, 8)
+        #expect(StrengthMath.record(in: [done(60, 8), better], since: before) == StrengthRecord(setID: better.id, value: .maximum(62.5 * (1 + 8.0 / 30), before: 60 * (1 + 8.0 / 30))))
+        #expect(StrengthMath.record(in: [done(60, 8)], since: before) == nil && StrengthMath.record(in: [better], since: []) == nil && StrengthMath.record(in: [], since: before) == nil)
+        // Offene, Aufwärm- und Abkühlsätze zählen auf keiner Seite, über zwölf Wiederholungen ist der Schätzwert zu ungenau.
+        for set in [StrengthSet(weightKg: 90, reps: 8), done(90, 8, kind: .warmup), done(90, 8, kind: .cooldown), done(90, 13)] { #expect(StrengthMath.record(in: [set], since: before) == nil) }
+        #expect(StrengthMath.record(in: [better], since: before + [done(90, 8, kind: .warmup)])?.setID == better.id)
+        // Bei Gleichstand gilt der erste.
+        #expect(StrengthMath.record(in: [better, done(62.5, 8)], since: before)?.setID == better.id)
+    }
+
+    @Test func rekordOhneGewichtUndNachZeit() {
+        let pull = done(0, 12), hold = done(0, 0, seconds: 50)
+        #expect(StrengthMath.record(in: [pull], since: [done(0, 10)]) == StrengthRecord(setID: pull.id, value: .reps(12, before: 10)))
+        #expect(StrengthMath.record(in: [pull], since: [done(0, 12)]) == nil && StrengthMath.record(in: [pull], since: [done(5, 8)]) == nil, "Mit Zusatzgewicht nicht vergleichbar")
+        #expect(StrengthMath.record(in: [done(0, 0, seconds: 40), hold], since: [done(0, 0, seconds: 45)]) == StrengthRecord(setID: hold.id, value: .seconds(50, before: 45)))
+        #expect(StrengthMath.record(in: [hold], since: [pull]) == nil && StrengthMath.record(in: [pull], since: [hold]) == nil, "Zeit und Wiederholungen nie gegeneinander")
+        #expect(StrengthMath.record(in: [pull, hold], since: [done(0, 10), done(0, 0, seconds: 45)])?.setID == pull.id)
+    }
+
+    @Test func letztesMalZusammengefasst() {
+        let sets = [done(20, 10, kind: .warmup), done(60, 8), done(60, 7), done(62.5, 6), done(60, 8), StrengthSet(weightKg: 60, reps: 8), done(60, 0, seconds: 30)]
+        #expect(StrengthMath.runs(sets).map { $0.map(\.id) } == [[sets[1].id, sets[2].id], [sets[3].id], [sets[4].id], [sets[6].id]])
+        #expect(StrengthMath.runs([]).isEmpty && StrengthMath.runs([sets[0]]).isEmpty)
+    }
+
+    /// Wer zuletzt umgeschaltet hat, beginnt wieder so.
+    @Test func zaehlweiseVomLetztenMal() {
+        let hold = ExerciseBlock(exerciseID: "plank", sets: [StrengthSet(seconds: 40)]), counted = ExerciseBlock(exerciseID: "plank", sets: [StrengthSet(reps: 8)])
+        func last(_ set: StrengthSet) -> [StrengthSession] { var s = session(exercise: "plank", sets: 1); s.blocks[0].sets = [set]; return [s] }
+        #expect(StrengthMath.filled(hold, from: last(done(0, 12))).sets.map { [$0.reps, $0.seconds ?? -1] } == [[12, -1]])
+        #expect(StrengthMath.filled(counted, from: last(done(0, 0, seconds: 55))).sets.map { [$0.reps, $0.seconds ?? -1] } == [[0, 55]])
+        #expect(StrengthMath.filled(hold, from: last(done(0, 0))).sets[0].seconds == 40)
+    }
+
     @Test func wochensaetzeUndErholung() {
         let s = run(history(20), strength: [session(DayKey(number: lastDay.number - 1), sets: 6), session(DayKey(number: lastDay.number - 20), sets: 9)]).strength!
         #expect(s.weeklySets[.quads] == 6 && s.weeklySets[.hamstrings] == 3 && s.weeklySets[.chest] == nil)

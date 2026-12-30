@@ -56,6 +56,9 @@ public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     /// Nur für die Uhr, die bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf hat (`StrengthFlow`).
     public mutating func markDone() { done = true }
 
+    /// Zählt nach Zeit statt nach Wiederholungen.
+    public var isTimed: Bool { seconds != nil }
+
     var withoutTimes: StrengthSet { var copy = self; copy.startedAt = nil; copy.finishedAt = nil; return copy }
     /// Wieder offen, ohne die alten Zeiten.
     mutating func reopen() { done = false; startedAt = nil; finishedAt = nil }

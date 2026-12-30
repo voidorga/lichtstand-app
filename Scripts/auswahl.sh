@@ -103,7 +103,7 @@ App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten
 App/Bereiche/Training/Plan*||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testPausierenUndVerschieben
 App/Bereiche/Training/VorDemStart.swift||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten
 App/Bereiche/Training/Routine*||Unterseiten/testTrainingsseiten Uebungen/testNeueUebungInRoutine
-App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testPauseAendern Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testTippenUndAusfuellen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/testTrainingsseiten
 App/Bereiche/Wecker/*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
 App/Kern/Wecker*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten

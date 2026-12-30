@@ -10,11 +10,11 @@ final class KraftTests: XCTestCase {
     private func begin(_ start: String = "Ganzkörper A starten", options: [String] = []) -> Bediener {
         let user = Bediener("training", options: ["-meldung-steht", "-umbruch"] + options)
         user.tap(start)
-        user.expect("Mehr zum Training"); user.settle()
+        user.expect("Training ändern"); user.settle()
         return user
     }
 
-    /// Immer erst Play, dann Haken, in der Zeile und in der Leiste. Danach läuft die Pause, bis sie endet oder jemand sie überspringt.
+    /// Immer erst Play, dann Haken, in der Zeile und in der Leiste. Danach läuft die Pause, bis sie endet oder der nächste Satz beginnt.
     func testErstPlayDannHaken() {
         let user = begin()
         XCTAssertFalse(user.element("abhaken", in: .button).exists, "Ein Satz lässt sich ohne Play abhaken")
@@ -57,50 +57,72 @@ final class KraftTests: XCTestCase {
     func testPauseAendern() {
         let user = begin()
         user.tap("Pause nach Aufwärmsatz 1")
-        user.settle(); user.photograph("kraft-pause-menue", in: self)
-        user.tap("1:00 Min. Pause")
+        XCTAssertTrue(user.sheetTitle("Pause nach Aufwärmsatz 1").waitForExistence(timeout: 8), "Das Blatt für die Pause fehlt")
+        user.settle(); user.photograph("kraft-pausenblatt", in: self); see(small: user, "im Blatt für die Pause")
+        choose("1 Minute", user)
+        user.tap("15 Sekunden länger"); user.tap("15 Sekunden kürzer")
+        apply("Pause nach Aufwärmsatz 1", user)
         XCTAssertTrue(waitFor(user.element("Pause nach Aufwärmsatz 1", in: .button), value: "1 Minute"), "Die eigene Pause steht nicht in der Zeile")
 
-        // Der Uhr-Knopf schaltet die Pause der ganzen Übung aus, auch die eben geänderte.
+        // Für alle Sätze: Dann steht der Wert auch an der Uhr der Übung.
+        user.tap("Pause nach Aufwärmsatz 1")
+        XCTAssertTrue(user.sheetTitle("Pause nach Aufwärmsatz 1").waitForExistence(timeout: 8)); user.settle()
+        user.toggle("Für alle Sätze übernehmen"); choose("2 Minuten", user)
+        apply("Pause nach Aufwärmsatz 1", user)
+        XCTAssertTrue(waitFor(user.element("Pause bei Kniebeuge", in: .button), value: "2 Minuten"), "Die Pause gilt nicht für die ganze Übung")
+
+        // „Ohne Pause“ an der Uhr schaltet die Pause der ganzen Übung aus.
         let rests = count("Pause nach Aufwärmsatz 1", user)
         user.tap("Pause bei Kniebeuge")
-        user.tap("Keine Pause")
+        XCTAssertTrue(user.sheetTitle("Pause nach jedem Satz").waitForExistence(timeout: 8)); user.settle()
+        user.tap("Ohne Pause")
         XCTAssertTrue(waitFor(user.element("Pause bei Kniebeuge", in: .button), value: "Aus"), "Die Uhr bleibt an")
+        XCTAssertTrue(user.sheetTitle("Pause nach jedem Satz").waitForNonExistence(timeout: 8)); user.settle()
         // Die übrigen Übungen behalten ihre Pause.
         XCTAssertEqual(count("Pause nach Aufwärmsatz 1", user), rests - 1, "Die ausgeschaltete Pause steht noch da")
-        user.settle(); user.photograph("kraft-ohne-pause", in: self)
+        user.photograph("kraft-ohne-pause", in: self)
         user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken")
         user.expect("Als Nächstes Kniebeuge")
         XCTAssertFalse(user.element("Pause läuft").exists, "Trotz ausgeschalteter Uhr läuft eine Pause")
     }
 
-    /// Eine laufende Pause lässt sich über ihr Menü überspringen, die Leiste rollt zurück zum Satz.
-    func testPauseUeberspringen() {
+    /// Ein Tipp auf die Leiste rollt zurück zum Satz. Der nächste Satz beendet die laufende Pause.
+    func testLeisteZeigtDenSatz() {
         let user = begin()
         user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken")
         user.expect("Pause läuft")
         for _ in 0..<3 { user.app.swipeUp(velocity: .fast) }
-        XCTAssertFalse(user.isReachable(user.element("Pause läuft", in: .button)), "Die Seite rollt nicht")
+        XCTAssertFalse(user.isReachable(user.element("Pause läuft")), "Die Seite rollt nicht")
         let bar = user.app.buttons["trainingsleiste"].firstMatch
         user.tap(bar) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == 1"), object: user.element("Aufwärmsatz 2 starten", in: .button))], timeout: 15) == .completed }
-        user.settle()
-        if !user.isReachable(user.element("Pause läuft", in: .button)) { user.drag(from: 0.4, to: 0.55); user.settle() }
-        user.tap("Pause läuft")
-        user.tap("Pause überspringen")
-        XCTAssertTrue(user.element("Pause läuft").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
+        user.settle(); user.photograph("kraft-zum-satz", in: self)
+        user.tap("Nächsten Satz starten")
+        XCTAssertTrue(user.element("Pause läuft").waitForNonExistence(timeout: 8), "Neben dem nächsten Satz läuft die Pause weiter")
+        user.expect("Aufwärmsatz 2 läuft")
+    }
+
+    /// Am Kopf lässt sich die Seite herunterziehen, wie jedes Blatt. Ein kurzer Zug federt zurück, ein langer verkleinert das Training.
+    func testHerunterziehen() {
+        let user = begin()
+        user.drag(from: 0.115, to: 0.2, x: 0.3); user.settle()
+        XCTAssertTrue(user.isReachable(user.element("Training ändern", in: .button)), "Ein kurzer Zug schließt das Training")
+        user.photograph("kraft-zurueckgefedert", in: self)
+        user.drag(from: 0.115, to: 0.6, x: 0.3)
+        user.expect("Läuft gerade"); user.settle(); user.photograph("kraft-heruntergezogen", in: self)
+        user.tap("Weitermachen"); user.expect("Training ändern")
     }
 
     func testRueckblickUndNotizen() {
         let user = begin()
         write("Es lief rund", in: "Rückblick", button: "Rückblick hinzufügen", sheet: "Rückblick", picture: "kraft-rueckblick", user)
-        write("Bank 3", in: "Notiz zu diesem Training", button: "Notiz zum Training hinzufügen", sheet: "Notiz zum Training", picture: "kraft-notiz", user)
-        write("Gurt an", in: "Notiz zu dieser Übung", button: "Notiz zu Kniebeuge hinzufügen", sheet: "Kniebeuge", picture: "kraft-notiz-uebung", user)
+        write("Bank 3", in: "Notiz zum Training", button: "Notiz zum Training hinzufügen", sheet: "Notiz", picture: "kraft-notiz", user)
+        write("Gurt an", in: "Notiz zur Übung", button: "Notiz zu Kniebeuge hinzufügen", sheet: "Notiz", picture: "kraft-notiz-uebung", user)
         for text in ["Es lief rund", "Bank 3", "Gurt an"] {
             XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "value == %@", text)).firstMatch.waitForExistence(timeout: 8), "„\(text)“ steht nicht auf der Seite")
         }
         user.settle(); user.photograph("kraft-notizen", in: self); see(small: user, "mit Notizen")
         // Nach dem Verkleinern und Weitermachen ist alles noch da.
-        user.tap("Mehr zum Training"); user.tap("Training verkleinern")
+        user.tap("Training verkleinern")
         user.expect("Läuft gerade"); user.settle(); user.photograph("kraft-weitermachen", in: self)
         user.tap("Weitermachen")
         XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "value == %@", "Es lief rund")).firstMatch.waitForExistence(timeout: 8), "Der Rückblick ist nach dem Weitermachen weg")
@@ -109,23 +131,59 @@ final class KraftTests: XCTestCase {
     func testSatzarten() {
         let user = begin()
         user.tap("Satz 1, Arbeitssatz")
-        user.settle(); user.photograph("kraft-satzarten", in: self)
-        user.tap("Abkühlsatz")
+        XCTAssertTrue(user.sheetTitle("Satz 1").waitForExistence(timeout: 8), "Das Blatt für die Satzart fehlt")
+        user.settle(); user.photograph("kraft-satzarten", in: self); see(small: user, "bei den Satzarten")
+        user.tap("Abkühlen")
         user.expect("Abkühlsatz 1 starten")
-        user.settle(); user.photograph("kraft-abkuehlen", in: self)
+        XCTAssertTrue(user.sheetTitle("Satz 1").waitForNonExistence(timeout: 8)); user.settle()
+        user.photograph("kraft-abkuehlen", in: self)
+        let before = count("Satz 2, Arbeitssatz", user)
+        user.tap("Satz 1, Arbeitssatz")
+        XCTAssertTrue(user.sheetTitle("Satz 1").waitForExistence(timeout: 8)); user.settle()
+        user.tap("Satz löschen")
+        XCTAssertTrue(user.sheetTitle("Satz 1").waitForNonExistence(timeout: 8))
+        XCTAssertEqual(count("Satz 2, Arbeitssatz", user), before - 1, "Der gelöschte Satz steht noch da")
+    }
+
+    /// Nach Zeit läuft die Vorgabe herunter, am Ende steht die gehaltene Zeit da.
+    func testHalteuebung() {
+        let user = begin()
+        let starts = user.app.buttons.matching(NSPredicate(format: "label == %@", "Satz 1 starten"))
+        guard let hold = starts.allElementsBoundByIndex.last, user.reach(hold) else { return XCTFail("Die Halteübung am Ende fehlt") }
+        user.tap(hold) { user.element("Zählt herunter").waitForExistence(timeout: 8) }
+        user.settle(); user.photograph("kraft-halten", in: self)
+        user.tap("Satz abhaken")
+        XCTAssertTrue(user.element("Zählt herunter").waitForNonExistence(timeout: 8), "Der Satz läuft weiter")
+        user.settle(); user.photograph("kraft-gehalten", in: self)
+    }
+
+    /// Am Griff rechts verschieben. Gilt erst mit „Fertig“.
+    func testReihenfolge() {
+        let user = begin()
+        user.tap("Training ändern"); user.tap("Reihenfolge ändern")
+        XCTAssertTrue(user.sheetTitle("Reihenfolge").waitForExistence(timeout: 8)); user.settle()
+        user.photograph("kraft-reihenfolge", in: self)
+        let rows = ["Kniebeuge", "Vorgebeugtes Rudern"].map { user.app.cells.containing(NSPredicate(format: "label CONTAINS %@", $0)).firstMatch.frame }
+        user.drag(from: rows[0].midY / user.app.frame.height, to: rows[1].midY / user.app.frame.height, x: 0.86, velocity: .slow)
+        user.settle(); user.photograph("kraft-verschoben", in: self)
+        guard let done = user.front(user.app.buttons.matching(identifier: "Fertig")) else { return XCTFail("„Fertig“ fehlt im Blatt") }
+        user.tap(done) { user.sheetTitle("Reihenfolge").waitForNonExistence(timeout: 8) }
+        user.settle()
+        let places = ["Pause bei Bankdrücken", "Pause bei Kniebeuge"].map { user.element($0, in: .button).frame.minY }
+        XCTAssertLessThan(places[0], places[1], "Die Kniebeuge steht noch vorn")
     }
 
     /// Zwei Übungen werden zum Supersatz, drei zum Zirkel. Nach dem ersten Satz geht es ohne Pause bei der nächsten weiter.
     func testSupersatzUndZirkel() {
         let user = begin()
-        let link = user.app.buttons.matching(NSPredicate(format: "label == %@", "Mit der nächsten Übung verbinden"))
+        let link = user.app.buttons.matching(NSPredicate(format: "label == %@", "Zu Supersatz verbinden"))
         guard let first = user.front(link) else { return XCTFail("Die Kette zwischen den Übungen fehlt") }
         user.settle(); user.photograph("kraft-kette", in: self)
-        user.tap(first) { user.element("Verbindung mit der nächsten Übung lösen").waitForExistence(timeout: 8) }
-        user.expect("Supersatz")
+        user.tap(first) { user.element("Supersatz lösen").waitForExistence(timeout: 8) }
+        user.expect("Supersatz · Runde 1 von 5")
         user.settle(); user.photograph("kraft-supersatz", in: self)
         guard let second = user.front(link) else { return XCTFail("Hinter der zweiten Übung fehlt die Kette") }
-        user.tap(second) { user.element("Zirkel").waitForExistence(timeout: 8) }
+        user.tap(second) { user.element("Zirkel · Runde 1 von 5").waitForExistence(timeout: 8) }
         user.settle(); user.photograph("kraft-zirkel", in: self)
         for _ in 0..<4 { user.app.swipeDown(velocity: .fast) }
         user.settle()
@@ -138,14 +196,16 @@ final class KraftTests: XCTestCase {
     func testPausierenUndUeberspringen() {
         let user = begin()
         user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.expect("Pause läuft")
-        user.tap("Mehr zum Training"); user.settle(); user.photograph("kraft-menue", in: self)
+        user.tap("Training ändern"); user.settle(); user.photograph("kraft-menue", in: self)
         user.tap("Training pausieren")
-        user.expect("Training pausiert")
+        user.expect("Weiter trainieren"); user.expect("Training beenden"); user.expect("Pause angehalten")
+        XCTAssertFalse(user.element("15 Sekunden länger").exists, "Angehalten lässt sich die Pause ändern")
+        XCTAssertFalse(user.element("Aufwärmsatz 2 starten", in: .button).isEnabled, "Angehalten lässt sich ein Satz starten")
         let still = user.element("Dauer, pausiert"), value = still.value as? String
         user.settle(); user.settle()
         XCTAssertEqual(still.value as? String, value, "Die Uhr läuft weiter, obwohl das Training angehalten ist")
         user.photograph("kraft-pausiert", in: self)
-        user.tap("Training fortsetzen")
+        user.tap("Weiter trainieren")
         XCTAssertTrue(user.element("Dauer, pausiert").waitForNonExistence(timeout: 8))
         user.expect("Pause läuft")
 
@@ -160,16 +220,23 @@ final class KraftTests: XCTestCase {
         user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
         user.tap("Nächsten Satz starten"); user.expect("Satz 1 läuft")
         let weight = field("Satz 1, Gewicht in Kilogramm", user)
-        user.type("62,5", into: weight)
-        user.photograph("kraft-tastatur", in: self)
+        // Schwerer als je zuvor in den Beispieldaten.
+        user.type("162,5", into: weight)
+        user.settle(); user.photograph("kraft-tastatur", in: self); see(small: user, "über der Tastatur")
         XCTAssertFalse(user.app.buttons["trainingsleiste"].exists, "Die Leiste nimmt beim Tippen Platz weg")
+        XCTAssertTrue(user.app.buttons["Scheiben berechnen"].exists, "An der Langhantel fehlt der Scheibenrechner")
+        user.tap("2,5 mehr"); user.tap("2,5 weniger")
+        // „Weiter“ führt zu den Wiederholungen, danach geht die Tastatur zu.
+        user.tap(user.app.buttons["Weiter"]) { user.app.buttons["Dauer"].waitForExistence(timeout: 8) }
+        user.settle(); user.photograph("kraft-tastatur-wiederholungen", in: self)
         closeKeyboard(user)
-        XCTAssertEqual(weight.value as? String, "62,5")
+        XCTAssertEqual(weight.value as? String, "162,5")
         user.tap("Satz abhaken")
         XCTAssertTrue(user.app.buttons["Satz 1 wieder öffnen"].firstMatch.waitForExistence(timeout: 8), "Der Satz ist nicht abgehakt")
-        XCTAssertEqual(field("Satz 2, Gewicht in Kilogramm", user).value as? String, "62,5", "Der nächste gleiche Satz ist nicht ausgefüllt")
+        XCTAssertEqual(field("Satz 2, Gewicht in Kilogramm", user).value as? String, "162,5", "Der nächste gleiche Satz ist nicht ausgefüllt")
 
-        user.tap("Nächsten Satz starten"); user.expect("Satz 2 läuft")
+        user.tap("Nächsten Satz starten"); user.expect("Satz 2 läuft"); user.expect("Neuer Rekord")
+        user.settle(); user.photograph("kraft-rekord", in: self)
         let reps = field("Satz 2, Wiederholungen", user)
         user.type(XCUIKeyboardKey.delete.rawValue, into: reps)
         closeKeyboard(user)
@@ -177,21 +244,30 @@ final class KraftTests: XCTestCase {
         user.expect("Trag zuerst die Wiederholungen ein.")
         XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 8), "Das fehlende Feld öffnet sich nicht")
         user.settle(); user.photograph("kraft-wiederholungen-fehlen", in: self)
+
+        // Von Wiederholungen zu Dauer und zurück.
+        user.tap(user.app.buttons["Dauer"]) { field("Satz 2, Sekunden", user).waitForExistence(timeout: 8) }
+        XCTAssertEqual(field("Satz 2, Sekunden", user).value as? String, "30")
+        user.settle(); user.photograph("kraft-dauer", in: self)
+        user.tap(user.app.buttons["Wiederholungen"]) { field("Satz 2, Wiederholungen", user).waitForExistence(timeout: 8) }
+        closeKeyboard(user)
     }
 
     func testEinstellungen() {
         let user = begin()
-        user.tap("Mehr zum Training"); user.tap("Einstellungen")
+        user.tap("Training ändern"); user.tap("Einstellungen")
         XCTAssertTrue(user.sheetTitle("Einstellungen").waitForExistence(timeout: 8))
         user.settle(); user.photograph("kraft-einstellungen", in: self); see(small: user, "in den Einstellungen")
-        for name in ["Sätze automatisch ausfüllen", "Ton am Ende der Pause"] {
+        for name in ["Sätze automatisch ausfüllen", "Ton am Pausenende"] {
             let control = user.element(name, in: .switch)
             XCTAssertEqual(control.value as? String, "1", "\(name) ist am Anfang aus")
             user.toggle(name)
             XCTAssertTrue(waitFor(control, value: "0"), "\(name) lässt sich nicht ausschalten")
         }
-        user.tap("Standard-Pause"); user.tap("1:30 Min. Pause")
-        XCTAssertTrue(waitFor(user.element("Standard-Pause", in: .button), value: "1:30 Min. Pause"))
+        user.tap("Standard-Pause")
+        XCTAssertTrue(user.sheetTitle("Standard-Pause").waitForExistence(timeout: 8)); user.settle()
+        choose("1 Minute, 30 Sekunden", user); apply("Standard-Pause", user)
+        XCTAssertTrue(waitFor(user.element("Standard-Pause", in: .button), value: "1 Minute, 30 Sekunden"))
     }
 
     /// Tauschen, entfernen mit Rückfrage und verwerfen.
@@ -206,21 +282,30 @@ final class KraftTests: XCTestCase {
         user.tap("Optionen für Kniebeuge"); user.tap("Übung tauschen")
         XCTAssertTrue(user.sheetTitle("Übung tauschen").waitForExistence(timeout: 10)); user.settle()
         user.tap("Abbrechen"); XCTAssertTrue(user.sheetTitle("Übung tauschen").waitForNonExistence(timeout: 8))
-        user.tap("Mehr zum Training"); user.tap("Training verwerfen")
+        user.tap("Training ändern"); user.tap("Training verwerfen")
         let discard = user.app.alerts["Training verwerfen?"]
         XCTAssertTrue(discard.waitForExistence(timeout: 8)); user.settle()
         user.photograph("kraft-verwerfen", in: self)
-        user.tap(discard.buttons["Verwerfen"]) { user.element("Mehr zum Training").waitForNonExistence(timeout: 10) }
+        XCTAssertTrue(discard.staticTexts["Dein erledigter Satz wird gelöscht. Das lässt sich nicht zurücknehmen."].exists && discard.buttons["Lieber sichern"].exists, "Die Rückfrage nennt nicht, was verloren geht")
+        user.tap(discard.buttons["Verwerfen"]) { user.element("Training ändern").waitForNonExistence(timeout: 10) }
         XCTAssertFalse(user.element("Läuft gerade").exists, "Das verworfene Training steht noch da")
     }
 
     func testFreiesTraining() {
         let user = begin("Freies Training")
-        user.expect("Noch keine Übung")
+        user.expect("Womit fängst du an?")
         XCTAssertFalse(user.app.buttons["trainingsleiste"].exists, "Ohne Sätze steht eine Leiste da, die nichts startet")
         user.photograph("kraft-leer", in: self); see(small: user, "ohne Übung")
+        // Ohne erledigten Satz gibt es nichts zu sichern.
         user.tap("Fertig")
-        user.expect("Noch kein Satz abgehakt")
+        let question = user.app.alerts["Training beenden?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
+        XCTAssertFalse(question.buttons["Beenden und sichern"].exists, "Ein leeres Training lässt sich sichern")
+        user.tap(question.buttons["Abbrechen"]) { question.waitForNonExistence(timeout: 8) }
+        // Eine zuletzt benutzte Übung kommt mit einem Tipp dazu, mit den Werten vom letzten Mal.
+        guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
+        user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+        user.expect("Letztes Mal"); user.settle(); user.photograph("kraft-erste-uebung", in: self)
     }
 
     /// In größter Schrift bleibt alles erreichbar, in jedem Zustand.
@@ -233,8 +318,27 @@ final class KraftTests: XCTestCase {
         user.photograph("riesig-kraft-satz", in: self)
         user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
         user.photograph("riesig-kraft-pause", pages: 2, in: self); see(small: user, "in größter Schrift in der Pause")
-        user.tap("Mehr zum Training"); user.tap("Einstellungen"); user.settle()
+        user.tap("Training ändern"); user.tap("Einstellungen"); user.settle()
         user.photograph("riesig-kraft-einstellungen", pages: 2, in: self)
+        user.tap("Standard-Pause"); XCTAssertTrue(user.sheetTitle("Standard-Pause").waitForExistence(timeout: 8)); user.settle()
+        user.photograph("riesig-kraft-pausenblatt", pages: 2, in: self)
+    }
+
+    func testGrosseSchriftBlaetter() {
+        let user = begin(options: Self.large)
+        // Genau dieser Name, „Aufwärmsatz 1 starten“ ist der Knopf daneben.
+        user.tap(user.app.buttons["Aufwärmsatz 1"].firstMatch); XCTAssertTrue(user.sheetTitle("Aufwärmsatz 1").waitForExistence(timeout: 8)); user.settle()
+        user.photograph("riesig-kraft-satzarten", pages: 2, in: self)
+        guard let close = user.front(user.app.buttons.matching(identifier: "Schließen")) else { return XCTFail("Das X fehlt") }
+        user.tap(close) { user.sheetTitle("Aufwärmsatz 1").waitForNonExistence(timeout: 8) }
+        user.settle()
+        user.tap("Training ändern"); user.tap("Reihenfolge ändern"); XCTAssertTrue(user.sheetTitle("Reihenfolge").waitForExistence(timeout: 8)); user.settle()
+        user.photograph("riesig-kraft-reihenfolge", pages: 2, in: self)
+        guard let done = user.front(user.app.buttons.matching(identifier: "Fertig")) else { return XCTFail("„Fertig“ fehlt im Blatt") }
+        user.tap(done) { user.sheetTitle("Reihenfolge").waitForNonExistence(timeout: 8) }
+        user.settle()
+        user.tap("Training ändern"); user.tap("Training pausieren"); user.expect("Weiter trainieren"); user.settle()
+        user.photograph("riesig-kraft-pausiert", in: self); see(small: user, "angehalten in größter Schrift")
     }
 
     // MARK: Hilfen
@@ -250,10 +354,19 @@ final class KraftTests: XCTestCase {
 
     private func count(_ name: String, _ user: Bediener) -> Int { user.app.buttons.matching(NSPredicate(format: "label == %@", name)).count }
 
-    /// „Fertig“ steht auch oben auf der Seite, gemeint ist das über der Tastatur.
+    /// Hinter den Wiederholungen schließt „Weiter“ die Tastatur.
     private func closeKeyboard(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
-        guard let done = user.app.buttons.matching(identifier: "Fertig").allElementsBoundByIndex.max(by: { $0.frame.midY < $1.frame.midY }) else { return XCTFail("„Fertig“ fehlt über der Tastatur", file: file, line: line) }
-        user.tap(done, file: file, line: line) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
+        user.tap(user.app.buttons["Weiter"].firstMatch, file: file, line: line) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
+    }
+
+    /// Im Blatt für eine Pause: eine der festen Zeiten antippen, bis sie groß dasteht.
+    private func choose(_ time: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let shown = user.app.staticTexts["pausenzeit"].firstMatch
+        user.tap(user.app.buttons[time].firstMatch, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", time), object: shown)], timeout: 8) == .completed }
+    }
+    private func apply(_ sheet: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        user.tap("Übernehmen", file: file, line: line)
+        XCTAssertTrue(user.sheetTitle(sheet).waitForNonExistence(timeout: 8), "„\(sheet)“ bleibt offen", file: file, line: line); user.settle()
     }
 
     /// Felder über mehrere Zeilen sind für XCTest Textansichten.
@@ -266,9 +379,7 @@ final class KraftTests: XCTestCase {
         XCTAssertTrue(user.sheetTitle(sheet).isThere(within: 10), "„\(sheet)“ geht nicht auf")
         user.type(text, into: field(name, user)); user.settle()
         user.photograph(picture, in: self)
-        // Auch auf der Seite dahinter heißt ein Knopf „Fertig“.
-        guard let done = user.front(user.app.buttons.matching(identifier: "Fertig")) else { return XCTFail("„Fertig“ fehlt im Blatt") }
-        user.tap(done) { user.sheetTitle(sheet).waitForNonExistence(timeout: 8) }
+        user.tap(user.app.buttons["Sichern"].firstMatch) { user.sheetTitle(sheet).waitForNonExistence(timeout: 8) }
         user.settle()
     }
 

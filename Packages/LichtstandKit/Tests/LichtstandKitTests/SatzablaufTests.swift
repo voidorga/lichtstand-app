@@ -189,7 +189,40 @@ import Testing
         #expect(!s.expectsRest(after: UUID()))
     }
 
-    @Test func reduktionssatzEigenePauseUndEnde() {
+    @Test func rundeImSupersatz() {
+        var s = training(block(3, group: 1), block(2, group: 1), block(2))
+        func round() -> [Int]? { s.currentRound(ofGroup: 1).map { [$0.now, $0.total] } }
+        #expect(round() == [1, 3] && s.currentRound(ofGroup: 2) == nil)
+        s.check(id(s, 0), isTimed: false, at: after(10))
+        #expect(round() == [1, 3], "Erst wenn beide Übungen fertig sind, beginnt die nächste Runde")
+        s.check(id(s, 0, in: 1), isTimed: false, at: after(20)); #expect(round() == [2, 3])
+        for (set, block) in [(1, 0), (1, 1)] { s.check(id(s, set, in: block), isTimed: false, at: after(30)) }
+        #expect(round() == [3, 3])
+        s.check(id(s, 2), isTimed: false, at: after(40)); #expect(round() == nil)
+    }
+
+    /// „Wdh.“ und „Dauer“ über der Tastatur: gilt ab diesem Satz, erledigte bleiben, und zurück steht wieder da, was vorher galt.
+    @Test func nachZeitOderWiederholungen() {
+        var s = training(block(4))
+        s.blocks[0].sets[2].reps = 6
+        s.check(id(s, 3), isTimed: false, at: after(5))
+        let before = s.blocks[0], earlier = Dictionary(uniqueKeysWithValues: before.sets.map { ($0.id, $0) })
+        s.blocks[0].count(byTime: true, from: id(s, 1))
+        #expect(s.blocks[0].sets.map(\.isTimed) == [false, true, true, false] && s.blocks[0].sets[1].seconds == 30 && s.blocks[0].sets[1].reps == 0)
+        var back = s.blocks[0], plain = s.blocks[0]
+        back.count(byTime: false, from: id(s, 1), earlier: earlier); #expect(back == before)
+        plain.count(byTime: false, from: id(s, 1)); #expect(plain.sets[2].reps == 8 && plain.sets[2].seconds == nil)
+        s.startSet(id(s, 1), at: after(10))
+        #expect(s.finishSet(isTimed: true, at: after(52)) != .needsAmount && s.blocks[0].sets[1].seconds == 42)
+    }
+
+    @Test func halteuebungOhneAngabeZaehltNachZeit() {
+        var hold = ExerciseBlock(exerciseID: "plank", sets: [StrengthSet(), StrengthSet(reps: 5), StrengthSet(seconds: 40), StrengthSet(done: true)])
+        hold.countHoldsByTime()
+        #expect(hold.sets.map(\.seconds) == [0, nil, 40, nil])
+    }
+
+    @Test func dropsatzEigenePauseUndEnde() {
         var s = training(block(5, rest: 90))
         s.blocks[0].sets[1].kind = .drop; s.blocks[0].sets[2].restSeconds = 30; s.blocks[0].sets[3].restSeconds = 0
         var steps: [StrengthSession.CheckResult] = []

@@ -237,13 +237,14 @@ struct TrainingZahlenfeld: View {
 /// Zahl zum Tippen mit deutschem Komma, ohne Kasten und eigene Schrift. Hält den getippten Text, solange er zum Wert passt.
 struct TrainingZahl: View {
     @Binding var value: Double
-    /// `empty`: was ohne Wert dasteht.
+    /// `empty`: was ohne Wert dasteht, in `emptyColor`.
     let decimals: Bool, maximum: Double, label: String, empty: String
+    var emptyColor = Theme.textSoft
     let focus: FocusState<SatzFeld?>.Binding, field: SatzFeld
     @State private var text = ""
 
     var body: some View {
-        TextField(leise: empty, text: $text)
+        TextField(leise: empty, text: $text, color: emptyColor)
             .keyboardType(decimals ? .decimalPad : .numberPad)
             .focused(focus, equals: field)
             .accessibilityLabel(label)

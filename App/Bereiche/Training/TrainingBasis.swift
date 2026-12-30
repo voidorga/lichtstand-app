@@ -77,6 +77,20 @@ enum TrainingText {
         if set.weightKg > 0 { return "\(weight(set.weightKg)) kg × \(amount)" }
         return set.seconds == nil ? "\(set.reps) Wdh." : amount
     }
+    /// Arbeitssätze vom letzten Mal: „60 kg × 8, 8 · 62,5 kg × 6“, ohne Gewicht „20, 18 Wdh.“, nach Zeit „45, 40 Sek.“. `nil` ohne solche Sätze.
+    static func lastTime(_ sets: [StrengthSet]) -> String? {
+        let runs = StrengthMath.runs(sets).map { run in
+            let isTimed = run[0].isTimed, amounts = run.map { "\($0.seconds ?? $0.reps)" }.joined(separator: ", ")
+            guard run[0].weightKg > 0 else { return "\(amounts) \(isTimed ? "Sek." : "Wdh.")" }
+            return "\(weight(run[0].weightKg)) kg × \(amounts)\(isTimed ? " Sek." : "")"
+        }
+        return runs.isEmpty ? nil : runs.joined(separator: " · ")
+    }
+    /// Kleine Zahlen in Sätzen als Wort: „zwei“, ab 13 als Ziffern.
+    static func word(_ n: Int) -> String {
+        let words = ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
+        return words.indices.contains(n) ? words[n] : "\(n)"
+    }
 }
 
 extension SetKind {
@@ -85,14 +99,14 @@ extension SetKind {
         switch self {
         case .warmup: "Aufwärmsatz"
         case .work: "Arbeitssatz"
-        case .drop: "Reduktionssatz"
+        case .drop: "Dropsatz"
         case .failure: "Bis zum Versagen"
         case .cooldown: "Abkühlsatz"
         }
     }
     /// Kurzzeichen in der Satzzeile; Arbeitssätze zeigen ihre Nummer.
     var trainingMark: String? {
-        switch self { case .warmup: "A"; case .work: nil; case .drop: "R"; case .failure: "V"; case .cooldown: "K" }
+        switch self { case .warmup: "A"; case .work: nil; case .drop: "D"; case .failure: "V"; case .cooldown: "K" }
     }
 }
 
@@ -189,6 +203,15 @@ extension AppModel {
         return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: rest(for: exercise))
     }
 
+    /// Zuletzt trainierte Übungen, die neueste zuerst.
+    func recentExercises(_ count: Int) -> [Exercise] {
+        var seen = Set<String>(), result: [Exercise] = []
+        for block in finishedSessions.sorted(by: { $0.start > $1.start }).flatMap(\.blocks) where result.count < count && seen.insert(block.exerciseID).inserted {
+            if let known = exercise(block.exerciseID) { result.append(known) }
+        }
+        return result
+    }
+
     /// Die eingestellte Standard-Pause, bei Halteübungen höchstens eine Minute.
     func rest(for exercise: Exercise?) -> Int {
         let standard = data.settings.strength.defaultRest
@@ -201,21 +224,14 @@ extension AppModel {
         var seen = Set<String>()
         return session.blocks.compactMap { block in
             guard seen.insert(block.exerciseID).inserted else { return nil }
-            let now = TrainingSets.counted(session.blocks, exerciseID: block.exerciseID)
             let before = earlier.flatMap { TrainingSets.counted($0.blocks, exerciseID: block.exerciseID) }
-            guard !now.isEmpty, !before.isEmpty else { return nil }
-            let name = exerciseName(block.exerciseID)
-            if let best = now.compactMap(\.seconds).max() {
-                guard let old = before.compactMap(\.seconds).max(), best > old else { return nil }
-                return TrainingBest(id: block.exerciseID, name: name, text: "\(best) Sek. gehalten, bisher \(old) Sek.")
+            guard let record = StrengthMath.record(in: TrainingSets.counted(session.blocks, exerciseID: block.exerciseID), since: before) else { return nil }
+            let text = switch record.value {
+            case .seconds(let best, before: let old): "\(best) Sek. gehalten, bisher \(old) Sek."
+            case .maximum(let best, before: let old): "Geschätztes Maximum \(Format.number(best, digits: 1)) kg, bisher \(Format.number(old, digits: 1)) kg"
+            case .reps(let best, before: let old): "\(best) Wiederholungen, bisher \(old)"
             }
-            let estimate = StrengthMath.progress(for: block.exerciseID, in: [session]).bestOneRepMax
-            if let estimate {
-                guard let old = StrengthMath.progress(for: block.exerciseID, in: earlier).bestOneRepMax, estimate > old + 0.05 else { return nil }
-                return TrainingBest(id: block.exerciseID, name: name, text: "Geschätztes Maximum \(Format.number(estimate, digits: 1)) kg, bisher \(Format.number(old, digits: 1)) kg")
-            }
-            guard (now + before).allSatisfy({ $0.weightKg == 0 }), let best = now.map(\.reps).max(), let old = before.map(\.reps).max(), best > old else { return nil }
-            return TrainingBest(id: block.exerciseID, name: name, text: "\(best) Wiederholungen, bisher \(old)")
+            return TrainingBest(id: block.exerciseID, name: exerciseName(block.exerciseID), text: text)
         }
     }
 
@@ -302,6 +318,11 @@ enum TrainingSets {
     static func counted(_ blocks: [ExerciseBlock], exerciseID: String) -> [StrengthSet] {
         blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }
     }
+    /// Beschriftung der Schritte über der Tastatur.
+    static func stepText(_ field: SatzFeld, block: ExerciseBlock, weightStep: Double) -> String {
+        if field.part == .weight { return TrainingText.weight(weightStep) }
+        return block.sets.first { $0.id == field.setID }?.isTimed == true ? "5" : "1"
+    }
     static func isTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { exercise?.isTimed ?? block.sets.contains { $0.seconds != nil } }
 }
 
@@ -349,6 +370,8 @@ extension Array where Element == ExerciseBlock {
         normalizeSupersets()
     }
     mutating func removeBlock(_ id: UUID) { removeAll { $0.id == id }; normalizeSupersets() }
+
+    mutating func setKind(_ kind: SetKind, of id: UUID) { for b in indices { if let s = self[b].sets.firstIndex(where: { $0.id == id }) { self[b].sets[s].kind = kind } } }
 
     mutating func addSet(to id: UUID, timed: Bool) {
         guard let i = firstIndex(where: { $0.id == id }) else { return }
