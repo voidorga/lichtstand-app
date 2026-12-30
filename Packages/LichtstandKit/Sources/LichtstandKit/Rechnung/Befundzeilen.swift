@@ -61,8 +61,8 @@ struct ReportRow: Sendable {
     }
 
     /// Dieselben Stücke, als läge das Blatt gerade.
-    static func straight(_ pieces: [ReportPiece]) -> [ReportPiece] {
-        let angle = tilt(pieces), cosine = cos(angle), sine = sin(angle)
+    static func straight(_ pieces: [ReportPiece], margin: Margin? = nil) -> [ReportPiece] {
+        let angle = tilt(pieces, margin: margin), cosine = cos(angle), sine = sin(angle)
         return leaned(pieces, by: angle).map { piece in
             ReportPiece(piece.text, left: piece.left * cosine + piece.leftY * sine, leftY: piece.leftY * cosine - piece.left * sine,
                         right: piece.right * cosine + piece.rightY * sine, rightY: piece.rightY * cosine - piece.right * sine, height: piece.height, isFaint: piece.isFaint)
@@ -70,8 +70,8 @@ struct ReportRow: Sendable {
     }
 
     /// Setzt einzeln erkannte Zeilenstücke zu Reihen zusammen, auch wenn das Blatt schief liegt.
-    static func lines(_ pieces: [ReportPiece]) -> [ReportRow] {
-        let angle = tilt(pieces), cosine = cos(angle), sine = sin(angle)
+    static func lines(_ pieces: [ReportPiece], margin: Margin? = nil) -> [ReportRow] {
+        let angle = tilt(pieces, margin: margin), cosine = cos(angle), sine = sin(angle)
         let placed = leaned(pieces, by: angle).map { piece in
             Placed(piece: piece, left: piece.left * cosine + piece.leftY * sine, leftY: piece.leftY * cosine - piece.left * sine,
                    right: piece.right * cosine + piece.rightY * sine, rightY: piece.rightY * cosine - piece.right * sine)
@@ -109,7 +109,47 @@ struct ReportRow: Sendable {
     /// Bis hierhin ist die gemeldete Neigung nur Rauschen: Auf einem deutlich schiefen Blatt lagen die Enden eines kurzen Stücks um 0,0013 auseinander, in die falsche Richtung.
     private static func isLevel(_ piece: ReportPiece) -> Bool { abs(piece.rightY - piece.leftY) < 0.002 }
 
-    /// Neigung des Blatts: der Winkel, bei dem die meisten Stücke nebeneinander auf einer Höhe liegen. Zur Wahl stehen nur die Winkel der längsten Stücke und null.
+    /// Neigung nach dem linken Rand der Namen: Auf einem gedrehten Blatt wandert er von Zeile zu Zeile, auch wenn jedes Stück als waagrecht gemeldet ist.
+    struct Margin { let angle: Double, error: Double }
+
+    static func margin(_ names: [ReportPiece]) -> Margin? {
+        func y(_ piece: ReportPiece) -> Double { (piece.leftY + piece.rightY) / 2 }
+        guard names.count > 2, let top = names.map(y).min(), let bottom = names.map(y).max(), bottom - top > 0.03 else { return nil }
+        let height: Double = bottom - top
+        var slopes: [Double] = []
+        for one in names {
+            for two in names where y(two) - y(one) > height / 3 {
+                let slope: Double = (two.left - one.left) / (y(two) - y(one))
+                // Darüber stehen die beiden in verschiedenen Spalten.
+                if abs(slope) < 0.2 { slopes.append(slope) }
+            }
+        }
+        guard slopes.count > 2 else { return nil }
+        let middle: Double = slopes.sorted()[slopes.count / 2], spread: Double = slopes.map { abs($0 - middle) }.sorted()[slopes.count / 2]
+        // Namen in der Mitte oder verschieden weit eingerückt zeigen keinen Rand.
+        guard spread < 0.03 else { return nil }
+        return Margin(angle: -atan(middle), error: 0.004 + 0.004 / height + spread)
+    }
+
+    /// Neigung des Blatts. Zeigt der Rand der Namen deutlich etwas anderes als die Stücke selbst, gilt der Rand, wenn dabei auch genug auf einer Höhe liegt:
+    /// Auf einem schrägen Foto passen die Zeilen um eine verschoben oft fast genauso gut.
+    static func tilt(_ pieces: [ReportPiece], margin: Margin?) -> Double {
+        let angle = tilt(pieces)
+        guard let margin, margin.error < 0.035, abs(margin.angle - angle) > 0.012 else { return angle }
+        var best = (angle: margin.angle, score: evenness(pieces, at: margin.angle))
+        for step in -5...5 where step != 0 {
+            let near: Double = margin.angle + Double(step) * 0.002, score = evenness(pieces, at: near)
+            if score > 1.02 * best.score { best = (angle: near, score: score) }
+        }
+        return best.score > 0.6 * evenness(pieces, at: angle) ? best.angle : angle
+    }
+
+    /// Lange Zeilen, die deutlich anders geneigt sind als `angle`: Das Blatt ist gewellt oder von der Seite fotografiert.
+    static func isWarped(_ pieces: [ReportPiece], from angle: Double, limit: Double) -> Bool {
+        pieces.contains { piece in piece.right - piece.left > 0.3 && abs(atan2(piece.rightY - piece.leftY, piece.right - piece.left) - angle) > limit }
+    }
+
+    /// Neigung des Blatts nach den Stücken selbst: der Winkel, bei dem die meisten Stücke nebeneinander auf einer Höhe liegen. Zur Wahl stehen nur die Winkel der längsten Stücke und null.
     /// Eine einzelne schiefe Zeile auf einem geraden Blatt ändert so nichts. Liegt nirgends etwas nebeneinander, zählt der mittlere Winkel.
     static func tilt(_ pieces: [ReportPiece]) -> Double {
         var long: [(angle: Double, width: Double)] = [], total = 0.0
@@ -183,6 +223,10 @@ struct ReportRow: Sendable {
         // „Erste Messung | Letzte Messung“: Hier ist die letzte die jetzige.
         let first = bare.indices.filter { ReportNames.words(bare[$0]).contains(where: Self.firstWords.contains) }, last = bare.indices.filter { ReportNames.words(bare[$0]).contains { $0.hasPrefix("letzt") || $0 == "last" } }
         if first.count == 1, last.count == 1, !all.contains(where: { $0.kind == .result }) { all[first[0]].kind = .earlier; all[last[0]].kind = .result }
+        // „Ergebnis | Einheit | 12.01.2026“: Neben dem Ergebnis steht unter einem bloßen Datum die Messung von damals.
+        if isDated, all.contains(where: { $0.kind == .result }) {
+            for index in all.indices where all[index].kind == nil && ReportNames.words(bare[index]).isEmpty && !ReportDates.days(in: cells[index].text).isEmpty { all[index].kind = .earlier }
+        }
         guard all.contains(where: { $0.kind == .result }), all.filter({ $0.kind != nil }).count > (isDated ? 2 : 1) else { return nil }
         return Columns(all: all.map { (kind: $0.kind ?? .other, x: $0.x) })
     }
