@@ -59,23 +59,25 @@ public struct PhoneAlarm: Hashable, Sendable, Identifiable {
         let done = confirmed.flatMap { $0.occurrence > now ? $0 : nil }
         let doneDay = done.flatMap { alarm.day(ringingAt: $0.occurrence, calendar: calendar) }
 
+        // So kurz vorher bleibt ein Wecker mit anderem Ton, bis er geklingelt hat. Getauscht wird danach.
+        // Zehn Sekunden Nachlauf, weil iOS auch einen Moment später erst klingeln kann.
+        var kept: [PhoneAlarm] = []
+        if let next = alarm.next(after: now - 10, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
+           confirmed.map({ abs($0.occurrence.timeIntervalSince(next)) > 60 }) ?? true,
+           ringers(alarm, at: next, sound: sound, calendar: calendar).allSatisfy({ existing[$0.id] == nil }) {
+            kept = Sound.allCases.filter { $0 != sound }.flatMap { ringers(alarm, at: next, sound: $0, calendar: calendar) }.filter { existing[$0.id] != nil }
+        }
         // Wird ein Termin erst kurz vorher gestellt, kommt ein Wecker mit festem Zeitpunkt dazu. Er bleibt, bis er geklingelt hat.
         var near: PhoneAlarm?
-        // So kurz vorher bleibt ein Wecker mit anderem Ton, bis er geklingelt hat. Getauscht wird danach.
-        var kept: [PhoneAlarm] = []
-        if let next = alarm.next(after: now, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
+        if kept.isEmpty, let next = alarm.next(after: now, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
            done.map({ abs($0.occurrence.timeIntervalSince(next)) > 60 }) ?? true {
             let both = ringers(alarm, at: next, sound: sound, calendar: calendar)
-            if let usual = both.first, let fixed = both.last, existing[fixed.id] != nil || existing[usual.id] == nil {
-                if existing[usual.id] == nil, existing[fixed.id] == nil {
-                    kept = Sound.allCases.filter { $0 != sound }.flatMap { ringers(alarm, at: next, sound: $0, calendar: calendar) }.filter { existing[$0.id] != nil }
-                }
-                if kept.isEmpty { near = fixed }
-            }
+            if let usual = both.first, let fixed = both.last, existing[fixed.id] != nil || existing[usual.id] == nil { near = fixed }
         }
         if alarm.weekdays.isEmpty {
+            guard kept.isEmpty else { return kept }
             guard let day = alarm.onceDay, alarm.next(after: now, calendar: calendar) != nil, doneDay == nil else { return [] }
-            return kept.isEmpty ? [near ?? make(alarm, .once(day), sound)] : kept
+            return [near ?? make(alarm, .once(day), sound)]
         }
         var result = alarm.weekdays.map { day -> PhoneAlarm in
             guard let done, day == doneDay?.weekday else { return kept.first { $0.rule == .weekly(day) } ?? make(alarm, .weekly(day), sound) }

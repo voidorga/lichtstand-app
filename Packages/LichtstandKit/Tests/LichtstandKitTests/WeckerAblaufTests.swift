@@ -143,6 +143,25 @@ private struct Refused: Error {}
         #expect(alarms.entries.count == days.count && sounds == (days.isEmpty ? [] : [.loud]))
     }
 
+    /// Genau zur Weckzeit kann iOS noch einen Moment brauchen. Solange bleibt der alte.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]], [0.0, 5]) func neuerTonGenauZurWeckzeit(days: [Int], delay: Double) async {
+        #expect(await waker.set(alarm(days: days)))
+        let old = alarms.entries.filter { days.isEmpty || $0.value.alarm.rule == .weekly(lastDay.weekday) }.map(\.key)
+        alarms.now = ring + delay; alarms.sound = .loud; await waker.refresh()
+        #expect(old.count == 1 && old.allSatisfy { alarms.entries[$0] != nil } && alarms.entries.count == max(1, days.count))
+        alarms.now = ring + 60; await waker.refresh()
+        #expect(alarms.entries.count == days.count && sounds == (days.isEmpty ? [] : [.loud]))
+    }
+
+    /// Klingelt ein einmaliger noch nicht, hört die Uhr nicht „aus“, egal mit welchem Ton er gestellt ist.
+    @Test(arguments: PhoneAlarm.Sound.allCases, PhoneAlarm.Sound.allCases) func wartenderIstNichtAus(set: PhoneAlarm.Sound, now: PhoneAlarm.Sound) async {
+        alarms.sound = set
+        #expect(await waker.set(alarm(days: [])))
+        alarms.now = ring; alarms.sound = now
+        #expect(await !confirm(after: 0).isOff)
+        #expect(alarms.entries.count == 1)
+    }
+
     /// Auch ein knapp gestellter mit festem Zeitpunkt bleibt.
     @Test(arguments: [[], [1, 2, 3, 4, 5]]) func neuerTonKnappGestellt(days: [Int]) async {
         alarms.now = at(lastDay, 6.96)
