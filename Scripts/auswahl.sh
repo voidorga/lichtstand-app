@@ -89,7 +89,10 @@ App/Bereiche/Heute/Hinweise.swift||Ablauf/testHinweisNachfragen Bilder/testHaupt
 App/Bereiche/Heute/*||Bilder/testTagesdetails Ablauf/testDetailsVonHeute
 App/Bereiche/Koerper/VerlaufView.swift||Bilder/testWeitereSeiten Unterseiten/testWeitereBlaetter
 App/Bereiche/Koerper/KoerperView.swift||Bilder/testHauptseiten
+App/Bereiche/Koerper/Koerperwert*|kanarie|Labor/testKanarie Dokumente/testKoerperwerte Dokumente/testKoerperwertInHealth
 App/Bereiche/Koerper/*||Unterseiten/testWeitereBlaetter Bilder/testHauptseiten
+App/Bereiche/Labor/*efund*|kanarie|Labor/testKanarie Dokumente/testBefundAuslesen Dokumente/testWaagenApp
+App/Bereiche/Labor/Dok*|kanarie|Labor/testKanarie Dokumente/testDokumentAblegen Dokumente/testAusDokument
 App/Bereiche/Labor/*|kanarie|Labor/testKanarie Labor/testSeiten Labor/testBefundEintragen
 App/Bereiche/Start/*||Ablauf/testErsterStartMitBeispieldaten Ablauf/testErsterStartOhneDaten
 App/Bereiche/Tagebuch/JournalKanarie.swift|kanarie|
@@ -117,6 +120,8 @@ App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
 */Sources/LichtstandKit/Daten/Trennstellen.swift||KIServer/testTrennstellen
 */Sources/LichtstandKit/Daten/Uebung*||Uebungen/testListeSucheFilterUndDetail
 */Sources/LichtstandKit/*/Zyklus*|kanarie|Zyklus/testKanarie Zyklus/testBilder
+*/Sources/LichtstandKit/*/Befund*|kanarie|Labor/testKanarie Dokumente/testBefundAuslesen Dokumente/testWaagenApp
+*/Sources/LichtstandKit/*/Koerper[wsf]*|kanarie|Labor/testKanarie Dokumente/testKoerperwerte Dokumente/testKoerperwertInHealth
 */Sources/LichtstandKit/*/Labor*|kanarie|Labor/testKanarie Labor/testSeiten
 */Sources/LichtstandKit/Daten/Ablage.swift|kanarie|Ablauf/testEinstellungenUnterseiten Ablauf/testMahlzeitEintragen
 */Sources/LichtstandKit/Daten/Conversation*|kanarie|Gespraeche/testListe

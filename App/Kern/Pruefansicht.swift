@@ -8,7 +8,7 @@ import SwiftUI
 /// Start: `-pruefansicht schlaf`
 enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, assistent, einstellungen
-    case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
+    case schlaf, erholung, belastung, stress, energie, vitalwerte, hrv, hrvBeispiele, hrvMessung, hrvMessnacht, hrvWeitAuseinander, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
@@ -268,7 +268,9 @@ enum Pruefansicht: String, CaseIterable {
         case .vitalwerte: VitalwerteView()
         case .hrvMessung: HRVMessungView()
         case .hrvMessnacht: MessnachtBeispiel()
-        case .hrvEineMessung: MessnachtBeispiel(isUncertain: true)
+        case .hrvWeitAuseinander: MessnachtBeispiel(isSpread: true)
+        case .hrv: VitalDetailView(kind: .hrv)
+        case .hrvBeispiele: HRVBeispiele()
         case .ernaehrung: ErnaehrungView()
         case .einblicke: EinblickeView()
         case .verlauf: VerlaufView(metric: .hrv)

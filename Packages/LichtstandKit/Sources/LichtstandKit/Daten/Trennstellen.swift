@@ -8,7 +8,7 @@ extension LineBreaks {
         schlaf|ziel wechseln|den
         abbau|produkt abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
-        alltags|werte alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt an|gefangener an|geheftete an|gehobenem an|genommenen an|gestrengt
+        alltags|werte alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt auseinander|liegen an|gefangener an|geheftete an|gehobenem an|genommenen an|gestrengt
         an|gewinkelt an|gewinkelten an|gezogenen an|melde|verfahren an|strengend an|strengung an|vertraust an|weisungen apfel|schnitze apo|lipo|protein
         ar|beitenden arbeits|satz arbeits|seite arbeits|sätze assis|tenten atem|frequenz aufeinander|folgenden auf|forderung auf|fälligen auf|fälliger
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten

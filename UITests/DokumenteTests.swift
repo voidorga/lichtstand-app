@@ -152,6 +152,17 @@ final class DokumenteTests: BiologieTestfall {
         user.photograph("auslesen-eingang", in: self)
     }
 
+    /// Ein selbst gewähltes Datum steht erst auf heute. Unverändert fragt die Seite vor dem Sichern nach.
+    func testDatumHeute() {
+        let user = openReport("eingang")
+        user.tap(user.app.buttons["Datum wählen"].firstMatch); user.tap("Sichern (6)")
+        user.expect("War die Messung heute?"); user.photograph("auslesen-heute", in: self)
+        user.tap("Datum ändern")
+        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].exists, "„Datum ändern“ schließt die Prüfseite")
+        user.tap("Sichern (6)"); user.tap("Ja, heute sichern")
+        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15), "Die Prüfseite schließt nicht")
+    }
+
     /// Körperscan im Beispiel: Beim Körperfett fehlt das Komma, es ist nicht angekreuzt. Blutdruck bekommt eine Uhrzeit.
     func testScanAuslesen() {
         let user = openReport("scan")

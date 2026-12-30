@@ -160,6 +160,8 @@ public struct VitalReport: Codable, Sendable, Identifiable {
     public var history: [Sample]         // letzte 30 Tage
     /// Aus wie vielen Messungen der Wert entstand. Nur bei der HRV als RMSSD bekannt.
     public var measurements: Int?
+    /// Ob diese Messungen weit auseinanderliegen.
+    public var isSpread: Bool?
 }
 
 public struct TrainingStatusReport: Codable, Sendable {

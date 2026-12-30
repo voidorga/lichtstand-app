@@ -134,11 +134,11 @@ import Testing
     @Test func anzahlDerMessungenBleibtHier() throws {
         var world = world
         var report = try #require(world.output.days[lastDay])
-        report.vitals = report.vitals.map { var copy = $0; copy.measurements = 1; return copy }
+        report.vitals = report.vitals.map { var copy = $0; copy.measurements = 1; copy.isSpread = true; return copy }
         world.output.days[lastDay] = report
         let read = try #require(world.read.days[lastDay]).vitals
         let coach = try #require(CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false).days[lastDay]).vitals
-        #expect(!read.isEmpty && !coach.isEmpty); #expect((read + coach).allSatisfy { $0.measurements == nil })
+        #expect(!read.isEmpty && !coach.isEmpty); #expect((read + coach).allSatisfy { $0.measurements == nil && $0.isSpread == nil })
     }
 
     /// Die Regelmäßigkeit erzählt von den üblichen Schlafzeiten. Sie steht nur auf der Schlafseite.
