@@ -126,7 +126,7 @@ public struct RingSet: Sendable, Equatable {
         self.init(load: own.load, recovery: own.recovery, sleep: own.sleep, source: source, isToday: day == today,
                   hasValues: output.days.values.contains { !RingSet($0, source: source).isEmpty }, hasTrained: output.days.values.contains { $0.loadRing.gap != .movement })
     }
-    /// Nur dieser Tag, etwa am Ende der Einrichtung.
+    /// Nur dieser Tag, etwa solange noch nichts gerechnet ist.
     public init(_ report: DayReport?, source: HealthSource) {
         self.init(load: report?.loadRing ?? .missing(.movement), recovery: report?.recoveryRing ?? .missing(.recovery(.night)), sleep: report?.sleepRing ?? .missing(.night), source: source)
     }
@@ -141,6 +141,7 @@ public struct RingSet: Sendable, Equatable {
     /// Satz unter „Alles bereit“ am Ende der Einrichtung.
     public var intro: String {
         if source == .unavailable { return "Auf diesem Gerät gibt es kein Apple Health. Schlaf und Erholung bleiben leer, Belastung zählt ab deinem ersten Training." }
+        if isEmpty, hasValues { return "Für heute gibt es noch keine Werte. Sobald Apple Health welche liefert, füllen sich deine Ringe." }
         if isEmpty { return "Noch fehlen Messwerte. Sobald Apple Health welche liefert, füllen sich deine Ringe." }
         let nightsAreSure = [recovery, sleep].allSatisfy { if case .sure = $0 { true } else { false } }
         return nightsAreSure ? "Deine ersten Werte sind da." : "Deine ersten Werte sind da. Nach ein paar Nächten werden sie genauer."

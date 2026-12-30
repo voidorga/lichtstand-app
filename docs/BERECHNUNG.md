@@ -515,13 +515,17 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 1. **Üblicher Tag:** mittlere aktive Energie derselben 14 Tage. Sind es weniger als 3, zählt die Aktivität: 90 % des Ziels ohne Korrektur minus Grundbedarf, denn rund 10 % braucht die Verdauung, und die zählt Apple Health nicht als aktiv. Beim bloßen Richtwert ist kein üblicher Tag bekannt.
 2. **Anheben:** nur um das, was über die Bewegung des ganzen üblichen Tages hinausgeht (aktive Energie − üblich). Die aktive Energie eines Tages wächst nur, ein erhöhtes Ziel fällt deshalb nie zurück.
 3. **Senken:** ab 20 Uhr, nach der Uhr und nicht nach vergangenen Stunden, damit es bei der Zeitumstellung stimmt. Erwartet wird der übliche Tag gleichmäßig verteilt von 6 bis 22 Uhr, gezählt nur volle Stunden mit Puls. Es geht nur ab, was unter drei Vierteln davon liegt. An der Schwelle springt das Ziel so nicht.
-4. **Im Zweifel nicht senken:** Von 8 bis 20 Uhr darf höchstens eine Stunde ohne Puls sein, etwa zum Laden. Fehlt mehr, lag die Uhr vielleicht in der Schublade. Schritte reichen als Beleg nicht, sie kommen auch vom iPhone in der Tasche. Ist der übliche Tag nur geschätzt, senkt nichts: Ein iPhone allein zählt weniger aktive Energie, dort sähe jeder Tag ruhig aus. Unter dem Schalter steht dann nur „An aktiven Tagen mehr“.
+4. **Im Zweifel nicht senken:** Von 8 bis 20 Uhr darf höchstens eine Stunde ohne Puls sein, etwa zum Laden. Fehlt mehr, lag die Uhr vielleicht in der Schublade. Schritte reichen als Beleg nicht, sie kommen auch vom iPhone in der Tasche. Ist der übliche Tag nur geschätzt, senkt nichts: Ein iPhone allein zählt weniger aktive Energie, dort sähe jeder Tag ruhig aus. Dann und wenn weder heute noch in den letzten 14 Tagen genug Puls da war, steht unter dem Schalter nur „An aktiven Tagen mehr“.
 5. **Grenzen:** höchstens 20 % mehr oder weniger als das Ziel des üblichen Tages, nie unter 1400 kcal. Ein kleineres eigenes Ziel ist selbst die Untergrenze: Es wird nicht auf 1400 angehoben und sinkt nicht weiter.
 6. **Zeitraum:** ab dem Tag des Einschaltens. Tage davor bleiben, wie sie waren, und beim Ausschalten bleiben die angepassten (`UserProfile.goalAdjustments`).
 
 Protein, Ballaststoffe und Obergrenzen bleiben, nur Kohlenhydrate und Fett ändern sich. Der Schalter geht nur, wenn er wirkt: mit aktiver Energie aus Apple Health und bekanntem üblichem Tag (`GoalSuggestion.daily`). Der Essen-Score misst sich weiter am üblichen Tag (`NutritionReport.scoreGoal`), sonst spränge er mit jedem Schritt. Eigene Festlegungen: 6 bis 22 Uhr, 20 Uhr, drei Viertel, eine Stunde und 20 %.
 
-**Grenze:** Puls je fünf Minuten liest die App nur für die letzten 70 Tage. Bei älteren Tagen steht ein gesenktes Ziel deshalb wieder auf dem üblichen Wert.
+**Grenzen beim Anpassen:**
+
+- Im Schnitt steigt das Ziel leicht: Angehoben wird ab 100 % der üblichen Bewegung, gesenkt erst unter 75 %. Simuliert sind es je nach Schwankung 55 bis 75 kcal am Tag mehr als ohne Anpassen.
+- Wer üblicherweise erst nach 20 Uhr trainiert, sieht ab 20 Uhr bis zum Training ein etwas niedrigeres Ziel. Mit dem Training steigt es wieder.
+- Puls je fünf Minuten liest die App nur für die letzten 70 Tage. Bei älteren Tagen steht ein gesenktes Ziel deshalb wieder auf dem üblichen Wert.
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 

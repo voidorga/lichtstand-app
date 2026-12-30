@@ -159,10 +159,10 @@ extension GoalPlan {
         var hour: Double
         /// Stunden der Uhr (8 = 8 bis 9 Uhr), in denen Puls gemessen wurde.
         var pulseHours: Set<Int>
+        /// Tagsüber darf höchstens eine Stunde ohne Puls sein, etwa zum Laden. Fehlt mehr, ist der Tag unbekannt und nicht ruhig.
+        var isWorn: Bool { (8..<20).filter { !pulseHours.contains($0) }.count <= 1 }
     }
 
-    /// Tagsüber darf höchstens so eine Stunde ohne Puls sein, etwa zum Laden. Fehlt mehr, ist der Tag unbekannt und nicht ruhig.
-    private static let daytime = 8..<20, missingHours = 1
     /// Zeit, über die sich die Bewegung eines üblichen Tages verteilt.
     private static let waking = 6..<22
     private static let evening = 20.0, quiet = 0.75
@@ -172,7 +172,7 @@ extension GoalPlan {
         guard let usual = usualMovement, let active = day.active, active.isFinite else { return goal }
         // Nur was über den ganzen üblichen Tag hinausgeht, hebt das Ziel. So fällt ein erhöhtes nie zurück.
         var change = max(0, active - usual)
-        if change == 0, lowersGoal, day.hour >= Self.evening, Self.daytime.filter({ !day.pulseHours.contains($0) }).count <= Self.missingHours {
+        if change == 0, lowersGoal, day.hour >= Self.evening, day.isWorn {
             // Erwartet wird nur Bewegung aus vollen Stunden mit Puls. Es zählt nur, was unter drei Vierteln davon liegt, sonst spränge das Ziel an der Grenze.
             let measured = Self.waking.filter { Double($0 + 1) <= day.hour && day.pulseHours.contains($0) }.count
             let expected = usual * Double(measured) / Double(Self.waking.count)

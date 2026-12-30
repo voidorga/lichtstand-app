@@ -107,7 +107,7 @@ import Testing
         let moving = history(20) { $1.activeKcal = 800 }
         #expect(!confirming(filled).profile.adjustsGoalDaily)
         var a = confirming(filled, records: moving)
-        #expect(a.profile.adjustsGoalDaily && suggest(a, moving).daily == .raisesAndLowers)
+        #expect(a.profile.adjustsGoalDaily && suggest(a, moving).canAdjustDaily)
         // Fest bleibt das Ziel eines üblichen Tages, nicht das von heute.
         #expect(a.chosenGoal == suggest(a, moving).plan.goal)
         a.skip(.goals)
@@ -148,7 +148,7 @@ import Testing
         let values = stride(from: 0.0, through: GoalShow.end, by: 0.02).map { time in GoalShow.percent(at: time, done: GoalShow.ticks.filter { $0 <= time }.count) }
         #expect(zip(values, values.dropFirst()).allSatisfy { $0 <= $1 } && values.first == 0 && values.last == 100)
         #expect(GoalShow.percent(at: 9, done: 3) < 100 && GoalShow.percent(at: GoalShow.ticks[3], done: 4) == 100 && GoalShow.percent(at: 9, done: 1) < 62, "Der Balken eilt den Haken voraus")
-        #expect(GoalShow.path(0) == 0 && abs(GoalShow.path(1) - 1) < 0.0001 && GoalShow.arrival(1) - GoalShow.arrival(0) == GoalShow.beat)
+        #expect(GoalShow.path(0) == 0 && abs(GoalShow.path(1) - 1) < 0.0001 && abs(GoalShow.arrival(1) - GoalShow.arrival(0) - GoalShow.beat) < 0.0001)
     }
 
     // MARK: Zahlenfeld

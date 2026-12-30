@@ -245,7 +245,7 @@ import Testing
     @Test func nachMitternachtMitVorgeschichte() {
         let night = lastDay.adding(1), output = run(history(30), now: at(night, 0.2))
         let set = RingSet(output, on: night, today: night, source: .connected)
-        #expect(set.isEmpty && set.emptyNote?.title == "Für heute gibt es noch keine Werte" && set.emptyNote?.text.contains("App Health") == false)
+        #expect(set.isEmpty && set.intro.hasPrefix("Für heute gibt es noch keine Werte.") && set.emptyNote?.title == "Für heute gibt es noch keine Werte" && set.emptyNote?.text.contains("App Health") == false)
         #expect(RingSet(output, on: lastDay, today: night, source: .connected).emptyNote == nil)
         let first = RingSet(EngineOutput(), on: night, today: night, source: .connected)
         #expect(first.emptyNote?.title == "Noch keine Messwerte" && first.emptyNote?.text.contains("App Health") == true)
