@@ -484,7 +484,7 @@ enum Script {
         guard case .failed = await app.actions.accept(record.id, meals: []) else { Issue.record("leer übernommen"); return }
         #expect(app.state(record.id) == .waiting && app.world.own.meals.count == count)
         guard case .done(let done) = await app.actions.accept(record.id, meals: [MealEntry(date: app.clock, slot: .lunch, food: food, grams: 250)]) else { Issue.record("nicht übernommen"); return }
-        #expect(done.summary == "Mittagessen: Eigener Brei, 500 kcal" && app.world.own.meals.count == count + 1 && app.meals[done.id]?.grams == 250)
+        #expect(done.summary == "Eigener Brei, 500 kcal" && app.world.own.meals.count == count + 1 && app.meals[done.id]?.grams == 250)
         guard case .done = await app.actions.undo(done.id) else { Issue.record("nicht zurückgenommen"); return }
         #expect(app.world.own.meals.count == count && app.meals.isEmpty)
     }

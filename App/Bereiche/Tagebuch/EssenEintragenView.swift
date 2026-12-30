@@ -34,7 +34,9 @@ struct EssenEintragenView: View {
     /// Gesetzt, wenn eine Zutat für ein Gericht oder eine Schätzung gesucht wird statt einer Mahlzeit.
     private let ingredient: ((Food, Double) -> Void)?
     private let title: String
-    @State private var slot: MealSlot
+    /// Selbst gewählte Uhrzeit. Ohne sie gilt jetzt, an früheren Tagen mittags.
+    @State private var time: Date?
+    @State private var opened = Date()
     @State private var query = ""
     @State private var request: EssenAnfrage?
     @State private var online = EssenSuchStand.idle
@@ -45,19 +47,20 @@ struct EssenEintragenView: View {
     @State private var pendingDelete: Food?
     @State private var hint: TagebuchHinweis?
 
-    init(slot: MealSlot, day: DayKey) {
+    /// `scans`: gleich mit dem Barcode beginnen.
+    init(day: DayKey, scans: Bool = false) {
         self.day = day
+        _sheet = State(initialValue: scans ? .scanner : nil)
         ingredient = nil; title = "Essen eintragen"
-        _slot = State(initialValue: slot)
     }
 
     init(title: String = "Zutat hinzufügen", ingredient: @escaping (Food, Double) -> Void) {
         day = .today
         self.ingredient = ingredient; self.title = title
-        _slot = State(initialValue: .snack)
     }
 
     private var isIngredient: Bool { ingredient != nil }
+    private var date: Binding<Date> { Binding(get: { time ?? TagebuchDatum.moment(on: day, opened: opened) }, set: { time = $0 }) }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -75,10 +78,12 @@ struct EssenEintragenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .lichtForm()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lebensmittel suchen")
+            // „Fertig“ bleibt auch während der Suche erreichbar.
+            .searchPresentationToolbarBehavior(.avoidHidingContent)
             .onSubmit(of: .search) { searchOnline() }
             .onChange(of: query) {
                 request = nil
@@ -87,7 +92,7 @@ struct EssenEintragenView: View {
             .task(id: request) { await runSearch() }
             .toolbar { closeButton }
             .navigationDestination(item: $picked) { food in
-                EssenMengeView(food: food, slot: isIngredient ? nil : $slot) { grams in add(food, grams: grams) }
+                EssenMengeView(food: food, day: day, date: isIngredient ? nil : date) { grams in add(food, grams: grams) }
             }
             .sheet(item: $sheet, onDismiss: openChosen) { item in destination(item) }
             .confirmationDialog(deleteTitle, isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { food in
@@ -129,8 +134,8 @@ struct EssenEintragenView: View {
         case .editRecipe(let recipe):
             EssenGerichtView(recipe: recipe) { changed in hint = TagebuchHinweis(text: "\(changed.name) geändert") }
         case .estimate:
-            EssenSchaetzungView(slot: slot, day: day) { count in
-                hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen")
+            EssenSchaetzungView(day: day) { count in
+                hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen", score: model.scoreChange(on: day))
             }
         }
     }
@@ -148,25 +153,25 @@ struct EssenEintragenView: View {
             }
         } else {
             Section {
-                MenueFeld(title: "Mahlzeit", selection: $slot, options: MealSlot.allCases.map { ($0, $0.name) })
-            } footer: {
-                Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))")
-            }
-            Section {
                 TagebuchRaster(columns: 2) {
-                    way("Schätzen", "Text oder Foto", "sparkles", Theme.food) { sheet = .estimate }
-                    way("Barcode", "Scannen", "barcode.viewfinder", Theme.today) { sheet = .scanner }
-                    way("Lebensmittel", "Selbst anlegen", "square.and.pencil", Theme.accent) { sheet = .newFood }
-                    way("Gericht", "Selbst anlegen", "frying.pan.fill", Theme.strength) { sheet = .newRecipe }
+                    way("Beschreiben", "Text oder Foto", "sparkles") { sheet = .estimate }
+                    way("Barcode", "Scannen", "barcode.viewfinder") { sheet = .scanner }
+                    way("Lebensmittel", "Selbst anlegen", "square.and.pencil") { sheet = .newFood }
+                    way("Gericht", "Selbst anlegen", "frying.pan.fill") { sheet = .newRecipe }
                 }
                 .listRowInsets(EdgeInsets())
             }
             .listRowBackground(Color.clear)
+            Section {
+                TagebuchUhrzeit(day: day, date: date)
+            } footer: {
+                if day != model.day { Text.ganz("Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))") }
+            }
         }
     }
 
-    private func way(_ title: String, _ note: String, _ symbol: String, _ color: Color, open: @escaping () -> Void) -> some View {
-        Button(action: open) { TagebuchKachel(title, note: note, symbol: symbol, color: color) }
+    private func way(_ title: String, _ note: String, _ symbol: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) { TagebuchKachel(title, note: note, symbol: symbol, color: Theme.text) }
     }
 
     // MARK: Auf dem Gerät
@@ -259,7 +264,7 @@ struct EssenEintragenView: View {
         } label: {
             LebensmittelName(name: food.name, note: subtitle(food)).tapArea(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap)
     }
 
     private func subtitle(_ food: Food) -> String {
@@ -297,9 +302,8 @@ struct EssenEintragenView: View {
             dismiss()
             return
         }
-        let date = TagebuchDatum.moment(on: day, hour: TagebuchDatum.hour(for: slot))
-        model.addMeal(MealEntry(date: date, slot: slot, food: food, grams: grams))
+        model.addMeal(MealEntry(date: date.wrappedValue, food: food, grams: grams))
         picked = nil
-        hint = TagebuchHinweis(text: "\(food.name) eingetragen")
+        hint = TagebuchHinweis(text: "\(food.name) eingetragen", score: model.scoreChange(on: day))
     }
 }

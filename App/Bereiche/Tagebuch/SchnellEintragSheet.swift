@@ -30,7 +30,7 @@ private enum SchnellBlatt: String, CaseIterable, Identifiable {
         switch self {
         case .water: Theme.water
         case .caffeine: Theme.goldEdge
-        case .meal: Theme.food
+        case .meal: Theme.nutrition
         case .training: Theme.accent
         case .weight: Theme.today
         case .mood: Theme.neutral
@@ -110,7 +110,7 @@ struct SchnellEintragSheet: View {
         switch item {
         case .water: TagebuchTrinkBlatt(drink: .water, day: day)
         case .caffeine: TagebuchTrinkBlatt(drink: .caffeine, day: day)
-        case .meal: EssenEintragenView(slot: TagebuchDatum.currentSlot(), day: day)
+        case .meal: EssenEintragenView(day: day)
         case .training: TrainingEintragenView()
         case .weight: SchnellGewichtView(day: day) { addWeight($0, on: day) }
         case .mood: TagebuchSkalaBlatt(name: "Stimmung", day: day, selected: mood(on: day), isMood: true, haptic: nil) { saveMood($0, on: day) }

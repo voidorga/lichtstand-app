@@ -12,6 +12,13 @@ final class AblaufTests: XCTestCase {
         user.tap("Weiter")
         user.photograph("ablauf-start-health", in: self)
         user.tap("Später")
+        user.expect("Deine Ziele"); user.expect("115 g")
+        user.photograph("ablauf-start-ziele", in: self)
+        let weight = user.app.textFields["Gewicht in kg"].firstMatch
+        XCTAssertTrue(weight.waitForExistence(timeout: 10), "Ohne Apple Health fehlt das Feld für das Gewicht")
+        user.type("80", into: weight); user.expect("128 g"); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        user.photograph("ablauf-start-ziele-gewicht", in: self)
+        user.tap("Weiter")
         user.photograph("ablauf-start-ende", in: self)
         user.tap("Lichtstand öffnen")
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
@@ -19,6 +26,8 @@ final class AblaufTests: XCTestCase {
             XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
             user.photograph("leer-\(tab)", pages: 4, in: self)
         }
+        let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
+        food.expectBelow("128"); food.photograph("ablauf-start-ziele-danach", in: self)
     }
 
     /// Geht durch den echten Rechte-Dialog von iOS und lädt danach aus Apple Health.
@@ -29,7 +38,9 @@ final class AblaufTests: XCTestCase {
         user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-dialog", self))
         user.tapFirst(["Allow", "Erlauben"])
         Thread.sleep(forTimeInterval: 3)
+        user.expect("Deine Ziele", timeout: 20)
         user.photograph("health-danach", in: self)
+        user.tap("Weiter")
         user.tap("Lichtstand öffnen")
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
             user.open(tab: tab)
@@ -41,7 +52,7 @@ final class AblaufTests: XCTestCase {
 
     func testErsterStartMitBeispieldaten() {
         let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter")
         user.tap("Mit Beispieldaten ansehen")
         user.expect("Erholung", timeout: 20)
     }
@@ -81,7 +92,7 @@ final class AblaufTests: XCTestCase {
     /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
     func testEigenerEintragUeberlebtDemoModus() {
         let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen")
         user.tap("250 ml")
         user.expect("Heute 250 ml")
@@ -150,6 +161,89 @@ final class AblaufTests: XCTestCase {
         user.type("Probeeinheit", into: user.app.textFields["Titel"]); user.settle(); user.photograph("plan-einheit", in: self)
         user.tap("Fertig"); user.expect("Probeeinheit"); user.tap("Sichern")
         user.expect("Woche 3 von 9")
+    }
+
+    /// Der Score gilt je Tag: erst der Fortschritt mit Punkten am Eintrag, dann der Wert, und jeder weitere Eintrag verändert ihn sichtbar.
+    func testEssenScore() {
+        var user = Bediener("ernaehrung", options: ["-frisch", "-eigene", "-zugriffgefragt", "-meldung-steht"])
+        user.expect("kcal bis zum Score"); user.settle()
+        user.photograph("ablauf-essen-score-schloss", in: self)
+        eat("Banane", "1", user)
+        user.expect("6 Punkte für den Essen-Score"); user.photograph("ablauf-essen-score-davor", in: self)
+        user.tap("Fertig")
+        user.expect("kcal bis zum Score")
+        user.expectBelow("6 Punkte für den Essen-Score")
+        user.app.swipeDown(velocity: .fast)
+        eat("Haferflocken", "6", user)
+        user.expect("Haferflocken eingetragen"); user.photograph("ablauf-essen-score-erster", in: self)
+        user.tap("Fertig")
+        user.expectBelow("12 Punkte für den Essen-Score")
+        XCTAssertFalse(user.element("kcal bis zum Score").exists, "Genug eingetragen, aber noch kein Score")
+        user.app.swipeDown(velocity: .fast)
+        eat("Cola", "2", user)
+        user.expect("Essen-Score um"); user.photograph("ablauf-essen-score-weniger", in: self)
+        XCTAssertTrue(user.element("gesunken").exists, "Cola hebt den Score")
+        user.tap("Fertig")
+        user.expect("gesunken"); user.photograph("ablauf-essen-score-skala", pages: 2, in: self)
+        // Der Eintrag nennt seine Bestandteile.
+        user.tap("Cola")
+        user.expectBelow("Gesüßte Getränke: −6,6 Punkte"); user.settle()
+        user.photograph("ablauf-essen-score-eintrag", in: self)
+        // Wofür er zählt, lässt sich von Hand wählen. Das steht danach am Eintrag.
+        // „Obst“ steht oben im Menü, „Nichts davon“ läge auf kleinen Bildschirmen unter dem Rand.
+        user.tap("Zählt als")
+        let fruit = user.app.buttons["Obst"].firstMatch
+        XCTAssertTrue(fruit.waitForExistence(timeout: 8)); user.settle()
+        user.tap(fruit); user.settle()
+        user.photograph("ablauf-essen-score-gruppe", in: self)
+        user.tap("Sichern"); user.expect("Cola geändert"); user.settle()
+        user.tap("Cola")
+        user.expectBelow("hast du selbst gewählt"); user.settle()
+        user.photograph("ablauf-essen-score-von-hand", in: self)
+        user.tap("Abbrechen")
+        user.tap("Alle Bestandteile")
+        user.expectBelow("Alkohol: 0 Punkte, kann Punkte kosten"); user.settle()
+        user.photograph("ablauf-essen-score-bestandteile", in: self)
+        user.tap("Alkohol:")
+        user.expect("reinem Alkohol"); user.settle()
+        user.photograph("ablauf-essen-score-bestandteil", in: self)
+        user.tap("Schließen"); user.settle()
+        // Hinter dem „i“ steht, worauf die Menge beruht. Danach startet die App neu.
+        user.tap("Alkohol:"); user.expect("reinem Alkohol"); user.settle()
+        user.tap("Erklärung zu Alkohol"); user.expect("Zhao 2023"); user.settle()
+        user.photograph("ablauf-essen-score-quelle", in: self)
+        user = Bediener("ernaehrung")
+        user.expect("Beschreiben"); user.settle()
+        user.photograph("ablauf-essen-score", pages: 4, in: self)
+        user.expectBelow("Punkte für den Essen-Score")
+    }
+
+    /// Bilder zum Ansehen: In größter Schrift steht die Veränderung unter dem Namen des Scores, und im Eintrag stehen Balken und Punkte unter dem Bestandteil.
+    func testEssenScoreGross() {
+        let options = ["-meldung-steht", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var user = Bediener("essen", options: options)
+        let search = user.app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        user.tap(search); search.typeText("Banane")
+        XCTAssertTrue(user.creep(to: user.element("Banane", in: .button)), "„Banane“ ist nicht zu erreichen")
+        user.tap("Banane")
+        user.tap(user.app.navigationBars.buttons["Eintragen"])
+        user.expect("Banane eingetragen"); user.settle(); user.photograph("riesig-essen-score", in: self)
+        user = Bediener("mahlzeit", options: options)
+        user.expect("Menge"); user.settle(); user.photograph("riesig-essen-eintrag", pages: 4, in: self)
+    }
+
+    private func eat(_ name: String, _ portions: String, _ user: Bediener) {
+        user.tap("Suchen")
+        let search = user.app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        user.tap(search); search.typeText(name)
+        user.tap(name)
+        let amount = user.app.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "Menge in")).firstMatch
+        XCTAssertTrue(amount.waitForExistence(timeout: 8))
+        // Rechts neben die letzte Ziffer, damit das Löschen die vorgeschlagene Menge trifft.
+        user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + portions, into: amount, at: amount.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)))
+        user.tap(user.app.navigationBars.buttons["Eintragen"])
     }
 
     func testKrafttrainingVonAnfangBisEnde() {

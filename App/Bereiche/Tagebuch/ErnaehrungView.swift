@@ -3,15 +3,18 @@ import LichtstandUI
 import SwiftUI
 
 private enum ErnaehrungBlatt: Identifiable {
-    case add(MealSlot, DayKey), edit(MealEntry), goals, values(NutritionReport), quality(NutritionReport)
+    case add(DayKey), scan(DayKey), describe(DayKey), edit(MealEntry), goals, values(NutritionReport), score(NutritionReport), part(FoodScorePart)
 
     var id: String {
         switch self {
-        case .add(let slot, let day): "add-\(slot.rawValue)-\(day)"
+        case .add(let day): "add-\(day)"
+        case .scan(let day): "scan-\(day)"
+        case .describe(let day): "describe-\(day)"
         case .edit(let meal): meal.id.uuidString
         case .goals: "goals"
         case .values: "values"
-        case .quality: "quality"
+        case .score: "score"
+        case .part(let part): "part-\(part.id)"
         }
     }
 }
@@ -34,7 +37,7 @@ struct ErnaehrungView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.food)
+        .pageBackground(Theme.nutrition)
         .shownPage(.nutrition)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -48,11 +51,16 @@ struct ErnaehrungView: View {
 
     @ViewBuilder private func destination(_ item: ErnaehrungBlatt) -> some View {
         switch item {
-        case .add(let slot, let day): EssenEintragenView(slot: slot, day: day)
-        case .edit(let meal): ErnaehrungMengeAendern(meal: meal)
-        case .goals: ErnaehrungZieleSheet()
+        case .add(let day): EssenEintragenView(day: day)
+        case .scan(let day): EssenEintragenView(day: day, scans: true)
+        case .describe(let day):
+            EssenSchaetzungView(day: day) { count in hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen", score: model.scoreChange(on: day)) }
+        case .edit(let meal):
+            ErnaehrungMengeAendern(meal: meal, entry: report?.entries[meal.id]) { text in hint = TagebuchHinweis(text: text, score: model.scoreChange(on: DayKey(meal.date))) }
+        case .goals: ErnaehrungZieleSheet { hint = TagebuchHinweis(text: "Ziele gesichert") }
         case .values(let report): ErnaehrungWerteBlatt(report: report)
-        case .quality(let report): ErnaehrungQualitaetBlatt(report: report)
+        case .score(let report): ErnaehrungScoreBlatt(report: report, isToday: day == model.day)
+        case .part(let part): ErnaehrungBestandteilBlatt(part: part, meals: model.meals(on: day), entries: report?.entries ?? [:])
         }
     }
 
@@ -68,135 +76,50 @@ struct ErnaehrungView: View {
         }
     }
 
-    /// Mahlzeiten liegen in Lichtstand selbst und bleiben auch nach einem Ladefehler benutzbar.
+    /// Essen liegt in Lichtstand selbst und bleibt auch nach einem Ladefehler benutzbar.
     @ViewBuilder private var dayContent: some View {
-        VStack(spacing: 10) { summary }
+        ErnaehrungScore(day: day, report: report, isCovered: sheet != nil) { sheet = .score($0) }
+        ways
+        if let report { ErnaehrungUebersicht(report: report) }
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("Mahlzeiten")
-            meals
+            SectionHeader("Gegessen")
+            ErnaehrungListe(entries: model.meals(on: day), scores: report?.entries ?? [:], edit: { sheet = .edit($0) }, delete: { meal in
+                model.deleteMeal(meal)
+                hint = TagebuchHinweis(text: "\(meal.food.name) gelöscht", score: model.scoreChange(on: day))
+            })
         }
-        VStack(alignment: .leading, spacing: 10) { quality }
+        if let report {
+            parts(report)
+            VStack(spacing: 10) {
+                ErnaehrungNaehrwerte(report: report) { sheet = .values(report) }
+                if let burned = report.burnedKcal { ErnaehrungBilanz(eaten: report.totals.kcal, burned: burned, isToday: day == .today) }
+            }
+        }
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader("Trinken")
             TagebuchTrinken(day: day, hint: $hint)
         }
         VStack(alignment: .leading, spacing: 11) { ErnaehrungKoffein(day: day) }
+        TwoWeekSection(title: "Essen-Score, 14 Tage", ramp: .nutrition, grows: true) { $0.nutrition?.qualityScore }
     }
 
-    @ViewBuilder private var summary: some View {
-        if let report {
-            ErnaehrungUebersicht(report: report)
-            Button { sheet = .add(TagebuchDatum.currentSlot(), day) } label: { Label(ganz: "Essen eintragen", systemImage: "plus").labelStyle(ZeichenUeberText()) }
-                .buttonStyle(.main(Theme.food)).padding(.vertical, 6)
-            ErnaehrungNaehrwerte(report: report) { sheet = .values(report) }
-            if let burned = report.burnedKcal {
-                ErnaehrungBilanz(eaten: report.totals.kcal, burned: burned, isToday: day == .today)
-            } else {
-                Text.ganz("Eine Energiebilanz gibt es, sobald Apple Health deinen Verbrauch für diesen Tag kennt.")
-                    .font(.footnote).foregroundStyle(Theme.textFaint).frame(maxWidth: .infinity, alignment: .leading)
-            }
-        } else {
-            EmptyNote(symbol: "fork.knife", title: "Noch keine Tageswerte",
-                      text: "Trag deine erste Mahlzeit ein, dann siehst du Kalorien und Makros.",
-                      actionTitle: "Essen eintragen") { sheet = .add(TagebuchDatum.currentSlot(), day) }
+    /// Drei Wege, Essen einzutragen.
+    private var ways: some View {
+        TagebuchRaster(columns: 3) {
+            Button { sheet = .describe(day) } label: { TagebuchKachel("Beschreiben", note: "Text oder Foto", symbol: "sparkles", color: Theme.text, alignment: .top) }
+            Button { sheet = .scan(day) } label: { TagebuchKachel("Barcode", note: "Scannen", symbol: "barcode.viewfinder", color: Theme.text, alignment: .top) }
+            Button { sheet = .add(day) } label: { TagebuchKachel("Suchen", note: "Lebensmittel", symbol: "magnifyingglass", color: Theme.text, alignment: .top) }
         }
     }
 
-    @ViewBuilder private var meals: some View {
-        let entries = model.meals(on: day)
-        ForEach(MealSlot.allCases, id: \.self) { slot in
-            ErnaehrungMahlzeit(slot: slot, entries: entries.filter { $0.slot == slot },
-                               add: { sheet = .add(slot, day) }, edit: { sheet = .edit($0) })
-        }
-    }
-
-    @ViewBuilder private var quality: some View {
-        if let report, let score = report.qualityScore {
-            SectionHeader("Qualität") {
-                HStack(spacing: Theme.Space.m) {
-                    Text.ganz("\(Format.number(score)) von 100")
-                    Button { sheet = .quality(report) } label: { LinkText("Mehr") }.accessibilityLabel("Mehr zur Qualität")
+    @ViewBuilder private func parts(_ report: NutritionReport) -> some View {
+        if !report.entries.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeader("Was zum Score zählt") {
+                    Button { sheet = .score(report) } label: { LinkText("Mehr") }.accessibilityLabel("Mehr zum Essen-Score")
                 }
+                ErnaehrungBestandteile(parts: report.parts) { sheet = .part($0) }
             }
-            // Die gerundeten Punkte ergeben zusammen genau den Wert darüber.
-            let points = WholeShares.split(report.parts.map { $0.points * $0.weight }, total: Int(score.rounded()))
-            ForEach(Array(zip(report.parts, points)), id: \.0.id) { part, points in ErnaehrungBeitrag(part: part, points: points) }
-        } else {
-            SectionHeader("Qualität")
-            EmptyNote(symbol: "leaf", title: "Noch keine Bewertung", text: missingQuality)
-        }
-    }
-
-    /// Welche der beiden Bedingungen der Rechnung noch fehlt.
-    private var missingQuality: String {
-        let rule = "Bewertet wird ab einem Drittel deines Kalorienziels."
-        guard let report, report.totals.kcal > 0 else { return "\(rule) Dafür müssen mindestens zwei dieser Werte angegeben sein: Protein, Ballaststoffe, Zucker, gesättigte Fette, Salz." }
-        let open = report.kcalUntilQuality
-        if open > 0 { return "\(rule) Es fehlen noch etwa \(Format.number(open.rounded(.up))) kcal." }
-        return "Nötig sind mindestens zwei dieser Werte: Protein, Ballaststoffe, Zucker, gesättigte Fette, Salz. Deine Lebensmittel von diesem Tag geben zu wenige davon an."
-    }
-}
-
-/// Eine Tageszeit mit ihren Einträgen.
-private struct ErnaehrungMahlzeit: View {
-    @Environment(AppModel.self) private var model
-    let slot: MealSlot
-    let entries: [MealEntry]
-    let add: () -> Void
-    let edit: (MealEntry) -> Void
-
-    private var note: String {
-        entries.isEmpty ? "Noch nichts eingetragen" : "\(Format.number(entries.reduce(0) { $0 + $1.nutrients.kcal })) kcal"
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            header
-            ForEach(entries) { meal in
-                Divider().overlay(Theme.line)
-                row(meal)
-            }
-        }
-        .glassCard(padding: Theme.Space.m)
-    }
-
-    private var header: some View {
-        HStack(spacing: Theme.Space.m) {
-            Text.ganz(TagebuchEmoji.meal(slot)).font(.system(size: 20)).frame(width: 40, height: 40).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text.ganz(slot.name).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text.ganz(note).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
-            }
-            Spacer(minLength: 0)
-            Button(action: add) {
-                Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
-                    .frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
-                    .tapSquare()
-            }
-            .buttonStyle(.card)
-            .accessibilityLabel("\(slot.name): Essen hinzufügen")
-        }
-    }
-
-    private func row(_ meal: MealEntry) -> some View {
-        AktionsReihe(name: meal.food.name) {
-            Button {
-                edit(meal)
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(meal.food.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                    Text.ganz("\(TagebuchZahl.text(meal.grams)) g · \(Format.number(meal.nutrients.kcal)) kcal\(meal.isEstimated ? ", geschätzt" : "")")
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(Theme.textSoft)
-                }
-                .padding(.leading, Theme.Space.xs)
-                .tapArea(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Menge ändern")
-        } actions: {
-            Button("Menge ändern", systemImage: "pencil") { edit(meal) }
-            Button("Löschen", systemImage: "trash", role: .destructive) { model.deleteMeal(meal) }
         }
     }
 }

@@ -13,7 +13,7 @@ extension LineBreaks {
         ar|beitenden arbeits|satz arbeits|seite arbeits|sätze assis|tenten atem|frequenz aufeinander|folgenden auf|forderung auf|fälligen auf|fälliger
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten
         auf|schlagen auf|schreibst aufwärm|satz aufwärm|sätze ausdauer|basis ausdauer|training ausein|ander auseinander|gleiten auseinander|ziehen
-        ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gerechnet aus|geschaltet
+        ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet aus|geschaltet
         aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
         bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
@@ -53,7 +53,7 @@ extension LineBreaks {
         körper|schwung körper|werte labor|befunde labor|werte laktat|dehydro|genase lande|fläche langhantel|curl langhantel|drücken langzeit|zucker
         latzug|maschine lebens|erwartung lebens|jahre lebens|mittel lebens|mitteln leber|zellen leicht|athletik liege|position liegestütz|griffe
         liegestütz|halten liegestütz|position linsen|suppe lipo|protein loesch|auftrag lympho|zyten lösch|auftrag maschinen|kniebeuge maximal|puls
-        maximal|pulses medika|mente medizin|ball medizi|nischer medizin|produkt menstru|ation mindest|breite mindest|zahl mineral|stoff mineral|stoffe
+        maximal|pulses medika|mente medizin|ball medizi|nischer medizin|produkt menstru|ation milch|produkt mindest|breite mindest|zahl mineral|stoff mineral|stoffe
         mit|einander mit|gelieferte mittag|essen mit|teilungen mittel|werte mitter|nacht mit|zudrehen molken|protein morgen|bericht multi|presse muskel|größe
         muskel|kater nach|einander nach|fragen nach|getragen nach|getragene nach|gewiesenen nach|richten nach|strecken nacht|werten nach|zufragen
         nach|zuschlagen nahrungs|ergänzung natur|joghurt neben|muskeln negativ|bank neutro|phile nicker|chen niedri|geren niedrig|ster niesel|regen
@@ -68,12 +68,12 @@ extension LineBreaks {
         schlüssel|bund schnee|schauer schritt|stellung schritt|weite schrägbank|drücken schräg|brust|presse schulter|ablage schulter|blatt schulter|blatt|zug
         schulter|blätter schulter|breit schulter|drücken schulter|heben schulter|höhe schulter|presse schulter|tippen schwanger|schaft schweine|schnitzel
         schwung|drücken schwäch|sten schät|zungen schätzungs|weise seil|klettern seil|springen seiten|wechsel seit|sprünge silben|trennung sitz|polster
-        skater|sprung ski|langlauf snow|boarden sonntag|abend spazier|gang speicher|form speise|karte sperr|bildschirm sprach|modell sprung|kniebeuge
+        skater|sprung ski|langlauf snow|boarden sonntag|abend spazier|gang speicher|form speise|karte sperr|bildschirm spiri|tuose sprach|modell sprung|kniebeuge
         sprung|kraft spuren|element stand|weitsprung stangen|enden statis|tischen statt|dessen steh|stunden sterbe|risiko sterb|lichkeit stern|sprung stock|werke
         steuer|zeichen stirn|drücken stress|hormon studien|reihe stumm|schaltung stütz|position such|begriff systo|lischer süß|kartoffel tages|belastung
         tages|durch|schnitt tages|mittel tages|planung tages|summen tages|verlauf tages|werten team|training technik|übung teilchen|zahl telefon|Seelsorge
         telefon|nummern testo|steron thrombo|zyten tipp|fehlers tisch|tennis trai|niertes trainings|frei trainings|minuten trainings|plan trainings|pläne
-        trainings|punkte trainings|reize trainings|stand trainings|tag trainings|vorlagen trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
+        trocken|obst trainings|punkte trainings|reize trainings|stand trainings|tag trainings|vorlagen trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
         treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf trizeps|maschine trizeps|strecken um|gekehrter um|gerechnet umlenk|rolle
         um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|günstiger un|verändert un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
         unter|brochen unter|fangen unter|halten unter|haltung unter|scheiden unter|schenkeln unter|schied unter|schiede unter|schied|lich unter|stützt
@@ -90,7 +90,7 @@ extension LineBreaks {
         zell|teilung zell|volumen ziel|bereich ziel|bereichs ziel|gewicht zirkus|hantel zu|bettgehen zu|geworfenen zurück|bleibt zurück|drücken zurück|führen
         zurück|gelehnt zurück|genommen zurück|gesetzt zurück|gezogen zurück|gleiten zurück|holen zurück|lehnen zurück|liegen zurück|liegt zurück|nehmen
         zurück|schieben zurück|schnellen zurück|setzen zurück|steigen zurück|stoßen zurück|werfen zurück|ziehen zusammen|bringen zusammen|drücken
-        zusammen|fassen zusammen|führen zusammen|gefasst zusammen|gehören zusammen|hang zusammen|hänge zusammen|hängen zusammen|hängt zusammen|pressen
+        zusammen|fassen zusammen|führen zusammen|gefasst zusammen|gehören zusammen|hang zusammen|hänge zusammen|hängen zusammen|hängt zusammen|setzt zusammen|pressen
         zusammen|schlagen zusammen|setzung zusammen|ziehen zusatz|gewicht zu|sätz|liche zwirbel|wort zwischen|blutung zwischen|durch zwischen|produkt
         zyklus|daten zyklus|hälfte zyklus|hälften zyklus|kalender über|gelegtem überkopf|kniebeuge überkopf|kniebeugen überkopf|tragen überkopf|wurf
         über|lastung über|schneiden über|schreibt über|schrieben über|springen über|strecken über|tragung über|wiegend überzug|maschine übungs|liste
@@ -125,5 +125,7 @@ extension LineBreaks {
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
         wach|phase um|benannt mes|sungen mess|reihen herz|schlag aus|sortiert magne|sium an|meldung auf|wärmen
         doku|menten probe|dokument arzt|briefe körper|scan körper|scans labor|bericht labor|berichte auffällig|keiten freund|lichen tri|glyceride körper|analyse wieder|gefundenes ge|wechselt muskel|masse körper|wasser knochen|masse viszeral|fett bauch|umfang körper|wert
+        ge|trocknetes hülsen|früchte hülsen|früchten pflanzen|öle un|gesät|tigten ver|arbeitetes zu|gesetzter ab|geleitet gesamt|zucker un|bedenk|lich dokumen|tation zu|gesetzten
+        grenz|werte grenz|werten um|rechnung zusammen|hing emp|feh|lungen pflanzen|öl gesät|tigten schwings|hackl zu|gesetz|tem aus|drücklich ein|stufung curry|wurst salami|pizza fach|gesell|schaften ver|tretbar zar|garza|deh dahinter|steht
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

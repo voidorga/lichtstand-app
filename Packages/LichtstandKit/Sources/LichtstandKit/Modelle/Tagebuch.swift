@@ -89,16 +89,46 @@ public struct Nutrients: Codable, Sendable, Hashable {
 public struct Food: Codable, Sendable, Identifiable, Hashable {
     public var id: String, name: String, brand: String?, per100g: Nutrients, servingGrams: Double?
     public var textsFromAI: [String]?
-    public init(id: String = UUID().uuidString, name: String, brand: String? = nil, per100g: Nutrients, servingGrams: Double? = nil) {
-        self.id = id; self.name = name; self.brand = brand; self.per100g = per100g; self.servingGrams = servingGrams
+    /// Beitrag zum Essen-Score, wenn ihn Zutaten oder eine Datenbank nennen. `nil` auch bei älteren Einträgen: Dann gilt die Tabelle oder der Name.
+    public var content: FoodContent?
+    /// Von Hand gewählt, wofür das Lebensmittel beim Essen-Score zählt. `nil`: automatisch.
+    public var scoreGroup: FoodGroup?
+    public init(id: String = UUID().uuidString, name: String, brand: String? = nil, per100g: Nutrients, servingGrams: Double? = nil, content: FoodContent? = nil) {
+        self.id = id; self.name = name; self.brand = brand; self.per100g = per100g; self.servingGrams = servingGrams; self.content = content
+    }
+
+    /// Eine unbekannte Kennung in `content` oder `scoreGroup`, etwa aus einer neueren Fassung, gilt als nicht gesetzt und kostet nicht das ganze Lebensmittel.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id); name = try c.decode(String.self, forKey: .name)
+        brand = try c.decodeIfPresent(String.self, forKey: .brand)
+        per100g = try c.decode(Nutrients.self, forKey: .per100g)
+        servingGrams = try c.decodeIfPresent(Double.self, forKey: .servingGrams)
+        textsFromAI = try c.decodeIfPresent([String].self, forKey: .textsFromAI)
+        content = (try? c.decodeIfPresent(FoodContent.self, forKey: .content)) ?? nil
+        if content == nil, let old = (try? c.decodeIfPresent(OldFoodContent.self, forKey: .content)) ?? nil { content = old.updated(name: name, per100g: per100g) }
+        scoreGroup = (try? c.decodeIfPresent(FoodGroup.self, forKey: .scoreGroup)) ?? nil
     }
 }
 
-public enum MealSlot: String, Codable, Sendable, CaseIterable { case breakfast, lunch, dinner, snack }
+/// Früher teilte die App das Essen so ein. Heute zeigt sie nur noch die Uhrzeit. Das Feld bleibt für ältere Dateien und den Vertrag mit dem Server
+/// und hat deshalb keinen Anzeigenamen.
+public enum MealSlot: String, Codable, Sendable, CaseIterable {
+    case breakfast, lunch, dinner, snack
+
+    public init(at date: Date, calendar: Calendar = .current) {
+        switch calendar.component(.hour, from: date) {
+        case 4..<11: self = .breakfast
+        case 11..<15: self = .lunch
+        case 17..<22: self = .dinner
+        default: self = .snack
+        }
+    }
+}
 
 public struct MealEntry: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, date: Date, slot: MealSlot, food: Food, grams: Double
-    public init(id: UUID = UUID(), date: Date = Date(), slot: MealSlot, food: Food, grams: Double) { self.id = id; self.date = date; self.slot = slot; self.food = food; self.grams = grams }
+    public init(id: UUID = UUID(), date: Date = Date(), slot: MealSlot? = nil, food: Food, grams: Double) { self.id = id; self.date = date; self.slot = slot ?? MealSlot(at: date); self.food = food; self.grams = grams }
     public var nutrients: Nutrients { food.per100g * (grams / 100) }
     /// Die Nährwerte hat ein Sprachmodell geschätzt. Steht deshalb überall dabei, auch nach dem Eintragen.
     public var isEstimated: Bool { food.brand == EstimateCheck.label }

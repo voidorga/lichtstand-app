@@ -652,7 +652,7 @@ final class KIServerTests: XCTestCase {
     /// Ohne Zugriff und nach einem gescheiterten Laden kennt schon die erste Frage den Grund, warum Messwerte fehlen.
     func testGrundFehlenderWerte() {
         var user = Bediener(options: Self.server("text"))
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         XCTAssertTrue(firstBody(user).contains("fehlt noch der Zugriff"), "Claude erfährt nicht, dass der Zugriff fehlt")
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler", "-zugriffgefragt"] + Self.server("text"))

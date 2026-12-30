@@ -54,19 +54,6 @@ import Testing
 
     func meal(_ food: Food, _ grams: Double, _ hour: Double = 12) -> MealEntry { MealEntry(date: at(lastDay, hour), slot: .lunch, food: food, grams: grams) }
 
-    @Test func qualitaetErstAbEinemDrittel() {
-        let food = Food(name: "Test", per100g: Nutrients(kcal: 100, protein: 8, carbs: 12, fat: 2, fiber: 2, sugar: 1, saturatedFat: 0.5, salt: 0.1))
-        var p = adult; p.kcalGoal = 2400
-        func report(_ meals: [MealEntry]) -> NutritionReport { run(history(5), profile: p, meals: meals).days[lastDay]!.nutrition! }
-        #expect(report([]).qualityScore == nil); #expect(report([meal(food, 700)]).qualityScore == nil)
-        let good = report([meal(food, 900)]); #expect(good.qualityScore! > 90); #expect(good.totals.kcal == 900); #expect(good.goal.kcal == 2400)
-        let sweets = Food(name: "Süß", per100g: Nutrients(kcal: 400, protein: 3, carbs: 80, fat: 8, fiber: 0.5, sugar: 70, saturatedFat: 6, salt: 0.5))
-        #expect(report([meal(sweets, 300)]).qualityScore! < 45)
-        // Nicht angegebene Nährwerte fallen weg.
-        let sparse = Food(name: "Karg", per100g: Nutrients(kcal: 100, protein: 8, carbs: 12, fat: 2))
-        #expect(report([meal(sparse, 900)]).qualityScore == nil)
-    }
-
     @Test func zieleAusVerbrauchUndGewicht() {
         let n = run(history(20) { $1.weightKg = 80 }).days[lastDay]!.nutrition!
         #expect(n.goal.kcal == 2500); #expect(n.goal.protein == 128); #expect(n.burnedKcal == 2500)

@@ -44,7 +44,7 @@ grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 # „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
 # Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
   while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
@@ -68,6 +68,10 @@ hits=$(grep -rnF 'systemName: "ellipsis"' App/Bereiche/Tagebuch --include='*.swi
 # Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
+
+# Während der Suche blendet iOS die obere Leiste aus, dann fehlt „Fertig“ und das Blatt lässt sich nicht schließen.
+hits=$(grep -rlF '.searchable(' App --include='*.swift' | xargs grep -lE 'placement: \.(confirmation|cancellation)Action' | xargs -r grep -LF '.searchPresentationToolbarBehavior(.avoidHidingContent)')
+[ -n "$hits" ] && report "Suchfeld in einem Blatt mit Knopf in der oberen Leiste, beim Suchen verschwindet er. Lösung: .searchPresentationToolbarBehavior(.avoidHidingContent) hinter .searchable." "$hits"
 
 # iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
 hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
@@ -519,7 +523,10 @@ grep -qE 'let plans = model\.calendarPlans$' App/Kern/Kalender/KalenderZugang.sw
   || report "Der Kalender erfährt zu spät vom Löschen. Lösung: KalenderZugang.shared.forget() in eraseAll vor store.erase aufrufen." App/Kern/AppModel.swift
 # Den Satz im Rechte-Dialog von iOS sieht auch, wer eine App ohne Server hat.
 grep -q "Claude" App/Info.plist && report "Claude im Rechte-Dialog. Lösung: neutral schreiben und den Dienst außerhalb des iPhones trotzdem nennen." App/Info.plist
-# Ein Bedientest darf nicht davon abhängen, wann der Lauf beginnt: Nachts wäre eine Mahlzeit ein Snack, und um Mitternacht wechselte der Tag.
+# Essen ist überall ruhig: Pink steht nur noch für Zyklus, Apple Health und das Makro Protein.
+hits=$(grep -nE 'Theme\.food|ramp: \.food|Ramp\.food' App/Bereiche/Tagebuch/*.swift App/Bereiche/Assistent/Esskorb.swift)
+[ -n "$hits" ] && report "Pink beim Essen. Lösung: Theme.nutrition für Werte, sonst .main, .lichtForm() und Theme.text ohne eigene Farbe." "$hits"
+# Ein Bedientest darf nicht davon abhängen, wann der Lauf beginnt: Um Mitternacht wechselte mittendrin der Tag.
 hits=$(grep -rnE 'launchEnvironment|environment: *\[[":]|\.formatted\(|Calendar\.current' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:')
 [ -n "$hits" ] && report "Bedientest nach der Uhr des Rechners. Lösung: Bediener ohne environment starten (dann ist es später Vormittag) oder Bediener.noon, evening, beforeMidnight nehmen, ein Datum schreibt Bediener.written." "$hits"
 # Feste Zeiten im Nachgestellten sind eine Wette darauf, wie schnell der Mac bedient. Kurze Takte bis 100 ms sind keine.

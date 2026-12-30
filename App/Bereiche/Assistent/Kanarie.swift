@@ -104,7 +104,7 @@ struct KanarienSchaetzung: View {
     @State private var hasData = true
 
     var body: some View {
-        if isReady { EssenSchaetzungView(slot: .lunch, day: .today) { _ in } } else {
+        if isReady { EssenSchaetzungView(day: .today) { _ in } } else {
             Text.ganz(hasData ? "Kanarie: läuft" : "Kanarie: ohne Daten").padding().task(id: model.phase == .ready) {
                 guard model.phase == .ready else { return }
                 for probe in Kanarienprobe.all { probe.clear(model) }

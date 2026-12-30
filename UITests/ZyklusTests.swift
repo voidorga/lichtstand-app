@@ -161,7 +161,7 @@ final class ZyklusAblehnenTests: XCTestCase {
 private extension XCTestCase {
     func start() -> Bediener {
         let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         return user
     }
 

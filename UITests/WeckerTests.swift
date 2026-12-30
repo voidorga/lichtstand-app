@@ -398,7 +398,7 @@ final class WeckerTests: XCTestCase {
 
     /// Vom ersten Bildschirm nach der Installation bis zur Wecker-Seite.
     private func openAlarm(_ user: Bediener) {
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.tap("Einstellungen")
         user.tap("Wecker")
     }

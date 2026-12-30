@@ -21,9 +21,6 @@ enum TagebuchEmoji {
         ("tv", "📺", "Fernseher"), ("bed.double", "🛏️", "Bett"), ("shower", "🚿", "Dusche"), ("brain.head.profile", "🧘", "Meditation"), ("person.2", "👥", "Menschen")
     ]
     static func of(_ tag: JournalTag) -> String { tags[tag.id] ?? choices.first { $0.symbol == tag.symbol }?.emoji ?? "📝" }
-    static func meal(_ slot: MealSlot) -> String {
-        switch slot { case .breakfast: "🥣"; case .lunch: "🥗"; case .dinner: "🍲"; case .snack: "🍎" }
-    }
 }
 
 /// Graue Überschrift über einer Gruppe von Zeilen, rechts daneben auf Wunsch eine kleine Angabe.

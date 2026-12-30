@@ -103,8 +103,8 @@ struct Bediener {
     /// So viele Tipps kamen in diesem Durchgang nicht an oder bewirkten nichts.
     private static var noted = 0
 
-    /// Die Uhr der App in jedem Test, der nichts anderes sagt: beim ersten Start 11 Uhr und danach mitlaufend, egal wann der Lauf beginnt. Sonst wäre eine
-    /// Mahlzeit nachts ein Snack, und um Mitternacht wechselte mitten im Test der Tag. Einmal je Lauf bestimmt, damit sich zwischen zwei Starts nichts verschiebt.
+    /// Die Uhr der App in jedem Test, der nichts anderes sagt: beim ersten Start 11 Uhr und danach mitlaufend, egal wann der Lauf beginnt. Sonst
+    /// wechselte um Mitternacht mitten im Test der Tag. Einmal je Lauf bestimmt, damit sich zwischen zwei Starts nichts verschiebt.
     static let day: [String: String] = zone(at: 11)
     /// Die Uhr des Rechners, nur für den echten Kalender: iOS legt ganztägige Einträge nach der Zeitzone des Geräts ab.
     static let systemTime: [String: String] = [:]

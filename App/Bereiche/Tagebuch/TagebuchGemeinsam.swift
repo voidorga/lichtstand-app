@@ -33,22 +33,43 @@ enum TagebuchDatum {
         day == .today ? Date() : day.start().addingTimeInterval(Double(hour) * 3600)
     }
 
-    static func hour(for slot: MealSlot) -> Int {
-        switch slot {
-        case .breakfast: 8
-        case .lunch: 13
-        case .dinner: 19
-        case .snack: 16
+    /// Vorschlag für eine Mahlzeit. Blieb das Blatt über Mitternacht offen, gilt die Zeit, zu der es aufging, nicht 12 Uhr.
+    static func moment(on day: DayKey, opened: Date) -> Date {
+        day != .today && DayKey(opened) == day ? opened : moment(on: day)
+    }
+}
+
+/// Überschrift in einem Formular mit der Erklärung hinter dem „i“ statt als Kleintext darunter.
+struct InfoKopf: View {
+    let title: String
+    /// Worum es in der Erklärung geht, falls die Überschrift mehr nennt.
+    var topic: String?
+    let paragraphs: [String]
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            Text.ganz(title)
+            Spacer(minLength: 0)
+            InfoButton(topic ?? title, paragraphs: paragraphs).infoAtEdge()
         }
     }
+}
 
-    static func currentSlot() -> MealSlot {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 4..<11: .breakfast
-        case 11..<15: .lunch
-        case 17..<22: .dinner
-        default: .snack
-        }
+/// Uhrzeit einer Mahlzeit, höchstens jetzt.
+struct TagebuchUhrzeit: View {
+    let day: DayKey
+    /// Nennt der Eintrag schon eine spätere Zeit, bleibt sie wählbar.
+    var latest: Date?
+    @Binding var date: Date
+
+    private var limit: Date {
+        let now = min(Date(), day.adding(1).start().addingTimeInterval(-60))
+        return max(date, latest ?? now, now)
+    }
+
+    var body: some View {
+        DatePicker("Uhrzeit", selection: $date, in: day.start()...limit, displayedComponents: .hourAndMinute)
+            .foregroundStyle(Theme.text).tint(Theme.accent).formularZeile()
     }
 }
 
@@ -150,7 +171,18 @@ extension JournalTag.Category {
 struct TagebuchHinweis: Equatable {
     var text: String
     var isError = false
+    /// Nach einer Änderung am Essen: was sie mit dem Score gemacht hat.
+    var score: FoodScoreChange?
     var id = UUID()
+
+    /// Dasselbe für VoiceOver.
+    var spoken: String {
+        guard let score else { return text }
+        let change = score.difference, reason = score.reasonText.map { ". \($0)" } ?? ""
+        guard let after = score.after else { return "\(text). \(change) Punkte für den Essen-Score\(reason)" }
+        guard change != 0 else { return "\(text). Essen-Score \(after)\(reason)" }
+        return "\(text). Essen-Score \(after), um \(abs(change)) \(change < 0 ? "gesunken" : "gestiegen")"
+    }
 }
 
 private struct TagebuchHinweisModifier: ViewModifier {
@@ -172,7 +204,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
             .haptic(.warning, trigger: hint) { _, new in new?.isError == true }
             .task(id: hint) {
                 guard let current = hint else { return }
-                AccessibilityNotification.Announcement(current.text).post()
+                AccessibilityNotification.Announcement(current.spoken).post()
                 await Kurzmeldung.wait(.seconds(current.isError ? 6 : 4))
                 if !Task.isCancelled { hint = nil }
             }
@@ -188,16 +220,19 @@ private struct TagebuchHinweisModifier: ViewModifier {
     }
 
     private func capsule(_ hint: TagebuchHinweis) -> some View {
-        Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
-            .padding(.horizontal, Theme.Space.l)
-            .padding(.vertical, Theme.Space.m)
-            // Durch Glas allein schiene der Titel mitten in den Text.
-            .background(coversTitle ? Theme.raised : .clear, in: .rect(cornerRadius: Theme.Radius.card))
-            .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
-            .padding(margins)
-            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: coversTitle ? .top : .bottom).combined(with: .opacity))
+        VStack(spacing: Theme.Space.s) {
+            Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
+            if let score = hint.score { ScoreAenderung(change: score).id(hint.id) }
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.m)
+        // Durch Glas allein schiene der Titel mitten in den Text.
+        .background(coversTitle ? Theme.raised : .clear, in: .rect(cornerRadius: Theme.Radius.card))
+        .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
+        .padding(margins)
+        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: coversTitle ? .top : .bottom).combined(with: .opacity))
     }
 }
 

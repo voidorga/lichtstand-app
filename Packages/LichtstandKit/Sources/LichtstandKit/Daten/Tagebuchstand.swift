@@ -2,8 +2,12 @@ import Foundation
 
 /// Warum ein Ergebnis noch fehlt. Benutzt dieselben Schwellen wie die Rechnung, damit Text und Rechnung nicht auseinanderlaufen.
 public extension NutritionReport {
-    /// Kalorien, die bis zur Bewertung der Qualität noch fehlen. 0, sobald ein Drittel des Ziels erreicht ist.
-    var kcalUntilQuality: Double { max(0, goal.kcal * NutritionModel.scoreFrom - totals.kcal) }
+    /// So viele Kalorien braucht der Tag für einen Essen-Score.
+    static func scoreKcal(_ goal: Nutrients) -> Double { FoodScore.neededKcal(goal) }
+    /// Kalorien, die bis zum Essen-Score noch fehlen. 0, sobald genug eingetragen ist.
+    var kcalUntilQuality: Double { let open = Self.scoreKcal(goal) - totals.kcal; return open > 1e-6 ? open : 0 }
+    /// Damit beginnt jeder Tag.
+    static var scoreBase: Int { Int(FoodScore.base) }
 }
 
 /// Wie viele auswertbare Tage ein Tagebuch-Eintrag schon hat.

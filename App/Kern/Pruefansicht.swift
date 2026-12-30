@@ -10,7 +10,7 @@ enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, eintrag, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
-    case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case dokumente, dokument
@@ -196,6 +196,7 @@ enum Pruefansicht: String, CaseIterable {
         switch self {
         case .start: StartView()
         case .startEnde: StartView(step: .finish)
+        case .startZiele: StartView(step: .goals)
         case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
         case .gespraech: GespraechBeispiel()
@@ -204,7 +205,7 @@ enum Pruefansicht: String, CaseIterable {
         case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await Gespraeche.shared.current.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
-        case .essen: EssenEintragenView(slot: .lunch, day: .today)
+        case .essen: EssenEintragenView(day: .today)
         case .nachtragen: TrainingEintragenView()
         case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan, isNew: false) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
@@ -213,9 +214,9 @@ enum Pruefansicht: String, CaseIterable {
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
         case .ziele: ErnaehrungZieleSheet()
-        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal) }
+        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal, entry: model.report(DayKey(meal.date))?.nutrition?.entries[meal.id]) { _ in } }
         case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
-        case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
+        case .schaetzung: EssenSchaetzungView(day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
         case .einrichtung: ClaudeEinrichtung()

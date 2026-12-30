@@ -45,6 +45,44 @@ import Testing
         #expect(app.world.own.meals.map(\.grams) == [200, 200] && app.actions.basket(in: app.chatID) == nil)
     }
 
+    /// „Zählt als“ gilt auch für Mahlzeiten aus dem Gespräch, für Geschätztes wie für Eingebautes, auf der Prüfseite und im Tagebuch.
+    @Test func gruppeVonHandGiltImGespraech() async throws {
+        let app = FakeApp(), place = ChatPlace(id: app.chatID, isConfidential: false, answer: [], round: [])
+        let cola = try #require(BasicFoods.all.first { $0.id == "basic-cola" })
+        let body = "{\"items\":[{\"name\":\"Omas Allerlei\",\"grams\":300,\"kcal\":120,\"protein\":5,\"carbs\":18,\"fat\":3},{\"name\":\"\(cola.name)\",\"grams\":200,\"kcal\":\(cola.per100g.kcal),\"protein\":0,\"carbs\":\(cola.per100g.carbs),\"fat\":0}],\"slot\":\"lunch\"}"
+        func eat() async throws -> [MealEntry] {
+            _ = await app.actions.run("log_meal", try JSONValue(data: Data(body.utf8)), from: .assistant, in: place)
+            let basket = try #require(app.actions.basket(in: app.chatID)), old = Set(app.world.own.meals.map(\.id))
+            guard case .done = await app.actions.accept(basket.id, meals: basket.foods) else { Issue.record("nicht eingetragen"); return [] }
+            let new = app.world.own.meals.filter { !old.contains($0.id) }
+            #expect(new.map(\.food) == basket.foods.map(\.food))
+            return new
+        }
+        let first = try await eat()
+        #expect(first.map(\.food.id) == ["estimate-omas-allerlei", cola.id] && first.allSatisfy { $0.food.scoreGroup == nil })
+        // Beides steht noch nicht unter den Lebensmitteln.
+        #expect(app.world.own.foods.isEmpty)
+        for (meal, group) in zip(first, [FoodGroup.vegetables, .neutral]) { app.world.own.foods.setGroup(group, for: meal.food, recipes: []) }
+        let second = try await eat()
+        #expect(second.map(\.food.scoreGroup) == [.vegetables, .neutral])
+        #expect(second.last?.food.scoreContent.amounts.isEmpty == true && second.first?.food.scoreContent.amounts[.vegetables] == 100)
+        // Der Eintrag gilt nicht als nachträglich geändert.
+        let edits = app.changes.flatMap(\.edits).filter { edit in
+            guard case .meal(before: _, after: let meal?) = edit else { return false }
+            return second.contains { $0.id == meal.id }
+        }
+        #expect(edits.count == 2 && edits.allSatisfy { app.world.own.editable.isApplied($0) })
+        // Ein Korb von vorher behält die alte Wahl nicht, wenn inzwischen „Automatisch“ gilt.
+        _ = await app.actions.run("log_meal", try JSONValue(data: Data(body.utf8)), from: .assistant, in: place)
+        let basket = try #require(app.actions.basket(in: app.chatID))
+        #expect(basket.foods.map(\.food.scoreGroup) == [.vegetables, .neutral])
+        for meal in first { app.world.own.foods.setGroup(nil, for: meal.food, recipes: []) }
+        guard case .done = await app.actions.accept(basket.id, meals: basket.foods) else { Issue.record("nicht eingetragen"); return }
+        #expect(app.world.own.meals.suffix(2).allSatisfy { $0.food.scoreGroup == nil })
+        let third = try await eat()
+        #expect(third.allSatisfy { $0.food.scoreGroup == nil })
+    }
+
     /// Auf der Platte liegt der Korb, aber keine Mahlzeit. Nach einem Neustart ist er noch da und trägt weiterhin nichts von selbst ein.
     @Test func neustartTraegtNichtsEin() async throws {
         let app = FakeApp()
