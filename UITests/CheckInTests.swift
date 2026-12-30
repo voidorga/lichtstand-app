@@ -148,7 +148,7 @@ final class CheckInTests: XCTestCase {
         ask(user)
         let due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
         XCTAssertTrue(due.waitForExistence(timeout: 10)); user.settle(); user.photograph("groesste-checkin-im-gespraech", in: self)
-        XCTAssertTrue(due.isHittable && due.label.contains("noch 1 offen"), due.label);
+        XCTAssertTrue(due.isHittable && due.label.contains("noch 1 offen"), due.label)
         let input = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
         XCTAssertLessThan(due.frame.height, user.app.frame.height / 4, "Die Zeile verdeckt das Gespräch"); XCTAssertGreaterThan(input.frame.minY, user.app.frame.height * 0.45, "Vom Gespräch bleibt zu wenig")
     }
