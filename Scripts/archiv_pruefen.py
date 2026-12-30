@@ -56,6 +56,9 @@ if app.is_dir():
     check(not key or key.startswith('sb_publishable_'), 'SERVER_KEY ist nicht der öffentliche Schlüssel. Lösung: den eintragen, der mit „sb_publishable_“ beginnt')
     print(f"Claude: {'dabei' if host else 'nicht dabei, SERVER_HOST fehlt'}. Eigene KI: {'dabei' if host and page else 'nicht dabei, SERVER_HOST oder SERVER_PAGE fehlt'}.")
     check((app / 'PrivacyInfo.xcprivacy').is_file(), 'PrivacyInfo.xcprivacy fehlt in der App')
+    # Fehlt der Ton oder ist er ein anderer, klingelt nur der leisere von iOS.
+    tone, source = app / 'Weckton.wav', pathlib.Path(__file__).resolve().parent.parent / 'App/Weckton.wav'
+    check(tone.is_file() and tone.read_bytes() == source.read_bytes(), 'Weckton.wav fehlt in der App oder ist nicht die Datei aus App/. Lösung: Scripts/weckton.py ausführen und project.yml prüfen')
     check(any((archive / 'dSYMs').glob('Lichtstand.app.dSYM')), 'Symbole für Absturzberichte fehlen')
 
 for error in errors: print('FEHLER:', error)

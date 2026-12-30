@@ -6,6 +6,8 @@ public enum AlarmPermission: Sendable { case unknown, allowed, denied }
 @MainActor
 public protocol AlarmService {
     var permission: AlarmPermission { get }
+    /// Der Ton für neue Wecker. Gestellte mit einem anderen tauscht der nächste Abgleich aus.
+    var sound: PhoneAlarm.Sound { get }
     func requestPermission() async throws -> AlarmPermission
     func existing() throws -> [UUID: PhoneAlarm.State]
     func schedule(_ alarm: PhoneAlarm) async throws
@@ -233,7 +235,7 @@ public final class PhoneWaker {
     }
 
     private func wanted(_ target: WakeRecord, _ existing: [UUID: PhoneAlarm.State], at date: Date? = nil) -> [PhoneAlarm] {
-        PhoneAlarm.wanted(target.alarm, confirmed: target.confirmed, now: date ?? clock(), existing: existing, calendar: calendar())
+        PhoneAlarm.wanted(target.alarm, confirmed: target.confirmed, now: date ?? clock(), existing: existing, sound: service.sound, calendar: calendar())
     }
 
     /// Bringt das System auf den gewünschten Stand: erst alles Fehlende stellen und nachsehen, dann Überzähliges absagen.
@@ -283,7 +285,7 @@ public final class PhoneWaker {
 
         if let existing = try? service.existing() {
             let ringers = PhoneAlarm.ringers(record.alarm, at: occurrence, calendar: calendar())
-            if ringers.allSatisfy({ existing[$0.id] == nil }), wanted(record, existing).allSatisfy({ existing[$0.id] != nil }) { return true }
+            if ringers.allSatisfy({ !$0.isIn(existing) }), wanted(record, existing).allSatisfy({ $0.isIn(existing) }) { return true }
         }
         // Nicht sicher aus: Bestätigung zurücknehmen und alles wieder stellen.
         record.confirmed = nil
@@ -305,7 +307,7 @@ public final class PhoneWaker {
             guard clock().timeIntervalSince(occurrence) < 5 else {
                 // Ein einmaliger Wecker, der immer noch wartet, könnte verspätet klingeln.
                 let single = PhoneAlarm.ringers(record.alarm, at: occurrence, calendar: calendar()).filter { if case .weekly = $0.rule { false } else { true } }
-                return single.allSatisfy { existing[$0.id] == nil }
+                return single.allSatisfy { !$0.isIn(existing) }
             }
             await pause(1.5)
         }
@@ -333,11 +335,11 @@ public final class PhoneWaker {
     }
 
     private func holds(_ existing: [UUID: PhoneAlarm.State], next: Date?) -> Bool {
-        if wanted(record, existing).allSatisfy({ existing[$0.id] != nil }) { return true }
+        if wanted(record, existing).allSatisfy({ $0.isIn(existing) }) { return true }
         // Der bestätigte Termin ist vorbei, sein Ersatz noch nicht zurückgetauscht. Der nächste Termin muss mit seinem eigenen Wecker dastehen.
         guard let done = record.confirmed?.occurrence, done <= clock(), let next,
-              let usual = PhoneAlarm.ringers(record.alarm, at: next, calendar: calendar()).first, existing[usual.id] != nil else { return false }
-        return wanted(record, existing, at: done - 1).allSatisfy { existing[$0.id] != nil }
+              let usual = PhoneAlarm.ringers(record.alarm, at: next, calendar: calendar()).first, usual.isIn(existing) else { return false }
+        return wanted(record, existing, at: done - 1).allSatisfy { $0.isIn(existing) }
     }
 
     /// Liest den Stand, bis es einmal geklappt hat. Vor dem ersten Entsperren nach einem Neustart ist die Datei gesperrt.

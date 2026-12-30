@@ -1,8 +1,10 @@
 import ActivityKit
 import AlarmKit
+import AVFoundation
 import Foundation
 import LichtstandKit
 import LichtstandUI
+import OSLog
 
 /// Stellt Wecker über AlarmKit. Sie klingeln auch bei Stummschaltung und Fokus und ohne laufende App.
 @MainActor
@@ -10,6 +12,14 @@ struct AlarmKitDienst: AlarmService {
     private static let snoozeSeconds = 9 * 60.0
     private static let weekdays: [Locale.Weekday] = [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday]
     private var manager: AlarmManager { .shared }
+
+    /// Eigene Töne spielte iOS 26.0 nur einmal oder gar nicht, dort bleibt der von iOS.
+    /// AlarmKit meldet eine unbrauchbare Datei nicht, deshalb wird sie hier vorher geöffnet.
+    let sound: PhoneAlarm.Sound = {
+        guard #available(iOS 26.1, *), let url = Bundle.main.url(forResource: PhoneAlarm.Sound.file, withExtension: nil), let file = try? AVAudioFile(forReading: url) else { return .standard }
+        let seconds = Double(file.length) / file.processingFormat.sampleRate
+        return seconds > 1 && seconds < PhoneAlarm.Sound.longest ? .loud : .standard
+    }()
 
     var permission: AlarmPermission { Self.permission(manager.authorizationState) }
 
@@ -43,9 +53,17 @@ struct AlarmKitDienst: AlarmService {
 
     func schedule(_ alarm: PhoneAlarm) async throws {
         let countdown = alarm.snoozes ? Alarm.CountdownDuration(preAlert: nil, postAlert: Self.snoozeSeconds) : nil
-        let configuration = AlarmManager.AlarmConfiguration(countdownDuration: countdown, schedule: Self.schedule(alarm), attributes: Self.attributes(alarm),
-                                                            stopIntent: nil, secondaryIntent: nil, sound: .default)
-        _ = try await manager.schedule(id: alarm.id, configuration: configuration)
+        func schedule(_ sound: AlertConfiguration.AlertSound) async throws {
+            let configuration = AlarmManager.AlarmConfiguration(countdownDuration: countdown, schedule: Self.schedule(alarm), attributes: Self.attributes(alarm),
+                                                                stopIntent: nil, secondaryIntent: nil, sound: sound)
+            _ = try await manager.schedule(id: alarm.id, configuration: configuration)
+        }
+        guard alarm.sound == .loud else { return try await schedule(.default) }
+        // Lieber der Ton von iOS als kein Wecker.
+        do { try await schedule(.named(PhoneAlarm.Sound.file)) } catch {
+            Logger(subsystem: "Lichtstand", category: "Wecker").error("Eigener Ton abgelehnt: \(error.localizedDescription, privacy: .public)")
+            try await schedule(.default)
+        }
     }
 
     /// Meldet sich, sobald sich Wecker oder Erlaubnis außerhalb der App geändert haben.

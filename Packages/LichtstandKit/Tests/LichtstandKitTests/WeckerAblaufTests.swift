@@ -8,6 +8,7 @@ private struct Refused: Error {}
 @MainActor private final class FakeAlarms: AlarmService {
     struct Entry { var alarm: PhoneAlarm, state: PhoneAlarm.State, set: Date }
     var now: Date, calendar = berlin
+    var sound = PhoneAlarm.Sound.standard
     var permission = AlarmPermission.allowed, granted = AlarmPermission.allowed
     var entries: [UUID: Entry] = [:]
     /// Nummern der Aufrufe, die scheitern, ab 1 gezählt.
@@ -100,6 +101,122 @@ private struct Refused: Error {}
         #expect(alarms.entries.isEmpty && waker.status == .off)
     }
 
+    // MARK: Neuer Ton
+
+    private var sounds: Set<PhoneAlarm.Sound> { Set(alarms.entries.values.map(\.alarm.sound)) }
+
+    /// Nach dem Update bekommt ein gestellter Wecker den neuen Ton. Zu jedem Zeitpunkt dazwischen klingelt es.
+    @Test func neuerTonOhneLuecke() async {
+        #expect(await waker.set(alarm()))
+        alarms.sound = .loud; alarms.log = []
+        let updated = Self.start(alarms, store)
+        #expect(updated.status == .armed(next: ring), "Vor dem Tausch steht er weiter als gestellt da")
+        alarms.duringSchedule = { [self] in #expect(alarms.rings(until: at(lastDay, 12)) == [ring]) }
+        await updated.refresh()
+        #expect(alarms.log == Array(repeating: "stellen", count: 5) + Array(repeating: "absagen", count: 5))
+        #expect(alarms.entries.count == 5 && sounds == [.loud] && alarms.rings(until: at(lastDay, 12)) == [ring] && updated.status == .armed(next: ring))
+        alarms.log = []; await updated.refresh()
+        #expect(alarms.log.isEmpty)
+    }
+
+    @Test func neuerTonEinmalig() async {
+        #expect(await waker.set(alarm(days: [])))
+        alarms.sound = .loud
+        await waker.refresh()
+        #expect(alarms.entries.count == 1 && sounds == [.loud] && alarms.rings(until: nextWeek) == [ring])
+    }
+
+    /// In den letzten Minuten bleibt der alte, auch wenn das Stellen der übrigen scheitert: kein zweiter Wecker, keine Warnung. Getauscht wird danach.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]], [Set<Int>(), [7]]) func neuerTonKurzVorher(days: [Int], failing: Set<Int>) async {
+        #expect(await waker.set(alarm(days: days)))
+        let usual = alarms.entries.values.first { days.isEmpty || $0.alarm.rule == .weekly(lastDay.weekday) }?.alarm
+        alarms.now = at(tuesday, 30.98); alarms.sound = .loud; alarms.failingSchedules = failing
+        waker.evaluate()
+        #expect(waker.status == .armed(next: ring))
+        for _ in 0..<2 {
+            await waker.refresh()
+            #expect(usual.map { alarms.entries[$0.id] != nil } == true && waker.status == .armed(next: ring))
+            #expect(alarms.entries.values.filter { $0.alarm.rule == usual?.rule }.count == 1 && !alarms.entries.values.contains { $0.alarm.rule == .fixed(ring) })
+        }
+        #expect(alarms.entries.count == max(1, days.count))
+        alarms.now = at(lastDay, 7.5); await waker.refresh()
+        #expect(alarms.entries.count == days.count && sounds == (days.isEmpty ? [] : [.loud]))
+    }
+
+    /// Genau zur Weckzeit kann iOS noch einen Moment brauchen. Solange bleibt der alte.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]], [0.0, 5]) func neuerTonGenauZurWeckzeit(days: [Int], delay: Double) async {
+        #expect(await waker.set(alarm(days: days)))
+        let old = alarms.entries.filter { days.isEmpty || $0.value.alarm.rule == .weekly(lastDay.weekday) }.map(\.key)
+        alarms.now = ring + delay; alarms.sound = .loud; await waker.refresh()
+        #expect(old.count == 1 && old.allSatisfy { alarms.entries[$0] != nil } && alarms.entries.count == max(1, days.count))
+        alarms.now = ring + 60; await waker.refresh()
+        #expect(alarms.entries.count == days.count && sounds == (days.isEmpty ? [] : [.loud]))
+    }
+
+    /// Klingelt ein einmaliger noch nicht, hört die Uhr nicht „aus“, egal mit welchem Ton er gestellt ist.
+    @Test(arguments: PhoneAlarm.Sound.allCases, PhoneAlarm.Sound.allCases) func wartenderIstNichtAus(set: PhoneAlarm.Sound, now: PhoneAlarm.Sound) async {
+        alarms.sound = set
+        #expect(await waker.set(alarm(days: [])))
+        alarms.now = ring; alarms.sound = now
+        #expect(await !confirm(after: 0).isOff)
+        #expect(alarms.entries.count == 1)
+    }
+
+    /// Auch ein knapp gestellter mit festem Zeitpunkt bleibt.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]]) func neuerTonKnappGestellt(days: [Int]) async {
+        alarms.now = at(lastDay, 6.96)
+        #expect(await waker.set(alarm(days: days)))
+        let count = alarms.entries.count
+        alarms.sound = .loud; await waker.refresh()
+        #expect(alarms.entries.count == count && waker.status == .armed(next: ring))
+        #expect(alarms.entries.values.contains { $0.alarm.rule == .fixed(ring) && $0.alarm.sound == .standard })
+    }
+
+    /// iOS lehnt das Stellen mittendrin ab: Die alten bleiben, und niemand sagt „aus“, solange einer davon noch klingelt.
+    @Test func neuerTonScheitert() async {
+        #expect(await waker.set(alarm()))
+        alarms.sound = .loud; alarms.failingSchedules = Set(8...100)
+        await waker.refresh()
+        #expect(alarms.rings(until: at(lastDay, 12)) == [ring] && waker.status == .armed(next: ring))
+        alarms.now = at(lastDay, 6.75)
+        #expect(await !confirm().isOff)
+        #expect(alarms.rings(until: at(lastDay, 12)) == [ring])
+        alarms.failingSchedules = []
+        await waker.refresh()
+        #expect(alarms.entries.count == 5 && sounds == [.loud])
+    }
+
+    /// Bestätigt, und erst danach kommt das Update: Der Termin bleibt aus, der Wochentag besetzt.
+    @Test func neuerTonNachBestaetigung() async {
+        #expect(await waker.set(alarm()))
+        alarms.now = at(lastDay, 6.75)
+        #expect(await confirm().isOff)
+        alarms.sound = .loud; await waker.refresh()
+        #expect(alarms.entries.count == 5 && sounds == [.loud] && !alarms.rings(until: at(lastDay, 12)).contains(ring))
+        alarms.now = at(lastDay, 7.5); await waker.refresh()
+        #expect(alarms.entries.count == 5 && alarms.rings(until: nextWeek).contains(ring + 7 * 86_400))
+    }
+
+    /// Wer schlummert, wird mit dem alten Ton noch einmal geweckt. Getauscht wird danach.
+    @Test func neuerTonBeimSchlummern() async {
+        #expect(await waker.set(alarm()))
+        alarms.now = ring; alarms.ring(.snoozing)
+        alarms.now = ring + 60; alarms.sound = .loud
+        await waker.refresh()
+        #expect(alarms.entries.values.contains { $0.state == .snoozing && $0.alarm.sound == .standard })
+        for id in alarms.entries.keys { alarms.entries[id]?.state = .scheduled }
+        await waker.refresh()
+        #expect(alarms.entries.count == 5 && sounds == [.loud])
+    }
+
+    /// Fällt der eigene Ton weg, klingelt wieder der von iOS.
+    @Test func zurueckZumStandardton() async {
+        alarms.sound = .loud
+        #expect(await waker.set(alarm()))
+        alarms.sound = .standard; await waker.refresh()
+        #expect(alarms.entries.count == 5 && sounds == [.standard] && alarms.rings(until: at(lastDay, 12)) == [ring])
+    }
+
     /// iOS nimmt zwei von fünf Tagen an und lehnt den dritten ab.
     @Test func dritterScheitert() async {
         alarms.failingSchedules = [3]
@@ -131,7 +248,8 @@ private struct Refused: Error {}
         #expect(waker.status == .notArmed && waker.problem?.hasSuffix("Auch dein bisheriger Wecker für Mittwoch um 07:00 ist nicht sicher gestellt.") == true)
     }
 
-    @Test func loeschenScheitert() async {
+    @Test(arguments: PhoneAlarm.Sound.allCases) func loeschenScheitert(sound: PhoneAlarm.Sound) async {
+        alarms.sound = sound
         #expect(await waker.set(alarm()))
         alarms.failsCancelling = true
         #expect(await !waker.set(waker.record.alarm.turnedOff(at: alarms.now)))
