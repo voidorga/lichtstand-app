@@ -443,6 +443,10 @@ fi
 # Die Uhr von iOS zählt weiter, während das Training angehalten ist.
 hits=$(grep -rnE 'style: *\.(timer|relative)|timerInterval:' App/Bereiche/Training --include='*.swift')
 [ -n "$hits" ] && report "Uhr im Training, die Unterbrechungen mitzählt. Lösung: KraftTakt mit activeSeconds(from:to:) benutzen." "$hits"
+# Ein angehaltenes Krafttraining dauerte im Abschluss 40 Minuten, in der Liste und auf seiner Seite 60.
+# Ausgenommen ist die Antwort der App im Gespräch (`FreieAntwort`): Unterbrechungen gehen an kein Sprachmodell.
+hits=$(grep -rnE 'Format\.duration\([A-Za-z.]*[wW]orkout\.minutes' App --include='*.swift')
+[ -n "$hits" ] && report "Dauer eines Trainings samt Unterbrechungen. Lösung: model.activeMinutes(of: workout) anzeigen." "$hits"
 # Der Hauptknopf ist im Bereich Fitness grau statt weiß, überall sonst weiß.
 hits=$(grep -rnE '\.buttonStyle\(\.fitness|FitnessButtonStyle' App Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift' | grep -v '^App/Bereiche/Training/'
   grep -rnE '\.buttonStyle\(\.main|MainButtonStyle|\.hauptknopf\(' App/Bereiche/Training --include='*.swift')

@@ -19,7 +19,7 @@ struct TrainingDetailView: View {
     var body: some View {
         let workout = self.workout, session = model.strengthSession(for: workout)
         return TrainingSeite {
-            TrainingKopf(workout: workout)
+            TrainingKopf(workout: workout, minutes: workout.activeMinutes(in: session))
             TrainingKennzahlen(workout: workout, volume: session?.volumeKg)
             if let maximum { TrainingPuls(workout: workout, maximum: maximum) }
             TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: effortBinding).glassCard() }
@@ -100,10 +100,10 @@ extension Workout {
 
 /// Kopf in der Mitte: Zeichen im gestrichelten Ring, Sportart, Titel, Dauer und Strecke, Zeitpunkt.
 private struct TrainingKopf: View {
-    let workout: Workout
+    let workout: Workout, minutes: Double
 
     private var facts: String {
-        var parts = [Format.duration(workout.minutes)]
+        var parts = [Format.duration(minutes)]
         if let km = workout.trainingKilometers { parts.append("\(Format.number(km, digits: 1)) km") }
         return TrainingText.joined(parts)
     }

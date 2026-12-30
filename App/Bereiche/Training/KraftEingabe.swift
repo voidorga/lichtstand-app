@@ -4,12 +4,13 @@ import SwiftUI
 
 /// Leiste über der Tastatur im laufenden Training: Schritte, Scheiben oder die Wahl zwischen Wiederholungen und Dauer, dann „Weiter“.
 struct KraftEingabe: View {
-    let part: SatzFeld.Part, stepText: String, showsPlates: Bool, isTimed: Bool
+    /// `isTimed` fehlt bei einem erledigten Satz, dort gibt es nichts umzuschalten.
+    let part: SatzFeld.Part, stepText: String, showsPlates: Bool, isTimed: Bool?
     let step: (Bool) -> Void, plates: () -> Void, count: (Bool) -> Void, next: () -> Void
 
     var body: some View {
         HStack(spacing: 7) {
-            if part == .amount { units }
+            if part == .amount, isTimed != nil { units }
             button("−\(stepText)", "\(stepText) weniger") { step(false) }
             button("+\(stepText)", "\(stepText) mehr") { step(true) }
             if showsPlates { button("Scheiben", "Scheiben berechnen", isWide: false, action: plates) }
