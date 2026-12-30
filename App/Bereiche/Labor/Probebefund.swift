@@ -12,7 +12,7 @@ extension ReportSample {
 
     func document() throws -> NeuesDokument {
         guard self == .linien || self == .eingang else {
-            guard let data = photo().jpegData(compressionQuality: 0.6) else { throw DokumentFehler.unreadable }
+            guard let data = (isScreen ? screenshot() : photo()).jpegData(compressionQuality: isScreen ? 0.9 : 0.6) else { throw DokumentFehler.unreadable }
             return try Dokumentleser.photos([data], title: "Probebefund")
         }
         let pdf = UIGraphicsPDFRenderer(bounds: Self.page).pdfData { context in
@@ -30,9 +30,36 @@ extension ReportSample {
         for (index, row) in rows(number).enumerated() {
             let y: CGFloat = 170 + CGFloat(index) * 30
             for (column, cell) in row.enumerated() { write(cell, x: [56, 230, 330, self == .schief ? 440 : 420][min(column, 3)], y: y + 7, isBold: index == 0 && row.count > 1) }
-            if self == .linien || self == .eingang || self == .scan, row.count > 1 {
+            if self == .linien || self == .eingang || self == .scan || self == .widerspruch, row.count > 1 {
                 UIColor(Theme.onAccent).setStroke()
                 for (left, right) in [(50, 224), (224, 324), (324, 414), (414, 545)] { context.stroke(CGRect(x: left, y: Int(y), width: right - left, height: 30)) }
+            }
+        }
+    }
+
+    // MARK: Bildschirmfoto
+
+    private func screenshot() -> UIImage {
+        let format = UIGraphicsImageRendererFormat(), size = CGSize(width: 390, height: 844), isDark = self != .studioHell
+        format.scale = 3; format.opaque = true
+        let paper = UIColor(isDark ? Theme.onAccent : Theme.text), ink = UIColor(isDark ? Theme.text : Theme.onAccent)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            paper.setFill(); context.fill(CGRect(origin: .zero, size: size))
+            for item in screen {
+                let origin = CGPoint(x: item.x, y: item.y)
+                if item.text == "▲" || item.text == "▼" {
+                    let isUp = item.text == "▲", path = UIBezierPath()
+                    path.move(to: CGPoint(x: origin.x, y: origin.y + (isUp ? 10 : 4))); path.addLine(to: CGPoint(x: origin.x + 11, y: origin.y + (isUp ? 10 : 4))); path.addLine(to: CGPoint(x: origin.x + 5.5, y: origin.y + (isUp ? 3 : 11)))
+                    path.close(); ink.setFill(); path.fill()
+                } else {
+                    (item.text as NSString).draw(at: origin, withAttributes: [.font: UIFont.systemFont(ofSize: item.size, weight: item.isBold ? .bold : .regular), .foregroundColor: ink.withAlphaComponent(item.size < 9 ? 0.75 : 1)])
+                }
+            }
+            // Rahmen der Kacheln und die Balken über den Skalen.
+            for index in 0..<10 {
+                let isRight = index % 2 == 1, x = isRight ? 198.0 : 15, y = 166 + Double(index / 2) * 107 + (self == .studioVersetzt && isRight ? 9 : 0)
+                ink.withAlphaComponent(0.2).setStroke(); UIBezierPath(roundedRect: CGRect(x: x, y: y, width: 176, height: 100), cornerRadius: 12).stroke()
+                if index != 5, index != 7, index != 9 { ink.withAlphaComponent(0.3).setFill(); UIBezierPath(roundedRect: CGRect(x: x + 12, y: y + 64, width: 152, height: 6), cornerRadius: 3).fill() }
             }
         }
     }

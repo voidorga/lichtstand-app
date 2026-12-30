@@ -173,6 +173,68 @@ final class DokumenteTests: BiologieTestfall {
         XCTAssertTrue(user.app.buttons["befund-body.weight"].isEnabled, "Das abgewählte Gewicht gilt als eingetragen")
     }
 
+    /// Kacheln mit Veränderungen, Körperteilen und „0,6 kg“ beim Gewicht: Nur die sechs Werte des ganzen Körpers stehen da.
+    func testKacheln() {
+        let user = openReport("kacheln")
+        user.expect("So steht es im Dokument", timeout: 60); user.settle()
+        user.photograph("auslesen-kacheln", in: self)
+        XCTAssertFalse(user.element("0,6").exists, "Eine Veränderung steht als Wert da")
+        var chosen = 0
+        func check(_ key: String, _ value: String) {
+            XCTAssertTrue(isFound("body.\(key)", user), "\(key) fehlt")
+            XCTAssertTrue(user.element(value).exists, "\(key) ist nicht \(value)")
+            // Auf manchem Mac meldet iOS dasselbe Foto als unsicher gelesen. Dann fehlt das Häkchen, aber nie ohne Grund. Die genaue Zahl prüft `kachelnWieErkannt`.
+            if user.app.buttons["befund-body.\(key)"].firstMatch.isSelected { chosen += 1; return }
+            XCTAssertTrue(user.element("Schlecht zu lesen").exists || user.element("Name und Zahl stehen getrennt").exists, "\(key) ist ohne Grund nicht angekreuzt")
+        }
+        for (key, value) in [("weight", "76,2"), ("bodyFat", "18,4"), ("muscleMass", "38,1"), ("boneMass", "3,4"), ("bodyWater", "59,7")] { check(key, value) }
+        // Die einzelne „6“ übersieht die Texterkennung manchmal. Dann steht der Name mit einem Grund unten. Die Zeile läge direkt über Körperwasser.
+        let hasFigure = user.app.buttons["befund-body.visceralFat"].firstMatch.exists
+        if hasFigure { check("visceralFat", "Viszeralfett 6") }
+        XCTAssertTrue(user.element(chosen == 0 ? "Sichern" : "Sichern (\(chosen))", in: .button).exists, "Der Knopf nennt nicht \(chosen) Werte")
+        user.expectBelow(hasFigure ? "Nicht übernommen (3)" : "Nicht übernommen (4)")
+        user.tap("Nicht übernommen (", in: .any); user.settle()
+        if !hasFigure { user.expectBelow("Viszeralfett") }
+        user.photograph("auslesen-kacheln-gruende", pages: 2, in: self)
+    }
+
+    /// Bildschirmfoto einer Waagen-App mit der echten Texterkennung: dunkel, hell, versetzt und ohne Dreiecke. Neben dem Namen steht nur die Veränderung.
+    func testWaagenApp() {
+        for kind in ["studio", "studioHell", "studioVersetzt", "studioOhne"] {
+            let user = openReport(kind)
+            user.expect("So steht es im Dokument", timeout: 60); user.settle()
+            user.photograph("auslesen-\(kind)", in: self)
+            XCTAssertTrue(user.element("Sichern (6)", in: .button).exists, "\(kind): Nicht alle sechs Werte sind angekreuzt")
+            // In der Reihenfolge der Seite: Gesucht wird nur nach unten.
+            for (key, value) in [("bodyFat", "15,2"), ("weight", "78,6"), ("muscleMass", "37,9"), ("bmi", "24,3"), ("leanMass", "66,7"), ("bodyWater", "61,3")] {
+                XCTAssertTrue(isFound("body.\(key)", user), "\(kind): \(key) fehlt")
+                XCTAssertTrue(user.app.buttons["befund-body.\(key)"].firstMatch.isSelected, "\(kind): \(key) ist nicht angekreuzt")
+                XCTAssertTrue(user.element(value).exists, "\(kind): \(key) ist nicht \(value)")
+            }
+            user.expectBelow("Nicht übernommen (")
+            user.tap("Nicht übernommen (", in: .any); user.settle()
+            user.expectBelow("Biologisches Alter")
+            user.photograph("auslesen-\(kind)-ende", pages: 2, in: self)
+        }
+    }
+
+    /// Körperfett, Fettmasse und Gewicht widersprechen sich: Keiner davon ist angekreuzt, der unbeteiligte Wert schon.
+    func testWiderspruch() {
+        let user = openReport("widerspruch")
+        user.expect("passen nicht zusammen", timeout: 60); user.settle()
+        user.photograph("auslesen-widerspruch", pages: 2, in: self)
+        XCTAssertTrue(user.element("Sichern (1)", in: .button).exists, "Ein widersprüchlicher Wert ist angekreuzt")
+    }
+
+    /// Namen und Zahlen ohne Zusammenhang: keine Zahl, sondern der Weg von Hand.
+    func testNichtVerstanden() {
+        let user = openReport("wirr")
+        user.expect("Nicht sicher verstanden", timeout: 60); user.settle()
+        user.photograph("auslesen-nicht-verstanden", in: self)
+        user.tap("Körperwerte von Hand eintragen")
+        XCTAssertTrue(user.app.navigationBars["Werte"].waitForExistence(timeout: 15))
+    }
+
     /// Anschrift, Telefon und Aktenzeichen sind keine Werte. Dann geht es von Hand weiter.
     func testNichtsGefunden() {
         let user = openReport("leer")
@@ -220,10 +282,10 @@ final class DokumenteTests: BiologieTestfall {
     }
 
     func testAuslesenGross() {
-        for kind in ["scan", "eingang", "leer"] {
+        for kind in ["scan", "eingang", "leer", "widerspruch", "wirr"] {
             let user = openReport(kind, options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
             // „Datum“ stünde auch schon auf der Seite darunter.
-            user.expect(["leer": "Keine Werte gefunden", "eingang": "Datum wählen"][kind] ?? "Messung", timeout: 60); user.settle()
+            user.expect(["leer": "Keine Werte gefunden", "wirr": "Nicht sicher verstanden", "eingang": "Datum wählen"][kind] ?? "Messung", timeout: 60); user.settle()
             let small = user.smallTargets()
             XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
             user.photograph("gross-auslesen-\(kind)", pages: 6, in: self)

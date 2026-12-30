@@ -113,9 +113,23 @@ public struct ReportEntry: Sendable, Identifiable {
     }
 
     /// Von selbst ausgewählt ist nur, woran es keinen Zweifel gibt.
-    public func isSelected(_ standing: Standing, last: LabResult?) -> Bool {
+    /// `previous`: letzter eigener Körperwert derselben Art.
+    public func isSelected(_ standing: Standing, last: LabResult?, previous: BodyResult? = nil) -> Bool {
         guard standing != .known, !isBlocked(last: last) else { return false }
-        return choice ?? (standing == .new && doubts.isEmpty && suggestion == nil)
+        return choice ?? (standing == .new && doubts.isEmpty && suggestion == nil && !isFar(last: last, previous: previous))
+    }
+
+    /// Weit weg vom letzten eigenen Wert. Das kann echt sein, vor allem beim Blut: Die Zeile bleibt stehen, nur auswählen muss die Person sie selbst.
+    public func isFar(last: LabResult?, previous: BodyResult?) -> Bool {
+        switch draft {
+        case .lab(let draft):
+            guard let last, last.bound == .exact, last.value > 0, case .success(let number) = LabNumber.parse(draft.text), number.bound == .exact, number.value > 0,
+                  let old = draft.marker.convert(last.value, from: last.unit, to: draft.unit), old > 0 else { return false }
+            return abs(log(number.value / old)) > log(4)
+        case .body(let draft):
+            guard let previous, previous.kind == draft.kind, previous.unit == draft.unit, case .success(let number) = LabNumber.parse(draft.text) else { return false }
+            return ReportLayout.isFar(number.value, from: previous.value, draft.kind)
+        }
     }
 
     /// `date`: gewählter Tag, `nil` solange er fehlt.

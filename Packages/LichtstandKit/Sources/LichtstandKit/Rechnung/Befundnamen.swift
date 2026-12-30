@@ -41,8 +41,8 @@ enum ReportNames {
         "testosterone": "Testosteron gesamt,Testosterone,Total testosterone", "estradiol": "Estradiol,17-beta-Estradiol,17-beta-Östradiol", "cortisol": "Cortisol",
     ]
     private static let body: [BodyKind: String] = [
-        .weight: "Gewicht,Körpergewicht,Weight,Body weight",
-        .bodyFat: "Körperfett,Körperfettanteil,Fettanteil,Prozentualer Körperfettanteil,Prozentuales Körperfett,KFA,Body fat,Body fat percentage,Percent body fat,PBF",
+        .weight: "Gewicht,Körpergewicht,Aktuelles Gewicht,Weight,Body weight,Current weight",
+        .bodyFat: "Körperfett,Fett %,Fat %,Körperfettanteil,Fettanteil,Prozentualer Körperfettanteil,Prozentuales Körperfett,KFA,Body fat,Body fat percentage,Percent body fat,PBF",
         .leanMass: "Magermasse,Fettfreie Masse,Fettfreie Körpermasse,FFM,Lean mass,Lean body mass,Fat free mass,LBM",
         .muscleMass: "Muskelmasse,Skelettmuskelmasse,SMM,Muscle mass,Skeletal muscle mass", .bodyWater: "Körperwasser,Gesamtkörperwasser,Körperwasseranteil,TBW,Body water,Total body water",
         .boneMass: "Knochenmasse,Bone mass", .visceralFat: "Viszeralfett,Viszerales Fett,Viszeralfettlevel,Viszeralfettstufe,Viszerale Fettfläche,Viszeralfettfläche,Visceral fat,Visceral fat level,Visceral fat area,VFA",

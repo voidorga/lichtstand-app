@@ -7,8 +7,20 @@ struct ReportRow: Sendable {
         /// Mitte der Zelle, in Tabellen die Nummer der Spalte.
         var x: Double
         var isFaint = false
+        /// Linke Kante.
+        var left: Double
+        /// Höhe der Schrift, in Tabellen unbekannt.
+        var height: Double?
+
+        init(text: String, x: Double, isFaint: Bool = false, left: Double? = nil, height: Double? = nil) { self.text = text; self.x = x; self.isFaint = isFaint; self.left = left ?? x; self.height = height }
     }
     var cells: [Cell]
+    /// Höhe auf der Seite.
+    var y = 0.0
+    /// Name und Zahl standen nicht in einer Zeile (`ReportGrid`). `isLoose`: Wie sie zusammengehören, zeigt sonst nichts auf der Seite.
+    var isArranged = false, isLoose = false
+    /// Aus einer Kachel (`ReportGrid.tiles`): Auch ohne Einheit ist es eine Messung.
+    var isTile = false
 
     init(_ cells: [Cell]) { self.cells = cells }
 
@@ -23,7 +35,9 @@ struct ReportRow: Sendable {
         return words.count == 1 || words.count == 2 && Self.mark(words[1].lowercased()) != nil
     }
     /// Dieselbe Reihe, schlecht zu lesen.
-    var faded: ReportRow { ReportRow(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true) }) }
+    var faded: ReportRow { with(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true, left: $0.left, height: $0.height) }) }
+    /// Andere Zellen, sonst gleich.
+    func with(_ cells: [Cell]) -> ReportRow { var row = self; row.cells = cells; return row }
 
     /// Aus einer erkannten Tabelle. Hat Vision zwei Reihen zu einer verschmolzen, ist unklar, was zusammengehört, dann zählt nur die Lage der Zeilen.
     static func table(_ rows: [[String]]) -> [ReportRow] {
@@ -46,10 +60,19 @@ struct ReportRow: Sendable {
         var slope: Double? { right - left > piece.height * 3 ? (rightY - leftY) / (right - left) : nil }
     }
 
+    /// Dieselben Stücke, als läge das Blatt gerade.
+    static func straight(_ pieces: [ReportPiece], margin: Margin? = nil) -> [ReportPiece] {
+        let angle = tilt(pieces, margin: margin), cosine = cos(angle), sine = sin(angle)
+        return leaned(pieces, by: angle).map { piece in
+            ReportPiece(piece.text, left: piece.left * cosine + piece.leftY * sine, leftY: piece.leftY * cosine - piece.left * sine,
+                        right: piece.right * cosine + piece.rightY * sine, rightY: piece.rightY * cosine - piece.right * sine, height: piece.height, isFaint: piece.isFaint)
+        }
+    }
+
     /// Setzt einzeln erkannte Zeilenstücke zu Reihen zusammen, auch wenn das Blatt schief liegt.
-    static func lines(_ pieces: [ReportPiece]) -> [ReportRow] {
-        let angle = tilt(pieces), cosine = cos(angle), sine = sin(angle)
-        let placed = pieces.map { piece in
+    static func lines(_ pieces: [ReportPiece], margin: Margin? = nil) -> [ReportRow] {
+        let angle = tilt(pieces, margin: margin), cosine = cos(angle), sine = sin(angle)
+        let placed = leaned(pieces, by: angle).map { piece in
             Placed(piece: piece, left: piece.left * cosine + piece.leftY * sine, leftY: piece.leftY * cosine - piece.left * sine,
                    right: piece.right * cosine + piece.rightY * sine, rightY: piece.rightY * cosine - piece.right * sine)
         }
@@ -68,48 +91,177 @@ struct ReportRow: Sendable {
         }
         func height(_ row: [Placed]) -> Double { row.map { ($0.leftY + $0.rightY) / 2 }.reduce(0, +) / Double(row.count) }
         return rows.sorted { height($0) < height($1) }.map { row in
-            ReportRow(row.map { Cell(text: $0.piece.text, x: ($0.left + $0.right) / 2, isFaint: $0.piece.isFaint) })
+            var one = ReportRow(row.map { Cell(text: $0.piece.text, x: ($0.left + $0.right) / 2, isFaint: $0.piece.isFaint, left: $0.left, height: $0.piece.height) })
+            one.y = height(row)
+            return one
         }
     }
 
-    /// Neigung des Blatts: der mittlere Winkel, lange Stücke zählen mehr.
+    /// Kurze Stücke meldet die Texterkennung auch auf einem schiefen Blatt genau waagrecht. Ihre Mitte stimmt, die Neigung kommt vom Blatt.
+    private static func leaned(_ pieces: [ReportPiece], by angle: Double) -> [ReportPiece] {
+        guard angle != 0 else { return pieces }
+        return pieces.map { piece in
+            guard isLevel(piece) else { return piece }
+            let rise: Double = (piece.right - piece.left) / 2 * tan(angle)
+            return ReportPiece(piece.text, left: piece.left, leftY: piece.leftY - rise, right: piece.right, rightY: piece.rightY + rise, height: piece.height, isFaint: piece.isFaint)
+        }
+    }
+    /// Bis hierhin ist die gemeldete Neigung nur Rauschen: Auf einem deutlich schiefen Blatt lagen die Enden eines kurzen Stücks um 0,0013 auseinander, in die falsche Richtung.
+    private static func isLevel(_ piece: ReportPiece) -> Bool { abs(piece.rightY - piece.leftY) < 0.002 }
+
+    /// Neigung nach den Rändern der Spalten: Auf einem gedrehten Blatt wandern sie von Zeile zu Zeile, auch wenn jedes Stück als waagrecht gemeldet ist.
+    struct Margin { let angle: Double, error: Double }
+    private struct Edge { let x: Double, angle: Double, error: Double }
+
+    /// Gemessen an Namen und Werten zusammen. Bei einem gedrehten Blatt wandern beide gleich. Schaut die Kamera schräg von unten, laufen die Spalten aufeinander zu,
+    /// und nur in der Mitte des Bilds steht die Neigung der Zeilen. Eingerückte Namen verschieben nur die eine Spalte.
+    static func margin(_ names: [ReportPiece], _ values: [ReportPiece]) -> Margin? {
+        guard let one = edge(column(names), \.left), let two = [edge(column(values), \.left), edge(column(values), \.right)].compactMap({ $0 }).min(by: { $0.error < $1.error }) else { return nil }
+        let apart: Double = two.x - one.x, off: Double = two.angle - one.angle
+        guard abs(apart) > 0.15 else { return Margin(angle: (one.angle + two.angle) / 2, error: max(one.error, two.error) + abs(off) / 2) }
+        // Die Spalten streuen unabhängig voneinander.
+        let share: Double = (0.5 - one.x) / apart, first: Double = (1 - share) * one.error, second: Double = share * two.error
+        return Margin(angle: one.angle + share * off, error: (first * first + second * second).squareRoot() + 0.15 * abs(off))
+    }
+
+    /// Die linke von mehreren Spalten.
+    private static func column(_ pieces: [ReportPiece]) -> [ReportPiece] {
+        var columns: [[ReportPiece]] = []
+        for piece in pieces.sorted(by: { $0.left < $1.left }) {
+            if let last = columns.last?.last, piece.left - last.left < 0.05 { columns[columns.count - 1].append(piece) } else { columns.append([piece]) }
+        }
+        return columns.first { $0.count > 2 } ?? []
+    }
+
+    private static func edge(_ pieces: [ReportPiece], _ side: KeyPath<ReportPiece, Double>) -> Edge? {
+        func y(_ piece: ReportPiece) -> Double { (piece.leftY + piece.rightY) / 2 }
+        guard pieces.count > 2, let top = pieces.map(y).min(), let bottom = pieces.map(y).max(), bottom - top > 0.03 else { return nil }
+        let height: Double = bottom - top
+        var slopes: [Double] = []
+        for one in pieces {
+            for two in pieces where y(two) - y(one) > height / 3 {
+                let slope: Double = (two[keyPath: side] - one[keyPath: side]) / (y(two) - y(one))
+                if abs(slope) < 0.35 { slopes.append(slope) }
+            }
+        }
+        guard slopes.count > 2 else { return nil }
+        let middle: Double = slopes.sorted()[slopes.count / 2], spread: Double = slopes.map { abs($0 - middle) }.sorted()[slopes.count / 2]
+        let x: Double = pieces.map { $0[keyPath: side] }.reduce(0, +) / Double(pieces.count)
+        return Edge(x: x, angle: -atan(middle), error: 0.004 + 0.004 / height + spread)
+    }
+
+    /// Neigung des Blatts. Zeigen die Ränder deutlich etwas anderes als die Stücke selbst, gelten die Ränder, wenn dabei auch genug auf einer Höhe liegt:
+    /// Auf einem schrägen Foto passen die Zeilen um eine verschoben oft fast genauso gut.
+    static func tilt(_ pieces: [ReportPiece], margin: Margin?) -> Double {
+        let angle = tilt(pieces)
+        guard let margin, margin.error < 0.045, abs(margin.angle - angle) > 0.012 else { return angle }
+        var best = (angle: margin.angle, score: evenness(pieces, at: margin.angle))
+        for step in -5...5 where step != 0 {
+            let near: Double = margin.angle + Double(step) * 0.002, score = evenness(pieces, at: near)
+            if score > 1.02 * best.score { best = (angle: near, score: score) }
+        }
+        return best.score > 0.6 * evenness(pieces, at: angle) ? best.angle : angle
+    }
+
+    /// Lange Zeilen, die deutlich anders geneigt sind als `angle`: Das Blatt ist gewellt oder von der Seite fotografiert.
+    static func isWarped(_ pieces: [ReportPiece], from angle: Double, limit: Double) -> Bool {
+        pieces.contains { piece in piece.right - piece.left > 0.3 && abs(atan2(piece.rightY - piece.leftY, piece.right - piece.left) - angle) > limit }
+    }
+
+    /// Neigung des Blatts nach den Stücken selbst: der Winkel, bei dem die meisten Stücke nebeneinander auf einer Höhe liegen. Zur Wahl stehen nur die Winkel der längsten Stücke und null.
+    /// Eine einzelne schiefe Zeile auf einem geraden Blatt ändert so nichts. Liegt nirgends etwas nebeneinander, zählt der mittlere Winkel.
     static func tilt(_ pieces: [ReportPiece]) -> Double {
-        var long: [(angle: Double, weight: Double)] = [], total = 0.0
+        var long: [(angle: Double, width: Double)] = [], total = 0.0
         for piece in pieces {
             let width: Double = piece.right - piece.left, rise: Double = piece.rightY - piece.leftY
             guard width > piece.height * 3 else { continue }
-            long.append((angle: atan2(rise, width), weight: width)); total += width
+            long.append((angle: isLevel(piece) ? 0 : atan2(rise, width), width: width)); total += width
         }
+        let measured = long.filter { $0.angle != 0 }.sorted { $0.width > $1.width }.prefix(12)
+        guard !measured.isEmpty else { return 0 }
+        var best = (angle: 0.0, score: evenness(pieces, at: 0))
+        for item in measured {
+            let score = evenness(pieces, at: item.angle)
+            // Null gilt, solange nichts deutlich besser passt.
+            if score > best.score * (best.angle == 0 ? 1.05 : 1.001) { best = (angle: item.angle, score: score) }
+        }
+        if best.score > 0 { return best.angle }
         var sum = 0.0
-        for item in long.sorted(by: { $0.angle < $1.angle }) { sum += item.weight; if sum >= total / 2 { return item.angle } }
+        for item in long.sorted(by: { $0.angle < $1.angle }) { sum += item.width; if sum >= total / 2 { return item.angle } }
         return 0
+    }
+
+    /// Wie gut die Stücke nebeneinander auf einer Höhe liegen, wenn das Blatt um `angle` geneigt ist. Es zählt nur ihre Mitte, die misst die Texterkennung immer richtig.
+    private static func evenness(_ pieces: [ReportPiece], at angle: Double) -> Double {
+        let cosine = cos(angle), sine = sin(angle)
+        let heights = pieces.map { piece -> Double in
+            let x: Double = (piece.left + piece.right) / 2, y: Double = (piece.leftY + piece.rightY) / 2
+            return y * cosine - x * sine
+        }
+        var score = 0.0
+        for one in pieces.indices {
+            for two in pieces.indices where pieces[two].left > pieces[one].right {
+                let slack: Double = 0.3 * min(pieces[one].height, pieces[two].height), off: Double = abs(heights[one] - heights[two])
+                if off < slack { score += 1 - off / slack }
+            }
+        }
+        return score
+    }
+
+    /// Kein Stück zeigt eine Neigung, aber bei einem anderen Winkel lägen viel mehr davon auf einer Höhe: Dann ist nicht sicher, welche Zahl zu welchem Namen gehört.
+    static func isAskew(_ pieces: [ReportPiece]) -> Bool {
+        guard pieces.count > 5, pieces.allSatisfy(isLevel) else { return false }
+        let limit: Double = 1.5 * evenness(pieces, at: 0) + 2
+        for step in 3...15 {
+            let angle: Double = Double(step) / 100
+            if evenness(pieces, at: angle) > limit || evenness(pieces, at: -angle) > limit { return true }
+        }
+        return false
     }
 
     // MARK: Spalten
 
     /// Was in den Spalten steht, aus der Kopfzeile der Tabelle.
     struct Columns: Sendable {
-        enum Kind: Sendable { case result, reference, earlier, other }
+        enum Kind: Sendable { case result, reference, earlier, change, goal, other }
         let all: [(kind: Kind, x: Double)]
         func kind(at x: Double) -> Kind? { all.min { abs($0.x - x) < abs($1.x - x) }?.kind }
     }
 
-    private static let resultWords: Set<String> = ["ergebnis", "ergebnisse", "wert", "resultat", "messwert", "result", "results", "value", "aktuell", "istwert"]
-    private static let otherWords: Set<String> = ["einheit", "einheiten", "unit", "units", "untersuchung", "untersuchungen", "parameter", "analyse", "analyt", "test", "bezeichnung", "messung", "name", "material", "flag", "kommentar", "korperzusammensetzung"]
+    private static let resultWords: Set<String> = Set(["ergebnis", "ergebnisse", "wert", "resultat", "messwert", "result", "results", "value", "aktuell", "istwert", "heute", "jetzt", "neu", "current", "today", "now"].map(ReportNames.fold))
+    private static let firstWords: Set<String> = ["erste", "start", "anfang", "first"]
+    private static let otherWords: Set<String> = Set(["einheit", "einheiten", "unit", "units", "untersuchung", "untersuchungen", "parameter", "analyse", "analyt", "test", "bezeichnung", "messung", "name", "material", "flag", "kommentar", "korperzusammensetzung"].map(ReportNames.fold))
 
     /// `nil`, wenn es keine Kopfzeile ist. „Vorwert 12.01.26“ gehört dazu, dann müssen aber drei Spalten bekannt sein.
     var columns: Columns? {
         guard cells.count > 1 else { return nil }
         let isDated = text.contains(where: \.isNumber), bare = isDated ? cells.map { ReportDates.without($0.text) } : cells.map(\.text)
         guard !bare.contains(where: { $0.contains(where: \.isNumber) }) else { return nil }
-        let all = zip(cells, bare).map { cell, text in (kind: Self.kind(ReportNames.words(text)), x: cell.x) }
+        if isDated, let dated = datedColumns(bare) { return dated }
+        var all = zip(cells, bare).map { cell, text in (kind: Self.kind(ReportNames.words(text)), x: cell.x) }
+        // „Erste Messung | Letzte Messung“: Hier ist die letzte die jetzige.
+        let first = bare.indices.filter { ReportNames.words(bare[$0]).contains(where: Self.firstWords.contains) }, last = bare.indices.filter { ReportNames.words(bare[$0]).contains { $0.hasPrefix("letzt") || $0 == "last" } }
+        if first.count == 1, last.count == 1, !all.contains(where: { $0.kind == .result }) { all[first[0]].kind = .earlier; all[last[0]].kind = .result }
+        // „Ergebnis | Einheit | 12.01.2026“: Neben dem Ergebnis steht unter einem bloßen Datum die Messung von damals.
+        if isDated, all.contains(where: { $0.kind == .result }) {
+            for index in all.indices where all[index].kind == nil && ReportNames.words(bare[index]).isEmpty && !ReportDates.days(in: cells[index].text).isEmpty { all[index].kind = .earlier }
+        }
         guard all.contains(where: { $0.kind == .result }), all.filter({ $0.kind != nil }).count > (isDated ? 2 : 1) else { return nil }
         return Columns(all: all.map { (kind: $0.kind ?? .other, x: $0.x) })
     }
 
+    /// Mehrere Messungen nebeneinander, darüber nur ihr Tag: Die neueste ist das Ergebnis.
+    private func datedColumns(_ bare: [String]) -> Columns? {
+        let days = zip(cells, bare).map { cell, text in ReportNames.words(text).isEmpty ? ReportDates.days(in: cell.text) : [] }
+        guard days.filter({ !$0.isEmpty }).count > 1, days.allSatisfy({ $0.count < 2 }), let last = days.compactMap(\.first).max(), days.filter({ $0.first == last }).count == 1 else { return nil }
+        return Columns(all: cells.indices.map { index in (kind: days[index].first.map { $0 == last ? .result : .earlier } ?? Self.kind(ReportNames.words(bare[index])) ?? .other, x: cells[index].x) })
+    }
+
     private static func kind(_ words: [String]) -> Columns.Kind? {
+        if words.contains(where: ReportLayout.isChange) { return .change }
         if words.contains(where: { $0.hasPrefix("vor") || $0 == "previous" || $0.hasPrefix("letzt") }) { return .earlier }
         if words.contains(where: { $0.hasPrefix("ref") || $0.hasPrefix("norm") || $0.hasSuffix("bereich") || $0 == "range" || $0 == "sollwert" }) { return .reference }
+        if words.contains(where: ReportLayout.isGoal) { return .goal }
         if words.contains(where: { resultWords.contains($0) }) { return .result }
         return words.contains(where: { otherWords.contains($0) }) ? .other : nil
     }
@@ -283,8 +435,12 @@ struct ReportRow: Sendable {
 
     // MARK: Wert, Einheit und Bereich
 
+    struct Candidate: Sendable, Equatable { let text: String, unit: String? }
+
     struct Reading: Sendable, Equatable {
         var text = "", lower = "", unit: String?, low = "", high = "", isHigh = false, isLow = false, doubts: [ReportDoubt] = []
+        /// Alle genauen Zahlen der Reihe, aus denen Apples Modell wählen darf.
+        var candidates: [Candidate] = []
     }
 
     /// `nil`, wenn in der Reihe kein Wert steht. Der Bereich allein ist nie einer.
@@ -324,7 +480,7 @@ struct ReportRow: Sendable {
 
         func isLimit(_ index: Int) -> Bool {
             guard index != place, isBound(index) else { return false }
-            return switch kind(index) { case .reference: true; case .earlier, .result: false; case .other, nil: index > place }
+            return switch kind(index) { case .reference: true; case .earlier, .result, .change, .goal: false; case .other, nil: index > place }
         }
         if limits == nil, let limit = isRange ? others[0] : numbers.first(where: isLimit), let text = items[limit].number {
             let bare = written(String(text.dropFirst()))
@@ -402,7 +558,7 @@ enum ReportDates {
 
     private struct Word { let text: String, label: Label?, isGeneric: Bool, isGlue: Bool, isSeparated: Bool }
 
-    private static let drawn: Set<String> = ["drawn", "messung", "messdatum", "messzeit", "gemessen", "measured", "measurement", "testdatum", "testzeit", "test", "specimen", "sampled", "probendatum", "probenahme", "probennahme", "untersuchungsdatum"]
+    private static let drawn: Set<String> = ["drawn", "messung", "messdatum", "messzeit", "gemessen", "messwerte", "measured", "measurement", "testdatum", "testzeit", "test", "specimen", "sampled", "probendatum", "probenahme", "probennahme", "untersuchungsdatum"]
     private static let printed: Set<String> = ["datum", "date", "druckdatum", "druck", "printed", "ausgang", "report", "reported"]
     private static let born: Set<String> = ["dob", "birth", "born", "birthdate", "birthday"]
     private static let apart: [String] = ["letzt", "nachst", "vorherig", "vorig", "vorbefund", "vorwert", "fruher", "last", "next", "previous", "prior"]
@@ -498,6 +654,12 @@ enum ReportDates {
         var rest = text
         for item in dates(in: text).reversed() { rest.replaceSubrange(item.range, with: " ") }
         return rest.replacing(#/\d{1,2}:\d{2}(?::\d{2})?|\d{1,2}\.\d{1,2}\.(?!\d)/#, with: " ")
+    }
+
+    /// Jeder eindeutige Tag im Text. Leer, wenn einer davon zweierlei heißen kann.
+    static func days(in text: String) -> [DayKey] {
+        let found = dates(in: text)
+        return found.allSatisfy { $0.days.count == 1 } ? found.compactMap(\.days.first) : []
     }
 
     private static func dates(in text: String) -> [(range: Range<String.Index>, days: [DayKey])] {
