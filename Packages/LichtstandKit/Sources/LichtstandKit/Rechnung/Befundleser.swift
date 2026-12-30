@@ -44,6 +44,8 @@ public enum ReportDoubt: Hashable, Sendable {
     case sample
     /// Name und Zahl stehen getrennt, und sonst zeigt nichts auf der Seite, dass sie zusammengehören.
     case layout
+    /// Darüber steht ein Satz mit „Ziel“ oder „Veränderung“ (`ReportLayout.Topic.maybe`).
+    case goal
     /// Passt nicht zu einem anderen Wert aus demselben Dokument.
     case conflict(ReportConflict)
 
@@ -456,7 +458,7 @@ public struct ReportReader: Sendable {
         let nameWords = ReportNames.words(name)
         // Ein Abschnitt mit Zielen oder Veränderungen gilt nur für Körperwerte. Beim Blut stehen solche Wörter in Hinweisen zwischen den Zeilen.
         var subject = (known != nil && added.isEmpty ? nil : ReportLayout.topic(nameWords)) ?? (isBody || known == nil && topic != .maybe ? topic : nil)
-        if subject == .maybe { subject = nil; if !value.doubts.contains(.layout) { value.doubts.append(.layout) } }
+        if subject == .maybe { subject = nil; value.doubts.append(.goal) }
         // „Startgewicht“
         if known == nil, subject == nil, value.unit != nil, ReportLayout.isEarlier(nameWords) { return skipped(.earlier, value) }
         if isDivisible, subject == nil, ReportNames.words(row.text).contains(where: ReportLayout.isLimb) { subject = .segment }
