@@ -59,8 +59,10 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
         return good.filter { $0.measure?.value.map(range.contains) ?? false }
     }
     public var counted: Int { used.count }
-    /// Eine einzige Messreihe trägt den Wert: Eine unerkannte Störung darin gleicht keine andere aus.
-    public var isUncertain: Bool { value != nil && counted == 1 }
+    /// Warum der Wert weniger sicher ist. `range`: üblicher Bereich des RMSSD an diesem Tag, `nil`, solange es keinen gibt.
+    public func doubt(in range: ClosedRange<Double>?) -> NightDoubt? {
+        NightDoubt(value: value, count: counted, isSpread: !isReading && NightValues.isSpread(used.compactMap { $0.measure?.value }), range: range)
+    }
     /// Für sich genommen gut, aber zu weit weg von den anderen dieser Nacht.
     public func isOutlier(_ item: Series) -> Bool { item.measure?.value != nil && !used.contains { $0.id == item.id } }
     /// Unsere RMSSD aus den Messreihen, die zählen. Das Mittel der Nacht ist `value`, sobald alles gelesen ist und mindestens eine zählt.
@@ -82,8 +84,8 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
         appleSource = apple.source
     }
 
-    /// Für die Beispieldaten, passend zum gezeigten Wert der Nacht. In jeder dritten Nacht zählt eine gestörte Messreihe nicht. Abwechselnd bleibt
-    /// dann nur eine übrig, oder eine weitere liegt zu weit weg von den anderen.
+    /// Für die Beispieldaten, passend zum gezeigten Wert der Nacht. In jeder dritten Nacht zählt eine gestörte Messreihe nicht. Reihum bleiben
+    /// dann zwei weit auseinander, eine einzige, oder eine weitere liegt zu weit weg von den anderen.
     public static func demo(_ day: DayKey, value: Double, from start: Date) -> MeasuredNight {
         func series(_ hours: Double, _ stage: SleepStage, _ measure: SeriesMeasure) -> Series { Series(id: UUID(), start: start.addingTimeInterval(hours * 3600), stage: stage, measure: measure) }
         var all = [
@@ -92,7 +94,10 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
             series(5.3, .rem, SeriesMeasure(beats: 63, counted: 61, rmssd: value * 1.07, sdnn: value * 1.1)),
         ]
         let isDisturbed = day.number % 3 == 0
-        if day.number % 6 == 0 { all = [all[1]] } else if isDisturbed {
+        if day.number % 12 == 0 {
+            all[0].measure?.rmssd = value * 0.5; all[0].measure?.sdnn = value * 0.48; all[2].measure?.rmssd = value * 1.5; all[2].measure?.sdnn = value * 1.4
+            all = [all[0], all[2]]
+        } else if day.number % 6 == 0 { all = [all[1]] } else if isDisturbed {
             all.append(series(5.8, .core, SeriesMeasure(beats: 60, gaps: 1, rejected: 5, counted: 47, rmssd: value * 2.4, sdnn: value * 1.9)))
         }
         if isDisturbed { all.append(series(6.1, .core, SeriesMeasure(beats: 57, gaps: 2, rejected: 14, counted: 24, rmssd: value * 1.7, sdnn: value * 1.4, problem: .tooDisturbed))) }

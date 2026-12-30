@@ -65,14 +65,14 @@ Beide zählen nur in Abschnitten mit Schlaf im Hauptschlaf: nicht wach, nicht �
 3. Ein Abstand gilt als gestört, wenn er vom örtlichen Median (je 5 Abstände davor und danach) weiter abweicht als `3,5 × Median aller dieser Abweichungen in der Messreihe + 10 ms` oder als 45 %. Unterschied = Abstand minus voriger Abstand, nur wenn beide gültig sind. Bleibt der Puls beim neuen Abstand, zählt er danach weiter.
 4. `RMSSD = √(Mittel der quadrierten Unterschiede)`, in Millisekunden.
 5. Eine Messreihe zählt nur mit mindestens 20 gültigen Unterschieden und höchstens 15 % gestörten und unmöglichen Abständen. Lücken, die die Uhr selbst meldet, sind keine Störung. Auch der Rest darf nicht sprunghaft sein: Sind die größten Unterschiede (90 %) mehr als `3,5 × (die kleineren (35 %) + 4 ms)` und zugleich aufeinanderfolgende gegenläufig (Autokorrelation unter −0,3), zählt die Messreihe nicht. Dasselbe gilt, wenn mehr als 10 % der gültigen Abstände um über 20 % des mittleren Abstands vom örtlichen Median abweichen und aufeinanderfolgende Abstände gegenläufig sind (Autokorrelation unter −0,2). Das greift, wenn so viele Schläge falsch sind, dass kleine Unterschiede zum Vergleich fehlen.
-6. Wert der Nacht = Mittel der Messreihen, die ganz im Schlaf liegen und zählen. Ab drei guten fallen vorher die weg, die über dem Doppelten oder unter der Hälfte ihres Medians liegen. Bleibt nur eine, dann steht auf der Seite des Werts „aus 1 Messung“. Ohne eine gute hat die Nacht keinen Wert, und es gibt für sie keine Erholung.
+6. Wert der Nacht = Mittel der Messreihen, die ganz im Schlaf liegen und zählen. Ab drei guten fallen vorher die weg, die über dem Doppelten oder unter der Hälfte ihres Medians liegen. Eine Uhr misst oft nur alle vier Stunden, das sind ein oder zwei Messreihen je Nacht, selten drei. Der Faktor 2 greift dann fast nie. Wie viele zählten, steht auf der Seite des Werts. Ohne eine gute hat die Nacht keinen Wert, und es gibt für sie keine Erholung.
 7. Der Wert erscheint erst, wenn alle Messreihen der Nacht gelesen sind. Auf eine, die sich nicht lesen lässt, wartet die Nacht eine Stunde, eine ältere Nacht gar nicht.
 
 Beispiel für die Formel: Abstände von 1000, 1030, 1070, 1000 ms ergeben die Unterschiede 30, 40 und −70, also √(7400 ÷ 3) = 49,7 ms.
 
 RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem der Vagusnerv steuert ([Shaffer 2017](https://pubmed.ncbi.nlm.nih.gov/29034226/)). Alle Grenzen, die 20 Unterschiede und der Faktor 2 aus Schritt 6 sind eigene Festlegungen. Der örtliche Median und ein Maßstab aus der Streuung lehnen sich an [Lipponen und Tarvainen 2019](https://doi.org/10.1080/03091902.2019.1640306) an. Anders als dort gilt der Maßstab für die ganze Messreihe, weil diese nur rund eine Minute lang ist, und falsche Schläge werden weggelassen statt korrigiert.
 
-**Warum der Maßstab mitwächst:** Ein Schlag an falscher Stelle macht einen Abstand zu lang und den nächsten zu kurz. Bei ruhiger HRV fällt schon wenig auf, bei hoher ist dieselbe Abweichung normales Atmen. Feste Grenzen wie 250 ms oder ein Anteil am Abstand treffen deshalb immer eine Seite falsch. Verglichen mit nachgestellten Messreihen von 62 Sekunden mit ungleich langen und tiefen Atemzügen. Verschobene Schläge sitzen 50 bis 250 ms falsch. Mittlere Abweichung vom wahren Wert (Median), in Klammern der Anteil der Messreihen, die zählen. „Vorher“ ist die Regel mit 30 %, 250 ms und 5,2 × halbem Quartilsabstand der Unterschiede:
+**Warum der Maßstab mitwächst:** Ein Schlag an falscher Stelle macht einen Abstand zu lang und den nächsten zu kurz. Bei ruhiger HRV fällt schon wenig auf, bei hoher ist dieselbe Abweichung normales Atmen. Feste Grenzen wie 250 ms oder ein Anteil am Abstand treffen deshalb immer eine Seite falsch. Verglichen mit **nachgestellten** Messreihen von 62 Sekunden mit ungleich langen und tiefen Atemzügen. Die 0 % ohne Störung gelten nur für sie, [echte Schlagfolgen](#an-echten-schlagfolgen-geprüft) verlieren mehr. Verschobene Schläge sitzen 50 bis 250 ms falsch. Mittlere Abweichung vom wahren Wert (Median), in Klammern der Anteil der Messreihen, die zählen. „Vorher“ ist die Regel mit 30 %, 250 ms und 5,2 × halbem Quartilsabstand der Unterschiede:
 
 | Abstand, wahre RMSSD | verschobene Schläge | vorher | jetzt |
 |---|---|---|---|
@@ -93,7 +93,7 @@ RMSSD beschreibt die schnellen Schwankungen von Schlag zu Schlag, die vor allem 
 | 1150 ms, 50 ms | 95 % | – (0 %) | +449 % (3 %) |
 | 1150 ms, 90 ms | 95 % | – (0 %) | +230 % (6 %) |
 
-**Warum das Mittel ohne grobe Ausreißer:** In ruhigen Nächten ist das Mittel genauer als der Median. Eine unerkannte Störung zieht es aber weit nach oben, denn sie macht aus der HRV leicht das Doppelte und mehr. Deshalb fallen ab drei guten Messreihen die weg, die weiter als Faktor 2 von ihrem Median entfernt sind. Verglichen mit nachgestellten Nächten bei rund 50 ms, deren HRV von Messreihe zu Messreihe um etwa 20 % schwankt. Gestört heißt zu gleichen Teilen: 10, 25 oder 50 % verschobene Schläge, jeder vierte falsch, vier Extrasystolen. Einen Teil davon verwirft schon Schritt 5. Je Zelle: Abweichung vom wahren Mittel über alle Schlafphasen, die 9 von 10 Nächten einhalten, und Anteil der Nächte, die mehr als 50 % zu hoch liegen:
+**Warum das Mittel ohne grobe Ausreißer:** In ruhigen Nächten ist das Mittel genauer als der Median. Eine unerkannte Störung zieht es aber weit nach oben, denn sie macht aus der HRV leicht das Doppelte und mehr. Deshalb fallen ab drei guten Messreihen die weg, die weiter als Faktor 2 von ihrem Median entfernt sind. Bei ein oder zwei Messreihen ändert die Regel nichts. Verglichen mit nachgestellten Nächten bei rund 50 ms, deren HRV von Messreihe zu Messreihe um etwa 20 % schwankt. Gestört heißt zu gleichen Teilen: 10, 25 oder 50 % verschobene Schläge, jeder vierte falsch, vier Extrasystolen. Einen Teil davon verwirft schon Schritt 5. Je Zelle: Abweichung vom wahren Mittel über alle Schlafphasen, die 9 von 10 Nächten einhalten, und Anteil der Nächte, die mehr als 50 % zu hoch liegen:
 
 | Aufnahmen je Nacht | davon gestört | Median (vorher) | Mittel aller | jetzt |
 |---|---|---|---|---|
@@ -116,16 +116,57 @@ Bei 35 ms ist das Muster gleich. Bei 90 ms hilft der Ausschluss weniger und ist 
 | 19, 47, 118 | 47 | 47 | 1 |
 | 38, 45, 52, 60, 85 | 52 | 56 | 5 |
 
+#### An echten Schlagfolgen geprüft
+
+Drei Datensätze mit gekennzeichneten Herzschlägen, alle von [PhysioNet](https://physionet.org) unter der [ODC-By 1.0](https://physionet.org/content/nsrdb/view-license/1.0.0/): [MIT-BIH Normal Sinus Rhythm](https://physionet.org/content/nsrdb/1.0.0/) (18 Personen), [Normal Sinus Rhythm RR Interval](https://physionet.org/content/nsr2db/1.0.0/) (54) und [Fantasia](https://physionet.org/content/fantasia/1.0.0/) (40, 2 Stunden wach im Liegen, Iyengar 1996, [doi:10.1152/ajpregu.1996.271.4.R1078](https://doi.org/10.1152/ajpregu.1996.271.4.R1078)) (Goldberger 2000, [doi:10.1161/01.CIR.101.23.e215](https://doi.org/10.1161/01.CIR.101.23.e215)). Fenster von 62 Sekunden aus den ruhigsten 6 Stunden, bei Fantasia aus der ganzen Aufnahme. **Das ist EKG und keine Uhr, und die Störungen darin sind nachträglich eingebaut.** Wie genau die Uhr selbst ist, sagt die Prüfung nicht. Als echt gilt, was als normaler Schlag gekennzeichnet ist, einzelne falsche Kennzeichen sind möglich. Die Rohdaten liegen nicht im Repo. Gerechnet hat ein Nachbau in Python. Er stimmt mit `HeartbeatSeries.measure` in 18 534 Fenstern der 72 Personen überein, mit eingebauten Störungen und Lücken.
+
+Anteil der sauberen Fenster, die mehr als 10 % zu niedrig herauskommen, weil die Regel aus Schritt 3 auch echte Schwankungen aussortiert:
+
+| Wahre RMSSD | 72 Personen | Fantasia |
+|---|---|---|
+| unter 50 ms | 18 % | 19 % |
+| 50 bis 80 ms | 48 % | 45 % |
+| 80 bis 120 ms | 55 % | 46 % |
+| über 120 ms | 52 % | 54 % |
+
+**Eine mildere Regel wurde geprüft und nicht übernommen.** Die Grenzen standen vorher fest: mindestens ein Drittel weniger zu niedrige Fenster ab 50 ms, dabei höchstens 1 Prozentpunkt mehr stark überhöhte (über dem 1,5-Fachen) und ab 80 ms höchstens 2 Punkte mehr über dem 1,25-Fachen. Die beste Fassung sucht zuerst nach Schlägen, die an falscher Stelle sitzen, und sortiert nur dann streng aus, wenn sie welche findet. Der erste Versuch verfehlte zwei der Grenzen. Der zweite hielt an den 72 Personen alle ein und wurde dann einmal an Fantasia geprüft, das vorher niemand angesehen hatte: Zu niedrig waren nur noch 4, 13, 23 und 26 %, stark überhöhte wurden im Mittel 1,2 Punkte weniger. Sind aber 10 % der Schläge verschoben, lagen ab 80 ms 23 statt 19 % und ab 120 ms 18 statt 12 % über dem 1,25-Fachen. Bei 3 % verschobenen waren es ab 80 ms 4,7 statt 2,5 %. Bei wenigen falschen Schlägen würden hohe Werte also öfter überschätzt, bei vielen (25 % und mehr) dagegen seltener. Die Grenze galt vorher festgelegt für jede Störung einzeln und ist damit verfehlt, deshalb bleibt die strenge Regel. Die Grundlage ist klein: ab 120 ms 131 Fenster von 10 Personen, mehr als die Hälfte von einer, ab 80 ms 487 Fenster von 14.
+
+**Die beiden Regeln gegen sprunghafte Messreihen bewähren sich.** An 700 Fenstern der Abstimmhälfte: Ohne die erste steigen stark überhöhte Fenster bei 25 % verschobenen Schlägen von 6 auf 34 %, ohne die zweite bei 50 % von 18 auf 59 %.
+
+**Eine oder zwei Messreihen sagen wenig über die Nacht.** Nachgestellt mit den ruhigsten 9 Stunden der 72 Personen: Schlaf von 5 bis 9 Stunden, alle vier Stunden eine Messreihe, verglichen mit dem Mittel aller Fenster dieser Nacht. „Weit daneben“ heißt über dem 1,5-Fachen oder unter zwei Dritteln:
+
+| Nächte | Anteil | weit daneben ohne Störung | mit 30 % gestörten Messreihen |
+|---|---|---|---|
+| eine Messreihe | 34 bis 47 % | 23 bis 25 % | 25 bis 28 % |
+| zwei | 52 bis 64 % | 14 bis 15 % | 15 bis 18 % |
+
+Der Grund ist meist keine Störung: Zwei saubere Fenster derselben Nacht liegen in 14 % der Fälle mehr als das Doppelte auseinander. Der Wert ist häufiger zu niedrig als zu hoch, vor allem weil die Regel aus Schritt 3 echte Schwankung aussortiert. Mit den wahren Werten derselben Fenster lägen ohne Störung 14 statt 17 bis 19 % weit daneben. Zum kleineren Teil liegt es daran, dass kurze Zeiten mit sehr hoher HRV selten getroffen werden.
+
+**Deshalb bleibt es beim einfachen Mittel.** An der einen Hälfte der Personen verglichen und an der anderen bestätigt: den eigenen üblichen Wert entscheiden lassen, die Messreihe mit weniger Aussortiertem nehmen, nach Güte gewichten, auf der ln-Skala mitteln und die kleinere nehmen. Keine Fassung senkt den Anteil weit daneben um die vorher verlangten 15 %, die meisten erhöhen ihn. Der übliche Wert als Schiedsrichter verdeckt außerdem echte Veränderungen: Hat sich die HRV verdoppelt, liegen 24 statt 19 % der Nächte weit daneben. Auch der Faktor 2 ab drei guten Messreihen macht hier keinen messbaren Unterschied, weil es drei fast nie gibt.
+
+**„Weniger sicher“** steht an einer Nacht (`NightDoubt`), wenn zwei Messreihen mehr als das 2,5-Fache auseinanderliegen (rund 4 bis 5 % der Nächte, davon 21 bis 45 % weit daneben) oder wenn es nur eine gibt und sie außerhalb des [üblichen Bereichs](#vitalwerte) liegt (rund 14 %, davon 25 bis 40 % weit daneben). Im Durchschnitt aller Nächte sind es 17 bis 22 %. Ab dem Doppelten sagte der Abstand in einer Hälfte ohne Störung nichts aus (17 gegen 19 %), auch ab dem 2,5-Fachen ist der Unterschied dort klein (21 gegen 19 %). Das vorher gesetzte Ziel, mindestens so oft weit daneben wie eine einzelne Messreihe, ist in dieser Hälfte ohne Störung verfehlt (21 gegen 25 %). Die Grenze ist deshalb eine eigene Festlegung. Der Hinweis heißt nicht, dass der Wert falsch ist, und ändert keine Rechnung. Die Zahl der Messungen allein ist kein Grund, sonst stünde er fast jede zweite Nacht da.
+
+**Schnitt der letzten 7 Nächte** (`WeekAverage`): das Mittel der Nächte mit Wert aus sieben Kalendertagen, jede zählt gleich. Er steht neben dem Wert der Nacht und als ruhige Linie im Verlauf. In keine Rechnung geht er ein, auch nicht in die Erholung. Mit demselben Vorgehen und 20 % Schwankung von Nacht zu Nacht (angenommen, ohne Störung, Median der Abweichung und Anteil weit daneben, erste und zweite Hälfte der Personen):
+
+| | Abweichung | weit daneben |
+|---|---|---|
+| eine Nacht | 16 und 20 % | 17 und 20 % |
+| 3 Nächte | 14 und 16 % | 12 und 12 % |
+| 4 Nächte | 12 und 14 % | 10 und 9 % |
+| 7 Nächte | 10 und 11 % | 6 und 5 % |
+
+Ab 4 Nächten erscheint er: Das ist mehr als die halbe Woche, und er liegt etwa halb so oft weit daneben wie eine Nacht. Das vorher gesetzte Ziel, halbe Abweichung und höchstens 5 % weit daneben, verfehlen auch 7 Nächte knapp. Die 4 ist deshalb eine eigene Festlegung. Alle Messungen statt der Nächte zu mitteln ist fast gleich genau (Unterschied höchstens etwa 3 %), es bleibt bei der einfacheren Fassung. Der Median ist schlechter. Die sieben Nächte stammen je Person aus einer einzigen Aufnahme, echte Wochen können stärker schwanken.
+
 **Warum eine Messreihe reicht, aber schwächer zählt:** Die Uhr misst in manchen Nächten nur ein- bis dreimal, mit zwei als Bedingung fehlte jede Nacht mit einer. Innerhalb einer Nacht schwankt die HRV aber stärker (ln-RMSSD 0,17 bis 0,23) als von Nacht zu Nacht (0,10 bis 0,12, [Herzig 2017](https://pubmed.ncbi.nlm.nih.gov/29367845/) [Q]). Ein Wert aus wenigen Messreihen ist deshalb zum großen Teil Zufall, und die Erholung [dämpft seine Abweichung](#erholung).
 
-**Grenzen:** Alle Zahlen hier stammen aus nachgestellten Schlagfolgen. Wie die Uhr wirklich stört, ist nicht bekannt.
+**Grenzen:** Die Zahlen in dieser Liste stammen aus nachgestellten Schlagfolgen. Wie die Uhr wirklich stört, ist nicht bekannt.
 
-- **Viele verschobene Schläge sehen aus wie eine hohe HRV,** weil sie den Maßstab selbst anheben. Dagegen helfen die beiden Regeln gegen sprunghafte Messreihen, aber nicht immer. Ist wörtlich jeder vierte falsch, ergeben sich im Mittel über Pulse von 43 bis 71 aus rund 36 % der Messreihen bei wahren 50 ms und 46 % bei 90 ms Werte über dem 1,5-Fachen, bei der Hälfte falscher 12 und 19 %, bei fast allen 6 und 9 %. Hat die Nacht nur diese eine Messreihe, ist es auch ihr Wert, deshalb steht dann „aus 1 Messung“ und unter „So wurde gemessen“ „weniger sicher“ dabei.
+- **Viele verschobene Schläge sehen aus wie eine hohe HRV,** weil sie den Maßstab selbst anheben. Dagegen helfen die beiden Regeln gegen sprunghafte Messreihen, aber nicht immer. Ist wörtlich jeder vierte falsch, ergeben sich im Mittel über Pulse von 43 bis 71 aus rund 36 % der Messreihen bei wahren 50 ms und 46 % bei 90 ms Werte über dem 1,5-Fachen, bei der Hälfte falscher 12 und 19 %, bei fast allen 6 und 9 %. Hat die Nacht nur diese eine Messreihe, ist es auch ihr Wert. „Weniger sicher“ steht dabei, wenn er außerhalb des üblichen Bereichs liegt.
 - **Sehr hohe HRV kann wegfallen.** Von sauberen Messreihen zählen bis 130 ms RMSSD je nach Puls und Atmung 93 bis 100 %. Ab etwa 180 ms verwirft die Regel bei bestimmten Verhältnissen von Puls und Atmung viele oder alle, vor allem bei rund 60 Schlägen und 20 gleichmäßigen Atemzügen pro Minute, sonst kaum welche.
 - **Viele Extrasystolen kosten die Messreihe.** Sie werden aussortiert, bei ruhiger HRV ändert sich der Wert kaum, bei schnellem Puls und hoher HRV wird er etwas zu hoch. Bei drei je Messreihe zählen fast alle, bei vier ab etwa 52 Schlägen pro Minute, bei langsamerem Puls meist nicht: Dann fehlen mehr als 15 % der Abstände.
 - **Schwankt die HRV von Phase zu Phase stark, fällt auch Echtes weg.** Bei rund 35 % Schwankung verliert die Nacht mit 3 bis 5 Messreihen in 16 bis 26 % der Fälle eine echte. Die Abweichung, die 9 von 10 Nächten einhalten, liegt dann bei 30 bis 40 %, beim Mittel aller bei 27 bis 34 % und beim Median bei 30 bis 38 %. Wie stark echte Nächte schwanken, ist nicht bekannt.
 - **Sind so viele Messreihen gestört wie gut, können die guten wegfallen.** Aus 48, 52, 160 und 180 ms wird 170 ms.
-- **Bei einer oder zwei Messreihen gibt es keinen Schutz vor Ausreißern,** weil unklar ist, welche die falsche ist.
+- **Bei einer oder zwei Messreihen gibt es keinen Schutz vor Ausreißern,** weil unklar ist, welche die falsche ist. Das kann bei einer Uhr jede normale Nacht sein. Es gibt nur den Hinweis „weniger sicher“ und den Schnitt der 7 Nächte.
 - **Ob andere Apps Ausreißer weglassen, ist nicht bekannt.** Auch wo sie die Messungen einer Nacht mitteln, kann ihr Wert in solchen Nächten anders sein.
 - **Leicht verschobene Schläge bleiben unerkannt.** Sitzen 15 % der Schläge um 30 bis 60 ms falsch, wird aus wahren 25 ms rund das 1,6-Fache.
 

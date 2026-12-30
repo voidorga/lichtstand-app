@@ -92,6 +92,7 @@ extension HealthGateway {
                 record.overnightHRV = NightValues.sdnn(hrv, in: main)
                 record.overnightRMSSD = finished.variability(in: main, series: stamps, at: Date())
                 record.overnightSeries = finished.measurements(in: main, series: stamps, at: Date())
+                record.overnightIsSpread = finished.isSpread(in: main, series: stamps, at: Date())
                 record.overnightHeartRate = main.start >= recentStart ? NightValues.pulse(heart, in: main) : finished.pulse(in: main)
                 record.respiratoryRate = breaths.mean(in: main)
                 record.oxygenSaturation = saturation.mean(in: main)
