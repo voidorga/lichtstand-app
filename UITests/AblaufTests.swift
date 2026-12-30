@@ -657,6 +657,28 @@ final class AblaufTests: XCTestCase {
         }
     }
 
+    /// Aktivität und „Jeden Tag anpassen“ stehen im Blatt „Ziele“ und bleiben nach dem Sichern. Ohne Bewegung aus Apple Health lässt sich der Schalter nicht einschalten.
+    func testJedenTagAnpassen() {
+        let user = Bediener("ernaehrung"), bar = user.app.navigationBars["Ziele"], daily = user.element("Jeden Tag anpassen", in: .switch), level = user.element("Oft in Bewegung", in: .button)
+        user.tap("Ziele anpassen"); user.expect("An aktiven Tagen mehr"); user.settle(); user.photograph("ziele-anpassen-aus", in: self)
+        XCTAssertEqual(daily.value as? String, "0", "Der Schalter ist von sich aus an")
+        user.toggle("Jeden Tag anpassen", turnsOn: true)
+        user.tap(level) { level.isSelected }; user.settle(); user.photograph("ziele-anpassen-an", in: self)
+        user.tap(bar.buttons["Sichern"]) { bar.waitForNonExistence(timeout: 10) }
+        user.settle(); user.photograph("ziele-anpassen-ernaehrung", pages: 2, in: self)
+        user.tap("Ziele anpassen"); XCTAssertTrue(daily.waitForExistence(timeout: 10)); XCTAssertEqual(daily.value as? String, "1", "Der Schalter ist nach dem Sichern wieder aus")
+        XCTAssertTrue(user.reach(level) && level.isSelected, "Die Aktivität ist nach dem Sichern weg")
+
+        for (options, reason) in [(["-eigene", "-frisch"], "Braucht Apple Health"), (["-eigene", "-frisch", "-zugriffgefragt"], "Noch keine Bewegung aus Apple Health")] {
+            let own = Bediener("ziele", options: options), locked = own.element("Jeden Tag anpassen", in: .switch)
+            own.expect(reason); own.settle()
+            XCTAssertFalse(locked.isEnabled, "Ohne Bewegung lässt sich der Schalter bedienen"); XCTAssertEqual(locked.value as? String, "0")
+            own.photograph("ziele-anpassen-gesperrt-\(options.count)", in: self)
+        }
+        let large = Bediener("ziele", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        large.settle(); large.photograph("ziele-anpassen-gross", pages: 5, in: self)
+    }
+
     /// „Mein Ziel“ eintragen, ändern und löschen. Es steht im Profil und auf der Karte in den Einstellungen, auch nach dem Verlassen der Seite.
     func testMeinZiel() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch"])

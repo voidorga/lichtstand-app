@@ -105,6 +105,10 @@ struct ErnaehrungZieleSheet: View {
     @State private var protein = 1.6
     @State private var automatic = true
     @State private var kcal = 2200.0
+    @State private var activity: ActivityLevel?
+    @State private var adjustsDaily = false
+    /// Apple Health kennt Bewegung. Steht beim Öffnen fest, sonst rechnete jede Eingabe neu.
+    @State private var canAdjust = false
     @State private var water = 2500.0
     @State private var hasWeightGoal = false
     /// Das Einsetzen der gespeicherten Werte ist keine Bedienung.
@@ -127,10 +131,18 @@ struct ErnaehrungZieleSheet: View {
                     if !automatic {
                         Stepper(value: $kcal, in: 1200...6000, step: 50) { Text.ganz("\(Format.number(kcal)) kcal") }
                     }
+                    dailyToggle
                 } header: {
-                    Text("Kalorien")
+                    HStack {
+                        Text("Kalorien")
+                        Spacer()
+                        InfoButton("Kalorienziel", "Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität. Kennt Apple Health mindestens 3 Tage, zählt dein gemessener Verbrauch.",
+                                   "Passt sich das Ziel jeden Tag an, startet es mit deinem üblichen Tag. Bewegst du dich mehr, steigt es, an ruhigen Tagen sinkt es am Abend, höchstens um ein Fünftel und nie unter 1.400 kcal. Dein Protein bleibt gleich.")
+                            .infoAtEdge()
+                    }
                 }
                 .listRowBackground(Theme.card)
+                activitySection
                 weightSection
                 Section("Wasser") {
                     Stepper(value: $water, in: 1000...6000, step: 250) { Text.ganz("\(Format.number(water)) ml am Tag") }
@@ -139,6 +151,7 @@ struct ErnaehrungZieleSheet: View {
             }
             .unterLeisteAusblenden().lichtForm()
             .haptic(.select, trigger: [protein, kcal, water]) { _, _ in isLoaded }
+            .haptic(.select, trigger: activity) { _, _ in isLoaded }
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -148,7 +161,53 @@ struct ErnaehrungZieleSheet: View {
         }
         .onAppear { load() }
         .task { isLoaded = true }
+        // Das Blatt kann offen sein, bevor Apple Health gelesen ist.
+        .onChange(of: model.awaitsFirstValues) { checkMovement() }
     }
+
+    /// Ohne Bewegung aus Apple Health grau und aus. Die gespeicherte Wahl bleibt dabei erhalten.
+    private var dailyToggle: some View {
+        Toggle(isOn: canAdjust ? $adjustsDaily : .constant(false)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text.ganz("Jeden Tag anpassen").blassWennGesperrt()
+                Text.ganz(dailyNote).font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .toggleStyle(SchalterStil()).disabled(!canAdjust)
+    }
+
+    private var dailyNote: String {
+        if canAdjust { return "An aktiven Tagen mehr, an ruhigen weniger" }
+        if model.awaitsFirstValues { return "Lichtstand liest gerade Apple Health" }
+        return model.needsHealthAccess || model.lacksHealth ? "Braucht Apple Health" : "Noch keine Bewegung aus Apple Health"
+    }
+
+    private var activitySection: some View {
+        Section {
+            ForEach(ActivityLevel.allCases) { level in
+                // Noch einmal antippen nimmt die Antwort zurück, sie ist freiwillig.
+                Button { activity = activity == level ? nil : level } label: {
+                    HStack(spacing: Theme.Space.s) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text.ganz(level.title).foregroundStyle(Theme.text)
+                            Text.ganz(level.detail).font(.footnote).foregroundStyle(Theme.textSoft)
+                        }
+                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        if activity == level { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true) }
+                    }
+                }
+                .formularZeile().accessibilityAddTraits(activity == level ? .isSelected : [])
+            }
+        } header: {
+            Text("Wie aktiv bist du?")
+        } footer: {
+            Text.ganz("Zählt, bis Apple Health deinen Verbrauch an 3 Tagen kennt.")
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private func checkMovement() { canAdjust = !model.awaitsFirstValues && GoalSuggestion(profile: model.data.profile, records: model.records).canAdjustDaily }
 
     private var weightSection: some View {
         Section {
@@ -180,9 +239,12 @@ struct ErnaehrungZieleSheet: View {
         automatic = profile.kcalGoal == nil
         if let fixed = profile.kcalGoal {
             kcal = fixed
-        } else if let current = model.report(model.selectedDay)?.nutrition?.goal.kcal, current >= 1200 {
+        } else if let current = model.report(model.selectedDay)?.nutrition?.scoreGoal.kcal, current >= 1200 {
             kcal = (current / 50).rounded() * 50
         }
+        activity = profile.activity
+        adjustsDaily = profile.adjustsGoalDaily
+        checkMovement()
         water = profile.waterGoalMl
         hasWeightGoal = profile.weightGoalKg != nil
         if let start = profile.weightGoalKg ?? current { weight = TagebuchZahl.input(start) }
@@ -192,6 +254,8 @@ struct ErnaehrungZieleSheet: View {
         model.update(\.profile) { profile in
             profile.proteinPerKg = protein
             profile.kcalGoal = automatic ? nil : kcal
+            profile.activity = activity
+            profile.adjustsGoalDaily = adjustsDaily
             profile.waterGoalMl = water
             profile.weightGoalKg = hasWeightGoal ? weightGoal : nil
         }

@@ -4,10 +4,13 @@ import SwiftUI
 
 extension AppModel {
     /// Was eine gerade gemachte Änderung am Essen mit dem Score gemacht hat. Der Bericht rechnet kurz danach neu, bis dahin steht dort noch der alte.
-    func scoreChange(on day: DayKey) -> FoodScoreChange { FoodScoreChange(from: report(day)?.nutrition, meals: meals(on: day), goal: foodGoal(on: day), isToday: day == self.day) }
+    func scoreChange(on day: DayKey) -> FoodScoreChange { FoodScoreChange(from: report(day)?.nutrition, meals: meals(on: day), goal: scoreGoal(on: day), isToday: day == self.day) }
 
     /// Ohne Bericht, also an einem Tag ganz ohne Daten, dieselbe Rechnung wie in der Einrichtung.
-    func foodGoal(on day: DayKey) -> Nutrients { report(day)?.nutrition?.goal ?? GoalSuggestion(profile: data.profile, records: records).goal }
+    func foodGoal(on day: DayKey) -> Nutrients { report(day)?.nutrition?.goal ?? usualGoal }
+    /// Ziel des üblichen Tages. Daran misst sich der Essen-Score, damit er nicht mit der Bewegung springt.
+    func scoreGoal(on day: DayKey) -> Nutrients { report(day)?.nutrition?.scoreGoal ?? usualGoal }
+    private var usualGoal: Nutrients { GoalSuggestion(profile: data.profile, records: records).plan.goal }
 }
 
 /// Der Essen-Score des Tages als Skala groß oben auf der Seite. Ist noch zu wenig eingetragen, steht dort, wie viel bis dahin fehlt.
@@ -28,7 +31,7 @@ struct ErnaehrungScore: View {
     /// Hinter dem Blatt bleibt alles, wie es zuletzt zu sehen war, Score und Fortschritt zusammen.
     private var shown: NutritionReport? { isCovered && seen?.day == day ? seenReport : report }
     private var score: Double? { shown?.qualityScore }
-    private var needed: Double { NutritionReport.scoreKcal(model.foodGoal(on: day)) }
+    private var needed: Double { NutritionReport.scoreKcal(model.scoreGoal(on: day)) }
     private var missing: Double { shown?.kcalUntilQuality ?? needed }
 
     var body: some View {
@@ -53,14 +56,14 @@ struct ErnaehrungScore: View {
             }
         }
         .frame(maxWidth: .infinity).contentShape(.rect)
-        .task(id: Stand(day: day, score: report?.qualityScore, kcal: report?.totals.kcal, goal: report?.goal.kcal, isCovered: isCovered)) { await follow() }
+        .task(id: Stand(day: day, score: report?.qualityScore, kcal: report?.totals.kcal, goal: report?.scoreGoal.kcal, isCovered: isCovered)) { await follow() }
     }
 
     /// Zeigt kurz, um wie viel sich der Score desselben Tages verändert hat.
     private func follow() async {
         guard !isCovered else { return }
         let old = seen, new = report?.qualityScore
-        seen = Stand(day: day, score: new, kcal: report?.totals.kcal, goal: report?.goal.kcal, isCovered: false)
+        seen = Stand(day: day, score: new, kcal: report?.totals.kcal, goal: report?.scoreGoal.kcal, isCovered: false)
         seenReport = report
         guard old?.day == day, let before = old?.score, let new, Int(before.rounded()) != Int(new.rounded()) else { change = nil; return }
         withAnimation(reduceMotion ? nil : .bouncy) { change = Int(new.rounded()) - Int(before.rounded()) }
