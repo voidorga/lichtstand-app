@@ -299,7 +299,7 @@ private struct DatenAbschnitt: View {
         Section {
             Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
             Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
-                .disabled(isPreparing || model.data.settings.demoMode)
+                .disabled(isPreparing || model.data.settings.demoMode || lacksValues)
                 .fileExporter(isPresented: $isExporting, document: document, contentType: .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                     document = nil
                     switch result {
@@ -341,9 +341,13 @@ private struct DatenAbschnitt: View {
 
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
+        if lacksValues { return "Lichtstand liest gerade noch deine Tageswerte. Danach kannst du sie sichern." }
         let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
     }
+
+    /// Die Tageswerte sollen mit, sind aber noch nicht gelesen. Die Datei wäre unvollständig, ohne dass es jemand merkt.
+    private var lacksValues: Bool { includesHealth && model.awaitsFirstValues }
 
     /// Wartende Einträge liegen auch bei ausgeschaltetem Zyklus in Lichtstand.
     private var hasPeriodData: Bool { model.data.settings.cycle.isOn || !model.userData.own.cycle.isEmpty }

@@ -154,6 +154,7 @@ struct Bediener {
     enum Halt: String {
         case antwort, suche, rechnen, zuruecknehmen
         case ki, netz, rueckzug
+        case laden
         case meldung
     }
 
@@ -259,7 +260,7 @@ struct Bediener {
     /// Kurz nach dem Start steht ein Knopf schon im Baum, liegt aber noch nirgends. `isHittable` und `tap()` brechen dann den Test ab. Wartet, bis geladen
     /// ist und das Element an einem Ort bleibt. Liegt es weiter unten auf der Seite, wartet es nur kurz: Dorthin rollt der Aufrufer.
     private func waitForPlace(of target: XCUIElement) {
-        _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
+        waitForValues()
         let start = Date(), screen = app.frame
         var last: CGRect?
         while Date().timeIntervalSince(start) < 8 {
@@ -276,9 +277,15 @@ struct Bediener {
         return target.isHittable
     }
 
+    /// Wartet auf das Ende des Ladebildschirms und der Platzhalter danach.
+    private func waitForValues() {
+        _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
+        _ = app.otherElements["Wird geladen"].firstMatch.waitForNonExistence(timeout: 20)
+    }
+
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
     func settle() {
-        _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
+        waitForValues()
         Thread.sleep(forTimeInterval: 1.2)
     }
 

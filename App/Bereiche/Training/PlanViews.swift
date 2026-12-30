@@ -39,7 +39,7 @@ struct PlaeneView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { Button { editing = Self.empty() } label: { Image(systemName: "plus") }.accessibilityLabel("Eigenen Plan erstellen") }
         }
-        .sheet(item: $editing) { plan in PlanEditor(plan: plan) }
+        .sheet(item: $editing) { plan in PlanEditor(plan: plan, isNew: true) }
         .onAppear { if templates.isEmpty { templates = StarterPlans.all(start: DayKey.today.trainingMonday) } }
     }
 
@@ -195,6 +195,8 @@ struct PlanVorlageView: View {
                     .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { begin() }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
                         Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
                     }
+                    .disabled(model.isWaiting(template))
+                PlanWartet(plan: template)
             }
             PlanWochen(plan: template, isInteractive: false)
         }
@@ -203,8 +205,17 @@ struct PlanVorlageView: View {
     }
 
     private func begin() {
-        model.savePlan(template.trainingCopy(start: start, status: .active))
+        model.savePlan(template.trainingCopy(start: start, status: .active), since: nil)
         dismiss()
+    }
+}
+
+/// Warum die Knöpfe eines Plans gerade gesperrt sind.
+private struct PlanWartet: View {
+    @Environment(AppModel.self) private var model
+    let plan: TrainingPlan
+    var body: some View {
+        if model.isWaiting(plan) { Text.ganz(AppModel.waitsForTrainings).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
     }
 }
 
@@ -295,9 +306,9 @@ struct PlanDetailView: View {
         .trainingScreen()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if let plan { ToolbarItem(placement: .primaryAction) { menu(plan) } } }
-        .sheet(item: $editing) { plan in PlanEditor(plan: plan) }
+        .sheet(item: $editing) { plan in PlanEditor(plan: plan, isNew: false) }
         .confirmationDialog("Plan beenden?", isPresented: $asksFinish, titleVisibility: .visible) {
-            Button("Beenden") { if var plan { plan.status = .finished; model.savePlan(plan) } }
+            Button("Beenden") { if let plan { var next = plan; next.status = .finished; model.savePlan(next, since: plan) } }
         } message: { Text("Offene Einheiten bleiben offen. Deine Trainings bleiben.") }
     }
 
@@ -313,7 +324,10 @@ struct PlanDetailView: View {
         }
         .glassCard()
         GeaendertVon(planID: plan.id)
-        mainAction(plan)
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            mainAction(plan).disabled(model.isWaiting(plan))
+            PlanWartet(plan: plan)
+        }
         PlanWochen(plan: plan, isInteractive: plan.status == .active || plan.status == .paused)
     }
 
@@ -329,7 +343,7 @@ struct PlanDetailView: View {
         switch plan.status {
         case .active:
             HStack(spacing: Theme.Space.m) {
-                Button("Pausieren", systemImage: "pause.fill") { var next = plan; next.status = .paused; model.savePlan(next) }
+                Button("Pausieren", systemImage: "pause.fill") { var next = plan; next.status = .paused; model.savePlan(next, since: plan) }
                 Button("Beenden", systemImage: "flag.checkered") { asksFinish = true }
             }
             .buttonStyle(.trainingNebenBreit)
@@ -353,9 +367,9 @@ struct PlanDetailView: View {
         case .draft:
             var next = plan
             next.status = .active; next.start = max(plan.start, DayKey.today.trainingMonday)
-            model.savePlan(next)
+            model.savePlan(next, since: plan)
         case .finished:
-            model.savePlan(plan.trainingCopy(start: DayKey.today.trainingMonday, status: .active))
+            model.savePlan(plan.trainingCopy(start: DayKey.today.trainingMonday, status: .active), since: nil)
             dismiss()
         case .active: break
         }
@@ -377,12 +391,12 @@ struct PlanDetailView: View {
 struct PlanEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    private let original: TrainingPlan
+    private let original: TrainingPlan, isNew: Bool
     @State private var draft: TrainingPlan
     @State private var unit: PlanEinheitEntwurf?
     @State private var asksDiscard = false
 
-    init(plan: TrainingPlan) { original = plan; _draft = State(initialValue: plan) }
+    init(plan: TrainingPlan, isNew: Bool) { original = plan; self.isNew = isNew; _draft = State(initialValue: plan) }
 
     private var cleanName: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -391,7 +405,7 @@ struct PlanEditor: View {
             TrainingSeite { content }
                 .scrollDismissesKeyboard(.interactively)
                 .trainingScreen()
-                .navigationTitle(original.name.isEmpty ? "Neuer Plan" : "Plan").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(isNew ? "Neuer Plan" : "Plan").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
         }
         .interactiveDismissDisabled(draft != original)
@@ -482,7 +496,7 @@ struct PlanEditor: View {
     private func save() {
         var plan = draft
         plan.name = cleanName
-        model.savePlan(plan)
+        model.savePlan(plan, since: isNew ? nil : original)
         dismiss()
     }
 }

@@ -11,7 +11,12 @@ final class AppModel {
     enum Phase: Equatable { case loading, ready, failed(String) }
 
     private(set) var phase: Phase = .loading
+    /// Die eigenen Daten sind da, die ersten Werte aus Apple Health noch nicht: Die App ist schon zu sehen, `RootView` zeigt statt der Seiten Platzhalter.
+    /// Mit Beispieldaten immer `false`, dort bleibt bis zum Ende der Ladebildschirm.
+    private(set) var awaitsFirstValues = false
     private(set) var isRefreshing = false
+    /// Pläne, deren Sichern auf die Trainings aus Apple Health wartet (`savePlan`). Ihre Seite sagt es, siehe `isWaiting`.
+    var waitingPlans: [TrainingPlan] = []
     private(set) var lastRefresh: Date?
     /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
     private(set) var needsHealthAccess = false
@@ -64,7 +69,7 @@ final class AppModel {
     /// Zuletzt gezeigte Seite, damit „Warum ist der Wert so?“ im Gespräch zur Seite passt.
     @ObservationIgnored var lastPage: ShownPage?
 
-    init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store }
+    init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store; Startmessung.begin() }
 
     private static var startDay: DayKey {
         #if DEBUG
@@ -117,6 +122,7 @@ final class AppModel {
         _ = Zuruf.listens; _ = Zuruf.reportsTouches
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
         if Pruefansicht.breaksPlans { await store.breakPlans() }
+        if Pruefansicht.holdsLoading { await Halt.laden.wait() }
         #endif
         // Der Wecker richtet sich nur nach einer Sammlung, die wirklich gelesen wurde.
         var isComplete = false
@@ -126,6 +132,7 @@ final class AppModel {
             userData = UserData(own: problem.collections); planReading = problem.plans; isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
+        Startmessung.mark(.ownData)
         // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
         if userData.prune(at: Gespraeche.now), isLoaded { save() }
         let own = userData.own.wakeAlarm
@@ -144,9 +151,18 @@ final class AppModel {
         KalenderZugang.shared.connect(self)
         await connectServer()
         await recoverActions()
+        #if DEBUG
+        if Pruefansicht.hasWaitingPlan { Ladeprobe.prepare(self) }
+        #endif
+        // Ab hier steht die App. Apple Health liest bis zu zwei Jahre, darauf wartet nur noch, was die Werte zeigt.
+        awaitsFirstValues = showsPlaceholders
+        if awaitsFirstValues { Startmessung.mark(.appShown) }
         await refresh()
         observeHealth()
     }
+
+    /// Eigene Daten sind lesbar und eingerichtet: Bis Apple Health gelesen ist, zeigt die App Platzhalter statt des Ladebildschirms.
+    private var showsPlaceholders: Bool { isLoaded && !userData.isDemo && data.settings.onboardingDone }
 
     /// Bringt Unterbrochenes zu Ende. Danach kennt jedes Gespräch, was aus seinen Vorschlägen gemerkt wurde.
     private func recoverActions() async {
@@ -221,8 +237,16 @@ final class AppModel {
     func refresh() async {
         guard !isRefreshing else { refreshAgain = true; return }
         isRefreshing = true; defer { isRefreshing = false }
-        repeat { refreshAgain = false; await load() } while refreshAgain
+        repeat {
+            refreshAgain = false
+            if lacksValues { recalculation.beginReading() }
+            await load()
+        } while refreshAgain
+        recalculation.endReading()
     }
+
+    /// Eigene Daten, aber Trainings aus Apple Health kennt die App noch nicht.
+    var lacksValues: Bool { !userData.isDemo && data.settings.onboardingDone && cache.lacksValues }
 
     private func load() async {
         var ticket = cache.ticket
@@ -231,7 +255,7 @@ final class AppModel {
             if userData.needsSample(for: .today) {
                 let day = DayKey.today
                 let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
-                guard accept(demo.input.records, for: ticket) else { return }
+                guard accept(demo.input.records, hasAccess: true, for: ticket) else { return }
                 userData.show(sample: UserCollections(demo: demo), for: day)
             }
             await recalculation.calculateNow()
@@ -250,11 +274,19 @@ final class AppModel {
             let cycleTicket = ticket
             do {
                 #if DEBUG
+                if Pruefansicht.holdsLoading, awaitsFirstValues { await Halt.laden.wait() }
                 if let problem = Pruefansicht.loadProblem { throw problem }
+                try await Pruefansicht.failOnce()
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
-                let loaded = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
-                guard accept(loaded, for: ticket) else { return }
+                let read = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile)
+                #if DEBUG
+                let loaded = Ladeprobe.completed(read)
+                #else
+                let loaded = read
+                #endif
+                Startmessung.mark(.healthRead)
+                guard accept(loaded, hasAccess: !needsHealthAccess, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
                 await recalculation.calculateNow()
             } catch {
@@ -277,8 +309,8 @@ final class AppModel {
     }
 
     /// Übernimmt ein Ladeergebnis. Kam währenddessen ein Eintrag dazu, bleibt die Anzeige, wie sie ist, und es wird neu geladen.
-    private func accept(_ loaded: [DayKey: DayRecord], for ticket: RecordCache.Ticket) -> Bool {
-        switch cache.take(loaded, for: ticket) {
+    private func accept(_ loaded: [DayKey: DayRecord], hasAccess: Bool, for ticket: RecordCache.Ticket) -> Bool {
+        switch cache.take(loaded, hasAccess: hasAccess, for: ticket) {
         case .taken: return true
         case .outdated: refreshAgain = true; return false
         case .foreign: return false
@@ -287,7 +319,7 @@ final class AppModel {
 
     /// Andere Herkunft der Daten: verwirft alle Werte und alles, was gerade noch lädt oder rechnet.
     private func forgetValues() {
-        recalculation.discard()
+        recalculation.discard(); awaitsFirstValues = false
         cache.reset(); demoDrinks = []; cycle.forget()
         records = [:]; output = EngineOutput()
     }
@@ -353,10 +385,14 @@ final class AppModel {
     /// Beleg ohne zu warten, `nil`, solange noch geladen oder gerechnet wird.
     var settledNow: Settled? { recalculation.settledNow }
 
+    /// Trainings aus Apple Health fehlen noch und werden gerade gelesen, auch nach einem gescheiterten Lesen. Alles, was Einheiten eines Plans fest abhakt, wartet darauf (`ActionRunner`, `savePlan`).
+    var isReadingFirstValues: Bool { recalculation.isReadingFirst }
+    func firstValues() async { await recalculation.firstLoad() }
+
     func recalculate() { recalculation.request() }
 
     /// Jedes Ende des Ladens geht hier durch, sonst wartete `settled()` für immer.
-    private func finishLoading(_ result: Phase) { phase = result; recalculation.finishLoading() }
+    private func finishLoading(_ result: Phase) { phase = result; awaitsFirstValues = false; recalculation.finishLoading(); Startmessung.mark(.valuesShown) }
 
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen. `isMarked` setzt nur `apply`: Eine Aktion hat die Herkunft ihrer Texte schon vermerkt.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, isMarked: Bool = false, _ change: (inout Value) -> Void) {
@@ -556,13 +592,18 @@ final class AppModel {
         update(\.profile, recompute: false) { $0 = profile }
         update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
         recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
-        if demo { phase = .loading }
+        // Das erste Laden nach der Einrichtung liest alles und dauert am längsten.
+        // `loading` auch für die eigenen: Sonst hielten Karten und Check-ins den leeren Stand für fertig.
+        phase = .loading
+        if !demo { awaitsFirstValues = true; Startmessung.begin(); Startmessung.mark(.appShown) }
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
         Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         forgetValues(); phase = .loading
+        // Zurück zu den eigenen Daten liest Apple Health alles neu. Im selben Schritt wie `phase`, sonst blitzte der Ladebildschirm auf.
+        awaitsFirstValues = showsPlaceholders
         if !on { await recoverActions() }
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat

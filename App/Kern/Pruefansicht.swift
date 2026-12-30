@@ -22,8 +22,8 @@ enum Pruefansicht: String, CaseIterable {
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
     case recherche
-    /// Alle gemeinsamen Bausteine, siehe `BausteineProbe`.
-    case bausteine
+    /// Alle gemeinsamen Bausteine und die Platzhalter der Unterseiten, siehe `BausteineProbe`.
+    case bausteine, platzhalter
     case kalender, kalenderZustimmung, kalenderEcht
     case checkIns, checkInsLeer, gespraecheCheckIns
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
@@ -56,6 +56,16 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
 
+    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`.
+    static let failsOnce = arguments.contains("-ladefehler-einmal")
+    @MainActor private static var reads = 0
+    @MainActor static func failOnce() async throws {
+        guard failsOnce else { return }
+        reads += 1
+        if reads == 1 { throw HealthProblem.locked }
+        if reads == 2 { await Halt.laden.wait() }
+    }
+
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
 
@@ -79,6 +89,12 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
     static let isHeld = arguments.contains("-angehalten")
+
+    /// `-laden-haelt`: Der Start wartet zweimal auf `Halt.laden`, vor den eigenen Daten und vor Apple Health.
+    static let holdsLoading = arguments.contains("-laden-haelt")
+
+    /// `-plan-wartet`: ein Vorschlag zu einem Plan, dessen Haken nur aus Apple Health kommt, siehe `Ladeprobe`.
+    static let hasWaitingPlan = arguments.contains("-plan-wartet")
 
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")
@@ -133,7 +149,7 @@ enum Pruefansicht: String, CaseIterable {
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(slot: .lunch, day: .today)
         case .nachtragen: TrainingEintragenView()
-        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
+        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan, isNew: false) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
         case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
         case .verwalten: TagebuchVerwaltenView()
@@ -161,6 +177,7 @@ enum Pruefansicht: String, CaseIterable {
     @MainActor @ViewBuilder private func detail(_ model: AppModel) -> some View {
         switch self {
         case .bausteine: BausteineProbe()
+        case .platzhalter: PlatzhalterProbe()
         case .schlaf: SchlafView()
         case .erholung: ErholungView()
         case .belastung: BelastungView()

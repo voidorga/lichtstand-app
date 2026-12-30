@@ -17,6 +17,11 @@ public struct RecordCache: Sendable {
     /// veröffentlichen: Vorher sind es nur eigene Einträge, und Widgets und Uhr behalten ihren letzten Stand.
     public struct Loaded: Sendable { fileprivate init() {} }
     public private(set) var loaded: Loaded?
+    /// Das letzte gelungene Laden geschah mit Zugriff auf Apple Health. Ohne ihn gelingt es auch, aber leer.
+    private var hadAccess = false
+    /// Trainings aus Apple Health kennt die App noch nicht: Kein Laden hat geklappt, oder nur eins ohne Zugriff. Einzige Quelle dafür,
+    /// ob Planänderungen auf ein Lesen warten und ob nach einem gescheiterten ein Haken fehlen kann.
+    public var lacksValues: Bool { loaded == nil || !hadAccess }
     private var source = 0, writes = 0, openWrites = 0
 
     public init() {}
@@ -26,10 +31,11 @@ public struct RecordCache: Sendable {
     /// Seit dem Ticket weder andere Herkunft noch ein Schreiben.
     public func isUnchanged(_ ticket: Ticket) -> Bool { isCurrent(ticket) && ticket.writes == writes && openWrites == 0 }
 
-    public mutating func take(_ loaded: [DayKey: DayRecord], for ticket: Ticket) -> Outcome {
+    /// `hasAccess`: Apple Health war beim Beginn des Ladens schon nach Zugriff gefragt. Hat absichtlich keinen Vorgabewert.
+    public mutating func take(_ loaded: [DayKey: DayRecord], hasAccess: Bool, for ticket: Ticket) -> Outcome {
         guard isCurrent(ticket) else { return .foreign }
         guard ticket.writes == writes, openWrites == 0 else { return .outdated }
-        records = loaded; self.loaded = Loaded()
+        records = loaded; self.loaded = Loaded(); hadAccess = hasAccess
         return .taken
     }
 
@@ -42,7 +48,7 @@ public struct RecordCache: Sendable {
     }
 
     /// Andere Herkunft der Daten: Alles Bisherige und alles, was noch lädt, gilt nicht mehr.
-    public mutating func reset() { source += 1; openWrites = 0; records = [:]; loaded = nil }
+    public mutating func reset() { source += 1; openWrites = 0; records = [:]; loaded = nil; hadAccess = false }
 
     /// Vor dem Schreiben nach Apple Health; jedes `beginWrite` braucht ein `endWrite`.
     public mutating func beginWrite() -> Ticket { openWrites += 1; return ticket }
