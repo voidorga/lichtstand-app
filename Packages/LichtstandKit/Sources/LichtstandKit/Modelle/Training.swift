@@ -40,7 +40,7 @@ public enum SetKind: String, Codable, Sendable, CaseIterable {
 
 public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, kind: SetKind, weightKg: Double, reps: Int, seconds: Int?
-    /// Außerhalb des Pakets nicht zu setzen: Abgehakt wird mit `StrengthSession.check`, dort stehen Zeiten, Pause und nächster Schritt.
+    /// Außerhalb des Pakets nicht zu setzen: Abgehakt wird mit `StrengthSession.finishSet`, dort stehen Zeiten, Pause und nächster Schritt.
     public internal(set) var done: Bool
     /// Eigene Pause nach diesem Satz. Leer: die der Übung.
     public var restSeconds: Int?
