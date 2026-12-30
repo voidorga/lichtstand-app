@@ -717,7 +717,12 @@ final class AblaufTests: XCTestCase {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         user.tap("Profil"); user.tap("Worauf arbeitest du hin?")
         // 125 Zeichen, bei 120 ist Schluss.
-        user.type(String(repeating: "Jeden Tag etwas mehr laufen. ", count: 4) + "Und dann!", into: goalField(user)); user.settle(); user.photograph("ziel-gross-eingabe", pages: 3, in: self)
+        user.type(String(repeating: "Jeden Tag etwas mehr laufen. ", count: 4) + "Und dann!", into: goalField(user)); user.settle(); user.photograph("ziel-gross-eingabe", in: self)
+        // Beim Tippen steht „Sichern“ über der Tastatur, und die Eingabetaste schließt sie, statt einen Absatz zu schreiben.
+        let button = user.app.buttons["Sichern"].firstMatch, keyboard = user.app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.exists, "Die Tastatur ist schon zu"); XCTAssertLessThanOrEqual(button.frame.maxY, keyboard.frame.minY, "„Sichern“ liegt unter der Tastatur")
+        user.type("\n", into: goalField(user)); XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
+        user.settle(); user.photograph("ziel-gross-fertig", pages: 3, in: self)
         user.expectBelow("120 von 120 Zeichen")
         let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe im Blatt: \(small.joined(separator: ", "))")
         user.tap("Sichern"); XCTAssertTrue(user.sheetTitle("Mein Ziel").waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")

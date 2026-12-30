@@ -61,6 +61,7 @@ struct MeinZielAbschnitt: View {
 struct MeinZielBlatt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var text = ""
     @State private var isLoaded = false
     @State private var asksToDelete = false
@@ -78,11 +79,12 @@ struct MeinZielBlatt: View {
     }
 
     var body: some View {
-        CompactSheet("Mein Ziel", discards: true) {
+        // „Sichern“ steht fest über der Tastatur, in größter Schrift läge es sonst darunter.
+        CompactSheet("Mein Ziel", pinsActions: true, discards: true) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 TextField(leise: "Zum Beispiel: Einen Halbmarathon laufen", text: $text, axis: .vertical).lineLimit(2...8).font(.title3.weight(.medium)).foregroundStyle(Theme.text)
-                    .focused($isTyping).accessibilityLabel("Mein Ziel").schreibzeileSichtbar(text)
-                    .onChange(of: text) { let short = PersonalGoal.cut(text); if short != text { text = short } }
+                    .submitLabel(.done).focused($isTyping).accessibilityLabel("Mein Ziel").schreibzeileSichtbar(text)
+                    .onChange(of: text) { old, new in tidy(old, new) }
                     .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m).frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
                     .background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.row)).tippKasten($isTyping)
                 Group {
@@ -96,7 +98,8 @@ struct MeinZielBlatt: View {
             .fixedSize(horizontal: false, vertical: true)
         } actions: {
             Button(ganz: "Sichern", action: save).buttonStyle(.main).disabled(typed == nil && saved == nil)
-            if saved != nil {
+            // In den Bedienungshilfe-Größen bliebe beim Tippen sonst kein Platz für das Feld.
+            if saved != nil, !(isTyping && typeSize.isAccessibilitySize) {
                 Button(ganz: "Ziel löschen") { asksToDelete = true }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.alert)
                     .confirmationDialog("Ziel löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
                         Button("Löschen", role: .destructive) { store(nil) }
@@ -114,6 +117,14 @@ struct MeinZielBlatt: View {
             text = saved?.text ?? ""; isLoaded = true; isTyping = saved == nil
         }
         .onChange(of: reach) { _, new in if new == .staysHere { AccessibilityNotification.Announcement(new.note(isEmpty: false)).post() } }
+    }
+
+    /// Es bleibt ein Satz ohne Absatz: Die Eingabetaste schließt die Tastatur, eingefügte Absätze werden Leerzeichen.
+    private func tidy(_ old: String, _ new: String) {
+        let line = String(new.map { $0.isNewline ? " " : $0 }), isReturn = new.count == old.count + 1 && new.filter { !$0.isNewline } == old
+        let short = isReturn ? old : PersonalGoal.cut(line)
+        if isReturn { isTyping = false }
+        if short != text { text = short }
     }
 
     /// Ein geleertes Feld löscht das Ziel. Kennt die Zustimmung zu Claude den Satz noch nicht, fragt die App vorher.
