@@ -40,7 +40,7 @@ private struct BefundBlatt: ViewModifier {
 
 /// Liest ein Dokument auf dem iPhone aus und zeigt jeden gefundenen Wert neben der gedruckten Zeile. Eingetragen wird erst mit „Sichern“.
 private struct BefundPruefung: View {
-    private enum Stage: Equatable { case reading, nothing, failed(String), review }
+    private enum Stage: Equatable { case reading, nothing, unclear, failed(String), review }
 
     let document: HealthDocument
     /// Darunter liegt schon ein Eintragsblatt.
@@ -52,7 +52,7 @@ private struct BefundPruefung: View {
     @State private var page = 1
     @State private var pages = 1
     @State private var unread: [Int] = []
-    /// Apples Modell ordnet gerade Namen zu.
+    /// Apples Modell sieht sich gerade unklare Zeilen an.
     @State private var isNaming = false
     @State private var entries: [ReportEntry] = []
     @State private var skipped: [ReportUnknown] = []
@@ -79,11 +79,29 @@ private struct BefundPruefung: View {
 
     /// Tag und Uhrzeit der Messung, nie in der Zukunft.
     private var date: Date? { day.map { min($0.addingTimeInterval(Double(minutes) * 60), Date()) } }
-    private var chosen: [ReportEntry] { entries.filter { $0.isSelected(standing($0), last: last($0)) } }
+    private var chosen: [ReportEntry] { entries.filter { $0.isSelected(standing($0), last: last($0), previous: previous($0)) } }
     private var isMomentary: Bool { chosen.contains { $0.target.isMomentary } }
 
     private func last(_ entry: ReportEntry) -> LabResult? {
         if case .lab(let draft) = entry.draft { model.lastLab(draft.marker.id, exact: true) } else { nil }
+    }
+    /// Der neueste eigene Körperwert derselben Art und Einheit, auch von einer Waage aus Apple Health.
+    private func previous(_ entry: ReportEntry) -> BodyResult? {
+        guard case .body(let draft) = entry.draft, !draft.kind.isMomentary else { return nil }
+        let own = bodyEntries.map(\.result).filter { $0.kind == draft.kind && $0.unit == draft.unit }.max { $0.date < $1.date }
+        func measured(_ record: DayRecord) -> Double? {
+            switch draft.kind { case .weight: record.weightKg; case .bodyFat: record.bodyFat.map { $0 * 100 }; case .leanMass: record.leanMassKg; default: nil }
+        }
+        guard let day = model.records.filter({ measured($0.value) != nil }).keys.max(), own.map({ $0.day < day }) ?? true, let value = model.records[day].flatMap(measured) else { return own }
+        return BodyResult(kind: draft.kind, value: value, date: day.start())
+    }
+    /// Zum Vergleichen, wenn der neue Wert weit weg vom letzten liegt.
+    private func farFrom(_ entry: ReportEntry) -> String? {
+        guard entry.isFar(last: last(entry), previous: previous(entry)) else { return nil }
+        switch entry.draft {
+        case .lab: return last(entry).map { "\(LabText.value($0))\u{a0}\($0.unit)" }
+        case .body(let draft): return previous(entry).map { "\(Format.number($0.value, digits: 1))\u{a0}\(draft.unit)" }
+        }
     }
     private func standing(_ entry: ReportEntry) -> ReportEntry.Standing {
         entry.standing(document: document.id, date: date, results: model.data.labResults, body: bodyEntries)
@@ -95,6 +113,7 @@ private struct BefundPruefung: View {
                 switch stage {
                 case .reading: reading
                 case .nothing: note("text.magnifyingglass", "Keine Werte gefunden", "Auf diesem Dokument steht nichts, was Lichtstand kennt, oder es ist schlecht zu lesen. Ein Scan bei gutem Licht hilft oft. Abgelegt ist es trotzdem.")
+                case .unclear: note("questionmark.text.page", "Nicht sicher verstanden", "Lichtstand kann auf diesem Dokument nicht sicher zuordnen, welche Zahl zu welchem Wert gehört. Deshalb steht hier keine. Trag die Werte selbst ein. Abgelegt ist das Dokument trotzdem.")
                 case .failed(let problem): note("doc.questionmark", "Nicht lesbar", problem)
                 case .review: review
                 }
@@ -136,7 +155,7 @@ private struct BefundPruefung: View {
 
     private var reading: some View {
         VStack(spacing: Theme.Space.m) {
-            ProgressView(ganz: isNaming ? "Unbekannte Namen werden geprüft" : pages > 1 ? "Seite \(page) von \(pages) wird gelesen" : "Dokument wird gelesen").foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            ProgressView(ganz: isNaming ? "Unklare Zeilen werden geprüft" : pages > 1 ? "Seite \(page) von \(pages) wird gelesen" : "Dokument wird gelesen").foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             Text.ganz("Alles passiert auf deinem iPhone.").font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
         }
         .padding(Theme.Space.xl).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -180,8 +199,9 @@ private struct BefundPruefung: View {
             let (text, missing) = try await BefundErkennung.pages(data) { number, count in page = number; pages = count }
             let reader = ReportReader(own: model.data.labMarkers, today: model.day)
             var found = await Task.detached(priority: .userInitiated) { reader.read(text) }.value
-            isNaming = found.unknown.contains(where: \.mayAssign)
-            found = reader.assign(await BefundModell.targets(for: found.unknown), in: found)
+            let questions = found.questions
+            isNaming = !questions.isEmpty
+            found = reader.assign(await BefundModell.answers(to: questions), in: found)
             let own = await model.body.entries().entries
             try Task.checkCancellation()
             guard model.dataGeneration == generation else { return outdated() }
@@ -200,7 +220,7 @@ private struct BefundPruefung: View {
         // Was die Person selbst am Dokument eingetragen hat, ist ein Vorschlag. Es kann auch der Tag des Ausdrucks sein.
         suggestions = found.date == nil ? found.suggestions : []
         if found.date == nil, let day = document.day, !suggestions.contains(where: { $0.day == day }) { suggestions.insert(ReportSuggestion(day: day, source: nil), at: 0) }
-        stage = entries.isEmpty ? .nothing : .review
+        stage = !found.isUnderstood ? .unclear : entries.isEmpty ? .nothing : .review
     }
 
     private func outdated() {
@@ -223,17 +243,36 @@ private struct BefundPruefung: View {
                 Section {
                     DisclosureGroup {
                         ForEach(skipped) { row in
-                            Text.ganz("„\(row.source)“").font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                                Text.ganz("„\(row.source)“").font(.footnote).foregroundStyle(Theme.textSoft)
+                                Text.ganz(Self.text(row.reason)).font(.footnote).foregroundStyle(Theme.textFaint)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                     } label: { Text.ganz("Nicht übernommen (\(skipped.count))").foregroundStyle(Theme.text) }
                 } footer: {
-                    Text.ganz("Diese Zeilen kennt Lichtstand nicht, oder die Einheit passt nicht. Unter „Laborwerte“ und „Körperwerte“ kannst du Werte auch selbst eintragen.")
+                    Text.ganz("Hier ist nicht sicher, dass es dein aktueller Wert ist. Unter „Laborwerte“ und „Körperwerte“ kannst du Werte auch selbst eintragen.")
                 }
                 .listRowBackground(Theme.card)
             }
         }
         .listSectionSpacing(Theme.Space.m)
         .unterLeisteAusblenden().lichtForm(Theme.accent)
+    }
+
+    private static func text(_ reason: ReportReason) -> String {
+        switch reason {
+        case .unknown: "Diesen Namen kennt Lichtstand nicht."
+        case .unit: "Die Einheit fehlt oder passt nicht zu diesem Wert."
+        case .sample: "Das ist kein Wert aus dem Blut."
+        case .segment: "Gilt nur für einen Teil des Körpers."
+        case .goal: "Das ist ein Ziel, keine Messung."
+        case .change: "Das ist eine Veränderung, keine Messung."
+        case .earlier: "Das ist ein früherer Wert."
+        case .impossible: "So kann der Wert nicht stimmen."
+        case .repeated: "Steht im Dokument schon an anderer Stelle."
+        case .notKept: "Dafür hat Lichtstand keinen Platz."
+        }
     }
 
     /// „Seite 2 ließ sich nicht lesen.“
@@ -319,9 +358,9 @@ private struct BefundPruefung: View {
     }
 
     private func row(_ entry: ReportEntry) -> some View {
-        let standing = standing(entry), isSelected = entry.isSelected(standing, last: last(entry))
+        let standing = standing(entry), isSelected = entry.isSelected(standing, last: last(entry), previous: previous(entry))
         return VStack(alignment: .leading, spacing: 0) {
-            BefundZeile(entry: entry, standing: standing, isSelected: isSelected, isBlocked: entry.isBlocked(last: last(entry)), question: entry.question(last: last(entry)), isOpen: opened == entry.id) {
+            BefundZeile(entry: entry, standing: standing, isSelected: isSelected, isBlocked: entry.isBlocked(last: last(entry)), question: entry.question(last: last(entry)), farFrom: farFrom(entry), isOpen: opened == entry.id) {
                 toggle(entry, isSelected: isSelected)
             } edit: {
                 labFocus = nil; bodyFocus = nil
@@ -402,6 +441,8 @@ private struct BefundZeile: View {
     let isSelected: Bool, isBlocked: Bool
     /// Was das Eingabefeld fragen würde, etwa nach der Einheit.
     let question: LabIssue?
+    /// Letzter eigener Wert, wenn dieser weit davon weg liegt.
+    let farFrom: String?
     let isOpen: Bool
     let toggle: () -> Void, edit: () -> Void
     let take: (String) -> Void, choose: (ReportTarget) -> Void
@@ -498,6 +539,7 @@ private struct BefundZeile: View {
             let isNumber = switch doubt { case .comma, .grouping: true; default: false }
             if isNumber || entry.choice != true { texts.append(Self.text(doubt)) }
         }
+        if let farFrom, entry.choice != true, !entry.doubts.contains(where: { switch $0 { case .comma, .grouping: true; default: false } }) { texts.append("Dein letzter Wert war \(farFrom), das ist weit weg. Stimmt dieser?") }
         if texts.isEmpty, entry.suggestion != nil { texts.append("Das ist ungewöhnlich viel. Fehlt ein Komma?") }
         else if let question, !isOpen { texts.append(LaborFeld.text(question)) }
         else if texts.isEmpty, isBlocked, !isOpen { texts.append("Das kann so nicht stimmen. Prüfe Zahl und Einheit.") }
@@ -514,6 +556,13 @@ private struct BefundZeile: View {
         case .noUnit: "Die Einheit steht nicht dabei. Prüfe sie."
         case .name: "Im Dokument heißt der Wert etwas anders. Passt er?"
         case .meaning: "Welcher Wert ist gemeint?"
+        case .layout: "Name und Zahl stehen getrennt. Gehören sie zusammen?"
+        case .conflict(.fat): "Gewicht, Körperfett und Fettmasse passen nicht zusammen. Vergleiche sie mit dem Dokument."
+        case .conflict(.lean): "Gewicht, Körperfett und Magermasse passen nicht zusammen. Vergleiche sie mit dem Dokument."
+        case .conflict(.muscle): "Die Muskelmasse passt nicht zu den anderen Werten. Vergleiche sie mit dem Dokument."
+        case .conflict(.water): "Das Körperwasser passt nicht zu den anderen Werten. Vergleiche sie mit dem Dokument."
+        case .conflict(.bone): "Knochenmasse und Gewicht passen nicht zusammen. Vergleiche sie mit dem Dokument."
+        case .conflict(.bmi): "Gewicht, Größe und BMI passen nicht zusammen. Vergleiche sie mit dem Dokument."
         case .sample: "Auf der Seite stehen auch Werte aus dem Urin. Ist dieser aus dem Blut?"
         }
     }

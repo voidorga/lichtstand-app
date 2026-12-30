@@ -173,6 +173,34 @@ final class DokumenteTests: BiologieTestfall {
         XCTAssertTrue(user.app.buttons["befund-body.weight"].isEnabled, "Das abgewählte Gewicht gilt als eingetragen")
     }
 
+    /// Kacheln mit Veränderungen, Körperteilen und „0,6 kg“ beim Gewicht: Nur die sechs Werte des ganzen Körpers stehen da.
+    func testKacheln() {
+        let user = openReport("kacheln")
+        user.expect("So steht es im Dokument", timeout: 60); user.settle()
+        user.photograph("auslesen-kacheln", pages: 3, in: self)
+        XCTAssertFalse(user.element("0,6").exists, "Eine Veränderung steht als Wert da")
+        user.expectBelow("Nicht übernommen (3)")
+        user.tap("Nicht übernommen (3)", in: .any); user.settle(); user.photograph("auslesen-kacheln-gruende", in: self)
+        XCTAssertTrue(user.element("Sichern (6)", in: .button).exists, "Nicht alle sechs Werte sind angekreuzt")
+    }
+
+    /// Körperfett, Fettmasse und Gewicht widersprechen sich: Keiner davon ist angekreuzt, der unbeteiligte Wert schon.
+    func testWiderspruch() {
+        let user = openReport("widerspruch")
+        user.expect("passen nicht zusammen", timeout: 60); user.settle()
+        user.photograph("auslesen-widerspruch", pages: 2, in: self)
+        XCTAssertTrue(user.element("Sichern (1)", in: .button).exists, "Ein widersprüchlicher Wert ist angekreuzt")
+    }
+
+    /// Namen und Zahlen ohne Zusammenhang: keine Zahl, sondern der Weg von Hand.
+    func testNichtVerstanden() {
+        let user = openReport("wirr")
+        user.expect("Nicht sicher verstanden", timeout: 60); user.settle()
+        user.photograph("auslesen-nicht-verstanden", in: self)
+        user.tap("Körperwerte von Hand eintragen")
+        XCTAssertTrue(user.app.navigationBars["Werte"].waitForExistence(timeout: 15))
+    }
+
     /// Anschrift, Telefon und Aktenzeichen sind keine Werte. Dann geht es von Hand weiter.
     func testNichtsGefunden() {
         let user = openReport("leer")
@@ -220,10 +248,10 @@ final class DokumenteTests: BiologieTestfall {
     }
 
     func testAuslesenGross() {
-        for kind in ["scan", "eingang", "leer"] {
+        for kind in ["scan", "eingang", "leer", "widerspruch", "wirr"] {
             let user = openReport(kind, options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
             // „Datum“ stünde auch schon auf der Seite darunter.
-            user.expect(["leer": "Keine Werte gefunden", "eingang": "Datum wählen"][kind] ?? "Messung", timeout: 60); user.settle()
+            user.expect(["leer": "Keine Werte gefunden", "wirr": "Nicht sicher verstanden", "eingang": "Datum wählen"][kind] ?? "Messung", timeout: 60); user.settle()
             let small = user.smallTargets()
             XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
             user.photograph("gross-auslesen-\(kind)", pages: 6, in: self)

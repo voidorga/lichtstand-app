@@ -171,9 +171,56 @@ private extension ReportReading {
         let reading = table([["Speichereisen", "88", "µg/l", "30 - 400"]]), reader = ReportReader(today: today)
         let row = try #require(reading.unknown.first)
         #expect(row.mayAssign && row.name == "Speichereisen")
-        let next = reader.assign([row.id: ferritin], in: reading)
+        let next = reader.assign([row.id: ReportAnswer(target: ferritin)], in: reading)
         #expect(next.unknown.isEmpty && next.only(ferritin)?.text == "88" && next.only(ferritin)?.doubts == [.name])
-        #expect(reader.assign([row.id: .lab("tsh")], in: reading) == reading)
+        #expect(reader.assign([row.id: ReportAnswer(target: .lab("tsh"))], in: reading) == reading)
+    }
+
+    /// Das Modell nennt nur Kennung und Platz. Einen Platz, den es nicht gibt, einen anderen Wert oder etwas Unmögliches übernimmt der Leser nicht.
+    @Test func modellErfindetNichts() throws {
+        let reader = ReportReader(today: today)
+        let reading = table([["Körperschwere", "0,6 kg", "82,4 kg"]]), row = try #require(reading.questions.first)
+        #expect(row.choices == 2 && row.text.contains("1 = 0,6 kg; 2 = 82,4 kg"))
+        #expect(reader.assign([row.id: ReportAnswer(target: .body(.weight), choice: 2)], in: reading).only(.body(.weight))?.text == "82,4")
+        #expect(reader.assign([row.id: ReportAnswer(target: .body(.weight), choice: 2)], in: reading).only(.body(.weight))?.doubts.contains(.name) == true)
+        for wrong in [ReportAnswer(target: .body(.weight), choice: 1), ReportAnswer(target: .body(.weight), choice: 3), ReportAnswer(target: .body(.weight), choice: 0), ReportAnswer(target: .body(.weight)), ReportAnswer(target: .body(.bodyFat), choice: 2), ReportAnswer(target: nil, choice: 2)] {
+            #expect(reader.assign([row.id: wrong], in: reading) == reading, "\(wrong)")
+        }
+        // Zeilen, die schon einen Grund haben, sieht das Modell nie.
+        #expect(table([["Zielgewicht", "78,0 kg"], ["Muskelmasse rechter Arm", "3,7 kg"], ["Fettmasse", "15,2 kg"], ["Protein im Urin", "12 mg/dl"]]).questions.isEmpty)
+    }
+
+    // MARK: Kann es stimmen?
+
+    /// „0,6 kg“ als Gewicht war die Meldung aus dem Test. So etwas ist kein Ergebnis.
+    @Test(arguments: ["Gewicht | 0,6 kg", "Weight (kg) | 0.6", "Körpergewicht 0,6 kg", "BMI | 1,2", "Magermasse | 3,7 kg"]) func unmoeglich(line: String) {
+        let reading = table([line.components(separatedBy: " | ")])
+        #expect(reading.findings.isEmpty && reading.unknown.map(\.reason) == [.impossible], "\(line)")
+        #expect(!reading.isUnderstood)
+    }
+
+    /// Welcher Wert falsch ist, weiß niemand: Keiner der Beteiligten ist ausgewählt.
+    @Test func widerspruch() {
+        func chosen(_ rows: [[String]]) -> [ReportTarget] { table(rows).findings.compactMap { ReportEntry($0, own: []) }.filter { $0.isSelected(.new, last: nil) }.map(\.target) }
+        #expect(chosen([["Gewicht", "82,4 kg"], ["Körperfett", "48,1 %"], ["Fettmasse", "15,2 kg"], ["Knochenmasse", "3,4 kg"]]) == [.body(.boneMass)])
+        #expect(chosen([["Gewicht", "82,4 kg"], ["Muskelmasse", "93,8 kg"]]).isEmpty)
+        #expect(chosen([["Gewicht", "82,4 kg"], ["Größe", "181 cm"], ["BMI", "35,2"]]).isEmpty)
+        #expect(chosen([["Gewicht", "82,4 kg"], ["Größe", "181 cm"], ["BMI", "25,2"], ["Körperfett", "18,4 %"], ["Fettmasse", "15,2 kg"], ["Magermasse", "67,2 kg"], ["Muskelmasse", "63,8 kg"], ["Knochenmasse", "3,4 kg"]]).count == 6)
+    }
+
+    /// Weit weg vom letzten eigenen Wert: nicht ausgewählt, aber er bleibt stehen.
+    @Test func weitWegVomLetzten() throws {
+        let weight = try #require(table([["Gewicht", "82,4 kg"]]).findings.first), entry = try #require(ReportEntry(weight, own: []))
+        func old(_ value: Double) -> BodyResult { BodyResult(kind: .weight, value: value, date: today.start()) }
+        #expect(entry.isSelected(.new, last: nil, previous: old(81)) && !entry.isSelected(.new, last: nil, previous: old(60)))
+        let iron = try #require(table([["Ferritin", "88", "µg/l"]]).findings.first), row = try #require(ReportEntry(iron, own: []))
+        func last(_ value: Double) -> LabResult? { var draft = LabDraft(marker: LabCatalog.find("ferritin")!); draft.unit = "µg/l"; draft.text = "\(Int(value))"; return draft.result(on: today, id: UUID(), last: nil) }
+        #expect(!row.isFar(last: last(61), previous: nil) && row.isFar(last: last(400), previous: nil))
+    }
+
+    @Test func nichtVerstanden() {
+        #expect(table(ReportSample.wirr.rows(0)).isUnderstood == false && !read([page(ReportSample.wirr.rows(0))]).isUnderstood)
+        #expect(table(rows).isUnderstood && table([["Guten Tag"]]).isUnderstood)
     }
 
     // MARK: Datum
@@ -223,8 +270,8 @@ private extension ReportReading {
 
     /// Dieselben Befunde, die der Bedientest zeichnet: Was hier angekreuzt ist, zählt dort „Sichern (7)“.
     @Test func probebefunde() {
-        let expected: [ReportSample: (chosen: Int, all: Int, unknown: Int)] = [.linien: (7, 7, 1), .eingang: (6, 6, 0), .schief: (7, 7, 0), .papier: (6, 6, 0), .scan: (3, 4, 0), .leer: (0, 0, 0)]
-        for sample in ReportSample.allCases {
+        let expected: [ReportSample: (chosen: Int, all: Int, unknown: Int)] = [.linien: (7, 7, 1), .eingang: (6, 6, 0), .schief: (7, 7, 0), .papier: (6, 6, 0), .scan: (3, 4, 0), .kacheln: (6, 6, 3), .widerspruch: (1, 3, 1), .leer: (0, 0, 0)]
+        for sample in ReportSample.allCases where sample != .wirr {
             let head = sample.lines.map { [$0] }
             // Als Tabelle mit Zeilen, nur als Zeilen und nur als Tabelle.
             for way in 0..<3 {

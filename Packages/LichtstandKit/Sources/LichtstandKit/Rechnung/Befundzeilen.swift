@@ -7,8 +7,16 @@ struct ReportRow: Sendable {
         /// Mitte der Zelle, in Tabellen die Nummer der Spalte.
         var x: Double
         var isFaint = false
+        /// Linke Kante.
+        var left: Double
+
+        init(text: String, x: Double, isFaint: Bool = false, left: Double? = nil) { self.text = text; self.x = x; self.isFaint = isFaint; self.left = left ?? x }
     }
     var cells: [Cell]
+    /// Höhe auf der Seite.
+    var y = 0.0
+    /// Name und Zahl standen nicht in einer Zeile (`ReportGrid`). `isLoose`: Wie sie zusammengehören, zeigt sonst nichts auf der Seite.
+    var isArranged = false, isLoose = false
 
     init(_ cells: [Cell]) { self.cells = cells }
 
@@ -23,7 +31,9 @@ struct ReportRow: Sendable {
         return words.count == 1 || words.count == 2 && Self.mark(words[1].lowercased()) != nil
     }
     /// Dieselbe Reihe, schlecht zu lesen.
-    var faded: ReportRow { ReportRow(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true) }) }
+    var faded: ReportRow { with(cells.map { Cell(text: $0.text, x: $0.x, isFaint: true, left: $0.left) }) }
+    /// Andere Zellen, sonst gleich.
+    func with(_ cells: [Cell]) -> ReportRow { var row = self; row.cells = cells; return row }
 
     /// Aus einer erkannten Tabelle. Hat Vision zwei Reihen zu einer verschmolzen, ist unklar, was zusammengehört, dann zählt nur die Lage der Zeilen.
     static func table(_ rows: [[String]]) -> [ReportRow] {
@@ -68,7 +78,9 @@ struct ReportRow: Sendable {
         }
         func height(_ row: [Placed]) -> Double { row.map { ($0.leftY + $0.rightY) / 2 }.reduce(0, +) / Double(row.count) }
         return rows.sorted { height($0) < height($1) }.map { row in
-            ReportRow(row.map { Cell(text: $0.piece.text, x: ($0.left + $0.right) / 2, isFaint: $0.piece.isFaint) })
+            var one = ReportRow(row.map { Cell(text: $0.piece.text, x: ($0.left + $0.right) / 2, isFaint: $0.piece.isFaint, left: $0.left) })
+            one.y = height(row)
+            return one
         }
     }
 
@@ -89,27 +101,37 @@ struct ReportRow: Sendable {
 
     /// Was in den Spalten steht, aus der Kopfzeile der Tabelle.
     struct Columns: Sendable {
-        enum Kind: Sendable { case result, reference, earlier, other }
+        enum Kind: Sendable { case result, reference, earlier, change, goal, other }
         let all: [(kind: Kind, x: Double)]
         func kind(at x: Double) -> Kind? { all.min { abs($0.x - x) < abs($1.x - x) }?.kind }
     }
 
-    private static let resultWords: Set<String> = ["ergebnis", "ergebnisse", "wert", "resultat", "messwert", "result", "results", "value", "aktuell", "istwert"]
-    private static let otherWords: Set<String> = ["einheit", "einheiten", "unit", "units", "untersuchung", "untersuchungen", "parameter", "analyse", "analyt", "test", "bezeichnung", "messung", "name", "material", "flag", "kommentar", "korperzusammensetzung"]
+    private static let resultWords: Set<String> = Set(["ergebnis", "ergebnisse", "wert", "resultat", "messwert", "result", "results", "value", "aktuell", "istwert", "heute", "jetzt", "neu", "current", "today", "now"].map(ReportNames.fold))
+    private static let otherWords: Set<String> = Set(["einheit", "einheiten", "unit", "units", "untersuchung", "untersuchungen", "parameter", "analyse", "analyt", "test", "bezeichnung", "messung", "name", "material", "flag", "kommentar", "korperzusammensetzung"].map(ReportNames.fold))
 
     /// `nil`, wenn es keine Kopfzeile ist. „Vorwert 12.01.26“ gehört dazu, dann müssen aber drei Spalten bekannt sein.
     var columns: Columns? {
         guard cells.count > 1 else { return nil }
         let isDated = text.contains(where: \.isNumber), bare = isDated ? cells.map { ReportDates.without($0.text) } : cells.map(\.text)
         guard !bare.contains(where: { $0.contains(where: \.isNumber) }) else { return nil }
+        if isDated, let dated = datedColumns(bare) { return dated }
         let all = zip(cells, bare).map { cell, text in (kind: Self.kind(ReportNames.words(text)), x: cell.x) }
         guard all.contains(where: { $0.kind == .result }), all.filter({ $0.kind != nil }).count > (isDated ? 2 : 1) else { return nil }
         return Columns(all: all.map { (kind: $0.kind ?? .other, x: $0.x) })
     }
 
+    /// Mehrere Messungen nebeneinander, darüber nur ihr Tag: Die neueste ist das Ergebnis.
+    private func datedColumns(_ bare: [String]) -> Columns? {
+        let days = zip(cells, bare).map { cell, text in ReportNames.words(text).isEmpty ? ReportDates.days(in: cell.text) : [] }
+        guard days.filter({ !$0.isEmpty }).count > 1, days.allSatisfy({ $0.count < 2 }), let last = days.compactMap(\.first).max(), days.filter({ $0.first == last }).count == 1 else { return nil }
+        return Columns(all: cells.indices.map { index in (kind: days[index].first.map { $0 == last ? .result : .earlier } ?? Self.kind(ReportNames.words(bare[index])) ?? .other, x: cells[index].x) })
+    }
+
     private static func kind(_ words: [String]) -> Columns.Kind? {
+        if words.contains(where: ReportLayout.isChange) { return .change }
         if words.contains(where: { $0.hasPrefix("vor") || $0 == "previous" || $0.hasPrefix("letzt") }) { return .earlier }
         if words.contains(where: { $0.hasPrefix("ref") || $0.hasPrefix("norm") || $0.hasSuffix("bereich") || $0 == "range" || $0 == "sollwert" }) { return .reference }
+        if words.contains(where: ReportLayout.isGoal) { return .goal }
         if words.contains(where: { resultWords.contains($0) }) { return .result }
         return words.contains(where: { otherWords.contains($0) }) ? .other : nil
     }
@@ -283,8 +305,12 @@ struct ReportRow: Sendable {
 
     // MARK: Wert, Einheit und Bereich
 
+    struct Candidate: Sendable, Equatable { let text: String, unit: String? }
+
     struct Reading: Sendable, Equatable {
         var text = "", lower = "", unit: String?, low = "", high = "", isHigh = false, isLow = false, doubts: [ReportDoubt] = []
+        /// Alle genauen Zahlen der Reihe, aus denen Apples Modell wählen darf.
+        var candidates: [Candidate] = []
     }
 
     /// `nil`, wenn in der Reihe kein Wert steht. Der Bereich allein ist nie einer.
@@ -324,7 +350,7 @@ struct ReportRow: Sendable {
 
         func isLimit(_ index: Int) -> Bool {
             guard index != place, isBound(index) else { return false }
-            return switch kind(index) { case .reference: true; case .earlier, .result: false; case .other, nil: index > place }
+            return switch kind(index) { case .reference: true; case .earlier, .result, .change, .goal: false; case .other, nil: index > place }
         }
         if limits == nil, let limit = isRange ? others[0] : numbers.first(where: isLimit), let text = items[limit].number {
             let bare = written(String(text.dropFirst()))
@@ -498,6 +524,12 @@ enum ReportDates {
         var rest = text
         for item in dates(in: text).reversed() { rest.replaceSubrange(item.range, with: " ") }
         return rest.replacing(#/\d{1,2}:\d{2}(?::\d{2})?|\d{1,2}\.\d{1,2}\.(?!\d)/#, with: " ")
+    }
+
+    /// Jeder eindeutige Tag im Text. Leer, wenn einer davon zweierlei heißen kann.
+    static func days(in text: String) -> [DayKey] {
+        let found = dates(in: text)
+        return found.allSatisfy { $0.days.count == 1 } ? found.compactMap(\.days.first) : []
     }
 
     private static func dates(in text: String) -> [(range: Range<String.Index>, days: [DayKey])] {

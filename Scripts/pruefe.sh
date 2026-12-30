@@ -223,14 +223,14 @@ kit=Packages/LichtstandKit/Sources/LichtstandKit
 guarded "Laborwerte" \
   '[Ll]ab[A-Z]|[a-z]Lab([^a-z]|$)|Labor[A-Z]|[Pp]henoAge|laborwerte' \
   "Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an Coach, Uhr, Widgets, Mitteilungen oder Austausch." \
-  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge,Befundnamen,Befundzeilen,Befundleser,Befundeintrag}.swift "$kit"/Modelle/Koerperwerte.swift \
+  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge,Befundnamen,Befundaufbau,Befundzeilen,Befundleser,Befundeintrag}.swift "$kit"/Modelle/Koerperwerte.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \
   'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
   "Die Liste bleibt in App/Bereiche/Koerper. Nach außen gehen nur die Tageswerte, die Fuellung.swift freigibt." \
-  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/{Koerperspeicher,Befundnamen,Befundeintrag}.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
+  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/{Koerperspeicher,Befundnamen,Befundaufbau,Befundleser,Befundeintrag}.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthBody.swift App/Kern/{AppModel,Pruefansicht}.swift App/Bereiche/Labor/{LaborKanarie,BefundModell,BefundPruefung}.swift
 
 # Abgelegte Dokumente enthalten alles, was ein Arzt oder ein Labor schreibt.
@@ -250,18 +250,18 @@ hits=$(sort -u <<<"$papers" | tr '\n' '\0' | xargs -0 grep -HnE 'URLSession|URLR
 [ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der Dokumente. Lösung: Hinaus geht ein Dokument nur mit „Teilen“ oder dem Export, beides von Hand." "$hits"
 
 # Was die Texterkennung in einem Dokument liest, kennen nur diese Dateien, und keine davon sichert, sendet oder protokolliert.
-reader=("$kit"/Rechnung/{Befundnamen,Befundzeilen,Befundleser,Befundeintrag}.swift App/Bereiche/Labor/Befund{Erkennung,Modell,Pruefung}.swift)
+reader=("$kit"/Rechnung/{Befundnamen,Befundaufbau,Befundzeilen,Befundleser,Befundeintrag}.swift App/Bereiche/Labor/Befund{Erkennung,Modell,Pruefung}.swift)
 guarded "Erkannter Text aus Dokumenten" \
-  '(^|[^A-Za-z])Report(Piece|Page|Row|Reading|Finding|Unknown|Entry|Reader|Dates?|Names|Target|Comma|Doubt|Suggestion|ID)([^A-Za-z]|$)|Befund(Erkennung|Modell|Zuordnung|Pruefung)|Recognize(Documents|Text)Request|RecognizedTextObservation' \
+  '(^|[^A-Za-z])Report(Piece|Page|Row|Reading|Finding|Unknown|Entry|Reader|Dates?|Names|Target|Comma|Doubt|Suggestion|ID|Question|Answer|Reason|Conflict|Layout|Grid)([^A-Za-z]|$)|Befund(Erkennung|Modell|Zuordnung|Pruefung)|Recognize(Documents|Text)Request|RecognizedTextObservation' \
   "Gelesen wird ein Dokument nur in Befund*.swift, eingetragen erst auf der Prüfseite." "${reader[@]}"
 hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|NSLog|os_log|OSLog|Logger|print\(|dump\(|CSSearchable|UNMutable|UNNotification|serActivity|SharedContainer|UserDefaults|AppStorage|SceneStorage|Codable|JSONEncoder|FileManager|FileStore|\.write\(' "${reader[@]}" | grep -vE '^[^:]*:[0-9]+: *//')
 [ -n "$hits" ] && report "Erkannter Text aus einem Dokument würde gesichert, gesendet oder protokolliert. Lösung: weglassen, er lebt nur, solange die Prüfseite offen ist." "$hits"
-# Apples Modell sieht nur Namen von Zeilen, nie Wert, Datum oder den Rest der Seite.
-hits=$(grep -HnE '\.(source|page|row|findings|suggestions|pieces|tables|text)([^A-Za-z]|$)' App/Bereiche/Labor/BefundModell.swift)
-[ -n "$hits" ] && report "Mehr als der Name einer Zeile für Apples Modell. Lösung: nur row.name fragen, Werte lesen die festen Regeln." "$hits"
-# „\(row)“ oder String(describing: row) gäbe die ganze Zeile samt Wert mit.
-hits=$(grep -HnE '(^|[^A-Za-z.])(row|rows|unknown)([^A-Za-z.(:]|$)' App/Bereiche/Labor/BefundModell.swift | grep -vE 'for row in rows|let rows = unknown\.|guard !rows\.isEmpty')
-[ -n "$hits" ] && report "Eine ganze Zeile für Apples Modell. Lösung: nur row.name in den Text setzen." "$hits"
+# Apples Modell sieht nur den fertigen Text einer Frage (eine unklare Zeile mit ihren Nachbarn), nie Seite, Datum oder schon gefundene Werte. Zurück kommt nur `ReportAnswer`: Kennung und Platz.
+hits=$(grep -HnE 'Report(Piece|Page|Row|Reading|Finding|Unknown|Entry|Reader|Dates?|Names|Suggestion|Grid|Layout)([^A-Za-z]|$)|\.(source|page|row|findings|unknown|suggestions|pieces|tables|context|candidates)([^A-Za-z]|$)' App/Bereiche/Labor/BefundModell.swift
+  grep -HnE '\.text([^A-Za-z]|$)' App/Bereiche/Labor/BefundModell.swift | grep -vE 'session\.respond\(to: question\.text, generating: BefundZuordnung\.self'
+  grep -HnE 'respond\(' App/Bereiche/Labor/BefundModell.swift | grep -vE 'respond\(to: question\.text, generating: BefundZuordnung\.self'
+  awk '/struct BefundZuordnung/,/^}/' App/Bereiche/Labor/BefundModell.swift | grep -E '^ *var ' | grep -vE 'var (kennung: String|platz: Int)$')
+[ -n "$hits" ] && report "Apples Modell sähe oder nennte mehr als erlaubt. Lösung: nur question.text fragen, zurück nur Kennung und Platz der Zahl." "$hits"
 
 # Apples Modell läuft nur auf dem iPhone. Ein anderes Modell oder Apples Server wäre ein Weg hinaus.
 guarded "Apples Sprachmodell" 'import FoundationModels' "GeraeteCoach benutzen, Dokumente kennt nur BefundModell." \

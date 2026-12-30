@@ -42,6 +42,13 @@ public enum ReportDoubt: Hashable, Sendable {
     case meaning
     /// Auf der Seite stehen auch Werte aus dem Urin, und es ist nicht klar, wozu dieser gehört.
     case sample
+    /// Name und Zahl stehen getrennt, und sonst zeigt nichts auf der Seite, dass sie zusammengehören.
+    case layout
+    /// Passt nicht zu einem anderen Wert aus demselben Dokument.
+    case conflict(ReportConflict)
+
+    /// Bleibt mehr als eine Kleinigkeit offen, ist nicht einmal klar, was die Zahl bedeutet.
+    var isDeep: Bool { switch self { case .severalNumbers, .name, .noUnit, .layout, .conflict: true; default: false } }
 }
 
 /// Ein gefundener Wert samt der Zeile, in der er steht.
@@ -59,7 +66,8 @@ public struct ReportFinding: Sendable, Identifiable, Equatable {
     public let low: String, high: String
     /// Die gedruckte Zeile zum Vergleichen.
     public let source: String, page: Int
-    public let doubts: [ReportDoubt]
+    public internal(set) var doubts: [ReportDoubt]
+    let row: ReportRow.Reading, context: String
 
     /// „30 bis 400“, wie gedruckt.
     public var range: String? {
@@ -72,13 +80,14 @@ public struct ReportFinding: Sendable, Identifiable, Equatable {
     }
 }
 
-/// Eine Zeile mit Zahl und Einheit, deren Namen die festen Regeln nicht kennen.
+/// Eine Zeile, die nicht als Wert auf der Prüfseite steht.
 public struct ReportUnknown: Sendable, Identifiable, Equatable {
     public let id: Int
     public let name: String, source: String, page: Int
+    public let reason: ReportReason
     /// `false` bei Urin und anderen Proben und wenn nur die Einheit nicht passt.
     public let mayAssign: Bool
-    let row: ReportRow.Reading
+    let row: ReportRow.Reading, context: String
 }
 
 /// Tag der Entnahme oder Messung, wie er im Dokument steht. Eingang und Ausdruck sind nur Vorschläge.
@@ -98,6 +107,25 @@ public struct ReportReading: Sendable, Equatable {
     public internal(set) var findings: [ReportFinding] = [], unknown: [ReportUnknown] = []
     /// `nil`, wenn keine Entnahme oder Messung eindeutig dasteht. Dann nennt `suggestions`, was sonst im Dokument steht.
     public internal(set) var date: ReportDate?, suggestions: [ReportSuggestion] = []
+
+    /// Kein einziger Wert ist klar, und mehrere Zeilen sind es auch nicht. Dann zeigt die Prüfseite lieber gar keine Zahl.
+    public var isUnderstood: Bool {
+        let isClear = findings.contains { !$0.doubts.contains(where: \.isDeep) }
+        let lost = unknown.filter { [.unknown, .unit, .impossible].contains($0.reason) }.count
+        if findings.isEmpty, unknown.contains(where: { $0.reason == .impossible }) { return false }
+        return isClear || findings.count + lost < 3
+    }
+
+    /// Wobei der Zusammenhang helfen kann: unbekannte Namen und Zeilen mit mehreren Zahlen.
+    public var questions: [ReportQuestion] {
+        func question(_ id: Int, _ source: String, _ row: ReportRow.Reading, _ context: String) -> ReportQuestion {
+            let numbers = row.candidates.enumerated().map { "\($0 + 1) = \($1.text)\($1.unit.map { " \($0)" } ?? "")" }
+            return ReportQuestion(id: id, text: "\(context)\nZeile: \(source.prefix(160))\nZahlen: \(numbers.joined(separator: "; "))", choices: row.candidates.count)
+        }
+        return unknown.filter(\.mayAssign).map { question($0.id, $0.source, $0.row, $0.context) }
+            + findings.filter { $0.doubts.contains(.severalNumbers) && $0.row.candidates.count > 1 }.map { question(Self.offset + $0.id, $0.source, $0.row, $0.context) }
+    }
+    static let offset = 100_000
 }
 
 public struct ReportReader: Sendable {
@@ -113,20 +141,20 @@ public struct ReportReader: Sendable {
     public func read(_ pages: [ReportPage]) -> ReportReading {
         var found: [Found] = [], rows: [ReportRow] = [], sample = Sample.blood
         for (index, page) in pages.enumerated() {
-            let tables = page.tables.map(ReportRow.table), lines = ReportRow.lines(page.pieces)
-            rows += lines.isEmpty ? tables.flatMap { $0 } : lines
-            let around = Surroundings(lines, samples: samples(lines, from: sample), faint: page.pieces.filter(\.isFaint).map(\.text))
+            let raw = ReportRow.lines(page.pieces), lines = grid(isTable: false).arranged(raw), tables = page.tables.map { grid(isTable: true).arranged(ReportRow.table($0)) }
+            rows += raw.isEmpty ? page.tables.flatMap(ReportRow.table) : raw
+            let around = Surroundings(lines, samples: samples(lines, from: sample), topics: topics(lines), faint: page.pieces.filter(\.isFaint).map(\.text))
             var here: [Found] = []
             for table in tables {
                 // Überschrift und Unsicherheit stehen nur in den Zeilen, die Tabelle beginnt oft erst darunter.
-                let places = table.map { row in around.place(of: row) ?? (sample: sample, isFaint: false) }
+                let places = table.map { row in around.place(of: row) ?? (sample: sample, isFaint: false, topic: nil) }
                 let own = ownSamples(table, from: nil)
-                here += scan(zip(table, places).map { row, place in place.isFaint ? row.faded : row }, samples: zip(own, places).map { $0 ?? $1.sample }, page: index)
+                here += scan(zip(table, places).map { row, place in place.isFaint ? row.faded : row }, samples: zip(own, places).map { $0 ?? $1.sample }, topics: zip(topics(table), places).map { inside, place -> Topics in { x in inside(x) ?? place.topic } }, page: index)
                 if lines.isEmpty, let last = own.last ?? nil { sample = last == .blood ? .blood : .unsure }
             }
             // Was die Tabelle schon hergab, zählt nicht noch einmal. Die Zeilen füllen nur auf, was ihr fehlt.
             let known = Set(here.map(\.key)), sources = Set(here.map(\.source))
-            found += here + scan(lines, samples: around.samples, page: index).filter { !known.contains($0.key) && !sources.contains($0.source) }
+            found += here + scan(lines, samples: around.samples, topics: around.topics, page: index).filter { !known.contains($0.key) && !sources.contains($0.source) }
             // Auf der nächsten Seite kann der Urin weitergehen.
             if let last = around.samples.last { sample = last == .blood ? .blood : .unsure }
         }
@@ -135,33 +163,114 @@ public struct ReportReader: Sendable {
         return reading
     }
 
-    /// Übernimmt, was Apples Modell zugeordnet hat. Passt die gedruckte Einheit nicht zum Wert, gilt die Zuordnung nicht. Ausgewählt ist davon nie etwas.
-    public func assign(_ targets: [Int: ReportTarget], in reading: ReportReading) -> ReportReading {
+    /// Übernimmt, was Apples Modell gewählt hat. Zahl und Einheit kommen aus der gedruckten Zeile und gehen durch dieselben Prüfungen wie alles andere.
+    /// Passt etwas nicht, gilt die Antwort nicht. Ausgewählt ist davon nie etwas.
+    public func assign(_ answers: [Int: ReportAnswer], in reading: ReportReading) -> ReportReading {
+        guard !answers.isEmpty else { return reading }
         var next = reading
-        next.unknown = []
-        for row in reading.unknown {
-            guard row.mayAssign, let target = targets[row.id], let unit = row.row.unit, ReportNames.unit(unit, for: target, own: own) != nil else { next.unknown.append(row); continue }
-            let number = (next.findings.filter { $0.choices.contains(target) }.map(\.number).max() ?? -1) + 1
-            next.findings.append(finding(row.row, id: 10_000 + row.id, targets: [target], number: number, source: row.source, page: row.page, doubts: [.name] + (number > 0 ? [.severalRows] : [])))
+        func chosen(_ row: ReportRow.Reading, _ choice: Int?) -> ReportRow.Reading? {
+            guard let choice else { return row.candidates.count > 1 ? nil : row }
+            guard row.candidates.indices.contains(choice - 1) else { return nil }
+            var new = row
+            new.text = row.candidates[choice - 1].text; new.unit = row.candidates[choice - 1].unit ?? row.unit
+            return new
         }
-        return next
+        for index in next.findings.indices {
+            let old = next.findings[index]
+            guard old.doubts.contains(.severalNumbers), let answer = answers[ReportReading.offset + old.id], answer.choice != nil, answer.target.map(old.choices.contains) == true, let row = chosen(old.row, answer.choice), row.unit.map({ ReportNames.unit($0, for: old.target, own: own) != nil }) != false,
+                  let new = finding(row, id: old.id, targets: old.choices, number: old.number, source: old.source, page: old.page, context: old.context, doubts: row.doubts + old.doubts.filter { $0 == .meaning || $0 == .severalRows || $0 == .name }) else { continue }
+            next.findings[index] = new
+        }
+        next.unknown = []
+        for line in reading.unknown {
+            guard line.mayAssign, let answer = answers[line.id], let target = answer.target, let row = chosen(line.row, answer.choice), let unit = row.unit, ReportNames.unit(unit, for: target, own: own) != nil else { next.unknown.append(line); continue }
+            let same = next.findings.filter { $0.choices.contains(target) }, number = (same.map(\.number).max() ?? -1) + 1
+            guard let new = finding(row, id: 10_000 + line.id, targets: [target], number: number, source: line.source, page: line.page, context: line.context, doubts: row.doubts + [.name] + (number > 0 ? [.severalRows] : [])) else { next.unknown.append(line); continue }
+            next.findings.append(new)
+        }
+        return compared(next)
     }
 
     // MARK: Zeilen
 
     private struct Found {
         let targets: [ReportTarget], name: String, isExact: Bool, mayAssign: Bool, row: ReportRow.Reading, source: String, page: Int
+        var reason = ReportReason.unknown, context = ""
         var key: String { targets.isEmpty ? ReportNames.words(name).joined() : targets.map(\.key).joined(separator: "+") }
     }
 
-    private func scan(_ rows: [ReportRow], samples: [Sample], page: Int) -> [Found] {
-        var found: [Found] = [], columns: ReportRow.Columns?
-        for (row, sample) in zip(rows, samples) {
-            if let new = row.columns { columns = new; continue }
-            for part in split(row) { if let item = read(part, columns: columns, sample: sample, page: page) { found.append(item) } }
+    private typealias Topics = (Double) -> ReportLayout.Topic?
+
+    private func scan(_ rows: [ReportRow], samples: [Sample], topics: [Topics], page: Int) -> [Found] {
+        var found: [Found] = [], columns: ReportRow.Columns?, head = "", title = ""
+        for (index, row) in rows.enumerated() {
+            if let new = row.columns { columns = new; head = row.text; continue }
+            if row.cells.count == 1, !row.text.contains(where: \.isNumber) { title = row.text }
+            for part in split(row) {
+                guard let x = part.cells.first?.x, var item = read(part, columns: row.isArranged ? nil : columns, sample: samples[index], topic: topics[index](x), page: page) else { continue }
+                func line(_ name: String, _ text: String?) -> String? { text.flatMap { $0.isEmpty ? nil : "\(name): \($0.prefix(120))" } }
+                item.context = [line("Überschrift", title), line("Spalten", head), line("Zeile davor", index > 0 ? rows[index - 1].text : nil), line("Zeile danach", index + 1 < rows.count ? rows[index + 1].text : nil)].compactMap { $0 }.joined(separator: "\n")
+                found.append(item)
+            }
         }
         return found
     }
+
+    // MARK: Aufbau
+
+    private func grid(isTable: Bool) -> ReportGrid {
+        ReportGrid(units: units, isTable: isTable, label: label) { number, unit, targets in fit(number, unit, targets, needsUnit: true) }
+    }
+
+    /// Eine Zelle, in der nur ein Name steht, höchstens mit Kürzel und Einheit.
+    private func label(_ cell: ReportRow.Cell) -> ReportGrid.Label? {
+        let tokens = cell.text.split(whereSeparator: \.isWhitespace).map(String.init), forms = tokens.map(ReportNames.unitForm)
+        let unit = zip(tokens, forms).first { units.contains($1) }?.0
+        func made(_ name: String, _ targets: [ReportTarget], isForeign: Bool = false) -> ReportGrid.Label { ReportGrid.Label(cell: cell, name: name, targets: targets, unit: unit, hasForeignUnit: isForeign) }
+        if let known = leading(tokens) {
+            let rest = zip(tokens, forms).dropFirst(known.count).filter { !units.contains($1) }.map(\.0)
+            if rest.allSatisfy({ $0.hasPrefix("(") || $0.hasPrefix("[") }) {
+                // „Lean Mass (g)“: So gibt Lichtstand den Wert nicht an. „(FFM)“ ist nur das Kürzel.
+                let isForeign = unit == nil && rest.contains { $0.filter(\.isLetter).count < 3 && targets(ReportNames.words($0)) == nil }
+                return made(tokens.prefix(known.count).joined(separator: " "), known.targets, isForeign: isForeign)
+            }
+        }
+        let words = ReportNames.words(zip(tokens, forms).filter { !units.contains($1) }.map(\.0).joined(separator: " "))
+        return !cell.text.contains(where: \.isNumber) && ReportLayout.isExtra(words) && ReportLayout.topic(words) == nil ? made(words.isEmpty ? cell.text : tokens.filter { !units.contains(ReportNames.unitForm($0)) }.joined(separator: " "), []) : nil
+    }
+
+    /// Je Zeile, in welchem Abschnitt sie steht. Stehen Überschriften nebeneinander, gilt die nächste.
+    private func topics(_ rows: [ReportRow]) -> [Topics] {
+        var current: [(x: Double, topic: ReportLayout.Topic?)] = []
+        return rows.map { row in
+            if row.columns == nil, let new = headings(row) { current = new }
+            // Gewicht und BMI gibt es nur für den ganzen Körper.
+            else if let first = row.cells.first, let known = leading(first.text.split(whereSeparator: \.isWhitespace).map(String.init)), known.targets == [.body(.weight)] { current = current.map { (x: $0.x, topic: $0.topic == .segment ? nil : $0.topic) } }
+            let here = current
+            return { x in here.min { abs($0.x - x) < abs($1.x - x) }?.topic }
+        }
+    }
+
+    private func headings(_ row: ReportRow) -> [(x: Double, topic: ReportLayout.Topic?)]? {
+        let all = row.cells.map { cell in (cell: cell, words: ReportNames.words(ReportDates.without(cell.text))) }
+        guard !all.contains(where: { $0.words.contains { $0.contains(where: \.isNumber) } || $0.words.count > 6 }) else { return nil }
+        let found = all.compactMap { cell, words -> (x: Double, topic: ReportLayout.Topic?)? in
+            guard label(cell) == nil else { return nil }
+            if let topic = ReportLayout.topic(words), !ReportLayout.isStatus(words) { return (cell.x, topic) }
+            return ReportLayout.isWhole(words) ? (cell.x, nil) : nil
+        }
+        return found.isEmpty ? nil : found
+    }
+
+    /// Kann die Zahl einer dieser Werte sein? Ohne gedruckte Einheit gilt die erste.
+    private func fit(_ number: String, _ unit: String?, _ targets: [ReportTarget], needsUnit: Bool = false) -> ReportRow.Fit {
+        let known = targets.filter { target in unit.map { ReportNames.unit($0, for: target, own: own) != nil } ?? (!needsUnit || !Self.needsUnit(target)) }
+        guard !known.isEmpty else { return .wrongUnit }
+        guard case .success(let value) = LabNumber.parse(number) else { return .impossible }
+        return known.contains { limits($0, unit: unit).contains(value.value) } ? .fits : .impossible
+    }
+
+    private static func needsUnit(_ target: ReportTarget) -> Bool { switch target { case .body(.bmi), .body(.visceralFat), .body(.bloodPressure): false; default: true } }
 
     // MARK: Blut oder Urin
 
@@ -193,16 +302,16 @@ public struct ReportReader: Sendable {
 
     /// Die Zeilen einer Seite, um eine Reihe aus einer erkannten Tabelle darin wiederzufinden.
     private struct Surroundings {
-        let lines: [ReportRow], samples: [Sample], keys: [String], faint: Set<String>
+        let lines: [ReportRow], samples: [Sample], topics: [Topics], keys: [String], faint: Set<String>
 
-        init(_ lines: [ReportRow], samples: [Sample], faint: [String]) {
-            self.lines = lines; self.samples = samples; keys = lines.map { Self.key($0.text) }; self.faint = Set(faint.map(Self.key))
+        init(_ lines: [ReportRow], samples: [Sample], topics: [Topics], faint: [String]) {
+            self.lines = lines; self.samples = samples; self.topics = topics; keys = lines.map { Self.key($0.text) }; self.faint = Set(faint.map(Self.key))
         }
 
         private static func key(_ text: String) -> String { ReportNames.words(text).joined() }
 
         /// `nil` ohne Zeilen.
-        func place(of row: ReportRow) -> (sample: Sample, isFaint: Bool)? {
+        func place(of row: ReportRow) -> (sample: Sample, isFaint: Bool, topic: ReportLayout.Topic?)? {
             guard !lines.isEmpty, let first = row.cells.first else { return nil }
             let whole = Self.key(row.text), name = Self.key(first.text), number = row.cells.dropFirst().map { Self.key($0.text) }.first { $0.contains(where: \.isNumber) } ?? ""
             var hits = keys.indices.filter { keys[$0] == whole }
@@ -210,7 +319,9 @@ public struct ReportReader: Sendable {
             let all = Set(hits.isEmpty ? samples : hits.map { samples[$0] })
             // Welches Stück unsicher war, zeigt ohne passende Zeile nur der Text selbst. Einheiten stehen zu oft da.
             let isFaint = hits.isEmpty ? row.cells.enumerated().contains { index, cell in (index == 0 || cell.text.contains(where: \.isNumber)) && !row.isMisreadUnit(index) && faint.contains(Self.key(cell.text)) } : hits.contains { lines[$0].isFaint }
-            return (sample: all.count == 1 ? all.first ?? .unsure : .unsure, isFaint: isFaint)
+            // Steht dieselbe Zeile auch bei den Zielen, wird sie lieber nicht übernommen.
+            let topic = hits.compactMap { index in lines[index].cells.first.flatMap { topics[index]($0.x) } }.first
+            return (sample: all.count == 1 ? all.first ?? .unsure : .unsure, isFaint: isFaint, topic: topic)
         }
     }
 
@@ -224,7 +335,7 @@ public struct ReportReader: Sendable {
             else { parts[parts.count - 1].append(cell) }
             if ReportRow.number(cell.text) != nil || words.dropFirst().contains(where: { ReportRow.number($0) != nil }) { hasNumber = true }
         }
-        return parts.map(ReportRow.init)
+        return parts.map(row.with)
     }
 
     /// Der längste bekannte Name am Anfang.
@@ -276,7 +387,7 @@ public struct ReportReader: Sendable {
         return Array(rest) == Array(long.dropFirst(start + 1))
     }
 
-    private func read(_ row: ReportRow, columns: ReportRow.Columns?, sample: Sample, page: Int) -> Found? {
+    private func read(_ row: ReportRow, columns: ReportRow.Columns?, sample: Sample, topic: ReportLayout.Topic?, page: Int) -> Found? {
         var tokens = Self.withoutTemperature(row.tokens)
         // „1.“, „*“ oder ein Kästchen vor dem Namen.
         while let first = tokens.first, !first.text.contains(where: \.isLetter) { tokens.removeFirst() }
@@ -294,16 +405,38 @@ public struct ReportReader: Sendable {
         // Bis zur ersten Zahl oder Einheit gehört jedes Wort zum Namen.
         let start = items.firstIndex { item in switch item.kind { case .number, .range, .pair, .unit: true; default: false } } ?? items.count
         func words(in part: ArraySlice<ReportRow.Item>) -> [String] { part.compactMap { item -> String? in if case .word(let word) = item.kind { return word } else { return nil } } }
-        let extra = words(in: items[..<start])
+        let original = items, extra = words(in: items[..<start])
         let added = extra.flatMap(ReportNames.words), nameCell = first.cell
         let name = (tokens.prefix(known?.count ?? 0).map(\.text) + extra).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " :;,.-–"))
+        let isBody = known?.targets.contains { if case .body = $0 { true } else { false } } == true, isDivisible = known?.targets.contains(where: ReportLayout.isDivisible) == true
+        func skipped(_ reason: ReportReason, _ value: ReportRow.Reading = ReportRow.Reading()) -> Found { Found(targets: [], name: name, isExact: false, mayAssign: false, row: value, source: row.text, page: page, reason: reason) }
+        var isUnsure = false
+        if let targets = known?.targets, !isPressure {
+            let sieve = ReportRow.sieved(items, columns: columns, cells: row.cells, isBody: isBody) { fit($0, $1, targets) }
+            // Alles war Ziel, Veränderung oder früher.
+            if let reason = sieve.reason, !sieve.items.contains(where: { $0.number != nil }) { return skipped(reason) }
+            items = sieve.items; isUnsure = sieve.isUnsure
+        }
         guard var value = ReportRow.reading(items, columns: columns, nameCell: nameCell, isPressure: isPressure, cells: row.cells, isSame: { isSame($0, $1, $2, $3, known?.targets ?? []) }) else { return nil }
         if row.isFaint, !value.doubts.contains(.unclear) { value.doubts.append(.unclear) }
         if sample == .unsure { value.doubts.append(.sample) }
+        if row.isLoose { value.doubts.append(.layout) }
+        if isUnsure, !value.doubts.contains(.severalNumbers) { value.doubts.append(.severalNumbers) }
+        // „Körperfett - 2,4 %“: Gedankenstrich oder Minus?
+        if isBody, let at = tokens.firstIndex(where: { ReportRow.number($0.text) != nil }), at > 0, tokens[at].cell == tokens[at - 1].cell, ["-", "–", "−"].contains(tokens[at - 1].text), !value.doubts.contains(.unclear) { value.doubts.append(.unclear) }
+        value.candidates = items.indices.compactMap { index in
+            guard let number = items[index].number, number.first.map({ "<≤>≥".contains($0) }) == false else { return nil }
+            return ReportRow.Candidate(text: ReportRow.written(number), unit: items.indices.contains(index + 1) ? items[index + 1].unit : nil)
+        }
         // Hinter dem Wert ist ein einzelnes „u“ kein Urin.
-        let behind: [String] = words(in: items[start...]).flatMap(ReportNames.words).filter { $0.count > 2 }
+        let behind: [String] = words(in: original[start...]).flatMap(ReportNames.words).filter { $0.count > 2 }
         let source = row.text, urine: Bool = sample == .urine || ReportNames.isUrine(ReportNames.words(name) + behind, isName: true)
         let hasRange = !(value.low + value.high).isEmpty
+        // Worum es geht, sagt zuerst der Name selbst, dann der Abschnitt. Arm und Bein stehen manchmal hinter der Einheit.
+        let nameWords = ReportNames.words(name)
+        var subject = (known != nil && added.isEmpty ? nil : ReportLayout.topic(nameWords)) ?? topic
+        if isDivisible, subject == nil, ReportNames.words(row.text).contains(where: ReportLayout.isLimb) { subject = .segment }
+        if let subject, subject != .segment || known == nil || isDivisible, value.unit != nil || known != nil { return skipped(ReportLayout.reason(subject), value) }
         var hits: [ReportTarget] = [], isExact = true
         if !urine {
             if let known, added.allSatisfy({ ReportNames.filler.contains($0) }) {
@@ -321,7 +454,9 @@ public struct ReportReader: Sendable {
         let isResult = hasRange && items.contains { $0.number != nil && $0.cell != nameCell && columns?.kind(at: row.cells[$0.cell].x) == .result }
         guard value.unit != nil || isResult, name.filter(\.isLetter).count >= 3 else { return nil }
         // Absolute Lymphozyten statt des Anteils: Der Name ist klar, die Einheit passt nicht. Da hilft auch kein Modell.
-        return Found(targets: [], name: name, isExact: false, mayAssign: value.unit != nil && !urine && !isKnown && !ReportNames.isOther(ReportNames.words(name).joined()), row: value, source: source, page: page)
+        let isExtra = ReportLayout.isExtra(nameWords), reason: ReportReason = urine ? .sample : isExtra ? .notKept : isKnown || value.unit == nil ? .unit : .unknown
+        let mayAssign: Bool = reason == .unknown && !ReportNames.isOther(nameWords.joined())
+        return Found(targets: [], name: name, isExact: false, mayAssign: mayAssign, row: value, source: source, page: page, reason: reason)
     }
 
     /// „GOT 37 °C“: die Temperatur beim Messen, kein Wert.
@@ -354,11 +489,13 @@ public struct ReportReader: Sendable {
     private func sorted(_ found: [Found]) -> ReportReading {
         var reading = ReportReading(), names: Set<String> = []
         var kept: [Found] = []
+        func skip(_ item: Found, _ reason: ReportReason) {
+            guard names.insert(ReportNames.words(item.source).joined()).inserted else { return }
+            reading.unknown.append(ReportUnknown(id: reading.unknown.count, name: item.name, source: item.source, page: item.page, reason: reason, mayAssign: item.mayAssign, row: item.row, context: item.context))
+        }
         for item in found {
-            guard let target = item.targets.first else {
-                if names.insert(item.key + item.row.text).inserted { reading.unknown.append(ReportUnknown(id: reading.unknown.count, name: item.name, source: item.source, page: item.page, mayAssign: item.mayAssign, row: item.row)) }
-                continue
-            }
+            guard let target = item.targets.first else { skip(item, item.reason); continue }
+            if isRepeated(item, in: found) { skip(item, .repeated); continue }
             // Auf der zweiten Seite noch einmal derselbe Wert, oder derselbe in einer anderen Einheit. Der klare Name gewinnt.
             if let twin = kept.firstIndex(where: { $0.targets.first == target && isRepeat($0.row, item.row, target) }) {
                 if item.isExact, !kept[twin].isExact { kept[twin] = item }
@@ -380,11 +517,56 @@ public struct ReportReader: Sendable {
             if same.count > 1, !target.isMomentary { doubts.append(.severalRows) }
             // Die Zählung gilt für jede Bedeutung, sonst bekämen „Blutzucker“ und „Glukose“ dieselbe Kennung.
             let number = targets.map { counts[$0, default: 0] }.max() ?? 0
+            guard let new = finding(item.row, id: index, targets: targets, number: number, source: item.source, page: item.page, context: item.context, doubts: doubts) else { skip(item, .impossible); continue }
             for choice in targets { counts[choice] = number + 1 }
-            reading.findings.append(finding(item.row, id: index, targets: targets, number: number, source: item.source, page: item.page, doubts: doubts))
+            reading.findings.append(new)
         }
-        return reading
+        return compared(reading)
     }
+
+    /// Ein Verlauf nennt den Wert von oben noch einmal zwischen älteren. Und Skelettmuskeln sind nur ein Teil der Muskelmasse, wenn beides dasteht.
+    private func isRepeated(_ item: Found, in found: [Found]) -> Bool {
+        guard let target = item.targets.first, case .body(let kind) = target, !kind.isMomentary else { return false }
+        func isPart(_ one: Found) -> Bool { ReportNames.words(one.name).contains { $0.hasPrefix("skelet") || $0 == "smm" } }
+        if kind == .muscleMass, isPart(item), found.contains(where: { $0.targets.first == target && !isPart($0) && $0.row.doubts.isEmpty }) { return true }
+        guard item.row.doubts.contains(.severalNumbers) else { return false }
+        return found.contains { other in other.targets.first == target && other.isExact && other.row.doubts.isEmpty && item.row.candidates.contains { $0.text == other.row.text } }
+    }
+
+    /// Vergleicht die Körperwerte untereinander. Wer beteiligt ist, wird nicht von selbst ausgewählt, denn welcher falsch ist, weiß niemand.
+    private func compared(_ reading: ReportReading) -> ReportReading {
+        var next = reading, body = ReportLayout.Body()
+        func isOpen(_ doubt: ReportDoubt) -> Bool { switch doubt { case .comma, .grouping, .severalRows, .conflict: true; default: false } }
+        for index in next.findings.indices { next.findings[index].doubts.removeAll { if case .conflict = $0 { true } else { false } } }
+        for item in next.findings where !item.doubts.contains(where: isOpen) {
+            guard case .body(let kind) = item.target, let value = Self.exact(item.text) else { continue }
+            let unit = item.unit.flatMap { ReportNames.unit($0, for: item.target, own: own) } ?? kind.units[0]
+            switch kind {
+            case .weight: body.weight = value
+            case .bodyFat: body.fat = value
+            case .leanMass: body.lean = value
+            case .muscleMass: if unit == "%" { body.musclePart = value } else { body.muscle = value }
+            case .bodyWater: if unit == "%" { body.waterPart = value } else { body.water = value }
+            case .boneMass: body.bone = value
+            case .bmi: body.bmi = value
+            case .visceralFat, .waist, .bloodPressure, .bloodGlucose: break
+            }
+        }
+        for line in next.unknown where line.reason == .notKept && !line.row.doubts.contains(.severalNumbers) {
+            let words = ReportNames.words(line.name)
+            if line.row.unit == "kg", ReportLayout.isFatMass(words) { body.fatMass = Self.exact(line.row.text) }
+            if line.row.unit == "cm", ReportLayout.isHeight(words) { body.height = Self.exact(line.row.text) }
+        }
+        for (conflict, kinds) in ReportLayout.conflicts(body) {
+            for index in next.findings.indices {
+                guard case .body(let kind) = next.findings[index].target, kinds.contains(kind), !next.findings[index].doubts.contains(.conflict(conflict)) else { continue }
+                next.findings[index].doubts.append(.conflict(conflict))
+            }
+        }
+        return next
+    }
+
+    private static func exact(_ text: String) -> Double? { if case .success(let number) = LabNumber.parse(text), number.bound == .exact { number.value } else { nil } }
 
     private func isRepeat(_ one: ReportRow.Reading, _ two: ReportRow.Reading, _ target: ReportTarget) -> Bool {
         if one.text == two.text, one.lower == two.lower, one.unit == two.unit { return true }
@@ -392,17 +574,31 @@ public struct ReportReader: Sendable {
         return isSame(one.text, first, two.text, second, target)
     }
 
-    private func finding(_ row: ReportRow.Reading, id: Int, targets: [ReportTarget], number: Int, source: String, page: Int, doubts: [ReportDoubt]) -> ReportFinding {
+    /// `nil`: So kann es bei einem Menschen nicht stimmen, auch nicht mit einem Komma.
+    private func finding(_ row: ReportRow.Reading, id: Int, targets: [ReportTarget], number: Int, source: String, page: Int, context: String, doubts: [ReportDoubt]) -> ReportFinding? {
         var doubts = doubts
         let target = targets[0]
-        let needsUnit: Bool = switch target { case .body(.bmi), .body(.visceralFat), .body(.bloodPressure): false; default: true }
-        if row.unit == nil, needsUnit { doubts.append(.noUnit) }
+        if row.unit == nil, Self.needsUnit(target) { doubts.append(.noUnit) }
         let limits = limits(target, unit: row.unit)
         if let better = ReportComma.grouping(row, limits: limits) { doubts.append(.grouping(better)) }
         else if ReportComma.isLost(row.text) {
             if let better = ReportComma.restored(row.text, limits: limits) { doubts.append(.comma(better)) } else if !doubts.contains(.unclear) { doubts.append(.unclear) }
         } else if let better = ReportComma.check(row, limits: limits, usual: usual(target, unit: row.unit)) { doubts.append(.comma(better)) }
-        return ReportFinding(id: id, target: target, choices: targets, number: number, text: row.text, lower: row.lower, unit: row.unit, low: row.low, high: row.high, source: source, page: page, doubts: doubts)
+        let isNumberOpen = doubts.contains { switch $0 { case .comma, .grouping: true; default: false } }
+        if !isNumberOpen, !isPossible(row, target) { return nil }
+        return ReportFinding(id: id, target: target, choices: targets, number: number, text: row.text, lower: row.lower, unit: row.unit, low: row.low, high: row.high, source: source, page: page, doubts: doubts, row: row, context: context)
+    }
+
+    private func isPossible(_ row: ReportRow.Reading, _ target: ReportTarget) -> Bool {
+        guard case .success(let number) = LabNumber.parse(row.text) else { return true }
+        if case .body(.bloodPressure) = target {
+            guard let lower = Self.exact(row.lower) else { return true }
+            return limits(target, unit: row.unit).contains(number.value) && BodyKind.lowerPressure.contains(lower) && lower < number.value
+        }
+        if limits(target, unit: row.unit).contains(number.value) { return true }
+        // Beim Blut kann auch die Einheit falsch gelesen sein. Dann fragt das Eingabefeld nach ihr.
+        guard case .lab(let id) = target, let marker = ReportNames.marker(id, own: own) else { return false }
+        return marker.units.contains { (marker.low...marker.high).contains($0.toBase(number.value)) }
     }
 
     /// Übliche Größenordnung in der gedruckten Einheit. Viele Werte haben keine.
@@ -415,7 +611,7 @@ public struct ReportReader: Sendable {
     private func limits(_ target: ReportTarget, unit form: String?) -> ClosedRange<Double> {
         let name = form.flatMap { ReportNames.unit($0, for: target, own: own) }
         switch target {
-        case .body(let kind): return kind.limits(in: name ?? kind.units[0])
+        case .body(let kind): return ReportLayout.limits(kind, unit: name ?? kind.units[0])
         case .lab(let id):
             guard let marker = ReportNames.marker(id, own: own), let unit = name.flatMap(marker.unit) ?? marker.units.first else { return 0...1_000_000_000 }
             return unit.fromBase(marker.low)...unit.fromBase(marker.high)
@@ -491,7 +687,9 @@ enum ReportComma {
         if !limits.contains(value) {
             if isOpen, let usual, value > usual, let better = nearest(usual) { return better }
             if let better = best(range.isNear) { return better }
-            return number.digits > 0 && range.isNear(value * 10) ? written(10, number.digits - 1) : nil
+            // Ohne Bereich ist „0,6“ keine 6, nur weil 6 möglich wäre.
+            let isNearTen = isOpen ? usual.map { abs(log(value * 10 / $0)) < log(3) } ?? false : range.isNear(value * 10)
+            return number.digits > 0 && isNearTen ? written(10, number.digits - 1) : nil
         }
         // Steht der Bereich mit Komma da und der Wert ohne, fehlt es ihm vielleicht.
         let isOdd = range.digits > 0 && number.digits == 0
