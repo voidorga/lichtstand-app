@@ -34,6 +34,8 @@ public struct EngineOutput: Sendable {
     public var basis = NightBasis()
     /// Die gemerkten Höchstwerte mit denen aus den geladenen Trainings.
     public var pulsePeaks: [PulsePeak] = []
+    /// Belastung jedes Trainings für sich, 0…100 auf derselben Skala wie der Tag. Fehlt, wenn es weder Puls noch Anstrengung noch Sätze gibt.
+    public var workoutLoads: [UUID: Double] = [:]
     public init() {}
 }
 
@@ -54,7 +56,7 @@ public enum Engine {
 
         var sleep = SleepModel(profile: profile), recovery = RecoveryModel(basis: basis), stress = StressModel(), vitals = VitalsModel(basis: basis)
         var resting = Baseline(), scores = Baseline(), burned = Baseline()
-        var bestLifts: [String: Double] = [:], weight: Double?
+        var bestLifts: [String: Double] = [:], weight: Double?, workoutLoads: [UUID: Double] = [:]
 
         // Ältere Trainings haben nur einen Durchschnittspuls. Ihre Zonen sollen dieselben sein wie bei den neueren.
         let peaks = input.pulsePeaks.merged(with: days.flatMap(\.workouts).compactMap(HeartZones.peak)), highestPeak = peaks.highest()?.bpm
@@ -93,6 +95,7 @@ public enum Engine {
             let maximum = HeartZones.maximum(profile: profile, age: age, observed: isEstimated ? highestPeak : observedMaximum)
             let load = DayLoad(day: days[i], previous: previous, nextSleep: nextSleep, maximum: maximum, resting: rest, library: library, bestLifts: bestLifts)
             days[i].load = load
+            for (id, points) in load.byWorkout where points > 0 { workoutLoads[id] = DayLoad.score(points) }
             for s in days[i].sessions { for b in s.blocks { if let best = StrengthMath.best(b.sets) { bestLifts[b.exerciseID] = max(best, bestLifts[b.exerciseID] ?? 0) } } }
             if load.hasData {
                 let target = LoadScore.target(recentScores: scores.values(before: days[i].number, window: 14), recovery: days[i].report.recovery?.score,
@@ -126,7 +129,7 @@ public enum Engine {
         EnergyModel.run(&days, now: now)
 
         var output = EngineOutput()
-        output.basis = basis; output.pulsePeaks = peaks
+        output.basis = basis; output.pulsePeaks = peaks; output.workoutLoads = workoutLoads
         output.suggestedSleepGoal = SleepGoal(age: HeartZones.plausibleAge(profile, on: now, calendar: calendar)).suggestion(from: days.filter { $0.number > today.number - 90 })
         output.training = TrainingStatus.report(days, calendar: calendar)
         var unasked = input

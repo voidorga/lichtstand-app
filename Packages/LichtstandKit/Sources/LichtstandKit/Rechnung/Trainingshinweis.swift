@@ -7,6 +7,7 @@ public enum TrainingHint {
     public static func make(on day: DayKey, report: DayReport?, units: [PlannedWorkout] = [], completed: Set<UUID> = [], workouts: [Workout] = [],
                             next: (unit: PlannedWorkout, day: DayKey)? = nil, phase: TrainingStatusReport.Phase? = nil,
                             now: Date = Date(), calendar: Calendar = .current) -> Briefing? {
+        let units = units.filter { $0.isSkipped != true || completed.contains($0.id) }      // Ausgelassenes ist kein Thema mehr
         let open = units.filter { !completed.contains($0.id) }
         let recovery = report?.recovery, load = report?.load
         // Steht die Belastung schon in einem eigenen Hinweis, wird sie hier nicht wiederholt.

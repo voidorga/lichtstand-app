@@ -62,7 +62,7 @@ enum PlanEditor {
                 try requireOpen(week)
                 plan.weeks[found.week].remove(at: found.index)
                 var moved = found.unit
-                moved.weekday = weekday
+                moved.weekday = weekday; moved.isSkipped = nil
                 plan.weeks[week - 1].append(moved)
                 try checkRoom(week)
                 return "\(title(moved)), \(route(found.week + 1, found.unit.weekday, week, weekday))"

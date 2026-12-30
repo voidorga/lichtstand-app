@@ -1,0 +1,117 @@
+import Foundation
+
+// Tage, Wochen und Verschieben eines Plans. Ein Plan beginnt an einem Montag, jede Woche folgt auf die davor.
+// Verschiebt sich etwas, kommen leere Wochen dazwischen: So behält alles davor seinen Tag und der Beginn sein Datum.
+
+public extension PlannedWorkout {
+    /// Hakt ab oder nimmt den Haken zurück. Ohne Haken gibt es auch keinen festgehaltenen Tag.
+    mutating func setDone(_ isDone: Bool) {
+        self.isDone = isDone
+        if !isDone { doneOn = nil }
+    }
+}
+
+public extension TrainingPlan {
+    /// So viele Wochen kann ein Plan mit seinen Pausen haben.
+    static let mostWeeks = 52
+
+    /// Montag einer Woche.
+    func weekStart(_ week: Int) -> DayKey { DayKey(number: start.number + week * 7) }
+    var lastDay: DayKey { DayKey(number: start.number + max(1, weeks.count) * 7 - 1) }
+
+    /// Der Tag einer Einheit. Wurde ihre Woche verschoben, nachdem sie erledigt war, bleibt es der alte.
+    func day(of unit: PlannedWorkout, week: Int) -> DayKey { unit.doneOn ?? DayKey(number: start.number + week * 7 + unit.weekday - 1) }
+
+    /// Alle Einheiten nach ihrem Tag.
+    var unitsByDay: [DayKey: [PlannedWorkout]] {
+        var days: [DayKey: [PlannedWorkout]] = [:]
+        for (index, week) in weeks.enumerated() { for unit in week { days[day(of: unit, week: index), default: []].append(unit) } }
+        return days
+    }
+    func units(on day: DayKey) -> [PlannedWorkout] { unitsByDay[day] ?? [] }
+
+    /// Nummer einer Woche, wie sie dasteht. Ruhewochen zählen nicht mit, sonst hieße die dritte Woche nach einer Pause plötzlich „Woche 5“.
+    func weekNumber(_ week: Int) -> Int? {
+        guard weeks.indices.contains(week), !weeks[week].isEmpty else { return nil }
+        return weeks[...week].filter { !$0.isEmpty }.count
+    }
+    /// Wochen mit Einheiten.
+    var trainingWeeks: Int { weeks.filter { !$0.isEmpty }.count }
+
+    /// Hält den Tag fest, an dem er pausiert oder endet, und vergisst ihn, sobald er weiterläuft.
+    mutating func noteStatus(on today: DayKey) {
+        pausedOn = status == .paused ? today : nil
+        finishedOn = status == .finished ? today : nil
+    }
+
+    // MARK: Verschieben
+
+    /// Die Woche, ab der sich ein laufender Plan verschieben lässt: die von `today`, solange darin etwas offen ist, sonst die nächste mit Offenem.
+    func movableWeek(on today: DayKey, completed: Set<UUID>) -> Int? {
+        let first = max(0, today.days(since: start)) / 7
+        return weeks.indices.first { index in index >= first && weeks[index].contains { !completed.contains($0.id) && $0.isSkipped != true } }
+    }
+
+    /// Frühester Montag, auf den diese Woche rücken kann: Davor dürfen nur leere Wochen wegfallen, und in die Vergangenheit geht nichts.
+    func earliestStart(ofWeek week: Int, on today: DayKey) -> DayKey {
+        let free = restWeeks(before: week)
+        let limit = free == week ? today.monday : weekStart(week - free)
+        return max(limit, today.monday)
+    }
+
+    private func restWeeks(before week: Int) -> Int { weeks.prefix(week).reversed().prefix(while: { $0.isEmpty }).count }
+
+    /// Rückt `week` und alles danach auf den Montag `monday`. Was davor liegt, bleibt, und Erledigtes behält seinen Tag.
+    /// `completed`: erledigte Einheiten, auch die nur durch ein Training belegten. Sie werden abgehakt, nach dem Verschieben fände sie der Abgleich nicht mehr.
+    func moving(week: Int, to monday: DayKey, completed: Set<UUID>) -> TrainingPlan {
+        guard weeks.indices.contains(week) else { return self }
+        let steps = (monday.monday.number - weekStart(week).number) / 7
+        guard steps != 0 else { return self }
+        var next = self
+        func keepDays(from first: Int) {
+            for w in first..<weeks.count {
+                for u in weeks[w].indices where completed.contains(weeks[w][u].id) || weeks[w][u].isDone {
+                    next.weeks[w][u].doneOn = day(of: weeks[w][u], week: w); next.weeks[w][u].isDone = true
+                }
+            }
+        }
+        let hasPast = weeks[...week].contains { units in units.contains { completed.contains($0.id) || $0.isDone } } || restWeeks(before: week) < week
+        if steps > 0 {
+            if !hasPast {
+                next.start = weekStart(steps)
+            } else if weeks.count + steps <= Self.mostWeeks {
+                keepDays(from: week)
+                next.weeks.insert(contentsOf: Array(repeating: [], count: steps), at: week)
+            } else {
+                // Nach sehr langer Pause wüchse der Plan ins Endlose. Dann rückt er ganz, nur Erledigtes behält seinen Tag.
+                keepDays(from: 0)
+                next.start = weekStart(steps)
+            }
+        } else {
+            let removed = min(-steps, restWeeks(before: week))
+            keepDays(from: week)
+            next.weeks.removeSubrange((week - removed)..<week)
+            if !hasPast { next.start = weekStart(steps + removed) }
+        }
+        // Liegt eine Einheit wieder dort, wo sie erledigt wurde, braucht es das Datum nicht mehr.
+        for w in next.weeks.indices {
+            for u in next.weeks[w].indices where next.weeks[w][u].doneOn == DayKey(number: next.start.number + w * 7 + next.weeks[w][u].weekday - 1) { next.weeks[w][u].doneOn = nil }
+        }
+        return next
+    }
+
+    /// Woche, ab der es nach einer Pause weitergeht: die letzte mit erledigten Einheiten, oder die nächste mit Einheiten, wenn dort nichts mehr offen ist.
+    var trainingResumeWeek: Int {
+        guard let last = weeks.lastIndex(where: { week in week.contains { $0.isDone } }) else { return 0 }
+        guard weeks[last].allSatisfy({ $0.isDone || $0.isSkipped == true }) else { return last }
+        return weeks.indices.first { $0 > last && !weeks[$0].isEmpty } ?? last
+    }
+
+    /// Ein angehaltener Plan, der weitergeht. Verpasste Wochen werden Ruhewochen, die Woche, in der er stehen blieb, ist dann diese.
+    func resumed(on today: DayKey) -> TrainingPlan {
+        var plan = self
+        plan.status = .active; plan.noteStatus(on: today)
+        let week = trainingResumeWeek, isOpen = weeks.indices.contains(week) && weeks[week].contains { !$0.isDone && $0.isSkipped != true }
+        return isOpen && weekStart(week) < today.monday ? plan.moving(week: week, to: today.monday, completed: doneUnits) : plan
+    }
+}
