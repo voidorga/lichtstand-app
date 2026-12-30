@@ -645,6 +645,9 @@ halts() { sed -n '/enum Halt: String/,/^ *}$/p' "$1" | grep -oE '^ *case [a-z, ]
 # Geht beim Umbau oder Zusammenführen ein Blatt verloren, setzt der Knopf davor nur noch einen Schalter, den niemand liest.
 hits=$(find App Watch WatchWidgets Widgets WidgetsAnsichten KomplikationAnsichten -name '*.swift' -print0 | xargs -0 perl Scripts/tote-schalter.pl 2>&1)
 [ -n "$hits" ] && report "Schalter ohne Wirkung, der Knopf dazu täte nichts. Lösung: das Blatt, Ziel oder die Bedingung dazu ergänzen (.sheet(isPresented: …)) oder den Schalter entfernen." "$hits"
+# Kommt in einer Gruppe ein Knopf dazu, schließt iOS das offene Menü daneben (gemessen am 30.12.2026).
+hits=$(perl -0777 -ne 's/"(?:[^"\\\n]|\\.)*"/"\"" . ("x" x (length($&) - 2)) . "\""/ge; while (/\bToolbarItemGroup\s*(\((?:[^()]++|(?1))*\))\s*(\{(?:[^{}]++|(?2))*\})/g) { my ($at, $bar) = ($-[0], $2); next unless $bar =~ /\b(?:Menu|MehrMenu)\b/ && $bar =~ /\b(?:if|switch)\b/; my $n = 1 + (substr($_, 0, $at) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Menü in einer Gruppe, in der etwas dazukommen kann: iOS schließt es dann. Lösung: jedem Knopf ein eigenes ToolbarItem geben, die Bedingung davor." "$hits"
 # Knöpfe in Kopfleisten sind weiß, das „i“ unter Karten ist grau.
 hits=$(perl -0777 -ne 's/"(?:[^"\\\n]|\\.)*"/"\"" . ("x" x (length($&) - 2)) . "\""/ge; while (/(?:\.toolbar|\bToolbarItem(?:Group)?)\s*(\((?:[^()]++|(?1))*\))?\s*(\{(?:[^{}]++|(?2))*\})/g) { my ($at, $bar) = ($-[2], $2); while ($bar =~ /\bInfoButton(\((?:[^()]++|(?1))*\))/g) { next if index($1, "isInBar: true") >= 0; my $n = 1 + (substr($_, 0, $at + $-[0]) =~ tr/\n//); print "$ARGV:$n\n" } }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Graues „i“ in einer Kopfleiste. Lösung: InfoButton(…, isInBar: true)." "$hits"

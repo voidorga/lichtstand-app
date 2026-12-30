@@ -116,6 +116,8 @@ enum Pruefansicht: String, CaseIterable {
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
     static let isHeld = arguments.contains("-angehalten")
 
+    /// `-bild-haelt`: Das Bild zum Teilen auf der Seite Biologie wartet auf `Halt.bild`.
+    static let holdsPicture = arguments.contains("-bild-haelt")
     /// `-laden-haelt`: Der Start wartet zweimal auf `Halt.laden`, vor den eigenen Daten und vor Apple Health.
     static let holdsLoading = arguments.contains("-laden-haelt")
 

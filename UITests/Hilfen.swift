@@ -154,7 +154,7 @@ struct Bediener {
     enum Halt: String {
         case antwort, suche, rechnen, zuruecknehmen
         case ki, netz, rueckzug
-        case laden
+        case laden, bild
         case meldung
     }
 

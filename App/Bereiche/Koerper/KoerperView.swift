@@ -41,7 +41,12 @@ struct KoerperView: View {
                 .onChange(of: opensSetup, initial: true) { if opensSetup { setup = .first } }
                 .onChange(of: opensReveal, initial: true) { if opensReveal, !hasSheet { offered = report?.asOf; setup = .weekly } }
                 .sheet(isPresented: $entersBlood) { LaborEintragView(markers: model.bloodMarkers) }
-                .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
+                .task(id: pictureKey) {
+                    #if DEBUG
+                    if Pruefansicht.holdsPicture, report != nil { await Halt.bild.wait() }
+                    #endif
+                    picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) }
+                }
         }
     }
 
@@ -67,11 +72,14 @@ struct KoerperView: View {
         return "\(report.asOf) \(report.biological) \(report.chronological) \(model.data.settings.demoMode)"
     }
 
-    private var barItems: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if let picture, report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess {
+    /// Zwei Einträge statt einer Gruppe: In einer Gruppe schließt iOS das offene Menü, sobald „Teilen“ dazukommt.
+    @ToolbarContentBuilder private var barItems: some ToolbarContent {
+        if let picture, report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess {
+            ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             MehrMenu {
                 Button("Körperwerte eintragen", systemImage: "scalemass") { entersBody = true }
                 Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }

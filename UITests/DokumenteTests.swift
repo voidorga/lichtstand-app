@@ -302,6 +302,20 @@ final class DokumenteTests: BiologieTestfall {
         }
     }
 
+    /// Kurz nach dem Start kommt oben „Teilen“ dazu. Das Menü daneben bleibt dabei offen, sonst geht ein Tipp ins Leere.
+    func testMenueBleibtOffen() {
+        let user = Bediener("koerper", options: ["-bild-haelt"])
+        user.expect("Biologisches Alter", timeout: 20); user.settle()
+        XCTAssertFalse(user.app.navigationBars.buttons["Teilen"].exists, "„Teilen“ ist schon vorher da")
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.expect("Eigene Körperwerte")
+        Bediener.release(.bild)
+        XCTAssertFalse(user.element("Eigene Körperwerte", in: .button).waitForNonExistence(timeout: 5), "Das Menü schließt sich, wenn „Teilen“ dazukommt")
+        user.tap("Eigene Körperwerte")
+        XCTAssertTrue(user.app.navigationBars["Körperwerte"].waitForExistence(timeout: 8)); user.settle()
+        user.tap(user.app.navigationBars.buttons.firstMatch)
+        XCTAssertTrue(user.app.navigationBars.buttons["Teilen"].waitForExistence(timeout: 15), "„Teilen“ fehlt")
+    }
+
     private func openReport(_ kind: String, options: [String] = []) -> Bediener {
         let user = Bediener("koerper", options: ["-probebefund", kind, "-ohne-modell"] + options)
         user.expect("Biologisches Alter", timeout: 20)
