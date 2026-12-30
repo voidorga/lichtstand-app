@@ -7,7 +7,7 @@ import SwiftUI
 /// Nur im Debug-Build: öffnet eine Ansicht direkt mit Beispieldaten, damit die CI jede Seite fotografieren kann.
 /// Start: `-pruefansicht schlaf`
 enum Pruefansicht: String, CaseIterable {
-    case heute, tagebuch, training, koerper, start, eintrag, assistent, einstellungen
+    case heute, tagebuch, training, koerper, start, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
@@ -117,7 +117,6 @@ enum Pruefansicht: String, CaseIterable {
         switch self {
         case .start: StartView()
         case .startEnde: StartView(step: .finish)
-        case .eintrag: SchnellEintragSheet()
         case .assistent: AssistentView()
         case .gespraech: GespraechBeispiel()
         case .gespraechsprobe: Gespraechsprobe()

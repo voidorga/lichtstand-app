@@ -307,9 +307,10 @@ struct Bediener {
 
     /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen
     /// iPhone bis unter die Kopfleiste, wo kein Tipp ankommt. Deshalb kleine Schritte, die am Ende halten, und notfalls einer zurück.
-    private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40) -> Bool {
+    /// `side`: Anteil der Breite, an dem gezogen wird, sonst ganz am Rand neben allen Knöpfen.
+    private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40, side: CGFloat = 0.02) -> Bool {
         func drag(from start: CGFloat, to end: CGFloat) {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: end))
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: side, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: side, dy: end))
             timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3) }
         }
         for _ in 0..<40 where !Haengewache.shared.isOver {
@@ -325,7 +326,7 @@ struct Bediener {
     }
 
     /// Rollt in beide Richtungen, bis die Mitte frei liegt. Für Seiten, auf denen das Ziel auch weiter oben stehen kann.
-    func reach(_ target: XCUIElement) -> Bool { reach(target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), margin: app.frame.height > 800 ? 40 : 0) }
+    func reach(_ target: XCUIElement, side: CGFloat = 0.02) -> Bool { reach(target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), margin: app.frame.height > 800 ? 40 : 0, side: side) }
 
     /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
     static let healthDialog: TimeInterval = 90
@@ -475,6 +476,25 @@ struct Bediener {
         for _ in 0..<4 where !button.exists { app.swipeDown(velocity: .fast) }
         guard button.waitForExistence(timeout: 5) else { XCTFail("Bereich „\(tab)“ fehlt", file: file, line: line); return }
         touch(button)
+        // Das Menü wächst erst aus der Leiste.
+        if tab == "Eintragen" { _ = Rueckruf.wait(5) { isReachable(app.buttons["Wasser"].firstMatch) } }
+    }
+
+    /// Öffnet über das Plus ein Eintragsblatt. `title`: seine Überschrift, wenn sie anders heißt als der Knopf.
+    func openEntry(_ name: String, title: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        open(tab: "Eintragen", file: file, line: line)
+        // Genau dieser Name: „250 ml Wasser eintragen“ enthält auch „Wasser“.
+        let button = app.buttons[name].firstMatch
+        guard button.waitForExistence(timeout: 8), isReachable(button) || reach(button, side: 0.06) else { XCTFail("„\(name)“ fehlt im Menü hinter dem Plus", file: file, line: line); return }
+        tap(button, file: file, line: line) { app.navigationBars[title ?? name].waitForExistence(timeout: 10) }
+    }
+
+    /// Im Journal steht heute genau so viel Wasser, z. B. „250 ml“. „1.250 ml“ zählt nicht.
+    func expectWater(_ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) { expectDrink("Wasser", amount, timeout: timeout, file: file, line: line) }
+    func expectDrink(_ drink: String, _ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
+        open(tab: "Journal", file: file, line: line)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label MATCHES %@", drink, ".*[^0-9.]" + amount + "([^0-9].*)?")).firstMatch
+        expect(row, "\(drink) \(amount)", timeout, file, line)
     }
 }
 

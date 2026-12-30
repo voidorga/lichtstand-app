@@ -162,6 +162,8 @@ private struct VerlaufDiagramm: View {
         return (low >= 0 ? max(0, low - room) : low - room)...(high + room)
     }
 
+    private var scale: AxisScale { metric.axisScale(bounds) }
+
     /// Der ganze gewählte Zeitraum, auch wenn am Anfang Werte fehlen. Mittag, weil die Punkte dort stehen.
     private var period: ClosedRange<Date> {
         let end = metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today
@@ -190,10 +192,10 @@ private struct VerlaufDiagramm: View {
         .dateAxis(period)
         .measuresMean(mean.map { metric.text($0) }, $measure)
         .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
+            AxisMarks(position: .trailing, values: scale.values) { value in
                 AxisGridLine().foregroundStyle(Theme.line)
                 AxisValueLabel {
-                    if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, span: bounds.upperBound - bounds.lowerBound)).foregroundStyle(Theme.textFaint) }
+                    if let number = value.as(Double.self) { Text.ganz(metric.axisText(number, scale)).foregroundStyle(Theme.textFaint) }
                 }
             }
         }

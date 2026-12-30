@@ -54,8 +54,277 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-wasser", in: self)
         Bediener.release(.meldung)
         XCTAssertTrue(user.element("250 ml Wasser eingetragen").waitForNonExistence(timeout: 10), "Der Hinweis bleibt stehen")
+        user.openEntry("Wasser")
         user.tap("Letzten Eintrag löschen")
         user.expect("250 ml Wasser gelöscht")
+    }
+
+    /// Das Menü hinter dem Plus: sechs Knöpfe und drei Kapseln, ohne Überschrift, über der abgedunkelten Seite. Die Leiste bleibt vorn, das Plus ist ein X.
+    /// X, ein Tipp daneben, ein Bereich und Herunterziehen schließen es.
+    func testPlusMenue() {
+        // Ein Fehler soll die übrigen Wege zum Schließen nicht verdecken.
+        continueAfterFailure = true
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        for (suffix, options) in [("", []), ("-gross", large)] {
+            let user = Bediener("heute", options: options + ["-umbruch"])
+            let first = user.app.buttons["Wasser"].firstMatch, settings = user.element("Einstellungen", in: .button)
+            XCTAssertTrue(settings.waitForExistence(timeout: 20), "„Einstellungen“ fehlt\(suffix)")
+            let ring = user.app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Erholung'")).firstMatch
+            XCTAssertTrue(ring.waitForExistence(timeout: 30), "Der Ring „Erholung“ fehlt\(suffix)")
+            user.open(tab: "Eintragen")
+            XCTAssertTrue(first.waitForExistence(timeout: 10), "Das Menü geht nicht auf\(suffix)"); user.settle()
+            user.photograph("plus-menue\(suffix)", in: self)
+            XCTAssertFalse(user.app.navigationBars["Eintragen"].exists, "Das Menü hat wieder eine Kopfleiste\(suffix)")
+            for name in ["Wasser", "Koffein", "Mahlzeit", "Training", "Gewicht", "Stimmung", "250 ml Wasser eintragen", "500 ml Wasser eintragen", "Filterkaffee mit 90 mg Koffein eintragen"] {
+                let button = user.app.buttons[name].firstMatch
+                guard button.exists else { XCTFail("„\(name)“ fehlt\(suffix)"); continue }
+                XCTAssertGreaterThanOrEqual(min(button.frame.width, button.frame.height), 43.5, "„\(name)“ ist zu klein\(suffix)")
+                // In normaler Schrift ist alles auf einen Blick da, in großer rollt es auf dem kleinen iPhone.
+                if suffix.isEmpty { XCTAssertTrue(user.isReachable(button), "„\(name)“ ist nicht zu sehen") }
+            }
+            let bar = user.app.tabBars, close = bar.buttons["Schließen"], plus = bar.buttons["Eintragen"]
+            XCTAssertTrue(user.isReachable(close), "Das Plus ist kein X\(suffix)"); XCTAssertFalse(plus.exists, "Neben dem X steht noch das Plus\(suffix)")
+            XCTAssertTrue(user.isReachable(bar.buttons["Biologie"]), "Die Leiste ist verdeckt\(suffix)")
+            XCTAssertFalse(settings.exists, "VoiceOver erreicht die Kopfleiste hinter dem Menü\(suffix)")
+            XCTAssertFalse(ring.exists, "VoiceOver erreicht die Seite hinter dem Menü\(suffix)")
+            // Das Glas beginnt 24 Punkt über dem ersten Knopf. Sitzt das Menü zu hoch, ragt es auf dem kleinen iPhone unter die Uhrzeit, auf dem großen klafft unten eine Lücke.
+            XCTAssertGreaterThanOrEqual(first.frame.minY - 24, 24, "Das Menü ragt unter die Uhrzeit\(suffix): \(first.frame)")
+            let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch, gap = close.frame.minY - coffee.frame.maxY
+            XCTAssertLessThan(gap, 25, "Das Menü sitzt zu hoch über der Leiste\(suffix): \(coffee.frame)")
+            if suffix.isEmpty {
+                XCTAssertGreaterThanOrEqual(gap, 0, "Die Kapseln liegen unter der Leiste")
+                user.tap(close) { first.waitForNonExistence(timeout: 8) }
+                XCTAssertTrue(plus.waitForExistence(timeout: 5), "Aus dem X wird kein Plus"); user.settle()
+                XCTAssertTrue(settings.exists, "Nach dem Schließen fehlt VoiceOver die Seite")
+                user.open(tab: "Eintragen"); user.settle()
+                user.tap(bar.buttons["Journal"]) { first.waitForNonExistence(timeout: 8) }
+                XCTAssertTrue(bar.buttons["Journal"].isSelected, "Der Bereich wechselt nicht"); user.settle()
+                let insights = user.element("Einblicke", in: .button)
+                XCTAssertTrue(insights.waitForExistence(timeout: 5), "Im Journal fehlt „Einblicke“")
+                user.open(tab: "Eintragen"); user.settle(); user.photograph("plus-menue-journal", in: self)
+                XCTAssertFalse(insights.exists, "VoiceOver erreicht die Kopfleiste des Journals hinter dem Menü")
+                user.tap(bar.buttons["Journal"]) { first.waitForNonExistence(timeout: 8) }
+                user.open(tab: "Übersicht")
+                XCTAssertTrue(settings.waitForExistence(timeout: 5), "Nach dem Bereichswechsel fehlt VoiceOver die Übersicht")
+                user.open(tab: "Eintragen"); user.settle()
+                XCTAssertGreaterThan(first.frame.minY, user.app.frame.height * 0.45, "Das Menü füllt mehr als die halbe Seite")
+                user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
+                XCTAssertTrue(first.waitForNonExistence(timeout: 8), "Ein Tipp daneben schließt das Menü nicht")
+                user.open(tab: "Eintragen"); XCTAssertTrue(first.waitForExistence(timeout: 10), "Das Menü geht kein zweites Mal auf"); user.settle()
+            }
+            // Ist das Menü gerollt, geht der erste Wisch erst an seinen Anfang.
+            for _ in 0..<3 where first.exists {
+                first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: .fast, thenHoldForDuration: 0)
+                _ = first.waitForNonExistence(timeout: 3)
+            }
+            XCTAssertFalse(first.exists, "Herunterziehen schließt das Menü nicht\(suffix)")
+            XCTAssertTrue(user.app.tabBars.buttons["Eintragen"].waitForExistence(timeout: 5), "Die Seite ist nicht wieder da\(suffix)")
+        }
+    }
+
+    /// Beim Schließen läuft das Menü in einem Zug in die Leiste, auf jedem Weg. Gemessen wird bei jedem Bild, wo seine Oberkante wirklich steht (`MenueWeg`).
+    /// Früher zog es ein schneller Wisch beim Loslassen noch einmal hoch, und auf iOS 27 verschwand es nach dem X ohne Bewegung.
+    func testPlusSchliessen() {
+        continueAfterFailure = true
+        let user = Bediener("heute", options: ["-menue-weg"]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars
+        let report = user.app.descendants(matching: .any)["menueweg"].firstMatch
+        /// Zieht vom ersten Knopf aus nach unten, `part`: Anteil des Wegs bis zur Leiste.
+        func pull(_ part: CGFloat, speed: CGFloat, hold: TimeInterval) {
+            let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), way = bar.firstMatch.frame.midY - first.frame.midY
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: way * part)), withVelocity: XCUIGestureVelocity(rawValue: speed), thenHoldForDuration: hold)
+        }
+        user.settle()
+        let ways: [(name: String, rest: Rest, close: () -> Void)] = [
+            ("X", .whole, { user.tap(bar.buttons["Schließen"]) }),
+            ("Tipp daneben", .whole, { user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))) }),
+            ("Kapsel", .whole, { user.tap(user.app.buttons["250 ml Wasser eintragen"].firstMatch) }),
+            ("Ziehen", .part, { pull(0.5, speed: 300, hold: 0) }),
+            ("Ziehen und halten", .part, { pull(0.5, speed: 300, hold: 0.4) }),
+            ("Wischen", .little, { pull(0.9, speed: 2500, hold: 0) }),
+            ("Offener Bereich", .whole, { user.tap(bar.buttons["Übersicht"]) }),
+        ]
+        // Zweimal: Dass die Leiste nach dem Schließen stehen blieb, traf nicht jeden Durchgang.
+        for way in ways + ways {
+            user.open(tab: "Eintragen"); user.settle(); way.close()
+            XCTAssertTrue(first.waitForNonExistence(timeout: 8), "\(way.name): Das Menü schließt nicht"); Thread.sleep(forTimeInterval: 0.5)
+            checkClosing(report.label, name: way.name, rest: way.rest)
+            // Danach ist die Seite wieder da: kein Blatt von einem Knopf unter dem Finger, kein leerer Bereich.
+            guard bar.buttons["Eintragen"].waitForExistence(timeout: 5), user.element("Einstellungen", in: .button).exists, user.element("Frag Lichtstand", in: .button).waitForExistence(timeout: 5) else { user.photograph("schliessen-\(way.name)", in: self); return XCTFail("\(way.name): Danach fehlt die Übersicht, das Plus oder die Frageleiste") }
+        }
+        // Ein Stück gezogen und losgelassen: Es geht zurück, ohne zu federn.
+        user.open(tab: "Eintragen"); user.settle(); let top = first.frame.minY
+        pull(0.12, speed: 100, hold: 0.4); user.settle()
+        XCTAssertTrue(first.exists, "Ein kurzer Zug schließt das Menü"); XCTAssertEqual(first.frame.minY, top, accuracy: 1, "Nach einem kurzen Zug steht das Menü nicht wieder ganz")
+        let back = MenuePath(report.label).after("auf")
+        for (old, new) in zip(back, back.dropFirst()) where new.top > old.top + 2 { XCTFail("Nach einem kurzen Zug sackt das Menü ab: \(report.label)"); break }
+        // Der zweite Tipp auf das X fällt in die Bewegung.
+        bar.buttons["Schließen"].doubleTap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 8), "Ein Doppeltipp auf das X lässt das Menü offen"); user.settle()
+        XCTAssertTrue(user.element("Einstellungen", in: .button).exists, "Nach einem Doppeltipp auf das X fehlt die Übersicht")
+        // Gleich nach dem Schließen wieder geöffnet, bleibt es offen. Das Ende der alten Bewegung räumt es nicht weg.
+        user.open(tab: "Eintragen"); user.settle()
+        user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))); user.open(tab: "Eintragen"); user.settle()
+        XCTAssertTrue(user.isReachable(first), "Gleich wieder geöffnet, ist das Menü weg")
+    }
+
+    /// Aufzeichnung von `MenueWeg`: „ms:Oberkante/Deckkraft“, dazwischen Ereignisse wie „ms:zu“.
+    private struct MenuePath {
+        struct Place { let top: Int, opacity: Int }
+        private let steps: [String]
+        init(_ report: String) { steps = report.split(separator: " ").compactMap { $0.split(separator: ":").last.map(String.init) } }
+        var isCalm: Bool { steps.contains("ruhig") }
+        /// iOS hat beim Tipp auf das X den Bereich gewechselt, statt vorher zu fragen.
+        var hasSwitched: Bool { steps.contains("wechsel") }
+        /// Die Lagen nach dem letzten `event`, davor die, in der es begann.
+        func after(_ event: String) -> [Place] {
+            guard let start = steps.lastIndex(of: event) else { return [] }
+            return (steps[..<start].compactMap(place).suffix(1) + steps[start...].compactMap(place))
+        }
+        private func place(_ step: String) -> Place? {
+            let parts = step.split(separator: "/").compactMap { Int($0) }
+            return parts.count == 2 ? Place(top: parts[0], opacity: parts[1]) : nil
+        }
+    }
+
+    /// So viel Weg liegt nach dem Tipp oder Loslassen noch vor dem Menü. Nach dem Wischen steht es fast unten, dort zählt nur die Richtung.
+    private enum Rest { case whole, part, little }
+
+    private func checkClosing(_ report: String, name: String, rest: Rest, file: StaticString = #filePath, line: UInt = #line) {
+        let path = MenuePath(report), places = path.after("zu")
+        guard let start = places.first, let end = places.last else { return XCTFail("\(name): keine Bewegung aufgezeichnet: \(report)", file: file, line: line) }
+        // Mit „Bewegung reduzieren“ blendet es nur aus, sonst läuft die Oberkante nach unten.
+        let values = path.isCalm ? places.map { 100 - $0.opacity } : places.map(\.top), way = (path.isCalm ? 100 : end.top) - (path.isCalm ? 100 - start.opacity : start.top)
+        for (old, new) in zip(values, values.dropFirst()) where new < old - 2 { XCTFail("\(name): Das Menü geht beim Schließen von \(old) zurück auf \(new): \(report)", file: file, line: line); break }
+        XCTAssertFalse(path.hasSwitched, "\(name): iOS wechselt beim Plus den Bereich, `PlusOhneWechsel` greift nicht: \(report)", file: file, line: line)
+        guard rest != .little else { return }
+        let between = Set(values.filter { $0 > values[0] + way / 10 && $0 < values[0] + way * 9 / 10 }).count
+        // Mehr zu verlangen, wäre auf einem stockenden Mac rot. Mit dem Fehler war es auf iOS 27 keine einzige.
+        XCTAssertGreaterThanOrEqual(between, 2, "\(name): Das Menü verschwindet ohne Bewegung: \(report)", file: file, line: line)
+        if !path.isCalm, rest == .whole { XCTAssertGreaterThan(end.top - start.top, 100, "\(name): Das Menü erreicht die Leiste nicht: \(report)", file: file, line: line) }
+    }
+
+    /// Jeder Knopf öffnet genau sein Blatt. Danach ist die Seite wieder da, nicht das Menü. Gewicht und Stimmung melden sich über der Seite.
+    func testPlusKnoepfe() {
+        let user = Bediener("heute", options: ["-meldung-steht"])
+        for (name, title, close) in [("Wasser", "Wasser", "Fertig"), ("Koffein", "Koffein", "Fertig"), ("Mahlzeit", "Essen eintragen", "Fertig"), ("Training", "Training eintragen", "Abbrechen")] {
+            user.openEntry(name, title: title); user.settle()
+            user.photograph("plus-\(name)", in: self)
+            user.tap(user.app.navigationBars[title].buttons[close])
+            XCTAssertTrue(user.app.navigationBars[title].waitForNonExistence(timeout: 8), "„\(title)“ schließt nicht"); user.settle()
+            XCTAssertFalse(user.app.buttons["250 ml Wasser eintragen"].exists, "Nach „\(title)“ geht das Menü wieder auf")
+        }
+        user.openEntry("Gewicht"); user.settle(); user.photograph("eintrag-Gewicht", in: self)
+        // Der breite Knopf im Blatt, das Plus heißt genauso.
+        guard let enter = user.app.buttons.matching(identifier: "Eintragen").allElementsBoundByIndex.max(by: { $0.frame.width < $1.frame.width }) else { return XCTFail("„Eintragen“ fehlt") }
+        user.tap(enter); user.expect("kg eingetragen"); user.settle()
+        user.photograph("plus-gewicht-eingetragen", in: self)
+        XCTAssertFalse(user.app.buttons["Rückgängig"].exists, "„Rückgängig“ gibt es nur bei Getränken")
+        user.openEntry("Stimmung"); user.settle(); user.photograph("eintrag-Stimmung", in: self)
+        // Ein Tipp auf die gewählte Antwort löschte sie.
+        let isBest = user.element("Stimmung: 5 von 5", in: .button).isSelected
+        user.tap(isBest ? "Stimmung: 1 von 5" : "Stimmung: 5 von 5"); user.expect("Stimmung eingetragen")
+    }
+
+    /// „Rückgängig“ steht auf jeder Seite frei über den Leisten und nimmt genau den Eintrag der Meldung zurück, auch wenn danach etwas dazukam.
+    func testPlusRueckgaengig() {
+        let user = Bediener(options: ["-meldung-steht"])
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("250 ml Wasser eingetragen")
+        let undo = user.app.buttons["Rückgängig"].firstMatch, bar = user.element("Frag Lichtstand", in: .button)
+        for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
+            user.open(tab: tab); user.settle()
+            XCTAssertTrue(user.isReachable(undo), "\(tab): „Rückgängig“ ist nicht zu sehen")
+            XCTAssertLessThanOrEqual(undo.frame.maxY, bar.frame.minY, "\(tab): Die Meldung liegt auf der Frageleiste")
+            user.photograph("plus-rueckgaengig-\(tab)", in: self)
+        }
+        user.expectWater("250 ml")
+        // Der letzte Eintrag ist jetzt ein anderer. Nicht über das Plus: Öffnet sich das Menü, geht die Meldung weg.
+        let row = user.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wasser' AND label CONTAINS '250 ml'")).firstMatch
+        XCTAssertTrue(user.reach(row), "Die Zeile „Wasser“ ist nicht zu erreichen")
+        user.tap(row) { user.app.navigationBars["Wasser"].waitForExistence(timeout: 10) }
+        user.tap("500 ml"); user.expect("500 ml Wasser eingetragen"); user.tap("Fertig"); user.settle()
+        user.expectWater("750 ml")
+        user.tap(undo); user.expect("250 ml Wasser gelöscht")
+        user.expectWater("500 ml")
+        user.photograph("plus-rueckgaengig-danach", in: self)
+    }
+
+    /// Zwei schnelle Tipps auf eine Kapsel tragen einmal ein.
+    func testPlusDoppeltippAufKapsel() {
+        let user = Bediener(options: ["-meldung-steht"])
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.open(tab: "Eintragen"); user.settle()
+        user.app.buttons["250 ml Wasser eintragen"].firstMatch.doubleTap(); Thread.sleep(forTimeInterval: 3)
+        user.expect("250 ml Wasser eingetragen")
+        user.expectWater("250 ml")
+        // Öffnet sich das Menü wieder, läge die Meldung auf seinen Knöpfen.
+        XCTAssertTrue(user.app.buttons["Rückgängig"].exists, "Die Meldung ist schon weg")
+        user.open(tab: "Eintragen"); user.settle()
+        XCTAssertTrue(user.isReachable(user.app.buttons["Gewicht"].firstMatch), "Das Menü ist nicht frei")
+        XCTAssertFalse(user.app.buttons["Rückgängig"].exists, "Die Meldung liegt über dem Menü")
+    }
+
+    /// Ein Doppeltipp auf das Plus öffnet nur das Menü. Der zweite Tipp trifft schon das X und darf es weder schließen noch etwas eintragen.
+    func testPlusDoppeltippAufPlus() {
+        let user = Bediener(options: ["-meldung-steht"])
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        let plus = user.app.tabBars.buttons["Eintragen"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "Das Plus fehlt"); user.settle()
+        plus.doubleTap(); Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(user.app.buttons["Rückgängig"].exists, "Der zweite Tipp hat etwas eingetragen")
+        XCTAssertTrue(user.isReachable(user.app.buttons["Wasser"].firstMatch), "Das Menü ist nicht offen")
+        user.photograph("plus-doppeltipp", in: self)
+        // Im Journal steht nur dieser eine Kaffee.
+        user.tap(user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch); user.expect("90 mg Koffein eingetragen"); user.settle()
+        user.expectDrink("Koffein", "90 mg")
+    }
+
+    /// Nach jedem Doppeltipp steht der runde Knopf noch für VoiceOver da und wirkt. iOS 27 versteckte ihn nach einem überhörten Tipp in 7 von 20 Fällen, iOS 26 nie.
+    /// Damit es auch dort auffällt: Kein überhörter Tipp darf die Leiste erreichen („ueberhoert“ in `MenueWeg`).
+    func testPlusBleibtNachDoppeltipp() {
+        continueAfterFailure = true
+        let user = Bediener("heute", options: ["-menue-weg"]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars.firstMatch
+        let report = user.app.descendants(matching: .any)["menueweg"].firstMatch, plus = bar.buttons["Eintragen"], cross = bar.buttons["Schließen"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "Das Plus fehlt"); user.settle()
+        for round in 1...5 {
+            plus.doubleTap()
+            guard first.waitForExistence(timeout: 8) else { return XCTFail("\(round): Das Plus öffnet das Menü nicht") }
+            user.settle()
+            guard cross.waitForExistence(timeout: 5) else { user.photograph("doppeltipp-\(round)", in: self); return XCTFail("\(round): Nach einem Doppeltipp auf das Plus fehlt das X") }
+            cross.doubleTap()
+            XCTAssertTrue(first.waitForNonExistence(timeout: 8), "\(round): Das X schließt das Menü nicht"); user.settle()
+            XCTAssertFalse(report.label.contains("ueberhoert"), "\(round): Der zweite Tipp erreicht die Leiste: \(report.label)")
+            guard plus.waitForExistence(timeout: 5) else { user.photograph("doppeltipp-\(round)", in: self); return XCTFail("\(round): Nach einem Doppeltipp auf das X fehlt das Plus") }
+        }
+        user.tap(plus); XCTAssertTrue(first.waitForExistence(timeout: 8), "Zuletzt öffnet das Plus das Menü nicht")
+    }
+
+    /// In großer Schrift steht „Rückgängig“ unter dem Text.
+    func testPlusRueckgaengigGross() {
+        let user = Bediener("heute", options: ["-meldung-steht", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        user.open(tab: "Eintragen")
+        // Die letzte Kapsel liegt auf dem kleinen iPhone unter dem Rand und auch ganz nach unten gerollt dicht daran.
+        let coffee = user.app.buttons["Filterkaffee mit 90 mg Koffein eintragen"].firstMatch
+        // Neben dem Glas ginge der Zug an die Seite dahinter.
+        XCTAssertTrue(user.reach(coffee, side: 0.06), "„Kaffee“ ist nicht zu erreichen")
+        user.tap(coffee); user.expect("90 mg Koffein eingetragen"); user.settle()
+        user.photograph("plus-rueckgaengig-gross", in: self)
+        user.tap("Rückgängig"); user.expect("90 mg Koffein gelöscht")
+    }
+
+    /// Das Menü hinter dem Plus gehört zu dem Tag, an dem es aufging, und gibt ihn an das Eintragsblatt weiter.
+    func testPlusUeberMitternacht() {
+        let user = Bediener("heute", environment: Bediener.beforeMidnight.environment)
+        user.expect("Erholung", timeout: 30); user.settle()
+        user.open(tab: "Eintragen"); XCTAssertTrue(user.app.buttons["Wasser"].firstMatch.waitForExistence(timeout: 10), "Das Menü geht nicht auf")
+        XCTAssertFalse(user.element("Eintrag für").exists, "Heute braucht das Menü keinen Tag")
+        user.expect("Eintrag für gestern", timeout: 150)
+        // Danach lädt die App den neuen Tag, erst dann zählt der Tipp.
+        Thread.sleep(forTimeInterval: 15); user.settle()
+        user.photograph("mitternacht-plus", in: self)
+        user.tap(user.app.buttons["Stimmung"].firstMatch) { user.app.navigationBars["Stimmung"].waitForExistence(timeout: 10) }
+        user.expect("Eintrag für gestern")
+        user.photograph("mitternacht-plus-blatt", in: self)
     }
 
     /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
@@ -64,14 +333,13 @@ final class AblaufTests: XCTestCase {
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen")
         user.tap("250 ml")
-        user.expect("Heute 250 ml")
-        user.tap("Fertig")
+        user.expectWater("250 ml")
+        user.open(tab: "Übersicht")
         switchDemo(user)
         user.expect("Du siehst Beispieldaten", timeout: 20)
         user.photograph("ablauf-demo-an", in: self)
         switchDemo(user)
-        user.open(tab: "Eintragen")
-        user.expect("Heute 250 ml", timeout: 20)
+        user.expectWater("250 ml")
         user.photograph("ablauf-demo-aus", in: self)
     }
 
