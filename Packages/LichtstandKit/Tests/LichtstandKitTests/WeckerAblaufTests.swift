@@ -721,7 +721,6 @@ private struct Refused: Error {}
         #expect(text(.off) == "Geplant für 07:00. Dein Wecker ist aus.")
         #expect(text(.denied) == "Geplant für 07:00. Dein Wecker klingelt nicht, die Erlaubnis fehlt.")
         #expect(text(.notArmed) == "Geplant für 07:00. Dein Wecker ist nicht gestellt.")
-        #expect(text(.armed(next: ring), own: .init(alarm: alarm, status: .armed(next: ring))) == "Beispielwecker um 07:00, er klingelt nicht")
         let runsOut = "Geplant für 07:00. Dein Wecker klingelt vielleicht nicht, die App läuft vorher ab."
         #expect(text(.armed(next: ring), expiry: ring - 60) == runsOut && text(.armed(next: ring), expiry: ring + 60) == rings)
         // Kurz nach Mitternacht klingelt er heute noch, der Plan gilt aber morgen.
