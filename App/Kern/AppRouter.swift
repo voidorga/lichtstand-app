@@ -52,9 +52,14 @@ final class AppRouter {
     var card: AssistantCard?
     init(section: Section = .heute) { self.section = section }
 
+    /// So lange zählt ein weiterer Tipp auf das Plus noch nicht.
+    var plusPause: Duration {
+        guard let menuChanged else { return .zero }
+        return max(.milliseconds(500) - menuChanged.duration(to: .now), .zero)
+    }
     /// Das Plus öffnet das Menü und schließt es als X. So kurz danach gilt ein Tipp als zweiter eines Doppeltipps.
     func toggleEntryMenu() {
-        if let menuChanged, menuChanged.duration(to: .now) < .milliseconds(500) { return }
+        if plusPause > .zero { return }
         menuChanged = .now
         // Eine Meldung vom letzten Eintrag läge sonst über den Knöpfen.
         if !isEntryMenuOpen { entryHint = nil }
