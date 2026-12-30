@@ -175,7 +175,7 @@ public enum NightValues {
     private static let doubtfulSpread = 2.5
 }
 
-/// Warum der HRV-Wert einer Nacht weniger sicher ist. Eine einzelne Messung allein ist kein Grund: Bei vielen Uhren ist das eine normale Nacht.
+/// Warum der HRV-Wert einer Nacht weniger sicher ist. Eine einzelne Messung allein ist kein Grund: Bei manchen Uhren ist das eine normale Nacht.
 public enum NightDoubt: Sendable, Equatable {
     /// Die zwei Messungen liegen weit auseinander.
     case spread

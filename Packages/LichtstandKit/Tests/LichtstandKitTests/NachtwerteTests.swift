@@ -196,7 +196,7 @@ import Testing
         _ = cache.setFailure(series: series[5].id, at: at(lastDay, 6.5))
         #expect(shown().value == 50 && !shown().isReading && shown().counted == 2 && shown().outside == 1)
         #expect(shown().series.map(\.measure) == [result(40), result(60), bad, nil]); #expect(shown().series.map(\.hasFailed) == [false, false, false, true])
-        for number in 0..<6 {
+        for number in 0..<12 {
             let demo = MeasuredNight.demo(DayKey(number: lastDay.number + number), value: 72, from: at(lastDay, 0))
             #expect(isClose(NightValues.rmssd(demo.series.map { $0.measure?.value }), 72) && isClose(demo.ownRMSSD.night.mean, 72), "\(number)")
         }
