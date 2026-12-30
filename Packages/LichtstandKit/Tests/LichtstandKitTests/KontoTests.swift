@@ -486,8 +486,10 @@ private func code(_ text: String = "ABCDE-FGH23") throws -> InviteCode { try #re
         await phone.share([.sleep]); try await signedIn(phone)
         #expect(SyncText.expired(phone.engine.state, now: phone.clock.now, calendar: berlin).contains("demselben Apple-Konto"))
         phone.server.expire(); try phone.restart(); await phone.engine.run()
+        #expect(phone.server.areas.count == 1)
+        // Die Kopie stammt von hier, keine KI liest sie, und ohne neue Zustimmung gibt es keine Freigabe: Sie geht weg.
         try await signedIn(phone)
-        #expect(phone.engine.leftover == nil && !phone.engine.state.hasConsent && phone.server.areas.count == 1)
+        #expect(phone.engine.leftover == nil && !phone.engine.state.hasConsent && phone.server.areas.isEmpty)
     }
 
     /// Das Löschen im Hintergrund sagt weiter, ob bei Apple noch etwas steht.
