@@ -13,7 +13,7 @@ enum FotoFehler: LocalizedError {
         case .notLoaded: "Das Foto ließ sich nicht laden. Liegt es in iCloud, braucht dein iPhone dafür Internet."
         case .notSaved: "Das Bild ließ sich nicht sichern. Prüfe, ob auf deinem iPhone noch Platz ist."
         case .notRemoved: "Das Bild ließ sich nicht entfernen. Versuch es noch einmal."
-        case .outdated: "Das Bild ist nicht gesichert, weil du inzwischen die Daten gewechselt oder gelöscht hast."
+        case .outdated: "Das Bild ist nicht gesichert, weil du inzwischen alle Daten gelöscht hast."
         }
     }
 }

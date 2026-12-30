@@ -97,7 +97,7 @@ final class WeatherService {
 
     private static func rounded(_ value: Double) -> Double { (value * 100).rounded() / 100 }
 
-    private struct Unavailable: LocalizedError { var errorDescription: String? { "Das Wetter ließ sich nicht laden. Prüfe dein Internet und versuche es später noch einmal." } }
+    private struct Unavailable: LocalizedError { var errorDescription: String? { "Das Wetter ist gerade nicht verfügbar. Versuche es später noch einmal." } }
 
     private static func fetch(latitude: Double, longitude: Double) async throws -> Current {
         let now = Date(), place = CLLocation(latitude: latitude, longitude: longitude)

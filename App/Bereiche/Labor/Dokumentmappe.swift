@@ -20,7 +20,7 @@ enum DokumentFehler: LocalizedError {
         case .alreadyThere(let title): "Dieses Dokument liegt schon da: \(title)."
         case .notSaved: "Das Dokument ließ sich nicht ablegen. Prüfe, ob auf deinem iPhone noch Platz ist."
         case .notLoaded: "Ein Foto ließ sich nicht laden. Liegt es in iCloud, braucht dein iPhone dafür Internet."
-        case .outdated: "Das Dokument ist nicht abgelegt, weil du inzwischen die Daten gewechselt oder gelöscht hast."
+        case .outdated: "Das Dokument ist nicht abgelegt, weil du inzwischen alle Daten gelöscht hast."
         case .missing: "Die Datei zu diesem Dokument fehlt. Du kannst den Eintrag löschen."
         }
     }

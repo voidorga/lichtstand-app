@@ -14,7 +14,7 @@ struct StandEntry: TimelineEntry {
     var today: Snapshot? { snapshot.flatMap { $0.day == DayKey(date) ? $0 : nil } }
     var bedtime: Date? { snapshot?.bedtime.flatMap { today != nil || $0 > date ? $0 : nil } }
 
-    /// Platzhalter für die Widget-Auswahl von iOS, solange es noch keinen echten Stand gibt.
+    /// Nur die Form für den Platzhalter: iOS zeichnet darüber graue Flächen, die Zahlen sieht niemand. Die Widget-Auswahl zeigt echte Werte oder keine.
     static func sample(_ now: Date) -> StandEntry {
         let start = DayKey(now).start()
         let energy = [38.0, 62, 84, 80, 71, 66, 58, 49], stress = [12.0, 10, 24, 41, 55, 38, 46, 30]
@@ -29,10 +29,7 @@ struct StandEntry: TimelineEntry {
 }
 
 enum StandTimeline {
-    static func current(isPreview: Bool, now: Date = Date()) -> StandEntry {
-        let entry = StandEntry(date: now, snapshot: SharedContainer.loadSnapshot())
-        return isPreview && entry.today == nil ? .sample(now) : entry
-    }
+    static func current(now: Date = Date()) -> StandEntry { StandEntry(date: now, snapshot: SharedContainer.loadSnapshot()) }
 
     /// Jetzt, Tageswechsel und, falls sie danach liegt, die Zubettgehzeit. Neu gelesen wird spätestens nach einer Stunde.
     static func make(now: Date = Date()) -> Timeline<StandEntry> {
@@ -45,7 +42,7 @@ enum StandTimeline {
 
 struct StandProvider: TimelineProvider {
     func placeholder(in context: Context) -> StandEntry { .sample(Date()) }
-    func getSnapshot(in context: Context, completion: @escaping (StandEntry) -> Void) { completion(StandTimeline.current(isPreview: context.isPreview)) }
+    func getSnapshot(in context: Context, completion: @escaping (StandEntry) -> Void) { completion(StandTimeline.current()) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<StandEntry>) -> Void) { completion(StandTimeline.make()) }
 }
 

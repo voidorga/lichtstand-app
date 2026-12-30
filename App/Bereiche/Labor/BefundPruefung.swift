@@ -216,7 +216,7 @@ private struct BefundPruefung: View {
     }
 
     private func outdated() {
-        model.tell("Es wurde nichts eingetragen, weil du inzwischen die Daten gewechselt oder gelöscht hast.", title: "Nicht eingetragen")
+        model.tell("Es wurde nichts eingetragen, weil du inzwischen alle Daten gelöscht hast.", title: "Nicht eingetragen")
         dismiss()
     }
 

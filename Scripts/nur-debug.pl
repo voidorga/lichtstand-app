@@ -6,7 +6,7 @@ use strict; use warnings; use utf8; use open qw(:std :encoding(UTF-8));
 # Erfundene Werte und der einzige Schalter dafür.
 my $sources = qr/\b(?:DemoData|DemoCycle|useSamples|loadSamples|Musterdokument)\b|\bHealthDocument\.samples\b|\bMeasuredNight\.demo\b|\bUserCollections\(demo:|\bshow\(sample:/;
 # Was niemand mehr lesen soll. Auch der frühere Schlüssel in den Einstellungen.
-my $words = qr/Demo-?\s?Modus|Beispieldaten|demoMode/i;
+my $words = qr/Demo-?\s?Modus|Beispieldaten|demoMode|Beispiel für dein|Daten gewechselt/i;
 
 for my $path (@ARGV) {
   open my $in, '<', $path or die "$path: $!\n";

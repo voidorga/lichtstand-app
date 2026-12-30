@@ -128,27 +128,10 @@ struct StartView: View {
 
     private var finishPage: some View {
         StartSeite(title: "Alles bereit", text: "Schlaf und Belastung siehst du sofort, wenn Werte da sind. Erholung und Stress brauchen mindestens zwei Nächte mit der Apple Watch.") {
-            VStack(spacing: Theme.Space.l) {
-                HStack(alignment: .top, spacing: Theme.Space.m) {
-                    ring(46, .load, "Belastung", target: 45...65)
-                    ring(72, .recovery, "Erholung")
-                    ring(81, .sleep, "Schlaf")
-                }
-                Text.ganz("Beispiel für deine Übersicht").font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-            .frame(maxWidth: .infinity).accessibilityHidden(true)
+            IconRing("checkmark", color: Theme.accent).frame(width: 132, height: 132).frame(maxWidth: .infinity)
         } content: {
             StartPunkt(symbol: "applewatch", color: Theme.accent, title: "Nachts tragen", text: "Lade die Uhr am besten abends kurz auf, dann misst sie die ganze Nacht.")
             StartWetter(isOn: $wantsWeather)
-        }
-    }
-
-    private func ring(_ value: Double, _ ramp: Ramp, _ name: String, target: ClosedRange<Double>? = nil) -> some View {
-        VStack(spacing: Theme.Space.s) {
-            ScoreRing(value: value, ramp: ramp, target: target).frame(maxWidth: 109)
-            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
-                // Sonst schrumpft nur der längste Name.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 

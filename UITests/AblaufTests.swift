@@ -20,7 +20,7 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-start-ziele-gewicht", in: self)
         user.tap("Weiter")
         user.photograph("ablauf-start-ende", in: self)
-        XCTAssertFalse(user.element("Beispieldaten").exists, "Die Einrichtung bietet noch Beispieldaten an")
+        XCTAssertFalse(user.element("Beispiel").exists, "Die Einrichtung zeigt noch Beispielwerte")
         user.tap("Lichtstand öffnen")
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
             user.open(tab: tab)
