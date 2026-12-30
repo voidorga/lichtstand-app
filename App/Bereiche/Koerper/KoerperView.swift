@@ -26,7 +26,7 @@ struct KoerperView: View {
         NavigationStack {
             ScrollView { content.padding(.bottom, Theme.Space.xxl) }
                 .onAppear { isAtRoot = true }.onDisappear { isAtRoot = false }
-                .background { BioHimmel().ignoresSafeArea() }
+                .unterLeisteAusblenden().background { BioHimmel().ignoresSafeArea() }
                 .shownPage(.body)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }

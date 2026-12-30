@@ -33,7 +33,7 @@ struct LaborWertView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle(entry?.marker.name ?? "Laborwert").navigationSubtitle(entry?.marker.printedCode ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let entry, entry.marker.isOwn {

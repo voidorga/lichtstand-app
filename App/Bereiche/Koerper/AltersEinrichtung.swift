@@ -316,7 +316,7 @@ private struct AltersEnthuellung: View, Animatable {
             }
             .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
-        .scrollBounceBehavior(.basedOnSize).scrollDisabled(!isDone && !typeSize.isAccessibilitySize)
+        .unterLeisteAusblenden(isBelowPills: true).scrollBounceBehavior(.basedOnSize).scrollDisabled(!isDone && !typeSize.isAccessibilitySize)
         .background(alignment: .top) { glow }
         .haptic(.slide, trigger: Int(pull * 10))
         .haptic(.slide, trigger: reel.tickCount(at: spin))

@@ -37,7 +37,7 @@ struct ErnaehrungView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.nutrition)
+        .unterLeisteAusblenden().pageBackground(Theme.nutrition)
         .shownPage(.nutrition)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

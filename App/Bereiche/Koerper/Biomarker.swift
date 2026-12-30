@@ -78,7 +78,7 @@ struct BiomarkerGruppeView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(summary.color)
+        .unterLeisteAusblenden().pageBackground(summary.color)
         .navigationTitle(group.koerperName).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -211,7 +211,7 @@ struct KoerperBlatt<Content: View>: View {
                 VStack(alignment: .leading, spacing: Theme.Space.l) { content }
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
             }
-            .pageBackground()
+            .unterLeisteAusblenden().pageBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         }
     }

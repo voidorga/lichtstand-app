@@ -21,7 +21,7 @@ struct DokumenteView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle("Dokumente").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { DokumentMenue(source: $source) { Image(systemName: "plus") }.accessibilityLabel("Dokument hinzufügen").disabled(isWorking) }

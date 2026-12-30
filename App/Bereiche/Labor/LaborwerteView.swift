@@ -32,7 +32,7 @@ struct LaborwerteView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle("Laborwerte").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !entries.isEmpty, model.phenoAge == PhenoAgeState.none {

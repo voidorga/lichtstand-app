@@ -47,7 +47,7 @@ struct WeckerStellenSheet: View {
                 }
                 .padding(Theme.Space.l)
             }
-            .safeAreaInset(edge: .bottom) { footer }
+            .unterLeisteAusblenden().safeAreaInset(edge: .bottom) { footer }
             .starrySheetBackground()
             .navigationTitle("Wecker stellen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }

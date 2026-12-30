@@ -250,7 +250,7 @@ private struct StartSeite<Art: View, Content: View>: View {
             // Unten so viel, wie der Übergang der festen Knöpfe hoch ist.
             .padding([.top, .horizontal], Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden(isBelowPills: true)
     }
 }
 

@@ -32,7 +32,7 @@ struct KoerperwerteView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.strength)
+        .unterLeisteAusblenden().pageBackground(Theme.strength)
         .navigationTitle(kind?.title ?? "Körperwerte").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Eintragen", systemImage: "plus") { enters = true; taps += 1 } } }
         .haptic(.tap, trigger: taps)

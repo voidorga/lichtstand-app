@@ -75,17 +75,6 @@ public extension View {
         }
         .umbruchwache()
     }
-
-    /// Nachthimmel der Schlafseite samt nachtblauer Karten.
-    func nightSkyBackground() -> some View {
-        environment(\.cardSurface, .night).background {
-            ZStack(alignment: .top) {
-                LinearGradient(stops: [.init(color: Theme.nightTop, location: 0), .init(color: Theme.nightPage, location: 0.45)], startPoint: .top, endPoint: .bottom)
-                StarField().frame(height: 420)
-            }.ignoresSafeArea()
-        }
-        .umbruchwache()
-    }
 }
 
 /// Ruhige Sterne, bei jedem Öffnen gleich verteilt und nach unten auslaufend. Die Mitte bleibt für Titel und Zahlen frei.

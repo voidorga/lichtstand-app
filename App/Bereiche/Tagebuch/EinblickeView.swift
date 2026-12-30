@@ -20,7 +20,7 @@ struct EinblickeView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground()
+        .unterLeisteAusblenden().pageBackground()
         .navigationBarTitleDisplayMode(.inline)
     }
 

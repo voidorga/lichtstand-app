@@ -148,7 +148,8 @@ mkdir "$tmp/t"; cp UITests/*.swift "$tmp/t/"
 gleich "heutiger Stand" "$(Scripts/teile.sh pruefen)" ""
 : >"$tmp/leer.sh"
 got=$(Scripts/teile.sh pruefen UITests "$tmp/leer.sh")
-gleich "uitests.sh ohne Zweige" "$got" "Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KIServerKlein
+gleich "uitests.sh ohne Zweige" "$got" "Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KopfleisteKlein
+Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KIServerKlein
 Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: EigeneKIKlein
 Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: KalenderKlein
 Teil ohne Klasse, für den $tmp/leer.sh keinen Zweig hat: RechercheKlein

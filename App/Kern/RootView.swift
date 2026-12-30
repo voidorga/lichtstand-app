@@ -150,6 +150,8 @@ struct RootView: View {
             Tab(router.barShowsClose ? "Schließen" : "Eintragen", systemImage: router.barShowsClose ? "xmark" : "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
         .modifier(FrageUeberDerLeiste(isShown: !router.barShowsClose) { router.ask() })
+        // Ab iOS 27 läuft der Inhalt sonst fast ungedämpft hinter Frageleiste und Tab-Leiste durch.
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section

@@ -30,7 +30,7 @@ struct EssenGerichtView: View {
                 result
                 if !isNew { deletion }
             }
-            .lichtForm()
+            .unterLeisteAusblenden().lichtForm()
             .navigationTitle(isNew ? "Neues Gericht" : "Gericht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

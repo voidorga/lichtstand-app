@@ -78,7 +78,7 @@ struct ErnaehrungMengeAendern: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm()
+            .unterLeisteAusblenden().lichtForm()
             .navigationTitle("Eintrag ändern")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -137,7 +137,7 @@ struct ErnaehrungZieleSheet: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm()
+            .unterLeisteAusblenden().lichtForm()
             .haptic(.select, trigger: [protein, kcal, water]) { _, _ in isLoaded }
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)

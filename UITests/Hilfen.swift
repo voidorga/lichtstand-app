@@ -353,15 +353,19 @@ struct Bediener {
         tap(target, at: place, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 15) == .completed }
     }
 
+    /// Zieht die Seite am linken Rand, dort liegt kein Knopf, und hält am Ende an. Höhen und Abstand vom Rand als Anteil des Bildschirms.
+    /// `.slow` ohne Schwung, sonst rollt die Seite weiter als der Finger.
+    func drag(from start: CGFloat, to end: CGFloat, x: CGFloat = 0.02, velocity: XCUIGestureVelocity = .default) {
+        guard !Haengewache.shared.isOver else { return }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: end))
+        timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: velocity, thenHoldForDuration: 0.3) }
+    }
+
     /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen
     /// iPhone bis unter die Kopfleiste, wo kein Tipp ankommt. Deshalb kleine Schritte, die am Ende halten, und notfalls einer zurück.
     /// Steht unten eine Leiste fest (`untenFest`), endet die Seite für den Tipp an deren Oberkante.
     /// `side`: Anteil der Breite, an dem gezogen wird, sonst ganz am Rand neben allen Knöpfen.
     private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40, side: CGFloat = 0.02) -> Bool {
-        func drag(from start: CGFloat, to end: CGFloat) {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: side, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: side, dy: end))
-            timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3) }
-        }
         for _ in 0..<40 where !Haengewache.shared.isOver {
             // Der Finger beginnt immer über der Leiste.
             let bar = topOfBar(), start = min(0.7, bar.map { ($0 - 24) / app.frame.height } ?? 0.7)
@@ -372,15 +376,15 @@ struct Bediener {
                     let isBetween = height > top + 16 && height < bar - 8
                     if isBetween, isReachable(target) || target.frame.height > bar - top { return true }
                     if isInBar(target) { return true }
-                    if isBetween || height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
+                    if isBetween || height <= top + 16 { drag(from: 0.4, to: 0.6, x: side); continue }
                     // Kein Schritt ist länger als der freie Platz, sonst spränge das Ziel darüber hinweg.
-                    drag(from: start, to: start - min(0.35, (bar - top) * 0.6 / app.frame.height))
+                    drag(from: start, to: start - min(0.35, (bar - top) * 0.6 / app.frame.height), x: side)
                     continue
                 }
                 if height > top + 16, isFree(target, margin: margin) { return true }
-                if height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
+                if height <= top + 16 { drag(from: 0.4, to: 0.6, x: side); continue }
             }
-            drag(from: start, to: max(start - 0.35, 0.15))
+            drag(from: start, to: max(start - 0.35, 0.15), x: side)
         }
         // Am Ende der Seite geht es nicht weiter.
         return isReachable(target)

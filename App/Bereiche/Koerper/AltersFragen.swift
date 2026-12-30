@@ -57,7 +57,8 @@ struct FrageSeite<Content: View>: View {
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        // Der Kopf mit X und Fortschritt steht darüber, deshalb beginnt der Übergang erst in der Seite.
+        .unterLeisteAusblenden(isBelowPills: true).scrollBounceBehavior(.basedOnSize)
     }
 }
 

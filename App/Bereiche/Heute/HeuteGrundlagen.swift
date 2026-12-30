@@ -270,7 +270,7 @@ struct DetailPage<Content: View>: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
-        .modifier(PageLookBackground(look: look))
+        .unterLeisteAusblenden().modifier(PageLookBackground(look: look))
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         .shownPage(ShownPage(rawValue: title))
         .toolbar {

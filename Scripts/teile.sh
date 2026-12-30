@@ -9,11 +9,11 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # Ein Teil heißt wie seine Testklasse ohne „Tests“.
-ALLE="Ablauf Bilder Schrift Unterseiten Uebungen Zyklus Labor Aktionen KIServer KIServerKlein Wecker Gespraeche GespraecheBilder EigeneKI EigeneKIKlein KIEssen KIEssenSeiten FremdeAenderung CheckIn Kalender KalenderKlein Recherche RechercheKlein"
+ALLE="Ablauf Bilder Schrift Unterseiten Kopfleiste KopfleisteKlein Uebungen Zyklus Labor Aktionen KIServer KIServerKlein Wecker Gespraeche GespraecheBilder EigeneKI EigeneKIKlein KIEssen KIEssenSeiten FremdeAenderung CheckIn Kalender KalenderKlein Recherche RechercheKlein"
 # Zusatzklassen laufen in einem anderen Teil mit (Scripts/uitests.sh): ZyklusAblehnen bei Zyklus, KalenderEcht bei KalenderKlein.
 ZUSATZ="ZyklusAblehnen KalenderEcht"
-# Teile ohne eigene Klasse: die Seiten aus KIServerTests, EigeneKITests, KalenderTests und RechercheTests auf dem kleinen iPhone.
-OHNE_KLASSE="KIServerKlein EigeneKIKlein KalenderKlein RechercheKlein"
+# Teile ohne eigene Klasse: die Seiten aus KopfleisteTests, KIServerTests, EigeneKITests, KalenderTests und RechercheTests auf dem kleinen iPhone.
+OHNE_KLASSE="KopfleisteKlein KIServerKlein EigeneKIKlein KalenderKlein RechercheKlein"
 # Baut nur und macht die Watch-Bilder. Kein Teil des vollen Laufs, dort machen sie Ablauf und Wecker.
 NUR_BILDER="WatchBilder"
 # So viele einzelne Tests je Mac-Job. Die 15 längsten brauchen zusammen 103 Minuten (gemessen am Lauf für 1.1), die Zeitgrenze des Jobs ist 150.

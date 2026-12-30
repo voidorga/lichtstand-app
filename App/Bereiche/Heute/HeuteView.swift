@@ -24,7 +24,7 @@ struct HeuteView: View {
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)
             }
             .refreshable { await reload() }
-            .scrollingBackdrop { TimelineView(.everyMinute) { time in SkyBackdrop(weather: weather?.symbol, daytime: sky(at: time.date)) } }
+            .unterLeisteAusblenden().scrollingBackdrop { TimelineView(.everyMinute) { time in SkyBackdrop(weather: weather?.symbol, daytime: sky(at: time.date)) } }
             .navigationTitle("Übersicht").navigationBarTitleDisplayMode(.inline)
             .shownPage(.today)
             .toolbar(removing: .title)

@@ -236,7 +236,7 @@ struct ErnaehrungWerteBlatt: View {
                 .glassCard()
                 .padding(Theme.Space.l)
             }
-            .pageBackground(Theme.nutrition)
+            .unterLeisteAusblenden().pageBackground(Theme.nutrition)
             .navigationTitle("Nährwerte")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -274,7 +274,7 @@ struct ErnaehrungScoreBlatt: View {
                 }
                 .padding(Theme.Space.l)
             }
-            .pageBackground(Theme.nutrition)
+            .unterLeisteAusblenden().pageBackground(Theme.nutrition)
             .navigationTitle("Essen-Score")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }

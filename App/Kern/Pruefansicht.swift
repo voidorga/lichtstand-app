@@ -12,6 +12,8 @@ enum Pruefansicht: String, CaseIterable {
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
     case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
+    /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
+    case seitenfolge
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
     case dokumente, dokument
     case koerperwerte, koerperwertEintrag
@@ -233,6 +235,7 @@ enum Pruefansicht: String, CaseIterable {
         case .schaetzungMitWerten: KanarienSchaetzung(isMarked: true)
         case .weckerStellen: WeckerStellenSheet()
         case .schlafziel: SchlafzielBlatt()
+        case .seitenfolge: Seitenfolge()
         case .laborEintrag: LaborEintragView()
         case .koerperwertEintrag: KoerperwertEintrag()
         case .kanarie: KanarienView()

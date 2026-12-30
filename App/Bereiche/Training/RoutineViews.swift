@@ -20,7 +20,7 @@ struct RoutinenView: View {
             }
             .padding(Theme.Space.l)
         }
-        .trainingScreen()
+        .unterLeisteAusblenden().trainingScreen()
         .navigationTitle("Routinen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { Button { editing = Routine(name: "") } label: { Image(systemName: "plus") }.accessibilityLabel("Routine anlegen") }
@@ -98,7 +98,7 @@ struct RoutineEditor: View {
         NavigationStack {
             ScrollView { content.padding(Theme.Space.l) }
                 .scrollDismissesKeyboard(.interactively)
-                .trainingScreen()
+                .unterLeisteAusblenden().trainingScreen()
                 .navigationTitle(original.name.isEmpty ? "Neue Routine" : "Routine").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar; keyboard }
         }

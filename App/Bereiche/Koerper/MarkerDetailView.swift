@@ -22,7 +22,7 @@ struct MarkerDetailView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
+        .unterLeisteAusblenden().pageBackground(marker.isMeasured ? marker.koerperColor : nil)
         .sheet(isPresented: $enters) { if let kind { KoerperwertEintrag([kind]) } }
         .fullScreenCover(isPresented: $editsAnswers) { AltersEinrichtung(purpose: .edit) }
         .navigationTitle(marker.title(model.output.basis)).navigationBarTitleDisplayMode(.inline)
