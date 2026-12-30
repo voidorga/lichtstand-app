@@ -24,6 +24,7 @@ public extension ReadContext {
         meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.map(\.shareable).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
+        marks = SentCopies.marks(plans: own.plans, routines: own.routines)
         checkIns = own.checkIns; foreign = ForeignTexts(own.foreignTexts)
         customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }.map(\.shareable); strength = output.strength
         for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes, tags: own.tags).map(\.id)) }
