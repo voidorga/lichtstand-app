@@ -105,7 +105,7 @@ final class FremdeAenderungTests: XCTestCase {
         page.expect(Self.card, timeout: Self.arrival); openCard(Self.card, page); page.tap("3 Einheiten übernehmen"); page.expect("Übernommen", timeout: 20)
         page.tap("Öffnen"); page.expect("Geändert von Claude"); show("fremd-plan", page)
         page.tap("Optionen für den Plan"); page.tap("Bearbeiten"); let field = page.app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 8)); page.type(" neu", into: field)
+        XCTAssertTrue(field.isThere(within: 8)); page.type(" neu", into: field)
         page.tap("Sichern"); page.settle()
         page.tap("Rückgängig"); page.expect("Das hat sich danach geändert"); page.settle(); page.photograph("fremd-rueckfrage", in: self)
         page.tap(page.app.alerts.buttons["Zurücksetzen"].firstMatch); gone("Geändert von Claude", page)
@@ -125,7 +125,7 @@ final class FremdeAenderungTests: XCTestCase {
         let user = open("kiGeaendert")
         user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user); user.tap("3 Einheiten übernehmen"); user.expect("Übernommen", timeout: 20)
         user.tap("Öffnen"); user.tap("Optionen für den Plan"); user.tap("Bearbeiten"); let field = user.app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 8)); user.type(" neu", into: field); user.tap("Sichern"); user.settle()
+        XCTAssertTrue(field.isThere(within: 8)); user.type(" neu", into: field); user.tap("Sichern"); user.settle()
         // „Öffnen“ hat das Blatt mit dem Vorschlag geschlossen. Der nächste steht wieder als Karte da.
         user.tap("Schließen"); user.expect(Self.card, timeout: Self.arrival); openCard(Self.card, user)
         user.expect("Seit Claude deine Werte gelesen hat, hat sich hier etwas geändert.", timeout: Self.arrival); show("fremd-hinweis-geaendert", user)

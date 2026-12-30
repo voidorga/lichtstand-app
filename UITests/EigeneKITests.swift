@@ -323,7 +323,7 @@ final class EigeneKITests: XCTestCase {
         for name in ["Gitarre gespielt", "Antibabypille"] {
             user.tap("Eigenen Eintrag anlegen"); user.expect("Neuer Eintrag")
             let field = user.app.textFields.firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 8)); user.type(name, into: field); user.tap(user.app.buttons["Anlegen"].firstMatch); user.settle()
+            XCTAssertTrue(field.isThere(within: 8)); user.type(name, into: field); user.tap(user.app.buttons["Anlegen"].firstMatch); user.settle()
         }
         user.expect("Solche Einträge gibt Lichtstand nie weiter"); XCTAssertFalse(isOn("Gitarre gespielt für KI freigeben", user), "Ein neuer Eintrag ist von selbst freigegeben")
         user.toggle("Gitarre gespielt für KI freigeben", turnsOn: true); show("eigene-ki-eigene-eintraege", user, pages: 2)

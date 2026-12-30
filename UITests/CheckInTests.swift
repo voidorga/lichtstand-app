@@ -100,9 +100,9 @@ final class CheckInTests: XCTestCase {
         let bar = user.app.buttons["Frag Lichtstand etwas"], due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
         func ask() {
             let input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-            XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
+            XCTAssertTrue(input.isThere(within: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
         }
-        XCTAssertTrue(bar.waitForExistence(timeout: 20)); user.tap("Frag Lichtstand etwas"); ask()
+        XCTAssertTrue(bar.isThere(within: 20)); user.tap("Frag Lichtstand etwas"); ask()
         user.tap("Schließen"); XCTAssertTrue(bar.waitForExistence(timeout: 10)); XCTAssertEqual(bar.value as? String, "Ein Check-in ist offen")
         user.tap("Frag Lichtstand etwas"); XCTAssertTrue(due.waitForExistence(timeout: 10), "Der Punkt führt ins Leere"); user.settle(); user.photograph("checkin-offen-im-gespraech", in: self)
 
@@ -136,8 +136,8 @@ final class CheckInTests: XCTestCase {
 
     private func ask(_ user: Bediener) {
         let bar = user.app.buttons["Frag Lichtstand etwas"], input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 20)); user.tap("Frag Lichtstand etwas")
-        XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
+        XCTAssertTrue(bar.isThere(within: 20)); user.tap("Frag Lichtstand etwas")
+        XCTAssertTrue(input.isThere(within: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
     }
 
     /// Ohne Netz bleibt die Aufgabe im Gespräch und lässt sich noch einmal stellen.
@@ -151,7 +151,7 @@ final class CheckInTests: XCTestCase {
     func testImGespraech() {
         let user = Bediener("assistent", options: server("checkIn"))
         let input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Erinnere mich jeden Abend", into: input); user.tap("Senden")
+        XCTAssertTrue(input.isThere(within: 20)); user.type("Erinnere mich jeden Abend", into: input); user.tap("Senden")
         user.expect("Ich melde mich jeden Abend", timeout: 30); user.expect("Täglich um 20:00 Uhr"); user.expect("Wie war mein Tag?"); user.expect("geht bei jedem Öffnen an Claude")
         user.settle(); user.photograph("checkin-im-gespraech", in: self)
         user.tap("Rückgängig"); user.expect("Zurückgenommen", timeout: 15)

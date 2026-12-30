@@ -15,7 +15,7 @@ final class RechercheTests: XCTestCase {
 
     private func ask(_ text: String, _ user: Bediener) {
         let field = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 20), "Das Eingabefeld fehlt")
+        XCTAssertTrue(field.isThere(within: 20), "Das Eingabefeld fehlt")
         user.type(text, into: field); user.tap("Senden")
     }
     /// Fragt und wartet auf die Karte.
