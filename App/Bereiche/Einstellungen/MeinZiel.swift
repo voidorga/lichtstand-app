@@ -6,7 +6,6 @@ import SwiftUI
 /// Karte „Mein Ziel“ im Profil: der eigene Satz oder die Einladung, einen zu schreiben.
 struct MeinZielAbschnitt: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dynamicTypeSize) private var typeSize
     let open: () -> Void
 
@@ -51,7 +50,7 @@ struct MeinZielAbschnitt: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if isEnabled { Text.ganz("Eintragen").foregroundStyle(Theme.accent) }
+            Text.ganz("Eintragen").foregroundStyle(Theme.accent)
         }
     }
 }
