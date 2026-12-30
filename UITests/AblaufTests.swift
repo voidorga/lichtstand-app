@@ -168,23 +168,36 @@ final class AblaufTests: XCTestCase {
     }
 
     func testWegJetzt() { measure("jetzt") }
-    func testWegSpaeter() { measure("spaeter") }
-    func testWegAnstoss() { measure("anstoss") }
+    func testWegNachricht() { measure("nachricht") }
+    func testWegListe() { measure("liste") }
+    func testWegDeckel() { measure("deckel") }
+    func testWegOhne() { measure("ohne") }
 
-    /// Wegwerf: zehn Doppeltipps auf das X, alles ins Protokoll.
+    /// Wegwerf: zwanzig Doppeltipps auf das X, alles ins Protokoll. Fehlt das Plus, folgt, was es zurückbringt.
     private func measure(_ way: String) {
         continueAfterFailure = true
         let user = Bediener("heute", options: ["-menue-weg", "-plus-weg", way]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars.firstMatch
-        let report = user.app.descendants(matching: .any)["menueweg"].firstMatch
+        let report = user.app.descendants(matching: .any)["menueweg"].firstMatch, plus = bar.buttons["Eintragen"], cross = bar.buttons["Schließen"]
         user.settle()
-        for round in 1...10 {
-            let open = bar.buttons["Eintragen"].exists ? bar.buttons["Eintragen"] : bar.buttons["Schließen"]
-            user.tap(open); _ = first.waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 1)
-            guard first.exists, bar.buttons["Schließen"].exists else { XCTFail("WEG \(way) \(round): geht nicht auf \(report.label)"); continue }
-            bar.buttons["Schließen"].doubleTap(); Thread.sleep(forTimeInterval: 2)
-            let label = bar.buttons["Eintragen"].exists ? "plus" : bar.buttons["Schließen"].exists ? "HAENGT" : "KEINELEISTE"
-            XCTFail("WEG \(way) \(round): \(label) menue \(first.exists) frage \(user.element("Frag Lichtstand", in: .button).exists) | \(report.label)")
-            if label != "plus" { user.photograph("weg-\(way)-\(round)", in: self) }
+        let size = user.app.frame, place = plus.frame
+        let spot = user.app.coordinate(withNormalizedOffset: CGVector(dx: place.midX / size.width, dy: place.midY / size.height))
+        func state() -> String { plus.exists ? "plus" : cross.exists ? "X" : "FEHLT" }
+        XCTFail("WEG \(way) 0: vorher \(state()) | \(report.label)")
+        for round in 1...20 {
+            user.tap(spot); _ = first.waitForExistence(timeout: 5); Thread.sleep(forTimeInterval: 1)
+            let opened = first.exists, before = state()
+            guard opened else { XCTFail("WEG \(way) \(round): GEHT NICHT AUF, Leiste \(before) | \(report.label)"); continue }
+            // Über den Ort, damit es auch weitergeht, wenn der Knopf für den Test fehlt.
+            spot.doubleTap(); Thread.sleep(forTimeInterval: 2)
+            let after = state()
+            XCTFail("WEG \(way) \(round): offen \(before) danach \(after) menue \(first.exists) | \(after == "plus" ? "" : report.label)")
+            guard after == "FEHLT" else { continue }
+            Thread.sleep(forTimeInterval: 3); var steps = ["gewartet:" + state()]
+            user.tap(spot); Thread.sleep(forTimeInterval: 1.5); steps.append("angetippt:" + state() + ":menue\(first.exists)")
+            user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))); Thread.sleep(forTimeInterval: 1.5); steps.append("daneben:" + state() + ":menue\(first.exists)")
+            user.tap(bar.buttons["Journal"]); Thread.sleep(forTimeInterval: 1.5); steps.append("journal:" + state())
+            user.tap(bar.buttons["Übersicht"]); Thread.sleep(forTimeInterval: 1.5); steps.append("zurueck:" + state())
+            XCTFail("WEG \(way) \(round) RUECKWEG: \(steps.joined(separator: " "))")
         }
     }
 

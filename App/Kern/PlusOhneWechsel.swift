@@ -4,7 +4,7 @@ import UIKit
 /// Das Plus neben der Leiste ist ein Schalter, kein Bereich. Vor jedem Wechsel fragt iOS nach, hier lautet die Antwort beim Plus nein, und stattdessen läuft `action`.
 /// Wechselte iOS erst und die App danach zurück, nähme iOS 27 die Seite samt Menü für einige Bilder aus dem Fenster. Was nicht im Fenster ist, bewegt sich nicht: Das Menü war nach dem X einfach weg.
 /// Gehört in jede Seite der Leiste, von dort führt der Weg zu ihr.
-/// Wegwerf: `-plus-weg jetzt|spaeter|anstoss`
+/// Wegwerf: `-plus-weg jetzt|nachricht|liste|deckel|ohne`
 enum PlusWeg { static let name = UserDefaults.standard.string(forKey: "plus-weg") ?? "jetzt" }
 
 struct PlusOhneWechsel: UIViewRepresentable {
@@ -26,7 +26,7 @@ struct PlusOhneWechsel: UIViewRepresentable {
             guard window != nil, let bar = next as? UITabBarController else { return }
             PlusWaechter.shared.action = action
             MenueWeg.shared.bar = bar
-            guard bar.delegate !== PlusWaechter.shared else { return }
+            guard PlusWeg.name != "ohne", bar.delegate !== PlusWaechter.shared else { return }
             PlusWaechter.shared.original = bar.delegate
             bar.delegate = PlusWaechter.shared
         }
@@ -42,7 +42,7 @@ private final class PlusWaechter: NSObject, UITabBarControllerDelegate {
     nonisolated override func responds(to selector: Selector!) -> Bool { super.responds(to: selector) || original?.responds(to: selector) == true }
     nonisolated override func forwardingTarget(for selector: Selector!) -> Any? { original?.responds(to: selector) == true ? original : super.forwardingTarget(for: selector) }
 
-    private func act() { if PlusWeg.name == "jetzt" { action() } else { let action = action; DispatchQueue.main.async { action() } } }
+    private func act() { if PlusWeg.name == "deckel" { MenueWeg.shared.cover() }; action() }
     /// So fragt iOS 27. Das Plus ist immer der letzte Eintrag.
     func tabBarController(_ bar: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
         if tab === bar.tabs.last { MenueWeg.shared.note("darf"); act(); return false }

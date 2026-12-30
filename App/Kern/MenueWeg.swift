@@ -25,11 +25,59 @@ final class MenueWeg: NSObject {
     func note(_ text: String) { if Self.isOn { steps.append("\(time):\(text)") } }
 
     weak var bar: UITabBarController?
+    /// Der runde Knopf rechts, an der Lage erkannt.
+    private func plus(_ found: (UIView) -> Void) {
+        guard let bar else { return }
+        func look(_ view: UIView) {
+            let place = view.convert(view.bounds, to: bar.view)
+            if "\(type(of: view))".contains("TabButton"), place.minX > bar.view.bounds.midX, abs(place.width - place.height) < 8 { found(view) } else { view.subviews.forEach(look) }
+        }
+        look(bar.tabBar)
+    }
+    /// Fängt eine halbe Sekunde lang Tipps auf das Plus ab, bevor die Leiste sie sieht.
+    func cover() {
+        guard let bar else { return }
+        plus { button in
+            let lid = UIControl(frame: button.convert(button.bounds, to: bar.view)); lid.isAccessibilityElement = false
+            lid.addAction(UIAction { _ in MenueWeg.shared.note("deckel") }, for: .touchDown)
+            bar.view.addSubview(lid)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { lid.removeFromSuperview() }
+        }
+    }
+    func repair() {
+        switch PlusWeg.name {
+        case "nachricht": UIAccessibility.post(notification: .layoutChanged, argument: nil)
+        case "liste": bar?.tabBar.accessibilityElements = nil
+        default: break
+        }
+    }
+    /// Was die Leiste den Bedienungshilfen meldet: je Ansicht Art, Ort, Sichtbarkeit und Merkmale, dazu die Listen der Behälter.
+    func tree() -> String {
+        guard let bar else { return "keineLeiste" }
+        var lines: [String] = []
+        func name(_ thing: Any) -> String { "\(type(of: thing))/\((thing as? NSObject)?.accessibilityLabel ?? "-")" }
+        func look(_ view: UIView, _ depth: Int) {
+            let place = view.convert(view.bounds, to: bar.view)
+            var line = "\(depth)\(name(view))[\(Int(place.minX)),\(Int(place.width))x\(Int(place.height))]"
+            if view.isHidden { line += " HIDDEN" }
+            if view.alpha < 1 { line += " alpha\(view.alpha)" }
+            if !view.isUserInteractionEnabled { line += " taub" }
+            if view.isAccessibilityElement { line += " AX" }
+            if view.accessibilityElementsHidden { line += " AXWEG" }
+            if view.accessibilityViewIsModal { line += " MODAL" }
+            if let value = view.accessibilityValue { line += " wert=\(value)" }
+            if let list = view.accessibilityElements { line += " liste(\(list.map { name($0) }.joined(separator: ";")))" }
+            lines.append(line)
+            if depth < 5 { view.subviews.forEach { look($0, depth + 1) } }
+        }
+        look(bar.tabBar, 0)
+        return "suche\(bar.tabs.last.map { "\(type(of: $0)) an\($0.isEnabled) weg\($0.isHidden)" } ?? "-") klein\(bar.tabBar.traitCollection.verticalSizeClass.rawValue) | " + lines.joined(separator: " | ")
+    }
     func report() -> String {
         var shown: [String] = []
         func look(_ view: UIView) { if "\(type(of: view))".contains("TabButton") { shown.append(view.accessibilityLabel ?? "-") }; view.subviews.forEach(look) }
         if let bar { look(bar.tabBar) }
-        return steps.joined(separator: " ") + " ‖ tabs(\((bar?.tabs ?? []).map(\.title).joined(separator: ","))) knoepfe(\(shown.joined(separator: ","))) gewaehlt\(bar?.selectedIndex ?? -9) da\(bar?.selectedTab?.title ?? "-")"
+        return steps.joined(separator: " ") + " ‖ tabs(\((bar?.tabs ?? []).map(\.title).joined(separator: ","))) knoepfe(\(shown.joined(separator: ","))) gewaehlt\(bar?.selectedIndex ?? -9) da\(bar?.selectedTab?.title ?? "-") ‖ " + tree()
     }
 
     private var time: Int { Int((CACurrentMediaTime() - start) * 1000) }

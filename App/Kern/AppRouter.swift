@@ -34,7 +34,7 @@ final class AppRouter {
     private(set) var isEntryMenuOpen = false {
         didSet { if oldValue != isEntryMenuOpen { 
             DispatchQueue.main.async { MenueWeg.shared.note("leiste\(self.isEntryMenuOpen)"); self.barShowsClose = self.isEntryMenuOpen }
-            if PlusWeg.name == "anstoss" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.nudge += 1 } }
+            if !isEntryMenuOpen { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { MenueWeg.shared.repair() } }
          } }
     }
     /// Dasselbe für die Leiste, immer erst im nächsten Durchlauf. Ändert es sich mitten in einer Geste oder während iOS die Leiste nach dem Plus fragt,
