@@ -310,6 +310,26 @@ final class AblaufTests: XCTestCase {
         user.expectDrink("Koffein", "90 mg")
     }
 
+    /// Nach jedem Doppeltipp steht der runde Knopf noch für VoiceOver da und wirkt. iOS 27 versteckte ihn nach einem überhörten Tipp in 7 von 20 Fällen, iOS 26 nie.
+    /// Damit es auch dort auffällt: Kein überhörter Tipp darf die Leiste erreichen („ueberhoert“ in `MenueWeg`).
+    func testPlusBleibtNachDoppeltipp() {
+        continueAfterFailure = true
+        let user = Bediener("heute", options: ["-menue-weg"]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars.firstMatch
+        let report = user.app.descendants(matching: .any)["menueweg"].firstMatch, plus = bar.buttons["Eintragen"], cross = bar.buttons["Schließen"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "Das Plus fehlt"); user.settle()
+        for round in 1...5 {
+            plus.doubleTap()
+            guard first.waitForExistence(timeout: 8) else { return XCTFail("\(round): Das Plus öffnet das Menü nicht") }
+            user.settle()
+            guard cross.waitForExistence(timeout: 5) else { user.photograph("doppeltipp-\(round)", in: self); return XCTFail("\(round): Nach einem Doppeltipp auf das Plus fehlt das X") }
+            cross.doubleTap()
+            XCTAssertTrue(first.waitForNonExistence(timeout: 8), "\(round): Das X schließt das Menü nicht"); user.settle()
+            XCTAssertFalse(report.label.contains("ueberhoert"), "\(round): Der zweite Tipp erreicht die Leiste: \(report.label)")
+            guard plus.waitForExistence(timeout: 5) else { user.photograph("doppeltipp-\(round)", in: self); return XCTFail("\(round): Nach einem Doppeltipp auf das X fehlt das Plus") }
+        }
+        user.tap(plus); XCTAssertTrue(first.waitForExistence(timeout: 8), "Zuletzt öffnet das Plus das Menü nicht")
+    }
+
     /// In großer Schrift steht „Rückgängig“ unter dem Text.
     func testPlusRueckgaengigGross() {
         let user = Bediener("heute", options: ["-meldung-steht", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
