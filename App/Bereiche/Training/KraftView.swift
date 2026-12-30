@@ -128,7 +128,7 @@ struct KraftView: View {
                 Button("Einstellungen", systemImage: "gearshape") { present(.settings) }
             }
             Button("Training verwerfen", systemImage: "trash", role: .destructive) { finishTyping(); asksDiscard = true }
-        } label: { KraftKreis("ellipsis") }
+        } label: { FitnessKreis("ellipsis") }
             .buttonStyle(.plain).accessibilityLabel("Mehr zum Training")
     }
 
