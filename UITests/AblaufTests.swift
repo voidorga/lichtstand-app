@@ -628,7 +628,7 @@ final class AblaufTests: XCTestCase {
     func testEinstellungenGross() {
         let options = ["-eigene", "-frisch", "-zugriffgefragt", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         let user = Bediener("einstellungen", options: options)
-        user.expect("Dein Profil", timeout: 20); user.settle(); user.photograph("einstellungen-gross", pages: 14, in: self)
+        user.expect("Geburtsdatum fehlt", timeout: 20); user.settle(); user.photograph("einstellungen-gross", pages: 14, in: self)
         for (row, title, name) in [("Dein Profil", "Profil", "profil"), ("Übersicht", "Übersicht", "uebersicht"), ("Mitteilungen", "Mitteilungen", "mitteilungen"), ("Daten sichern", "Daten sichern", "sichern")] {
             let page = Bediener("einstellungen", options: options)
             // Die Karte heißt für VoiceOver „Profil“.
@@ -662,7 +662,9 @@ final class AblaufTests: XCTestCase {
 
         user.tap("Kalorien und Protein"); user.toggle("Automatisch aus dem Verbrauch"); user.settle()
         user.tap(user.app.navigationBars["Ziele"].buttons["Sichern"]) { user.app.navigationBars["Ziele"].waitForNonExistence(timeout: 10) }
-        XCTAssertTrue(user.element("Automatisch").waitForNonExistence(timeout: 10), "Das feste Kalorienziel steht nicht im Profil"); user.settle(); user.photograph("zielwerte-kalorien", in: self)
+        // Nur diese Zeile: „Maximalpuls automatisch“ steht weiter unten auf derselben Seite.
+        user.settle(); let food = user.element("Kalorien und Protein", in: .button)
+        XCTAssertFalse(food.label.contains("Automatisch"), "Das feste Kalorienziel steht nicht im Profil: \(food.label)"); user.photograph("zielwerte-kalorien", in: self)
         for row in ["Wasser", "Gewicht"] {
             user.tap(row); let bar = user.app.navigationBars["Ziele"]
             XCTAssertTrue(bar.waitForExistence(timeout: 10), "„\(row)“ öffnet die Ziele nicht")

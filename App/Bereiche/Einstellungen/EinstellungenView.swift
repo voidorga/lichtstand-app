@@ -206,7 +206,7 @@ private struct DatenAbschnitt: View {
             NavigationLink { DatenSichernView() } label: { FarbLabel("Daten sichern", "square.and.arrow.down", Theme.accent, detail: isDemo ? "Im Demo-Modus gesperrt" : "Export als Datei") }
             // Während der Rückfrage steht der Schalter schon an und springt nur bei „Abbrechen“ zurück.
             Toggle(isOn: Binding(get: { isDemo || asksForDemo }, set: { if $0 { asksForDemo = true } else { model.switchDemo(false, router) } })) {
-                FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength, detail: isDemo ? "Du siehst Beispieldaten" : nil)
+                FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength, detail: isDemo ? "Du siehst Beispieldaten. Was du jetzt einträgst, wird nicht behalten." : nil)
             }
             .rueckfrage("Demo-Modus einschalten?", isPresented: $asksForDemo) {
                 Button("Einschalten") { model.switchDemo(true, router) }
