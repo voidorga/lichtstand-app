@@ -1,122 +1,212 @@
 import XCTest
 
-/// Der große Übungskatalog: Liste, Suche, Filter, Detailseite und der Weg in eine Routine.
+/// Routinen und Übungen: Liste, Editor, Suche, Filter, Übungsseite und die Wege dazwischen.
 @MainActor
 final class UebungenTests: XCTestCase {
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     override func setUp() { continueAfterFailure = false }
+
+    // MARK: Suche
 
     func testListeSucheFilterUndDetail() {
         let user = Bediener("katalog")
-        user.expect("Alle Übungen"); user.settle()
-        XCTAssertGreaterThanOrEqual(count(user), 700)
+        user.expect("Zuletzt benutzt"); user.settle(); see(small: user, "in der Übungsliste")
         user.photograph("uebungen-liste", pages: 2, in: self)
         search(user, "bench press")
-        user.expect("Treffer"); user.settle()
-        XCTAssertTrue(user.app.staticTexts["Treffer"].isHittable, "Eine neue Suche beginnt nicht oben")
-        user.expect("Bankdrücken")
+        user.expect("Bankdrücken"); user.settle()
         XCTAssertFalse(user.element("Klimmzug", in: .button).exists, "Die Suche filtert nicht")
-        XCTAssertTrue((1..<100).contains(count(user)))
         user.photograph("uebungen-suche-englisch", in: self)
-        clear(user)
+        user.tap("Suche löschen")
         search(user, "kh curl")
-        user.expect("Treffer"); user.settle()
-        user.expect("Bizepscurl mit Kurzhanteln")
+        user.expect("Bizepscurl mit Kurzhanteln"); user.settle()
         XCTAssertFalse(user.element("Bizepscurl mit Langhantel", in: .button).exists, "Das Kürzel filtert nicht")
-        XCTAssertTrue((1..<100).contains(count(user)))
         user.photograph("uebungen-suche-kuerzel", in: self)
-        clear(user)
+        user.tap("Suche löschen")
         search(user, "trap bar")
         user.tap("Kreuzheben mit der Trap Bar")
-        user.expect("In der Stange stehen"); user.settle()
-        XCTAssertTrue(user.smallTargets().isEmpty)
-        user.photograph("uebungen-detail", in: self)
+        user.expect("Noch nicht trainiert"); user.settle(); see(small: user, "auf einer Übung ohne Verlauf")
+        user.photograph("uebung-leer", in: self)
+        user.tap("Anleitung ansehen"); user.expect("In der Stange stehen"); user.settle()
+        user.photograph("uebung-anleitung-ohne-verlauf", in: self)
     }
 
     func testFilterUndKeinTreffer() {
         let user = Bediener("katalog")
-        user.expect("Alle Übungen")
-        user.tap("Muskel")
-        XCTAssertTrue(user.app.buttons["Waden"].waitForExistence(timeout: 8)); user.settle()
-        user.photograph("uebungen-filtermenue", in: self)
-        user.tap(user.app.buttons["Waden"])
-        user.tap("Gerät")
-        XCTAssertTrue(user.app.buttons["Kurzhantel"].waitForExistence(timeout: 8)); user.settle()
-        user.photograph("uebungen-geraetemenue", in: self)
-        user.tap(user.app.buttons["Kurzhantel"])
+        user.expect("Zuletzt benutzt")
+        user.tap("Muskel"); XCTAssertTrue(user.sheetTitle("Filter").waitForExistence(timeout: 8)); user.settle()
+        XCTAssertGreaterThanOrEqual(count(user), 700)
+        user.photograph("uebungen-filter-leer", in: self)
+        user.tap(user.app.buttons["Waden"]); user.tap(user.app.buttons["Kurzhanteln"]); user.settle()
+        XCTAssertEqual(count(user), 7); see(small: user, "im Filter")
+        user.tap(user.app.buttons["Langhantel"]); user.settle()
+        XCTAssertGreaterThan(count(user), 7, "Ein zweites Gerät grenzt ein, statt dazuzukommen")
+        user.photograph("uebungen-filter-gewaehlt", in: self)
+        user.tap(user.app.buttons["Langhantel"]); user.tap("7 Übungen zeigen")
         user.expect("Auch beteiligt"); user.settle()
-        // Jede Überschrift zählt nur ihren Abschnitt: drei mit Waden als Hauptmuskel, vier weitere.
-        XCTAssertTrue(user.app.staticTexts["3"].exists && user.app.staticTexts["4"].exists)
-        XCTAssertFalse(user.app.staticTexts["7"].exists)
-        XCTAssertTrue(user.smallTargets().isEmpty)
-        user.photograph("uebungen-filter", in: self)
+        XCTAssertEqual(user.app.buttons["Muskel"].value as? String, "Waden")
+        user.photograph("uebungen-gefiltert", in: self)
         search(user, "xyzq")
-        user.expect("Keine passende Übung"); user.settle()
-        XCTAssertFalse(user.app.staticTexts["Treffer"].exists, "Leerer Abschnitt mit Überschrift")
+        user.expect("Nichts gefunden"); user.settle()
+        XCTAssertFalse(user.element("Auch beteiligt").exists, "Leerer Abschnitt mit Überschrift")
         user.photograph("uebungen-kein-treffer", in: self)
+        user.tap("Filter entfernen"); user.settle()
+        XCTAssertEqual(user.app.buttons["Muskel"].value as? String, "Alle")
+        user.tap("Eigene Übung anlegen"); XCTAssertTrue(user.sheetTitle("Eigene Übung").waitForExistence(timeout: 8))
+        XCTAssertEqual(user.app.textFields["Name der Übung"].value as? String, "xyzq", "Der gesuchte Name geht nicht mit")
     }
+
+    // MARK: Übung
+
+    func testUebungsseite() {
+        let user = Bediener("uebung")
+        user.expect("Bester Satz"); user.settle(); see(small: user, "beim Fortschritt")
+        user.photograph("uebung-fortschritt", pages: 2, in: self)
+        user.tap(user.app.buttons["Bewegt"]); user.expect("Bewegt im Training"); user.settle()
+        user.photograph("uebung-bewegt", in: self)
+        user.tap("Zeitraum"); user.tap("4 Wochen"); user.settle()
+        XCTAssertEqual(user.app.buttons["Zeitraum"].value as? String, "4 Wochen")
+        user.tap(user.app.buttons["Verlauf"]); user.settle(); see(small: user, "beim Verlauf")
+        user.photograph("uebung-verlauf", pages: 2, in: self)
+        user.tap(user.app.buttons["Anleitung"]); user.expect("Hauptmuskel"); user.settle()
+        user.photograph("uebung-anleitung", in: self)
+        user.tap("Zur Routine hinzufügen"); user.expect("Neue Routine"); user.settle(); user.photograph("uebung-in-routine", in: self)
+        user.tap("Neue Routine"); XCTAssertTrue(user.sheetTitle("Neue Routine").waitForExistence(timeout: 10))
+        user.expect("Satz hinzufügen")
+    }
+
+    func testEigeneUebung() {
+        let user = Bediener("routineBearbeiten")
+        user.tap("Übung hinzufügen"); search(user, "Handtuchrudern xy")
+        user.expect("Nichts gefunden"); user.tap("Eigene Übung anlegen")
+        XCTAssertTrue(user.sheetTitle("Eigene Übung").waitForExistence(timeout: 8)); user.settle(); see(small: user, "beim Anlegen einer Übung")
+        user.tap("Sichern und hinzufügen"); user.expect("Wähle einen Hauptmuskel."); user.settle()
+        user.photograph("eigene-uebung-fehlt", in: self)
+        user.tap("Hauptmuskel hinzufügen"); user.tap("Latissimus")
+        user.tap("Helfenden Muskel hinzufügen"); user.tap("Bizeps")
+        user.tap("Nur Wdh."); user.settle(); user.photograph("eigene-uebung", in: self)
+        user.tap("Sichern und hinzufügen"); user.expect("1 Übung hinzufügen"); user.tap("1 Übung hinzufügen")
+        let row = user.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Handtuchrudern xy")).firstMatch
+        XCTAssertTrue(user.scroll(to: row), "Die eigene Übung fehlt in der Routine"); user.settle()
+        user.photograph("eigene-uebung-in-routine", in: self)
+    }
+
+    func testLangerName() {
+        let user = Bediener("katalog")
+        search(user, "gestreckten beinen multipresse")
+        user.tap("Kreuzheben mit gestreckten Beinen an der Multipresse")
+        user.tap(user.app.buttons["Anleitung"]); user.expect("Näher an die Stange"); user.settle()
+        user.photograph("uebungen-detail-langer-name", in: self)
+    }
+
+    // MARK: Routinen
 
     func testNeueUebungInRoutine() {
         let user = Bediener("routinen")
         user.tap("Optionen für Ganzkörper A"); user.tap("Bearbeiten")
         user.tap("Übung hinzufügen")
         search(user, "trap bar")
-        user.tap("Kreuzheben mit der Trap Bar")
-        let add = user.app.buttons["1 hinzufügen"]
+        user.tap("Kreuzheben mit der Trap Bar auswählen")
+        let add = user.app.buttons["1 Übung hinzufügen"]
         XCTAssertTrue(add.waitForExistence(timeout: 8) && add.isHittable, "„hinzufügen“ fehlt während der Suche")
         XCTAssertLessThanOrEqual(add.frame.maxY, user.app.keyboards.firstMatch.frame.minY + 1, "Die Tastatur verdeckt „hinzufügen“")
         user.photograph("uebungen-auswahl", in: self)
-        user.tap(add)
-        user.expect("Trap Bar")
+        user.tap(add); user.settle()
         user.tap("Sichern")
-        user.expect("Trap Bar"); user.settle()
-        user.photograph("uebungen-routine", in: self)
         user.tap("Optionen für Ganzkörper A"); user.tap("Bearbeiten")
-        // Am Namensanfang, sonst träfe auch die Zusammenfassung auf der Routinenkarte dahinter.
         let row = user.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Kreuzheben mit der Trap Bar")).firstMatch
         XCTAssertTrue(user.scroll(to: row), "Die Übung fehlt in der gespeicherten Routine")
+        user.settle(); user.photograph("uebungen-routine", in: self)
     }
 
-    func testLangerNameEigeneUebungUndVerlauf() {
-        var user = Bediener("katalog")
-        search(user, "gestreckten beinen multipresse")
-        user.tap("Kreuzheben mit gestreckten Beinen an der Multipresse")
-        user.expect("Näher an die Stange"); user.settle()
-        user.photograph("uebungen-detail-langer-name", in: self)
-        user = Bediener("eigeneUebung"); user.expect("Hauptmuskeln"); user.settle()
-        user.photograph("uebungen-eigene", pages: 2, in: self)
-        user = Bediener("uebung"); user.expect("Geschätztes Maximum"); user.settle()
-        user.photograph("uebungen-detail-verlauf", pages: 2, in: self)
+    /// Kategorie, Anheften, Duplizieren und Löschen aus dem Menü der Liste.
+    func testRoutinenOrdnen() {
+        let user = Bediener("routinen")
+        user.expect("Ganzkörper A"); user.settle(); see(small: user, "in der Liste der Routinen")
+        user.photograph("routinen-liste", in: self)
+        user.tap("Optionen für Ganzkörper A"); user.expect("Kategorie ändern"); user.settle(); user.photograph("routinen-menue", in: self)
+        user.tap("Kategorie ändern"); XCTAssertTrue(user.sheetTitle("Kategorie").waitForExistence(timeout: 8))
+        user.tap("Neue Kategorie"); user.type("Zu Hause", into: user.app.textFields["Name der Kategorie"])
+        user.settle(); see(small: user, "bei der Kategorie"); user.photograph("routinen-kategorie", in: self)
+        user.tap("Übernehmen"); XCTAssertTrue(user.sheetTitle("Kategorie").waitForNonExistence(timeout: 8))
+        user.tap("Optionen für Ganzkörper B"); user.tap("Anheften"); user.expect("Angeheftet"); user.settle()
+        user.photograph("routinen-abschnitte", in: self)
+        user.tap(user.app.buttons["Zu Hause"]); user.settle()
+        XCTAssertTrue(user.app.buttons["Ganzkörper A"].exists); XCTAssertFalse(user.app.buttons["Ganzkörper B"].exists, "Die Kategorie grenzt nicht ein")
+        user.photograph("routinen-gefiltert", in: self)
+        user.tap("Optionen für Ganzkörper A"); user.tap("Duplizieren"); user.expect("Ganzkörper A (Kopie)")
+        user.tap("Optionen für Ganzkörper A (Kopie)"); user.tap("Routine löschen")
+        let alert = user.app.alerts["Routine löschen?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 8)); user.settle(); user.photograph("routinen-loeschen", in: self)
+        user.tap(alert.buttons["Routine löschen"]) { alert.waitForNonExistence(timeout: 8) }
+        XCTAssertTrue(user.app.buttons["Ganzkörper A (Kopie)"].waitForNonExistence(timeout: 8), "Die gelöschte Routine steht noch da")
+        user.tap(user.app.buttons["Ganzkörper A starten"]); user.expect("Mehr zum Training", timeout: 15)
     }
+
+    /// Menü einer Übung, Notiz, Reihenfolge und der Umschalter zwischen Wiederholungen und Dauer.
+    func testRoutineBearbeiten() {
+        let user = Bediener("routineBearbeiten")
+        user.expect("Satz hinzufügen"); user.settle(); see(small: user, "im Editor")
+        user.photograph("routine", pages: 3, in: self)
+        for _ in 0..<4 { user.app.swipeDown(velocity: .fast) }
+        let menu = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Optionen für")).firstMatch
+        user.tap(menu); user.expect("Übung tauschen"); user.settle(); user.photograph("routine-uebung-menue", in: self)
+        user.tap("Reihenfolge ändern"); XCTAssertTrue(user.sheetTitle("Reihenfolge").waitForExistence(timeout: 8)); user.settle()
+        user.photograph("routine-reihenfolge", in: self); user.tap("Fertig")
+        XCTAssertTrue(user.sheetTitle("Reihenfolge").waitForNonExistence(timeout: 8))
+        let amount = user.app.textFields.matching(NSPredicate(format: "label ENDSWITH %@", "Wiederholungen")).firstMatch
+        XCTAssertTrue(user.scroll(to: amount)); user.tap(amount); user.expect("Nächstes Feld"); user.settle(); see(small: user, "über der Tastatur")
+        user.photograph("routine-tastatur", in: self)
+        user.tap(user.app.buttons["Dauer"]); user.settle()
+        XCTAssertTrue(user.app.textFields.matching(NSPredicate(format: "label ENDSWITH %@", "Sekunden")).firstMatch.exists, "Der Umschalter wirkt nicht")
+        user.photograph("routine-tastatur-dauer", in: self)
+        user.tap(user.app.buttons["Wiederholungen"]); user.tap(user.app.buttons["Fertig"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
+        user.tap("Namen ändern"); XCTAssertTrue(user.app.textFields["Name der Routine"].waitForExistence(timeout: 8)); user.settle()
+        user.photograph("routine-umbenennen", in: self)
+    }
+
+    /// Ohne Routine und in einer neuen steht, was zu tun ist.
+    func testLeer() {
+        let user = Bediener("routinen", options: ["-eigene", "-frisch"])
+        user.expect("Noch keine Routine"); user.settle(); see(small: user, "ohne Routine"); user.photograph("routinen-keine", in: self)
+        user.tap("Routine anlegen"); user.expect("Noch keine Übungen"); user.settle()
+        XCTAssertFalse(user.app.buttons["Sichern"].isEnabled, "Eine leere Routine lässt sich sichern")
+        user.photograph("routine-neu", in: self)
+        user.tap("Abbrechen"); user.tap("Ohne Routine starten"); user.expect("Mehr zum Training", timeout: 15)
+    }
+
+    // MARK: Größte Schrift
 
     func testGrosseSchrift() {
-        let options = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        showScreens(["katalog", "uebungen"], pages: 2, prefix: "gross-", options: options)
-        let user = Bediener("uebungen", options: options)
-        user.tap("Kniebeuge")
-        user.expect("1 hinzufügen"); user.settle()
+        showScreens(["katalog", "uebungen", "routinen", "routineBearbeiten", "eigeneUebung", "uebung"], pages: 2, prefix: "gross-", options: Self.large)
+        let user = Bediener("uebungen", options: Self.large)
+        user.tap(user.app.buttons["Kniebeuge auswählen"])
+        user.expect("1 Übung hinzufügen"); user.settle()
         user.photograph("gross-auswahl-gewaehlt", in: self)
-        user.tap("Ausführung und Verlauf von Kniebeuge")
-        user.expect("Langhantel"); user.settle()
-        user.photograph("gross-detail", pages: 2, in: self)
+        user.tap("Muskel"); XCTAssertTrue(user.sheetTitle("Filter").waitForExistence(timeout: 8)); user.settle()
+        see(small: user, "im Filter in größter Schrift"); user.photograph("gross-filter", pages: 2, in: self)
+        user.tap("Abbrechen"); XCTAssertTrue(user.sheetTitle("Filter").waitForNonExistence(timeout: 8))
+        user.tap(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kniebeuge, Langhantel")).firstMatch)
+        user.tap(user.app.buttons["Verlauf"]); user.settle(); user.photograph("gross-verlauf", in: self)
+        user.tap(user.app.buttons["Anleitung"]); user.settle(); user.photograph("gross-anleitung", pages: 2, in: self)
     }
 
-    /// Die Anzahl neben „Alle Übungen“ und „Treffer“, die einzige reine Zahl auf dem Bildschirm.
+    // MARK: Hilfen
+
+    /// So viele Übungen nennt der Knopf im Filter.
     private func count(_ user: Bediener) -> Int {
-        let number = user.app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+")).firstMatch
-        XCTAssertTrue(number.waitForExistence(timeout: 8), "Die Anzahl fehlt")
-        return Int(number.label) ?? -1
+        let button = user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "zeigen")).firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 8), "Der Knopf im Filter fehlt")
+        return Int(button.label.prefix { $0.isNumber }) ?? -1
     }
 
     private func search(_ user: Bediener, _ text: String) {
-        let field = user.app.searchFields.firstMatch
+        let field = user.exerciseSearch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         user.tap(field); field.typeText(text)
     }
 
-    /// Leert das Suchfeld über den Knopf von iOS.
-    private func clear(_ user: Bediener) {
-        let button = user.app.searchFields.firstMatch.buttons.firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5))
-        user.tap(button)
+    private func see(small user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        let small = user.smallTargets()
+        XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe \(place): \(small.joined(separator: ", "))", file: file, line: line)
     }
 }

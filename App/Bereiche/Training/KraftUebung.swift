@@ -18,7 +18,6 @@ struct KraftUebungKarte: View {
     private static let shape = RoundedRectangle(cornerRadius: 27, style: .continuous)
     private var exercise: Exercise? { model.exercise(block.exerciseID) }
     private var name: String { model.exerciseName(block.exerciseID) }
-    private var isTimed: Bool { TrainingSets.isTimed(block, exercise) }
     private var count: Int { control.session.blocks.count }
 
     var body: some View {
@@ -55,14 +54,7 @@ struct KraftUebungKarte: View {
         }
     }
 
-    private var picture: some View {
-        Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.Fitness.pictureSign)
-            .frame(width: 41, height: 41).background(Theme.Fitness.picture, in: .rect(cornerRadius: 11, style: .continuous)).accessibilityHidden(true)
-    }
-    private var symbol: String {
-        if exercise?.isTimed == true { return "figure.core.training" }
-        return exercise?.equipment == .bodyweight ? "figure.strengthtraining.functional" : "dumbbell.fill"
-    }
+    private var picture: some View { UebungsBild(exercise) }
 
     private var names: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -123,7 +115,7 @@ struct KraftUebungKarte: View {
     private func row(_ set: StrengthSet) -> some View {
         let title = block.sets.title(of: set)
         return VStack(spacing: 0) {
-            KraftZeile(set: binding(set), title: title, mark: set.kind.trainingMark ?? "\(block.sets.number(of: set))", isTimed: isTimed, stand: stand(of: set), focus: focus,
+            KraftZeile(set: binding(set), title: title, mark: set.kind.trainingMark ?? "\(block.sets.number(of: set))", showsWeight: exercise?.countsRepsOnly != true, stand: stand(of: set), focus: focus,
                        press: { perform(.press(set)) }, remove: { change { $0.sets.removeAll { $0.id == set.id } } })
             if showsRest(after: set) { KraftPause(control: control, set: set, planned: block.rest(after: set), title: title, stand: restStand(after: set)) }
         }

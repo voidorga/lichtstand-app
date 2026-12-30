@@ -76,6 +76,13 @@ public enum Theme {
         public static let current = Color.white.opacity(0.5)
         /// Die laufende Pause.
         public static let restFill = Color.white
+        // Routinen und Übungen. `side`: Nebenknopf neben dem Hauptknopf, `segment`: Grund eines Umschalters, `tile`: Kachel eines Satzes.
+        public static let side = Theme.hex(0x53555F), segment = Theme.hex(0x17181B), tile = Theme.hex(0x43454D)
+        public static let soft = Theme.hex(0xC3C4CB), link = Theme.hex(0x7DB1FF)
+        /// Zeichen einer Routine und Bestwerte.
+        public static let sign = Theme.hex(0xFFA62B), best = Theme.hex(0xFFC069), curve = Theme.hex(0xEA854B)
+        /// Muskelkarte: Umriss, Muskel in Ruhe, Hauptmuskel und was mithilft.
+        public static let body = Theme.hex(0x3C3E47), muscle = Theme.hex(0x5B5E69), mainMuscle = Theme.hex(0xF1A842), helper = Theme.hex(0xA87C42)
     }
 
     static func hex(_ value: UInt32) -> Color {

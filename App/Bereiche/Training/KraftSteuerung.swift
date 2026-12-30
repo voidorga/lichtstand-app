@@ -156,7 +156,7 @@ final class KraftSteuerung {
     /// Haken am laufenden Satz. Fehlen die Wiederholungen, bleibt er offen, und das Feld dafür kommt zurück.
     func finishSet() -> SatzFeld? {
         guard let running = session.runningSet, let block = session.blocks.block(containing: running.setID) else { return nil }
-        let timed = TrainingSets.isTimed(block, model?.exercise(block.exerciseID)), id = running.setID
+        let id = running.setID, timed = block.sets.first { $0.id == id }?.isTimed ?? false
         let fills = model?.data.settings.strength.fillsSets == true, plan = planned[id]
         var result = StrengthSession.CheckResult.missing
         step {

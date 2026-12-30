@@ -14,6 +14,8 @@ struct KraftView: View {
     @State private var blockToRemove: UUID?
     /// Geräte mit Balken für die Home-Geste halten unten schon Platz frei.
     @State private var hasHomeBar = true
+    /// Was vor dem Umschalten zwischen Wiederholungen und Dauer dastand.
+    @State private var amounts = SetAmounts()
     @FocusState private var focus: SatzFeld?
 
     init(session: StrengthSession) { _control = State(initialValue: KraftSteuerung(session: session)) }
@@ -158,11 +160,19 @@ struct KraftView: View {
         return model.exercise(block.exerciseID)?.trainingWeightStep ?? 2.5
     }
     private var keyboard: some ToolbarContent {
-        TrainingTastatur(field: focus, stepText: stepText, showsPlates: showsPlates,
+        TrainingTastatur(field: focus, stepText: stepText, showsPlates: showsPlates, isLast: nextField == nil, timed: timed,
                          step: { up in step(up) },
                          plates: { openPlates() },
-                         next: { focus = focus.flatMap { control.session.blocks.field(after: $0) } },
+                         next: { focus = nextField },
                          done: { finishTyping() })
+    }
+    private var nextField: SatzFeld? { focus.flatMap { control.session.blocks.field(after: $0, weightless: model.weightless) } }
+    /// Umschalter zwischen Wiederholungen und Dauer. Er gilt für alle offenen Sätze der Übung.
+    private var timed: Binding<Bool>? {
+        guard let focus, focus.part == .amount, let block = control.session.blocks.block(containing: focus.setID), let set = block.sets.first(where: { $0.id == focus.setID }), !set.done else { return nil }
+        return Binding(get: { set.isTimed }, set: { new in
+            control.edit { session in if let i = session.blocks.firstIndex(where: { $0.id == block.id }) { amounts.change(&session.blocks[i].sets, toSeconds: new) } }
+        })
     }
     private func finishTyping() {
         focus = nil
@@ -196,7 +206,7 @@ struct KraftView: View {
         case .press(let set):
             if set.done { control.reopen(set.id) } else if control.session.runningSet?.setID == set.id { focus = control.finishSet() } else { focus = nil; control.start(set.id) }
         case .addSet:
-            let timed = control.block(id).map { TrainingSets.isTimed($0, model.exercise($0.exerciseID)) } ?? false
+            let timed = control.block(id).map { TrainingSets.startsTimed($0, model.exercise($0.exerciseID)) } ?? false
             control.edit { $0.blocks.addSet(to: id, timed: timed) }
         case .note: present(.note(.exercise(id)))
         case .moveUp: control.edit { $0.blocks.shift(id, by: -1) }
@@ -220,7 +230,7 @@ struct KraftView: View {
             UebungsAuswahl(title: "Übung tauschen", allowsMany: false) { if let exercise = $0.first { control.replaceExercise(in: id, with: exercise) } }
         case .detail(let id): UebungDetailSheet(exerciseID: id)
         case .plates(let weight): ScheibenRechner(weight: weight)
-        case .reorder: TrainingReihenfolge(blocks: control.session.blocks) { blocks in control.edit { $0.blocks = blocks } }
+        case .reorder: TrainingReihenfolge(blocks: control.session.blocks, name: control.session.title) { blocks in control.edit { $0.blocks = blocks } }
         case .finish: KraftAbschluss(control: control, close: { self.sheet = nil; dismiss() })
         case .settings: KraftEinstellungen()
         case .note(let topic): KraftNotizBlatt(control: control, topic: topic)
@@ -355,7 +365,7 @@ struct ScheibenRechner: View {
             .navigationTitle("Scheiben").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() } }
-                TrainingTastatur(field: focus, stepText: "2,5", showsPlates: false, step: { up in weight = min(max(weight + (up ? 2.5 : -2.5), 0), 999) },
+                TrainingTastatur(field: focus, stepText: "2,5", showsPlates: false, isLast: true, step: { up in weight = min(max(weight + (up ? 2.5 : -2.5), 0), 999) },
                                  plates: { focus = nil }, next: { focus = nil }, done: { focus = nil })
             }
         }

@@ -130,11 +130,8 @@ Tagebuch/EssenSchaetzung.swift 5 #64
 Training/KraftView.swift 3 #64
 Training/PlanViews.swift 2 #64
 Training/PlanWoche.swift 2 #64
-Training/RoutineViews.swift 2 #64
-Training/TrainingBausteine.swift 2 #64
 Training/TrainingEintragenView.swift 1 #64
 Training/TrainingView.swift 3 #64
-Training/UebungViews.swift 5 #64
 '
 if hits=$(find App -name '*.swift' | sort | xargs perl Scripts/blattstil.pl); then
   compared=$(awk -F: '

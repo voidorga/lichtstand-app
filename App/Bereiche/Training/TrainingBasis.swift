@@ -173,6 +173,9 @@ extension AppModel {
         if record(DayKey(workout.start))?.workouts.contains(where: { $0.id == workout.id }) == true { setEffort(effort, for: workout) }
     }
 
+    /// Übungen, die nur Wiederholungen zählen. Bei ihnen steht nirgends ein Gewicht.
+    var weightless: Set<String> { Set(data.customExercises.filter { $0.countsRepsOnly == true }.map(\.id)) }
+
     // MARK: Krafteinheiten vorbereiten
 
     func progress(_ exerciseID: String) -> ExerciseProgress { StrengthMath.progress(for: exerciseID, in: finishedSessions) }
@@ -313,7 +316,8 @@ enum TrainingSets {
     static func counted(_ blocks: [ExerciseBlock], exerciseID: String) -> [StrengthSet] {
         blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }
     }
-    static func isTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { exercise?.isTimed ?? block.sets.contains { $0.seconds != nil } }
+    /// Womit ein neuer Satz beginnt. Bei vorhandenen Sätzen zählt nur `StrengthSet.isTimed`: An der Tastatur lässt sich jede Übung umstellen.
+    static func startsTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { block.sets.last?.isTimed ?? exercise?.isTimed ?? false }
 }
 
 extension Array where Element == ExerciseBlock {
@@ -368,9 +372,12 @@ extension Array where Element == ExerciseBlock {
                                         reps: last?.reps ?? (timed ? 0 : 8), seconds: timed ? (last?.seconds ?? 30) : nil, restSeconds: last?.restSeconds))
     }
 
-    /// Reihenfolge der Eingabefelder für „Weiter“.
-    func field(after field: SatzFeld) -> SatzFeld? {
-        let all = flatMap(\.sets).flatMap { [SatzFeld(setID: $0.id, part: .weight), SatzFeld(setID: $0.id, part: .amount)] }
+    /// Reihenfolge der Eingabefelder für „Weiter“. `weightless`: Übungen, die kein Feld für das Gewicht haben.
+    func field(after field: SatzFeld, weightless: Set<String>) -> SatzFeld? {
+        let all: [SatzFeld] = flatMap { block -> [SatzFeld] in
+            let parts: [SatzFeld.Part] = weightless.contains(block.exerciseID) ? [.amount] : [.weight, .amount]
+            return block.sets.flatMap { set in parts.map { SatzFeld(setID: set.id, part: $0) } }
+        }
         guard let i = all.firstIndex(of: field), i + 1 < all.count else { return nil }
         return all[i + 1]
     }

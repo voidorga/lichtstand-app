@@ -8,23 +8,26 @@ struct KraftZeile: View {
     enum Stand { case open, ready, running, done }
     @Binding var set: StrengthSet
     /// `title`: zum Vorlesen, „Satz 2“ oder „Aufwärmsatz 1“.
-    let title: String, mark: String, isTimed: Bool, stand: Stand
+    let title: String, mark: String, showsWeight: Bool, stand: Stand
     let focus: FocusState<SatzFeld?>.Binding
     let press: () -> Void, remove: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .callout) private var grown: CGFloat = 37
+
+    /// Wiederholungen oder Sekunden. Das sagt der Satz selbst, an der Tastatur lässt er sich umstellen.
+    private var isTimed: Bool { self.set.isTimed }
 
     var body: some View {
         // Neben Nummer und Knopf bliebe in sehr großer Schrift für „112,5 kg“ kein Platz.
         if typeSize >= .xxxLarge {
             VStack(spacing: Theme.Space.s) {
                 HStack { kindMenu; Spacer(minLength: 0); button }
-                weight
+                if showsWeight { weight }
                 amount
             }
             .padding(.vertical, Theme.Space.xs)
         } else {
-            HStack(spacing: Theme.Space.s) { kindMenu; weight; amount; button }
+            HStack(spacing: Theme.Space.s) { kindMenu; if showsWeight { weight }; amount; button }
         }
     }
 

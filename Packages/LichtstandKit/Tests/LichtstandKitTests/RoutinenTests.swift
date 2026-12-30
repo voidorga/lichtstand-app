@@ -130,6 +130,26 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
 
 /// Mehrere Muskeln und Geräte zugleich.
 @Suite struct UebungsfilterTests {
+    @Test func muskelnAntippen() {
+        var roles = MuscleRoles()
+        roles.tap(.chest); roles.tap(.triceps); roles.tap(.shoulders)
+        #expect(roles.primary == [.chest])
+        #expect(roles.secondary == [.triceps, .shoulders])
+        roles.tap(.triceps)
+        #expect(roles.primary == [.chest, .triceps])
+        #expect(roles.secondary == [.shoulders])
+        roles.tap(.triceps)
+        #expect(roles.primary == [.chest])
+        #expect(!roles.secondary.contains(.triceps))
+        #expect(MuscleRoles(primary: [.chest], secondary: [.chest, .abs]).secondary == [.abs])
+        #expect(roles.unused.count == Muscle.allCases.count - 2)
+    }
+
+    @Test func jederMuskelHatEineGruppe() {
+        #expect(Muscle.allCases.allSatisfy { $0.choice != nil })
+        #expect(Exercise.groupNames([.upperBack, .lats, .biceps]) == "Rücken, Bizeps")
+    }
+
     private let search = ExerciseSearch()
 
     @Test func jederMuskelGehoertZuEinerGruppe() {

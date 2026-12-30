@@ -82,3 +82,48 @@ public struct ExerciseFilter: Sendable, Hashable {
         return chosen.count > 1 ? "\(chosen.count) Geräte" : chosen.first?.choiceName
     }
 }
+
+public extension Muscle {
+    /// Kurz für Kapseln und Listen: „Beine vorne“ statt „Oberschenkel vorn“.
+    var shortName: String {
+        switch self {
+        case .quads: MuscleChoice.frontLegs.name
+        case .hamstrings: MuscleChoice.rearLegs.name
+        default: name
+        }
+    }
+    /// Die Gruppe, unter der dieser Muskel im Filter steht.
+    var choice: MuscleChoice? { MuscleChoice.allCases.first { $0.muscles.contains(self) } }
+}
+
+public extension Exercise {
+    /// „Brust“ oder „Brust, Trizeps“ in den groben Gruppen des Filters, jede nur einmal.
+    static func groupNames(_ muscles: [Muscle]) -> String {
+        var names: [String] = []
+        for name in muscles.compactMap({ $0.choice?.name }) where !names.contains(name) { names.append(name) }
+        return names.joined(separator: ", ")
+    }
+}
+
+/// Welche Muskeln eine eigene Übung trainiert. Jeder steht höchstens einmal da: als Hauptmuskel oder als Helfer.
+public struct MuscleRoles: Sendable, Equatable {
+    public private(set) var primary: [Muscle], secondary: [Muscle]
+    public init(primary: [Muscle] = [], secondary: [Muscle] = []) {
+        self.primary = primary
+        self.secondary = secondary.filter { !primary.contains($0) }
+    }
+
+    /// Ein Tipp auf den Körper: Der erste Muskel wird Hauptmuskel, jeder weitere hilft mit. Noch ein Tipp macht aus einem Helfer einen Hauptmuskel, der nächste nimmt ihn heraus.
+    public mutating func tap(_ muscle: Muscle) {
+        if primary.contains(muscle) { remove(muscle) } else if secondary.contains(muscle) || primary.isEmpty { assign(muscle, isPrimary: true) } else { assign(muscle, isPrimary: false) }
+    }
+    public mutating func assign(_ muscle: Muscle, isPrimary: Bool) {
+        remove(muscle)
+        if isPrimary { primary.append(muscle) } else { secondary.append(muscle) }
+    }
+    public mutating func remove(_ muscle: Muscle) {
+        primary.removeAll { $0 == muscle }
+        secondary.removeAll { $0 == muscle }
+    }
+    public var unused: [Muscle] { Muscle.allCases.filter { !primary.contains($0) && !secondary.contains($0) } }
+}

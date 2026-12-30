@@ -14,9 +14,9 @@ final class KopfleisteTests: XCTestCase {
     /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
     private static let fitsLarge: Set = [
         "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "muskeln", "naehrwerte",
-        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
+        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "routinen", "eigeneUebung", "uebung", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
     ]
-    private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "scheiben", "zyklusEinstellungen"]
+    private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "routinen", "scheiben", "zyklusEinstellungen"]
 
     /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
     private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }

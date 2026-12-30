@@ -112,8 +112,7 @@ struct KraftLeiste: View {
     /// Bei Halteübungen läuft die Vorgabe herunter und zählt danach mit „+“ weiter, beendet wird von Hand.
     private func working(at now: Date) -> String {
         let seconds = control.workingSeconds(at: now)
-        guard let set = control.current, let goal = set.seconds, goal > 0, let block = control.session.blocks.block(containing: set.id),
-              TrainingSets.isTimed(block, model.exercise(block.exerciseID)) else { return TrainingText.running(seconds) }
+        guard let goal = control.current?.seconds, goal > 0 else { return TrainingText.running(seconds) }
         return seconds <= goal ? TrainingText.running(goal - seconds) : "+" + TrainingText.running(seconds - goal)
     }
 
