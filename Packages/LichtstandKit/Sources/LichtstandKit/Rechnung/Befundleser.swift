@@ -145,7 +145,7 @@ public struct ReportReader: Sendable {
     public func read(_ pages: [ReportPage]) -> ReportReading {
         var found: [Found] = [], rows: [ReportRow] = [], sample = Sample.blood
         for (index, page) in pages.enumerated() {
-            let raw = ReportRow.lines(page.pieces), straight = ReportRow.straight(page.pieces), (tiles, rest) = grid(isTable: false).tiles(straight)
+            let margin = margin(page.pieces), raw = ReportRow.lines(page.pieces, margin: margin), straight = ReportRow.straight(page.pieces, margin: margin), (tiles, rest) = grid(isTable: false).tiles(straight)
             let lines = tiles.isEmpty ? grid(isTable: false).arranged(raw) : (grid(isTable: false).arranged(ReportRow.lines(rest)) + tiles).sorted { $0.y < $1.y }
             // Kacheln hält Vision auch für eine Tabelle und mischt in deren Zellen Wert, Veränderung und Skala.
             let tables = tiles.isEmpty ? page.tables.map { grid(isTable: true).arranged(ReportRow.table($0)) } : []
@@ -162,7 +162,7 @@ public struct ReportReader: Sendable {
             // Was die Tabelle schon hergab, zählt nicht noch einmal. Die Zeilen füllen nur auf, was ihr fehlt.
             let known = Set(here.map(\.key)), sources = Set(here.map(\.source))
             var extra = scan(lines, samples: around.samples, topics: around.topics, page: index)
-            if tiles.isEmpty, isShifted(lines, extra, pieces: page.pieces) { extra = scan(lines.map(\.faded), samples: around.samples, topics: around.topics, page: index) }
+            if tiles.isEmpty, isShifted(lines, extra, pieces: page.pieces, margin: margin) { extra = scan(lines.map(\.faded), samples: around.samples, topics: around.topics, page: index) }
             found += here + extra.filter { !known.contains($0.key) && !sources.contains($0.source) }
             // Auf der nächsten Seite kann der Urin weitergehen.
             if let last = around.samples.last { sample = last == .blood ? .blood : .unsure }
@@ -266,8 +266,10 @@ public struct ReportReader: Sendable {
             let words = items.filter { if case .word = $0.kind { true } else { false } }.count
             // „CRP | < 5,0“ und „TSH | 1,84“: Eine Zahl in der nächsten Zelle gehört zum Wert, auch wenn die Einheit fehlt.
             let beside = items.filter { $0.number != nil && $0.cell != tokens[0].cell }
-            guard isMeasured || !beside.isEmpty || known.length > 3 && words < 4 else { return nil }
-            isBare = !isMeasured && beside.contains { !"<≤>≥".contains($0.number?.first ?? " ") }
+            // „TSH 1,84“ in einem Stück. Fünf Ziffern hinter einem Kürzel sind eher eine Postleitzahl.
+            let isShort = tokens.count > known.count && tokens.count < known.count + 3 && items.first?.number.map { !$0.allSatisfy(\.isNumber) || $0.count < 5 } == true
+            guard isMeasured || !beside.isEmpty || isShort || known.length > 3 && words < 4 else { return nil }
+            isBare = !isMeasured && (isShort ? items : beside).contains { $0.number.map { !"<≤>≥".contains($0.first ?? " ") } == true }
         } else {
             guard !hasTopic, items.contains(where: \.isMeasure), items.allSatisfy({ $0.number.map { "<≤>≥".contains($0.first ?? " ") } != false }) else { return nil }
         }
@@ -276,17 +278,39 @@ public struct ReportReader: Sendable {
         return item
     }
 
-    /// Bleibt ein bekannter Name ohne Zahl übrig und in der Spalte der Werte eine Zahl ohne Namen, ist wahrscheinlich alles um eine Zeile verrutscht, etwa auf einem schrägen Foto.
-    /// Dann steht jeder Wert neben einem fremden Namen und passt oft trotzdem. Dasselbe gilt, wenn die Stücke bei einer anderen Neigung viel besser zusammenliegen.
-    private func isShifted(_ rows: [ReportRow], _ found: [Found], pieces: [ReportPiece]) -> Bool {
-        guard found.contains(where: { $0.reason == .noNumber }) else { return false }
+    /// Der linke Rand der bekannten Namen.
+    private func margin(_ pieces: [ReportPiece]) -> ReportRow.Margin? {
+        ReportRow.margin(pieces.filter { piece in leading(piece.text.split(whereSeparator: \.isWhitespace).map(String.init)).map { $0.length > 2 && !$0.targets.isEmpty } == true })
+    }
+
+    /// Kann auf dieser Seite alles um eine Zeile verrutscht sein, etwa auf einem schrägen Foto? Dann steht jeder Wert neben einem fremden Namen und passt oft trotzdem.
+    /// Zuerst zählt, was sich messen lässt: der Rand der Namen und lange Zeilen gegen die Neigung, mit der gelesen wurde. Reicht das nicht, zählen die Folgen:
+    /// ein bekannter Name ohne Zahl und in der Spalte der Werte eine Zahl ohne Namen, oder eine andere Neigung, bei der alles viel besser zusammenliegt.
+    private func isShifted(_ rows: [ReportRow], _ found: [Found], pieces: [ReportPiece], margin: ReportRow.Margin?) -> Bool {
+        func hasNumber(_ cell: ReportRow.Cell) -> Bool { ReportRow.items(ReportRow([cell]).tokens, units: units, allowsLitre: false).contains { $0.number != nil } }
         let grid = grid(isTable: false)
-        var values: [ReportRow.Cell] = [], alone: [ReportRow.Cell] = []
+        var values: [ReportRow.Cell] = [], alone: [ReportRow.Cell] = [], heights: [Double] = [], reach = 0.0
         for row in rows {
-            let numbers = row.cells.filter { grid.groups([$0]) != nil }
-            if leading(row.tokens.map(\.text))?.targets.isEmpty == false { values += numbers }
-            else if ReportDates.without(row.text) == row.text, let groups = grid.groups(row.cells), !groups.contains(where: \.isSigned) { alone += numbers }
+            let numbers = row.cells.filter { grid.groups([$0]) != nil && hasNumber($0) }
+            if let first = row.cells.first, leading(row.tokens.map(\.text))?.targets.isEmpty == false {
+                values += numbers; heights.append(row.y)
+                if let number = numbers.first { reach = max(reach, number.x - first.left) }
+            } else if ReportDates.without(row.text) == row.text, let groups = grid.groups(row.cells), !groups.contains(where: \.isSigned) { alone += numbers }
         }
+        // Steht jeder Wert im selben Stück wie sein Name, kann nichts verrutschen.
+        guard reach > 0 else { return false }
+        let gaps = zip(heights, heights.dropFirst()).map { $1 - $0 }.filter { $0 > 0.004 }.sorted()
+        if !gaps.isEmpty {
+            // Ab diesem Fehler im Winkel läge ein Wert näher an der Nachbarzeile als an seiner eigenen.
+            let limit: Double = 0.5 * gaps[gaps.count / 2] / reach, angle = ReportRow.tilt(pieces, margin: margin)
+            if ReportRow.isWarped(pieces, from: angle, limit: limit) { return true }
+            if let margin {
+                let off: Double = abs(margin.angle - angle)
+                if off > max(limit, 0.012) { return true }
+                if off + margin.error < limit { return false }
+            }
+        }
+        guard found.contains(where: { $0.reason == .noNumber }) else { return false }
         return alone.contains { one in values.contains { abs($0.left - one.left) < 0.08 || abs($0.x - one.x) < 0.06 } } || ReportRow.isAskew(pieces)
     }
 
