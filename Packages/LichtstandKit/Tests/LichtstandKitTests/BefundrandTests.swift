@@ -123,6 +123,8 @@ import Testing
         return all
     }
 
+    private static func shaken() -> [Case] { slanted().map { one in Case(name: one.name + ", Kanten streuen", page: jittered(one.page), truth: one.truth) } }
+
     /// Gerade Seiten: Was richtig ist, soll auch ausgewählt sein.
     private static func gaps() -> [Case] {
         let head = "Untersuchung|Ergebnis|Einheit|Referenz\n"
@@ -155,7 +157,7 @@ import Testing
     }
 
     @Test func raenderUndLuecken() {
-        for (part, list) in [("Neigung", Self.slanted()), ("Neigung mit Streuung", Self.slanted().map { Case(name: $0.name + ", Kanten streuen", page: jittered($0.page), truth: $0.truth) }), ("Gerade", Self.gaps()), ("Labor", Self.means())] {
+        for (part, list) in [("Neigung", Self.slanted()), ("Neigung mit Streuung", Self.shaken()), ("Gerade", Self.gaps()), ("Labor", Self.means())] {
             var sum = [0, 0, 0, 0, 0]
             for one in list {
                 let reading = ReportReader(today: DayKey(year: 2026, month: 6, day: 17)).read([one.page])
