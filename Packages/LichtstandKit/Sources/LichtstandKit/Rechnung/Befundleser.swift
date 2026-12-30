@@ -141,7 +141,10 @@ public struct ReportReader: Sendable {
     public func read(_ pages: [ReportPage]) -> ReportReading {
         var found: [Found] = [], rows: [ReportRow] = [], sample = Sample.blood
         for (index, page) in pages.enumerated() {
-            let raw = ReportRow.lines(page.pieces), lines = grid(isTable: false).arranged(raw), tables = page.tables.map { grid(isTable: true).arranged(ReportRow.table($0)) }
+            let raw = ReportRow.lines(page.pieces), straight = ReportRow.straight(page.pieces), (tiles, rest) = grid(isTable: false).tiles(straight)
+            let lines = tiles.isEmpty ? grid(isTable: false).arranged(raw) : (grid(isTable: false).arranged(ReportRow.lines(rest)) + tiles).sorted { $0.y < $1.y }
+            // Kacheln hält Vision auch für eine Tabelle und mischt in deren Zellen Wert, Veränderung und Skala.
+            let tables = tiles.isEmpty ? page.tables.map { grid(isTable: true).arranged(ReportRow.table($0)) } : []
             rows += raw.isEmpty ? page.tables.flatMap(ReportRow.table) : raw
             let around = Surroundings(lines, samples: samples(lines, from: sample), topics: topics(lines), faint: page.pieces.filter(\.isFaint).map(\.text))
             var here: [Found] = []
@@ -452,7 +455,7 @@ public struct ReportReader: Sendable {
         // Ohne bekannte Einheit ist es keine Messung, sondern Anschrift, Telefon oder Befundnummer. Steht die Zahl unter „Ergebnis“ und ein Bereich dabei,
         // ließ sich die Einheit nur nicht lesen: Dann fehlt die Zeile nicht still, sondern steht bei „Nicht übernommen“.
         let isResult = hasRange && items.contains { $0.number != nil && $0.cell != nameCell && columns?.kind(at: row.cells[$0.cell].x) == .result }
-        guard value.unit != nil || isResult, name.filter(\.isLetter).count >= 3 else { return nil }
+        guard value.unit != nil || isResult || row.isTile, name.filter(\.isLetter).count >= 3 else { return nil }
         // Absolute Lymphozyten statt des Anteils: Der Name ist klar, die Einheit passt nicht. Da hilft auch kein Modell.
         let isExtra = ReportLayout.isExtra(nameWords), reason: ReportReason = urine ? .sample : isExtra ? .notKept : isKnown || value.unit == nil ? .unit : .unknown
         let mayAssign: Bool = reason == .unknown && !ReportNames.isOther(nameWords.joined())

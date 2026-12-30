@@ -17,6 +17,8 @@ struct ReportRow: Sendable {
     var y = 0.0
     /// Name und Zahl standen nicht in einer Zeile (`ReportGrid`). `isLoose`: Wie sie zusammengehören, zeigt sonst nichts auf der Seite.
     var isArranged = false, isLoose = false
+    /// Aus einer Kachel (`ReportGrid.tiles`): Auch ohne Einheit ist es eine Messung.
+    var isTile = false
 
     init(_ cells: [Cell]) { self.cells = cells }
 
@@ -54,6 +56,15 @@ struct ReportRow: Sendable {
         let piece: ReportPiece, left: Double, leftY: Double, right: Double, rightY: Double
         /// Rest der Neigung, wenn das Papier gewellt ist. Nur bei langen Stücken aussagekräftig.
         var slope: Double? { right - left > piece.height * 3 ? (rightY - leftY) / (right - left) : nil }
+    }
+
+    /// Dieselben Stücke, als läge das Blatt gerade.
+    static func straight(_ pieces: [ReportPiece]) -> [ReportPiece] {
+        let angle = tilt(pieces), cosine = cos(angle), sine = sin(angle)
+        return pieces.map { piece in
+            ReportPiece(piece.text, left: piece.left * cosine + piece.leftY * sine, leftY: piece.leftY * cosine - piece.left * sine,
+                        right: piece.right * cosine + piece.rightY * sine, rightY: piece.rightY * cosine - piece.right * sine, height: piece.height, isFaint: piece.isFaint)
+        }
     }
 
     /// Setzt einzeln erkannte Zeilenstücke zu Reihen zusammen, auch wenn das Blatt schief liegt.
@@ -428,7 +439,7 @@ enum ReportDates {
 
     private struct Word { let text: String, label: Label?, isGeneric: Bool, isGlue: Bool, isSeparated: Bool }
 
-    private static let drawn: Set<String> = ["drawn", "messung", "messdatum", "messzeit", "gemessen", "measured", "measurement", "testdatum", "testzeit", "test", "specimen", "sampled", "probendatum", "probenahme", "probennahme", "untersuchungsdatum"]
+    private static let drawn: Set<String> = ["drawn", "messung", "messdatum", "messzeit", "gemessen", "messwerte", "measured", "measurement", "testdatum", "testzeit", "test", "specimen", "sampled", "probendatum", "probenahme", "probennahme", "untersuchungsdatum"]
     private static let printed: Set<String> = ["datum", "date", "druckdatum", "druck", "printed", "ausgang", "report", "reported"]
     private static let born: Set<String> = ["dob", "birth", "born", "birthdate", "birthday"]
     private static let apart: [String] = ["letzt", "nachst", "vorherig", "vorig", "vorbefund", "vorwert", "fruher", "last", "next", "previous", "prior"]

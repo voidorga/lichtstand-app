@@ -218,6 +218,55 @@ private extension ReportReading {
         #expect(!row.isFar(last: last(61), previous: nil) && row.isFar(last: last(400), previous: nil))
     }
 
+    // MARK: Kacheln einer Waagen-App
+
+    /// Wie die Texterkennung das Dreieck liefert: gar nicht, als Zeichen oder als Buchstaben, einzeln oder mit Name und Veränderung in einem Stück.
+    enum Triangle: CaseIterable { case gone, sign, letter, merged, mergedLetter }
+    private func screen(_ sample: ReportSample, _ triangle: Triangle, table: Bool = false, tilt: Double = 0, replacing: [String: String] = [:]) -> ReportPage {
+        var texts = sample.screen.map { (text: replacing[$0.text] ?? $0.text, x: $0.x, y: $0.y, size: $0.size) }
+        for index in texts.indices.reversed() where ["▲", "▼"].contains(texts[index].text) {
+            let letter = texts[index].text == "▲" ? "A" : "V", hasChange = texts.indices.contains(index + 1) && texts[index + 1].size == 8.5
+            switch triangle {
+            case .gone: texts.remove(at: index)
+            case .sign: break
+            case .letter: texts[index].text = letter
+            case .merged, .mergedLetter:
+                texts[index - 1].text += (triangle == .merged ? "" : " " + letter) + (hasChange ? " " + texts[index + 1].text : "")
+                texts.removeSubrange(index...(hasChange ? index + 1 : index))
+            }
+        }
+        let pieces = texts.map { item -> ReportPiece in
+            let left = item.x / 390, y = (item.y + item.size * 0.6) / 390, right = left + Double(item.text.count) * item.size * 0.55 / 390
+            return ReportPiece(item.text, left: left * cos(tilt) - y * sin(tilt), leftY: left * sin(tilt) + y * cos(tilt), right: right * cos(tilt) - y * sin(tilt), rightY: right * sin(tilt) + y * cos(tilt), height: item.size * 1.1 / 390)
+        }
+        // Vision hält die Kacheln manchmal für eine Tabelle.
+        return ReportPage(tables: table ? [[["Gewicht 0,7 kg\n78,6 kg Normalgewicht\n58 79 126", "Körperfettanteil 3,4 %\n15,2 %\n2,5 9,0 28"], ["Muskelmasse", "0,9 kg"]]] : [], pieces: pieces)
+    }
+
+    @Test(arguments: [ReportSample.studio, .studioHell, .studioVersetzt, .studioOhne], Triangle.allCases) func waagenApp(sample: ReportSample, triangle: Triangle) {
+        for (hasTable, tilt) in [(false, 0.0), (true, 0), (false, 0.02)] {
+            let reading = read([screen(sample, triangle, table: hasTable, tilt: tilt)])
+            let entries = reading.findings.compactMap { ReportEntry($0, own: []) }
+            #expect(Dictionary(entries.map { ($0.target.key, $0.finding.text) }) { $1 } == ["body.weight": "78,6", "body.bodyFat": "15,2", "body.muscleMass": "37,9", "body.bmi": "24,3", "body.leanMass": "66,7", "body.bodyWater": "61,3"], "\(sample) \(triangle)")
+            #expect(entries.count == 6 && entries.allSatisfy { $0.isSelected(.new, last: nil) }, "\(sample) \(triangle): \(reading.findings.map { ($0.source, $0.doubts) })")
+            #expect(reading.unknown.map(\.source).sorted() == ["Biologisches Alter 29,0", "FFMI 20,6", "Grundumsatz 1840,0 kcal", "Muskelprotein 12,1 kg"] && reading.unknown.allSatisfy { $0.reason == .notKept }, "\(sample) \(triangle): \(reading.unknown.map(\.source))")
+            #expect(reading.date == ReportDate(day: DayKey(year: 2025, month: 11, day: 14), minutes: nil) && reading.questions.isEmpty)
+        }
+    }
+
+    /// Sehr wenig Körperfett gilt, wenn es zu Gewicht und Magermasse passt.
+    @Test func wenigKoerperfett() {
+        let reading = read([screen(.studio, .gone, replacing: ["15,2 %": "3,6 %", "66,7 kg": "75,8 kg"])])
+        #expect(chosen(reading).contains(.body(.bodyFat)) && chosen(reading).count == 6)
+    }
+
+    /// Gleich große Schrift: Der untere Wert, aber nicht ausgewählt. Die Veränderung steht nie als Wert da.
+    @Test func kachelInGleicherSchrift() {
+        func piece(_ text: String, _ x: Double, _ y: Double) -> ReportPiece { ReportPiece(text, left: x, leftY: y, right: x + Double(text.count) * 0.012, rightY: y, height: 0.02) }
+        let reading = read([ReportPage(pieces: [piece("Körperfett", 0.06, 0.2), piece("3,4 %", 0.22, 0.2), piece("15,2 %", 0.06, 0.24), piece("Knochenmasse", 0.55, 0.2), piece("1,2 kg", 0.73, 0.2), piece("3,4 kg", 0.55, 0.24)])])
+        #expect(reading.findings.map(\.text) == ["15,2", "3,4"] && chosen(reading).isEmpty)
+    }
+
     @Test func nichtVerstanden() {
         #expect(table(ReportSample.wirr.rows(0)).isUnderstood == false && !read([page(ReportSample.wirr.rows(0))]).isUnderstood)
         #expect(table(rows).isUnderstood && table([["Guten Tag"]]).isUnderstood)
@@ -271,7 +320,7 @@ private extension ReportReading {
     /// Dieselben Befunde, die der Bedientest zeichnet: Was hier angekreuzt ist, zählt dort „Sichern (7)“.
     @Test func probebefunde() {
         let expected: [ReportSample: (chosen: Int, all: Int, unknown: Int)] = [.linien: (7, 7, 1), .eingang: (6, 6, 0), .schief: (7, 7, 0), .papier: (6, 6, 0), .scan: (3, 4, 0), .kacheln: (6, 6, 3), .widerspruch: (1, 3, 1), .leer: (0, 0, 0)]
-        for sample in ReportSample.allCases where sample != .wirr {
+        for sample in ReportSample.allCases where sample != .wirr && !sample.isScreen {
             let head = sample.lines.map { [$0] }
             // Als Tabelle mit Zeilen, nur als Zeilen und nur als Tabelle.
             for way in 0..<3 {
