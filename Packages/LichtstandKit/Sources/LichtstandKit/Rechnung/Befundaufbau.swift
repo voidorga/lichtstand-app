@@ -577,8 +577,11 @@ struct ReportGrid {
     /// Je Name die nächste Zahl der Zeile `index`, jede Zahl nur einmal.
     private func pairs(_ labels: [Label], _ rows: [ReportRow], at index: Int) -> [(label: Label, group: Group)] {
         guard rows.indices.contains(index), !rows[index].isArranged, let all = groups(rows[index].cells) else { return [] }
-        // Deutlich kleiner als der Name: die Achse einer Kurve oder die Veränderung.
-        let groups = all.filter { group in !labels.contains { label in (group.cells[0].height ?? 1) < 0.75 * (label.cell.height ?? 0) } }
+        // Deutlich kleiner als der eigene Name: die Achse einer Kurve oder die Veränderung. Die Nachbarn zählen nicht, iOS misst jedes Stück etwas anders hoch.
+        let groups = all.filter { group in
+            let own = labels.min { abs($0.cell.left - group.left) < abs($1.cell.left - group.left) }
+            return (group.cells[0].height ?? 1) >= 0.75 * (own?.cell.height ?? 0)
+        }
         if labels.count == 1, let first = groups.first, abs(first.left - labels[0].cell.left) < (isTable ? 0.5 : 0.3) {
             return [(labels[0], groups.count == 1 ? first : Group(cells: rows[index].cells, isSigned: first.isSigned))]
         }
