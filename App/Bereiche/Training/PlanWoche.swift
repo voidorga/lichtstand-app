@@ -2,9 +2,9 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Eine Zahl je Woche in einer wischbaren Reihe, die gewählte hell. Auf dem Vorschlag, in der Vorlage und im Editor dieselbe.
+/// Eine Zahl je Woche in einer wischbaren Reihe, Ruhewochen als „zZ“, die gewählte hell. Auf dem Vorschlag, in der Vorlage und im Editor dieselbe.
 struct Wochenwahl: View {
-    let count: Int
+    let plan: TrainingPlan
     @Binding var selection: Int
     /// Hängt eine Woche an. Ohne: kein Plus am Ende.
     var add: (() -> Void)?
@@ -13,7 +13,7 @@ struct Wochenwahl: View {
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
                 HStack(spacing: Theme.Space.s) {
-                    ForEach(0..<count, id: \.self) { index in week(index).id(index) }
+                    ForEach(plan.weeks.indices, id: \.self) { index in week(index).id(index) }
                     if let add {
                         Button(action: add) { Image(systemName: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).tapSquare().overlay { dashes } }
                             .buttonStyle(.tap(nil)).accessibilityLabel("Woche hinzufügen")
@@ -32,10 +32,10 @@ struct Wochenwahl: View {
     private func week(_ index: Int) -> some View {
         let isOn = index == selection
         return Button { selection = index } label: {
-            Text.ganz("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
+            Text.ganz(PlanText.weekMark(index, of: plan)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
         }
-        .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.plain).accessibilityLabel(PlanText.week(index, of: plan)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -45,8 +45,8 @@ struct PlanWochen: View {
     @State private var chosen = 0
 
     var body: some View {
-        TrainingAbschnitt(TrainingText.week(chosen)) {
-            if plan.weeks.count > 1 { Wochenwahl(count: plan.weeks.count, selection: $chosen).padding(.bottom, Theme.Space.xs) }
+        TrainingAbschnitt(PlanText.week(chosen, of: plan)) {
+            if plan.weeks.count > 1 { Wochenwahl(plan: plan, selection: $chosen).padding(.bottom, Theme.Space.xs) }
             if plan.weeks.indices.contains(chosen) {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     ForEach(1...7, id: \.self) { weekday in

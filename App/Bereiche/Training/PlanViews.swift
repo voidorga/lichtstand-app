@@ -188,8 +188,11 @@ struct PlanEditor: View {
             TextField(leise: "Name des Plans", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44).tippKasten()
             Divider().overlay(Theme.line)
             TextField(leise: "Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44).tippKasten()
-            Divider().overlay(Theme.line)
-            PlanStartwahl(start: $draft.start)
+            // Ein laufender Plan verschiebt sich nur über „Startdatum ändern“, dort behält Erledigtes seinen Tag.
+            if isNew || original.status == .draft {
+                Divider().overlay(Theme.line)
+                PlanStartwahl(start: $draft.start)
+            }
         }
         .foregroundStyle(Theme.text).glassCard()
         week(shown)
@@ -201,15 +204,15 @@ struct PlanEditor: View {
     private func addWeek() { draft.weeks.append([]); chosen = draft.weeks.count - 1 }
 
     private func week(_ index: Int) -> some View {
-        TrainingAbschnitt(TrainingText.week(index)) {
+        TrainingAbschnitt(PlanText.week(index, of: draft)) {
             Menu {
                 Button("Woche duplizieren", systemImage: "plus.square.on.square") { duplicateWeek(index) }.disabled(draft.weeks.count >= Self.mostWeeks)
                 Button("Woche hinzufügen", systemImage: "plus") { addWeek() }.disabled(draft.weeks.count >= Self.mostWeeks)
                 if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { draft.weeks.remove(at: index) } }
             } label: { Image(systemName: "ellipsis").tapSquare() }
-            .accessibilityLabel("Optionen für Woche \(index + 1)")
+            .accessibilityLabel("Optionen für \(PlanText.week(index, of: draft))")
         } content: {
-            Wochenwahl(count: draft.weeks.count, selection: Binding(get: { shown }, set: { chosen = $0 }), add: draft.weeks.count < Self.mostWeeks ? { addWeek() } : nil)
+            Wochenwahl(plan: draft, selection: Binding(get: { shown }, set: { chosen = $0 }), add: draft.weeks.count < Self.mostWeeks ? { addWeek() } : nil)
                 .padding(.bottom, Theme.Space.xs)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 ForEach(1...7, id: \.self) { weekday in day(weekday, week: index) }

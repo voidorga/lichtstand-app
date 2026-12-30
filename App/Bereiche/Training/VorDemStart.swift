@@ -65,7 +65,8 @@ struct VorDemStart: View {
             VStack(spacing: 5) {
                 Text.ganz(unit.kind.name).font(.headline).foregroundStyle(unit.kind.planColor)
                 Text.ganz(unit.title).planSchrift(25).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text.ganz(TrainingText.joined((routine.map(PlanWorte.amount) ?? [PlanText.time(Double(unit.targetMinutes))]) + [plan.name])).font(.subheadline).foregroundStyle(Theme.Fitness.mid)
+                // Der Name darf umbrechen, `joined` hielte seine Wörter zusammen.
+                Text.ganz("\(TrainingText.joined(routine.map(PlanWorte.amount) ?? [PlanText.time(Double(unit.targetMinutes))])) · \(plan.name)").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
                 state(item)
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 10).padding(.bottom, Theme.Space.l)
@@ -202,17 +203,18 @@ private struct UebungVorschau: View {
         .fitnessCard()
     }
 
-    private struct Zeile: Identifiable { let id: UUID, set: StrengthSet, mark: String?, weight: String, amount: String, unit: String, rest: String, spoken: String }
+    private struct Zeile: Identifiable { let id: Int, set: StrengthSet, mark: String?, weight: String, amount: String, unit: String, rest: String, spoken: String }
 
     private var rows: [Zeile] {
         var number = 0
-        return block.sets.map { set in
+        // Die Stelle als Kennung: Vorgefüllte Sätze bekommen bei jedem Aufbau eine neue, dann finge jede Zeile von vorn an.
+        return block.sets.enumerated().map { place, set in
             if set.kind.countsAsWork { number += 1 }
             let seconds = block.rest(after: set), amount = isTimed ? set.seconds ?? 0 : set.reps, unit = isTimed ? "Sek." : "Wdh."
             let weight = set.weightKg > 0 ? TrainingText.weight(set.weightKg) : "–", title = set.kind.countsAsWork ? "Satz \(number)" : set.kind.trainingName
             let spoken: [String?] = [title, set.weightKg > 0 ? "\(weight) Kilogramm" : nil, isTimed ? "\(amount) Sekunden" : TrainingText.count(amount, "Wiederholung", "Wiederholungen"),
                           seconds > 0 ? "\(TrainingText.spokenTime(seconds)) Pause" : "keine Pause"]
-            return Zeile(id: set.id, set: set, mark: set.kind == .warmup ? nil : set.kind.trainingMark ?? "\(number)", weight: weight, amount: "\(amount)", unit: unit,
+            return Zeile(id: place, set: set, mark: set.kind == .warmup ? nil : set.kind.trainingMark ?? "\(number)", weight: weight, amount: "\(amount)", unit: unit,
                          rest: seconds > 0 ? TrainingText.running(seconds) : "–", spoken: spoken.compactMap { $0 }.joined(separator: ", "))
         }
     }

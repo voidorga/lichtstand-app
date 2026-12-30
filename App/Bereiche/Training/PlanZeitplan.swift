@@ -5,7 +5,6 @@ import SwiftUI
 /// Alle Wochen eines Plans, eine davon offen mit jedem Tag.
 struct PlanZeitplanView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let planID: UUID
     /// Womit die Seite aufgeht. Ohne: die laufende Woche.
@@ -15,19 +14,16 @@ struct PlanZeitplanView: View {
     @State private var action: PlanAktion?
     @State private var way: PlanWeg?
 
-    private var plan: TrainingPlan? { model.data.plans.first { $0.id == planID } }
-
-    var body: some View {
-        if let plan { page(plan, model.planProgress(plan)) } else { Theme.page.ignoresSafeArea().onAppear { dismiss() } }
-    }
+    var body: some View { PlanHalter(planID: planID) { plan in page(plan, model.planProgress(plan)) } }
 
     private func page(_ plan: TrainingPlan, _ progress: PlanProgress) -> some View {
-        ScrollViewReader { reader in
+        let groups = Self.groups(progress.weeks)
+        return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 11) {
-                    ForEach(Self.groups(progress.weeks), id: \.first?.index) { group in
+                    ForEach(groups, id: \.first?.index) { group in
                         if let first = group.first {
-                            if first.number == nil { PlanRuhewochen(weeks: group, isDated: PlanWochenKopf.dates(first, of: plan) != nil) } else { card(first, plan).id(first.index) }
+                            Group { if first.number == nil { PlanRuhewochen(weeks: group, isDated: PlanWochenKopf.dates(first, of: plan) != nil) } else { card(first, plan) } }.id(first.index)
                         }
                     }
                 }
@@ -41,12 +37,14 @@ struct PlanZeitplanView: View {
                 let start = opened ?? progress.current ?? (plan.status == .finished ? progress.weeks.last { $0.done > 0 }?.index : nil) ?? 0
                 open = start
                 // Erst wenn die Woche offen steht, stimmt ihr Platz.
-                Task { @MainActor in reader.scrollTo(start, anchor: .top) }
+                // Eine Ruhewoche steht mit den anderen in einer Karte, die heißt wie ihre erste.
+                let place = groups.compactMap(\.first?.index).last { $0 <= start } ?? start
+                Task { @MainActor in reader.scrollTo(place, anchor: .top) }
             }
         }
         .navigationTitle(plan.name).navigationSubtitle(PlanWorte.since(plan, today: model.day)).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { PlanMenue(plan: plan, progress: progress, action: $action) } }
-        .planAktionen(plan, progress, action: $action, way: $way) { dismiss() }
+        .planAktionen(plan, progress, action: $action, way: $way)
         .planWeg($way)
     }
 
@@ -85,14 +83,15 @@ private struct PlanTagZeile: Identifiable {
 
     static func rows(_ week: PlanProgress.Week, of plan: TrainingPlan) -> [PlanTagZeile] {
         let isDated = PlanWochenKopf.dates(week, of: plan) != nil
-        // Vor dem Verschieben Erledigtes behält seinen Tag, der liegt dann vor dieser Woche.
-        var rows = week.units.filter { $0.day < week.start || $0.day > week.lastDay }.map { PlanTagZeile(id: "\($0.id)", content: .unit($0)) }
+        // Vorgezogenes, Nachgeholtes und vor dem Verschieben Erledigtes behält seinen Tag, der kann außerhalb dieser Woche liegen.
+        func outside(_ isHere: (PlanProgress.Unit) -> Bool) -> [PlanTagZeile] { week.units.filter(isHere).map { PlanTagZeile(id: "\($0.id)", content: .unit($0)) } }
+        var rows = outside { $0.day < week.start }
         for offset in 0..<7 {
             let day = week.start.adding(offset), units = week.units.filter { $0.day == day }, extra = week.extra.filter { DayKey($0.start) == day }
             rows += units.map { PlanTagZeile(id: "\($0.id)", content: .unit($0)) } + extra.map { PlanTagZeile(id: "\($0.id)", content: .extra($0)) }
             if units.isEmpty, extra.isEmpty { rows.append(PlanTagZeile(id: "ruhe-\(offset)", content: .rest(isDated ? PlanText.weekdayDate(day) : TrainingText.weekday(offset + 1)))) }
         }
-        return rows
+        return rows + outside { $0.day > week.lastDay }
     }
 }
 
@@ -134,15 +133,17 @@ struct PlanEinheitZeile: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.m))
         layout {
             if item.state == .done, let workout = item.workout {
-                NavigationLink { TrainingDetailView(workout: workout) } label: { linked }.buttonStyle(.tap)
+                NavigationLink { TrainingDetailView(workout: workout) } label: { linked }.buttonStyle(.tap).accessibilityValue(doneValue)
             } else if item.state != .done, isLive {
                 NavigationLink { VorDemStart(planID: plan.id, unitID: unit.id) } label: { if hasButton { row } else { linked } }.buttonStyle(.tap)
-            } else { row.accessibilityElement(children: .combine) }
+            } else { row.accessibilityElement(children: .combine).accessibilityValue(doneValue) }
             if hasButton { button }
         }
         .modifier(PlanZeilenRand())
     }
 
+    /// Steht „Abgeschlossen“ nicht in der Zeile, sagt es VoiceOver trotzdem.
+    private var doneValue: String { item.state == .done && !showsState ? "Abgeschlossen" : "" }
     private var linked: some View { HStack(spacing: Theme.Space.m) { row; TrainingPfeil() } }
 
     private var row: some View {
@@ -246,14 +247,23 @@ private struct PlanRuheZeile: View {
     }
 }
 
-/// Eine oder mehrere Wochen ohne Trainings, etwa nach einer Pause.
+/// Eine oder mehrere Wochen ohne geplante Trainings, etwa nach einer Pause. Was darin trotzdem war, steht darunter.
 private struct PlanRuhewochen: View {
     let weeks: [PlanProgress.Week], isDated: Bool
     var body: some View {
+        let extra = isDated ? weeks.flatMap(\.extra) : []
+        VStack(spacing: 0) {
+            head
+            ForEach(extra) { workout in PlanZusatzZeile(workout: workout) }
+        }
+        .planKarte()
+    }
+
+    private var head: some View {
         VStack(alignment: .leading, spacing: 1) {
             if isDated, let first = weeks.first, let last = weeks.last { Text.ganz(PlanText.range(first.start, last.lastDay, hasYear: true)).font(.footnote).foregroundStyle(Theme.Fitness.soft) }
             Text.ganz(weeks.count == 1 ? "Ruhewoche" : "\(weeks.count) Ruhewochen").font(.headline).foregroundStyle(Theme.Fitness.mid)
         }
-        .fixedSize(horizontal: false, vertical: true).fitnessCard().accessibilityElement(children: .combine)
+        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l).accessibilityElement(children: .combine)
     }
 }

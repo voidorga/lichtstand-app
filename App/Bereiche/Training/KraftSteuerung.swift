@@ -334,7 +334,7 @@ final class KraftSteuerung {
     func finish(_ done: StrengthSession) {
         guard let model, !isClosed else { return }
         close()
-        if let plan = session.live?.planID, let unit = session.live?.unitID { model.setUnit(unit, in: plan, done: true) }
+        if let plan = session.live?.planID, let unit = session.live?.unitID { model.setUnit(unit, in: plan, done: true, trainedOn: DayKey(done.start)) }
         Task { await model.finishSession(done) }
     }
 

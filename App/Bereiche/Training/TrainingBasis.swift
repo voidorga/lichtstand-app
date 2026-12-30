@@ -16,8 +16,6 @@ enum TrainingText {
     static let weekdaysShort = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
     static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     static let unknownExercise = "Gelöschte Übung"
-    /// „Woche 2“ oder „Woche 2 von 8“.
-    static func week(_ index: Int, of plan: TrainingPlan? = nil) -> String { plan.map { "Woche \(index + 1) von \($0.weeks.count)" } ?? "Woche \(index + 1)" }
 
     /// Pulszonen 1 bis 5, überall in der App gleich benannt: „Zone 2, locker“.
     static func zone(_ number: Int) -> String {
@@ -268,9 +266,11 @@ extension AppModel {
         return PlanMatching.completedUnits(in: plan) { day in day > .today ? [] : trainingActivities(on: day) }
     }
 
-    func setUnit(_ unitID: UUID, in planID: UUID, done: Bool) {
+    /// `trainedOn`: Tag des Trainings, über das sie erledigt ist. Er muss nicht der geplante sein. Ohne: von Hand abgehakt.
+    func setUnit(_ unitID: UUID, in planID: UUID, done: Bool, trainedOn: DayKey? = nil) {
         update(\.plans, recompute: false) { plans in
             guard let p = plans.firstIndex(where: { $0.id == planID }) else { return }
+            if done, let trainedOn { plans[p].complete(unitID, on: trainedOn); return }
             for w in plans[p].weeks.indices {
                 for u in plans[p].weeks[w].indices where plans[p].weeks[w][u].id == unitID { plans[p].weeks[w][u].setDone(done) }
             }

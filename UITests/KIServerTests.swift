@@ -199,7 +199,7 @@ final class KIServerTests: XCTestCase {
         user.tap("Öffnen"); user.expect("Trainingszeitplan"); user.settle(); user.photograph("ki-plan-geoeffnet", in: self)
         user.tap("Plan ändern"); user.expect("Plan bearbeiten"); user.settle(); user.photograph("ki-plan-menue", in: self)
         user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
-        XCTAssertTrue(user.app.buttons["Bearbeiten"].waitForNonExistence(timeout: 8), "Das Menü bleibt offen")
+        XCTAssertTrue(user.app.buttons["Plan bearbeiten"].waitForNonExistence(timeout: 8), "Das Menü bleibt offen")
         user.tap("Schließen"); user.expect("steigert sich langsam", timeout: 20); user.expect("Übernommen"); XCTAssertTrue(field(user).exists, "Das Gespräch ist nicht wieder offen")
         user.settle(); user.photograph("ki-plan-zurueck", in: self)
     }

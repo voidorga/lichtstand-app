@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Nur für Bilder und Tests: die Planseiten in Zuständen, die der laufende Beispielplan nicht hat. Danach verhalten sie sich wie die echten.
 struct PlanBeispiel: View {
-    enum Fall { case all, none, paused, finished, rested, schedule, unit }
+    enum Fall { case all, none, paused, finished, rested, schedule, unit, missed }
     @Environment(AppModel.self) private var model
     let show: Fall
     @State private var isReady = false
@@ -25,6 +25,7 @@ struct PlanBeispiel: View {
             case .paused, .finished: PlanDetailView(planID: plan.id)
             case .rested, .schedule: PlanZeitplanView(planID: plan.id)
             case .unit: if let unit = plan.weeks.last?.first(where: \.kind.isStrength) { VorDemStart(planID: plan.id, unitID: unit.id) }
+            case .missed: if let unit = plan.weeks.joined().first(where: { !$0.isDone }) { VorDemStart(planID: plan.id, unitID: unit.id) }
             }
         } else { PlaeneView() }
     }
@@ -43,6 +44,11 @@ struct PlanBeispiel: View {
         case .finished: return [finished]
         case .rested: return [rested]
         case .schedule, .unit: return [running]
+        case .missed:
+            // Yoga gibt es in den Beispieldaten nicht, sonst hätte ein Training die Einheit erledigt.
+            var missed = running
+            if missed.weeks.count > 1, !missed.weeks[1].isEmpty { missed.weeks[1][0].setDone(false); missed.weeks[1][0].kind = .yoga; missed.weeks[1][0].title = "Yoga" }
+            return [missed]
         case .all:
             var second = running.trainingCopy(start: paused.start, status: .paused), draft = running.trainingCopy(start: monday, status: .draft)
             second.name = "Ganzkörper im Sommer"; second.pausedOn = model.day.adding(-40)

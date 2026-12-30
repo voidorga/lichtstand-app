@@ -5,22 +5,12 @@ import SwiftUI
 /// Ein eigener Plan: oben der Bogen der Woche, darunter die vorige und die laufende. Ein geschaffter Plan zeigt, was er gebracht hat.
 struct PlanDetailView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let planID: UUID
     @State private var action: PlanAktion?
     @State private var way: PlanWeg?
 
-    private var plan: TrainingPlan? { model.data.plans.first { $0.id == planID } }
-
     var body: some View {
-        Group {
-            if let plan { page(plan, model.planProgress(plan)) } else {
-                TrainingSeite { EmptyNote(symbol: "calendar", title: "Plan nicht gefunden", text: "Er wurde gelöscht.", actionTitle: "Zurück") { dismiss() } }.planGrund()
-            }
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        // Im Zeitplan darüber gelöscht: Hier gibt es dann nichts mehr zu zeigen.
-        .onAppear { if plan == nil { dismiss() } }
+        PlanHalter(planID: planID) { plan in page(plan, model.planProgress(plan)) }.navigationBarTitleDisplayMode(.inline)
     }
 
     @ViewBuilder private func page(_ plan: TrainingPlan, _ progress: PlanProgress) -> some View {
@@ -32,10 +22,10 @@ struct PlanDetailView: View {
             }
         }
         .toolbar {
-            // Direkt nach dem Ende stehen die Wege unten. Später, aus der Liste geöffnet, lässt sich der Plan hier löschen.
-            if !(isDone && progress.isOver) { ToolbarItem(placement: .topBarTrailing) { PlanMenue(plan: plan, progress: progress, action: $action) } }
+            // Direkt nach dem Ende stehen die Wege unten. Ist alles vor dem letzten Tag geschafft oder der Plan später aus der Liste geöffnet, bleibt das Menü.
+            if !(isDone && progress.isOver) || plan.lastDay >= model.day { ToolbarItem(placement: .topBarTrailing) { PlanMenue(plan: plan, progress: progress, action: $action) } }
         }
-        .planAktionen(plan, progress, action: $action, way: $way) { dismiss() }
+        .planAktionen(plan, progress, action: $action, way: $way)
         .planWeg($way)
     }
 }

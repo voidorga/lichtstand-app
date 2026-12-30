@@ -447,6 +447,10 @@ hits=$(grep -rnE 'style: *\.(timer|relative)|timerInterval:' App/Bereiche/Traini
 hits=$(grep -rnE '\.buttonStyle\(\.fitness|FitnessButtonStyle' App Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift' | grep -v '^App/Bereiche/Training/'
   grep -rnE '\.buttonStyle\(\.main|MainButtonStyle|\.hauptknopf\(' App/Bereiche/Training --include='*.swift')
 [ -n "$hits" ] && report "Hauptknopf in der falschen Farbe. Lösung: in App/Bereiche/Training .buttonStyle(.fitness) oder TrainingHauptknopf, überall sonst .buttonStyle(.main)." "$hits"
+
+# Ruhewochen zählen in der Oberfläche nicht mit. Aus der Stelle gezählt hieße dieselbe Planwoche auf zwei Seiten verschieden.
+hits=$(grep -rnE 'Woche(\\u\{A0\}| )\\\([^"]*\+ 1\)' App --include='*.swift')
+[ -n "$hits" ] && report "Planwoche nach ihrer Stelle gezählt. Lösung: PlanText.week(_:of:)." "$hits"
 hits=$(grep -rnE 'UserDefaults|@SceneStorage|@AppStorage' App/Bereiche/Training --include='*.swift' | grep -vE '@AppStorage\("training\.(stange|scheiben)"\)')
 [ -n "$hits" ] && report "Zustand eines Trainings neben seiner Datei. Lösung: in StrengthSession oder LiveTraining ablegen, dann übersteht er den Neustart und verschwindet beim Löschen." "$hits"
 # Verglichen, verneint oder als Liste: `!= .warmup`, `.warmup !=`, `!(… == .warmup)`, `![.warmup].contains(…)`, `[.work, .drop].contains(…)`.

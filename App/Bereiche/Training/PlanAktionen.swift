@@ -102,6 +102,31 @@ private struct PlanWegZiel: ViewModifier {
     }
 }
 
+// MARK: Seite
+
+/// Hält den Plan einer Seite. Wird er gelöscht, schließt sie genau einmal: gleich, wenn sie zu sehen ist, sonst beim Zurückkommen.
+/// Bis sie zu ist, steht noch der letzte Stand da.
+struct PlanHalter<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let planID: UUID
+    @ViewBuilder let content: (TrainingPlan) -> Content
+    @State private var last: TrainingPlan?
+    @State private var isVisible = false
+
+    var body: some View {
+        let plan = model.data.plans.first { $0.id == planID }
+        Group {
+            if let shown = plan ?? last { content(shown) } else {
+                TrainingSeite { EmptyNote(symbol: "calendar", title: "Plan nicht gefunden", text: "Er wurde gelöscht.", actionTitle: "Zurück") { dismiss() } }.planGrund()
+            }
+        }
+        .onAppear { isVisible = true; if let plan { last = plan } else { dismiss() } }
+        .onDisappear { isVisible = false }
+        .onChange(of: plan) { _, new in if let new { last = new } else if isVisible { dismiss() } }
+    }
+}
+
 // MARK: Menü
 
 enum PlanAktion { case edit, askAI, move, pause, change, finish, delete }
@@ -145,9 +170,9 @@ extension TrainingPlan {
 }
 
 extension View {
-    /// Rückfragen und Blätter zu `PlanMenue`. `gone`: Der Plan ist gelöscht.
-    func planAktionen(_ plan: TrainingPlan, _ progress: PlanProgress, action: Binding<PlanAktion?>, way: Binding<PlanWeg?>, gone: @escaping () -> Void) -> some View {
-        modifier(PlanAktionen(plan: plan, progress: progress, action: action, way: way, gone: gone))
+    /// Rückfragen und Blätter zu `PlanMenue`. Ist der Plan gelöscht, schließt `PlanHalter` die Seite.
+    func planAktionen(_ plan: TrainingPlan, _ progress: PlanProgress, action: Binding<PlanAktion?>, way: Binding<PlanWeg?>) -> some View {
+        modifier(PlanAktionen(plan: plan, progress: progress, action: action, way: way))
     }
 }
 
@@ -157,7 +182,6 @@ private struct PlanAktionen: ViewModifier {
     let plan: TrainingPlan, progress: PlanProgress
     @Binding var action: PlanAktion?
     @Binding var way: PlanWeg?
-    let gone: () -> Void
     /// Im Blatt „Plan wechseln“ gewählt. Öffnet erst, wenn es zu ist.
     @State private var wantedWay: PlanWeg?
 
@@ -181,7 +205,7 @@ private struct PlanAktionen: ViewModifier {
                 Button("Abbrechen", role: .cancel) { action = nil }
             } message: { Text(["Die geplanten Trainings verschwinden aus dem Kalender.", kept].compactMap { $0 }.joined(separator: " ")) }
             .rueckfrage("Plan löschen?", isPresented: shows(.delete)) {
-                Button("Plan löschen", role: .destructive) { model.update(\.plans, recompute: false) { $0.removeAll { $0.id == plan.id } }; gone() }
+                Button("Plan löschen", role: .destructive) { model.update(\.plans, recompute: false) { $0.removeAll { $0.id == plan.id } } }
                 Button("Abbrechen", role: .cancel) { action = nil }
             } message: { Text("Der Plan und seine geplanten Trainings verschwinden ganz. Deine erledigten Trainings bleiben im Verlauf.") }
     }
@@ -256,8 +280,11 @@ struct PlanStartBlatt: View {
 
     private var week: Int { plan.movableStart(progress, today: model.day) ?? 0 }
     private var monday: DayKey { plan.start.adding(week * 7) }
+    /// Eine Woche später als geplant. Liegt der Beginn eines Entwurfs schon zurück, ist es die nächste Woche.
+    private var later: DayKey { max(monday, model.day.trainingMonday).adding(7) }
+    private var chosen: DayKey { max(picked ?? monday, earliest) }
     private var target: DayKey {
-        switch choice { case .now: monday; case .later: monday.adding(7); case .other: (picked ?? monday).trainingMonday }
+        switch choice { case .now: monday; case .later: later; case .other: chosen.trainingMonday }
     }
     private func moved(to day: DayKey) -> TrainingPlan { plan.moving(week: week, to: day, completed: progress.completed) }
 
@@ -267,16 +294,16 @@ struct PlanStartBlatt: View {
                 .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).frame(maxWidth: .infinity, alignment: .leading)
             VStack(spacing: 9) {
                 PlanWahl("Mo. \(TrainingText.longDate(plan.start.start()))", detail: "So läuft der Plan jetzt", isOn: choice == .now) { choice = .now }
-                PlanWahl("Eine Woche später", detail: detail(monday.adding(7)), isOn: choice == .later) { choice = .later }
+                PlanWahl(monday < model.day.trainingMonday ? "Nächste Woche" : "Eine Woche später", detail: detail(later), isOn: choice == .later) { choice = .later }
                 PlanWahl("Anderer Tag", detail: picked.map { detail($0.trainingMonday) } ?? "Im Kalender aussuchen", isOn: choice == .other) { choice = .other }
-                if choice == .other { PlanKalender(day: Binding(get: { picked ?? monday }, set: { picked = $0 }), range: earliest...monday.adding(26 * 7)) }
+                if choice == .other { PlanKalender(day: Binding(get: { chosen }, set: { picked = $0 }), range: earliest...max(monday, earliest).adding(26 * 7)) }
             }
         } actions: {
             Button(ganz: "Plan verschieben") { model.savePlan(moved(to: target), since: plan); dismiss() }.buttonStyle(.fitness).disabled(target == monday || model.isWaiting(plan))
         }
     }
 
-    private var earliest: DayKey { min(plan.earliestStart(ofWeek: week, on: model.day), monday) }
+    private var earliest: DayKey { plan.earliestStart(ofWeek: week, on: model.day) }
 
     /// „Woche 3 ab 4. Januar, Ende 14. Februar“
     private func detail(_ day: DayKey) -> String {
@@ -301,13 +328,15 @@ struct PlanTagBlatt: View {
     @Environment(\.dismiss) private var dismiss
     let plan: TrainingPlan, unit: PlannedWorkout, day: DayKey, range: ClosedRange<DayKey>
     @State private var picked: DayKey?
+    /// Verpasstes liegt vor dem Bereich, dafür ist heute schon gewählt.
+    private var chosen: DayKey { min(max(picked ?? day, range.lowerBound), range.upperBound) }
 
     var body: some View {
         CompactSheet("Tag verschieben", subtitle: unit.title, look: .fitness) {
-            PlanKalender(day: Binding(get: { picked ?? day }, set: { picked = $0 }), range: range)
+            PlanKalender(day: Binding(get: { chosen }, set: { picked = $0 }), range: range)
         } actions: {
-            Button(ganz: "Verschieben") { if let picked { model.savePlan(plan.moving(unit: unit.id, to: picked), since: plan) }; dismiss() }
-                .buttonStyle(.fitness).disabled(picked == nil || picked == day || model.isWaiting(plan))
+            Button(ganz: "Verschieben") { model.savePlan(plan.moving(unit: unit.id, to: chosen), since: plan); dismiss() }
+                .buttonStyle(.fitness).disabled(chosen == day || model.isWaiting(plan))
         }
     }
 }

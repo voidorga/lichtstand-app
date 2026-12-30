@@ -21,7 +21,7 @@ final class PlaeneTests: XCTestCase {
         user.tap("Fortsetzen"); user.expect("Woche 3: ")
         // Eine Woche später heißt: Diese Woche ist frei, und die dritte bleibt die dritte.
         menu(user, "Startdatum ändern"); user.expect("Eine Woche später"); picture(user, "plan-startdatum")
-        user.tap("Plan verschieben"); user.expect("Woche"); picture(user, "plan-verschoben")
+        user.tap("Plan verschieben"); user.expect("Ruhewoche: Woche 3 ab"); picture(user, "plan-verschoben")
         user.tap("Trainingszeitplan"); user.expectBelow("Woche 8, ")
         XCTAssertFalse(user.element("Woche 9, ").exists, "Nach dem Verschieben heißen die Wochen anders")
     }
@@ -38,6 +38,16 @@ final class PlaeneTests: XCTestCase {
         user.tap("Ganzkörper A doch machen"); XCTAssertTrue(user.element("Ganzkörper A doch machen").waitForNonExistence(timeout: 8), "Die Einheit bleibt ausgelassen")
         openUnit(user); user.tap(user.app.buttons["Starten"].firstMatch)
         user.expect("Training ändern"); user.settle(); picture(user, "einheit-gestartet")
+    }
+
+    /// Verpasst in der letzten Woche: Heute ist schon gewählt, und ein Tipp genügt.
+    func testVerpasstesVerschieben() {
+        let user = Bediener("einheitVerpasst")
+        user.expect("Ausgelassen"); user.settle()
+        user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Tag verschieben"].firstMatch); user.settle()
+        let move = user.app.buttons["Verschieben"].firstMatch
+        XCTAssertTrue(move.exists && move.isEnabled, "Heute lässt sich nicht gleich nehmen"); picture(user, "einheit-verpasst")
+        user.tap(move); XCTAssertTrue(user.element("Ausgelassen").waitForNonExistence(timeout: 8), "Die Einheit liegt nicht auf heute")
     }
 
     /// Ohne Plan führt der Knopf zu den Vorlagen, und die gestartete steht danach in der Liste.

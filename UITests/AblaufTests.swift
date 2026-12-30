@@ -416,6 +416,7 @@ final class AblaufTests: XCTestCase {
         let user = Bediener("plan")
         user.expect("Woche 3: ")
         user.tap("Plan ändern"); user.tap("Plan bearbeiten")
+        XCTAssertFalse(user.element("Ab Montag").exists, "Ein laufender Plan ließe sich hier am Schutz für Erledigtes vorbei verschieben")
         user.tap("Optionen für Woche 3"); user.tap("Woche duplizieren")
         user.expect("Optionen für Woche 4"); user.settle(); user.photograph("plan-editor", in: self)
         user.tap("Einheit am Sonntag hinzufügen"); user.expect("Neue Einheit"); user.tap(user.app.buttons["Samstag"].firstMatch)
