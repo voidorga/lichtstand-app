@@ -29,6 +29,8 @@ struct StartSeite<Art: View, Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
             .unterLeisteAusblenden(isBelowPills: true)
+            // Über den Knöpfen endet langer Text weich, wie oben.
+            .mask { VStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.l) } }
         }
     }
 }

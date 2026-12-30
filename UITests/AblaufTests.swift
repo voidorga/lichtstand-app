@@ -56,7 +56,8 @@ final class AblaufTests: XCTestCase {
 
     /// Bild einer Seite der Einrichtung, dazu die Größe ihrer Knöpfe.
     private func see(_ name: String, _ user: Bediener, pages: Int = 1, prefix: String = "einrichtung-") {
-        user.settle(); user.photograph(prefix + name, pages: pages, in: self)
+        // Weiter unten läge der Finger in größter Schrift auf den Knöpfen, und die Seite rollte nicht.
+        user.settle(); user.photograph(prefix + name, pages: pages, from: 0.6, in: self)
         let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "\(prefix)\(name): Zu kleine Knöpfe: \(small.joined(separator: ", "))")
     }
 

@@ -11,8 +11,8 @@ struct StartView: View {
     @State private var step: StartStep
     @State private var answers = StartAnswers()
     @State private var isBusy = false
-    /// Seit wann diese Seite da ist.
-    @State private var arrived: ContinuousClock.Instant?
+    /// Läuft, solange die Seite gerade erst erscheint.
+    @State private var arrival: Task<Void, Never>?
     /// Apple Health ließ sich nicht fragen. „Weiter“ geht dann ohne.
     @State private var problem: String?
     @State private var hasAsked = false
@@ -54,7 +54,7 @@ struct StartView: View {
             StartFortschritt(step: step)
             HStack {
                 if let previous = step.previous {
-                    Button { go(previous) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.circle) }
+                    Button { go(previous) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 44, height: 44).contentShape(.circle) }
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
                 }
                 Spacer()
@@ -123,8 +123,7 @@ struct StartView: View {
 
     /// Der zweite Tipp eines Doppeltipps träfe schon die nächste Seite und bestätigte dort etwa den Startwert des Rads.
     private func once(_ action: () -> Void) {
-        if let arrived, arrived.duration(to: .now) < .milliseconds(400) { return }
-        action()
+        if arrival == nil { action() }
     }
 
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
@@ -146,7 +145,12 @@ struct StartView: View {
     private func advance() { if let next = step.next { go(next) } }
 
     private func go(_ next: StartStep) {
-        problem = nil; arrived = .now
+        problem = nil; arrival?.cancel()
+        // In Stücken statt auf einmal: Stockt die App beim Seitenwechsel, kommt der zweite Tipp später an, und jedes Stück wartet, bis sie wieder reagiert.
+        arrival = Task {
+            for _ in 0..<4 { try? await Task.sleep(for: .milliseconds(100)) }
+            if !Task.isCancelled { arrival = nil }
+        }
         withAnimation(reducesMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.5)) { step = next }
     }
 
