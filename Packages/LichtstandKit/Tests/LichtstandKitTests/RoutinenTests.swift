@@ -110,6 +110,47 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
         #expect(copy.routineCategory == "Unterkörper" && copy.isPinned == nil && copy.note == "Donnerstags" && copy.blocks.map(\.exerciseID) == old.blocks.map(\.exerciseID))
     }
 
+    /// Eine Kopie der Kopie bekommt eine Nummer, kein zweites „(Kopie)“.
+    @Test func namenDerKopien() {
+        #expect(RoutineShelf.copyName(of: "Beine", among: ["Beine"]) == "Beine (Kopie)")
+        #expect(RoutineShelf.copyName(of: "Beine (Kopie)", among: ["Beine", "Beine (Kopie)"]) == "Beine (Kopie 2)")
+        #expect(RoutineShelf.copyName(of: "Beine", among: ["Beine", "Beine (Kopie)", "Beine (Kopie 2)"]) == "Beine (Kopie 3)")
+        #expect(RoutineShelf.copyName(of: "Beine (Kopie 2)", among: ["Beine (Kopie 2)"]) == "Beine (Kopie)")
+        #expect(RoutineShelf.copyName(of: "Tag (kurz)", among: []) == "Tag (kurz) (Kopie)")
+    }
+
+    /// Ändert eine verbundene KI die Routine, während das Blatt offen ist, bleibt ihre Änderung stehen. Umgeordnet wird nur.
+    @Test func umordnenAendertNurDiePlaetze() {
+        func block(_ id: String, _ weight: Double, group: Int? = nil) -> ExerciseBlock { ExerciseBlock(exerciseID: id, sets: [StrengthSet(weightKg: weight, reps: 5)], supersetGroup: group) }
+        let opened = [block("a", 10), block("b", 20), block("c", 30)]
+        let wanted = [opened[2].id, opened[0].id, opened[1].id]
+        #expect(opened.ordered(by: wanted).map(\.exerciseID) == ["c", "a", "b"])
+        var now = opened
+        now[0].sets[0].weightKg = 80; now.remove(at: 1); now.insert(block("neu", 5), at: 1)
+        let saved = now.ordered(by: wanted)
+        #expect(saved.map(\.exerciseID) == ["c", "a", "neu"] && saved.map { $0.sets[0].weightKg } == [30, 80, 5])
+        #expect(now.ordered(by: []).map(\.exerciseID) == ["a", "neu", "c"])
+        // Getrennt endet ein Supersatz, wieder nebeneinander gilt er weiter.
+        let pair = [block("a", 0, group: 1), block("b", 0, group: 1), block("c", 0)], ids = pair.map(\.id)
+        #expect(pair.ordered(by: [ids[0], ids[2], ids[1]]).allSatisfy { $0.supersetGroup == nil })
+        #expect(pair.ordered(by: [ids[2], ids[1], ids[0]]).map(\.supersetGroup) == [nil, 1, 1])
+    }
+
+    /// „Nur Wdh.“ zeigt kein Gewicht, also darf auch keines vom letzten Mal oder aus der Vorlage mitzählen. Erledigte Sätze bleiben.
+    @Test func nurWiederholungenOhneGewicht() {
+        var climb = Exercise(id: "eigen-1", name: "Klettern", primary: [.lats], equipment: .other)
+        let block = ExerciseBlock(exerciseID: "eigen-1", sets: [StrengthSet(weightKg: 20, reps: 8), StrengthSet(weightKg: 20, reps: 8)])
+        let last = StrengthSession(title: "", start: now, end: now, blocks: [ExerciseBlock(exerciseID: "eigen-1", sets: [StrengthSet(weightKg: 25, reps: 6, done: true)])])
+        func weights(_ exercise: Exercise) -> [Double] {
+            StrengthMath.filled(Routine(name: "A", blocks: [block]), from: [last]) { _ in exercise }.blocks[0].sets.map(\.weightKg)
+        }
+        #expect(weights(climb) == [25, 25])
+        climb.countsRepsOnly = true
+        #expect(weights(climb) == [0, 0])
+        let filled = StrengthMath.filled(block, from: [last]) { _ in climb }
+        #expect(filled.sets.map(\.reps) == [6, 8] && last.blocks[0].fitted(to: climb).sets[0].weightKg == 25 && block.fitted(to: nil) == block)
+    }
+
     /// Je Übung eine Minute, je Satz 40 Sekunden oder die geplante Dauer, dazu die Pausen ohne die letzte.
     @Test func dauer() {
         #expect(Routine(name: "Leer").estimatedMinutes == nil)
@@ -151,6 +192,19 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
     }
 
     private let search = ExerciseSearch()
+
+    /// Was auf dem Bildschirm steht, findet auch die Suche.
+    @Test func angezeigteNamenFinden() {
+        for item in Equipment.choices {
+            let shown = Set(ExerciseLibrary.all.filter { $0.equipment == item }.map(\.id)), found = Set(search.matches(item.choiceName).map(\.id))
+            #expect(shown.isSubset(of: found), "\(item.choiceName)")
+        }
+        for muscle in Muscle.allCases {
+            let shown = Set(ExerciseLibrary.all.filter { $0.primary.contains(muscle) }.map(\.id)), found = search.matches(muscle.shortName)
+            #expect(shown.isSubset(of: Set(found.map(\.id))), "\(muscle.shortName)")
+        }
+        #expect(search.matches("beine vorne").first?.primary.contains(.quads) == true && search.matches("beine hinten").first?.primary.contains(.hamstrings) == true)
+    }
 
     @Test func jederMuskelGehoertZuEinerGruppe() {
         #expect(MuscleChoice.allCases.flatMap(\.muscles).count == Muscle.allCases.count)
@@ -245,6 +299,19 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
         #expect(history([training(0, sets(60, 5))]).usualPeriod(now: now) == .eightWeeks)
         #expect(history([training(100, sets(60, 5)), training(120, sets(60, 5))]).usualPeriod(now: now) == .halfYear)
         #expect(history([training(500, sets(60, 5))]).usualPeriod(now: now) == .all && history([]).usualPeriod(now: now) == .all)
+    }
+
+    /// Früher mit Gewicht, zuletzt ohne: Die Seite beginnt mit einer Kurve und behauptet nicht, es gäbe kein Training.
+    @Test func beginntMitWerten() {
+        let found = history([training(200, sets(10, 5)), training(190, sets(12, 5)), training(9, sets(0, 8)), training(2, sets(0, 9))])
+        let period = found.usualPeriod(now: now), measure = found.usualMeasure(in: period, now: now)
+        #expect(period == .eightWeeks && measure == .reps && found.curve(measure, period, now: now).map(\.value) == [8, 9])
+        // Wer selbst „Gewicht“ wählt, sieht den Zeitraum, in dem es eins gab.
+        #expect(found.usualPeriod(for: .weight, now: now) == .year && found.usualMeasure(in: .year, now: now) == .weight)
+        #expect(found.curve(.weight, .fourWeeks, now: now).isEmpty && found.isTrained(in: .fourWeeks, now: now))
+        let old = history([training(100, sets(60, 5))])
+        #expect(!old.isTrained(in: .fourWeeks, now: now) && old.isTrained(in: .all, now: now) && !history([]).isTrained(in: .all, now: now))
+        #expect(history([]).usualMeasure(in: .all, now: now) == .reps)
     }
 
     @Test func entwicklung() {

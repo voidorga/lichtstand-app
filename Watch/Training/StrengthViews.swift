@@ -63,6 +63,8 @@ private struct SetView: View {
 
     private var exercise: Exercise? { model.state?.exercises.first { $0.id == block.exerciseID } }
     private var isTimed: Bool { self.set.isTimed || exercise?.isTimed == true && self.set.reps == 0 }
+    /// „Nur Wdh.“: Ein Gewicht gibt es bei dieser Übung nicht.
+    private var showsWeight: Bool { exercise?.countsRepsOnly != true }
     private var weightStep: Double {
         switch exercise?.equipment { case .barbell, .machine, .cable: 1.25; default: 1 }
     }
@@ -78,9 +80,11 @@ private struct SetView: View {
                 Text("Satz \(number) von \(block.sets.count) · \(WatchText.set(set.kind))").font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
             }
             HStack(spacing: 6) {
-                dial(.weight, "Gewicht", WatchText.weight(finalWeight), "kg")
-                    .digitalCrownRotation($weight, from: 0, through: 500, by: weightStep, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
-                    .accessibilityAdjustableAction { weight = min(max(finalWeight + ($0 == .increment ? weightStep : -weightStep), 0), 500) }
+                if showsWeight {
+                    dial(.weight, "Gewicht", WatchText.weight(finalWeight), "kg")
+                        .digitalCrownRotation($weight, from: 0, through: 500, by: weightStep, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+                        .accessibilityAdjustableAction { weight = min(max(finalWeight + ($0 == .increment ? weightStep : -weightStep), 0), 500) }
+                }
                 dial(.amount, isTimed ? "Dauer" : "Wiederholungen", "\(finalAmount)", isTimed ? "Sek." : "Wdh.")
                     .digitalCrownRotation($amount, from: 0, through: isTimed ? 900 : 100, by: isTimed ? 5 : 1, sensitivity: isTimed ? .medium : .low, isContinuous: false, isHapticFeedbackEnabled: true)
                     .accessibilityAdjustableAction { amount = min(max(amount + ($0 == .increment ? 1 : -1) * (isTimed ? 5 : 1), 0), isTimed ? 900 : 100) }
@@ -93,11 +97,11 @@ private struct SetView: View {
             }
         }
         .padding(.horizontal, Theme.Space.s)
-        .onAppear { focus = isTimed || set.weightKg == 0 && exercise?.equipment == .bodyweight ? .amount : .weight }
+        .onAppear { focus = !showsWeight || isTimed || set.weightKg == 0 && exercise?.equipment == .bodyweight ? .amount : .weight }
     }
 
     private func complete() {
-        runner.completeSet(weightKg: finalWeight, reps: isTimed ? set.reps : finalAmount, seconds: isTimed ? finalAmount : nil)
+        runner.completeSet(weightKg: showsWeight ? finalWeight : 0, reps: isTimed ? set.reps : finalAmount, seconds: isTimed ? finalAmount : nil)
     }
 
     private func dial(_ field: Field, _ name: String, _ value: String, _ unit: String) -> some View {

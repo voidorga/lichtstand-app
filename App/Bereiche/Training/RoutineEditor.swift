@@ -53,7 +53,8 @@ struct RoutineEditor: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             if isNew { nameField } else { head }
-            RoutineNotizKnopf(note: draft.note) { open(.note(nil)) }.padding(.vertical, Theme.Space.xs)
+            // In einer neuen, leeren Routine steht nur, was als Nächstes zu tun ist.
+            if !isNew || !draft.blocks.isEmpty || !draft.note.isEmpty { RoutineNotizKnopf(note: draft.note) { open(.note(nil)) }.padding(.vertical, Theme.Space.xs) }
             if draft.blocks.isEmpty { empty } else {
                 ForEach(Array(draft.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }
             }
@@ -105,7 +106,7 @@ struct RoutineEditor: View {
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         .padding(.horizontal, Theme.Space.xl).padding(.top, 34).padding(.bottom, 26)
         .overlay { shape.strokeBorder(Theme.Fitness.barRim, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])).accessibilityHidden(true) }
-        .padding(.top, Theme.Space.m)
+        .padding(.top, isNew ? 26 : Theme.Space.m)
     }
 
     @ViewBuilder private func card(_ block: ExerciseBlock, at index: Int) -> some View {
@@ -217,7 +218,7 @@ struct RoutineEditor: View {
             }
         case .detail(let id): UebungDetailSheet(exerciseID: id)
         case .plates(let weight): ScheibenRechner(weight: weight)
-        case .reorder: TrainingReihenfolge(blocks: draft.blocks, name: cleanName) { draft.blocks = $0 }
+        case .reorder: TrainingReihenfolge(blocks: draft.blocks, name: cleanName) { draft.blocks = draft.blocks.ordered(by: $0) }
         case .category: KategorieBlatt(routine: draft) { draft.routineCategory = $0 }
         case .note(let id):
             if let id, let block = draft.blocks.first(where: { $0.id == id }) {

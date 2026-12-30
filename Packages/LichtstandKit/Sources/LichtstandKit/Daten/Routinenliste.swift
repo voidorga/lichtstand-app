@@ -34,6 +34,15 @@ public enum RoutineShelf {
 
     public static func count(_ name: String, in routines: [Routine]) -> Int { routines.filter { isSame($0.routineCategory, name) }.count }
 
+    /// Name für eine Kopie. Eine Kopie der Kopie heißt „… (Kopie 2)“ statt „… (Kopie) (Kopie)“.
+    public static func copyName(of name: String, among names: [String]) -> String {
+        let base: String = name.replacing(#/( \(Kopie( [0-9]+)?\))+$/#, with: "")
+        let taken = Set(names)
+        var number = 1, copy = "\(base) (Kopie)"
+        while taken.contains(copy) { number += 1; copy = "\(base) (Kopie \(number))" }
+        return copy
+    }
+
     /// `only`: nur diese Kategorie. Eine angeheftete Routine steht nur oben, nicht noch einmal in ihrer Kategorie.
     public static func sections(_ routines: [Routine], only: String? = nil) -> [RoutineSection] {
         let shown: [Routine] = only == nil ? routines : routines.filter { isSame($0.routineCategory, only) }
@@ -45,6 +54,34 @@ public enum RoutineShelf {
         let loose: [Routine] = rest.filter { cleaned($0.routineCategory) == nil }
         if !loose.isEmpty { sections.append(RoutineSection(id: "ohne", title: sections.isEmpty ? nil : "Ohne Kategorie", routines: loose)) }
         return sections
+    }
+}
+
+public extension [ExerciseBlock] {
+    /// Dieselben Übungen in dieser Reihenfolge. Geändert wird nur der Platz: Was inzwischen an einer Übung anders ist, bleibt, eine gelöschte kommt
+    /// nicht zurück, und eine neue bleibt hinter der, nach der sie stand.
+    func ordered(by ids: [UUID]) -> [ExerciseBlock] {
+        var result: [ExerciseBlock] = ids.compactMap { id in first { $0.id == id } }
+        for (index, block) in enumerated() where !ids.contains(block.id) {
+            let before: UUID? = index > 0 ? self[index - 1].id : nil
+            let place: Int = result.firstIndex { $0.id == before }.map { $0 + 1 } ?? 0
+            result.insert(block, at: place)
+        }
+        result.normalizeSupersets()
+        return result
+    }
+
+    /// Supersätze bestehen nur aus benachbarten Übungen und haben mindestens zwei.
+    mutating func normalizeSupersets() {
+        var next = 1, i = 0
+        while i < count {
+            guard let group = self[i].supersetGroup else { i += 1; continue }
+            var end = i + 1
+            while end < count, self[end].supersetGroup == group { end += 1 }
+            for j in i..<end { self[j].supersetGroup = end - i > 1 ? next : nil }
+            if end - i > 1 { next += 1 }
+            i = end
+        }
     }
 }
 

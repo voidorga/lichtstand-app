@@ -160,11 +160,9 @@ extension View {
     func fitnessUnten(@ViewBuilder _ actions: () -> some View) -> some View {
         untenFest(actions(), margins: EdgeInsets(top: Theme.Space.s, leading: 20, bottom: Theme.Space.s, trailing: 20)) { _ in }
     }
-    /// Karte im Bereich Routinen und Übungen.
-    func fitnessKarte(horizontal: CGFloat = Theme.Space.l, vertical: CGFloat = Theme.Space.l, radius: CGFloat = 27) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return padding(.horizontal, horizontal).padding(.vertical, vertical).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: shape).overlay { shape.strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
+    /// Karte mit eigenem Abstand je Richtung.
+    func fitnessKarte(horizontal: CGFloat = Theme.Space.l, vertical: CGFloat = Theme.Space.l) -> some View {
+        padding(.horizontal, horizontal).padding(.vertical, vertical).fitnessCard(padding: 0)
     }
     /// Eingabekasten mit einer Zeile. Danach `tippKasten`.
     func fitnessFeld() -> some View {
@@ -173,7 +171,7 @@ extension View {
     }
 }
 
-/// Leerer Zustand: Zeichen im Kreis, Titel, ein Satz und was man tun kann.
+/// Leerer Zustand: Zeichen im Kreis, Titel, ein Satz und was man tun kann. `isDashed`: Hier fehlt etwas, das man anlegen kann.
 struct FitnessLeer<Sign: View, Actions: View>: View {
     let title: String, text: String, isDashed: Bool
     @ViewBuilder let sign: () -> Sign
@@ -184,10 +182,10 @@ struct FitnessLeer<Sign: View, Actions: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            sign().foregroundStyle(Theme.text).frame(width: 72, height: 72).background(isDashed ? .clear : Theme.Fitness.line, in: .circle)
-                .overlay { if isDashed { Circle().strokeBorder(Theme.Fitness.current, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) } }
+            sign().foregroundStyle(isDashed ? Theme.Fitness.tint : Theme.text).frame(width: 72, height: 72).background(isDashed ? .clear : Theme.Fitness.line, in: .circle)
+                .overlay { if isDashed { Circle().strokeBorder(Theme.Fitness.tint.opacity(0.5), style: StrokeStyle(lineWidth: 2, dash: [6, 6])) } }
                 .accessibilityHidden(true)
-            Text.ganz(title).font(.system(.title3, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, 18).accessibilityAddTraits(.isHeader)
+            Text.ganz(title).font(.system(.title3, weight: .semibold)).foregroundStyle(Theme.text).padding(.top, isDashed ? 20 : 18).accessibilityAddTraits(.isHeader)
             Text.ganz(text).font(.callout).foregroundStyle(Theme.Fitness.mid).padding(.top, 6).frame(maxWidth: 270)
             VStack(spacing: Theme.Space.s) { actions() }.padding(.top, 22)
         }

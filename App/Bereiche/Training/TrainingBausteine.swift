@@ -300,9 +300,10 @@ struct TrainingReihenfolge: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var blocks: [ExerciseBlock]
-    private let name: String, save: ([ExerciseBlock]) -> Void
+    private let original: [ExerciseBlock], name: String, save: ([UUID]) -> Void
 
-    init(blocks: [ExerciseBlock], name: String = "", save: @escaping ([ExerciseBlock]) -> Void) { _blocks = State(initialValue: blocks); self.name = name; self.save = save }
+    /// `save` bekommt nur die Reihenfolge. Mit ganzen Übungen überschriebe sie, was sich inzwischen daran geändert hat.
+    init(blocks: [ExerciseBlock], name: String = "", save: @escaping ([UUID]) -> Void) { _blocks = State(initialValue: blocks); original = blocks; self.name = name; self.save = save }
 
     var body: some View {
         NavigationStack {
@@ -313,7 +314,7 @@ struct TrainingReihenfolge: View {
             }
             .listStyle(.plain).scrollContentBackground(.hidden)
             .unterLeisteAusblenden().pageBackground()
-            .fitnessUnten { FitnessKnopf("Fertig") { save(blocks); dismiss() } }
+            .fitnessUnten { FitnessKnopf("Fertig") { save(blocks.map(\.id)); dismiss() } }
             .navigationTitle("Reihenfolge").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }
@@ -329,7 +330,11 @@ struct TrainingReihenfolge: View {
         .haptic(.select, trigger: blocks.map(\.id))
     }
 
-    private func move(_ change: (inout [ExerciseBlock]) -> Void) { change(&blocks); blocks.normalizeSupersets() }
+    private func move(_ change: (inout [ExerciseBlock]) -> Void) {
+        var moved = blocks
+        change(&moved)
+        blocks = original.ordered(by: moved.map(\.id))
+    }
 
     private func row(_ block: ExerciseBlock) -> some View {
         let exercise = model.exercise(block.exerciseID), index = blocks.firstIndex { $0.id == block.id } ?? 0

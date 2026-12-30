@@ -76,6 +76,13 @@ public struct ExerciseBlock: Codable, Sendable, Identifiable, Hashable {
     }
     /// Pause nach einem Satz dieser Übung.
     public func rest(after set: StrengthSet) -> Int { set.restSeconds ?? restSeconds }
+    /// Ohne Gewicht an den offenen Sätzen, wenn die Übung nur Wiederholungen zählt. Es stünde dort nirgends und zählte trotzdem mit.
+    public func fitted(to exercise: Exercise?) -> ExerciseBlock {
+        guard exercise?.countsRepsOnly == true else { return self }
+        var copy = self
+        for i in copy.sets.indices where !copy.sets[i].done { copy.sets[i].weightKg = 0 }
+        return copy
+    }
 }
 
 public struct Routine: Codable, Sendable, Identifiable, Hashable {

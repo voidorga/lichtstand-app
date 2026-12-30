@@ -47,7 +47,18 @@ struct UebungDetailView: View {
         .rueckfrage("Übung löschen?", isPresented: $asksDelete) {
             Button("Löschen", role: .destructive) { model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
             Button("Abbrechen", role: .cancel) { asksDelete = false }
-        } message: { Text("Deine Sätze bleiben und heißen dann „\(TrainingText.unknownExercise)“.") }
+        } message: { Text(deleteMessage) }
+    }
+
+    /// Nennt die Routinen, in denen die Übung ohne Namen stehen bleibt.
+    private var deleteMessage: String {
+        let names: [String] = model.data.routines.filter { $0.blocks.contains { $0.exerciseID == exerciseID } }.map(\.name)
+        let sets = "Deine Sätze bleiben und heißen dann „\(TrainingText.unknownExercise)“."
+        switch names.count {
+        case 0: return sets
+        case 1: return "\(sets) In der Routine „\(names[0])“ steht sie dann auch so."
+        default: return "\(sets) In \(names.count) Routinen steht sie dann auch so."
+        }
     }
 
     @ViewBuilder private func content(_ history: ExerciseHistory) -> some View {
@@ -137,8 +148,8 @@ private struct UebungFortschritt: View {
     @State private var chosenPeriod: ExerciseHistory.Period?
 
     private var now: Date { Date() }
-    private var measure: ExerciseHistory.Measure { chosenMeasure ?? history.measures.first ?? .reps }
-    private var period: ExerciseHistory.Period { chosenPeriod ?? history.usualPeriod(now: now) }
+    private var measure: ExerciseHistory.Measure { chosenMeasure ?? history.usualMeasure(in: period, now: now) }
+    private var period: ExerciseHistory.Period { chosenPeriod ?? history.usualPeriod(for: chosenMeasure, now: now) }
 
     var body: some View {
         let curve = history.curve(measure, period, now: now)
@@ -161,7 +172,7 @@ private struct UebungFortschritt: View {
                     Text.ganz(measure.shown(summary.highest)).scaledFigure(25, relativeTo: .title2).foregroundStyle(Theme.text)
                     if let change = summary.change { note(change) }
                 } else {
-                    Text.ganz("In diesem Zeitraum hast du diese Übung nicht trainiert.").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
+                    Text.ganz(history.isTrained(in: period, now: now) ? "Dafür gibt es in diesem Zeitraum keine Werte." : "In diesem Zeitraum hast du diese Übung nicht trainiert.").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
                 }
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)

@@ -194,7 +194,7 @@ extension AppModel {
 
     /// Sätze einer Vorlage mit den Werten vom letzten Mal füllen, Satzart für Satzart.
     func prefilled(_ block: ExerciseBlock) -> ExerciseBlock {
-        var fresh = StrengthMath.filled(block, from: finishedSessions)
+        var fresh = StrengthMath.filled(block, from: finishedSessions) { exercise($0) }
         fresh.id = UUID(); fresh.countingSetAt = nil
         for i in fresh.sets.indices { fresh.sets[i].id = UUID() }
         return fresh
@@ -209,7 +209,7 @@ extension AppModel {
         } else {
             sets = last.map(\.fresh)
         }
-        return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: rest(for: exercise))
+        return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: rest(for: exercise)).fitted(to: exercise)
     }
 
     /// Zuletzt trainierte Übungen, die neueste zuerst.
@@ -364,18 +364,6 @@ extension Array where Element == ExerciseBlock {
         guard let i = firstIndex(where: { $0.id == id }) else { return }
         self[i].supersetGroup = nil
         normalizeSupersets()
-    }
-    /// Supersätze bestehen nur aus benachbarten Übungen und haben mindestens zwei.
-    mutating func normalizeSupersets() {
-        var next = 1, i = 0
-        while i < count {
-            guard let group = self[i].supersetGroup else { i += 1; continue }
-            var end = i + 1
-            while end < count, self[end].supersetGroup == group { end += 1 }
-            for j in i..<end { self[j].supersetGroup = end - i > 1 ? next : nil }
-            if end - i > 1 { next += 1 }
-            i = end
-        }
     }
     mutating func shift(_ id: UUID, by offset: Int) {
         guard let i = firstIndex(where: { $0.id == id }), indices.contains(i + offset) else { return }

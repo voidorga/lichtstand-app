@@ -134,9 +134,21 @@ public struct ExerciseHistory: Sendable {
         return found.flatMap { $0 > 0 ? $0 : nil }
     }
 
+    /// Womit die Seite beginnt: die erste Messgröße, die in diesem Zeitraum Werte hat. Ohne Gewicht trainiert sind das die Wiederholungen.
+    public func usualMeasure(in period: Period, now: Date = Date()) -> Measure {
+        let all: [Measure] = measures
+        return all.first { !curve($0, period, now: now).isEmpty } ?? all.first ?? .reps
+    }
+
+    /// Ob es im Zeitraum ein Training gab, auch ohne Wert für die gewählte Messgröße.
+    public func isTrained(in period: Period, now: Date = Date()) -> Bool {
+        period == .all ? !entries.isEmpty : entries.contains { $0.date >= now.addingTimeInterval(-Double(period.rawValue) * 86_400) }
+    }
+
     /// Acht Wochen wie üblich. Liegt das letzte Training länger zurück, der kürzeste Zeitraum mit einem Verlauf.
-    public func usualPeriod(now: Date = Date()) -> Period {
-        let dates: [Date] = entries.map(\.date)
+    /// `measure`: Es zählen nur Trainings mit einem Wert dafür.
+    public func usualPeriod(for measure: Measure? = nil, now: Date = Date()) -> Period {
+        let dates: [Date] = measure.map { curve($0, .all, now: now).reversed().map(\.date) } ?? entries.map(\.date)
         let fitting = [Period.eightWeeks, .halfYear, .year].first { period in
             dates.filter { $0 >= now.addingTimeInterval(-Double(period.rawValue) * 86_400) }.count > 1
         }

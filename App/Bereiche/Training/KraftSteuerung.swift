@@ -183,7 +183,10 @@ final class KraftSteuerung {
         let timed = current.isTimed, id = running.setID
         let fills = model?.data.settings.strength.fillsSets == true, plan = planned[id]
         var result = StrengthSession.CheckResult.missing
+        // Wurde die Übung mitten im Training auf „Nur Wdh.“ umgestellt, ist das Gewicht nicht mehr zu sehen und zählt auch nicht.
+        let exercise = session.blocks.block(containing: id).flatMap { model?.exercise($0.exerciseID) }
         step {
+            if let i = $0.blocks.firstIndex(where: { $0.sets.contains { $0.id == id } }) { $0.blocks[i] = $0.blocks[i].fitted(to: exercise) }
             result = $0.finishSet(isTimed: timed, at: Date())
             if case .done = result, fills, let plan { $0.fillOpenSets(after: id, planned: plan) }
         }

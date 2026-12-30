@@ -139,7 +139,6 @@ final class UebungenTests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 8)); user.settle(); user.photograph("routinen-loeschen", in: self)
         user.tap(alert.buttons["Routine löschen"]) { alert.waitForNonExistence(timeout: 8) }
         XCTAssertTrue(user.app.buttons["Ganzkörper A (Kopie)"].waitForNonExistence(timeout: 8), "Die gelöschte Routine steht noch da")
-        user.tap(user.app.buttons["Ganzkörper A starten"]); user.expect("Training ändern", timeout: 15)
     }
 
     /// Menü einer Übung, Notiz, Reihenfolge und der Umschalter zwischen Wiederholungen und Dauer.
@@ -171,7 +170,17 @@ final class UebungenTests: XCTestCase {
         user.tap("Routine anlegen"); user.expect("Noch keine Übungen"); user.settle()
         XCTAssertFalse(user.app.buttons["Sichern"].isEnabled, "Eine leere Routine lässt sich sichern")
         user.photograph("routine-neu", in: self)
-        user.tap("Abbrechen"); user.tap("Ohne Routine starten"); user.expect("Training ändern", timeout: 15)
+        XCTAssertFalse(user.app.buttons["Notiz hinzufügen"].exists, "In einer leeren Routine gibt es noch nichts zu notieren")
+        user.tap("Abbrechen"); user.expect("Noch keine Routine")
+    }
+
+    /// Das Training öffnet nur die Seite Fitness, deshalb geht es hier den ganzen Weg über ihr Menü.
+    func testStartAusDerListe() {
+        let empty = Bediener("training", options: ["-eigene", "-frisch"])
+        openRoutines(empty); empty.tap("Ohne Routine starten"); empty.expect("Training ändern", timeout: 15)
+        let user = Bediener("training")
+        openRoutines(user); user.tap(user.app.buttons["Ganzkörper A starten"]); user.expect("Training ändern", timeout: 15); user.settle()
+        user.photograph("routinen-gestartet", in: self)
     }
 
     // MARK: Größte Schrift
@@ -184,13 +193,19 @@ final class UebungenTests: XCTestCase {
         user.photograph("gross-auswahl-gewaehlt", in: self)
         user.tap("Muskel"); XCTAssertTrue(user.sheetTitle("Filter").waitForExistence(timeout: 8)); user.settle()
         see(small: user, "im Filter in größter Schrift"); user.photograph("gross-filter", pages: 2, in: self)
-        user.tap("Abbrechen"); XCTAssertTrue(user.sheetTitle("Filter").waitForNonExistence(timeout: 8))
+        // „Abbrechen“ gibt es auch auf der Seite dahinter.
+        user.tap("Übungen zeigen"); XCTAssertTrue(user.sheetTitle("Filter").waitForNonExistence(timeout: 8))
         user.tap(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kniebeuge, Langhantel")).firstMatch)
         user.tap(user.app.buttons["Verlauf"]); user.settle(); user.photograph("gross-verlauf", in: self)
         user.tap(user.app.buttons["Anleitung"]); user.settle(); user.photograph("gross-anleitung", pages: 2, in: self)
     }
 
     // MARK: Hilfen
+
+    private func openRoutines(_ user: Bediener) {
+        user.tap(user.app.navigationBars.buttons["Mehr"].firstMatch); user.tap(user.app.buttons["Routinen"].firstMatch)
+        XCTAssertTrue(user.app.navigationBars["Routinen"].waitForExistence(timeout: 10), "Die Liste der Routinen öffnet nicht")
+    }
 
     /// So viele Übungen nennt der Knopf im Filter.
     private func count(_ user: Bediener) -> Int {

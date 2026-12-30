@@ -169,6 +169,8 @@ Regeln: Die Einrichtung setzt die Auswahl, sie ergänzt keine frühere. Jede Fre
 ## Routinen
 
 - `RoutinenView` ist die Liste: angeheftete oben, dann nach Kategorie, ohne Kategorie eine schlichte Liste. Was wo steht, entscheidet `RoutineShelf` im Paket. Eine Kategorie ist nur ein Name an der Routine (`routineCategory`), sie verschwindet mit ihrer letzten Routine.
+- „Reihenfolge ändern“ übergibt nur Kennungen, `[ExerciseBlock].ordered(by:)` ordnet damit den aktuellen Stand. Was sich inzwischen an der Routine geändert hat, bleibt.
+- Zählt eine eigene Übung nur Wiederholungen (`countsRepsOnly`), nimmt `ExerciseBlock.fitted(to:)` den offenen Sätzen das Gewicht: beim Vorbereiten eines Trainings, für die Uhr und beim Haken.
 - `RoutineEditor` arbeitet auf einer Kopie und sichert erst mit „Sichern“. Die Karten sehen aus wie im laufenden Training, beim Tippen steht dieselbe Leiste `KraftEingabe` über der Tastatur. Umgeschaltet zwischen Wiederholungen und Dauer wird hier die ganze Übung, `SetAmounts` merkt sich, was vorher dastand.
 - `UebungsListe` (Katalog, Auswahl für Routine und Training) und `UebungDetailView` bekommen mit `UebungsPlus`, was sich mit einer Übung machen lässt. Fehlt ein Weg, fehlt auch der Knopf.
 - Die Übungsseite rechnet nichts selbst: Kurve, Bestwerte und Pokale kommen aus `ExerciseHistory`, die Schritte der Anleitung aus dem Hinweis im Katalog. Die Muskelkarte (`MuskelKarte`) ist selbst gezeichnet.
@@ -176,7 +178,7 @@ Regeln: Die Einrichtung setzt die Auswahl, sie ergänzt keine frühere. Jede Fre
 
 ## Übungskatalog
 
-`ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät und ID, auch über Trennzeichen hinweg, in der Einzahl und über wenige Zweitnamen. Treffer am Wortanfang gehen vor Treffern mitten im Wort. Zur Uhr gehen nur die Übungen aus Routinen.
+`ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät (auch unter den kurzen Namen der Filter) und ID, auch über Trennzeichen hinweg, in der Einzahl und über wenige Zweitnamen. Treffer am Wortanfang gehen vor Treffern mitten im Wort. Zur Uhr gehen nur die Übungen aus Routinen.
 
 ## Essen schätzen
 

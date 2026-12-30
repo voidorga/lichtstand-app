@@ -35,7 +35,7 @@ struct RoutinenView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .edit(let routine): RoutineEditor(routine: routine)
-            case .reorder(let routine): TrainingReihenfolge(blocks: routine.blocks, name: routine.name) { blocks in model.change(routine) { $0.blocks = blocks } }
+            case .reorder(let routine): TrainingReihenfolge(blocks: routine.blocks, name: routine.name) { ids in model.change(routine) { $0.blocks = $0.blocks.ordered(by: ids) } }
             case .category(let routine): KategorieBlatt(routine: routine) { name in model.change(routine) { $0.routineCategory = name } }
             }
         }
@@ -47,7 +47,7 @@ struct RoutinenView: View {
 
     private var empty: some View {
         FitnessLeer("Noch keine Routine", "Leg deine Übungen einmal fest und starte sie danach mit einem Tipp.", isDashed: true) {
-            GeraetZeichen(.barbell, size: 36)
+            GeraetZeichen(.barbell, size: 43)
         } actions: {
             FitnessKnopf("Routine anlegen") { sheet = .edit(Routine(name: "")) }.frame(maxWidth: 260)
             FitnessLink("Ohne Routine starten") { flow.start(TrainingStart(title: "Freies Training"), model: model) }
@@ -98,7 +98,7 @@ struct RoutinenView: View {
     private func duplicate(_ routine: Routine) {
         model.update(\.routines) { list in
             guard let i = list.firstIndex(where: { $0.id == routine.id }) else { return }
-            list.insert(list[i].duplicate(named: "\(list[i].name) (Kopie)"), at: i + 1)
+            list.insert(list[i].duplicate(named: RoutineShelf.copyName(of: list[i].name, among: list.map(\.name))), at: i + 1)
         }
     }
 }
