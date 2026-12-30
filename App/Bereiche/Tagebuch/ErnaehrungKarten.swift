@@ -300,7 +300,7 @@ struct ErnaehrungScoreBlatt: View {
         "Vollkorn, Nüsse, Hülsenfrüchte, Fisch, Pflanzenöl, Gemüse und Obst bringen Punkte. Rotes und verarbeitetes Fleisch, gesüßte Getränke und Alkohol kosten welche, ebenso viel Zucker, Salz und gesättigte Fette.",
         "Wie viel ein Bestandteil zählt, haben wir aus Studien und Empfehlungen der WHO umgerechnet. Tippe auf einen Bestandteil und dort auf das „i“, dann siehst du die Quelle.",
         "Jeder Bestandteil zählt nur bis zu seiner Obergrenze, danach verändert er nichts mehr. Es gilt die Menge über den ganzen Tag, egal wie sie auf Einträge verteilt ist.",
-        "Den Score siehst du, sobald etwa ein Drittel deines Kalorienziels eingetragen ist. Mehr zu essen ist dafür nicht nötig, und nichts zu essen bringt keine Punkte.",
+        "Den Score siehst du, sobald etwa ein Drittel vom Kalorienziel eines üblichen Tages eingetragen ist. Mehr zu essen ist dafür nicht nötig, und nichts zu essen bringt keine Punkte.",
         "Was in einem Lebensmittel steckt, kommt aus einer Tabelle, der Kategorie bei Open Food Facts oder dem Namen. Fehlt eine Angabe, steht das dabei und zählt nicht als 0.",
         "Zugesetzten Zucker schätzt Lichtstand aus dem Gesamtzucker. Zucker aus Obst, reinem Saft und Milch kostet nichts, der aus Cola und Limonade zählt beim Getränk.",
         "Passt die Zuordnung nicht, tippe auf den Eintrag und wähle unter „Zählt als“ selbst.",

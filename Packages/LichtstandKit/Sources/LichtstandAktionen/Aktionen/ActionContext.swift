@@ -14,7 +14,8 @@ struct ShareableDay: Sendable {
     var steps: Double?, activeKcal: Double?, exerciseMinutes: Double?
     var vo2Max: Double?, weightKg: Double?, bodyFat: Double?
     var waterMl: Double?, caffeineMg: Double?
-    var goal: Nutrients?, waterGoalMl: Double?
+    /// `goal` steht in der App, `usualGoal` ist das eines üblichen Tages.
+    var goal: Nutrients?, usualGoal: Nutrients?, waterGoalMl: Double?
     var fitness: Double?, fatigue: Double?
 }
 

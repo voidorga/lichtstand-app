@@ -68,12 +68,12 @@ import Testing
 
     // MARK: Ziele
 
-    /// 1.780 × 1,45 = 2.580 kcal, zum Abnehmen 2.280.
+    /// 1.780 × 1,5 = 2.670 kcal, zum Abnehmen 2.370.
     @Test func zieleAusDenAngaben() {
         var a = confirming(filled, [.birthday, .sex, .body, .activity])
-        #expect(suggest(a).goal.kcal == 2280 && suggest(a).plan.source == .estimated)
+        #expect(suggest(a).goal.kcal == 2370 && suggest(a).plan.source == .estimated)
         a.weightGoalKg = nil
-        #expect(suggest(a).goal.kcal == 2580 && suggest(a).goal.protein == 128)
+        #expect(suggest(a).goal.kcal == 2670 && suggest(a).goal.protein == 128)
         #expect(suggest(empty).goal.kcal == 2250 && suggest(empty).plan.source == .reference)
         // Übersprungene Angaben zählen auch dann nicht, wenn auf ihrer Seite etwas steht.
         a.skip(.body)
@@ -84,7 +84,7 @@ import Testing
     @Test func bestaetigtesZielBleibt() throws {
         let a = confirming(filled), records = history(20) { offset, r in r.activeKcal = nil; if offset == 0 { r.weightKg = 80 } }
         let report = try #require(run(records, profile: a.profile).days[lastDay]?.nutrition)
-        #expect(report.goal == a.chosenGoal && report.goal.kcal == 2280)
+        #expect(report.goal == a.chosenGoal && report.goal.kcal == 2370)
     }
 
     /// Mit Messwerten gilt gleich das gemessene Ziel, 1.900 + 1.500, danach fragt niemand mehr.
@@ -105,13 +105,13 @@ import Testing
     /// „Jeden Tag anpassen“ zählt nur, wenn Apple Health Bewegung kennt, und Überspringen nimmt es zurück.
     @Test func jedenTagAnpassen() {
         let moving = history(20) { $1.activeKcal = 800 }
-        #expect(confirming(filled).profile.adjustsGoalDaily != true)
+        #expect(!confirming(filled).profile.adjustsGoalDaily)
         var a = confirming(filled, records: moving)
-        #expect(a.profile.adjustsGoalDaily == true)
+        #expect(a.profile.adjustsGoalDaily && suggest(a, moving).daily == .raisesAndLowers)
         // Fest bleibt das Ziel eines üblichen Tages, nicht das von heute.
         #expect(a.chosenGoal == suggest(a, moving).plan.goal)
         a.skip(.goals)
-        #expect(a.profile.adjustsGoalDaily != true && a.adjustsDaily)
+        #expect(!a.profile.adjustsGoalDaily && a.adjustsDaily)
     }
 
     // MARK: Rechenweg
@@ -120,7 +120,7 @@ import Testing
         let a = confirming(filled, [.birthday, .sex, .body, .activity]), goal = suggest(a), way = try #require(GoalSteps(goal.plan))
         #expect(way.values.map(\.label) == ["30 Jahre", "Männlich", "180 cm", "80 kg", "Etwas unterwegs"])
         #expect(way.steps.map(\.name) == ["Grundbedarf", "Bewegung", "Kalorienziel", "Protein, Kohlenhydrate, Fett"])
-        #expect(way.steps.map(\.value) == ["1.780 kcal", "+ 800 kcal", "2.280 kcal", nil])
+        #expect(way.steps.map(\.value) == ["1.780 kcal", "+ 890 kcal", "2.370 kcal", nil])
         // In der Aufzählung klein, auf der Karte groß. Ohne den Satz zum Zielgewicht ginge die Rechnung nicht auf.
         #expect(way.steps[0].detail == "30 Jahre, männlich, 180 cm, 80 kg" && way.steps[1].detail == "Etwas unterwegs" && way.steps[2].detail == "−300 kcal, Zielgewicht 75 kg")
         #expect(goal.origin == "Berechnet aus deinen Angaben." && !goal.usesHealth)

@@ -42,7 +42,8 @@ public struct StartAnswers: Sendable, Equatable {
     /// Ziel eines üblichen Tages, wie es beim Bestätigen galt. `nil` auch beim allgemeinen Richtwert: Den legt „Weiter“ nicht fest,
     /// sonst bliebe er stehen, wenn später Angaben oder Messwerte dazukommen.
     public private(set) var chosenGoal: Nutrients?
-    private var takesDaily = false
+    /// Tag, ab dem sich das Ziel anpasst. `nil`: nicht gewünscht oder ohne Wirkung.
+    private var dailySince: DayKey?
 
     public init(now: Date = Date(), calendar: Calendar = .current) {
         birthday = DayKey(year: DayKey(now, calendar: calendar).year - 30, month: 1, day: 1).start(calendar)
@@ -54,13 +55,13 @@ public struct StartAnswers: Sendable, Equatable {
         guard step == .goals else { return }
         let suggestion = suggestion(records: records, now: now, calendar: calendar)
         chosenGoal = suggestion.plan.source == .reference ? nil : suggestion.plan.goal
-        takesDaily = adjustsDaily && suggestion.canAdjustDaily
+        dailySince = adjustsDaily && suggestion.canAdjustDaily ? DayKey(now, calendar: calendar) : nil
     }
 
     /// „Überspringen“ auf dieser Seite, auch nach einem früheren „Weiter“.
     public mutating func skip(_ step: StartStep) {
         confirmed.remove(step)
-        if step == .goals { chosenGoal = nil; takesDaily = false }
+        if step == .goals { chosenGoal = nil; dailySince = nil }
     }
 
     /// Bestätigtes Gewicht. Es gehört nicht ins Profil, sondern als Messwert von heute gespeichert.
@@ -74,7 +75,7 @@ public struct StartAnswers: Sendable, Equatable {
         if confirmed.contains(.sex) { result.sex = sex ?? .unspecified }
         if confirmed.contains(.body) { result.heightCm = heightCm }
         if confirmed.contains(.activity) { result.activity = activity }
-        if confirmed.contains(.goals) { result.weightGoalKg = weightGoalKg; result.kcalGoal = chosenGoal?.kcal; if takesDaily { result.adjustsGoalDaily = true } }
+        if confirmed.contains(.goals) { result.weightGoalKg = weightGoalKg; result.kcalGoal = chosenGoal?.kcal; if let dailySince { result.adjustGoalDaily(true, from: dailySince) } }
         return result
     }
 
@@ -89,7 +90,7 @@ public struct StartAnswers: Sendable, Equatable {
     /// Vorschlag aus den bestätigten Antworten und dem, was Apple Health geliefert hat. Zielgewicht und „Jeden Tag anpassen“ zählen schon als Entwurf, sie stehen auf derselben Seite.
     public func suggestion(records: [DayKey: DayRecord] = [:], now: Date = Date(), calendar: Calendar = .current) -> GoalSuggestion {
         var open = profile
-        open.kcalGoal = nil; open.weightGoalKg = weightGoalKg; open.adjustsGoalDaily = adjustsDaily
+        open.kcalGoal = nil; open.weightGoalKg = weightGoalKg; open.adjustGoalDaily(false, from: DayKey(now, calendar: calendar)); open.adjustGoalDaily(adjustsDaily, from: DayKey(now, calendar: calendar))
         return GoalSuggestion(profile: open, records: records, typedWeight: weight, now: now, calendar: calendar)
     }
 

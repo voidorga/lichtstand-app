@@ -76,7 +76,7 @@ struct ErnaehrungScore: View {
             LevelBar(value: min((shown?.totals.kcal ?? 0) / needed, 1), color: Theme.nutrition).frame(maxWidth: 200)
             HStack(spacing: Theme.Space.xs) {
                 Text.ganz("\(Format.number(shown?.totals.kcal ?? 0)) von \(Format.number(needed)) kcal eingetragen").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.textSoft)
-                InfoButton("Essen-Score", "Jeder Tag bekommt seinen eigenen Score, sobald etwa ein Drittel deines Kalorienziels eingetragen ist. Davor sagt er zu wenig aus. Die Punkte je Eintrag siehst du schon.",
+                InfoButton("Essen-Score", "Jeder Tag bekommt seinen eigenen Score, sobald etwa ein Drittel vom Kalorienziel eines üblichen Tages eingetragen ist. Davor sagt er zu wenig aus. Die Punkte je Eintrag siehst du schon.",
                            "Du musst dafür nicht mehr essen. Es zählt nur, was du ohnehin isst und einträgst.")
             }
         }

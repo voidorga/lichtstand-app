@@ -10,8 +10,20 @@ public struct GoalSuggestion: Sendable, Equatable {
     public let weight: Double?
     /// Das Gewicht stammt aus den Messwerten und nicht aus der Eingabe.
     let weightIsMeasured: Bool
-    /// Apple Health kennt Bewegung aus den letzten 14 Tagen oder von heute. Nur dann lässt sich „Jeden Tag anpassen“ einschalten.
-    public let canAdjustDaily: Bool
+    /// Was „Jeden Tag anpassen“ bei dieser Person bewirkt.
+    public let daily: DailyEffect
+    /// Nur dann lässt sich „Jeden Tag anpassen“ einschalten.
+    public var canAdjustDaily: Bool { daily == .raises || daily == .raisesAndLowers }
+
+    public enum DailyEffect: Sendable {
+        /// Keine aktive Energie aus Apple Health, weder heute noch in den letzten 14 Tagen.
+        case noMovement
+        /// Bewegung ist da, aber der übliche Tag unbekannt: Gewicht, Größe oder Alter fehlt.
+        case lacksBody
+        /// Der übliche Tag ist nur geschätzt. Aktive Tage heben das Ziel, ruhige senken es noch nicht.
+        case raises
+        case raisesAndLowers
+    }
 
     /// `typedWeight`: in der Einrichtung eingegeben, geht vor.
     public init(profile: UserProfile, records: [DayKey: DayRecord], typedWeight: Double? = nil, now: Date = Date(), calendar: Calendar = .current) {
@@ -25,8 +37,8 @@ public struct GoalSuggestion: Sendable, Equatable {
         let age = HeartZones.plausibleAge(profile, on: today.start(calendar), calendar: calendar), current = records[today]
         plan = GoalPlan(profile: profile, context: .init(weight: weight, active: burned.map(\.active), resting: burned.map(\.resting),
                                                          steps: past.compactMap(\.steps).filter { $0 > 0 }, age: age, previousCaffeine: []))
-        let movement = GoalPlan.Movement(active: current?.activeKcal, resting: current?.basalKcal, hours: now.timeIntervalSince(today.start(calendar)) / 3600)
-        goal = plan.goal(for: movement, profile: profile)
-        canAdjustDaily = current?.activeKcal != nil || past.contains { $0.activeKcal != nil }
+        goal = profile.adjustsGoal(on: today) ? plan.goal(for: .init(current, end: DayKey(number: today.number + 1).start(calendar), now: now)) : plan.goal
+        let hasMovement = current?.activeKcal != nil || past.contains { $0.activeKcal != nil }
+        daily = !hasMovement ? .noMovement : plan.usualMovement == nil ? .lacksBody : plan.lowersGoal ? .raisesAndLowers : .raises
     }
 }

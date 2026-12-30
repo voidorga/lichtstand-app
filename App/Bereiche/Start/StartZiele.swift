@@ -25,16 +25,11 @@ struct StartZiele: View {
                 calories
                 macros
                 StartFeld { ZahlFeld(title: "Zielgewicht", unit: "kg", range: 20...350, value: $answers.weightGoalKg, isWrong: $isWrong, box: $0) }.auftritt(0.45, isIn: isIn)
-                StartSchalter(symbol: "flame.fill", color: Theme.carbs, title: "Jeden Tag anpassen", text: dailyNote,
+                StartSchalter(symbol: "flame.fill", color: Theme.carbs, title: "Jeden Tag anpassen", text: suggestion.daily.note(hasHealth: hasHealth),
                               isOn: suggestion.canAdjustDaily ? $answers.adjustsDaily : .constant(false)).disabled(!suggestion.canAdjustDaily).auftritt(0.55, isIn: isIn)
             }
         }
         .environment(\.startHeading, isIn)
-    }
-
-    private var dailyNote: String {
-        if suggestion.canAdjustDaily { return "An aktiven Tagen mehr, an ruhigen weniger" }
-        return hasHealth ? "Noch keine Bewegung aus Apple Health" : "Braucht Apple Health"
     }
 
     private var info: [String] {
@@ -42,8 +37,7 @@ struct StartZiele: View {
         guard hasHealth else {
             return ["Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität.", loss, "Protein richtet sich nach deinem Gewicht. Ohne Gewicht passt es sich an, sobald eines da ist."]
         }
-        return ["Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität. Kennt Apple Health mindestens 3 Tage, zählt dein gemessener Verbrauch.", loss,
-                "Passt sich das Ziel jeden Tag an, startet es mit deinem üblichen Tag. Bewegst du dich mehr, steigt es, an ruhigen Tagen sinkt es, höchstens um ein Fünftel. Dein Protein bleibt gleich."]
+        return ["Lichtstand rechnet mit Gewicht, Größe, Alter, Geschlecht und Aktivität. Kennt Apple Health mindestens 3 Tage, zählt dein gemessener Verbrauch.", loss] + GoalSuggestion.dailyInfo
     }
 
     private var calories: some View {

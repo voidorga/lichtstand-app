@@ -71,7 +71,7 @@ public extension ReadContext {
         day.steps = record?.steps; day.activeKcal = record?.activeKcal; day.exerciseMinutes = record?.exerciseMinutes
         day.vo2Max = record?.vo2Max; day.weightKg = record?.weightKg; day.bodyFat = record?.bodyFat
         day.waterMl = record?.waterMl; day.caffeineMg = record?.caffeineMg
-        day.goal = report.nutrition?.goal; day.waterGoalMl = report.nutrition?.waterGoalMl
+        day.goal = report.nutrition?.goal; day.usualGoal = report.nutrition?.scoreGoal; day.waterGoalMl = report.nutrition?.waterGoalMl
         return day
     }
 
