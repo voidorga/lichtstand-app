@@ -125,7 +125,9 @@ struct KraftUebungKarte: View {
     private func stand(of set: StrengthSet) -> KraftZeile.Stand {
         if set.done { return .done }
         guard control.current?.id == set.id else { return .open }
-        return control.session.runningSet == nil ? .ready : .running
+        if control.session.runningSet != nil { return .running }
+        // Angehalten ist kein Satz dran, erst wieder nach „Weiter trainieren“.
+        return control.isPaused ? .open : .ready
     }
 
     /// Eine laufende steht immer da, sonst nur, wo eine kommt. Bei ausgeschalteter Uhr bleiben eigene Pausen einzelner Sätze.
