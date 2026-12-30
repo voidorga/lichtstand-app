@@ -79,16 +79,16 @@ for ((n = 0; n < ${#runs[@]}; n++)); do
   fi
   run_tests "" ${runs[$n]}
 done
-# Zyklus-, Labor-, Änderungs-, Wecker- und Gesprächsseiten und der Notrufhinweis zusätzlich auf dem kleinsten vorhandenen iPhone.
+# Zyklus-, Labor-, Änderungs-, Wecker- und Gesprächsseiten zusätzlich auf dem kleinsten vorhandenen iPhone.
 pages=()
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/KopfleisteKleinTests) pages=(-only-testing:LichtstandUITests/KopfleisteTests) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
   LichtstandUITests/BilderTests) pages=(-only-testing:LichtstandUITests/BilderTests/testUebersichtskarten) ;;
-  LichtstandUITests/AblaufTests) for t in testHinweisSichtbar testPlusMenue testPlusSchliessen testPlusBleibtNachDoppeltipp testPlusRueckgaengig testPlusRueckgaengigGross; do pages+=("-only-testing:LichtstandUITests/AblaufTests/$t"); done ;;
-  LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testHinweisUeberAktionszeile testHinweisBeiAblehnung; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
-  LichtstandUITests/KIServerKleinTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht -only-testing:LichtstandUITests/KIServerTests/testHinweisMitTastatur -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar -only-testing:LichtstandUITests/KIServerTests/testZugangFehlt -only-testing:LichtstandUITests/KIServerTests/testZurueckgezogenGross) ;;
+  LichtstandUITests/AblaufTests) for t in testPlusMenue testPlusSchliessen testPlusBleibtNachDoppeltipp testPlusRueckgaengig testPlusRueckgaengigGross; do pages+=("-only-testing:LichtstandUITests/AblaufTests/$t"); done ;;
+  LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testZuVielAufEinmal; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
+  LichtstandUITests/KIServerKleinTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testKeinNotfallhinweis -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testStartMitTastatur -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar -only-testing:LichtstandUITests/KIServerTests/testZugangFehlt -only-testing:LichtstandUITests/KIServerTests/testZurueckgezogenGross) ;;
   LichtstandUITests/EigeneKIKleinTests) for t in testEinrichtenUndVerbinden testUebersicht testGrosseSchrift testGroessteSchrift testAnleitungen testAblehnungenDesServers; do pages+=("-only-testing:LichtstandUITests/EigeneKITests/$t"); done ;;
   LichtstandUITests/FremdeAenderungTests) for t in testPlanUebernehmenUndZurueck testKonflikt testOhneNachfrage testHinweisZurueckgenommen testRechte testRechtNichtBestaetigt testGroessteSchrift; do pages+=("-only-testing:LichtstandUITests/FremdeAenderungTests/$t"); done ;;
   LichtstandUITests/KIEssenSeitenTests) for t in KIEssenSeitenTests/testBlattGross KIEssenTests/testFotoFehler KIEssenSeitenTests/testSchaetzseite KIEssenSeitenTests/testTrotzdemSchaetzen KIEssenSeitenTests/testLaborwortGeaendert; do pages+=("-only-testing:LichtstandUITests/$t"); done ;;
@@ -102,7 +102,7 @@ case "${3:-}" in
 esac
 if [ ${#pages[@]} -gt 0 ]; then
   small=""
-  # Labor, Änderungen und Notrufhinweis auf 375 Punkt Breite; fehlt das Gerät im Simulator, wird es angelegt.
+  # Labor, Änderungen und Gespräch auf 375 Punkt Breite; fehlt das Gerät im Simulator, wird es angelegt.
   [ "${3:-}" != LichtstandUITests/ZyklusTests ] && small=$(xcrun simctl create Lichtstand-375 "iPhone SE (3rd generation)" 2>/dev/null)
   [ -n "$small" ] || small=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys

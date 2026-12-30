@@ -21,11 +21,10 @@ extension Gespraeche {
     }
 
     /// Offene Check-ins, die der Assistent gerade zeigt. Auch der Punkt an der Kugel fragt hier: Er verspricht nie, was dort nicht steht.
-    /// In einem vertraulichen Gespräch keine, und keine, solange Hilfe den Platz braucht. In sehr großer Schrift gehen auch Foto und Korb vor.
+    /// In einem vertraulichen Gespräch keine. In sehr großer Schrift gehen Foto und Korb vor.
     func shownCheckIns(_ model: AppModel, isLarge: Bool) -> [CheckIn.Occurrence] {
-        let last = current.messages.last
-        if current.lifetime != nil || last?.isEmergency == true { return [] }
-        if isLarge, last?.calls.isEmpty == false || current.entry.photo != nil || model.actions.basket(in: current.id) != nil { return [] }
+        if current.lifetime != nil { return [] }
+        if isLarge, current.entry.photo != nil || model.actions.basket(in: current.id) != nil { return [] }
         return model.dueCheckIns(at: Self.now)
     }
 }

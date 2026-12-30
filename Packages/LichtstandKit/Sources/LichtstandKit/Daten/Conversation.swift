@@ -67,21 +67,25 @@ private struct AnyKey: CodingKey {
 }
 private extension Decoder {
     var losses: ReadingLosses? { userInfo[ReadingLosses.key] as? ReadingLosses }
-    /// Zählt Felder, für die es hier keinen Namen gibt.
-    func countUnknown<Key>(_ known: KeyedDecodingContainer<Key>) throws {
+    /// Zählt Felder, für die es hier keinen Namen gibt. `retired`: Felder früherer Fassungen, die absichtlich wegfallen.
+    func countUnknown<Key>(_ known: KeyedDecodingContainer<Key>, retired: Set<String> = []) throws {
         guard let losses else { return }
-        losses.count += try container(keyedBy: AnyKey.self).allKeys.count - known.allKeys.count
+        losses.count += try container(keyedBy: AnyKey.self).allKeys.filter { !retired.contains($0.stringValue) }.count - known.allKeys.count
     }
 }
 
 private extension KeyedDecodingContainer {
     /// Zählt Felder, die tiefer in `value` stehen und beim nächsten Sichern fehlten, etwa an einem Diagramm. `value` ist, was von `key` gelesen wurde.
-    func countLost(_ value: some Encodable, _ key: Key, _ losses: ReadingLosses?) {
+    /// `retired` wie bei `countUnknown`, gilt nur für `value` selbst.
+    func countLost(_ value: some Encodable, _ key: Key, _ losses: ReadingLosses?, retired: Set<String> = []) {
         guard let losses, let raw = try? decodeIfPresent(JSONValue.self, forKey: key), let again = try? JSONValue(data: JSONEncoder().encode([value])).items?.first else { return }
-        losses.count += raw.fieldsMissing(in: again)
+        losses.count += raw.without(retired).fieldsMissing(in: again)
     }
 }
 private extension JSONValue {
+    func without(_ names: Set<String>) -> JSONValue {
+        if case .object(let fields) = self { .object(fields.filter { !names.contains($0.key) }) } else { self }
+    }
     func fieldsMissing(in other: JSONValue) -> Int {
         switch (self, other) {
         case (.object(let old), .object(let new)): old.reduce(0) { sum, field in field.value == .null ? sum : sum + (new[field.key].map { field.value.fieldsMissing(in: $0) } ?? 1) }
@@ -172,16 +176,14 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         public var hasPhoto = false
         /// Eine Antwort von Claude, `nil` bei allen anderen.
         public var parts: [ReplyPart]?
-        /// Hinweis der App mit den Nummern dazu.
-        public var note: String?, calls: [String] = []
-        /// Nummern, die groß dastehen. Fehlt in älteren Antworten, die bleiben, wie sie sind.
-        public var mainCalls: [String] = []
         public var reason: String?, change: UUID?
-        public var isOwn = false, isEmergency = false
+        public var isOwn = false
         /// Karte „Im Netz suchen“ zu dieser Antwort. Gefundenes steht nur hier, nie in `parts` oder im Verlauf für ein Sprachmodell.
         public var research: ResearchCard?
         /// Abgebrochen, oder die App wurde beendet, bevor die Antwort fertig war.
         public var isCut = false
+        /// Notfallhinweise neben den Antworten, mit Nummern zum Antippen. Ältere Gespräche haben sie noch, gezeigt werden sie nicht mehr.
+        private static let retired: Set<String> = ["note", "calls", "mainCalls", "isEmergency"]
         public init(id: UUID = UUID(), isQuestion: Bool, text: String) { self.id = id; self.isQuestion = isQuestion; self.text = text }
         /// Was eine andere Fassung nicht kennt, fehlt nur. Ob eine Frage hinausdarf und fremd ist, muss dastehen.
         public init(from decoder: Decoder) throws {
@@ -191,11 +193,11 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
             staysHere = c.lenient(.staysHere, losses) ?? true; isForeign = c.lenient(.isForeign, losses) ?? true; hasPhoto = c.lenient(.hasPhoto, losses) ?? false
             parts = (c.lenient(.parts, losses) as [Lenient<ReplyPart>]?)?.compactMap(\.value)
             c.countLost(parts, .parts, losses)
-            note = c.lenient(.note, losses); calls = c.lenient(.calls, losses) ?? []; mainCalls = c.lenient(.mainCalls, losses) ?? []; reason = c.lenient(.reason, losses); change = c.lenient(.change, losses)
-            isOwn = c.lenient(.isOwn, losses) ?? false; isEmergency = c.lenient(.isEmergency, losses) ?? false; isCut = c.lenient(.isCut, losses) ?? false
+            reason = c.lenient(.reason, losses); change = c.lenient(.change, losses)
+            isOwn = c.lenient(.isOwn, losses) ?? false; isCut = c.lenient(.isCut, losses) ?? false
             research = c.lenient(.research, losses)
-            c.countLost(research, .research, losses)
-            try decoder.countUnknown(c)
+            c.countLost(research, .research, losses, retired: ["help"])
+            try decoder.countUnknown(c, retired: Self.retired)
         }
 
         fileprivate var searched: String { ([text] + (parts ?? []).compactMap { if case .text(let text) = $0 { text } else { nil } }).joined(separator: "\n") }

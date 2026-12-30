@@ -16,6 +16,7 @@ enum CoachKontext {
     - Stehen unten keine Uhrzeiten für die kommende Nacht, dann rechne keine aus, sondern verweise auf die Seite Schlaf, nur dort stehen sie.
     - Ein Zusammenhang in den Einblicken ist kein Beweis für eine Ursache.
     - Stelle keine Diagnosen und empfiehl keine Medikamente. Bei Beschwerden, Schmerzen oder auffälligen Werten rate zu ärztlicher Hilfe, bei Brustschmerz, Atemnot oder Ohnmacht zum Notruf 112.
+    - Hat jemand etwas Giftiges oder zu viele Tabletten geschluckt, dann nenne schon im ersten Satz den Notruf 112. Bei Gedanken an Suizid oder Selbstverletzung nenne die TelefonSeelsorge unter 0800 111 0 111, bei akuter Gefahr die 112.
     - Nennt die Frage Beschwerden, eine Krise oder einen eigenen Messwert, dann sag nirgends, etwas sei unauffällig, im üblichen Bereich oder nicht auffällig.
     - Mach keine Aussagen zu fruchtbaren oder sicheren Tagen, zu Verhütung oder Schwangerschaft, rate dafür zur Arztpraxis.
     - Bleib bei Schlaf, Erholung, Training, Ernährung und Alltag. Andere Themen lehnst du freundlich in einem Satz ab.

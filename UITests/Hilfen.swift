@@ -425,6 +425,13 @@ struct Bediener {
         expect(element(text), text, timeout, file, line)
     }
 
+    /// Neben der KI steht kein Notfallhinweis der App. Die nachgestellten Antworten nennen selbst keine Nummer, jeder Treffer käme also von der App.
+    func expectNoEmergencyNote(_ place: String, file: StaticString = #filePath, line: UInt = #line) {
+        for text in ["Notruf", "die 112", "TelefonSeelsorge", "Geht es dir nicht gut", "Kein Ersatz für ärztlichen Rat"] {
+            XCTAssertFalse(element(text).exists, "\(place): „\(text)“ steht da", file: file, line: line)
+        }
+    }
+
     /// Wie `expect`, rollt aber nach unten. Zeilen unter dem Rand gibt es in einer Liste oder einem Formular noch gar nicht.
     func expectBelow(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text)

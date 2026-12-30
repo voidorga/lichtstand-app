@@ -1,6 +1,6 @@
 import Foundation
 
-/// Vorschläge unter einem angehängten Foto: kurz auf dem Knopf, ganz in der Frage. Jeder Satz steht auch in `QuestionTopic.harmlessPhrases`.
+/// Vorschläge unter einem angehängten Foto: kurz auf dem Knopf, ganz in der Frage.
 public enum PhotoQuestion: String, Sendable, CaseIterable {
     case meal = "Essen schätzen", menu = "Von der Karte wählen", fridge = "Daraus kochen", plan = "Trainingsplan übernehmen"
 
@@ -26,6 +26,6 @@ public enum PhotoQuestion: String, Sendable, CaseIterable {
         let sentence = "Dein Foto kann ich ohne Claude nicht ansehen."
         return own(question.text).isEmpty ? sentence : sentence + "\n\n" + answer
     }
-    /// Was jemand zu „Essen schätzen“ geschrieben hat. Das ist dieselbe Angabe wie auf der Schätzseite, also gilt dieselbe strenge Notfallprüfung.
+    /// Was jemand zu „Essen schätzen“ geschrieben hat. Das ist dieselbe Angabe wie auf der Schätzseite, also gelten dieselben Sperren.
     public static func typedMeal(in text: String) -> String? { text.hasPrefix(meal.text) ? own(text) : nil }
 }

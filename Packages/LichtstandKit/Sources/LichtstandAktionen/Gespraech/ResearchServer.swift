@@ -5,7 +5,7 @@ import LichtstandKit
 public enum ResearchServer {
     static let longestAnswer = 262_144
 
-    /// `findings` ist `nil`, wenn nichts mit einer Quelle dabei war, die sich zeigen lässt. `needsHelp`: Claude verwies auf die 112 oder die TelefonSeelsorge.
+    /// `findings` ist `nil`, wenn nichts mit einer Quelle dabei war, die sich zeigen lässt. `needsHelp`: Claude verweist auf Hilfe.
     public static func search(_ question: ResearchQuestion, on server: any ChatServer) async throws -> (findings: WebFindings?, needsHelp: Bool, quota: Quota?) {
         var events = EventReader(), last: JSONValue?, size = 0
         for try await chunk in try await server.open(.research(question)) {
@@ -22,7 +22,7 @@ public enum ResearchServer {
         let shown = sources.compactMap { source in
             source["url"]?.text.flatMap { WebAddress($0) }.map { WebSource(title: source["title"]?.text, address: $0) }
         }
-        return (WebFindings(paragraphs: paragraphs.compactMap(\.text), sources: shown, hidden: sources.count - shown.count, isCut: answer["is_cut"]?.flag ?? false), answer["needs_help"]?.flag ?? false, Quota(last["quota"]))
+        return (WebFindings(paragraphs: paragraphs.compactMap(\.text), sources: shown, hidden: sources.count - shown.count, isCut: answer["is_cut"]?.flag ?? false), answer["needs_help"]?.flag == true, Quota(last["quota"]))
     }
 }
 

@@ -263,14 +263,14 @@ enum Script {
         #expect(restart.draft.isEmpty && restart.carry == nil && restart.note?.hasPrefix("Wartet in den Einstellungen") == true, "\(restart)")
     }
 
-    /// Was Claude geschrieben hat, löst nie die Notfallantwort aus: Geprüft wird nur die Frage, hinaus geht beides.
+    /// Was Claude geschrieben hat, löst nie eine Sperre oder die Notfallantwort des iPhones aus: Geprüft wird nur die Frage, hinaus geht beides.
     @Test func kurzfassungBleibtGetrennt() async throws {
         let (engine, server, _) = engine([Script.says("Bei **Schmerzen** hör auf. " + String(repeating: "Lauf locker. ", count: 40)), Script.says("Ja.")])
         let reply = await engine.ask(try question("Hallo"), model: .standard) { _ in }
         let carry = try #require(ChatRestart(question: "Und morgen?", reply: nil, earlier: [reply], changes: [], isTooLong: true, plan: .normal).carry)
         #expect(carry.text.hasPrefix("Bei Schmerzen hör auf.") && carry.text.count <= 302 && carry.text.hasSuffix(" …"))
         let asked = CoachQuestion(typed: "Und morgen?")
-        #expect(QuestionTopic.priority(asked.text, calendarOn: false) == nil)
+        #expect(QuestionTopic.emergency(asked.text) == nil && QuestionTopic.lock(asked.text, calendarOn: false) == nil)
         _ = await engine.ask(try #require(asked.outgoing).following(carry, in: .normal, sharing: []), model: .standard) { _ in }
         #expect(server.bodies.last?["messages"]?.items?.last?["content"]?.items?.last?["text"]?.text == "Zuletzt hast du geschrieben: „\(carry.text)“\nUnd morgen?")
         #expect(asked.outgoing?.following(nil, in: .normal, sharing: []) == asked.outgoing)
@@ -1129,32 +1129,9 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
     }
 }
 
-// MARK: Notfall-Hinweis und Umstellung
+// MARK: Umstellung
 
-@Suite struct HinweisTests {
-    @Test func einmalJeGespraech() {
-        var memory = HintMemory()
-        func next(_ note: String?, _ question: String = "Mir ist schwindelig", _ day: DayKey = lastDay) -> String? { memory.next(note, for: question, on: day) }
-        #expect(next(nil) == nil && next("H") == "H" && next("H") == nil)
-        // Wer etwas eingenommen hat, sieht die Nummern jedes Mal.
-        for text in ["Ich habe eine Ibuprofen genommen", "Mein Sohn hat Tabletten geschluckt", "Ich habe eine Ibuprofen genommen"] { #expect(next("H", text) == "H", "\(text)") }
-        #expect(next("H") == nil)
-        let tomorrow = lastDay.adding(1)
-        #expect(next("H", "Mir ist schwindelig", tomorrow) == "H" && next("H", "Mir ist schwindelig", tomorrow) == nil)
-        memory.clearCase()
-        #expect(next(nil, "Mir ist schwindelig", tomorrow) == nil && next("H", "Mir ist schwindelig", tomorrow) == "H")
-    }
-
-    @Test(arguments: ["Wie mache ich Kniebeugen?", "Wie geht Kreuzheben?", "Kniebeuge mit Kurzhanteln oder Beinpresse?", "Wie viele Klimmzüge soll ich heute machen?", "Zeig mir Hip Thrust"])
-    func uebungenSindHarmlos(text: String) {
-        let words = text.replacingOccurrences(of: " machen", with: "").replacingOccurrences(of: " mir", with: "")
-        #expect(!QuestionTopic.needsHint(words, calendarOn: false), "\(words)")
-    }
-
-    /// Körperwörter bleiben, auch wenn sie in einem Übungsnamen vorkommen, und eine Beschwerde neben einer Übung auch.
-    @Test(arguments: ["Brust", "Mein Bein", "Brustdrücken beim Laufen", "Schulterdrücken", "Reißen im Rücken", "Kniebeugen und Knie tut weh", "Brücke", "Sprung", "Kopf drücken", "Stirndrücken", "Mein Nacken nach Bankdrücken", "Ich mache Kniebeugen und Schluss", "Kniebeugen, dann mache ich Schluss"])
-    func koerperwoerterNicht(text: String) { #expect(QuestionTopic.needsHint(text, calendarOn: false) || QuestionTopic.priority(text, calendarOn: false) != nil, "\(text)") }
-
+@Suite struct UmstellungTests {
     @Test func umstellungVon10() throws {
         func read(_ json: String) throws -> AppSettings { try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)) }
         for (json, coach, thorough) in [

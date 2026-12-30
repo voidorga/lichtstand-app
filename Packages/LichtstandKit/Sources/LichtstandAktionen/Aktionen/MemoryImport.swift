@@ -18,13 +18,14 @@ public struct MemoryImport: Sendable, Equatable {
 
     public init(_ typed: String) {
         var left: [String] = [], hidden = 0, length = 0, isCut = false
+        let isUrgent = QuestionTopic.isUrgent(typed)
         for paragraph in Self.paragraphs(typed) {
             // Nach einem privaten Satz sagt der nächste oft nicht mehr, worum es geht: „Er dauert 28 Tage.“ Dann bleibt der Rest des Absatzes hier.
             var isPrivate = false
             for (index, line) in paragraph.enumerated() {
                 var open: [String] = []
                 for part in QuestionTopic.sentences(line) {
-                    isPrivate = isPrivate || PrivateWords.hide(memory: part) || QuestionTopic.staysHere(imported: part.unbracketed)
+                    isPrivate = isPrivate || PrivateWords.hide(memory: part) || QuestionTopic.staysHere(imported: part.unbracketed, isUrgent: isUrgent)
                     if !isPrivate { open.append(part) } else if index > 0 || !Self.isHeading(line) || paragraph.count == 1 { hidden += 1 }
                 }
                 let text = open.joined(separator: " ").unbracketed

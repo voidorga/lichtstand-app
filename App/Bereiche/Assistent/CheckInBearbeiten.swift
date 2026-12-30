@@ -64,8 +64,7 @@ struct CheckInBearbeiten: View {
                 if !isNew { manage }
             }
             .unterLeisteAusblenden()
-            // Auch hier schreibt jemand frei, was ihm fehlt.
-            .hauptknopf("Sichern", action: save) { Notrufzeile.talk }
+            .hauptknopf("Sichern", action: save)
             .lichtForm()
             .environment(\.locale, KoerperText.german)
             .navigationTitle(isNew ? "Neuer Check-in" : "Check-in ändern").navigationBarTitleDisplayMode(.inline)

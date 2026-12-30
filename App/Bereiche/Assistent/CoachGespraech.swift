@@ -18,22 +18,14 @@ final class CoachGespraech {
         var state: State = .done
         /// Fragen zum Antippen, wenn die Regeln keine Antwort hatten.
         var suggestions: [CoachFrage] = []
-        /// Kleiner Satz mit den Notrufnummern, den die App zwischen Frage und Antwort setzt.
-        var note: String?
-        /// Nummern zum Antippen, zwischen Frage und Antwort. Ohne sie steht auch `note` nicht da.
-        var calls: [HelpLine] = []
-        /// Welche davon groß dastehen, festgelegt mit der Antwort aus der Frage.
-        var mainCalls: [HelpLine] = []
         /// Warum das iPhone statt des gewählten Sprachmodells geantwortet hat.
         var reason: String?
-        /// Zeile im Verlauf, wenn die Antwort etwas eingetragen hat. Statt des Textes steht dann diese Zeile da, unter Hinweis und Nummern.
+        /// Zeile im Verlauf, wenn die Antwort etwas eingetragen hat. Statt des Textes steht dann diese Zeile da.
         var change: UUID?
         /// Antwort von Claude mit allem, was dafür gelesen und eingetragen wurde.
         var reply: ChatReply?
         /// Von der App beantwortet und nie Teil des Verlaufs für ein Sprachmodell.
         var isOwn = false
-        /// Suizid oder Beschwerden: Darunter steht nichts, was ablenkt, auch keine Fragekarten und keine Zeile aus dem Verlauf.
-        var isEmergency = false
         /// Die Beschreibung davor klingt nach einem Laborwert und ging nicht hinaus. Darunter stehen die Knöpfe dazu, nach einem Neustart nicht mehr.
         var isHeld = false
         /// Kennung des Satzes darin, damit das Gespräch dorthin rollen kann.
@@ -42,7 +34,7 @@ final class CoachGespraech {
         var research: ResearchCard?
 
         /// Was VoiceOver nach der Antwort vorliest, in der Reihenfolge auf der Seite.
-        var spoken: String { [note, AntwortText.spoken(reply?.text ?? text), reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
+        var spoken: String { [AntwortText.spoken(reply?.text ?? text), reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
     }
 
     /// Was im Eingabefeld steht, Text und Foto der nächsten Frage. Nur das geht hinaus, eine zweite Fassung davon gibt es nirgends.
@@ -52,7 +44,7 @@ final class CoachGespraech {
         /// Die Frage, die die App zurückgelegt hat. Gilt, bis das Feld leer ist.
         private(set) var origin: CoachQuestion?
         var photo: Fotoanhang?
-        /// Das Feld fragt nach dem Essen. Gilt bis zum Senden, auch wenn Text oder Foto sich ändern: Danach richtet sich die Notfallprüfung.
+        /// Das Feld fragt nach dem Essen. Gilt bis zum Senden, auch wenn Text oder Foto sich ändern: Danach richtet sich, welche Laborwörter als Essen gelten.
         var isDescribing = false
 
         var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -77,8 +69,6 @@ final class CoachGespraech {
     private(set) var messages: [Message] = []
     var entry = Eingabe()
     private(set) var failure: CoachFehler?
-    /// Notrufhinweis zu einer Frage, die ins Feld zurückging. Steht bei der Fehlerkarte und bleibt auch ohne sie.
-    private(set) var failureNote: String?
     /// Die gescheiterte Frage ging nicht hinaus und wurde ins Eingabefeld zurückgelegt. Was „Nochmal versuchen“ dann fragt, steht in `QuestionAgain`.
     private(set) var returned: CoachQuestion?
     /// Ende der letzten Antwort aus einem zu langen Gespräch. Geht mit der nächsten Frage an Claude, steht aber nie in ihrem Text.
@@ -104,7 +94,6 @@ final class CoachGespraech {
     var editedResearch: UUID?
     /// Verbindung zu Claude, eine je Gespräch.
     @ObservationIgnored private var line: ClaudeLeitung?
-    @ObservationIgnored private var hints = HintMemory()
     /// Verlauf für Claude aus einem gespeicherten Gespräch, bis die erste neue Frage ihn übernimmt.
     @ObservationIgnored private var chat: ChatRecord?
     @ObservationIgnored private var isSaved: Bool
@@ -169,7 +158,7 @@ final class CoachGespraech {
     private func reopen(_ model: AppModel) {
         if belongs(to: model) { model.update(\.talks, recompute: false) { [id] in $0.remove(id) } }
         stage.reopen()
-        line = nil; chat = nil; isDemo = nil; isLoaded = false; hints = HintMemory()
+        line = nil; chat = nil; isDemo = nil; isLoaded = false
     }
 
     func ask(_ question: CoachFrage, model: AppModel) { ask(CoachQuestion(fixed: question.title(model)), model: model) }
@@ -205,12 +194,12 @@ final class CoachGespraech {
 
     /// Anschlussfragen zur letzten Antwort von Claude.
     func followUps(_ changes: [ChangeRecord]) -> [String] {
-        guard let last = messages.last, !last.isEmergency, let reply = last.reply else { return [] }
+        guard let last = messages.last, let reply = last.reply else { return [] }
         return FollowUp.questions(after: reply, changes: changes, asked: messages.filter { $0.role == .user }.map(\.text))
     }
 
-    /// Trägt „300 ml Wasser“ ein. Der Satz enthält dann nachweislich nur Menge und Getränk, darum steht der Hinweis nur bei einer Ablehnung.
-    private func enter(_ drink: JSONValue, note: String?, reason: String?, _ model: AppModel) {
+    /// Trägt „300 ml Wasser“ ein. Der Satz enthält dann nachweislich nur Menge und Getränk.
+    private func enter(_ drink: JSONValue, reason: String?, _ model: AppModel) {
         let reply = Message(role: .coach, text: "", state: .running, reason: reason, isOwn: true)
         appendOwn(reply)
         Task { [weak self] in
@@ -221,23 +210,13 @@ final class CoachGespraech {
             guard let index = messages.firstIndex(where: { $0.id == reply.id }) else { return }
             switch answer {
             case .done(let record), .waiting(let record): messages[index].text = record.summary + "."; messages[index].change = record.id
-            case .failed(let text, _): messages[index].text = text; messages[index].note = note; messages[index].calls = HelpLine.offered(note: note, ownAnswer: nil)
+            case .failed(let text, _): messages[index].text = text
             case .changedSince: messages.remove(at: index); return
             }
             messages[index].state = .done
             save(model)
         }
     }
-
-    #if DEBUG
-    /// Nur für Bilder und Tests: Hinweis und Aktionszeile in einer Antwort. Von selbst kommt das erst vor, wenn ein Sprachmodell etwas einträgt.
-    func showEntryWithNote(_ model: AppModel) async {
-        let question = "Mir ist komisch, trag 300 ml Wasser ein"
-        guard case .done(let record) = await model.actions.run("log_drink", ["kind": "water", "amount": 300], from: .rules) else { return }
-        messages = [Message(role: .user, text: question, question: CoachQuestion(typed: question)),
-                    Message(role: .coach, text: record.summary + ".", note: QuestionTopic.hint, calls: HelpLine.allCases, change: record.id, isOwn: true)]
-    }
-    #endif
 
     /// Nach dem Laden: Wurde die letzte Antwort nicht fertig, zum Beispiel weil iOS die App beendet hat, lässt sie sich noch einmal holen.
     /// Nur, wenn dabei nichts doppelt eingetragen werden kann.
@@ -264,7 +243,7 @@ final class CoachGespraech {
         guard !isAnswering, let last = messages.last else { return }
         if isLoaded, line == nil, last.role == .coach, let index = messages.lastIndex(where: { $0.role == .user }), let question = messages[index].question {
             if isMidway(messages[index]), let session = ServerZugang.shared.session {
-                failure = nil; failureNote = nil
+                failure = nil
                 messages[messages.count - 1].state = .running
                 listen(last.id, nil, after: last.reply?.parts ?? [], on: connect(session, model), model)
             } else {
@@ -275,7 +254,7 @@ final class CoachGespraech {
         }
         let asked = messages.last { $0.role == .user }
         if last.role == .coach, last.reply != nil, let line, line.engine.openQuestion == asked?.id {
-            failure = nil; failureNote = nil
+            failure = nil
             messages[messages.count - 1].state = .running
             listen(last.id, nil, on: line, model)
         } else if last.role == .user, let question = last.question {
@@ -283,36 +262,36 @@ final class CoachGespraech {
         }
     }
 
-    /// Der einzige Weg zu einer Antwort: Erst die Vorrang-Prüfung, dann die Wahl des Anbieters. Was das iPhone nicht verlassen darf, beantwortet der feste Coach.
+    /// Der einzige Weg zu einer Antwort. Ohne Sperre geht jede Frage an die gewählte KI, egal was darin steht, und die App setzt nichts dazu.
+    /// Was das iPhone nicht verlassen darf, beantwortet der feste Coach.
     private func deliver(_ question: CoachQuestion, _ model: AppModel) {
-        failure = nil; failureNote = nil; returned = nil; restartNote = nil
-        let coach = model.coach
-        RegelCoach.route(question, model: model) { priority, note in
-            hints.clearCase()
-            if priority == .report, question.meal != nil, coach != .rules, question.outgoing != nil {
-                appendOwn(Message(role: .coach, text: RegelCoach.held(coach), note: note, calls: HelpLine.offered(note: note, ownAnswer: nil), isOwn: true, isHeld: true))
-                return
-            }
-            answerFirst(priority, to: question, note: note, reason: coach == .rules ? nil : question.hasPhoto ? Self.measured + " Auch dein Foto ging nicht hinaus." : Self.measured, model)
-        } coach: { note in
-            guard coach != .rules, let outgoing = question.outgoing else {
-                answerHere(question, note: note, reason: coach == .rules ? nil : Self.unshared, model)
-                return
-            }
-            switch coach {
-            // Mit Claude kommen viele Fragen. Der allgemeine Hinweis steht dort nur beim ersten Anlass im Gespräch, am nächsten Tag und nach einem klaren Fall wieder.
-            // Der Satz zu Beschwerden und der bei eingenommenen Mitteln steht jedes Mal da, siehe `HintMemory`.
-            // Lehnt Claude ab, setzt ihn `finish` auf jeden Fall.
-            case .claude: askClaude(outgoing, note: hints.next(note, for: question.text, meal: question.meal, on: model.day), model)
-            default: askDevice(outgoing, note: note, model)
-            }
+        failure = nil; returned = nil; restartNote = nil
+        let coach = model.coach, lock = RegelCoach.lock(question, model: model)
+        if coach != .rules, lock == nil, let outgoing = question.outgoing {
+            if coach == .claude { askClaude(outgoing, model) } else { askDevice(outgoing, model) }
+            return
+        }
+        // Nennt die Beschreibung auch einen klaren Notfall, geht die feste Antwort dazu vor.
+        if coach != .rules, lock == .report, question.meal != nil, question.outgoing != nil, RegelCoach.emergency(question, model: model) == nil {
+            appendOwn(Message(role: .coach, text: RegelCoach.held(coach), isOwn: true, isHeld: true))
+            return
+        }
+        answerHere(question, lock: lock, reason: coach == .rules ? nil : Self.reason(lock, question), model)
+    }
+
+    /// Warum die KI nicht gefragt wurde. Zu Zyklus und Laborwerten sagt es die Antwort selbst.
+    private static func reason(_ lock: QuestionLock?, _ question: CoachQuestion) -> String? {
+        switch lock {
+        case .reading: question.hasPhoto ? measured + " Auch dein Foto ging nicht hinaus." : measured
+        case .period, .report: nil
+        case nil: unshared
         }
     }
 
     /// Die Frage, die wegen eines Laborworts hier geblieben ist, mit Text und Foto.
     var held: CoachQuestion? { messages.last?.isHeld == true ? messages.last { $0.role == .user }?.question : nil }
 
-    /// „Trotzdem schätzen“: Dieselbe Frage geht jetzt hinaus. Notfälle, Zyklus, Blutzucker und Blutdruck prüft `deliver` weiter.
+    /// „Trotzdem schätzen“: Dieselbe Frage geht jetzt hinaus. Zyklus, Blutzucker und Blutdruck prüft `deliver` weiter.
     func askAnyway(_ model: AppModel) {
         guard let question = held?.cleared(), let index = messages.lastIndex(where: { $0.role == .user }) else { return }
         messages.removeSubrange((index + 1)...)
@@ -321,43 +300,48 @@ final class CoachGespraech {
         save(model)
     }
 
-    /// Jede Antwort, die das iPhone selbst gibt. Danach geht vom alten Gespräch nichts mehr mit: Stehen Anrufknöpfe dabei, ist die Zeile dazu
-    /// im Notfall und in sehr großer Schrift ausgeblendet, und ungesehen geht nichts hinaus.
+    /// Jede Antwort, die das iPhone selbst gibt. Danach geht vom alten Gespräch nichts mehr mit.
     private func appendOwn(_ message: Message) {
         carry = nil
         messages.append(message)
     }
 
-    /// Vorrangfall: Die feste Antwort der App, nie die eines Sprachmodells. Zu Blutzucker und Blutdruck gibt es eine aus den eigenen Werten.
-    private func answerFirst(_ priority: Priority, to question: CoachQuestion, note: String?, reason: String?, _ model: AppModel) {
-        if case .reading(let topics) = priority {
-            answerHere(question, as: .topics(topics, on: DayKey.today.adding(-QuestionTopic.daysBack(in: question.text))), note: note, reason: reason, mayEnter: false, model)
-            return
-        }
-        let text = RegelCoach.answer(priority).text
-        appendOwn(Message(role: .coach, text: text, note: note, calls: HelpLine.offered(note: note, ownAnswer: text), mainCalls: RegelCoach.mainLines(priority, for: question.text, model: model), isOwn: true, isEmergency: priority.isEmergency))
-    }
-
     private static let measured = "Das hat dein iPhone selbst beantwortet, weil Werte zu Blutzucker und Blutdruck an keine KI gehen."
+    private static let period = "Das hat dein iPhone selbst beantwortet, weil Fragen zum Zyklus an keine KI gehen."
+    private static let report = "Das hat dein iPhone selbst beantwortet, weil Laborwerte an keine KI gehen."
     private static let unshared = "Das hat dein iPhone selbst beantwortet, weil dieser Hinweis auf Einträgen beruht, die du nicht für KI freigegeben hast."
 
-    /// Der feste Coach. `mayEnter`: ob „300 ml Wasser“ auch eingetragen wird.
+    /// Der feste Coach. Auf eine klar erkannte Beschwerde, Krise oder Vergiftung antwortet er zuerst, auch neben einer Sperre.
+    /// `mayEnter`: ob „300 ml Wasser“ auch eingetragen wird.
     /// Meist ist alles eingerechnet, dann steht die Antwort sofort da. Gleich nach einem Eintrag wartet sie auf die neuen Werte.
-    private func answerHere(_ question: CoachQuestion, as known: RegelFrage? = nil, note: String?, reason: String?, mayEnter: Bool = true, _ model: AppModel) {
-        if mayEnter, !question.isCheckIn, question.outgoing != nil, !question.hasPhoto, let drink = DrinkSentence.arguments(question.text) { enter(drink, note: note, reason: reason, model); return }
-        let asked = known ?? RegelCoach.understand(question.hasPhoto ? PhotoQuestion.own(question.text) : question.text, model: model)
+    private func answerHere(_ question: CoachQuestion, lock: QuestionLock?, reason: String?, mayEnter: Bool = true, _ model: AppModel) {
+        if let answer = RegelCoach.emergency(question, model: model)?.answer {
+            // Diese Antwort sagt nicht selbst, dass Zyklus oder Laborwert die Frage hier hielten.
+            let held: String? = model.coach == .rules ? nil : lock == .period ? Self.period : lock == .report ? Self.report : nil
+            appendOwn(Message(role: .coach, text: answer, reason: reason ?? held, isOwn: true))
+            return
+        }
+        // Zu Blutzucker und Blutdruck gibt es eine Antwort aus den eigenen Werten.
+        let known: RegelFrage?
+        switch lock {
+        case .reading(let topics): known = .topics(topics, on: DayKey.today.adding(-QuestionTopic.daysBack(in: question.text)))
+        case .some(let other):
+            appendOwn(Message(role: .coach, text: RegelCoach.answer(other), reason: reason, isOwn: true))
+            return
+        case nil: known = nil
+        }
+        if known == nil, mayEnter, !question.isCheckIn, question.outgoing != nil, !question.hasPhoto, let drink = DrinkSentence.arguments(question.text) { enter(drink, reason: reason, model); return }
+        let asked = known ?? RegelCoach.understand(question.hasPhoto ? PhotoQuestion.own(question.text) : question.text, model: model), typed = RegelCoach.typed(question.text, model: model) ?? ""
         var reply = Message(role: .coach, text: "", reason: reason, isOwn: true)
         func fill(_ message: inout Message, _ settled: Settled) {
             let answer = RegelCoach.answer(asked, model: model, settled)
-            message.note = QuestionTopic.helpNote(note, above: answer.text)
-            message.text = QuestionTopic.shown(answer.text, note: note, fromModel: false); message.suggestions = answer.suggestions
+            message.text = QuestionTopic.shown(answer.text, for: typed); message.suggestions = answer.suggestions
             // Mit einem Wert zu Blutzucker oder Blutdruck blieb auch das Foto hier, obwohl Claude es sehen könnte. Das sagt dann `reason`.
             if known == nil { message.text = PhotoQuestion.unseen(message.text, to: question) }
-            message.calls = HelpLine.offered(note: message.note, ownAnswer: answer.text); message.state = .done
+            message.state = .done
         }
         if let settled = model.settledNow { fill(&reply, settled); appendOwn(reply); return }
-        // Die Hilfe wartet nicht mit.
-        reply.state = .running; reply.note = note; reply.calls = HelpLine.offered(note: note, ownAnswer: nil)
+        reply.state = .running
         appendOwn(reply)
         let id = reply.id
         task = Task { [weak self] in
@@ -374,10 +358,10 @@ final class CoachGespraech {
 
     // MARK: Claude
 
-    private func askClaude(_ question: OutgoingText, note: String?, _ model: AppModel) {
+    private func askClaude(_ question: OutgoingText, _ model: AppModel) {
         guard let session = ServerZugang.shared.session else { return }
         let line = connect(session, model), asked = messages.last?.id
-        let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
+        let reply = Message(role: .coach, text: "", state: .running)
         messages.append(reply)
         listen(reply.id, question.following(carry, in: stage.plan, sharing: model.data.sharedMemories, calendars: KalenderZugang.shared.sharedCalendars), asked: asked, on: line, model)
     }
@@ -422,16 +406,10 @@ final class CoachGespraech {
         guard case .failed(let problem, _) = reply.state else { carry = nil; messages[index].state = reply.state == .stopped ? .stopped : .done; return }
         messages[index].state = .done
         failure = CoachFehler(problem, effects: effects, hasPhoto: messages[..<index].last { $0.role == .user }?.question?.hasPhoto ?? false)
-        // Eine Ablehnung ist selten und kann gerade bei etwas Ernstem kommen, das die App nicht erkennt: Beide Nummern stehen dann immer da, auch wenn der Hinweis heute schon stand.
-        if problem.code == .refused {
-            let note = QuestionTopic.helpNote(afterRefusal: messages[index].note)
-            messages[index].note = note; messages[index].calls = HelpLine.offered(note: note, ownAnswer: nil)
-        }
         if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
         // Ohne Netz oder ohne Werte ging nichts hinaus. Dann steht die Frage wieder im Feld statt unbeantwortet im Gespräch. Ist das Feld
         // nicht zu sehen oder schon benutzt, bleibt sie mit dem Fehler im Gespräch. Auch die Aufgabe eines Check-ins: Die hat hier niemand getippt.
         if Gespraeche.shared.takesBack(self), [.offline, .notLoaded, .photosFull].contains(problem.code), reply.parts.isEmpty, index > 0, let question = messages[index - 1].question, !question.isCheckIn {
-            if let note = messages[index].note { failureNote = note; hints.clearCase() }
             messages.removeSubrange((index - 1)...index)
             line?.engine.withdraw()
             if messages.isEmpty { reopen(model) }
@@ -442,15 +420,12 @@ final class CoachGespraech {
     /// „Antwort ohne Claude“: Die letzte Frage im Gespräch beantwortet der feste Coach.
     func answerWithoutClaude(_ model: AppModel) {
         guard !isAnswering, let question = messages.last(where: { $0.role == .user })?.question else { return }
-        failure = nil; failureNote = nil; returned = nil
+        failure = nil; returned = nil
         // Hat Claude schon etwas eingetragen, stünde das Getränk sonst doppelt da.
         let hasEffect = !(messages.last?.reply?.effects(in: model.data.changes).isEmpty ?? true)
         // Von einer Antwort ohne Inhalt bliebe nur eine Lücke.
         if let last = messages.last, last.role == .coach, !last.isOwn, last.reply?.parts.isEmpty ?? last.text.isEmpty { messages.removeLast() }
-        // Der Hinweis muss auch hier mit, selbst wenn er bei Claude heute schon stand: Er entscheidet mit, was die Regeln sagen dürfen.
-        RegelCoach.route(question, model: model) { priority, note in
-            answerFirst(priority, to: question, note: note, reason: nil, model)
-        } coach: { note in answerHere(question, note: note, reason: nil, mayEnter: !hasEffect, model) }
+        answerHere(question, lock: RegelCoach.lock(question, model: model), reason: nil, mayEnter: !hasEffect, model)
         save(model)
     }
 
@@ -466,7 +441,6 @@ final class CoachGespraech {
     }
 
     /// Die Person beschreibt ihr Essen lieber. „Nochmal versuchen“ schickte sonst die alte Frage samt Foto.
-    /// Der Notrufhinweis dazu bleibt bis zur nächsten Frage stehen.
     func dismissFailure() { failure = nil; returned = nil }
 
     /// Nach einer neuen Anmeldung geht es mit derselben Frage weiter.
@@ -490,9 +464,9 @@ final class CoachGespraech {
 
     // MARK: Auf dem iPhone
 
-    private func askDevice(_ question: OutgoingText, note: String?, _ model: AppModel) {
+    private func askDevice(_ question: OutgoingText, _ model: AppModel) {
         let history = rounds()
-        let reply = Message(role: .coach, text: "", state: .running, note: note, calls: HelpLine.offered(note: note, ownAnswer: nil))
+        let reply = Message(role: .coach, text: "", state: .running)
         messages.append(reply)
         task = Task { [weak self] in
             do {
@@ -510,7 +484,7 @@ final class CoachGespraech {
 
     private func show(_ text: String, in id: UUID) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        messages[index].text = QuestionTopic.shown(text, note: messages[index].note, fromModel: true)
+        messages[index].text = text
     }
 
     /// Schließt eine Antwort ab. Nach einem Fehler verschwindet das Bruchstück, damit „Nochmal versuchen“ sauber neu fragt.
@@ -518,9 +492,7 @@ final class CoachGespraech {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         defer { save(model); Gespraeche.shared.ended(self, model) }
         self.failure = failure
-        failureNote = failure == nil ? nil : messages[index].note
-        // Ohne Text bleibt nur ein Hinweis stehen.
-        if failure != nil || (messages[index].text.isEmpty && messages[index].note == nil) { messages.remove(at: index) } else { messages[index].state = state }
+        if failure != nil || messages[index].text.isEmpty { messages.remove(at: index) } else { messages[index].state = state }
     }
 
     /// Bisherige Fragen mit Antwort für das Modell auf dem iPhone, ohne die offene letzte Frage. Claude hat einen eigenen Verlauf.

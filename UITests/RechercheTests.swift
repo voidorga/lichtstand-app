@@ -27,8 +27,6 @@ final class RechercheTests: XCTestCase {
         return user
     }
     private func card(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "recherche").firstMatch }
-    /// Über der Antwort und in der Fußzeile steht die 112 auch, deshalb nur auf der Karte.
-    private func help(_ user: Bediener) -> XCUIElement { card(user).descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Notruf 112'")).firstMatch }
     private func field(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(identifier: "recherche-frage").firstMatch }
     /// „Nicht suchen“ enthält dasselbe Wort, deshalb genau.
     private func button(_ title: String, _ user: Bediener) -> XCUIElement {
@@ -63,7 +61,6 @@ final class RechercheTests: XCTestCase {
         let before = requests(user)
         user.photograph("recherche-offen", in: self)
         XCTAssertTrue(user.element("Nur diese Frage geht an die Suche, ohne deine Werte.").exists, "Der Satz, was hinausgeht, fehlt")
-        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
         // Ohne Rollen, auch auf dem kleinen iPhone: „Suchen“ steht ganz über der Eingabeleiste.
         let go = user.app.buttons["Suchen"].firstMatch, bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
         let strip = user.app.descendants(matching: .any).matching(identifier: "vorschlaege").firstMatch
@@ -110,13 +107,10 @@ final class RechercheTests: XCTestCase {
         XCTAssertFalse(user.element("Rückgängig", in: .button).exists, "Der Text hat etwas eingetragen")
     }
 
-    /// Die Hilfe steht da, bevor gesucht wird.
+    /// Auch eine Frage, die nach einem Notfall klingt, lässt sich suchen, ohne Hinweis der App.
     func testNotfall() {
         let user = proposal("rechercheNotfall")
-        XCTAssertTrue(help(user).exists, "Auf der Karte fehlt die 112")
-        XCTAssertTrue(button("Suchen", user).isEnabled, "Der Hinweis soll nicht sperren")
-        XCTAssertFalse(user.app.descendants(matching: .any).matching(identifier: "vorschlaege").firstMatch.exists, "Unter dem Notfall stehen noch Vorschläge")
-        XCTAssertGreaterThanOrEqual(help(user).frame.width, button("Suchen", user).frame.width - 1, "„Suchen“ ist auffälliger als der Notruf")
+        user.expectNoEmergencyNote("Karte"); XCTAssertTrue(button("Suchen", user).isEnabled, "Die Frage lässt sich nicht suchen")
         user.photograph("recherche-notfall", in: self)
     }
 
@@ -134,17 +128,12 @@ final class RechercheTests: XCTestCase {
         XCTAssertFalse(user.element("aufgebraucht").exists, "Der alte Satz steht noch da"); XCTAssertTrue(button("Suchen", user).isEnabled)
     }
 
-    /// Die Frage klingt harmlos, aber Claude verwies auf Hilfe, ohne eine Quelle: Der Verweis bleibt, auch nach einem Neustart.
-    func testHilfeOhneQuelle() {
-        var user = proposal("rechercheHilfe", more: ["-frisch"] + Self.own)
-        XCTAssertFalse(help(user).exists, "Ohne Grund steht die Hilfe schon vor der Suche da")
-        search(user); user.expect("Dazu gibt es keine Quelle", timeout: 20); user.settle()
-        XCTAssertTrue(help(user).exists, "Der Verweis auf Hilfe ging verloren")
-        XCTAssertFalse(user.element("Stell die Frage anders").exists)
-        user.photograph("recherche-hilfe", in: self); Thread.sleep(forTimeInterval: 2)
-        user = Bediener("assistent", options: server("recherche") + Self.own)
-        user.tap("Gespräche"); user.tap("Hilft mir etwas beim Einschlafen?"); user.expect("Dazu gibt es keine Quelle"); user.settle()
-        XCTAssertTrue(help(user).exists, "Nach dem Neustart fehlt die Hilfe")
+    /// Verweist der Server auf Hilfe (`needs_help`), führt die Karte neutral ins Gespräch, damit die KI es dort selbst sagt.
+    func testOhneQuelleOhneHinweis() {
+        let user = proposal("rechercheHilfe")
+        search(user); user.expect("Dazu gibt es keine Quelle", timeout: 20); user.settle(); user.photograph("recherche-hilfe", in: self)
+        user.expectNoEmergencyNote("Ergebnis ohne Quelle"); user.expect("Frag mich das direkt im Gespräch")
+        XCTAssertFalse(user.element("Stell die Frage anders").exists, "Zwei Ratschläge widersprechen sich")
     }
 
     /// Ein Laborwort braucht „Trotzdem suchen“, ein eigener Blutdruckwert bleibt hier, bis er aus der Frage ist. Ein Hinweis allein sperrt nicht.
@@ -234,11 +223,10 @@ final class RechercheTests: XCTestCase {
             append(" Heuschnupfen", user); user.settle(); user.photograph("tastatur-\(name)", in: self)
             XCTAssertTrue(field(user).isHittable, "\(name): Das Feld ist beim Tippen verdeckt")
             XCTAssertTrue((field(user).value as? String ?? "").contains("Heuschnupfen"), "\(name): Getipptes fehlt")
-            // Nur das Feld auf der Karte braucht jetzt Platz. Die 112 bleibt.
+            // Nur das Feld auf der Karte braucht jetzt Platz.
             let bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
             let other = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
             XCTAssertFalse(other.exists, "\(name): Das Feld des Gesprächs nimmt der Karte den Platz")
-            XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").firstMatch.isHittable, "\(name): Die 112 fehlt beim Tippen")
             seeLastLine(user, name)
             // Eine Warnung darüber schiebt das Feld nach unten, die Zeile bleibt.
             append(" Blutdruck 150/95", user); user.expect("gehen an keine KI"); user.settle(); user.photograph("tastatur-warnung-\(name)", in: self); seeLastLine(user, "\(name) mit Warnung")
@@ -311,9 +299,9 @@ final class RechercheTests: XCTestCase {
     func testZustaende() {
         for fall in ["gefunden", "gekuerzt", "lang"] { show(fall, "Aus dem Netz", prefix: "ganz-", pages: 8, more: []) }
         show("gekuerzt", "hier gekürzt"); show("zyklus", "Fragen zum Zyklus gehen an keine KI", more: ["-zyklus"]); show("blutdruck", "Werte zu Blutzucker und Blutdruck gehen an keine KI")
-        show("krise", "TelefonSeelsorge"); show("persoenlich", "Trotzdem suchen")
-        for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "klingt nach einer persönlichen Angabe"), ("notfall", "112"), ("zuLang", "Zeichen zu viel"), ("beendet", "Die Suche wurde nicht fertig."), ("abgelehnt", "Doch suchen"),
-                             ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "Dazu gibt es keine Quelle"), ("gefunden", "Quellen"), ("hilfe", "Dazu gibt es keine Quelle"), ("hilfeGefunden", "Quellen"), ("ohneTitel", "Quellen")] { show(fall, text) }
+        show("krise", "Lies sie vorher durch"); show("persoenlich", "Trotzdem suchen")
+        for (fall, text) in [("offen", "Lies sie vorher durch"), ("wert", "klingt nach einer persönlichen Angabe"), ("notfall", "Lies sie vorher durch"), ("zuLang", "Zeichen zu viel"), ("beendet", "Die Suche wurde nicht fertig."), ("abgelehnt", "Doch suchen"),
+                             ("ohneNetz", "Keine Internetverbindung"), ("aus", "macht gerade Pause"), ("kontingent", "aufgebraucht"), ("nichts", "Dazu gibt es keine Quelle"), ("gefunden", "Quellen"), ("ohneTitel", "Quellen")] { show(fall, text) }
         show("abgelaufen", "Neuen Code eingeben", server: "abgelaufen")
         // Die Zustimmung ist älter als das, was jetzt hinausgeht: Der große Knopf führt zur neuen, und danach lässt sich wieder suchen.
         // Fehlt dagegen der ganze Zugang (`-server-umzug`), antwortet Lichtstand selbst, und das Gespräch geht nicht weiter.
@@ -323,18 +311,15 @@ final class RechercheTests: XCTestCase {
         XCTAssertTrue(button("Suchen", user).waitForExistence(timeout: 8) && button("Suchen", user).isEnabled, "Nach der Zustimmung lässt sich nicht suchen")
     }
     func testGrosseSchrift() {
-        for (fall, text) in [("wert", "persönlichen"), ("notfall", "112"), ("krise", "TelefonSeelsorge"), ("ohneNetz", "Internetverbindung"), ("gekuerzt", "Quellen")] { show(fall, text, prefix: "gross-", pages: 10, more: Self.large) }
-        for (fall, text) in [("zuLang", "Zeichen zu viel"), ("notfall", "112"), ("gekuerzt", "Quellen")] { show(fall, text, prefix: "groesste-", pages: 16, more: Self.largest) }
+        for (fall, text) in [("wert", "persönlichen"), ("notfall", "vorher durch"), ("ohneNetz", "Internetverbindung"), ("gekuerzt", "Quellen")] { show(fall, text, prefix: "gross-", pages: 10, more: Self.large) }
+        for (fall, text) in [("zuLang", "Zeichen zu viel"), ("notfall", "vorher durch"), ("gekuerzt", "Quellen")] { show(fall, text, prefix: "groesste-", pages: 16, more: Self.largest) }
     }
     private func show(_ fall: String, _ text: String, server name: String = "recherche", prefix: String = "", pages: Int = 1, more: [String] = []) {
         let user = Bediener("recherche", options: ["-recherche", fall] + server(name) + more)
         user.expect(text, timeout: 20); user.settle()
         let small = user.smallTargets()
         XCTAssertTrue(small.isEmpty, "\(fall): zu klein \(small)")
-        XCTAssertTrue(user.element("112").exists, "\(fall): Die 112 fehlt")
-        XCTAssertEqual(help(user).exists, ["notfall", "krise", "hilfe", "hilfeGefunden", "zyklus"].contains(fall), "\(fall): Hilfe auf der Karte")
-        // Groß ist der Notruf nur im klaren Notfall. Gewöhnliche Schmerzen bekommen die kleinen Knöpfe wie im Gespräch.
-        if more.allSatisfy({ !$0.contains("Accessibility") }), ["notfall", "zyklus"].contains(fall) { XCTAssertEqual(help(user).frame.width >= button("Nicht suchen", user).frame.width - 1, fall == "notfall", "\(fall): Größe des Notrufs") }
+        user.expectNoEmergencyNote(fall)
         if ["zyklus", "blutdruck", "kontingent"].contains(fall) { XCTAssertFalse(button("Suchen", user).isEnabled, "\(fall): lässt sich suchen") }
         if fall == "zuLang" { XCTAssertFalse(button("Suchen", user).isEnabled, "Eine zu lange Frage ließe sich senden") }
         // Weiter oben ansetzen, unten läge der Finger auf der festen Leiste und nichts rollte.

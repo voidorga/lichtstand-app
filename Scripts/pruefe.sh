@@ -44,7 +44,7 @@ grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 # „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
 # Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
   while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
@@ -481,6 +481,15 @@ guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.resea
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
 guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
   "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
+# Neben der KI steht kein Notfallhinweis der App, sie sagt selbst, was zu sagen ist (Entscheidung des Nutzers, 30.12.2026). Kommentare zählen nicht.
+# Geschützte Leerzeichen gelten wie gewöhnliche. Die 112 zählt in jedem Text in Anführungszeichen, als bloße Zahl im Code nicht. „notruf“ allein steht in den Wortlisten.
+hits=$(grep -vE '^[^:]*:[0-9]+: *//' <<<"$code" | sed -E -e 's/\\u\{0*(A0|a0|202F|202f)\}/ /g' -e $'s/\xC2\xA0|\xE2\x80\xAF/ /g' \
+  | grep -E -e 'Notruf|[[:alpha:]]notruf|HelpLine|[Tt]elefon[ -]?[Ss]eelsorge|0800 ?111|"tel:|[Gg]eht es dir nicht gut|([Dd]ie|[Rr]uf|[Uu]nter|[Ww]ählen?|[Nn]otfall):? 112' \
+    -e '^[^"]*("[^"]*"[^"]*)*"([^"]*[^0-9.,"])?112([^0-9"][^"]*)?"' \
+  | grep -vE "^($kit/Rechnung/Vorrang|$actions/Gespraech/Research|App/Bereiche/Assistent/CoachKontext)\.swift:")
+[ -n "$hits" ] && report "Notfallhinweis der App. Lösung: weglassen, die KI sagt es selbst. Regeln für das Modell auf dem iPhone stehen in CoachKontext.rules, die Antwort ohne Sprachmodell in QuestionEmergency (Vorrang.swift)." "$hits"
+guarded "Feste Antwort auf einen Notfall" 'QuestionEmergency|(RegelCoach|QuestionTopic)\.emergency' "Sie steht nur als Antwort des festen Assistenten im Gespräch, nie neben einer KI." \
+  "$kit"/Rechnung/Vorrang.swift App/Bereiche/Assistent/{FreieAntwort,CoachGespraech,GespraecheBeispiel}.swift
 guarded "Hinweis in der Stimme der Persönlichkeit" '\.wording([^A-Za-z]|$)|BriefingVoice' "Die Fassung ist nur zum Anzeigen auf der Übersicht. Alles andere nimmt title und text des Briefing." \
   App/Bereiche/Heute/Hinweise.swift Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/Hinweisstimmen.swift
 hits=$(grep -rnE 'HinweisStapel\(.*persona:|HinweisStapel\([^)]*$' App --include='*.swift' | grep -v '^App/Bereiche/Heute/HeuteView\.swift:')

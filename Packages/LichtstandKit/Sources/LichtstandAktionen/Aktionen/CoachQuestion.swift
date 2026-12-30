@@ -19,8 +19,8 @@ public struct OutgoingText: Sendable, Equatable {
     }
 }
 
-/// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Notfallprüfung
-/// liest nur, was der Nutzer geschrieben hat.
+/// Das Ende der letzten Antwort von Claude, das ein neues Gespräch mitbekommt. Es steht nie im Text der Frage: Die Prüfung,
+/// was hierbleibt, liest nur, was der Nutzer geschrieben hat.
 public struct ChatCarry: Sendable, Equatable {
     public let text: String
     /// Stammt aus einem Gespräch mit fremdem Text. Der Schutz geht dann mit.
@@ -61,13 +61,9 @@ public struct CoachQuestion: Sendable, Equatable {
 
     /// Die Antwort auf „Beschreib dein Essen“ oder die Angabe zu „Essen schätzen“. Bleibt an der Frage, auch wenn die App sie ins Feld zurücklegt.
     public private(set) var describesMeal = false
-    /// Was davon beschreibt, was jemand gegessen oder genommen hat. Das ist dieselbe Angabe wie auf der Schätzseite, also gilt dieselbe strenge
-    /// Notfallprüfung. `nil` im freien Gespräch.
+    /// Was davon beschreibt, was jemand gegessen oder genommen hat. Das ist dieselbe Angabe wie auf der Schätzseite, also gelten dieselben
+    /// Sperren. `nil` im freien Gespräch.
     public var meal: String? { describesMeal ? PhotoQuestion.own(text) : PhotoQuestion.typedMeal(in: text) }
-
-    /// Unverändert aus „Dazu nachfragen“ an einer Karte. Wer etwas dazuschreibt, stellt eine eigene Frage, und nach einem Neustart gilt sie
-    /// auch wieder als eigene: Im Zweifel steht der Notfallhinweis da.
-    public private(set) var isFromCard = false
 
     /// Die Person hat bei „Das klingt nach einem Laborwert“ „Trotzdem schätzen“ gewählt. Gilt nur für genau diesen Text und nur für eine Mahlzeit.
     public private(set) var isCleared = false
@@ -119,7 +115,6 @@ public struct CoachQuestion: Sendable, Equatable {
 
     /// „Dazu nachfragen“ an einer Karte: ihr Text und ihre Frage, beides steht vorher sichtbar da.
     public init(about card: AssistantCard) {
-        isFromCard = true
         text = "\(card.question)\n\nZur Karte „\(card.title)“: \(card.text)"
         // Gespeicherte Karten können aus einer Fassung mit kürzerer Wortliste stammen.
         outgoing = PrivateWords.hide(text: text) || PrivateWords.hide(memory: text) || QuestionTopic.staysHere(imported: text) ? nil : OutgoingText(text)

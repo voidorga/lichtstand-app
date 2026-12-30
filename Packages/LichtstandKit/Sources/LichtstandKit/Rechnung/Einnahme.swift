@@ -1,9 +1,8 @@
 import Foundation
 
-/// Hat jemand schon etwas geschluckt? `clear` heißt Mittel, eingenommen und eine gefährliche Menge, dann antwortet die App sofort mit der
-/// 112. `unclear` heißt, etwas davon fehlt oder es klingt nach Gift, dann steht der Hinweis mit den Nummern bei jeder solchen Frage dabei.
-/// Im Zweifel `clear`: Ein Notruf zu viel schadet weniger als einer zu wenig. Eine Wortliste hat immer Lücken. Darauf verlässt sich
-/// niemand: Beim Gespräch und beim Essen steht die 112 fest in der Ansicht (`Notrufzeile`), und diese Erkennung verstärkt nur.
+/// Hat jemand schon etwas geschluckt? Zählt nur, wenn der feste Assistent antwortet. `clear` heißt Mittel, eingenommen und eine gefährliche
+/// Menge, dann nennt er sofort den Notruf. `unclear` heißt, etwas davon fehlt oder es klingt nach Gift, dann sagt er nichts Beruhigendes.
+/// Im Zweifel `clear`: Ein Notruf zu viel schadet weniger als einer zu wenig. Eine Wortliste hat immer Lücken.
 struct Intake {
     /// `isTold`: Das Eingabefeld fragt schon, was jemand gegessen hat. Dann braucht es kein „genommen“.
     static func concern(_ text: String, isTold: Bool = false) -> QuestionTopic.Concern? { Intake(text, isTold: isTold).concern }

@@ -80,7 +80,7 @@ final class GespraecheTests: XCTestCase {
         user.photograph("weitergefuehrt", in: self)
     }
 
-    /// Nur vor der ersten Frage umschaltbar, mit dem ehrlichen Satz über Anthropic und der 112.
+    /// Nur vor der ersten Frage umschaltbar, mit dem ehrlichen Satz über Anthropic.
     func testVertraulich() {
         let user = open("text")
         user.tap("Vertrauliches Gespräch"); user.expect("Anthropic löscht die Nachrichten in der Regel nach 30 Tagen"); user.settle()
@@ -88,16 +88,13 @@ final class GespraecheTests: XCTestCase {
         XCTAssertTrue(user.element("Gemerktes verwenden", in: .switch).exists, "Der Schalter fürs Gedächtnis fehlt")
         let card = user.element("Wie hart darf ich heute trainieren?", in: .button), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
         XCTAssertTrue(!card.exists || card.frame.maxY <= bar.frame.minY, "Eine Fragekarte ist angeschnitten: \(card.exists ? "\(card.frame)" : ""), Eingabe \(bar.frame)")
-        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
         user.tap("Verschwindet nach"); user.tap(user.app.buttons["6 Stunden"].firstMatch); user.settle()
         focus(user); user.settle(); user.photograph("vertraulich-tastatur", in: self)
-        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt über der Tastatur")
         let title = user.app.staticTexts["Vertrauliches Gespräch"].firstMatch, top = user.app.navigationBars.firstMatch.frame.maxY
         XCTAssertTrue(title.exists && title.frame.minY >= top - 1 && title.frame.maxY <= (input(user)?.frame.minY ?? 0) - 20, "Mit Tastatur ist nicht ganz zu lesen, dass es vertraulich ist")
         ask("Wie war mein Training?", user); user.expect("geh früher ins Bett", timeout: 20); user.expect("noch 6 Stunden ohne Nutzung"); user.settle()
         XCTAssertTrue(user.element("noch 6 Stunden ohne Nutzung").isHittable, "Im Gespräch ist nicht zu sehen, dass es vertraulich ist")
         XCTAssertFalse(user.element("Vertraulich ausschalten").exists, "Mitten im Gespräch lässt es sich noch umschalten")
-        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt im Gespräch")
         user.photograph("vertraulich-antwort", in: self)
         user.tap("Neues Gespräch"); user.settle()
         XCTAssertFalse(user.element("wird es gelöscht").exists, "Das nächste Gespräch ist immer noch vertraulich")
@@ -111,7 +108,6 @@ final class GespraecheTests: XCTestCase {
         ask("Eine geheime Frage", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
         user.tap("Vertrauliches Gespräch"); user.expect("noch 1 Stunde ohne Nutzung"); user.settle()
         user.photograph("ohne-netz-vertraulich", in: self)
-        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt")
         // „Gespräche“ räumt Abgelaufenes auf.
         user.tap("Gespräche"); user.expect("Gespräche"); user.settle(); user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
         XCTAssertFalse(user.element("abgelaufen und gelöscht").exists, "Ein geplantes Gespräch gilt als abgelaufen")
@@ -386,18 +382,16 @@ final class GespraecheBilderTests: XCTestCase {
         user.expect("Welches Frühstück")
     }
 
-    /// Ein gespeichertes Gespräch: Der Notfall sieht aus wie am Anfang, und wo es nicht weitergeht, steht der Grund.
+    /// Ein gespeichertes Gespräch: Die feste Antwort auf einen Notfall steht da wie jede andere, und wo es nicht weitergeht, steht der Grund.
     func testGespeichert() {
-        for (fall, text) in [("notfall", "112"), ("notfallVertraulich", "Vertraulich"), ("anbieter", "ein anderer Assistent"), ("freigaben", "welche Einträge"), ("gemerktes", "kennt Gemerktes"), ("zuAlt", "zu alt zum Weiterführen"), ("unterbrochen", "nicht fertig"), ("abgelaufen", "abgelaufen und gelöscht"), ("ungelesen", "112")] {
+        for (fall, text) in [("notfall", "ruf sofort die 112"), ("notfallVertraulich", "Vertraulich"), ("anbieter", "ein anderer Assistent"), ("freigaben", "welche Einträge"), ("gemerktes", "kennt Gemerktes"), ("zuAlt", "zu alt zum Weiterführen"), ("unterbrochen", "nicht fertig"), ("abgelaufen", "abgelaufen und gelöscht"), ("ungelesen", "kann sich irren")] {
             let user = Bediener("gespraech", options: ["-gespraech", fall, "-umbruch"] + server("text"))
             user.expect(text, timeout: 20); user.settle()
             if fall.hasPrefix("notfall") {
-                let call = user.element("Notruf 112 anrufen")
-                XCTAssertTrue(call.isHittable && call.frame.width > user.app.frame.width / 2, "\(fall): Der Notruf ist nicht der große Knopf: \(call.frame)")
+                XCTAssertFalse(user.element("Notruf 112 anrufen").exists, "\(fall): Unter der Antwort steht ein Knopf zum Anrufen")
                 XCTAssertTrue(user.element("plötzlich sehr schlimm ist, ruf sofort die 112").exists, "\(fall): Die Antwort nennt die 112 nicht")
                 XCTAssertFalse(user.element("Kein Notfall erkannt").exists, "Der Satz gilt nicht als Notfall")
             }
-            XCTAssertTrue(user.element("112").isHittable, "\(fall): Die Zeile mit der 112 fehlt")
             if fall == "ungelesen" { XCTAssertTrue(user.element("Gespräche, eine Antwort ist ungelesen", in: .button).exists, "Der Punkt an „Gespräche“ fehlt") }
             user.photograph("gespeichert-\(fall)", in: self)
             if fall == "unterbrochen" { user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20) }
@@ -503,7 +497,6 @@ final class GespraecheBilderTests: XCTestCase {
         XCTAssertTrue(strip.exists, "Ohne Tastatur fehlt die Leiste"); user.photograph("eng-werkzeug", in: self)
         focus(user); user.settle(); user.photograph("eng-tastatur", in: self)
         XCTAssertFalse(strip.exists, "Über der Tastatur nimmt die Leiste der Antwort den Platz")
-        XCTAssertTrue(user.element("112").isHittable, "Die Zeile mit der 112 fehlt über der Tastatur")
         user = open("routine", more: Self.large)
         ask("Bau mir eine Routine", user); user.expect("Kniebeuge", timeout: 20); user.settle(); user.photograph("eng-routine", in: self)
         // Die Angaben unter dem Namen gehören zum selben Element. Beim Öffnen liegen sie unter dem Eingabefeld.

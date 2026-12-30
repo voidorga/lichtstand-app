@@ -119,12 +119,7 @@ struct GespraechBeispiel: View {
         var answer = Conversation.Item(isQuestion: false, text: "")
         if isEmergency {
             // Die echte Antwort der App, damit das Bild nie etwas anderes zeigt.
-            RegelCoach.route(CoachGespraech.stored(Conversation.Item(isQuestion: true, text: question)), model: model) { priority, note in
-                let text = RegelCoach.answer(priority).text
-                answer.text = text; answer.note = note; answer.calls = HelpLine.offered(note: note, ownAnswer: text).map(\.rawValue)
-                answer.mainCalls = RegelCoach.mainLines(priority, for: question, model: model).map(\.rawValue)
-                answer.isOwn = true; answer.isEmergency = priority.isEmergency
-            } coach: { _ in answer.text = "Kein Notfall erkannt" }
+            answer.text = QuestionTopic.emergency(question)?.answer ?? "Kein Notfall erkannt"; answer.isOwn = true
         } else if fall == .unterbrochen { answer.isCut = true } else { answer.parts = [.text("Du hast recht gleichmäßig geschlafen, nur am Wochenende etwas länger.")] }
         talk.items = [Conversation.Item(isQuestion: true, text: question), answer]
         talk.isUnread = fall == .ungelesen

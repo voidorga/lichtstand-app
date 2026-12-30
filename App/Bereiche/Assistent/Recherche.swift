@@ -23,27 +23,27 @@ extension CoachGespraech {
         guard let card = begun else { return }
         save(model)
         searches[id] = Task { [weak self] in
-            let (result, needsHelp) = await ClaudeLeitung.finishing { await Self.result(question) }
+            let result = await ClaudeLeitung.finishing { await Self.result(question) }
             // Nach „Abbrechen“, Löschen oder dem Wechsel der Daten kommt nichts mehr an.
             guard !Task.isCancelled, let self else { return }
             searches[id] = nil
-            change(research: id) { $0.end(result, needsHelp: needsHelp) }
+            change(research: id) { $0.end(result) }
             if case .found = result { note(.research(isEdited: card.isEdited)) }
             save(model)
             Gespraeche.shared.ended(self, model, search: result)
         }
     }
 
-    private static func result(_ question: ResearchQuestion) async -> (ResearchCard.State, needsHelp: Bool) {
+    private static func result(_ question: ResearchQuestion) async -> ResearchCard.State {
         do {
             guard let session = ServerZugang.shared.session else { throw ServerProblem(.unavailable) }
             let answer = try await ResearchServer.search(question, on: session)
             ServerZugang.shared.note(answer.quota)
-            return (answer.findings.map { ResearchCard.State.found($0) } ?? .nothing, answer.needsHelp)
+            return ResearchCard.State(answer.findings, needsHelp: answer.needsHelp)
         } catch {
             let problem = error as? ServerProblem ?? ServerProblem(.unavailable)
             if problem.code == .unauthorized { await ServerZugang.shared.refreshAccess() }
-            return (ResearchCard.State(problem), false)
+            return ResearchCard.State(problem)
         }
     }
 

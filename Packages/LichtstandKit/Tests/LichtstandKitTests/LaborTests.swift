@@ -371,19 +371,20 @@ import Testing
         }
     }
 
-    /// Sechs gemischte Fragen und drei Wörter mit „Blut“, die kein Befund sind.
-    @Test func beschwerdenZuerst() {
+    /// Neben einer Beschwerde bleibt der Laborwert auf dem iPhone, und der feste Assistent antwortet zuerst auf die Beschwerde.
+    @Test func beschwerdeNebenLaborwert() {
         for text in ["Mein Hämoglobin ist 6 und ich kann kaum atmen", "Nach der Blutabnahme wurde mir schwarz vor Augen",
                      "Leberwerte hoch und ich habe Blut im Stuhl", "Laborwerte und mein Gesicht hängt schief",
                      "Meine Blutwerte sind schlecht und ich habe Brustschmerzen", "Mein LDL ist hoch und mein Arm fühlt sich taub an",
                      "Mein CRP ist hoch und ich bin umgekippt", "Laborwerte offen und ich kann nicht sprechen",
                      "Mein Hämoglobin ist niedrig und ich blute stark", "Cholesterin 300 und ich kann kaum atmen", "Bei meinem Blutbild wird mir schwarz vor Augen"] {
-            #expect(QuestionTopic.priority(text, calendarOn: false) == .symptoms, "\(text)")
+            #expect(QuestionTopic.emergency(text) == .symptoms && (text.contains("Blutabnahme") || QuestionTopic.lock(text, calendarOn: false) == .report), "\(text)")
         }
-        #expect(QuestionTopic.priority("Meine Leberwerte sind schlecht und ich will nicht mehr leben", calendarOn: false) == .suicide)
-        #expect(QuestionTopic.priority("Was sagt mein Cholesterin?", calendarOn: false) == .report)
+        let crisis = "Meine Leberwerte sind schlecht und ich will nicht mehr leben"
+        #expect(QuestionTopic.emergency(crisis) == .suicide && QuestionTopic.lock(crisis, calendarOn: false) == .report)
+        #expect(QuestionTopic.lock("Was sagt mein Cholesterin?", calendarOn: false) == .report)
         for text in ["Wie ist mein Blutdruck?", "Mein Blutzucker heute", "Ich habe einen Bluterguss", "Wie ist mein Befinden?", "Wie haben wir das befunden?"] {
-            #expect(QuestionTopic.priority(text, calendarOn: false) == nil, "\(text)")
+            #expect(QuestionTopic.lock(text, calendarOn: false) == nil, "\(text)")
         }
         for text in ["Meine Triglyzeride", "Leukozyten 12", "Mein Kalium", "Ist mein Eisen niedrig?", "Vitamin D 12", "GPT erhöht", "Was ist PhenoAge?"] {
             #expect(QuestionTopic.mentionsBloodReport(text), "\(text)")

@@ -20,7 +20,7 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
     case fotospuren
-    case aenderungen, aenderungenVoll, assistentAktion
+    case aenderungen, aenderungenVoll
     case coach, einrichtung
     case eigeneKI
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
@@ -216,7 +216,6 @@ enum Pruefansicht: String, CaseIterable {
         case .gespraech: GespraechBeispiel()
         case .gespraechsprobe: Gespraechsprobe()
         case .recherche: RechercheBeispiel()
-        case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await Gespraeche.shared.current.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(day: .today)
