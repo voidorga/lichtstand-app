@@ -246,6 +246,10 @@ public struct JournalInsight: Codable, Sendable, Identifiable {
 
 public struct NutritionReport: Codable, Sendable {
     public var totals: Nutrients, goal: Nutrients
+    /// Ziel eines üblichen Tages, wenn sich `goal` heute angepasst hat, sonst `nil`.
+    public var usualGoal: Nutrients?
+    /// Daran misst sich der Essen-Score, es ändert sich nicht mit der Bewegung.
+    public var scoreGoal: Nutrients { usualGoal ?? goal }
     public var burnedKcal: Double?       // aktiv + Grundumsatz
     /// Essen-Score, 0…100. `nil`, solange zu wenig eingetragen ist.
     public var qualityScore: Double?

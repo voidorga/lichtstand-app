@@ -5,7 +5,7 @@ public extension NutritionReport {
     /// So viele Kalorien braucht der Tag für einen Essen-Score.
     static func scoreKcal(_ goal: Nutrients) -> Double { FoodScore.neededKcal(goal) }
     /// Kalorien, die bis zum Essen-Score noch fehlen. 0, sobald genug eingetragen ist.
-    var kcalUntilQuality: Double { let open = Self.scoreKcal(goal) - totals.kcal; return open > 1e-6 ? open : 0 }
+    var kcalUntilQuality: Double { let open = Self.scoreKcal(scoreGoal) - totals.kcal; return open > 1e-6 ? open : 0 }
     /// Damit beginnt jeder Tag.
     static var scoreBase: Int { Int(FoodScore.base) }
 }

@@ -53,7 +53,7 @@ public enum Engine {
         let profile = input.profile, basis = NightBasis(records: input.records, today: today)
 
         var sleep = SleepModel(profile: profile), recovery = RecoveryModel(basis: basis), stress = StressModel(), vitals = VitalsModel(basis: basis)
-        var resting = Baseline(), scores = Baseline(), burned = Baseline()
+        var resting = Baseline(), scores = Baseline(), active = Baseline(), basal = Baseline(), steps = Baseline()
         var bestLifts: [String: Double] = [:], weight: Double?
 
         // Ältere Trainings haben nur einen Durchschnittspuls. Ihre Zonen sollen dieselben sein wie bei den neueren.
@@ -119,9 +119,11 @@ public enum Engine {
             }
             stress.add(days[i], quiet: quiet)
 
-            let context = NutritionModel.Context(weight: weight, burned: burned.values(before: days[i].number, window: 14), age: age, previousCaffeine: previous?.intakes ?? [])
+            let context = NutritionModel.Context(weight: weight, active: active.values(before: days[i].number, window: GoalPlan.window), resting: basal.values(before: days[i].number, window: GoalPlan.window),
+                                                 steps: steps.values(before: days[i].number, window: GoalPlan.window), age: age, previousCaffeine: previous?.intakes ?? [])
             days[i].report.nutrition = NutritionModel.report(days[i], profile: profile, context: context)
-            if let a = days[i].record.activeKcal, let b = days[i].record.basalKcal, a + b >= NutritionModel.leastBurned { burned.add(days[i].number, a + b) }
+            if let a = days[i].record.activeKcal, let b = days[i].record.basalKcal, a + b >= NutritionModel.leastBurned { active.add(days[i].number, a); basal.add(days[i].number, b) }
+            if let walked = days[i].record.steps, walked > 0 { steps.add(days[i].number, walked) }
         }
         EnergyModel.run(&days, now: now)
 
