@@ -136,7 +136,7 @@ private struct TrainingTagesleiste: View {
             .frame(height: TrainingTagKapsel.height(typeSize.frameScale))
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15), .init(color: .black, location: 0.85), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
             .padding(.horizontal, -Theme.Space.l)
-            .sensoryFeedback(.selection, trigger: day)
+            .haptic(.select, trigger: day)
             .onAppear { if centered == nil { centered = day } }
             .onChange(of: day) { _, new in if centered != new { withAnimation(reduceMotion ? nil : .smooth) { centered = new } } }
     }
@@ -252,6 +252,7 @@ private struct TrainingTagesauswahl: View {
                 DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }), in: range, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().environment(\.locale, TrainingText.german).tint(Theme.accent).padding(.horizontal, Theme.Space.l)
             }
+            .unterLeisteAusblenden().trainingScreen()
             .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
@@ -287,7 +288,6 @@ private struct TrainingPlanAbschnitt: View {
             SegmentRing(done: 0, total: 3, symbol: "calendar", color: Theme.accent).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text.ganz("Plan wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text.ganz("Er sagt dir, was wann dran ist.").font(.footnote).foregroundStyle(Theme.textSoft)
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             TrainingPfeil()
@@ -338,11 +338,7 @@ private struct TrainingTag: View {
     private var rest: some View {
         HStack(spacing: 14) {
             ActivityDot(day > .today ? .plannedRest : .rest, size: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                if day <= .today { Text.ganz("Ohne Uhr trainiert? Trag es über das Plus ein.").font(.footnote).foregroundStyle(Theme.textFaint) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text.ganz(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(Theme.Space.l).frame(minHeight: 84)
         .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
@@ -412,10 +408,11 @@ private struct TrainingAktivitaet: View {
 private struct TrainingRoutinen: View {
     @Environment(AppModel.self) private var model
     @Environment(TrainingAblauf.self) private var flow
+    @State private var new: Routine?
 
     var body: some View {
         TrainingAbschnitt("Routinen") {
-            NavigationLink { RoutinenView() } label: { LinkText("Verwalten") }
+            if !model.data.routines.isEmpty { NavigationLink { RoutinenView() } label: { LinkText("Verwalten") } }
         } content: {
             TrainingKacheln {
                 ForEach(model.data.routines) { routine in
@@ -423,9 +420,14 @@ private struct TrainingRoutinen: View {
                         flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model)
                     }
                 }
-                tile("Freies Training", detail: "Ohne Vorlage", symbol: "plus", color: Theme.accent) { flow.start(TrainingStart(title: "Freies Training"), model: model) }
+                if model.data.routines.isEmpty {
+                    Button { new = Routine(name: "") } label: { RoutineKachel(title: "Neue Routine", detail: "Übungen wählen", symbol: "plus", color: Theme.strength, starts: false) }
+                        .buttonStyle(.card).accessibilityLabel("Neue Routine anlegen").accessibilityValue("Übungen wählen")
+                }
+                tile("Freies Training", detail: "Ohne Vorlage", symbol: "stopwatch", color: Theme.accent) { flow.start(TrainingStart(title: "Freies Training"), model: model) }
             }
         }
+        .sheet(item: $new) { routine in RoutineEditor(routine: routine) }
     }
 
     private func detail(_ routine: Routine) -> String {
@@ -441,14 +443,23 @@ private struct TrainingRoutinen: View {
 
 private struct RoutineKachel: View {
     let title: String, detail: String, symbol: String, color: Color
+    /// Ohne: Die Kachel legt etwas an und ist wie ein freier Platz gestrichelt.
+    var starts = true
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        if starts { content.glassCard(padding: 14) } else {
+            content.padding(14).contentShape(.rect(cornerRadius: Theme.Radius.card))
+                .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack {
                 TrainingSymbol(symbol, color: color)
                 Spacer()
-                Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
+                if starts { Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 name.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
@@ -456,7 +467,7 @@ private struct RoutineKachel: View {
             }
             .multilineTextAlignment(.leading)
         }
-        .glassCard(padding: 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Immer zwei Zeilen hoch, damit alle Kacheln gleich groß sind.

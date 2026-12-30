@@ -16,6 +16,11 @@ public struct WakeAlert: Equatable, Sendable {
     public var title: String, text: String, fix: WakeFix?
 }
 
+/// Zeichen für den Wecker auf der Schlafseite: ob es warnt und was VoiceOver dazu sagt.
+public struct WakeSign: Equatable, Sendable {
+    public var warns: Bool, spoken: String
+}
+
 /// Zustand am iPhone.
 public struct WakeDisplay: Equatable, Sendable {
     public enum State: Equatable, Sendable {
@@ -145,7 +150,6 @@ public struct WakeDisplay: Equatable, Sendable {
 
     /// Schlafseite: Uhrzeit, mit Tag, wenn er nicht in den nächsten 24 Stunden liegt.
     public func sleepTitle(now: Date, calendar: Calendar = .current) -> String {
-        guard !alarm.isUntouched else { return "Wecker stellen" }
         guard isOn, let next = target(now, calendar), next.timeIntervalSince(now) > 86_400 else { return WakeText.bareTime(alarm) }
         return WakeText.moment(next, now: now, calendar: calendar)
     }
@@ -169,7 +173,17 @@ public struct WakeDisplay: Equatable, Sendable {
         }
     }
 
-    /// Karte „Heute Nacht“, wenn sich der Plan nach dem Wecker richtet: ob er zur geplanten Zeit auch klingelt.
+    /// Symbol auf der Schlafseite. Es warnt, sobald auf Wecker oder Uhr kein Verlass ist, im Demo-Modus auch für den echten Wecker.
+    public func sign(now: Date, calendar: Calendar = .current) -> WakeSign {
+        let line = sleep(now: now, calendar: calendar), failure = alert(now: now, calendar: calendar)
+        let note = line.tone == .warn ? nil : expiryNote(now: now, calendar: calendar)
+        let warns = line.tone == .warn || failure != nil || note != nil
+        let parts: [String?] = ["Wecker", warns ? "Achtung" : nil, alarm.isUntouched ? nil : sleepTitle(now: now, calendar: calendar), line.text,
+                                isDemo ? failure?.title : nil, note]
+        return WakeSign(warns: warns, spoken: parts.compactMap { $0 }.joined(separator: ", "))
+    }
+
+    /// Satz hinter dem „i“ bei „Heute Nacht“, wenn sich der Plan nach dem Wecker richtet: ob er zur geplanten Zeit auch klingelt.
     public func tonight(_ plan: TonightPlan, now: Date, calendar: Calendar = .current) -> WakeLine? {
         guard plan.followsAlarm else { return nil }
         let time = WakeText.bareTime(plan, calendar: calendar), planned = "Geplant für \(time)."

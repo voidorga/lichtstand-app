@@ -30,7 +30,32 @@ public struct PhoneState: Codable, Sendable {
     /// Immer der echte Wecker, auch im Demo-Modus.
     public var wake: PhoneWake?
     public init(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date = Date(), wake: PhoneWake? = nil) {
-        self.snapshot = snapshot; self.routines = routines; self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent; self.wake = wake
+        self.snapshot = snapshot; self.routines = routines.map(\.readableByOlderWatch); self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent; self.wake = wake
+    }
+}
+
+extension Routine {
+    /// Eine ältere Uhr-App kennt „Abkühlen“ nicht und verlöre daran ihren ganzen Stand. Als Aufwärmsatz zählt es dort genauso wenig als Arbeit.
+    var readableByOlderWatch: Routine {
+        var copy = self
+        for b in copy.blocks.indices { for s in copy.blocks[b].sets.indices where copy.blocks[b].sets[s].kind == .cooldown { copy.blocks[b].sets[s].kind = .warmup } }
+        return copy
+    }
+}
+
+public extension StrengthSession {
+    /// Gibt Sätzen, die `readableByOlderWatch` als Aufwärmen verschickt hat, ihre Art zurück. Die Uhr vergibt neue Kennungen, behält aber Übungen
+    /// und Sätze in ihrer Reihenfolge und hängt höchstens welche an. Passt die Routine nicht mehr dazu, bleibt es beim Aufwärmen, das genauso wenig zählt.
+    func restoringCooldown(from routines: [Routine]) -> StrengthSession {
+        guard let routine = routines.first(where: { $0.id == routineID }) else { return self }
+        let sent = routine.readableByOlderWatch
+        var copy = self
+        for b in copy.blocks.indices where routine.blocks.indices.contains(b) && routine.blocks[b].exerciseID == copy.blocks[b].exerciseID {
+            let kinds: [SetKind] = sent.blocks[b].sets.map(\.kind), received: [SetKind] = copy.blocks[b].sets.prefix(kinds.count).map(\.kind)
+            guard received == kinds else { continue }
+            for s in kinds.indices { copy.blocks[b].sets[s].kind = routine.blocks[b].sets[s].kind }
+        }
+        return copy
     }
 }
 

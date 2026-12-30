@@ -51,16 +51,20 @@ public extension UserCollections {
             CollectionFile("vorlagen", "Trainingsvorlagen", "routines", \.routines),
             CollectionFile("uebungen", "Eigene Übungen", "customExercises", \.customExercises),
             CollectionFile("krafttrainings", "Krafttrainings", "sessions", \.sessions),
+            CollectionFile("uebungsnotizen", "Notizen zu Übungen", "exerciseNotes", \.exerciseNotes),
             CollectionFile("plaene", "Trainingspläne", "plans", \.plans),
             CollectionFile("nachgetragen", "Nachgetragene Trainings", "manualWorkouts", \.manualWorkouts),
             // UUID als Schlüssel schriebe JSON als Liste, im Export soll es lesbar sein.
             CollectionFile("anstrengung", "Anstrengung", "efforts", \.efforts) { efforts in
                 Dictionary(uniqueKeysWithValues: efforts.map { ($0.key.uuidString, $0.value) })
             },
+            CollectionFile("hoechstpuls", "Höchster Puls im Training", "pulsePeaks", \.pulsePeaks),
             CollectionFile("messwerte", "Getränke und Gewicht", "localValues", \.localValues),
             CollectionFile("wecker", "Wecker", "wakeAlarm", \.wakeAlarm),
             CollectionFile("laborwerte", "Laborwerte", "labResults", \.labResults),
             CollectionFile("eigene-laborwerte", "Eigene Laborwerte", "labMarkers", \.labMarkers),
+            CollectionFile("koerperwerte", "Körperwerte", "bodyResults", \.bodyResults),
+            CollectionFile("dokumente", "Dokumente", "documents", \.documents),
             CollectionFile("zyklus", "Zyklus-Einträge", "cycle", \.cycle),
             CollectionFile("gedaechtnis", "Was der Assistent sich merkt", "memories", \.memories),
             CollectionFile("gespraeche", "Gespräche mit dem Assistenten", "conversations", \.conversations, stamp: \.stamp) { $0.readable },

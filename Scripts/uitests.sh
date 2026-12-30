@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Bedient die App im iPhone-Simulator und holt die Bilder aus dem Testergebnis. Aufruf: Scripts/uitests.sh <DerivedData> <Zielordner> [Testklasse, z. B. LichtstandUITests/AblaufTests]
+# Bedient die App im iPhone-Simulator und holt die Bilder aus dem Testergebnis. Aufruf: Scripts/uitests.sh <DerivedData> <Zielordner> [Testklasse, z. B. LichtstandUITests/AblaufTests, oder einzelne Tests mit Leerzeichen dazwischen]
 set -uo pipefail
 data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
+# Mehrere einzelne Tests in einem Job
+if [[ "${3:-}" == *" "* ]]; then runs=(); while IFS= read -r run; do runs+=("$run"); done < <("$(dirname "$0")/teile.sh" durchgaenge "$3"); fi
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
 real=-only-testing:LichtstandUITests/KalenderEchtTests
 [ "${3:-}" = LichtstandUITests/KalenderKleinTests ] && runs=("$real")
-# „KIServerKlein“, „EigeneKIKlein“ und „RechercheKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
-[[ "${3:-}" =~ ^LichtstandUITests/(KIServer|EigeneKI|Recherche)KleinTests$ ]] && runs=()
+# „KopfleisteKlein“, „KIServerKlein“, „EigeneKIKlein“ und „RechercheKlein“ sind dieselben Seiten nur auf dem kleinen iPhone, beides zusammen dauert zu lange.
+[[ "${3:-}" =~ ^LichtstandUITests/(Kopfleiste|KIServer|EigeneKI|Recherche)KleinTests$ ]] && runs=()
 phone=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys
 d=[(x['name'],x['udid']) for r,l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
@@ -81,8 +83,10 @@ done
 pages=()
 case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
+  LichtstandUITests/KopfleisteKleinTests) pages=(-only-testing:LichtstandUITests/KopfleisteTests) ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
-  LichtstandUITests/AblaufTests) pages=(-only-testing:LichtstandUITests/AblaufTests/testHinweisSichtbar) ;;
+  LichtstandUITests/BilderTests) pages=(-only-testing:LichtstandUITests/BilderTests/testUebersichtskarten) ;;
+  LichtstandUITests/AblaufTests) for t in testHinweisSichtbar testPlusMenue testPlusSchliessen testPlusBleibtNachDoppeltipp testPlusRueckgaengig testPlusRueckgaengigGross; do pages+=("-only-testing:LichtstandUITests/AblaufTests/$t"); done ;;
   LichtstandUITests/AktionenTests) for t in testSeiten testCoachTraegtEin testRueckfrageUndFehler testHinweisUeberAktionszeile testHinweisBeiAblehnung; do pages+=("-only-testing:LichtstandUITests/AktionenTests/$t"); done ;;
   LichtstandUITests/KIServerKleinTests) pages=(-only-testing:LichtstandUITests/KIServerTests/testLangerVerlauf -only-testing:LichtstandUITests/KIServerTests/testGroessteSchrift -only-testing:LichtstandUITests/KIServerTests/testGrosseSchriftMitTastatur -only-testing:LichtstandUITests/KIServerTests/testOhneServerGespraech -only-testing:LichtstandUITests/KIServerTests/testEinrichtung -only-testing:LichtstandUITests/KIServerTests/testKarten -only-testing:LichtstandUITests/KIServerTests/testHinweisMitClaude -only-testing:LichtstandUITests/KIServerTests/testKleineSeiten -only-testing:LichtstandUITests/KIServerTests/testEssenNotfall -only-testing:LichtstandUITests/KIServerTests/testNotrufSteht -only-testing:LichtstandUITests/KIServerTests/testHinweisMitTastatur -only-testing:LichtstandUITests/KIServerTests/testModellNichtVerfuegbar -only-testing:LichtstandUITests/KIServerTests/testZugangFehlt -only-testing:LichtstandUITests/KIServerTests/testZurueckgezogenGross) ;;
   LichtstandUITests/EigeneKIKleinTests) for t in testEinrichtenUndVerbinden testUebersicht testGrosseSchrift testGroessteSchrift testAnleitungen testAblehnungenDesServers; do pages+=("-only-testing:LichtstandUITests/EigeneKITests/$t"); done ;;
@@ -116,7 +120,11 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
 fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 "$(dirname "$0")/ruhe.sh" uitests.log
+# Zeiten aus `testLaden`. Sie stehen sonst nur im Artefakt.
+sed -nE 's/^.*ZEITEN (.*)$/::notice title=Startzeiten im Simulator (Debug, kein iPhone)::\1/p' uitests.log | sort -u
 "$(dirname "$0")/tipps.sh" uitests.log || result=1
+# Jeder einzeln genannte Test muss selbst bestanden haben.
+"$(dirname "$0")/gelaufen.sh" uitests.log ${3:-} || result=1
 # Für den Fall, dass gar kein Durchgang lief.
 grep -q "Test Case .* passed" uitests.log || { echo "::error title=Nichts geprüft::Kein einziger Test hat bestanden. Stimmt die Auswahl „${3:-}“?"; result=1; }
 ls "$out" | wc -l

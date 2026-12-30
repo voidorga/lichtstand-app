@@ -5,6 +5,8 @@ import SwiftUI
 /// Übliche Menge zum schnellen Eintragen.
 struct TagebuchGetraenk: Identifiable {
     let name: String, amount: Double, symbol: String
+    /// Beschriftung als Kapsel im Menü hinter dem Plus. Ohne sie steht die Menge dort nicht.
+    var quick: String?
     var id: String { name }
 
     /// Koffein: Schwarzer Tee (220 ml) und Filterkaffee (200 ml) nach der Europäischen Behörde für Lebensmittelsicherheit.
@@ -12,12 +14,12 @@ struct TagebuchGetraenk: Identifiable {
         switch drink {
         case .water: [
             TagebuchGetraenk(name: "Kleines Glas", amount: 150, symbol: "drop"),
-            TagebuchGetraenk(name: "Glas", amount: 250, symbol: "drop.halffull"),
-            TagebuchGetraenk(name: "Flasche", amount: 500, symbol: "waterbottle.fill")
+            TagebuchGetraenk(name: "Glas", amount: 250, symbol: "drop.halffull", quick: "250 ml"),
+            TagebuchGetraenk(name: "Flasche", amount: 500, symbol: "waterbottle.fill", quick: "500 ml")
         ]
         case .caffeine: [
             TagebuchGetraenk(name: "Espresso", amount: 60, symbol: "cup.and.saucer.fill"),
-            TagebuchGetraenk(name: "Filterkaffee", amount: 90, symbol: "mug.fill"),
+            TagebuchGetraenk(name: "Filterkaffee", amount: 90, symbol: "mug.fill", quick: "Kaffee"),
             TagebuchGetraenk(name: "Schwarz\u{AD}tee", amount: 50, symbol: "leaf.fill"),
             TagebuchGetraenk(name: "Energydrink", amount: 80, symbol: "bolt.fill")
         ]
@@ -29,6 +31,21 @@ struct TagebuchGetraenk: Identifiable {
     static func unit(_ drink: Drink) -> String { drink == .water ? "ml" : "mg" }
     static func color(_ drink: Drink) -> Color { drink == .water ? Theme.water : Theme.goldEdge }
     static func emoji(_ drink: Drink) -> String { drink == .water ? "💧" : "☕️" }
+}
+
+/// Eine übliche Menge, die das Menü hinter dem Plus mit einem Tipp einträgt.
+struct TagebuchSchnellwahl: Identifiable {
+    let drink: Drink, item: TagebuchGetraenk, title: String
+    var id: String { item.id }
+    /// Für VoiceOver: was der Tipp einträgt.
+    var spoken: String {
+        let amount = "\(Format.number(item.amount)) \(TagebuchGetraenk.unit(drink))"
+        return drink == .water ? "\(amount) \(drink.title) eintragen" : "\(item.name) mit \(amount) \(drink.title) eintragen"
+    }
+
+    static let all: [TagebuchSchnellwahl] = [Drink.water, .caffeine].flatMap { drink in
+        TagebuchGetraenk.choices(drink).compactMap { item in item.quick.map { TagebuchSchnellwahl(drink: drink, item: item, title: $0) } }
+    }
 }
 
 extension AppModel {
@@ -43,10 +60,19 @@ extension AppModel {
 
     /// Trägt eine Menge ein und liefert die Rückmeldung dazu.
     func addDrink(_ drink: Drink, _ amount: Double, on day: DayKey) async -> TagebuchHinweis {
-        let date = TagebuchDatum.moment(on: day)
-        if drink == .water { await addWater(amount, at: date) } else { await addCaffeine(amount, at: date) }
-        if let message = takeNotice() { return TagebuchHinweis(text: message, isError: true) }
-        return TagebuchHinweis(text: "\(Format.number(amount)) \(TagebuchGetraenk.unit(drink)) \(drink.title) eingetragen")
+        let value = LocalValue(kind: drink == .water ? .water : .caffeine, amount: amount, date: TagebuchDatum.moment(on: day))
+        await enter(value); recalculate()
+        // Auch nach einer Fehlermeldung steht der Eintrag in der App und lässt sich zurücknehmen.
+        if let message = takeNotice() { return TagebuchHinweis(text: message, isError: true, entry: value) }
+        return TagebuchHinweis(text: "\(Format.number(amount)) \(TagebuchGetraenk.unit(drink)) \(drink.title) eingetragen", entry: value)
+    }
+
+    /// Nimmt genau diesen Eintrag zurück, auch wenn danach etwas dazukam.
+    func undoDrink(_ value: LocalValue) async -> TagebuchHinweis {
+        guard let drink = value.drink else { return TagebuchHinweis(text: "Der Eintrag ließ sich nicht löschen.", isError: true) }
+        do { try await remove(value) } catch { return TagebuchHinweis(text: "Der Eintrag ließ sich nicht löschen: \(error.localizedDescription)", isError: true, entry: value) }
+        recalculate()
+        return TagebuchHinweis(text: "\(Format.number(value.amount)) \(TagebuchGetraenk.unit(drink)) \(drink.title) gelöscht")
     }
 
     func undoDrink(_ drink: Drink, on day: DayKey) async -> TagebuchHinweis {
@@ -96,13 +122,12 @@ struct TagebuchTrinken: View {
 /// Alles zu einem Getränk: Stand im Ring, übliche Mengen, eigene Menge, letzten Eintrag löschen.
 struct TagebuchTrinkBlatt: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let drink: Drink
     let day: DayKey
     @State private var own: Double
     @State private var hint: TagebuchHinweis?
-    @ScaledMetric(relativeTo: .largeTitle) private var ringSize = 176.0
+    @ScaledMetric(relativeTo: .largeTitle) private var ringSize = 140.0
 
     init(drink: Drink, day: DayKey) {
         self.drink = drink
@@ -118,22 +143,19 @@ struct TagebuchTrinkBlatt: View {
     private var step: Double { drink == .water ? 10 : 5 }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: Theme.Space.xl) {
-                    ring
-                    TagebuchSchnellmengen(drink: drink, add: add)
-                    ownAmount
-                    if amount > 0 { undo }
-                }
-                .padding(Theme.Space.l)
+        CompactSheet(drink.title) {
+            ring
+            TagebuchSchnellmengen(drink: drink, add: add)
+            VStack(spacing: Theme.Space.m) {
+                TagebuchMengenwahl(unit: unit, range: range, step: step, value: $own)
+                Slider(value: $own, in: range, step: step).tint(color)
+                    .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
             }
-            .pageBackground(color)
-            .navigationTitle(drink.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+        } actions: {
+            Button(ganz: "Eintragen") { add(own) }.buttonStyle(.main(nil))     // die Meldung danach spielt
+            if amount > 0 { undo }
         }
-        .tagebuchHinweis($hint)
+        .tagebuchHinweis($hint, coversTitle: true)     // unten läge die Meldung auf „Letzten Eintrag löschen“
     }
 
     private var ring: some View {
@@ -150,33 +172,29 @@ struct TagebuchTrinkBlatt: View {
                 .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.2)
             }
             .frame(width: size, height: size)
-            Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
+            Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+        // Außerhalb des zusammengefassten Rings, sonst wäre der Knopf für VoiceOver weg.
+        .overlay(alignment: .topTrailing) {
+            if drink == .caffeine {
+                InfoButton("Koffein", "Für gesunde Erwachsene gelten höchstens \(Format.number(goal)) mg am Tag als Orientierung.", "Ein eigenes Ziel ist das nicht.").infoAtEdge()
+            }
+        }
     }
 
     private var note: String {
-        if drink == .caffeine { return "\(TagebuchDatum.title(day, today: model.day)) · Orientierung für Erwachsene: höchstens \(Format.number(goal)) mg" }
+        if drink == .caffeine { return "\(TagebuchDatum.title(day, today: model.day)) · höchstens \(Format.number(goal)) mg" }
         let left = goal - amount
         return "\(TagebuchDatum.title(day, today: model.day)) · " + (left > 0 ? "noch \(Format.number(left)) von \(Format.number(goal)) ml" : "Ziel von \(Format.number(goal)) ml erreicht")
-    }
-
-    private var ownAmount: some View {
-        VStack(spacing: Theme.Space.m) {
-            Text.ganz("Andere Menge").font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-            TagebuchMengenwahl(unit: unit, range: range, step: step, value: $own)
-            Slider(value: $own, in: range, step: step).tint(color)
-                .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
-            Button(ganz: "Menge eintragen") { add(own) }.buttonStyle(.main(color))
-        }
-        .glassCard()
     }
 
     private var undo: some View {
         Button(ganz: "Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
             Task { hint = await model.undoDrink(drink, on: day) }
         }
-        .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+        .buttonStyle(TextButtonStyle(haptic: nil)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)     // die Meldung danach spielt
     }
 
     private func add(_ amount: Double) {
@@ -193,7 +211,7 @@ struct TagebuchSchnellmengen: View {
         let choices = TagebuchGetraenk.choices(drink)
         TagebuchRaster(columns: choices.count) {
             ForEach(choices) { item in
-                Button { add(item.amount) } label: { tile(item) }
+                Button { add(item.amount) } label: { tile(item) }.buttonStyle(.card(nil))     // die Meldung danach spielt
             }
         }
     }

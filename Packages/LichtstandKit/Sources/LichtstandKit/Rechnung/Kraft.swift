@@ -9,7 +9,7 @@ public enum StrengthMath {
 
     /// Bester Schätzwert eines Trainings. Über 12 Wiederholungen ist die Formel zu ungenau.
     static func best(_ sets: [StrengthSet]) -> Double? {
-        sets.filter { $0.done && $0.kind != .warmup && $0.weightKg > 0 && (1...12).contains($0.reps) }.map { oneRepMax(weight: $0.weightKg, reps: $0.reps) }.max()
+        sets.filter { $0.done && $0.kind.countsAsWork && $0.weightKg > 0 && (1...12).contains($0.reps) }.map { oneRepMax(weight: $0.weightKg, reps: $0.reps) }.max()
     }
 
     public static func progress(for exerciseID: String, in sessions: [StrengthSession]) -> ExerciseProgress {
@@ -17,9 +17,9 @@ public enum StrengthMath {
         for s in sessions.sorted(by: { $0.start < $1.start }) {
             let sets = s.blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter(\.done)
             guard !sets.isEmpty else { continue }
-            last = sets
+            last = sets.map(\.withoutTimes)
             if let b = best(sets) { strength.append(Sample(s.start, b)) }
-            let kg = sets.filter { $0.kind != .warmup }.reduce(0) { $0 + $1.weightKg * Double($1.reps) }
+            let kg = sets.filter { $0.kind.countsAsWork }.reduce(0) { $0 + $1.weightKg * Double($1.reps) }
             if kg > 0 { volume.append(Sample(s.start, kg)) }
         }
         return ExerciseProgress(exerciseID: exerciseID, bestOneRepMax: strength.map(\.value).max(), oneRepMaxCurve: strength, volumeCurve: volume, lastSets: last)
@@ -39,7 +39,7 @@ public enum StrengthMath {
         var result = block, carried: [SetKind: (planned: Double, used: Double)] = [:]
         for i in block.sets.indices {
             let set = block.sets[i]
-            result.sets[i].done = false
+            result.sets[i].reopen()
             guard let before = previous(for: set, in: block.sets, last: last) else {
                 if let weight = carried[set.kind], weight.planned == set.weightKg { result.sets[i].weightKg = weight.used }
                 continue
@@ -88,7 +88,7 @@ enum StrengthSummary {
             let hours = max(0, now.timeIntervalSince(s.end ?? s.start) / 3600), effort = Maths.clamp((s.effort ?? 7) / 7, 0.4, 1.4)
             for block in s.blocks {
                 guard let e = library(block.exerciseID) else { continue }
-                let sets = Double(block.sets.filter { $0.done && $0.kind != .warmup }.count)
+                let sets = Double(block.sets.filter { $0.done && $0.kind.countsAsWork }.count)
                 guard sets > 0 else { continue }
                 for (muscles, share) in [(e.primary, 1.0), (e.secondary.filter { !e.primary.contains($0) }, 0.5)] {
                     for m in Set(muscles) {

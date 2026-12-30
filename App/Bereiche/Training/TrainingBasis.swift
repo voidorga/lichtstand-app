@@ -67,17 +67,20 @@ enum TrainingText {
 }
 
 extension SetKind {
+    /// Zur Auswahl. Abkühlen kommt mit der neuen Trainingsseite dazu, gelesen und gezählt wird es schon.
+    static let offered: [SetKind] = [.warmup, .work, .drop, .failure]
     var trainingName: String {
         switch self {
         case .warmup: "Aufwärmsatz"
         case .work: "Arbeitssatz"
         case .drop: "Reduktionssatz"
         case .failure: "Bis zum Versagen"
+        case .cooldown: "Abkühlsatz"
         }
     }
     /// Kurzzeichen in der Satzzeile; Arbeitssätze zeigen ihre Nummer.
     var trainingMark: String? {
-        switch self { case .warmup: "A"; case .work: nil; case .drop: "R"; case .failure: "V" }
+        switch self { case .warmup: "A"; case .work: nil; case .drop: "R"; case .failure: "V"; case .cooldown: "K" }
     }
 }
 
@@ -177,7 +180,7 @@ extension AppModel {
         if last.isEmpty {
             sets = (0..<3).map { _ in StrengthSet(reps: exercise.isTimed ? 0 : 8, seconds: exercise.isTimed ? 30 : nil) }
         } else {
-            sets = last.map { StrengthSet(kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds) }
+            sets = last.map(\.fresh)
         }
         return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: exercise.isTimed ? 60 : 120)
     }
@@ -252,22 +255,45 @@ extension AppModel {
     }
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. Die Regeln dafür stehen im Rechenkern.
-    func savePlan(_ plan: TrainingPlan) {
+    /// Solange Apple Health liest und es noch keine Trainings gibt, wartet das Sichern, sonst gingen ihre Haken verloren.
+    /// `before`: der Plan, wie ihn die Seite zeigte, als die Änderung begann, bei einem neuen `nil`. Hat absichtlich keinen Vorgabewert:
+    /// Hält eine Seite einen älteren Stand fest, nähme sie sonst zurück, was inzwischen dazukam.
+    func savePlan(_ plan: TrainingPlan, since before: TrainingPlan?) {
+        guard !isReadingFirstValues else {
+            let ticket = cache.ticket
+            waitingPlans.append(plan)
+            Task {
+                await actions.whenUnitsKnown { [self] in
+                    if let place = waitingPlans.firstIndex(of: plan) { waitingPlans.remove(at: place) }
+                    // Nach einem Wechsel der Daten gehört der Plan nicht mehr hierher.
+                    guard cache.isCurrent(ticket) else { return }
+                    savePlanNow(plan, since: before)
+                }
+            }
+            return
+        }
+        savePlanNow(plan, since: before)
+    }
+
+    /// Wartet ein Sichern dieses Plans oder ein Start mit seinen Einheiten? Sonst ließe sich eine Vorlage zweimal starten, und der Plan stünde doppelt da.
+    func isWaiting(_ plan: TrainingPlan) -> Bool { waitingPlans.contains { $0.id == plan.id || $0.isCopy(of: plan) } }
+
+    private func savePlanNow(_ plan: TrainingPlan, since before: TrainingPlan?) {
         let completed = activePlan.map { completedUnits(in: $0) } ?? []
-        update(\.editable) { $0.save(plan, completed: completed) }
+        tellMissingTicks { update(\.editable) { $0.save(plan, since: before, completed: completed) } }
     }
 
     /// Setzt einen pausierten oder beendeten Plan in dieser Woche fort.
-    func resumePlan(_ plan: TrainingPlan) { savePlan(plan.resumed(on: .today)) }
+    func resumePlan(_ plan: TrainingPlan) { savePlan(plan.resumed(on: .today), since: plan) }
 }
 
 struct TrainingBest: Identifiable { let id: String, name: String, text: String }
 
 /// Reine Regeln für Sätze und Blöcke, gemeinsam für laufendes Training und Routinen.
 enum TrainingSets {
-    /// Erledigte Sätze ohne Aufwärmen.
+    /// Erledigte Sätze ohne Aufwärmen und Abkühlen.
     static func counted(_ blocks: [ExerciseBlock], exerciseID: String) -> [StrengthSet] {
-        blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind != .warmup }
+        blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }
     }
     static func isTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { exercise?.isTimed ?? block.sets.contains { $0.seconds != nil } }
 }
@@ -309,7 +335,7 @@ extension Array where Element == ExerciseBlock {
         guard let i = firstIndex(where: { $0.id == id }) else { return }
         let last = self[i].sets.last
         self[i].sets.append(StrengthSet(kind: last?.kind == .failure ? .failure : .work, weightKg: last?.weightKg ?? 0,
-                                        reps: last?.reps ?? (timed ? 0 : 8), seconds: timed ? (last?.seconds ?? 30) : nil))
+                                        reps: last?.reps ?? (timed ? 0 : 8), seconds: timed ? (last?.seconds ?? 30) : nil, restSeconds: last?.restSeconds))
     }
 
     /// Reihenfolge der Eingabefelder für „Weiter“.

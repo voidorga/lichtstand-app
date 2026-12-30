@@ -15,6 +15,7 @@ struct VerlaufView: View {
     @Environment(AppModel.self) private var model
     @State private var span: Span = .month
     @State private var showsInfo = false
+    @State private var enters = false
 
     init(metric: TrendMetric) { self.metric = metric }
 
@@ -22,10 +23,13 @@ struct VerlaufView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.l) { content }.padding(Theme.Space.l)
         }
-        .pageBackground(metric.color)
+        .unterLeisteAusblenden().pageBackground(metric.color)
         .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
-        .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric) }
+        .haptic(.tap, trigger: showsInfo) { _, new in new }
+        .haptic(.tap, trigger: enters) { _, new in new }
+        .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric, basis: model.output.basis) }
+        .sheet(isPresented: $enters) { if let kind = metric.bodyKind { KoerperwertEintrag([kind]) } }
         .refreshable { await model.refresh() }
     }
 
@@ -39,39 +43,52 @@ struct VerlaufView: View {
             LoadFailureNote()
             VerlaufDiagramm(metric: metric, series: series, last: last, range: metric.usualRange(on: last.day, model: model), span: $span)
             VerlaufKennzahlen(metric: metric, series: series)
+            own
             note
         } else {
             PillPicker(Span.allCases, selection: $span) { $0.label }
             EmptyNote(symbol: metric.symbol, title: "Keine Werte in diesem Zeitraum", text: metric.missingHint)
+            own
         }
     }
 
-    @ViewBuilder private var note: some View {
-        let isShort = span.rawValue > model.data.settings.historyDays && !model.data.settings.demoMode
-        if metric.medicalNote != nil || metric.needsFullDay || isShort {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                if let medical = metric.medicalNote { Text.ganz(medical) }
-                if metric.needsFullDay { Text.ganz("Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
-                if isShort { Text.ganz("Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Mehr kannst du in den Einstellungen wählen.") }
+    /// Was sich selbst eintragen lässt, geht auch von hier.
+    @ViewBuilder private var own: some View {
+        if let kind = metric.bodyKind {
+            VStack(spacing: Theme.Space.s) {
+                Button(ganz: "Eintragen", systemImage: "plus") { enters = true }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
+                NavigationLink { KoerperwerteView(kind: kind) } label: { LinkText("Eigene Einträge").tapArea(isWide: true) }.buttonStyle(.tap)
             }
-            .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Theme.Space.xs)
+        }
+    }
+
+    /// Nur der medizinische Hinweis steht offen da, alles andere erklärt das „i“.
+    @ViewBuilder private var note: some View {
+        if let medical = metric.medicalNote {
+            Text.ganz(medical).font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
         }
     }
 }
 
 /// Was der Wert bedeutet und woher der Bereich kommt.
 private struct VerlaufErklaerung: View {
-    let metric: TrendMetric
+    let metric: TrendMetric, basis: NightBasis
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        KoerperBlatt(title: metric.shortName) {
-            part(metric.name, metric.explanation)
-            if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else {
+        CompactSheet(metric.shortName) { VStack(alignment: .leading, spacing: Theme.Space.l) {
+            part(metric.name, metric.explanation(basis))
+            if let medical = metric.medicalNote { part("Keine Bewertung", medical) } else if metric != .sleepAccount {
                 part("Üblicher Bereich", "Die farbige Fläche zeigt, wo deine Werte in den 60 Tagen davor meistens lagen. Sie entsteht ab fünf Werten und vergleicht dich nur mit dir selbst.")
             }
             part("7-Tage-Mittel", "Der Schnitt aus dem Tag und den sechs davor. Ab drei Monaten folgt ihm die Linie, damit einzelne Ausreißer nicht ablenken.")
-        }
+            part("Zum Zeitraum davor", "Dein Durchschnitt im Vergleich zum gleich langen Zeitraum direkt davor.")
+            if metric.needsFullDay { part("Heute", "Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
+            // Der Vergleich über 12 Monate braucht auch das Jahr davor.
+            if !model.data.settings.demoMode, model.data.settings.historyDays < 2 * VerlaufView.Span.year.rawValue {
+                part("Gelesene Tage", "Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Für längere Vergleiche kannst du in den Einstellungen mehr wählen.")
+            }
+        }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s) }
     }
 
     private func part(_ title: String, _ text: String) -> some View {
@@ -99,7 +116,7 @@ private struct VerlaufDiagramm: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             PillPicker(VerlaufView.Span.allCases, selection: $span) { $0.label }
-            chart.frame(height: 250)
+            chart.frame(height: 250).padding(.top, ScrubPoint.labelRoom - Theme.Space.m)
             legend
         }
         .onChange(of: span) { touched = nil }
@@ -156,8 +173,8 @@ private struct VerlaufDiagramm: View {
     // MARK: Diagramm
 
     private var bounds: ClosedRange<Double> {
-        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity)
-        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0)
+        let low = min(series.points.compactMap(\.lower).min() ?? series.lowest?.value ?? 0, range?.lowerBound ?? .infinity, metric == .sleepAccount ? 0 : .infinity)
+        let high = max(series.highest?.value ?? 1, range?.upperBound ?? 0, metric == .sleepAccount ? 0 : -.infinity)
         let room = max((high - low) * 0.12, metric.noticeableDifference)
         return (low >= 0 ? max(0, low - room) : low - room)...(high + room)
     }
@@ -176,19 +193,22 @@ private struct VerlaufDiagramm: View {
     /// Ein Monat zeigt jeden Tag, längere Zeiträume das 7-Tage-Mittel mit blassen Tageswerten dahinter.
     private var showsDays: Bool { span == .month }
 
-    private func tone(_ value: Double) -> Color { metric.ramp?.color(at: value / 100) ?? metric.color }
+    private func tone(_ value: Double) -> Color { metric.tone(value) }
+
+    private var scrubbed: ScrubPoint? {
+        selected.map { ScrubPoint(x: $0.date, y: $0.value, lower: $0.lower, value: metric.text($0.value, lower: $0.lower), caption: KoerperText.shortDate($0.day), color: tone($0.value), lowerColor: Theme.sleep) }
+    }
 
     private var chart: some View {
         Chart {
             bandMark
+            if metric == .sleepAccount { RuleMark(y: .value("Null", 0.0)).foregroundStyle(Theme.textSoft).lineStyle(StrokeStyle(lineWidth: 1.2)) }
             if hasPair { curve(\.lower, \.lowerAverage, name: "Unterer Wert") { _ in Theme.sleep } }
             curve(\.shownValue, \.shownAverage, name: "Wert") { tone($0) }
             meanMark
             endMark
-            selectionMarks
         }
         .chartYScale(domain: bounds)
-        .chartXSelection(value: $touched)
         .dateAxis(period)
         .measuresMean(mean.map { metric.text($0) }, $measure)
         .chartYAxis {
@@ -200,7 +220,7 @@ private struct VerlaufDiagramm: View {
             }
         }
         .chartLegend(.hidden)
-        .sensoryFeedback(.selection, trigger: selected?.day)
+        .scrub($touched, at: scrubbed)
         .accessibilityLabel("Verlauf \(metric.name), \(span.label)")
         .accessibilityValue(spokenSummary)
     }
@@ -219,7 +239,7 @@ private struct VerlaufDiagramm: View {
         if !showsDays { ForEach(marks(day)) { mark in PointMark(x: .value("Tag", mark.date), y: .value(name, mark.value)).symbolSize(8).foregroundStyle(tone(mark.value).opacity(0.38)) } }
         let shown: [Mark] = marks(line)
         let low: Double = shown.map(\.value).min() ?? 0, high: Double = shown.map(\.value).max() ?? 0
-        let gradient = LinearGradient(colors: [tone(low), tone((low + high) / 2), tone(high)], startPoint: .bottom, endPoint: .top)
+        let gradient = LinearGradient(colors: (0...24).map { tone(low + (high - low) * Double($0) / 24) }, startPoint: .bottom, endPoint: .top)
         ForEach(shown) { mark in
             LineMark(x: .value("Tag", mark.date), y: .value(name, mark.value), series: .value("Reihe", name))
                 .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(gradient)
@@ -259,16 +279,6 @@ private struct VerlaufDiagramm: View {
         PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(54).foregroundStyle(tone(value))
     }
 
-    @ChartContentBuilder private var selectionMarks: some ChartContent {
-        if let selected {
-            RuleMark(x: .value("Auswahl", selected.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
-            PointMark(x: .value("Auswahl", selected.date), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
-            if let lower = selected.lower {
-                PointMark(x: .value("Auswahl", selected.date), y: .value("Unterer Wert", lower)).symbolSize(70).foregroundStyle(Theme.text)
-            }
-        }
-    }
-
     private var spokenSummary: String {
         guard let mean = series.mean, let low = series.lowest, let high = series.highest else { return "keine Werte" }
         return "Durchschnitt \(metric.text(mean, lower: series.lowerMean)), niedrigster Wert \(metric.text(low.value, lower: low.lower)), höchster Wert \(metric.text(high.value, lower: high.lower))"
@@ -286,7 +296,7 @@ private struct VerlaufDiagramm: View {
 
     @ViewBuilder private var legendItems: some View {
         let kind = showsDays ? "Tageswert" : "7-Tage-Mittel"
-        key(metric.color, hasPair ? "Systolisch, \(kind)" : kind)
+        key(metric == .sleepAccount ? tone(last.value) : metric.color, hasPair ? "Systolisch, \(kind)" : kind)
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
         if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text.ganz("Üblicher Bereich") } }
     }
@@ -329,18 +339,19 @@ private struct VerlaufKennzahlen: View {
 
     @ViewBuilder private var changeRow: some View {
         if let change = series.change, let before = series.previousMean {
-            let small = max(abs(change), abs(series.lowerChange ?? 0)) < metric.noticeableDifference
+            let small = !metric.isNoticeable(max(abs(change), abs(series.lowerChange ?? 0)), from: before)
             row("Zum Zeitraum davor", small ? "unverändert" : metric.differenceText(change, lower: series.lowerChange),
-                detail: "Davor im Schnitt \(metric.text(before, lower: series.previousLowerMean))" + (small ? "" : judgement(change)), color: small ? Theme.text : changeColor(change))
+                detail: small ? nil : judgement(change), color: small ? Theme.text : changeColor(change))
         } else {
-            row("Zum Zeitraum davor", "–", detail: "Kein Vergleich möglich, dafür gibt es zu wenige Werte.")
+            row("Zum Zeitraum davor", "zu wenige Werte")
         }
     }
 
     private func isBetter(_ change: Double) -> Bool? {
         switch metric.direction { case .higher: change > 0; case .lower: change < 0; case .none: nil }
     }
-    private func judgement(_ change: Double) -> String { isBetter(change).map { $0 ? " · günstigere Richtung" : " · ungünstigere Richtung" } ?? "" }
+    /// Das Wort zur Farbe.
+    private func judgement(_ change: Double) -> String? { isBetter(change).map { $0 ? "günstiger" : "ungünstiger" } }
     private func changeColor(_ change: Double) -> Color { isBetter(change).map { $0 ? Theme.good : Theme.attention } ?? Theme.text }
 
     @ViewBuilder private var extremes: some View {

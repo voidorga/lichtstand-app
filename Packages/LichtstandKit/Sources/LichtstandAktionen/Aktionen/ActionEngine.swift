@@ -154,11 +154,15 @@ public enum ActionEngine {
     /// Die Lebensmittel einer Mahlzeit, wie sie vorgeschlagen oder vom Nutzer berichtigt sind.
     private static func meals(_ foods: [MealEntry], in context: EditContext) -> ActionOutcome {
         var meals = foods
-        for i in meals.indices { meals[i].id = meals.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(i)") }
+        for i in meals.indices {
+            meals[i].id = meals.count == 1 ? context.changeID : Stable.id(context.changeID, "meal-\(i)")
+            // Eine von Hand gewählte Gruppe gilt auch hier. Sie muss schon in der Änderung stehen, sonst gälte der Eintrag danach als geändert.
+            meals[i].food = context.savedFoods.grouped(meals[i].food)
+        }
         let kcal = meals.reduce(0.0) { $0 + $1.nutrients.kcal }.rounded(), names = meals.map(\.food.name)
         let list = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " und \(names.count - 3) mehr" : "")
-        let title = meals.first.map { $0.slot.name + when($0.date, context) } ?? ""
-        return result("\(title): \(list), \(Format.number(kcal)) kcal", meals.map { .meal(before: nil, after: $0) }, confirm: true, ["kcal": .number(kcal)], in: context)
+        let day = meals.first.map { when($0.date, context) } ?? ""
+        return result("\(list), \(Format.number(kcal)) kcal\(day)", meals.map { .meal(before: nil, after: $0) }, confirm: true, ["kcal": .number(kcal)], in: context)
     }
 
     private static func journal(_ arguments: JSONValue, _ context: EditContext) throws -> ActionOutcome {
@@ -216,15 +220,22 @@ public enum ActionEngine {
                                                           user: exercise.isTimed ? "„\(exercise.name)“ zählt nach Zeit, nicht nach Wiederholungen." : "„\(exercise.name)“ zählt nach Wiederholungen, nicht nach Zeit."))
             }
             let count = value["sets"]?.int ?? 1, weight = value["weight_kg"]?.double ?? 0, rest = value["rest_seconds"]?.int ?? 0
-            // Aufwärmsätze, Notiz und Supersatz kennt der Aufruf nicht. Sie bleiben vom alten Stand der Übung.
+            // Aufwärmen, Abkühlen, Notiz und Supersatz kennt der Aufruf nicht. Sie bleiben vom alten Stand der Übung.
             let same = unused.firstIndex { $0.exerciseID == exerciseID }.map { unused.remove(at: $0) }
             var block = same ?? ExerciseBlock(id: Stable.id(context.changeID, "block-\(index)"), exerciseID: exerciseID, sets: [])
-            block.restSeconds = rest
+            // Die Pause gilt für die ganze Übung. Eigene Pausen einzelner Sätze widersprächen ihr.
+            if block.restSeconds != rest {
+                block.restSeconds = rest
+                for i in block.sets.indices { block.sets[i].restSeconds = nil }
+            }
             let first = block.workSets.first
             let isSame = block.workSets.count == count && first?.reps ?? 0 == reps ?? 0 && first?.seconds == seconds && first?.weightKg == weight
             if !isSame {
-                let work = (0..<count).map { number in StrengthSet(id: Stable.id(context.changeID, "set-\(index)-\(number)"), weightKg: weight, reps: reps ?? 0, seconds: seconds) }
-                block.sets = block.sets.filter { $0.kind == .warmup } + work
+                let pauses: [Int?] = block.workSets.map(\.restSeconds)
+                let work: [StrengthSet] = (0..<count).map { number in
+                    StrengthSet(id: Stable.id(context.changeID, "set-\(index)-\(number)"), weightKg: weight, reps: reps ?? 0, seconds: seconds, restSeconds: number < pauses.count ? pauses[number] : nil)
+                }
+                block.sets = block.sets.filter { $0.kind == .warmup } + work + block.sets.filter { $0.kind == .cooldown }
             }
             return block
         }

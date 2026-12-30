@@ -12,7 +12,7 @@ struct ZyklusEinstellungenView: View {
         Form {
             if model.data.settings.cycle.isOn { settings } else { welcome }
         }
-        .lichtForm()
+        .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Zyklus").navigationBarTitleDisplayMode(.inline)
     }
 
@@ -64,7 +64,7 @@ struct ZyklusEinstellungenView: View {
         if model.cycle.needsAccess {
             Section {
                 Button(ganz: "Zugriff anfragen") { Task { await model.requestCycleAccess() } }
-            } header: { Text("Rechte") } footer: {
+            } header: { FormTitel("Rechte") } footer: {
                 Text.ganz("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
             }
             .listRowBackground(Theme.card)

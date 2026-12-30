@@ -20,7 +20,7 @@ struct RoutinenView: View {
             }
             .padding(Theme.Space.l)
         }
-        .trainingScreen()
+        .unterLeisteAusblenden().trainingScreen()
         .navigationTitle("Routinen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { Button { editing = Routine(name: "") } label: { Image(systemName: "plus") }.accessibilityLabel("Routine anlegen") }
@@ -98,7 +98,7 @@ struct RoutineEditor: View {
         NavigationStack {
             ScrollView { content.padding(Theme.Space.l) }
                 .scrollDismissesKeyboard(.interactively)
-                .trainingScreen()
+                .unterLeisteAusblenden().trainingScreen()
                 .navigationTitle(original.name.isEmpty ? "Neue Routine" : "Routine").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar; keyboard }
         }
@@ -119,8 +119,10 @@ struct RoutineEditor: View {
                 EmptyNote(symbol: "dumbbell", title: "Noch keine Übung", text: "Wähle die Übungen aus. Sätze, Gewicht und Pause stellst du danach ein.",
                           actionTitle: "Übungen hinzufügen") { sheet = .add }
             } else {
-                Button(ganz: "Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
-                Text.ganz("Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").font(.footnote).foregroundStyle(Theme.textSoft)
+                HStack(spacing: Theme.Space.xs) {
+                    Button(ganz: "Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
+                    InfoButton("Zahlen in der Routine", "Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").infoAtEdge()
+                }
             }
         }
     }

@@ -7,27 +7,60 @@ struct KoerperView: View {
     @Environment(AppModel.self) private var model
     @State private var showsProfile = false
     @State private var showsMath = false
+    @State private var showsDocuments = false
+    @State private var showsBody = false
+    @State private var entersBody = false
     @State private var entersLab = false
+    @State private var entersBlood = false
+    @State private var setup: AltersEinrichtung.Purpose?
+    @Environment(AppRouter.self) private var router
     @State private var picture: AltersBild?
+    /// Woche, deren Enthüllung sich schon von selbst geöffnet hat. Wer sie schließt, findet sie danach nur noch auf der Seite.
+    @State private var offered: DayKey?
+    /// Die Hauptseite liegt oben, keine Unterseite.
+    @State private var isAtRoot = false
 
     init() {}
 
     var body: some View {
         NavigationStack {
             ScrollView { content.padding(.bottom, Theme.Space.xxl) }
-                .background { BioHimmel().ignoresSafeArea() }
+                .onAppear { isAtRoot = true }.onDisappear { isAtRoot = false }
+                .unterLeisteAusblenden().background { BioHimmel().ignoresSafeArea() }
                 .shownPage(.body)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { barItems }
                 .refreshable { await model.refresh() }
                 .navigationDestination(isPresented: $showsProfile) { ProfilView() }
                 .navigationDestination(isPresented: $showsMath) { RechnungView() }
+                .navigationDestination(isPresented: $showsDocuments) { DokumenteView() }
+                .navigationDestination(isPresented: $showsBody) { KoerperwerteView() }
+                .sheet(isPresented: $entersBody) { KoerperwertEintrag() }
                 .sheet(isPresented: $entersLab) { LaborEintragView() }
+                .fullScreenCover(item: $setup) { AltersEinrichtung(purpose: $0) }
+                .onChange(of: opensSetup, initial: true) { if opensSetup { setup = .first } }
+                .onChange(of: opensReveal, initial: true) { if opensReveal, !hasSheet { offered = report?.asOf; setup = .weekly } }
+                .sheet(isPresented: $entersBlood) { LaborEintragView(markers: model.bloodMarkers) }
                 .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
         }
     }
 
     private var report: BioAgeReport? { model.output.bioAge }
+    /// Die Einrichtung kommt einmal von selbst, sobald es ein Ergebnis gibt. Bis dahin steht hier noch keine Zahl.
+    private var awaitsSetup: Bool { report != nil && model.data.profile.lifestyle?.isDone != true }
+    /// Jeden Montag liegt das neue Alter verdeckt bereit, bis es jemand aufdeckt.
+    private var isCovered: Bool { report?.isNew(after: model.data.profile.seenAgeWeek) == true && !awaitsSetup }
+    private var isFree: Bool { isAtRoot && !model.needsHealthAccess && router.section == .koerper && router.sheet == nil && !entersLab && !entersBlood && !entersBody }
+    private var opensSetup: Bool { awaitsSetup && isFree }
+    private var opensReveal: Bool { isCovered && isFree && setup == nil && offered != report?.asOf }
+    /// Auch die Blätter der Abschnitte darunter. Dann öffnet sich nichts von selbst, die Karte „Ansehen“ steht auf der Seite.
+    private var hasSheet: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil }
+    }
+    private var setupNote: String {
+        let known = KnownHabits(model.data.journal, today: model.day), count = (known.asksSmoking ? 1 : 0) + (known.asksDrinking ? 1 : 0)
+        return count == 0 ? "Sieh dir dein Ergebnis an." : count == 1 ? "Eine kurze Frage, dann siehst du es." : "Zwei kurze Fragen, dann siehst du es."
+    }
     /// Das Bild zum Teilen entsteht neu, sobald sich etwas darauf ändert.
     private var pictureKey: String {
         guard let report else { return "" }
@@ -36,11 +69,16 @@ struct KoerperView: View {
 
     private var barItems: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if let picture, report != nil, !model.needsHealthAccess {
+            if let picture, report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess {
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
             MehrMenu {
+                Button("Körperwerte eintragen", systemImage: "scalemass") { entersBody = true }
                 Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
+                Button("Dokumente", systemImage: "doc.text") { showsDocuments = true }
+                Button("Eigene Körperwerte", systemImage: "list.bullet") { showsBody = true }
+                if report != nil { Button("Rauchen und Alkohol", systemImage: "leaf") { setup = awaitsSetup ? .first : .edit } }
+                if report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess { Button("Enthüllung noch einmal ansehen", systemImage: "sparkles") { setup = .again } }
                 Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
             }
         }
@@ -49,10 +87,20 @@ struct KoerperView: View {
     @ViewBuilder private var content: some View {
         if let report, !model.needsHealthAccess {
             VStack(spacing: 0) {
-                AltersKopf(report: report)
+                let trust = model.trust(in: report)
+                if awaitsSetup {
+                    EmptyNote(symbol: "hourglass", title: "Dein biologisches Alter ist bereit", text: setupNote, actionTitle: "Ansehen") { setup = .first }
+                        .padding(.horizontal, Theme.Space.l)
+                } else if isCovered {
+                    EmptyNote(symbol: "sparkles", title: "Dein neues biologisches Alter ist da", text: "Deck es auf und sieh, wo du diese Woche stehst.", actionTitle: "Ansehen") { setup = .weekly }
+                        .padding(.horizontal, Theme.Space.l)
+                } else {
+                    AltersKopf(report: report, isUncertain: trust.value < BioAgeTrust.fair)
+                }
                 section {
-                    VertrauenKarte(report: report)
-                    BiomarkerListe(report: report)
+                    VertrauenKarte(report: report, trust: trust) { entersBlood = true }
+                    // Die Jahre der Biomarker ergeben zusammen den Unterschied und verrieten ihn vor dem Aufdecken.
+                    if !awaitsSetup, !isCovered { BiomarkerListe(report: report) }
                     LaborAbschnitt()
                     ZyklusEinstieg()
                     VerlaufListe()
@@ -61,7 +109,7 @@ struct KoerperView: View {
             }
         } else {
             section {
-                PageTitle("Biologie", alignment: .center).padding(.bottom, Theme.Space.l)
+                PageTitle("Biologie", alignment: .center).padding(.top, Theme.Space.xs).padding(.bottom, Theme.Space.l)
                 withoutReport
                 ZyklusEinstieg()
             }
@@ -95,7 +143,7 @@ struct KoerperView: View {
 
 /// Große Zahl in der Wölbung der Jahresskala, darunter das nächste Update.
 private struct AltersKopf: View {
-    let report: BioAgeReport
+    let report: BioAgeReport, isUncertain: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .footnote) private var gap = 36.0
 
@@ -121,19 +169,18 @@ private struct AltersKopf: View {
             VStack(spacing: 2) {
                 Text(Format.number(report.biological, digits: 1)).tracking(-1.5).scaledFigure(56, relativeTo: .largeTitle).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                     .overlay(alignment: .topTrailing) { if isUncertain { warning } }
-                Text.ganz(AltersText.sentence(report.delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(report.delta)).multilineTextAlignment(.center)
+                Text.ganz(AltersText.sentence(report.gap)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(report.gap)).multilineTextAlignment(.center)
             }
             .padding(.top, Theme.Space.l)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Biologisches Alter \(Format.number(report.biological, digits: 1)), \(AltersText.sentence(report.delta))\(isUncertain ? ", geringe Sicherheit" : "")")
+            .accessibilityLabel("Biologisches Alter \(Format.number(report.biological, digits: 1)), \(AltersText.sentence(report.gap))\(isUncertain ? ", ungenaue Schätzung" : "")")
             if report.history.count > 1 {
-                NavigationLink { AltersVerlaufView(report: report) } label: { WochenKapsel(change: report.weekChange) }.buttonStyle(.card)
+                NavigationLink { AltersVerlaufView(report: report) } label: { WochenKapsel(change: report.weekGap) }.buttonStyle(.card)
             }
         }
         .padding(.horizontal, Theme.Space.xl).frame(maxWidth: .infinity)
     }
 
-    private var isUncertain: Bool { report.confidence < 0.55 }
     private var warning: some View {
         Image(systemName: "exclamationmark.circle.fill").font(.system(size: 17)).foregroundStyle(Theme.onAccent, Theme.attention).offset(x: 20, y: 6)
     }
@@ -148,58 +195,59 @@ private struct AltersKopf: View {
 
 /// Kapsel unter der Zahl: Änderung zur letzten Woche, führt zum Verlauf.
 private struct WochenKapsel: View {
-    let change: Double?
+    let change: AgeGap?
 
     var body: some View {
         HStack(spacing: 6) {
-            if let change, abs(change) >= 0.05 {
-                Image(systemName: change < 0 ? "arrowtriangle.down.fill" : "arrowtriangle.up.fill").font(.system(size: 9)).foregroundStyle(KoerperText.color(change)).accessibilityHidden(true)
+            if let years = change?.years, years != 0 {
+                Image(systemName: years < 0 ? "arrowtriangle.down.fill" : "arrowtriangle.up.fill").font(.system(size: 9)).foregroundStyle(KoerperText.color(years)).accessibilityHidden(true)
             }
-            Text.ganz(text).foregroundStyle(Theme.text)
+            Text.ganz(change.map(AltersText.week) ?? "Verlauf ansehen").foregroundStyle(Theme.text)
             Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
         }
         .font(.footnote.weight(.semibold)).padding(.horizontal, 11).padding(.vertical, Theme.Space.xs)
         .background(Theme.cardStrong.opacity(0.72), in: .capsule)
         .tapArea().accessibilityElement(children: .combine).accessibilityHint("Öffnet den Verlauf")
     }
-
-    private var text: String {
-        guard let change else { return "Verlauf ansehen" }
-        return abs(change) < 0.05 ? "Wie letzte Woche" : "\(Format.signed(change)) zur letzten Woche"
-    }
 }
 
 /// Sätze zum Unterschied zwischen biologischem und Kalenderalter.
 enum AltersText {
-    static func sentence(_ delta: Double) -> String { abs(delta) < 0.5 ? "Etwa so alt wie im Kalender" : KoerperText.difference(delta) }
-    static func color(_ delta: Double) -> Color { abs(delta) < 0.5 ? Theme.textSoft : KoerperText.color(delta) }
+    static func sentence(_ gap: AgeGap) -> String { abs(gap.years) < 0.5 ? "Etwa so alt wie im Kalender" : KoerperText.difference(gap.years) }
+    static func week(_ change: AgeGap) -> String { change.years == 0 ? "Wie letzte Woche" : "\(Format.signed(change.years)) zur letzten Woche" }
+    static func color(_ gap: AgeGap) -> Color { abs(gap.years) < 0.5 ? Theme.textSoft : KoerperText.color(gap.years) }
 }
 
 // MARK: Vertrauen
 
 private struct VertrauenKarte: View {
-    let report: BioAgeReport
+    let report: BioAgeReport, trust: BioAgeTrust
+    let enterBlood: () -> Void
     @State private var showsSheet = false
+    /// Im Blatt „Blutwerte“ gewählt. Das Eintragen öffnet erst, wenn es zu ist, über einem zweiten Blatt ginge dort kein Menü auf.
+    @State private var wantsBlood = false
 
     var body: some View {
-        let color = report.trustColor, shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        let color = trust.color, shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
         Button { showsSheet = true } label: {
             HStack(spacing: Theme.Space.m) {
-                Image(systemName: "checkmark.seal.fill").font(.title3).foregroundStyle(color).accessibilityHidden(true)
+                Image(systemName: trust.symbol).font(.title3).foregroundStyle(color).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text.ganz("\(Format.percent(report.confidence)) Vertrauen").font(.subheadline.weight(.semibold)).foregroundStyle(color)
-                    Text.ganz(report.trustNote).font(.footnote).foregroundStyle(Theme.textSoft)
+                    Text.ganz("\(Format.percent(trust.value)) Vertrauen, \(trust.word)").font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                    Text.ganz(trust.hint(report)).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.right").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
             }
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m).frame(minHeight: 69)
             .background { shape.fill(Theme.card).overlay { shape.fill(color.opacity(0.13)) } }
-            .overlay { shape.strokeBorder(color.opacity(0.24), lineWidth: 1) }
+            .glassRim(line: color.opacity(0.24))
             .contentShape(shape).accessibilityElement(children: .combine)
         }
         .buttonStyle(.card)
-        .sheet(isPresented: $showsSheet) { VertrauenBlatt(report: report) }
+        .sheet(isPresented: $showsSheet, onDismiss: { if wantsBlood { wantsBlood = false; enterBlood() } }) {
+            VertrauenBlatt(report: report, trust: trust) { wantsBlood = true }
+        }
     }
 }
 
@@ -209,7 +257,10 @@ private struct BiomarkerListe: View {
     let report: BioAgeReport
 
     var body: some View {
-        SectionHeader("Alters-Biomarker").padding(.top, Theme.Space.l)
+        SectionHeader("Alters-Biomarker") {
+            InfoButton("Alters-Biomarker", "Jeder Bereich zeigt, wie stark er dich jünger oder älter macht.", "Das Ergebnis ist eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.")
+        }
+        .padding(.top, Theme.Space.l)
         ForEach(BioAgeReport.Marker.Group.allCases, id: \.self) { group in
             let markers = report.markers.filter { $0.group == group }
             if !markers.isEmpty {
@@ -222,8 +273,6 @@ private struct BiomarkerListe: View {
                 .buttonStyle(.card)
             }
         }
-        Text.ganz("Eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.").font(.footnote).foregroundStyle(Theme.textFaint)
-            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).padding(.top, 2)
     }
 }
 
@@ -331,7 +380,7 @@ private struct VerlaufListe: View {
                 }
                 .padding(.horizontal, Theme.Space.l).frame(minHeight: 50).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityValue(showsEmpty ? "aufgeklappt" : "zugeklappt")
+            .buttonStyle(.tap).accessibilityValue(showsEmpty ? "aufgeklappt" : "zugeklappt")
             if showsEmpty { rows(entries) }
         }
         .glassCard(padding: 0).padding(.top, Theme.Space.s)

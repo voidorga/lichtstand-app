@@ -30,32 +30,10 @@ extension VitalReport {
     }
     var shortName: String { kind.title }
     var valueText: String { value.map { text($0) } ?? "–" }
-    /// Kürzeste Form für die Säulen der Übersicht.
-    var tinyName: String {
-        switch kind {
-        case .restingHeartRate: "Ruhepuls"
-        case .hrv: "HRV"
-        case .respiratoryRate: "Atmung"
-        case .oxygenSaturation: "Sauerstoff"
-        case .wristTemperature: "Temp."
-        case .sleepDuration: "Schlaf"
-        }
-    }
-    /// Wert ohne lange Einheit, passend zu `tinyName`.
-    var compactValue: String {
-        guard let value else { return "–" }
-        switch kind {
-        case .sleepDuration: let m = Int(value.rounded()); return String(format: "%d:%02d", m / 60, m % 60)
-        case .oxygenSaturation: return "\(Format.number(plotted(value))) %"
-        case .wristTemperature: return "\(Format.number(value, digits: 1))°"
-        case .respiratoryRate: return Format.number(value, digits: 1)
-        case .restingHeartRate, .hrv: return Format.number(value)
-        }
-    }
 
     /// Lage in Worten, passend zur Bewertung aus dem Rechenkern.
     var positionWord: String {
-        guard let value else { return "keine Messung" }
+        guard let value else { return "kein Wert" }
         if let low, value < low { return "darunter" }
         if let high, value > high { return "darüber" }
         switch standing {
@@ -64,11 +42,8 @@ extension VitalReport {
         case .unknown: return "Bereich entsteht noch"
         }
     }
-    /// 0…1 auf der kleinen Skala; der übliche Bereich liegt zwischen 0,25 und 0,75.
-    var scalePosition: Double? {
-        guard let value, let low, let high, high > low else { return nil }
-        return min(max(0.25 + (value - low) / (high - low) * 0.5, 0), 1)
-    }
+    /// Lage als ganzer Satzteil, wo Platz ist: „im Bereich, aber unter deinem Mittel“.
+    var positionText: String { leaning.map { "\(positionWord), aber \($0)" } ?? positionWord }
     var rangeText: String? {
         guard let low, let high else { return nil }
         return "Dein Bereich: \(text(low)) bis \(text(high))"
@@ -83,10 +58,14 @@ extension VitalReport {
         case .sleepDuration: .sleepDuration
         }
     }
-    var explanation: String {
+    /// `basis` sagt, welche Größe hinter HRV und Ruhepuls steht.
+    func explanation(_ basis: NightBasis) -> String {
         switch kind {
-        case .restingHeartRate: "So oft schlägt dein Herz in Ruhe. Liegt der Wert mehrere Tage höher als sonst, können Anstrengung, Alkohol, Hitze oder ein Infekt dahinterstecken."
-        case .hrv: "Die Herzfrequenzvariabilität beschreibt, wie stark die Abstände zwischen Herzschlägen schwanken. Aussagekräftig ist nur der Vergleich mit dir selbst."
+        case .restingHeartRate: (basis.pulse == .sleep ? "Dein Durchschnittspuls im Schlaf. Apple Health berechnet den Ruhepuls anders." : "Dein Ruhepuls aus Apple Health.")
+            + " Liegt der Wert mehrere Tage höher als sonst, können Anstrengung, Alkohol, Hitze oder ein Infekt dahinterstecken."
+        case .hrv: "Die Herzfrequenzvariabilität beschreibt, wie stark die Abstände zwischen Herzschlägen im Schlaf schwanken, "
+            + (basis.variability == .rmssd ? "gemessen als RMSSD. Apple Health zeigt mit SDNN ein anderes Maß, die Zahlen sind deshalb verschieden." : "gemessen als SDNN.")
+            + " Aussagekräftig ist nur der Vergleich mit dir selbst."
         case .respiratoryRate: "Atemzüge pro Minute im Schlaf. Der Wert ist sonst sehr gleichmäßig, deshalb fallen schon kleine Änderungen auf."
         case .oxygenSaturation: "Anteil des Blutfarbstoffs, der Sauerstoff trägt. Ein lockeres Armband oder eine ungünstige Schlafposition verfälschen die Messung."
         case .wristTemperature: "Hauttemperatur am Handgelenk im Schlaf. Sie reagiert auf Raumwärme, Zyklus, Alkohol und Infekte."
@@ -107,13 +86,23 @@ struct VitalDetailView: View {
         DetailPage(title: kind.title, look: .glow(color)) {
             if let vital, vital.value != nil || !vital.history.isEmpty {
                 VitalCard(vital: vital, color: color)
-                Text.ganz(vital.explanation).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+                Text.ganz(vital.explanation(model.output.basis)).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if kind == .hrv { measurementLink }
                 ZyklusHinweis(vitals: [vital], only: kind)
             } else {
-                EmptyNote(symbol: kind.symbol, title: "Keine Messung", text: "Die Apple Watch misst diesen Wert vor allem nachts. Trage sie im Schlaf.")
+                EmptyNote(symbol: kind.symbol, title: kind == .hrv ? "Kein Wert" : "Keine Messung", text: "Die Apple Watch misst diesen Wert vor allem nachts. Trage sie im Schlaf."
+                    + (kind == .hrv ? " Wurde gemessen und es fehlt trotzdem ein Wert, steht der Grund unter „So wurde gemessen“." : ""))
+                if kind == .hrv { measurementLink }
             }
         }
+    }
+
+    private var measurementLink: some View {
+        NavigationLink { HRVMessungView() } label: {
+            Zielzeile { Text.ganz("So wurde gemessen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) }.glassCard(padding: 14, radius: 22)
+        }
+        .buttonStyle(.card)
     }
 }
 
@@ -148,7 +137,7 @@ struct VitalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
-            if vital.history.count >= 2 { chart } else {
+            if vital.history.count >= 2 { chart.padding(.top, ScrubPoint.labelRoom - Theme.Space.m) } else {
                 Text.ganz("Ab zwei gemessenen Tagen erscheint hier dein Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
             }
             if let range = vital.rangeText {
@@ -160,15 +149,22 @@ struct VitalCard: View {
         .glassCard()
     }
 
-    private var picked: Sample? { vital.history.nearest(to: selection) }
+    /// Der Tag unter dem Finger. Ohne Messung an dem Tag bleibt nur der Strich.
+    private var touched: ScrubPoint? {
+        guard let selection else { return nil }
+        let day = DayKey(selection)
+        guard let sample = vital.history.first(where: { DayKey($0.date) == day }) else { return .missing(at: selection, caption: HeuteText.shortDay(selection)) }
+        return ScrubPoint(x: sample.date, y: vital.plotted(sample.value), value: vital.text(sample.value), caption: HeuteText.shortDay(sample.date), color: color)
+    }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionHeader("Letzte 30 Tage") { TrendLink(metric: vital.trend) }.padding(.bottom, Theme.Space.s)
-            Text.ganz(picked.map { vital.text($0.value) } ?? vital.valueText)
+            Text.ganz(vital.valueText)
                 .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
-            Text.ganz(picked.map { HeuteText.shortDay($0.date) } ?? vital.positionWord)
-                .font(.footnote).foregroundStyle(picked == nil && vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
+            Text.ganz(vital.positionText)
+                .font(.footnote).foregroundStyle(vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
+            if vital.measurements == 1 { Text.ganz("aus 1 Messung").font(.footnote).foregroundStyle(Theme.textSoft) }
         }
     }
 
@@ -190,7 +186,6 @@ struct VitalCard: View {
 
     private var chart: some View {
         let points = points, days = days, scale = scale
-        let pick = picked.map { Sample($0.date, vital.plotted($0.value)) }
         return Chart {
             band(days)
             ForEach(points, id: \.date) { (s: Sample) in
@@ -201,10 +196,8 @@ struct VitalCard: View {
             ForEach(points, id: \.date) { (s: Sample) in
                 PointMark(x: .value("Tag", s.date), y: .value(vital.name, s.value)).foregroundStyle(color).symbolSize(14)
             }
-            selectionMark(pick)
         }
         .chartYScale(domain: scale)
-        .chartXSelection(value: $selection)
         .dayAxis(days, every: 7, atNoon: false)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
@@ -214,9 +207,9 @@ struct VitalCard: View {
                 }
             }
         }
-        .frame(height: 190)
-        .sensoryFeedback(.selection, trigger: pick?.date)
-        .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionWord). \(vital.rangeText ?? "")")
+        .frame(height: 200)
+        .scrub($selection, at: touched)
+        .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionText). \(vital.rangeText ?? "")")
     }
 
     @ChartContentBuilder private func band(_ days: ClosedRange<Date>) -> some ChartContent {

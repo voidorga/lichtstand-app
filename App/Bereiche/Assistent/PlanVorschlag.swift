@@ -54,9 +54,10 @@ struct PlanVorschlag: View {
             } else {
                 Button { accept(left) } label: {
                     // Vor dem Übernehmen fragt Lichtstand den Server, das kann dauern.
-                    if isBusy, record.outside != nil { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text.ganz(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) }
+                    if isBusy, record.outside != nil || isReading { ProgressView().tint(Theme.onAccent).accessibilityLabel("Wird geprüft") } else { Text.ganz(memory.map { memoryTitle($0, left) } ?? acceptTitle(review, left)) }
                 }
                 .buttonStyle(.main).disabled(isBusy || preview.isFailure)
+                if isBusy, isReading { Text.ganz(AppModel.waitsForTrainings).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
                 if startsNewPlan { second("Als Entwurf sichern") { accept(left, asDraft: true) }.disabled(isBusy || preview.isFailure) }
             }
             second("Verwerfen") { decline() }.disabled(isBusy)
@@ -68,6 +69,8 @@ struct PlanVorschlag: View {
 
     /// Alles daran ist inzwischen anders. Dann bleibt nur „Verwerfen“.
     private func isHopeless(_ review: PlanReview?) -> Bool { review.map { !$0.changes.isEmpty && $0.changes.allSatisfy { $0.issue?.isUserConflict == true } } ?? false }
+    /// Eine Planänderung wartet, bis die Trainings aus Apple Health da sind.
+    private var isReading: Bool { (model.awaitsFirstValues || model.isRefreshing) && model.actions.waitsForValues(record) }
     private var isMeal: Bool { record.actionID == "log_meal" }
     /// Ein neuer Plan, der gleich starten soll. Nur dann ist „Als Entwurf sichern“ etwas anderes als „Übernehmen“.
     private var startsNewPlan: Bool { record.actionID == "create_plan" && record.arguments?["active"]?.flag == true }
@@ -234,7 +237,7 @@ private struct Planinhalt: View {
                 if !plan.goal.isEmpty { Text.ganz(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
                 Text.ganz("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            if plan.weeks.count > 1 { weeks }
+            if plan.weeks.count > 1 { Wochenwahl(count: plan.weeks.count, selection: $shown) }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text.ganz(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 if week.isEmpty { Text.ganz("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
@@ -243,22 +246,6 @@ private struct Planinhalt: View {
                 }
             }
         }
-    }
-
-    private var weeks: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Theme.Space.s) {
-                ForEach(plan.weeks.indices, id: \.self) { index in
-                    let isOn = index == shown
-                    Button { shown = index } label: {
-                        Text.ganz("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-                            .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
-                    }
-                    .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
-                }
-            }
-        }
-        .scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: shown)
     }
 
     private func detail(_ unit: PlannedWorkout) -> String {
@@ -291,7 +278,7 @@ private struct Routineninhalt: View {
     }
 
     private func details(_ block: ExerciseBlock) -> [String] {
-        let work = block.sets.filter { $0.kind != .warmup }, warmups = block.sets.count - work.count
+        let work = block.sets.filter { $0.kind.countsAsWork }, warmups = block.sets.filter { $0.kind == .warmup }.count
         let amounts = work.map { set in set.seconds.map { "\($0) Sek." } ?? "\(set.reps)" }, weights = work.map(\.weightKg)
         var parts: [String] = []
         if let first = amounts.first { parts.append(Set(amounts).count == 1 ? "\(work.count) × \(first)" : amounts.joined(separator: ", ")) }

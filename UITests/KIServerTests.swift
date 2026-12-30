@@ -578,7 +578,7 @@ final class KIServerTests: XCTestCase {
         // Mit Tastatur und in großer Schrift bleiben Feld und Zeile frei.
         for (name, options) in [("", [String]()), ("gross-", Self.large), ("riesig-", Self.largest)] {
             let user = open("assistent", "text", more: options)
-            XCTAssertTrue(field(user).waitForExistence(timeout: 20)); user.settle()
+            XCTAssertTrue(field(user).isThere(within: 20)); user.settle()
             user.photograph(name + "ki-startseite", in: self)
             user.tap(field(user)); user.settle()
             user.photograph(name + "notruf-tastatur", in: self)
@@ -652,7 +652,7 @@ final class KIServerTests: XCTestCase {
     /// Ohne Zugriff und nach einem gescheiterten Laden kennt schon die erste Frage den Grund, warum Messwerte fehlen.
     func testGrundFehlenderWerte() {
         var user = Bediener(options: Self.server("text"))
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         XCTAssertTrue(firstBody(user).contains("fehlt noch der Zugriff"), "Claude erfährt nicht, dass der Zugriff fehlt")
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler", "-zugriffgefragt"] + Self.server("text"))
@@ -709,7 +709,7 @@ final class KIServerTests: XCTestCase {
     func testOhneServerGespraech() {
         for (name, options) in [("", [String]()), ("gross-", Self.large)] {
             let user = Bediener("assistent", options: options)
-            XCTAssertTrue(field(user).waitForExistence(timeout: 20)); user.settle()
+            XCTAssertTrue(field(user).isThere(within: 20)); user.settle()
             XCTAssertTrue(user.element("Ausführlicher mit Sprachmodell").exists, name + "Startseite: Der Weg zum Sprachmodell fehlt")
             seeFixedCall(user, name + "ohne Sprachmodell, Startseite")
             user.tap(field(user)); user.settle()
@@ -754,7 +754,7 @@ final class KIServerTests: XCTestCase {
 
     private func ask(_ text: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let target = field(user)
-        guard target.waitForExistence(timeout: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
+        guard target.isThere(within: 20) else { XCTFail("Das Eingabefeld fehlt", file: file, line: line); return }
         user.type(text, into: target)
         user.tap("Senden", file: file, line: line)
     }
@@ -787,7 +787,7 @@ final class KIServerTests: XCTestCase {
 
     private func enterCode(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let target = user.app.textFields["Einladungscode"]
-        guard target.waitForExistence(timeout: 10) else { XCTFail("Das Feld für den Code fehlt", file: file, line: line); return }
+        guard target.isThere(within: 10) else { XCTFail("Das Feld für den Code fehlt", file: file, line: line); return }
         user.type("ABCDEFGH23", into: target)
         XCTAssertEqual(target.value as? String, "ABCDE-FGH23", file: file, line: line)
     }
@@ -798,7 +798,7 @@ final class KIServerTests: XCTestCase {
 
     private func estimate(_ user: Bediener, _ text: String = "Zwei Brötchen mit Bergkäse") {
         let target = mealField(user)
-        guard target.waitForExistence(timeout: 20) else { XCTFail("Das Feld für die Beschreibung fehlt"); return }
+        guard target.isThere(within: 20) else { XCTFail("Das Feld für die Beschreibung fehlt"); return }
         user.type(text, into: target)
         user.app.swipeUp()
         // Mit dem Schätzen verschwindet das Formular und mit ihm die Tastatur.

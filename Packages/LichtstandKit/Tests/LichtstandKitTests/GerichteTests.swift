@@ -139,6 +139,15 @@ import Testing
         #expect(progress(journal([1, 2], 1), records: records)?.with == 1)
     }
 
+    /// Antworten ohne einen einzigen Messwert aus der Nacht danach sind etwas anderes als gar keine Antworten. Heute zählt noch nicht.
+    @Test func antwortenOhneMessung() {
+        let result = progress(journal([1, 2, 3], 1), records: [:])
+        #expect(result?.with == 0 && result?.without == 0 && result?.unmeasured == 3)
+        #expect(progress(journal([1, 2, 3], 1), records: history(60))?.unmeasured == 0)
+        #expect(progress(journal([0], 1), records: [:]) == nil)
+        #expect(progress([], records: [:]) == nil)
+    }
+
     @Test func genugTageOhneUnterschied() {
         let entries = journal(Array(1...6), 1) + journal(Array(7...12), 0), records = history(60)
         #expect(progress(entries, records: records)?.missing == 0); #expect(run(records, journal: entries).insights.isEmpty)
@@ -150,6 +159,6 @@ import Testing
         func report(_ grams: Double) -> NutritionReport {
             run(history(5), profile: p, meals: [MealEntry(date: at(lastDay, 12), slot: .lunch, food: food, grams: grams)]).days[lastDay]!.nutrition!
         }
-        #expect(abs(report(700).kcalUntilQuality - 100) < 1e-9 && report(700).qualityScore == nil); #expect(report(801).kcalUntilQuality == 0 && report(801).qualityScore != nil)
+        #expect(abs(report(700).kcalUntilQuality - 100) < 1e-9 && report(700).qualityScore == nil && report(700).mealPoints.count == 1); #expect(report(800).kcalUntilQuality == 0 && report(800).qualityScore != nil)
     }
 }

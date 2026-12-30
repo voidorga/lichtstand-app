@@ -4,6 +4,25 @@ import SwiftUI
 
 // Formularteile für alle Blätter und die Felder des Profils (Onboarding und Einstellungen).
 
+/// Vorname für die Begrüßung. Die ganze Zeile öffnet das Feld.
+struct NameFeld: View {
+    @Binding var name: String
+    /// Steht das Feld in einem gezeichneten Kasten, öffnet es damit auch dessen Rand, siehe `tippKasten`.
+    var box: FocusState<Bool>.Binding? = nil
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack {
+            Text("Name").foregroundStyle(Theme.text)
+            TextField(leise: "Optional", text: $name).multilineTextAlignment(.trailing).textContentType(.givenName).submitLabel(.done)
+                .focused($isFocused).focused(box: box).accessibilityLabel("Name")
+        }
+        .blassWennGesperrt().formularZeile()
+        .contentShape(.rect)
+        .onTapGesture { isFocused = true }
+    }
+}
+
 /// Geburtsdatum, das auch fehlen darf.
 struct GeburtsdatumFeld: View {
     @Binding var date: Date?
@@ -24,7 +43,7 @@ struct GeburtsdatumFeld: View {
         } else {
             Button { date = Self.suggestion } label: {
                 HStack {
-                    Text.ganz("Geburtsdatum").foregroundStyle(Theme.text)
+                    Text.ganz("Geburtsdatum").foregroundStyle(Theme.text).multilineTextAlignment(.leading)
                     Spacer()
                     Text("Eintragen").foregroundStyle(Theme.accent)
                 }
@@ -48,6 +67,8 @@ struct GeschlechtFeld: View {
 struct ZahlFeld: View {
     let title: String, unit: String, range: ClosedRange<Double>
     @Binding var value: Double?
+    /// Wie bei `NameFeld`.
+    var box: FocusState<Bool>.Binding? = nil
     @State private var text = ""
     @FocusState private var isFocused: Bool
 
@@ -60,7 +81,7 @@ struct ZahlFeld: View {
                 Text.ganz(title).foregroundStyle(Theme.text)
                 Spacer()
                 TextField(leise: "–", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(maxWidth: 90)
-                    .focused($isFocused).accessibilityLabel("\(title) in \(unit)")
+                    .focused($isFocused).focused(box: box).accessibilityLabel("\(title) in \(unit)")
                 Text.ganz(unit).foregroundStyle(Theme.textFaint)
             }
             if !isValid && !isFocused {
@@ -84,6 +105,10 @@ struct ZahlFeld: View {
             }
         }
     }
+}
+
+private extension View {
+    @ViewBuilder func focused(box: FocusState<Bool>.Binding?) -> some View { if let box { focused(box) } else { self } }
 }
 
 extension TextField where Label == Text {
@@ -172,8 +197,8 @@ extension View {
         disabled(isLocked).foregroundStyle(isLocked ? Theme.textSoft : Theme.accent).tint(isLocked ? Theme.textSoft : Theme.accent).formularZeile()
     }
 
-    /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit, auf Wunsch mit Schein. Schalter, Auswahl und Links sind mint, die Knöpfe der Kopfleiste bleiben weiß.
+    /// Einheitliches Aussehen aller Formularseiten: Karten auf Graphit in gleichem Abstand, Zeilen mindestens so hoch wie `formularZeile`, auf Wunsch mit Schein. Schalter, Auswahl und Links sind mint, die Knöpfe der Kopfleiste bleiben weiß.
     func lichtForm(_ glow: Color? = nil) -> some View {
-        self.scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).tint(Theme.accent).toggleStyle(SchalterStil()).pageBackground(glow, strength: 0.14)
+        self.scrollContentBackground(.hidden).listSectionSpacing(Abstand.section).environment(\.defaultMinListRowHeight, 52).scrollDismissesKeyboard(.interactively).tint(Theme.accent).toggleStyle(SchalterStil()).pageBackground(glow, strength: 0.14)
     }
 }

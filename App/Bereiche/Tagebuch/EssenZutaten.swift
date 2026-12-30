@@ -137,9 +137,7 @@ extension AppModel {
             if let index = list.firstIndex(where: { $0.id == recipe.id }) { list[index] = recipe } else { list.insert(recipe, at: 0) }
         }
         // Steht das Gericht schon unter „zuletzt benutzt“, soll dort nicht der alte Stand bleiben.
-        update(\.foods, recompute: false) { list in
-            if let food = recipe.food, let index = list.firstIndex(where: { $0.id == food.id }) { list[index] = food }
-        }
+        update(\.foods, recompute: false) { list in if let food = recipe.food { list.renew(food) } }
     }
 
     func deleteRecipe(_ recipe: Recipe) {

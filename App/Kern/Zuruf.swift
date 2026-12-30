@@ -13,12 +13,15 @@ enum Zuruf {
     /// Der nachgestellte Kalender nimmt wieder Einträge an.
     static var fixesCalendar: Bool { lock.withLock { isCalendarFixed } }
 
-    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat.
+    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor, mit `lichtstand.uhr.morgen` fünf Stunden. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat.
     static let listens: Void = {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
             Zuruf.lock.withLock { Zuruf.shift += 15 * 60 }
         }, "lichtstand.uhr.vor" as CFString, nil, .deliverImmediately)
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+            Zuruf.lock.withLock { Zuruf.shift += 5 * 3600 }
+        }, "lichtstand.uhr.morgen" as CFString, nil, .deliverImmediately)
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
             Zuruf.lock.withLock { Zuruf.isCalendarFixed = true }
         }, "lichtstand.kalender.geht" as CFString, nil, .deliverImmediately)
@@ -86,6 +89,8 @@ enum Halt: String, CaseIterable, Sendable {
     case antwort, suche, rechnen, zuruecknehmen
     /// Die fremde KI meldet sich mit dem Code, das Netz kommt wieder, die KI zieht ihren Vorschlag zurück.
     case ki, netz, rueckzug
+    /// Mit `-laden-haelt`: zuerst das Lesen der eigenen Daten, danach das Lesen aus Apple Health.
+    case laden
     /// Eine Meldung, die sonst nach ein paar Sekunden von selbst verschwindet, siehe `Kurzmeldung`.
     case meldung
 
@@ -129,6 +134,8 @@ enum Bewegungsmelder {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first else { return }
         let text = report(scenes.flatMap(\.windows).filter { $0 !== window })
+        // Das vorige verschwindet sofort, sonst läse ein Test bei zwei schnellen Rufen die alte Meldung.
+        window?.isHidden = true; window = nil
         // Ein eigenes Fenster: Hinter einem offenen Blatt sieht ein Test sonst nichts.
         let new = UIWindow(windowScene: scene)
         new.frame = CGRect(x: 0, y: 0, width: 1, height: 1); new.windowLevel = .alert + 1; new.isUserInteractionEnabled = false
@@ -150,7 +157,15 @@ enum Bewegungsmelder {
         }
         let known = Set(lines)
         let moving = known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(25).joined(separator: " | ")
-        return "\(moving). Zuletzt berührt: \(Zuruf.touches)"
+        return "\(moving). Zuletzt berührt: \(Zuruf.touches). Prozessor \(workingTime) von \(String(format: "%.2f", CACurrentMediaTime())) s"
+    }
+
+    /// Sekunden, die der Prozessor bisher für die App gerechnet hat, siehe `BilderTests.testRechenzeit`.
+    private static var workingTime: String {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        let seconds = Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1_000_000
+        return String(format: "%.2f", seconds)
     }
 
     private static func collect(_ layer: CALayer, isHidden: Bool, into lines: inout [String]) {

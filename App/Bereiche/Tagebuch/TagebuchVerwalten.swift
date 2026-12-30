@@ -2,10 +2,10 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Einträge ein- und ausschalten, anheften, sortieren, anlegen und eigene löschen.
+/// Einträge je Gruppe ein- und ausschalten, anheften, verschieben, sortieren, anlegen und eigene löschen.
 struct TagebuchVerwaltenView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showNew = false
     @State private var pendingDelete: JournalTag?
     @State private var showsPeriods = false
@@ -13,22 +13,15 @@ struct TagebuchVerwaltenView: View {
     private var own: [JournalTag] { model.data.tags.filter(\.isCustom) }
 
     var body: some View {
-        NavigationStack {
+        RisingPage {
             List {
-                Section {
-                    ForEach(model.data.tags) { tag in
-                        row(tag).deleteDisabled(!tag.isCustom)
+                ForEach(JournalTag.Category.allCases, id: \.self) { category in
+                    Section(ganz: category.title) {
+                        rows(active: category)
+                        rows(inactive: category)
                     }
-                    .onMove { source, target in
-                        model.update(\.tags, recompute: false) { $0.move(fromOffsets: source, toOffset: target) }
-                    }
-                    .onDelete { offsets in
-                        if let index = offsets.first, model.data.tags.indices.contains(index) { pendingDelete = model.data.tags[index] }
-                    }
-                } footer: {
-                    Text.ganz("Ziehe die Griffe, um die Reihenfolge zu ändern. Löschen kannst du nur eigene Einträge.")
+                    .listRowBackground(Theme.card)
                 }
-                .listRowBackground(Theme.card)
                 Section {
                     Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
                 }
@@ -36,7 +29,7 @@ struct TagebuchVerwaltenView: View {
                 if !own.isEmpty {
                     Section {
                         FreigabeSchalter()
-                    } header: { Text.ganz("Für KI freigeben") } footer: { Text.ganz(FreigabeSchalter.note) }
+                    } header: { FormTitel("Für KI freigeben") } footer: { Text.ganz(FreigabeSchalter.note) }
                     .listRowBackground(Theme.card)
                 }
                 Section {
@@ -44,11 +37,10 @@ struct TagebuchVerwaltenView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .unterLeisteAusblenden().lichtForm()
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Einträge verwalten")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .sheet(isPresented: $showNew) { TagebuchNeuView() }
             .sheet(isPresented: $showsPeriods) { ZyklusBlatt() }
             .confirmationDialog("Eintrag löschen?", isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { tag in
@@ -63,21 +55,44 @@ struct TagebuchVerwaltenView: View {
         Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
     }
 
-    private func row(_ tag: JournalTag) -> some View {
-        HStack(spacing: Theme.Space.m) {
-            Text.ganz(TagebuchEmoji.of(tag)).opacity(tag.isActive ? 1 : 0.45).accessibilityHidden(true)
-            Text.ganz(tag.name).foregroundStyle(tag.isActive ? Theme.text : Theme.textFaint)
-            Spacer(minLength: 0)
-            Button {
-                change(tag.id) { $0.isPinned.toggle() }
-            } label: {
-                Image(systemName: tag.isPinned ? "pin.fill" : "pin")
-                    .foregroundStyle(tag.isPinned ? Theme.accent : Theme.textFaint)
-                    .tapSquare()
+    /// Eingeschaltete stehen vorn, in derselben Reihenfolge wie im Journal. Nur sie lassen sich sortieren.
+    private func rows(active category: JournalTag.Category) -> some View {
+        let tags = model.data.tags.shown(in: category)
+        return ForEach(tags) { tag in row(tag).deleteDisabled(!tag.isCustom) }
+            .onMove { source, target in
+                model.update(\.tags, recompute: false) { $0.move(in: category, from: source, to: target) }
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(tag.isPinned ? "\(tag.name) lösen" : "\(tag.name) anheften")
-            Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden()
+            .onDelete { askToDelete(tags, $0) }
+    }
+
+    private func rows(inactive category: JournalTag.Category) -> some View {
+        let tags = model.data.tags.filter { !$0.isActive && $0.category == category }
+        return ForEach(tags) { tag in row(tag).deleteDisabled(!tag.isCustom) }.onDelete { askToDelete(tags, $0) }
+    }
+
+    private func askToDelete(_ tags: [JournalTag], _ offsets: IndexSet) {
+        if let index = offsets.first, tags.indices.contains(index) { pendingDelete = tags[index] }
+    }
+
+    private func row(_ tag: JournalTag) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        let other: JournalTag.Category = tag.category == .night ? .everyday : .night
+        return layout {
+            AktionsReihe(name: tag.name) {
+                ZeichenReihe(alignment: .center) {
+                    Text.ganz(TagebuchEmoji.of(tag)).opacity(tag.isActive ? 1 : 0.45).accessibilityHidden(true)
+                } content: {
+                    HStack(spacing: Theme.Space.s) {
+                        Text.ganz(tag.name).foregroundStyle(tag.isActive ? Theme.text : Theme.textFaint).fixedSize(horizontal: false, vertical: true)
+                        if tag.isPinned { Image(systemName: "pin.fill").font(.footnote).foregroundStyle(Theme.accent).accessibilityLabel("Angeheftet") }
+                    }
+                }
+            } actions: {
+                Button(tag.isPinned ? "Lösen" : "Anheften", systemImage: tag.isPinned ? "pin.slash" : "pin") { change(tag.id) { $0.isPinned.toggle() } }
+                Button("Zu „\(other.title)“ verschieben", systemImage: other == .night ? "moon" : "sun.max") { change(tag.id) { $0.category = other } }
+            }
+            // `SchalterStil` zeigt die Beschriftung in größter Schrift trotz `labelsHidden`, der Name stünde doppelt da.
+            Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden().toggleStyle(.switch)
         }
     }
 
@@ -112,7 +127,7 @@ struct TagebuchNeuView: View {
     @State private var kind = TagebuchArt.yesNo
     @State private var unit = "Stück"
     @State private var stepText = "1"
-    @State private var daypart = JournalTag.Daypart.day
+    @State private var category = JournalTag.Category.everyday
     @State private var isShared = false
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -123,11 +138,11 @@ struct TagebuchNeuView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        RisingPage {
             Form {
-                Section("Name") { TextField(leise: "zum Beispiel Sauna", text: $name) }.listRowBackground(Theme.card)
-                Section("Zeichen") { symbolGrid }.listRowBackground(Theme.card)
-                Section("Art") {
+                Section(ganz: "Name") { TextField(leise: "zum Beispiel Sauna", text: $name) }.listRowBackground(Theme.card)
+                Section(ganz: "Zeichen") { symbolGrid }.listRowBackground(Theme.card)
+                Section(ganz: "Art") {
                     MenueFeld(title: "Art", selection: $kind, options: TagebuchArt.allCases.map { ($0, $0.rawValue) })
                     if kind == .amount {
                         HStack {
@@ -137,7 +152,7 @@ struct TagebuchNeuView: View {
                         .formularZeile()
                         TagebuchZahlFeld(title: "Schrittweite", unit: unit, text: $stepText)
                     }
-                    MenueFeld(title: "Tageszeit", selection: $daypart, options: JournalTag.Daypart.allCases.map { ($0, $0.title) })
+                    MenueFeld(title: "Kategorie", selection: $category, options: JournalTag.Category.allCases.map { ($0, $0.title) })
                 }
                 .listRowBackground(Theme.card)
                 Section {
@@ -145,13 +160,9 @@ struct TagebuchNeuView: View {
                 } footer: { if !isPrivate { Text.ganz(FreigabeSchalter.note) } }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.accent)
+            .unterLeisteAusblenden().hauptknopf("Anlegen", isLocked: !isValid, action: create).lichtForm()
             .navigationTitle("Neuer Eintrag")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Anlegen") { create() }.disabled(!isValid) }
-            }
         }
     }
 
@@ -162,7 +173,7 @@ struct TagebuchNeuView: View {
                 Button {
                     symbol = item.symbol
                 } label: {
-                    Text.ganz(item.emoji).font(.title3)
+                    Text.ganz(item.emoji).font(.title3).dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // größer passt es nicht in den Kreis
                         .frame(width: 46, height: 46)
                         .background(isOn ? Theme.accent.opacity(0.35) : Theme.cardStrong, in: Circle())
                         .overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }
@@ -180,7 +191,7 @@ struct TagebuchNeuView: View {
         case .amount: .amount(unit: unit.trimmingCharacters(in: .whitespaces), step: step ?? 1)
         case .scale: .scale
         }
-        return JournalTag(id: "custom-\(UUID().uuidString)", name: trimmedName, symbol: symbol, input: input, daypart: daypart, isCustom: true)
+        return JournalTag(id: "custom-\(UUID().uuidString)", name: trimmedName, symbol: symbol, input: input, daypart: category == .night ? .evening : .day, isCustom: true)
     }
 
     private func create() {

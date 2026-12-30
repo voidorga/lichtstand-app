@@ -35,9 +35,7 @@ struct DayLoad {
 
         for w in day.workouts {
             hasData = true
-            let session = day.sessions.first { s in
-                w.strengthSessionID == s.id || (w.kind.isStrength && s.start < w.end && s.plausibleEnd > w.start)
-            }
+            let session = day.sessions.first { w.covers($0) }
             var points = 0.0, muscle = 0.0
             let measured = HeartZones.measure(w, maximum: maximum, resting: resting)
             if measured.coverage >= 0.5 || (measured.coverage > 0 && w.effort == nil) {
@@ -86,7 +84,7 @@ struct DayLoad {
     }
 
     static func setPoints(_ set: StrengthSet, best: Double?) -> Double {
-        guard set.done, set.kind != .warmup, set.reps > 0 || (set.seconds ?? 0) > 0 else { return 0 }
+        guard set.done, set.kind.countsAsWork, set.reps > 0 || (set.seconds ?? 0) > 0 else { return 0 }
         let kind = set.kind == .failure ? 1.2 : set.kind == .drop ? 0.8 : 1
         let work = set.reps > 0 ? Maths.curve(Double(set.reps), [(1, 0.6), (5, 0.9), (8, 1), (15, 1.15)]) : Maths.curve(Double(set.seconds ?? 0), [(10, 0.4), (30, 0.8), (60, 1.1)])
         var intensity = 1.0
@@ -179,13 +177,14 @@ extension Muscle {
 }
 
 enum LoadScore {
-    /// Zielbereich: Mittel der letzten 14 Tage, um bis zu ±16 Punkte nach der Erholung verschoben, ±10 Punkte breit.
+    /// Zielbereich: Mittel der letzten 14 Tage, um bis zu ±16 Punkte nach der Erholung verschoben (gemessen an `usualRecovery`), ±10 Punkte breit.
     /// Mit `isCautious` (niedrige Erholung oder mehrere auffällige Vitalwerte) gibt es kein Ziel, nur eine Obergrenze:
     /// Der Bereich beginnt bei 0 und endet 6 oder mehr Punkte unter dem Üblichen, aber nie unter 25. So passt ein normaler Alltag hinein.
+    static let usualRecovery = 64.0
     static func target(recentScores: [Double], recovery: Double?, isCautious: Bool = false) -> (low: Double, high: Double) {
         // Unter drei Vergleichstagen gilt ein mittlerer Startwert.
         let base = recentScores.count >= 3 ? Maths.mean(recentScores) ?? 45 : 45
-        let shift = recovery.map { Maths.clamp(($0 - 60) * 0.4, -16, 16) } ?? 0
+        let shift = recovery.map { Maths.clamp(($0 - usualRecovery) * 0.4, -16, 16) } ?? 0
         if isCautious { return (0, Maths.clamp(base + min(shift, -6), 25, 85)) }
         let middle = Maths.clamp(base + shift, 15, 85)
         return (middle - 10, middle + 10)

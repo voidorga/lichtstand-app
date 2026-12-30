@@ -19,15 +19,29 @@ extension BioAgeReport.Marker {
     var koerperColor: Color { isMeasured ? KoerperText.color(years) : Theme.textFaint }
 }
 
-extension BioAgeReport {
-    var trustColor: Color { confidence >= 0.8 ? Theme.good : Theme.attention }
-    var trustNote: String {
-        switch confidence {
-        case 0.995...: "Alles ist gemessen"
-        case 0.8...: "Fast alles ist gemessen"
-        case 0.55..<0.8: "Einige Werte fehlen oder haben Lücken"
-        default: "Viele Werte fehlen oder haben Lücken"
-        }
+extension BioAgeTrust {
+    var color: Color { value >= Self.good ? Theme.good : Theme.attention }
+    var symbol: String { value >= Self.fair ? "checkmark.seal.fill" : "exclamationmark.circle.fill" }
+    var word: String { value >= Self.good ? "gute Datenlage" : value >= Self.fair ? "grobe Schätzung" : "ungenau" }
+
+    /// Was das Vertrauen erhöhen würde, das Größte zuerst. Unter einem Prozentpunkt lohnt kein Hinweis.
+    func gains(_ report: BioAgeReport) -> [Gain] {
+        let markers = report.markers.map { Gain(marker: $0, share: $0.missingTrust) }
+        return (markers + [Gain(marker: nil, share: missingBlood)]).filter { $0.share >= 0.01 }.sorted { $0.share > $1.share }
+    }
+
+    /// Ein Satz für die Karte.
+    func hint(_ report: BioAgeReport) -> String {
+        let names = gains(report).prefix(2).map(\.name)
+        return names.isEmpty ? "Alles, was Lichtstand dafür nutzt, ist da" : "Es fehlen vor allem: \(names.joined(separator: ", "))"
+    }
+
+    /// Eine Möglichkeit, die Schätzung genauer zu machen. Ohne Marker sind es Blutwerte.
+    struct Gain: Identifiable {
+        let marker: BioAgeReport.Marker?, share: Double
+        var id: String { marker?.id ?? "blood" }
+        var name: String { marker?.name ?? "Blutwerte" }
+        var symbol: String { marker?.group.koerperSymbol ?? "testtube.2" }
     }
 }
 
@@ -61,13 +75,16 @@ struct BiomarkerGruppeView: View {
                 ForEach(markers) { marker in
                     NavigationLink { MarkerDetailView(marker: marker) } label: { MarkerKarte(marker: marker) }.buttonStyle(.card)
                 }
-                Text.ganz("Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen. Überschneiden sich Marker, zählt der schwächere nur teilweise.").font(.footnote).foregroundStyle(Theme.textFaint)
-                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(summary.color)
+        .unterLeisteAusblenden().pageBackground(summary.color)
         .navigationTitle(group.koerperName).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                InfoButton(group.koerperName, "Der Ring zeigt, wie viele Werte dich jünger (grün) oder älter (orange) machen. Hellgrau heißt ohne Unterschied, dunkel nicht gemessen.", "Überschneiden sich Marker, zählt der schwächere nur teilweise.", isInBar: true)
+            }
+        }
     }
 }
 
@@ -88,11 +105,12 @@ struct BiomarkerKopf: View {
 /// Ein Marker als Karte: Name, Messwert, Beitrag in Jahren.
 struct MarkerKarte: View {
     let marker: BioAgeReport.Marker
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text.ganz(marker.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                Text.ganz(marker.title(model.output.basis)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                 Text.ganz(marker.isMeasured ? marker.valueText : "Keine Messwerte").scaledFigure(19, relativeTo: .headline).foregroundStyle(marker.isMeasured ? Theme.text : Theme.textFaint)
                 if marker.isMeasured { Text.ganz(marker.koerperEffect).font(.footnote.weight(.semibold)).foregroundStyle(marker.koerperColor) }
             }
@@ -103,57 +121,98 @@ struct MarkerKarte: View {
     }
 }
 
-/// Erklärt die Prozentzahl und zeigt, welche Marker fehlen.
+/// Sagt ehrlich, wie genau das Alter ist, und was es genauer macht.
 struct VertrauenBlatt: View {
-    let report: BioAgeReport
+    let report: BioAgeReport, trust: BioAgeTrust
+    let enterBlood: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        let missing = report.markers.filter { !$0.isMeasured }, measured = report.markers.filter(\.isMeasured)
+        let gains = trust.gains(report), measured = report.markers.filter(\.isMeasured)
         KoerperBlatt(title: "Vertrauen") {
-            BiomarkerKopf(symbol: "checkmark.seal.fill", ring: [.init(report.trustColor, report.confidence)], title: Format.percent(report.confidence), note: report.trustNote, color: report.trustColor)
-            Text.ganz("Die Zahl sagt, wie vollständig deine Messwerte der vier Wochen vor dem \(KoerperText.date(report.asOf)) sind. Je höher sie ist, desto verlässlicher ist dein biologisches Alter. Die meisten Werte zählen voll, wenn sie an mindestens 20 Tagen gemessen sind.")
-                .font(.subheadline).foregroundStyle(Theme.textSoft)
-            if !missing.isEmpty {
-                SectionHeader("Das fehlt noch")
-                VStack(spacing: Theme.Space.s) {
-                    ForEach(missing) { marker in
-                        NavigationLink { MarkerDetailView(marker: marker) } label: {
-                            HStack { Text.ganz(marker.name).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(minLength: Theme.Space.s); ArrowBox() }.rowCard()
-                        }
-                        .buttonStyle(.card)
-                    }
-                }
+            BiomarkerKopf(symbol: trust.symbol, ring: [.init(trust.color, trust.value)], title: Format.percent(trust.value), note: headline, color: trust.color)
+            Text.ganz(meaning).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft)
+            if !gains.isEmpty {
+                SectionHeader("Das macht es genauer")
+                VStack(spacing: Theme.Space.s) { ForEach(gains) { row($0) } }
             }
+            if let bloodNote { Text.ganz(bloodNote).font(.footnote).foregroundStyle(Theme.textSoft) }
             if !measured.isEmpty {
-                SectionHeader("Gemessen")
+                SectionHeader("Schon dabei")
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    ForEach(measured) { marker in
-                        Label { Text.ganz(marker.name).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.subheadline)
-                    }
+                    if trust.blood == .current || trust.blood == .aging { present("Blutwerte") }
+                    ForEach(measured) { present($0.title(model.output.basis)) }
                 }
                 .glassCard()
             }
             Text.ganz("Eine Schätzung aus deinen Alltagswerten, kein medizinischer Befund.").font(.footnote).foregroundStyle(Theme.textFaint)
         }
     }
+
+    private var headline: String {
+        trust.value >= BioAgeTrust.good ? "Gute Datenlage" : trust.value >= BioAgeTrust.fair ? "Eine grobe Schätzung" : "Die Schätzung ist ungenau"
+    }
+
+    private var meaning: String {
+        let start = trust.value < BioAgeTrust.good ? "Dein wahrer Wert kann deutlich abweichen. " : ""
+        return start + "Uhr und iPhone zeigen, wie du lebst. Wie es deinem Körper damit geht, zeigen erst Körperwerte und Blutwerte. Über \(Format.percent(0.9)) geht das Vertrauen nie, denn es bleibt eine Schätzung."
+    }
+
+    private var bloodNote: String? {
+        switch trust.blood {
+        case .contradicts: "Deine Blutwerte passen nicht zu dieser Schätzung. Deshalb erhöhen sie das Vertrauen nicht."
+        case .unavailable: "Die Formel für Blutwerte ist nur für 20 bis 84 Jahre geprüft. Außerhalb davon zählen sie hier nicht."
+        case .missing, .aging, .outdated: "Blutwerte ändern dein biologisches Alter nicht. Sie prüfen es mit einer eigenen Messung und bleiben auf deinem iPhone."
+        case .current: nil
+        }
+    }
+
+    @ViewBuilder private func row(_ gain: BioAgeTrust.Gain) -> some View {
+        if let marker = gain.marker {
+            NavigationLink { MarkerDetailView(marker: marker) } label: { label(gain, marker.isMeasured ? "Zu wenige oder ältere Messungen" : "Noch nicht gemessen") }.buttonStyle(.card)
+        } else {
+            Button { enterBlood(); dismiss() } label: { label(gain, blood) }.buttonStyle(.card)
+        }
+    }
+
+    private var blood: String {
+        switch trust.blood { case .aging: "Über ein Jahr alt"; case .outdated: "Über zwei Jahre alt"; default: "Neun Werte aus einer Blutabnahme" }
+    }
+
+    private func label(_ gain: BioAgeTrust.Gain, _ note: String) -> some View {
+        ZeichenReihe(alignment: .center) {
+            Image(systemName: gain.symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent)
+                .frame(width: 34, height: 34).background(Theme.accent.opacity(0.14), in: .circle).accessibilityHidden(true)
+        } content: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text.ganz(gain.marker?.title(model.output.basis) ?? gain.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            Text("+\(Format.percent(gain.share))").lineLimit(1).fixedSize().font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.accent)
+        }
+        .rowCard().accessibilityElement(children: .combine)
+    }
+
+    private func present(_ name: String) -> some View {
+        Label { Text.ganz(name).foregroundStyle(Theme.text) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good) }.labelStyle(ZeichenUeberText()).font(.subheadline)
+    }
 }
 
-/// Blatt für Erklärungen: Titel, Schließen, scrollbarer Inhalt.
+/// Seite für Erklärungen mit Verweisen: Titel und scrollbarer Inhalt.
 struct KoerperBlatt<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        RisingPage {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) { content }
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(Theme.Space.l)
             }
-            .pageBackground()
+            .unterLeisteAusblenden().pageBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
-        .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
     }
 }

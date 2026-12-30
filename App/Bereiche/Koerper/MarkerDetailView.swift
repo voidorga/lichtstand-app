@@ -6,6 +6,8 @@ import SwiftUI
 struct MarkerDetailView: View {
     let marker: BioAgeReport.Marker
     @Environment(AppModel.self) private var model
+    @State private var editsAnswers = false
+    @State private var enters = false
 
     var body: some View {
         ScrollView {
@@ -14,12 +16,16 @@ struct MarkerDetailView: View {
                     .padding(.bottom, Theme.Space.l)
                 values
                 if let metric { trend(metric) }
+                if marker.group == .habits { Button(ganz: marker.isMeasured ? "Angaben ändern" : "Frage beantworten") { editsAnswers = true }.buttonStyle(.main) }
+                if let kind, !marker.isMeasured { Button(ganz: "Eintragen") { enters = true }.buttonStyle(.main) }
                 explanation
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(marker.isMeasured ? marker.koerperColor : nil)
-        .navigationTitle(marker.name).navigationBarTitleDisplayMode(.inline)
+        .unterLeisteAusblenden().pageBackground(marker.isMeasured ? marker.koerperColor : nil)
+        .sheet(isPresented: $enters) { if let kind { KoerperwertEintrag([kind]) } }
+        .fullScreenCover(isPresented: $editsAnswers) { AltersEinrichtung(purpose: .edit) }
+        .navigationTitle(marker.title(model.output.basis)).navigationBarTitleDisplayMode(.inline)
     }
 
     private var headline: String {
@@ -29,7 +35,7 @@ struct MarkerDetailView: View {
 
     private var values: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            ValueLine("Dein Schnitt", marker.isMeasured ? marker.valueText : "–")
+            ValueLine(marker.group == .habits ? "Dein Stand" : "Dein Schnitt", marker.isMeasured ? marker.valueText : "–")
             Divider().overlay(Theme.line)
             ValueLine("Ziel", marker.targetText)
         }
@@ -48,7 +54,10 @@ struct MarkerDetailView: View {
 
     private var explanation: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionHeader("Warum das zählt").padding(.top, Theme.Space.s)
+            SectionHeader("Warum das zählt") {
+                InfoButton("Beitrag zum Alter", "Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen.", "Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
+            }
+            .padding(.top, Theme.Space.s)
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text.ganz(reason).foregroundStyle(Theme.text)
                 if !marker.isMeasured {
@@ -56,18 +65,20 @@ struct MarkerDetailView: View {
                 }
             }
             .font(.subheadline).lineSpacing(3).glassCard()
-            Text.ganz("Der Beitrag beruht auf Beobachtungsstudien an vielen Menschen. Er beschreibt einen Zusammenhang und sagt nichts Sicheres über dich als Einzelnen.")
-                .font(.footnote).foregroundStyle(Theme.textFaint).padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.xs)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
+
+    /// Lässt sich von Hand eintragen.
+    private var kind: BodyKind? { marker.id == "bodyFat" ? .bodyFat : marker.id == "leanMass" ? .leanMass : nil }
 
     private var metric: TrendMetric? {
         switch marker.id {
         case "sleepDuration": .sleepDuration
         case "steps": .steps
         case "vo2Max": .vo2Max
-        case "restingHeartRate": .restingHeartRate
+        // Hier zählt der Ruhepuls aus Apple Health. Zeigt der Verlauf den Puls im Schlaf, wäre das eine andere Größe.
+        case "restingHeartRate": model.output.basis.pulse == .appleHealth ? .restingHeartRate : nil
         case "bodyFat": .bodyFat
         default: nil
         }
@@ -82,11 +93,11 @@ struct MarkerDetailView: View {
         case "vigorousMinutes": "Bewegung mit hohem Puls, zum Beispiel Intervalle oder schnelle Spiele. Im Training zählen Zone 4 und 5, im Alltag ab 70 Prozent deiner Pulsreserve. Schon wenige Minuten je Woche machen in Studien einen Unterschied."
         case "strengthTraining": "Krafttraining erhält Muskeln und Knochen. Der größte Nutzen liegt in Studien bei etwa 30 bis 60 Minuten je Woche."
         case "vo2Max": "Die VO₂max beschreibt, wie viel Sauerstoff dein Körper unter Last nutzen kann. Verglichen wird mit dem mittleren Wert deiner Altersgruppe und deines Geschlechts."
-        case "restingHeartRate": "Ein niedriger Ruhepuls ist oft ein Zeichen für ein gut trainiertes Herz. Jeweils zehn Schläge mehr hängen in Studien mit einem etwa neun Prozent höheren Risiko zusammen."
+        case "restingHeartRate": "Ein niedriger Ruhepuls ist oft ein Zeichen für ein gut trainiertes Herz. Hier zählt der Ruhepuls aus Apple Health, nicht dein Puls im Schlaf. Jeweils zehn Schläge mehr hängen in Studien mit einem etwa neun Prozent höheren Risiko zusammen."
         case "bodyFat": "Ein hoher Körperfettanteil hängt mit einem höheren Risiko zusammen, ein sehr niedriger ebenfalls. Waagen schätzen den Wert nur grob."
         case "leanMass": "Magermasse im Verhältnis zu deiner Körpergröße. Nur deutlich zu wenig zählt hier dagegen, zusätzliche Muskeln geben keinen Bonus."
-        case "alcohol": "Ab ungefähr 100 Gramm reinem Alkohol je Woche sinkt in Studien die Lebenserwartung. Lichtstand rechnet mit 12 Gramm je Glas."
-        case "smoking": "Rauchen ist der stärkste einzelne Faktor in dieser Liste. Gezählt wird, was du in den letzten vier Wochen eingetragen hast."
+        case "alcohol": "Ab ungefähr 100 Gramm reinem Alkohol je Woche sinkt in Studien die Lebenserwartung. Lichtstand rechnet mit 12 Gramm je Glas. Was du früher getrunken hast, zählt nicht, weil Studien das nicht sicher trennen können.\n\nDein Journal geht vor, sobald du an 14 Tagen in vier Wochen geantwortet hast. Claude und verbundene KIs kennen dein Alter nur ohne deine Angaben von hier. Sie nennen deshalb manchmal eine andere Zahl."
+        case "smoking": "Rauchen ist der stärkste einzelne Faktor in dieser Liste. Nach dem Aufhören sinkt das zusätzliche Risiko, nach etwa 20 Jahren ist es fast weg.\n\nFür heute geht dein Journal vor, sobald du an 14 Tagen in vier Wochen geantwortet hast. Claude und verbundene KIs kennen dein Alter nur ohne deine Angaben von hier. Sie nennen deshalb manchmal eine andere Zahl."
         default: "Dieser Wert fließt mit seinem Schnitt der letzten vier Wochen in dein biologisches Alter ein."
         }
     }
@@ -99,8 +110,8 @@ struct MarkerDetailView: View {
         case "strengthTraining": "Zeichne ein Training auf oder trage es nach, dann zählt auch die Zeit für Kraft."
         case "vo2Max": "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
         case "restingHeartRate": "Dafür fehlen Ruhepulswerte. Trage die Apple Watch über den Tag."
-        case "bodyFat", "leanMass": "Trage deinen Körperfettanteil in Apple Health ein oder verbinde eine Waage."
-        case "alcohol", "smoking": "Beantworte den Eintrag im Journal an mindestens 14 Tagen in vier Wochen, auch wenn die Antwort null ist."
+        case "bodyFat", "leanMass": "Trag den Wert hier ein oder verbinde eine Waage mit Apple Health. Was du diese Woche misst, zählt ab der nächsten Berechnung am Montag."
+        case "alcohol", "smoking": "Beantworte die Frage hier oder den Eintrag im Journal an mindestens 14 Tagen in vier Wochen, auch wenn die Antwort null ist."
         default: "Dafür fehlen Messwerte."
         }
     }

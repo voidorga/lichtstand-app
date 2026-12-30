@@ -54,6 +54,13 @@ private final class Haengewache: NSObject, XCTestObservation {
     }
 }
 
+extension XCUIElement {
+    /// Wie `waitForExistence`, sieht aber sofort nach. XCTest wartet vor dem ersten Blick rund eine Sekunde, auch wenn das Element längst dasteht.
+    /// Nur, wo danach `Bediener.type`, `Bediener.tap("…")` oder `settle` kommt: Die warten selbst und suchen das Element neu. Vor einem Bild, einem abgelesenen Wert oder
+    /// „ist nicht da“ bleibt `waitForExistence`, sonst zählt noch ein Element der vorigen Seite. Für „verschwindet“ gibt es aus demselben Grund kein Gegenstück.
+    func isThere(within timeout: TimeInterval) -> Bool { exists || waitForExistence(timeout: timeout) }
+}
+
 /// Startet die App deutsch, tippt nach Beschriftung und legt Bilder im Testergebnis ab.
 @MainActor
 struct Bediener {
@@ -96,8 +103,8 @@ struct Bediener {
     /// So viele Tipps kamen in diesem Durchgang nicht an oder bewirkten nichts.
     private static var noted = 0
 
-    /// Die Uhr der App in jedem Test, der nichts anderes sagt: beim ersten Start 11 Uhr und danach mitlaufend, egal wann der Lauf beginnt. Sonst wäre eine
-    /// Mahlzeit nachts ein Snack, und um Mitternacht wechselte mitten im Test der Tag. Einmal je Lauf bestimmt, damit sich zwischen zwei Starts nichts verschiebt.
+    /// Die Uhr der App in jedem Test, der nichts anderes sagt: beim ersten Start 11 Uhr und danach mitlaufend, egal wann der Lauf beginnt. Sonst
+    /// wechselte um Mitternacht mitten im Test der Tag. Einmal je Lauf bestimmt, damit sich zwischen zwei Starts nichts verschiebt.
     static let day: [String: String] = zone(at: 11)
     /// Die Uhr des Rechners, nur für den echten Kalender: iOS legt ganztägige Einträge nach der Zeitzone des Geräts ab.
     static let systemTime: [String: String] = [:]
@@ -147,7 +154,32 @@ struct Bediener {
     enum Halt: String {
         case antwort, suche, rechnen, zuruecknehmen
         case ki, netz, rueckzug
+        case laden
         case meldung
+    }
+
+    /// Anteil eines Prozessorkerns, den die App rechnet, während niemand etwas tut. 1 heißt: dauernd.
+    func load(over seconds: TimeInterval = 5) -> Double? {
+        guard let start = workingTime() else { return nil }
+        Thread.sleep(forTimeInterval: seconds)
+        guard let end = workingTime(), end.clock > start.clock else { return nil }
+        return (end.work - start.work) / (end.clock - start.clock)
+    }
+    private func workingTime() -> (work: Double, clock: Double)? {
+        let field = app.descendants(matching: .any)["bewegungen"].firstMatch
+        // Jede Meldung nennt die Uhrzeit, eine neue lautet deshalb immer anders als die vorige.
+        let last = field.exists ? (try? field.snapshot())?.label : nil
+        Self.call("lichtstand.bewegungen")
+        for _ in 0..<20 {
+            if field.waitForExistence(timeout: 1), let label = (try? field.snapshot())?.label, label != last {
+                guard let part = label.components(separatedBy: "Prozessor ").last else { return nil }
+                let numbers = part.replacingOccurrences(of: " s", with: "").components(separatedBy: " von ").compactMap { Double($0) }
+                guard numbers.count == 2 else { return nil }
+                return (work: numbers[0], clock: numbers[1])
+            }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return nil
     }
 
     /// Schreibt ins Protokoll, was sich in der App gerade bewegt. `Scripts/ruhe.sh` und die Bilder nennen sonst nur, dass etwas hing, nicht was.
@@ -252,7 +284,7 @@ struct Bediener {
     /// Kurz nach dem Start steht ein Knopf schon im Baum, liegt aber noch nirgends. `isHittable` und `tap()` brechen dann den Test ab. Wartet, bis geladen
     /// ist und das Element an einem Ort bleibt. Liegt es weiter unten auf der Seite, wartet es nur kurz: Dorthin rollt der Aufrufer.
     private func waitForPlace(of target: XCUIElement) {
-        _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
+        waitForValues()
         let start = Date(), screen = app.frame
         var last: CGRect?
         while Date().timeIntervalSince(start) < 8 {
@@ -269,9 +301,25 @@ struct Bediener {
         return target.isHittable
     }
 
+    /// Wartet auf das Ende des Ladebildschirms und der Platzhalter danach.
+    private func waitForValues() {
+        _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
+        _ = app.otherElements["Wird geladen"].firstMatch.waitForNonExistence(timeout: 20)
+    }
+
+    /// Der erste Treffer, der frei liegt, notfalls nach Rollen. Unter einem Blatt steht auch die verdeckte Seite im Baum, `firstMatch` träfe dort oft sie.
+    func front(_ matches: XCUIElementQuery) -> XCUIElement? {
+        _ = matches.firstMatch.waitForExistence(timeout: 8)
+        for _ in 0..<12 where !Haengewache.shared.isOver {
+            if let found = matches.allElementsBoundByIndex.first(where: { isFree($0) }) { return found }
+            timed("Rollen") { app.swipeUp(velocity: .slow) }
+        }
+        return matches.allElementsBoundByIndex.first { isReachable($0) }
+    }
+
     /// Wartet, bis geladen ist und Balken und Bögen eingelaufen sind.
     func settle() {
-        _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
+        waitForValues()
         Thread.sleep(forTimeInterval: 1.2)
     }
 
@@ -283,7 +331,7 @@ struct Bediener {
     /// Tippt; liegt das Element weiter unten, wird vorher gescrollt.
     func tap(_ text: String, in type: XCUIElement.ElementType = .button, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: type)
-        guard target.waitForExistence(timeout: 8) || scroll(to: target) else { XCTFail("„\(text)“ fehlt", file: file, line: line); return }
+        guard target.isThere(within: 8) || scroll(to: target) else { XCTFail("„\(text)“ fehlt", file: file, line: line); return }
         waitForPlace(of: target)
         // Den untersten Rand fängt iOS für die Home-Geste ab, dort kommt kein Tipp an. Das kleine iPhone hat sie nicht.
         if !isReachable(target) || (app.frame.height > 800 && target.frame.midY > app.frame.maxY - 40) { _ = scroll(to: target) }
@@ -305,27 +353,50 @@ struct Bediener {
         tap(target, at: place, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 15) == .completed }
     }
 
+    /// Zieht die Seite am linken Rand, dort liegt kein Knopf, und hält am Ende an. Höhen und Abstand vom Rand als Anteil des Bildschirms.
+    /// `.slow` ohne Schwung, sonst rollt die Seite weiter als der Finger.
+    func drag(from start: CGFloat, to end: CGFloat, x: CGFloat = 0.02, velocity: XCUIGestureVelocity = .default) {
+        guard !Haengewache.shared.isOver else { return }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: end))
+        timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: velocity, thenHoldForDuration: 0.3) }
+    }
+
     /// Rollt, bis `place` frei zwischen Kopfleiste und unterem Rand liegt. Ein ganzer Wisch schöbe ein Ziel knapp unter dem Rand auf dem kleinen
     /// iPhone bis unter die Kopfleiste, wo kein Tipp ankommt. Deshalb kleine Schritte, die am Ende halten, und notfalls einer zurück.
-    private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40) -> Bool {
-        func drag(from start: CGFloat, to end: CGFloat) {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: start)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: end))
-            timed("Rollen") { from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.3) }
-        }
+    /// Steht unten eine Leiste fest (`untenFest`), endet die Seite für den Tipp an deren Oberkante.
+    /// `side`: Anteil der Breite, an dem gezogen wird, sonst ganz am Rand neben allen Knöpfen.
+    private func reach(_ target: XCUIElement, at place: XCUICoordinate, margin: CGFloat = 40, side: CGFloat = 0.02) -> Bool {
         for _ in 0..<40 where !Haengewache.shared.isOver {
+            // Der Finger beginnt immer über der Leiste.
+            let bar = topOfBar(), start = min(0.7, bar.map { ($0 - 24) / app.frame.height } ?? 0.7)
             if target.exists {
                 let top = app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0, height = place.screenPoint.y
+                if let bar, bar > top + 60 {
+                    // In größter Schrift ist ein Ziel oft höher als das, was über der Leiste frei bleibt. Dann zählt nur die Stelle für den Tipp.
+                    let isBetween = height > top + 16 && height < bar - 8
+                    if isBetween, isReachable(target) || target.frame.height > bar - top { return true }
+                    if isInBar(target) { return true }
+                    if isBetween || height <= top + 16 { drag(from: 0.4, to: 0.6, x: side); continue }
+                    // Kein Schritt ist länger als der freie Platz, sonst spränge das Ziel darüber hinweg.
+                    drag(from: start, to: start - min(0.35, (bar - top) * 0.6 / app.frame.height), x: side)
+                    continue
+                }
                 if height > top + 16, isFree(target, margin: margin) { return true }
-                if height <= top + 16 { drag(from: 0.4, to: 0.6); continue }
+                if height <= top + 16 { drag(from: 0.4, to: 0.6, x: side); continue }
             }
-            drag(from: 0.7, to: 0.35)
+            drag(from: start, to: max(start - 0.35, 0.15), x: side)
         }
         // Am Ende der Seite geht es nicht weiter.
         return isReachable(target)
     }
 
+    private var bars: XCUIElementQuery { app.descendants(matching: .any).matching(identifier: "leiste-unten") }
+    /// Oberkante der Leiste, die unten fest steht. `nil`: Die Seite hat keine.
+    private func topOfBar() -> CGFloat? { bars.allElementsBoundByIndex.compactMap { self.place(of: $0) }.filter(app.frame.intersects).map(\.minY).min() }
+    private func isInBar(_ target: XCUIElement) -> Bool { isReachable(target) && bars.descendants(matching: target.elementType).matching(NSPredicate(format: "label == %@", target.label)).firstMatch.exists }
+
     /// Rollt in beide Richtungen, bis die Mitte frei liegt. Für Seiten, auf denen das Ziel auch weiter oben stehen kann.
-    func reach(_ target: XCUIElement) -> Bool { reach(target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), margin: app.frame.height > 800 ? 40 : 0) }
+    func reach(_ target: XCUIElement, side: CGFloat = 0.02) -> Bool { reach(target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), margin: app.frame.height > 800 ? 40 : 0, side: side) }
 
     /// So lange darf iOS für seinen Rechte-Dialog brauchen. Auf einem frisch gestarteten Simulator waren 21 Sekunden schon zu wenig.
     static let healthDialog: TimeInterval = 90
@@ -343,7 +414,7 @@ struct Bediener {
     /// Ein Hinweis über der Seite, ohne Rollen zu sehen. `picture`: vor dem Schließen fotografieren.
     func confirmNotice(_ title: String, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let alert = app.alerts[title].firstMatch, button = alert.buttons["Verstanden"].firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 20), "Der Hinweis „\(title)“ fehlt", file: file, line: line)
+        XCTAssertTrue(alert.isThere(within: 20), "Der Hinweis „\(title)“ fehlt", file: file, line: line)
         settle()
         if let picture { photograph(picture.name, in: picture.test) }
         guard button.exists, button.isHittable, app.frame.contains(alert.frame) else { XCTFail("Der Hinweis „\(title)“ ist nicht ganz zu sehen", file: file, line: line); return }
@@ -475,6 +546,30 @@ struct Bediener {
         for _ in 0..<4 where !button.exists { app.swipeDown(velocity: .fast) }
         guard button.waitForExistence(timeout: 5) else { XCTFail("Bereich „\(tab)“ fehlt", file: file, line: line); return }
         touch(button)
+        // Das Menü wächst erst aus der Leiste.
+        if tab == "Eintragen" { _ = Rueckruf.wait(5) { isReachable(app.buttons["Wasser"].firstMatch) } }
+    }
+
+    /// Titel eines offenen Blatts: die Kopfleiste einer ganzen Seite oder die Überschrift eines `CompactSheet`. Ein Knopf mit demselben Namen zählt nicht.
+    func sheetTitle(_ title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "(identifier == 'blatt-titel' AND label == %@) OR (elementType == %d AND identifier == %@)", title, XCUIElement.ElementType.navigationBar.rawValue, title)).firstMatch
+    }
+
+    /// Öffnet über das Plus ein Eintragsblatt. `title`: seine Überschrift, wenn sie anders heißt als der Knopf.
+    func openEntry(_ name: String, title: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        open(tab: "Eintragen", file: file, line: line)
+        // Genau dieser Name: „250 ml Wasser eintragen“ enthält auch „Wasser“.
+        let button = app.buttons[name].firstMatch
+        guard button.waitForExistence(timeout: 8), isReachable(button) || reach(button, side: 0.06) else { XCTFail("„\(name)“ fehlt im Menü hinter dem Plus", file: file, line: line); return }
+        tap(button, file: file, line: line) { sheetTitle(title ?? name).waitForExistence(timeout: 10) }
+    }
+
+    /// Im Journal steht heute genau so viel Wasser, z. B. „250 ml“. „1.250 ml“ zählt nicht.
+    func expectWater(_ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) { expectDrink("Wasser", amount, timeout: timeout, file: file, line: line) }
+    func expectDrink(_ drink: String, _ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
+        open(tab: "Journal", file: file, line: line)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label MATCHES %@", drink, ".*[^0-9.]" + amount + "([^0-9].*)?")).firstMatch
+        expect(row, "\(drink) \(amount)", timeout, file, line)
     }
 }
 
@@ -537,7 +632,7 @@ extension XCTestCase {
     func showScreens(_ screens: [String], pages: Int, prefix: String = "", options: [String] = []) {
         for screen in screens {
             let user = Bediener(screen, options: options)
-            XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "\(screen) bleibt leer")
+            XCTAssertTrue(user.app.staticTexts.firstMatch.isThere(within: 20), "\(screen) bleibt leer")
             user.settle()
             let small = user.smallTargets()
             XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe in \(prefix)\(screen): \(small.joined(separator: ", "))")

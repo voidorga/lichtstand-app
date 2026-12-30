@@ -63,11 +63,12 @@ public struct FileStore: Sendable {
                 written[slot.file] = data; stamps[slot.file] = slot.stamp(collections)
             } catch { damaged.append(slot) }
         }
-        collections.settle()
+        collections.settle(locked: Set(locked.map(\.key)), damaged: Set(damaged.map(\.key)))
         // Vor dem Beiseitelegen vermerkt: Endet die App danach, läse der nächste Start sonst nur „keine Pläne“.
         let isDamaged = damaged.contains { $0.key == PlanReading.key }, losesPlans = isDamaged || shortened.contains(PlanReading.file)
         if losesPlans { do { try Data().write(to: planLoss, options: Self.options) } catch { if isDamaged { unread.insert(PlanReading.file) } } }
         plans = PlanReading(isRead: !locked.contains { $0.key == PlanReading.key }, isPartial: losesPlans || FileManager.default.fileExists(atPath: planLoss.path))
+        clean(&collections, lost: Set((damaged + locked).map(\.file)).union(shortened))
         guard !damaged.isEmpty || !locked.isEmpty else { return collections }
 
         if !damaged.isEmpty {
@@ -85,6 +86,17 @@ public struct FileStore: Sendable {
         throw LoadProblem(collections: collections, damaged: damaged.filter { !$0.isConfidential }.map(\.title), locked: locked.map(\.title),
                           deleted: damaged.filter(\.isConfidential).map(\.title), clearing: Set(damaged.compactMap { Self.clearable[$0.key] }).sorted(), plans: plans)
     }
+
+    /// Räumt die mitgelieferten Routinen auf. Fehlt etwas, das ihre Benutzung belegt, bleiben sie. Fehlende Trainings und Pläne merken sich auch spätere Starts.
+    private func clean(_ collections: inout UserCollections, lost: Set<String>) {
+        if written[Self.routinesFile] == nil { collections.restoreStarters() }
+        let needed: Set = [Self.routinesFile, Self.sessionsFile, PlanReading.file, "aenderungen.json"]
+        guard lost.isDisjoint(with: needed), !plans.isPartial else { return }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        guard !names.contains(where: { $0.hasPrefix(Self.sessionsFile + ".defekt-") }) else { return }
+        collections.dropUnusedStarters()
+    }
+    private static let routinesFile = "vorlagen.json", sessionsFile = "krafttrainings.json"
 
     /// Schreibt nur, was sich geändert hat. Eine leere Liste vertraulicher Gespräche heißt: Datei weg.
     public mutating func save(_ data: UserData, now: Date = Date()) throws {

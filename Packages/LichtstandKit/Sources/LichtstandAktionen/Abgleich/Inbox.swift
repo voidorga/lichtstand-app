@@ -314,12 +314,19 @@ struct SentCopies: Codable, Sendable, Equatable {
         if let i = copies[area.rawValue]?.lastIndex(where: { $0.asOf == asOf }) { copies[area.rawValue]?[i].isConfirmed = true }
     }
 
+    /// Aus den eigenen Daten, nicht aus `ReadContext`: Dort fehlt schon, was nicht hinausgeht.
     static func marks(plans: [TrainingPlan], routines: [Routine]) -> [UUID: String] {
         Dictionary(plans.map { ($0.id, mark($0)) } + routines.map { ($0.id, mark($0)) }, uniquingKeysWith: { $1 })
     }
     /// Abgehakte Einheiten zählen nicht als Änderung am Plan.
     static func mark(_ plan: TrainingPlan) -> String { mark(encoding: plan.shareable.undoing(doneUnits: plan.doneUnits)) }
-    static func mark(_ routine: Routine) -> String { mark(encoding: routine.shareable) }
+    /// Mit Notizen und eigenen Satzpausen, die keine KI sieht: Eine Änderung nach altem Stand nähme sie sonst ungefragt mit. Deshalb nicht `shareable`.
+    /// Die Form bleibt, sonst passte nach einem Update kein gespeichertes Kennzeichen mehr.
+    static func mark(_ routine: Routine) -> String {
+        var whole = routine
+        whole.name = routine.name.shareable; whole.note = routine.note.shareable
+        return mark(encoding: whole)
+    }
     private static func mark(encoding value: some Encodable) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

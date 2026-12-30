@@ -79,8 +79,8 @@ private struct DemoMaker {
         var profile = UserProfile()
         profile.name = "Demo"; profile.sex = .male; profile.heightCm = 176; profile.weightGoalKg = 75
         profile.birthDate = calendar.date(byAdding: .day, value: -13_900, to: today.start(calendar))
-        profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
-        let input = EngineInput(records: records, profile: profile, strength: sessions, journal: journal, tags: DefaultTags.all, meals: meals)
+        profile.lifestyle = Lifestyle(isDone: true); profile.seenAgeWeek = today.monday; profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
+        let input = EngineInput(records: records, profile: profile, strength: sessions, journal: journal, tags: DefaultTags.start, meals: meals)
         return (input, StarterRoutines.all, plan(trainedToday: records[today]?.workouts.isEmpty == false))
     }
 
@@ -155,7 +155,7 @@ private struct DemoMaker {
     /// Gewohnheiten des Vortags, damit die Einblicke nachvollziehbare Zusammenhänge zeigen.
     /// `recovery` in Streuungen, `hours` Schlafdauer, `deep` Anteil am üblichen Tiefschlaf.
     static func habits(_ b: DayPlan) -> (recovery: Double, hours: Double, deep: Double) {
-        var recovery = -0.2, hours = 0.0, deep = 1.0
+        var recovery = -0.33, hours = -0.08, deep = 1.0
         func apply(_ isOn: Bool, _ change: (Double, Double, Double)) {
             guard isOn else { return }
             recovery += change.0; hours += change.1; deep *= change.2
@@ -163,10 +163,10 @@ private struct DemoMaker {
         apply(b.alcohol > 0, (-0.9, -0.5, 0.6))
         apply(b.isStressful, (-0.4, -0.25, 0.88))
         apply(b.lateCaffeine, (-0.5, -0.45, 0.8))
-        apply(b.screen, (-0.35, -0.35, 0.9))
+        apply(b.screen, (-0.45, -0.45, 0.85))
         apply(b.morningLight, (0.45, 0.2, 1.12))
-        apply(b.stretched, (0.4, 0.15, 1.15))
-        apply(b.meditated, (0.4, 0.2, 1.12))
+        apply(b.stretched, (0.55, 0.25, 1.2))
+        apply(b.meditated, (0.55, 0.3, 1.17))
         return (recovery, hours, deep)
     }
     func sleepingPulse(_ p: DayPlan) -> Double { 53 - 3 * p.progress }
@@ -195,6 +195,7 @@ private struct DemoMaker {
 
         let pulse = sleepingPulse(p) - 2.6 * state
         r.overnightHRV = (72 + 10 * p.progress) * exp(0.17 * state)
+        r.overnightRMSSD = r.overnightHRV
         r.overnightHeartRate = pulse
         r.restingHeartRate = (pulse + normal(1.5, 0.6)).rounded()
         r.respiratoryRate = 14.2 + (p.isIll ? 1.8 : 0) + normal(0, 0.25)
@@ -324,6 +325,7 @@ private struct DemoMaker {
         let awake = max(0, min(end, now).timeIntervalSince(p.wake)) / 3600
         r.steps = total
         r.distanceMeters = (total * 0.78).rounded()
+        r.flightsClimbed = (total / 800).rounded()
         r.activeKcal = (total * 0.036 + r.workouts.reduce(0) { $0 + ($1.energyKcal ?? 0) } * 0.75 + awake * 9).rounded()
         r.basalKcal = (1890 * share).rounded()
         r.exerciseMinutes = r.workouts.reduce(0) { $0 + $1.minutes } + (total / 700).rounded()
@@ -413,6 +415,25 @@ private extension Double {
     func rounded(toQuarter: Bool) -> Double { (self * 4).rounded() / 4 }
 }
 
+// MARK: Körperwerte
+
+public extension DemoData {
+    /// Zwei Messungen auf einer Körperwaage, frei erfunden. Was auch im Verlauf steht, stimmt damit überein.
+    static func bodyResults(_ records: [DayKey: DayRecord]) -> [BodyResult] {
+        let days = records.values.filter { $0.weightKg != nil && $0.bodyFat != nil }.map(\.day).sorted()
+        guard let last = days.last else { return [] }
+        let scans: [(day: DayKey, muscle: Double, water: Double, bone: Double, visceral: Double, waist: Double)] = [
+            (days.last { $0 <= last.adding(-9) } ?? last, 38.6, 59.8, 3.4, 5, 83), (days.last { $0 <= last.adding(-70) } ?? days[0], 37.9, 58.9, 3.4, 6, 85),
+        ]
+        return scans.enumerated().flatMap { index, scan -> [BodyResult] in
+            guard let record = records[scan.day], let weight = record.weightKg, let fat = record.bodyFat else { return [] }
+            let rows: [(BodyKind, Double)] = [(.weight, weight), (.bodyFat, fat * 100), (.muscleMass, scan.muscle), (.bodyWater, scan.water), (.boneMass, scan.bone), (.visceralFat, scan.visceral), (.waist, scan.waist)]
+            let date = scan.day.start().addingTimeInterval(8 * 3600)
+            return rows.enumerated().map { row, item in BodyResult(id: UUID(uuidString: "00000000-0000-4000-8000-0000000002\(index)\(row)") ?? UUID(), kind: item.0, value: item.1, date: date, changed: date) }
+        }
+    }
+}
+
 // MARK: Laborwerte
 
 public extension DemoData {
@@ -460,4 +481,9 @@ public extension DemoData {
         ["albumin", "g/l", "44", "35", "52"], ["creatinine", "mg/dl", "0,91", "0,70", "1,20"], ["crp", "mg/l", "1,1", "", "5,0"],
         ["ferritin", "µg/l", "74", "30", "400"], ["vitamin-d", "ng/ml", "19", "30", "60"], ["tsh", "mU/l", "1,9", "0,4", "4,0"],
     ]
+}
+
+public extension DayRecord {
+    /// Für Bilder: eine Nacht ohne HRV.
+    mutating func dropVariability() { overnightRMSSD = nil; overnightHRV = nil; hrv = [] }
 }

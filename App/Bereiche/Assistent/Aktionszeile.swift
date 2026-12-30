@@ -196,7 +196,7 @@ extension ChangeRecord {
             if case .drink(let value, _) = edits.first, value.kind == .caffeine { return ("cup.and.saucer.fill", Theme.goldEdge) }
             if arguments?["kind"]?.text == "caffeine" { return ("cup.and.saucer.fill", Theme.goldEdge) }
             return ("drop.fill", Theme.water)
-        case "log_meal": return ("fork.knife", Theme.food)
+        case "log_meal": return ("fork.knife", Theme.nutrition)
         case "set_journal_entry": return ("book.closed.fill", Theme.sleep)
         case "log_workout": return ("figure.run", Theme.load)
         case "save_routine": return ("dumbbell.fill", Theme.strength)

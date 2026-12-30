@@ -5,21 +5,25 @@ import Foundation
 public struct UserCollections: Sendable {
     public var profile = UserProfile()
     public var settings = AppSettings()
-    public var tags = DefaultTags.all
+    public var tags = DefaultTags.start
     public var journal: [JournalEntry] = []
     public var meals: [MealEntry] = []
     public var foods: [Food] = []                 // eigene und zuletzt benutzte
     public var recipes: [Recipe] = []             // eigene Gerichte
-    public var routines = StarterRoutines.all
+    public var routines: [Routine] = []           // nur selbst angelegte und was ein Plan braucht
     public var customExercises: [Exercise] = []
     public var sessions: [StrengthSession] = []
+    public var exerciseNotes: [String: String] = [:]      // eigene Notiz je Übung, gilt in jedem Training
     public var plans: [TrainingPlan] = []
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
+    public var pulsePeaks: [PulsePeak] = []       // höchster gehaltener Puls je Training
     public var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
     public var wakeAlarm = WakeAlarm()
     public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
     public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
+    public var documents: [HealthDocument] = []   // Angaben zu abgelegten Dokumenten, die Dateien liegen daneben
+    public var bodyResults: [BodyResult] = []     // Körperwerte, die Apple Health nicht kennt oder noch nicht hat
     public var cycle: [CycleEntry] = []           // noch nicht in Apple Health
     public var memories = MemoryBook()            // was der Assistent sich merkt
     public var conversations = ConversationList() // Gespräche mit dem Assistenten
@@ -107,17 +111,33 @@ public extension UserCollections {
     var sharedMemories: [Memory] { settings.usesMemory ? memories.shareable : [] }
 
     /// Nach dem Lesen aller Dateien. War das Gedächtnis beschädigt, kennen alte Gespräche und Änderungen noch Nummern daraus. „Vergiss m2“ träfe sonst
-    /// eine andere Zeile.
-    mutating func settle() {
+    /// eine andere Zeile. `locked` und `damaged` nennen Sammlungen, die sich gerade oder nie mehr lesen lassen.
+    mutating func settle(locked: Set<String> = [], damaged: Set<String> = []) {
+        renewJournal(locked: locked, damaged: damaged)
         confidential.dropUnreadable()
         dropOrphans()
         let known = (conversations.all + confidential.all).flatMap { $0.chat?.memories ?? [] }.map(\.number)
             + changes.flatMap(\.edits).compactMap { if case .memory(let before, let after) = $0 { (after ?? before)?.number } else { nil } }
         memories.reserve(upTo: known.max() ?? 0)
     }
+
+    /// Stellt ältere Daten einmal auf die kürzere Vorgabe um, wenn die Person nichts selbst ausgewählt hatte.
+    private mutating func renewJournal(locked: Set<String>, damaged: Set<String>) {
+        if !tags.contains(where: { $0.id == DefaultTags.morningFeeling.id }) { tags.append(DefaultTags.morningFeeling) }
+        // Eine beschädigte Auswahl beginnt neu. Was beantwortet ist, bleibt dabei sichtbar.
+        if damaged.contains("tags"), !damaged.contains("journal"), !locked.contains("journal") {
+            let answered = Set(journal.map(\.tagID))
+            for index in tags.indices where answered.contains(tags[index].id) { tags[index].isActive = true }
+        }
+        // Ohne Einträge und Antworten lässt sich nicht sagen, was bleiben muss. Was nur gesperrt ist, versucht der nächste Start noch einmal.
+        let needed: Set<String> = ["tags", "journal"]
+        guard !settings.hasNewJournal, locked.isDisjoint(with: needed) else { return }
+        settings.hasNewJournal = true
+        if damaged.isDisjoint(with: needed) { tags = DefaultTags.renewed(tags, answered: Set(journal.map(\.tagID))) }
+    }
 }
 
-/// Getränk oder Gewicht, das nur in der App liegt. Sobald Apple Health es annimmt, zieht es dorthin um.
+/// Getränk, das nur in der App liegt, in älteren Dateien auch ein Gewicht. Sobald Apple Health es annimmt, zieht es dorthin um.
 public struct LocalValue: Codable, Sendable, Identifiable, Hashable {
     public enum Kind: String, Codable, Sendable { case water, caffeine, weight }
     public var id: UUID, kind: Kind, amount: Double, date: Date
@@ -149,16 +169,41 @@ public extension UserCollections {
         recipes = [Recipe(name: "Reispfanne", portions: 3, ingredients: ingredients)]
         wakeAlarm.weekdays = Array(1...7); wakeAlarm = wakeAlarm.armed(at: Date())
         (labResults, labMarkers) = DemoData.labResults(today: demo.input.records.keys.max() ?? .today)
+        documents = HealthDocument.samples(today: demo.input.records.keys.max() ?? .today)
+        bodyResults = DemoData.bodyResults(demo.input.records)
         if let last = demo.input.records.keys.max() { cycle = DemoCycle.entries(today: last) }
     }
 }
 
 public extension [Food] {
-    /// Setzt ein gegessenes Lebensmittel an den Anfang. Fremde fallen nach `limit` weg, selbst angelegte bleiben immer.
+    /// Ist dasselbe Lebensmittel gespeichert, gilt dessen Wahl von Hand, auch „Automatisch“: Ein Korb kann älter sein.
+    func grouped(_ food: Food) -> Food {
+        guard let known = first(where: { $0.id == food.id }) else { return food }
+        var result = food
+        result.scoreGroup = known.scoreGroup
+        return result
+    }
+    /// Merkt sich die Wahl von Hand, auch für ein Lebensmittel, das hier noch fehlt, etwa aus dem Gespräch. `nil` nimmt sie zurück.
+    /// Gelöschte eigene Lebensmittel und Gerichte legt das nicht neu an. `recipes`: alle, die es noch gibt.
+    mutating func setGroup(_ group: FoodGroup?, for food: Food, recipes: [Recipe]) {
+        guard contains(where: { $0.id == food.id }) else {
+            guard group != nil, food.origin != .own, food.origin != .recipe || recipes.contains(where: { $0.foodID == food.id }) else { return }
+            var new = food
+            new.scoreGroup = group
+            use(new)
+            return
+        }
+        for index in indices where self[index].id == food.id { self[index].scoreGroup = group }
+    }
+    /// Bringt ein gespeichertes Lebensmittel auf den neuen Stand. Die Wahl von Hand bleibt.
+    mutating func renew(_ food: Food) {
+        if let index = firstIndex(where: { $0.id == food.id }) { self[index] = grouped(food) }
+    }
+    /// Setzt ein gegessenes Lebensmittel an den Anfang. Fremde fallen nach `limit` weg, selbst angelegte und solche mit einer Wahl von Hand bleiben.
     mutating func use(_ food: Food, limit: Int = 200) {
         removeAll { $0.id == food.id }
         insert(food, at: 0)
-        self = enumerated().filter { $0.offset < limit || $0.element.origin == .own }.map(\.element)
+        self = enumerated().filter { $0.offset < limit || $0.element.origin == .own || $0.element.scoreGroup != nil }.map(\.element)
     }
 }
 
@@ -186,6 +231,10 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var cycle = CycleSettings()
     /// „Karten vom Assistenten“ auf Übersicht und Fitness. Aus, bis die Person es einschaltet, denn dann fragt die App von selbst.
     public var assistantCards = false
+    /// Das Journal hat schon die kürzere Vorgabe. In älteren Dateien fehlt das, dann stellt `settle` einmal um.
+    var hasNewJournal = true
+    /// „Nicht jetzt“ auf die Frage nach dem Namen. Die Übersicht fragt dann nicht mehr.
+    public var skipsNameQuestion = false
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -209,7 +258,12 @@ public struct AppSettings: Codable, Sendable, Equatable {
         confidentialUsesMemory = try c.decodeIfPresent(Bool.self, forKey: .confidentialUsesMemory) ?? d.confidentialUsesMemory
         cycle = try c.decodeIfPresent(CycleSettings.self, forKey: .cycle) ?? d.cycle
         assistantCards = try c.decodeIfPresent(Bool.self, forKey: .assistantCards) ?? d.assistantCards
+        hasNewJournal = try c.decodeIfPresent(Bool.self, forKey: .hasNewJournal) ?? false
+        skipsNameQuestion = try c.decodeIfPresent(Bool.self, forKey: .skipsNameQuestion) ?? d.skipsNameQuestion
     }
+
+    /// Ob die Übersicht nach dem Namen fragt. Mit Beispieldaten nie, dort gehört das Profil zum Beispiel.
+    public func asksForName(_ profile: UserProfile) -> Bool { onboardingDone && !demoMode && !skipsNameQuestion && profile.firstName == nil }
 
     /// Fassung 1.0 merkte sich den Namen des Modells. Opus war dort voreingestellt, deshalb zählt es nur, wenn Claude auch gewählt war.
     private static func wasThorough(_ decoder: Decoder, _ coach: CoachProvider) -> Bool {
@@ -246,6 +300,20 @@ public struct UserData: Sendable {
 
     /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
     public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
+    /// Ältere Versionen legten ein Gewicht, das Apple Health nicht annahm, zu den Getränken. Hier kommt es zu den Körperwerten, mit derselben Kennung.
+    /// Der Aufrufer sichert und entfernt es erst danach mit `handedOver`, sonst ginge es bei einem Abbruch zwischen den beiden Dateien verloren.
+    public mutating func copyOldWeights() -> [UUID] {
+        let old = own.localValues.filter { $0.kind == .weight }
+        own.bodyResults += old.filter { value in !own.bodyResults.contains { $0.id == value.id } }.map { BodyResult(id: $0.id, kind: .weight, value: $0.amount, date: $0.date, changed: $0.date) }
+        return old.map(\.id)
+    }
+    /// Ältere Fassungen merkten sich Pause und Planeinheit des laufenden Trainings neben den Dateien. Liefert, ob es etwas zu sichern gibt.
+    public mutating func adoptOldTraining(_ data: Data) -> Bool {
+        guard let old = try? JSONDecoder().decode(OldTrainingMemo.self, from: data), let index = own.sessions.firstIndex(where: { $0.id == old.sessionID }) else { return false }
+        return own.sessions[index].adopt(old)
+    }
+    /// Dateien, deren Eintrag fehlte. Sie gehören immer zu den eigenen Daten.
+    public mutating func recover(_ found: [HealthDocument]) { own.documents += found.filter { new in !own.documents.contains { $0.id == new.id } } }
     /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.
     public mutating func adopt(_ alarm: WakeAlarm) { own.wakeAlarm = alarm }
     /// Entfernt abgelaufene vertrauliche Gespräche, auch die eigenen, während die Beispieldaten zu sehen sind. `answering`: Dort läuft noch eine Antwort, das zählt
@@ -283,5 +351,27 @@ public struct UserData: Sendable {
         var current = sample ?? UserCollections()
         current.settings = own.settings
         sample = current
+    }
+}
+
+extension UserCollections {
+    /// Bis 1.1 standen in jeder Liste vier Routinen, die niemand angelegt hatte. Weg darf nur, was unverändert, nie benutzt und in keinem Plan ist und
+    /// was keine Änderung des Assistenten oder einer KI nennt. Nur aufrufen, wenn alles dafür Nötige vollständig gelesen ist.
+    mutating func dropUnusedStarters() {
+        var used = Set(sessions.compactMap(\.routineID)).union(plans.flatMap { $0.weeks.joined().compactMap(\.routineID) })
+        let candidates = routines.filter { !used.contains($0.id) && StarterRoutines.isUntouched($0) }.map(\.id)
+        guard !candidates.isEmpty else { return }
+        for record in changes {
+            guard let text = (try? JSONEncoder().encode(record)).map({ String(decoding: $0, as: UTF8.self).lowercased() }) else { return }
+            // In einem Vorschlag kann die Kennung gekürzt stehen, und der Anfang ist bei allen vieren gleich.
+            if record.isOpen, text.contains(StarterRoutines.sharedPrefix) { return }
+            used.formUnion(candidates.filter { text.contains($0.uuidString.lowercased()) })
+        }
+        routines.removeAll { candidates.contains($0.id) && !used.contains($0.id) }
+    }
+
+    /// Die Datei der Routinen fehlt oder ist nicht lesbar: Was ein Plan von den mitgelieferten braucht, ist wieder da.
+    mutating func restoreStarters() {
+        routines += StarterRoutines.missing(plans.flatMap { $0.weeks.joined().compactMap(\.routineID) }, in: routines)
     }
 }

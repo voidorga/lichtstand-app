@@ -9,6 +9,9 @@ src=(App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten Komplikati
 hits=$(grep -rnE 'Color\((red|hue|white|hex|\.sRGB)|#colorLiteral|\.foregroundStyle\(\.(red|green|blue|orange|yellow|purple|pink|mint|teal|cyan|indigo)\)' "${src[@]}" --include='*.swift' | grep -v 'LichtstandUI/Theme.swift')
 [ -n "$hits" ] && report "Farbe außerhalb von Theme.swift. Lösung: Farbton aus Theme benutzen." "$hits"
 
+hits=$(grep -rnE 'RoundedRectangle\([^)]*\)\.strokeBorder\(Theme\.(line|nightLine), *lineWidth: *1\)' App --include='*.swift')
+[ -n "$hits" ] && report "Eigene Kartenlinie, rundherum gleich hell. Lösung: glassCard, rowCard oder glassRim(radius:), dort kommt das Licht von oben." "$hits"
+
 hits=$(grep -rnEi 'TODO|FIXME|coming soon|bald verfügbar|demnächst|lorem ipsum|Button\([^)]*\) *\{ *\}|action: *\{ *\}' "${src[@]}" --include='*.swift')
 [ -n "$hits" ] && report "Unfertige Stelle. Lösung: fertig bauen oder aus der Oberfläche nehmen." "$hits"
 
@@ -37,11 +40,11 @@ hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichte
 [ -n "$hits" ] && report "Zwei Vorlese-Namen am selben Text. Lösung: Text.ganz(…, spoken: …) statt .accessibilityLabel(…) dahinter." "$hits"
 # Der Grund bringt die Umbruchwache mit, ohne ihn meldet sich auf einer Seite niemand.
 grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.swift && grep -q '\.umbruchwache()' App/Bereiche/Assistent/AntwortBausteine.swift \
-  || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground, nightSkyBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"
+  || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 # „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
 # Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
   while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
@@ -65,6 +68,14 @@ hits=$(grep -rnF 'systemName: "ellipsis"' App/Bereiche/Tagebuch --include='*.swi
 # Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
+
+# Während der Suche blendet iOS die obere Leiste aus, dann fehlt „Fertig“ und das Blatt lässt sich nicht schließen.
+hits=$(grep -rlF '.searchable(' App --include='*.swift' | xargs grep -lE 'placement: \.(confirmation|cancellation)Action' | xargs -r grep -LF '.searchPresentationToolbarBehavior(.avoidHidingContent)')
+[ -n "$hits" ] && report "Suchfeld in einem Blatt mit Knopf in der oberen Leiste, beim Suchen verschwindet er. Lösung: .searchPresentationToolbarBehavior(.avoidHidingContent) hinter .searchable." "$hits"
+
+# Open-Meteo verlangt die Nennung mit Verweis und Lizenz, sie steht im WetterBlatt.
+hits=$(grep -rnE '\.temperature\b' App --include='*.swift' | grep -vE '^App/(Kern/WeatherService|Bereiche/Heute/Wetter)\.swift:')
+[ -n "$hits" ] && report "Temperatur ohne Weg zur Quelle. Lösung: WetterKapsel oder WetterKopf benutzen, ein Tipp darauf öffnet das WetterBlatt mit Verweis und Lizenz." "$hits"
 
 # iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
 hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
@@ -98,11 +109,46 @@ hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausli
 
 # Ohne Grund und Abstand liegt ein fester Knopf mitten auf dem Text dahinter. `safeAreaBar` von iOS hat selbst einen. Die Fußzeile der Weckerstellen und die Pausenleiste bringen ihren eigenen Grund mit.
 hits=$(grep -rnE 'safeAreaInset\(edge: *\.bottom' App --include='*.swift' | grep -vE '^App/Bereiche/(Assistent/AntwortBausteine|Wecker/WeckerStellenSheet|Training/KraftView)\.swift:')
-[ -n "$hits" ] && report "Leiste am unteren Rand ohne Grund. Lösung: .untenFest { … } benutzen, für ein Blatt mit Text Textblatt oder TagebuchBlatt." "$hits"
+[ -n "$hits" ] && report "Leiste am unteren Rand ohne Grund. Lösung: .untenFest { … } benutzen, für den Hauptknopf eines Formulars .hauptknopf(…), für ein Blatt mit Text Textblatt." "$hits"
 
 # Übergebene Handlungen dürfen fehlen. Mit eigenem Rand bliebe von der leeren Leiste ein dunkler Block mitten auf der Karte.
 hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n]*content: \w+\)|[A-Z]\w*(?:\([^\n]*\))? \{\s*\w+\(\)|\w+\(\))/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Leiste am unteren Rand mit übergebenen Handlungen, ohne Handlung bleibt ein dunkler Block stehen. Lösung: .untenFest(actions(), margins: …) { … } benutzen, dort steht dann gar nichts." "$hits"
+
+# Blätter und Formulare haben überall denselben Kopf, Hauptknopf und dieselben Überschriften. Je Datei steht hier, wie viele alte Stellen es noch gibt. Umgestellt
+# werden sie in Issue #64. Die Zahl muss genau stimmen, sonst wäre nach dem Umstellen wieder Platz für eine alte Stelle.
+alter_stil='
+Koerper/KoerperwertEintrag.swift 2 #64
+Labor/LaborEintragView.swift 8 #64
+Tagebuch/ErnaehrungBlaetter.swift 10 #64
+Tagebuch/ErnaehrungKarten.swift 3 #64
+Tagebuch/EssenBarcode.swift 1 #64
+Tagebuch/EssenEintragenView.swift 3 #64
+Tagebuch/EssenGericht.swift 2 #64
+Tagebuch/EssenMenge.swift 4 #64
+Tagebuch/EssenSchaetzung.swift 5 #64
+Training/KraftView.swift 5 #64
+Training/PlanViews.swift 2 #64
+Training/PlanWoche.swift 2 #64
+Training/RoutineViews.swift 2 #64
+Training/TrainingBausteine.swift 2 #64
+Training/TrainingEintragenView.swift 1 #64
+Training/TrainingView.swift 3 #64
+Training/UebungViews.swift 5 #64
+'
+if hits=$(find App -name '*.swift' | sort | xargs perl Scripts/blattstil.pl); then
+  compared=$(awk -F: '
+    NR == FNR { split($0, part, " "); if (part[2]) allowed["App/Bereiche/" part[1]] = part[2]; next }
+    { found[$1]++; lines[$1] = lines[$1] "mehr " $0 "\n" }
+    END { for (file in found) if (found[file] > allowed[file] + 0) printf "%s", lines[file]
+          for (file in allowed) if (found[file] + 0 < allowed[file]) print "weniger " file ": " found[file] + 0 " statt " allowed[file] }' <(echo "$alter_stil") <(echo "$hits" | grep .) | sort -V)
+  hits=$(sed -n 's/^mehr //p' <<< "$compared")
+  [ -n "$hits" ] && report "Blatt oder Formular im eigenen Stil. Lösung: kleines Blatt CompactSheet, ganze Seite von unten RisingPage (beide bringen das X mit), sonst Button(…, systemImage: \"xmark\"), Hauptknopf mit .hauptknopf(…), Überschrift mit Section(ganz: …) oder header: { FormTitel(…) }." "$hits"
+  hits=$(sed -n 's/^weniger //p' <<< "$compared")
+  [ -n "$hits" ] && report "Weniger alte Stellen als erlaubt. Lösung: Zahl in der Liste alter_stil in Scripts/pruefe.sh senken, bei 0 die Zeile streichen." "$hits"
+else
+  report "Scripts/blattstil.pl läuft nicht durch, Blätter und Formulare sind ungeprüft. Lösung: Skript reparieren." "$hits"
+fi
 
 # Auf der Uhr liefe Text sonst unter die Uhrzeit. Eine Liste mit eigenem Titel blendet watchOS selbst aus.
 hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/Seiten/WatchBausteine\.swift:')
@@ -112,26 +158,59 @@ hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/S
 hits=$(grep -rnE 'Text(\.ganz)?\("Ø' App --include='*.swift' | grep -v '^App/Bereiche/Heute/Durchschnittsmarke\.swift:')
 [ -n "$hits" ] && report "Durchschnitt als eigene Beschriftung im Diagramm, sie verdeckt die Kurve. Lösung: MeanMeasure.place und .meanCapsule(…) benutzen." "$hits"
 
-# Die Maske schnitte sonst auch den Seitengrund ab, und hinter der Kopfleiste würde es schwarz.
-hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
-[ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"
-# Jede rollende Seite braucht die Maske, in den Ordnern Assistent und Verbinden und in jeder Datei, die sie schon benutzt. Gesucht wird sie hinter der
-# schließenden Klammer. AssistentView blendet an einer Stelle für alle drei Seiten aus, GespraecheBeispiel gibt es nur beim Entwickeln.
+# `SchalterStil` zeichnet die Beschriftung selbst, `labelsHidden` wirkt dort nicht.
+hits=$(grep -rnE 'Toggle\(.*\.labelsHidden\(\)' App --include='*.swift' | grep -vF '.toggleStyle(.switch)')
+[ -n "$hits" ] && report "Schalter ohne sichtbare Beschriftung im Stil der App: In größter Schrift steht sie trotzdem da. Lösung: .toggleStyle(.switch) hinter .labelsHidden()." "$hits"
+
+# Jede rollende Seite in App braucht die Maske, sonst scheint ihr Text unter Uhrzeit und Kopfleiste durch. Gesucht wird sie hinter der schließenden Klammer
+# und immer vor dem Seitengrund: Danach schnitte sie auch ihn ab, und hinter der Kopfleiste würde es schwarz. Ausnahmen, je mit Grund:
+ohne_maske=(
+  App/Bereiche/Assistent/AssistentView.swift      # blendet an einer Stelle für alle drei Seiten aus, das prüft die nächste Zeile
+  App/Bereiche/Assistent/GespraecheBeispiel.swift # Prüfansicht, nur beim Entwickeln
+  App/Bereiche/Zyklus/ZyklusFaelle.swift          # Prüfansicht, nur beim Entwickeln
+  App/Kern/Ladeseite.swift                        # Platzhalter, rollt nicht (scrollDisabled)
+  App/Kern/EintragMenue.swift                     # Menü hinter dem Plus, liegt unten in eigenem Glas und reicht nie bis zur Uhrzeit
+  App/Kern/UebersichtProbe.swift                  # Prüfansicht, nur beim Entwickeln
+  App/Kern/BausteineProbe.swift                   # Prüfansicht, nur beim Entwickeln
+)
 [ "$(grep -c 'content\.unterLeisteAusblenden()' App/Bereiche/Assistent/AssistentView.swift)" = 1 ] || report "Dem Gespräch fehlt die Maske unter der Kopfleiste. Lösung: content.unterLeisteAusblenden()." App/Bereiche/Assistent/AssistentView.swift
-hits=$({ find App/Bereiche/Assistent App/Bereiche/Verbinden -name '*.swift'; grep -rl 'unterLeisteAusblenden' App --include='*.swift'; } | sort -u | grep -vE '/(AssistentView|GespraecheBeispiel)\.swift$' | while read -r file; do
-  awk '
+# Maske und Aufruf gehören zusammen: Ab iOS 27 läge sonst der Übergang von iOS als Fläche mit Kante über dem Grund.
+grep -A3 'func unterLeisteAusblenden(' App/Bereiche/Assistent/AntwortBausteine.swift | grep -q '^ *scrollEdgeEffectHidden(true, for: \.top)\.mask {' || report "In unterLeisteAusblenden() fehlt das Abschalten des Übergangs von iOS, ab iOS 27 liegt oben eine Fläche mit Kante. Lösung: scrollEdgeEffectHidden(true, for: .top).mask { … }." App/Bereiche/Assistent/AntwortBausteine.swift
+grep -q '^ *\.scrollEdgeEffectStyle(\.soft, for: \.bottom)' App/Kern/RootView.swift || report "Der Tab-Leiste fehlt der weiche Übergang unten, ab iOS 27 läuft der Inhalt dahinter fast ungedämpft durch. Lösung: .scrollEdgeEffectStyle(.soft, for: .bottom) an der TabView." App/Kern/RootView.swift
+for path in "${ohne_maske[@]}"; do [ -f "$path" ] || report "Ausnahme für eine Seite, die es nicht mehr gibt. Lösung: aus ohne_maske in Scripts/pruefe.sh streichen." "$path"; done
+hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_maske[@]}")" | xargs awk '
     function indent(line) { match(line, /^ */); return RLENGTH }
-    function done() { if (start && !masked) print FILENAME ":" start ": " head; start = 0 }
+    function done() { if (start && !masked) print file ":" start ": " head; start = 0 }
+    function look(line,  mask, ground, bar) {  # was hinter der Seite steht: zuerst die Maske, dann der Grund
+      sub(/\/\/.*/, "", line)
+      while (gsub(/\{[^{}]*\}/, " ", line)) {}  # was in Klammern steht, gehört einer anderen Ansicht, etwa in .overlay { … }
+      mask = match(line, /unterLeisteAusblenden\(/) ? RSTART : 0
+      ground = match(line, /\.(pageBackground|starrySheetBackground|lichtForm|trainingScreen|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
+      bar = match(line, /safeAreaBar\(edge: \.top/) ? RSTART : 0
+      if (mask && !masked) {
+        masked = 1
+        if (grounded || (ground && ground < mask)) print file ":" FNR ": Maske hinter dem Seitengrund"
+        if (barred || (bar && bar < mask)) print file ":" FNR ": Maske hinter der eigenen Leiste, safeAreaBar(edge: .top) gehört danach"
+      }
+      if (ground) grounded = 1
+      if (bar) barred = 1
+    }
+    FNR == 1 { done(); file = FILENAME }
     start && ended && indent($0) >= 8 && indent($0) < depth && /^ *}/ { depth = indent($0) }  # die Maske darf auch an der Ansicht darum hängen
     start && ended && !(indent($0) > depth || (indent($0) == depth && substr($0, depth + 1) ~ /^(\.|}|\/\/|#)/)) && !/^#/ { done() }
     start && !ended && indent($0) == depth && substr($0, depth + 1, 1) == "}" { ended = 1 }
-    start && ended && /unterLeisteAusblenden\(/ { masked = 1 }
-    !start && /^ *(ScrollView|Form|List)( *\{|\()/ && !/\(\.horizontal/ {
-      start = FNR; head = $0; sub(/^ */, "", head); depth = indent($0); masked = /unterLeisteAusblenden\(/; ended = /} *$|}\./
+    start && ended && FNR == start + 1 && indent($0) > depth && /^ *\./ { chain = indent($0) }  # hinter einer einzeiligen Seite stehen die Zusätze eingerückt
+    start && ended && (indent($0) == depth || indent($0) == chain) { look($0) }
+    !start && /^ *(return +)?(ScrollView|Form|List)( *\{|\()/ && !/ScrollView\(\.horizontal/ {
+      start = FNR; head = $0; sub(/^ */, "", head); depth = indent($0); masked = grounded = barred = chain = 0; ended = /} *$|}\./
+      if (ended && match($0, /}\.[^{}]*$|}\.unterLeiste.*$/)) look(substr($0, RSTART))
     }
-    END { done() }' "$file"
-done)
-[ -n "$hits" ] && report "Rollende Seite ohne Maske: Ihr Text scheint unter Uhrzeit und Kopfleiste durch. Lösung: .unterLeisteAusblenden() hinter die schließende Klammer, vor lichtForm(…) oder pageBackground(…)." "$hits"
+    END { done() }')
+[ -n "$hits" ] && report "Rollende Seite ohne Maske vor dem Seitengrund: Ihr Text scheint unter Uhrzeit und Kopfleiste durch, oder dort wird es schwarz. Lösung: .unterLeisteAusblenden() hinter die schließende Klammer, vor lichtForm(…), pageBackground(…) und jeden anderen Grund. Eine Leiste mit safeAreaBar(edge: .top) kommt danach, dann mit isBelowPills: true." "$hits"
+
+# Die Prüfung darüber erkennt eine Seite nur am Anfang ihrer Zeile.
+hits=$(find App -name '*.swift' -print0 | xargs -0 perl -ne 's/"(?:[^"\\]|\\.)*"//g; s{//.*}{}; print "$ARGV:$.\n" if /\S.*?\b(?:ScrollView|Form|List)\b(?!\(\.horizontal)\s*[({]/ && !/^\s*(?:return\s+)?(?:ScrollView|Form|List)\b/; close ARGV if eof')
+[ -n "$hits" ] && report "Rollende Seite mitten in der Zeile, dort sieht niemand, ob die Maske fehlt. Lösung: ScrollView, Form oder List in eine eigene Zeile setzen." "$hits"
 
 # iOS zeigt `confirmationDialog` als schmale Sprechblase ohne „Abbrechen“. Das passt nur zu einem kurzen, festen Satz.
 hits=$(find App -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
@@ -160,6 +239,16 @@ hits=$(find App -name '*.swift' ! -path App/Kern/Rueckfrage.swift -print0 | xarg
 hits=$(grep -rnE '@(ObservationIgnored|State|Binding|Bindable|FocusState|GestureState|ScaledMetric|Environment|AppStorage|SceneStorage|AccessibilityFocusState)\b.*\bvar ' "${src[@]}" --include='*.swift' \
   | sed -E -e 's#//.*##' -e ':a' -e 's/\([^()]*\)|\[[^][]*\]|<[^<>]*>|"[^"]*"//g' -e 'ta' | grep -E '\bvar [^{;]*,')
 [ -n "$hits" ] && report "Zwei Werte hinter einem @State, @ObservationIgnored oder ähnlichem, das übersetzt Swift nicht. Lösung: je Wert eine eigene Zeile." "$hits"
+
+# In einer @Observable-Klasse hängt das Makro selbst ein Attribut an jeden gespeicherten Wert, dort gilt dasselbe ohne sichtbares Attribut.
+hits=$(find "${src[@]}" -name '*.swift' -print0 | xargs -0 perl -CSD -Mutf8 -0777 -ne '
+  next unless /\@Observable\b/;
+  s{"(?:[^"\\\n]|\\.)*"|//[^\n]*}{""}g;
+  while (/\@Observable\b[^{]*(\{(?:[^{}]++|(?1))*\})/g) { my ($body, $line) = ($1, 1 + (substr($_, 0, $-[1]) =~ tr/\n//));
+    $body = substr($body, 1, -1);
+    1 while $body =~ s/(\{[^{}]*\}|\([^()]*\)|\[[^][]*\]|<[^<>\n]*>)/"\n" x ($1 =~ tr#\n##)/e;
+    while ($body =~ /^(?!.*\bstatic\b).*\bvar [^\n;]*,/mg) { print "$ARGV:", $line + (substr($body, 0, $-[0]) =~ tr/\n//), "\n" } }')
+[ -n "$hits" ] && report "Zwei Werte hinter einem var in einer @Observable-Klasse, das übersetzt Swift nicht. Lösung: je Wert eine eigene Zeile." "$hits"
 
 # Jede gespeicherte Messgröße aus DayRecord braucht eine Stelle, die sie zeigt oder rechnet. Gesucht wird der Zugriff auf einen
 # Wert (record.steps, \.steps); gleichnamige enum-Fälle, Trainings (workout., w.) und das Bereinigen mit inRange zählen nicht.
@@ -223,10 +312,67 @@ kit=Packages/LichtstandKit/Sources/LichtstandKit
 guarded "Laborwerte" \
   '[Ll]ab[A-Z]|[a-z]Lab([^a-z]|$)|Labor[A-Z]|[Pp]henoAge|laborwerte' \
   "Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an Coach, Uhr, Widgets, Mitteilungen oder Austausch." \
-  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift \
+  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift "$kit"/Modelle/Koerperwerte.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
+# Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
+guarded "Eigene Körperwerte" \
+  'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
+  "Die Liste bleibt in App/Bereiche/Koerper. Nach außen gehen nur die Tageswerte, die Fuellung.swift freigibt." \
+  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/Koerperspeicher.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
+  Packages/LichtstandKit/Sources/LichtstandHealth/HealthBody.swift App/Kern/{AppModel,Pruefansicht}.swift App/Bereiche/Labor/LaborKanarie.swift
+
+# Abgelegte Dokumente enthalten alles, was ein Arzt oder ein Labor schreibt.
+guarded "Gesundheitsdokumente" \
+  'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)|path: "befunde"' \
+  "Dokumente bleiben in App/Bereiche/Labor und gehen an kein Sprachmodell, keinen Server, keine Uhr und kein Widget." \
+  App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift
+# In diesen Dateien entsteht auch, was an den Assistenten geht. Dort sind nur ganze, feste Zeilen erlaubt.
+erlaubt='let unlisted = isLoaded \? Dokumentmappe\.store\.unlisted\(in: userData\.own\.documents\) : \[\]$|if Pruefansicht\.losesDocumentEntry \{ try\? Dokumentmappe\.store\.add\(Data\("%PDF"\.utf8\), as: UUID\(\)\) \}$|try Dokumentmappe\.store\.erase\(\)$'
+erlaubt+='|case \.dokument: if let document = model\.data\.documents\.first \{ DokumentView\(id: document\.id\) \}$|if !model\.userData\.own\.documents\.isEmpty \{ Toggle\(isOn: \$includesDocuments\) \{ FarbLabel\("Mit deinen Dokumenten", "doc\.text\.fill", Theme\.water\) \} \}$'
+erlaubt+='|let chosen = includesDocuments \? model\.userData\.own\.documents : \[\], names = chosen\.exportNames$|let all = Dictionary\(uniqueKeysWithValues: chosen\.map \{ [^;]*Dokumentmappe\.store\.url\(\$0\.id\)\) \}\)$|let note = "[^;]*model\.userData\.own\.documents\.isEmpty [^;]*"$'
+hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+[ -n "$hits" ] && report "Gesundheitsdokumente in einer Datei, aus der auch der Assistent liest. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
+# Kein Weg hinaus in jeder Datei unter Labor/, die Dokumente kennt.
+papers=$(grep -rlE 'HealthDocument|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Bereiche/Labor "$kit"/Daten/Befunde.swift | grep -v 'Kanarie\.swift$'; ls App/Bereiche/Labor/Dokument*.swift)
+hits=$(sort -u <<<"$papers" | tr '\n' '\0' | xargs -0 grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults')
+[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der Dokumente. Lösung: Hinaus geht ein Dokument nur mit „Teilen“ oder dem Export, beides von Hand." "$hits"
+
+guarded "Antworten zu Rauchen und Alkohol" \
+  '[Ll]ifestyle|KnownHabits|AntwortEntwurf' \
+  "Sie zählen nur auf der Seite Biologie. Nach außen geht EngineOutput.shareableBioAge, das ohne sie gerechnet ist." \
+  App/Bereiche/Koerper/ "$kit"/Modelle/{Lebensstil,Koerperdaten}.swift "$kit"/Rechnung/{BioAlter,Engine}.swift "$kit"/Daten/DemoDaten.swift App/Kern/Pruefansicht.swift
+# Das Alter mit diesen Antworten zeigen nur die eigenen Seiten und die Antworten, die das iPhone selbst schreibt.
+hits=$(grep -rnE '\.bioAge([^A-Za-z]|$)' App Watch Widgets WatchWidgets WidgetsGemeinsam Packages/LichtstandKit/Sources --include='*.swift' | grep -vE '^(App/Bereiche/Koerper/|App/Bereiche/Assistent/FreieAntwort\.swift|App/Kern/Pruefansicht\.swift|Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/(Engine|Fragen)\.swift)')
+[ -n "$hits" ] && report "Biologisches Alter samt Antworten zu Rauchen und Alkohol. Lösung: shareableBioAge benutzen." "$hits"
+
 health=Packages/LichtstandKit/Sources/LichtstandHealth
+# `restingHeartRate` heißt auch ein Vitalwert, verboten ist deshalb nur der Zugriff an einem Wert oder als Schlüsselpfad.
+# CoachKontext liest `ReadContext.Day`, das `Fuellung` schon aus den Vitalwerten füllt.
+guarded "Rohwert für HRV oder Ruhepuls" \
+  '\.overnight(HRV|RMSSD|HeartRate)([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_.])([a-z$][A-Za-z0-9_]*[?!]*\.)+restingHeartRate|[])?!]\.restingHeartRate|\\[A-Za-z.]*\.restingHeartRate' \
+  "In DayRecord stehen RMSSD und SDNN, Puls im Schlaf und Ruhepuls aus Apple Health nebeneinander. Den Wert aus dem VitalReport nehmen (.hrv, .restingHeartRate), in der Rechnung NightBasis.variability(of:) oder pulse(of:)." \
+  "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/{Nachtwerte,Schlaf,Tageskontext,BioAlter,Engine}.swift "$kit"/Daten/{DemoDaten,PersonalHint}.swift \
+  "$health"/HealthRead.swift App/Bereiche/Assistent/CoachKontext.swift
+# Nur Kennzahlen, keine einzelnen Schläge. Sie entstehen beim Lesen, liegen in nachtwerte.json und erscheinen auf einer Seite, sonst nirgends.
+guarded "Kennzahlen der HRV-Messreihen" \
+  'Series(Measure|Stamp)|HeartbeatSeries|heartbeatSeries|Measured?Night|measuredNights|Night(Cache|Memory)|nachtwerte\.json' \
+  "Sie bleiben auf dem Gerät und stehen nur unter „So wurde gemessen“. Für alles andere den Wert aus dem VitalReport nehmen (.hrv)." \
+  "$kit"/Rechnung/Nachtwerte.swift "$kit"/Daten/{Nachtspeicher,Nachtgedaechtnis,Messnacht}.swift \
+  "$health"/{HealthNights,HealthGateway,HealthRead}.swift App/Bereiche/Heute/HRVMessung.swift
+guarded "RMSSD aus Apple Health" \
+  '[Aa]pple(RMSSD|Samples|Source)|[Hh]eartRateVariabilityRMSSD' \
+  "Er steht nur zum Vergleich unter „So wurde gemessen“ und geht in keine Rechnung ein. Den Wert aus dem VitalReport nehmen (.hrv)." \
+  "$kit"/Daten/{Messnacht,Nachtgedaechtnis}.swift "$health"/{HealthNights,HealthGateway}.swift App/Bereiche/Heute/HRVMessung.swift
+guarded "Anzahl der HRV-Messungen" \
+  'overnightSeries|\.measurements([^A-Za-z0-9_]|$)' \
+  "Sie steht nur bei der HRV und unter „So wurde gemessen“, darf die HRV in der Erholung gewichten und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
+  "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/{Vitalwerte,Erholung}.swift "$kit"/Daten/Nachtspeicher.swift "$health"/HealthRead.swift \
+  App/Bereiche/Heute/Vitaldiagramm.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift
+guarded "Regelmäßigkeit des Schlafs" \
+  '(\.|var |let |static let )(regularity|allParts|regularityID)([^A-Za-z0-9_]|$)' \
+  "Sie erzählt von den üblichen Schlafzeiten und steht nur auf der Schlafseite, nie bei Assistent, Aktionen, Export oder Server. Sonst SleepReport.parts nehmen." \
+  "$kit"/Berichte/Berichte.swift "$kit"/Rechnung/{Schlaf,BioAlter}.swift App/Bereiche/Heute/SchlafView.swift
 guarded "Zyklusdaten" \
   '[Cc]ycle([A-Z0-9_]|[^A-Za-z0-9_]|$)|[a-z]Cycle|[Zz]yklus[A-Z]|[Mm]enstrual|[Cc]ontraceptive|[Pp]regnancy|[Ll]actation|[Oo]vulation|[Cc]ervical[A-Z]|[Ss]exualActivity' \
   "Zyklusdaten bleiben im Zykluskalender und gehen nie an Coach, Widgets, Uhr, Mitteilungen oder Austausch." \
@@ -237,7 +383,7 @@ guarded "Zyklusdaten" \
 # Der Wecker und seine Zeit gehen an kein Sprachmodell. Der Umweg über die Schlafenszeit ist mit `followsAlarm` gesperrt und in `-pruefansicht kanarie` getestet.
 alarm='[Ww]akeAlarm|Wake[A-Z]|PhoneAlarm|(Phone|Watch)Wake|Wecker(Lage|Datei|Probe)|Wecker\.shared|\.wecker([^A-Za-z]|$)'
 hits=$(grep -rnE "$alarm" App/Bereiche/Assistent)
-[ -n "$hits" ] && report "Wecker im Assistenten. Lösung: weglassen, er bleibt auf der Wecker- und der Schlafseite." "$hits"
+[ -n "$hits" ] && report "Wecker im Assistenten. Lösung: weglassen, er bleibt auf der Weckerseite und als Symbol auf der Schlafseite." "$hits"
 # Der Umweg über den Plan für die Nacht und die Energie danach. Erlaubt sind nur die Antworten, die das iPhone selbst schreibt, und CoachKontext.swift, das nur Freigegebenes kennt.
 hits=$(grep -rnE '(^|[^A-Za-z])(tonight|TonightPlan|forecast)([^A-Za-z]|$)' App/Bereiche/Assistent --include='*.swift' | grep -vE '/(RegelCoach|FreieAntwort|CoachKontext)\.swift:')
 [ -n "$hits" ] && report "Plan für die Nacht im Assistenten, er folgt dem Wecker. Lösung: weglassen, Sprachmodelle lesen nur ReadContext und CoachValues." "$hits"
@@ -277,6 +423,23 @@ guarded "Sammlung aller eigenen Daten" \
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
   "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
 
+# Rückblick, Notizen zu Übungen, Satzzeiten und Unterbrechungen eines Krafttrainings. Notizen heißen überall `note`, die fängt nur die Kanarienprobe.
+guarded "Privates aus dem Krafttraining" \
+  'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)' \
+  "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift
+# Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
+# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
+hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
+  grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)
+[ -n "$hits" ] && report "Satz am Ablauf vorbei abgehakt. Lösung: StrengthSession.check(_:isTimed:at:) benutzen, dort stehen Zeiten, Pause und nächster Schritt." "$hits"
+hits=$(grep -rnE 'UserDefaults|@SceneStorage|@AppStorage' App/Bereiche/Training --include='*.swift' | grep -vE '@AppStorage\("training\.(stange|scheiben)"\)')
+[ -n "$hits" ] && report "Zustand eines Trainings neben seiner Datei. Lösung: in StrengthSession oder LiveTraining ablegen, dann übersteht er den Neustart und verschwindet beim Löschen." "$hits"
+# Verglichen, verneint oder als Liste: `!= .warmup`, `.warmup !=`, `!(… == .warmup)`, `![.warmup].contains(…)`, `[.work, .drop].contains(…)`.
+kinds='(SetKind)?\.(warmup|cooldown)([^A-Za-z]|$)'
+hits=$(grep -rnE "!=[[:space:]]*$kinds|(SetKind)?\.(warmup|cooldown)[[:space:]]*!=|![[:space:]]*\([^()]*==[[:space:]]*$kinds|![[:space:]]*\[[^]]*$kinds|\[[^]]*\.(work|drop|failure)([^A-Za-z][^]]*)?\][[:space:]]*\.contains" "${src[@]}" --include='*.swift')
+[ -n "$hits" ] && report "Eigene Regel, welcher Satz als Arbeit zählt. Lösung: SetKind.countsAsWork, sonst zählt Abkühlen an dieser Stelle mit." "$hits"
+
 # Was nach außen geht (Aktionen, Export für die eigene KI, Vertrag mit dem Server), kennt nur den eigenen Datentyp aus dem Modul
 # LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.
 actions=Packages/LichtstandKit/Sources/LichtstandAktionen
@@ -312,6 +475,12 @@ hits=$(grep -rnE 'CoachQuestion\(checkIn:' App --include='*.swift' | grep -vE '^
 hits=$(grep -nE 'content\.|shareable|\.task([^A-Za-z(]|$)|checkIn\.title' App/Kern/CheckInMitteilungen.swift | grep -vE ':  *content\.title = notice\.title; content\.body = CheckInNotice\.body; content\.sound = \.default$')
 [ -n "$hits" ] && report "Eigener Text in der Mitteilung eines Check-ins. Lösung: nur notice.title und CheckInNotice.body zeigen." "$hits"
 
+# Der Mitteilungsdienst von iOS hält jeden Aufruf auf, bis er antwortet. Auf dem Hauptthread stünde die App so lange still, auch beim Start.
+# Deshalb ist schon der Name verboten, außer beim Anmelden des Empfängers und in dessen beiden Methoden, die ihn nur übergeben bekommen.
+hits=$(grep -rnE 'UNUserNotificationCenter([^A-Za-z]|$)' "${src[@]}" --include='*.swift' | grep -vE '^App/Kern/Mitteilungsdienst\.swift:|^App/LichtstandApp\.swift:[0-9]+: *UNUserNotificationCenter\.current\(\)\.delegate = ForegroundNotices\.shared$|^App/Kern/ForegroundNotices\.swift:[0-9]+: *func userNotificationCenter\(_ center: UNUserNotificationCenter, '
+  grep -HnE '(^|[^A-Za-z])center([^A-Za-z:]|$)' App/Kern/ForegroundNotices.swift)
+[ -n "$hits" ] && report "Direkter Aufruf des Mitteilungsdienstes, er kann die App anhalten. Lösung: Mitteilungsdienst benutzen." "$hits"
+
 # Claude antwortet nur über unseren Server, dessen Adresse aus der Bau-Einstellung kommt. Ins Netz für Claude geht nur ServerClient.swift.
 hits=$(grep -rnE 'api\.anthropic\.com|x-api-key|anthropic-version|sk-ant-' "${src[@]}" Vertrag Config --include='*' | grep -v 'https://www.anthropic.com/legal')
 [ -n "$hits" ] && report "Direkter Weg zu Anthropic. Lösung: ServerCall benutzen, die App kennt keinen Schlüssel." "$hits"
@@ -329,10 +498,21 @@ guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.resea
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
 guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
   "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
+guarded "Hinweis in der Stimme der Persönlichkeit" '\.wording([^A-Za-z]|$)|BriefingVoice' "Die Fassung ist nur zum Anzeigen auf der Übersicht. Alles andere nimmt title und text des Briefing." \
+  App/Bereiche/Heute/Hinweise.swift Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/Hinweisstimmen.swift
+hits=$(grep -rnE 'HinweisStapel\(.*persona:|HinweisStapel\([^)]*$' App --include='*.swift' | grep -v '^App/Bereiche/Heute/HeuteView\.swift:')
+[ -n "$hits" ] && report "Hinweise in der Persönlichkeit außerhalb der Übersicht. Lösung: HinweisStapel ohne persona: benutzen (in einer Zeile), dort steht der neutrale Text." "$hits"
+hits=$(grep -rn 'voiceSample' App --include='*.swift' | grep -v '^App/Bereiche/Assistent/PersoenlichkeitView\.swift:')
+[ -n "$hits" ] && report "Beispiel mit erfundenen Werten. Lösung: Briefing.voiceSample steht nur bei der Auswahl der Persönlichkeit." "$hits"
 hits=$(grep -rnE '\.search\((id|message)' App --include='*.swift' | grep -v '^App/Bereiche/Assistent/RechercheKarte\.swift:[0-9]*: *Button {')
 [ -n "$hits" ] && report "Suche im Netz ohne Antippen. Lösung: Nur der Knopf „Suchen“ in RechercheKarte startet sie." "$hits"
 hits=$(grep -nE 'Link\(|markdown|AttributedString|LocalizedStringKey|AsyncImage|URL\(string' App/Bereiche/Assistent/RechercheKarte.swift)
 [ -n "$hits" ] && report "Fremder Text mit Link, Bild oder Auszeichnung. Lösung: Text.ganz mit fertigem String, geöffnet wird nur WebAddress.url." "$hits"
+
+# Eine neue Datenart in der festen Liste ließe nach dem Update alle Seiten so aussehen, als wäre Apple Health nie verbunden worden.
+gate=Packages/LichtstandKit/Sources/LichtstandHealth/HealthGateway.swift
+[ "$(sed -n -e '/static let meal: /,/^    ]$/p' -e '/static var share: Set/,/^    }$/p' -e '/static var first: Set/,/^    }$/p' "$gate" | git hash-object --stdin)" = fc018bb7f793a1ec272b62878ec5753cc6f2b340 ] \
+  || report "Die Datenarten der ersten Fassung sind geändert (HealthTypes.first, share oder meal). Lösung: neue Datenarten zum Lesen in HealthTypes.added eintragen. Eine neue zum Schreiben braucht erst denselben Weg in HealthGateway.access(), dann hier die neue Prüfsumme." "$gate"
 
 # Eine Fassung des Vertrags, die ein Server kennt oder die auf main liegt, ändert sich nie mehr. Ohne main (Kopie, erster Klon) entfällt der Vergleich damit.
 for item in aktionen.json:contract:ActionCatalog.swift bereiche.json:schema:AreaExport.swift; do
@@ -399,6 +579,10 @@ typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z]
 hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
 [ -n "$hits" ] && report "Typ aus LichtstandAktionen ohne Import. Lösung: „import LichtstandAktionen“ in die genannte Datei schreiben." "$hits"
 
+# Farben kommen aus LichtstandUI. Ohne Import fiele das erst beim Bauen auf dem Mac auf.
+hits=$(grep -rlE '\bTheme\.' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -LE '^(@[a-z]+ )?import LichtstandUI')
+[ -n "$hits" ] && report "Theme ohne Import. Lösung: „import LichtstandUI“ in die genannte Datei schreiben." "$hits"
+
 # Gelöschtes geht nur dann mit keinem alten Gespräch mehr hinaus, wenn die Gespräche von jeder neuen Zeile im Gedächtnis erfahren.
 # Das prüft kein Test im Kern, deshalb muss der Aufruf an der einen Stelle stehen, durch die jede Änderung läuft, und kein Weg daran vorbei führen.
 body() { awk -v name="$1" 'index($0, "func " name) { on = 1 } on { print } on && /^    }/ { exit }' App/Kern/AppModel.swift | grep -vE '^ *//'; }
@@ -430,7 +614,10 @@ grep -qE 'let plans = model\.calendarPlans$' App/Kern/Kalender/KalenderZugang.sw
   || report "Der Kalender erfährt zu spät vom Löschen. Lösung: KalenderZugang.shared.forget() in eraseAll vor store.erase aufrufen." App/Kern/AppModel.swift
 # Den Satz im Rechte-Dialog von iOS sieht auch, wer eine App ohne Server hat.
 grep -q "Claude" App/Info.plist && report "Claude im Rechte-Dialog. Lösung: neutral schreiben und den Dienst außerhalb des iPhones trotzdem nennen." App/Info.plist
-# Ein Bedientest darf nicht davon abhängen, wann der Lauf beginnt: Nachts wäre eine Mahlzeit ein Snack, und um Mitternacht wechselte der Tag.
+# Essen ist überall ruhig: Pink steht nur noch für Zyklus, Apple Health und das Makro Protein.
+hits=$(grep -nE 'Theme\.food|ramp: \.food|Ramp\.food' App/Bereiche/Tagebuch/*.swift App/Bereiche/Assistent/Esskorb.swift)
+[ -n "$hits" ] && report "Pink beim Essen. Lösung: Theme.nutrition für Werte, sonst .main, .lichtForm() und Theme.text ohne eigene Farbe." "$hits"
+# Ein Bedientest darf nicht davon abhängen, wann der Lauf beginnt: Um Mitternacht wechselte mittendrin der Tag.
 hits=$(grep -rnE 'launchEnvironment|environment: *\[[":]|\.formatted\(|Calendar\.current' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:')
 [ -n "$hits" ] && report "Bedientest nach der Uhr des Rechners. Lösung: Bediener ohne environment starten (dann ist es später Vormittag) oder Bediener.noon, evening, beforeMidnight nehmen, ein Datum schreibt Bediener.written." "$hits"
 # Feste Zeiten im Nachgestellten sind eine Wette darauf, wie schnell der Mac bedient. Kurze Takte bis 100 ms sind keine.
@@ -441,6 +628,9 @@ hits=$({ grep -nE 'Task\.sleep|timeIntervalSince\(|asyncAfter|Thread\.sleep' App
 # Einen Tipp, den der Simulator verliert, erkennt nur Bediener.tap. In einem Fenster von iOS (Springboard) sieht die App keine Berührung, dort direkt.
 hits=$(grep -rnE '\.tap\(\)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:' | grep -v 'allow\.tap()')
 [ -n "$hits" ] && report "Tipp ohne Prüfung, ob er ankam. Lösung: user.tap(element) statt element.tap()." "$hits"
+# XCTest wartet vor dem ersten Blick rund eine Sekunde, auch wenn alles dasteht. Tippen und Schreiben warten danach ohnehin selbst.
+hits=$(find UITests -name '*.swift' ! -name Hilfen.swift -print0 | xargs -0 perl Scripts/wartezeit.pl 2>&1)
+[ -n "$hits" ] && report "Unnötige Sekunde vor dem Tippen. Lösung: element.isThere(within: …) statt element.waitForExistence(timeout: …). Vor einem Bild, einem abgelesenen Wert oder „ist nicht da“ bleibt waitForExistence." "$hits"
 calls() { grep -oE '"lichtstand\.(beruehrt\.[ab]|da|bist\.du\.da)"' "$1" | sort -u; }
 [ "$(calls App/Kern/Zuruf.swift | wc -l)" = 4 ] && [ "$(calls App/Kern/Zuruf.swift)" = "$(calls UITests/Hilfen.swift)" ] || report "Test und App rufen sich mit verschiedenen Namen. Lösung: „lichtstand.beruehrt.a“ und „.b“, „lichtstand.da“ und „lichtstand.bist.du.da“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
 # Eine Meldung, die nach Sekunden verschwindet, verpasst ein Test auf einem langsamen Mac.
@@ -449,9 +639,19 @@ hits=$(perl -0777 -ne '
 [ -n "$hits" ] && report "Kurze Meldung mit fester Dauer. Lösung: await Kurzmeldung.wait(.seconds(…)), im Test nach dem Hinsehen Bediener.release(.meldung)." "$hits"
 halts() { sed -n '/enum Halt: String/,/^ *}$/p' "$1" | grep -oE '^ *case [a-z, ]+' | sed 's/case//' | tr -d ' ' | tr ',' '\n' | sort; }
 [ -n "$(halts App/Kern/Zuruf.swift)" ] && [ "$(halts App/Kern/Zuruf.swift)" = "$(halts UITests/Hilfen.swift)" ] || report "Test und App kennen verschiedene Halte, ein Ruf ginge ins Leere. Lösung: beide Listen „enum Halt“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
+# Geht beim Umbau oder Zusammenführen ein Blatt verloren, setzt der Knopf davor nur noch einen Schalter, den niemand liest.
+hits=$(find App Watch WatchWidgets Widgets WidgetsAnsichten KomplikationAnsichten -name '*.swift' -print0 | xargs -0 perl Scripts/tote-schalter.pl 2>&1)
+[ -n "$hits" ] && report "Schalter ohne Wirkung, der Knopf dazu täte nichts. Lösung: das Blatt, Ziel oder die Bedingung dazu ergänzen (.sheet(isPresented: …)) oder den Schalter entfernen." "$hits"
+# Knöpfe in Kopfleisten sind weiß, das „i“ unter Karten ist grau.
+hits=$(perl -0777 -ne 's/"(?:[^"\\\n]|\\.)*"/"\"" . ("x" x (length($&) - 2)) . "\""/ge; while (/(?:\.toolbar|\bToolbarItem(?:Group)?)\s*(\((?:[^()]++|(?1))*\))?\s*(\{(?:[^{}]++|(?2))*\})/g) { my ($at, $bar) = ($-[2], $2); while ($bar =~ /\bInfoButton(\((?:[^()]++|(?1))*\))/g) { next if index($1, "isInBar: true") >= 0; my $n = 1 + (substr($_, 0, $at + $-[0]) =~ tr/\n//); print "$ARGV:$n\n" } }' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Graues „i“ in einer Kopfleiste. Lösung: InfoButton(…, isInBar: true)." "$hits"
 # Ein #require im anderen übersetzt Swift nicht, das zeigt sonst erst der Lauf auf GitHub.
 hits=$(find Packages/LichtstandKit/Tests -name '*.swift' -print0 | xargs -0 perl -ne 'while (/#require(\((?:[^()]++|(?1))*\))/g) { if (index($1, "#require") >= 0) { print "$ARGV:$.: $_"; last } } close ARGV if eof')
 [ -n "$hits" ] && report "Ein #require im anderen. Lösung: das innere vorher in eine Konstante." "$hits"
+
+# Tagesnummer und Wochenbeginn sind `package`. Die App sieht sie nicht, das zeigte sonst erst der Bau auf dem Mac.
+hits=$(grep -rnE '\b([a-z]\w*D|d)ay\.number\b|\b(today|yesterday|tomorrow|key)\.number\b|\b[a-z]\w*\.monday\b|DayKey(\.init)?\(number:' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten UITests --include='*.swift')
+[ -n "$hits" ] && report "Tagesnummer oder Wochenbeginn (monday) außerhalb des Pakets, das übersetzt nicht. Lösung: Tage direkt vergleichen (a >= b), day.adding(-7) oder a.days(since: b)." "$hits"
 
 # Ein Mac läuft nur für Teile aus der Liste in Scripts/teile.sh, eine vergessene Testklasse liefe nie.
 hits=$(Scripts/teile.sh pruefen)

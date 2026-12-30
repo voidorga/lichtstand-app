@@ -15,7 +15,7 @@ public extension ReadContext {
         for sample in output.training?.fitnessCurve ?? [] { days[DayKey(sample.date, calendar: calendar)]?.fitness = sample.value }
         for sample in output.training?.fatigueCurve ?? [] { days[DayKey(sample.date, calendar: calendar)]?.fatigue = sample.value }
         phase = output.training?.phase.rawValue
-        bodyAge = output.bioAge.map { age in
+        bodyAge = output.shareableBioAge.map { age in
             ShareableBodyAge(ageYears: Int(age.chronological), biological: age.biological, confidence: age.confidence, weekChange: age.weekChange,
                              markers: age.markers, asOf: age.asOf, nextUpdate: age.nextUpdate)
         }
@@ -24,8 +24,9 @@ public extension ReadContext {
         meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.map(\.shareable).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
+        marks = SentCopies.marks(plans: own.plans, routines: own.routines)
         checkIns = own.checkIns; foreign = ForeignTexts(own.foreignTexts)
-        customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+        customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }.map(\.shareable); strength = output.strength
         for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes, tags: own.tags).map(\.id)) }
         for metric in ChartMetric.allCases {
             chartDays[metric] = Set(Set(records.keys).union(output.days.keys).filter { Self.hasValue(metric, output.days[$0], records[$0]) })
@@ -41,8 +42,8 @@ public extension ReadContext {
         case .load: report?.load?.score
         case .energy: report?.energy?.atWake
         case .stress: report?.stress?.average
-        case .restingHeartRate: vital(.restingHeartRate) ?? record?.restingHeartRate
-        case .hrv: vital(.hrv) ?? record?.overnightHRV
+        case .restingHeartRate: vital(.restingHeartRate)      // nie roh aus `record`: Das kann die andere Größe sein (`NightBasis`)
+        case .hrv: vital(.hrv)
         case .walkingHeartRate: record?.walkingHeartRate
         case .vo2Max: record?.vo2Max
         case .sleepDuration: report?.sleep?.asleepMinutes
@@ -66,7 +67,7 @@ public extension ReadContext {
     private static func day(_ key: DayKey, _ report: DayReport, _ record: DayRecord?) -> ShareableDay {
         var day = ShareableDay(day: key)
         day.sleep = report.sleep.map { ShareableSleep($0) }; day.recovery = report.recovery; day.load = report.load; day.stress = report.stress; day.energy = report.energy?.withoutAlarm
-        day.vitals = report.vitals
+        day.vitals = report.vitals.map(\.withoutCount)
         day.sleepZone = record?.sleep?.timeZoneID
         day.steps = record?.steps; day.activeKcal = record?.activeKcal; day.exerciseMinutes = record?.exerciseMinutes
         day.vo2Max = record?.vo2Max; day.weightKg = record?.weightKg; day.bodyFat = record?.bodyFat
@@ -115,14 +116,14 @@ public extension CoachValues {
         for (key, report) in output.days {
             func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }
             days[key] = Day(day: key, sleep: report.sleep.map { ShareableSleep($0) }, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy?.withoutAlarm,
-                            vitals: report.vitals, nutrition: report.nutrition, hrv: vital(.hrv) ?? records[key]?.overnightHRV,
-                            restingHeartRate: vital(.restingHeartRate) ?? records[key]?.restingHeartRate)
+                            vitals: report.vitals.map(\.withoutCount), nutrition: report.nutrition, hrv: vital(.hrv),
+                            restingHeartRate: vital(.restingHeartRate))
         }
         training = output.training
         // Dieser Text geht ungefragt an das Modell auf dem iPhone.
         plan = own.plans.first { $0.status == .active }.map { ForeignTexts(own.foreignTexts).neutral($0.shareable) }; self.completed = completed
         insights = ShareableJournal(tags: own.tags, entries: [], insights: output.insights).readable(in: .assistant).insights
-        biologicalAge = output.bioAge.map { ($0.biological, $0.chronological) }
+        biologicalAge = output.shareableBioAge.map { ($0.biological, $0.chronological) }
     }
 }
 
@@ -137,6 +138,7 @@ public extension EditContext {
         self.completed = completed
         customExercises = own.customExercises
         ownFoods = own.foods.filter { $0.origin == .own } + own.recipes.compactMap(\.food)
+        savedFoods = own.foods
         changes = own.changes; usesMemory = own.settings.usesMemory; foreign = ForeignTexts(own.foreignTexts)
         // Eine fremde KI kennt weder das Gedächtnis noch die Check-ins.
         if case .connection = source { data.memories = MemoryBook(); data.checkIns = [] }
@@ -174,7 +176,18 @@ extension TrainingPlan {
         return copy
     }
 }
-extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
+private extension ExerciseBlock {
+    /// Neu aufgebaut statt gekürzt: Notiz, Satzzeiten und eigene Satzpausen kommen gar nicht erst mit, auch kein künftiges Feld.
+    var shareable: ExerciseBlock {
+        let sets: [StrengthSet] = self.sets.map { StrengthSet(id: $0.id, kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds, done: $0.done) }
+        return ExerciseBlock(id: id, exerciseID: exerciseID, sets: sets, restSeconds: restSeconds, supersetGroup: supersetGroup)
+    }
+}
+extension Routine { var shareable: Routine { Routine(id: id, name: name.shareable, blocks: blocks.map(\.shareable)) } }
+private extension StrengthSession {
+    /// Ebenso ohne Rückblick, Notiz und Unterbrechungen.
+    var shareable: StrengthSession { StrengthSession(id: id, routineID: routineID, title: title.shareable, start: start, end: end, blocks: blocks.map(\.shareable), effort: effort) }
+}
 private extension Exercise { var shareable: Exercise { var copy = self; copy.name = name.shareable; copy.hint = hint.shareable; return copy } }
 private extension MealEntry { var shareable: MealEntry { var copy = self; copy.food.name = food.name.shareable; copy.food.brand = food.brand?.shareable; return copy } }
 /// Fingerabdruck der Freigaben. Ändert er sich, stammen Werte und Verlauf eines Gesprächs noch von vorher.
@@ -183,4 +196,9 @@ public enum ChatSharing {
         let shared = tags.filter(\.isShared).map { "\($0.id)=\($0.name)" }.joined(separator: ",")
         return String(Stable.hash(shared), radix: 16)
     }
+}
+
+private extension VitalReport {
+    /// Aus wie vielen Messungen ein Wert stammt, bleibt auf dem Gerät.
+    var withoutCount: VitalReport { var copy = self; copy.measurements = nil; return copy }
 }

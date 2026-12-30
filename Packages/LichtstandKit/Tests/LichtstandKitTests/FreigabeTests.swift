@@ -40,6 +40,10 @@ import Testing
         world.own.labMarkers = [marker]
         world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: lab, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: lab, unit: "mg/dl")]
         world.own.cycle = (0..<5).map { CycleEntry(day: lastDay.adding(-$0), mark: .heavy) }
+        // Rückblick, Notizen und Satzzeiten vom Krafttraining, Notizen und Satzpausen der Routinen, dazu die eigene Notiz zu jeder Übung.
+        for index in world.own.routines.indices { world.own.routines[index].markPrivate(true) }
+        for index in world.own.sessions.indices { world.own.sessions[index].markPrivate(true) }
+        for id in Set(world.own.sessions.flatMap(\.blocks).map(\.exerciseID)) { world.own.exerciseNotes[id] = StrengthSession.privateMark }
         for (index, name) in hiddenNames.enumerated() {
             let id = "custom-" + UUID().uuidString
             // Auch ausdrücklich freigegeben und mit einem gefundenen Zusammenhang.
@@ -62,6 +66,10 @@ import Testing
         clean.compute()
         let before = outputs(clean), marked = marked(), after = outputs(marked)
         #expect(marked.carriesMarks(on: lastDay))
+        // Vom Krafttraining bleibt schon vor jeder Ausgabe alles Private weg.
+        #expect(marked.own.sessions.contains { $0.carriesPrivateMark } && !marked.own.exerciseNotes.isEmpty && marked.read.sessions == clean.read.sessions)
+        #expect(marked.own.routines.contains { $0.carriesPrivateMark } && marked.read.routines == clean.read.routines)
+        #expect(after.values.allSatisfy { !$0.contains(StrengthSession.privateMark) })
         #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
         // Gleicher Text heißt: kein geschützter Wert kommt vor und keiner hat etwas verschoben.
         for (name, text) in after {
@@ -95,7 +103,7 @@ import Testing
                 #expect(!old.contains(word), "Text \(index): „\(word)“ steht auch ohne geschützte Werte da")
                 #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus")
             }
-            for word in ["Zwirbelkur", secret.id] { #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus") }
+            for word in ["Zwirbelkur", secret.id, StrengthSession.privateMark] { #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus") }
         }
         for difference in CanaryCompare.differences(before, after) { Issue.record("Geschützte Werte ändern \(difference)") }
         #expect(before == after)
@@ -128,6 +136,36 @@ import Testing
         #expect(CanaryCompare.differences([old], [old + "x"]).count == 1 && CanaryCompare.differences([""], [old]).count == 1)
         let many = (0..<100).map { "\($0),a,b,c," }.joined(), changed = (0..<100).map { "\($0 + 1000),a,b,c," }.joined()
         #expect(CanaryCompare.differences([many], [changed]).count == 10)
+    }
+
+    /// Aus wie vielen Messungen die HRV einer Nacht stammt, bleibt auf dem Gerät.
+    @Test func anzahlDerMessungenBleibtHier() throws {
+        var world = world
+        var report = try #require(world.output.days[lastDay])
+        report.vitals = report.vitals.map { var copy = $0; copy.measurements = 1; return copy }
+        world.output.days[lastDay] = report
+        let read = try #require(world.read.days[lastDay]).vitals
+        let coach = try #require(CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false).days[lastDay]).vitals
+        #expect(!read.isEmpty && !coach.isEmpty); #expect((read + coach).allSatisfy { $0.measurements == nil })
+    }
+
+    /// Die Regelmäßigkeit erzählt von den üblichen Schlafzeiten. Sie steht nur auf der Schlafseite.
+    @Test func regelmaessigkeitBleibtHier() throws {
+        func changed(_ part: ScorePart?) -> World {
+            var world = world
+            for day in world.output.days.keys { world.output.days[day]?.sleep?.regularity = part }
+            return world
+        }
+        let shown = try #require(world.output.days[lastDay]?.sleep)
+        #expect(shown.regularity != nil)
+        let secret = ScorePart(id: "regularity", name: "Zwirbelzeit", points: 1, weight: 0.11, valueText: "Zwirbelzeit", standing: .attention)
+        let none = changed(nil), marked = changed(secret)
+        #expect(outputs(none) == outputs(marked) && outputs(none) == outputs(world))
+        for world in [world, none, marked] {
+            let coach = CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false)
+            let text = rendered(world.read.days) + rendered(coach.days)
+            #expect(text.count > 10_000 && !text.contains("Zwirbelzeit") && !text.contains("Regelmäßigkeit"))
+        }
     }
 
     /// Was der Assistent liest, der Export für die eigene KI und jede Anfrage eines Gesprächs, wie in der Kanarienprobe der App.
@@ -211,6 +249,36 @@ import Testing
                 let at = max(0, zip(new, old).prefix { $0 == $1 }.count - 80)
                 Issue.record("\(name) ändert sich durch die Weckzeit: „\(old.dropFirst(at).prefix(160))“ wird „\(new.dropFirst(at).prefix(160))“")
             }
+        }
+    }
+
+    /// Die Fassungen der Hinweise je Persönlichkeit bleiben auf der Übersicht: Aktionen, Export, Fragen und das ganze Gespräch sind bei jeder gleich.
+    /// Einzig das Feld `persona` der Anfrage sagt Claude, wie es klingen soll.
+    @MainActor @Test func hinweiseJePersoenlichkeitBleibenHier() async throws {
+        var first: [String]?
+        for persona in Persona.allCases {
+            var world = world
+            world.own.settings.persona = persona
+            world.compute()
+            let hints = world.output.days[lastDay]?.briefings ?? [], lists = outputs(world), talk = try await conversation(world)
+            #expect(hints.count > 2 && talk.contains { $0.contains("\"persona\":\"\(persona.rawValue)\"") })
+            let questions = hints.compactMap { CoachQuestion(about: $0, tags: world.own.tags, foreign: .none).outgoing?.text }
+            let all = lists.keys.sorted().compactMap { lists[$0] } + questions + talk.map { $0.replacingOccurrences(of: "\"persona\":\"\(persona.rawValue)\"", with: "") }
+            for hint in hints {
+                let shown = hint.wording(persona)
+                #expect(shown.text != hint.text)
+                if let index = all.firstIndex(where: { $0.contains(shown.text) }) { Issue.record("\(persona): „\(shown.text)“ steht in Text \(index)") }
+            }
+            if let first { for difference in CanaryCompare.differences(first, all) { Issue.record("\(persona) ändert \(difference)") } } else { first = all }
+        }
+    }
+
+    /// Auch auf der Übersicht verrät keine Fassung die Weckzeit.
+    @Test func hinweiseNennenKeineWeckzeit() throws {
+        let early = try alarmed(6, 7), late = try alarmed(7, 53)
+        for persona in Persona.allCases {
+            let shown = [early, late].map { ($0.output.days[lastDay]?.briefings ?? []).map { $0.wording(persona) } }
+            #expect(!shown[0].isEmpty && shown[0] == shown[1], "\(persona)")
         }
     }
 
@@ -316,7 +384,7 @@ import Testing
         let server = ScriptedServer([
             Script.calls(Array(tools.prefix(half))), .problem(ServerProblem(.offline)), .problem(revised), Script.calls(Array(tools.dropFirst(half))), Script.says("Fertig."), Script.says("Gern."),
         ])
-        let engine = ChatEngine(server: server, host: app, runner: app.actions)
+        let engine = ChatEngine(server: server, host: app, runner: app.actions, persona: world.own.settings.persona)
         _ = await engine.ask(try #require(CoachQuestion(typed: "Alles bitte").outgoing), model: .thorough) { _ in }
         let reply = await engine.retry(model: .thorough) { _ in }
         #expect(reply.state == .done)
@@ -588,6 +656,15 @@ import Testing
         #expect(world.get("get_sleep", period(32))["days"] == nil && weeks.last?["days"]?.int == 3)
         let mean = days.compactMap { $0["asleep_min"]?.double }.reduce(0, +) / 3
         #expect(abs((weeks.last?["asleep_min"]?.double ?? 0) - mean) < 0.06)
+    }
+
+    /// Rauchen und Alkohol aus der Einrichtung ändern keine Antwort und keinen Export.
+    @Test func antwortenGehenNichtHinaus() throws {
+        var plain = world, marked = world
+        plain.own.profile.lifestyle = nil; plain.compute()
+        marked.own.profile.lifestyle = Lifestyle(smoking: .former(stopped: 2023, perDay: 37), drinking: .current(perWeek: 41), isDone: true); marked.compute()
+        #expect(marked.output.bioAge?.biological != plain.output.bioAge?.biological)
+        #expect(marked.get("get_body_age") == plain.get("get_body_age") && AreaExport.data(.body, in: marked.read) == AreaExport.data(.body, in: plain.read))
     }
 
     @Test func zahlenGleichenDenBerichten() throws {

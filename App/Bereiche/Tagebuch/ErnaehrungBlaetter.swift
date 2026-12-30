@@ -4,12 +4,18 @@ import LichtstandUI
 import SwiftUI
 
 extension AppModel {
-    /// Ändert die Menge einer Mahlzeit und gleicht den Eintrag in Apple Health an.
-    func changeGrams(of meal: MealEntry, to grams: Double) {
+    /// Ändert Menge, Uhrzeit und Gruppe eines Eintrags und gleicht den Eintrag in Apple Health an.
+    func change(_ meal: MealEntry, grams: Double, date: Date, group: FoodGroup?) {
         var changed = meal
-        changed.grams = grams
+        changed.grams = grams; changed.food.scoreGroup = group
+        if date != meal.date { changed.date = date; changed.slot = MealSlot(at: date) }
         update(\.meals) { list in
             if let index = list.firstIndex(where: { $0.id == meal.id }) { list[index] = changed }
+        }
+        // Beim nächsten Mal gilt die Wahl wieder.
+        if group != meal.food.scoreGroup {
+            let recipes = data.recipes
+            update(\.foods, recompute: false) { $0.setGroup(group, for: meal.food, recipes: recipes) }
         }
         guard !data.settings.demoMode else { return }
         Task {
@@ -17,7 +23,7 @@ extension AppModel {
                 try await health.deleteMeals([meal.id])
                 if try await health.saveMeal(changed) { noteMealInHealth(meal.id) }
             } catch {
-                notice = "Die Menge ist gespeichert, aber nicht in Apple Health: \(error.localizedDescription)"
+                notice = "Die Änderung ist gespeichert, aber nicht in Apple Health: \(error.localizedDescription)"
             }
         }
     }
@@ -26,54 +32,74 @@ extension AppModel {
 struct ErnaehrungMengeAendern: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let meal: MealEntry
+    let meal: MealEntry, entry: FoodEntryScore?
+    /// Bekommt die Rückmeldung für die Seite darunter.
+    let done: (String) -> Void
     @State private var text = ""
+    @State private var date: Date
+    @State private var group: FoodGroup?
+
+    init(meal: MealEntry, entry: FoodEntryScore?, done: @escaping (String) -> Void) {
+        self.meal = meal; self.entry = entry; self.done = done
+        _date = State(initialValue: meal.date); _group = State(initialValue: meal.food.scoreGroup)
+    }
 
     private var grams: Double? { TagebuchZahl.grams(text) }
+    private static let groups: [(value: FoodGroup?, name: String)] = [(value: nil, name: "Automatisch")] + FoodGroup.allCases.map { (value: Optional($0), name: $0.name) }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TagebuchZahlFeld(title: "Menge", unit: "g", text: $text)
-                    if let grams {
-                        Text.ganz("\(Format.number((meal.food.per100g * (grams / 100)).kcal)) kcal").foregroundStyle(Theme.textSoft)
-                    } else {
-                        Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
-                    }
+                    TagebuchUhrzeit(day: DayKey(meal.date), latest: meal.date, date: $date)
                 } header: {
                     Text.ganz(meal.food.name)
+                }
+                .listRowBackground(Theme.card)
+                // Die Punkte gelten für den gesicherten Eintrag, nicht für das, was gerade geändert wird.
+                if let entry, grams == meal.grams, group == meal.food.scoreGroup {
+                    ErnaehrungEintragPunkte(entry: entry, isToday: DayKey(meal.date) == model.day).listRowBackground(Theme.card)
+                }
+                Section { MenueFeld(title: "Zählt als", selection: $group, options: Self.groups) }.listRowBackground(Theme.card)
+                Section {
+                    if let grams { EssenWerteListe(values: meal.food.per100g * (grams / 100)) } else {
+                        Text.ganz("Gib eine Menge bis höchstens 5.000 g ein.").foregroundStyle(Theme.textSoft)
+                    }
                 }
                 .listRowBackground(Theme.card)
                 Section {
                     Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) {
                         model.deleteMeal(meal)
+                        done("\(meal.food.name) gelöscht")
                         dismiss()
                     }
                     .foregroundStyle(Theme.alert).tint(Theme.alert)
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
-            .navigationTitle("Menge ändern")
+            .unterLeisteAusblenden().lichtForm()
+            .navigationTitle("Eintrag ändern")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        if let grams { model.changeGrams(of: meal, to: grams) }
+                        if let grams { model.change(meal, grams: grams, date: date, group: group); done("\(meal.food.name) geändert") }
                         dismiss()
                     }
                     .disabled(grams == nil)
                 }
             }
         }
-        .blattHoehe([.medium])
+        .blattHoehe([.medium, .large])
         .onAppear { text = TagebuchZahl.input(meal.grams) }
     }
 }
 
 struct ErnaehrungZieleSheet: View {
+    /// Meldet der Seite darunter, dass gesichert ist.
+    var done: () -> Void = {}
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var protein = 1.6
@@ -81,6 +107,8 @@ struct ErnaehrungZieleSheet: View {
     @State private var kcal = 2200.0
     @State private var water = 2500.0
     @State private var hasWeightGoal = false
+    /// Das Einsetzen der gespeicherten Werte ist keine Bedienung.
+    @State private var isLoaded = false
     @State private var weight = ""
 
     private var weightGoal: Double? { TagebuchZahl.parse(weight).flatMap { $0 >= 20 && $0 <= 350 ? $0 : nil } }
@@ -109,7 +137,8 @@ struct ErnaehrungZieleSheet: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .unterLeisteAusblenden().lichtForm()
+            .haptic(.select, trigger: [protein, kcal, water]) { _, _ in isLoaded }
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -118,6 +147,7 @@ struct ErnaehrungZieleSheet: View {
             }
         }
         .onAppear { load() }
+        .task { isLoaded = true }
     }
 
     private var weightSection: some View {
@@ -125,22 +155,23 @@ struct ErnaehrungZieleSheet: View {
             Toggle(ganz: "Gewichtsziel", isOn: $hasWeightGoal)
             if hasWeightGoal { TagebuchZahlFeld(title: "Zielgewicht", unit: "kg", text: $weight) }
         } header: {
-            Text("Gewicht")
+            HStack {
+                Text("Gewicht")
+                Spacer()
+                InfoButton("Gewichtsziel", "Mit einem Ziel passt Lichtstand das automatische Kalorienziel an. Ein festes Kalorienziel bleibt, wie es ist.",
+                           "Liegt das Ziel mehr als 1 kg unter deinem Gewicht, sind es 300 kcal weniger, aber nie unter 1.400 kcal.", "Liegt es mehr als 1 kg darüber, sind es 250 kcal mehr.")
+                    .infoAtEdge()
+            }
         } footer: {
-            Text.ganz(weightNote)
+            if let weightNote { Text.ganz(weightNote) }
         }
         .listRowBackground(Theme.card)
     }
 
-    private var weightNote: String {
-        guard hasWeightGoal else {
-            if model.data.profile.weightGoalKg != nil { return "Beim Sichern wird dein Gewichtsziel gelöscht." }
-            return "Mit einem Ziel passt Lichtstand das automatische Kalorienziel an."
-        }
+    private var weightNote: String? {
+        guard hasWeightGoal else { return model.data.profile.weightGoalKg == nil ? nil : "Beim Sichern wird dein Gewichtsziel gelöscht." }
         guard weightGoal != nil else { return "Gib ein Ziel zwischen 20 und 350 kg ein." }
-        let now = current.map { "Zuletzt gewogen: \(Format.number($0, digits: 1)) kg. " } ?? "Es wirkt erst, wenn dein Gewicht bekannt ist. "
-        guard automatic else { return now + "Du hast ein festes Kalorienziel. Das Gewichtsziel ändert es nicht." }
-        return now + "Liegt das Ziel mehr als 1 kg unter deinem Gewicht, zieht Lichtstand 300 kcal vom automatischen Kalorienziel ab, aber nie unter 1.400 kcal. Liegt es mehr als 1 kg darüber, kommen 250 kcal dazu."
+        return current.map { "Zuletzt gewogen: \(Format.number($0, digits: 1)) kg" } ?? "Es wirkt erst, wenn dein Gewicht bekannt ist."
     }
 
     private func load() {
@@ -164,6 +195,7 @@ struct ErnaehrungZieleSheet: View {
             profile.waterGoalMl = water
             profile.weightGoalKg = hasWeightGoal ? weightGoal : nil
         }
+        done()
         dismiss()
     }
 }
@@ -172,8 +204,9 @@ struct ErnaehrungZieleSheet: View {
 struct ErnaehrungKoffein: View {
     @Environment(AppModel.self) private var model
     let day: DayKey
-    /// Platz über dem Diagramm für die Beschriftung der Bettzeit.
-    @ScaledMetric(relativeTo: .caption) private var labelSpace: CGFloat = 20
+    /// Platz über dem Diagramm für die Bettzeit und den Wert beim Streichen.
+    @ScaledMetric(relativeTo: .caption) private var labelSpace: CGFloat = 46
+    @State private var selection: Date?
 
     private var curve: [Sample] { model.report(day)?.nutrition?.caffeineCurve ?? [] }
     private var bedtime: Date? { model.report(day)?.sleep?.tonight.bedtime }
@@ -185,11 +218,13 @@ struct ErnaehrungKoffein: View {
     }
 
     var body: some View {
-        SectionHeader("Koffein im Körper")
+        SectionHeader("Koffein im Körper") {
+            InfoButton("Koffein im Körper", "Die Kurve ist eine Schätzung: Nach 5 Stunden ist etwa die Hälfte abgebaut.", "Die gestrichelte Linie ist deine empfohlene Zeit zum Schlafen.")
+        }
         if curve.contains(where: { $0.value >= 1 }) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                chart.frame(height: 180).padding(.top, bedtime == nil ? 0 : labelSpace)
-                Text.ganz(caption).font(.footnote).foregroundStyle(Theme.textSoft)
+                if let headline { Text.ganz(headline).font(.headline).foregroundStyle(Theme.text) }
+                chart.frame(height: 180).padding(.top, min(labelSpace, 90))
             }
             .glassCard()
         } else {
@@ -203,12 +238,15 @@ struct ErnaehrungKoffein: View {
     /// Obere Beschriftung der Achse in Schritten von 50 mg.
     private var top: Double { max(50, ((curve.map(\.value).max() ?? 0) / 50).rounded(.up) * 50) }
 
-    private var caption: String {
-        var parts = ["Schätzung mit 5 Stunden Halbwertszeit."]
-        if let bedtime {
-            parts.append("Zubettgehen um \(Format.clock(bedtime))" + (atBedtime.map { ", dann noch etwa \(Format.number($0)) mg." } ?? "."))
-        }
-        return parts.joined(separator: " ")
+    private var headline: String? {
+        guard let bedtime, let atBedtime else { return nil }
+        return "Um \(Format.clock(bedtime)) noch etwa \(Format.number(atBedtime)) mg"
+    }
+
+    /// Die Stelle der Kurve unter dem Finger.
+    private var point: ScrubPoint? {
+        guard let selection, let near = curve.min(by: { abs($0.date.timeIntervalSince(selection)) < abs($1.date.timeIntervalSince(selection)) }) else { return nil }
+        return ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value)) mg", caption: Format.clock(near.date), color: Theme.goldEdge)
     }
 
     private var chart: some View {
@@ -232,12 +270,14 @@ struct ErnaehrungKoffein: View {
                         .font(.caption)
                         .foregroundStyle(Theme.sleep)
                         .fixedSize()
+                        .opacity(selection == nil ? 1 : 0)      // beim Streichen steht dort der Wert
                     }
             }
         }
         .chartYScale(domain: 0...top)
         .hourAxis(day.start()...end)
         .valueAxis(Array(stride(from: 0.0, through: top, by: top / 2))) { "\(Format.number($0)) mg" }
-        .accessibilityLabel("Verlauf des Koffeins im Körper. \(caption)")
+        .scrub($selection, at: point)
+        .accessibilityLabel("Verlauf des Koffeins im Körper. \(headline ?? "")")
     }
 }

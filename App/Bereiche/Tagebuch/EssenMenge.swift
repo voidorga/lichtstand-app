@@ -2,10 +2,11 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Menge in Gramm oder Portionen wählen und eintragen. Ohne `slot` ist es eine Zutat.
+/// Menge in Gramm oder Portionen wählen und eintragen. Ohne `date` ist es eine Zutat.
 struct EssenMengeView: View {
     let food: Food
-    let slot: Binding<MealSlot>?
+    let day: DayKey
+    let date: Binding<Date>?
     let add: (Double) -> Void
     @State private var usesServings = false
     @State private var text = "100"
@@ -29,7 +30,7 @@ struct EssenMengeView: View {
                               options: [(false, "Gramm"), (true, "Portion (\(TagebuchZahl.text(serving)) g)")])
                 }
                 TagebuchZahlFeld(title: "Menge", unit: unit, text: $text)
-                if let slot { MenueFeld(title: "Mahlzeit", selection: slot, options: MealSlot.allCases.map { ($0, $0.name) }) }
+                if let date { TagebuchUhrzeit(day: day, date: date) }
             } header: {
                 Text.ganz([food.name, food.brand].compactMap { $0 }.joined(separator: " · "))
             }
@@ -43,12 +44,12 @@ struct EssenMengeView: View {
             }
             .listRowBackground(Theme.card)
         }
-        .lichtForm(Theme.food)
-        .navigationTitle(slot == nil ? "Zutat" : "Menge")
+        .unterLeisteAusblenden().lichtForm()
+        .navigationTitle(date == nil ? "Zutat" : "Menge")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(slot == nil ? "Hinzufügen" : "Eintragen") { if let grams { add(grams) } }.disabled(grams == nil)
+                Button(date == nil ? "Hinzufügen" : "Eintragen") { if let grams { add(grams) } }.disabled(grams == nil)
             }
         }
         .onAppear {
@@ -67,6 +68,7 @@ struct EssenEigenesView: View {
     private let id: String?
     /// Was eine verbundene KI geschrieben hat, bleibt ihres, bis der Name anders lautet.
     private let textsFromAI: [String]?
+    private let group: FoodGroup?
     @State private var name: String
     @State private var brand = ""
     @State private var kcal = ""
@@ -82,14 +84,14 @@ struct EssenEigenesView: View {
     init(name: String, save: @escaping (Food) -> Void) {
         title = "Lebensmittel"
         self.save = save
-        id = nil; textsFromAI = nil
+        id = nil; textsFromAI = nil; group = nil
         _name = State(initialValue: name)
     }
 
     init(food: Food, title: String = "Lebensmittel", save: @escaping (Food) -> Void) {
         self.title = title
         self.save = save
-        id = food.id; textsFromAI = food.textsFromAI
+        id = food.id; textsFromAI = food.textsFromAI; group = food.scoreGroup
         let values = food.per100g
         func text(_ path: KeyPath<Nutrients, Double>) -> State<String> {
             State(initialValue: values.known(path).map { TagebuchZahl.input($0, digits: 3) } ?? "")
@@ -144,9 +146,7 @@ struct EssenEigenesView: View {
                     TagebuchZahlFeld(title: "Ballaststoffe", unit: "g", text: $fiber)
                     TagebuchZahlFeld(title: "Salz", unit: "g", text: $salt)
                 } header: {
-                    Text("Je 100 g")
-                } footer: {
-                    Text.ganz("Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g. Leere Felder gelten als nicht angegeben.")
+                    InfoKopf(title: "Je 100 g", paragraphs: ["Name und Energie (bis 900 kcal) sind nötig, die übrigen Werte gehen bis 100 g.", "Leere Felder gelten als nicht angegeben."])
                 }
                 .listRowBackground(Theme.card)
                 Section(ganz: "Portion (freiwillig)") {
@@ -154,7 +154,7 @@ struct EssenEigenesView: View {
                 }
                 .listRowBackground(Theme.card)
             }
-            .lichtForm(Theme.food)
+            .unterLeisteAusblenden().lichtForm()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -168,7 +168,7 @@ struct EssenEigenesView: View {
         guard let values, let portion else { return }
         let maker = brand.trimmingCharacters(in: .whitespacesAndNewlines)
         var food = Food(id: id ?? UUID().uuidString, name: trimmedName, brand: maker.isEmpty ? nil : maker, per100g: values, servingGrams: portion)
-        food.textsFromAI = textsFromAI
+        food.textsFromAI = textsFromAI; food.scoreGroup = group
         save(food)
         dismiss()
     }

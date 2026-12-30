@@ -10,7 +10,7 @@ public enum Standing: String, Codable, Sendable { case good, okay, attention, un
 public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
     public var id: String, name: String
     public var points: Double            // 0…100, wie gut dieser Teil für sich ist
-    public var weight: Double            // Anteil am Score, Summe aller Teile = 1
+    public var weight: Double            // Anteil am Score, Summe aller Teile = 1. In der Erholung fehlt der Anteil nicht gemessener Teile
     public var valueText: String         // z. B. "6 Std. 25 Min."
     public var comparison: String?       // z. B. "28 Min. unter deinem Bedarf"
     public var standing: Standing
@@ -25,9 +25,16 @@ public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
 public struct SleepReport: Codable, Sendable {
     public var score: Double             // 0…100
     public var standing: Standing, headline: String
+    /// Ohne die Regelmäßigkeit. Ihr Gewicht fehlt dann in der Summe.
     public var parts: [ScorePart]
+    /// Zählt im Wert mit, steht aber nur auf der Schlafseite: Sie erzählt von den üblichen Schlafzeiten und geht an keine KI.
+    public var regularity: ScorePart?
+    /// Für die Schlafseite, Summe der Gewichte = 1.
+    public var allParts: [ScorePart] { parts + [regularity].compactMap { $0 } }
     public var asleepMinutes: Double, inBedMinutes: Double, needMinutes: Double
-    public var debtMinutes: Double       // gewichtetes Defizit der letzten 14 Nächte, ≥ 0
+    public var goalMinutes: Double       // Schlafziel, ohne Wahl die Empfehlung für das Alter
+    public var accountMinutes: Double    // gewichtetes Schlafkonto der letzten 7 Tage, unter 0 fehlt Schlaf
+    public var debtMinutes: Double { max(0, -accountMinutes) }
     public var napMinutes: Double
     public var efficiency: Double        // 0…1
     public var latencyMinutes: Double?
@@ -47,6 +54,7 @@ public struct TonightPlan: Codable, Sendable {
 
 public struct RecoveryReport: Codable, Sendable {
     /// Alle Namen der Bestandteile. Sie stehen als Aufzählung im Vertrag, ein neuer braucht dort die nächste Nummer.
+    /// „Puls im Schlaf“ vergibt die App nicht mehr: Dieselbe Zahl heißt überall „Ruhepuls“. Im Vertrag und in gespeicherten Gesprächen steht er noch.
     public enum PartName: String, Sendable, CaseIterable {
         case hrv = "Variabilität (HRV)", sleepingHeartRate = "Puls im Schlaf", restingHeartRate = "Ruhepuls", sleep = "Schlaf"
         case respiration = "Atemfrequenz", temperature = "Handgelenktemperatur", oxygen = "Sauerstoffsättigung"
@@ -55,6 +63,28 @@ public struct RecoveryReport: Codable, Sendable {
     public var parts: [ScorePart]
     /// 0…1: wie viel der Vergleichsbasis vorhanden ist (volle Basis = 1).
     public var baselineCoverage: Double
+}
+
+/// Was für die Erholung fehlt. Ohne HRV oder ohne Puls gibt es keinen Wert, die übrigen Teile allein sagen zu wenig.
+public enum RecoveryGap: Error, Codable, Sendable, Equatable {
+    case night, variability, pulse, heart
+    /// So viele Nächte fehlen noch zum Vergleich.
+    case comparison(Int)
+
+    /// Für VoiceOver am Ring auf der Übersicht.
+    public var short: String {
+        switch self { case .night: "keine Daten"; case .variability: "HRV fehlt"; case .pulse: "Puls fehlt"; case .heart: "Werte fehlen"; case .comparison: "noch unklar" }
+    }
+    public var text: String {
+        switch self {
+        case .night: "Für diese Nacht fehlt die Schlafmessung. Trage deine Apple Watch beim Schlafen."
+        case .variability: "Für diese Nacht fehlt eine gute Messung der HRV. Ohne sie gibt es keinen Wert."
+        case .pulse: "Für diese Nacht fehlt der Puls. Ohne ihn gibt es keinen Wert."
+        case .heart: "Für diese Nacht fehlen HRV und Puls. Trage deine Apple Watch beim Schlafen."
+        case .comparison(1): "Zum Vergleich fehlt noch eine Nacht mit HRV und Puls."
+        case .comparison(let nights): "Zum Vergleich fehlen noch \(nights) Nächte mit HRV und Puls."
+        }
+    }
 }
 
 /// Ziel der Belastung mit den Worten dafür, überall gleich.
@@ -94,7 +124,7 @@ public struct StressReport: Codable, Sendable {
     public var current: Double?, average: Double, highest: Double, lowest: Double   // 0…100
     public var standing: Standing, headline: String
     public var updated: Date?
-    public var curve: [Sample]           // je 15 Minuten; Trainings sind ausgelassen
+    public var curve: [Sample]           // je 15 Minuten; Schlaf, Trainings und viel Bewegung sind ausgelassen, siehe `StressCourse`
     public var minutesLow: Double, minutesMedium: Double, minutesHigh: Double
     /// Der Wert, den alle Oberflächen zeigen: die frische Messung, sonst das Tagesmittel.
     public var shown: Double { current ?? average }
@@ -128,6 +158,8 @@ public struct VitalReport: Codable, Sendable, Identifiable {
     public var value: Double?, low: Double?, high: Double?   // persönlicher Normalbereich
     public var standing: Standing
     public var history: [Sample]         // letzte 30 Tage
+    /// Aus wie vielen Messungen der Wert entstand. Nur bei der HRV als RMSSD bekannt.
+    public var measurements: Int?
 }
 
 public struct TrainingStatusReport: Codable, Sendable {
@@ -142,6 +174,18 @@ public struct TrainingStatusReport: Codable, Sendable {
     public var focusLow: Double, focusHigh: Double, focusAnaerobic: Double   // Anteile der letzten 28 Tage, Summe 1
 }
 
+/// Unterschied zum Kalenderalter, wie er dasteht. Er entsteht nur aus den beiden angezeigten Zahlen mit einer Stelle, sonst sähe „36,9“ neben „38,1“ mit „1,1 Jahre jünger“ wie ein Rechenfehler aus.
+public struct AgeGap: Sendable, Equatable {
+    public let years: Double         // negativ = jünger
+
+    public init(_ age: Double, calendar: Double) { years = ((Self.shown(age) - Self.shown(calendar)) * 10).rounded() / 10 }
+
+    /// Rundet mit derselben Formatierung wie die Anzeige.
+    private static func shown(_ age: Double) -> Double {
+        Double(age.formatted(.number.precision(.fractionLength(1)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))) ?? age
+    }
+}
+
 public struct BioAgeReport: Codable, Sendable {
     public struct Marker: Codable, Sendable, Identifiable {
         public enum Group: String, Codable, Sendable, CaseIterable { case sleep, activity, fitness, body, habits }
@@ -153,15 +197,32 @@ public struct BioAgeReport: Codable, Sendable {
         public var id: String, group: Group, name: String, valueText: String, targetText: String
         public var years: Double         // negativ = verjüngt
         public var isMeasured: Bool
+        /// So viel Vertrauen fehlt, weil der Wert fehlt oder Lücken hat.
+        public var missingTrust: Double
+        /// Name in der Oberfläche. Das biologische Alter rechnet immer mit dem Ruhepuls aus Apple Health. Heißt sonst der Puls im Schlaf
+        /// „Ruhepuls“, steht die Herkunft dabei.
+        public func title(_ basis: NightBasis) -> String {
+            name == Name.restingHeartRate.rawValue && basis.pulse == .sleep ? "\(name) (Apple Health)" : name
+        }
     }
     public var chronological: Double, biological: Double
+    /// Zum Rechnen. Die Oberfläche zeigt `gap`.
     public var delta: Double { biological - chronological }
-    public var confidence: Double        // 0…1
+    public var gap: AgeGap { AgeGap(biological, calendar: chronological) }
+    /// Vertrauen ohne Blutwerte, 0 bis 0,62. Nur diese Zahl darf hinausgehen, die Seite Biologie zeigt `BioAgeTrust`.
+    public var confidence: Double
     public var confidenceNote: String
     public var markers: [Marker]
     public var weekChange: Double?
     public var history: [Sample]         // ein Wert je Woche
     public var asOf: DayKey, nextUpdate: DayKey
+
+    /// Änderung zur Vorwoche aus den beiden angezeigten Zahlen. `weekChange` ist zum Rechnen.
+    public var weekGap: AgeGap? { weekChange == nil ? nil : history.dropLast().last.map { AgeGap(biological, calendar: $0.value) } }
+    /// Grund zu feiern: jünger als im Kalender (ab dem halben Jahr, das die Seite auch so nennt) oder jünger als letzte Woche.
+    public var isGoodNews: Bool { gap.years <= -0.5 || (weekGap?.years ?? 0) < 0 }
+    /// Diese Wochenrechnung war noch nicht zu sehen. `seen`: `asOf` der zuletzt aufgedeckten.
+    public func isNew(after seen: DayKey?) -> Bool { seen.map { asOf > $0 } ?? true }
 }
 
 public struct JournalInsight: Codable, Sendable, Identifiable {
@@ -173,13 +234,26 @@ public struct JournalInsight: Codable, Sendable, Identifiable {
     public var daysWith: Int, daysWithout: Int
     public var certainty: Double         // 0…1
     public var isHelpful: Bool
+
+    public init(tagID: String, tagName: String, outcome: Outcome, difference: Double, differenceText: String, daysWith: Int, daysWithout: Int, certainty: Double, isHelpful: Bool) {
+        self.tagID = tagID; self.tagName = tagName; self.outcome = outcome; self.difference = difference; self.differenceText = differenceText
+        self.daysWith = daysWith; self.daysWithout = daysWithout; self.certainty = certainty; self.isHelpful = isHelpful
+    }
 }
 
 public struct NutritionReport: Codable, Sendable {
     public var totals: Nutrients, goal: Nutrients
     public var burnedKcal: Double?       // aktiv + Grundumsatz
-    public var qualityScore: Double?     // 0…100, nil ohne Mahlzeiten
-    public var parts: [ScorePart]
+    /// Essen-Score, 0…100. `nil`, solange zu wenig eingetragen ist.
+    public var qualityScore: Double?
+    /// Derselbe Stand ohne Schwelle. Daran misst sich, was ein Eintrag verändert.
+    public var scoreStanding: Double
+    /// Alle Bestandteile des Scores, die mit den meisten Punkten zuerst.
+    public var parts: [FoodScorePart]
+    /// Was jeder Eintrag beigetragen hat, auch vor der Schwelle.
+    public var entries: [UUID: FoodEntryScore]
+    /// Um wie viel jeder Eintrag den Score verändert hat. Mit `scoreBase` ergibt die Summe genau den gerundeten Stand.
+    public var mealPoints: [UUID: Int] { entries.mapValues(\.points) }
     public var waterMl: Double, waterGoalMl: Double, caffeineMg: Double
     /// Geschätztes Koffein im Körper im Tagesverlauf (Halbwertszeit 5 h).
     public var caffeineCurve: [Sample]
@@ -209,6 +283,8 @@ public struct Briefing: Codable, Sendable, Identifiable {
     public var insight: JournalInsight?
     /// Rät zur Vorsicht oder bittet um einen Eintrag. So ein Hinweis steht immer da, auch wenn der Assistent zum selben Thema etwas schreibt.
     public var isWarning = false
+    /// Woraus der Text entstand, für `wording(_:)`. Nach außen geht davon nichts, dort zählen nur Titel und Text.
+    var facts: BriefingFacts?
 }
 
 /// Alles zu einem Tag.
@@ -216,7 +292,11 @@ public struct DayReport: Codable, Sendable, Identifiable {
     public var id: DayKey { day }
     public var day: DayKey
     public var sleep: SleepReport?, recovery: RecoveryReport?, load: LoadReport?
+    /// Warum es keine Erholung gibt.
+    public var recoveryGap: RecoveryGap?
     public var stress: StressReport?, energy: EnergyReport?
+    /// Der ganze Tag fürs Stressdiagramm, auch Schlaf und Training. Nur für die Anzeige: Kennzahlen, Assistent und Widgets nehmen `stress`.
+    public var stressCourse: StressCourse?
     public var vitals: [VitalReport]
     public var nutrition: NutritionReport?
     public var briefings: [Briefing]
@@ -265,6 +345,16 @@ public struct Snapshot: Codable, Sendable, Equatable {
 }
 
 public extension SleepReport {
+    /// Phasen in fester Reihenfolge. Misst die Uhr Phasen, steht auch eine ohne Minuten da, sonst nur, was es wirklich gibt.
+    var shownStages: [SleepStage] {
+        func minutes(_ stage: SleepStage) -> Double { stageMinutes[stage] ?? 0 }
+        let isMeasured: Bool = minutes(.deep) > 0 || minutes(.rem) > 0
+        let order: [SleepStage] = [.awake, .rem, .core, .deep, .asleep]
+        return order.filter { (stage: SleepStage) -> Bool in
+            if isMeasured, stage != .asleep { return true }
+            return minutes(stage) > 0
+        }
+    }
     /// Anteile an der ganzen Nacht in Prozent, wache Zeit eingeschlossen. Zusammen ergeben sie immer 100.
     var stageShares: [SleepStage: Int] {
         let shown = SleepStage.allCases.filter { $0 != .inBed && (stageMinutes[$0] ?? 0) > 0 }

@@ -36,6 +36,7 @@ public enum Theme {
     public static let today = hex(0x90B4FF)
     public static let strength = hex(0xF2A842)
     public static let food = hex(0xF278A8)
+    public static let nutrition = hex(0x9A90F5)
     public static let water = hex(0x6CB6F5)
     public static let carbs = hex(0xF7AE45), protein = hex(0xF278A8), fat = hex(0x86A2F8)
     /// Haken an erledigten Tagen.
@@ -75,27 +76,61 @@ public enum Theme {
     public enum Radius { public static let card = 26.0, row = 15.0, small = 12.0 }
 }
 
-/// Farbverlauf eines Werts vom Anfang bis zum Ende seiner Skala.
+/// Farbverlauf eines Werts vom Anfang bis zum Ende seiner Skala, mit beliebig vielen Stufen an festen Stellen 0…1.
 public struct Ramp: Sendable {
-    public let start: Color, middle: Color, end: Color
-    init(_ start: UInt32, _ middle: UInt32, _ end: UInt32) { self.start = Theme.hex(start); self.middle = Theme.hex(middle); self.end = Theme.hex(end) }
-    /// Ton an der Stelle 0…1.
-    public func color(at place: Double) -> Color {
-        let t = min(max(place, 0), 1)
-        return t < 0.5 ? start.mix(with: middle, by: t * 2) : middle.mix(with: end, by: t * 2 - 1)
+    public struct Stop: Sendable { public let place: Double, color: Color }
+    /// Nach der Stelle sortiert, die erste liegt bei 0, die letzte bei 1.
+    public let stops: [Stop]
+    /// Gleichmäßig verteilte Töne für Verläufe ohne Stellen. Mit Stellen besser `gradient`.
+    public let colors: [Color]
+    /// Wie stark `textColor` an einer Stelle aufhellt, 0…1.
+    private let lift: @Sendable (Double) -> Double
+
+    init(_ start: UInt32, _ middle: UInt32, _ end: UInt32) {
+        let three = [Theme.hex(start), Theme.hex(middle), Theme.hex(end)]
+        stops = three.enumerated().map { Stop(place: Double($0.offset) / 2, color: $0.element) }
+        colors = three
+        lift = { max(0, $0 * 2 - 1) * 0.45 }
     }
-    /// Derselbe Ton für kleine Schrift. Das dunkle Ende wird heller, damit er auch auf `cardStrong` lesbar bleibt.
-    public func textColor(at place: Double) -> Color { color(at: place).mix(with: .white, by: max(0, min(place, 1) * 2 - 1) * 0.45) }
-    public var colors: [Color] { [start, middle, end] }
+    init(stops places: [(place: Double, color: UInt32)]) {
+        let sorted = places.map { Stop(place: $0.place, color: Theme.hex($0.color)) }
+        stops = sorted
+        colors = (0...12).map { Self.color(at: Double($0) / 12, in: sorted) }
+        // Hier sind beide Enden dunkel, die Mitte ist hell genug.
+        lift = { min(1, max(1 - $0 / 0.3, ($0 - 0.5) / 0.3, 0)) * 0.5 }
+    }
+
+    public var start: Color { color(at: 0) }
+    public var middle: Color { color(at: 0.5) }
+    public var end: Color { color(at: 1) }
+
+    /// Ton an der Stelle 0…1.
+    public func color(at place: Double) -> Color { Self.color(at: place, in: stops) }
+    private static func color(at place: Double, in stops: [Stop]) -> Color {
+        guard let next = stops.firstIndex(where: { $0.place >= place }) else { return stops.last?.color ?? Theme.text }
+        guard next > 0 else { return stops[0].color }
+        let low = stops[next - 1], high = stops[next]
+        return low.color.mix(with: high.color, by: (place - low.place) / max(high.place - low.place, 0.0001))
+    }
+    /// Derselbe Ton für kleine Schrift. Dunkle Enden werden heller, damit er auch auf `cardStrong` lesbar bleibt.
+    public func textColor(at place: Double) -> Color { color(at: place).mix(with: .white, by: lift(min(max(place, 0), 1))) }
+    /// Verlauf mit den Stellen der Stufen, z. B. für eine Kurve von `.bottom` nach `.top`.
+    public func gradient(startPoint: UnitPoint, endPoint: UnitPoint) -> LinearGradient {
+        LinearGradient(stops: stops.map { Gradient.Stop(color: $0.color, location: $0.place) }, startPoint: startPoint, endPoint: endPoint)
+    }
 
     public static let load = Ramp(0xFCE998, 0xF7B955, 0xEE7A35)
     public static let recovery = Ramp(0xF0F268, 0xB6E048, 0x469A2A)
     public static let sleep = Ramp(0xBAD2FB, 0x8794E2, 0x5C52CE)
+    /// Schlafwert im Verlauf: schwache Nächte rot und orange, mittlere gelb, gute blau bis violett.
+    public static let sleepTrend = Ramp(stops: [(0, 0xF2453D), (0.45, 0xF2653D), (0.6, 0xFB9A3C), (0.7, 0xF5DC4A), (0.8, 0x6CC6F0), (0.9, 0x7C8CF5), (1, 0x8A63F2)])
     public static let energy = Ramp(0x4F9E2B, 0x82C23A, 0xB5E04A)
-    /// Niedrig, mittel, hoch.
-    public static let stress = Ramp(0x6FCB7F, 0xE8DC57, 0xE86049)
+    /// Niedrig blau, dann grün, gelb und orange, hoch rot. Passt zu den Grenzen 40 und 70.
+    public static let stress = Ramp(stops: [(0, 0x4C8DFF), (0.3, 0x45CF8B), (0.48, 0xF5DC4A), (0.64, 0xFB9A3C), (0.85, 0xF2453D), (1, 0xF2453D)])
     public static let accent = Ramp(0x8FDCC8, 0x59BBA4, 0x3E9C86)
     public static let food = Ramp(0xFFC2DA, 0xF278A8, 0xD94C86)
+    /// Wert für das Essen, bewusst ruhig statt pink.
+    public static let nutrition = Ramp(0xC9C4FF, 0x9A90F5, 0x6F63D9)
     public static let water = Ramp(0xBFE2FF, 0x6CB6F5, 0x3D82D8)
     /// Energiebilanz: Defizit, ausgeglichen, Überschuss.
     public static let balance = Ramp(0xF07A3A, 0xE9E7DC, 0x6A64DC)

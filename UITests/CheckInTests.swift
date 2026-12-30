@@ -80,6 +80,27 @@ final class CheckInTests: XCTestCase {
         user.tap("Gespräche"); user.expect("Abend"); user.settle(); user.photograph("checkin-gespraeche", in: self)
     }
 
+    /// Der Tipp auf die Mitteilung öffnet den Check-in, sobald die eigenen Daten da sind. Nur die Antwort wartet auf Apple Health.
+    func testMitteilungBeimLaden() {
+        let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-laden-haelt", "-check-in-getippt"] + server("checkInLauf"))
+        Bediener.release(.laden)
+        user.expect("Fass meinen Tag kurz zusammen", timeout: 30); user.photograph("checkin-beim-laden", in: self)
+        XCTAssertFalse(user.element("Trink noch ein Glas Wasser").exists, "Die Antwort kam ohne die Werte")
+        Bediener.release(.laden)
+        user.expect("Trink noch ein Glas Wasser", timeout: 30)
+        Bediener("heute", options: ["-frisch", "-eigene"]).settle()
+    }
+
+    /// Die Mitteilung geht vor. Die Frage nach der letzten Nacht wartet, bis das Gespräch zu ist, und ist bis dahin nicht verbraucht.
+    func testMitteilungVorNachtfrage() {
+        let user = Bediener("heute", options: server("checkInLauf") + ["-check-in-getippt", "-frisch", "-eigene", "-zugriffgefragt", "-nachtfrage"])
+        let question = user.element("Wie war die letzte Nacht?")
+        user.expect("Fass meinen Tag kurz zusammen", timeout: 60); user.settle()
+        XCTAssertFalse(question.waitForExistence(timeout: 5), "Die Frage liegt über dem Check-in")
+        user.tap(user.app.buttons["Schließen"].firstMatch)
+        XCTAssertTrue(question.waitForExistence(timeout: 30), "Nach dem Check-in fehlt die Frage"); user.settle(); user.photograph("checkin-danach-nachtblatt", in: self)
+    }
+
     /// Von selbst fragt niemand: Erst der Tipp auf den offenen Check-in stellt die Aufgabe.
     func testOffenerCheckIn() {
         let user = Bediener("heute", options: server("text") + ["-check-in-offen"])
@@ -100,9 +121,9 @@ final class CheckInTests: XCTestCase {
         let bar = user.app.buttons["Frag Lichtstand etwas"], due = user.app.descendants(matching: .any).matching(identifier: "check-in-offen").firstMatch
         func ask() {
             let input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-            XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
+            XCTAssertTrue(input.isThere(within: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
         }
-        XCTAssertTrue(bar.waitForExistence(timeout: 20)); user.tap("Frag Lichtstand etwas"); ask()
+        XCTAssertTrue(bar.isThere(within: 20)); user.tap("Frag Lichtstand etwas"); ask()
         user.tap("Schließen"); XCTAssertTrue(bar.waitForExistence(timeout: 10)); XCTAssertEqual(bar.value as? String, "Ein Check-in ist offen")
         user.tap("Frag Lichtstand etwas"); XCTAssertTrue(due.waitForExistence(timeout: 10), "Der Punkt führt ins Leere"); user.settle(); user.photograph("checkin-offen-im-gespraech", in: self)
 
@@ -136,8 +157,8 @@ final class CheckInTests: XCTestCase {
 
     private func ask(_ user: Bediener) {
         let bar = user.app.buttons["Frag Lichtstand etwas"], input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 20)); user.tap("Frag Lichtstand etwas")
-        XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
+        XCTAssertTrue(bar.isThere(within: 20)); user.tap("Frag Lichtstand etwas")
+        XCTAssertTrue(input.isThere(within: 20)); user.type("Schlaf?", into: input); user.tap("Senden"); user.expect("geh früher ins Bett", timeout: 30)
     }
 
     /// Ohne Netz bleibt die Aufgabe im Gespräch und lässt sich noch einmal stellen.
@@ -151,7 +172,7 @@ final class CheckInTests: XCTestCase {
     func testImGespraech() {
         let user = Bediener("assistent", options: server("checkIn"))
         let input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 20)); user.type("Erinnere mich jeden Abend", into: input); user.tap("Senden")
+        XCTAssertTrue(input.isThere(within: 20)); user.type("Erinnere mich jeden Abend", into: input); user.tap("Senden")
         user.expect("Ich melde mich jeden Abend", timeout: 30); user.expect("Täglich um 20:00 Uhr"); user.expect("Wie war mein Tag?"); user.expect("geht bei jedem Öffnen an Claude")
         user.settle(); user.photograph("checkin-im-gespraech", in: self)
         user.tap("Rückgängig"); user.expect("Zurückgenommen", timeout: 15)

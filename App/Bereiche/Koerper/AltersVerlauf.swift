@@ -20,26 +20,29 @@ struct AltersVerlaufView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if let shown = selected ?? report.history.last { header(shown) }
-                chart.frame(height: 260)
+                chart.frame(height: 260).padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
                 legend
-                Text.ganz("Lichtstand rechnet jeden Montag neu und schaut dabei auf die vier Wochen davor. Kleine Sprünge sind normal, achte auf die Richtung über mehrere Wochen.")
-                    .font(.subheadline).lineSpacing(3).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).glassCard()
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle("Biologisches Alter").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                InfoButton("Biologisches Alter", "Lichtstand rechnet jeden Montag neu und schaut dabei auf die vier Wochen davor.", "Kleine Sprünge sind normal, achte auf die Richtung über mehrere Wochen.", isInBar: true)
+            }
+        }
     }
 
     private func header(_ sample: Sample) -> some View {
-        let delta = sample.value - calendarAge(sample.date)
+        let gap = AgeGap(sample.value, calendar: calendarAge(sample.date))
         return HStack(alignment: .bottom, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 0) {
                 Text.ganz(Format.number(sample.value, digits: 1)).scaledFigure(32, relativeTo: .largeTitle).foregroundStyle(Theme.text)
                 Text.ganz(KoerperText.date(DayKey(sample.date))).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
             Spacer(minLength: 0)
-            Text.ganz(AltersText.sentence(delta)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(delta)).multilineTextAlignment(.trailing)
+            Text.ganz(AltersText.sentence(gap)).font(.subheadline.weight(.semibold)).foregroundStyle(AltersText.color(gap)).multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
     }
@@ -54,6 +57,10 @@ struct AltersVerlaufView: View {
         return (values.min() ?? 0) - 1...(values.max() ?? 1) + 1
     }
 
+    private var scrubbed: ScrubPoint? {
+        selected.map { ScrubPoint(x: $0.date, y: $0.value, value: "\(Format.number($0.value, digits: 1)) Jahre", caption: KoerperText.shortDate(DayKey($0.date))) }
+    }
+
     private var chart: some View {
         Chart {
             ForEach([period.lowerBound, period.upperBound], id: \.self) { date in
@@ -64,13 +71,12 @@ struct AltersVerlaufView: View {
                 LineMark(x: .value("Woche", sample.date), y: .value("Alter", sample.value), series: .value("Reihe", "Biologisches Alter"))
                     .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).foregroundStyle(Theme.accent)
             }
-            if let shown = selected ?? report.history.last {
+            if let shown = report.history.last {
                 PointMark(x: .value("Woche", shown.date), y: .value("Alter", shown.value)).symbolSize(110).foregroundStyle(Theme.text)
                 PointMark(x: .value("Woche", shown.date), y: .value("Alter", shown.value)).symbolSize(54).foregroundStyle(Theme.accent)
             }
         }
         .chartYScale(domain: bounds)
-        .chartXSelection(value: $touched)
         .dateAxis(period)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
@@ -79,7 +85,7 @@ struct AltersVerlaufView: View {
             }
         }
         .chartLegend(.hidden)
-        .sensoryFeedback(.selection, trigger: selected)
+        .scrub($touched, at: scrubbed)
         .accessibilityLabel("Verlauf des biologischen Alters über \(report.history.count) Wochen")
         .accessibilityValue("Zuerst \(Format.number(report.history.first?.value ?? report.biological, digits: 1)), zuletzt \(Format.number(report.biological, digits: 1))")
     }
@@ -123,7 +129,7 @@ private struct AltersBildKarte: View {
             Text.ganz("Biologisches Alter").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.text)
             Text.ganz("Zum \(KoerperText.date(report.asOf))").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.textSoft)
             Text.ganz(Format.number(report.biological, digits: 1)).font(.figure(76)).foregroundStyle(Theme.text).padding(.top, 26)
-            Text.ganz(AltersText.sentence(report.delta)).font(.system(size: 18, weight: .semibold)).foregroundStyle(AltersText.color(report.delta))
+            Text.ganz(AltersText.sentence(report.gap)).font(.system(size: 18, weight: .semibold)).foregroundStyle(AltersText.color(report.gap))
             Spacer(minLength: 0)
             Text.ganz(isDemo ? "Lichtstand, Beispieldaten" : "Lichtstand").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft)
         }

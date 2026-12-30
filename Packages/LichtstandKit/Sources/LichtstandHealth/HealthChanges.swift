@@ -10,7 +10,9 @@ extension HealthGateway {
             guard Self.isAvailable else { continuation.finish(); return }
             let cycle: [HKSampleType] = includingCycle ? [HKCategoryType(.menstrualFlow), HKCategoryType(.intermenstrualBleeding)] : []
             let watcher = ChangeWatcher(store: store, extra: cycle) { continuation.yield() }
-            continuation.onTermination = { _ in watcher.stop() }
+            // Auch nachgelesene ältere Nächte sind neue Daten.
+            let id = news.listen { watcher.report() }
+            continuation.onTermination = { [news] _ in news.stop(id); watcher.stop() }
             watcher.start()
         }
     }
@@ -27,8 +29,12 @@ private final class ChangeWatcher: @unchecked Sendable {
 
     init(store: HKHealthStore, extra: [HKSampleType], notify: @escaping @Sendable () -> Void) {
         self.store = store; self.notify = notify
-        types = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), HKQuantityType(.heartRateVariabilitySDNN),
-                 HKQuantityType(.restingHeartRate), HKQuantityType(.stepCount)] + extra
+        let quantities: [HKQuantityTypeIdentifier] = [
+            .heartRateVariabilitySDNN, .restingHeartRate, .stepCount, .respiratoryRate, .oxygenSaturation, .appleSleepingWristTemperature, .vo2Max, .bodyMass,
+        ]
+        let others: [HKSampleType] = [HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(), HKSeriesType.heartbeat()]
+        let measured: [HKSampleType] = quantities.map { HKQuantityType($0) }
+        types = others + measured + extra
     }
 
     func start() { queue.async { self.started = Date(); for type in self.types { self.observe(type) } } }
@@ -61,7 +67,15 @@ private final class ChangeWatcher: @unchecked Sendable {
             return
         }
         // Jede Abfrage meldet sich beim Start einmal ohne echte Änderung.
-        guard !pending, Date().timeIntervalSince(started) > 3 else { return }
+        guard Date().timeIntervalSince(started) > 3 else { return }
+        announce()
+    }
+
+    /// Meldet etwas, das nicht von einer Abfrage hier kommt.
+    func report() { queue.async { self.announce() } }
+
+    private func announce() {
+        guard !stopped, !pending else { return }
         pending = true
         let wait = max(3, 60 - Date().timeIntervalSince(last))
         queue.asyncAfter(deadline: .now() + wait) { [weak self] in

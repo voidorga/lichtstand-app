@@ -185,6 +185,6 @@ enum WatchText {
         }
     }
     static func set(_ kind: SetKind) -> String {
-        switch kind { case .warmup: "Aufwärmen"; case .work: "Arbeitssatz"; case .drop: "Reduktion"; case .failure: "Bis zum Ende" }
+        switch kind { case .warmup: "Aufwärmen"; case .work: "Arbeitssatz"; case .drop: "Reduktion"; case .failure: "Bis zum Ende"; case .cooldown: "Abkühlen" }
     }
 }

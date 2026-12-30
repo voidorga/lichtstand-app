@@ -41,7 +41,7 @@ struct CoachEinstellungenView: View {
                     .buttonStyle(.plain).disabled(isBlocked)
                     .accessibilityAddTraits(model.coach == provider ? .isSelected : [])
             }
-        } header: { Text.ganz("Wer in Lichtstand antwortet") } footer: { Text.ganz("Beim Wechsel beginnt ein neues Gespräch.") }
+        } header: { FormTitel("Wer in Lichtstand antwortet") } footer: { Text.ganz("Beim Wechsel beginnt ein neues Gespräch.") }
         .listRowBackground(Theme.card)
     }
 
@@ -55,9 +55,8 @@ struct CoachEinstellungenView: View {
 
     private var talkSection: some View {
         Section {
-            if model.coach == .claude {
-                NavigationLink { PersoenlichkeitView() } label: { Einstellwert(title: "Persönlichkeit", value: model.data.settings.persona.name) }.formularZeile()
-            }
+            // Auch ohne Claude: Die festen Hinweise auf der Übersicht klingen danach.
+            NavigationLink { PersoenlichkeitView() } label: { Einstellwert(title: "Persönlichkeit", value: model.data.settings.persona.name) }.formularZeile()
             // Gemerktes lässt sich immer ansehen und löschen, auch wenn gerade ein anderer antwortet.
             if model.coach == .claude || !model.data.memories.lines.isEmpty {
                 NavigationLink { GedaechtnisView() } label: { Einstellwert(title: "Was ich mir merke", value: remembered) }.formularZeile()
@@ -69,7 +68,7 @@ struct CoachEinstellungenView: View {
             if model.coach == .claude, model.data.settings.usesMemory {
                 Toggle(ganz: "Gemerktes in vertraulichen verwenden", isOn: setting(\.confidentialUsesMemory)).foregroundStyle(Theme.text)
             }
-        } header: { Text("Gespräche") } footer: { Text.ganz("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
+        } header: { FormTitel("Gespräche") } footer: { Text.ganz("Ein vertrauliches Gespräch schaltest du vor der ersten Frage oben rechts ein. Benutzt du es so lange nicht, wird es gelöscht, spätestens beim nächsten Öffnen der App.") }
         .listRowBackground(Theme.card)
     }
 
@@ -82,7 +81,7 @@ struct CoachEinstellungenView: View {
             Section {
                 NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
                 if isClaude { Toggle(ganz: "Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
-            } header: { Text("Regelmäßig") } footer: {
+            } header: { FormTitel("Regelmäßig") } footer: {
                 if isClaude { Text.ganz("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell oder zu den Beispieldaten, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
             }
             .listRowBackground(Theme.card)
@@ -139,7 +138,7 @@ struct CoachEinstellungenView: View {
             } else {
                 Wartezeile(text: "Wird geladen")
             }
-        } header: { Text("Kontingent") }
+        } header: { FormTitel("Kontingent") }
         .listRowBackground(Theme.card)
     }
 
@@ -166,7 +165,7 @@ struct CoachEinstellungenView: View {
                         Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
-        } header: { Text.ganz("Verbindung zu Claude") }
+        } header: { FormTitel("Verbindung zu Claude") }
         .listRowBackground(Theme.card)
     }
 

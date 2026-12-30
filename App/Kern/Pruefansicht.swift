@@ -7,12 +7,16 @@ import SwiftUI
 /// Nur im Debug-Build: öffnet eine Ansicht direkt mit Beispieldaten, damit die CI jede Seite fotografieren kann.
 /// Start: `-pruefansicht schlaf`
 enum Pruefansicht: String, CaseIterable {
-    case heute, tagebuch, training, koerper, start, eintrag, assistent, einstellungen
-    case schlaf, erholung, belastung, stress, energie, vitalwerte, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
+    case heute, tagebuch, training, koerper, start, assistent, einstellungen
+    case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
-    case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
-    case wecker, weckerStellen
+    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case wecker, weckerStellen, schlafziel
+    /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
+    case seitenfolge
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
+    case dokumente, dokument
+    case koerperwerte, koerperwertEintrag
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
     case fotospuren
@@ -22,6 +26,10 @@ enum Pruefansicht: String, CaseIterable {
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
     case recherche
+    /// Alle gemeinsamen Bausteine und die Platzhalter der Unterseiten, siehe `BausteineProbe`.
+    case bausteine, platzhalter
+    /// Karten der Übersicht in seltenen Zuständen, siehe `UebersichtProbe`.
+    case uebersichtKarten
     case kalender, kalenderZustimmung, kalenderEcht
     case checkIns, checkInsLeer, gespraecheCheckIns
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
@@ -49,10 +57,28 @@ enum Pruefansicht: String, CaseIterable {
     static let isFresh = arguments.contains("-frisch")
 
     /// `-wetter`: Wetter eingeschaltet, mit festen Werten.
-    static let hasWeather = arguments.contains("-wetter")
+    static let hasWeather = arguments.contains("-wetter") || weatherSample.map { $0 != .off } == true
+
+    /// `-wetterfall <fall>`: was statt Standort und Netz kommt. „aus“: Wetter aus, nach dem Einschalten kommt festes. „abend“: Die Sonne geht gleich unter,
+    /// egal wie spät es ist. „fehler“: Erst „Erneut versuchen“ gelingt.
+    enum WeatherSample: String { case fixed = "fest", off = "aus", evening = "abend", denied = "gesperrt", failed = "fehler" }
+    static let weatherSample: WeatherSample? = {
+        guard let i = arguments.firstIndex(of: "-wetterfall"), arguments.indices.contains(i + 1) else { return arguments.contains("-wetter") ? .fixed : nil }
+        return WeatherSample(rawValue: arguments[i + 1])
+    }()
 
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
+
+    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`.
+    static let failsOnce = arguments.contains("-ladefehler-einmal")
+    @MainActor private static var reads = 0
+    @MainActor static func failOnce() async throws {
+        guard failsOnce else { return }
+        reads += 1
+        if reads == 1 { throw HealthProblem.locked }
+        if reads == 2 { await Halt.laden.wait() }
+    }
 
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
@@ -72,14 +98,51 @@ enum Pruefansicht: String, CaseIterable {
     /// `-eigene`: eigene Daten statt der Beispiele, damit ein zweiter Start sie wiederfindet.
     static let usesOwnData = arguments.contains("-eigene")
 
+    /// `-nachtfrage`: Im Simulator fragt die App nur damit nach der letzten Nacht, sonst läge das Blatt über jedem anderen Test.
+    static let asksForNight: Bool = {
+        #if targetEnvironment(simulator)
+        return arguments.contains("-nachtfrage")
+        #else
+        return true
+        #endif
+    }()
+
     /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
     static let lacksModel = arguments.contains("-ohne-modell")
+
+    /// `-nur-uhr`: wie ohne Körperwerte, Journal und Blutwerte. Mit `-ohne-antworten` öffnet sich die Einrichtung des biologischen Alters.
+    static let hasOnlyWatch = arguments.contains("-nur-uhr")
 
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
     static let isHeld = arguments.contains("-angehalten")
 
+    /// `-laden-haelt`: Der Start wartet zweimal auf `Halt.laden`, vor den eigenen Daten und vor Apple Health.
+    static let holdsLoading = arguments.contains("-laden-haelt")
+
+    /// `-plan-wartet`: ein Vorschlag zu einem Plan, dessen Haken nur aus Apple Health kommt, siehe `Ladeprobe`.
+    static let hasWaitingPlan = arguments.contains("-plan-wartet")
+
+    /// `-nacht`: Zu eigenen Daten kommt die letzte Nacht, als stünde sie in Apple Health, siehe `Ladeprobe`.
+    static let hasNight = arguments.contains("-nacht")
+
+    /// `-streichen`: Die Diagramme auf Schlaf, Erholung, Stress, Belastung, Energie und Puls öffnen sich, als läge schon ein Finger darauf. So sind Strich und Punkt auf einem Bild zu sehen.
+    static let showsScrub = arguments.contains("-streichen")
+
+    /// `-funkeln`: Die Sterne bewegen sich auch im Simulator. Sonst stehen sie dort still, damit Bilder vergleichbar bleiben.
+    static let twinkles = arguments.contains("-funkeln")
+    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, bisher nur für die Sterne.
+    static let reducesMotion = arguments.contains("-bewegung-reduziert")
+    /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, bisher nur für das Motiv unter dem Bild (`PagePatternLayer`).
+    static let reducesTransparency = arguments.contains("-transparenz-reduziert")
+
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
     static let startsYesterday = arguments.contains("-vortag")
+
+    /// `-mitteilungen-haengen`: Der Mitteilungsdienst von iOS antwortet nie.
+    static let blocksNotices = arguments.contains("-mitteilungen-haengen")
+
+    /// `-laeuft-ab`: Die App gilt als selbst installiert und läuft in fünf Tagen ab.
+    static let expiresSoon = arguments.contains("-laeuft-ab")
 
     /// `-weckerprobe <zustand>`: ersetzt die Wecker des Systems, siehe `WeckerProbe`.
     static let alarmProbe: String? = {
@@ -102,10 +165,43 @@ enum Pruefansicht: String, CaseIterable {
     /// Für die Kanarienprobe: Blutdruck und Blutzucker aller Beispieltage auffällig (`true`) oder nicht gemessen (`false`).
     @MainActor static var blood: Bool?
 
+    /// Die Körperwerte nimmt `markBlood` heraus.
+    @MainActor static func keepOnlyWatch(_ data: inout UserData) {
+        guard hasOnlyWatch, data.isDemo else { return }
+        data.change(\.journal) { $0 = [] }
+        if arguments.contains("-ohne-antworten") { data.change(\.profile) { $0.lifestyle = nil } }
+        data.change(\.labResults) { $0 = [] }
+        data.change(\.bodyResults) { $0 = [] }
+    }
+
+    /// `-probedokument`: Unter „Dokument hinzufügen“ steht ein selbst gezeichnetes PDF, die Auswahl von iOS lässt sich im Test nicht sicher bedienen.
+    static let addsSampleDocument = arguments.contains("-probedokument")
+
+    /// `-dokument-ohne-eintrag`: Beim Start liegt eine Dokumentdatei da, die in keiner Liste steht, wie nach einem Abbruch.
+    static let losesDocumentEntry = arguments.contains("-dokument-ohne-eintrag")
+
+    /// `-konfetti-steht`: Das Konfetti nach der Enthüllung bleibt mitten im Flug stehen, sonst wäre es auf keinem Bild.
+    static let holdsConfetti = arguments.contains("-konfetti-steht")
+
+    /// `-neue-woche`: Die aktuelle Rechnung des biologischen Alters ist noch verdeckt.
+    @MainActor static func coverAge(_ data: inout UserData) {
+        if data.isDemo, arguments.contains("-neue-woche") { data.change(\.profile) { $0.seenAgeWeek = nil } }
+    }
+
     @MainActor static func markBlood(_ records: inout [DayKey: DayRecord]) {
+        if hasOnlyWatch { for day in records.keys { records[day]?.bodyFat = nil; records[day]?.leanMassKg = nil } }
         guard let isMarked = blood else { return }
         for day in records.keys { records[day]?.markBlood(isMarked) }
     }
+
+    /// `-ohne-hrv`: Die letzte Nacht der Beispieldaten hat keine HRV.
+    @MainActor static func dropVariability(_ records: inout [DayKey: DayRecord]) {
+        if arguments.contains("-ohne-hrv"), let last = records.keys.max() { records[last]?.dropVariability() }
+    }
+    /// `-hoechstpuls`: zwei gemerkte Höchstwerte aus älteren Trainings.
+    static let pulsePeaks: [PulsePeak]? = arguments.contains("-hoechstpuls") ? [204.0, 199].enumerated().map { index, bpm in
+        PulsePeak(id: UUID(), date: DayKey.today.adding(-80 - 7 * index).start().addingTimeInterval(18 * 3600), bpm: bpm)
+    } : nil
 
     var section: AppRouter.Section? {
         switch self { case .heute: .heute; case .tagebuch: .tagebuch; case .training: .training; case .koerper: .koerper; default: nil }
@@ -115,7 +211,7 @@ enum Pruefansicht: String, CaseIterable {
         switch self {
         case .start: StartView()
         case .startEnde: StartView(step: .finish)
-        case .eintrag: SchnellEintragSheet()
+        case .startZiele: StartView(step: .goals)
         case .assistent: AssistentView()
         case .gespraech: GespraechBeispiel()
         case .gespraechsprobe: Gespraechsprobe()
@@ -123,25 +219,28 @@ enum Pruefansicht: String, CaseIterable {
         case .assistentAktion: AssistentView().task(id: model.phase == .ready) { if model.phase == .ready { await Gespraeche.shared.current.showEntryWithNote(model) } }
         case .einstellungen: EinstellungenView()
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
-        case .essen: EssenEintragenView(slot: .lunch, day: .today)
+        case .essen: EssenEintragenView(day: .today)
         case .nachtragen: TrainingEintragenView()
-        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
+        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan, isNew: false) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
         case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
         case .verwalten: TagebuchVerwaltenView()
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
         case .ziele: ErnaehrungZieleSheet()
-        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal) }
+        case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal, entry: model.report(DayKey(meal.date))?.nutrition?.entries[meal.id]) { _ in } }
         case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
-        case .schaetzung: EssenSchaetzungView(slot: .lunch, day: .today) { _ in }
+        case .schaetzung: EssenSchaetzungView(day: .today) { _ in }
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
         case .einrichtung: ClaudeEinrichtung()
         case .schaetzungOhneWerte: KanarienSchaetzung(isMarked: false)
         case .schaetzungMitWerten: KanarienSchaetzung(isMarked: true)
         case .weckerStellen: WeckerStellenSheet()
+        case .schlafziel: SchlafzielBlatt()
+        case .seitenfolge: Seitenfolge()
         case .laborEintrag: LaborEintragView()
+        case .koerperwertEintrag: KoerperwertEintrag()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()
         case .kalenderZustimmung: KalenderZustimmung {}
@@ -152,17 +251,24 @@ enum Pruefansicht: String, CaseIterable {
 
     @MainActor @ViewBuilder private func detail(_ model: AppModel) -> some View {
         switch self {
+        case .bausteine: BausteineProbe()
+        case .platzhalter: PlatzhalterProbe()
+        case .uebersichtKarten: UebersichtProbe()
         case .schlaf: SchlafView()
         case .erholung: ErholungView()
         case .belastung: BelastungView()
         case .stress: StressView()
         case .energie: EnergieView()
         case .vitalwerte: VitalwerteView()
+        case .hrvMessung: HRVMessungView()
+        case .hrvMessnacht: MessnachtBeispiel()
+        case .hrvEineMessung: MessnachtBeispiel(isUncertain: true)
         case .ernaehrung: ErnaehrungView()
         case .einblicke: EinblickeView()
         case .verlauf: VerlaufView(metric: .hrv)
         // Kleine Spanne: Jede Linie der Achse braucht eine andere Zahl.
         case .verlaufGewicht: VerlaufView(metric: .weight)
+        case .koerperwerte: KoerperwerteView()
         case .trainingsdetail:
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .plaene: PlaeneView()
@@ -184,6 +290,8 @@ enum Pruefansicht: String, CaseIterable {
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         case .labor: LaborwerteView()
+        case .dokumente: DokumenteView()
+        case .dokument: if let document = model.data.documents.first { DokumentView(id: document.id) }
         case .laborwert: LaborWertView("ldl")
         case .laborwechsel: LaborWertView("ferritin")
         case .blutalter: BlutalterView()

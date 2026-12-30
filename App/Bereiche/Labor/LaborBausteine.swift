@@ -8,6 +8,12 @@ extension AppModel {
     var labEntries: [LabEntry] { LabHistory.entries(data.labResults, own: data.labMarkers) }
     var phenoAge: PhenoAgeState { PhenoAge.state(data.labResults, birthDate: data.profile.birthDate) }
 
+    /// Vertrauen in das biologische Alter samt Blutwerten. Nur für die Seite Biologie.
+    func trust(in report: BioAgeReport) -> BioAgeTrust { BioAgeTrust(report, blood: phenoAge, today: day) }
+
+    /// Die neun Werte, die das Vertrauen erhöhen.
+    var bloodMarkers: [String] { PhenoAge.markerIDs }
+
     func saveLab(_ results: [LabResult]) { update(\.labResults, recompute: false) { $0.save(results) } }
     func deleteLab(_ id: UUID) { update(\.labResults, recompute: false) { $0.removeAll { $0.id == id } } }
     func addLabMarker(_ marker: LabMarker) { update(\.labMarkers, recompute: false) { $0.append(marker) } }

@@ -147,12 +147,15 @@ import Testing
 
         var data = ownData()
         data.change(\.recipes) { $0 = [Recipe(name: "Eintopf", ingredients: [Recipe.Ingredient(food: self.meal("Linsen").food, grams: 200)])] }
+        data.change(\.exerciseNotes) { $0["plank"] = "Ellbogen unter die Schultern" }
         data.change(\.localValues) { $0 = [LocalValue(kind: .weight, amount: 80, date: self.noon)] }
+        data.change(\.bodyResults) { $0 = [BodyResult(kind: .bloodPressure, value: 120, lower: 80, date: self.noon, changed: self.noon)] }
         let id = UUID()
         data.change(\.efforts) { $0[id] = 7 }
+        data.change(\.pulsePeaks) { $0 = [PulsePeak(id: id, date: self.noon, bpm: 191, isDismissed: true)] }
         var read = UserCollections()
         for file in UserCollections.files { try file.decode(try file.encode(data.own), &read) }
-        #expect(try files(UserData(own: read)) == files(data)); #expect(read.recipes == data.own.recipes && read.localValues == data.own.localValues)
+        #expect(try files(UserData(own: read)) == files(data)); #expect(read.recipes == data.own.recipes && read.exerciseNotes == data.own.exerciseNotes && !read.exerciseNotes.isEmpty && read.localValues == data.own.localValues && read.pulsePeaks == data.own.pulsePeaks && read.bodyResults == data.own.bodyResults)
 
         let json = try #require(try JSONSerialization.jsonObject(with: UserExport(data, records: [lastDay: record(lastDay)]).json()) as? [String: Any])
         // Vertrauliche Gespräche und ihre Körbe sind die einzige Ausnahme.
@@ -174,6 +177,19 @@ import Testing
         #expect(old.onboardingDone && !old.demoMode && old.historyDays == 365 && old.coach == .rules)
     }
 
+    /// Eine Datei aus der Zeit vor der Frage nach dem Namen fragt einmal nach, „Nicht jetzt“ übersteht das Speichern.
+    @Test func frageNachDemNamen() throws {
+        var settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true,"weatherEnabled":true}"#.utf8)), profile = UserProfile()
+        #expect(!settings.skipsNameQuestion && settings.weatherEnabled && settings.asksForName(profile))
+        profile.name = " \n"; #expect(settings.asksForName(profile) && profile.firstName == nil, "Leerraum ist kein Name")
+        profile.name = "  Kim Beispiel "; #expect(!settings.asksForName(profile) && profile.firstName == "Kim" && UserProfile.trimmed(profile.name) == "Kim Beispiel")
+        profile.name = ""; settings.demoMode = true; #expect(!settings.asksForName(profile), "Beispieldaten fragen nicht")
+        settings.demoMode = false; settings.skipsNameQuestion = true
+        let read = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(read == settings && read.skipsNameQuestion && !read.asksForName(profile))
+        #expect(!AppSettings().asksForName(profile), "In der Einrichtung steht das Feld schon da")
+    }
+
     // MARK: Laden und Eintragen gleichzeitig
 
     private func loaded(water: Double?) -> [DayKey: DayRecord] { var r = DayRecord(day: lastDay); r.waterMl = water; return [lastDay: r] }
@@ -182,17 +198,17 @@ import Testing
         var cache = RecordCache()
         let load = cache.ticket, write = cache.beginWrite()
         cache.endWrite(write) { $0 = self.loaded(water: 250) }
-        #expect(cache.take(loaded(water: nil), for: load) == .outdated); #expect(cache.records[lastDay]?.waterMl == 250)
-        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken); #expect(cache.records[lastDay]?.waterMl == 250)
+        #expect(cache.take(loaded(water: nil), hasAccess: true, for: load) == .outdated); #expect(cache.records[lastDay]?.waterMl == 250)
+        #expect(cache.take(loaded(water: 250), hasAccess: true, for: cache.ticket) == .taken); #expect(cache.records[lastDay]?.waterMl == 250)
     }
 
     /// Das Schreiben beginnt vor dem Laden und endet danach: Das Ergebnis kennt den Wert vielleicht schon und würde ihn doppelt zählen.
     @Test func offenesSchreibenVerwirftDasErgebnis() {
         var cache = RecordCache()
         let write = cache.beginWrite(), load = cache.ticket
-        #expect(cache.take(loaded(water: 250), for: load) == .outdated)
+        #expect(cache.take(loaded(water: 250), hasAccess: true, for: load) == .outdated)
         cache.endWrite(write, nil)
-        #expect(cache.take(loaded(water: 250), for: load) == .taken)
+        #expect(cache.take(loaded(water: 250), hasAccess: true, for: load) == .taken)
     }
 
     @Test func nachDemUmschaltenZaehltNichtsAltesMehr() {
@@ -200,15 +216,15 @@ import Testing
         let load = cache.ticket, write = cache.beginWrite()
         cache.reset()
         cache.endWrite(write) { $0 = self.loaded(water: 250) }
-        #expect(cache.records.isEmpty && !cache.isCurrent(load)); #expect(cache.take(loaded(water: 500), for: load) == .foreign)
-        #expect(cache.records.isEmpty); #expect(cache.take(loaded(water: 100), for: cache.ticket) == .taken)
+        #expect(cache.records.isEmpty && !cache.isCurrent(load)); #expect(cache.take(loaded(water: 500), hasAccess: true, for: load) == .foreign)
+        #expect(cache.records.isEmpty); #expect(cache.take(loaded(water: 100), hasAccess: true, for: cache.ticket) == .taken)
     }
 
     /// Die Tagessumme zeigt einen Eintrag sofort, ob er in Apple Health oder nur in der App liegt, und vergisst ihn ebenso schnell.
     @Test func tagessummeWartetNichtAufDieRechnung() {
         var cache = RecordCache()
         #expect(cache.day(lastDay, with: []) == nil)
-        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken)
+        #expect(cache.take(loaded(water: 250), hasAccess: true, for: cache.ticket) == .taken)
         let noon = lastDay.start().addingTimeInterval(12 * 3600)
         let glass = LocalValue(kind: .water, amount: 300, date: noon), old = LocalValue(kind: .water, amount: 100, date: noon.addingTimeInterval(-86400))
         #expect(cache.day(lastDay, with: [glass, old])?.waterMl == 550 && cache.records[lastDay]?.waterMl == 250)
@@ -221,13 +237,27 @@ import Testing
     @Test func veroeffentlichtWirdErstNachDemLaden() {
         var cache = RecordCache()
         let early = cache.ticket, write = cache.beginWrite()
-        #expect(cache.take(loaded(water: nil), for: early) == .outdated && cache.loaded == nil)
+        #expect(cache.take(loaded(water: nil), hasAccess: true, for: early) == .outdated && cache.loaded == nil)
         cache.endWrite(write) { $0 = self.loaded(water: 250) }
         #expect(cache.loaded == nil && cache.records[lastDay]?.waterMl == 250)
-        #expect(cache.take(loaded(water: 250), for: cache.ticket) == .taken && cache.loaded != nil)
+        #expect(cache.take(loaded(water: 250), hasAccess: true, for: cache.ticket) == .taken && cache.loaded != nil)
         let old = cache.ticket
         cache.reset()
-        #expect(cache.loaded == nil && cache.take(loaded(water: 1), for: old) == .foreign && cache.loaded == nil)
+        #expect(cache.loaded == nil && cache.take(loaded(water: 1), hasAccess: true, for: old) == .foreign && cache.loaded == nil)
+    }
+
+    /// Ohne Zugriff gelingt das Laden leer. Trainings fehlen dann genauso wie nach einem Fehler, bis eins mit Zugriff klappt.
+    @Test func ohneZugriffFehlenDieTrainings() {
+        var cache = RecordCache()
+        #expect(cache.lacksValues)
+        #expect(cache.take([:], hasAccess: false, for: cache.ticket) == .taken && cache.loaded != nil && cache.lacksValues)
+        // Zugriff erlaubt, aber das Lesen scheitert: Es kommt kein Ergebnis, also bleibt es dabei, auch beim nächsten Versuch.
+        let write = cache.beginWrite()
+        cache.endWrite(write) { $0 = self.loaded(water: 250) }
+        #expect(cache.lacksValues, "Ein eigener Eintrag ist kein Training aus Apple Health")
+        #expect(cache.take(loaded(water: 250), hasAccess: true, for: cache.ticket) == .taken && !cache.lacksValues)
+        cache.reset()
+        #expect(cache.lacksValues)
     }
 
     @Test func beispielHatEinVollstaendigesGericht() {

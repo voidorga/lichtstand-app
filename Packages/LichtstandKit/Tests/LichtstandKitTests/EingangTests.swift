@@ -158,6 +158,44 @@ private func pausing(_ world: World) -> JSONValue { ["plan_id": .string(world.ow
         #expect(decision(both, base: read.addingTimeInterval(600), changed) == .execute)
     }
 
+    /// Notizen und eigene Satzpausen einer Routine sieht keine KI. Ändert die Person sie nach dem Lesen, fragt es trotzdem: Sonst nähme eine Fassung
+    /// nach altem Stand sie ungefragt mit.
+    @Test func privatesAnDerRoutineFragt() throws {
+        var world = planWorld()
+        let read = at(lastDay, 14)
+        world.own.routines = [Routine(name: "Beine", blocks: [
+            ExerciseBlock(exerciseID: "barbell-back-squat", sets: [StrengthSet(weightKg: 60, reps: 5), StrengthSet(weightKg: 60, reps: 5)], restSeconds: 120),
+            ExerciseBlock(exerciseID: "plank", sets: [StrengthSet(seconds: 30)], restSeconds: 60),
+        ])]
+        let id: JSONValue = .string(world.own.routines[0].id.uuidString), plank: JSONValue = ["exercise_id": "plank", "sets": 1, "seconds": 30, "rest_seconds": 60]
+        let squat: JSONValue = ["exercise_id": "barbell-back-squat", "sets": 2, "reps": 5, "weight_kg": 60, "rest_seconds": 90]
+        let without: JSONValue = ["id": id, "name": "Beine", "blocks": [plank]], calmer: JSONValue = ["id": id, "name": "Beine", "blocks": [squat, plank]]
+        // Derselbe Weg wie beim Übertragen: aus dem, was `ReadContext` mitgibt.
+        let rights = ConnectionRights(areas: [.training], skipsAsking: true, seen: seen(.training, [(read, world.read.marks)]))
+        func decision(_ arguments: JSONValue, _ now: World) -> Inbox.Decision { decide(incoming("save_routine", arguments, base: read), rights, now) }
+        #expect(decision(without, world) == .execute && decision(calmer, world) == .execute, "Nichts geändert")
+        var noted = world, paused = world, both = world
+        noted.own.routines[0].blocks[0].note = "Gurt enger"
+        paused.own.routines[0].blocks[0].sets[0].restSeconds = 45
+        both.own.routines[0].note = "Donnerstags"
+        #expect(decision(without, noted) == .ask(.changed) && decision(calmer, paused) == .ask(.changed) && decision(calmer, both) == .ask(.changed))
+        // Hinaus geht davon nichts, auch kein Kennzeichen.
+        let export = AreaExport.data(.training, in: world.read)
+        #expect(AreaExport.data(.training, in: noted.read) == export && AreaExport.data(.training, in: paused.read) == export && AreaExport.data(.training, in: both.read) == export)
+    }
+
+    /// So stand das Kennzeichen einer Routine mit Notiz schon in Fassung 1.0 in der Datei. Ein anderes hieße nach dem Update „hat sich geändert“.
+    @Test func altesKennzeichenEinerRoutinePasst() throws {
+        func id(_ text: String) throws -> UUID { try #require(UUID(uuidString: text)) }
+        let set = StrengthSet(id: try id("30000000-0000-4000-8000-000000000001"), weightKg: 60, reps: 5)
+        let block = ExerciseBlock(id: try id("20000000-0000-4000-8000-000000000001"), exerciseID: "barbell-back-squat", sets: [set], restSeconds: 120, note: "Gurt enger")
+        let routine = Routine(id: try id("10000000-0000-4000-8000-000000000001"), name: "Beine", blocks: [block], note: "Pille danach")
+        var world = planWorld()
+        world.own.routines = [routine]
+        let stored = "1300d5913fb507a2"
+        #expect(SentCopies.mark(routine) == stored && world.read.marks[routine.id] == stored)
+    }
+
     /// Nach vielen Übertragungen ist der gelesene Stand hier vergessen. Ist sein Zeitpunkt jünger, hat die KI trotzdem alles davor gelesen.
     @Test func vergessenerStandZaehltNachSeinemZeitpunkt() {
         var world = planWorld()

@@ -1,9 +1,9 @@
 import Foundation
 
 enum NutritionModel {
-    /// Anteil des Kalorienziels, ab dem die Qualität bewertet wird.
-    static let scoreFrom = 1.0 / 3
     static let caffeineHalfLife = 5.0
+    /// Darunter war die Uhr nicht den ganzen Tag am Arm, der Tag zählt nicht zum Verbrauch.
+    static let leastBurned = 1000.0
 
     struct Context {
         var weight: Double?
@@ -33,36 +33,12 @@ enum NutritionModel {
     static func report(_ day: DayContext, profile: UserProfile, context: Context) -> NutritionReport {
         let goal = goal(profile: profile, context: context)
         let totals = day.meals.reduce(Nutrients()) { $0 + $1.nutrients }
-        let parts = totals.kcal >= goal.kcal * scoreFrom ? parts(totals, goal: goal) : []
+        let score = FoodScore(day.meals, goal: goal)
         let burned: Double? = day.record.activeKcal.flatMap { a in day.record.basalKcal.map { a + $0 } }
-        return NutritionReport(totals: totals, goal: goal, burnedKcal: burned, qualityScore: parts.isEmpty ? nil : parts.score, parts: parts,
+        return NutritionReport(totals: totals, goal: goal, burnedKcal: burned, qualityScore: score.shown, scoreStanding: score.value, parts: score.parts, entries: score.entries,
                                waterMl: day.record.waterMl ?? 0, waterGoalMl: profile.waterGoalMl,
                                caffeineMg: day.record.caffeineMg ?? day.intakes.reduce(0) { $0 + $1.value },
                                caffeineCurve: caffeineCurve(day.intakes, before: context.previousCaffeine, day: day))
-    }
-
-    /// Bewertet die Zusammensetzung im Verhältnis zu den gegessenen Kalorien, damit der Wert auch mittags schon stimmt.
-    /// Ein Nährwert, der in keinem Lebensmittel angegeben ist (Summe genau 0), fällt weg.
-    static func parts(_ t: Nutrients, goal: Nutrients) -> [ScorePart] {
-        guard t.kcal > 0, goal.kcal > 0 else { return [] }
-        let eaten = t.kcal / goal.kcal
-        var parts: [ScorePart] = []
-        func more(_ id: String, _ name: String, _ value: Double, _ target: Double, _ weight: Double) {
-            guard value > 0, target > 0 else { return }
-            parts.append(ScorePart(id, name, points: Maths.curve(value / (target * eaten), [(0, 0), (0.5, 50), (0.8, 85), (1, 100)]), weight: weight,
-                                   value: "\(Text.number(value)) g", comparison: "Ziel \(Text.number(target)) g am Tag"))
-        }
-        func less(_ id: String, _ name: String, _ value: Double, _ limit: Double, _ weight: Double, digits: Int = 0) {
-            guard value > 0, limit > 0 else { return }
-            parts.append(ScorePart(id, name, points: Maths.curve(value / (limit * eaten), [(0.7, 100), (1, 80), (1.5, 40), (2.5, 0)]), weight: weight,
-                                   value: "\(Text.number(value, digits)) g", comparison: "höchstens \(Text.number(limit, digits)) g am Tag"))
-        }
-        more("protein", "Protein", t.protein, goal.protein, 0.25)
-        more("fiber", "Ballaststoffe", t.fiber, goal.fiber, 0.25)
-        less("sugar", "Zucker", t.sugar, goal.sugar, 0.20)
-        less("saturatedFat", "Gesättigte Fette", t.saturatedFat, goal.saturatedFat, 0.15)
-        less("salt", "Salz", t.salt, goal.salt, 0.15, digits: 1)
-        return parts.count >= 2 ? parts.balanced() : []
     }
 
     static func remaining(_ intakes: [Sample], at date: Date) -> Double {

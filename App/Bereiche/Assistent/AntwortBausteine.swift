@@ -95,8 +95,9 @@ extension View {
     /// Lässt den Inhalt enden, bevor er unter Uhrzeit und Kopfleiste rollt. Ausgeblendet statt zugedeckt: So bleibt der farbige Seitengrund, wie er ist.
     /// Der Übergang liegt in der Lücke unter den Knöpfen und nimmt der Seite keine Höhe. `isBelowPills`: Dort liegen Filter, dann beginnt er erst
     /// in der Seite selbst, die oben so viel Abstand braucht.
+    /// Den eigenen Übergang von iOS braucht es dann nicht: Ab iOS 27 läge er als Fläche mit gerader Kante über dem Grund.
     func unterLeisteAusblenden(isBelowPills: Bool = false) -> some View {
-        mask {
+        scrollEdgeEffectHidden(true, for: .top).mask {
             VStack(spacing: 0) {
                 // Ganz oben schon ganz weg, sonst bleiben unter den runden Knöpfen Reste von Buchstaben stehen.
                 LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.m)
@@ -115,11 +116,12 @@ extension View {
 
     /// Dasselbe für die Handlungen eines Blatts, die auch fehlen dürfen: Ohne Handlung steht hier nichts, auch kein Grund und kein Abstand. Den Rand setzt deshalb diese
     /// Leiste und nicht der Aufrufer, sonst bliebe von einer leeren Leiste ein dunkler Block mitten auf der Karte. `height` ist dann 0.
+    /// An der Kennung sehen die Bedientests, wo die Leiste beginnt: Ein Tipp dahinter träfe sie statt der Seite. Die Eingabeleiste im Gespräch hat ihre eigene (`eingabe`).
     func untenFest(_ actions: some View, margins: EdgeInsets, distance: CGFloat = 0, height: @escaping (CGFloat) -> Void) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 Group(subviews: actions) { parts in
-                    if !parts.isEmpty { VStack(spacing: Theme.Space.xs) { ForEach(parts) { $0 } }.padding(margins).leistenGrund().padding(.top, distance) }
+                    if !parts.isEmpty { VStack(spacing: Theme.Space.xs) { ForEach(parts) { $0 } }.padding(margins).accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten").leistenGrund().padding(.top, distance) }
                 }
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: height)

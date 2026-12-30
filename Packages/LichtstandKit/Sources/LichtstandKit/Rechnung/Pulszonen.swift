@@ -8,10 +8,9 @@ public enum HeartZones {
 
     /// Maximalpuls am Tag von `date`: eigener Wert, sonst Schätzung nach Alter oder der höhere sicher gemessene Wert
     /// aus Trainings bis zu diesem Tag.
-    public static func maxHeartRate(profile: UserProfile, workouts: [Workout], on date: Date, calendar: Calendar = .current) -> Double {
+    public static func maxHeartRate(profile: UserProfile, peaks: [PulsePeak], on date: Date, calendar: Calendar = .current) -> Double {
         let day = DayKey(date, calendar: calendar), end = day.adding(1, calendar: calendar).start(calendar)
-        let observed = workouts.filter { $0.start < end }.compactMap(observedPeak).max()
-        return maximum(profile: profile, age: plausibleAge(profile, on: day.start(calendar), calendar: calendar), observed: observed)
+        return maximum(profile: profile, age: plausibleAge(profile, on: day.start(calendar), calendar: calendar), observed: peaks.highest(before: end)?.bpm)
     }
 
     /// 0 = unter Zone 1, sonst 1…5.
@@ -76,11 +75,24 @@ public enum HeartZones {
         return result + [minutes * above]
     }
 
-    /// Dritthöchster Wert eines Trainings, damit ein einzelner Ausreißer nicht zählt.
-    static func observedPeak(_ w: Workout) -> Double? {
-        let plausible: ClosedRange<Double> = 25...240
-        let values: [Double] = w.heartRate.map(\.value).filter(plausible.contains).sorted(by: >)
-        return values.count >= 3 && values[2] <= 225 ? values[2] : nil
+    /// Außerhalb gilt ein Puls als Messfehler.
+    static let plausiblePeak: ClosedRange<Double> = 25...225
+    /// So lange muss ein Puls gehalten sein, so weit dürfen zwei Messungen auseinanderliegen, und so viele müssen es sein.
+    static let peakSeconds = 60.0, peakGap = 60.0, peakValues = 3
+
+    /// Höchster Puls, unter den das Training mindestens eine Minute am Stück nicht fiel. Ein kurzer Ausreißer nach oben zählt so nicht.
+    static func peak(_ w: Workout) -> PulsePeak? {
+        let samples = w.heartRate
+        var best: Double?
+        for first in samples.indices {
+            var lowest = samples[first].value, last = first
+            while plausiblePeak.contains(lowest), lowest > best ?? 0 {
+                if last - first + 1 >= peakValues, samples[last].date.timeIntervalSince(samples[first].date) >= peakSeconds { best = lowest; break }
+                guard last + 1 < samples.count, samples[last + 1].date.timeIntervalSince(samples[last].date) <= peakGap else { break }
+                last += 1; lowest = min(lowest, samples[last].value)
+            }
+        }
+        return best.map { PulsePeak(id: w.id, date: w.start, bpm: $0) }
     }
 
     static func maximum(profile: UserProfile, age: Double?, observed: Double?) -> Double {

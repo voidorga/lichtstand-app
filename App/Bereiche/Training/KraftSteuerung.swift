@@ -3,96 +3,76 @@ import LichtstandKit
 import Observation
 import UserNotifications
 
-/// Laufende Satzpause. Gespeichert wird das Ende, damit sie Hintergrund und Neustart übersteht.
-struct KraftPause: Codable, Equatable {
-    var end: Date, total: TimeInterval
-    func remaining(at date: Date = Date()) -> TimeInterval { max(0, end.timeIntervalSince(date)) }
-}
-
-/// Zusatzangaben zur laufenden Einheit, die nicht in `StrengthSession` stehen.
-struct KraftMerker: Codable {
-    var sessionID: UUID
-    var planID: UUID?, unitID: UUID?
-    var rest: KraftPause?
-    var lastSetAt: Date?, lastSetID: UUID?
-
-    private static let key = "training.laufendeEinheit"
-    static func load(for id: UUID) -> KraftMerker {
-        let stored = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(KraftMerker.self, from: $0) }
-        return stored?.sessionID == id ? stored ?? KraftMerker(sessionID: id) : KraftMerker(sessionID: id)
-    }
-    func save() { if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) } }
-    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
-}
-
 /// Lokale Mitteilung am Ende der Pause. Ist das Training sichtbar, übernimmt das haptische Signal.
+@MainActor
 enum KraftMitteilung {
-    static let identifier = "training.pause"
-    @MainActor static var isTrainingVisible = false
+    nonisolated static let identifier = "training.pause"
+    static var isTrainingVisible = false
 
-    /// `false`, wenn der Nutzer Mitteilungen abgelehnt hat.
-    static func schedule(at end: Date, text: String) async -> Bool {
-        let center = UNUserNotificationCenter.current()
-        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
-        let seconds = end.timeIntervalSinceNow
-        guard seconds > 1, !Task.isCancelled else { return true }
-        let content = UNMutableNotificationContent()
-        content.title = "Pause vorbei"
-        content.body = text
-        content.sound = .default
-        content.interruptionLevel = .active
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
-        return true
+    /// Ergibt `false`, wenn keine Mitteilung kommt, weil der Nutzer sie abgelehnt oder iOS sie nicht angenommen hat.
+    /// Ohne `async`: Ein `cancel` danach gilt auch dann, wenn hier noch nichts gestellt ist.
+    static func schedule(at end: Date, text: String) -> Task<Bool, Never> {
+        Mitteilungsdienst.run(.rest) { turn in
+            guard await Mitteilungsdienst.requestPermission() else { return false }
+            let seconds = end.timeIntervalSinceNow
+            guard seconds > 1 else { return true }
+            let content = UNMutableNotificationContent()
+            content.title = "Pause vorbei"
+            content.body = text
+            content.sound = .default
+            content.interruptionLevel = .active
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+            return await Mitteilungsdienst.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger), turn)
+        }
     }
-    static func cancel() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier]) }
+    static func cancel() { Mitteilungsdienst.removePending([identifier], Mitteilungsdienst.begin(.rest)) }
 }
 
-/// Zustand eines laufenden Krafttrainings: Sätze, Pause, Sicherung.
+/// Bedient ein laufendes Krafttraining: Mitteilung, Anzeige, Sicherung. Was ein Haken oder die Pause bewirkt, steht in `Satzablauf.swift`.
 @MainActor @Observable
 final class KraftSteuerung {
     private(set) var session: StrengthSession
-    private(set) var rest: KraftPause?
     private(set) var restEndedCount = 0
+    /// Jeder umgelegte Haken.
     private(set) var checkedCount = 0
+    /// Jeder Haken, dem noch Wiederholungen fehlten.
+    private(set) var refusedCount = 0
     private(set) var notificationsDenied = false
     /// Kurzer Hinweis unter den Übungen, z. B. zum Supersatz.
     private(set) var hint: String?
     private(set) var lastSets: [String: [StrengthSet]] = [:]
 
     @ObservationIgnored private var model: AppModel?
-    @ObservationIgnored private var memo: KraftMerker
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var displayTask: Task<Void, Never>?
     @ObservationIgnored private var isClosed = false
 
-    init(session: StrengthSession) { self.session = session; memo = KraftMerker(sessionID: session.id) }
+    init(session: StrengthSession) { self.session = session }
 
     func attach(_ model: AppModel) {
         guard self.model == nil else { return }
         self.model = model
-        memo = KraftMerker.load(for: session.id)
         // Der gesicherte Stand ist neuer als eine übergebene Kopie.
         if let stored = model.data.sessions.first(where: { $0.id == session.id && $0.end == nil }) { session = stored }
         for block in session.blocks { loadLast(block.exerciseID) }
-        if let stored = memo.rest, stored.remaining() > 0 { rest = stored; waitForRest(stored) } else { memo.rest = nil }
+        session.recover(at: Date())
+        if let rest = session.restToAwait(at: Date()) { waitForRest(rest) }
         saveNow()
         KraftAnzeige.start(session, stand: stand)
     }
 
     // MARK: Lesen
 
+    /// Zum Anzeigen, auch angehalten. Worauf gewartet und was gemeldet wird, sagt `restToAwait`.
+    var rest: SetRest? { session.rest }
     var doneSets: Int { session.blocks.flatMap(\.sets).filter(\.done).count }
     var openSets: Int { session.blocks.flatMap(\.sets).filter { !$0.done }.count }
     func block(_ id: UUID) -> ExerciseBlock? { session.blocks.first { $0.id == id } }
 
     /// Vorschlag für das Ende: jetzt, oder der letzte Satz, wenn der lange her ist.
-    var suggestedEnd: Date {
-        guard let last = memo.lastSetAt, last > session.start, Date().timeIntervalSince(last) > 45 * 60 else { return Date() }
-        return last
-    }
+    var suggestedEnd: Date { session.suggestedEnd(at: Date()) }
 
     // MARK: Ändern
 
@@ -133,90 +113,72 @@ final class KraftSteuerung {
 
     /// Satz abhaken oder wieder öffnen. Ohne Wiederholungen oder Sekunden wird nicht abgehakt.
     func toggle(_ setID: UUID, in blockID: UUID) -> CheckResult {
-        guard let b = session.blocks.firstIndex(where: { $0.id == blockID }), let s = session.blocks[b].sets.firstIndex(where: { $0.id == setID }) else { return .reopened }
-        let set = session.blocks[b].sets[s]
-        if set.done {
-            edit { $0.blocks[b].sets[s].done = false }
-            return .reopened
-        }
-        let timed = TrainingSets.isTimed(session.blocks[b], model?.exercise(session.blocks[b].exerciseID))
-        guard (timed ? set.seconds ?? 0 : set.reps) > 0 else {
+        guard let block = self.block(blockID) else { return .reopened }
+        let timed = TrainingSets.isTimed(block, model?.exercise(block.exerciseID))
+        var result = StrengthSession.CheckResult.missing
+        step { result = $0.check(setID, isTimed: timed, at: Date()) }
+        switch result {
+        case .done(let next): hint = text(for: next); checkedCount += 1; return .done
+        case .reopened: checkedCount += 1; return .reopened
+        case .missing: return .reopened
+        case .needsAmount:
             hint = timed ? "Trag zuerst die Sekunden ein." : "Trag zuerst die Wiederholungen ein."
+            refusedCount += 1
             return .needsAmount(SatzFeld(setID: setID, part: .amount))
         }
-        edit { $0.blocks[b].sets[s].done = true }
-        checkedCount += 1
-        memo.lastSetAt = Date(); memo.lastSetID = setID; memo.save()
-        continueAfter(block: b, set: s)
-        return .done
     }
 
-    /// Entscheidet, was nach einem Satz kommt: nächste Supersatz-Übung, Reduktionssatz ohne Pause oder Pause.
-    private func continueAfter(block b: Int, set s: Int) {
-        hint = nil
-        let blocks = session.blocks, block = blocks[b]
-        guard openSets > 0 else { stopRest(); hint = "Alle Sätze sind erledigt."; return }
-        if let group = block.supersetGroup {
-            let members = blocks.indices.filter { blocks[$0].supersetGroup == group && $0 != b }
-            let ordered = members.filter { $0 > b } + members.filter { $0 < b }
-            if let next = ordered.first(where: { blocks[$0].sets.indices.contains(s) && !blocks[$0].sets[s].done }) {
-                stopRest()
-                hint = "Ohne Pause weiter: \(model?.exerciseName(blocks[next].exerciseID) ?? "nächste Übung")"
-                return
-            }
+    private func text(for next: StrengthSession.NextStep) -> String? {
+        switch next {
+        case .allDone: "Alle Sätze sind erledigt."
+        case .partner(let index): "Ohne Pause weiter: \(model?.exerciseName(session.blocks[index].exerciseID) ?? "nächste Übung")"
+        case .dropSet: "Reduktionssatz: Gewicht runter, ohne Pause weiter."
+        case .rest, .ready: nil
         }
-        if block.sets.indices.contains(s + 1), block.sets[s + 1].kind == .drop, !block.sets[s + 1].done {
-            stopRest(); hint = "Reduktionssatz: Gewicht runter, ohne Pause weiter."; return
-        }
-        startRest(block.restSeconds)
     }
 
     // MARK: Pause
 
     private var nextText: String {
-        guard let next = session.nextSet(after: memo.lastSetID) else { return "Weiter geht's." }
+        guard let next = session.nextSet(after: session.live?.lastSetID) else { return "Weiter geht's." }
         return "Weiter mit \(model?.exerciseName(session.blocks[next.block].exerciseID) ?? "der nächsten Übung"), Satz \(next.set + 1)."
     }
 
-    func startRest(_ seconds: Int) {
-        guard seconds > 0 else { stopRest(); return }
-        setRest(KraftPause(end: Date().addingTimeInterval(TimeInterval(seconds)), total: TimeInterval(seconds)))
-    }
-    func extendRest(by seconds: TimeInterval) {
-        guard let rest else { return }
-        let end = rest.end.addingTimeInterval(seconds)
-        guard end > Date() else { stopRest(); return }
-        setRest(KraftPause(end: end, total: max(rest.total + seconds, end.timeIntervalSinceNow)))
-    }
-    func stopRest() {
-        restTask?.cancel(); noticeTask?.cancel()
-        KraftMitteilung.cancel()
-        rest = nil; memo.rest = nil
-        if !isClosed { memo.save(); refreshDisplay() }
+    func extendRest(by seconds: TimeInterval) { step { $0.adjustRest(by: seconds, at: Date()) } }
+    func stopRest() { step { $0.endRest() } }
+
+    /// Ein Schritt im Ablauf. Anders als beim Tippen in ein Feld wird sofort gesichert, damit ein Absturz höchstens den laufenden Moment kostet.
+    private func step(_ change: (inout StrengthSession) -> Void) {
+        let before = session, now = Date()
+        change(&session)
+        guard session != before else { return }
+        // Auch Anhalten und Fortsetzen zählen dazu, obwohl die Pause selbst dabei stehen bleibt.
+        if session.restToAwait(at: now) != before.restToAwait(at: now) { restChanged() }
+        saveNow()
+        refreshDisplay()
     }
 
-    private func setRest(_ pause: KraftPause) {
+    /// Mitteilung und Warten folgen der Pause.
+    private func restChanged() {
+        restTask?.cancel(); noticeTask?.cancel()
         KraftMitteilung.cancel()
-        rest = pause; memo.rest = pause; memo.save()
-        refreshDisplay()
-        waitForRest(pause)
-        let text = nextText, previous = noticeTask
-        previous?.cancel()
+        guard let rest = session.restToAwait(at: Date()) else { return }
+        waitForRest(rest)
+        let notice = KraftMitteilung.schedule(at: rest.end, text: nextText)
         noticeTask = Task { [weak self] in
-            // Reihenfolge wahren, damit eine alte Mitteilung keine neuere überschreibt.
-            await previous?.value
-            guard !Task.isCancelled else { return }
-            let allowed = await KraftMitteilung.schedule(at: pause.end, text: text)
-            if Task.isCancelled { if self?.rest == nil { KraftMitteilung.cancel() } } else { self?.notificationsDenied = !allowed }
+            let isPlanned = await notice.value
+            if !Task.isCancelled { self?.notificationsDenied = !isPlanned }
         }
     }
 
-    private func waitForRest(_ pause: KraftPause) {
+    private func waitForRest(_ rest: SetRest) {
         restTask?.cancel()
         restTask = Task { [weak self] in
-            await Kurzmeldung.wait(.seconds(pause.remaining()))
-            guard !Task.isCancelled, let self, self.rest == pause else { return }
-            self.rest = nil; self.memo.rest = nil; self.memo.save()
+            await Kurzmeldung.wait(.seconds(rest.remaining(at: Date())))
+            guard !Task.isCancelled, let self, self.rest == rest else { return }
+            // Nicht über `step`: Die Mitteilung kommt in diesem Moment und darf nicht mehr zurückgezogen werden.
+            self.session.endRest()
+            self.saveNow()
             self.restEndedCount += 1
             self.refreshDisplay()
         }
@@ -226,12 +188,12 @@ final class KraftSteuerung {
 
     private var stand: KraftStand {
         var stand = KraftStand(doneSets: doneSets, totalSets: doneSets + openSets)
-        if let next = session.nextSet(after: memo.lastSetID) {
+        if let next = session.nextSet(after: session.live?.lastSetID) {
             let block = session.blocks[next.block]
             stand.exercise = model?.exerciseName(block.exerciseID)
             stand.set = next.set + 1; stand.sets = block.sets.count
         }
-        if let rest { stand.restStart = rest.end.addingTimeInterval(-rest.total); stand.restEnd = rest.end }
+        if let rest = session.restToAwait(at: Date()) { stand.restStart = rest.end.addingTimeInterval(-rest.total); stand.restEnd = rest.end }
         return stand
     }
 
@@ -268,7 +230,6 @@ final class KraftSteuerung {
         model.update(\.sessions, recompute: false) { list in
             if let i = list.firstIndex(where: { $0.id == current.id }) { list[i] = current } else { list.append(current) }
         }
-        memo.save()
     }
 
     /// Die Einheit, wie sie gespeichert würde: nur erledigte Sätze.
@@ -277,14 +238,14 @@ final class KraftSteuerung {
         for i in done.blocks.indices { done.blocks[i].sets.removeAll { !$0.done } }
         done.blocks.removeAll { $0.sets.isEmpty }
         done.blocks.normalizeSupersets()
-        done.end = max(end, done.start.addingTimeInterval(60)); done.effort = effort; done.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        done.close(at: end); done.effort = effort; done.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         return done
     }
 
     func finish(_ done: StrengthSession) {
         guard let model, !isClosed else { return }
         close()
-        if let plan = memo.planID, let unit = memo.unitID { model.setUnit(unit, in: plan, done: true) }
+        if let plan = session.live?.planID, let unit = session.live?.unitID { model.setUnit(unit, in: plan, done: true) }
         Task { await model.finishSession(done) }
     }
 
@@ -298,8 +259,9 @@ final class KraftSteuerung {
     private func close() {
         isClosed = true
         saveTask?.cancel(); displayTask?.cancel()
-        stopRest()
-        KraftMerker.clear()
+        restTask?.cancel(); noticeTask?.cancel()
+        KraftMitteilung.cancel()
+        session.endRest()
         KraftAnzeige.end(except: nil)
     }
 }

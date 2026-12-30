@@ -48,6 +48,7 @@ private struct UebungsListe<Row: View>: View {
             }
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
         }
+        .contentMargins(.top, Theme.Space.m, for: .scrollContent).unterLeisteAusblenden(isBelowPills: true)
         .safeAreaBar(edge: .top) {
             HStack(spacing: Theme.Space.s) { muscles; devices }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
@@ -188,7 +189,7 @@ struct UebungsAuswahl: View {
                     }
                 }
         }
-        .sensoryFeedback(.selection, trigger: chosen)
+        .haptic(.select, trigger: chosen)
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -216,9 +217,9 @@ struct UebungsAuswahl: View {
                 }
                 .tapArea()
             }
-            .buttonStyle(.card).accessibilityAddTraits(isOn ? .isSelected : [])
+            .buttonStyle(.card(allowsMany ? nil : .tap)).accessibilityAddTraits(isOn ? .isSelected : [])
             NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { ArrowBox().tapSquare() }
-                .buttonStyle(.plain).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
+                .buttonStyle(.tap).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
         }
         .rowCard()
     }
@@ -278,7 +279,7 @@ struct EigeneUebungView: View {
             Section("Ausführung") { TextField(leise: "Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
             if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
         }
-        .scrollContentBackground(.hidden).tint(Theme.accent)
+        .unterLeisteAusblenden().scrollContentBackground(.hidden).tint(Theme.accent)
         .trainingScreen()
         .navigationTitle(existing == nil ? "Eigene Übung" : "Übung bearbeiten").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(problem != nil) } }
@@ -389,7 +390,7 @@ struct UebungDetailView: View {
 
     private func maximum(_ best: Double, curve: [Sample]) -> some View {
         TrainingAbschnitt("Geschätztes Maximum") {
-            TrainingInfo(title: "Geschätztes Maximum", text: "So viel würdest du nach deinen Sätzen einmal schaffen. Es ist eine Schätzung, kein Test.")
+            InfoButton("Geschätztes Maximum", "So viel würdest du nach deinen Sätzen einmal schaffen. Es ist eine Schätzung, kein Test.")
         } content: {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {

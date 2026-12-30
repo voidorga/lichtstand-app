@@ -206,9 +206,12 @@ extension AppModel {
         guard !data.settings.demoMode else { PhoneLink.shared.postpone(event); return }
         switch event {
         case .finishedStrength(let session):
-            var done = session
+            var done = session.restoringCooldown(from: data.routines)
             if done.end == nil { done.end = Date() }
             update(\.sessions) { list in list.removeAll { $0.id == done.id }; list.append(done) }
+            // Die Uhr meldet sich erst nach dem Aufräumen beim Laden. Eine dort benutzte mitgelieferte Routine ist dann wieder da.
+            let missing = StarterRoutines.missing([done.routineID].compactMap { $0 }, in: data.routines)
+            if !missing.isEmpty { update(\.routines) { $0 += missing } }
         case .effort(let workoutID, let value):
             update(\.efforts) { $0[workoutID] = value }
         case .strengthEffort(let sessionID, let value):

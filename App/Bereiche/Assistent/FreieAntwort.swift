@@ -189,7 +189,7 @@ extension RegelCoach {
         lines.append(KoerperText.sentence("Du hast von \(Format.time(report.bedtime)) bis \(Format.time(report.wakeTime)) Uhr \(Format.duration(report.asleepMinutes)) geschlafen, \(need)"))
         let losing = report.parts.filter { !$0.isUsual && $0.points < 80 }.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }.prefix(2)
         if !losing.isEmpty { lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n")) }
-        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der 14 Nächte bis dahin beträgt \(Format.duration(report.debtMinutes))")) }
+        if report.debtMinutes >= 15 { lines.append(KoerperText.sentence("Dein Schlafdefizit der 7 Tage bis dahin beträgt \(Format.duration(report.debtMinutes))")) }
         return lines.joined(separator: "\n\n")
     }
 
@@ -323,11 +323,11 @@ extension RegelCoach {
         if let mean = series.mean, series.points.count >= TrendSeries.minimumForComparison {
             var trend = "Im Schnitt der letzten 30 Tage sind es \(metric.text(mean, lower: series.lowerMean))"
             if let change = series.change {
-                trend += abs(change) < metric.noticeableDifference ? ", fast wie in den 30 Tagen davor" : ". Gegenüber den 30 Tagen davor: \(metric.differenceText(change, lower: series.lowerChange))"
+                trend += !metric.isNoticeable(change, from: mean - change) ? ", fast wie in den 30 Tagen davor" : ". Gegenüber den 30 Tagen davor: \(metric.differenceText(change, lower: series.lowerChange))"
             }
             lines.append(KoerperText.sentence(trend))
         }
-        lines.append(metric.medicalNote ?? metric.explanation)
+        lines.append(metric.medicalNote ?? metric.explanation(model.output.basis))
         return lines.joined(separator: "\n\n")
     }
 
@@ -337,11 +337,11 @@ extension RegelCoach {
             if age < 18 { return "Dein biologisches Alter zeigt Lichtstand erst ab 18 Jahren. Die Vergleichswerte stammen aus Studien mit Erwachsenen." }
             return missing(model, "Für dein biologisches Alter gibt es noch zu wenige Messwerte. Auf der Seite Biologie siehst du, was noch fehlt.")
         }
-        let compared: String = abs(report.delta) < 0.05 ? "genau wie dein Kalenderalter" : "\(KoerperText.difference(report.delta)) als dein Kalenderalter"
+        let compared: String = report.gap.years == 0 ? "genau wie dein Kalenderalter" : "\(KoerperText.difference(report.gap.years)) als dein Kalenderalter"
         var lines = ["Dein biologisches Alter liegt bei \(Format.number(report.biological, digits: 1)) Jahren, \(compared)."]
         let measured = report.markers.filter(\.isMeasured).sorted { $0.years < $1.years }
         let younger = measured.filter { $0.years <= -0.05 }.prefix(2), older = measured.filter { $0.years >= 0.05 }.suffix(2).reversed()
-        func row(_ marker: BioAgeReport.Marker) -> String { "• \(marker.name): \(marker.valueText), \(KoerperText.difference(marker.years))" }
+        func row(_ marker: BioAgeReport.Marker) -> String { "• \(marker.title(model.output.basis)): \(marker.valueText), \(KoerperText.difference(marker.years))" }
         if !younger.isEmpty { lines.append("Das macht dich jünger:\n" + younger.map(row).joined(separator: "\n")) }
         if !older.isEmpty { lines.append("Das macht dich älter:\n" + older.map(row).joined(separator: "\n")) }
         lines.append("Das ist eine Schätzung aus deinen Gewohnheiten und Messwerten, kein medizinischer Befund.")

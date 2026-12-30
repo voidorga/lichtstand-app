@@ -7,10 +7,10 @@ private enum Blutalter {
     static func figure(_ value: Double) -> String { Format.number(value, digits: 1) }
     static func distance(_ delta: Double) -> String { "\(Format.number(abs(delta), digits: 1)) \(delta < 0 ? "darunter" : "darüber")" }
     static let source = "Quelle: „An epigenetic biomarker of aging for lifespan and healthspan“, Aging 2018, 10(4), 573–591, DOI 10.18632/aging.101414. Gleichung nach PLoS Medicine 2018, DOI 10.1371/journal.pmed.1002718, mit Korrektur DOI 10.1371/journal.pmed.1002760."
-    static func difference(_ delta: Double) -> String {
-        abs(delta) < 0.5 ? "fast gleich" : "\(KoerperText.years(delta)) \(delta < 0 ? "darunter" : "darüber")"
+    static func difference(_ gap: AgeGap) -> String {
+        abs(gap.years) < 0.5 ? "fast gleich" : "\(KoerperText.years(gap.years)) \(gap.years < 0 ? "darunter" : "darüber")"
     }
-    static let formula = "Die Formel heißt PhenoAge. Forschende haben 2018 an Blutwerten vieler Erwachsener in den USA untersucht, welche Werte mit der Sterblichkeit zusammenhängen, und daraus ein Alter berechnet. Sie beschreibt Gruppen und sagt nichts Sicheres über dich. Ein Infekt, Medikamente oder hartes Training kurz vor der Blutabnahme verändern sie. Mit deinem biologischen Alter aus den Alltagswerten hat sie nichts zu tun, die beiden Zahlen darfst du nicht miteinander verrechnen."
+    static let formula = "Die Formel heißt PhenoAge. Forschende haben 2018 an Blutwerten vieler Erwachsener in den USA untersucht, welche Werte mit der Sterblichkeit zusammenhängen, und daraus ein Alter berechnet. Sie beschreibt Gruppen und sagt nichts Sicheres über dich. Ein Infekt, Medikamente oder hartes Training kurz vor der Blutabnahme verändern sie. Dein biologisches Alter aus den Alltagswerten ändert sie nicht, sie erhöht nur das Vertrauen darin. Die beiden Zahlen darfst du nicht miteinander verrechnen."
 }
 
 /// Kapsel zum neuesten Ergebnis, auf der Seite Biologie und in der Übersicht.
@@ -121,8 +121,15 @@ struct BlutalterView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle("Alter aus Blutwerten").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if case .ready = model.phenoAge {
+                ToolbarItem(placement: .topBarTrailing) {
+                    InfoButton("Alter aus Blutwerten", "Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter.", "Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.", isInBar: true)
+                }
+            }
+        }
     }
 
     @ViewBuilder private func content(_ report: PhenoAgeReport, earlier: [PhenoAgeReport]) -> some View {
@@ -131,7 +138,7 @@ struct BlutalterView: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             ValueLine("Kalenderalter an dem Tag", Blutalter.figure(report.age))
             Divider().overlay(Theme.line)
-            ValueLine("Unterschied", Blutalter.difference(report.delta))
+            ValueLine("Unterschied", Blutalter.difference(report.gap))
             Divider().overlay(Theme.line)
             ValueLine("Üblich zwischen \(report.ageGroup.replacingOccurrences(of: " bis ", with: " und ")) Jahren",
                       "\(Blutalter.distance(report.usualLow)) bis \(Blutalter.distance(report.usualHigh)) (Jahre)")
@@ -140,13 +147,11 @@ struct BlutalterView: View {
         if let note = note(report) {
             Text.ganz(note).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).glassCard()
         }
-        Text.ganz("Der Wert liegt bei den meisten Menschen unter ihrem Kalenderalter. Aussagekräftiger als eine einzelne Zahl ist, wie sie sich über mehrere Blutabnahmen entwickelt.")
-            .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
         if !earlier.isEmpty {
             SectionHeader("Frühere Ergebnisse")
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 ForEach(earlier, id: \.day) { old in
-                    ValueLine(LaborFormat.dayWithYear(old.day), "\(Blutalter.figure(old.value)) · \(Blutalter.difference(old.delta))")
+                    ValueLine(LaborFormat.dayWithYear(old.day), "\(Blutalter.figure(old.value)) · \(Blutalter.difference(old.gap))")
                 }
             }
             .font(.subheadline.weight(.medium)).glassCard()

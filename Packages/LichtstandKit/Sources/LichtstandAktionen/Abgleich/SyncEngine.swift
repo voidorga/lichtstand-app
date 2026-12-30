@@ -690,7 +690,7 @@ public final class SyncEngine {
             var fields = data.fields ?? [:], asOf = fields["as_of"]?.text ?? ""
             if SentCopies.areas.contains(area) {
                 let values = asOf
-                change { asOf = $0.seen.add(area, values: values, taken: context.now, marks: area == .training ? SentCopies.marks(plans: context.plans, routines: context.routines) : [:], undone: context.undone[area] ?? []) }
+                change { asOf = $0.seen.add(area, values: values, taken: context.now, marks: area == .training ? context.marks : [:], undone: context.undone[area] ?? []) }
                 fields["as_of"] = .string(asOf)
             }
             guard let sharing = state[area]?.sharing, let call = ServerCall.putArea(area, .object(fields), sharing: sharing) else { left = ServerProblem(.unavailable); continue }

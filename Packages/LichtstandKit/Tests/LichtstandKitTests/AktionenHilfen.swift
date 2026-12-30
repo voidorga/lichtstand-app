@@ -73,6 +73,7 @@ func question(_ spec: ActionSpec, days: Int) -> JSONValue {
 /// Ein kleiner Stand mit einem laufenden und einem entworfenen Plan. Die laufende Woche ist die zweite.
 func planWorld() -> World {
     var own = UserCollections()
+    own.routines = StarterRoutines.all
     let monday = lastDay.monday
     func unit(_ day: Int, _ title: String, done: Bool = false) -> PlannedWorkout { PlannedWorkout(weekday: day, title: title, kind: .running, targetMinutes: 30, isDone: done) }
     let weeks = (1...4).map { week in [unit(1, "Lauf \(week)a", done: week == 1), unit(4, "Lauf \(week)b", done: week == 1)] }
@@ -151,6 +152,10 @@ final class FakeApp: ActionHost, ChatHost {
     var changes: [ChangeRecord] { world.own.changes }
     var editable: EditableData { world.own.editable }
     var allCompletedUnits: Set<UUID> = []
+    var isReadingFirstValues: Bool { recalculation.isReadingFirst }
+    /// Wie oft jemand auf das Lesen gewartet hat. Eine Schleife, die leer dreht, fiele hier auf.
+    var waits = 0
+    func firstValues() async { waits += 1; await recalculation.firstLoad() }
     func editContext(for changeID: UUID, from source: ChangeRecord.Source) -> EditContext { world.edit(changeID, source: source, completed: allCompletedUnits) }
     func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { change(&world.own.changes) }
     func apply(_ edits: [Edit]) { for edit in edits { world.own.editable.apply(edit) } }

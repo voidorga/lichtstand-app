@@ -1,10 +1,10 @@
 #if canImport(SwiftUI)
 import SwiftUI
 
-/// Helle Kante, an der Glas das Licht fängt: oben und unten kräftig, an den Seiten schwach.
+/// Ruhige Glaskante für Kapseln und Fenster, die keine Karte sind: Licht von oben, unten kaum. Karten bringen ihre Kante mit, andere Flächen nehmen `glassRim(radius:)`. Dort bewegt sich das Licht.
 public enum GlassEdge {
-    public static let gradient = LinearGradient(stops: [.init(color: .white.opacity(0.38), location: 0), .init(color: .white.opacity(0.10), location: 0.3),
-                                                        .init(color: .white.opacity(0.08), location: 0.7), .init(color: .white.opacity(0.32), location: 1)], startPoint: .top, endPoint: .bottom)
+    public static let gradient = LinearGradient(stops: [.init(color: .white.opacity(0.42), location: 0), .init(color: .white.opacity(0.18), location: 0.3),
+                                                        .init(color: .white.opacity(0.08), location: 0.7), .init(color: .white.opacity(0.06), location: 1)], startPoint: .top, endPoint: .bottom)
 }
 
 /// Farbwelt der Karten. Die Schlafseite stellt mit `.environment(\.cardSurface, .night)` auf Nachtblau um.
@@ -26,24 +26,39 @@ private struct Card: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return content.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { shape.fill(surface.fill).shadow(color: .black.opacity(featured ? 0.28 : 0.14), radius: featured ? 14 : 6, y: featured ? 6 : 2) }
-            .overlay { if featured { shape.strokeBorder(GlassEdge.gradient, lineWidth: 1) } else { shape.strokeBorder(surface.edge, lineWidth: 1) } }
+            .background { shape.fill(surface.fill).shadow(color: .black.opacity(featured ? 0.28 : 0.14), radius: featured ? 14 : 6, y: featured ? 6 : 2).overlay(alignment: .top) { GlassSheen.top(radius: radius) } }
+            .overlay { GlassRim(shape: shape, line: surface.edge, strength: featured ? 0.62 : 0.46) }
             .contentShape(shape)
     }
 }
 
+private struct Rim: ViewModifier {
+    let radius: CGFloat, line: Color?
+    @Environment(\.cardSurface) private var surface
+    func body(content: Content) -> some View {
+        content.overlay {
+            GlassRim(shape: RoundedRectangle(cornerRadius: radius, style: .continuous), line: line ?? surface.edge, strength: 0.46)
+                .overlay(alignment: .top) { GlassSheen.top(radius: radius) }.allowsHitTesting(false)
+        }
+    }
+}
+
 public extension View {
-    /// Standardkarte aus Graphit. `featured` gibt ihr die helle Glaskante, z. B. für Hinweise.
+    /// Dieselbe Glaskante für Flächen, die ihren Grund oder Abstand selbst bestimmen, z. B. Kacheln. `line` ersetzt die ruhige Linie, etwa bei einer farbigen Karte.
+    func glassRim(radius: CGFloat = Theme.Radius.card, line: Color? = nil) -> some View { modifier(Rim(radius: radius, line: line)) }
+
+    /// Standardkarte aus Graphit. `featured` hebt sie mit mehr Licht und Schatten hervor, z. B. für Hinweise.
     func glassCard(padding: CGFloat = Theme.Space.l, radius: CGFloat = Theme.Radius.card, featured: Bool = false) -> some View {
         modifier(Card(padding: padding, radius: radius, featured: featured))
     }
 
     /// Flache Zeile für lange Listen, mindestens 50 Punkt hoch.
     func rowCard() -> some View {
-        padding(.leading, Theme.Space.l).padding(.trailing, Theme.Space.m).padding(.vertical, 6)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
+        return padding(.leading, Theme.Space.l).padding(.trailing, Theme.Space.m).padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-            .background(Theme.cardFlat, in: .rect(cornerRadius: Theme.Radius.row, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous).strokeBorder(Theme.line, lineWidth: 1) }
+            .background { shape.fill(Theme.cardFlat).overlay(alignment: .top) { GlassSheen.top(radius: Theme.Radius.row) } }
+            .overlay { GlassRim(shape: shape, line: Theme.line, strength: 0.3) }
             .contentShape(.rect(cornerRadius: Theme.Radius.row))
     }
 
@@ -56,17 +71,6 @@ public extension View {
                     LinearGradient(colors: [glow.opacity(strength), (trailing ?? glow).opacity(strength)], startPoint: .leading, endPoint: .trailing)
                         .frame(height: 300).mask { LinearGradient(colors: [.black, .black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom) }
                 }
-            }.ignoresSafeArea()
-        }
-        .umbruchwache()
-    }
-
-    /// Nachthimmel der Schlafseite samt nachtblauer Karten.
-    func nightSkyBackground() -> some View {
-        environment(\.cardSurface, .night).background {
-            ZStack(alignment: .top) {
-                LinearGradient(stops: [.init(color: Theme.nightTop, location: 0), .init(color: Theme.nightPage, location: 0.45)], startPoint: .top, endPoint: .bottom)
-                StarField().frame(height: 420)
             }.ignoresSafeArea()
         }
         .umbruchwache()

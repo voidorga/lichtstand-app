@@ -65,6 +65,8 @@ public struct ReadContext: Sendable {
     public var valuesFrom: Date?
     /// Kennungen dessen, was der Nutzer je Bereich zurückgenommen hat. Gehen nie hinaus.
     var undone: [ShareArea: Set<UUID>] = [:]
+    /// Kennzeichen der ganzen Pläne und Routinen, auch mit dem, was `routines` weglässt. Nur für den Vergleich auf dem iPhone, sie gehen nie hinaus.
+    var marks: [UUID: String] = [:]
     var days: [DayKey: ShareableDay] = [:]
     var bodyAge: ShareableBodyAge?
     var phase: String?
@@ -97,6 +99,8 @@ public struct EditContext: Sendable {
     var tags: [JournalTag] = []
     var completed: Set<UUID> = []
     var customExercises: [Exercise] = [], ownFoods: [Food] = []
+    /// Alle gespeicherten Lebensmittel, für ihre Wahl von Hand.
+    var savedFoods: [Food] = []
     var changes: [ChangeRecord] = []
     var usesMemory = true
     /// Im Gespräch steht fremder Text. Der könnte versuchen, selbst etwas zu ändern.

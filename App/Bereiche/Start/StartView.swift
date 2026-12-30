@@ -3,9 +3,9 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Einstieg in vier Schritten: Begrüßung, Profil, Apple Health, Abschluss.
+/// Einstieg in fünf Schritten: Begrüßung, Profil, Apple Health, Ziele, Abschluss.
 struct StartView: View {
-    enum Step: Int, CaseIterable { case welcome, profile, health, finish }
+    enum Step: Int, CaseIterable { case welcome, profile, health, goals, finish }
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -15,6 +15,10 @@ struct StartView: View {
     @State private var isBusy = false
     @State private var problem: String?
     @State private var wantsWeather = false
+    /// Verlauf aus Apple Health, nur für die Ziele.
+    @State private var records: [DayKey: DayRecord] = [:]
+    @State private var isLoadingRecords = false
+    @State private var weight: Double?
 
     init(step: Step = .welcome) { _step = State(initialValue: step) }
 
@@ -31,6 +35,7 @@ struct StartView: View {
         case .welcome, .finish: SkyBackdrop(weather: nil, daytime: .at(Date()))
         case .profile: Color.clear.pageBackground(Theme.sleep, strength: 0.26)
         case .health: Color.clear.pageBackground(Theme.food, strength: 0.22)
+        case .goals: Color.clear.pageBackground(Theme.nutrition, strength: 0.22)
         }
     }
 
@@ -58,6 +63,7 @@ struct StartView: View {
         case .welcome: welcome
         case .profile: profilePage
         case .health: healthPage
+        case .goals: goalsPage
         case .finish: finishPage
         }
     }
@@ -77,17 +83,18 @@ struct StartView: View {
     }
 
     private var profilePage: some View {
-        StartSeite(title: "Ein paar Angaben", text: "Nur, was die Rechnung braucht. Alles ist freiwillig und später änderbar.") {
+        StartSeite(title: "Ein paar Angaben", text: "Alles ist freiwillig und später änderbar.") {
             EmptyView()
         } content: {
-            StartFeld(note: "Für Pulszonen, Schlafbedarf und biologisches Alter. Ohne Datum gibt es kein biologisches Alter.") {
+            StartFeld { NameFeld(name: $profile.name, box: $0) }
+            StartFeld(InfoButton("Geburtsdatum", "Für Pulszonen, Schlafbedarf und biologisches Alter. Ohne Datum gibt es kein biologisches Alter."), isTyped: false) { _ in
                 GeburtsdatumFeld(date: $profile.birthDate)
             }
-            StartFeld(note: "Vergleichswerte für Tiefschlaf und Ausdauer unterscheiden sich nach Geschlecht. Ohne Angabe gelten mittlere Werte.") {
+            StartFeld(InfoButton("Biologisches Geschlecht", "Vergleichswerte für Tiefschlaf und Ausdauer unterscheiden sich nach Geschlecht. Ohne Angabe gelten mittlere Werte."), isTyped: false) { _ in
                 GeschlechtFeld(sex: $profile.sex)
             }
-            StartFeld(note: "Für dein Kalorienziel.") {
-                ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $profile.heightCm)
+            StartFeld(InfoButton("Größe", "Für dein Kalorienziel.")) {
+                ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $profile.heightCm, box: $0)
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -100,7 +107,7 @@ struct StartView: View {
             IconRing("heart.fill", color: Theme.food).frame(width: 132, height: 132).frame(maxWidth: .infinity)
         } content: {
             if HealthGateway.isAvailable {
-                StartPunkt(symbol: "arrow.down", color: Theme.accent, title: "Lesen", text: "Schlaf, Puls, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
+                StartPunkt(symbol: "arrow.down", color: Theme.accent, title: "Lesen", text: "Schlaf, Puls, einzelne Herzschläge, Herzfrequenzvariabilität, Atmung, Trainings, Aktivität, Körperwerte, Blutdruck, Blutzucker, Wasser und Koffein.")
                 StartPunkt(symbol: "arrow.up", color: Theme.water, title: "Schreiben", text: "Trainings, Wasser, Koffein, Ernährung und Gewicht aus deinen Einträgen.")
                 Text.ganz("Erlaube am besten alles. Verweigerst du das Lesen einer Datenart, sagt iOS uns das nicht. Der Wert fehlt dann einfach.")
                     .font(.footnote).foregroundStyle(Theme.textSoft)
@@ -108,6 +115,15 @@ struct StartView: View {
             }
             if let problem { Label(ganz: problem, systemImage: "exclamationmark.triangle").labelStyle(ZeichenUeberText()).foregroundStyle(Theme.attention) }
         }
+    }
+
+    private var goalsPage: some View {
+        StartSeite(title: "Deine Ziele", text: "Aus deinen Angaben berechnet.") {
+            EmptyView()
+        } content: {
+            StartZiele(profile: $profile, typedWeight: $weight, records: records, isLoading: isLoadingRecords)
+        }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private var finishPage: some View {
@@ -146,10 +162,11 @@ struct StartView: View {
             case .health:
                 if HealthGateway.isAvailable && !hasAsked {
                     primary("Zugriff erlauben", action: askHealth)
-                    secondary("Später") { go(.finish) }
+                    secondary("Später") { go(.goals) }
                 } else {
-                    primary("Weiter") { go(.finish) }
+                    primary("Weiter") { go(.goals) }
                 }
+            case .goals: primary("Weiter") { go(.finish) }
             case .finish:
                 if HealthGateway.isAvailable {
                     primary("Lichtstand öffnen") { finish(demo: false) }
@@ -184,13 +201,27 @@ struct StartView: View {
         isBusy = true; problem = nil
         Task {
             defer { isBusy = false }
-            do { try await model.health.requestAuthorization(); hasAsked = true; go(.finish) } catch { problem = error.localizedDescription }
+            do { try await model.health.requestAuthorization(); hasAsked = true; loadRecords(); go(.goals) } catch { problem = error.localizedDescription }
+        }
+    }
+
+    /// Scheitert das Lesen, rechnen die Ziele mit den Angaben. Den Fehler zeigt danach die Übersicht.
+    private func loadRecords() {
+        isLoadingRecords = true
+        Task {
+            defer { isLoadingRecords = false }
+            // Meist reichen die letzten Wochen. Nur wer lange nicht auf der Waage war, wartet auf den ganzen Verlauf.
+            for days in [30, model.data.settings.historyDays] where GoalSuggestion(profile: profile, records: records).weight == nil {
+                records = (try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)) ?? [:]
+            }
         }
     }
 
     private func finish(demo: Bool) {
         isBusy = true
         Task {
+            // Vor dem Umschalten auf Beispieldaten und vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
+            if let weight, GoalSuggestion(profile: profile, records: records).weight == nil { await model.enter(LocalValue(kind: .weight, amount: weight, date: Date())) }
             await model.finishOnboarding(profile: profile, demo: demo, weather: wantsWeather)
             isBusy = false
         }
@@ -219,23 +250,33 @@ private struct StartSeite<Art: View, Content: View>: View {
             // Unten so viel, wie der Übergang der festen Knöpfe hoch ist.
             .padding([.top, .horizontal], Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden(isBelowPills: true)
     }
 }
 
-/// Eingabekarte mit Erklärung darunter.
+/// Eingabekarte, auf Wunsch mit „i“ daneben. In den Bedienungshilfe-Größen steht es darunter, sonst bliebe dem Feld zu wenig Breite.
 private struct StartFeld<Field: View>: View {
-    let note: String, field: Field
+    let info: InfoButton?, field: (FocusState<Bool>.Binding) -> Field
+    /// Ein Feld zum Tippen: Dann öffnet es auch der Rand der Karte.
+    let isTyped: Bool
+    @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(note: String, @ViewBuilder field: () -> Field) { self.note = note; self.field = field() }
+    init(_ info: InfoButton? = nil, isTyped: Bool = true, @ViewBuilder field: @escaping (FocusState<Bool>.Binding) -> Field) { self.info = info; self.isTyped = isTyped; self.field = field }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            VStack(alignment: .leading, spacing: 0) { field }
-                .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xs)
-                .glassCard(padding: 0)
-            Text.ganz(note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.l)
+        if isTyped { card.tippKasten($isFocused) } else { card }
+    }
+
+    private var card: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+        return layout {
+            VStack(alignment: .leading, spacing: 0) { field($isFocused) }.frame(maxWidth: .infinity)
+            // Die Tippfläche ragt in das Polster der Karte, das Zeichen steht dann bündig.
+            if let info { info.padding(typeSize.isAccessibilitySize ? .leading : .trailing, -Theme.Space.m) }
         }
+        .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+        .glassCard(padding: 0)
     }
 }
 

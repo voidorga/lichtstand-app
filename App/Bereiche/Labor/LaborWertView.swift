@@ -33,7 +33,7 @@ struct LaborWertView: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.accent)
+        .unterLeisteAusblenden().pageBackground(Theme.accent)
         .navigationTitle(entry?.marker.name ?? "Laborwert").navigationSubtitle(entry?.marker.printedCode ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let entry, entry.marker.isOwn {
@@ -143,7 +143,7 @@ private struct LaborDiagramm: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             if entry.points.count > 1 {
-                chart.frame(height: 230)
+                chart.frame(height: 230).padding(.top, ScrubPoint.labelRoom - Theme.Space.m)
                 legend
             } else {
                 Text.ganz("Ab zwei Einträgen siehst du hier den Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
@@ -215,6 +215,11 @@ private struct LaborDiagramm: View {
     /// Offene Seiten reichen bis zum Rand, eine Linie bekommt nur, was im Befund steht.
     private var bands: [LabBand] { LabHistory.bands(entry.points, in: scale) }
 
+    private var scrubbed: ScrubPoint? {
+        guard let selected, let result = entry.results.first(where: { $0.id == selected.id }) else { return nil }
+        return ScrubPoint(x: selected.date, y: selected.value, value: "\(figure(result, selected)) \(unit)", caption: LaborFormat.dayWithYear(result.day))
+    }
+
     private var chart: some View {
         Chart {
             ForEach(bands) { band in
@@ -232,13 +237,8 @@ private struct LaborDiagramm: View {
             ForEach(entry.points) { point in
                 PointMark(x: .value("Tag", point.date), y: .value(entry.marker.name, point.value)).symbol { HohlerPunkt(color: Theme.accent) }
             }
-            if let selected {
-                RuleMark(x: .value("Auswahl", selected.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
-                PointMark(x: .value("Auswahl", selected.date), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
-            }
         }
         .chartYScale(domain: bounds)
-        .chartXSelection(value: $touched)
         .dateAxis(period, scale: scale)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
@@ -249,7 +249,7 @@ private struct LaborDiagramm: View {
             }
         }
         .chartLegend(.hidden)
-        .sensoryFeedback(.selection, trigger: selected?.day)
+        .scrub($touched, at: scrubbed)
         .accessibilityLabel("Verlauf \(entry.marker.name)")
         .accessibilityValue(spoken)
     }

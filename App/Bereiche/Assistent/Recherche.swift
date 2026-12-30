@@ -12,9 +12,10 @@ extension CoachGespraech {
     /// Dieselbe Regel wie beim Weiterfragen: Wer jetzt anders gewählt hat, schickt aus einem alten Gespräch nichts mehr an Claude.
     func maySearch(_ model: AppModel) -> Bool { Gespraeche.shared.continuation(model, of: self) == .possible }
 
+    /// Vor den ersten Werten geht nichts hinaus: Dann fehlt noch, womit sich eine persönliche Zahl in der Frage erkennen lässt.
     /// Was nach Zyklus, Blutzucker, Blutdruck oder Laborwert klingt, bleibt hier wie im Gespräch. `isCleared` hebt nur das Laborwort auf.
     func search(_ id: UUID, isCleared: Bool, _ model: AppModel) {
-        guard !model.isServerBlocked, maySearch(model), let typed = messages.first(where: { $0.id == id })?.research?.question,
+        guard !model.isServerBlocked, !model.awaitsFirstValues, maySearch(model), let typed = messages.first(where: { $0.id == id })?.research?.question,
               let question = RegelCoach.research(typed, isCleared: isCleared, model: model) else { return }
         // Ab hier steht auf der Karte genau das, was hinausgeht.
         var begun: ResearchCard?

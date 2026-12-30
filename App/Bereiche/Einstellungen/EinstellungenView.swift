@@ -21,7 +21,7 @@ struct EinstellungenView: View {
                 DatenAbschnitt()
                 about
             }
-            .lichtForm()
+            .unterLeisteAusblenden().lichtForm()
             .navigationTitle("Einstellungen").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
@@ -79,7 +79,7 @@ struct EinstellungenView: View {
             NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
             NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
             LabeledContent { Text.ganz(versionText) } label: { FarbLabel("Version", "info", Theme.textFaint) }
-        } header: { Text.ganz("Über Lichtstand") } footer: {
+        } header: { FormTitel("Über Lichtstand") } footer: {
             Text.ganz("Lichtstand ist kein Medizinprodukt. Die Werte ersetzen keine ärztliche Untersuchung.")
         }
         .listRowBackground(Theme.card)
@@ -184,7 +184,7 @@ extension AppModel {
         router.sheet = nil   // Die App lädt neu, dahinter baut sich alles neu auf.
         Task {
             await setDemoMode(isOn)
-            await Reminders.reschedule(settings: data.settings, today: today)
+            Reminders.reschedule(settings: data.settings, today: today)
         }
     }
 }
@@ -196,6 +196,8 @@ private struct NachrichtenAbschnitt: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var isDenied = false
+    /// Je Schalter zählt der letzte Tipp, auch während die Erlaubnis noch aussteht.
+    @State private var taps = Turns<WritableKeyPath<AppSettings, Bool>>()
 
     var body: some View {
         Section {
@@ -207,7 +209,7 @@ private struct NachrichtenAbschnitt: View {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
-        } header: { Text.ganz("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
+        } header: { FormTitel("Mitteilungen") } footer: { if let note { Text.ganz(note) } }
         .listRowBackground(Theme.card)
         .task { isDenied = await Reminders.isDenied() }
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.
@@ -224,20 +226,22 @@ private struct NachrichtenAbschnitt: View {
     private func checkAgain() async {
         let wasDenied = isDenied
         isDenied = await Reminders.isDenied()
-        if wasDenied && !isDenied { await Reminders.reschedule(settings: model.data.settings, today: model.today) }
+        if wasDenied && !isDenied { Reminders.reschedule(settings: model.data.settings, today: model.today) }
     }
 
     private func binding(_ path: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {
-        Binding(get: { model.data.settings[keyPath: path] }, set: { isOn in Task { await set(path, isOn) } })
+        Binding(get: { model.data.settings[keyPath: path] }, set: { isOn in let tap = taps.begin(path); Task { await set(path, isOn, tap) } })
     }
 
-    private func set(_ path: WritableKeyPath<AppSettings, Bool>, _ isOn: Bool) async {
+    private func set(_ path: WritableKeyPath<AppSettings, Bool>, _ isOn: Bool, _ tap: Turn) async {
         if isOn {
-            guard await Reminders.requestPermission() else { isDenied = true; return }
+            let isAllowed = await Reminders.requestPermission()
+            guard tap.isCurrent else { return }
+            guard isAllowed else { isDenied = true; return }
         }
         isDenied = false
         model.update(\.settings, recompute: false) { $0[keyPath: path] = isOn }
-        await Reminders.reschedule(settings: model.data.settings, today: model.today)
+        Reminders.reschedule(settings: model.data.settings, today: model.today)
     }
 }
 
@@ -255,7 +259,8 @@ private struct WetterAbschnitt: View {
             if model.data.settings.weatherEnabled, let problem = WeatherService.shared.problem {
                 Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention)
             }
-        } header: { Text("Wetter") } footer: {
+            if let source = WeatherService.source { Link(destination: source) { Text.ganz("Wetterdaten von Open-Meteo.com").tapArea() }.formularZeile() }
+        } header: { FormTitel("Wetter") } footer: {
             Text.ganz(WeatherService.privacy)
         }
         .listRowBackground(Theme.card)
@@ -268,8 +273,11 @@ private struct DatenAbschnitt: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
     @State private var includesHealth = false
+    @State private var includesDocuments = false
     @State private var isPreparing = false
     @State private var document: JSONDokument?
+    /// Einträge, zu denen es keine Datei mehr gab.
+    @State private var missingDocuments = 0
     @State private var isExporting = false
     @State private var asksToErase = false
     @State private var isErasing = false
@@ -287,24 +295,25 @@ private struct DatenAbschnitt: View {
 
         Section {
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
-        } header: { Text("Daten") } footer: {
+        } header: { FormTitel("Daten") } footer: {
             Text.ganz("Was der Assistent oder deine eigene KI geändert hat. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
 
         Section {
             Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
+            if !model.userData.own.documents.isEmpty { Toggle(isOn: $includesDocuments) { FarbLabel("Mit deinen Dokumenten", "doc.text.fill", Theme.water) } }
             Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
-                .disabled(isPreparing || model.data.settings.demoMode)
-                .fileExporter(isPresented: $isExporting, document: document, contentType: .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
+                .disabled(isPreparing || model.data.settings.demoMode || lacksValues)
+                .fileExporter(isPresented: $isExporting, document: document, contentType: document?.papers.isEmpty == false ? .folder : .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                     document = nil
                     switch result {
-                    case .success: message = "Die Datei ist gesichert."
+                    case .success: message = missingDocuments == 0 ? "Deine Daten sind gesichert." : "Deine Daten sind gesichert, aber \(missingDocuments == 1 ? "ein Dokument fehlte" : "\(missingDocuments) Dokumente fehlten")."
                     case .failure(let error): message = "Sichern fehlgeschlagen: \(error.localizedDescription)"
                     }
                 }
             if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
-        } header: { Text("Export") } footer: {
+        } header: { FormTitel("Export") } footer: {
             Text.ganz(exportNote)
         }
         .listRowBackground(Theme.card)
@@ -337,26 +346,34 @@ private struct DatenAbschnitt: View {
 
     private var exportNote: String {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, und deine Einstellungen. Die Datei ist nicht verschlüsselt."
+        if lacksValues { return "Lichtstand liest gerade noch deine Tageswerte. Danach kannst du sie sichern." }
+        let note = "Enthält alles, was du in Lichtstand eingetragen hast, den höchsten Puls deiner Trainings und deine Einstellungen.\(model.userData.own.documents.isEmpty ? "" : " Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter.") Verschlüsselt ist nichts davon."
         return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
     }
+
+    /// Die Tageswerte sollen mit, sind aber noch nicht gelesen. Die Datei wäre unvollständig, ohne dass es jemand merkt.
+    private var lacksValues: Bool { includesHealth && model.awaitsFirstValues }
 
     /// Wartende Einträge liegen auch bei ausgeschaltetem Zyklus in Lichtstand.
     private var hasPeriodData: Bool { model.data.settings.cycle.isOn || !model.userData.own.cycle.isEmpty }
 
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
-        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, Wecker, Laborwerte, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
+        return "Profil, Journal, Mahlzeiten, Gerichte, Trainings, Pläne, höchster Puls, Wecker, Laborwerte, Dokumente, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
     }
 
     private func export() {
         isPreparing = true; message = nil
         let package = UserExport(model.userData, records: includesHealth ? model.records : nil)
+        let chosen = includesDocuments ? model.userData.own.documents : [], names = chosen.exportNames
+        let all = Dictionary(uniqueKeysWithValues: chosen.map { (names[$0.id] ?? "\($0.id).pdf", Dokumentmappe.store.url($0.id)) })
+        let papers = all.filter { FileManager.default.fileExists(atPath: $0.value.path) }
+        missingDocuments = all.count - papers.count
         Task {
             defer { isPreparing = false }
             do {
                 let data = try await Task.detached(priority: .userInitiated) { try package.json() }.value
-                document = JSONDokument(data: data); isExporting = true
+                document = JSONDokument(data: data, papers: papers); isExporting = true
             } catch { message = "Export fehlgeschlagen: \(error.localizedDescription)" }
         }
     }
@@ -382,10 +399,10 @@ private struct DatenAbschnitt: View {
         Reminders.cancelAll()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
         server.setConsent(false)
-        await app.eraseAll()
+        let isErased = await app.eraseAll()
         Kartenvorrat.shared.clear()
         // Ging es hier schief, steht das schon da.
-        guard app.notice == nil else { return }
+        guard isErased else { return }
         if let rest {
             app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
         } else if hadCopy || hadAccess {

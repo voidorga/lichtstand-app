@@ -30,7 +30,6 @@ struct ZyklusAuswahl: View {
             }
         }
         .glassCard()
-        .sensoryFeedback(.selection, trigger: mark)
     }
 
     private func enter(_ mark: CycleMark?) {
@@ -42,7 +41,7 @@ struct ZyklusAuswahl: View {
             TagebuchKachel(title, symbol: symbol, color: Theme.food, alignment: .top)
                 .overlay { if isChosen { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.food, lineWidth: 2) } }
         }
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .buttonStyle(.card(.select)).accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 
@@ -93,7 +92,7 @@ struct ZyklusVergleich: View {
         SectionHeader("Deine Werte im Zyklus")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             ForEach(comparison) { item in
-                ValueLine(ZyklusText.name(item.kind), ZyklusText.difference(item.difference, item.kind))
+                ValueLine(ZyklusText.name(item.kind), ZyklusText.difference(item))
             }
             Text.ganz(footer).font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
         }

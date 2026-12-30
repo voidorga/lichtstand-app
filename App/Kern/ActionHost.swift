@@ -31,7 +31,19 @@ extension AppModel: ActionHost {
     var foreignTexts: ForeignTexts { ForeignTexts(data, workouts: allWorkouts) }
 
     func updateChanges(_ change: (inout [ChangeRecord]) -> Void) { update(\.changes, recompute: false, change) }
-    func apply(_ edits: [Edit]) { update(\.editable, recompute: false, isMarked: true) { data in for edit in edits { data.apply(edit) } } }
+    func apply(_ edits: [Edit]) { tellMissingTicks { update(\.editable, recompute: false, isMarked: true) { data in for edit in edits { data.apply(edit) } } } }
+
+    /// Steht dort, wo eine Planänderung gerade wartet.
+    static let waitsForTrainings = "Lichtstand liest gerade noch deine Trainings. Danach geht es von selbst weiter."
+
+    /// Ließ sich Apple Health seit dem Start nie mit Zugriff lesen, bleibt nichts gesperrt. Kostet eine Planänderung dadurch vielleicht einen Haken, steht das aber da.
+    func tellMissingTicks(_ change: () -> Void) {
+        let before = editable
+        change()
+        guard hasFailed, lacksValues, !lacksHealth, !needsHealthAccess, let plan = editable.planMissingTicks(since: before, today: day) else { return }
+        let advice = [.active, .paused].contains(plan.status) ? " Hake sie dort selbst ab." : ""
+        tell("Apple\u{A0}Health ließ sich nicht lesen. Einheiten, die nur durch ein Training von dort erledigt waren, stehen in „\(plan.name)“ jetzt als offen.\(advice)", title: "Haken prüfen")
+    }
     func report(_ problem: String) { notice = problem }
 
     func writeMealToHealth(_ meal: MealEntry) async -> Bool {

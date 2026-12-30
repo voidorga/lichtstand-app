@@ -45,7 +45,9 @@ struct RechercheBeispiel: View {
         case .offen: break
         case .persoenlich: card.type("Was hilft bei niedrigem Ferritin?")
         // Steht auch auf der Startseite, die Karte muss es erkennen.
-        case .wert: card.type("Ist ein Ruhepuls von \(Int((model.record(model.day)?.restingHeartRate ?? 0).rounded())) gut?")
+        case .wert:
+            let vital = model.output.days[model.day]?.vitals.first { $0.kind == .restingHeartRate }
+            card.type("Ist ein Ruhepuls von \(Int((vital?.value ?? 0).rounded())) gut?")
         case .notfall: card.type("Ich habe starke Schmerzen in der Brust, was kann das sein?")
         case .krise: card.type("Ich will nicht mehr leben, was kann ich tun?")
         // Gesperrt nur mit eingeschaltetem Kalender (`-zyklus`).

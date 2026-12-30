@@ -19,14 +19,15 @@ struct KraftView: View {
         NavigationStack {
             ScrollView { content.padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl) }
                 .scrollDismissesKeyboard(.interactively)
-                .pageBackground(Theme.strength, strength: 0.10)
+                .unterLeisteAusblenden().pageBackground(Theme.strength, strength: 0.10)
                 .navigationTitle(control.session.title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar; keyboard }
                 .safeAreaInset(edge: .bottom) { if focus == nil { KraftPausenleiste(control: control).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s) } }
         }
         .interactiveDismissDisabled()
-        .sensoryFeedback(.success, trigger: control.restEndedCount)
-        .sensoryFeedback(.impact, trigger: control.checkedCount)
+        .haptic(.success, trigger: control.restEndedCount)
+        .haptic(.toggle, trigger: control.checkedCount)
+        .haptic(.warning, trigger: control.refusedCount)
         .onAppear { control.attach(model); setVisible(true) }
         .onDisappear { control.saveNow(); setVisible(false) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }
@@ -219,22 +220,22 @@ private struct KraftPausenleiste: View {
         }
     }
 
-    private func timer(_ rest: KraftPause, now: Date) -> some View {
-        let remaining = rest.remaining(at: now)
+    private func timer(_ rest: SetRest, now: Date) -> some View {
+        let remaining = control.session.restLeft(at: now)
         return VStack(spacing: Theme.Space.s) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Space.m) { ring(rest, remaining); Spacer(minLength: 0); buttons }
                 VStack(spacing: Theme.Space.m) { ring(rest, remaining); buttons }.frame(maxWidth: .infinity)
             }
             if control.notificationsDenied {
-                Text.ganz("Mitteilungen sind aus. Das Pausenende siehst du nur hier.").font(.caption).foregroundStyle(Theme.textSoft)
+                Text.ganz("Es kommt keine Mitteilung, das Pausenende siehst du nur hier. Sind Mitteilungen erlaubt?").font(.caption).foregroundStyle(Theme.textSoft)
             }
         }
         .padding(Theme.Space.m)
         .glassEffect(.regular, in: .rect(cornerRadius: 34))
     }
 
-    private func ring(_ rest: KraftPause, _ remaining: TimeInterval) -> some View {
+    private func ring(_ rest: SetRest, _ remaining: TimeInterval) -> some View {
         let scale = typeSize.frameScale
         return MiniRing(rest.total > 0 ? remaining / rest.total : 0, color: Theme.strength, lineWidth: 6)
             .overlay {
@@ -313,11 +314,10 @@ struct KraftAbschluss: View {
         bests(model.newBests(in: done))
         TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: $effort).glassCard() }
         TrainingAbschnitt("Ende und Notiz") {
+            if openedAt.timeIntervalSince(end) > 60 { InfoButton("Ende", "Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.") }
+        } content: {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
-                if openedAt.timeIntervalSince(end) > 60 {
-                    Text.ganz("Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.").font(.footnote).foregroundStyle(Theme.textSoft)
-                }
             }
             .glassCard()
             TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard().tippKasten()
@@ -370,7 +370,7 @@ struct ScheibenRechner: View {
                 .padding(Theme.Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
-            .trainingScreen(Theme.strength)
+            .unterLeisteAusblenden().trainingScreen(Theme.strength)
             .navigationTitle("Scheiben").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() } }

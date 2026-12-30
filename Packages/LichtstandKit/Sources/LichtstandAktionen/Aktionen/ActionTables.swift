@@ -253,7 +253,7 @@ enum Tables {
         .text("name") { $0.name },
         .decimal("best_1rm_kg", note: "geschätztes Maximum für eine Wiederholung") { $0.progress.bestOneRepMax },
         Column("last_date", .date) { row in row.last.map { .string(DayKey($0, calendar: row.calendar).description) } },
-        .list("last_sets", set) { $0.progress.lastSets.filter { $0.kind != .warmup } },
+        .list("last_sets", set) { $0.progress.lastSets.filter { $0.kind.countsAsWork } },
     ])
     static let muscle = Table<MuscleRow>([
         .choice("muscle", Muscle.allCases.map(\.rawValue)) { $0.muscle.rawValue },
@@ -314,7 +314,7 @@ enum Tables {
 }
 
 extension ExerciseBlock {
-    var workSets: [StrengthSet] { sets.filter { $0.kind != .warmup } }
+    var workSets: [StrengthSet] { sets.filter { $0.kind.countsAsWork } }
     var warmupCount: Int { sets.filter { $0.kind == .warmup }.count }
 }
 extension JournalTag {

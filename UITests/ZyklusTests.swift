@@ -94,7 +94,7 @@ final class ZyklusTests: XCTestCase {
         user.tap("Mittel")
         XCTAssertTrue(user.app.buttons["Mittel"].isSelected)
         user.photograph("zyklus-eingetragen", in: self)
-        user.tap("Abbrechen")
+        user.tap("Schließen")
         user.expect("Mittel")
 
         // Neu starten ohne `-frisch`: Der Eintrag bleibt.
@@ -108,7 +108,7 @@ final class ZyklusTests: XCTestCase {
         user.tap("Löschen")
         XCTAssertTrue(user.app.buttons["Mittel"].waitForExistence(timeout: 8))
         XCTAssertFalse(user.app.buttons["Mittel"].isSelected)
-        user.tap("Abbrechen")
+        user.tap("Schließen")
         XCTAssertFalse(user.element("Mittel").waitForExistence(timeout: 3))
 
         user.open(tab: "Übersicht")                             // nur dort liegen die Einstellungen
@@ -161,7 +161,7 @@ final class ZyklusAblehnenTests: XCTestCase {
 private extension XCTestCase {
     func start() -> Bediener {
         let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Lichtstand öffnen")
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         return user
     }
 

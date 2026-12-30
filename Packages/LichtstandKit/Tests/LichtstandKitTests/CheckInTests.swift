@@ -323,8 +323,13 @@ import Testing
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Vertrag/beispiele").standardizedFileURL
     private func text(_ name: String) throws -> String { String(decoding: try Data(contentsOf: Self.folder.appendingPathComponent(name)), as: UTF8.self) }
     private func brief() throws -> CardBrief { try #require(CardBrief(World.shared.read)) }
+    /// Die Anfrage im Vertrag, zu der `karten-antwort.json` gehört. Die Beispieldaten ändern ihre Werte mit jeder Formel und passen deshalb nicht zu der festen Antwort.
+    private func sample() throws -> CardBrief {
+        let example = try JSONValue(data: Data(text("anfrage-karten.json").utf8)), shown = example["messages"]?.items?.first?["content"]?.items?.first?["text"]?.text ?? ""
+        return try #require(CardBrief(checked: try JSONValue(data: Data(shown.utf8))))
+    }
     private func cards() throws -> [AssistantCard] {
-        let brief = try brief(), answer = Data(try text("karten-antwort.json").utf8)
+        let brief = try sample(), answer = Data(try text("karten-antwort.json").utf8)
         return try #require(brief.cards(in: answer))
     }
 
@@ -339,7 +344,7 @@ import Testing
     }
 
     @Test func holen() async throws {
-        let brief = try brief(), answer = try text("karten-antwort.json")
+        let brief = try sample(), answer = try text("karten-antwort.json")
         func make(_ steps: [ScriptedServer.Step]) async -> Result<[AssistantCard], ServerProblem> {
             do { return .success(try await CardServer.make(brief, on: ScriptedServer(steps)).cards) } catch { return .failure(error as? ServerProblem ?? ServerProblem(.internal)) }
         }
@@ -354,8 +359,7 @@ import Testing
 
     /// Zahlwörter zählen wie Ziffern. Gemessen an der Anfrage im Vertrag: 485 min Schlaf, 94 %, 79 ms, 10.310 Schritte, Bettzeit 22:35.
     @Test func zahlenImText() throws {
-        let example = try JSONValue(data: Data(text("anfrage-karten.json").utf8)), shown = example["messages"]?.items?.first?["content"]?.items?.first?["text"]?.text ?? ""
-        let check = CardCheck(try #require(CardBrief(checked: try JSONValue(data: Data(shown.utf8)))))
+        let check = CardCheck(try sample())
         let good = [
             "Dein Schlafwert liegt bei 94 %.", "Dein Schlafwert liegt bei 94 Prozent.", "Die Variabilität liegt bei 79 ms.", "Du hast 8 Std. 5 Min. geschlafen.", "Du hast acht Stunden und fünf Minuten geschlafen.",
             "Du hast rund 8 Stunden geschlafen.", "Du hast rund acht Stunden geschlafen.", "Du hast 8,1 Stunden geschlafen.", "Das sind 10.310 Schritte.", "Das sind rund 10.300 Schritte.", "Ein Ziel von 57 bis 77 % passt.",
@@ -513,7 +517,7 @@ import Testing
     }
 
     @Test func nachfragen() throws {
-        let card = try cards()[0], question = CoachQuestion(about: card)
+        let card = try #require(try cards().first), question = CoachQuestion(about: card)
         #expect(question.outgoing?.text == question.text && question.text.hasPrefix(card.question) && question.text.contains(card.text))
         #expect(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: "Blutwerte", text: "Text", question: "Warum?")).outgoing == nil)
         #expect(CoachQuestion(about: AssistantCard(page: .overview, topic: .sleep, title: "Ruhig", text: "Der Blutdruck lag bei 130/85.", question: "Warum?")).outgoing == nil)
