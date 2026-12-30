@@ -14,7 +14,9 @@ struct ZielEntwurf {
     var opensKeyboard = true
 
     init(_ goal: PersonalGoal?) { text = goal?.text ?? ""; before = goal }
+    /// Zu Langes ist hier gekürzt. „Sichern“ geht dann nicht, nur beim Verlassen der Seite bleibt so wenigstens der Anfang.
     var typed: PersonalGoal? { PersonalGoal(text) }
+    var isTooLong: Bool { PersonalGoal.length(text) > PersonalGoal.longest }
 }
 
 extension AppModel {
@@ -124,7 +126,7 @@ private struct ZielFeld: View {
 
     private var reach: GoalReach { MeinZielAbschnitt.reach(draft.typed) }
     private var note: String { reach.note(isEmpty: draft.typed == nil) }
-    private var canSave: Bool { draft.typed != nil || draft.before != nil }
+    private var canSave: Bool { !draft.isTooLong && (draft.typed != nil || draft.before != nil) }
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
@@ -156,7 +158,7 @@ private struct ZielFeld: View {
                 if reach == .staysHere {
                     Label { Text.ganz(note).foregroundStyle(Theme.text) } icon: { Image(systemName: "lock.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
                 } else { Text.ganz(note) }
-                Text.ganz("\(draft.text.unicodeScalars.count) von \(PersonalGoal.longest) Zeichen")
+                Text.ganz("\(PersonalGoal.length(draft.text)) von \(PersonalGoal.longest) Zeichen").foregroundStyle(draft.isTooLong ? Theme.alert : Theme.textSoft)
             }
             .font(.footnote).foregroundStyle(Theme.textSoft)
             buttons.font(.subheadline.weight(.semibold)).buttonStyle(TextButtonStyle())
@@ -183,26 +185,23 @@ private struct ZielFeld: View {
     /// Auch ein geleertes Feld löscht erst nach der Rückfrage.
     private func ask() { isTyping = false; asksToDelete = true }
 
-    /// Es bleibt ein Satz ohne Absatz: Die Eingabetaste schließt die Tastatur, eingefügte Absätze werden Leerzeichen.
     private func tidy(_ old: String, _ new: String) {
-        // Die Taste kann zugleich das letzte Wort berichtigen, dann ist außer dem Absatz am Ende noch mehr neu.
-        let plain = new.filter { !$0.isNewline }, isReturn = new.count == plain.count + 1 && (plain == old || new.last?.isNewline == true)
-        let short = PersonalGoal.cut(isReturn ? plain : String(new.map { $0.isNewline ? " " : $0 }))
-        if isReturn { isTyping = false }
-        if short != draft.text { draft.text = short }
+        let entry = PersonalGoal.entered(new, after: old)
+        if entry.isReturn { isTyping = false }
+        if entry.text != draft.text { draft.text = entry.text }
     }
 }
 
 /// Macht das Feld nur so breit wie seinen Text. Ein Textfeld nähme sonst die ganze Zeile, und das Fähnchen spränge an den Rand.
-/// Zuerst kommt der Text zum Messen, dann das Feld.
+/// Zuerst kommt der Text zum Messen, dann das Feld. Passt der Satz in eine Zeile, zählt deren Höhe: Das Feld meldet beim Tippen sonst zwei, und das Fähnchen rutscht.
 private struct SatzBreite: Layout {
     /// Platz für die Schreibmarke. `narrowest`: Ein leerer Vorschlag beim Messen ergäbe sonst eine Zeile je Buchstabe.
     private static let caret: CGFloat = 6, narrowest: CGFloat = 44
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard subviews.count == 2 else { return .zero }
-        let ideal = subviews[0].sizeThatFits(.unspecified).width.rounded(.up) + Self.caret, width = max(min(ideal, proposal.width ?? ideal), Self.narrowest)
-        return CGSize(width: width, height: subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height)
+        let line = subviews[0].sizeThatFits(.unspecified), ideal = line.width.rounded(.up) + Self.caret, width = max(min(ideal, proposal.width ?? ideal), Self.narrowest)
+        return CGSize(width: width, height: ideal <= width ? line.height : subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

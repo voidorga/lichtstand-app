@@ -37,6 +37,21 @@ import Testing
         #expect(cut.unicodeScalars.count <= PersonalGoal.longest && !cut.isEmpty && cut.allSatisfy { $0 == "👨‍👩‍👧‍👦" })
     }
 
+    /// Die Eingabetaste schreibt nie einen Absatz, auch mitten im Satz oder wenn sie zugleich ein Wort berichtigt. Eingefügtes bleibt getrennt.
+    @Test func eingabetaste() {
+        for (old, new, text, isReturn) in [
+            ("Zehn Kilometer", "Zehn Kilometer\n", "Zehn Kilometer", true), ("Zehn Kilometr", "Zehn Kilometer\n", "Zehn Kilometer", true),
+            ("Zehn Kilometer!", "Zehn \nKilometer!", "Zehn Kilometer!", true), ("Zehn", "Zehn Kilometer", "Zehn Kilometer", false),
+            ("", "Laufen\nSchwimmen", "Laufen Schwimmen", false), ("Mehr !", "Mehr Laufen\nSchwimmen !", "Mehr Laufen Schwimmen !", false), ("", "A\nB\n", "A B ", false)
+        ] {
+            let entry = PersonalGoal.entered(new, after: old)
+            #expect(entry.text == text && entry.isReturn == isReturn, "\(new.debugDescription)")
+        }
+        // Zu Langes bleibt beim Tippen stehen, gezählt wird es wie beim Sichern.
+        let long = String(repeating: "a", count: 125)
+        #expect(PersonalGoal.entered(long + "\n", after: long).text == long && PersonalGoal.length(" \(long)  ") == 125)
+    }
+
     @Test func speichernLadenExport() throws {
         var own = UserCollections()
         own.profile.personalGoal = PersonalGoal(Self.goal)

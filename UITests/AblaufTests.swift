@@ -703,8 +703,10 @@ final class AblaufTests: XCTestCase {
     func testMeinZielGross() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         user.tap("Profil"); openGoal("Worauf arbeitest du hin?", user)
-        // 125 Zeichen, bei 120 ist Schluss.
-        user.type(String(repeating: "Jeden Tag etwas mehr laufen. ", count: 4) + "Und dann!", into: goalField(user)); user.settle(); user.photograph("ziel-gross-eingabe", in: self)
+        // 125 Zeichen sind fünf zu viel: Sie bleiben stehen, sichern lässt sich der Satz erst gekürzt.
+        user.type(String(repeating: "Jeden Tag etwas mehr laufen. ", count: 4) + "Auch mehr", into: goalField(user)); user.expect("125 von 120 Zeichen")
+        XCTAssertFalse(user.app.buttons["Sichern"].firstMatch.isEnabled, "Zu Langes lässt sich sichern"); user.settle(); user.photograph("ziel-gross-zu-lang", in: self)
+        user.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5)); user.expect("120 von 120 Zeichen"); user.settle(); user.photograph("ziel-gross-eingabe", in: self)
         // Die Schreibmarke steht am Ende, also muss die letzte Zeile frei liegen. Die Eingabetaste schließt die Tastatur, statt einen Absatz zu schreiben.
         seeAboveKeyboard(goalField(user), "Die Zeile mit der Schreibmarke", user)
         user.app.typeText("\n"); XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
