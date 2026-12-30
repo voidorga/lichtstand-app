@@ -205,6 +205,8 @@ public struct ReportReader: Sendable {
     private struct Found {
         let targets: [ReportTarget], name: String, isExact: Bool, mayAssign: Bool, row: ReportRow.Reading, source: String, page: Int
         var reason = ReportReason.unknown, context = ""
+        /// Ein Laborname ohne Zahl. Er zählt nur, wenn der Wert auch sonst nirgends steht.
+        var waiting: [ReportTarget] = []
         /// Nur „Fett“, ohne „Körper“ davor.
         var isBareFat: Bool { targets == [.body(.bodyFat)] && ["fett", "fat"].contains(ReportNames.words(name).joined()) }
         var asFood: Found { Found(targets: [], name: name, isExact: false, mayAssign: false, row: row, source: source, page: page, reason: .unknown, context: context) }
@@ -218,6 +220,15 @@ public struct ReportReader: Sendable {
         for (index, row) in rows.enumerated() {
             if let new = row.columns { columns = new; head = row.text; continue }
             if row.cells.count == 1, !row.text.contains(where: \.isNumber) { title = row.text }
+            // Ein Laborwert, dessen Zahl nicht zuzuordnen war, fehlt nicht still.
+            if samples[index] != .urine, !row.tokens.contains(where: { ReportRow.number($0.text) != nil }) {
+                for cell in row.cells {
+                    guard let label = label(cell), label.targets.contains(where: { if case .lab = $0 { true } else { false } }) else { continue }
+                    var item = Found(targets: [], name: label.name, isExact: false, mayAssign: false, row: ReportRow.Reading(), source: cell.text, page: page, reason: .unclear)
+                    item.waiting = label.targets
+                    found.append(item)
+                }
+            }
             for part in split(row) {
                 guard let x = part.cells.first?.x, var item = read(part, columns: row.isArranged ? nil : columns, sample: samples[index], topic: topics[index](x), page: page) else { continue }
                 func line(_ name: String, _ text: String?) -> String? { text.flatMap { $0.isEmpty ? nil : "\(name): \($0.prefix(120))" } }
@@ -516,7 +527,11 @@ public struct ReportReader: Sendable {
             reading.unknown.append(ReportUnknown(id: reading.unknown.count, name: item.name, source: item.source, page: item.page, reason: reason, mayAssign: item.mayAssign, row: item.row, context: item.context))
         }
         for item in found {
-            guard let target = item.targets.first else { skip(item, item.reason); continue }
+            guard let target = item.targets.first else {
+                let isKnown = !item.waiting.isEmpty && found.contains { !Set($0.targets).isDisjoint(with: item.waiting) }
+                if !isKnown { skip(item, item.reason) }
+                continue
+            }
             if isRepeated(item, in: found) { skip(item, .repeated); continue }
             // Auf der zweiten Seite noch einmal derselbe Wert, oder derselbe in einer anderen Einheit. Der klare Name gewinnt.
             if let twin = kept.firstIndex(where: { $0.targets.first == target && isRepeat($0.row, item.row, target) }) {
