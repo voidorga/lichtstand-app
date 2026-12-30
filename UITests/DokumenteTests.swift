@@ -189,14 +189,16 @@ final class DokumenteTests: BiologieTestfall {
         for kind in ["studio", "studioHell", "studioVersetzt", "studioOhne"] {
             let user = openReport(kind)
             user.expect("So steht es im Dokument", timeout: 60); user.settle()
-            user.photograph("auslesen-\(kind)", pages: kind == "studio" ? 3 : 1, in: self)
+            user.photograph("auslesen-\(kind)", in: self)
             XCTAssertTrue(user.element("Sichern (9)", in: .button).exists, "\(kind): Nicht alle neun Werte sind angekreuzt")
-            for (key, value) in [("weight", "78,6"), ("bodyFat", "15,2"), ("muscleMass", "37,9"), ("bmi", "24,3"), ("leanMass", "66,7"), ("bodyWater", "61,3"), ("ffmi", "20,6"), ("muscleProtein", "12,1"), ("basalRate", "1840")] {
+            // In der Reihenfolge der Seite: Gesucht wird nur nach unten.
+            for (key, value) in [("bodyFat", "15,2"), ("weight", "78,6"), ("muscleMass", "37,9"), ("bmi", "24,3"), ("ffmi", "20,6"), ("leanMass", "66,7"), ("muscleProtein", "12,1"), ("bodyWater", "61,3"), ("basalRate", "1840")] {
                 XCTAssertTrue(isFound("body.\(key)", user), "\(kind): \(key) fehlt")
                 XCTAssertTrue(user.app.buttons["befund-body.\(key)"].firstMatch.isSelected, "\(kind): \(key) ist nicht angekreuzt")
                 XCTAssertTrue(user.element(value).exists, "\(kind): \(key) ist nicht \(value)")
             }
             user.expectBelow("Nicht übernommen (1)")
+            user.photograph("auslesen-\(kind)-ende", in: self)
         }
     }
 
