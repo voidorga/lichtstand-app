@@ -27,6 +27,7 @@ actor LocalStore {
 
     /// Nach dem Löschen eines Gesprächs oder einer gemerkten Zeile: auch die alten Kopien davon.
     func removeCopies(of keys: Set<String>) throws { try files.removeCopies(of: keys) }
+    func removeGoalFromCopies() throws { try files.removeGoalFromCopies() }
 
     /// Löscht alle eigenen Einträge samt Sicherungen, Zustimmungen und Merker, den Stand für Widgets und Uhr und geplante Erinnerungen.
     func erase(number: Int) async throws {

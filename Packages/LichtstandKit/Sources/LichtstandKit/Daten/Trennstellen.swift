@@ -40,7 +40,7 @@ extension LineBreaks {
         ge|speicherte ge|spreizten ge|strecktem ge|streckten ge|streckter ge|strecktes ge|strichelt ge|strichelte gesund|heits|werte ge|wichtetes
         gewichts|gürtel gewichts|ziel gewohn|heiten gleich|gewicht gleich|mäßig gleich|mäßige gleich|zeitig grie|chischer griff|stelle grund|bedarf
         grund|lebens|mittel grund|sprüngen grund|technik grund|umsatz grund|übungen grätsch|sprung gymnastik|ball hacken|schmidt hack|kniebeuge hafer|flocken
-        halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur
+        halb|marathon halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur
         hand|trainer hand|wandern hand|wechsel hantel|scheibe hantel|schwung haselnuss|mus haupt|muskel haupt|muskeln haupt|schlaf haupt|straße
         haut|temperatur hebel|maschine heran|ziehen heraus|suchen herein|ziehen herunter|rutschen herunter|steigen herz|frequenz herz|frequenz|varia|bilität
         herz|infarkt herz|schläge herz|schlägen hier|bleiben hinder|nissen hinter|grund hintergrund|aktuali|sierung hinzu|gefügt hoch|drücken hoch|schieben hoch|springen

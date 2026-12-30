@@ -34,10 +34,10 @@ public struct ChatCarry: Sendable, Equatable {
         let plain = reply.text.replacingOccurrences(of: "**", with: "")
         text = plain.count > 300 ? plain.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines) + " …" : plain
     }
-    /// Ob ein Gespräch mit diesen Einstellungen es mitnehmen darf. Ein normales bliebe dauerhaft. `shared`: das Gemerkte, das gerade
+    /// Ob ein Gespräch mit diesen Einstellungen es mitnehmen darf. Ein normales bliebe dauerhaft. `shared`: das Gemerkte und das Ziel, das gerade
     /// hinausdarf. Kann eine andere Zeile darin stehen, oder kennt das Gespräch kein Gemerktes, bleibt es weg. `allowed`: die Kalender, die der Assistent gerade lesen darf.
     public func isAllowed(in plan: ConversationStage.Plan, sharing shared: [Memory], calendars allowed: Set<String> = []) -> Bool {
-        (!isConfidential || plan.lifetime != nil) && !memories.isOutdated(by: plan.usesMemory ? shared : []) && calendars.isSubset(of: allowed)
+        (!isConfidential || plan.lifetime != nil) && !memories.isOutdated(by: shared.allowed(usesMemory: plan.usesMemory)) && calendars.isSubset(of: allowed)
     }
 }
 extension OutgoingText {

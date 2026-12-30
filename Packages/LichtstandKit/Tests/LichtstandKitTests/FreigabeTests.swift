@@ -36,6 +36,7 @@ import Testing
         // Ein Tag, an dem nur der Blutdruck gemessen wurde, darf nicht einmal als leerer Tag auftauchen.
         world.records[lastDay.adding(-118)] = nil
         world.own.profile.name = "Kanarienname"
+        world.own.profile.personalGoal = PersonalGoal("Ferritin über \(lab) bringen")
         let marker = LabMarker.own(name: "Kanarienwert", unit: "mg/dl")
         world.own.labMarkers = [marker]
         world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: lab, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: lab, unit: "mg/dl")]

@@ -29,7 +29,8 @@ struct ProfilKreis: View {
 struct ProfilKarte: View {
     let profile: UserProfile
 
-    private var detail: String { profile.age().map { "\(Int($0)) Jahre" } ?? "Geburtsdatum fehlt" }
+    /// Das eigene Ziel, sonst das Alter.
+    private var detail: String { profile.personalGoal?.text ?? profile.age().map { "\(Int($0)) Jahre" } ?? "Geburtsdatum fehlt" }
 
     var body: some View {
         ZeichenReihe(alignment: .center, spacing: Theme.Space.l) {

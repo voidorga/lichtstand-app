@@ -15,10 +15,12 @@ extension AppModel: ActionHost {
     }
 
     // Für das Gespräch mit Claude.
-    func chatFacts(usesMemory: Bool = true, isConfidential: Bool = false) -> ChatFacts {
+    /// Gemerktes und das Ziel aus dem Profil, soweit es gerade an Claude darf.
+    var sharedLines: [Memory] { data.sharedLines(ServerZugang.shared.consent) }
+    func chatFacts(_ consent: ClaudeConsent, usesMemory: Bool = true, isConfidential: Bool = false) -> ChatFacts {
         let isDemo = data.settings.demoMode
         return ChatFacts(data, page: lastPage, valuesFrom: isDemo ? clock : lastRefresh, gap: isDemo ? nil : needsHealthAccess ? .noAccess : cache.loaded == nil ? .notLoaded : nil,
-                         usesMemory: usesMemory, isConfidential: isConfidential)
+                         consent: consent, usesMemory: usesMemory, isConfidential: isConfidential)
     }
 
     /// Die Werte von jetzt, samt allem, was eben erst eingetragen wurde.

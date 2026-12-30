@@ -644,7 +644,7 @@ final class AblaufTests: XCTestCase {
     /// Die Zielwerte öffnen die vorhandenen Blätter und zeigen danach den neuen Stand. Das Profil sichert beim Verlassen und nimmt sie nicht zurück.
     func testProfilZielwerte() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt"]), sleep = user.element("Schlaf, ", in: .button)
-        user.tap("Profil"); user.expect("Nach Empfehlung"); user.expect("2,5 l"); user.expect("Kein Ziel"); user.settle(); user.photograph("zielwerte", in: self)
+        user.tap("Profil"); user.expect("Nach Empfehlung"); user.expect("2,5 l"); user.expectBelow("Kein Ziel"); user.settle(); user.photograph("zielwerte", in: self)
         user.tap(sleep); user.expect("Empfohlen für Erwachsene")
         XCTAssertFalse(user.element("Der Empfehlung folgen").exists, "Ohne eigenes Ziel gilt die Empfehlung schon")
         user.tap(user.app.buttons["Mehr"].firstMatch); user.expect("8 Std. 15 Min."); user.tap("Übernehmen")
@@ -670,6 +670,80 @@ final class AblaufTests: XCTestCase {
             XCTAssertTrue(bar.waitForExistence(timeout: 10), "„\(row)“ öffnet die Ziele nicht")
             user.tap(bar.buttons["Abbrechen"]) { bar.waitForNonExistence(timeout: 10) }
         }
+    }
+
+    /// „Mein Ziel“ eintragen, ändern und löschen. Es steht im Profil und auf der Karte in den Einstellungen, auch nach dem Verlassen der Seite.
+    func testMeinZiel() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch"])
+        user.tap("Profil"); user.expect("Worauf arbeitest du hin?"); user.settle(); user.photograph("ziel-leer", in: self)
+        user.tap("Worauf arbeitest du hin?"); let sheet = user.sheetTitle("Mein Ziel")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "Das Blatt geht nicht auf")
+        XCTAssertFalse(user.app.buttons["Sichern"].firstMatch.isEnabled, "Leer lässt sich nichts sichern"); XCTAssertFalse(user.app.buttons["Ziel löschen"].exists)
+        user.expect("Sobald du hier einen Satz sicherst")
+        user.type("Einen Halbmarathon laufen", into: goalField(user)); user.expect("Der Assistent kennt diesen Satz"); user.expect("25 von 120 Zeichen")
+        user.settle(); user.photograph("ziel-eingabe", in: self)
+        user.app.typeText("\n"); XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
+        user.expect("25 von 120 Zeichen"); save(sheet, user)
+        user.expect("Einen Halbmarathon laufen"); user.settle(); user.photograph("ziel-profil", in: self)
+        user.tap(user.app.navigationBars["Profil"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
+        user.expect("Einen Halbmarathon laufen"); user.settle(); user.photograph("ziel-einstellungen", in: self)
+
+        // Ein geschützter Wert: Der Satz bleibt hier, und die App sagt es am Feld und auf der Karte.
+        user.tap("Profil"); user.tap("Mein Ziel, ")
+        user.type(", Ferritin über 100", into: goalField(user), at: endOfGoal(user)); user.expect("Der Assistent kennt diesen Satz nicht"); user.settle(); user.photograph("ziel-geschuetzt", in: self)
+        save(sheet, user); user.expect("Bleibt auf deinem iPhone"); user.settle(); user.photograph("ziel-geschuetzt-profil", in: self)
+
+        // Verworfen wird mit dem X, gelöscht erst nach der Rückfrage.
+        user.tap("Mein Ziel, "); user.type(" und mehr", into: goalField(user), at: endOfGoal(user)); user.tap("Abbrechen")
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen"); user.settle()
+        XCTAssertFalse(user.element("und mehr").exists, "Verworfenes wurde gesichert")
+        user.tap("Mein Ziel, "); user.tap("Ziel löschen"); user.expect("Das lässt sich nicht rückgängig machen"); user.settle(); user.photograph("ziel-loeschen", in: self)
+        user.tap(user.app.buttons["Löschen"].firstMatch); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
+        user.expect("Worauf arbeitest du hin?"); XCTAssertFalse(user.element("Halbmarathon").exists, "Das Ziel steht noch da")
+    }
+
+    /// Die Zustimmung zu Claude stammt aus der Zeit vor dem Ziel: Die App fragt beim Sichern. Ohne Ja bleibt der Satz da und wartet, danach fragt sie nicht mehr.
+    func testZielAlteZustimmung() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-server-nachgestellt", "text", "-zustimmung-ohne-ziel"]), sheet = user.sheetTitle("Mein Ziel")
+        user.tap("Profil"); user.tap("Worauf arbeitest du hin?"); user.type("Zehn Kilometer am Stück", into: goalField(user)); user.expect("Claude kennt diesen Satz erst")
+        user.tap(user.app.buttons["Sichern"].firstMatch); user.expect("Darf Claude dein Ziel kennen?"); user.settle(); user.photograph("ziel-zustimmung", in: self)
+        user.tap("Nur auf dem iPhone"); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
+        user.expect("Claude kennt dein Ziel noch nicht"); user.settle(); user.photograph("ziel-wartet", in: self)
+        user.tap("Mein Ziel, "); user.tap(user.app.buttons["Sichern"].firstMatch); user.tap("Zustimmen"); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
+        user.settle(); XCTAssertFalse(user.element("Claude kennt dein Ziel noch nicht").exists, "Nach dem Ja wartet es noch")
+        user.tap("Mein Ziel, "); user.expect("Der Assistent kennt diesen Satz"); save(sheet, user)
+    }
+
+    /// Der längste Satz in größter Schrift, im Blatt, im Profil und in den Einstellungen.
+    func testMeinZielGross() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        user.tap("Profil"); user.tap("Worauf arbeitest du hin?")
+        // 125 Zeichen, bei 120 ist Schluss.
+        user.type(String(repeating: "Jeden Tag etwas mehr laufen. ", count: 4) + "Und dann!", into: goalField(user)); user.settle(); user.photograph("ziel-gross-eingabe", in: self)
+        // Beim Tippen steht „Sichern“ über der Tastatur, und die Eingabetaste schließt sie, statt einen Absatz zu schreiben.
+        let button = user.app.buttons["Sichern"].firstMatch, keyboard = user.app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.exists, "Die Tastatur ist schon zu"); XCTAssertLessThanOrEqual(button.frame.maxY, keyboard.frame.minY, "„Sichern“ liegt unter der Tastatur")
+        XCTAssertTrue(user.isReachable(button), "„Sichern“ ist verdeckt")
+        user.app.typeText("\n"); XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
+        user.settle(); user.photograph("ziel-gross-fertig", pages: 3, in: self)
+        user.expectBelow("120 von 120 Zeichen")
+        let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe im Blatt: \(small.joined(separator: ", "))")
+        user.tap("Sichern"); XCTAssertTrue(user.sheetTitle("Mein Ziel").waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
+        user.expect("Jeden Tag etwas mehr"); user.settle(); user.photograph("ziel-gross-profil", pages: 3, in: self)
+        user.tap(user.app.navigationBars["Profil"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("ziel-gross-einstellungen", pages: 2, in: self)
+    }
+
+    /// Überschrift, Karte und Feld heißen gleich, gemeint ist das Feld.
+    private func goalField(_ user: Bediener) -> XCUIElement {
+        let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Mein Ziel' AND elementType IN {49, 52}")).firstMatch
+        XCTAssertTrue(field.isThere(within: 8), "Das Feld für das Ziel fehlt")
+        return field
+    }
+    /// Hinter dem letzten Buchstaben, damit Getipptes dort landet.
+    private func endOfGoal(_ user: Bediener) -> XCUICoordinate { goalField(user).coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)) }
+    private func save(_ sheet: XCUIElement, _ user: Bediener) {
+        user.tap(user.app.buttons["Sichern"].firstMatch); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
     }
 
     /// „Abbrechen“ lässt die eigenen Daten stehen, und der Schalter ist wieder aus.

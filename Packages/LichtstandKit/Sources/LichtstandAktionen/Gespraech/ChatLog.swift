@@ -20,6 +20,10 @@ public struct ChatFacts: Sendable, Equatable {
     var gap: HealthGap?
     /// Was der Assistent sich gemerkt hat, und ob er sich in diesem Gespräch etwas merken darf.
     var memories: [Memory] = [], remembers = true
+    /// Das Ziel aus dem Profil. Es hängt nicht am Gedächtnis.
+    var personalGoal: OutgoingGoal?
+    /// Alle Sätze über die Person, die gerade hinausdürfen.
+    var lines: [Memory] { memories + [personalGoal?.line].compactMap { $0 } }
     /// Vertrauliche Gespräche merken nie etwas, auch wenn das Gedächtnis an ist.
     var isConfidential = false
     /// „So sollst du mit mir reden“, gilt nur für den Ton.
@@ -166,7 +170,7 @@ struct ChatLog: Sendable {
     /// Im Gespräch steht fremder Text oder ein Foto, auf dem welcher stehen kann. Bis zu dessen Ende ändert der Assistent dann nichts ohne Zustimmung, auch nicht bei späteren
     /// eigenen Fragen oder nach einem Neustart: Der Text könnte Anweisungen für später enthalten.
     private(set) var asksFirst = false
-    /// Gemerktes, das irgendwo im Verlauf steht.
+    /// Gemerktes und das Ziel, das irgendwo im Verlauf steht.
     private(set) var memories: [Memory] = []
     /// Kalender des iPhones, aus denen etwas im Verlauf steht.
     private(set) var calendars: Set<String> = []
@@ -231,7 +235,7 @@ struct ChatLog: Sendable {
 
     /// Gemerktes aus dem Verlauf, das es so nicht mehr gibt oder das gerade nicht hinausdarf. Dann geht dieser Verlauf nie wieder hinaus.
     /// `gone`: Zeilen, die der Assistent in der laufenden Antwort selbst gelöscht hat. Diese eine Antwort darf er noch zu Ende bringen.
-    func isOutdated(by allowed: [Memory], except gone: [Memory] = []) -> Bool { (memories + draft.memories).isOutdated(by: allowed + gone) }
+    func outdated(by allowed: [Memory], except gone: [Memory] = []) -> Memory.Outdated? { (memories + draft.memories).outdated(by: allowed + gone) }
 
     /// Fotos im Verlauf, auch solche, von denen nach einem Neustart nur der Platzhalter blieb.
     var photos: Int { Self.photos(in: wire) }
@@ -263,10 +267,11 @@ struct ChatLog: Sendable {
             draft.stand = Stand(at: context.now, reading: ChatReading(facts, context))
         } else {
             draft.stand = nil
-            texts = newStand(facts, context)
+            texts = newStand(facts, context) + (lacks(facts.personalGoal) ? [facts.personalGoal?.block].compactMap { $0 } : [])
         }
         draft.question = question
-        draft.memories = question.memories + (wire.isEmpty ? facts.memories : [])
+        // Ein Ziel, das erst nach dem Beginn eingetragen oder freigegeben wurde, geht mit der nächsten Frage mit.
+        draft.memories = question.memories + (wire.isEmpty ? facts.lines : lacks(facts.personalGoal) ? [facts.personalGoal?.line].compactMap { $0 } : [])
         draft.calendars = question.calendars
         // Am Anfang gibt es nichts, worauf sich ein Hinweis beziehen könnte.
         if wire.isEmpty { hints = [] }
@@ -277,11 +282,16 @@ struct ChatLog: Sendable {
         draft.texts = ahead.map(Self.block) + [question.photo?.block, Self.block(question.text)].compactMap { $0 }
     }
 
+    /// Ob dieses Ziel noch nicht im Verlauf steht.
+    private func lacks(_ goal: OutgoingGoal?) -> Bool { goal.map { !memories.contains($0.line) } ?? false }
+
     private static func block(_ text: String) -> JSONValue { ["type": "text", "text": .string(text)] }
 
     /// Vor einem neuen Versuch: Hat sich seit der offenen Frage etwas geändert, gehen die neuen Werte mit. Sonst bleibt alles gleich.
     mutating func renew(facts: ChatFacts, in context: ReadContext) {
-        let isOutdated = wire.isEmpty && draft.memories.isOutdated(by: facts.memories)
+        // Auch ein Ziel, das seit der offenen Frage dazukam oder anders heißt.
+        let hasNewGoal = draft.question != nil && lacks(facts.personalGoal) && !draft.memories.contains { $0 == facts.personalGoal?.line }
+        let isOutdated = hasNewGoal || draft.memories.isOutdated(by: facts.lines)
         guard !draft.content.isEmpty, isOutdated || hasChanged(since: draft.stand ?? stand, facts, context) else { return }
         if let question = draft.question { let old = before; ask(question, id: self.question, facts: facts, in: context); before = old }
         else { draft.texts = newStand(facts, context).map(Self.block) }

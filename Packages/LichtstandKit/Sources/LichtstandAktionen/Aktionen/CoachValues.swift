@@ -16,5 +16,7 @@ public struct CoachValues: Sendable {
     public var plan: TrainingPlan?, completed: Set<UUID> = []
     /// Nur aus mitgelieferten oder freigegebenen Einträgen, wie in den Aktionen des Assistenten.
     public var insights: [JournalInsight] = []
+    /// Das Ziel aus dem Profil, `nil` auch, wenn darin etwas Geschütztes steht.
+    public var personalGoal: String?
     public var biologicalAge: (biological: Double, chronological: Double)?
 }
