@@ -15,8 +15,9 @@ struct TrainingAusdauerView: View {
 
     init(period: AnalysisPeriod = .month) { _chosen = State(initialValue: period) }
 
-    /// Der gewählte Zeitraum. Liest Lichtstand inzwischen weniger Tage, sind es 30 Tage.
-    private var period: AnalysisPeriod { AnalysisPeriod.available(days: model.data.settings.historyDays, until: model.day).contains(chosen) ? chosen : .month }
+    private var periods: [AnalysisPeriod] { model.output.analysis?.periods ?? [] }
+    /// Der gewählte Zeitraum. Hat Lichtstand inzwischen weniger Tage gelesen, sind es 30 Tage.
+    private var period: AnalysisPeriod { periods.contains(chosen) ? chosen : .month }
 
     var body: some View {
         AuswertungSeite {
@@ -32,7 +33,7 @@ struct TrainingAusdauerView: View {
         if kinds.count > 1 {
             AuswertungFilter(name: "Sportart", options: choices(kinds), selection: $kind).padding(.top, -6).padding(.bottom, 8)
         }
-        AuswertungSchalter(name: "Zeitraum", options: AnalysisPeriod.trainingChoices(model), selection: Binding(get: { period }, set: { chosen = $0 })).padding(.bottom, 14)
+        AuswertungSchalter(name: "Zeitraum", options: AnalysisPeriod.trainingChoices(periods), selection: Binding(get: { period }, set: { chosen = $0 })).padding(.bottom, 14)
         chart(summary)
         tiles(summary).padding(.top, 10)
         if !summary.entries.isEmpty {

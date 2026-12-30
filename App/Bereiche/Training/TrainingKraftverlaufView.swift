@@ -15,8 +15,9 @@ struct TrainingKraftverlaufView: View {
 
     private static let metrics: [(value: StrengthPeriod.Metric, name: String)] = [(.weight, "Gewicht"), (.sets, "Sätze"), (.duration, "Dauer"), (.oneRepMax, "1RM")]
 
-    /// Der gewählte Zeitraum. Liest Lichtstand inzwischen weniger Tage, sind es 30 Tage.
-    private var period: AnalysisPeriod { AnalysisPeriod.available(days: model.data.settings.historyDays, until: model.day).contains(chosen) ? chosen : .month }
+    private var periods: [AnalysisPeriod] { model.output.analysis?.periods ?? [] }
+    /// Der gewählte Zeitraum. Hat Lichtstand inzwischen weniger Tage gelesen, sind es 30 Tage.
+    private var period: AnalysisPeriod { periods.contains(chosen) ? chosen : .month }
 
     var body: some View {
         AuswertungSeite {
@@ -27,7 +28,7 @@ struct TrainingKraftverlaufView: View {
 
     @ViewBuilder private func filled(_ summary: StrengthPeriod) -> some View {
         AuswertungSchalter(name: "Wert", options: Self.metrics, selection: $metric)
-        AuswertungSchalter(name: "Zeitraum", options: AnalysisPeriod.trainingChoices(model), selection: Binding(get: { period }, set: { chosen = $0 })).padding(.top, 12).padding(.bottom, 14)
+        AuswertungSchalter(name: "Zeitraum", options: AnalysisPeriod.trainingChoices(periods), selection: Binding(get: { period }, set: { chosen = $0 })).padding(.top, 12).padding(.bottom, 14)
         chart(summary)
         if !summary.trends.isEmpty {
             AuswertungTitel("So entwickeln sich deine Übungen")

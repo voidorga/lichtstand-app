@@ -102,9 +102,12 @@ public struct MuscleStatus: Sendable {
     public var sets: [Sets]
     /// Gruppen ohne einen Satz in dieser Zeit.
     public var untrained: [MuscleGroup]
+    /// Niedrige Erholung oder mehrere auffällige Werte: Dann rät kein Satz zu mehr Training.
+    var isCautious: Bool
     public var totalSets: Int { sets.reduce(0) { $0 + $1.count } }
 
-    init(_ sessions: [StrengthSession], freshness: [Muscle: Double], today: DayKey, library: (String) -> Exercise?, now: Date, calendar: Calendar) {
+    init(_ sessions: [StrengthSession], freshness: [Muscle: Double], isCautious: Bool, today: DayKey, library: (String) -> Exercise?, now: Date, calendar: Calendar) {
+        self.isCautious = isCautious
         let from = today.number - Self.setDays + 1
         var counts: [MuscleGroup: Int] = [:]
         for s in sessions where DayKey(s.start, calendar: calendar).number >= from {
@@ -167,7 +170,7 @@ public struct MuscleStatus: Sendable {
         guard totalSets > 0 else { return "In den letzten 30 Tagen gab es keine Sätze." }
         let empty = Array(untrained.reversed())
         let weak = empty + sets.reversed().filter { $0.amount == .low && $0.group != .forearms }.map { $0.group }
-        let advice = "Eine Übung mehr je Woche gleicht das aus."
+        let advice = isCautious ? "" : " Eine Übung mehr je Woche gleicht das aus."
         if empty.count > 2 {
             return "\(empty[0].name), \(empty[1].name) und \(Text.count(empty.count - 2, "weitere Gruppe", "weitere Gruppen")) bekommen gerade keine Sätze."
         }
@@ -175,8 +178,8 @@ public struct MuscleStatus: Sendable {
         case 0: return "Deine Muskeln bekommen ähnlich viele Sätze."
         case 1:
             let subject = MuscleGroup.subject([weak[0]])
-            return "\(subject.text) \(subject.isPlural ? "bekommen" : "bekommt") am wenigsten. \(advice)"
-        default: return "\(weak[0].name) und \(weak[1].name) bekommen am wenigsten. \(advice)"
+            return "\(subject.text) \(subject.isPlural ? "bekommen" : "bekommt") am wenigsten.\(advice)"
+        default: return "\(weak[0].name) und \(weak[1].name) bekommen am wenigsten.\(advice)"
         }
     }
 }

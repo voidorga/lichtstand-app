@@ -179,6 +179,26 @@ import Testing
         #expect(status.setsText.hasPrefix("Gesäß und Bizeps bekommen am wenigsten."))
     }
 
+    /// Bei niedriger Erholung rät auch der Satz unter den Sätzen nicht zu mehr Training.
+    @Test func keinRatZuMehrBeiNiedrigerErholung() throws {
+        func status(isTired: Bool) throws -> MuscleStatus {
+            let days = history(40) { offset, r in if isTired, offset == 0 { r.overnightHRV = 35; r.overnightHeartRate = 62; r.sleep = sleep(until: at(r.day, 7), hours: 4) } }
+            let out = run(days, strength: [session()])
+            #expect((out.days[lastDay]?.recovery?.standing == .attention) == isTired)
+            var status = try #require(out.analysis?.muscles)
+            status.untrained = []
+            let counts: [(MuscleGroup, Int)] = [(.thighs, 24), (.back, 23), (.biceps, 6)]
+            status.sets = counts.map { MuscleStatus.Sets(group: $0.0, count: $0.1, share: Double($0.1) / 24) }
+            return status
+        }
+        var tired = try status(isTired: true)
+        let rested = try status(isTired: false)
+        #expect(rested.setsText == "Der Bizeps bekommt am wenigsten. Eine Übung mehr je Woche gleicht das aus.")
+        #expect(tired.setsText == "Der Bizeps bekommt am wenigsten.")
+        tired.untrained = [.glutes]
+        #expect(tired.setsText == "Gesäß und Bizeps bekommen am wenigsten.")
+    }
+
     // MARK: Zeiträume
 
     @Test func zeitraeume() {
@@ -308,13 +328,31 @@ import Testing
         #expect(text(.cardio, false) == "Du trainierst genug, um ausdauernder zu werden, und erholst dich gut dazwischen.")
     }
 
-    @Test func nurGeleseneZeitraeume() {
-        let end = DayKey(year: 2026, month: 12, day: 30)
-        #expect(AnalysisPeriod.available(days: 90, until: end) == [.week, .month])
-        #expect(AnalysisPeriod.available(days: 180, until: end) == [.week, .month, .quarter])
-        #expect(AnalysisPeriod.available(days: 365, until: end) == AnalysisPeriod.allCases)
-        // Der erste Tag gehört dazu: 1. Oktober bis 30. Dezember sind 91 Tage.
-        #expect(AnalysisPeriod.available(days: 91, until: end).contains(.quarter))
+    /// Die Auswahl kommt aus dem Lesen, zu dem die Werte gehören. Ohne gelungenes Lesen bleiben die kurzen für eigene Einträge.
+    @Test func nurGeleseneZeitraeume() throws {
+        func periods(_ days: Int) throws -> [AnalysisPeriod] {
+            let input = EngineInput(records: history(20), profile: adult, strength: [session()], readDays: days)
+            return try #require(Engine.run(input, now: at(lastDay, 22), calendar: berlin).analysis).periods
+        }
+        #expect(try periods(0) == [.week, .month])
+        #expect(try periods(90) == [.week, .month])
+        #expect(try periods(180) == [.week, .month, .quarter])
+        #expect(try periods(365) == AnalysisPeriod.allCases)
+        #expect(try periods(730) == AnalysisPeriod.allCases)
+    }
+
+    /// Kein Zeitraum ist an irgendeinem Tag länger als angegeben, auch nicht am Monatsletzten nach einem 29. Februar. Nur so hängt die Auswahl nicht vom Datum ab.
+    @Test func zeitraumNieLaengerAlsAngegeben() {
+        let first = DayKey(year: 2027, month: 1, day: 1).number, last = DayKey(year: 2029, month: 3, day: 31).number
+        var tooLong: [String] = [], wrongBars: [String] = []
+        for number in first...last {
+            let end = DayKey(number: number)
+            for period in AnalysisPeriod.allCases where number - period.start(until: end).number + 1 > period.longest { tooLong.append("\(period) \(end)") }
+            if AnalysisPeriod.year.buckets(until: end).count != 12 { wrongBars.append("\(end)") }
+        }
+        #expect(tooLong.isEmpty && wrongBars.isEmpty)
+        #expect(AnalysisPeriod.year.start(until: DayKey(year: 2028, month: 12, day: 31)) == DayKey(year: 2028, month: 1, day: 2))
+        #expect(AnalysisPeriod.year.start(until: DayKey(year: 2028, month: 12, day: 30)) == DayKey(year: 2028, month: 1, day: 1))
     }
 
     @Test func tageszeitBisZurErholung() throws {

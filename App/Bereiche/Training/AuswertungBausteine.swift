@@ -83,10 +83,8 @@ enum AuswertungText {
 }
 
 extension AnalysisPeriod {
-    /// Zur Auswahl steht nur, was Lichtstand aus Apple Health liest.
-    @MainActor static func trainingChoices(_ model: AppModel) -> [(value: AnalysisPeriod, name: String)] {
-        available(days: model.data.settings.historyDays, until: model.day).map { (value: $0, name: $0.trainingName) }
-    }
+    /// Zur Auswahl steht nur, was Lichtstand wirklich gelesen hat.
+    static func trainingChoices(_ periods: [AnalysisPeriod]) -> [(value: AnalysisPeriod, name: String)] { periods.map { (value: $0, name: $0.trainingName) } }
     private var trainingName: String { switch self { case .week: "7 Tage"; case .month: "30 Tage"; case .quarter: "3 Monate"; case .year: "Jahr" } }
 }
 

@@ -14,8 +14,10 @@ public struct EngineInput: Sendable {
     public var wakeAlarm: WakeAlarm?
     /// Gemerkte Höchstwerte aus Trainings, auch aus solchen, deren Pulsverlauf nicht mehr geladen wird.
     public var pulsePeaks: [PulsePeak]
-    public init(records: [DayKey: DayRecord], profile: UserProfile, strength: [StrengthSession] = [], journal: [JournalEntry] = [], tags: [JournalTag] = [], meals: [MealEntry] = [], customExercises: [Exercise] = [], wakeAlarm: WakeAlarm? = nil, pulsePeaks: [PulsePeak] = []) {
-        self.records = records; self.profile = profile; self.strength = strength; self.journal = journal; self.tags = tags; self.meals = meals; self.customExercises = customExercises; self.wakeAlarm = wakeAlarm; self.pulsePeaks = pulsePeaks
+    /// So viele Tage bis heute sind gelesen (`RecordCache.readDays`), 0 ohne ein gelungenes Lesen.
+    public var readDays: Int
+    public init(records: [DayKey: DayRecord], profile: UserProfile, strength: [StrengthSession] = [], journal: [JournalEntry] = [], tags: [JournalTag] = [], meals: [MealEntry] = [], customExercises: [Exercise] = [], wakeAlarm: WakeAlarm? = nil, pulsePeaks: [PulsePeak] = [], readDays: Int = 0) {
+        self.records = records; self.profile = profile; self.strength = strength; self.journal = journal; self.tags = tags; self.meals = meals; self.customExercises = customExercises; self.wakeAlarm = wakeAlarm; self.pulsePeaks = pulsePeaks; self.readDays = readDays
     }
 }
 
@@ -137,7 +139,7 @@ public enum Engine {
         output.bioAge = profile.lifestyle?.hasAnswers == true ? BioAge.report(days, input: input, today: today, now: now, calendar: calendar) : output.shareableBioAge
         output.insights = Insights.find(days, input: input, today: today)
         output.strength = StrengthSummary.report(sessions, days: days, library: library, now: now, calendar: calendar)
-        output.analysis = TrainingAnalysis(days, sessions: sessions, strength: output.strength, library: library, now: now, calendar: calendar)
+        output.analysis = TrainingAnalysis(days, sessions: sessions, strength: output.strength, readDays: input.readDays, library: library, now: now, calendar: calendar)
         for i in days.indices {
             let isToday = days[i].key == today
             days[i].report.briefings = Briefings.make(days[i], isToday: isToday, training: isToday ? output.training : nil, insight: isToday ? output.insights.first : nil, now: now, calendar: calendar)

@@ -16,14 +16,18 @@ public enum AnalysisPeriod: String, Sendable, CaseIterable, Identifiable {
         case .quarter:
             let month = Self.shifted(today, by: -3), length = Self.shifted(today, by: -2).number - month.number
             return DayKey(number: month.number + min(today.day, length))
-        case .year: return Self.shifted(today, by: -11)
+        case .year:
+            // Am Monatsletzten mit einem 29. Februar dazwischen wären es 366 Tage. Dann beginnt der erste Balken einen Tag später.
+            return max(Self.shifted(today, by: -11), DayKey(number: today.number - longest + 1))
         }
     }
 
-    /// Zeiträume, die ganz in den gelesenen Tagen liegen, heute eingeschlossen. Ein längerer sähe nach weniger Training aus, als es war.
-    public static func available(days: Int, until today: DayKey) -> [AnalysisPeriod] {
-        allCases.filter { today.number - $0.start(until: today).number < days }
-    }
+    /// So viele Tage hat er höchstens, heute eingeschlossen. Danach richtet sich die Auswahl, sonst käme und ginge ein Zeitraum je nach Datum.
+    public var longest: Int { switch self { case .week: 7; case .month: 30; case .quarter: 92; case .year: 365 } }
+
+    /// Zeiträume, die ganz gelesen sind. Ein längerer sähe nach weniger Training aus, als es war.
+    /// 7 und 30 Tage gibt es immer: Solange nichts gelesen ist, zählen dort die eigenen Einträge.
+    static func available(readDays: Int) -> [AnalysisPeriod] { allCases.filter { $0.longest <= max(readDays, month.longest) } }
 
     /// Der Erste des Monats, `months` Monate später.
     private static func shifted(_ day: DayKey, by months: Int) -> DayKey {

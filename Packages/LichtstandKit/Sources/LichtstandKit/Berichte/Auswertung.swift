@@ -13,17 +13,19 @@ public struct TrainingAnalysis: Sendable {
     public var strength: [StrengthEntry]
     /// Der Tag, bis zu dem gezählt wird.
     public var today: DayKey
+    /// Zeiträume, die zur Wahl stehen. Aus derselben Rechnung wie die Werte, nicht aus der Einstellung: Die gilt erst nach dem nächsten Lesen.
+    public var periods: [AnalysisPeriod]
 
     public func balance(_ kind: LoadBalance.Kind) -> LoadBalance? { kind == .cardio ? cardio : muscular }
 
-    init(_ days: [DayContext], sessions: [StrengthSession], strength report: StrengthReport?, library: (String) -> Exercise?, now: Date, calendar: Calendar) {
+    init(_ days: [DayContext], sessions: [StrengthSession], strength report: StrengthReport?, readDays: Int, library: (String) -> Exercise?, now: Date, calendar: Calendar) {
         let last = days.last?.report
         let isCautious = last?.recovery?.standing == .attention || (last?.unusualVitals.count ?? 0) > 1
         let day = DayKey(now, calendar: calendar)
-        today = day
+        today = day; periods = AnalysisPeriod.available(readDays: readDays)
         cardio = LoadBalance(.cardio, days: days, isCautious: isCautious, calendar: calendar)
         muscular = LoadBalance(.muscular, days: days, isCautious: isCautious, calendar: calendar)
-        muscles = report.map { MuscleStatus(sessions, freshness: $0.muscleFreshness, today: day, library: library, now: now, calendar: calendar) }
+        muscles = report.map { MuscleStatus(sessions, freshness: $0.muscleFreshness, isCautious: isCautious, today: day, library: library, now: now, calendar: calendar) }
         let workouts = days.flatMap(\.workouts)
         endurance = workouts.filter { $0.kind.isCardio }.map(EnduranceEntry.init).sorted { ($0.start, $0.id.uuidString) > ($1.start, $1.id.uuidString) }
         strength = StrengthEntry.all(sessions, workouts: workouts, library: library).sorted { ($0.start, $0.id.uuidString) > ($1.start, $1.id.uuidString) }
