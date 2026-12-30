@@ -57,9 +57,17 @@ import SwiftUI
                 phase = .filling
                 try await Task.sleep(for: .seconds(GoalShow.filling))
                 start = Date(); showingSince = start; phase = .showing
-                for tick in GoalShow.ticks { try await sleep(until: tick, since: start); ticks += 1; Haptic.tap.play() }
+                for tick in GoalShow.ticks {
+                    try await sleep(until: tick, since: start); ticks += 1; Haptic.tap.play()
+                    #if DEBUG
+                    if ticks.isMultiple(of: 2) { start += await held() }
+                    #endif
+                }
                 try await sleep(until: GoalShow.result, since: start); hasResult = true
                 try await sleep(until: GoalShow.split, since: start); isSplit = true
+                #if DEBUG
+                start += await held()
+                #endif
                 try await sleep(until: GoalShow.end, since: start); phase = .done; done()
                 try await Task.sleep(for: .seconds(GoalShow.settling)); isOpen = true
             } catch {}
@@ -73,6 +81,16 @@ import SwiftUI
         guard phase == .holding else { return }
         returned = Date(); phase = .idle; taken = 0; strikes = []; place = nil
     }
+
+    #if DEBUG
+    /// Mit `-rechenweg-haelt` bleibt die Seite nach zwei und nach vier Schritten und nach der Aufteilung stehen, bis der Test ruft. Danach geht es ohne Sprung weiter.
+    private func held() async -> TimeInterval {
+        guard Pruefansicht.holdsSteps else { return 0 }
+        let start = Date(); await Halt.rechenweg.wait()
+        let gone = Date().timeIntervalSince(start); showingSince += gone
+        return gone
+    }
+    #endif
 
     private func sleep(until time: Double, since start: Date) async throws {
         let rest = time - Date().timeIntervalSince(start)

@@ -50,15 +50,18 @@ Das Gespräch und die Einstellungen sind in dieser Zeit schon offen. Was dort Me
 
 `StartView` zeigt eine Frage je Seite. Reihenfolge und Antworten sind reine Logik im Kit (`Einrichtung.swift`):
 
-- `StartStep` nennt die zehn Seiten: Start, Name, Geburtstag, Geschlecht, Größe und Gewicht, Schwerpunkt, Ziele, Erinnerungen, Apple Health, Fertig. Der Himmel dahinter (`StartHimmel`) wandert mit ihnen vom Abend über die Nacht in den Tag.
+- `StartStep` nennt die zwölf Seiten: Start, Name, Geburtstag, Geschlecht, Größe und Gewicht, Aktivität, Schwerpunkt, Erinnerungen, Apple Health, Berechnen, Ziele, Fertig. „Berechnen“ fällt weg, wenn weder Angaben noch Messwerte für eine Rechnung reichen. Der Himmel dahinter (`StartHimmel`) wandert mit ihnen vom Abend über die Nacht in den Tag.
 - `StartAnswers` trennt den Entwurf auf der Seite von dem, was mit „Weiter“ bestätigt ist. Nur Bestätigtes kommt in Profil und Einstellungen, „Überspringen“ nimmt es zurück, der Entwurf bleibt für „Zurück“ stehen.
-- Die Ziele rechnen nur mit den Antworten, denn Apple Health kommt erst danach. Ein bestätigtes Kalorienziel steht fest in `UserProfile.kcalGoal`. Ergeben die Messwerte etwas anderes, fragt die letzte Seite (`GoalOffer`), statt es zu ändern.
+- Die Ziele kommen nach Apple Health und rechnen mit Antworten und Messwerten (`GoalSuggestion`, siehe „Kalorienziel“). Ein bestätigtes Ziel steht fest in `UserProfile.kcalGoal`, der allgemeine Richtwert nie: Er wird genauer, sobald etwas da ist.
+- „Berechnen“ (`StartBerechnen`, `StartRechenweg`) zeigt nur, was wirklich in die Rechnung eingeht: `GoalSteps` macht aus dem `GoalPlan` Karten und vier Schritte und rechnet selbst nichts. `Berechnung` ist der Ablauf (halten, füllen, zeigen, übergeben), alle Zeiten stehen in `GoalShow`. „Ohne Halten berechnen“ startet dasselbe ohne Finger, in großer Schrift gibt es nur diesen Weg und alles steht untereinander. „Bewegung reduzieren“ blendet nur.
+- Ein Zahlenfeld kennt leer, gültig und falsch (`TypedNumber`). Steht etwas Unmögliches da, geht „Weiter“ nicht weiter und der letzte gültige Teil zählt nicht.
+- Beim Öffnen fliegen Kopien der drei Ringe auf ihren Platz in der Übersicht (`Ringflug`). Die Übersicht entsteht darunter, ihre eigenen Ringe sind so lange unsichtbar. Ohne gemessene Plätze, in den Bedienungshilfe-Größen und mit „Bewegung reduzieren“ blendet die Einrichtung nur aus.
 - Das Gewicht wird beim Öffnen der App als Messung eingetragen, außer Apple Health kennt denselben Wert schon aus den letzten 30 Tagen (`weightToEnter`).
 - Neben der Seite vor dem Dialog von Apple Health steht nach Apples Regeln nur ein Knopf („Weiter“). Ablehnen lässt sich im Dialog, danach geht es in jedem Fall weiter.
 - Die Ringe am Ende zeigen nur echte Werte. `StartView` liest dafür 90 Tage und rechnet sie mit `Engine`, danach liest die App selbst alles.
 - Der Schwerpunkt (`AppSettings.focus`) ist die erste Karte unter den Ringen der Übersicht (`SchwerpunktKarte`) und steht auch in den Einstellungen. Ohne Wahl bleibt die Übersicht, wie sie ist.
 
-Bedientests, denen es um etwas danach geht, öffnen mit `-start-fertig` gleich die letzte Seite. `-ohne-dialog` lässt die Frage von Apple Health aus.
+Bedientests, denen es um etwas danach geht, öffnen mit `-start-fertig` gleich die letzte Seite. `-ohne-dialog` lässt die Frage von Apple Health aus, `-nacht` und `-bewegung` liefern die letzte Nacht und zwei Wochen Verbrauch, `-rechenweg-haelt` hält die goldene Seite dreimal an.
 
 ## Datenhaltung
 

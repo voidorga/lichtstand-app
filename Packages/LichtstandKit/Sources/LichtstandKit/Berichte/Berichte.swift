@@ -71,9 +71,6 @@ public struct RecoveryReport: Codable, Sendable {
     public var parts: [ScorePart]
     /// 0…1: wie viel der Vergleichsbasis vorhanden ist (volle Basis = 1).
     public var baselineCoverage: Double
-
-    /// Die wievielte Nacht mit HRV und Puls den ersten Wert bringt: Vorher fehlt der Vergleich.
-    public static var firstNight: Int { RecoveryModel.minimumNights + 1 }
 }
 
 /// Was für die Erholung fehlt. Ohne HRV oder ohne Puls gibt es keinen Wert, die übrigen Teile allein sagen zu wenig.

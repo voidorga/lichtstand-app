@@ -100,8 +100,9 @@ public enum GoalShow {
     /// Orte sind auf dem Weg nicht gleichmäßig schnell: erst langsam, dann hinein.
     public static func path(_ q: Double) -> Double { q * q * (3 - 2 * q) * (0.4 + 0.6 * q) }
 
-    /// Fortschritt 0…100, `time` seit Beginn des Ladens. Nie rückwärts, 100 erst mit dem letzten Haken.
-    public static func percent(at time: Double) -> Double {
+    /// Fortschritt 0…100, `time` seit Beginn des Ladens. Nie rückwärts, und nie weiter als bis zum nächsten Haken: 100 erst mit dem letzten. `done`: so viele stehen schon.
+    public static func percent(at time: Double, done: Int) -> Double {
+        let time = done < ticks.count ? min(time, ticks[done].nextDown) : time
         var from = start
         for (index, tick) in ticks.enumerated() {
             if time < tick {

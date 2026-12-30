@@ -145,9 +145,9 @@ import Testing
 
     /// Der Balken läuft nie zurück und ist erst mit dem letzten Haken voll.
     @Test func fortschrittBeimBerechnen() {
-        let values = stride(from: 0.0, through: GoalShow.end, by: 0.02).map(GoalShow.percent)
+        let values = stride(from: 0.0, through: GoalShow.end, by: 0.02).map { time in GoalShow.percent(at: time, done: GoalShow.ticks.filter { $0 <= time }.count) }
         #expect(zip(values, values.dropFirst()).allSatisfy { $0 <= $1 } && values.first == 0 && values.last == 100)
-        #expect(GoalShow.percent(at: 4.98) < 100 && GoalShow.percent(at: GoalShow.ticks[3]) == 100)
+        #expect(GoalShow.percent(at: 9, done: 3) < 100 && GoalShow.percent(at: GoalShow.ticks[3], done: 4) == 100 && GoalShow.percent(at: 9, done: 1) < 62, "Der Balken eilt den Haken voraus")
         #expect(GoalShow.path(0) == 0 && abs(GoalShow.path(1) - 1) < 0.0001 && GoalShow.arrival(1) - GoalShow.arrival(0) == GoalShow.beat)
     }
 
@@ -198,13 +198,5 @@ import Testing
         #expect(try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true}"#.utf8)).focus == nil)
         let unknown = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true,"focus":"mood"}"#.utf8))
         #expect(unknown.focus == nil && unknown.onboardingDone)
-    }
-
-    // MARK: Erholung
-
-    /// Der Satz am Ende der Einrichtung nennt genau die Nacht, ab der es einen Wert gibt.
-    @Test func ersteErholung() {
-        let first = RecoveryReport.firstNight
-        for nights in 1...(first + 1) { #expect((run(history(nights)).days[lastDay]?.recovery != nil) == (nights >= first)) }
     }
 }

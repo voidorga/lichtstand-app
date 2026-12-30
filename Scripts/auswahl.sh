@@ -101,7 +101,7 @@ App/Bereiche/Koerper/VerlaufView.swift||Bilder/testWeitereSeiten Unterseiten/tes
 App/Bereiche/Koerper/KoerperView.swift||Bilder/testHauptseiten
 App/Bereiche/Koerper/*||Unterseiten/testWeitereBlaetter Bilder/testHauptseiten
 App/Bereiche/Labor/*|kanarie|Labor/testKanarie Labor/testSeiten Labor/testBefundEintragen
-App/Bereiche/Start/*||Ablauf/testEinrichtung Ablauf/testEinrichtungGroessteSchrift Ablauf/testErsterStartOhneDaten
+App/Bereiche/Start/*||Ablauf/testEinrichtung Ablauf/testBerechnen Ablauf/testEinrichtungGroessteSchrift Ablauf/testErsterStartOhneDaten
 App/Bereiche/Tagebuch/JournalKanarie.swift|kanarie|
 App/Bereiche/Tagebuch/TagebuchFreigabe.swift|kanarie|Ablauf/testWasserEintragenUndZuruecknehmen
 App/Bereiche/Tagebuch/Ess*||Ablauf/testMahlzeitEintragen Unterseiten/testWeitereBlaetter

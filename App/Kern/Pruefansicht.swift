@@ -133,12 +133,18 @@ enum Pruefansicht: String, CaseIterable {
     /// `-nacht`: Zu eigenen Daten kommt die letzte Nacht, als stünde sie in Apple Health, siehe `Ladeprobe`.
     static let hasNight = arguments.contains("-nacht")
 
+    /// `-bewegung`: dazu zwei Wochen mit Ruhe- und Aktivitätsverbrauch und Schritten, zusammen 2.400 kcal am Tag.
+    static let hasMovement = arguments.contains("-bewegung")
+
+    /// `-rechenweg-haelt`: Der Rechenweg der Einrichtung wartet dreimal auf `Halt.rechenweg`.
+    static let holdsSteps = arguments.contains("-rechenweg-haelt")
+
     /// `-streichen`: Die Diagramme auf Schlaf, Erholung, Stress, Belastung, Energie und Puls öffnen sich, als läge schon ein Finger darauf. So sind Strich und Punkt auf einem Bild zu sehen.
     static let showsScrub = arguments.contains("-streichen")
 
     /// `-funkeln`: Die Sterne bewegen sich auch im Simulator. Sonst stehen sie dort still, damit Bilder vergleichbar bleiben.
     static let twinkles = arguments.contains("-funkeln")
-    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, bisher nur für die Sterne.
+    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, für die Sterne und die Einrichtung.
     static let reducesMotion = arguments.contains("-bewegung-reduziert")
     /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, bisher nur für das Motiv unter dem Bild (`PagePatternLayer`).
     static let reducesTransparency = arguments.contains("-transparenz-reduziert")

@@ -52,7 +52,7 @@ import SwiftUI
             try? await Task.sleep(for: .seconds(Self.duration + 0.02))
         } else {
             flies = false; phase = .fading
-            try? await Task.sleep(for: .seconds(0.4))
+            try? await Task.sleep(for: .milliseconds(400))
         }
         phase = .off; flies = false; rings = nil; seen = [:]; from = [:]
     }

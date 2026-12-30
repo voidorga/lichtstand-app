@@ -93,6 +93,8 @@ enum Halt: String, CaseIterable, Sendable {
     case laden
     /// Eine Meldung, die sonst nach ein paar Sekunden von selbst verschwindet, siehe `Kurzmeldung`.
     case meldung
+    /// Mit `-rechenweg-haelt`: die goldene Seite der Einrichtung, siehe `Berechnung`.
+    case rechenweg
 
     var name: String { "lichtstand.weiter.\(rawValue)" }
     private static let lock = NSLock()

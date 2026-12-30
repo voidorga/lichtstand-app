@@ -76,7 +76,7 @@ private struct Fortschrittsring: View {
 
     var body: some View {
         TimelineView(.animation(paused: run.hasResult || run.phase != .showing)) { time in
-            let percent = run.hasResult ? 100 : GoalShow.percent(at: time.date.timeIntervalSince(run.showingSince))
+            let percent = run.hasResult ? 100 : GoalShow.percent(at: time.date.timeIntervalSince(run.showingSince), done: run.ticks)
             ZStack {
                 Circle().stroke(Theme.sunInk.opacity(0.13), lineWidth: 10)
                 Circle().trim(from: 0, to: percent / 100).stroke(Theme.sunInk, style: StrokeStyle(lineWidth: 10, lineCap: .round)).rotationEffect(.degrees(-90)).opacity(percent > 0.4 ? 1 : 0)
