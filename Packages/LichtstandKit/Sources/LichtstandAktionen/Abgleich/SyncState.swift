@@ -19,6 +19,8 @@ public struct SyncState: Codable, Sendable, Equatable {
     }
     /// Die Anmeldung, zu der alles hier gehört. `nil`: noch keiner zugeordnet, dann ist auch nichts erlaubt.
     var signIn: String?
+    /// Konto mit Apple hinter dieser Anmeldung. Ist sie weg, kommt man mit Apple wieder dorthin.
+    var account: String?
     /// Zustimmung zur Kopie auf dem Server. Unabhängig von der für den Assistenten mit Claude.
     public internal(set) var hasConsent = false
     public private(set) var areas: [String: Area] = [:]
@@ -35,10 +37,11 @@ public struct SyncState: Codable, Sendable, Equatable {
     var seen = SentCopies()
 
     public init() {}
-    init(signIn: String, connections: [AIConnection]? = nil, mayHoldOldCopy: Bool = false) { self.signIn = signIn; self.connections = connections; self.mayHoldOldCopy = mayHoldOldCopy }
+    init(signIn: String, account: String? = nil, connections: [AIConnection]? = nil, mayHoldOldCopy: Bool = false) { self.signIn = signIn; self.account = account; self.connections = connections; self.mayHoldOldCopy = mayHoldOldCopy }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         signIn = try c.decodeIfPresent(String.self, forKey: .signIn)
+        account = try c.decodeIfPresent(String.self, forKey: .account)
         hasConsent = try c.decodeIfPresent(Bool.self, forKey: .hasConsent) ?? false
         areas = try c.decodeIfPresent([String: Area].self, forKey: .areas) ?? [:]
         connections = try? c.decodeIfPresent([AIConnection].self, forKey: .connections)
@@ -225,7 +228,12 @@ public enum SyncText {
     /// Was nach dem Verlust der Anmeldung gilt. Verbundene Programme hängen auf dem Server nicht an ihr, sie lesen weiter.
     public static func leftover(_ leftover: Removals.Leftover, calendar: Calendar = .current) -> String {
         guard let until = leftover.until else {
+            if leftover.isReachable { return "Dein Konto auf dem Server besteht noch. Melde dich wieder mit demselben Apple-Konto an, dann kannst du es löschen. Sonst verschwindet es, wenn es 180\u{A0}Tage nicht benutzt wurde." }
             return "Dein Zugang auf dem Server ließ sich nicht mehr löschen: Dieses iPhone ist dort nicht mehr angemeldet. Er verschwindet, wenn er 180\u{A0}Tage nicht benutzt wurde."
+        }
+        if leftover.isReachable {
+            let start = leftover.wasPromised ? "Das Löschen auf dem Server ist noch nicht erledigt" : leftover.isUnsure ? "Auf dem Server liegt vielleicht noch eine Kopie deiner Werte" : "Auf dem Server liegt noch eine Kopie deiner freigegebenen Werte"
+            return "\(start): Du bist abgemeldet. Melde dich wieder mit demselben Apple-Konto an, dann \(leftover.wasPromised ? "holt Lichtstand es nach" : "kannst du sie löschen"). Bis dahin kann eine verbundene KI sie lesen, höchstens bis zum \(date(until, calendar))."
         }
         if leftover.isUnsure {
             return "Ob von früher noch eine Kopie deiner Werte auf dem Server liegt, kann Lichtstand nicht mehr prüfen: Dieses iPhone ist dort nicht mehr angemeldet. Falls ja, kann eine verbundene KI sie weiter lesen, bis sie verschwindet, spätestens am \(date(until, calendar)). Entferne Lichtstand deshalb auch in deiner KI."
@@ -234,7 +242,9 @@ public enum SyncText {
     }
     /// Vorher, solange die Anmeldung nur abgelaufen ist.
     public static func expired(_ state: SyncState, now: Date, calendar: Calendar = .current) -> String {
-        "Trennen und Löschen gehen von hier nicht mehr. \(reading(until: (state.lastSent ?? now).addingTimeInterval(keepingTime), calendar: calendar))"
+        // Mit Apple führt eine neue Anmeldung in dasselbe Konto.
+        if state.account != nil { return "Trennen und Löschen gehen wieder, sobald du dich mit demselben Apple-Konto anmeldest. Bis dahin kann eine verbundene KI die Werte auf dem Server weiter lesen, höchstens bis zum \(date((state.lastSent ?? now).addingTimeInterval(keepingTime), calendar))." }
+        return "Trennen und Löschen gehen von hier nicht mehr. \(reading(until: (state.lastSent ?? now).addingTimeInterval(keepingTime), calendar: calendar))"
     }
     private static func reading(until: Date, calendar: Calendar) -> String {
         "Eine verbundene KI kann die Werte auf dem Server weiter lesen, bis sie verschwinden, spätestens am \(date(until, calendar)). Entferne Lichtstand deshalb auch in deiner KI."

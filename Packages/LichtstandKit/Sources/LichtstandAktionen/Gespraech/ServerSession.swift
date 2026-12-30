@@ -4,16 +4,27 @@ import LichtstandKit
 /// Zugang zum Server. Liegt im Schlüsselbund dieses iPhones.
 public struct ServerToken: Codable, Sendable, Equatable {
     var access: String, refresh: String, expires: Date
-    /// Der Server erneuert ihn nicht mehr. Dann hilft nur ein neuer Einladungscode.
+    /// Der Server erneuert ihn nicht mehr. Dann hilft nur eine neue Anmeldung: mit Apple oder einem neuen Einladungscode.
     var isExpired = false
     /// Kennung dieser Anmeldung. Sie bleibt beim Erneuern und geht nie hinaus. Zustimmung und Freigaben gelten nur zusammen mit ihr.
     var signIn: String?
     /// Mit dieser Anmeldung wurde schon einmal eine eigene KI eingerichtet. Übersteht wie sie das Löschen und Neuladen der App.
     var hadCopy: Bool?
+    /// Kennung des Kontos auf dem Server. Fehlt in Zugängen aus älteren Fassungen bis zum nächsten Erneuern.
+    var user: String?
+    /// Kennung bei Apple, wenn das Konto daran hängt. Damit prüft iOS, ob die Erlaubnis noch besteht. Sie geht nie hinaus.
+    var appleUser: String?
+    /// Das Konto braucht für Claude noch einen Einladungscode.
+    var needsInvite: Bool?
+    /// Das Löschen ging hinaus, die Antwort fehlt. Nimmt der Server die Anmeldung danach nicht mehr an, ist das Konto weg.
+    var isDeleting: Bool?
+
+    /// Konto, zu dem man mit Apple zurückkommt. `nil` bei einem Konto, das nur an diesem iPhone hängt.
+    var account: String? { appleUser == nil ? nil : user ?? appleUser }
 
     init?(_ value: JSONValue?, now: Date) {
         guard let access = value?["access_token"]?.text, let refresh = value?["refresh_token"]?.text, !access.isEmpty, !refresh.isEmpty else { return nil }
-        signIn = UUID().uuidString
+        signIn = UUID().uuidString; user = value?["user"]?["id"]?.text
         self.access = access; self.refresh = refresh; expires = now.addingTimeInterval(value?["expires_in"]?.double ?? 3600)
     }
 }
@@ -41,7 +52,16 @@ public protocol ServerTransport: Sendable { func send(_ request: ServerRequest) 
 public actor ServerSession: ChatServer {
     /// `unreadable`: Der Schlüsselbund ist gesperrt. Das ist nicht dasselbe wie „nicht angemeldet“.
     public enum Access: Sendable, Equatable { case none, ready, expired, unreadable }
-    struct SignIn: Sendable, Equatable { let id: String, isExpired: Bool, hadCopy: Bool }
+    public struct SignIn: Sendable, Equatable {
+        let id: String
+        public let isExpired: Bool
+        let hadCopy: Bool
+        /// Konto hinter der Anmeldung mit Apple. Eine neue Anmeldung führt wieder dorthin.
+        var account: String?
+        /// `nil`: Das Konto hängt nur an diesem iPhone.
+        public var appleUser: String?
+        public var needsInvite = false
+    }
 
     private let transport: any ServerTransport, store: any TokenStore
     /// Zustimmung liegt vor und es sind keine Beispieldaten. Wird direkt vor jedem Senden gefragt.
@@ -67,7 +87,9 @@ public actor ServerSession: ChatServer {
         do { return try current().map { $0.isExpired ? .expired : .ready } ?? .none } catch { return .unreadable }
     }
     /// `nil`: nicht angemeldet. Wirft, solange der Schlüsselbund gesperrt ist.
-    func signIn() throws -> SignIn? { try current().map { SignIn(id: $0.signIn ?? "", isExpired: $0.isExpired, hadCopy: $0.hadCopy == true) } }
+    public func signIn() throws -> SignIn? {
+        try current().map { SignIn(id: $0.signIn ?? "", isExpired: $0.isExpired, hadCopy: $0.hadCopy == true, account: $0.account, appleUser: $0.appleUser, needsInvite: $0.needsInvite == true) }
+    }
     /// Vor der ersten Übertragung. Lässt es sich nicht sichern, wirft es.
     func noteCopy() throws {
         if let unsaved { try keep(unsaved) }
@@ -115,17 +137,50 @@ public actor ServerSession: ChatServer {
     }
 
     public func account() async throws -> AccountState {
+        let started = round
         let (status, body) = try await authorized(.account)
         guard (200...299).contains(status) else { throw ServerProblem(body, status: status) }
         guard let state = AccountState(body) else { throw ServerProblem(.unavailable) }
+        if started == round { note(state) }
         return state
+    }
+    /// Lässt es sich nicht sichern, sagt es die nächste Antwort noch einmal.
+    private func note(_ state: AccountState) {
+        guard var found = token, (found.needsInvite == true) != state.needsInvite || found.isDeleting == true else { return }
+        // Es gibt das Konto noch, ein früheres Löschen kam also nicht an.
+        found.needsInvite = state.needsInvite; found.isDeleting = nil
+        token = found; try? store.save(found)
     }
 
     /// Löscht das Konto auf dem Server und danach den Zugang hier. Geht das erste nicht, bleibt beides.
-    public func deleteAccount() async throws {
-        let (status, body) = try await authorized(.deleteAccount)
+    /// `signIn`: Nur wenn noch diese Anmeldung gilt. Ein Auftrag von früher löscht so nie ein Konto, bei dem sich jemand gerade neu angemeldet hat.
+    @discardableResult public func deleteAccount(_ confirmation: AppleConfirmation? = nil, only signIn: String? = nil) async throws -> AccountDeletion {
+        if let unsaved { try keep(unsaved) }
+        guard let old = try current(), signIn == nil || signIn == old.signIn else { throw ServerProblem(.unauthorized) }
+        let started = round, unknown: AccountDeletion = old.appleUser == nil ? .complete : .appleRemains
+        let status: Int, body: JSONValue?
+        do {
+            var used = try await valid(for: .deleteAccount()), answer = try await sendDeletion(confirmation, used)
+            if answer.0 == 401 {
+                used = try await renewed(insteadOf: used)
+                guard started == round else { throw ServerProblem(.unauthorized) }
+                answer = try await sendDeletion(confirmation, used)
+            }
+            (status, body) = answer
+        } catch let problem as ServerProblem where problem.code == .unauthorized && started == round && token?.isDeleting == true {
+            // Der erste Versuch hat doch gewirkt, nur seine Antwort fehlte. Ob Apple widerrufen hat, weiß niemand.
+            try forget()
+            return unknown
+        }
         guard (200...299).contains(status) || status == 404 else { throw ServerProblem(body, status: status) }
         try forget()
+        return switch body?["apple_revoked"]?.flag { case true?: .complete; case false?: .appleRemains; case nil: unknown }
+    }
+    private func sendDeletion(_ confirmation: AppleConfirmation?, _ used: ServerToken) async throws -> (Int, JSONValue?) {
+        do { return try await answer(.deleteAccount(confirmation), access: used.access) } catch let problem as ServerProblem where [.timeout, .interrupted].contains(problem.code) {
+            if var now = token, now.signIn == used.signIn { now.isDeleting = true; token = now; try? store.save(now) }
+            throw problem
+        }
     }
 
     /// Vergisst den Zugang nur auf diesem iPhone.
@@ -133,6 +188,83 @@ public actor ServerSession: ChatServer {
         round += 1; renewal?.cancel(); renewal = nil
         do { try store.delete() } catch { throw ServerProblem(.notSaved) }
         token = nil; unsaved = nil; isRead = true
+    }
+
+    // MARK: Konto mit Apple
+
+    /// Meldet mit Apple an. Ein Konto, das nur an diesem iPhone hängt, wird dabei verknüpft und behält alles.
+    /// `replaces`: Der Nutzer will ausdrücklich zu dem anderen Konto dieses Apple-Kontos. Das bisherige bleibt auf dem Server.
+    public func continueWithApple(_ proof: AppleProof, replaces: Bool = false) async throws {
+        if let unsaved { try keep(unsaved); if unsaved.appleUser == proof.user { return } }
+        // Gesperrter Schlüsselbund: Lieber gar nicht, als ein vorhandenes Konto zu übersehen.
+        if let old = try current(), !old.isExpired, old.appleUser == nil, !replaces { try await link(proof, to: old) } else { try adopt(try await enter(proof), proof) }
+    }
+
+    private func enter(_ proof: AppleProof) async throws -> ServerToken {
+        let (status, body) = try await answer(.appleSignIn(proof), access: nil)
+        guard (200...299).contains(status) else { throw ServerProblem(apple: body, status: status) }
+        guard let new = ServerToken(body, now: now()) else { throw ServerProblem(.unavailable) }
+        return new
+    }
+    /// `old`: dasselbe Konto von vorher. Kennung und Merkmale bleiben dann, sonst beginnt eine neue Anmeldung.
+    private func adopt(_ found: ServerToken, _ proof: AppleProof, keeping old: ServerToken? = nil) throws {
+        var new = found
+        new.appleUser = proof.user
+        // Bis der Server es genauer sagt: Ein neues Konto mit Apple hat noch keinen Code.
+        new.needsInvite = old == nil
+        if let old { new.signIn = old.signIn; new.hadCopy = token?.hadCopy ?? old.hadCopy }
+        round += 1; renewal?.cancel(); renewal = nil
+        try keep(new)
+    }
+
+    private func link(_ proof: AppleProof, to old: ServerToken) async throws {
+        let started = round
+        var (status, body) = try await authorized(.appleLink(proof))
+        // Diese Seite von Supabase meldet einen abgelaufenen Zugang mit 403 statt 401.
+        if status == 403, let now = token { _ = try await renewed(insteadOf: now); (status, body) = try await authorized(.appleLink(proof)) }
+        guard started == round else { throw ServerProblem(.unauthorized) }
+        if (200...299).contains(status) {
+            guard let new = ServerToken(body, now: now()) else { throw ServerProblem(.unavailable) }
+            return try adopt(new, proof, keeping: old)
+        }
+        let problem = ServerProblem(apple: body, status: status)
+        // Das kommt auch, wenn das Verknüpfen schon gelungen war und nur die Antwort fehlte. Dann ist es dasselbe Konto.
+        guard problem.code == .appleTaken, try await account().hasApple == true else { throw problem }
+        // Ein Zugang aus einer älteren Fassung kennt die Kennung erst nach dem Erneuern.
+        if let now = token, now.user == nil { _ = try? await renewed(insteadOf: now) }
+        guard let user = token?.user, let new = try? await enter(proof), new.user == user, started == round else { throw problem }
+        try adopt(new, proof, keeping: old)
+    }
+
+    /// Schaltet Claude für das angemeldete Konto frei. Kommt keine Antwort, darf derselbe Code noch einmal hinaus.
+    @discardableResult public func redeem(_ invite: InviteCode) async throws -> AccountState {
+        let started = round
+        let (status, body) = try await authorized(.redeemInvite(invite))
+        guard (200...299).contains(status) else {
+            let problem = ServerProblem(body, status: status)
+            guard problem.code == .inviteNotNeeded else { throw problem }
+            return try await account()
+        }
+        guard let state = AccountState(body) else { return try await account() }
+        if started == round { note(state) }
+        return state
+    }
+
+    /// Meldet dieses iPhone ab: zuerst hier, auch ohne Netz, danach nach Möglichkeit beim Server. Dort wird nichts gelöscht.
+    /// Ein Konto, das nur an diesem iPhone hängt, wäre danach verloren, deshalb geht es damit nicht.
+    @discardableResult public func signOut() throws -> Task<Void, Never> {
+        guard let old = try current() else { return Task {} }
+        guard old.appleUser != nil else { throw ServerProblem(.invalidRequest) }
+        try forget()
+        guard !old.isExpired else { return Task {} }
+        return Task {
+            var access = old.access
+            if old.expires.timeIntervalSince(now()) <= 60 {
+                guard let (status, body) = try? await answer(.refresh(old.refresh), access: nil), status == 200, let new = body?["access_token"]?.text else { return }
+                access = new
+            }
+            _ = try? await answer(.signOut, access: access)
+        }
     }
 
     // MARK: Fragen
@@ -167,10 +299,13 @@ public actor ServerSession: ChatServer {
     private func sendAuthorized(_ call: ServerCall) async throws -> ServerResponse {
         // Vor dem Erneuern, sonst ginge schon dafür etwas hinaus.
         try await check(call)
+        let started = round
         let first = try await valid(for: call)
         let response = try await send(ServerRequest(call: call, access: first.access))
         guard response.status == 401 else { return response }
         let second = try await renewed(insteadOf: first)
+        // Inzwischen neu angemeldet: Was für das alte Konto gedacht war, geht nie mit dem neuen hinaus.
+        guard started == round else { throw ServerProblem(.unauthorized) }
         return try await send(ServerRequest(call: call, access: second.access))
     }
 
@@ -216,12 +351,14 @@ public actor ServerSession: ChatServer {
         switch status {
         case 200...299:
             guard var new = ServerToken(body, now: now()) else { throw ServerProblem(.unavailable) }
-            new.signIn = old.signIn; new.hadCopy = token?.hadCopy ?? old.hadCopy
+            let known = token ?? old
+            new.signIn = old.signIn; new.hadCopy = known.hadCopy ?? old.hadCopy; new.user = new.user ?? old.user
+            new.appleUser = old.appleUser; new.needsInvite = known.needsInvite; new.isDeleting = known.isDeleting
             try keep(new)
             return new
         case 400, 401:
             var expired = old
-            expired.isExpired = true; expired.hadCopy = token?.hadCopy ?? old.hadCopy
+            expired.isExpired = true; expired.hadCopy = token?.hadCopy ?? old.hadCopy; expired.isDeleting = token?.isDeleting ?? old.isDeleting
             // Auch ohne Schlüsselbund gilt es für diesen Lauf der App.
             token = expired; try? store.save(expired)
             throw ServerProblem(.unauthorized)

@@ -6,6 +6,8 @@ import LichtstandKit
 public struct ServerCall: Sendable, Equatable {
     public enum Kind: String, Sendable, CaseIterable {
         case signUp, refresh, account, deleteAccount, chat, meal, cards
+        // Konto mit Apple.
+        case appleSignIn, appleLink, signOut, redeemInvite
         // Deine eigene KI: Kopie der freigegebenen Bereiche, Verbinden, Verbindungen.
         case putArea, deleteArea, deleteCopy, newPairing, pairing, confirmPairing, authorization, consentToClient, approvePairing, denyPairing
         case connections, changeConnection, deleteConnection, revokeClient
@@ -29,12 +31,14 @@ public struct ServerCall: Sendable, Equatable {
 
     private init(_ kind: Kind, _ method: String, _ path: String, _ content: JSONValue? = nil) { self.kind = kind; self.method = method; self.path = path; self.content = content }
 
-    /// Löschen, Trennen und Ablehnen gehen immer, auch das Erneuern und die Liste, die man dafür braucht.
+    /// Löschen, Trennen und Ablehnen gehen immer, auch das Erneuern und die Liste, die man dafür braucht. Ebenso das Konto: Diese Anfragen tippt
+    /// jemand selbst an, und sie tragen nur Token oder Code, nie Werte.
     var consent: Consent {
         switch kind {
         case .chat, .meal, .research, .cards: .claude
-        case .signUp, .account: .any
+        case .signUp: .any
         case .putArea, .newPairing, .pairing, .confirmPairing, .authorization, .consentToClient, .approvePairing, .changeConnection, .changes: .copy
+        case .appleSignIn, .appleLink, .signOut, .redeemInvite, .account: .none
         case .refresh, .deleteAccount, .deleteArea, .deleteCopy, .denyPairing, .connections, .deleteConnection, .revokeClient, .reportChange: .none
         }
     }
@@ -45,7 +49,22 @@ public struct ServerCall: Sendable, Equatable {
     static func signUp(_ invite: InviteCode) -> ServerCall { ServerCall(.signUp, "POST", "/auth/v1/signup", ["data": ["invite": .string(invite.text)]]) }
     static func refresh(_ token: String) -> ServerCall { ServerCall(.refresh, "POST", "/auth/v1/token?grant_type=refresh_token", ["refresh_token": .string(token)]) }
     static let account = ServerCall(.account, "GET", "/functions/v1/account")
-    static let deleteAccount = ServerCall(.deleteAccount, "DELETE", "/functions/v1/account")
+    /// Mit frischem Beleg von Apple widerruft der Server auch die Erlaubnis dort.
+    static func deleteAccount(_ confirmation: AppleConfirmation? = nil) -> ServerCall {
+        ServerCall(.deleteAccount, "DELETE", "/functions/v1/account", confirmation.map { ["authorization_code": .string($0.code)] })
+    }
+
+    // MARK: Konto mit Apple
+
+    static func appleSignIn(_ proof: AppleProof) -> ServerCall { ServerCall(.appleSignIn, "POST", "/auth/v1/token?grant_type=id_token", .object(fields(proof))) }
+    /// Hängt Apple an das vorhandene Konto. Stufe, Freigaben und Verbindungen bleiben.
+    static func appleLink(_ proof: AppleProof) -> ServerCall {
+        ServerCall(.appleLink, "POST", "/auth/v1/token?grant_type=id_token", .object(fields(proof).merging(["link_identity": true]) { $1 }))
+    }
+    private static func fields(_ proof: AppleProof) -> [String: JSONValue] { ["provider": "apple", "id_token": .string(proof.token), "nonce": .string(proof.nonce)] }
+    /// Nur diese Sitzung. Andere iPhones bleiben angemeldet.
+    static let signOut = ServerCall(.signOut, "POST", "/auth/v1/logout?scope=local")
+    static func redeemInvite(_ invite: InviteCode) -> ServerCall { ServerCall(.redeemInvite, "POST", "/functions/v1/account/invite", ["code": .string(invite.text)]) }
 
     // MARK: Deine eigene KI
 

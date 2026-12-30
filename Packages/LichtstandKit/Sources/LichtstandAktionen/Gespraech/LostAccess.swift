@@ -21,11 +21,13 @@ public enum LostAccess: Sendable, Equatable {
     /// Der alte Schlüssel wird erst gelöscht, wenn über ihn entschieden ist.
     public var mayForgetOldKey: Bool { self != .later }
 
-    public var note: String? {
+    public var note: String? { note(offersApple: false) }
+    /// `offersApple`: Im Profil steht der Knopf zur Anmeldung mit Apple.
+    public func note(offersApple: Bool) -> String? {
         switch self {
         case .nothing, .later: nil
         case .oldKey: "Dein eigener API-Schlüssel wird nicht mehr benutzt, deshalb antwortet Lichtstand wieder selbst aus deinen Berichten. Ändern kannst du das in den Einstellungen unter „Assistent“."
-        case .missing: "Auf diesem iPhone fehlt dein Zugang zu Claude. Du brauchst dafür einen neuen Einladungscode und gibst ihn in den Einstellungen unter „Assistent“ ein. Bis dahin antwortet Lichtstand selbst aus deinen Berichten."
+        case .missing: "Auf diesem iPhone fehlt dein Zugang zu Claude. \(offersApple ? "Melde dich im Profil mit Apple an, oder gib in den Einstellungen unter „Assistent“ einen neuen Einladungscode ein." : "Du brauchst dafür einen neuen Einladungscode und gibst ihn in den Einstellungen unter „Assistent“ ein.") Bis dahin antwortet Lichtstand selbst aus deinen Berichten."
         }
     }
 }

@@ -13,7 +13,7 @@ public struct SyncHost: Sendable {
     var readRemovals: @MainActor @Sendable () throws -> Removals?
     var saveRemovals: @MainActor @Sendable (Removals) throws -> Void
     /// Das Konto ist nach „Nur hier löschen“ jetzt auch auf dem Server weg.
-    var accountDeleted: @MainActor @Sendable () -> Void
+    var accountDeleted: @MainActor @Sendable (AccountDeletion) -> Void
     /// Der Server nimmt die Anmeldung nicht mehr an. Das zeigt sich oft im Hintergrund, während eine ganz andere Seite offen ist.
     var signInLost: @MainActor @Sendable () -> Void
     /// Holt vor dem Übertragen, was eine verbundene KI ändern möchte. So enthält die neue Kopie es schon.
@@ -24,7 +24,7 @@ public struct SyncHost: Sendable {
 
     public init(isBlocked: @escaping @MainActor @Sendable () -> Bool, values: @escaping @MainActor @Sendable () async throws -> ReadContext?, save: @escaping @MainActor @Sendable (SyncState) -> Void,
                 readRemovals: @escaping @MainActor @Sendable () throws -> Removals?, saveRemovals: @escaping @MainActor @Sendable (Removals) throws -> Void,
-                accountDeleted: @escaping @MainActor @Sendable () -> Void = {}, signInLost: @escaping @MainActor @Sendable () -> Void = {},
+                accountDeleted: @escaping @MainActor @Sendable (AccountDeletion) -> Void = { _ in }, signInLost: @escaping @MainActor @Sendable () -> Void = {},
                 takeChanges: @escaping @MainActor @Sendable () async -> Void = {}, rightsShrank: @escaping @MainActor @Sendable () -> Void = {},
                 now: @escaping @Sendable () -> Date = { Date() }, sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.isBlocked = isBlocked; self.values = values; self.save = save; self.readRemovals = readRemovals; self.saveRemovals = saveRemovals
@@ -95,6 +95,8 @@ public final class SyncEngine {
 
     /// Übertragung beendet, aber vom Server noch nicht bestätigt.
     public var isStopping: Bool { removals.order.map { $0.hasEverything || $0.hasAccount } ?? false }
+    /// Darunter das Konto selbst, nach „Nur hier löschen“.
+    public var isDeletingAccount: Bool { removals.order?.hasAccount == true }
     public var deleting: [ShareArea] { ShareArea.allCases.filter { removals.order?.areas.contains($0) == true } }
     /// Verbindungen, die gerade getrennt werden.
     public var leaving: Set<String> { (removals.order?.connections ?? []).union(unwanted.map(\.id)) }
@@ -114,7 +116,8 @@ public final class SyncEngine {
     private var hasDeletions: Bool { removals.order != nil }
     private var hasWithdrawnRights: Bool { (state.connections ?? []).contains(where: \.isWaitingForServer) }
     /// Von früher liegt dort vielleicht eine Kopie, die niemand liest und zu der es hier keine Freigabe gibt. Sie geht von selbst weg.
-    private var mayHoldOrphan: Bool { state.mayHoldOldCopy && !state.hasConsent && state.connections?.isEmpty == true && !isStopping }
+    /// In einem Konto mit Apple kann sie von einem anderen iPhone stammen. Dort räumt nur auf, wer sie selbst angelegt hat.
+    private var mayHoldOrphan: Bool { state.mayHoldOldCopy && (state.account == nil || state.wasSetUp) && !state.hasConsent && state.connections?.isEmpty == true && !isStopping }
 
     private func readRemovals() throws {
         guard !hasReadRemovals else { return }
@@ -137,12 +140,14 @@ public final class SyncEngine {
     }
     private func ask(_ more: (inout Removals.Order) -> Void) {
         guard let id = state.signIn else { return }
-        note { $0.ask(id, lastSent: state.lastSent, more) }
+        note { $0.ask(id, state.account, lastSent: state.lastSent, more) }
     }
 
     private func change(_ change: (inout SyncState) -> Void) {
         var next = state
         change(&next)
+        // Jeder neue Stand derselben Anmeldung gehört zu demselben Konto.
+        if next.signIn != nil, next.signIn == state.signIn { next.account = next.account ?? state.account }
         // Mit dem Recht für Training endet „ohne Nachfrage“, egal auf welchem Weg es wegfällt. Neu erlaubt fragt die App wieder.
         for i in (next.connections ?? []).indices where next.connections?[i].mayChange.contains(.training) == false { next.connections?[i].skipsAsking = false }
         guard next != state else { return }
@@ -170,12 +175,24 @@ public final class SyncEngine {
         let losesOrder = removals.order.map { $0.signIn != found?.id || isLost } ?? false, losesState = state.signIn.map { $0 != found?.id || isLost } ?? false
         if losesOrder || losesState { leaveBehind(found) }
         // Die Anmeldung gab es schon, der Stand fehlt: Was dort besteht, sagt nur der Server.
-        if state.signIn == nil, let found, !found.isExpired { change { $0 = SyncState(signIn: found.id, mayHoldOldCopy: true); $0.wasSetUp = found.hadCopy } }
+        if state.signIn == nil, let found, !found.isExpired {
+            change { $0 = SyncState(signIn: found.id, account: found.account, mayHoldOldCopy: true); $0.wasSetUp = found.hadCopy }
+            if let account = found.account, removals.leftover?.account == account {
+                // Zurück im selben Konto: Was damals blieb, ist wieder erreichbar, und verlangtes Löschen läuft weiter.
+                note { $0.resume(found.id, account) }
+                change { $0.wasSetUp = true }
+            }
+        }
+        // Gerade mit Apple verknüpft: dieselbe Anmeldung, jetzt mit einem Konto dahinter.
+        if let found, let account = found.account, state.signIn == found.id, state.account != account {
+            change { $0.account = account }
+            if removals.order != nil { ask { _ in } }
+        }
         // Ist sie dazu abgelaufen, sagt es niemand mehr.
         if state.signIn == nil, let found, found.isExpired {
             // Wer nie eine eigene KI eingerichtet hat, bekommt keinen Hinweis: Dort kann nichts liegen.
-            if found.hadCopy || removals.order != nil { note { $0.giveUp(until: host.now().addingTimeInterval(SyncText.keepingTime), isUnsure: $0.order == nil) } }
-            change { $0 = SyncState(signIn: found.id, connections: []) }
+            if found.hadCopy || removals.order != nil { note { $0.giveUp(until: host.now().addingTimeInterval(SyncText.keepingTime), isUnsure: $0.order == nil, account: found.account) } }
+            change { $0 = SyncState(signIn: found.id, account: found.account, connections: []) }
         }
     }
 
@@ -184,9 +201,10 @@ public final class SyncEngine {
     private func leaveBehind(_ found: ServerSession.SignIn?) {
         let isKnown = state.hasCopy || removals.order?.hasCopy == true, isThere = isKnown || (state.mayHoldOldCopy && !state.hasConsent && state.wasSetUp)
         let until = ([state.lastSent, removals.order?.lastSent].compactMap { $0 }.max() ?? host.now()).addingTimeInterval(SyncText.keepingTime)
-        note { $0.giveUp(until: isThere && until > host.now() ? until : nil, isUnsure: !isKnown) }
+        let account = state.account
+        note { $0.giveUp(until: isThere && until > host.now() ? until : nil, isUnsure: !isKnown, account: account) }
         restart()
-        change { $0 = found.map { $0.isExpired ? SyncState(signIn: $0.id, connections: []) : SyncState() } ?? SyncState() }
+        change { $0 = found.map { $0.isExpired ? SyncState(signIn: $0.id, account: $0.account, connections: []) : SyncState() } ?? SyncState() }
     }
 
     private func restart() {
@@ -571,14 +589,14 @@ public final class SyncEngine {
     private func delete() async throws {
         let started = round
         if removals.order?.hasAccount == true {
-            try await trying { try await session.deleteAccount() }
+            let signIn = removals.order?.signIn, result = try await trying { try await session.deleteAccount(only: signIn) }
             guard started == round else { return }
             restart()
             if isWithdrawing { hasWithdrawn = true }
             note { $0.confirmAccount() }
             change { $0 = SyncState() }
             hasConfirmedStop = true
-            host.accountDeleted()
+            host.accountDeleted(result)
             return
         }
         if removals.order?.hasEverything == true {
