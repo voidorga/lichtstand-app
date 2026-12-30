@@ -79,14 +79,18 @@ struct SleepModel {
     private var efficiencies = Baseline(), latencies = Baseline()
     private var wakeTimes: [(day: Int, isWeekend: Bool, minutes: Double)] = []
     private var rhythm: [(day: Int, onset: Double, wake: Double)] = []
-    /// Letzte Nacht ohne Phasen, in der trotzdem Wachzeit stand, als Abschnitt oder als Lücke.
-    private var lastWakeWithoutStages: Int?
+    /// Nächte ohne Phasen, und ob darin trotzdem Wachzeit stand, als Abschnitt oder als Lücke.
+    private var withoutStages: [(day: Int, hasWake: Bool)] = []
 
     init(profile: UserProfile) { self.profile = profile }
 
     /// Zeigt eine Quelle ohne Phasen sonst Wachzeit, ist eine Nacht ohne eine einzige Lücke durchgeschlafen und nicht ungemessen.
-    /// Nächte mit Phasen zählen dafür nicht, sie kommen von einer anderen Quelle.
-    func showsWake(before day: Int) -> Bool { lastWakeWithoutStages.map { day - $0 <= 60 } ?? false }
+    /// Eine einzelne Lücke kann auch von einem Neustart der Aufzeichnung kommen. Deshalb gilt es erst ab drei solchen Nächten und nur, wenn sie
+    /// unter den Nächten ohne Phasen der letzten 60 Tage die Mehrheit sind. Nächte mit Phasen zählen nicht, sie kommen von einer anderen Quelle.
+    func showsWake(before day: Int) -> Bool {
+        let recent = withoutStages.suffix(60).filter { day - $0.day <= 60 }, wake = recent.filter { $0.hasWake }.count
+        return wake >= 3 && wake * 2 > recent.count
+    }
 
     /// Das gewählte Schlafziel, ohne Wahl die Empfehlung für das Alter. Kurze Nächte senken es nie.
     func goal(age: Double?) -> Double {
@@ -149,7 +153,7 @@ struct SleepModel {
         balance.add(day.number, goal - night.asleep - day.napMinutes)
         let times = Self.times(night, calendar: calendar)
         rhythm.append((day.number, times.onset, times.wake))
-        if !night.session.hasStages, (night.awakeAfterOnset ?? 0) > 0 || night.session.minutes(.awake) > 0 { lastWakeWithoutStages = day.number }
+        if !night.session.hasStages { withoutStages.append((day.number, (night.awakeAfterOnset ?? 0) > 0 || night.session.minutes(.awake) > 0)) }
         if night.awakeAfterOnset != nil { efficiencies.add(day.number, night.efficiency) }
         if let l = night.latency { latencies.add(day.number, min(l, 60)) }
         // Uhrzeit dort, wo geschlafen wurde: Nach einer Reise wären die Nächte davor sonst um Stunden verschoben.

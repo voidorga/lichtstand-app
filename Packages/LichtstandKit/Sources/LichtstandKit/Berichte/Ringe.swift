@@ -63,7 +63,7 @@ public enum RingGap: Codable, Sendable, Equatable {
         switch self {
         case .night: RecoveryGap.night.text
         case .recovery(let gap): gap.text
-        case .movement: "Für diesen Tag fehlen Puls, Schritte und Trainings."
+        case .movement: "Für diesen Tag fehlen Schritte, Trainings und Puls außerhalb des Schlafs."
         case .effort: "Für dein Training fehlt die Anstrengung. Trag sie ein, dann füllt sich der Ring."
         }
     }
@@ -113,6 +113,9 @@ public enum HealthSource: Sendable, Equatable {
     case notConnected
     /// Dieses Gerät hat kein Apple Health.
     case unavailable
+
+    /// Steht ohne Apple Health dort, wo sonst ein Rat zur Uhr steht.
+    public static let noHealth = "Dafür braucht Lichtstand Apple Health. Auf diesem Gerät gibt es das nicht."
 }
 
 /// Die drei Ringe eines Tages samt den Sätzen dazu, für die Übersicht und das Ende der Einrichtung.
@@ -124,7 +127,7 @@ public struct RingSet: Sendable, Equatable {
     public init(_ output: EngineOutput, on day: DayKey, today: DayKey, source: HealthSource) {
         let report = output.days[day], own = RingSet(report, source: source)
         self.init(load: own.load, recovery: own.recovery, sleep: own.sleep, source: source, isToday: day == today,
-                  hasValues: output.days.values.contains { !RingSet($0, source: source).isEmpty }, hasTrained: output.days.values.contains { $0.loadRing.gap != .movement })
+                  hasValues: output.days.values.contains { $0.isMeasured }, hasTrained: output.days.values.contains { $0.loadRing.gap != .movement })
     }
     /// Nur dieser Tag, etwa solange noch nichts gerechnet ist.
     public init(_ report: DayReport?, source: HealthSource) {
@@ -188,6 +191,15 @@ public extension DayReport {
         guard let sleep else { return .missing(.night) }
         if let score = sleep.score { return .sure(score) }
         return sleep.estimate.map { .estimated(EstimatedScore($0.report.score), $0.reason) } ?? .missing(.night)
+    }
+    /// Ob etwas gemessen wurde. Selbst eingetragene Trainings zählen nicht: Wer nur die hat, soll weiter lesen, wie der Zugriff auf Apple Health geht.
+    internal var isMeasured: Bool {
+        if sleep != nil || vitals.contains(where: { $0.value != nil }) { return true }
+        return switch ratedLoad {
+        case .sure: true
+        case .estimated(let estimate): estimate.zoneMinutes.contains { $0 > 0 }
+        case .missing: false
+        }
     }
     private static func ring<Report>(_ rated: Rated<Report>, _ score: (Report) -> Double) -> Ring {
         switch rated {

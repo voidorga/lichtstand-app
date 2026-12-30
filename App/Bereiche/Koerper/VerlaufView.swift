@@ -47,7 +47,7 @@ struct VerlaufView: View {
             note
         } else {
             PillPicker(Span.allCases, selection: $span) { $0.label }
-            EmptyNote(symbol: metric.symbol, title: "Keine Werte in diesem Zeitraum", text: metric.missingHint)
+            EmptyNote(symbol: metric.symbol, title: "Keine Werte in diesem Zeitraum", text: metric.missingHint(model.healthSource))
             own
         }
     }
@@ -312,7 +312,7 @@ private struct VerlaufDiagramm: View {
         key(metric == .sleepAccount ? tone(last.value) : metric.color, hasPair ? "Systolisch, \(kind)" : kind)
         if hasPair { key(Theme.sleep, "Diastolisch, \(kind)") }
         if range != nil { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(metric.color.opacity(0.25)).frame(width: 16, height: 10); Text.ganz("Üblicher Bereich") } }
-        if series.hasEstimates { EstimateKey() }
+        if series.hasEstimates(showsMeans: !showsDays) { EstimateKey() }
     }
     private func key(_ color: Color, _ text: String) -> some View { HStack(spacing: 6) { Capsule().fill(color).frame(width: 16, height: 3); Text.ganz(text) } }
 }
