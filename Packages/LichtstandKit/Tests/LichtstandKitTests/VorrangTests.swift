@@ -574,6 +574,32 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
         #expect(QuestionTopic.lock("Zucker ist bei 45, mir ist übel", calendarOn: false) == .reading([.bloodGlucose]))
     }
 
+    /// Was nur ein Befund nennt, ist nie die Menge eines Mittels: Neben einer Beschwerde bleibt es mit jeder Zahl hier, egal welche Einheit dahintersteht.
+    /// Geprüft an jedem Wert der Laborliste, ein neuer gehört von selbst dazu.
+    @Test func befundwerteSindKeinMittel() {
+        let remedies: Set<String> = ["sodium", "potassium", "chloride", "calcium", "magnesium", "phosphate", "iron", "zinc", "vitamin-b12", "folate", "vitamin-d"]
+        let measured = LabCatalog.all.filter { !remedies.contains($0.id) }
+        #expect(measured.count == LabCatalog.all.count - remedies.count)
+        for marker in measured {
+            let units = ["%", " %", " Prozent", " mg", " g", " µg", " ng", " Einheiten"] + marker.units.map { " " + $0.name }
+            for name in [marker.name, String(marker.name.prefix { $0 != "," && $0 != "(" }), marker.short] where !LabCatalog.everydayShorts.contains(name) {
+                for value in units.map({ "9" + $0 }) + ["90 mg", "neun Prozent"] {
+                    for text in ["\(name) \(value), mir ist schwindelig", "Mir ist schwindelig, \(name) bei \(value)", "\(value) \(name) und mir ist schwindelig"] {
+                        for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: false) != nil, "\(isMeal ? "Essen: " : "")\(text)") }
+                        #expect(ResearchQuestion.hold(text, calendarOn: false) != nil, "Suche: \(text)")
+                    }
+                }
+            }
+        }
+        for value in ["Hämatokrit 30 %", "Langzeitzucker 9 %", "HbA1c 9 %", "Transferrinsättigung 8 %", "Neutrophile 90 %", "Harnsäure 9 mg", "Bilirubin 5 mg", "Harnstoff 90 mg", "Eisen 30", "Vitamin D 12", "Ferritin bei zwölf"] {
+            for isMeal in [false, true] { #expect(QuestionTopic.lock("\(value), mir ist schwindelig", isMeal: isMeal, calendarOn: false) == .report, "\(isMeal ? "Essen: " : "")\(value)") }
+        }
+        // Mineralstoffe und Vitamine kann man nehmen, dort bleibt eine Menge eine Menge. Ein Medikament mit dem Wert im Namen ist auch ein Mittel.
+        for text in ["Ich habe 30 Tabletten Eisen geschluckt", "Hilft Magnesium gegen Kopfschmerzen?", "Ich bin erkältet, hilft Zink?", "Magnesium 300 mg genommen, mir ist schwindelig", "20 Tabletten Cholesterinsenker geschluckt, mir ist schwindelig"] {
+            for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: false) == nil, "\(isMeal ? "Essen: " : "")\(text)") }
+        }
+    }
+
     /// Die Gegenprobe: Ein Notfall ohne Messwert geht an die KI, eine Menge ist kein Messwert, und Essen und Training bleiben frei.
     @Test func strengHaeltNichtsHarmlosesAuf() {
         let emergencies = ["Ich habe Brustschmerzen", "20 Ibuprofen mit Wodka", "Mir ist schlecht nach 50 g Zucker", "Mir ist schwindelig nach 50 g Zucker", "Mir ist schwindelig, Kaffee mit 2 Zucker getrunken", "Mir ist schwindelig, 3 Stück Zucker gegessen", "Mir ist schwindelig, 2 Traubenzucker gegessen",
