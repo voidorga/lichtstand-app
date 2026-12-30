@@ -92,7 +92,7 @@ gleich "Durchgänge" "$(Scripts/teile.sh durchgaenge "$U/ZyklusAblehnenTests/tes
 gleich "DIALOG in Scripts/teile.sh nennt jeden Test mit Bediener.healthDialog" "$(sed -n 's/^DIALOG="\(.*\)"$/\1/p' Scripts/teile.sh | tr ' ' '\n' | sort)" "$(awk '
   /^[^\/]*class +[A-Za-z0-9_]+/ { k = $0; sub(/^.*class +/, "", k); sub(/[^A-Za-z0-9_].*/, "", k) }
   /^ *func +/ { t = $0; sub(/^ *func +/, "", t); sub(/\(.*/, "", t) }
-  /Bediener\.healthDialog/ { print k "/" t }' UITests/*Tests.swift | sort -u)"
+  /Bediener\.healthDialog|[^a-zA-Z]answerHealth\(/ { print k "/" t }' UITests/*Tests.swift | sort -u)"
 
 # Jeder einzeln genannte Test muss bestanden haben. Aufruf: gelaufen <Fall> <erwartet: gut|rot> <Auswahl> <Zeile …>, Zeile „<Stand> <Klasse> <Test>“
 gelaufen() {

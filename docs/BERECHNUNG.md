@@ -374,6 +374,15 @@ Wie genau die Schätzung ist, steht als Prozentzahl daneben. Sie ist eine eigene
 
 **Grenzen:** Die Studien zeigen Zusammenhänge, keine Ursachen, und untersuchten überwiegend Menschen ab etwa 40 Jahren. Unter 30 Jahren folgt die Sterblichkeit dem Gompertz-Gesetz nur schlecht, dort ist der Wert vor allem eine Orientierung an Gewohnheiten.
 
+## FFMI und Grundumsatz
+
+Unter „Eigene Körperwerte“ stehen für jeden Messtag zwei Zahlen getrennt: der eingetragene Wert („laut Gerät“, meist selbst eine Formel) und die eigene Rechnung („berechnet“). Beide dürfen voneinander abweichen. Gerechnet wird nur aus Werten desselben Tags, gespeichert wird davon nichts, und Kalorienziel, biologisches Alter und alle Scores bleiben davon unberührt.
+
+- **Magermasse:** gemessen, sonst Gewicht × (1 − Körperfett).
+- **FFMI** = Magermasse ÷ Größe² in kg/m² ([VanItallie 1990](https://pubmed.ncbi.nlm.nih.gov/2239792/)). Manche Geräte zeigen eine „normierte“ Fassung mit Zuschlag für die Größe, die rechnet Lichtstand nicht. Ohne Größe im Profil gibt es keinen Wert, die Seite sagt es.
+- **Grundumsatz** = 370 + 21,6 × Magermasse, bekannt als Katch-McArdle ([Cunningham 1991](https://pubmed.ncbi.nlm.nih.gov/1957828/)). Fehlt die Magermasse, gilt ab 18 Jahren Mifflin-St Jeor wie beim Kalorienziel, ohne den Faktor 1,5. Die Seite nennt die Formel.
+- **Muskelprotein** rechnet Lichtstand nicht. Ein fester Anteil an der Magermasse wäre geraten.
+
 ## Alter aus Blutwerten
 
 Ein zweiter, eigener Wert neben dem biologischen Alter, nach der Formel PhenoAge. Er erscheint nur, wenn alle neun Werte von derselben Blutabnahme genau vorliegen (ohne „<“ oder „>“, Glukose nüchtern) und das Alter am Tag der Abnahme zwischen 20 und 84 Jahren liegt.

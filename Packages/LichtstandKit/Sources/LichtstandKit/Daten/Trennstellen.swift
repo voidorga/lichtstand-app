@@ -130,5 +130,6 @@ extension LineBreaks {
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
         aller|dings dran|bleibst
+        abge|legtes diffe|rence normal|gewicht über|gewicht unter|gewicht von|einander muskel|protein über|schrift körper|werten an|gekreuzt druck|datum
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

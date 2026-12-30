@@ -171,7 +171,7 @@ struct FotoBlatt: View {
     private var reports: some View {
         VStack(alignment: .leading, spacing: 2) {
             Label { Text.ganz("Bitte keine Befunde fotografieren.").fontWeight(.semibold).foregroundStyle(Theme.text) } icon: { Image(systemName: "hand.raised.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
-            Text.ganz("Lichtstand wertet keine Laborbefunde aus. Laborwerte trägst du unter Körper selbst ein, sie bleiben auf deinem iPhone.").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("Fotos im Gespräch wertet Lichtstand nicht als Befund aus. Leg ihn in Biologie unter „Dokumente“ ab. Dort liest ihn nur dein iPhone.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .font(.subheadline).fixedSize(horizontal: false, vertical: true)
     }

@@ -331,7 +331,7 @@ import Testing
     }
 }
 
-@MainActor private final class BodyPhone: BodyHost {
+@MainActor final class BodyPhone: BodyHost {
     var isBodyDemo = false, phoneBody: [BodyResult] = [], openWrites = 0, bodyGeneration = 0
     /// Die eigenen, solange das Beispiel zu sehen ist.
     private(set) var own: [BodyResult] = []
@@ -347,7 +347,7 @@ import Testing
     func endBodyWrite(_ ticket: RecordCache.Ticket, _ result: BodyResult?, changed: Bool) { openWrites -= 1; cache.endWrite(ticket, nil) }
 }
 
-private actor FakeBodyStore: BodyStore {
+actor FakeBodyStore: BodyStore {
     enum Access { case unasked, granted, denied }
     enum Problem: BodyAccessProblem { case unasked, denied, broken; var isNeverAsked: Bool { self == .unasked } }
     private(set) var saved: [UUID: BodyResult] = [:], asked: [Set<BodyKind.HealthGroup>] = [], calls = 0
@@ -371,4 +371,44 @@ private actor FakeBodyStore: BodyStore {
     func saveBody(_ result: BodyResult) async throws { calls += 1; await Task.yield(); try check(); saved[result.id] = result }
     func deleteBody(_ result: BodyResult) throws { calls += 1; guard saved[result.id] != nil else { return }; try check(); saved[result.id] = nil }
     private func check() throws { switch access { case .unasked: throw Problem.unasked; case .denied: throw Problem.denied; case .granted: break } }
+}
+
+/// FFMI und Grundumsatz: Lichtstand rechnet selbst, neben dem Wert vom Gerät.
+@Suite struct BerechneteKoerperwerteTests {
+    private let day = DayKey(year: 2026, month: 6, day: 12)
+    private func result(_ kind: BodyKind, _ value: Double, _ day: DayKey? = nil) -> BodyResult { BodyResult(kind: kind, value: value, date: (day ?? self.day).start().addingTimeInterval(36_000)) }
+    private func profile(height: Double? = 180) -> UserProfile { var one = UserProfile(); one.heightCm = height; one.sex = .male; one.birthDate = DayKey(year: 1996, month: 6, day: 12).start(); return one }
+
+    @Test func ausDerMagermasse() {
+        let all = BodyEstimate.all([result(.leanMass, 66.7), result(.weight, 78.6), result(.bodyFat, 20)], record: nil, on: day, profile: profile())
+        #expect(all.map(\.text) == ["20,6", "1811\u{a0}kcal"] && all.allSatisfy { $0.basis == .leanMass })
+    }
+
+    @Test func ausGewichtUndFett() {
+        var record = DayRecord(day: day); record.weightKg = 80; record.bodyFat = 0.2
+        let all = BodyEstimate.all([], record: record, on: day, profile: profile())
+        #expect(all.map(\.text) == ["19,8", "1752\u{a0}kcal"] && all.allSatisfy { $0.basis == .weightAndFat })
+    }
+
+    /// Ohne Magermasse gilt Mifflin-St Jeor: 10 × 80 + 6,25 × 180 − 5 × 30 + 5.
+    @Test func nurGewicht() {
+        let all = BodyEstimate.all([result(.weight, 80)], record: nil, on: day, profile: profile())
+        #expect(all.map(\.kind) == [.basalRate] && all[0].basis == .weight && abs(all[0].value - 1780) < 1)
+        #expect(BodyEstimate.all([result(.weight, 80)], record: nil, on: day, profile: profile(height: nil)).isEmpty)
+    }
+
+    /// Ohne Größe kein FFMI, und nie Werte eines anderen Tags.
+    @Test func wasFehlt() {
+        #expect(BodyEstimate.all([result(.leanMass, 66.7)], record: nil, on: day, profile: profile(height: nil)).map(\.kind) == [.basalRate])
+        #expect(BodyEstimate.all([result(.leanMass, 66.7, day.adding(-1))], record: nil, on: day, profile: profile()).isEmpty)
+    }
+
+    /// Sie bleiben in Lichtstand und ändern weder Tageswerte noch Verbrauch.
+    @Test func bleibenHier() {
+        var records: [DayKey: DayRecord] = [:]
+        records.add([result(.ffmi, 20.6), result(.muscleProtein, 12.1), result(.basalRate, 1840)])
+        #expect(records.isEmpty && [BodyKind.ffmi, .muscleProtein, .basalRate].allSatisfy { $0.healthGroup == nil && $0.isDeviceEstimate })
+        var draft = BodyDraft(.basalRate); draft.text = "1.840"
+        #expect(draft.result(at: day.start())?.value == 1840)
+    }
 }

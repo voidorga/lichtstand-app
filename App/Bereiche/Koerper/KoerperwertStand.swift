@@ -76,7 +76,9 @@ extension BodyKind {
         case .boneMass: "figure.stand"
         case .visceralFat: "circle.dashed"
         case .waist: "ruler.fill"
-        case .bmi: "function"
+        case .bmi, .ffmi: "function"
+        case .muscleProtein: "figure.strengthtraining.functional"
+        case .basalRate: "flame.fill"
         case .bloodPressure: "gauge.with.needle"
         case .bloodGlucose: "drop.fill"
         }
