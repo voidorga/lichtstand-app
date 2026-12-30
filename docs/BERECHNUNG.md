@@ -459,10 +459,47 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 ## Ernährung
 
-**Kalorienziel,** erste verfügbare Quelle: eigenes Ziel · mittlerer Verbrauch der letzten 14 Tage (ab 3 Tagen) · [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/) [Q] × 1,5 · 2500 (m), 2000 (w) oder 2250 kcal. Die Einrichtung zeigt dasselbe Ziel schon beim ersten Start (`GoalSuggestion`).
+**Kalorienziel,** erste verfügbare Quelle: eigenes Ziel · mittlerer Verbrauch der letzten 14 Tage (ab 3 Tagen mit je mindestens 1000 kcal, heute zählt nicht) · Grundbedarf × Aktivität · Richtwert von 2500 (m), 2000 (w) oder 2250 kcal, wenn Gewicht, Größe oder Alter fehlt. Die Einrichtung zeigt dasselbe Ziel schon beim ersten Start (`GoalSuggestion`).
 
-- **Ein eigenes Ziel** gilt genau so, wie es eingetragen ist.
+`GoalPlan` gibt die Rechnung in Schritten heraus und nennt zu jedem nur die Angaben, die ihn wirklich bestimmt haben. Die Teile sind auf 10 kcal gerundet und ergeben zusammen genau das Ziel:
+
+| Schritt | gemessen | aus Angaben | eigenes Ziel, Richtwert |
+|---|---|---|---|
+| Grundbedarf | [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/) [Q], sonst oder wenn das über dem Verbrauch läge: Ruheenergie aus Apple Health | Mifflin-St Jeor | keiner |
+| Bewegung | Verbrauch − Grundbedarf | Grundbedarf × (Faktor − 1), dazu Schritte | keine |
+| Korrektur | Zielgewicht und Grenzen | Zielgewicht und Grenzen | keine beim eigenen Ziel |
+
+**Aktivität** („Wie aktiv bist du?“, freiwillig) zählt nur ohne gemessenen Verbrauch:
+
+| Antwort | Faktor | Schritte, die darin stecken |
+|---|---|---|
+| Meist im Sitzen | 1,4 | 3750 |
+| Etwas unterwegs | 1,5 | 6250 |
+| Oft in Bewegung | 1,7 | 8750 |
+| Sehr aktiv | 1,9 | 11 250 |
+| keine | 1,5 | Schritte zählen nicht |
+
+- **Faktoren:** aus der Tabelle der [Deutschen Gesellschaft für Ernährung](https://www.dge.de/gesunde-ernaehrung/faq/energiezufuhr/) (Frage 9) [Q]: 1,4 bis 1,5 für ausschließlich sitzende Tätigkeit mit wenig oder keiner anstrengenden Freizeit, 1,6 bis 1,7 mit zeitweiligem Gehen und Stehen, 1,8 bis 1,9 für überwiegend gehende und stehende Arbeit, 2,0 bis 2,4 für körperlich anstrengende. Für Sitzende, die sich mehrmals in der Woche 30 bis 60 Minuten sportlich betätigen, nennt sie 1,7 (Frage 7). Die Zuordnung der vier Antworten ist eine eigene Festlegung und eher vorsichtig: „Etwas unterwegs“ liegt mit 1,5 am oberen Ende der sitzenden Stufe und entspricht dem Wert ohne Antwort, „Sehr aktiv“ mit 1,9 unter der höchsten. Die DGE multipliziert den Ruheenergieverbrauch, hier ist es der Wert nach Mifflin-St Jeor. Der Faktor gilt nur, bis drei Tage gemessen sind.
+- **Schritte:** Mittel der letzten 14 Tage, ab 3 Tagen mit Schritten. Die Werte in der Tabelle liegen in der Mitte der Stufen von [Tudor-Locke 2008](https://pubmed.ncbi.nlm.nih.gov/18562971/) (unter 5000, 7500, 10 000, 12 500) [Q], die unterste gerechnet ab 2500. Jeder Schritt darüber zählt 0,414 × Körpergröße als Weg und je Kilometer 0,5 kcal je kg Körpergewicht. Das ist der waagerechte Teil der ACSM-Gleichung (0,1 ml Sauerstoff je kg und Meter, 5 kcal je Liter). Andere Messungen liegen höher. Weniger Schritte senken nichts, weil das iPhone nicht immer dabei ist.
+- **Ein eigenes Ziel** gilt genau so, wie es eingetragen ist, solange „Jeden Tag anpassen“ aus ist.
 - **Ein berechnetes Ziel** richtet sich nach dem Gewichtsziel, wenn beides bekannt ist, Ziel und Gewicht: Liegt das letzte Gewicht mehr als 1 kg über dem Ziel, gehen 300 kcal ab. Liegt es mehr als 1 kg darunter, kommen 250 kcal dazu. Der Abstand ändert den Betrag nicht. Danach wird auf 1400 bis 5000 kcal begrenzt und auf 10 kcal gerundet.
+
+**Jeden Tag anpassen** (Schalter bei den Zielen, von sich aus aus) vergleicht die aktive Energie eines Tages mit der eines üblichen:
+
+1. **Üblicher Tag:** mittlere aktive Energie derselben 14 Tage. Sind es weniger als 3, zählt die Aktivität: 90 % des Ziels ohne Korrektur minus Grundbedarf, denn rund 10 % braucht die Verdauung, und die zählt Apple Health nicht als aktiv. Beim bloßen Richtwert ist kein üblicher Tag bekannt.
+2. **Anheben:** nur um das, was über die Bewegung des ganzen üblichen Tages hinausgeht (aktive Energie − üblich). Die aktive Energie eines Tages wächst nur, ein erhöhtes Ziel fällt deshalb nie zurück.
+3. **Senken:** ab 20 Uhr, nach der Uhr und nicht nach vergangenen Stunden, damit es bei der Zeitumstellung stimmt. Erwartet wird der übliche Tag gleichmäßig verteilt von 6 bis 22 Uhr, gezählt nur volle Stunden mit Puls. Es geht nur ab, was unter drei Vierteln davon liegt. An der Schwelle springt das Ziel so nicht.
+4. **Im Zweifel nicht senken:** Von 8 bis 20 Uhr darf höchstens eine Stunde ohne Puls sein, etwa zum Laden. Fehlt mehr, lag die Uhr vielleicht in der Schublade. Schritte reichen als Beleg nicht, sie kommen auch vom iPhone in der Tasche. Ist der übliche Tag nur geschätzt, senkt nichts: Ein iPhone allein zählt weniger aktive Energie, dort sähe jeder Tag ruhig aus. Dann und wenn weder heute noch in den letzten 14 Tagen genug Puls da war, steht unter dem Schalter nur „An aktiven Tagen mehr“.
+5. **Grenzen:** höchstens 20 % mehr oder weniger als das Ziel des üblichen Tages, nie unter 1400 kcal. Ein kleineres eigenes Ziel ist selbst die Untergrenze: Es wird nicht auf 1400 angehoben und sinkt nicht weiter.
+6. **Zeitraum:** ab dem Tag des Einschaltens. Tage davor bleiben, wie sie waren, und beim Ausschalten bleiben die angepassten (`UserProfile.goalAdjustments`).
+
+Protein, Ballaststoffe und Obergrenzen bleiben, nur Kohlenhydrate und Fett ändern sich. Der Schalter geht nur, wenn er wirkt: mit aktiver Energie aus Apple Health und bekanntem üblichem Tag (`GoalSuggestion.daily`). Der Essen-Score misst sich weiter am üblichen Tag (`NutritionReport.scoreGoal`), sonst spränge er mit jedem Schritt. Eigene Festlegungen: 6 bis 22 Uhr, 20 Uhr, drei Viertel, eine Stunde und 20 %.
+
+**Grenzen beim Anpassen:**
+
+- Im Schnitt steigt das Ziel leicht: Angehoben wird ab 100 % der üblichen Bewegung, gesenkt erst unter 75 %. Simuliert sind es je nach Schwankung 55 bis 75 kcal am Tag mehr als ohne Anpassen.
+- Wer üblicherweise erst nach 20 Uhr trainiert, sieht ab 20 Uhr bis zum Training ein etwas niedrigeres Ziel. Mit dem Training steigt es wieder.
+- Puls je fünf Minuten liest die App nur für die letzten 70 Tage. Bei älteren Tagen steht ein gesenktes Ziel deshalb wieder auf dem üblichen Wert.
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 
@@ -520,7 +557,7 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 **So rechnet ein Tag:**
 
 - **Tagesmenge:** Der Balken zeigt den Anteil an der vollen Menge, die Punkte folgen dem Verlauf oben. Ab der vollen Menge ändert sich nichts mehr. Weil nur die Summe des Tages zählt, ergibt ein geteilter Eintrag dasselbe wie ein ganzer, und die Reihenfolge ist egal.
-- **Tagesbedarf:** das Kalorienziel, mindestens 1400 kcal. Ein niedriges oder fehlendes Ziel macht nichts leichter.
+- **Tagesbedarf:** das Kalorienziel eines üblichen Tages, mindestens 1400 kcal. Ein niedriges oder fehlendes Ziel macht nichts leichter.
 - **Schwelle:** Den Score gibt es, sobald ein Drittel des Tagesbedarfs eingetragen ist, also ab rund 470 kcal. Davor stehen nur die Punkte je Eintrag da. Nichts und wenig zu essen bringt keine Punkte, so ein Tag bleibt nahe 50.
 - **Punkte je Eintrag:** Die Einträge zählen der Uhrzeit nach. Jeder bekommt die Differenz zwischen dem gerundeten Stand mit ihm und dem davor, 50 plus alle Einträge ergibt genau den gerundeten Score. Ist ein Bestandteil schon voll, bringt der Eintrag dort 0, und das steht dabei. Wird davor etwas eingetragen, geändert oder gelöscht, rechnet die App alle neu.
 - **Meldung beim Eintragen:** Sie zeigt den Unterschied zwischen dem Stand vor und nach der Änderung. Kommt der Eintrag zeitlich zuletzt, sind das genau seine Punkte.

@@ -14,9 +14,11 @@ import Testing
         let long = history(20) { offset, r in r.activeKcal = 500 + Double(offset) * 20; if offset == 5 { r.weightKg = 82 }; if offset == 3 { r.basalKcal = 100; r.activeKcal = 200 } }
         for records in [short, long] {
             for target in [nil, 70.0, 95] {
-                var p = adult; p.weightGoalKg = target
-                let report = try #require(run(records, profile: p).days[lastDay]?.nutrition), shown = suggest(p, records)
-                #expect(shown.goal == report.goal && shown.weight == 82)
+                for (level, isDaily) in [(nil, false), (.active, false), (.active, true)] as [(ActivityLevel?, Bool)] {
+                    var p = adult; p.weightGoalKg = target; p.activity = level; p.adjustGoalDaily(isDaily, from: lastDay)
+                    let report = try #require(run(records, profile: p).days[lastDay]?.nutrition), shown = suggest(p, records)
+                    #expect(shown.goal == report.goal && shown.plan.goal == report.scoreGoal && shown.weight == 82)
+                }
             }
         }
     }
