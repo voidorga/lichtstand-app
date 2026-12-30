@@ -11,9 +11,6 @@ struct UebersichtEinstellungenView: View {
         .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Übersicht").navigationBarTitleDisplayMode(.inline)
     }
-
-    /// Zweite Zeile in den Einstellungen.
-    static func summary(_ settings: AppSettings) -> String { settings.weatherEnabled ? "Wetter an" : "Wetter aus" }
 }
 
 private struct WetterAbschnitt: View {

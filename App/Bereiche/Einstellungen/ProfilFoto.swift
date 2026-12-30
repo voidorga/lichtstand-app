@@ -26,7 +26,7 @@ struct ProfilFoto<Placeholder: View>: View {
     }
 }
 
-/// Der große Kreis der Profilseite. Ein Tipp öffnet das Blatt zum Hinzufügen, Ändern und Entfernen.
+/// Der große Kreis der Profilseite, darunter der Name. Ein Tipp auf den Kreis oder den Knopf öffnet das Blatt zum Hinzufügen, Ändern und Entfernen.
 struct ProfilbildKnopf: View {
     let profile: UserProfile
     @Environment(AppModel.self) private var model
@@ -34,19 +34,17 @@ struct ProfilbildKnopf: View {
     @State private var isOpen = false
 
     var body: some View {
-        if model.data.settings.demoMode {
-            ProfilKreis(profile: profile, size: 112)
-        } else {
-            Button { isOpen = true } label: {
-                VStack(spacing: Theme.Space.s) {
-                    ProfilKreis(profile: profile, size: 112)
-                    Text.ganz(photos.portrait == nil ? "Bild hinzufügen" : "Bild ändern").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, Theme.Space.l).contentShape(.rect)
+        let isDemo = model.data.settings.demoMode, name = UserProfile.trimmed(profile.name)
+        VStack(spacing: 0) {
+            // Für VoiceOver steht hier nichts, dort führt der Knopf darunter zum Blatt.
+            ProfilKreis(profile: profile, size: 112).contentShape(.circle).onTapGesture { if !isDemo { isOpen = true } }
+            if !name.isEmpty { Text.ganz(name).font(.title2.weight(.semibold)).foregroundStyle(Theme.text).padding(.top, Theme.Space.s) }
+            if !isDemo {
+                Button(ganz: photos.portrait == nil ? "Bild hinzufügen" : "Bild ändern") { isOpen = true }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(TextButtonStyle())
             }
-            .buttonStyle(.tap)
-            .sheet(isPresented: $isOpen) { ProfilbildBlatt(profile: profile) }
         }
+        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        .sheet(isPresented: $isOpen) { ProfilbildBlatt(profile: profile) }
     }
 }

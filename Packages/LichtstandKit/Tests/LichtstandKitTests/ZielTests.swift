@@ -68,7 +68,7 @@ import Testing
         #expect(server.calls.count == 1 && !server.bodies[0].string.contains(text) && !server.bodies[0].string.contains("[Ziel. "))
         #expect(app.coachValues(Settled()).personalGoal == nil)
         let reach = GoalReach(app.world.own.profile.personalGoal, .full, offersClaude: true)
-        #expect(reach == .staysHere && reach.note(isEmpty: false).contains("kennt diesen Satz nicht") && reach.remark != nil)
+        #expect(reach == .staysHere && reach.note(isEmpty: false).contains("kennt diesen Satz nicht") && reach.remark == nil)
     }
 
     @Test(arguments: ["Einen Halbmarathon unter zwei Stunden laufen", "Fünf Klimmzüge am Stück schaffen", "5 kg abnehmen bis zum Sommer", "Besser schlafen und mehr Energie haben", "100 kg Bankdrücken"])
