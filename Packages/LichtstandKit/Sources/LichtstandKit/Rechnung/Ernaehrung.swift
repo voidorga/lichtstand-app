@@ -17,8 +17,7 @@ enum NutritionModel {
 
     static func report(_ day: DayContext, profile: UserProfile, context: Context) -> NutritionReport {
         let plan = GoalPlan(profile: profile, context: context), usual = plan.goal
-        let movement = GoalPlan.Movement(active: day.record.activeKcal, resting: day.record.basalKcal, hours: day.limit.timeIntervalSince(day.start) / 3600, isOver: day.limit >= day.end)
-        let goal = plan.goal(for: movement, profile: profile)
+        let goal = profile.adjustsGoal(on: day.key) ? plan.goal(for: .init(day.record, end: day.end, now: day.limit)) : usual
         let totals = day.meals.reduce(Nutrients()) { $0 + $1.nutrients }
         // Der Score misst sich am üblichen Tag, sonst spränge er mit jedem Schritt.
         let score = FoodScore(day.meals, goal: usual)

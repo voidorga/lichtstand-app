@@ -15,7 +15,7 @@ import Testing
         for records in [short, long] {
             for target in [nil, 70.0, 95] {
                 for (level, isDaily) in [(nil, false), (.active, false), (.active, true)] as [(ActivityLevel?, Bool)] {
-                    var p = adult; p.weightGoalKg = target; p.activity = level; p.adjustsGoalDaily = isDaily
+                    var p = adult; p.weightGoalKg = target; p.activity = level; p.adjustGoalDaily(isDaily, from: lastDay)
                     let report = try #require(run(records, profile: p).days[lastDay]?.nutrition), shown = suggest(p, records)
                     #expect(shown.goal == report.goal && shown.plan.goal == report.scoreGoal && shown.weight == 82)
                 }
