@@ -248,9 +248,9 @@ private extension ReportReading {
         for (hasTable, tilt) in [(false, 0.0), (true, 0), (false, 0.02)] {
             let reading = read([screen(sample, triangle, table: hasTable, tilt: tilt)])
             let entries = reading.findings.compactMap { ReportEntry($0, own: []) }
-            #expect(Dictionary(entries.map { ($0.target.key, $0.finding.text) }) { $1 } == ["body.weight": "78,6", "body.bodyFat": "15,2", "body.muscleMass": "37,9", "body.bmi": "24,3", "body.leanMass": "66,7", "body.bodyWater": "61,3"], "\(sample) \(triangle)")
-            #expect(entries.count == 6 && entries.allSatisfy { $0.isSelected(.new, last: nil) }, "\(sample) \(triangle): \(reading.findings.map { ($0.source, $0.doubts) })")
-            #expect(reading.unknown.map(\.source).sorted() == ["Biologisches Alter 29,0", "FFMI 20,6", "Grundumsatz 1840,0 kcal", "Muskelprotein 12,1 kg"] && reading.unknown.allSatisfy { $0.reason == .notKept }, "\(sample) \(triangle): \(reading.unknown.map(\.source))")
+            #expect(Dictionary(entries.map { ($0.target.key, $0.finding.text) }) { $1 } == ["body.weight": "78,6", "body.bodyFat": "15,2", "body.muscleMass": "37,9", "body.bmi": "24,3", "body.leanMass": "66,7", "body.bodyWater": "61,3", "body.ffmi": "20,6", "body.muscleProtein": "12,1", "body.basalRate": "1840,0"], "\(sample) \(triangle)")
+            #expect(entries.count == 9 && entries.allSatisfy { $0.isSelected(.new, last: nil) }, "\(sample) \(triangle): \(reading.findings.map { ($0.source, $0.doubts) })")
+            #expect(reading.unknown.map(\.source).sorted() == ["Biologisches Alter 29,0"] && reading.unknown.allSatisfy { $0.reason == .notKept }, "\(sample) \(triangle): \(reading.unknown.map(\.source))")
             #expect(reading.date == ReportDate(day: DayKey(year: 2025, month: 11, day: 14), minutes: nil) && reading.questions.isEmpty)
         }
     }
@@ -258,7 +258,7 @@ private extension ReportReading {
     /// Sehr wenig Körperfett gilt, wenn es zu Gewicht und Magermasse passt.
     @Test func wenigKoerperfett() {
         let reading = read([screen(.studio, .gone, replacing: ["15,2 %": "3,6 %", "66,7 kg": "75,8 kg"])])
-        #expect(chosen(reading).contains(.body(.bodyFat)) && chosen(reading).count == 6)
+        #expect(chosen(reading).contains(.body(.bodyFat)) && chosen(reading).count == 9)
     }
 
     /// Gleich große Schrift: Der untere Wert, aber nicht ausgewählt. Die Veränderung steht nie als Wert da.
@@ -266,6 +266,16 @@ private extension ReportReading {
         func piece(_ text: String, _ x: Double, _ y: Double) -> ReportPiece { ReportPiece(text, left: x, leftY: y, right: x + Double(text.count) * 0.012, rightY: y, height: 0.02) }
         let reading = read([ReportPage(pieces: [piece("Körperfett", 0.06, 0.2), piece("3,4 %", 0.22, 0.2), piece("15,2 %", 0.06, 0.24), piece("Knochenmasse", 0.55, 0.2), piece("1,2 kg", 0.73, 0.2), piece("3,4 kg", 0.55, 0.24)])])
         #expect(reading.findings.map(\.text) == ["15,2", "3,4"] && chosen(reading).isEmpty)
+    }
+
+    /// FFMI, Muskelprotein und Grundumsatz, auch englisch, mit Tausenderpunkt und mit Unsinn.
+    @Test func dreiWerteVomGeraet() {
+        let scan = table([["Gewicht", "78,6 kg"], ["Magermasse", "66,7 kg"], ["Fat Free Mass Index", "20,6 kg/m²"], ["Muskelprotein", "12,1 kg"], ["Grundumsatz (BMR)", "1.840 kcal/Tag"]])
+        #expect(scan.only(.body(.ffmi))?.text == "20,6" && scan.only(.body(.muscleProtein))?.text == "12,1" && scan.only(.body(.basalRate))?.text == "1840" && chosen(scan).count == 5)
+        // Ein anderer Wert bekommt nie diese Namen.
+        #expect(table([["Protein", "12,1 kg"], ["FFMI (normiert)", "20,9 kg/m²"], ["Biologisches Alter", "29"], ["Fettmasse-Index", "3,7 kg/m²"]]).findings.isEmpty)
+        #expect(table([["Grundumsatz", "7700 kJ"]]).findings.isEmpty && table([["BMR", "5200 kJ"]]).findings.isEmpty)
+        #expect(chosen(table([["Magermasse", "66,7 kg"], ["Grundumsatz", "3900 kcal"], ["Muskelprotein", "31 kg"]])) == [.body(.leanMass)])
     }
 
     @Test func nichtVerstanden() {

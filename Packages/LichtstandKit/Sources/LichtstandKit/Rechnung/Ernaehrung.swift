@@ -19,7 +19,7 @@ enum NutritionModel {
         var kcal = reference
         if let own = profile.kcalGoal, own.isFinite, own > 0 { kcal = own } else {
             if context.burned.count >= 3, let m = Maths.mean(context.burned) { kcal = m } else if let w = context.weight, let h = height, let a = context.age {
-                kcal = (10 * w + 6.25 * h - 5 * a + (profile.sex == .male ? 5 : profile.sex == .female ? -161 : -78)) * 1.5
+                kcal = BodyFormula.basalRate(weightKg: w, heightCm: h, age: a, sex: profile.sex) * 1.5
             }
             if let target = profile.weightGoalKg, let w = context.weight { kcal += target < w - 1 ? -300 : target > w + 1 ? 250 : 0 }
             kcal = (Maths.clamp(kcal, 1400, 5000) / 10).rounded() * 10

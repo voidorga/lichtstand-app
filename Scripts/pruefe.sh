@@ -228,9 +228,9 @@ guarded "Laborwerte" \
 
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \
-  'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
+  'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text|Estimate)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
   "Die Liste bleibt in App/Bereiche/Koerper. Nach außen gehen nur die Tageswerte, die Fuellung.swift freigibt." \
-  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/{Koerperspeicher,Befundnamen,Befundaufbau,Befundleser,Befundeintrag}.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
+  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/{Koerperspeicher,Koerperformeln,Befundnamen,Befundaufbau,Befundleser,Befundeintrag}.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthBody.swift App/Kern/{AppModel,Pruefansicht}.swift App/Bereiche/Labor/{LaborKanarie,BefundModell,BefundPruefung}.swift
 
 # Abgelegte Dokumente enthalten alles, was ein Arzt oder ein Labor schreibt.

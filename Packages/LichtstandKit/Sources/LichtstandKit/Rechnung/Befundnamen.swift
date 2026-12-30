@@ -47,6 +47,8 @@ enum ReportNames {
         .muscleMass: "Muskelmasse,Skelettmuskelmasse,SMM,Muscle mass,Skeletal muscle mass", .bodyWater: "Körperwasser,Gesamtkörperwasser,Körperwasseranteil,TBW,Body water,Total body water",
         .boneMass: "Knochenmasse,Bone mass", .visceralFat: "Viszeralfett,Viszerales Fett,Viszeralfettlevel,Viszeralfettstufe,Viszerale Fettfläche,Viszeralfettfläche,Visceral fat,Visceral fat level,Visceral fat area,VFA",
         .waist: "Bauchumfang,Taillenumfang,Taille,Waist,Waist circumference", .bmi: "BMI,Body-Mass-Index,Body mass index",
+        .ffmi: "FFMI,Fettfreie-Masse-Index,Fettfreier Masse-Index,Fat free mass index", .muscleProtein: "Muskelprotein,Muscle protein",
+        .basalRate: "Grundumsatz,Ruheumsatz,Kalorischer Grundumsatz,BMR,RMR,Basal metabolic rate,Resting metabolic rate",
         .bloodPressure: "Blutdruck,RR,Blood pressure", .bloodGlucose: "Blutzucker,Blutzuckerwert,Blood glucose,Blood sugar",
     ]
     /// Ohne Zusatz bleibt offen, ob nüchtern gemessen wurde.
@@ -140,9 +142,11 @@ enum ReportNames {
         return ["ug/l", "ug/dl", "ug/ml"].contains(fixed) ? fixed : nil
     }
 
+    private static let perDay = ["kcal/tag", "kcal/d", "kcal/day", "kcal/24h"]
+
     static func unitForms(own: [LabMarker]) -> Set<String> {
         let names = (LabCatalog.all + own).flatMap(\.units).map(\.name) + BodyKind.allCases.flatMap(\.units)
-        return Set(names.map(unitForm)).union(["kg/m2"]).subtracting([""])
+        return Set(names.map(unitForm)).union(["kg/m2"] + perDay).subtracting([""])
     }
 
     /// Name der Einheit in Lichtstand. `nil`: So wird dieser Wert hier nicht angegeben.
@@ -151,7 +155,8 @@ enum ReportNames {
         case .lab(let id):
             let units = marker(id, own: own)?.units.map(\.name) ?? []
             return units.first { unitForm($0) == form } ?? twins[form].flatMap { twin in units.first { unitForm($0) == twin } }
-        case .body(.bmi): return form == "kg/m2" ? "" : nil
+        case .body(.bmi), .body(.ffmi): return form == "kg/m2" ? "" : nil
+        case .body(.basalRate): return form == "kcal" || perDay.contains(form) ? "kcal" : nil
         case .body(let kind): return kind.units.first { unitForm($0) == form }
         }
     }
