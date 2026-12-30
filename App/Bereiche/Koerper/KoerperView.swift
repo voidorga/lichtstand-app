@@ -41,7 +41,7 @@ struct KoerperView: View {
                 .onChange(of: opensSetup, initial: true) { if opensSetup { setup = .first } }
                 .onChange(of: opensReveal, initial: true) { if opensReveal, !hasSheet { offered = report?.asOf; setup = .weekly } }
                 .sheet(isPresented: $entersBlood) { LaborEintragView(markers: model.bloodMarkers) }
-                .task(id: pictureKey) { picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) } }
+                .task(id: pictureKey) { picture = report.flatMap { AltersBild($0) } }
         }
     }
 
@@ -64,7 +64,7 @@ struct KoerperView: View {
     /// Das Bild zum Teilen entsteht neu, sobald sich etwas darauf ändert.
     private var pictureKey: String {
         guard let report else { return "" }
-        return "\(report.asOf) \(report.biological) \(report.chronological) \(model.data.settings.demoMode)"
+        return "\(report.asOf) \(report.biological) \(report.chronological)"
     }
 
     private var barItems: some ToolbarContent {

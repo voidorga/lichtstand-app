@@ -7,7 +7,7 @@ final class GespraecheTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = true }
 
-    /// Löschen, „Alles löschen“ und der Wechsel zu den Beispieldaten, während eine Antwort läuft.
+    /// Löschen, Abbrechen, „Alles löschen“ und der Wechsel des Modells, während eine Antwort läuft.
     func testMittenInDerAntwort() {
         let user = Bediener("gespraechsprobe", options: ["-frisch"] + Self.own + server("angehalten"))
         XCTAssertTrue(user.app.staticTexts["Probe: sauber"].waitForExistence(timeout: 180), user.element("Probe:").label)

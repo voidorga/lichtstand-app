@@ -20,6 +20,7 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-start-ziele-gewicht", in: self)
         user.tap("Weiter")
         user.photograph("ablauf-start-ende", in: self)
+        XCTAssertFalse(user.element("Beispieldaten").exists, "Die Einrichtung bietet noch Beispieldaten an")
         user.tap("Lichtstand öffnen")
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
             user.open(tab: tab)
@@ -48,13 +49,6 @@ final class AblaufTests: XCTestCase {
             XCTAssertFalse(user.element("nicht geklappt").exists || user.element("fehlgeschlagen").exists, "\(tab) meldet einen Ladefehler")
             user.photograph("health-\(tab)", in: self)
         }
-    }
-
-    func testErsterStartMitBeispieldaten() {
-        let user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter")
-        user.tap("Mit Beispieldaten ansehen")
-        user.expect("Erholung", timeout: 20)
     }
 
     /// Der Mitteilungsdienst von iOS antwortet nie. Start und Bedienung warten nicht darauf.
@@ -358,31 +352,22 @@ final class AblaufTests: XCTestCase {
         user.photograph("mitternacht-plus-blatt", in: self)
     }
 
-    /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
-    func testEigenerEintragUeberlebtDemoModus() {
-        let user = Bediener()
+    /// Wer beim Update den früheren Demo-Modus eingeschaltet hatte, sieht danach die eigenen Einträge, und neue bleiben auch nach dem nächsten Start.
+    func testUpdateMitAltemDemoModus() {
+        var user = Bediener()
         user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen")
         user.tap("250 ml")
-        user.expectWater("250 ml")
-        user.open(tab: "Übersicht")
-        switchDemo(user, turnsOn: true)
-        user.expect("Du siehst Beispieldaten", timeout: 20)
-        user.photograph("ablauf-demo-an", in: self)
-        switchDemo(user)
-        user.expectWater("250 ml")
-        user.photograph("ablauf-demo-aus", in: self)
-    }
-
-    private func switchDemo(_ user: Bediener, turnsOn: Bool = false) {
-        user.tap("Einstellungen")
-        user.expectBelow("Demo-Modus")
-        if turnsOn {
-            // Nur das Einschalten fragt nach.
-            user.toggle("Demo-Modus", until: "Demo-Modus einschalten?"); user.tap(user.app.alerts.buttons["Einschalten"].firstMatch)
-        } else { user.toggle("Demo-Modus") }
-        XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10), "Der Demo-Modus schaltet nicht um")
-        user.settle()
+        user.expectWater("250 ml"); user.settle()
+        user = Bediener(keepsData: true, options: ["-alter-demo-modus"])
+        user.expectWater("250 ml", timeout: 30)
+        user.photograph("ablauf-update-demo-journal", in: self)
+        user.open(tab: "Übersicht"); user.settle(); user.photograph("ablauf-update-demo-uebersicht", in: self)
+        user.open(tab: "Eintragen")
+        user.tap("250 ml")
+        user.expectWater("500 ml"); user.settle()
+        user = Bediener(keepsData: true)
+        user.expectWater("500 ml", timeout: 30)
     }
 
     func testMahlzeitEintragen() {
@@ -607,9 +592,9 @@ final class AblaufTests: XCTestCase {
         user.settle(); user.photograph("einstellungen-oben", in: self)
         let rows: [(row: String, title: String, sentence: String, name: String)] = [
             ("Profil", "Profil", "Zielwerte", "profil"), ("Übersicht", "Übersicht", "Wetterdaten von Open-Meteo.com", "uebersicht"), ("Mitteilungen", "Mitteilungen", "Morgenbericht", "mitteilungen"),
-            ("Wecker", "Wecker", "Nur ein Beispiel", "wecker"), ("Zyklus", "Zyklus", "Zykluskalender", "zyklus"), ("Apple Health", "Apple Health", "", "health"),
-            ("Kalender", "Kalender", "Im Demo-Modus liest", "kalender"), ("Assistent", "Assistent", "Ohne Sprachmodell", "assistent"), ("Änderungen", "Änderungen", "", "aenderungen"),
-            ("Daten sichern", "Daten sichern", "Im Demo-Modus gesperrt", "sichern"), ("Wie wird gerechnet", "Wie wird gerechnet?", "Erholung", "rechnung"), ("Datenquellen und Lizenzen", "Datenquellen", "", "quellen")
+            ("Wecker", "Wecker", "Klingelt spätestens", "wecker"), ("Zyklus", "Zyklus", "Zykluskalender", "zyklus"), ("Apple Health", "Apple Health", "", "health"),
+            ("Kalender", "Kalender", "Geplante Trainings eintragen", "kalender"), ("Assistent", "Assistent", "Ohne Sprachmodell", "assistent"), ("Änderungen", "Änderungen", "", "aenderungen"),
+            ("Daten sichern", "Daten sichern", "Enthält alles, was du in Lichtstand eingetragen hast", "sichern"), ("Wie wird gerechnet", "Wie wird gerechnet?", "Erholung", "rechnung"), ("Datenquellen und Lizenzen", "Datenquellen", "", "quellen")
         ]
         for (row, title, sentence, name) in rows {
             user.tap(row)
@@ -751,14 +736,6 @@ final class AblaufTests: XCTestCase {
         user.tap(user.app.buttons["Sichern"].firstMatch); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
     }
 
-    /// „Abbrechen“ lässt die eigenen Daten stehen, und der Schalter ist wieder aus.
-    func testDemoRueckfrage() {
-        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt"]), row = user.element("Demo-Modus", in: .switch)
-        user.expectBelow("Demo-Modus"); user.toggle("Demo-Modus", until: "Demo-Modus einschalten?"); user.settle(); user.photograph("demo-rueckfrage", in: self)
-        user.tap(user.app.alerts.buttons["Abbrechen"].firstMatch) { user.app.alerts.firstMatch.waitForNonExistence(timeout: 10) }
-        user.settle(); XCTAssertEqual(row.value as? String, "0", "Nach „Abbrechen“ steht der Schalter noch an")
-    }
-
     /// Der gemerkte Maximalpuls steht mit Datum im Profil. Verworfen gilt der nächste, dann die Schätzung, und alles lässt sich zurückholen.
     func testMaximalpuls() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-hoechstpuls"])
@@ -801,7 +778,7 @@ final class AblaufTests: XCTestCase {
         let bar = user.app.navigationBars["Erholung"], from = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
         from.press(forDuration: 0.1, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)), withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "Herunterwischen schließt das Blatt nicht")
-        user.expect("Du siehst Beispieldaten")
+        user.expect(Bediener.written(.dateTime.month(.wide)))
     }
 
     /// „Dazu nachfragen“ aus dem Blatt eines Werts: Es schließt, das Gespräch geht auf, danach ist der Wert wieder da und dann die Übersicht.
@@ -880,7 +857,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die Frage bleibt stehen")
     }
 
-    /// „Nicht jetzt“ gilt auch nach dem nächsten Start, und mit Beispieldaten fragt die App nie.
+    /// „Nicht jetzt“ gilt auch nach dem nächsten Start, und wer einen Namen hat, wird nie gefragt.
     func testNameNichtJetzt() {
         let user = Bediener("heute", options: ["-frisch", "-eigene"])
         user.tap("Wie heißt du?")
@@ -891,16 +868,15 @@ final class AblaufTests: XCTestCase {
         let again = Bediener("heute", options: ["-eigene"])
         again.expect("Guten Tag!", timeout: 20); again.settle()
         XCTAssertFalse(again.element("Wie heißt du?").exists, "Nach dem nächsten Start fragt die App wieder")
-        let demo = Bediener("heute", options: ["-frisch"])
-        demo.expect("Du siehst Beispieldaten", timeout: 20)
-        XCTAssertFalse(demo.element("Wie heißt du?").exists, "Mit Beispieldaten fragt die App nach dem Namen")
+        let named = Bediener("heute", options: ["-frisch"])
+        named.expect(Bediener.written(.dateTime.month(.wide)), timeout: 20); named.settle()
+        XCTAssertFalse(named.element("Wie heißt du?").exists, "Die App fragt nach dem Namen, obwohl sie ihn kennt")
     }
 
     /// Unter der Begrüßung hat jede Zeile ihre ganze Tippfläche, keine ragt in die nächste.
     func testKopfOhneUeberlappung() {
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        let cases = [(["-wetterfall", "aus"], "Wetter einschalten", "Du siehst Beispieldaten"), (["-wetter"], "Bedeckt, 4 Grad in Hamburg", "Du siehst Beispieldaten"),
-                     (["-frisch", "-eigene", "-wetterfall", "aus"], "Wie heißt du?", "Wetter einschalten")]
+        let cases = [(["-frisch", "-eigene", "-wetter"], "Wie heißt du?", "Bedeckt, 4 Grad in Hamburg"), (["-frisch", "-eigene", "-wetterfall", "aus"], "Wie heißt du?", "Wetter einschalten")]
         for (options, first, second) in cases {
             for size in [[], large] {
                 let user = Bediener("heute", options: options + size)

@@ -18,10 +18,10 @@ final class Gespraeche {
     /// Verlassen, bevor die Antwort fertig war.
     @ObservationIgnored private var running: [UUID: CoachGespraech] = [:]
     /// Wovon abhängt, ob ein Gespräch weitergehen kann. `day` zählt nur ohne Claude.
-    private struct Basis: Equatable { let day: DayKey?, coach: AppSettings.CoachProvider, isDemo: Bool, sharing: String; var isThorough: Bool }
+    private struct Basis: Equatable { let day: DayKey?, coach: AppSettings.CoachProvider, sharing: String; var isThorough: Bool }
     @ObservationIgnored private var basis: Basis?
 
-    /// Die echte Zeit, auch mit Beispieldaten. Tests stellen sie vor.
+    /// Die echte Zeit. Tests stellen sie vor.
     static var now: Date {
         #if DEBUG
         Date().addingTimeInterval(Pruefansicht.clockShift + Zuruf.clockShift)
@@ -44,21 +44,20 @@ final class Gespraeche {
 
     // MARK: Wechseln
 
-    /// Beginnt neu, wenn das Gespräch nicht mehr zu Anbieter, Datenquelle oder Freigaben passt, ohne Claude auch am nächsten Tag.
-    /// War das alte vertraulich, ist es das neue auch: Im Eingabefeld kann schon die nächste Frage stehen. Nur zwischen Beispieldaten und
-    /// eigenen Daten geht keine Einstellung mit.
+    /// Beginnt neu, wenn das Gespräch nicht mehr zu Anbieter oder Freigaben passt, ohne Claude auch am nächsten Tag.
+    /// War das alte vertraulich, ist es das neue auch: Im Eingabefeld kann schon die nächste Frage stehen.
     func prepare(for model: AppModel) {
         prune(model)
         let settings = model.data.settings
-        let new = Basis(day: model.coach == .claude ? nil : model.day, coach: model.coach, isDemo: settings.demoMode, sharing: Self.sharing(model), isThorough: settings.thoroughModel)
+        let new = Basis(day: model.coach == .claude ? nil : model.day, coach: model.coach, sharing: Self.sharing(model), isThorough: settings.thoroughModel)
         guard new != basis else { return }
         if var old = basis {
             old.isThorough = new.isThorough
             let before = current
             // Ein anderes Modell gilt ab dem nächsten Gespräch, laufende Antworten bleiben dabei.
-            if old == new { startNew(before.stage.plan) } else { forgetAll(keepsPlan: old.isDemo == new.isDemo) }
+            if old == new { startNew(before.stage.plan) } else { forgetAll(keepsPlan: true) }
             // Mit denselben Einstellungen bleibt auch das Feld stehen.
-            if old.isDemo == new.isDemo { current.entry = continued(before, model) }
+            current.entry = continued(before, model)
         }
         basis = new
     }
@@ -79,7 +78,7 @@ final class Gespraeche {
         let text = kept
         leave()
         if let live = running.removeValue(forKey: id) { current = live } else if let stored = model.data.talks[id] {
-            current = CoachGespraech(stored, isDemo: model.data.settings.demoMode)
+            current = CoachGespraech(stored)
             if continuation(model) == .possible { current.offerRetry(model) }
         }
         if current.entry.isEmpty { current.entry = text }

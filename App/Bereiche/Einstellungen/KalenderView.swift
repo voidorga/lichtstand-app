@@ -7,7 +7,6 @@ import UIKit
 /// Der Kalender des iPhones: was der Assistent darin lesen darf, und geplante Trainings im eigenen Kalender „Lichtstand“.
 struct KalenderView: View {
     @Environment(AppModel.self) private var model
-    @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
     @State private var zugang = KalenderZugang.shared
     @State private var asksForConsent = false
@@ -20,18 +19,10 @@ struct KalenderView: View {
 
     var body: some View {
         Form {
-            if model.data.settings.demoMode {
-                Section {
-                    Hinweiszeile(text: "Im Demo-Modus liest und schreibt Lichtstand nichts in deinem Kalender.", symbol: "theatermasks.fill", color: Theme.strength)
-                    Button(ganz: "Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile()
-                }
-                .listRowBackground(Theme.card)
-            } else {
-                if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { question }
-                // Ohne Server gibt es niemanden, der Termine lesen könnte.
-                if ServerZugang.shared.isConfigured || zugang.consent.isGiven { reading }
-                training
-            }
+            if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { question }
+            // Ohne Server gibt es niemanden, der Termine lesen könnte.
+            if ServerZugang.shared.isConfigured || zugang.consent.isGiven { reading }
+            training
         }
         .unterLeisteAusblenden().lichtForm(Theme.water)
         .navigationTitle("Kalender").navigationBarTitleDisplayMode(.inline)
@@ -195,7 +186,6 @@ struct KalenderView: View {
 
     @MainActor static func summary(_ model: AppModel) -> String {
         let zugang = KalenderZugang.shared
-        if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
         var parts: [String] = zugang.consent.isGiven ? ["Assistent: \(reading(model))"] : []
         switch zugang.state {
         case .on: parts.append("Trainings werden eingetragen")

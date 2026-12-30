@@ -68,16 +68,16 @@ import Testing
         return data
     }
 
-    private func startDemo(_ data: inout UserData) {
-        data.change(\.settings) { $0.demoMode = true }
+    private func startSamples(_ data: inout UserData) {
+        data.useSamples()
         let demo = DemoData.make(days: 20, now: at(lastDay, 19), calendar: berlin)
         data.show(sample: UserCollections(demo: demo), for: lastDay)
     }
 
-    @Test func eigeneDatenUeberlebenDenDemoModus() throws {
+    @Test func eigeneDatenUeberlebenDasBeispiel() throws {
         var data = ownData()
         let before = try files(data)
-        startDemo(&data)
+        startSamples(&data)
         #expect(data.isDemo && data.shown.meals.count > 1 && !data.shown.meals.contains { $0.food.name == "Eigenes" })
         // Im Beispiel eintragen und löschen.
         data.change(\.meals) { $0 = [self.meal("Beispiel")] }
@@ -86,51 +86,111 @@ import Testing
         data.change(\.profile) { $0.name = "Beispiel" }
         data.change(\.labResults) { $0.save([LabResult(markerID: "hdl", day: lastDay, value: 60, unit: "mg/dl")]) }
         #expect(data.shown.meals.map(\.food.name) == ["Beispiel"] && data.shown.profile.name == "Beispiel")
-        for (name, content) in try files(data) where name != "einstellungen.json" { #expect(content == before[name], "\(name) wurde im Demo-Modus verändert") }
+        for (name, content) in try files(data) where name != "einstellungen.json" { #expect(content == before[name], "\(name) wurde mit Beispieldaten verändert") }
 
-        data.change(\.settings) { $0.demoMode = false }
-        #expect(!data.isDemo && data.shown.meals.map(\.food.name) == ["Eigenes"] && data.shown.profile.name == "Eigen")
-        #expect(data.shown.journal.count == 1 && data.shown.sessions.count == 1)
+        #expect(data.own.meals.map(\.food.name) == ["Eigenes"] && data.own.profile.name == "Eigen" && data.own.journal.count == 1 && data.own.sessions.count == 1)
         #expect(try files(data) == before)
-        // Beim nächsten Einschalten ist das alte Beispiel vergessen.
-        data.change(\.settings) { $0.demoMode = true }
-        #expect(data.needsSample(for: lastDay) && data.shown.meals.isEmpty)
     }
 
     @Test func einstellungenGeltenInBeidenFaellen() {
         var data = ownData()
-        startDemo(&data)
+        startSamples(&data)
         data.change(\.settings) { $0.weatherEnabled = true; $0.historyDays = 90 }
-        #expect(data.shown.settings.weatherEnabled && data.own.settings.weatherEnabled)
-        data.change(\.settings) { $0.demoMode = false }
-        #expect(data.shown.settings.weatherEnabled && data.shown.settings.historyDays == 90 && data.shown.settings.onboardingDone)
+        #expect(data.shown.settings.weatherEnabled && data.own.settings.weatherEnabled && data.own.settings.historyDays == 90 && data.own.settings.onboardingDone)
     }
 
-    /// Erster Start mit Beispieldaten: Das eingegebene Profil ist nach dem Ausschalten da.
-    @Test func profilAusDemEinstiegBleibt() {
-        var data = UserData()
-        data.change(\.profile) { $0.heightCm = 171 }
-        data.change(\.settings) { $0.onboardingDone = true; $0.demoMode = true }
-        #expect(data.needsSample(for: lastDay))
-        startDemo(&data)
-        #expect(data.shown.profile.heightCm != 171 && !data.needsSample(for: lastDay) && data.needsSample(for: lastDay.adding(1)))
-        data.change(\.settings) { $0.demoMode = false }
-        #expect(data.shown.profile.heightCm == 171)
-    }
-
-    /// Zweiter Start im selben Prozess: frisch gelesene Daten im Demo-Modus brauchen neue Beispieldaten und zeigen nie die eigenen.
+    /// Frisch gelesene Daten zeigen nie ein Beispiel, und bis das Beispiel da ist, sind nie die eigenen zu sehen.
     @Test func neuGeleseneDatenMischenSichNicht() {
         var data = ownData()
-        startDemo(&data)
-        let again = UserData(own: data.own)
-        #expect(again.isDemo && again.needsSample(for: lastDay) && again.shown.meals.isEmpty)
-        #expect(again.own.meals.map(\.food.name) == ["Eigenes"])
+        startSamples(&data)
+        var again = UserData(own: data.own)
+        #expect(!again.isDemo && again.shown.meals.map(\.food.name) == ["Eigenes"] && again.own.meals.count == 1)
+        again.useSamples()
+        #expect(again.isDemo && again.needsSample(for: lastDay) && again.shown.meals.isEmpty && again.own.meals.count == 1)
+        startSamples(&again)
+        #expect(!again.needsSample(for: lastDay) && again.needsSample(for: lastDay.adding(1)))
     }
 
-    /// Lehnt Apple Health einen echten Eintrag erst ab, wenn der Demo-Modus schon läuft, geht er nicht verloren.
+    // MARK: Update mit eingeschaltetem Demo-Modus
+
+    /// Alles, was die App in ihrem Ordner liegen hat, so wie Fassung 1.1 es mit eingeschaltetem Demo-Modus hinterließ.
+    private func oldFolder(_ own: UserData) throws -> URL {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("update-\(UUID().uuidString)", isDirectory: true)
+        var store = FileStore(folder: home, confidentialFolder: home.appendingPathComponent("vertraulich"))
+        try store.save(own)
+        let url = home.appendingPathComponent("einstellungen.json")
+        var settings = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        #expect(settings["demoMode"] == nil)
+        settings["demoMode"] = true
+        try JSONSerialization.data(withJSONObject: settings).write(to: url)
+        return home
+    }
+
+    /// Wer den Demo-Modus beim Update an hatte, sieht danach seine eigenen Daten, unverändert und beschreibbar. Ohne eigene bleibt alles leer.
+    @Test(arguments: [true, false]) func updateMitEingeschaltetemDemoModus(_ hasOwn: Bool) throws {
+        var before = hasOwn ? ownData() : UserData()
+        before.change(\.settings) { $0.onboardingDone = true; $0.notifyMorning = true }
+        if hasOwn { before.change(\.plans) { $0 = planWorld().own.plans } }
+        let home = try oldFolder(before)
+        defer { try? FileManager.default.removeItem(at: home) }
+        func store() -> FileStore { FileStore(folder: home, confidentialFolder: home.appendingPathComponent("vertraulich")) }
+
+        var first = store()
+        var data = UserData(own: try first.load())
+        #expect(!data.isDemo)
+        #expect(try files(data) == files(before) && files(UserData(own: data.shown)) == files(before), "Zu sehen ist genau das Eigene")
+        #expect(data.shown.meals.map(\.food.name) == (hasOwn ? ["Eigenes"] : []) && data.shown.profile == before.own.profile)
+        #expect(data.shown.settings.onboardingDone && data.shown.settings.notifyMorning, "Die übrigen Einstellungen bleiben")
+        // Der Kalender bekommt wieder die eigenen Pläne, der Export wieder die eigenen Tage.
+        #expect(data.ownPlans(first.plans) == OwnPlans(before.own.plans))
+        #expect(String(decoding: try UserExport(data, records: [lastDay: record(lastDay)]).json(), as: UTF8.self).contains("\"days\""))
+
+        // Eintragen geht sofort und landet bei den eigenen, danach ist der alte Schlüssel weg.
+        data.change(\.meals) { $0.append(self.meal("Danach")) }
+        data.change(\.settings) { $0.historyDays = 90 }
+        try first.save(data)
+        var again = store()
+        let read = try again.load()
+        #expect(read.meals.map(\.food.name) == (hasOwn ? ["Eigenes", "Danach"] : ["Danach"]))
+        #expect(try files(UserData(own: read)) == files(data))
+        let saved = String(decoding: try Data(contentsOf: home.appendingPathComponent("einstellungen.json")), as: UTF8.self)
+        #expect(!saved.contains("demoMode") && saved.contains("historyDays"))
+        // Von den erfundenen Werten steht in keiner Datei etwas.
+        let invented = UserCollections(demo: DemoData.make(days: 20, now: at(lastDay, 19), calendar: berlin))
+        #expect(!invented.labResults.isEmpty && read.labResults.allSatisfy { own in !invented.labResults.contains { $0.id == own.id } } && read.documents.isEmpty && read.cycle.isEmpty)
+        #expect(!invented.profile.name.isEmpty && read.profile.name != invented.profile.name)
+    }
+
+    /// Widgets und Uhr lagen noch auf dem erfundenen Stand: Davon bleibt nichts, der Wecker war auch damals der eigene.
+    @Test func alterStandMitErfundenenWertenIstLeer() throws {
+        func old(_ json: Data, _ isInvented: Bool, at path: [String]) throws -> Data {
+            var object = try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any])
+            if path.isEmpty { object["isDemo"] = isInvented } else {
+                var inner = try #require(object[path[0]] as? [String: Any]); inner["isDemo"] = isInvented; object[path[0]] = inner
+            }
+            return try JSONSerialization.data(withJSONObject: object)
+        }
+        let full = Snapshot(day: lastDay, updated: noon, sleep: 81, headline: "Gut", waterMl: 500, waterGoalMl: 3000, bedtime: noon)
+        let plain = try JSONEncoder().encode(full), empty = Snapshot(day: lastDay, updated: noon)
+        #expect(try JSONDecoder().decode(Snapshot.self, from: old(plain, true, at: [])) == empty)
+        #expect(try JSONDecoder().decode(Snapshot.self, from: old(plain, false, at: [])) == full)
+
+        var alarm = WakeAlarm(); alarm.weekdays = [1, 2, 3]
+        let wake = PhoneWake(alarm: alarm.armed(at: noon, calendar: berlin), isArmed: true, at: noon)
+        let state = try JSONEncoder().encode(PhoneState(snapshot: full, routines: StarterRoutines.all, exercises: Array(ExerciseLibrary.all.prefix(3)), maxHeartRate: 187, sent: noon, wake: wake))
+        let left = try JSONDecoder().decode(PhoneState.self, from: old(state, true, at: ["snapshot"]))
+        #expect(left.droppedInvented && left.snapshot == empty && left.routines.isEmpty && left.exercises.isEmpty && left.maxHeartRate == 0 && left.wake == wake && left.sent == noon)
+        for data in [state, try old(state, false, at: ["snapshot"])] {
+            let kept = try JSONDecoder().decode(PhoneState.self, from: data)
+            #expect(!kept.droppedInvented && kept.snapshot == full && !kept.routines.isEmpty && kept.exercises.count == 3 && kept.maxHeartRate == 187 && kept.wake == wake)
+        }
+        #expect(!String(decoding: state, as: UTF8.self).contains("droppedInvented"))
+    }
+
+    /// Lehnt Apple Health einen echten Eintrag ab, während Beispieldaten zu sehen sind, geht er zu den eigenen.
     @Test func echterEintragBleibtEigen() {
         var data = ownData()
-        startDemo(&data)
+        startSamples(&data)
         let water = LocalValue(kind: .water, amount: 250, date: noon)
         data.keep(water)
         #expect(data.own.localValues == [water] && data.shown.localValues.isEmpty)
@@ -163,17 +223,17 @@ import Testing
         #expect((json["days"] as? [Any])?.count == 1 && (json["recipes"] as? [Any])?.count == 1 && (json["localValues"] as? [Any])?.count == 1)
     }
 
-    /// Der Export enthält auch im Demo-Modus nur Eigenes.
+    /// Der Export enthält auch mit Beispieldaten nur Eigenes.
     @Test func exportOhneBeispieldaten() throws {
         var data = ownData()
-        startDemo(&data)
+        startSamples(&data)
         let text = String(decoding: try UserExport(data, records: [lastDay: record(lastDay)]).json(), as: UTF8.self)
         #expect(text.contains("Eigenes") && !text.contains("\"days\""))
     }
 
     @Test func aeltereEinstellungenBleibenLesbar() throws {
-        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true,"coach":"unbekannt"}"#.utf8))
-        #expect(old.onboardingDone && !old.demoMode && old.historyDays == 365 && old.coach == .rules)
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true,"demoMode":true,"coach":"unbekannt"}"#.utf8))
+        #expect(old.onboardingDone && old.historyDays == 365 && old.coach == .rules)
     }
 
     /// Eine Datei aus der Zeit vor der Frage nach dem Namen fragt einmal nach, „Nicht jetzt“ übersteht das Speichern.
@@ -182,8 +242,7 @@ import Testing
         #expect(!settings.skipsNameQuestion && settings.weatherEnabled && settings.asksForName(profile))
         profile.name = " \n"; #expect(settings.asksForName(profile) && profile.firstName == nil, "Leerraum ist kein Name")
         profile.name = "  Kim Beispiel "; #expect(!settings.asksForName(profile) && profile.firstName == "Kim" && UserProfile.trimmed(profile.name) == "Kim Beispiel")
-        profile.name = ""; settings.demoMode = true; #expect(!settings.asksForName(profile), "Beispieldaten fragen nicht")
-        settings.demoMode = false; settings.skipsNameQuestion = true
+        profile.name = ""; settings.skipsNameQuestion = true
         let read = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
         #expect(read == settings && read.skipsNameQuestion && !read.asksForName(profile))
         #expect(!AppSettings().asksForName(profile), "In der Einrichtung steht das Feld schon da")
@@ -276,13 +335,12 @@ import Testing
     // MARK: Austausch
 
     @Test func standAusAeltererVersionBleibtLesbar() throws {
-        let full = Snapshot(day: lastDay, updated: noon, sleep: 81, recovery: 70, energyCurve: [Sample(noon, 50)], headline: "Gut", waterMl: 500, bedtime: noon, tonightNeedMinutes: 480, isDemo: true)
+        let full = Snapshot(day: lastDay, updated: noon, sleep: 81, recovery: 70, energyCurve: [Sample(noon, 50)], headline: "Gut", waterMl: 500, bedtime: noon, tonightNeedMinutes: 480)
         let data = try JSONEncoder().encode(full)
         #expect(try JSONDecoder().decode(Snapshot.self, from: data) == full)
         var old = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        old["isDemo"] = nil
-        var expected = full; expected.isDemo = false
-        #expect(try JSONDecoder().decode(Snapshot.self, from: JSONSerialization.data(withJSONObject: old)) == expected)
+        old["stressIsAverage"] = nil
+        #expect(try JSONDecoder().decode(Snapshot.self, from: JSONSerialization.data(withJSONObject: old)) == full)
     }
 
     @Test func spaeteBewertungKommtAn() throws {

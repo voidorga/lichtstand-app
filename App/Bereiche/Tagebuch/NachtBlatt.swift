@@ -31,7 +31,7 @@ enum NachtFrage {
         let hasOther = open == nil && (router.sheet != nil || scenes.flatMap(\.windows).contains { $0.rootViewController?.presentedViewController != nil })
         let target = Mitteilungsziel.shared
         return NightQuestion.Situation(
-            isReady: model.isFullyLoaded && model.data.settings.onboardingDone, isDemo: model.data.settings.demoMode, isCovered: hasOther || router.next != nil,
+            isReady: model.isFullyLoaded && model.data.settings.onboardingDone, isCovered: hasOther || router.next != nil,
             hasTappedNotice: target.checkIn != nil || target.opensChanges, trainingStart: model.openSession?.start, open: open)
     }
 

@@ -29,9 +29,6 @@ enum SnapshotPublisher {
         handOver(Snapshot(day: .today), routines: [], exercises: [], maxHeartRate: HeartZones.estimatedMaximum(age: nil))
     }
 
-    /// Beispielwerte dürfen nicht stehen bleiben, wenn nach dem Ausschalten das Laden scheitert. Eigene Werte bleiben.
-    static func clearSample() { if (last ?? SharedContainer.loadSnapshot())?.isDemo == true { clear() } }
-
     /// Die Uhrzeit allein ist keine Änderung; das Kontingent für Widget-Aktualisierungen ist begrenzt.
     private static func withoutTime(_ snapshot: Snapshot) -> Snapshot {
         var copy = snapshot; copy.updated = .distantPast; return copy

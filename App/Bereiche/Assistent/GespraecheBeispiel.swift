@@ -137,8 +137,8 @@ struct GespraechBeispiel: View {
     }
 }
 
-/// Löscht und wechselt die Daten, während eine Antwort läuft. Nur für den UI-Test (`-pruefansicht gespraechsprobe -eigene`, nachgestellter Server `angehalten`).
-/// Das Ergebnis liegt außerhalb der Ansicht: Beim Wechsel der Daten baut die App alles neu auf.
+/// Löscht, bricht ab und wechselt das Modell, während eine Antwort läuft. Nur für den UI-Test (`-pruefansicht gespraechsprobe -eigene`, nachgestellter Server `angehalten`).
+/// Das Ergebnis liegt außerhalb der Ansicht: Beim Löschen von allem baut die App alles neu auf.
 struct Gespraechsprobe: View {
     @MainActor @Observable final class Ergebnis {
         static let shared = Ergebnis()
@@ -198,23 +198,18 @@ struct Gespraechsprobe: View {
         guard await until({ [one, two].allSatisfy { model.data.talks[$0]?.items.last?.isCut == false } }) else { return "von zwei Antworten fehlt eine" }
 
         guard let own = await begin(model) else { return silent }
-        await model.setDemoMode(true); await untilOver()
-        guard model.data.talks[own] == nil else { return "ein eigenes Gespräch steht in den Beispieldaten" }
-        await model.setDemoMode(false)
-        guard model.data.talks[own]?.items.last?.isCut == true else { return "das eigene Gespräch fehlt nach dem Wechsel" }
+        talks.forgetAll(keepsPlan: true); await untilOver()
+        guard model.data.talks[own]?.items.last?.isCut == true else { return "das Gespräch fehlt nach dem Abbrechen, oder die Antwort lief weiter" }
 
         // Dasselbe mit einem geladenen Gespräch, dazu „Nochmal versuchen“.
         talks.open(own, model)
         guard talks.current.failure?.remedies.contains(.retry) == true else { return "nach dem Laden fehlt „Nochmal versuchen“" }
         talks.current.retry(model)
         guard await hasText() else { return "der zweite Versuch bleibt aus" }
-        await model.setDemoMode(true); await untilOver()
-        guard model.data.talks[own] == nil else { return "ein geladenes Gespräch steht in den Beispieldaten" }
-        await model.setDemoMode(false)
-        guard model.data.talks[own]?.items.count == 2 else { return "das geladene Gespräch fehlt nach dem Wechsel" }
+        talks.forgetAll(keepsPlan: true); await untilOver()
+        guard model.data.talks[own]?.items.count == 2 else { return "das geladene Gespräch fehlt nach dem Abbrechen" }
 
         // Verlassen, während die App noch einträgt: Danach darf das vertrauliche Gespräch nicht für immer als benutzt gelten.
-        await model.setDemoMode(true)
         let coach = model.data.settings.coach
         model.update(\.settings, recompute: false) { $0.coach = .rules }
         talks.prepare(for: model); talks.startNew(.init(lifetime: .hour))
@@ -226,18 +221,13 @@ struct Gespraechsprobe: View {
         talks.prune(model, at: Gespraeche.now.addingTimeInterval(7200))
         guard model.data.talks[secret] == nil else { return "das vertrauliche Gespräch läuft nicht ab" }
         model.update(\.settings, recompute: false) { $0.coach = coach }
-        await model.setDemoMode(false)
         talks.prepare(for: model)
 
-        // Vertraulich bleibt innerhalb derselben Daten erhalten, geht aber nie zwischen Beispieldaten und eigenen mit.
-        for isDemo in [true, false] {
-            talks.startNew(.init(lifetime: .day))
-            model.update(\.settings, recompute: false) { $0.thoroughModel.toggle() }
-            talks.prepare(for: model)
-            guard talks.current.lifetime == .day else { return "ein anderes Modell macht aus vertraulich normal" }
-            await model.setDemoMode(isDemo); talks.prepare(for: model)
-            guard talks.current.lifetime == nil else { return "vertraulich ging beim Wechsel der Daten mit" }
-        }
+        talks.startNew(.init(lifetime: .day))
+        model.update(\.settings, recompute: false) { $0.thoroughModel.toggle() }
+        talks.prepare(for: model)
+        guard talks.current.lifetime == .day else { return "ein anderes Modell macht aus vertraulich normal" }
+        talks.startNew(.normal)
 
         guard await begin(model) != nil else { return silent }
         talks.forgetAll(keepsPlan: false)

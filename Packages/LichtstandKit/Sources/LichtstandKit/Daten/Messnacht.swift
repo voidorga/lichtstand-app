@@ -82,6 +82,7 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
         appleSource = apple.source
     }
 
+    #if DEBUG
     /// Für die Beispieldaten, passend zum gezeigten Wert der Nacht. In jeder dritten Nacht zählt eine gestörte Messreihe nicht. Abwechselnd bleibt
     /// dann nur eine übrig, oder eine weitere liegt zu weit weg von den anderen.
     public static func demo(_ day: DayKey, value: Double, from start: Date) -> MeasuredNight {
@@ -101,4 +102,5 @@ public struct MeasuredNight: Sendable, Equatable, Identifiable {
         night.appleSource = .empty
         return night
     }
+    #endif
 }

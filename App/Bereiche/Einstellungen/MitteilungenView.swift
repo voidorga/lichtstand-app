@@ -30,7 +30,6 @@ struct MitteilungenZeile: View {
         let settings = model.data.settings
         let chosen = [settings.notifyMorning ? "Morgenbericht" : nil, settings.notifyBedtime ? "Zeit fürs Bett" : nil].compactMap { $0 }
         if chosen.isEmpty { return "Aus" }
-        if settings.demoMode { return "Pausiert, Demo-Modus ist an" }
         return isDenied ? "In iOS ausgeschaltet" : chosen.joined(separator: ", ")
     }
 }
@@ -62,7 +61,6 @@ private struct NachrichtenAbschnitt: View {
 
     private var note: String? {
         let settings = model.data.settings
-        if settings.demoMode { return "Im Demo-Modus kommen keine Mitteilungen." }
         guard settings.notifyMorning || settings.notifyBedtime, !Reminders.knowsTimes(today: model.today) else { return nil }
         return "Die Uhrzeiten entstehen aus deinem Schlaf. Sobald die erste Nacht ausgewertet ist, geht es los."
     }

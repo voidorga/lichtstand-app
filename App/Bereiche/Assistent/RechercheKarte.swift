@@ -95,7 +95,7 @@ struct RechercheKarte: View {
     private var hold: ResearchQuestion.Hold? { RegelCoach.researchHold(card.question, model: model) }
     /// Eine Quelle für jeden Satz um das Feld und dafür, ob „Suchen“ geht.
     private var prospect: ResearchProspect {
-        ResearchProspect(isDemo: model.isServerBlocked, canContinue: talk.maySearch(model), isLoading: model.awaitsFirstValues, hold: hold,
+        ResearchProspect(canContinue: talk.maySearch(model), isLoading: model.awaitsFirstValues, hold: hold,
                          soundsPersonal: PersonalHint.applies(to: card.question, values: PersonalHint.values(model.record(model.day), model.output.days[model.day])))
     }
 

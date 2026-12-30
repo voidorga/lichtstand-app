@@ -49,7 +49,7 @@ struct HealthEinstellungenView: View {
     var body: some View {
         Form {
             if !HealthGateway.isAvailable {
-                Section { Text.ganz("Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.").foregroundStyle(Theme.textSoft) }.listRowBackground(Theme.card)
+                Section { Text.ganz("Auf diesem Gerät gibt es kein Apple Health. Eintragen kannst du trotzdem alles selbst.").foregroundStyle(Theme.textSoft) }.listRowBackground(Theme.card)
             } else if model.needsHealthAccess {
                 firstAccess
                 state
@@ -120,7 +120,7 @@ struct HealthEinstellungenView: View {
             }
             .formularZeile(isLocked: model.isRefreshing)
         } header: { FormTitel("Daten") } footer: {
-            Text.ganz(model.data.settings.demoMode ? "Im Demo-Modus zeigt Lichtstand Beispieldaten und liest nichts aus Apple Health." : "Ein längerer Zeitraum macht das Laden langsamer.")
+            Text.ganz("Ein längerer Zeitraum macht das Laden langsamer.")
         }
         .listRowBackground(Theme.card)
     }

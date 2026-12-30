@@ -57,8 +57,6 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         return Fall(rawValue: args[i + 1]) ?? .text
     }()
     static let isOn = fall != nil
-    /// `-server-beispiel`: Beispieldaten sperren den Server wie in der echten App.
-    static let isDemo = isOn && Pruefansicht.arguments.contains("-server-beispiel")
     static let isMoved = isOn && Pruefansicht.arguments.contains("-server-umzug")
     static let isSignedIn = isOn && !isMoved && !Pruefansicht.arguments.contains("-server-neu")
     static let hasOldKey = Pruefansicht.arguments.contains("-alter-schluessel")

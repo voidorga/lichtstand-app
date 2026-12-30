@@ -33,8 +33,10 @@ enum DokumentFehler: LocalizedError {
     /// Eigener Ordner der App, nicht der gemeinsame mit Widgets und Uhr. Er kommt wie alle eigenen Daten in die Gerätesicherung.
     nonisolated static let store = DocumentStore(folder: URL.applicationSupportDirectory.appending(path: "befunde", directoryHint: .isDirectory))
 
-    /// Im Demo-Modus Hinzugefügtes. Es wird nie gespeichert.
+    #if DEBUG
+    /// In Bedientests zu den Beispieldaten Hinzugefügtes. Es wird nie gespeichert.
     @ObservationIgnored private var samples: [UUID: Data] = [:]
+    #endif
     /// Kleine Bilder für die Liste. iOS räumt sie weg, wenn der Speicher knapp wird.
     @ObservationIgnored private let pictures = NSCache<NSUUID, UIImage>()
 
@@ -44,25 +46,25 @@ enum DokumentFehler: LocalizedError {
     func add(_ new: NeuesDokument, to model: AppModel, generation: Int) async throws -> HealthDocument {
         guard model.dataGeneration == generation else { throw DokumentFehler.outdated }
         if let twin = model.data.documents.twin(of: new.checksum) { throw DokumentFehler.alreadyThere(twin.title) }
-        let document = HealthDocument(title: new.title, added: Date(), pages: new.pages, checksum: new.checksum), isDemo = model.data.settings.demoMode
-        if isDemo { samples[document.id] = new.pdf } else {
-            samples = [:]
-            let store = Self.store
-            do { try await Task.detached(priority: .userInitiated) { try store.add(new.pdf, as: document.id) }.value } catch { throw DokumentFehler.notSaved }
-            guard model.dataGeneration == generation else { try? store.remove(document.id); throw DokumentFehler.outdated }
-        }
+        let document = HealthDocument(title: new.title, added: Date(), pages: new.pages, checksum: new.checksum)
+        #if DEBUG
+        if model.showsSamples { samples[document.id] = new.pdf; model.update(\.documents, recompute: false) { $0.append(document) }; return document }
+        #endif
+        let store = Self.store
+        do { try await Task.detached(priority: .userInitiated) { try store.add(new.pdf, as: document.id) }.value } catch { throw DokumentFehler.notSaved }
+        guard model.dataGeneration == generation else { try? store.remove(document.id); throw DokumentFehler.outdated }
         model.update(\.documents, recompute: false) { $0.append(document) }
         return document
     }
 
     func remove(_ document: HealthDocument, from model: AppModel) throws {
-        if model.data.settings.demoMode { samples[document.id] = nil } else { try Self.store.remove(document.id) }
+        if !model.showsSamples { try Self.store.remove(document.id) }
         pictures.removeObject(forKey: document.id as NSUUID)
         model.update(\.documents, recompute: false) { $0.removeAll { $0.id == document.id } }
     }
 
     func pdf(_ document: HealthDocument, _ model: AppModel) async throws -> Data {
-        if model.data.settings.demoMode { return samples[document.id] ?? Musterdokument.pdf(document) }
+        if let known = sample(document, model) { return known }
         let url = Self.store.url(document.id)
         guard let data = try? await Task.detached(priority: .userInitiated, operation: { try Data(contentsOf: url) }).value else { throw DokumentFehler.missing }
         return data
@@ -71,15 +73,23 @@ enum DokumentFehler: LocalizedError {
     /// Erste Seite, klein für die Liste oder groß für die Seite des Dokuments. Nur die kleinen bleiben im Speicher.
     func picture(_ document: HealthDocument, isLarge: Bool, _ model: AppModel) async -> UIImage? {
         if !isLarge, let known = pictures.object(forKey: document.id as NSUUID) { return known }
-        let sample: Data? = model.data.settings.demoMode ? samples[document.id] ?? Musterdokument.pdf(document) : nil
+        let drawn = sample(document, model)
         let url = Self.store.url(document.id), size = isLarge ? CGSize(width: 1000, height: 1400) : CGSize(width: 260, height: 364)
         let picture = await Task.detached(priority: .userInitiated) { () -> UIImage? in
             // Von der Platte liest PDFKit nur, was es für die Seite braucht.
-            let pdf = if let sample { PDFDocument(data: sample) } else { PDFDocument(url: url) }
+            let pdf = if let drawn { PDFDocument(data: drawn) } else { PDFDocument(url: url) }
             return pdf?.page(at: 0)?.thumbnail(of: size, for: .cropBox)
         }.value
         if !isLarge, let picture { pictures.setObject(picture, forKey: document.id as NSUUID) }
         return picture
+    }
+
+    /// Die Seiten zu den Beispieldaten der Bedientests, sonst `nil`: Dann liegt die Datei im Ordner.
+    private func sample(_ document: HealthDocument, _ model: AppModel) -> Data? {
+        #if DEBUG
+        if model.showsSamples { return samples[document.id] ?? Musterdokument.pdf(document) }
+        #endif
+        return nil
     }
 }
 
@@ -145,6 +155,7 @@ enum Dokumentleser {
     }
 }
 
+#if DEBUG
 /// Zeichnet die erfundenen Seiten zu den Beispieldokumenten.
 enum Musterdokument {
     static func pdf(_ document: HealthDocument) -> Data {
@@ -189,3 +200,4 @@ enum Musterdokument {
         }
     }
 }
+#endif

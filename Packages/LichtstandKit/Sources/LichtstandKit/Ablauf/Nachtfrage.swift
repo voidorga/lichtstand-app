@@ -11,7 +11,6 @@ public enum NightQuestion {
     public struct Situation: Sendable {
         /// Einrichtung fertig und eigene Daten vollständig gelesen.
         public var isReady: Bool
-        public var isDemo: Bool
         /// Ein anderes Blatt ist offen oder unterwegs.
         public var isCovered: Bool
         /// Eine angetippte Mitteilung wartet darauf, geöffnet zu werden.
@@ -20,8 +19,8 @@ public enum NightQuestion {
         public var trainingStart: Date?
         /// Das Blatt mit der Frage ist schon offen, für die Antworten dieses Tages.
         public var open: DayKey?
-        public init(isReady: Bool, isDemo: Bool, isCovered: Bool, hasTappedNotice: Bool, trainingStart: Date? = nil, open: DayKey? = nil) {
-            self.isReady = isReady; self.isDemo = isDemo; self.isCovered = isCovered; self.hasTappedNotice = hasTappedNotice
+        public init(isReady: Bool, isCovered: Bool, hasTappedNotice: Bool, trainingStart: Date? = nil, open: DayKey? = nil) {
+            self.isReady = isReady; self.isCovered = isCovered; self.hasTappedNotice = hasTappedNotice
             self.trainingStart = trainingStart; self.open = open
         }
     }
@@ -33,7 +32,7 @@ public enum NightQuestion {
     public static func step(at now: Date, in situation: Situation, asked: DayKey?, tags: [JournalTag], journal: [JournalEntry], calendar: Calendar = .current) -> Step {
         guard !situation.hasTappedNotice else { return .nothing }
         let isTraining = situation.trainingStart.map { now.timeIntervalSince($0) < longestTraining } ?? false
-        let isAllowed = situation.isReady && !situation.isDemo && !situation.isCovered && !isTraining
+        let isAllowed = situation.isReady && !situation.isCovered && !isTraining
         let due = isAllowed ? day(at: now, asked: asked, tags: tags, journal: journal, calendar: calendar) : nil
         if let open = situation.open {
             let isOver = open < DayKey(now, calendar: calendar).adding(-1, calendar: calendar) && calendar.component(.hour, from: now) >= firstHour

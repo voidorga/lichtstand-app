@@ -16,6 +16,14 @@ actor LocalStore {
     #if DEBUG
     /// Für den Bedientest: beschädigt die Plandatei, bevor sie gelesen wird.
     func breakPlans() { try? Data("kaputt".utf8).write(to: Self.folder.appendingPathComponent("plaene.json")) }
+
+    /// Für den Bedientest: die Einstellungen, wie sie bis 1.1 mit eingeschaltetem Demo-Modus aussahen.
+    func addOldDemoMode() {
+        let file = Self.folder.appendingPathComponent("einstellungen.json")
+        guard let data = try? Data(contentsOf: file), var settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        settings["demoMode"] = true
+        try? JSONSerialization.data(withJSONObject: settings).write(to: file)
+    }
     #endif
 
     /// Sichert die eigenen Daten, nie die Beispieldaten.

@@ -57,8 +57,7 @@ import Testing
 
     /// Wiedergefundenes gehört zu den eigenen Daten, auch wenn gerade die Beispieldaten zu sehen sind.
     @Test func wiedergefundenesLandetNichtImBeispiel() {
-        var own = UserCollections(); own.settings.demoMode = true
-        var data = UserData(own: own)
+        var data = UserData(); data.useSamples()
         data.recover([document("Blutbild")])
         #expect(data.own.documents.count == 1 && data.shown.documents.isEmpty)
     }
@@ -100,7 +99,7 @@ import Testing
 
     /// Im Beispiel gibt es Dokumente, in den eigenen Daten kommen sie nie an.
     @Test func beispielBleibtBeispiel() {
-        var data = UserData(); data.change(\.settings) { $0.demoMode = true }
+        var data = UserData(); data.useSamples()
         data.show(sample: UserCollections(demo: DemoData.make(days: 20, now: at(lastDay, 19), calendar: berlin)), for: lastDay)
         #expect(data.shown.documents.count == 3 && Set(data.shown.documents.map(\.id)).count == 3 && data.own.documents.isEmpty)
         data.change(\.documents) { $0.append(document("Neu")) }

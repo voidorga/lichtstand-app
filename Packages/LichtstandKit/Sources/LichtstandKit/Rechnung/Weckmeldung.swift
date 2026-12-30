@@ -21,7 +21,7 @@ public enum WakeReport {
         case .denied, .notArmed:
             guard isChecked else { return nil }
             isArmed = false
-        case .off, .example, .expiring: isArmed = false
+        case .off, .expiring: isArmed = false
         }
         var skipped: Date?
         if case .confirmed(let date, _) = display.status { skipped = date }

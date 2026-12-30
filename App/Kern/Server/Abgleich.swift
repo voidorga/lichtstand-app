@@ -126,7 +126,6 @@ final class Abgleich {
         guard let engine else { return "" }
         if engine.isStopping { return "Kopie wird gelöscht" }
         if engine.leftover != nil { return "Hinweis zu deiner früheren Kopie" }
-        if isBlocked { return "Pausiert, Demo-Modus ist an" }
         if ServerZugang.shared.access == .expired { return "Anmeldung abgelaufen" }
         if engine.isUnchecked { return engine.connectionProblem == nil ? "Wird geprüft" : "Noch nicht geprüft" }
         if engine.isWithdrawing || engine.isApprovalOpen { return "Verbindung wird geprüft" }

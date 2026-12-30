@@ -19,11 +19,6 @@ struct WeckerStellenSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    if model.wecker.display.isDemo {
-                        TimelineView(.everyMinute) { time in
-                            if let demo = model.wecker.display.demo(now: time.date) { WeckerText(demo.text).font(.subheadline).foregroundStyle(demo.tone.color).fixedSize(horizontal: false, vertical: true) }
-                        }
-                    }
                     DatePicker("Weckzeit", selection: time, displayedComponents: .hourAndMinute)
                         .datePickerStyle(.wheel).labelsHidden().environment(\.locale, HeuteText.locale)
                         .frame(maxWidth: .infinity).frame(height: 150).mask { wheelFade }.glassCard(padding: Theme.Space.s)

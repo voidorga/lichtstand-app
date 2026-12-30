@@ -26,7 +26,6 @@ struct CheckInsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(AppRouter.self) private var router
     @State private var edited: Bearbeitet?
     @State private var doomed: CheckIn?
     @State private var problem: String?
@@ -63,15 +62,12 @@ struct CheckInsView: View {
 
     // MARK: Zustände
 
-    @ViewBuilder private var needsClaude: some View {
+    private var needsClaude: some View {
         Section {
-            EmptyNote(symbol: "sparkles", title: model.isServerBlocked ? "Nicht mit Beispieldaten" : "Dafür brauchst du Claude",
-                      text: model.isServerBlocked ? "Check-ins fragen Claude nach deinen eigenen Werten. Im Demo-Modus geht das nicht."
-                          : "Check-ins beantwortet nur Claude. Wähle „Lichtstand mit Claude“ eine Seite zurück aus und stimme zu.\(checkIns.isEmpty ? "" : " Bis dahin kommt keine Mitteilung.")")
+            EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Claude",
+                      text: "Check-ins beantwortet nur Claude. Wähle „Lichtstand mit Claude“ eine Seite zurück aus und stimme zu.\(checkIns.isEmpty ? "" : " Bis dahin kommt keine Mitteilung.")")
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
         }
-        // Eigener Abschnitt: Unter der runden Karte stünde die Zeile sonst mit eckigen Oberkanten.
-        if model.isServerBlocked { Section { Button(ganz: "Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile() }.listRowBackground(Theme.card) }
     }
 
     private var denied: some View {

@@ -48,7 +48,7 @@ struct SchlafzielBlatt: View {
 
     private func save() {
         let goal: Double? = followsAdvice ? nil : value
-        if !model.data.settings.demoMode { model.update(\.profile) { $0.sleepNeedOverride = goal } }
+        model.update(\.profile) { $0.sleepNeedOverride = goal }
         dismiss()
     }
 }

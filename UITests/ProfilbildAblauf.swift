@@ -24,7 +24,7 @@ extension AblaufTests {
     private func crop(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any)["ausschnitt"].firstMatch }
     private func isClosed(_ user: Bediener) -> Bool { user.sheetTitle("Profilbild").waitForNonExistence(timeout: 15) }
 
-    /// Hinzufügen, mit Knöpfen und Finger zuschneiden, ändern und entfernen, jeweils auch nach einem Neustart. Mit Beispieldaten ist es nicht zu sehen.
+    /// Hinzufügen, mit Knöpfen und Finger zuschneiden, ändern und entfernen, jeweils auch nach einem Neustart. Andere Bedientests mit Beispieldaten zeigen es nie.
     func testProfilbild() {
         var user = openProfile(["-frisch", "-bild-probe", "berge,see"])
         user.expect("Bild hinzufügen"); user.settle(); user.photograph("profilbild-ohne", in: self)
@@ -54,7 +54,7 @@ extension AblaufTests {
         user.tap("Foto auswählen"); XCTAssertTrue(crop(user).isThere(within: 20)); user.tap("Sichern"); XCTAssertTrue(isClosed(user), "Das Ändern ging nicht")
         user.settle(); user.photograph("profilbild-geaendert", in: self)
 
-        let demo = Bediener("einstellungen"); demo.tap("Profil"); demo.expect("Im Demo-Modus gehört dieses Profil"); demo.settle(); demo.photograph("profilbild-demo", in: self)
+        let demo = Bediener("einstellungen"); demo.tap("Profil"); demo.expect("Zielwerte"); demo.settle()
         XCTAssertFalse(demo.element("Bild ändern").exists || demo.element("Bild hinzufügen").exists, "Mit Beispieldaten lässt sich das eigene Bild ändern")
 
         user = openProfile([]); user.tap("Bild ändern"); user.tap("Bild entfernen"); user.expect("Bild entfernen?"); user.settle(); user.photograph("profilbild-entfernen", in: self)

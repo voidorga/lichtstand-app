@@ -85,7 +85,7 @@ import Testing
 
     // MARK: Was in der App los ist
 
-    private let free = NightQuestion.Situation(isReady: true, isDemo: false, isCovered: false, hasTappedNotice: false)
+    private let free = NightQuestion.Situation(isReady: true, isCovered: false, hasTappedNotice: false)
     private let today = DayKey(year: 2026, month: 5, day: 12)
 
     private func step(_ day: DayKey, _ hour: Int, _ situation: NightQuestion.Situation, asked: DayKey? = nil, journal: [JournalEntry] = []) throws -> NightQuestion.Step {
@@ -98,7 +98,6 @@ import Testing
     @Test func vorrang() throws {
         #expect(try step(today, 8, free) == .ask(today.adding(-1)))
         #expect(try step(today, 8, changed { $0.isReady = false }) == .nothing)
-        #expect(try step(today, 8, changed { $0.isDemo = true }) == .nothing)
         #expect(try step(today, 8, changed { $0.isCovered = true }) == .nothing)
         #expect(try step(today, 8, changed { $0.hasTappedNotice = true }) == .nothing)
         #expect(try step(today, 8, free, asked: today) == .nothing, "Am Tag der Einrichtung")
