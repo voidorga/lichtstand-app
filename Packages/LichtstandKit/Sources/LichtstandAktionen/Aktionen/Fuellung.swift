@@ -186,6 +186,6 @@ public enum ChatSharing {
 }
 
 private extension VitalReport {
-    /// Aus wie vielen Messungen ein Wert stammt, bleibt auf dem Gerät.
-    var withoutCount: VitalReport { var copy = self; copy.measurements = nil; return copy }
+    /// Aus wie vielen Messungen ein Wert stammt und wie weit sie auseinanderliegen, bleibt auf dem Gerät.
+    var withoutCount: VitalReport { var copy = self; copy.measurements = nil; copy.isSpread = nil; return copy }
 }

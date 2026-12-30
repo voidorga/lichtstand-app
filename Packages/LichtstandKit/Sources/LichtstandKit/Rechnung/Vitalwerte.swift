@@ -54,10 +54,11 @@ struct VitalsModel {
                 history[kind, default: []].append((day.number, Sample(day.start, value)))
             }
             any = any || value != nil || stats != nil
+            let isCounted = kind == .hrv && basis.variability == .rmssd && value != nil
             let recent = (history[kind] ?? []).suffix(30).filter { $0.day > day.number - 30 }.map(\.sample)
             return VitalReport(kind: kind, name: info.name, unit: info.unit, value: value, low: low, high: high,
                                standing: Self.standing(kind, value: value, low: low, high: high), history: recent,
-                               measurements: kind == .hrv && basis.variability == .rmssd && value != nil ? day.record.overnightSeries : nil)
+                               measurements: isCounted ? day.record.overnightSeries : nil, isSpread: isCounted ? day.record.overnightIsSpread : nil)
         }
         return any ? reports : []
     }
@@ -93,6 +94,41 @@ public extension VitalReport {
         default: return nil
         }
     }
+    /// Nur bei der HRV als RMSSD, sonst ist nichts über die Messungen bekannt.
+    var doubt: NightDoubt? { NightDoubt(value: value, count: measurements, isSpread: isSpread ?? false, range: range) }
+    var range: ClosedRange<Double>? {
+        guard let low, let high, low <= high else { return nil }
+        return low...high
+    }
+
+    /// Durchschnitt der HRV aus den sieben Nächten bis zu diesem Tag. Rechnet mit `history`, also immer mit einer einzigen Größe (`NightBasis`).
+    func week(until day: DayKey, calendar: Calendar = .current) -> WeekAverage? {
+        guard kind == .hrv else { return nil }
+        let nights = history.filter { sample in
+            let number = DayKey(sample.date, calendar: calendar).number
+            return number > day.number - WeekAverage.days && number <= day.number
+        }
+        return WeekAverage(nights.map(\.value))
+    }
+    /// Derselbe Durchschnitt für jeden Tag des Verlaufs. Er beginnt am siebten Tag: Was vor dem Verlauf liegt, ist hier nicht bekannt.
+    func weekCurve(until day: DayKey, calendar: Calendar = .current) -> [Sample] {
+        ((WeekAverage.days - 30)...0).compactMap { offset -> Sample? in
+            let date = day.adding(offset)
+            guard let average = week(until: date, calendar: calendar)?.value else { return nil }
+            return Sample(date.start(calendar), average)
+        }
+    }
+}
+
+/// Mittel der Nächte mit Wert aus sieben Tagen. Jede Nacht zählt gleich, egal aus wie vielen Messungen.
+public struct WeekAverage: Sendable, Equatable {
+    public static let days = 7
+    /// Mehr als die halbe Woche. In echten Nächten liegt er damit etwa halb so oft weit daneben wie der Wert einer Nacht (`docs/BERECHNUNG.md`).
+    public static let minimum = 4
+    public var nights: Int
+    /// `nil` unter vier Nächten.
+    public var value: Double?
+    init(_ values: [Double]) { nights = values.count; value = nights >= Self.minimum ? Maths.mean(values) : nil }
 }
 
 public extension VitalReport.Kind {

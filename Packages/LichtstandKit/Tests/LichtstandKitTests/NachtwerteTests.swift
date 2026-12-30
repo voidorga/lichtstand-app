@@ -213,13 +213,13 @@ import Testing
         let one = shown([120, 50, 48])
         #expect(one.night.value == 49 && one.night.counted == 2 && one.count == 2); #expect(one.night.series.count == 3 && one.night.series.map(one.night.isOutlier) == [true, false, false])
         #expect(one.night.ownRMSSD == .init(night: [50, 48], deep: []))
-        // Es bleibt nur eine: Dann steht überall „aus 1 Messung“ und „weniger sicher“.
+        // Es bleibt nur eine. Weniger sicher ist sie erst außerhalb des üblichen Bereichs.
         let two = shown([120, 50, 20])
-        #expect(two.night.isUncertain && !one.night.isUncertain)
+        #expect(two.night.doubt(in: nil) == nil && two.night.doubt(in: 40...60) == nil && two.night.doubt(in: 60...90) == .single && one.night.doubt(in: 60...90) == nil)
         #expect(two.night.value == 50 && two.night.counted == 1 && two.count == 1); #expect(two.night.series.map(two.night.isOutlier) == [true, false, true])
         // Eine gestörte ist kein Ausreißer, und mit nur zwei guten gibt es keinen.
         let pair = shown([120, 50, nil])
-        #expect(!pair.night.isUncertain && pair.night.value == 85 && pair.night.counted == 2 && pair.count == 2); #expect(!pair.night.series.contains(where: pair.night.isOutlier))
+        #expect(pair.night.doubt(in: 90...95) == nil && pair.night.value == 85 && pair.night.counted == 2 && pair.count == 2); #expect(!pair.night.series.contains(where: pair.night.isOutlier))
         // Solange eine fehlt, ist noch keine ein Ausreißer: Kommt eine vierte mit 32 dazu, zählt auch die 30.
         let more = series + [stamp(6)]
         var cache = NightCache()
@@ -358,6 +358,62 @@ import Testing
         let hrv = vital(.hrv, run(history(40) { $1.overnightRMSSD = 40; $1.overnightSeries = $0 == 0 ? 1 : 3 }))
         #expect(hrv.value == 40 && hrv.measurements == 1)
         #expect(vital(.hrv, run(history(40) { $1.overnightSeries = 1 })).measurements == nil)
+    }
+
+    /// Zwei Messungen, vier Stunden auseinander: Der Wert bleibt ihr Mittel, erst ab dem 2,5-Fachen steht „weniger sicher“ dabei.
+    @Test func zweiWeitAuseinander() {
+        let night = SleepSession(segments: [segment(0, 7)]), series = [stamp(1), stamp(5)], noon = at(lastDay, 12)
+        func cache(_ values: [Double?]) -> NightCache {
+            var cache = NightCache()
+            for (item, value) in zip(series, values) { cache.setMeasure(result(value), series: item.id) }
+            return cache
+        }
+        let cases: [(values: [Double?], value: Double?, isSpread: Bool?)] = [([40, 101], 70.5, true), ([40, 100], 70, false), ([101, 40], 70.5, true), ([40, nil], 40, false), ([nil, nil], nil, nil)]
+        for (values, value, isSpread) in cases {
+            #expect(cache(values).variability(in: night, series: series, at: noon) == value); #expect(cache(values).isSpread(in: night, series: series, at: noon) == isSpread, "\(values)")
+            #expect((MeasuredNight(day: lastDay, night: night, series: series, cache: cache(values), at: noon).doubt(in: nil) == .spread) == (isSpread ?? false))
+        }
+    }
+
+    /// Die Anzahl allein ist kein Hinweis, sonst stünde er bei manchen Uhren fast jede Nacht da.
+    @Test func wenigerSicher() {
+        func doubt(_ value: Double, _ count: Int?, isSpread: Bool = false, nights: Int = 40) -> NightDoubt? {
+            vital(.hrv, run(history(nights) { $1.overnightRMSSD = $0 == 0 ? value : 60 + Double($0 % 7); $1.overnightSeries = $0 == 0 ? count : 2; $1.overnightIsSpread = $0 == 0 && isSpread })).doubt
+        }
+        #expect(doubt(63, 1) == nil && doubt(63, 2) == nil && doubt(130, 2) == nil); #expect(doubt(130, 1) == .single && doubt(30, 1) == .single)
+        #expect(doubt(63, 2, isSpread: true) == .spread); #expect(doubt(130, nil) == nil)
+        #expect(doubt(130, 1, nights: 3) == nil, "Ohne üblichen Bereich lässt sich nichts sagen")
+    }
+
+    /// Der Schnitt von Hand: nur Nächte mit Wert, jede zählt gleich, ab vier. Am letzten Tag zählt der achte Tag davor nicht mehr mit.
+    @Test func schnittDerWoche() {
+        func week(_ values: [Int: Double], substitute: Double? = 60) -> (WeekAverage?, VitalReport) {
+            let hrv = vital(.hrv, run(history(40) { $1.overnightRMSSD = $0 < 8 ? values[$0] : 200; $1.overnightHRV = substitute; $1.overnightSeries = $0 == 1 ? 3 : 1 }))
+            return (hrv.week(until: lastDay, calendar: berlin), hrv)
+        }
+        let four = week([0: 40, 1: 80, 3: 50, 6: 70, 7: 500])
+        #expect(four.0?.nights == 4 && four.0?.value == 60)
+        // Ohne Wert in der letzten Nacht bleibt der Schnitt, unter vier Nächten gibt es keinen.
+        let without = week([1: 80, 3: 50, 5: 40, 6: 70])
+        #expect(without.1.value == nil && without.0?.value == 60)
+        let three = week([0: 40, 1: 80, 3: 50])
+        #expect(three.0?.nights == 3 && three.0?.value == nil)
+        #expect(vital(.restingHeartRate, run(history(40))).week(until: lastDay, calendar: berlin) == nil)
+        // Die Linie beginnt am siebten Tag des Verlaufs und endet beim gezeigten Schnitt.
+        let curve = four.1.weekCurve(until: lastDay, calendar: berlin)
+        #expect(curve.first?.date == lastDay.adding(-23).start(berlin) && curve.first?.value == 200); #expect(curve.last?.date == lastDay.start(berlin) && curve.last?.value == 60)
+    }
+
+    /// Gilt SDNN, rechnet der Schnitt nur mit SDNN, auch wenn einzelne Nächte einen RMSSD haben.
+    @Test func schnittMischtNie() {
+        let hrv = vital(.hrv, run(history(40) { if $0 < 10 { $1.overnightRMSSD = 40 } }))
+        #expect(hrv.week(until: lastDay, calendar: berlin)?.value == 60); #expect(hrv.weekCurve(until: lastDay, calendar: berlin).allSatisfy { $0.value == 60 })
+    }
+
+    /// Der Schnitt steht nur daneben: Mit denselben letzten Werten bleibt die Erholung gleich, egal ob Nächte „weit auseinander“ heißen.
+    @Test func hinweisAendertDieErholungNicht() {
+        func score(_ isSpread: Bool) -> Double? { run(history(40) { $1.overnightRMSSD = 60 + Double($0 % 7); $1.overnightSeries = 2; $1.overnightIsSpread = isSpread }).days[lastDay]?.recovery?.score }
+        #expect(score(true) != nil && score(true) == score(false))
     }
 
     @Test func ohneZugriffBleibtEsBeiSDNN() {
