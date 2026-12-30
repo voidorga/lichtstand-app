@@ -45,7 +45,8 @@ struct WeckerView: View {
                 timeCard(display, now: now)
                 readiness(display, now: now)
             }
-            explanation(display, now: now)
+            // Ohne Uhr gibt es vor dem ersten Stellen nichts zu erklären.
+            if display.hasWatch || !display.alarm.isUntouched { explanation(display, now: now) }
         }
     }
 

@@ -30,9 +30,7 @@ struct EinstellungenView: View {
 
     private var general: some View {
         Section {
-            NavigationLink { UebersichtEinstellungenView() } label: {
-                FarbLabel("Übersicht", "square.grid.2x2.fill", Theme.accent, detail: UebersichtEinstellungenView.summary(model.data.settings))
-            }
+            NavigationLink { UebersichtEinstellungenView() } label: { FarbLabel("Übersicht", "square.grid.2x2.fill", Theme.accent) }
             MitteilungenZeile()
             NavigationLink { WeckerView() } label: { alarmLabel }
             NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "circle.dashed", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
@@ -56,12 +54,12 @@ struct EinstellungenView: View {
 
     private var assistant: some View {
         Section {
-            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Assistent", "bubble.left.and.text.bubble.right.fill", Theme.sleep, detail: model.coach.coachName) }
+            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Lichtstand Intelligence", "bubble.left.and.text.bubble.right.fill", Theme.sleep) }
             if Abgleich.shared.isOffered {
                 NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
             }
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
-        } header: { FormTitel("Assistent und KI") } footer: {
+        } header: { FormTitel("Lichtstand Intelligence") } footer: {
             Text.ganz("Unter „Änderungen“ steht, was Assistent und KI geändert haben. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)

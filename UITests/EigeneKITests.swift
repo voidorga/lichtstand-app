@@ -56,7 +56,7 @@ final class EigeneKITests: XCTestCase {
 
     func testEinrichtenUndVerbinden() {
         let user = open("ki")
-        user.expect("Verbinde deine KI mit deinen Werten"); show("eigene-ki-anfang", user)
+        user.expect("Lichtstand MCP"); show("eigene-ki-anfang", user)
         user.tap("Einrichten"); user.expect("Welche KI möchtest du verbinden?"); user.expect("Was darf deine KI sehen?"); user.settle()
         user.tap("ChatGPT"); user.expect("nur mit ChatGPT Business, Enterprise oder Edu"); user.settle(); user.photograph("eigene-ki-auswahl-chatgpt", in: self)
         user.tap("Andere"); user.expect("Deine KI muss MCP können"); user.settle(); user.photograph("eigene-ki-auswahl-andere", in: self); user.tap("Claude")

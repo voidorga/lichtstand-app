@@ -22,26 +22,29 @@ extension AblaufTests {
     }
 
     private func crop(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any)["ausschnitt"].firstMatch }
+    /// Vergrößerung und Lage, wie VoiceOver sie vorliest.
+    private func place(_ user: Bediener) -> String { (crop(user).value as? String ?? "").replacingOccurrences(of: "\u{a0}", with: " ") }
     private func isClosed(_ user: Bediener) -> Bool { user.sheetTitle("Profilbild").waitForNonExistence(timeout: 15) }
 
-    /// Hinzufügen, mit Knöpfen und Finger zuschneiden, ändern und entfernen, jeweils auch nach einem Neustart. Mit Beispieldaten ist es nicht zu sehen.
+    /// Hinzufügen, mit den Fingern zuschneiden, ändern und entfernen, jeweils auch nach einem Neustart. Mit Beispieldaten ist es nicht zu sehen.
     func testProfilbild() {
         var user = openProfile(["-frisch", "-bild-probe", "berge,see"])
         user.expect("Bild hinzufügen"); user.settle(); user.photograph("profilbild-ohne", in: self)
-        user.tap("Bild hinzufügen"); user.expect("Foto auswählen"); user.expect("Nur für dich"); user.settle()
+        user.tap("Bild hinzufügen"); user.expect("Foto auswählen"); user.settle()
         XCTAssertFalse(user.element("Bild entfernen", in: .button).exists, "Ohne Bild gibt es nichts zu entfernen")
         user.photograph("profilbild-blatt-ohne", in: self)
 
         user.tap("Foto auswählen"); XCTAssertTrue(crop(user).waitForExistence(timeout: 20), "Der Ausschnitt fehlt"); user.settle()
-        let up = user.app.buttons["Nach oben schieben"].firstMatch, right = user.app.buttons["Nach rechts schieben"].firstMatch, smaller = user.app.buttons["Verkleinern"].firstMatch
-        XCTAssertFalse(up.isEnabled, "Ein queres Foto füllt den Kreis in der Höhe genau"); XCTAssertTrue(right.isEnabled); XCTAssertFalse(smaller.isEnabled)
+        XCTAssertFalse(user.app.buttons["Vergrößern"].exists || user.app.buttons["Nach oben schieben"].exists, "Zugeschnitten wird nur mit den Fingern")
+        XCTAssertEqual(place(user), "1,0-fach vergrößert, 50 % von links", "Ein queres Foto füllt den Kreis in der Höhe genau")
         user.photograph("profilbild-ausschnitt", in: self)
-        user.tap(user.app.buttons["Vergrößern"].firstMatch); user.settle()
-        XCTAssertTrue(up.isEnabled && smaller.isEnabled, "Vergrößern wirkt nicht")
-        // Mit dem Finger ganz nach rechts: Danach ist dort kein Foto mehr übrig.
+        // Zwei Finger vergrößern, danach ist auch oben und unten Spielraum.
+        crop(user).pinch(withScale: 2, velocity: 2); user.settle()
+        XCTAssertFalse(place(user).hasPrefix("1,0-fach"), "Zwei Finger vergrößern nicht: \(place(user))"); XCTAssertTrue(place(user).contains("von oben"), place(user))
+        // Mit einem Finger ganz nach rechts: Danach ist links kein Foto mehr übrig.
         let start = crop(user).coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)), end = crop(user).coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
-        for _ in 0..<2 { start.press(forDuration: 0.05, thenDragTo: end) }
-        user.settle(); XCTAssertFalse(right.isEnabled, "Das Foto lässt sich nicht mit dem Finger schieben"); XCTAssertTrue(crop(user).exists, "Beim Schieben ging das Blatt zu")
+        for _ in 0..<6 where !place(user).contains(" 0 % von links") { start.press(forDuration: 0.05, thenDragTo: end) }
+        user.settle(); XCTAssertTrue(place(user).contains(" 0 % von links"), "Das Foto lässt sich nicht mit dem Finger schieben: \(place(user))"); XCTAssertTrue(crop(user).exists, "Beim Schieben ging das Blatt zu")
         user.photograph("profilbild-geschoben", in: self)
         user.tap("Sichern"); XCTAssertTrue(isClosed(user), "Das Blatt ist nach dem Sichern noch offen")
         user.expect("Bild ändern"); user.settle(); user.photograph("profilbild-profil", in: self)
@@ -70,7 +73,7 @@ extension AblaufTests {
         user.tap("Foto auswählen"); user.expect("ließ sich nicht lesen"); user.settle(); user.photograph("profilbild-kaputt", in: self)
         user.tap("Foto auswählen"); XCTAssertTrue(crop(user).waitForExistence(timeout: 20)); user.settle(); user.photograph("profilbild-breit", in: self)
         user.tap("Anderes Foto"); user.tap("Foto auswählen"); XCTAssertTrue(crop(user).waitForExistence(timeout: 20)); user.settle()
-        XCTAssertTrue(user.app.buttons["Nach oben schieben"].firstMatch.isEnabled, "Das gedrehte Foto liegt quer"); user.photograph("profilbild-gedreht", in: self)
+        XCTAssertTrue(place(user).contains("von oben"), "Das gedrehte Foto liegt quer: \(place(user))"); user.photograph("profilbild-gedreht", in: self)
         user.tap("Sichern"); XCTAssertTrue(isClosed(user))
 
         user = openProfile(["-foto-voll", "-bild-probe", "see"])
@@ -89,7 +92,7 @@ extension AblaufTests {
         XCTAssertTrue(probe.app.staticTexts[files].waitForExistence(timeout: 30), probe.element("Export:").label)
 
         user = Bediener(keepsData: true); user.tap("Einstellungen")
-        user.tap("Daten sichern"); user.expect("Dein Profilbild liegt als Datei daneben"); user.settle(); user.photograph("profilbild-export", in: self)
+        user.tap("Daten sichern"); user.expect("Daten als JSON sichern"); user.settle(); user.photograph("profilbild-export", in: self)
         user.tap("Daten als JSON sichern"); user.tapFirst(["Sichern", "Speichern", "Save"], picture: (name: "profilbild-export-ordner", test: self)); user.expect("Deine Daten sind gesichert.", timeout: 20)
         user.tap(user.app.navigationBars["Daten sichern"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
         user.tap("Alle eigenen Daten löschen"); user.expect("Profilbild,"); user.settle(); user.photograph("profilbild-alles-loeschen", in: self)
@@ -97,7 +100,7 @@ extension AblaufTests {
         user = Bediener(keepsData: true); openProfileInApp(user); user.expect("Bild hinzufügen")
     }
 
-    /// Größte Schrift: Alles ist zu erreichen und groß genug, der Ausschnitt lässt sich nur mit Knöpfen einstellen.
+    /// Größte Schrift: Alles ist zu erreichen und groß genug.
     /// Danach Bild, Name und Ziel zusammen, im Profil und auf der Karte in den Einstellungen, in normaler und größter Schrift.
     func testProfilbildGross() {
         var user = openProfile(["-frisch", "-umbruch", "-bild-probe", "berge"] + Self.largest)
@@ -106,17 +109,15 @@ extension AblaufTests {
         user.tap("Bild hinzufügen"); user.tap("Foto auswählen"); XCTAssertTrue(crop(user).waitForExistence(timeout: 20)); user.settle()
         let small = user.smallTargets()
         XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
-        XCTAssertTrue(user.reach(user.app.buttons["Vergrößern"].firstMatch), "„Vergrößern“ ist nicht zu erreichen")
         user.photograph("riesig-profilbild-ausschnitt", pages: 3, in: self)
         user.tap("Sichern"); XCTAssertTrue(isClosed(user)); user.settle(); user.photograph("riesig-profilbild-profil", in: self)
 
-        user = openProfile(["-umbruch"]); user.tap("Worauf arbeitest du hin?"); user.type("Einen Halbmarathon laufen", into: goalField(user))
-        user.tap(user.app.buttons["Sichern"].firstMatch); XCTAssertTrue(user.sheetTitle("Mein Ziel").waitForNonExistence(timeout: 10), "Das Blatt zum Ziel ist noch offen")
+        user = openProfile(["-umbruch"]); openGoal("Worauf arbeitest du hin?", user); user.type("Einen Halbmarathon laufen", into: goalField(user)); save(user)
         typeName("Alex", user); backToSettings(user)
         user.expect("Profil, Alex, Einen Halbmarathon laufen"); user.settle(); user.photograph("bild-und-ziel-einstellungen", in: self)
         user.tap("Profil"); user.expect("Bild ändern"); user.settle()
-        let places = [user.element("Bild ändern", in: .button), user.element("Mein Ziel, ", in: .button), user.element("Zielwerte")].map(\.frame.minY)
-        XCTAssertEqual(places, places.sorted(), "Auf dem Profil stehen Bild, Ziel und Zielwerte nicht in dieser Reihenfolge")
+        let places = [user.app.staticTexts["Alex"].firstMatch, user.element("Bild ändern", in: .button), user.element("Mein Ziel, ", in: .button), user.element("Über dich")].map(\.frame.minY)
+        XCTAssertEqual(places, places.sorted(), "Auf dem Profil stehen Name, Bild, Ziel und Angaben nicht in dieser Reihenfolge")
         user.photograph("bild-und-ziel-profil", pages: 3, in: self)
 
         user = openProfile(["-umbruch"] + Self.largest); user.expect("Bild ändern"); user.settle(); user.photograph("riesig-bild-und-ziel-profil", pages: 4, in: self)

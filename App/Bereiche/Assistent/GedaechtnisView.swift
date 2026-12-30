@@ -174,7 +174,7 @@ struct GedaechtnisImport: View {
         let found = MemoryImport(text)
         Form {
             if model.coach != .claude {
-                EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Claude", text: "Zeilen aus einem Text heraussuchen kann nur Claude. Wähle es unter „Assistent“ aus oder schreib die Zeilen selbst.")
+                EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Claude", text: "Zeilen aus einem Text heraussuchen kann nur Claude. Wähle es in den Einstellungen unter „Lichtstand Intelligence“ aus oder schreib die Zeilen selbst.")
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } else if !model.data.settings.usesMemory {
                 EmptyNote(symbol: "brain.head.profile", title: "Das Gedächtnis ist aus", text: "Schalte es eine Seite zurück ein, dann kann der Assistent sich etwas merken.")

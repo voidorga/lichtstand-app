@@ -2,18 +2,20 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Angaben zur Person. Änderungen gelten beim Verlassen der Seite.
+/// Angaben zur Person und das eigene Ziel. Änderungen gelten beim Verlassen der Seite.
 struct ProfilView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft = UserProfile()
     @State private var isLoaded = false
     @State private var computedPulse: Double?
-    @State private var goal: ProfilZiel?
+    @State private var target: ProfilZiel?
+    /// Das eigene Ziel, während es bearbeitet wird.
+    @State private var goal: ZielEntwurf?
 
     var body: some View {
         Form {
-            ProfilKopf(profile: draft)
+            ProfilKopf(profile: draft, goal: $goal)
             if model.data.settings.demoMode {
                 Section { Text.ganz("Im Demo-Modus gehört dieses Profil zu den Beispieldaten und lässt sich nicht ändern. Schalte den Demo-Modus in den Einstellungen aus, um dein eigenes einzutragen.").foregroundStyle(Theme.textSoft) }
                     .listRowBackground(Theme.card)
@@ -22,28 +24,28 @@ struct ProfilView: View {
         }
         .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $goal) { $0.sheet }
+        .sheet(item: $target) { $0.sheet }
         .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
         .onChange(of: draft.birthDate) { updatePulse() }
         .onChange(of: model.awaitsFirstValues) { updatePulse() }
         .onChange(of: model.pulsePeaks) { updatePulse() }
-        .onDisappear(perform: save)
-        .onChange(of: scenePhase) { _, phase in if phase != .active { save() } }
+        .onDisappear { save(); model.keepGoal(goal); goal = nil }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { save(); model.keepGoal(goal) } }
     }
 
     @ViewBuilder private var fields: some View {
-        MeinZielAbschnitt { save(); goal = .personal }
-        // Erst sichern: Das Blatt rechnet mit Alter, Größe und Geschlecht aus dem gespeicherten Profil.
-        ProfilZielwerte(age: draft.age()) { save(); goal = $0 }
         Section {
             NameFeld(name: $draft.name)
-            GeburtsdatumFeld(date: $draft.birthDate)
+            GeburtsdatumZeile(date: $draft.birthDate)
             GeschlechtFeld(sex: $draft.sex)
             ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $draft.heightCm)
         } header: {
             FormTitel("Über dich", info: ["Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel."])
         }
         .listRowBackground(Theme.card)
+
+        // Erst sichern: Das Blatt rechnet mit Alter, Größe und Geschlecht aus dem gespeicherten Profil.
+        ProfilZielwerte(age: draft.age()) { save(); target = $0 }
 
         Section {
             // Vor den ersten Werten ist der gemessene Puls nicht bekannt, übernommen würde nur die Formel.

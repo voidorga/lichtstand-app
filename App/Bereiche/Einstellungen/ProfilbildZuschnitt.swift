@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Foto unter dem Kreis verschieben und vergrößern, mit den Fingern oder mit den Knöpfen darunter.
+/// Foto unter dem Kreis verschieben und vergrößern, mit den Fingern. Knöpfe dafür stehen nicht da: VoiceOver, Schaltersteuerung und Tastatursteuerung finden dieselben Schritte als Aktionen am Foto.
 struct ProfilbildZuschnitt: View {
     let image: UIImage
     @Binding var crop: PhotoCrop
@@ -18,41 +18,46 @@ struct ProfilbildZuschnitt: View {
     var body: some View {
         VStack(spacing: Theme.Space.l) {
             picture
-            VStack(spacing: Theme.Space.s) {
-                HStack(spacing: Theme.Space.s) {
-                    move("Nach links schieben", "arrow.left", right: -Self.step)
-                    move("Nach oben schieben", "arrow.up", down: -Self.step)
-                    move("Nach unten schieben", "arrow.down", down: Self.step)
-                    move("Nach rechts schieben", "arrow.right", right: Self.step)
-                }
-                HStack(spacing: Theme.Space.s) {
-                    TagebuchRundknopf(label: "Verkleinern", symbol: "minus") { crop.magnify(by: 1 / Self.zoomStep) }.disabled(crop.zoom <= 1)
-                    TagebuchRundknopf(label: "Vergrößern", symbol: "plus") { crop.magnify(by: Self.zoomStep) }.disabled(crop.zoom >= crop.largestZoom)
-                }
-            }
+            Text.ganz("Schieb das Foto zurecht und zieh es mit zwei Fingern größer.").font(.footnote).foregroundStyle(Theme.textSoft)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func move(_ label: String, _ symbol: String, right: Double = 0, down: Double = 0) -> some View {
-        TagebuchRundknopf(label: label, symbol: symbol) { crop.move(right: right, down: down) }.disabled(crop.moved(right: right, down: down) == crop)
+    /// Eine Aktion der Bedienungshilfen. Anders als beim Verstellen liest iOS den neuen Stand danach nicht von selbst vor.
+    private func change(_ step: (inout PhotoCrop) -> Void) {
+        step(&crop)
+        AccessibilityNotification.Announcement(place).post()
     }
 
+    /// Vergrößerung und Lage des Fotos im Kreis. Eine Richtung ohne Spielraum fehlt.
+    private var place: String {
+        var parts = ["\(Format.number(crop.zoom, digits: 1))-fach vergrößert"]
+        for (room, start, side) in [(crop.width - crop.side, crop.left, "links"), (crop.height - crop.side, crop.top, "oben")] where room > 1 {
+            parts.append("\(Format.percent(start / room)) von \(side)")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    // In drei Stufen, eine einzige Kette ist dem Typprüfer von Xcode zu lang.
     private var picture: some View {
-        let scale = side / CGFloat(crop.side)
-        return Theme.page.frame(width: side, height: side)
-            .overlay(alignment: .topLeading) {
-                Image(uiImage: image).resizable().interpolation(.high).frame(width: CGFloat(crop.width) * scale, height: CGFloat(crop.height) * scale)
-                    .offset(x: -CGFloat(crop.left) * scale, y: -CGFloat(crop.top) * scale)
-            }
-            .overlay { shade }
-            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .contentShape(.rect)
+        adjustable
+            .accessibilityAction(named: "Nach links schieben") { change { $0.move(right: -Self.step, down: 0) } }
+            .accessibilityAction(named: "Nach rechts schieben") { change { $0.move(right: Self.step, down: 0) } }
+            .accessibilityAction(named: "Nach oben schieben") { change { $0.move(right: 0, down: -Self.step) } }
+            .accessibilityAction(named: "Nach unten schieben") { change { $0.move(right: 0, down: Self.step) } }
+            .accessibilityAction(named: "Vergrößern") { change { $0.magnify(by: Self.zoomStep) } }
+            .accessibilityAction(named: "Verkleinern") { change { $0.magnify(by: 1 / Self.zoomStep) } }
+            .accessibilityIdentifier("ausschnitt")
+    }
+
+    private var adjustable: some View {
+        photo
             // Vorrang vor dem Rollen des Blatts.
             .highPriorityGesture(gesture)
             .onChange(of: isTouched) { if !isTouched { lastWay = .zero; lastZoom = 1 } }
-            .accessibilityElement(children: .ignore).accessibilityLabel("Ausschnitt").accessibilityValue("\(Format.number(crop.zoom, digits: 1))-fach vergrößert")
-            .accessibilityHint("Schieben und vergrößern kannst du das Foto mit den Knöpfen darunter.")
+            .accessibilityElement(children: .ignore).accessibilityLabel("Ausschnitt").accessibilityValue(place)
+            .accessibilityHint("Vergrößern mit Wischen nach oben oder unten, schieben mit den Aktionen.")
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: crop.magnify(by: Self.zoomStep)
@@ -60,7 +65,19 @@ struct ProfilbildZuschnitt: View {
                 @unknown default: break
                 }
             }
-            .accessibilityIdentifier("ausschnitt")
+    }
+
+    private var photo: some View {
+        let scale: CGFloat = side / CGFloat(crop.side)
+        let width: CGFloat = CGFloat(crop.width) * scale, height: CGFloat = CGFloat(crop.height) * scale
+        let left: CGFloat = -CGFloat(crop.left) * scale, top: CGFloat = -CGFloat(crop.top) * scale
+        return Theme.page.frame(width: side, height: side)
+            .overlay(alignment: .topLeading) {
+                Image(uiImage: image).resizable().interpolation(.high).frame(width: width, height: height).offset(x: left, y: top)
+            }
+            .overlay { shade }
+            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .contentShape(.rect)
     }
 
     /// Was außerhalb des Kreises liegt, ist nachher nicht zu sehen.

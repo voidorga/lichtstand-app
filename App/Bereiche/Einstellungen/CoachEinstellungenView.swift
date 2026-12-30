@@ -148,6 +148,7 @@ struct CoachEinstellungenView: View {
     private var connectionSection: some View {
         Section {
             if server.hasConsent {
+                Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) { Text.ganz("Datenschutz bei Anthropic").foregroundStyle(Theme.accent).tapArea() }.formularZeile()
                 Button { asksToWithdraw = true } label: { Warnzeile(title: "Zustimmung zurückziehen", symbol: "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
                     .rueckfrage("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
                         Button("Zurückziehen", role: .destructive, action: withdraw)

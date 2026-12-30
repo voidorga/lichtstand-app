@@ -73,7 +73,7 @@ struct KalenderView: View {
                     choice
                 }
             } else {
-                Text.ganz("Das geht nur, wenn Claude antwortet. Auswählen kannst du das in den Einstellungen unter „Assistent“.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Das geht nur, wenn Claude antwortet. Auswählen kannst du das in den Einstellungen unter „Lichtstand Intelligence“.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } header: { FormTitel("Assistent") } footer: {
@@ -229,7 +229,7 @@ struct KalenderZustimmung: View {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     VStack(spacing: Theme.Space.s) {
-                        Text.ganz(done == nil ? "Was hinausgeht" : "Darf Claude Termine lesen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                        Text.ganz(done == nil ? "Was hinausgeht" : "Darf Lichtstand Intelligence deine Termine lesen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                         Text.ganz("Damit der Assistent um deine Termine herum planen kann, verlassen diese Angaben dein iPhone, sobald er sie für eine Frage braucht.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     }
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)

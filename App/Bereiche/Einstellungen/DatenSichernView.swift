@@ -30,7 +30,7 @@ struct DatenSichernView: View {
                     }
                 if let message { Text.ganz(message).font(.footnote).foregroundStyle(Theme.textSoft) }
             } footer: {
-                Text.ganz(exportNote)
+                if let exportNote { Text.ganz(exportNote) }
             }
             .listRowBackground(Theme.card)
         }
@@ -38,11 +38,11 @@ struct DatenSichernView: View {
         .navigationTitle("Daten sichern").navigationBarTitleDisplayMode(.inline)
     }
 
-    private var exportNote: String {
+    /// Nur, was den Export sperrt oder worin etwas fehlt.
+    private var exportNote: String? {
         if model.data.settings.demoMode { return "Im Demo-Modus gesperrt. Schalte ihn aus, um deine eigenen Daten zu sichern." }
         if lacksValues { return "Lichtstand liest gerade noch deine Tageswerte. Danach kannst du sie sichern." }
-        let note = "Enthält alles, was du in Lichtstand eingetragen hast, den höchsten Puls deiner Trainings und deine Einstellungen.\(model.userData.own.documents.isEmpty ? "" : " Von deinen Dokumenten stehen Titel und Datum immer drin, die Seiten nur mit dem Schalter.")\(Fotomappe.shared.portrait == nil ? "" : " Dein Profilbild liegt als Datei daneben.") Verschlüsselt ist nichts davon."
-        return hasPeriodData ? "\(note) \(ZyklusText.exportNote)" : note
+        return hasPeriodData ? ZyklusText.exportNote : nil
     }
 
     /// Die Tageswerte sollen mit, sind aber noch nicht gelesen. Die Datei wäre unvollständig, ohne dass es jemand merkt.

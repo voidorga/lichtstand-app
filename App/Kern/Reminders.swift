@@ -24,9 +24,6 @@ enum Reminders {
         await Mitteilungsdienst.status() == .denied
     }
 
-    /// Ohne ausgewertete Nacht gibt es noch keine Uhrzeit, zu der erinnert werden könnte.
-    static func knowsTimes(today: DayReport?) -> Bool { today?.sleep != nil || defaults.object(forKey: Key.bed) != nil }
-
     /// Plant alles neu. Beliebig oft aufrufbar: Jede Erinnerung hat je Tag eine feste Kennung, und der letzte Aufruf gilt.
     /// Ohne `async`, damit der Start der App nie auf iOS wartet. Wer das Ende braucht, wartet auf den `Task`.
     @discardableResult
