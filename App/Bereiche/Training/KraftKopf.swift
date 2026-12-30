@@ -27,58 +27,55 @@ struct KraftEineZeile: View {
             .mask {
                 HStack(spacing: 0) {
                     Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 22)
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 26)
                 }
             }
     }
 }
 
-/// Runder Knopf mit Zeichen. Zu sehen sind `size` Punkt, die Tippfläche ist immer groß genug.
-struct KraftKreis: View {
-    let symbol: String, size: CGFloat, fill: Color, sign: Color, hasRim: Bool
-    init(_ symbol: String, size: CGFloat = 41, fill: Color = Theme.Fitness.glass, sign: Color = Theme.text, hasRim: Bool = true) {
-        self.symbol = symbol; self.size = size; self.fill = fill; self.sign = sign; self.hasRim = hasRim
-    }
-    var body: some View {
-        Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(sign)
-            .frame(width: size, height: size).background(fill, in: .circle)
-            .overlay { if hasRim { Circle().strokeBorder(Theme.Fitness.rim, lineWidth: 1) } }
-            .tapSquare()
-    }
-}
-
-/// Oben auf der Trainingsseite: Dauer und Name, „Fertig“ und das Menü. Bleibt beim Rollen stehen.
+/// Oben auf der Trainingsseite: Griff, Dauer und Name, „Fertig“ und das Menü. Bleibt beim Rollen stehen.
 struct KraftKopf<Actions: View>: View {
-    let control: KraftSteuerung, finish: () -> Void
+    let control: KraftSteuerung, minimize: () -> Void, finish: () -> Void
     /// Das Menü „…“.
     @ViewBuilder let menu: () -> Actions
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.Space.s) {
-            VStack(alignment: .leading, spacing: 0) {
-                clock
-                KraftEineZeile(text: control.session.title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+        VStack(spacing: 0) {
+            grip
+            HStack(alignment: .center, spacing: 9) {
+                VStack(alignment: .leading, spacing: 0) {
+                    clock
+                    KraftEineZeile(text: control.isPaused ? "Pausiert · \(control.session.title)" : control.session.title)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(control.isPaused ? Theme.Fitness.bright : Theme.Fitness.soft)
+                }
+                // Links von „Fertig“ ist Platz für einen weiteren Knopf in der Größe des Menüs.
+                Button(action: finish) {
+                    Text("Fertig").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.Fitness.finishText).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 18).frame(minHeight: 44).background(Theme.Fitness.finish, in: .capsule).tapArea()
+                }
+                .buttonStyle(.tap).accessibilityHint("Beendet das Training")
+                menu().padding(.horizontal, -1)
             }
-            // Links von „Fertig“ ist Platz für einen weiteren Knopf in der Größe des Menüs.
-            Button(action: finish) {
-                Text("Fertig").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.Fitness.finishText).lineLimit(1).fixedSize()
-                    .padding(.horizontal, 19).frame(minHeight: 41).background(Theme.Fitness.finish, in: .capsule)
-                    .overlay { Capsule().strokeBorder(Theme.Fitness.rim, lineWidth: 1) }
-                    .tapArea()
-            }
-            .buttonStyle(.tap).accessibilityHint("Beendet das Training")
-            menu().padding(.horizontal, -1.5)
+            .padding(.leading, 20).padding(.trailing, Theme.Space.l)
         }
-        .padding(.leading, 20).padding(.trailing, 20).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xs)
+        .padding(.bottom, Theme.Space.xs).contentShape(.rect)
         // Größer nähme der Kopf auf einem kleinen iPhone den Übungen den Platz.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    /// Die Tippfläche ragt in den Kopf hinein, der Kopf selbst liegt darüber.
+    private var grip: some View {
+        Button(action: minimize) {
+            Capsule().fill(Theme.Fitness.grip).frame(width: 38, height: 5).padding(.top, 6).frame(width: 76).tapArea(alignment: .top)
+        }
+        .buttonStyle(.tap).accessibilityLabel("Training verkleinern").padding(.bottom, -20)
     }
 
     private var clock: some View {
         KraftTakt(start: control.clockStart) { now in
             let seconds = control.activeSeconds(at: now)
             Text(TrainingText.running(seconds)).lineLimit(1).minimumScaleFactor(0.6).scaledFigure(31, relativeTo: .title)
-                .foregroundStyle(control.isPaused ? Theme.textSoft : Theme.text)
+                .foregroundStyle(control.isPaused ? Theme.Fitness.mid : Theme.text)
                 .accessibilityLabel(control.isPaused ? "Dauer, pausiert" : "Dauer").accessibilityValue(TrainingText.spokenTime(seconds)).accessibilityAddTraits(.updatesFrequently)
         }
     }

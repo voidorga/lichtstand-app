@@ -107,7 +107,7 @@ App/Bereiche/Training/TrainingStand.swift||Auswertungen/testWege Bilder/testHaup
 App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail
 App/Bereiche/Training/Plan*||Unterseiten/testTrainingsseiten
 App/Bereiche/Training/Routine*||Unterseiten/testTrainingsseiten Uebungen/testNeueUebungInRoutine
-App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testPauseAendern Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testTippenUndAusfuellen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/testTrainingsseiten
 App/Bereiche/Wecker/*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
 App/Kern/Wecker*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten

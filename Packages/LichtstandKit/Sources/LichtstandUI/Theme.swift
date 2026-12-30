@@ -52,28 +52,39 @@ public enum Theme {
     // Glaskugel des Begleiters
     public static let orbTop = hex(0x646778), orbBottom = hex(0x26272D)
 
-    /// Trainingsseite und Hauptknöpfe im Bereich Fitness, siehe `docs/ARCHITEKTUR.md`, „Krafttraining“.
+    /// Bereich Fitness, Werte aus dem freigegebenen Entwurf, siehe `docs/ARCHITEKTUR.md`, „Krafttraining“.
     public enum Fitness {
-        /// Hauptknopf: grau statt weiß, nur in diesem Bereich.
-        public static let button = Theme.hex(0x6F707E)
-        // Grund unten und Leiste: braun im Satz, blau vor dem Satz und in der Pause.
+        /// Hauptknopf: grau statt weiß, nur in diesem Bereich. `second`: der Knopf darunter.
+        public static let button = Theme.hex(0x6F707E), second = Theme.hex(0x53555F)
+        /// Schrift auf Knöpfen und in Menüs, die etwas löschen.
+        public static let danger = Theme.hex(0xFFA08A)
+        // Text neben `Theme.text`, von hell nach ruhig: Zeichen in Zeilen, Sätze, Einheiten, Unterzeilen.
+        public static let bright = Theme.hex(0xDFE0E5), mid = Theme.hex(0xC3C4CB), unit = Theme.hex(0xB4B5BC), soft = Theme.hex(0xA9AAB2)
+        /// Farbe des Trainings: Hantel, leere Seite. `tintText`: Schrift darauf, `tintFill`: Fläche dahinter.
+        public static let tint = Theme.hex(0xFFA62B), tintText = Theme.hex(0xFFC069), tintFill = Theme.hex(0xFFA62B).opacity(0.18)
+        /// Blatt von unten und die Tastenleiste über der Tastatur.
+        public static let sheet = Theme.hex(0x2B2C33), keys = Theme.hex(0x3A3B43), field = Theme.hex(0x3B3D45)
+        /// Bild oder Zeichen einer Übung.
+        public static let picture = Theme.hex(0x3B3D45), pictureSign = Theme.hex(0xD3D4DA)
+        // Grund und Leiste der Trainingsseite: braun im Satz, blau vor dem Satz und in der Pause, grau angehalten.
+        public static let behind = Theme.hex(0x141519), pauseGround = Theme.hex(0x2F3036)
         public static let workGround = Theme.hex(0x3A2822), workBar = Theme.hex(0x6A5650), workSign = Theme.hex(0xFFB95E)
-        public static let restGround = Theme.hex(0x1F303C), restBar = Theme.hex(0x4B5863), restSign = Theme.hex(0x6AA5FF)
-        public static let heart = Theme.hex(0xFF6235)
+        public static let restGround = Theme.hex(0x1F303C), restBar = Theme.hex(0x4B5863), restSign = Theme.hex(0x7DB1FF)
+        public static let heart = Theme.hex(0xFF6A3D)
         /// „Fertig“.
         public static let finish = Theme.hex(0x5D4843), finishText = Theme.hex(0xFFAB8A)
-        /// Erledigter Satz.
-        public static let done = Theme.hex(0x2B4A3A), doneText = Theme.hex(0x8FD8AB), doneMark = Theme.hex(0x5FB981)
-        /// Uhr-Knopf und Kette, solange sie an sind.
-        public static let active = Theme.hex(0x6C6E7A)
-        public static let picture = Theme.hex(0x3B3D45), pictureSign = Theme.hex(0xC9CAD0)
-        /// Ruhiges Zeichen, etwa die Kette.
-        public static let quiet = Theme.hex(0x9A9BA1)
-        // Flächen und Ränder über dem farbigen Grund, von zart nach kräftig.
-        public static let inner = Color.white.opacity(0.03), card = Color.white.opacity(0.04), faint = Color.white.opacity(0.06), chip = Color.white.opacity(0.07)
-        public static let line = Color.white.opacity(0.08), rim = Color.white.opacity(0.09), glass = Color.white.opacity(0.12), barRim = Color.white.opacity(0.15)
-        /// Rand des Satzes, der gerade läuft oder dran ist.
-        public static let current = Color.white.opacity(0.5)
+        /// Erledigter Satz. `doneSign`: Haken auf `doneMark`.
+        public static let done = Theme.hex(0x2B4A3A), doneText = Theme.hex(0x8FD8AB), doneMark = Theme.hex(0x5FB981), doneSign = Theme.hex(0x14261C)
+        /// Uhr-Knopf, solange er an ist, und die geschlossene Kette.
+        public static let active = Theme.hex(0x6C6E7A), chain = Theme.hex(0x5A4A34)
+        // Flächen und Ränder über dem Grund, von zart nach kräftig.
+        public static let inner = Color.white.opacity(0.02), rimSoft = Color.white.opacity(0.04), card = Color.white.opacity(0.05), group = Color.white.opacity(0.07)
+        public static let chip = Color.white.opacity(0.09), line = Color.white.opacity(0.09), knob = Color.white.opacity(0.1), rim = Color.white.opacity(0.11)
+        public static let glass = Color.white.opacity(0.12), open = Color.white.opacity(0.14), barRim = Color.white.opacity(0.15), buttonRim = Color.white.opacity(0.17)
+        /// `grip`: Griff oben an einer Seite, die sich herunterziehen lässt. `current`: Rand des Satzes, der gerade läuft oder dran ist.
+        public static let grip = Color.white.opacity(0.24), current = Color.white.opacity(0.55)
+        /// Schatten unter der Leiste, und so dunkel wird die App hinter der Trainingsseite beim Herunterziehen.
+        public static let shade = Color.black.opacity(0.28)
         /// Die laufende Pause.
         public static let restFill = Color.white
     }
