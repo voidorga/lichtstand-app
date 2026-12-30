@@ -16,6 +16,10 @@ public struct LiveTraining: Codable, Sendable, Hashable {
     public internal(set) var lastSetID: UUID?
     /// Nach „Übung überspringen“: Hier geht es weiter statt beim üblichen nächsten Satz.
     public internal(set) var nextSetID: UUID?
+    /// Geänderte offene Sätze, wie sie vorher geplant waren. Danach richtet sich, welche beim Ausfüllen mitgehen.
+    public internal(set) var planned: [UUID: StrengthSet]?
+    /// Was vor dem Umschalten zwischen Wiederholungen und Dauer dastand, damit es beim Zurückschalten wiederkommt.
+    public internal(set) var switched: [UUID: StrengthSet]?
 
     public init(planID: UUID? = nil, unitID: UUID? = nil) { self.planID = planID; self.unitID = unitID }
 
@@ -24,6 +28,7 @@ public struct LiveTraining: Codable, Sendable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self), losses = decoder.losses
         planID = c.lenient(.planID, losses); unitID = c.lenient(.unitID, losses)
         activity = c.lenient(.activity, losses); lastSetID = c.lenient(.lastSetID, losses); nextSetID = c.lenient(.nextSetID, losses)
+        planned = c.lenient(.planned, losses); switched = c.lenient(.switched, losses)
     }
 }
 
@@ -49,6 +54,8 @@ public extension StrengthSession {
     /// Wie es nach einem erledigten Satz weitergeht. `partner`: nächste Übung im Supersatz, `ready`: ohne eingestellte Pause.
     enum NextStep: Equatable, Sendable { case rest(SetRest), partner(block: Int), dropSet, ready, allDone }
     enum CheckResult: Equatable, Sendable { case done(NextStep), reopened, needsAmount, missing }
+    /// Wovon die Mitteilung am Pausenende abhängt: von der Pause und vom Satz danach. Aus den Satzarten bis dorthin entsteht seine Nummer.
+    struct RestNotice: Equatable, Sendable { public let rest: SetRest, exerciseID: String?, kinds: [SetKind] }
 
     /// Länger dauert kein Satz. Nach einem Neustart gilt er dann als vergessen und ist wieder offen.
     static var longestSet: TimeInterval { 30 * 60 }
@@ -80,6 +87,14 @@ public extension StrengthSession {
 
     /// Die Pause, deren Ende die App abwartet und meldet. `nil`, wenn keine läuft oder das Training angehalten ist: Dann steht sie still.
     func restToAwait(at now: Date) -> SetRest? { if case .resting(let rest) = phase(at: now) { return rest } else { return nil } }
+
+    /// Ändert sich das, muss die Mitteilung neu gestellt werden, auch wenn die Pause selbst gleich bleibt.
+    func restNotice(at now: Date) -> RestNotice? {
+        guard let rest = restToAwait(at: now) else { return nil }
+        guard let next = upcoming else { return RestNotice(rest: rest, exerciseID: nil, kinds: []) }
+        let block = blocks[next.block]
+        return RestNotice(rest: rest, exerciseID: block.exerciseID, kinds: block.sets[...next.set].map(\.kind))
+    }
 
     /// Restzeit der Pause. Ist das Training angehalten, steht sie still.
     func restLeft(at now: Date) -> TimeInterval { rest?.remaining(at: openInterruption?.start ?? now) ?? 0 }
@@ -138,10 +153,16 @@ public extension StrengthSession {
     }
 
     /// Hakt den begonnenen Satz ab, einen anderen kann die App nicht abhaken: immer erst Play, dann Haken.
+    /// `fills`: Geänderte Werte gelten auch für die folgenden gleichen Sätze, bei Halteübungen die eingetragene Vorgabe, nicht die gehaltene Zeit.
     @discardableResult
-    mutating func finishSet(isTimed: Bool, at now: Date) -> CheckResult {
-        guard let running = runningSet else { return .missing }
-        return check(running.setID, isTimed: isTimed, at: now)
+    mutating func finishSet(isTimed: Bool, fills: Bool = false, at now: Date) -> CheckResult {
+        guard let running = runningSet, let place = self.place(of: running.setID) else { return .missing }
+        let entered = blocks[place.block].sets[place.set], plan = live?.planned?[running.setID]
+        let result = check(running.setID, isTimed: isTimed, at: now)
+        guard case .done = result else { return result }
+        if fills, let plan { fillOpenSets(after: running.setID, planned: plan, entered: entered) }
+        keep(planned: live?.planned ?? [:], switched: live?.switched ?? [:])
+        return result
     }
 
     /// Öffnet einen erledigten Satz wieder. Bei jedem anderen passiert nichts.
@@ -193,16 +214,64 @@ public extension StrengthSession {
         return seconds > 0 ? .rest(SetRest(setID: block.sets[s].id, end: now.addingTimeInterval(seconds), total: seconds)) : .ready
     }
 
-    /// Überträgt Gewicht und Wiederholungen auf die offenen Sätze danach, aber nur auf Sätze derselben Art, die genauso geplant waren.
+    // MARK: Eintragen
+
+    /// Eine Eingabe oder ein Umbau auf der Seite. Merkt sich, wie ein geänderter offener Satz vorher geplant war, auch über einen Neustart.
+    mutating func edit(_ change: (inout StrengthSession) -> Void) {
+        let before = blocks
+        change(&self)
+        guard end == nil, blocks != before else { return }
+        let old = Dictionary(before.flatMap(\.sets).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var plans = live?.planned ?? [:]
+        for set in blocks.flatMap(\.sets) where !set.done && plans[set.id] == nil {
+            guard let was = old[set.id], was.isTimed == set.isTimed else { continue }
+            if was.weightKg != set.weightKg || was.reps != set.reps || was.seconds != set.seconds { plans[set.id] = was }
+        }
+        keep(planned: plans, switched: live?.switched ?? [:])
+    }
+
+    /// Zählt diesen und die folgenden offenen Sätze der Übung nach Zeit oder nach Wiederholungen. Zurückgeschaltet steht wieder da, was vorher galt.
+    mutating func count(byTime: Bool, from id: UUID) {
+        guard end == nil, let place = self.place(of: id), isOpen(id) else { return }
+        var known = live?.switched ?? [:], plans = live?.planned ?? [:]
+        for set in blocks[place.block].sets where !set.done && set.isTimed != byTime {
+            var was = known[set.id] ?? set
+            if set.isTimed { was.seconds = set.seconds } else { was.reps = set.reps }
+            known[set.id] = was
+        }
+        blocks[place.block].count(byTime: byTime, from: id, earlier: known)
+        // Als geplant gilt jetzt, was in der neuen Zählweise dasteht. Das Gewicht bleibt.
+        for set in blocks[place.block].sets {
+            guard var plan = plans[set.id], plan.isTimed != set.isTimed else { continue }
+            plan.reps = set.reps; plan.seconds = set.seconds; plans[set.id] = plan
+        }
+        keep(planned: plans, switched: known)
+    }
+
+    /// Merkt sich nur etwas zu Sätzen, die noch offen sind.
+    private mutating func keep(planned: [UUID: StrengthSet], switched: [UUID: StrengthSet]) {
+        let plans = planned.filter { isOpen($0.key) }, others = switched.filter { isOpen($0.key) }
+        guard live != nil || !plans.isEmpty || !others.isEmpty else { return }
+        var new = live ?? LiveTraining()
+        new.planned = plans.isEmpty ? nil : plans
+        new.switched = others.isEmpty ? nil : others
+        live = new
+    }
+
+    /// Überträgt Gewicht und Wiederholungen oder Sekunden auf die offenen Sätze danach, aber nur auf Sätze derselben Art, die genauso geplant waren.
     /// `planned`: der Satz vor der Änderung. So bleibt eine geplante Steigerung oder ein leichterer Satz am Ende, wie er ist.
-    mutating func fillOpenSets(after id: UUID, planned: StrengthSet) {
+    /// `entered`: der Satz, wie er eingetragen war, wenn beim Abhaken die gehaltene Zeit dazukam.
+    internal mutating func fillOpenSets(after id: UUID, planned: StrengthSet, entered: StrengthSet? = nil) {
         guard end == nil, let place = self.place(of: id) else { return }
-        let set = blocks[place.block].sets[place.set]
+        let set = entered ?? blocks[place.block].sets[place.set]
         for s in blocks[place.block].sets.indices where s > place.set {
             let other = blocks[place.block].sets[s]
             guard !other.done, other.kind == set.kind else { continue }
             if other.weightKg == planned.weightKg { blocks[place.block].sets[s].weightKg = set.weightKg }
-            if other.reps == planned.reps { blocks[place.block].sets[s].reps = set.reps }
+            guard other.isTimed == set.isTimed else { continue }
+            if set.isTimed {
+                if other.seconds == planned.seconds { blocks[place.block].sets[s].seconds = set.seconds }
+            } else if other.reps == planned.reps { blocks[place.block].sets[s].reps = set.reps }
         }
     }
 
@@ -281,6 +350,7 @@ public extension StrengthSession {
     /// Rechnet nach, was inzwischen passiert ist, wenn die App zu war: Eine abgelaufene Pause ist vorbei, ein vergessener Satz wieder offen.
     /// Stand die Uhr des iPhones inzwischen zurück, liegt nichts mehr in der Zukunft.
     mutating func recover(at now: Date) {
+        settle()
         if var list = interruptions, let last = list.indices.last, list[last].end == nil, list[last].start > now {
             list[last].start = now; interruptions = list
         }
@@ -314,6 +384,18 @@ public extension StrengthSession {
 
     // MARK: Hilfen
 
+    /// Ein begonnener Satz endet mit seinem Satz, eine Pause mit dem Satz davor oder sobald danach nichts mehr offen ist.
+    /// Gerufen bei jeder Änderung an `blocks`: So entsteht nie eine Pause, nach der es nicht weitergeht.
+    internal mutating func settle() {
+        guard end == nil else { return }
+        switch live?.activity {
+        case .set(let running)?: if place(of: running.setID) == nil { setActivity(nil) }
+        case .rest(let rest)?:
+            let isGone = rest.setID.map { place(of: $0) == nil } ?? false
+            if isGone || upcoming == nil { setActivity(nil) }
+        case nil: break
+        }
+    }
     private var openInterruption: TrainingInterruption? { interruptions?.last.flatMap { $0.end == nil ? $0 : nil } }
     private mutating func setActivity(_ activity: LiveTraining.Activity?) {
         var new = live ?? LiveTraining()
@@ -329,8 +411,9 @@ public extension StrengthSession {
 
 public extension ExerciseBlock {
     /// Zählt diesen und die folgenden offenen Sätze nach Zeit oder nach Wiederholungen. `earlier`: was in der anderen Zählweise schon dastand.
-    mutating func count(byTime: Bool, from id: UUID, earlier: [UUID: StrengthSet] = [:]) {
-        guard let first = sets.firstIndex(where: { $0.id == id }) else { return }
+    /// Ein erledigter Satz schaltet nichts um, sonst änderten sich die offenen danach still. Die App nimmt `StrengthSession.count(byTime:from:)`.
+    internal mutating func count(byTime: Bool, from id: UUID, earlier: [UUID: StrengthSet] = [:]) {
+        guard let first = sets.firstIndex(where: { $0.id == id }), !sets[first].done else { return }
         for s in sets.indices where s >= first && !sets[s].done && sets[s].isTimed != byTime {
             let was = earlier[sets[s].id]
             sets[s].seconds = byTime ? was?.seconds ?? 30 : nil
@@ -339,6 +422,11 @@ public extension ExerciseBlock {
     }
     /// Bei einer Halteübung zählt ein offener Satz ohne jede Angabe nach Zeit. So stand er in älteren Fassungen.
     mutating func countHoldsByTime() { for s in sets.indices where !sets[s].done && sets[s].reps == 0 && !sets[s].isTimed { sets[s].seconds = 0 } }
+}
+
+public extension Workout {
+    /// Dauer zum Anzeigen, bei einem Krafttraining ohne die Zeit, in der es angehalten war. Rechnungen und alles, was die App verlässt, nehmen weiter `minutes`.
+    func activeMinutes(in session: StrengthSession?) -> Double { session.map { $0.activeSeconds(from: start, to: end) / 60 } ?? minutes }
 }
 
 /// Merker älterer Fassungen zum laufenden Training. Er lag neben den Dateien und wird beim ersten Start einmal übernommen.

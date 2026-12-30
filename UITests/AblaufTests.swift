@@ -66,14 +66,17 @@ final class AblaufTests: XCTestCase {
         user.expect("250 ml Wasser eingetragen")
     }
 
-    /// Dasselbe beim Training: Pause beginnen, überspringen und beenden.
+    /// Dasselbe beim Training: Pause beginnen, verkürzen, mit dem nächsten Satz beenden und danach die Rückfrage öffnen.
     func testTrainingspauseOhneMitteilungsdienst() {
         let user = Bediener("training", options: ["-mitteilungen-haengen", "-meldung-steht"])
         user.tap("Ganzkörper A starten")
         user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
-        user.tap("Pause läuft"); user.tap("Pause überspringen")
+        user.expect("Pause läuft"); user.tap("15 Sekunden kürzer")
+        user.tap("Nächsten Satz starten")
         XCTAssertTrue(user.element("Pause läuft").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
+        user.expect("Aufwärmsatz 2 läuft")
         user.tap("Fertig")
+        XCTAssertTrue(user.app.alerts["Training beenden?"].waitForExistence(timeout: 8), "„Fertig“ reagiert nicht"); user.settle()
         user.photograph("ablauf-kraft-ohne-mitteilungen", in: self)
     }
 

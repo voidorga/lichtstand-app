@@ -208,10 +208,11 @@ private struct LoadOverview: View {
 }
 
 private struct WorkoutLine: View {
+    @Environment(AppModel.self) private var model
     let workout: Workout
 
     private var detail: String {
-        var parts = ["\(Format.clock(workout.start))", Format.duration(workout.minutes)]
+        var parts = ["\(Format.clock(workout.start))", Format.duration(model.activeMinutes(of: workout))]
         if let kcal = workout.energyKcal { parts.append("\(Format.number(kcal)) kcal") }
         return parts.joined(separator: ", ")
     }

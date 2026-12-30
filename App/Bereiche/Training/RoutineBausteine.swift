@@ -192,3 +192,8 @@ struct FitnessLeer<Sign: View, Actions: View>: View {
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).padding(.top, 44)
     }
 }
+
+extension TrainingText {
+    /// Zur Auswahl für eine Pause in der Routine, dazu der Wert, der gerade gilt.
+    static func restChoices(with current: Int) -> [Int] { Set([0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, current]).sorted() }
+}
