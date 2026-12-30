@@ -51,7 +51,7 @@ struct TagebuchFreigabeView: View {
                 .listRowBackground(Theme.card)
                 Section {
                     paragraph("Geht immer mit", "Mitgelieferte Einträge wie „Schmerzen“, „Krank gefühlt“ oder „Alkohol“ gehören immer zum Bereich Journal. Das gilt auch, wenn du sie im Journal ausgeblendet hast.")
-                    paragraph("Geht nie mit", "Eigene Einträge, die hier aus sind. Und solche, an deren Namen Lichtstand Zyklus, Blutwerte, Blutdruck, Blutzucker oder den Wecker erkennt.")
+                    paragraph("Geht nie mit", "„Gefühl am Morgen“ und eigene Einträge, die hier aus sind. Und solche, an deren Namen Lichtstand Zyklus, Blutwerte, Blutdruck, Blutzucker oder den Wecker erkennt.")
                 } header: { Text.ganz("Was zum Bereich Journal gehört") }
                 .listRowBackground(Theme.card)
             }

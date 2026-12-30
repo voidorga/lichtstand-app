@@ -53,7 +53,8 @@ enum Insights {
         for e in input.journal.sorted(by: { $0.updated < $1.updated }) where e.day.number >= from && e.day.number < today.number { answers[e.tagID, default: [:]][e.day.number] = e.value }
 
         var found: [(insight: JournalInsight, p: Double)] = [], tested = 0
-        for id in answers.keys.sorted() where isIncluded(id) {
+        // Das Gefühl am Morgen ist ein Ergebnis der Nacht, kein Einfluss auf sie.
+        for id in answers.keys.sorted() where id != DefaultTags.morningFeeling.id && isIncluded(id) {
             guard let tag = tags[id], let entries = answers[id] else { continue }
             for rule in rules {
                 var with: [Double] = [], without: [Double] = []

@@ -128,11 +128,12 @@ final class AppModel {
         if Pruefansicht.holdsLoading { await Halt.laden.wait() }
         #endif
         // Der Wecker richtet sich nur nach einer Sammlung, die wirklich gelesen wurde.
-        var isComplete = false
+        var isComplete = false, wasDamaged = false
         do { let (own, plans) = try await store.load(); userData = UserData(own: own); planReading = plans; isLoaded = true; isComplete = true }
         catch let problem as FileStore.LoadProblem {
             // Gesperrte Dateien liest der nächste Start noch einmal.
             userData = UserData(own: problem.collections); planReading = problem.plans; isLoaded = problem.locked.isEmpty; notice = problem.localizedDescription
+            wasDamaged = !problem.damaged.isEmpty
         }
         catch { notice = "Gespeicherte Einträge konnten nicht gelesen werden: \(error.localizedDescription)" }
         Startmessung.mark(.ownData)
@@ -140,6 +141,8 @@ final class AppModel {
         if userData.prune(at: Gespraeche.now), isLoaded { save() }
         let own = userData.own.wakeAlarm
         if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
+        // Die beschädigte Datei liegt jetzt beiseite. Ohne Sichern hielte der nächste Start sie für nie angelegt und nähme die Vorgabe.
+        if wasDamaged, isLoaded { save() }
         #if DEBUG
         if Pruefansicht.current != nil {
             userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
@@ -615,6 +618,7 @@ final class AppModel {
     func finishOnboarding(profile: UserProfile, demo: Bool, weather: Bool) async {
         update(\.profile, recompute: false) { $0 = profile }
         update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
+        NachtFrage.skipToday()
         recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
         // Das erste Laden nach der Einrichtung liest alles und dauert am längsten.
         // `loading` auch für die eigenen: Sonst hielten Karten und Check-ins den leeren Stand für fertig.

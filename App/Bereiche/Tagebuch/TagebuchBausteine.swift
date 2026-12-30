@@ -10,7 +10,8 @@ enum TagebuchEmoji {
         "mood": "😊", "soreness": "💪", "illness": "🤒", "pain": "🤕", "morning-light": "🌅", "creatine": "🥄", "vitamin-d": "🌤️",
         "stress-day": "😣", "stretching": "🤸", "sauna": "🧖", "cold-shower": "🚿", "meditation": "🧘", "social": "👥", "travel": "✈️",
         "smoking": "🚬", "late-caffeine": "☕️", "alcohol": "🍷", "late-meal": "🍽️", "late-training": "🏃", "screen-in-bed": "📱",
-        "reading": "📖", "magnesium": "💊", "melatonin": "🌙", "cool-bedroom": "❄️", "earplugs": "👂"
+        "reading": "📖", "magnesium": "💊", "melatonin": "🌙", "cool-bedroom": "❄️", "earplugs": "👂",
+        DefaultTags.morningFeeling.id: "😌"
     ]
     /// Auswahl für eigene Einträge: SF Symbol, wie es gespeichert wird, Emoji und Name zum Vorlesen.
     static let choices: [(symbol: String, emoji: String, name: String)] = [
@@ -25,14 +26,27 @@ enum TagebuchEmoji {
     }
 }
 
-/// Graue Überschrift über einer Gruppe von Zeilen.
+/// Graue Überschrift über einer Gruppe von Zeilen, rechts daneben auf Wunsch eine kleine Angabe.
 struct TagebuchGruppe<Content: View>: View {
     let title: String
+    var note: String?, spokenNote: String?
     @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var header: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Space.s))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityAddTraits(.isHeader)
+            header {
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let note {
+                    Text(note).lineLimit(1).minimumScaleFactor(0.5).font(.footnote.monospacedDigit()).foregroundStyle(Theme.textFaint)
+                        .accessibilityLabel(spokenNote ?? note)
+                }
+            }
             content()
         }
     }
@@ -95,11 +109,10 @@ struct TagebuchDreierschalter: View {
         return Button { pick(Self.stored(answer)) } label: {
             Image(systemName: Self.symbol(answer)).font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(isOn ? (answer == .open ? Theme.textSoft : Theme.text) : Theme.textFaint.opacity(0.75))
-                .frame(width: 44, height: 37)
-                .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) } } }
-                .tapArea()
+                .tapArea(isWide: true)
+                .background { if isOn { shape.fill(Self.fill(answer)).overlay { shape.strokeBorder(Self.edge(answer), lineWidth: 1) }.frame(height: 37) } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.select))
         .accessibilityLabel("\(name): \(Self.word(answer))")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -162,9 +175,10 @@ struct TagebuchRaster<Content: View>: View {
     }
 }
 
-/// Runder Knopf für Plus und Minus, wiederholt sich beim Halten.
+/// Runder Knopf für Plus und Minus, wiederholt sich beim Halten. Kann ein Schritt etwas löschen, bleibt es bei einem je Tipp.
 struct TagebuchRundknopf: View {
     let label: String, symbol: String
+    var repeats = true
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
     @State private var steps = 0
@@ -174,7 +188,7 @@ struct TagebuchRundknopf: View {
             Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(isEnabled ? Theme.text : Theme.textFaint.opacity(0.5))
                 .frame(width: 52, height: 52).background(Theme.cardStrong, in: .circle).contentShape(.circle)
         }
-        .buttonStyle(.card(nil)).buttonRepeatBehavior(.enabled).haptic(.select, trigger: steps).accessibilityLabel(label)
+        .buttonStyle(.card(nil)).buttonRepeatBehavior(repeats ? .enabled : .disabled).haptic(.select, trigger: steps).accessibilityLabel(label)
     }
 }
 
@@ -203,7 +217,8 @@ struct TagebuchMengenwahl: View {
     }
 }
 
-/// Kleines Blatt: Titel, Inhalt und unten die Haupthandlung.
+/// Blatt mit eigener Navigation, nur noch für „Periode und Blutung“: Von dort geht es weiter zum Kalender. Alle anderen nehmen `CompactSheet`.
+/// Dort ist jede Auswahl sofort gespeichert, deshalb heißt das X „Schließen“.
 struct TagebuchBlatt<Content: View, Actions: View>: View {
     let title: String
     var detents: Set<PresentationDetent> = [.medium, .large]
@@ -234,7 +249,7 @@ struct TagebuchBlatt<Content: View, Actions: View>: View {
             .pageBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
         }
         .blattHoehe(activeDetents)
     }

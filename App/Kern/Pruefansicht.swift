@@ -84,6 +84,15 @@ enum Pruefansicht: String, CaseIterable {
     /// `-eigene`: eigene Daten statt der Beispiele, damit ein zweiter Start sie wiederfindet.
     static let usesOwnData = arguments.contains("-eigene")
 
+    /// `-nachtfrage`: Im Simulator fragt die App nur damit nach der letzten Nacht, sonst läge das Blatt über jedem anderen Test.
+    static let asksForNight: Bool = {
+        #if targetEnvironment(simulator)
+        return arguments.contains("-nachtfrage")
+        #else
+        return true
+        #endif
+    }()
+
     /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
     static let lacksModel = arguments.contains("-ohne-modell")
 

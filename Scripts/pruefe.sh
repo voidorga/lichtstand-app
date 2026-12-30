@@ -115,6 +115,10 @@ hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/S
 hits=$(grep -rnE 'Text(\.ganz)?\("Ø' App --include='*.swift' | grep -v '^App/Bereiche/Heute/Durchschnittsmarke\.swift:')
 [ -n "$hits" ] && report "Durchschnitt als eigene Beschriftung im Diagramm, sie verdeckt die Kurve. Lösung: MeanMeasure.place und .meanCapsule(…) benutzen." "$hits"
 
+# `SchalterStil` zeichnet die Beschriftung selbst, `labelsHidden` wirkt dort nicht.
+hits=$(grep -rnE 'Toggle\(.*\.labelsHidden\(\)' App --include='*.swift' | grep -vF '.toggleStyle(.switch)')
+[ -n "$hits" ] && report "Schalter ohne sichtbare Beschriftung im Stil der App: In größter Schrift steht sie trotzdem da. Lösung: .toggleStyle(.switch) hinter .labelsHidden()." "$hits"
+
 # Die Maske schnitte sonst auch den Seitengrund ab, und hinter der Kopfleiste würde es schwarz.
 hits=$(grep -rnE '(lichtForm|pageBackground)\(.*unterLeisteAusblenden\(' App --include='*.swift')
 [ -n "$hits" ] && report "Maske nach dem Seitengrund. Lösung: unterLeisteAusblenden() vor lichtForm(…) und pageBackground(…) schreiben." "$hits"
@@ -498,6 +502,10 @@ hits=$(perl -0777 -ne 's/"(?:[^"\\\n]|\\.)*"/"\"" . ("x" x (length($&) - 2)) . "
 # Ein #require im anderen übersetzt Swift nicht, das zeigt sonst erst der Lauf auf GitHub.
 hits=$(find Packages/LichtstandKit/Tests -name '*.swift' -print0 | xargs -0 perl -ne 'while (/#require(\((?:[^()]++|(?1))*\))/g) { if (index($1, "#require") >= 0) { print "$ARGV:$.: $_"; last } } close ARGV if eof')
 [ -n "$hits" ] && report "Ein #require im anderen. Lösung: das innere vorher in eine Konstante." "$hits"
+
+# Tagesnummer und Wochenbeginn sind `package`. Die App sieht sie nicht, das zeigte sonst erst der Bau auf dem Mac.
+hits=$(grep -rnE '\b([a-z]\w*D|d)ay\.number\b|\b(today|yesterday|tomorrow|key)\.number\b|\b[a-z]\w*\.monday\b|DayKey(\.init)?\(number:' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten UITests --include='*.swift')
+[ -n "$hits" ] && report "Tagesnummer oder Wochenbeginn (monday) außerhalb des Pakets, das übersetzt nicht. Lösung: Tage direkt vergleichen (a >= b), day.adding(-7) oder a.days(since: b)." "$hits"
 
 # Ein Mac läuft nur für Teile aus der Liste in Scripts/teile.sh, eine vergessene Testklasse liefe nie.
 hits=$(Scripts/teile.sh pruefen)
