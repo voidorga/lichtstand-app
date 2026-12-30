@@ -10,7 +10,7 @@ extension Gespraeche {
         guard let checkIn = model.data.checkIns[id: target.checkIn] else { model.notice = "Diesen Check-in gibt es nicht mehr."; return }
         if let last = checkIn.lastRun, last >= target.day, let run = model.data.talks.latestRun(of: checkIn.id) { open(run.id, model); return }
         let term = checkIn.term(on: target.day)
-        guard model.canRunCheckIns else { model.notice = model.isServerBlocked ? "Mit Beispieldaten laufen keine Check-ins." : "Check-ins beantwortet nur Claude, und nur mit deiner Zustimmung. Beides findest du in den Einstellungen unter „Assistent“."; return }
+        guard model.canRunCheckIns else { model.notice = "Check-ins beantwortet nur Claude, und nur mit deiner Zustimmung. Beides findest du in den Einstellungen unter „Assistent“."; return }
         let question = CoachQuestion(checkIn: checkIn.task, term: term)
         guard question.outgoing != nil else { model.notice = "Die Aufgabe von „\(checkIn.title)“ nennt etwas Geschütztes und geht deshalb nicht an Claude. Ändere sie in den Einstellungen unter „Check-ins“."; return }
         begin(CoachGespraech(run: checkIn, term: term))

@@ -62,7 +62,7 @@ struct SchlafView: View {
         .buttonStyle(.card)
     }
     /// Steht nur da, bis jemand ein Ziel wählt. Danach lässt es sich hinter „Schlafbedarf“ und im Profil ändern.
-    private var asksForGoal: Bool { model.data.profile.ownSleepGoal == nil && !model.data.settings.demoMode && model.selectedDay == .today }
+    private var asksForGoal: Bool { model.data.profile.ownSleepGoal == nil && model.selectedDay == .today }
 
     private var goalRow: some View {
         Button { showsGoal = true } label: {
@@ -122,9 +122,7 @@ private struct SleepNeedSheet: View {
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
         } actions: {
-            if !model.data.settings.demoMode {
-                Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
-            }
+            Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
         }
         .sheet(isPresented: $showsGoal) { SchlafzielBlatt() }
     }

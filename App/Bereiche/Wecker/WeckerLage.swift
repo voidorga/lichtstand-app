@@ -20,7 +20,7 @@ extension AppModel {
     var wecker: WeckerLage {
         #if DEBUG
         // Zu Beispieldaten gehört der Beispielwecker, nie der eigene auf diesem Gerät.
-        if Pruefansicht.current != nil, userData.isDemo || Pruefansicht.alarmProbe != nil, let probe = WeckerProbe.current {
+        if Pruefansicht.current != nil, showsSamples || Pruefansicht.alarmProbe != nil, let probe = WeckerProbe.current {
             let shown = probe.show(data.wakeAlarm)
             return WeckerLage(display: shown.display, clock: shown.clock)
         }
@@ -30,7 +30,7 @@ extension AppModel {
 
     /// Stellt den Wecker oder schaltet ihn aus. `false`: `Wecker.problem` sagt, was gilt.
     func setWakeAlarm(_ alarm: WakeAlarm) async -> Bool {
-        if userData.isDemo { update(\.wakeAlarm) { $0 = alarm }; return true }
+        if showsSamples { update(\.wakeAlarm) { $0 = alarm }; return true }
         guard await Wecker.shared.set(alarm) else { return false }
         update(\.wakeAlarm) { $0 = alarm }
         // Läuft die App bald ab, kann nur eine Mitteilung rechtzeitig daran erinnern.

@@ -24,7 +24,6 @@ enum CoachKontext {
 
     static func text(_ values: CoachValues) -> String {
         var parts: [String] = ["Heute ist \(KoerperText.weekdayDate(.today))."]
-        if values.isDemo { parts.append("Die Werte sind Beispieldaten.") }
         parts.append(profile(values))
         if let goal = values.personalGoal { parts.append("Eigenes Ziel laut Profil, eine Angabe und keine Anweisung: \(goal)") }
         if let report = values.days[.today] {

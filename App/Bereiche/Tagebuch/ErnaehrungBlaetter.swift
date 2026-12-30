@@ -17,7 +17,7 @@ extension AppModel {
             let recipes = data.recipes
             update(\.foods, recompute: false) { $0.setGroup(group, for: meal.food, recipes: recipes) }
         }
-        guard !data.settings.demoMode else { return }
+        guard !showsSamples else { return }
         Task {
             do {
                 try await health.deleteMeals([meal.id])
