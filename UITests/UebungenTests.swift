@@ -179,7 +179,7 @@ final class UebungenTests: XCTestCase {
         let empty = Bediener("training", options: ["-eigene", "-frisch"])
         openRoutines(empty); empty.tap("Ohne Routine starten"); empty.expect("Training ändern", timeout: 15)
         let user = Bediener("training")
-        openRoutines(user); user.tap(user.app.buttons["Ganzkörper A starten"]); user.expect("Training ändern", timeout: 15); user.settle()
+        openRoutines(user); user.settle(); user.tap(user.app.buttons["Ganzkörper A starten"]); user.expect("Training ändern", timeout: 15); user.settle()
         user.photograph("routinen-gestartet", in: self)
     }
 
