@@ -79,7 +79,7 @@ public enum ReportSample: String, CaseIterable, Sendable {
         case .scan: [["Messung", "Ergebnis", "Einheit", "Normbereich"], ["Gewicht", "76,2", "kg", "62 - 84"], ["Körperfettanteil", "185", "%", "10 - 20"], ["Muskelmasse", "38,9", "kg", "31 - 40"], ["Blutdruck", "128/82", "mmHg", ""]]
         case .kacheln: [["Gewicht", "Körperfett", "Muskelmasse"], ["76,2 kg", "18,4 %", "38,1 kg"], ["+0,6 kg", "-0,4 %", "+0,3 kg"], ["Knochenmasse", "Viszeralfett", "Körperwasser"], ["3,4 kg", "6", "59,7 %"], ["+0,1 kg", "0", "+0,2 %"],
                          ["Segmentanalyse"], ["Muskelmasse Rumpf", "21,4 kg"], ["Muskelmasse rechter Arm", "2,7 kg"], ["Veränderung seit der letzten Messung"], ["Gewicht", "0,6 kg"]]
-        case .widerspruch: [["Messung", "Ergebnis", "Einheit", "Normbereich"], ["Gewicht", "76,2", "kg", "62 - 84"], ["Körperfettanteil", "48,1", "%", "10 - 20"], ["Fettmasse", "14,0", "kg", "8 - 16"], ["Knochenmasse", "3,4", "kg", "2 - 4"]]
+        case .widerspruch: [["Messung", "Ergebnis", "Einheit", "Normbereich"], ["Gewicht", "76,2", "kg", "62 - 84"], ["Körperfettanteil", "48,1", "%", "10 - 36"], ["Fettmasse", "14,0", "kg", "8 - 16"], ["Knochenmasse", "3,4", "kg", "2 - 4"]]
         case .wirr: [["Gewicht", "Muskelmasse", "Körperfett"], ["0,6", "1,2", "7"], ["12", "40", "3,1 kg"], ["88", "0,3 kg", "2"], ["Gewicht", "0,6 kg"], ["Muskelmasse", "0,3 kg"], ["Knochenmasse", "0,1 kg"]]
         case .studio, .studioHell, .studioVersetzt, .studioOhne: []
         case .leer: [["Guten Tag,"], ["Ihre Kontrolle war ohne Auffälligkeiten."], ["Kommen Sie in 6 Monaten wieder."]]

@@ -105,7 +105,7 @@ struct ReportCase: Sendable, CustomTestStringConvertible {
         Weight (kg)|84.1|83.0|82.4
         SMM (kg)|37.6|37.9|38.1
         PBF (%)|20.1|19.2|18.4
-        """, truth: whole(["body.bodyWater": "49,2 l", "body.muscleMass": "38,1 kg", "body.bmi": "25,2"])),
+        """, columns: [0.08, 0.3, 0.75, 0.88], truth: whole(["body.bodyWater": "49,2 l", "body.muscleMass": "38,1 kg", "body.bmi": "25,2"])),
         ReportCase("Tanita", """
         Körperanalyse
         Größe|181 cm
@@ -317,7 +317,7 @@ struct ReportCase: Sendable, CustomTestStringConvertible {
         Leukozyten 6,2 Tsd/µl 4,0-10,0
         Lymphozyten 1,9 Tsd/µl 1,0-4,0
         Lymphozyten% 31 % 20-44
-        """, truth: ["lab.ast": "23 U/l", "lab.total-protein": "8,6 g/dl", "lab.leukocytes": "6,2 Tsd/µl", "lab.lymphocytes": "31 %"]),
+        """, truth: ["lab.ast": "23 U/l", "lab.total-protein": "8,6 g/dl", "lab.leukocytes": "6,2 Tsd./µl", "lab.lymphocytes": "31 %"]),
         ReportCase("Labor stark verändert", """
         Untersuchung|Ergebnis|Einheit|Referenzbereich
         Ferritin|1840 +|µg/l|30 - 400
