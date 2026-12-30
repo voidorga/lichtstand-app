@@ -28,9 +28,9 @@ extension ServerProblem {
     /// Antwort von Supabase auf eine Anmeldung mit Apple. Sie hat drei Formen, `code` ist mal Zahl und mal Text, und auf den Wortlaut ist kein
     /// Verlass: Gelesen werden nur `error_code`, der Status und das eigene Kennzeichen `signups_full`.
     init(apple body: JSONValue?, status: Int) {
-        let code = body?["error_code"]?.text
+        let name = body?["error_code"]?.text
         let isFull = ["msg", "message"].contains { body?[$0]?.text?.contains("signups_full") == true }
-        self.init(switch (status, code) {
+        let code: Code = switch (status, name) {
         case _ where isFull: .signupsFull
         case (_, "provider_disabled"?): .appleOff
         // Der Weg fehlt ganz: Der Server kennt die Anmeldung mit Apple noch nicht.
@@ -39,7 +39,8 @@ extension ServerProblem {
         case (429, _): .tooManyTries
         case (400..<500, _): .appleFailed
         default: .unavailable
-        })
+        }
+        self.init(code)
     }
 
     /// Unter dem Apple-Knopf. `canSkip`: Auf der Startseite geht es auch ohne Konto weiter.
@@ -52,6 +53,17 @@ extension ServerProblem {
         default: "Die Anmeldung hat nicht geklappt. Versuche es noch einmal\(skip)"
         }
     }
+
+    /// Das Konto ließ sich nicht löschen, oder die Antwort fehlt.
+    public func deletionText() -> String {
+        switch code {
+        case .appleFailed, .invalidRequest: "Apple hat das Löschen nicht bestätigt. Nimm das Apple-Konto, mit dem du angemeldet bist, und versuche es noch einmal."
+        case .notSaved: text()
+        default: "Der Server hat nicht geantwortet. Prüfe dein Internet und versuche es noch einmal."
+        }
+    }
+    /// Hinweis nach dem Löschen, wenn Apple nicht widerrufen hat. Dann kann es nur die Person selbst.
+    public static let appleRemains = "Bei Apple steht Lichtstand noch in deiner Liste. Entferne es in den iPhone-Einstellungen: dein Name, „Mit Apple anmelden“, Lichtstand, „Nicht mehr mit Apple anmelden“."
 
     /// Auf der Seite für den Einladungscode.
     public func codeText() -> String {
