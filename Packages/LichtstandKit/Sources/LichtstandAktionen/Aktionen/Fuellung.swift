@@ -24,8 +24,9 @@ public extension ReadContext {
         meals = own.meals.filter { $0.grams.isFinite && $0.nutrients.kcal.isFinite }.map(\.shareable).sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
         journal = ShareableJournal(tags: own.tags, entries: own.journal, insights: output.insights)
         plans = own.plans.map(\.shareable); routines = own.routines.map(\.shareable); self.completed = completed
+        marks = SentCopies.marks(plans: own.plans, routines: own.routines)
         checkIns = own.checkIns; foreign = ForeignTexts(own.foreignTexts)
-        customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }; strength = output.strength
+        customExercises = own.customExercises.map(\.shareable); sessions = own.sessions.filter { $0.end != nil }.map(\.shareable); strength = output.strength
         for area in ShareArea.changeable { undone[area] = Set(Inbox.undone(in: area, own.changes, tags: own.tags).map(\.id)) }
         for metric in ChartMetric.allCases {
             chartDays[metric] = Set(Set(records.keys).union(output.days.keys).filter { Self.hasValue(metric, output.days[$0], records[$0]) })
@@ -175,7 +176,18 @@ extension TrainingPlan {
         return copy
     }
 }
-extension Routine { var shareable: Routine { var copy = self; copy.name = name.shareable; copy.note = note.shareable; return copy } }
+private extension ExerciseBlock {
+    /// Neu aufgebaut statt gekürzt: Notiz, Satzzeiten und eigene Satzpausen kommen gar nicht erst mit, auch kein künftiges Feld.
+    var shareable: ExerciseBlock {
+        let sets: [StrengthSet] = self.sets.map { StrengthSet(id: $0.id, kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds, done: $0.done) }
+        return ExerciseBlock(id: id, exerciseID: exerciseID, sets: sets, restSeconds: restSeconds, supersetGroup: supersetGroup)
+    }
+}
+extension Routine { var shareable: Routine { Routine(id: id, name: name.shareable, blocks: blocks.map(\.shareable)) } }
+private extension StrengthSession {
+    /// Ebenso ohne Rückblick, Notiz und Unterbrechungen.
+    var shareable: StrengthSession { StrengthSession(id: id, routineID: routineID, title: title.shareable, start: start, end: end, blocks: blocks.map(\.shareable), effort: effort) }
+}
 private extension Exercise { var shareable: Exercise { var copy = self; copy.name = name.shareable; copy.hint = hint.shareable; return copy } }
 private extension MealEntry { var shareable: MealEntry { var copy = self; copy.food.name = food.name.shareable; copy.food.brand = food.brand?.shareable; return copy } }
 /// Fingerabdruck der Freigaben. Ändert er sich, stammen Werte und Verlauf eines Gesprächs noch von vorher.

@@ -143,6 +143,11 @@ final class AppModel {
         Startmessung.mark(.ownData)
         // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
         if userData.prune(at: Gespraeche.now), isLoaded { save() }
+        // Weg darf der alte Merker erst, wenn sein Inhalt auf der Platte steht. Sonst übernimmt ihn der nächste Start.
+        if isLoaded, let old = AlterTrainingsmerker.data {
+            let isNew = userData.adoptOldTraining(old)
+            if !isNew { AlterTrainingsmerker.clear() } else if (try? await saveNow()) != nil { AlterTrainingsmerker.clear() }
+        }
         #if DEBUG
         if Pruefansicht.losesDocumentEntry { try? Dokumentmappe.store.add(Data("%PDF".utf8), as: UUID()) }
         #endif
