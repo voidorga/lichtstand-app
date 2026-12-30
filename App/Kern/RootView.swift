@@ -22,6 +22,7 @@ struct RootView: View {
             .livingGlass()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
+            .overlay(alignment: .topLeading) { MenueWegAnzeige() }
             .overlay(alignment: .topTrailing) { KalenderProbeZeile() }
             .overlay(alignment: .bottomLeading) { Startzeiten() }
             #endif
@@ -138,26 +139,37 @@ struct RootView: View {
 
     private var tabs: some View {
         @Bindable var router = router
-        return TabView(selection: $place) {
-            Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { Ladeseite(.overview) { HeuteView() } }
-            Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { Ladeseite(.journal) { TagebuchView() } }
-            Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { Ladeseite(.fitness) { TrainingView() } }
-            Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { Ladeseite(.biology) { KoerperView() } }
-            // iOS stellt diese Rolle als eigenen runden Knopf neben die Leiste. Sie öffnet nur das Blatt, siehe `onChange`.
-            Tab("Eintragen", systemImage: "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
+        // Ein Tipp auf einen Bereich schließt das Menü, auch auf den offenen.
+        let shown = Binding { place } set: { if $0 != .add { router.closeEntryMenu() }; place = $0 }
+        return TabView(selection: shown) {
+            Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { Ladeseite(.overview) { HeuteView() }.eintragMenue(.heute) }
+            Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { Ladeseite(.journal) { TagebuchView() }.eintragMenue(.tagebuch) }
+            Tab("Fitness", systemImage: "figure.run", value: Place.section(.training)) { Ladeseite(.fitness) { TrainingView() }.eintragMenue(.training) }
+            Tab("Biologie", systemImage: "heart.fill", value: Place.section(.koerper)) { Ladeseite(.biology) { KoerperView() }.eintragMenue(.koerper) }
+            // iOS stellt diese Rolle als eigenen runden Knopf neben die Leiste. Sie öffnet und schließt nur das Menü, siehe `PlusOhneWechsel`.
+            Tab(router.barShowsClose ? "Schließen" : "Eintragen", systemImage: router.barShowsClose ? "xmark" : "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
-        .tabViewBottomAccessory { FrageLeiste { router.ask() } }
+        .modifier(FrageUeberDerLeiste(isShown: !router.barShowsClose) { router.ask() })
         .onChange(of: place) { old, new in
             switch new {
             case .section(let section): router.section = section
-            case .add: place = old; router.sheet = .schnellEintrag
+            // Nur falls iOS einmal ohne Nachfrage wechselt. Auf iOS 27 schließt das Menü dann ohne Bewegung, deshalb meldet es der Test.
+            case .add:
+                #if DEBUG
+                MenueWeg.shared.note("wechsel")
+                #endif
+                place = old; router.toggleEntryMenu()
             }
         }
-        .onChange(of: router.section, initial: true) { _, section in place = .section(section) }
+        .onChange(of: router.section, initial: true) { old, section in
+            place = .section(section)
+            if old != section { router.closeEntryMenu() }
+        }
         .sheet(item: $router.sheet, onDismiss: { router.closed() }) { sheet in
             switch sheet {
-            // Vor den ersten Werten stünde dort „0 ml“, und man trüge doppelt ein.
-            case .schnellEintrag: Ladeseite(.entry) { SchnellEintragSheet() }
+            // Vor den ersten Werten stünde dort „0 ml“ und kein Gewicht, und man trüge doppelt ein.
+            case .eintrag(let target):
+                if target.sheet.showsHealth { Ladeseite(.entry) { SchnellEintragBlatt(target: target) } } else { SchnellEintragBlatt(target: target) }
             case .assistent: AssistentView()
             case .einstellungen: EinstellungenView()
             // Ohne die Trainings aus Apple Health sähen erledigte Einheiten offen aus.
@@ -173,6 +185,14 @@ struct RootView: View {
         }
         // Die Leiste gibt es erst nach Einrichtung und Laden der eigenen Daten. Beides gilt damit auch für die Frage nach der Nacht.
         .task(id: scenePhase == .active ? router.timesClear : nil) { if scenePhase == .active { await NachtFrage.askIfDue(model, router) } }
+    }
+}
+
+/// Die Frageleiste macht dem Menü hinter dem Plus Platz. iOS 26.0 kann sie nicht ausblenden, dort beginnt das Menü darüber.
+private struct FrageUeberDerLeiste: ViewModifier {
+    let isShown: Bool, open: () -> Void
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isShown) { FrageLeiste(open: open) } } else { content.tabViewBottomAccessory { FrageLeiste(open: open) } }
     }
 }
 

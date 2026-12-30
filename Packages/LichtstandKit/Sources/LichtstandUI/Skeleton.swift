@@ -93,7 +93,7 @@ public struct SkeletonPage: View {
         case detail
         /// Unterseite mit einer Liste von Karten oder Zeilen.
         case list
-        /// Blatt „Eintragen“ mit Kacheln und Mengen.
+        /// Blatt hinter dem Plus, das Werte aus Apple Health zeigt.
         case entry
     }
     let kind: Kind

@@ -418,7 +418,7 @@ final class LaborTests: XCTestCase {
         // Mit neuem Namen: Sonst fände der nächste Start dieselbe Datei einfach noch einmal.
         user.tap("Wiedergefundenes Dokument")
         let title = user.app.textFields.firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertTrue(title.isThere(within: 8))
         user.type(" Zwei\n", into: title, at: title.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
         user.settle()
         user = restart()

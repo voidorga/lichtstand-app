@@ -15,7 +15,7 @@ final class BilderTests: XCTestCase {
         // Die Sonne geht am Ort gleich unter: Der Himmel ist abendlich, die Begrüßung bleibt „Guten Tag“.
         showScreens(["heute"], pages: 1, prefix: "wetter-abend-", options: ["-wetterfall", "abend"])
     }
-    func testBlaetter() { showScreens(["start", "eintrag", "assistent", "essen", "nachtragen"], pages: 2) }
+    func testBlaetter() { showScreens(["start", "assistent", "essen", "nachtragen"], pages: 2) }
 
     /// Der Start mit eigenen Daten, an beiden Stellen angehalten: erst das Logo, dann die App mit Platzhaltern, dann die Seiten. Mit Beispieldaten bleibt das Logo bis zum Ende.
     func testLaden() {
@@ -35,12 +35,12 @@ final class BilderTests: XCTestCase {
             XCTAssertTrue(grey.waitForExistence(timeout: 10), "\(tab) zeigt keinen Platzhalter"); user.photograph("laden-\(name)", in: self)
             tops[tab] = tab == "Biologie" ? grey.frame.minY : top(tab); XCTAssertGreaterThan(tops[tab] ?? 0, 0, "\(tab): Der Titel fehlt beim Laden")
         }
-        user.tap(user.app.tabBars.buttons["Eintragen"]); user.expect("Fertig")
+        user.openEntry("Wasser", title: "Eintragen"); XCTAssertTrue(grey.waitForExistence(timeout: 10), "Das Blatt für Wasser zeigt keinen Platzhalter")
         XCTAssertFalse(user.element("0 ml").exists, "Vor den ersten Werten steht dort eine falsche Summe"); user.photograph("laden-eintrag", in: self)
         Bediener.release(.laden)
         XCTAssertTrue(grey.waitForNonExistence(timeout: 30), "Die Platzhalter bleiben stehen")
         user.settle(); user.photograph("laden-eintrag-fertig", in: self)
-        user.tap("Fertig"); user.settle(); user.photograph("laden-koerper-fertig", in: self)
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.settle(); user.photograph("laden-koerper-fertig", in: self)
         XCTAssertEqual(title("label == 'Biologie'").minY, tops["Biologie"] ?? 0, accuracy: 2, "Biologie: Der Inhalt springt, wenn die Werte da sind")
         for (tab, name) in [("Journal", "tagebuch"), ("Fitness", "training")] {
             user.tap(user.app.tabBars.buttons[tab]); user.settle(); user.photograph("laden-\(name)-fertig", in: self)
@@ -95,7 +95,7 @@ final class BilderTests: XCTestCase {
         user.tap("Optionen für den Plan"); user.expect("Pausieren"); user.settle()
         XCTAssertFalse(user.element("Pausieren", in: .button).isEnabled, "„Pausieren“ geht ein zweites Mal")
         // Ein Tipp neben das Menü schließt es.
-        user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap(); user.settle()
+        user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))); user.settle()
         Bediener.release(.laden)
         XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Das Pausieren wartet weiter, obwohl alles gelesen ist")
         user.expect("Fortsetzen"); user.settle(); user.photograph("ladefehler-pausiert", in: self)

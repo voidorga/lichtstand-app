@@ -9,12 +9,12 @@ import SwiftUI
 final class AppRouter {
     enum Section: Hashable { case heute, tagebuch, training, koerper }
     enum Sheet: Identifiable {
-        case schnellEintrag, assistent, einstellungen, aenderungen, plan(UUID), routine(Routine), score(DayScore)
+        case eintrag(SchnellZiel), assistent, einstellungen, aenderungen, plan(UUID), routine(Routine), score(DayScore)
         /// Frage nach der letzten Nacht, mit dem Tag der Antworten.
         case nacht(DayKey)
         var id: String {
             switch self {
-            case .schnellEintrag: "schnellEintrag"
+            case .eintrag(let target): "eintrag \(target.id)"
             case .assistent: "assistent"
             case .einstellungen: "einstellungen"
             case .aenderungen: "aenderungen"
@@ -28,11 +28,21 @@ final class AppRouter {
     }
     var section: Section
     /// Reihenfolge der Blätter. Von außen öffnet `show`, das gilt auch, während noch eines schließt.
-    private var flow = SheetFlow<Sheet>()
+    private var flow = SheetFlow<Sheet>() { didSet { if flow.sheet != nil || flow.next != nil { closeEntryMenu() } } }
     var sheet: Sheet? {
         get { flow.sheet }
         set { flow.sheet = newValue }
     }
+    /// Das Menü hinter dem Plus ist offen. Kein Blatt: Es gehört zur Leiste, siehe `eintragMenue`. Jedes Blatt schließt es, siehe `flow`.
+    private(set) var isEntryMenuOpen = false {
+        didSet { if oldValue != isEntryMenuOpen { DispatchQueue.main.async { self.barShowsClose = self.isEntryMenuOpen } } }
+    }
+    /// Dasselbe für die Leiste, immer erst im nächsten Durchlauf. Ändert es sich mitten in einer Geste oder während iOS die Leiste nach dem Plus fragt,
+    /// erfährt `RootView` nichts davon: Das Menü war zu, das X und die fehlende Frageleiste blieben stehen (gemessen auf iOS 26 und 27).
+    private(set) var barShowsClose = false
+    private var menuChanged: ContinuousClock.Instant?
+    /// Rückmeldung nach einem Eintrag über das Plus, siehe `eintragMeldung`.
+    var entryHint: TagebuchHinweis?
     /// Kommt, sobald das offene Blatt zu ist.
     var next: Sheet? { flow.next }
     /// Frage, mit der das Gespräch beginnt. Der Assistent nimmt sie heraus, sobald er offen ist.
@@ -46,6 +56,18 @@ final class AppRouter {
     /// Zählt, wie oft das letzte Blatt zu war und keines folgte.
     private(set) var timesClear = 0
     init(section: Section = .heute) { self.section = section }
+
+    /// Das Plus öffnet das Menü und schließt es als X. So kurz danach gilt ein Tipp als zweiter eines Doppeltipps.
+    func toggleEntryMenu() {
+        if let menuChanged, menuChanged.duration(to: .now) < .milliseconds(500) { return }
+        menuChanged = .now
+        // Eine Meldung vom letzten Eintrag läge sonst über den Knöpfen.
+        if !isEntryMenuOpen { entryHint = nil }
+        isEntryMenuOpen.toggle()
+    }
+    /// Die halbe Sekunde zählt erst, wenn das Menü zu sehen ist, auch wenn die App beim Aufbau hängt.
+    func entryMenuAppeared() { menuChanged = .now }
+    func closeEntryMenu() { isEntryMenuOpen = false }
 
     /// Schließt erst jedes offene Blatt. Über einem zweiten Blatt ginge auf der Planseite kein Menü auf: iOS baut das untere dabei neu,
     /// die Seite darüber beginnt von vorn und schließt, was sie gerade geöffnet hat.

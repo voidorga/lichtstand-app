@@ -499,8 +499,6 @@ final class AppModel {
         }
     }
 
-    func addWater(_ ml: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .water, amount: ml, date: date)); recalculate() }
-    func addCaffeine(_ mg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .caffeine, amount: mg, date: date)); recalculate() }
     func addWeight(_ kg: Double, at date: Date = Date()) async { await enterBody([BodyResult(kind: .weight, value: kg, date: date)], tellsKnown: false) }
 
     /// Schreibt nach Apple Health, im Demo-Modus nur ins Beispiel. Nimmt Health den Wert nicht an, bleibt er in der App.

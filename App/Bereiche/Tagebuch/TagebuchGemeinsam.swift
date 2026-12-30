@@ -173,6 +173,8 @@ struct TagebuchHinweis: Equatable {
     var isError = false
     /// Nach einer Änderung am Essen: was sie mit dem Score gemacht hat.
     var score: FoodScoreChange?
+    /// Das Getränk, das „Rückgängig“ zurücknimmt. Den Knopf gibt es nur mit `undo`, siehe `tagebuchHinweis`.
+    var entry: LocalValue?
     var id = UUID()
 
     /// Dasselbe für VoiceOver.
@@ -188,8 +190,15 @@ struct TagebuchHinweis: Equatable {
 private struct TagebuchHinweisModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
     @Binding var hint: TagebuchHinweis?
     let coversTitle: Bool
+    /// Gesetzt an der Wurzel der App: Dort steht die Meldung über der Leiste mit den Bereichen und bekommt „Rückgängig“.
+    let undo: ((LocalValue) -> Void)?
+
+    /// So weit über dem unteren Bildschirmrand endet die Frageleiste, gemessen an Bildern der App.
+    private static let bars: CGFloat = 140
+    private var isOverPages: Bool { undo != nil }
 
     func body(content: Content) -> some View {
         content
@@ -197,15 +206,19 @@ private struct TagebuchHinweisModifier: ViewModifier {
                 ZStack {
                     if let hint { capsule(hint) }
                 }
+                .frame(maxHeight: isOverPages ? .infinity : nil, alignment: .bottom)
+                .padding(.bottom, isOverPages ? Self.bars : 0)
+                .ignoresSafeArea(isOverPages ? .container : [], edges: .bottom)
                 .animation(reduceMotion ? nil : .smooth, value: hint)
-                .allowsHitTesting(false)
+                // Ohne „Rückgängig“ gehen Tipps an die Seite darunter.
+                .allowsHitTesting(isOverPages && hint?.entry != nil)
             }
             .haptic(.success, trigger: hint) { _, new in new?.isError == false }
             .haptic(.warning, trigger: hint) { _, new in new?.isError == true }
             .task(id: hint) {
                 guard let current = hint else { return }
                 AccessibilityNotification.Announcement(current.spoken).post()
-                await Kurzmeldung.wait(.seconds(current.isError ? 6 : 4))
+                await Kurzmeldung.wait(.seconds(seconds(current)))
                 if !Task.isCancelled { hint = nil }
             }
     }
@@ -219,15 +232,28 @@ private struct TagebuchHinweisModifier: ViewModifier {
         return EdgeInsets(top: Theme.Space.m, leading: close, bottom: 0, trailing: close)
     }
 
+    /// Mit VoiceOver dauert der Weg zum Knopf länger.
+    private func seconds(_ hint: TagebuchHinweis) -> Int {
+        guard isOverPages, hint.entry != nil else { return hint.isError ? 6 : 4 }
+        return hasVoiceOver ? 20 : 6
+    }
+
     private func capsule(_ hint: TagebuchHinweis) -> some View {
-        VStack(spacing: Theme.Space.s) {
-            Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
-            if let score = hint.score { ScoreAenderung(change: score).id(hint.id) }
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.l))
+        return layout {
+            VStack(spacing: Theme.Space.s) {
+                Label(ganz: hint.text, systemImage: hint.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").labelStyle(ZeichenUeberText())
+                if let score = hint.score { ScoreAenderung(change: score).id(hint.id) }
+            }
+            .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
+            .padding(.vertical, Theme.Space.m)
+            if let undo, let entry = hint.entry {
+                // Die Haptik spielt die Meldung danach.
+                Button(ganz: "Rückgängig") { undo(entry) }.buttonStyle(TextButtonStyle(haptic: nil)).foregroundStyle(Theme.accent).fixedSize()
+            }
         }
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
         .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
         // Durch Glas allein schiene der Titel mitten in den Text.
         .background(coversTitle ? Theme.raised : .clear, in: .rect(cornerRadius: Theme.Radius.card))
         .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
@@ -238,7 +264,10 @@ private struct TagebuchHinweisModifier: ViewModifier {
 
 extension View {
     /// `coversTitle`: Die Meldung steht oben auf dem Titel eines `CompactSheet` statt unten auf seinen Handlungen.
-    func tagebuchHinweis(_ hint: Binding<TagebuchHinweis?>, coversTitle: Bool = false) -> some View { modifier(TagebuchHinweisModifier(hint: hint, coversTitle: coversTitle)) }
+    /// `undo`: nur an der Wurzel der App, siehe `eintragMeldung`.
+    func tagebuchHinweis(_ hint: Binding<TagebuchHinweis?>, coversTitle: Bool = false, undo: ((LocalValue) -> Void)? = nil) -> some View {
+        modifier(TagebuchHinweisModifier(hint: hint, coversTitle: coversTitle, undo: undo))
+    }
 }
 
 /// Zahlenfeld mit Beschriftung und Einheit für Formulare.

@@ -5,6 +5,8 @@ import SwiftUI
 /// Übliche Menge zum schnellen Eintragen.
 struct TagebuchGetraenk: Identifiable {
     let name: String, amount: Double, symbol: String
+    /// Beschriftung als Kapsel im Menü hinter dem Plus. Ohne sie steht die Menge dort nicht.
+    var quick: String?
     var id: String { name }
 
     /// Koffein: Schwarzer Tee (220 ml) und Filterkaffee (200 ml) nach der Europäischen Behörde für Lebensmittelsicherheit.
@@ -12,12 +14,12 @@ struct TagebuchGetraenk: Identifiable {
         switch drink {
         case .water: [
             TagebuchGetraenk(name: "Kleines Glas", amount: 150, symbol: "drop"),
-            TagebuchGetraenk(name: "Glas", amount: 250, symbol: "drop.halffull"),
-            TagebuchGetraenk(name: "Flasche", amount: 500, symbol: "waterbottle.fill")
+            TagebuchGetraenk(name: "Glas", amount: 250, symbol: "drop.halffull", quick: "250 ml"),
+            TagebuchGetraenk(name: "Flasche", amount: 500, symbol: "waterbottle.fill", quick: "500 ml")
         ]
         case .caffeine: [
             TagebuchGetraenk(name: "Espresso", amount: 60, symbol: "cup.and.saucer.fill"),
-            TagebuchGetraenk(name: "Filterkaffee", amount: 90, symbol: "mug.fill"),
+            TagebuchGetraenk(name: "Filterkaffee", amount: 90, symbol: "mug.fill", quick: "Kaffee"),
             TagebuchGetraenk(name: "Schwarz\u{AD}tee", amount: 50, symbol: "leaf.fill"),
             TagebuchGetraenk(name: "Energydrink", amount: 80, symbol: "bolt.fill")
         ]
@@ -29,6 +31,21 @@ struct TagebuchGetraenk: Identifiable {
     static func unit(_ drink: Drink) -> String { drink == .water ? "ml" : "mg" }
     static func color(_ drink: Drink) -> Color { drink == .water ? Theme.water : Theme.goldEdge }
     static func emoji(_ drink: Drink) -> String { drink == .water ? "💧" : "☕️" }
+}
+
+/// Eine übliche Menge, die das Menü hinter dem Plus mit einem Tipp einträgt.
+struct TagebuchSchnellwahl: Identifiable {
+    let drink: Drink, item: TagebuchGetraenk, title: String
+    var id: String { item.id }
+    /// Für VoiceOver: was der Tipp einträgt.
+    var spoken: String {
+        let amount = "\(Format.number(item.amount)) \(TagebuchGetraenk.unit(drink))"
+        return drink == .water ? "\(amount) \(drink.title) eintragen" : "\(item.name) mit \(amount) \(drink.title) eintragen"
+    }
+
+    static let all: [TagebuchSchnellwahl] = [Drink.water, .caffeine].flatMap { drink in
+        TagebuchGetraenk.choices(drink).compactMap { item in item.quick.map { TagebuchSchnellwahl(drink: drink, item: item, title: $0) } }
+    }
 }
 
 extension AppModel {
@@ -43,10 +60,19 @@ extension AppModel {
 
     /// Trägt eine Menge ein und liefert die Rückmeldung dazu.
     func addDrink(_ drink: Drink, _ amount: Double, on day: DayKey) async -> TagebuchHinweis {
-        let date = TagebuchDatum.moment(on: day)
-        if drink == .water { await addWater(amount, at: date) } else { await addCaffeine(amount, at: date) }
-        if let message = takeNotice() { return TagebuchHinweis(text: message, isError: true) }
-        return TagebuchHinweis(text: "\(Format.number(amount)) \(TagebuchGetraenk.unit(drink)) \(drink.title) eingetragen")
+        let value = LocalValue(kind: drink == .water ? .water : .caffeine, amount: amount, date: TagebuchDatum.moment(on: day))
+        await enter(value); recalculate()
+        // Auch nach einer Fehlermeldung steht der Eintrag in der App und lässt sich zurücknehmen.
+        if let message = takeNotice() { return TagebuchHinweis(text: message, isError: true, entry: value) }
+        return TagebuchHinweis(text: "\(Format.number(amount)) \(TagebuchGetraenk.unit(drink)) \(drink.title) eingetragen", entry: value)
+    }
+
+    /// Nimmt genau diesen Eintrag zurück, auch wenn danach etwas dazukam.
+    func undoDrink(_ value: LocalValue) async -> TagebuchHinweis {
+        guard let drink = value.drink else { return TagebuchHinweis(text: "Der Eintrag ließ sich nicht löschen.", isError: true) }
+        do { try await remove(value) } catch { return TagebuchHinweis(text: "Der Eintrag ließ sich nicht löschen: \(error.localizedDescription)", isError: true, entry: value) }
+        recalculate()
+        return TagebuchHinweis(text: "\(Format.number(value.amount)) \(TagebuchGetraenk.unit(drink)) \(drink.title) gelöscht")
     }
 
     func undoDrink(_ drink: Drink, on day: DayKey) async -> TagebuchHinweis {

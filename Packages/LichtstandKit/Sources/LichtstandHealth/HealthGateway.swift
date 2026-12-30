@@ -123,9 +123,9 @@ enum HealthTypes {
     /// Nach der ersten Fassung dazugekommen. Jede neue Datenart gehört hierher.
     static var added: Set<HKObjectType> {
         #if os(watchOS)
-        return []      // Die Uhr rechnet die HRV im Schlaf nicht und fragt deshalb nicht nach einzelnen Herzschlägen.
+        return []      // Die Uhr rechnet die HRV im Schlaf nicht und zeigt keine Stockwerke, deshalb fragt sie nach beidem nicht.
         #else
-        var types: Set<HKObjectType> = [HKSeriesType.heartbeat()]
+        var types: Set<HKObjectType> = [HKSeriesType.heartbeat(), HKQuantityType(.flightsClimbed)]
         if let appleRMSSD { types.insert(appleRMSSD) }
         return types
         #endif
@@ -150,7 +150,7 @@ enum HealthTypes {
         let quantities: [HKQuantityTypeIdentifier] = [
             .heartRate, .restingHeartRate, .walkingHeartRateAverage, .heartRateVariabilitySDNN, .heartRateRecoveryOneMinute, .vo2Max,
             .respiratoryRate, .oxygenSaturation, .appleSleepingWristTemperature,
-            .stepCount, .flightsClimbed, .distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceRowing, .walkingSpeed,
+            .stepCount, .distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceRowing, .walkingSpeed,
             .activeEnergyBurned, .basalEnergyBurned, .appleExerciseTime, .timeInDaylight,
             .bodyMass, .bodyFatPercentage, .leanBodyMass, .bloodPressureSystolic, .bloodPressureDiastolic, .bloodGlucose,
             .dietaryWater, .dietaryCaffeine, .workoutEffortScore, .estimatedWorkoutEffortScore,

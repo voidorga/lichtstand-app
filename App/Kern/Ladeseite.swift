@@ -31,8 +31,7 @@ private struct Platzhalterseite: View {
             case .fitness: page.toolbar { knopf }.trainingScreen()
             case .biology: page.toolbar { knopf }.background { BioHimmel().ignoresSafeArea() }
             case .entry:
-                page.pageBackground().navigationTitle("Eintragen")
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+                page.toolbar { schliessen }.pageBackground().navigationTitle("Eintragen").blattHoehe([.medium])
             case .journal: page.toolbar { knopf }.pageBackground()
             case .detail: page.toolbar { schliessen }.trainingScreen()
             case .list: page.toolbar { schliessen }.pageBackground(Theme.load, trailing: Theme.sleep)
@@ -46,7 +45,7 @@ private struct Platzhalterseite: View {
             .sharedBackgroundVisibility(.hidden)
     }
 
-    /// Plan und Änderungen öffnen sich als Blatt.
+    /// Eintragen, Plan und Änderungen öffnen sich als Blatt.
     private var schliessen: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
     }

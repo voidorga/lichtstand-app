@@ -2,7 +2,8 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-private enum SchnellBlatt: String, CaseIterable, Identifiable {
+/// Was sich über das Plus eintragen lässt.
+enum SchnellBlatt: String, CaseIterable, Identifiable {
     case water, caffeine, meal, training, weight, mood
     var id: String { rawValue }
 
@@ -36,88 +37,34 @@ private enum SchnellBlatt: String, CaseIterable, Identifiable {
         case .mood: Theme.neutral
         }
     }
+    /// Zeigt gleich beim Öffnen Werte aus Apple Health: die Summe des Tages oder das letzte Gewicht.
+    var showsHealth: Bool { switch self { case .water, .caffeine, .weight: true; case .meal, .training, .mood: false } }
 }
 
-/// Das offene Blatt mit seinem Tag. Er bleibt, auch über Mitternacht.
-private struct SchnellZiel: Identifiable {
+/// Das gewählte Eintragsblatt mit seinem Tag. Er bleibt, auch über Mitternacht.
+struct SchnellZiel: Identifiable {
     let sheet: SchnellBlatt, day: DayKey
     var id: String { "\(sheet.rawValue) \(day)" }
 }
 
-/// Schnell etwas festhalten, von jeder Seite aus.
-struct SchnellEintragSheet: View {
+/// Das Eintragsblatt hinter einem Knopf des Menüs. Was sich beim Eintragen schließt, meldet sich danach über der Seite.
+struct SchnellEintragBlatt: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var target: SchnellZiel?
-    @State private var hint: TagebuchHinweis?
+    @Environment(AppRouter.self) private var router
+    let target: SchnellZiel
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    TagebuchRaster(columns: 3) {
-                        ForEach(SchnellBlatt.allCases) { item in
-                            Button { open(item) } label: { TagebuchKachel(item.title, symbol: item.symbol, color: item.color) }
-                        }
-                    }
-                    quick(.water, open: .water)
-                    quick(.caffeine, open: .caffeine)
-                }
-                .padding(Theme.Space.l)
-            }
-            .navigationTitle("Eintragen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-            .pageBackground()
-            .sheet(item: $target) { target in destination(target.sheet, on: target.day) }
-        }
-        .tagebuchHinweis($hint)
-    }
-
-    /// Übliche Mengen eines Getränks, darunter der Stand von heute.
-    private func quick(_ drink: Drink, open target: SchnellBlatt) -> some View {
-        let amount = model.drunk(drink, on: model.day)
-        return VStack(alignment: .leading, spacing: 11) {
-            SectionHeader(drink.title) { Button { open(target) } label: { LinkText("Andere Menge") }.accessibilityLabel("Andere Menge \(drink.title)") }
-            TagebuchSchnellmengen(drink: drink) { add(drink, $0) }
-            ViewThatFits(in: .horizontal) {
-                HStack { total(drink, amount); Spacer(); undo(drink, isShown: amount > 0) }
-                VStack(alignment: .leading, spacing: 0) { total(drink, amount); undo(drink, isShown: amount > 0) }
-            }
-            .frame(minHeight: 44)
-        }
-    }
-
-    private func total(_ drink: Drink, _ amount: Double) -> some View {
-        Text.ganz(amount > 0 ? "Heute \(Format.number(amount)) \(TagebuchGetraenk.unit(drink))" : "Heute noch nichts")
-            .font(.footnote.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft)
-    }
-
-    @ViewBuilder private func undo(_ drink: Drink, isShown: Bool) -> some View {
-        if isShown {
-            Button { Task { hint = await model.undoDrink(drink, on: model.day) } } label: {
-                Label { LinkText("Letzten Eintrag löschen") } icon: { Image(systemName: "arrow.uturn.backward") }
-            }
-            .buttonStyle(TextButtonStyle(alignment: .trailing, haptic: nil)).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft)
-        }
-    }
-
-    private func add(_ drink: Drink, _ amount: Double) {
-        Task { hint = await model.addDrink(drink, amount, on: model.day) }
-    }
-
-    @ViewBuilder private func destination(_ item: SchnellBlatt, on day: DayKey) -> some View {
-        switch item {
+        let day = target.day
+        switch target.sheet {
         case .water: TagebuchTrinkBlatt(drink: .water, day: day)
         case .caffeine: TagebuchTrinkBlatt(drink: .caffeine, day: day)
         case .meal: EssenEintragenView(day: day)
-        case .training: TrainingEintragenView()
+        // Ohne Vorgabe beginnt das Training jetzt. War das Menü über Mitternacht offen, gehört es zum alten Tag.
+        case .training: TrainingEintragenView(vorgabe: day == model.day ? nil : TrainingEintragVorgabe(day: day))
         case .weight: SchnellGewichtView(day: day) { addWeight($0, on: day) }
         case .mood: TagebuchSkalaBlatt(name: "Stimmung", day: day, selected: mood(on: day), isMood: true, haptic: nil) { saveMood($0, on: day) }
         }
     }
-
-    private func open(_ sheet: SchnellBlatt) { target = SchnellZiel(sheet: sheet, day: model.day) }
 
     private func mood(on day: DayKey) -> Int? { model.moodTag.flatMap { model.entry($0.id, on: day) }.map { Int($0.value) } }
 
@@ -127,14 +74,14 @@ struct SchnellEintragSheet: View {
         } else if let tag = model.moodTag {
             model.setEntry(tag.id, on: day, value: nil)
         }
-        hint = TagebuchHinweis(text: value == nil ? "Stimmung gelöscht" : "Stimmung eingetragen")
+        router.entryHint = TagebuchHinweis(text: value == nil ? "Stimmung gelöscht" : "Stimmung eingetragen")
     }
 
     private func addWeight(_ kg: Double, on day: DayKey) {
         Task {
             await model.addWeight(kg, at: TagebuchDatum.moment(on: day, hour: 8))
-            if let message = model.takeNotice() { hint = TagebuchHinweis(text: message, isError: true) }
-            else { hint = TagebuchHinweis(text: "\(Format.number(kg, digits: 1)) kg eingetragen") }
+            if let message = model.takeNotice() { router.entryHint = TagebuchHinweis(text: message, isError: true) }
+            else { router.entryHint = TagebuchHinweis(text: "\(Format.number(kg, digits: 1)) kg eingetragen") }
         }
     }
 }
