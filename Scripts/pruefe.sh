@@ -102,6 +102,9 @@ hits=$(grep -rnE 'Format\.time\([^"]*\)( |\\u\{A0\})Uhr' App --include='*.swift'
 # Eine Animation ohne Ende hält jeden Bedientest 60 Sekunden je Schritt auf und kostet Akku.
 hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift')
 [ -n "$hits" ] && report "Animation ohne Ende. Lösung: ProgressView oder eine Animation, die endet." "$hits"
+# `FileWrapper(url:)` bringt den Namen aus dem Speicher mit: Im Export hieß das Profilbild deshalb anders als angekündigt.
+hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Bereiche/Einstellungen/DatenExport\.swift:[0-9]+:        let file = try FileWrapper\(url: url\)$')
+[ -n "$hits" ] && report "Datei im Export unter fremdem Namen. Lösung: JSONDokument.file(_:as:) benutzen, das setzt den Namen." "$hits"
 
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
@@ -346,6 +349,28 @@ hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.doc
 papers=$(grep -rlE 'HealthDocument|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Bereiche/Labor "$kit"/Daten/Befunde.swift | grep -v 'Kanarie\.swift$'; ls App/Bereiche/Labor/Dokument*.swift)
 hits=$(sort -u <<<"$papers" | tr '\n' '\0' | xargs -0 grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults')
 [ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der Dokumente. Lösung: Hinaus geht ein Dokument nur mit „Teilen“ oder dem Export, beides von Hand." "$hits"
+
+# Eigene Fotos, die bleiben (Fotomappe). Auch dass es eins gibt, erfährt niemand.
+fotos='Fotomappe|FotoFehler|Fotoleser|FotoBeispiel|Photo(Store|Kind|Crop)([^A-Za-z]|$)|StoredPhoto|CleanPhoto|ProfilFoto|Profilbild[A-Z]|ProfilKreis|Profil(Karte|Kopf|Knopf)\(|"fotos["/]|\.portrait([^A-Za-z]|$)'
+guarded "Eigene Fotos" "$fotos" \
+  "Sie bleiben in Fotomappe.swift und den Ansichten, die sie zeigen, und gehen an kein Sprachmodell, keinen Server, keine Uhr, kein Widget und in keine Mitteilung." \
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/{Fotomappe,Kopfleiste,LocalStore,Pruefansicht}.swift \
+  App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie,DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift
+# Wie bei den Dokumenten: In diesen Dateien sind nur ganze, feste Zeilen erlaubt.
+erlaubt='try Fotomappe\.store\.erase\(\)$|Fotomappe\.shared\.forget\(\)$|case \.fotomappe: FotomappeProbe\(\)$|ProfilFoto\(size: 33\) \{$|let picture = Fotomappe\.shared\.portrait == nil \? "" : "Profilbild, "$'
+erlaubt+='|ProfilKnopf\(\)$|ProfilKopf\(profile: draft\)$|Section \{ NavigationLink \{ ProfilView\(\) \} label: \{ ProfilKarte\(profile: model\.data\.profile\) \} \}$'
+erlaubt+='|do \{ pictures = try Fotomappe\.exportFiles\(\) \} catch \{[^{}]*\}$|let note = "[^;]*\\\(Fotomappe\.shared\.portrait == nil \? "" : " Dein Profilbild liegt als Datei daneben\."\)[^;\\]*"$'
+hits=$(grep -HnE "$fotos" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+[ -n "$hits" ] && report "Eigene Fotos in einer Datei, die mehr als Bilder zeigt. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
+hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|UIActivity|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults|AppStorage|PhoneLink|WCSession|SnapshotPublisher|WidgetCenter|Abgleich|SyncEngine|ServerZugang|ServerSession|(^|[^A-Za-z])ImageRenderer|PHPhotoLibrary|UIImageWriteToSavedPhotosAlbum' \
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/Fotomappe.swift App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie}.swift)
+[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der eigenen Fotos. Lösung: Hinaus geht ein Foto nur mit dem Export, von Hand." "$hits"
+# Der Speicher nimmt nur gereinigte Fotos und liegt nur an einer Stelle. Woanders entsteht aus einem Bild nur in festen Dateien eine Bilddatei.
+hits=$(grep -rnE 'PhotoStore\(' App Packages/LichtstandKit/Sources --include='*.swift' | grep -vE '^App/(Kern/Fotomappe|Bereiche/Einstellungen/FotoBeispiel)\.swift:')
+[ -n "$hits" ] && report "Zweiter Fotospeicher. Lösung: Fotomappe.store benutzen und in PhotoKind eine Art ergänzen." "$hits"
+hits=$(grep -rnE '(jpeg|png|heic|heif)(Data|Representation)\(|CGImageDestination|UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary' App Packages/LichtstandKit/Sources --include='*.swift' \
+  | grep -vE '^App/(Kern/Fotomappe|Bereiche/(Einstellungen/(ProfilbildBlatt|FotoBeispiel)|Tagebuch/EssenFoto|Assistent/Probefoto|Koerper/AltersVerlauf|Labor/Dokumentmappe))\.swift:')
+[ -n "$hits" ] && report "Neue Stelle, die aus einem Bild eine Datei macht. Lösung: Ein Foto, das bleiben soll, geht nur mit Fotoleser und Fotomappe.store. Bleibt es nicht, die Datei hier bewusst erlauben." "$hits"
 
 guarded "Antworten zu Rauchen und Alkohol" \
   '[Ll]ifestyle|KnownHabits|AntwortEntwurf' \

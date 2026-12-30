@@ -49,7 +49,7 @@ import SwiftUI
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person, .ziel]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person, .ziel, .bild]
 
     /// Der Name aus dem Profil geht in keine Anfrage.
     static let person = Kanarienprobe(
@@ -111,6 +111,7 @@ private extension AppModel {
 }
 
 /// Die echte Schätzseite, vorher ohne oder mit auffälligen Werten. Der UI-Test vergleicht, was sie sendet, Byte für Byte.
+/// Mit Werten bleibt das Probebild liegen, solange die Seite offen ist. Erst der Durchgang ohne Werte nimmt es weg, deshalb kommt er im Test zuletzt.
 struct KanarienSchaetzung: View {
     let isMarked: Bool
     @Environment(AppModel.self) private var model
@@ -146,7 +147,8 @@ struct KanarienView: View {
         guard model.phase == .ready, model.today != nil else { return }
         // Die Uhr der Beispieldaten läuft ab 19 Uhr mit. Beide Durchgänge brauchen dieselbe Zeit.
         Pruefansicht.fixedClock = model.clock
-        defer { Pruefansicht.fixedClock = nil }
+        // Das Probebild soll in keinem späteren Test liegen.
+        defer { Pruefansicht.fixedClock = nil; Kanarienprobe.bild.clear(model) }
         // Zwei Anläufe: Mitternacht dazwischen ändert den Tag auch ohne Leck.
         for _ in 0..<2 {
             for probe in Kanarienprobe.all { probe.clear(model) }

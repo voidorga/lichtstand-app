@@ -14,7 +14,7 @@ struct MehrMenu<Items: View>: View {
     }
 }
 
-/// Runder Knopf mit den Anfangsbuchstaben, öffnet Profil und Einstellungen.
+/// Runder Knopf mit dem eigenen Bild oder den Anfangsbuchstaben, öffnet Profil und Einstellungen.
 struct ProfilKnopf: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
@@ -22,10 +22,10 @@ struct ProfilKnopf: View {
     private var initials: String { model.data.profile.initials }
     var body: some View {
         Button { router.sheet = .einstellungen } label: {
-            Group {
+            ProfilFoto(size: 33) {
                 if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 14)) } else { Text.ganz(initials).font(.system(size: 13, weight: .semibold)) }
             }
-            .foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle)
+            .foregroundStyle(Theme.text).background(Theme.cardStrong, in: .circle)
         }
         .accessibilityLabel("Einstellungen")
     }

@@ -80,6 +80,12 @@ Unter „…“ → „Dokumente“ legt die Person Befunde, Körperscans und Br
 
 Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem Abbruch höchstens eine Datei ohne Eintrag, und die holt `AppModel.start` zurück. Im Demo-Modus zeichnet `Musterdokument` die Seiten, Hinzugefügtes bleibt im Arbeitsspeicher. Der Export nimmt die Dateien nur auf Wunsch mit und wird dann ein Ordner. Links in fremden PDFs öffnet die App nicht.
 
+### Eigene Fotos
+
+`Fotomappe` (`App/Kern/Fotomappe.swift`) ist der einzige Speicher für Fotos, die bleiben sollen. Bisher gibt es nur das Profilbild. Darunter liegt `PhotoStore` im Rechenkern: `Application Support/fotos/<Art>/<Kennung, zu der es gehört>/<Zeit>-<Kennung des Fotos>.jpg`, nicht in der App Group. Der Dateiname ist der Eintrag, eine Liste daneben gibt es nicht, deshalb laufen beide nie auseinander. Zu einer Kennung können mehrere Fotos gehören, geordnet nach Zeit. Größe und Gerätesicherung hängen an der Art (`PhotoKind`). Das Merkmal für die Sicherung trägt der Ordner der Art, `setBackup` wirkt deshalb auch auf vorhandene Fotos. Der Ordner einer Art ohne Sicherung entsteht unter anderem Namen und kommt erst mit dem Merkmal an seinen Platz.
+
+`Fotoleser` liest ein gewähltes Foto verkleinert und richtig herum, `PhotoCrop` rechnet den Ausschnitt, danach wird neu gezeichnet und gepackt. `PhotoStore` nimmt nur `CleanPhoto`: Der Typ behält vom JPEG nur, was zum Zeichnen nötig ist, Ort, Kameradaten, Vorschaubilder und Kommentare fallen weg. Beim Ersetzen liegt zuerst das neue Foto da, dann geht das alte. Das Profilbild liest die App einmal und hält es fertig zum Zeichnen im Speicher. Mit Beispieldaten zeigt `ProfilFoto` es nie. Der Export legt es unter `Bilder` neben `Lichtstand.json` und ist dann ein Ordner.
+
 ### Aufbewahrung
 
 Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten. Ein angefangener Befund liegt in den Einstellungen der App (`UserDefaults`), bis er gesichert oder verworfen ist. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.

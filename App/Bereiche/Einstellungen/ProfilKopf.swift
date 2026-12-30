@@ -7,19 +7,21 @@ extension UserProfile {
     var initials: String { name.split(whereSeparator: \.isWhitespace).prefix(2).compactMap(\.first).map(String.init).joined().uppercased() }
 }
 
-/// Kreis mit den Anfangsbuchstaben, ohne Namen mit dem Zeichen für eine Person. Vorgelesen wird, was daneben steht.
+/// Kreis mit dem eigenen Bild, sonst mit den Anfangsbuchstaben, ohne Namen mit dem Zeichen für eine Person. Vorgelesen wird, was daneben steht.
 struct ProfilKreis: View {
     let profile: UserProfile, size: CGFloat
 
     var body: some View {
         ZStack {
             Circle().fill(LinearGradient(colors: Ramp.accent.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-            Circle().strokeBorder(Theme.line, lineWidth: 2)
-            if profile.initials.isEmpty {
-                Image(systemName: "person.fill").font(.system(size: size * 0.42))
-            } else {
-                Text.ganz(profile.initials).font(.system(size: size * 0.37, weight: .semibold))
+            ProfilFoto(size: size) {
+                if profile.initials.isEmpty {
+                    Image(systemName: "person.fill").font(.system(size: size * 0.42))
+                } else {
+                    Text.ganz(profile.initials).font(.system(size: size * 0.37, weight: .semibold))
+                }
             }
+            Circle().strokeBorder(Theme.line, lineWidth: 2)
         }
         .foregroundStyle(Theme.onAccent).frame(width: size, height: size).accessibilityHidden(true)
     }
@@ -53,7 +55,7 @@ struct ProfilKopf: View {
 
     var body: some View {
         Section {
-            ProfilKreis(profile: profile, size: 112).frame(maxWidth: .infinity)
+            ProfilbildKnopf(profile: profile).frame(maxWidth: .infinity)
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
         }
     }

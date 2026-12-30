@@ -34,9 +34,11 @@ actor LocalStore {
         latest = max(latest, number)
         try files.erase()
         try Dokumentmappe.store.erase()
+        try Fotomappe.store.erase()
         if let app = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: app) }
         // Der Wecker zuletzt: Er hängt als Einziges an einem Dienst von iOS, der vielleicht nicht antwortet.
         await Wecker.shared.eraseAll {
+            Fotomappe.shared.forget()
             PhoneLink.shared.forget()
             SnapshotPublisher.clear()
             PhoneLink.shared.forgetPending()

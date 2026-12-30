@@ -55,7 +55,7 @@ final class AppModel {
     var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
-    @ObservationIgnored private var isErasing = false
+    @ObservationIgnored private(set) var isErasing = false
     /// Wechselt mit den Beispieldaten und beim Löschen von allem. Was davor begann und länger dauert, gehört danach nirgends mehr hin.
     @ObservationIgnored private(set) var dataGeneration = 0
     @ObservationIgnored private var planReading = PlanReading.none
