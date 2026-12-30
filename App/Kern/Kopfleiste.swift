@@ -19,9 +19,7 @@ struct ProfilKnopf: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
 
-    private var initials: String {
-        model.data.profile.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
-    }
+    private var initials: String { model.data.profile.initials }
     var body: some View {
         Button { router.sheet = .einstellungen } label: {
             Group {

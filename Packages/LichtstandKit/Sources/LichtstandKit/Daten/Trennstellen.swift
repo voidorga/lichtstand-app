@@ -129,6 +129,6 @@ extension LineBreaks {
         grenz|werte grenz|werten um|rechnung zusammen|hing emp|feh|lungen pflanzen|öl gesät|tigten schwings|hackl zu|gesetz|tem aus|drücklich ein|stufung curry|wurst salami|pizza fach|gesell|schaften ver|tretbar zar|garza|deh dahinter|steht
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
-        aller|dings dran|bleibst
+        aller|dings dran|bleibst recht|liches
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

@@ -433,11 +433,12 @@ final class LaborTests: XCTestCase {
         openDocuments(user)
         user.tap(user.app.buttons["Dokument hinzufügen"].firstMatch); user.tap(user.app.buttons["Probedokument"].firstMatch)
         user.expect("Seiten ansehen")
-        openSettings(user)
+        openSettings(user); user.tap("Daten sichern")
         user.toggle("Mit deinen Dokumenten", turnsOn: true)
         user.tap("Daten als JSON sichern")
         user.tapFirst(["Sichern", "Speichern", "Save"], picture: (name: "dokumente-sichern", test: self))
         user.expect("Deine Daten sind gesichert.", timeout: 20)
+        user.tap(user.app.navigationBars["Daten sichern"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
 
         user.tap("Alle eigenen Daten löschen"); user.tap(user.app.alerts.buttons["Löschen"].firstMatch)
         user.expect("Los geht", timeout: 20)

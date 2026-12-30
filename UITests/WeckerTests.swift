@@ -241,7 +241,9 @@ final class WeckerTests: XCTestCase {
         continueAfterFailure = true
         for state in ["bereit", "abgelehnt"] { showScreens(["wecker"], pages: 4, prefix: "gross-\(state)-", options: Self.large + ["-weckerprobe", state]) }
         showScreens(["weckerStellen"], pages: 4, prefix: "gross-", options: Self.large + ["-weckerprobe", "bereit"])
-        showScreens(["heute", "schlaf", "einstellungen"], pages: 2, prefix: "gross-abgelehnt-", options: Self.large + ["-weckerprobe", "abgelehnt"])
+        showScreens(["heute", "schlaf"], pages: 2, prefix: "gross-abgelehnt-", options: Self.large + ["-weckerprobe", "abgelehnt"])
+        // Der Wecker steht dort in der dritten Zeile unter „Allgemein“.
+        showScreens(["einstellungen"], pages: 4, prefix: "gross-abgelehnt-", options: Self.large + ["-weckerprobe", "abgelehnt"])
     }
 
     func testStellenAendernAusschalten() {

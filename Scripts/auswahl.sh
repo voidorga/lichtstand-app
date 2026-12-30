@@ -78,14 +78,16 @@ App/Bereiche/Assistent/Aktionszeile.swift|kanarie|Aktionen/testCoachTraegtEin Ak
 App/Bereiche/Assistent/*|kanarie|Ablauf/testAssistentAntwortet KIServer/testMahlzeitPruefen
 */LichtstandAktionen/*|kanarie gemeinsam|Aktionen/testVorschlagUebernehmenUndZuruecknehmen KIServer/testMahlzeitPruefen
 App/Kern/ActionHost.swift|kanarie|Aktionen/testVorschlagUebernehmenUndZuruecknehmen
-App/Bereiche/Einstellungen/DatenExport.swift|kanarie|Ablauf/testEinstellungenUnterseiten
+App/Bereiche/Einstellungen/Daten*|kanarie|Ablauf/testEinstellungenUnterseiten Labor/testDokumentSichern
 App/Bereiche/Einstellungen/CoachEinstellungenView.swift|kanarie|KIServer/testEinrichtung Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Einstellungen/Aenderungen*||Aktionen/testSeiten Aktionen/testRueckfrageUndFehler
-App/Bereiche/Einstellungen/EinstellungenView.swift|kanarie|Ablauf/testEinstellungenUnterseiten
+App/Bereiche/Einstellungen/EinstellungenView.swift|kanarie|Ablauf/testEinstellungenUnterseiten Ablauf/testDemoRueckfrage
+App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Heute/HeuteView.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
 App/Bereiche/Heute/HeuteKarten.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
 App/Bereiche/Heute/Hinweise.swift||Ablauf/testHinweisNachfragen Bilder/testHauptseiten
+App/Bereiche/Heute/SchlafzielBlatt.swift||Bilder/testSchlafziel Ablauf/testProfilZielwerte
 App/Bereiche/Heute/*||Bilder/testTagesdetails Ablauf/testDetailsVonHeute
 App/Bereiche/Koerper/VerlaufView.swift||Bilder/testWeitereSeiten Unterseiten/testWeitereBlaetter
 App/Bereiche/Koerper/KoerperView.swift||Bilder/testHauptseiten

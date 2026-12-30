@@ -50,7 +50,7 @@ Den Workflow gibt es erst, wenn `.github/workflows/testflight.yml` auf `main` li
 gh workflow run testflight.yml --ref main
 ```
 
-Findet GitHub lange keine Maschine, mit `-f mac=macos-15` neu starten. Die Build-Nummer steigt von selbst und steht in der App unter „Einstellungen › Version“. Danach verarbeitet App Store Connect den Build noch und zeigt ihn dann unter „TestFlight“.
+Findet GitHub lange keine Maschine, mit `-f mac=macos-15` neu starten. Die Build-Nummer steigt von selbst und steht in der App ganz unten in den „Einstellungen“. Danach verarbeitet App Store Connect den Build noch und zeigt ihn dann unter „TestFlight“.
 
 ## 6. Aufs iPhone
 
@@ -66,7 +66,7 @@ gh secret set SERVER_KEY
 gh secret set SERVER_PAGE
 ```
 
-War Lichtstand vorher mit einer kostenlosen Apple-ID über Xcode installiert, muss diese Fassung zuerst gelöscht werden. Dabei gehen eigene Einträge verloren, die nicht in Apple Health stehen. Ein Export unter „Einstellungen“ sichert sie als Datei, einlesen kann die App ihn noch nicht.
+War Lichtstand vorher mit einer kostenlosen Apple-ID über Xcode installiert, muss diese Fassung zuerst gelöscht werden. Dabei gehen eigene Einträge verloren, die nicht in Apple Health stehen. Ein Export unter „Einstellungen › Daten sichern“ sichert sie als Datei, einlesen kann die App ihn noch nicht.
 
 Interne Tester sind bis zu 100 Personen mit Zugang zum App-Store-Connect-Konto, ihre Builds prüft Apple nicht vorab. Für alle anderen braucht es eine externe Gruppe, eine Beschreibung und eine Prüfung des ersten Builds durch Apple.
 
