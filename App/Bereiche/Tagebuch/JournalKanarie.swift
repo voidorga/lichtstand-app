@@ -10,7 +10,7 @@ extension Kanarienprobe {
             model.update(\.tags, recompute: false) { $0.removeAll { $0.id == id || $0.id == harmless.id }; $0.append(harmless) }
         },
         fill: { model in
-            let nights = model.output.days.compactMap { day, report in report.sleep.map { (day: day, score: $0.score) } }.filter { $0.day > .today.adding(-80) }
+            let nights = model.output.days.compactMap { day, report in report.sleep?.score.map { (day: day, score: $0) } }.filter { $0.day > .today.adding(-80) }
             let middle = nights.map(\.score).sorted().dropFirst(nights.count / 2).first ?? 0
             model.update(\.tags, recompute: false) { $0.removeAll { $0.id == harmless.id }; $0.append(JournalTag(id: id, name: name, symbol: "leaf", isCustom: true)) }
             // Ein Eintrag gehört zur Nacht danach.

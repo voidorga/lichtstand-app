@@ -10,23 +10,26 @@ import Testing
     private var filled: StartAnswers {
         var a = empty
         a.name = " Kim "; a.birthday = at(DayKey(year: 1996, month: 6, day: 1), 0); a.sex = .male; a.heightCm = 180; a.weightKg = 80
-        a.focus = .sleep; a.weightGoalKg = 75; a.remindsMorning = true; a.remindsBedtime = true
+        a.activity = .light; a.focus = .sleep; a.weightGoalKg = 75; a.adjustsDaily = true; a.remindsMorning = true; a.remindsBedtime = true
         return a
     }
-    private func confirming(_ answers: StartAnswers, _ steps: [StartStep] = StartStep.allCases) -> StartAnswers {
+    private func confirming(_ answers: StartAnswers, _ steps: [StartStep] = StartStep.allCases, records: [DayKey: DayRecord] = [:]) -> StartAnswers {
         var a = answers
-        for step in steps { a.confirm(step, now: now, calendar: berlin) }
+        for step in steps { a.confirm(step, records: records, now: now, calendar: berlin) }
         return a
     }
+    private func suggest(_ answers: StartAnswers, _ records: [DayKey: DayRecord] = [:]) -> GoalSuggestion { answers.suggestion(records: records, now: now, calendar: berlin) }
 
     // MARK: Reihenfolge
 
     @Test func reihenfolge() {
-        #expect(StartStep.allCases == [.welcome, .name, .birthday, .sex, .body, .focus, .goals, .reminders, .health, .finish])
+        #expect(StartStep.allCases == [.welcome, .name, .birthday, .sex, .body, .activity, .focus, .reminders, .health, .calculate, .goals, .finish])
         var walked: [StartStep] = [], step: StartStep? = .welcome
-        while let current = step { walked.append(current); step = current.next }
-        #expect(walked == StartStep.allCases && StartStep.welcome.previous == nil && StartStep.finish.previous == .health)
-        #expect(StartStep.allCases.filter { !$0.isQuestion } == [.welcome, .health, .finish])
+        while let current = step { walked.append(current); step = current.next() }
+        #expect(walked == StartStep.allCases && StartStep.welcome.previous() == nil && StartStep.finish.previous() == .goals)
+        #expect(StartStep.allCases.filter { !$0.isQuestion } == [.welcome, .health, .calculate, .finish])
+        // Ohne Angaben und Messwerte gibt es nichts zu berechnen.
+        #expect(StartStep.health.next(canCalculate: false) == .goals && StartStep.goals.previous(canCalculate: false) == .health && StartStep.name.next(canCalculate: false) == .birthday)
     }
 
     // MARK: Überspringen
@@ -65,49 +68,110 @@ import Testing
 
     // MARK: Ziele
 
-    /// Von Hand wie in `ZielvorschlagTests`: 2.670 kcal, mit Ziel darunter 2.370.
+    /// 1.780 × 1,45 = 2.580 kcal, zum Abnehmen 2.280.
     @Test func zieleAusDenAngaben() {
-        var a = confirming(filled, [.birthday, .sex, .body])
-        #expect(a.suggestion(now: now, calendar: berlin).goal.kcal == 2370 && !a.isGuideline)
+        var a = confirming(filled, [.birthday, .sex, .body, .activity])
+        #expect(suggest(a).goal.kcal == 2280 && suggest(a).plan.source == .estimated)
         a.weightGoalKg = nil
-        #expect(a.suggestion(now: now, calendar: berlin).goal.kcal == 2670 && a.suggestion(now: now, calendar: berlin).goal.protein == 128)
-        #expect(empty.suggestion(now: now, calendar: berlin).goal.kcal == 2250 && empty.isGuideline)
+        #expect(suggest(a).goal.kcal == 2580 && suggest(a).goal.protein == 128)
+        #expect(suggest(empty).goal.kcal == 2250 && suggest(empty).plan.source == .reference)
         // Übersprungene Angaben zählen auch dann nicht, wenn auf ihrer Seite etwas steht.
         a.skip(.body)
-        #expect(a.suggestion(now: now, calendar: berlin).weight == nil && a.isGuideline)
+        #expect(suggest(a).weight == nil && suggest(a).plan.source == .reference)
     }
 
-    /// Das bestätigte Ziel steht danach genauso im Bericht, egal was Apple Health liefert.
+    /// Das bestätigte Ziel steht danach genauso im Bericht, egal was später dazukommt.
     @Test func bestaetigtesZielBleibt() throws {
-        let a = confirming(filled), records = history(20) { offset, r in r.activeKcal = 1500; if offset == 0 { r.weightKg = 80 } }
+        let a = confirming(filled), records = history(20) { offset, r in r.activeKcal = nil; if offset == 0 { r.weightKg = 80 } }
         let report = try #require(run(records, profile: a.profile).days[lastDay]?.nutrition)
-        #expect(report.goal == a.chosenGoal && report.goal.kcal == 2370)
-        // Ohne Bestätigung rechnet die App mit dem Verbrauch: 1.900 + 1.500, zum Abnehmen gibt es dann keine Vorgabe.
-        var open = a; open.skip(.goals)
-        #expect(try #require(run(records, profile: open.profile).days[lastDay]?.nutrition).goal.kcal == 3400)
+        #expect(report.goal == a.chosenGoal && report.goal.kcal == 2280)
     }
 
-    @Test func angebotAusAppleHealth() throws {
+    /// Mit Messwerten gilt gleich das gemessene Ziel, 1.900 + 1.500, danach fragt niemand mehr.
+    @Test func zieleAusAppleHealth() throws {
+        let measured = history(20) { $1.activeKcal = 1500 }, a = confirming(filled, records: measured)
+        #expect(suggest(a, measured).plan.source == .measured && a.chosenGoal?.kcal == suggest(a, measured).plan.goal.kcal)
+        #expect(suggest(a, measured).plan.basal == 1780 && suggest(a, measured).plan.movement == 1620)
+    }
+
+    /// „Weiter“ auf dem allgemeinen Richtwert legt nichts fest: Kommen später Angaben oder Messwerte, rechnet die App damit.
+    @Test func richtwertWirdNichtFest() throws {
+        let a = confirming(empty, [.goals])
+        #expect(a.chosenGoal == nil && a.profile.kcalGoal == nil)
+        let later = history(20) { $1.activeKcal = 1500 }
+        #expect(try #require(run(later, profile: a.profile).days[lastDay]?.nutrition).goal.kcal != 2250)
+    }
+
+    /// „Jeden Tag anpassen“ zählt nur, wenn Apple Health Bewegung kennt, und Überspringen nimmt es zurück.
+    @Test func jedenTagAnpassen() {
+        let moving = history(20) { $1.activeKcal = 800 }
+        #expect(confirming(filled).profile.adjustsGoalDaily != true)
+        var a = confirming(filled, records: moving)
+        #expect(a.profile.adjustsGoalDaily == true)
+        // Fest bleibt das Ziel eines üblichen Tages, nicht das von heute.
+        #expect(a.chosenGoal == suggest(a, moving).plan.goal)
+        a.skip(.goals)
+        #expect(a.profile.adjustsGoalDaily != true && a.adjustsDaily)
+    }
+
+    // MARK: Rechenweg
+
+    @Test func rechenwegOhneAppleHealth() throws {
+        let a = confirming(filled, [.birthday, .sex, .body, .activity]), goal = suggest(a), way = try #require(GoalSteps(goal.plan))
+        #expect(way.values.map(\.label) == ["30 Jahre", "Männlich", "180 cm", "80 kg", "Etwas unterwegs"])
+        #expect(way.steps.map(\.name) == ["Grundbedarf", "Bewegung", "Kalorienziel", "Protein, Kohlenhydrate, Fett"])
+        #expect(way.steps.map(\.value) == ["1.780 kcal", "+ 800 kcal", "2.280 kcal", nil])
+        // In der Aufzählung klein, auf der Karte groß. Ohne den Satz zum Zielgewicht ginge die Rechnung nicht auf.
+        #expect(way.steps[0].detail == "30 Jahre, männlich, 180 cm, 80 kg" && way.steps[1].detail == "Etwas unterwegs" && way.steps[2].detail == "−300 kcal, Zielgewicht 75 kg")
+        #expect(goal.origin == "Berechnet aus deinen Angaben." && !goal.usesHealth)
+    }
+
+    /// Gezeigt wird nur, was zählt: Mit gemessenem Verbrauch stehen weder Stufe noch Schritte da.
+    @Test func rechenwegMitAppleHealth() throws {
         var a = filled; a.weightGoalKg = nil
-        let all = confirming(a)
-        // Verbrauch 1.900 + 1.500 statt 2.670.
-        let active = history(20) { $1.activeKcal = 1500 }, offer = try #require(GoalOffer(all, records: active, now: now, calendar: berlin))
-        #expect(offer.chosenKcal == 2670 && offer.measuredKcal == 3400 && offer.protein == nil)
-        // 1.900 + 800 sind nur 30 mehr, danach fragt niemand.
-        #expect(GoalOffer(all, records: history(20) { $1.activeKcal = 800 }, now: now, calendar: berlin) == nil)
-        #expect(GoalOffer(all, records: [:], now: now, calendar: berlin) == nil)
-        var skipped = all; skipped.skip(.goals)
-        #expect(GoalOffer(skipped, records: active, now: now, calendar: berlin) == nil)
+        a = confirming(a, [.birthday, .sex, .body, .activity])
+        let goal = suggest(a, history(20) { $1.activeKcal = 880; $1.steps = 8400 }), way = try #require(GoalSteps(goal.plan))
+        #expect(way.values.last?.label == "Bewegung aus Apple Health" && way.steps[1].detail == "Bewegung aus Apple Health")
+        #expect(!way.values.map(\.label).contains("Etwas unterwegs") && !way.values.map(\.label).contains("8.400 Schritte") && way.steps[2].detail == nil)
+        #expect(goal.origin == "Berechnet aus deinen Angaben und Apple Health.")
+        // Nur Schritte: Sie heben die Stufe und stehen neben ihr.
+        let walking = try #require(GoalSteps(suggest(a, history(20) { $1.activeKcal = nil; $1.basalKcal = nil; $1.steps = 8400 }).plan))
+        #expect(walking.steps[1].detail == "Etwas unterwegs, 8.400 Schritte")
     }
 
-    /// Ohne getipptes Gewicht ändert das aus Apple Health das Protein. Auch das passiert nicht still.
-    @Test func gewichtAusAppleHealthAendertDasProtein() throws {
-        var a = confirming(filled, [.birthday, .sex, .goals])
-        a.weightGoalKg = nil; a.confirm(.goals, now: now, calendar: berlin)
-        let records = history(1) { $1.weightKg = 90; $1.activeKcal = nil }
-        let offer = try #require(GoalOffer(a, records: records, now: now, calendar: berlin))
-        #expect(offer.protein == 144)
-        #expect(try #require(run(records, profile: a.profile).days[lastDay]?.nutrition).goal.protein == 144)
+    @Test func richtwertHatKeinenRechenweg() {
+        #expect(GoalSteps(suggest(empty).plan) == nil && suggest(empty).origin == "Nur ein Richtwert, weil Angaben fehlen.")
+    }
+
+    /// Der Balken läuft nie zurück und ist erst mit dem letzten Haken voll.
+    @Test func fortschrittBeimBerechnen() {
+        let values = stride(from: 0.0, through: GoalShow.end, by: 0.02).map(GoalShow.percent)
+        #expect(zip(values, values.dropFirst()).allSatisfy { $0 <= $1 } && values.first == 0 && values.last == 100)
+        #expect(GoalShow.percent(at: 4.98) < 100 && GoalShow.percent(at: GoalShow.ticks[3]) == 100)
+        #expect(GoalShow.path(0) == 0 && abs(GoalShow.path(1) - 1) < 0.0001 && GoalShow.arrival(1) - GoalShow.arrival(0) == GoalShow.beat)
+    }
+
+    // MARK: Zahlenfeld
+
+    /// Aus „70,5“ ohne Komma wird 705. Das ist kein Gewicht, und es darf auch nicht die 70 davor gelten.
+    @Test func unmoeglichesGiltNicht() {
+        #expect(TypedNumber("70,5", in: 20...350).value == 70.5 && TypedNumber(" 80 ", in: 20...350) == .valid(80))
+        #expect(TypedNumber("705", in: 20...350) == .wrong && TypedNumber("7", in: 20...350).value == nil && TypedNumber("7,,5", in: 20...350) == .wrong)
+        #expect(TypedNumber("", in: 20...350) == .empty && TypedNumber("nan", in: 20...350) == .wrong)
+    }
+
+    // MARK: Fehlende Dauer
+
+    @Test func eineStundeFehlte() {
+        #expect(Shortfall.verb(minutes: 60) == "fehlte" && Shortfall.verb(minutes: 1) == "fehlte" && Shortfall.verb(minutes: -60) == "fehlte")
+        #expect(Shortfall.verb(minutes: 45) == "fehlten" && Shortfall.verb(minutes: 70) == "fehlten" && Shortfall.verb(minutes: 120) == "fehlten")
+        for persona in Persona.allCases {
+            let facts = BriefingFacts(day: lastDay, isToday: true, kind: .sleep(.init(standing: .okay, asleep: 420, need: 480, cause: .duration, tail: nil)))
+            for wording in BriefingVoice.wordings(facts, persona) {
+                let text = "\(wording.title). \(wording.text)"
+                #expect(!["fehlten 1 Std.", "1 Std. fehlten", "waren 1 Std."].contains { text.contains($0) }, "\(persona): \(text)")
+            }
+        }
     }
 
     // MARK: Gewicht

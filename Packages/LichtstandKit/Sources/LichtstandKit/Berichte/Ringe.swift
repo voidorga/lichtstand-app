@@ -166,3 +166,8 @@ public extension Estimated where Report == RecoveryReport {
     /// Für die Seite „Erholung“, die „geschätzt“ darüber schreibt.
     var parts: [ScorePart] { report.parts }
 }
+
+public extension Estimated where Report == LoadReport {
+    /// Im Training gemessen, daran ist nichts geschätzt.
+    var zoneMinutes: [Double] { report.zoneMinutes }
+}

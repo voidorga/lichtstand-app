@@ -101,7 +101,7 @@ enum RegelCoach {
         if let recovery = model.today?.recovery {
             lines.append("Deine Erholung: \(n(recovery.score)) %. \(KoerperText.sentence(recovery.headline))")
         } else {
-            lines.append("Deine Erholung von heute fehlt, der Bereich ist deshalb ungenauer.")
+            lines.append("Ein sicherer Wert für deine Erholung von heute fehlt, der Bereich ist deshalb ungenauer.")
         }
         lines += planned(model, isCareful: load.isLimitOnly || isOverdone || score >= high)
         lines.append("Bei Schmerzen oder wenn du dich krank fühlst, mach Pause, egal was die Zahlen sagen.")
@@ -124,7 +124,7 @@ enum RegelCoach {
     static func recovery(_ model: AppModel, on day: DayKey = .today) -> String {
         let unusual = unusual(model.report(day))
         guard let report = model.report(day)?.recovery else {
-            let reason = missing(model, "Für \(name(day)) gibt es keinen Erholungswert. \((model.report(day)?.recoveryGap ?? .night).text)")
+            let reason = missing(model, "Für \(name(day)) gibt es \(model.report(day)?.recoveryRing.isEstimated == true ? "nur einen geschätzten" : "keinen") Erholungswert. \((model.report(day)?.recoveryGap ?? .night).text)")
             return [reason, unusual].compactMap { $0 }.joined(separator: "\n\n")
         }
         var lines = ["Deine Erholung für \(name(day)) liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
@@ -177,7 +177,7 @@ enum RegelCoach {
     private static func sleep(_ model: AppModel) -> String {
         var lines: [String] = []
         if let report = model.today?.sleep {
-            lines.append("Letzte Nacht hast du \(Format.duration(report.asleepMinutes)) geschlafen, dein Bedarf war \(Format.duration(report.needMinutes)). Dein Schlafwert: \(n(report.score)) %.")
+            lines.append("Letzte Nacht hast du \(Format.duration(report.asleepMinutes)) geschlafen, dein Bedarf war \(Format.duration(report.needMinutes)). \(report.score.map { "Dein Schlafwert: \(n($0)) %." } ?? "Einen sicheren Schlafwert gibt es dafür nicht.")")
         }
         let outcomes: [JournalInsight.Outcome] = [.sleep, .deepSleep]
         let relevant = model.output.insights.filter { outcomes.contains($0.outcome) }.sorted { $0.certainty > $1.certainty }

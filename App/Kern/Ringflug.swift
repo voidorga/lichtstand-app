@@ -18,7 +18,8 @@ import SwiftUI
     private(set) var flies = false
     private(set) var rings: RingSet?
     private(set) var target: ClosedRange<Double>?
-    private(set) var from: [RingKind: CGRect] = [:], to: [RingKind: CGRect] = [:]
+    private(set) var from: [RingKind: CGRect] = [:]
+    private(set) var to: [RingKind: CGRect] = [:]
     @ObservationIgnored private var seen: [RingKind: CGRect] = [:]
 
     /// Die Einrichtung liegt noch über der Übersicht.

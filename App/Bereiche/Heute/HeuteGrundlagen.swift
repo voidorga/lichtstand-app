@@ -281,7 +281,7 @@ struct DetailPage<Content: View>: View {
 
 /// Großer Ring in der Mitte, auf Wunsch mit einem Satz darunter.
 struct DetailHero: View {
-    let label: String, value: Double?, ramp: Ramp
+    let label: String, ring: Ring, ramp: Ramp
     var headline: String?
     /// Zeigt gut oder auffällig als farbiges Zeichen. Die Worte dazu stehen in der Überschrift.
     var standing = Standing.okay
@@ -295,7 +295,10 @@ struct DetailHero: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.l) {
-            ScoreRing(value: value, ramp: ramp, target: target).frame(width: min(size, 240), height: min(size, 240)).accessibilityLabel(label)
+            RingTile(nil, ring: ring, ramp: ramp, target: target, size: min(size, 240)).accessibilityLabel(label)
+            if case .estimated(_, let reason) = ring {
+                Text.ganz(reason.text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
             if let headline {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if let sign { Image(systemName: sign).imageScale(.small).foregroundStyle(Theme.color(standing)).accessibilityHidden(true) }

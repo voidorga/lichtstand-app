@@ -11,8 +11,8 @@ struct SchlafView: View {
     var body: some View {
         let record = model.record(model.selectedDay)
         DetailPage(title: "Schlaf", look: .nightLake, about: about) {
-            if let sleep = model.selected?.sleep {
-                DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep)
+            if let report = model.selected, let sleep = report.sleep {
+                DetailHero(label: "Schlaf", ring: report.sleepRing, ramp: .sleep)
                 VStack(spacing: Abstand.card) {
                     if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) { Hypnogram(session: session) }
                     StageTiles(report: sleep)

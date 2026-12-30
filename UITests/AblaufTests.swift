@@ -881,6 +881,29 @@ final class AblaufTests: XCTestCase {
         page.photograph("erholung-ohne-hrv", pages: 3, in: self)
     }
 
+    /// Jeder Ring ist sicher, geschätzt oder leer. „geschätzt“ steht am Ring und auf seiner Seite, und wer einen leeren sieht, liest warum.
+    func testRingzustaende() {
+        let cases: [(name: String, load: String, recovery: String, sleep: String, text: String?)] = [
+            ("wenige", "Prozent", "geschätzt", "Prozent", nil),
+            ("dauer", "Prozent", "geschätzt", "geschätzt", nil),
+            ("training", "geschätzt", "keine Daten", "keine Daten", "Schlaf und Erholung brauchen Apple Health."),
+            ("leer", "keine Daten", "keine Daten", "keine Daten", "Noch keine Messwerte"),
+        ]
+        for item in cases {
+            let user = Bediener("heute", options: ["-ringfall", item.name]); user.expect("Erholung", timeout: 20); user.settle()
+            for (ring, state) in [("Belastung", item.load), ("Erholung", item.recovery), ("Schlaf", item.sleep)] {
+                let shown = user.app.buttons.matching(NSPredicate(format: "label == %@", ring)).allElementsBoundByIndex.first { user.app.frame.contains($0.frame) }?.value as? String ?? "fehlt"
+                XCTAssertTrue(shown.contains(state) && shown.contains("geschätzt") == (state == "geschätzt"), "\(item.name): \(ring) sagt „\(shown)“ statt „\(state)“")
+            }
+            if let text = item.text { user.expect(text) }
+            user.photograph("ringe-" + item.name, in: self)
+        }
+        for (page, item, text) in [("erholung", "wenige", "Geschätzt aus wenigen Nächten."), ("schlaf", "dauer", "nur die Schlafdauer bekannt"), ("belastung", "training", "Geschätzt nur aus deinem Training.")] {
+            let user = Bediener(page, options: ["-ringfall", item]); user.expect(text, timeout: 20); user.settle()
+            user.photograph("ringe-seite-" + page, in: self)
+        }
+    }
+
     /// Die drei Werte kommen als Blatt von unten. Dahinter geht alles wie auf einer Seite, und nach dem Schließen steht wieder die Übersicht da.
     func testDetailsVonHeute() {
         let user = Bediener("heute")
