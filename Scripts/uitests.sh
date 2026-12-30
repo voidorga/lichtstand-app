@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Bedient die App im iPhone-Simulator und holt die Bilder aus dem Testergebnis. Aufruf: Scripts/uitests.sh <DerivedData> <Zielordner> [Testklasse, z. B. LichtstandUITests/AblaufTests]
+# Bedient die App im iPhone-Simulator und holt die Bilder aus dem Testergebnis. Aufruf: Scripts/uitests.sh <DerivedData> <Zielordner> [Testklasse, z. B. LichtstandUITests/AblaufTests, oder einzelne Tests mit Leerzeichen dazwischen]
 set -uo pipefail
 data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
+# Mehrere einzelne Tests in einem Job
+if [[ "${3:-}" == *" "* ]]; then runs=(); while IFS= read -r run; do runs+=("$run"); done < <("$(dirname "$0")/teile.sh" durchgaenge "$3"); fi
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.
@@ -117,6 +119,8 @@ fi
 grep -E "Test Case .*failed|: error:" uitests.log | sed -E 's/^.*(UITests\/)/\1/' | sort -u
 "$(dirname "$0")/ruhe.sh" uitests.log
 "$(dirname "$0")/tipps.sh" uitests.log || result=1
+# Jeder einzeln genannte Test muss selbst bestanden haben.
+"$(dirname "$0")/gelaufen.sh" uitests.log ${3:-} || result=1
 # Für den Fall, dass gar kein Durchgang lief.
 grep -q "Test Case .* passed" uitests.log || { echo "::error title=Nichts geprüft::Kein einziger Test hat bestanden. Stimmt die Auswahl „${3:-}“?"; result=1; }
 ls "$out" | wc -l
