@@ -2,6 +2,7 @@ import CoreMotion
 import Foundation
 import LichtstandKit
 import Observation
+import os
 import OSLog
 import WatchKit
 
@@ -79,8 +80,18 @@ extension WKExtendedRuntimeSession: @retroactive WakeSession {
         @unknown default: .invalid
         }
     }
-    /// Alle fünf Sekunden, bis jemand reagiert oder die Sitzung endet.
-    public func ring() { notifyUser(hapticType: .notification) { _ in 5 } }
+    /// Dicht hintereinander und in wechselnder Art, bis jemand reagiert oder die Sitzung endet. Den Ton dazu spielt watchOS selbst, außer im Stummmodus.
+    public func ring() {
+        let count = OSAllocatedUnfairLock(initialState: 0)
+        // Wo watchOS nachfragt, steht nicht fest, deshalb hängt die Antwort an keinem Actor.
+        notifyUser(hapticType: Self.haptic(0)) { @Sendable next in
+            next.pointee = Self.haptic(count.withLock { $0 += 1; return $0 })
+            return WakeHaptic.pause
+        }
+    }
+    nonisolated private static func haptic(_ index: Int) -> WKHapticType {
+        switch WakeHaptic.at(index) { case .alarm: .notification; case .failure: .failure; case .retry: .retry }
+    }
     public func chirp() { notifyUser(hapticType: .success, repeatHandler: nil) }
 }
 
