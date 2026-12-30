@@ -110,6 +110,7 @@ extension HealthGateway {
     private static let dailySpecs: [DailySpec] = [
         DailySpec(path: \.steps, type: .stepCount, unit: .count(), option: .cumulativeSum),
         DailySpec(path: \.distanceMeters, type: .distanceWalkingRunning, unit: .meter(), option: .cumulativeSum),
+        DailySpec(path: \.flightsClimbed, type: .flightsClimbed, unit: .count(), option: .cumulativeSum),
         DailySpec(path: \.activeKcal, type: .activeEnergyBurned, unit: .kilocalorie(), option: .cumulativeSum),
         DailySpec(path: \.basalKcal, type: .basalEnergyBurned, unit: .kilocalorie(), option: .cumulativeSum),
         DailySpec(path: \.exerciseMinutes, type: .appleExerciseTime, unit: .minute(), option: .cumulativeSum),

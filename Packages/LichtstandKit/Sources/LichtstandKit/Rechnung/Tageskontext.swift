@@ -120,6 +120,7 @@ extension DayRecord {
         r.oxygenSaturation = inRange(oxygenSaturation, 0.5, 1)
         r.wristTemperature = inRange(wristTemperature, 20, 45)
         r.steps = inRange(steps, 0, 200_000)
+        r.flightsClimbed = inRange(flightsClimbed, 0, 1000)
         r.activeKcal = inRange(activeKcal, 0, 20_000)
         r.basalKcal = inRange(basalKcal, 0, 10_000)
         r.vo2Max = inRange(vo2Max, 8, 100)
@@ -136,7 +137,8 @@ extension DayRecord {
         sleep == nil && naps.isEmpty && workouts.isEmpty && heartRate.isEmpty && hrv.isEmpty
             && [overnightHRV, overnightRMSSD, overnightHeartRate, restingHeartRate, respiratoryRate, oxygenSaturation, wristTemperature, steps, distanceMeters,
                 activeKcal, basalKcal, exerciseMinutes, standHours, daylightMinutes, vo2Max, walkingHeartRate, walkingSpeed, weightKg, bodyFat,
-                leanMassKg, systolic, diastolic, bloodGlucose, waterMl, caffeineMg].allSatisfy { $0 == nil }
+                leanMassKg, systolic, diastolic, bloodGlucose, waterMl, caffeineMg,
+                flightsClimbed].allSatisfy { $0 == nil }
     }
 }
 

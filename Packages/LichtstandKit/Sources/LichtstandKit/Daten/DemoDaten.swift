@@ -325,6 +325,7 @@ private struct DemoMaker {
         let awake = max(0, min(end, now).timeIntervalSince(p.wake)) / 3600
         r.steps = total
         r.distanceMeters = (total * 0.78).rounded()
+        r.flightsClimbed = (total / 800).rounded()
         r.activeKcal = (total * 0.036 + r.workouts.reduce(0) { $0 + ($1.energyKcal ?? 0) } * 0.75 + awake * 9).rounded()
         r.basalKcal = (1890 * share).rounded()
         r.exerciseMinutes = r.workouts.reduce(0) { $0 + $1.minutes } + (total / 700).rounded()

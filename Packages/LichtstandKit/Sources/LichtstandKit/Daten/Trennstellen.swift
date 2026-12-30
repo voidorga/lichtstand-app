@@ -69,7 +69,7 @@ extension LineBreaks {
         schulter|blätter schulter|breit schulter|drücken schulter|heben schulter|höhe schulter|presse schulter|tippen schwanger|schaft schweine|schnitzel
         schwung|drücken schwäch|sten schät|zungen schätzungs|weise seil|klettern seil|springen seiten|wechsel seit|sprünge silben|trennung sitz|polster
         skater|sprung ski|langlauf snow|boarden sonntag|abend spazier|gang speicher|form speise|karte sperr|bildschirm sprach|modell sprung|kniebeuge
-        sprung|kraft spuren|element stand|weitsprung stangen|enden statis|tischen statt|dessen steh|stunden sterbe|risiko sterb|lichkeit stern|sprung
+        sprung|kraft spuren|element stand|weitsprung stangen|enden statis|tischen statt|dessen steh|stunden sterbe|risiko sterb|lichkeit stern|sprung stock|werke
         steuer|zeichen stirn|drücken stress|hormon studien|reihe stumm|schaltung stütz|position such|begriff systo|lischer süß|kartoffel tages|belastung
         tages|durch|schnitt tages|mittel tages|planung tages|summen tages|verlauf tages|werten team|training technik|übung teilchen|zahl telefon|Seelsorge
         telefon|nummern testo|steron thrombo|zyten tipp|fehlers tisch|tennis trai|niertes trainings|frei trainings|minuten trainings|plan trainings|pläne

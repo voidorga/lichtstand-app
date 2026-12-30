@@ -53,7 +53,7 @@ public enum PersonalHint {
             for rate in [record.restingHeartRate, record.overnightHeartRate, record.walkingHeartRate] { add(rate, "puls", "herz", "bpm", "schläge") }
             for variability in [record.overnightHRV, record.overnightRMSSD] { add(variability, "hrv", "variabilität", "ms") }
             add(record.respiratoryRate, "atem", "atmung"); add(record.oxygenSaturation.map { $0 * 100 }, "sauerstoff", "%", "prozent")
-            add(record.wristTemperature, "temperatur", "grad"); add(record.steps, "schritt"); add(record.distanceMeters.map { $0 / 1000 }, "gelaufen", "gegangen", "strecke", "distanz")
+            add(record.wristTemperature, "temperatur", "grad"); add(record.steps, "schritt"); add(record.flightsClimbed, "stockwerk"); add(record.distanceMeters.map { $0 / 1000 }, "gelaufen", "gegangen", "strecke", "distanz")
             add(record.activeKcal, "kcal", "kalorie"); add(record.basalKcal, "kcal", "kalorie"); add(record.vo2Max, "vo2max", "vo2 ", "vo₂max", "vo₂ "); add(record.walkingSpeed.map { $0 * 3.6 }, "tempo", "geschwindigkeit", "km/h")
             add(record.weightKg, "gewicht", "wiege", "kg", "kilo"); add(record.bodyFat.map { $0 * 100 }, "fett", "%", "prozent"); add(record.leanMassKg, "masse", "kg", "kilo")
             add(record.systolic); add(record.diastolic); add(record.bloodGlucose)      // schon ihr Name löst den Hinweis aus
