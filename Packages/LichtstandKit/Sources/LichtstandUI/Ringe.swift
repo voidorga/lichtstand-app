@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import LichtstandKit
 import SwiftUI
 
 /// Ring ohne Mitte: Rille, schraffierter Zielbereich, Verlauf. Zeichnet genau den Stand `fraction`, ohne eigene Bewegung.
@@ -78,6 +79,7 @@ struct Hatching: Shape {
 public struct ScoreRing: View {
     let value: Double?, ramp: Ramp, target: ClosedRange<Double>?, showsNumber: Bool, showsBezel: Bool, isLocked: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.ringEntrance) private var entrance
     @State private var shown = 0.0
 
     /// `showsBezel: false` lässt die Glasfassung weg, z. B. auf der Uhr. `isLocked`: Der Wert braucht noch Einträge, statt der Zahl steht ein Schloss.
@@ -92,7 +94,7 @@ public struct ScoreRing: View {
             let size = min(geo.size.width, geo.size.height)
             ZStack {
                 if showsBezel { GlassDisc() }
-                RingArc(shown, goal: goal, ramp: ramp, lineWidth: size * (showsBezel ? 0.08 : 0.11), target: target).padding(showsBezel ? size * 0.076 : 0)
+                RingArc(entrance == .stands ? goal : shown, goal: goal, ramp: ramp, lineWidth: size * (showsBezel ? 0.08 : 0.11), target: target).padding(showsBezel ? size * 0.076 : 0)
                 if isLocked { Image(systemName: "lock.fill").font(.system(size: size * 0.2, weight: .semibold)).foregroundStyle(Theme.textSoft) } else if showsNumber { number(size) }
             }
             .frame(width: size, height: size).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -106,15 +108,51 @@ public struct ScoreRing: View {
 
     private func number(_ size: CGFloat) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: size * 0.02) {
-            Text.ganz(value.map { "\(Int($0.rounded()))" } ?? "–").font(.figure(size * 0.21)).contentTransition(.numericText())
+            if entrance == .counts, value != nil { RingCount(value: shown * 100).font(.figure(size * 0.21)) } else {
+                Text.ganz(value.map { "\(Int($0.rounded()))" } ?? "–").font(.figure(size * 0.21)).contentTransition(.numericText())
+            }
             if value != nil { Text("%").font(.system(size: size * 0.13, weight: .semibold)) }
         }
         .foregroundStyle(Theme.text).lineLimit(1)
     }
 
     private func update() {
-        if reduceMotion { shown = goal } else { withAnimation(.smooth(duration: 0.9)) { shown = goal } }
+        if reduceMotion || entrance == .stands { shown = goal } else { withAnimation(entrance == .counts ? .timingCurve(0.2, 0.7, 0.2, 1, duration: 1.4) : .smooth(duration: 0.9)) { shown = goal } }
     }
+}
+
+/// Einer der drei Ringe des Tages mit Namen. Einziger Weg, einen geschätzten Wert zu zeigen: „geschätzt“ steht immer darunter.
+/// Ein leerer Ring zeigt „–“, den Grund nennt der Satz daneben.
+public struct RingTile: View {
+    let name: String?, ring: Ring, ramp: Ramp, target: ClosedRange<Double>?, size: CGFloat
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// `name: nil`, wo der Name schon als Titel dasteht. `target` gilt nur für einen sicheren Wert.
+    public init(_ name: String?, ring: Ring, ramp: Ramp, target: ClosedRange<Double>? = nil, size: CGFloat = 124) {
+        self.name = name; self.ring = ring; self.ramp = ramp; self.size = size
+        self.target = if case .sure = ring { target } else { nil }
+    }
+
+    /// In den Bedienungshilfe-Größen steht der Name neben dem Ring.
+    private var isWide: Bool { typeSize.isAccessibilitySize && name != nil }
+
+    public var body: some View {
+        let layout = isWide ? AnyLayout(HStackLayout(spacing: Theme.Space.l)) : AnyLayout(VStackLayout(spacing: 6))
+        layout {
+            ScoreRing(value: ring.shown, ramp: ramp, target: target).frame(maxWidth: size)
+            VStack(alignment: isWide ? .leading : .center, spacing: 1) {
+                if let name { Text(name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8) }
+                if ring.isEstimated { Text(Ring.mark).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            .foregroundStyle(Theme.textSoft)
+        }
+        .frame(maxWidth: .infinity, alignment: isWide ? .leading : .center).contentShape(.rect)
+        .accessibilityElement(children: .ignore).accessibilityLabel(name ?? "").accessibilityValue(ring.spoken)
+    }
+}
+
+public extension RingKind {
+    var ramp: Ramp { switch self { case .load: .load; case .recovery: .recovery; case .sleep: .sleep } }
 }
 
 /// Runde Graphitscheibe mit Licht auf der oberen Kante.

@@ -51,7 +51,7 @@ enum CoachKontext {
             let tonight = sleep.tonight
             let times = tonight.times.map { ", ins Bett um \(Format.time($0.bedtime)), aufstehen um \(Format.time($0.wakeTime)) Uhr" } ?? ""
             lines.append("""
-            Schlaf letzte Nacht: \(whole(sleep.score)) von 100. \(KoerperText.sentence(sleep.headline))
+            Schlaf letzte Nacht: \(sleep.score.map { "\(whole($0)) von 100" } ?? "ohne sicheren Wert, nur die Dauer ist gemessen"). \(KoerperText.sentence(sleep.headline))
             Geschlafen \(Format.duration(sleep.asleepMinutes)), Bedarf \(Format.duration(sleep.needMinutes)), Schlafdefizit \(Format.duration(sleep.debtMinutes)), von \(Format.time(sleep.bedtime)) bis \(Format.time(sleep.wakeTime)) Uhr.
             \(list(sleep.parts))
             Kommende Nacht: Bedarf \(Format.duration(tonight.needMinutes))\(times).

@@ -22,6 +22,13 @@ final class AppModel {
     private(set) var needsHealthAccess = false
     /// Das Laden scheiterte, weil dieses Gerät kein Apple Health hat oder es sperrt. Ein neuer Versuch ändert daran nichts.
     private(set) var lacksHealth = false
+    /// Woher die drei Ringe ihre Werte bekommen können.
+    var healthSource: HealthSource {
+        #if DEBUG
+        if Pruefansicht.ringCase == .training { return .unavailable }
+        #endif
+        return lacksHealth || !HealthGateway.isAvailable ? .unavailable : needsHealthAccess ? .notConnected : .connected
+    }
     var hasFailed: Bool { if case .failed = phase { true } else { false } }
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
     var notice: String? { didSet { noticeTitle = nil; noticeButton = nil } }
@@ -379,7 +386,7 @@ final class AppModel {
             let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
             guard accept(demo.input.records, hasAccess: true, for: ticket) else { return false }
             userData.show(sample: UserCollections(demo: demo), for: day)
-            Pruefansicht.keepOnlyWatch(&userData); Pruefansicht.coverAge(&userData)
+            Pruefansicht.keepOnlyWatch(&userData); if Pruefansicht.ringCase != nil { userData.change(\.sessions) { $0 = [] }; userData.change(\.meals) { $0 = [] } }; Pruefansicht.coverAge(&userData)
         }
         await recalculation.calculateNow()
         return true
@@ -433,7 +440,7 @@ final class AppModel {
     private var calculation: Calculation {
         var records = cache.records
         #if DEBUG
-        Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records)
+        Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records); Pruefansicht.ringCase?.shape(&records)
         #endif
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
@@ -683,9 +690,9 @@ final class AppModel {
         await refresh()
     }
 
-    /// `takesMeasuredGoal`: statt des bestätigten Kalorienziels gilt eines, das täglich aus den Messwerten entsteht.
-    func finishOnboarding(_ answers: StartAnswers, takesMeasuredGoal: Bool, weather: Bool) async {
-        update(\.profile, recompute: false) { $0 = answers.profile; if takesMeasuredGoal { $0.kcalGoal = nil } }
+    /// Übernimmt die Antworten der Einrichtung. Ab jetzt zeigt die App die Übersicht, ihre Werte kommen mit `loadAfterOnboarding`.
+    func finishOnboarding(_ answers: StartAnswers, weather: Bool) {
+        update(\.profile, recompute: false) { $0 = answers.profile }
         update(\.settings, recompute: false) { answers.apply(to: &$0); $0.onboardingDone = true; $0.weatherEnabled = weather }
         #if DEBUG
         Pruefansicht.startsAtFinish = false
@@ -696,8 +703,27 @@ final class AppModel {
         // `loading`: Sonst hielten Karten und Check-ins den leeren Stand für fertig.
         phase = .loading
         awaitsFirstValues = true; Startmessung.begin(); Startmessung.mark(.appShown)
-        await refresh()
     }
+
+    /// `first`: was die Einrichtung schon aus Apple Health gelesen hat. Damit steht die Übersicht sofort, alles Ältere folgt im Hintergrund. `nil`: Es wird erst gelesen.
+    func loadAfterOnboarding(first: [DayKey: DayRecord]?) async {
+        if let first, await showFirst(first) { Task { await refresh() } } else { await refresh() }
+    }
+
+    private func showFirst(_ records: [DayKey: DayRecord]) async -> Bool {
+        let ticket = cache.ticket
+        var isAllowed = await health.access() != .neverAsked
+        #if DEBUG
+        if Pruefansicht.hasAskedForHealth { isAllowed = true }
+        #endif
+        guard isAllowed, cache.isCurrent(ticket), accept(records, hasAccess: true, for: ticket) else { return false }
+        needsHealthAccess = false; lacksHealth = false
+        await recalculation.calculateNow()
+        guard cache.isCurrent(ticket) else { return false }
+        lastRefresh = Date(); finishLoading(.ready)
+        return true
+    }
+
     /// Ob es geklappt hat. Wenn nicht, steht der Grund schon in `notice`.
     @discardableResult func eraseAll() async -> Bool {
         isErasing = true; defer { isErasing = false }

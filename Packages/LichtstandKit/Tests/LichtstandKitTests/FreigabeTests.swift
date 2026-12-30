@@ -316,7 +316,7 @@ import Testing
             var world = world
             world.own.tags.removeAll { $0.id == tag.id }
             world.own.tags.append(tag)
-            let nights = world.output.days.compactMap { day, report in report.sleep.map { (day: day, score: $0.score) } }.filter { $0.day > lastDay.adding(-80) }
+            let nights = world.output.days.compactMap { day, report in report.sleep?.score.map { (day: day, score: $0) } }.filter { $0.day > lastDay.adding(-80) }
             let middle = nights.map(\.score).sorted()[nights.count / 2]
             world.own.journal = nights.map { JournalEntry(day: $0.day.adding(-1), tagID: tag.id, value: $0.score < middle ? 1 : 0) }
             world.compute()
@@ -669,7 +669,7 @@ import Testing
 
     @Test func zahlenGleichenDenBerichten() throws {
         let day = try #require(world.output.days[lastDay]), sleep = try #require(world.get("get_sleep", period(1))["days"]?.items?.first)
-        #expect(sleep["score"]?.double == day.sleep?.score.rounded() && sleep["need_min"]?.double == day.sleep?.needMinutes.rounded())
+        #expect(sleep["score"]?.double == day.sleep?.score?.rounded() && sleep["need_min"]?.double == day.sleep?.needMinutes.rounded())
         #expect(sleep["wake_time"]?.text == day.sleep?.wakeTime.clock(berlin))
         #expect(world.get("get_body_age")["age_years"]?.double == world.output.bioAge.map { $0.chronological.rounded(.down) })
         #expect(world.get("search_exercises", ["query": "curl"])["exercises"]?.items?.count == 20)

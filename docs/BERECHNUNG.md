@@ -12,6 +12,7 @@ Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
 ## Grundregeln
 
 - **Fehlt eine Messung, fehlt der Wert** (`nil`), nie eine 0. Fehlt ein Bestandteil eines Scores, verteilt sich sein Gewicht anteilig auf die übrigen. Ausnahme ist die [Erholung](#erholung).
+- **Sicher, geschätzt oder leer:** Belastung, Erholung und Schlaf haben je Tag genau einen dieser Zustände (`Ring`). Reichen die Messungen nur knapp, rechnet dieselbe Formel mit dem, was da ist, und unter dem Ring steht „geschätzt“. Fehlt das Nötigste, bleibt der Ring leer („–“), und die App nennt den Grund. Einen erfundenen Startwert gibt es nie. Ab wann was gilt, steht bei [Schlaf](#sicher-oder-geschätzt), [Erholung](#erholung) und [Belastung](#belastung). Geschätzte Werte stehen nur am Ring und auf seiner Seite. Assistent, eigene KI, Export für die KI, Widgets, Uhr, Mitteilungen, Verläufe, Hinweise und Einblicke kennen sie nicht.
 - **Kurven** sind Stützpunkte `x→Punkte`, dazwischen linear, außerhalb gilt der Randwert.
 - **Persönlicher üblicher Bereich:** Mittel und Streuung der 60 Tage *vor* dem bewerteten Tag, der Tag selbst zählt nicht. Bei wenigen Nächten wird die Streuung zu einem festen Vorwert gezogen, der wie 5 zusätzliche Nächte wirkt. So entstehen am Anfang keine Ausschläge aus Zufall. `z` ist der Abstand vom Mittel in Streuungen.
 - **HRV wird logarithmiert**, weil sie schief verteilt ist. Üblich in der Sportforschung: [Plews 2013](https://pubmed.ncbi.nlm.nih.gov/23852425/).
@@ -44,6 +45,12 @@ Der Code dazu liegt in `Packages/LichtstandKit/Sources/LichtstandKit/Rechnung/`.
 - **Tiefschlafziel:** 13 % (Mann) bzw. 14 % (Frau) des Bedarfs bis 30 Jahre, fällt bis 70 um 4 Prozentpunkte. Unbekannt: 12,5 %.
 - **REM-Ziel:** 21 % des Bedarfs.
 - **Pulsabsenkung:** 1 − [Puls im Schlaf](#hrv-und-puls-im-schlaf) ÷ Wachpuls der 16 Stunden davor, ohne Trainings und die 30 Minuten danach. Braucht mindestens 24 Wachmessungen. Wache Zeiten in der Nacht zählen nicht zum Puls im Schlaf.
+
+### Sicher oder geschätzt
+
+Sicher ist der Score, wenn die Wachzeit der Nacht bekannt ist: aus Schlafphasen, aus gemessenen Wachphasen oder aus Lücken im Schlaf. Nennt die Quelle nur eine Schlafdauer am Stück, fehlen Effizienz und Durchschlafen (zusammen 27 %) und meist auch Tiefschlaf und REM (12 %). Der Score beruht dann vor allem auf der Dauer und sagt nicht, ob die Nacht ruhig war. Deshalb heißt er „geschätzt“ (eigene Festlegung). Dauer, Bedarf und Bettzeit gelten auch dann, und für die [Energie](#energie) der Nacht zählt der Score weiter mit, dort steht er nirgends. Ohne Nacht bleibt der Ring leer.
+
+Eigene Vergleichsnächte braucht der Schlaf nicht: Er misst am Bedarf, nicht an der Gewohnheit. Er ist deshalb schon nach der ersten Nacht mit Wachzeit sicher.
 
 ### Eine Nacht oder zwei
 
@@ -169,7 +176,20 @@ Die Uhr misst im Weckfenster 50-mal je Sekunde die Beschleunigung senkrecht zum 
 
 ## Erholung
 
-**Eingaben:** Werte der letzten Nacht im Vergleich zum persönlichen üblichen Bereich. Der Score erscheint ab 2 Nächten Vergleich mit HRV und Puls.
+**Eingaben:** Werte der letzten Nacht im Vergleich zum persönlichen üblichen Bereich. Verglichen wird mit Nächten, in denen es HRV und Puls gibt.
+
+**Ab wann:** ab 1 Vergleichsnacht geschätzt, ab 5 sicher. Ohne Vergleichsnacht bleibt der Ring leer: Der übliche Wert eines Menschen lässt sich nicht aus einer einzigen Nacht ablesen, und ein Durchschnitt anderer Menschen wäre ein erfundener Startwert.
+
+Nachgestellt mit 40.000 Nächten (Streuung der ln-HRV 0,18, Puls 3 S/min, HRV aus 4 Messreihen, Schlaf und die kleinen Werte gleich): Abweichung der Erholung von dem Wert, der mit genau bekannter Gewohnheit herauskäme, in Punkten.
+
+| Vergleichsnächte | 1 | 2 | 3 | 4 | 5 | 7 | 14 | 30 |
+|---|---|---|---|---|---|---|---|---|
+| im Mittel | 6,9 | 5,0 | 4,2 | 3,7 | 3,3 | 2,9 | 2,1 | 1,5 |
+| 90 % der Nächte höchstens | 14,4 | 10,5 | 8,8 | 7,7 | 7,0 | 6,0 | 4,4 | 3,1 |
+
+Nach einer Nacht liegt der Wert also meist nah genug, um eine Richtung zu zeigen, kann aber um eine halbe Stufe danebenliegen. Eine Stufe ist 25 Punkte breit. Ab 5 Nächten ist der Fehler halb so groß, die eigenen Nächte wiegen so viel wie der Vorwert der Streuung, und auch die Bereiche der [Vitalwerte](#vitalwerte) beginnen dort. Die Grenze ist eine eigene Festlegung, die Simulation zeigt nur den Rechenfehler, nicht die Messfehler der Uhr.
+
+Ist der Schlaf der Nacht nur geschätzt, ist es die Erholung auch, weil er zu 25 % darin steckt. Eine geschätzte Erholung verschiebt weder Zielbereich noch Obergrenze der Belastung und zählt nicht für die [Energie](#energie).
 
 **Ohne HRV oder ohne Puls gibt es keinen Score,** die App nennt dann, was fehlt (`RecoveryGap`). So macht es auch Bevel. Die übrigen Teile allein sagen zu wenig.
 
@@ -229,6 +249,8 @@ Apple Health liefert der App den Pulsverlauf nur für 60 Tage. Deshalb merkt sie
 **Zielbereich:** Mittel der letzten 14 Tage (unter 3 Tagen: 45) + (Erholung − 64) × 0,4, höchstens ±16. Der Bereich reicht 10 Punkte nach oben und unten, die Mitte bleibt zwischen 15 und 85.
 
 **Nur eine Obergrenze** gibt es bei Erholung unter 45 oder ab zwei auffälligen Vitalwerten (ohne Schlafdauer). Der Bereich beginnt dann bei 0 und endet bei Mittel + (Erholung − 64) × 0,4, mindestens 6 und höchstens 16 Punkte unter dem Mittel, aber nie unter 25 (rund 9000 Schritte), damit ein normaler Alltag hineinpasst. Die App fordert an solchen Tagen nicht zum Training auf.
+
+**Ab wann:** Sicher ist der Wert, sobald vom Tag Puls, Schritte oder aktive Energie gemessen sind. Gibt es nur Trainings, etwa ohne Apple Health, ist er ab dem ersten Training geschätzt: Der Alltag fehlt, der wahre Wert liegt also eher höher. Ein Training ohne Puls und ohne Anstrengung ergibt allein keinen Wert, früher stand dort 0 %. Für die Gewohnheit, aus der der Zielbereich entsteht, zählen auch solche Tage.
 
 **Grenzen:** Ein Training ohne Puls und ohne Anstrengung zählt nicht; die App bittet dann um die Anstrengung. Der Zielbereich ist eine Orientierung, kein Trainingsplan.
 
@@ -459,10 +481,40 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 ## Ernährung
 
-**Kalorienziel,** erste verfügbare Quelle: eigenes Ziel · mittlerer Verbrauch der letzten 14 Tage (ab 3 Tagen) · [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/) [Q] × 1,5 · 2500 (m), 2000 (w) oder 2250 kcal. Die Einrichtung zeigt dasselbe Ziel schon beim ersten Start (`GoalSuggestion`).
+**Kalorienziel,** erste verfügbare Quelle: eigenes Ziel · mittlerer Verbrauch der letzten 14 Tage (ab 3 Tagen mit je mindestens 1000 kcal, heute zählt nicht) · Grundbedarf × Aktivität · Richtwert von 2500 (m), 2000 (w) oder 2250 kcal, wenn Gewicht, Größe oder Alter fehlt. Die Einrichtung zeigt dasselbe Ziel schon beim ersten Start (`GoalSuggestion`).
 
-- **Ein eigenes Ziel** gilt genau so, wie es eingetragen ist.
+`GoalPlan` gibt die Rechnung in Schritten heraus und nennt zu jedem nur die Angaben, die ihn wirklich bestimmt haben. Die Teile sind auf 10 kcal gerundet und ergeben zusammen genau das Ziel:
+
+| Schritt | gemessen | aus Angaben | eigenes Ziel, Richtwert |
+|---|---|---|---|
+| Grundbedarf | [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/) [Q], sonst oder wenn das über dem Verbrauch läge: Ruheenergie aus Apple Health | Mifflin-St Jeor | keiner |
+| Bewegung | Verbrauch − Grundbedarf | Grundbedarf × (Faktor − 1), dazu Schritte | keine |
+| Korrektur | Zielgewicht und Grenzen | Zielgewicht und Grenzen | keine beim eigenen Ziel |
+
+**Aktivität** („Wie aktiv bist du?“, freiwillig) zählt nur ohne gemessenen Verbrauch:
+
+| Antwort | Faktor | Schritte, die darin stecken |
+|---|---|---|
+| Meist im Sitzen | 1,3 | 3750 |
+| Etwas unterwegs | 1,45 | 6250 |
+| Oft in Bewegung | 1,65 | 8750 |
+| Sehr aktiv | 1,9 | 11 250 |
+| keine | 1,5 | Schritte zählen nicht |
+
+- **Faktoren:** eigene Festlegung innerhalb der vier Klassen, die der [Bericht zum Energiebedarf der National Academies](https://www.nationalacademies.org/read/26818/chapter/9) aus der Fassung von 2005 nennt (1,0 bis 1,4 · bis 1,6 · bis 1,9 · bis 2,5) [Q]. 1,45 stammt aus dem freigegebenen Entwurf. Der Bericht von 2023 zieht die Grenzen höher (1,53 · 1,68 · 1,85), das Ziel ist damit eher vorsichtig. Es gilt nur, bis drei Tage gemessen sind.
+- **Schritte:** Mittel der letzten 14 Tage, ab 3 Tagen mit Schritten. Die Werte in der Tabelle liegen in der Mitte der Stufen von [Tudor-Locke 2008](https://pubmed.ncbi.nlm.nih.gov/18562971/) (unter 5000, 7500, 10 000, 12 500) [Q], die unterste gerechnet ab 2500. Jeder Schritt darüber zählt 0,414 × Körpergröße als Weg und je Kilometer 0,5 kcal je kg Körpergewicht. Das ist der waagerechte Teil der ACSM-Gleichung (0,1 ml Sauerstoff je kg und Meter, 5 kcal je Liter). Andere Messungen liegen höher. Weniger Schritte senken nichts, weil das iPhone nicht immer dabei ist.
+- **Ein eigenes Ziel** gilt genau so, wie es eingetragen ist, solange „Jeden Tag anpassen“ aus ist.
 - **Ein berechnetes Ziel** richtet sich nach dem Gewichtsziel, wenn beides bekannt ist, Ziel und Gewicht: Liegt das letzte Gewicht mehr als 1 kg über dem Ziel, gehen 300 kcal ab. Liegt es mehr als 1 kg darunter, kommen 250 kcal dazu. Der Abstand ändert den Betrag nicht. Danach wird auf 1400 bis 5000 kcal begrenzt und auf 10 kcal gerundet.
+
+**Jeden Tag anpassen** (Schalter bei den Zielen, von sich aus aus) ändert das Ziel um den Unterschied zwischen der aktiven Energie von heute und der eines üblichen Tages:
+
+1. **Üblicher Tag:** mittlere aktive Energie derselben 14 Tage. Sind es weniger als 3, zählt die Aktivität: 90 % des Ziels ohne Korrektur minus Grundbedarf, denn rund 10 % braucht die Verdauung, und die zählt Apple Health nicht als aktiv. Beim bloßen Richtwert passt sich nichts an.
+2. **Erwartet bis jetzt:** gleichmäßig von 6 bis 22 Uhr verteilt.
+3. **Mehr als erwartet** hebt das Ziel sofort. Nach einer aktiven Stunde am Morgen und einem ruhigen Tag danach geht es wieder auf den üblichen Wert zurück.
+4. **Weniger** senkt es erst ab 20 Uhr, nur unter drei Vierteln der erwarteten Bewegung und nur, wenn aktive Energie und Ruheenergie zusammen mindestens 1000 kcal ergeben. Sonst lag die Uhr vermutlich nur in der Schublade.
+5. **Grenzen:** höchstens 20 % mehr oder weniger als das Ziel des üblichen Tages, nie unter 1400 kcal. Die 1400 gehen vor, auch bei einem kleineren eigenen Ziel.
+
+Protein, Ballaststoffe und Obergrenzen bleiben, nur Kohlenhydrate und Fett ändern sich. Ohne Bewegung aus Apple Health lässt sich der Schalter nicht einschalten und bleibt ohne Wirkung. Der Essen-Score misst sich weiter am üblichen Tag (`NutritionReport.scoreGoal`), sonst spränge er mit jedem Schritt.
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 
@@ -520,7 +572,7 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 **So rechnet ein Tag:**
 
 - **Tagesmenge:** Der Balken zeigt den Anteil an der vollen Menge, die Punkte folgen dem Verlauf oben. Ab der vollen Menge ändert sich nichts mehr. Weil nur die Summe des Tages zählt, ergibt ein geteilter Eintrag dasselbe wie ein ganzer, und die Reihenfolge ist egal.
-- **Tagesbedarf:** das Kalorienziel, mindestens 1400 kcal. Ein niedriges oder fehlendes Ziel macht nichts leichter.
+- **Tagesbedarf:** das Kalorienziel eines üblichen Tages, mindestens 1400 kcal. Ein niedriges oder fehlendes Ziel macht nichts leichter.
 - **Schwelle:** Den Score gibt es, sobald ein Drittel des Tagesbedarfs eingetragen ist, also ab rund 470 kcal. Davor stehen nur die Punkte je Eintrag da. Nichts und wenig zu essen bringt keine Punkte, so ein Tag bleibt nahe 50.
 - **Punkte je Eintrag:** Die Einträge zählen der Uhrzeit nach. Jeder bekommt die Differenz zwischen dem gerundeten Stand mit ihm und dem davor, 50 plus alle Einträge ergibt genau den gerundeten Score. Ist ein Bestandteil schon voll, bringt der Eintrag dort 0, und das steht dabei. Wird davor etwas eingetragen, geändert oder gelöscht, rechnet die App alle neu.
 - **Meldung beim Eintragen:** Sie zeigt den Unterschied zwischen dem Stand vor und nach der Änderung. Kommt der Eintrag zeitlich zuletzt, sind das genau seine Punkte.

@@ -160,7 +160,7 @@ extension RegelCoach {
         guard let report = model.report(day) else { return missing(model, "Für \(name(day)) habe ich noch keine Werte.") }
         var known: [String] = [], unknown: [String] = []
         func add(_ name: String, _ text: String?) { if let text { known.append("• \(name): \(text)") } else { unknown.append(name) } }
-        add("Schlaf", report.sleep.map { "\(n($0.score)) %, \(Format.duration($0.asleepMinutes)) geschlafen" })
+        add("Schlaf", report.sleep.map { ($0.score.map { "\(n($0)) %, " } ?? "") + "\(Format.duration($0.asleepMinutes)) geschlafen" })
         add("Erholung", report.recovery.map { "\(n($0.score)) %" })
         add("Belastung", report.load.map { "\(n($0.score)) %, \(goal($0))" })
         add("Stress", report.stress.map { "im Schnitt \(n($0.average)) von 100" })
@@ -185,7 +185,8 @@ extension RegelCoach {
         }
         let gap = report.needMinutes - report.asleepMinutes
         let need: String = abs(gap) < 5 ? "genau dein Bedarf" : "\(Format.duration(abs(gap))) \(gap > 0 ? "unter" : "über") deinem Bedarf"
-        var lines = ["Dein Schlafwert für \(nightName(day)) liegt bei \(n(report.score)) %. \(KoerperText.sentence(report.headline))"]
+        var lines = [report.score.map { "Dein Schlafwert für \(nightName(day)) liegt bei \(n($0)) %." }
+            ?? "Für \(nightName(day)) gibt es keinen sicheren Schlafwert, gemessen ist nur die Dauer."].map { "\($0) \(KoerperText.sentence(report.headline))" }
         lines.append(KoerperText.sentence("Du hast von \(Format.time(report.bedtime)) bis \(Format.time(report.wakeTime)) Uhr \(Format.duration(report.asleepMinutes)) geschlafen, \(need)"))
         let losing = report.parts.filter { !$0.isUsual && $0.points < 80 }.sorted { (100 - $0.points) * $0.weight > (100 - $1.points) * $1.weight }.prefix(2)
         if !losing.isEmpty { lines.append("Das kostet dich am meisten:\n" + losing.map(bullet).joined(separator: "\n")) }
@@ -234,7 +235,11 @@ extension RegelCoach {
     // MARK: Tag
 
     private static func load(_ day: DayKey, _ model: AppModel) -> String {
-        guard let report = model.report(day)?.load else { return missing(model, "Für \(name(day)) gibt es keine Belastung. Dafür braucht Lichtstand Pulswerte von dem Tag.") }
+        guard let report = model.report(day)?.load else {
+            let isEstimated = model.report(day)?.loadRing.isEstimated == true
+            return missing(model, isEstimated ? "Für \(name(day)) ist die Belastung nur aus deinem Training geschätzt, sie steht auf der Übersicht. Für einen sicheren Wert fehlen Puls und Schritte vom Rest des Tages."
+                : "Für \(name(day)) gibt es keine Belastung. Dafür braucht Lichtstand Pulswerte von dem Tag.")
+        }
         var lines = ["Deine Belastung für \(name(day)) liegt bei \(n(report.score)) %, \(goal(report)). \(KoerperText.sentence(report.headline))"]
         let workouts = (model.record(day)?.workouts ?? []).map { "• \($0.title ?? $0.kind.name), \(Format.duration($0.minutes))" }
         if !workouts.isEmpty { lines.append("Deine Trainings:\n" + workouts.joined(separator: "\n")) }
@@ -256,7 +261,7 @@ extension RegelCoach {
         var lines = ["Deine Energie \(day == .today ? "liegt gerade" : "für \(name(day)) lag am Ende") bei \(balance.current) von 100. \(KoerperText.sentence(report.headline))"]
         lines.append("So kommt sie zustande:\n• um Mitternacht: \(balance.start)\n• durch Schlaf und Ruhe geladen: +\(balance.charged)\n• durch den Tag verbraucht: −\(balance.drained)")
         if let sleep = model.report(day)?.sleep, sleep.needMinutes - sleep.asleepMinutes >= 20 {
-            lines.append(KoerperText.sentence("In der Nacht davor fehlten dir \(Format.duration(sleep.needMinutes - sleep.asleepMinutes)) bis zu deinem Schlafbedarf"))
+            lines.append(KoerperText.sentence("In der Nacht davor \(Shortfall.verb(minutes: sleep.needMinutes - sleep.asleepMinutes)) dir \(Format.duration(sleep.needMinutes - sleep.asleepMinutes)) bis zu deinem Schlafbedarf"))
         }
         return lines.joined(separator: "\n\n")
     }

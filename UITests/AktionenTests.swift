@@ -190,9 +190,10 @@ final class AktionenTests: XCTestCase {
         user.app.terminate()
         // Hat das Gerät kein Apple Health, hilft weder ein neuer Versuch noch der Zugriff.
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ohnehealth", "-zugriffgefragt"])
-        user.expect("Kein Apple Health", timeout: 20); user.settle()
-        for (tab, picture) in [("Übersicht", "uebersicht"), ("Journal", "journal")] {
-            user.open(tab: tab); user.expect("Kein Apple Health"); user.settle()
+        // Auf der Übersicht sagt es die Karte unter den Ringen und nennt, was trotzdem geht.
+        user.expect("Noch keine Belastung", timeout: 20); user.settle()
+        for (tab, picture, title) in [("Übersicht", "uebersicht", "Noch keine Belastung"), ("Journal", "journal", "Kein Apple Health")] {
+            user.open(tab: tab); user.expect(title); user.settle()
             for name in ["Erneut versuchen", "Zugriff erlauben"] { XCTAssertFalse(user.app.buttons[name].exists, "\(tab): „\(name)“ bewirkt hier nichts") }
             user.photograph("ohne-health-" + picture, in: self)
         }

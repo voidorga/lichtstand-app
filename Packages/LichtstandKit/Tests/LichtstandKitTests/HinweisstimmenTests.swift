@@ -44,9 +44,9 @@ import Testing
                 add("\(title), Obergrenze", make(.limit(31), isUnusual: level != .low), today: [true], needed: ["31 %"])
             }
         }
-        for standing in [Standing.good, .okay, .attention] {
+        for standing in [Standing.good, .okay, .attention, .unknown] {
             for (length, asleep) in [("viel unter", 402.0), ("unter", 440), ("knapp unter", 471), ("über", 521), ("genau", 478)] {
-                for cause in [nil] + BriefingFacts.Sleep.Cause.allCases.map(Optional.init) where (cause == nil) == (standing == .good) {
+                for cause in [nil] + BriefingFacts.Sleep.Cause.allCases.map(Optional.init) where (cause == nil) == (standing == .good || standing == .unknown) {
                     func make(_ tail: BriefingFacts.Sleep.Tail?) -> BriefingFacts.Kind { .sleep(.init(standing: standing, asleep: asleep, need: 480, cause: cause, tail: tail)) }
                     let title = "Schlaf \(standing) \(length) \(cause?.rawValue ?? "")", numbers = digits(Text.duration(480) + Text.duration(abs(480 - asleep)))
                     add(title, make(nil), extra: numbers)

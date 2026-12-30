@@ -16,7 +16,7 @@ struct StartHealth: View {
 
     var body: some View {
         StartSeite(title: "Apple Health verbinden", text: isAvailable
-                   ? "Lichtstand liest deine Messwerte und schreibt nur, was du selbst einträgst."
+                   ? "Lichtstand liest deine Messwerte und errechnet dir dadurch unter anderem deinen Schlaf-Score."
                    : "Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand trotzdem benutzen.") {
             IconRing("heart.fill", color: Theme.food).frame(width: 116, height: 116)
         } content: {

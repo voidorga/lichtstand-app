@@ -27,6 +27,8 @@ enum Reminders {
     /// Ohne ausgewertete Nacht gibt es noch keine Uhrzeit, zu der erinnert werden könnte.
     static func knowsTimes(today: DayReport?) -> Bool { today?.sleep != nil || defaults.object(forKey: Key.bed) != nil }
 
+    static let firstNightNote = "Die Uhrzeiten entstehen aus deinem Schlaf. Sobald die erste Nacht ausgewertet ist, geht es los."
+
     /// Plant alles neu. Beliebig oft aufrufbar: Jede Erinnerung hat je Tag eine feste Kennung, und der letzte Aufruf gilt.
     /// Ohne `async`, damit der Start der App nie auf iOS wartet. Wer das Ende braucht, wartet auf den `Task`.
     @discardableResult
@@ -105,9 +107,9 @@ enum Reminders {
             } else if now.timeIntervalSince(sleep.wakeTime) < 5 * 3600 {
                 let content = UNMutableNotificationContent()
                 content.title = "Deine Nacht ist ausgewertet"
-                var text = "Schlaf \(Int(sleep.score.rounded()))"
-                if let recovery = today.recovery { text += ", Erholung \(Int(recovery.score.rounded()))" }
-                content.body = "\(text). \(sleep.headline)"
+                // Nur sichere Werte. Geschätzte stehen allein am Ring.
+                let scores = [("Schlaf", sleep.score), ("Erholung", today.recovery?.score)].compactMap { name, score in score.map { "\(name) \(Int($0.rounded()))" } }
+                content.body = scores.isEmpty ? sleep.headline : "\(scores.joined(separator: ", ")). \(sleep.headline)"
                 // Lag die schlichte Erinnerung schon da, ersetzt der Bericht sie leise.
                 if let reminder, reminder < now { content.interruptionLevel = .passive } else { content.sound = .default }
                 reporting = day

@@ -170,6 +170,12 @@ public struct UserProfile: Codable, Sendable, Equatable {
     public var seenAgeWeek: DayKey?
     /// `nil`: keins eingetragen, auch in Dateien aus der Zeit davor.
     public var personalGoal: PersonalGoal?
+    /// „Wie aktiv bist du?“, freiwillig. `nil`: nicht beantwortet, auch in Dateien aus der Zeit davor.
+    public var activity: ActivityLevel?
+    /// Gespeichert ist nur eine Entscheidung, ältere Dateien kennen das Feld nicht. Gelesen wird `adjustsGoalDaily`.
+    private var adjustsGoal: Bool?
+    /// „Jeden Tag anpassen“. Ohne Bewegung aus Apple Health bleibt es ohne Wirkung.
+    public var adjustsGoalDaily: Bool { get { adjustsGoal ?? false } set { adjustsGoal = newValue } }
     public init() {}
 
     /// Für die Begrüßung. `nil`: kein Name, Leerraum zählt nicht. Verlässt das iPhone nie.

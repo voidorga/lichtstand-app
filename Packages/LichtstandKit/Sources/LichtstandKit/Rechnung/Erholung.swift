@@ -11,8 +11,8 @@ struct RecoveryModel {
     /// Typische Nacht-zu-Nacht-Streuung, stützt die Rechnung, solange wenige Nächte vorliegen (eigene Annahme).
     enum Prior { static let hrv = 0.18, heartRate = 3.0, respiration = 0.6, temperature = 0.25 }
 
-    /// So viele Nächte mit HRV und Puls braucht der Vergleich.
-    static let minimumNights = 2
+    /// So viele Nächte mit HRV und Puls braucht der Vergleich, damit es einen geschätzten Wert gibt, und so viele, damit er als sicher gilt.
+    static let minimumNights = 1, sureNights = 5
 
     mutating func add(_ day: DayContext) {
         guard let night = day.night else { return }
@@ -45,17 +45,17 @@ struct RecoveryModel {
     }
 
     /// `vitals`: Berichte desselben Tages. Die Einordnung jedes Vitalwerts kommt von dort, die Punkte zählen nur für den Score.
-    func report(_ day: DayContext, sleep: [ScorePart], vitals: [VitalReport]) -> Result<RecoveryReport, RecoveryGap> {
-        guard let night = day.night else { return .failure(.night) }
+    func report(_ day: DayContext, sleep: [ScorePart], vitals: [VitalReport]) -> Rated<RecoveryReport> {
+        guard let night = day.night else { return .missing(.recovery(.night)) }
         func vital(_ kind: VitalReport.Kind) -> VitalReport? { vitals.first { $0.kind == kind } }
         func standing(_ kind: VitalReport.Kind) -> Standing { vital(kind)?.standing ?? .unknown }
         let measuredPulse = self.pulse(day, night)
         guard let variability = night.hrv, let pulse = measuredPulse else {
-            return .failure(night.hrv != nil ? .pulse : measuredPulse != nil ? .variability : .heart)
+            return .missing(.recovery(night.hrv != nil ? .pulse : measuredPulse != nil ? .variability : .heart))
         }
         let known = (hrv.values(before: day.number).count, heartRate.values(before: day.number).count), nights = min(known.0, known.1)
         guard let usualHRV = hrv.usual(before: day.number, prior: Prior.hrv, minimum: Self.minimumNights),
-              let usualPulse = heartRate.usual(before: day.number, prior: Prior.heartRate, minimum: Self.minimumNights) else { return .failure(.comparison(Self.minimumNights - nights)) }
+              let usualPulse = heartRate.usual(before: day.number, prior: Prior.heartRate, minimum: Self.minimumNights) else { return .missing(.recovery(.comparison(Self.minimumNights - nights))) }
 
         var parts: [ScorePart] = []
         let usual = exp(usualHRV.mean), change = (variability / usual - 1) * 100
@@ -70,7 +70,7 @@ struct RecoveryModel {
         // Die Pulsabsenkung bleibt hier weg: Der Puls im Schlaf zählt oben schon. Zu lesen ist der Schlafwert, den auch die Schlafseite zeigt.
         let shown = sleep.score, rest = sleep.filter { $0.id != "dip" }.balanced()
         parts.append(ScorePart("sleep", RecoveryReport.PartName.sleep.rawValue, points: rest.isEmpty ? shown : rest.score, weight: Weight.sleep,
-                               value: "\(Text.number(shown)) %", standing: SleepScore.standing(shown)))
+                               value: "\(Text.number(shown)) %", comparison: night.awakeAfterOnset == nil ? Ring.mark : nil, standing: SleepScore.standing(shown)))
         if let value = day.record.respiratoryRate, let s = respiration.usual(before: day.number, prior: Prior.respiration, minimum: 2) {
             let points = Maths.curve(s.z(value, prior: Prior.respiration), [(0, Self.normal), (0.5, 90), (1, 75), (2, 40), (3, 10)])
             parts.append(ScorePart("respiration", RecoveryReport.PartName.respiration.rawValue, points: points, weight: Weight.respiration, value: "\(Text.number(value, 1))/min",
@@ -90,9 +90,12 @@ struct RecoveryModel {
         }
         let missing = 1 - parts.reduce(0) { $0 + $1.weight }
         let score = Maths.clamp(parts.reduce(0) { $0 + $1.points * $1.weight } + missing * Self.normal, 0, 100)
-        return .success(RecoveryReport(score: score, standing: score >= 70 ? .good : score >= 45 ? .okay : .attention,
-                                       headline: score >= Self.strong ? "Bereit für einen starken Tag" : score >= 70 ? "Gut erholt" : score >= 45 ? "Teilweise erholt" : "Dein Körper braucht Ruhe",
-                                       parts: parts, baselineCoverage: min(1, Double(nights) / 30)))
+        let report = RecoveryReport(score: score, standing: score >= 70 ? .good : score >= 45 ? .okay : .attention,
+                                    headline: score >= Self.strong ? "Bereit für einen starken Tag" : score >= 70 ? "Gut erholt" : score >= 45 ? "Teilweise erholt" : "Dein Körper braucht Ruhe",
+                                    parts: parts, baselineCoverage: min(1, Double(nights) / 30))
+        if nights < Self.sureNights { return .estimated(Estimated(report, .nights(Self.sureNights - nights))) }
+        // Ein geschätzter Schlafwert steckt als Teil darin und käme sonst mit hinaus.
+        return night.awakeAfterOnset == nil ? .estimated(Estimated(report, .wakeUnknown)) : .sure(report)
     }
 
     private static func compare(_ change: Double, usual: String, unit: String, threshold: Double) -> String {

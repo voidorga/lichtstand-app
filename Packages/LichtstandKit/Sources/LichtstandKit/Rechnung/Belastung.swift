@@ -5,6 +5,8 @@ struct DayLoad {
     var cardio = 0.0, muscular = 0.0, everyday = 0.0
     var zoneMinutes = [0.0, 0.0, 0.0, 0.0, 0.0]
     var hasData = false
+    /// Puls, Schritte oder Energie vom Tag sind gemessen. Sonst zählen nur Trainings, und der Alltag fehlt.
+    var knowsEveryday = false
     /// Rohpunkte je Viertelstunde des Tages.
     var bins: [Double] = []
     /// Ausdauerminuten nach Intensität (locker, zügig, sehr hart), auch aus gefühlter Anstrengung.
@@ -130,7 +132,8 @@ struct DayLoad {
                 walking = [LoadEvent(start: min(from, day.limit), end: max(to, min(from, day.limit)), points: points)]
             }
         }
-        hasData = hasData || !r.heartRate.isEmpty || r.steps != nil || r.stepSamples != nil || r.activeKcal != nil
+        knowsEveryday = !r.heartRate.isEmpty || r.steps != nil || r.stepSamples != nil || r.activeKcal != nil
+        hasData = hasData || knowsEveryday
         let a = pulse.reduce(0) { $0 + $1.points }, b = walking.reduce(0) { $0 + $1.points }
         everyday = max(a, b)
         for e in a >= b ? pulse : walking { add(e, to: day) }
@@ -149,6 +152,13 @@ struct DayLoad {
             bins[b] += share; left -= share
         }
         bins[last] += left
+    }
+
+    /// Ein Training ohne Puls und Anstrengung ergibt allein keine 0, sondern keinen Wert.
+    func rated(_ report: LoadReport) -> Rated<LoadReport> {
+        if knowsEveryday { return .sure(report) }
+        guard raw > 0 else { return .missing(unrated.isEmpty ? .movement : .effort) }
+        return .estimated(Estimated(report, .trainingOnly))
     }
 
     func curve(_ day: DayContext) -> [Sample] {

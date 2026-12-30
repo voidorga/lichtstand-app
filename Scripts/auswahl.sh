@@ -65,7 +65,7 @@ App/Kern/Server/Abgleich.swift|kanarie|FremdeAenderung/testPlanUebernehmenUndZur
 App/Bereiche/Verbinden/FremdeVorschlaege.swift|kanarie|FremdeAenderung/testPlanUebernehmenUndZurueck
 App/Bereiche/Verbinden/*|kanarie|EigeneKI/testUebersicht EigeneKI/testEinrichtenUndVerbinden
 App/Kern/Konto/*|kanarie|Konto/testStart Konto/testProfil
-App/Bereiche/Start/StartKonto.swift|kanarie|Konto/testStart Konto/testStartFehler
+App/Bereiche/Start/StartKnoepfe.swift|kanarie|Konto/testStart Konto/testStartFehler
 App/Bereiche/Einstellungen/KontoAbschnitt.swift|kanarie|Konto/testProfil Konto/testAbmelden Konto/testLoeschen
 App/Kern/Server/*|kanarie|KIServer/testMahlzeitPruefen KIServer/testAbbrechen
 App/Bereiche/Assistent/Ess*|kanarie|KIServer/testEssenKanarie KIServer/testEssenSchaetzen KIEssen/testVertraulicherKorb
@@ -104,7 +104,7 @@ App/Bereiche/Koerper/VerlaufView.swift||Bilder/testWeitereSeiten Unterseiten/tes
 App/Bereiche/Koerper/KoerperView.swift||Bilder/testHauptseiten
 App/Bereiche/Koerper/*||Unterseiten/testWeitereBlaetter Bilder/testHauptseiten
 App/Bereiche/Labor/*|kanarie|Labor/testKanarie Labor/testSeiten Labor/testBefundEintragen
-App/Bereiche/Start/*||Ablauf/testEinrichtung Ablauf/testEinrichtungGroessteSchrift Ablauf/testErsterStartOhneDaten
+App/Bereiche/Start/*||Ablauf/testEinrichtung Ablauf/testBerechnen Ablauf/testEinrichtungGroessteSchrift Ablauf/testErsterStartOhneDaten
 App/Bereiche/Tagebuch/JournalKanarie.swift|kanarie|
 App/Bereiche/Tagebuch/TagebuchFreigabe.swift|kanarie|Ablauf/testWasserEintragenUndZuruecknehmen
 App/Bereiche/Tagebuch/Ess*||Ablauf/testMahlzeitEintragen Unterseiten/testWeitereBlaetter

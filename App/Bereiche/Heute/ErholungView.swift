@@ -8,15 +8,18 @@ struct ErholungView: View {
     var body: some View {
         let report = model.selected
         DetailPage(title: "Erholung", look: .landscape, about: about(report?.recovery)) {
-            if let recovery = report?.recovery {
-                DetailHero(label: "Erholung", value: recovery.score, ramp: .recovery, headline: HeuteText.title(HeuteText.recoveryWord(recovery)), standing: recovery.standing)
-                PartsSection(parts: recovery.parts, color: Theme.recovery, vitals: report?.vitals ?? [])
+            if let report, let recovery = report.recovery {
+                DetailHero(label: "Erholung", ring: report.recoveryRing, ramp: .recovery, headline: HeuteText.title(HeuteText.recoveryWord(recovery)), standing: recovery.standing)
+                PartsSection(parts: recovery.parts, color: Theme.recovery, vitals: report.vitals)
+            } else if let report, case .estimated(let estimate) = report.ratedRecovery {
+                DetailHero(label: "Erholung", ring: report.recoveryRing, ramp: .recovery)
+                PartsSection(parts: estimate.parts, color: Theme.recovery, vitals: report.vitals)
             } else {
                 heart(report?.vitals ?? [])
             }
             ZyklusHinweis(vitals: report?.vitals ?? [])
-            if report?.recovery == nil {
-                EmptyNote(symbol: "leaf", title: "Keine Erholung berechnet", text: (report?.recoveryGap ?? .night).text)
+            if let gap = (report?.recoveryRing ?? .missing(.recovery(.night))).gap {
+                EmptyNote(symbol: "leaf", title: "Keine Erholung berechnet", text: gap.text)
             }
             TwoWeekSection(title: "14 Tage", ramp: .recovery, metric: .recovery, text: { "\(Format.number($0)) %" }) { $0.recovery?.score }
         }
@@ -40,7 +43,7 @@ struct ErholungView: View {
                     "Eine höhere Herzfrequenzvariabilität und ein niedriger Ruhepuls sprechen für gute Erholung."]
         if let recovery {
             if recovery.baselineCoverage < 0.995 {
-                text.insert("Dein Vergleichswert entsteht noch: \(Format.percent(recovery.baselineCoverage)) der nötigen Nächte sind da. Bis dahin ist der Wert eine vorsichtige Schätzung.", at: 0)
+                text.insert("Der Vergleich wird mit jeder Nacht genauer, bis 30 Nächte da sind. Bisher sind es \(Format.percent(recovery.baselineCoverage)) davon.", at: 0)
             }
             if let shares = HeuteText.shares(recovery.parts) { text.append(shares) }
         }

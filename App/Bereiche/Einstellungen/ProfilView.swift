@@ -8,6 +8,7 @@ struct ProfilView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft = UserProfile()
     @State private var isLoaded = false
+    @State private var isHeightWrong = false
     @State private var computedPulse: Double?
     @State private var goal: ProfilZiel?
 
@@ -35,7 +36,7 @@ struct ProfilView: View {
             NameFeld(name: $draft.name)
             GeburtsdatumFeld(date: $draft.birthDate)
             GeschlechtFeld(sex: $draft.sex)
-            ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $draft.heightCm)
+            ZahlFeld(title: "Größe", unit: "cm", range: 100...230, value: $draft.heightCm, isWrong: $isHeightWrong)
         } header: {
             FormTitel("Über dich", info: ["Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel."])
         }
@@ -85,7 +86,9 @@ struct ProfilView: View {
         guard isLoaded else { return }
         var changed = model.data.profile
         changed.name = UserProfile.trimmed(draft.name)
-        changed.birthDate = draft.birthDate; changed.sex = draft.sex; changed.heightCm = draft.heightCm
+        changed.birthDate = draft.birthDate; changed.sex = draft.sex
+        // Unmögliches löscht die gespeicherte Größe nicht.
+        if !isHeightWrong { changed.heightCm = draft.heightCm }
         changed.maxHeartRateOverride = draft.maxHeartRateOverride
         guard changed != model.data.profile else { return }
         model.update(\.profile) { $0 = changed }

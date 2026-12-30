@@ -62,7 +62,7 @@ private struct NachrichtenAbschnitt: View {
     private var note: String? {
         let settings = model.data.settings
         guard settings.notifyMorning || settings.notifyBedtime, !Reminders.knowsTimes(today: model.today) else { return nil }
-        return "Die Uhrzeiten entstehen aus deinem Schlaf. Sobald die erste Nacht ausgewertet ist, geht es los."
+        return Reminders.firstNightNote
     }
 
     private func checkAgain() async {

@@ -5,11 +5,11 @@ import XCTest
 final class AblaufTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    /// Der ganze Weg mit Antworten auf jeder Seite. Zurück behält, was eingetragen ist, und danach steht alles dort, wo es hingehört.
+    /// Der ganze Weg mit Antworten auf jeder Seite, beim Berechnen mit dem Finger. Zurück behält, was eingetragen ist, und danach steht alles dort, wo es hingehört.
     func testEinrichtung() {
-        let user = Bediener(options: ["-ohne-dialog", "-nacht", "-umbruch"])
+        let user = Bediener(options: ["-ohne-dialog", "-nacht", "-bewegung", "-rechenweg-haelt", "-umbruch"])
         user.expect("klar gelesen", timeout: 20); user.settle(); user.photograph("einrichtung-01-start", in: self)
-        user.tap("Los geht"); user.expect("Schritt 2 von 10")
+        user.tap("Los geht"); user.expect("Schritt 2 von 12")
         // Getippt wird auf den Rand der Karte, nicht auf das Feld.
         let name = user.app.textFields["Name"], height = user.app.textFields["Größe in cm"], weight = user.app.textFields["Gewicht in kg"]
         user.type(" Kim ", into: name, at: cardEdge(beside: name, user))
@@ -18,32 +18,42 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Die Tastatur bleibt offen")
         see("02-name", user)
         // Ein Doppeltipp darf den Startwert des Rads auf der nächsten Seite nicht bestätigen.
-        user.app.buttons["Weiter"].firstMatch.doubleTap(); user.settle(); user.expect("Schritt 3 von 10"); see("03-geburtstag", user)
-        user.tap("Weiter"); user.expect("Schritt 4 von 10"); user.settle()
+        user.app.buttons["Weiter"].firstMatch.doubleTap(); user.settle(); user.expect("Schritt 3 von 12"); see("03-geburtstag", user)
+        user.tap("Weiter"); user.expect("Schritt 4 von 12"); user.settle()
         XCTAssertFalse(user.app.buttons["Weiter"].firstMatch.isEnabled, "„Weiter“ geht ohne Wahl")
         user.tap("Männlich"); see("04-geschlecht", user)
-        user.tap("Weiter"); user.expect("Schritt 5 von 10")
+        user.tap("Weiter"); user.expect("Schritt 5 von 12")
         user.type("180", into: height, at: cardEdge(beside: height, user))
         user.type("80", into: weight, at: cardEdge(beside: weight, user))
         user.photograph("einrichtung-05-koerper-tastatur", in: self)
         user.tap(user.app.buttons["Fertig"].firstMatch); see("05-koerper", user)
-        user.tap("Weiter"); user.expect("Schritt 6 von 10")
-        user.tap("Zurück"); user.expect("Schritt 5 von 10"); user.settle()
+        user.tap("Weiter"); user.expect("Schritt 6 von 12")
+        user.tap("Zurück"); user.expect("Schritt 5 von 12"); user.settle()
         XCTAssertEqual(height.value as? String, "180", "Zurück vergisst die Größe"); XCTAssertEqual(weight.value as? String, "80", "Zurück vergisst das Gewicht")
-        user.tap("Weiter"); user.expect("Schritt 6 von 10"); user.tap("Schlaf"); see("06-schwerpunkt", user)
-        user.tap("Weiter"); user.expect("Schritt 7 von 10"); user.expect("128 g"); see("07-ziele", user)
-        user.tap("Weiter"); user.expect("Schritt 8 von 10"); see("08-erinnerungen", user)
-        user.tap("Weiter"); user.expect("Schritt 9 von 10"); see("09-health", user)
+        user.tap("Weiter"); user.expect("Schritt 6 von 12"); user.tap("Etwas unterwegs"); see("06-aktivitaet", user)
+        user.tap("Weiter"); user.expect("Schritt 7 von 12"); user.tap("Schlaf"); see("07-schwerpunkt", user)
+        user.tap("Weiter"); user.expect("Schritt 8 von 12"); see("08-erinnerungen", user)
+        user.tap("Weiter"); user.expect("Schritt 9 von 12"); see("09-health", user)
         for other in ["Später", "Überspringen"] { XCTAssertFalse(user.element(other).exists, "Neben dem Knopf zum Dialog von Apple Health steht „\(other)“") }
         user.tap("Erklärung zu Apple Health"); user.expect("Geschrieben werden"); user.settle(); user.photograph("einrichtung-09-health-erklaerung", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
+        user.tap("Weiter"); user.expect("Schritt 10 von 12", timeout: 20); user.expect("Deine Daten sind da"); see("10-berechnen", user)
+        // Zwei Wochen Verbrauch sind da, dann zählen Stufe und Schritte nicht und stehen auch nicht da.
+        for used in ["30 Jahre", "Männlich", "180 cm", "80 kg", "Bewegung aus Apple Health"] { user.expect(used) }
+        for unused in ["Etwas unterwegs", "Schritte"] { XCTAssertFalse(user.element(unused, in: .staticText).exists, "„\(unused)“ steht da, obwohl es nicht zählt") }
+        user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.49)).press(forDuration: 4)
+        seeSteps(user, prefix: "einrichtung-10-", basal: "1.780 kcal", movement: "+ 620 kcal", source: "Bewegung aus Apple Health", goal: "2.400")
+        user.expect("Berechnet aus deinen Angaben und Apple Health."); user.expect("128 g"); see("11-ziele", user)
+        user.toggle("Jeden Tag anpassen", turnsOn: true); user.expect("Kalorien heute"); user.settle(); user.photograph("einrichtung-11-ziele-taeglich", in: self)
         user.tap("Weiter"); user.expect("Alles bereit, Kim", timeout: 20)
         // Aus der einen Nacht gibt es einen Schlafwert, für die Erholung fehlt der Vergleich.
-        user.expect("Deine ersten Werte sind da", timeout: 30); user.expect("Erholung noch kein Wert")
-        XCTAssertFalse(user.element("Schlaf noch kein Wert").exists, "Der Ring „Schlaf“ ist trotz der Nacht leer")
-        user.settle(); user.photograph("einrichtung-10-fertig", pages: 2, in: self)
-        user.tap("Lichtstand öffnen")
-        user.expect("Guten Tag, Kim!", timeout: 20); user.settle()
+        user.expect("Deine ersten Werte sind da", timeout: 30); user.settle()
+        XCTAssertTrue(ring("Schlaf", user).contains("Prozent"), "Der Ring „Schlaf“ ist trotz der Nacht leer: \(ring("Schlaf", user))")
+        XCTAssertFalse(ring("Erholung", user).contains("Prozent"), "Erholung ohne HRV: \(ring("Erholung", user))")
+        user.photograph("einrichtung-12-fertig", pages: 2, in: self)
+        user.tap("Lichtstand öffnen"); film("einrichtung-flug", 10)
+        user.expect("Guten Tag, Kim!", timeout: 20); user.settle(); user.photograph("einrichtung-13-uebersicht", in: self)
+        XCTAssertFalse(user.element("Schritt 12 von 12").exists, "Die Einrichtung liegt noch über der Übersicht")
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
         let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
         food.expectBelow("128"); food.settle(); food.photograph("einrichtung-ziele-danach", in: self)
@@ -52,6 +62,73 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(focus.label.contains("Schwerpunkt Schlaf"), "Falscher Schwerpunkt: \(focus.label)")
         XCTAssertLessThan(focus.frame.minY, home.app.staticTexts["Stress und Energie"].firstMatch.frame.minY, "Der Schwerpunkt steht nicht vorn")
         home.photograph("einrichtung-schwerpunkt-danach", in: self)
+    }
+
+    /// Früh loslassen bricht ab, „Ohne Halten berechnen“ führt ohne Finger zum selben Ergebnis, und mit „Bewegung reduzieren“ geht alles ruhig.
+    func testBerechnen() {
+        let user = Bediener(options: ["-ohne-dialog", "-umbruch"]); answerBody(user, wrongWeight: true)
+        // Ohne Werte aus Apple Health zählt die Stufe.
+        user.expect("Deine Angaben sind da"); user.expect("Etwas unterwegs"); XCTAssertFalse(user.element("Bewegung aus Apple Health").exists)
+        let orb = user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.49)), button = user.app.buttons["Ohne Halten berechnen"].firstMatch
+        user.settle(); orb.press(forDuration: 0.9); user.settle()
+        user.expect("Schritt 10 von 12"); user.expect("80 kg"); XCTAssertTrue(button.isEnabled && user.isReachable(button), "Nach dem Loslassen geht es nicht von vorn los")
+        user.photograph("berechnen-losgelassen", in: self)
+        user.tap(button); film("berechnen-ohne-halten", 24)
+        user.expect("Schritt 11 von 12", timeout: 30); user.expect("Berechnet aus deinen Angaben."); user.settle(); user.photograph("berechnen-ziele", in: self)
+        XCTAssertTrue(user.isReachable(user.app.buttons["Weiter"].firstMatch), "„Weiter“ fehlt nach dem Berechnen")
+        // Zurück rechnet noch einmal, auch mit dem Finger.
+        user.tap("Zurück"); user.expect("Schritt 10 von 12"); user.settle(); orb.press(forDuration: 4)
+        user.expect("Schritt 11 von 12", timeout: 30)
+
+        let calm = Bediener(options: ["-ohne-dialog", "-bewegung", "-bewegung-reduziert", "-rechenweg-haelt", "-umbruch"]); answerBody(calm)
+        calm.settle(); calm.photograph("berechnen-ruhig", in: self)
+        calm.tap("Ohne Halten berechnen")
+        seeSteps(calm, prefix: "berechnen-ruhig-", basal: "1.780 kcal", movement: "+ 620 kcal", source: "Bewegung aus Apple Health", goal: "2.400")
+        calm.settle(); calm.photograph("berechnen-ruhig-ziele", in: self)
+        calm.tap("Weiter"); calm.expect("Schritt 12 von 12"); calm.settle(); calm.photograph("berechnen-ruhig-fertig", in: self)
+        calm.tap("Lichtstand öffnen"); calm.expect("Guten Tag", timeout: 20)
+    }
+
+    /// Bis zur Seite „Berechnen“ mit Geburtstag, Geschlecht, Körper und Aktivität.
+    private func answerBody(_ user: Bediener, wrongWeight: Bool = false) {
+        user.tap("Los geht"); user.expect("Schritt 2 von 12"); user.tap("Überspringen"); user.expect("Schritt 3 von 12"); user.tap("Weiter")
+        user.expect("Schritt 4 von 12"); user.tap("Männlich"); user.tap("Weiter"); user.expect("Schritt 5 von 12")
+        let height = user.app.textFields["Größe in cm"], weight = user.app.textFields["Gewicht in kg"], end = CGVector(dx: 0.98, dy: 0.5)
+        user.type("180", into: height); user.type(wrongWeight ? "705" : "80", into: weight); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        if wrongWeight {
+            // Aus „70,5“ ohne Komma. Davon darf nicht still die 70 gelten.
+            user.expect("Bitte einen Wert von 20 bis 350 eintragen."); user.photograph("berechnen-gewicht-falsch", in: self)
+            user.tap("Weiter"); user.settle(); user.expect("Schritt 5 von 12")
+            user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "80", into: weight, at: weight.coordinate(withNormalizedOffset: end))
+            user.tap(user.app.buttons["Fertig"].firstMatch); user.settle(); XCTAssertEqual(weight.value as? String, "80")
+        }
+        user.tap("Weiter"); user.expect("Schritt 6 von 12"); user.tap("Etwas unterwegs"); user.tap("Weiter")
+        for next in 8...9 { user.tap("Überspringen"); user.expect("Schritt \(next) von 12") }
+        user.tap("Weiter"); user.expect("Schritt 10 von 12", timeout: 20)
+    }
+
+    /// Der Rechenweg an seinen drei Haltepunkten, danach die Ziele mit derselben Zahl.
+    private func seeSteps(_ user: Bediener, prefix: String, pages: Int = 1, basal: String, movement: String, source: String, goal: String) {
+        user.expect("Dein Ziel wird berechnet", timeout: 20)
+        user.expect("Grundbedarf, \(basal), 30 Jahre, männlich, 180 cm, 80 kg"); user.expect("Bewegung, \(movement), \(source)")
+        user.settle(); user.photograph(prefix + "rechenweg", pages: pages, in: self); Bediener.release(.rechenweg)
+        user.expect("Kalorienziel, \(goal) kcal"); user.settle(); user.photograph(prefix + "rechenweg-voll", pages: pages, in: self); Bediener.release(.rechenweg)
+        user.expect("Dein Ziel ist fertig"); user.settle(); user.photograph(prefix + "ergebnis", pages: pages, in: self); Bediener.release(.rechenweg)
+        user.expect("Schritt 11 von 12", timeout: 20); user.expect(goal); user.settle()
+    }
+
+    /// Bilder kurz nacheinander von etwas, das von selbst abläuft. Nur zum Ansehen, geprüft wird danach.
+    private func film(_ name: String, _ count: Int) {
+        for index in 1...count {
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = String(format: "%@-%02d", name, index); picture.lifetime = .keepAlways
+            add(picture)
+        }
+    }
+
+    /// Was ein Ring auf der letzten Seite der Einrichtung vorliest.
+    private func ring(_ name: String, _ user: Bediener) -> String {
+        user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex.compactMap { $0.value as? String }.first { !$0.isEmpty } ?? "fehlt"
     }
 
     /// Bild einer Seite der Einrichtung, dazu die Größe ihrer Knöpfe.
@@ -64,15 +141,19 @@ final class AblaufTests: XCTestCase {
     /// „Überspringen“ auf jeder Frage, bis zur Seite von Apple Health.
     private func skipQuestions(_ user: Bediener) {
         user.tap("Los geht")
-        for next in 3...9 { user.tap("Überspringen"); user.expect("Schritt \(next) von 10") }
+        for next in 3...9 { user.tap("Überspringen"); user.expect("Schritt \(next) von 12") }
     }
 
     /// Alles überspringen erfindet nichts: kein Name, kein Geburtstag, kein Schwerpunkt, und die Seiten der App bleiben ohne Fehler leer.
     func testErsterStartOhneDaten() {
         let user = Bediener(options: ["-ohne-dialog"])
         skipQuestions(user); user.tap("Weiter")
-        user.expect("Alles bereit", timeout: 20); user.expect("nach 3 Nächten", timeout: 30)
-        for score in ["Belastung", "Erholung", "Schlaf"] { user.expect("\(score) noch kein Wert") }
+        // Zu berechnen gibt es nichts, die Seite fällt weg.
+        user.expect("Schritt 11 von 12", timeout: 20); user.expect("Nur ein Richtwert, weil Angaben fehlen."); user.expect("Noch keine Bewegung aus Apple Health")
+        user.settle(); user.photograph("einrichtung-leer-ziele", in: self)
+        user.tap("Überspringen")
+        user.expect("Alles bereit", timeout: 20); user.expect("Noch fehlen Messwerte", timeout: 30)
+        for score in ["Belastung", "Erholung", "Schlaf"] { XCTAssertFalse(ring(score, user).contains("Prozent"), "\(score) hat ohne Daten einen Wert: \(ring(score, user))") }
         user.settle(); user.photograph("einrichtung-leer-fertig", pages: 2, in: self)
         user.tap("Lichtstand öffnen"); user.expect("Wie heißt du?", timeout: 20)
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
@@ -91,20 +172,33 @@ final class AblaufTests: XCTestCase {
     /// In größter Schrift ist jede Seite ganz zu lesen und „Weiter“ immer zu erreichen.
     func testEinrichtungGroessteSchrift() {
         continueAfterFailure = true
-        let user = Bediener(options: ["-ohne-dialog", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let user = Bediener(options: ["-ohne-dialog", "-bewegung", "-rechenweg-haelt", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         user.expect("klar gelesen", timeout: 20); see("01-start", user, pages: 2, prefix: "einrichtung-gross-"); user.tap("Los geht")
-        for (step, name) in [(2, "02-name"), (3, "03-geburtstag"), (4, "04-geschlecht"), (5, "05-koerper"), (6, "06-schwerpunkt"), (7, "07-ziele"), (8, "08-erinnerungen")] {
-            user.expect("Schritt \(step) von 10")
-            see(name, user, pages: step == 7 ? 5 : 3, prefix: "einrichtung-gross-")
+        let height = user.app.textFields["Größe in cm"], weight = user.app.textFields["Gewicht in kg"]
+        for (step, name) in [(2, "02-name"), (3, "03-geburtstag"), (4, "04-geschlecht"), (5, "05-koerper"), (6, "06-aktivitaet"), (7, "07-schwerpunkt"), (8, "08-erinnerungen")] {
+            user.expect("Schritt \(step) von 12")
+            see(name, user, pages: 3, prefix: "einrichtung-gross-")
             // Eine Zeile ist rund 64 Punkt hoch. Höher heißt, das Wort ist mitten drin getrennt.
-            if let word = [5: "Gewicht", 7: "Zielgewicht"][step] {
-                XCTAssertLessThan(user.app.staticTexts[word].firstMatch.frame.height, 90, "„\(word)“ ist mitten im Wort getrennt")
-            }
+            if step == 5 { XCTAssertLessThan(user.app.staticTexts["Gewicht"].firstMatch.frame.height, 90, "„Gewicht“ ist mitten im Wort getrennt") }
             XCTAssertTrue(user.isReachable(user.app.buttons["Weiter"].firstMatch), "\(name): „Weiter“ ist nicht zu sehen")
-            user.tap("Überspringen")
+            switch step {
+            case 3: user.tap("Weiter")
+            case 4: user.tap("Männlich"); user.tap("Weiter")
+            case 5:
+                for (field, text) in [(height, "180"), (weight, "80")] { XCTAssertTrue(user.reach(field)); user.type(text, into: field); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle() }
+                user.tap("Weiter")
+            default: user.tap("Überspringen")
+            }
         }
-        user.expect("Schritt 9 von 10"); see("09-health", user, pages: 2, prefix: "einrichtung-gross-"); user.tap("Weiter")
-        user.expect("Alles bereit", timeout: 20); see("10-fertig", user, pages: 8, prefix: "einrichtung-gross-")
+        user.expect("Schritt 9 von 12"); see("09-health", user, pages: 2, prefix: "einrichtung-gross-"); user.tap("Weiter")
+        user.expect("Schritt 10 von 12", timeout: 20); see("10-berechnen", user, pages: 4, prefix: "einrichtung-gross-")
+        XCTAssertFalse(user.element("Ohne Halten").exists, "In größter Schrift muss niemand halten")
+        user.tap("Ziele berechnen")
+        seeSteps(user, prefix: "einrichtung-gross-10-", pages: 4, basal: "1.780 kcal", movement: "+ 620 kcal", source: "Bewegung aus Apple Health", goal: "2.400")
+        see("11-ziele", user, pages: 6, prefix: "einrichtung-gross-")
+        XCTAssertLessThan(user.app.staticTexts["Zielgewicht"].firstMatch.frame.height, 90, "„Zielgewicht“ ist mitten im Wort getrennt")
+        user.tap("Weiter")
+        user.expect("Alles bereit", timeout: 20); see("12-fertig", user, pages: 8, prefix: "einrichtung-gross-")
         user.tap("Lichtstand öffnen"); user.expect("Wie heißt du?", timeout: 20)
     }
 
@@ -115,7 +209,8 @@ final class AblaufTests: XCTestCase {
         // Der Dialog gehört iOS und folgt der Sprache des Geräts, nicht der App.
         user.tapFirst(["Turn On All", "Alle aktivieren", "Alles aktivieren"], timeout: Bediener.healthDialog, picture: ("health-dialog", self))
         user.tapFirst(["Allow", "Erlauben"])
-        user.expect("Alles bereit", timeout: 20); user.expect("Erholung noch kein Wert", timeout: 60)
+        user.expect("Schritt 11 von 12", timeout: 60); user.tap("Überspringen")
+        user.expect("Alles bereit", timeout: 20); user.expect("Noch fehlen Messwerte", timeout: 60)
         user.settle(); user.photograph("health-danach", in: self)
         user.tap("Lichtstand öffnen")
         for tab in ["Übersicht", "Journal", "Fitness", "Biologie"] {
@@ -130,7 +225,8 @@ final class AblaufTests: XCTestCase {
     func testEinrichtungOhneAppleHealth() {
         let user = Bediener("startHealth", options: ["-ohnehealth"])
         user.expect("gibt es kein Apple Health", timeout: 20); user.settle(); user.photograph("einrichtung-ohne-health", in: self)
-        user.tap("Weiter"); user.expect("Schritt 10 von 10"); user.expect("Belastung zählt ab deinem ersten Training"); user.settle()
+        user.tap("Weiter"); user.expect("Schritt 11 von 12"); user.expect("Braucht Apple Health"); user.settle(); user.photograph("einrichtung-ohne-health-ziele", in: self)
+        user.tap("Überspringen"); user.expect("Schritt 12 von 12"); user.expect("Belastung zählt ab deinem ersten Training"); user.settle()
         user.photograph("einrichtung-ohne-health-fertig", in: self)
     }
 
@@ -764,6 +860,28 @@ final class AblaufTests: XCTestCase {
         }
     }
 
+    /// Aktivität und „Jeden Tag anpassen“ stehen im Blatt „Ziele“ und bleiben nach dem Sichern. Ohne Bewegung aus Apple Health lässt sich der Schalter nicht einschalten.
+    func testJedenTagAnpassen() {
+        let user = Bediener("ernaehrung"), bar = user.app.navigationBars["Ziele"], daily = user.element("Jeden Tag anpassen", in: .switch), level = user.element("Oft in Bewegung", in: .button)
+        user.tap("Ziele anpassen"); user.expect("An aktiven Tagen mehr"); user.settle(); user.photograph("ziele-anpassen-aus", in: self)
+        XCTAssertEqual(daily.value as? String, "0", "Der Schalter ist von sich aus an")
+        user.toggle("Jeden Tag anpassen", turnsOn: true)
+        user.tap(level) { level.isSelected }; user.settle(); user.photograph("ziele-anpassen-an", in: self)
+        user.tap(bar.buttons["Sichern"]) { bar.waitForNonExistence(timeout: 10) }
+        user.settle(); user.photograph("ziele-anpassen-ernaehrung", pages: 2, in: self)
+        user.tap("Ziele anpassen"); XCTAssertTrue(daily.waitForExistence(timeout: 10)); XCTAssertEqual(daily.value as? String, "1", "Der Schalter ist nach dem Sichern wieder aus")
+        XCTAssertTrue(user.reach(level) && level.isSelected, "Die Aktivität ist nach dem Sichern weg")
+
+        for (options, reason) in [(["-eigene", "-frisch"], "Braucht Apple Health"), (["-eigene", "-frisch", "-zugriffgefragt"], "Noch keine Bewegung aus Apple Health")] {
+            let own = Bediener("ziele", options: options), locked = own.element("Jeden Tag anpassen", in: .switch)
+            own.expect(reason); own.settle()
+            XCTAssertFalse(locked.isEnabled, "Ohne Bewegung lässt sich der Schalter bedienen"); XCTAssertEqual(locked.value as? String, "0")
+            own.photograph("ziele-anpassen-gesperrt-\(options.count)", in: self)
+        }
+        let large = Bediener("ziele", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        large.settle(); large.photograph("ziele-anpassen-gross", pages: 5, in: self)
+    }
+
     /// „Mein Ziel“ eintragen, ändern und löschen. Es steht im Profil und auf der Karte in den Einstellungen, auch nach dem Verlassen der Seite.
     func testMeinZiel() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch"])
@@ -857,6 +975,29 @@ final class AblaufTests: XCTestCase {
         let start = Bediener("heute", options: ["-ohne-hrv"]); start.expect("Erholung", timeout: 20); XCTAssertTrue(start.app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Erholung", "HRV fehlt")).firstMatch.waitForExistence(timeout: 10), "Der Ring nennt VoiceOver nicht, was fehlt"); start.settle(); start.photograph("heute-ohne-hrv", in: self)
         let page = Bediener("erholung", options: ["-ohne-hrv"]); page.expect("Keine Erholung berechnet", timeout: 20); page.expect("eine gute Messung der HRV"); page.settle()
         page.photograph("erholung-ohne-hrv", pages: 3, in: self)
+    }
+
+    /// Jeder Ring ist sicher, geschätzt oder leer. „geschätzt“ steht am Ring und auf seiner Seite, und wer einen leeren sieht, liest warum.
+    func testRingzustaende() {
+        let cases: [(name: String, load: String, recovery: String, sleep: String, text: String?)] = [
+            ("wenige", "Prozent", "geschätzt", "Prozent", nil),
+            ("dauer", "Prozent", "geschätzt", "geschätzt", nil),
+            ("training", "geschätzt", "keine Daten", "keine Daten", "Schlaf und Erholung brauchen Apple Health."),
+            ("leer", "keine Daten", "keine Daten", "keine Daten", "Noch keine Messwerte"),
+        ]
+        for item in cases {
+            let user = Bediener("heute", options: ["-ringfall", item.name]); user.expect("Erholung", timeout: 20); user.settle()
+            for (ring, state) in [("Belastung", item.load), ("Erholung", item.recovery), ("Schlaf", item.sleep)] {
+                let shown = user.app.buttons.matching(NSPredicate(format: "label == %@", ring)).allElementsBoundByIndex.first { user.app.frame.contains($0.frame) }?.value as? String ?? "fehlt"
+                XCTAssertTrue(shown.contains(state) && shown.contains("geschätzt") == (state == "geschätzt"), "\(item.name): \(ring) sagt „\(shown)“ statt „\(state)“")
+            }
+            if let text = item.text { user.expect(text) }
+            user.photograph("ringe-" + item.name, in: self)
+        }
+        for (page, item, text) in [("erholung", "wenige", "Geschätzt aus wenigen Nächten."), ("schlaf", "dauer", "nur die Schlafdauer bekannt"), ("belastung", "training", "Geschätzt nur aus deinem Training.")] {
+            let user = Bediener(page, options: ["-ringfall", item]); user.expect(text, timeout: 20); user.settle()
+            user.photograph("ringe-seite-" + page, in: self)
+        }
     }
 
     /// Die drei Werte kommen als Blatt von unten. Dahinter geht alles wie auf einer Seite, und nach dem Schließen steht wieder die Übersicht da.

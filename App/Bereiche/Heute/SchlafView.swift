@@ -11,8 +11,8 @@ struct SchlafView: View {
     var body: some View {
         let record = model.record(model.selectedDay)
         DetailPage(title: "Schlaf", look: .nightLake, about: about) {
-            if let sleep = model.selected?.sleep {
-                DetailHero(label: "Schlaf", value: sleep.score, ramp: .sleep)
+            if let report = model.selected, let sleep = report.sleep {
+                DetailHero(label: "Schlaf", ring: report.sleepRing, ramp: .sleep)
                 VStack(spacing: Abstand.card) {
                     if let session = record?.sleep, session.segments.contains(where: { $0.stage != .inBed }) { Hypnogram(session: session) }
                     StageTiles(report: sleep)
@@ -114,7 +114,7 @@ private struct SleepNeedSheet: View {
                     ValueLine(isOwn ? "Schlafziel" : "Empfehlung", Format.duration(sleep.goalMinutes))
                     ValueLine("Bedarf", Format.duration(sleep.needMinutes))
                     ValueLine("Geschlafen", Format.duration(sleep.asleepMinutes))
-                    ValueLine(gap < 0 ? "Es fehlten" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
+                    ValueLine(gap < 0 ? "Es \(Shortfall.verb(minutes: gap))" : "Mehr als nötig", Format.duration(abs(gap)), color: gap < -20 ? Theme.attention : Theme.good)
                     ValueLine("Schlafkonto aus 7 Tagen", TrendMetric.accountText(sleep.accountMinutes))
                 }
                 .font(.subheadline).glassCard()

@@ -80,7 +80,7 @@ func expectSane(_ out: EngineOutput) throws {
         }, now: at(lastDay, 23))
         try expectSane(out)
         let r = out.days[lastDay]!
-        #expect(r.sleep!.score > 80); #expect(r.sleep!.parts.contains { $0.id == "dip" }); #expect(berlin.component(.hour, from: r.sleep!.tonight.wakeTime) == 16)
+        #expect(r.sleep!.score! > 80); #expect(r.sleep!.parts.contains { $0.id == "dip" }); #expect(berlin.component(.hour, from: r.sleep!.tonight.wakeTime) == 16)
         #expect(!r.stress!.curve.contains { $0.date >= at(lastDay, 8.5) && $0.date < at(lastDay, 16) })
         #expect(r.energy!.atWake > r.energy!.curve.first { $0.date == at(lastDay, 8) }!.value)
     }

@@ -58,13 +58,13 @@ final class KontoTests: XCTestCase {
         signIn(user); user.expect("Wird angemeldet"); show("konto-start-laedt", user)
         XCTAssertFalse(user.element(skip, in: .button).isEnabled, "„\(skip)“ geht mitten im Anmelden")
         Bediener.release(.antwort)
-        user.expect("Schritt 2 von 10", timeout: 20)
+        user.expect("Schritt 2 von 12", timeout: 20)
         XCTAssertEqual(user.app.textFields["Name"].value as? String, "Kim", "Der Vorname von Apple fehlt")
         show("konto-start-name", user)
         // Zurück auf der ersten Seite ist die Anmeldung da und der Name bleibt.
         user.tap("Zurück"); user.expect("Du bist mit Apple angemeldet."); show("konto-start-angemeldet", user)
         XCTAssertFalse(user.element(button, in: .button).exists, "Angemeldet steht der Knopf von Apple noch da")
-        user.tap("Weiter"); user.expect("Schritt 2 von 10")
+        user.tap("Weiter"); user.expect("Schritt 2 von 12")
     }
 
     /// Jeder Fehler steht über dem Knopf, und ohne Konto geht es immer weiter.
@@ -73,7 +73,7 @@ final class KontoTests: XCTestCase {
             let user = start(fall)
             signIn(user); user.expect(sentence, timeout: 20); show("konto-start-\(fall)", user)
             if ["fehler", "ohneNetz"].contains(fall) { signIn(user) } else { user.tap(skip) }
-            user.expect("Schritt 2 von 10", timeout: 20)
+            user.expect("Schritt 2 von 12", timeout: 20)
         }
     }
 
@@ -81,7 +81,7 @@ final class KontoTests: XCTestCase {
     func testStartNachNeuinstallation() {
         let user = start("frei")
         user.expect("Du bist mit Apple angemeldet."); show("konto-start-neuinstallation", user)
-        user.tap("Weiter"); user.expect("Schritt 2 von 10")
+        user.tap("Weiter"); user.expect("Schritt 2 von 12")
     }
 
     // MARK: Profil
