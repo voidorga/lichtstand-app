@@ -50,9 +50,9 @@ struct SchwerpunktKarte: View {
 
     private var detail: String {
         switch focus {
-        case .sleep: report.sleep.map { "\(Format.duration($0.asleepMinutes)) geschlafen, Bedarf \(Format.duration($0.needMinutes))" } ?? "Trage deine Apple Watch beim Schlafen."
+        case .sleep: report.sleep.map { "\(Format.duration($0.asleepMinutes)) geschlafen, Bedarf \(Format.duration($0.needMinutes))" } ?? "Schlaf kommt aus Apple Health, etwa von einer Apple Watch."
         case .recovery: report.recovery.map { "\(Format.number($0.score)) von 100, \(HeuteText.recoveryWord($0))" } ?? (report.recoveryGap ?? .night).text
-        case .training: report.load.map { "\(Format.number($0.score)) von 100. \($0.target.text)" } ?? "Sie entsteht aus deinem Puls und deinen Trainings."
+        case .training: report.load.map { "\(Format.number($0.score)) von 100. \($0.target.text)" } ?? "Sie entsteht aus Puls, Trainings und Bewegung."
         case .food: ""
         }
     }

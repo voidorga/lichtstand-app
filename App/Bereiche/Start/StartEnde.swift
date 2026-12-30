@@ -22,7 +22,7 @@ struct StartEnde<Rest: View>: View {
     @ViewBuilder let rest: Rest
 
     private var text: String {
-        let first = "Erholung siehst du nach \(RecoveryReport.firstNight) Nächten mit der Apple Watch."
+        let first = "Erholung siehst du nach \(RecoveryReport.firstNight) Nächten mit HRV und Puls, etwa von einer Apple Watch."
         if !hasHealth { return "Auf diesem Gerät gibt es kein Apple Health. Sieh dir Lichtstand mit Beispieldaten an." }
         if isLoading { return "Lichtstand liest deine Werte …" }
         if values.today?.recovery != nil { return "Deine ersten Werte sind da." }
@@ -35,7 +35,7 @@ struct StartEnde<Rest: View>: View {
             VStack(spacing: 10) {
                 if let offer { StartZielFrage(offer: offer, takesOffer: $takesOffer) }
                 if hasHealth {
-                    StartPunkt(symbol: "applewatch", color: Theme.accent, title: "Uhr nachts tragen", text: "Lade sie am besten abends kurz auf, dann misst sie die ganze Nacht.")
+                    StartPunkt(symbol: "applewatch", color: Theme.accent, title: "Uhr nachts tragen", text: "Hast du eine Apple Watch, misst sie im Schlaf HRV und Puls. Lade sie am besten abends kurz auf.")
                 }
                 StartWetter(isOn: $wantsWeather)
                 rest
