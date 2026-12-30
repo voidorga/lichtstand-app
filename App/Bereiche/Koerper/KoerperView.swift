@@ -43,7 +43,7 @@ struct KoerperView: View {
                 .sheet(isPresented: $entersBlood) { LaborEintragView(markers: model.bloodMarkers) }
                 .task(id: pictureKey) {
                     #if DEBUG
-                    if Pruefansicht.holdsPicture, report != nil { await Halt.bild.wait() }
+                    if Pruefansicht.holdsPicture, report != nil { await Halt.bild.wait(); if Task.isCancelled { return } }
                     #endif
                     picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) }
                 }

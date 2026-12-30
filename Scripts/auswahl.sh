@@ -88,7 +88,7 @@ App/Bereiche/Heute/HeuteKarten.swift||Bilder/testHauptseiten Ablauf/testDetailsV
 App/Bereiche/Heute/Hinweise.swift||Ablauf/testHinweisNachfragen Bilder/testHauptseiten
 App/Bereiche/Heute/*||Bilder/testTagesdetails Ablauf/testDetailsVonHeute
 App/Bereiche/Koerper/VerlaufView.swift||Bilder/testWeitereSeiten Unterseiten/testWeitereBlaetter
-App/Bereiche/Koerper/KoerperView.swift||Bilder/testHauptseiten
+App/Bereiche/Koerper/KoerperView.swift||Bilder/testHauptseiten Dokumente/testMenueBleibtOffen
 App/Bereiche/Koerper/Koerperwert*|kanarie|Labor/testKanarie Dokumente/testKoerperwerte Dokumente/testKoerperwertInHealth
 App/Bereiche/Koerper/*||Unterseiten/testWeitereBlaetter Bilder/testHauptseiten
 App/Bereiche/Labor/*efund*|kanarie|Labor/testKanarie Dokumente/testBefundAuslesen Dokumente/testWaagenApp

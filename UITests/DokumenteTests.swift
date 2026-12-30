@@ -314,6 +314,7 @@ final class DokumenteTests: BiologieTestfall {
         XCTAssertTrue(user.app.navigationBars["Körperwerte"].waitForExistence(timeout: 8)); user.settle()
         user.tap(user.app.navigationBars.buttons.firstMatch)
         XCTAssertTrue(user.app.navigationBars.buttons["Teilen"].waitForExistence(timeout: 15), "„Teilen“ fehlt")
+        user.photograph("biologie-kopfleiste", in: self)
     }
 
     private func openReport(_ kind: String, options: [String] = []) -> Bediener {
