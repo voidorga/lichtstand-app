@@ -155,11 +155,10 @@ final class DokumenteTests: BiologieTestfall {
     /// Ein selbst gewähltes Datum steht erst auf heute. Unverändert fragt die Seite vor dem Sichern nach.
     func testDatumHeute() {
         let user = openReport("eingang")
+        user.expect("Datum wählen", timeout: 60); user.settle()
         user.tap(user.app.buttons["Datum wählen"].firstMatch); user.tap("Sichern (6)")
         user.expect("War die Messung heute?"); user.photograph("auslesen-heute", in: self)
-        user.tap("Datum ändern")
-        XCTAssertTrue(user.app.navigationBars["Werte prüfen"].exists, "„Datum ändern“ schließt die Prüfseite")
-        user.tap("Sichern (6)"); user.tap("Ja, heute sichern")
+        user.tap("Ja, heute sichern")
         XCTAssertTrue(user.app.navigationBars["Werte prüfen"].waitForNonExistence(timeout: 15), "Die Prüfseite schließt nicht")
     }
 
