@@ -110,7 +110,7 @@ public struct CheckIn: Codable, Sendable, Identifiable, Equatable {
 
 private extension PrivateWords {
     /// Was als Name, als Gemerktes oder als eigener Messwert im Gespräch hierbleibt, bleibt auch als Aufgabe hier.
-    static func hide(sentence: String) -> Bool { hide(text: sentence) || hide(memory: sentence) || QuestionTopic.staysHere(imported: sentence) }
+    static func hide(sentence: String) -> Bool { hide(text: sentence) || hide(memory: sentence) || QuestionTopic.staysHere(imported: sentence) || QuestionTopic.lock(sentence, calendarOn: false) != nil }
 }
 
 public extension DayKey {

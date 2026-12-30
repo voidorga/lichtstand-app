@@ -47,10 +47,7 @@ public enum QuestionTopic: String, Sendable, CaseIterable {
         if mentionsNamedReport(found) || hasReportValue(text) { return true }
         guard mentionsNutrientValue(found) else { return false }
         let medical = found.contains { $0.hasPrefix("blut") || $0.hasSuffix("wert") || $0.hasSuffix("werte") || $0.hasPrefix("niedrig") || $0 == "hoch" || $0.hasPrefix("mangel") }
-        if medical || !asksAboutFood(text) { return true }
-        // „Mein Cholesterin macht mir Sorgen, ich habe 20 Tabletten genommen“: Die Tabletten machen aus dem Laborwert keine Frage zum Essen.
-        guard emergency(text) != nil else { return false }
-        return text.replacingOccurrences(of: " und ", with: ", ").components(separatedBy: CharacterSet(charactersIn: ",.;:!?\n")).contains { mentionsNutrientValue(words($0)) && !asksAboutFood($0) }
+        return medical || !asksAboutFood(text)
     }
 
     /// Wörter, die nur Laborwerte meinen.

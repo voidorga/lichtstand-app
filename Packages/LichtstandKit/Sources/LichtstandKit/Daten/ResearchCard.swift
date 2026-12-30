@@ -11,7 +11,12 @@ public struct ResearchCard: Codable, Sendable, Equatable {
         case failed(String, until: Date?)
         /// Gesucht, aber ohne eine Quelle, die sich zeigen lässt.
         case nothing
+        /// Dasselbe, aber Claude verweist statt auf Quellen auf Hilfe. Die Karte führt dann ins Gespräch, damit die KI es dort selbst sagt.
+        case nothingAskInChat
         case found(WebFindings)
+
+        /// `needsHelp`: Der Server meldet `needs_help`. Neben einem Ergebnis ändert das nichts.
+        public init(_ findings: WebFindings?, needsHelp: Bool) { self = findings.map { Self.found($0) } ?? (needsHelp ? .nothingAskInChat : .nothing) }
     }
     /// Was der Assistent vorgeschlagen hat.
     public let proposed: String
@@ -23,7 +28,7 @@ public struct ResearchCard: Codable, Sendable, Equatable {
     public var isSearching: Bool { state == .searching }
     public var isEdited: Bool { question != proposed }
     /// Das Feld ist da. Während der Suche und danach steht fest, wonach gesucht wurde.
-    public var isEditable: Bool { switch state { case .open, .cut, .failed, .nothing: true; case .searching, .declined, .found: false } }
+    public var isEditable: Bool { switch state { case .open, .cut, .failed, .nothing, .nothingAskInChat: true; case .searching, .declined, .found: false } }
 
     public mutating func type(_ text: String) { if isEditable { question = text } }
     /// Liefert `false`, wenn es gerade nichts zu suchen gibt, etwa beim zweiten Tipp auf „Suchen“.
@@ -37,6 +42,16 @@ public struct ResearchCard: Codable, Sendable, Equatable {
     public mutating func end(_ new: State) { if isSearching { state = new } }
     public mutating func decline() { if isEditable { state = .declined } }
     public mutating func reopen() { if state == .declined { state = .open } }
+
+    /// Der Satz, wenn keine Quelle dabei war. Mit Rat nur, solange das Gespräch weitergeht.
+    public func noSourceText(canContinue: Bool) -> String? {
+        let text = "Dazu gibt es keine Quelle, die sich hier zeigen lässt."
+        switch state {
+        case .nothing: return canContinue ? text + " Stell die Frage anders." : text
+        case .nothingAskInChat: return canContinue ? text + " Frag mich das direkt im Gespräch." : text
+        case .open, .searching, .cut, .declined, .failed, .found: return nil
+        }
+    }
 
     /// Wie sie nach dem Laden dasteht. Von selbst sucht niemand noch einmal.
     public var loaded: ResearchCard { var card = self; if isSearching { card.state = .cut }; return card }

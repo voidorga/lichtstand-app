@@ -215,7 +215,7 @@ struct FinishedAnswer: Equatable {
 }
 extension FinishedAnswer.End {
     init(_ search: ResearchCard.State) {
-        self = switch search { case .found: .found; case .nothing: .foundNothing; case .open, .searching, .cut, .declined, .failed: .searchFailed }
+        self = switch search { case .found: .found; case .nothing, .nothingAskInChat: .foundNothing; case .open, .searching, .cut, .declined, .failed: .searchFailed }
     }
 }
 

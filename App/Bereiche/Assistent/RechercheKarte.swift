@@ -29,7 +29,7 @@ struct RechercheKarte: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             switch card.state {
-            case .open, .cut, .failed, .nothing: editor
+            case .open, .cut, .failed, .nothing, .nothingAskInChat: editor
             case .searching: searching
             case .declined: declined
             case .found(let findings): RechercheErgebnis(question: card.question, findings: findings)
@@ -112,7 +112,7 @@ struct RechercheKarte: View {
         case .open, .declined, .cut: nil
         case .searching: "Sucht im Netz"
         case .failed: status ?? "Die Suche hat nicht geklappt"
-        case .nothing: status
+        case .nothing, .nothingAskInChat: status
         case .found(let findings): "Aus dem Netz: \(findings.paragraphs.joined(separator: " "))"
         }
     }
@@ -151,7 +151,7 @@ struct RechercheKarte: View {
     private var status: String? {
         switch card.state {
         case .cut: "Die Suche wurde nicht fertig."
-        case .nothing: "Dazu gibt es keine Quelle, die sich hier zeigen lässt." + (!prospect.canContinue ? "" : " Stell die Frage anders.")
+        case .nothing, .nothingAskInChat: card.noSourceText(canContinue: prospect.canContinue)
         case .failed where card.problem?.isOver(at: now) == true: nil
         // Der Rat, es noch einmal zu versuchen, ginge hier ins Leere.
         case .failed where !prospect.canContinue: nil

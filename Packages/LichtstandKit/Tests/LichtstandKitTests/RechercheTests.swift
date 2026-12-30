@@ -185,7 +185,7 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
     /// Jeder Zustand übersteht Sichern und Laden. Eine laufende Suche gilt danach als abgebrochen.
     @Test func neustart() throws {
         let until = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        for state in [ResearchCard.State.open, .searching, .cut, .declined, .nothing, .found(try findings), .init(ServerProblem(.quotaUsed, resetsAt: until))] {
+        for state in [ResearchCard.State.open, .searching, .cut, .declined, .nothing, .nothingAskInChat, .found(try findings), .init(ServerProblem(.quotaUsed, resetsAt: until))] {
             var card = ResearchCard("Frage?")
             card.type("Eigene Frage?")
             if state == .declined { card.decline() } else if state != .open { start(&card); card.end(state) }
@@ -379,8 +379,9 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
         #expect(await problem(try file("recherche-gestoert.sse")) == ServerProblem(.unavailable))
     }
 
-    /// Der Server sagt mit `needs_help`, dass Claude auf Hilfe verweist. Die Karte zeigt dazu nichts Eigenes, und keine Form davon stört das Ergebnis.
-    @Test func verweisAufHilfeAendertNichts() async throws {
+    /// Der Server sagt mit `needs_help`, dass Claude auf Hilfe verweist. Mit Quellen ändert das nichts, ohne führt die Karte
+    /// neutral ins Gespräch. Es zählt nur ein echtes `true`.
+    @Test func verweisAufHilfeFuehrtInsGespraech() async throws {
         func done(_ source: String?, _ help: JSONValue?) -> ScriptedServer.Step {
             let pages: [JSONValue] = source.map { [JSONValue.object(["url": .string($0)])] } ?? []
             var answer: [String: JSONValue] = ["paragraphs": ["Text"], "sources": .array(pages), "is_cut": false]
@@ -395,6 +396,19 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
             #expect(try await search(done("https://beispiel.de/a", other)) == plain)
             #expect(try await search(done(nil, other)) == nil)
         }
+        for (step, isHelp) in [(done(nil, true), true), (.stream(example), true), (done(nil, nil), false), (done(nil, false), false), (done(nil, "true"), false), (done(nil, 1), false)] {
+            let answer = try await ResearchServer.search(try #require(ResearchQuestion("Ich will nicht mehr leben, was kann ich tun?")), on: ScriptedServer([step]))
+            #expect(answer.needsHelp == isHelp && ResearchCard.State(answer.findings, needsHelp: answer.needsHelp) == (isHelp ? .nothingAskInChat : .nothing))
+        }
+        #expect(ResearchCard.State(plain, needsHelp: true) == ResearchCard.State(plain, needsHelp: false))
+        func text(_ needsHelp: Bool, canContinue: Bool = true) -> String? {
+            var card = ResearchCard("Hilft Zink?"); start(&card); card.end(.init(nil, needsHelp: needsHelp))
+            #expect(card.isEditable)
+            return card.noSourceText(canContinue: canContinue)
+        }
+        let plainText = "Dazu gibt es keine Quelle, die sich hier zeigen lässt."
+        #expect(text(true) == plainText + " Frag mich das direkt im Gespräch." && text(false) == plainText + " Stell die Frage anders.")
+        #expect(text(true, canContinue: false) == plainText && text(false, canContinue: false) == plainText && ResearchCard("Hilft Zink?").noSourceText(canContinue: true) == nil)
     }
 
     /// Ein Abriss an jeder Stelle: nie ein Ergebnis.

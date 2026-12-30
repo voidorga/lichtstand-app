@@ -39,7 +39,7 @@ extension CoachGespraech {
             guard let session = ServerZugang.shared.session else { throw ServerProblem(.unavailable) }
             let answer = try await ResearchServer.search(question, on: session)
             ServerZugang.shared.note(answer.quota)
-            return answer.findings.map { .found($0) } ?? .nothing
+            return ResearchCard.State(answer.findings, needsHelp: answer.needsHelp)
         } catch {
             let problem = error as? ServerProblem ?? ServerProblem(.unavailable)
             if problem.code == .unauthorized { await ServerZugang.shared.refreshAccess() }

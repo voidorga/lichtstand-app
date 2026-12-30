@@ -128,11 +128,12 @@ final class RechercheTests: XCTestCase {
         XCTAssertFalse(user.element("aufgebraucht").exists, "Der alte Satz steht noch da"); XCTAssertTrue(button("Suchen", user).isEnabled)
     }
 
-    /// Verweist der Server auf Hilfe (`needs_help`), setzt die App nichts dazu. Es bleibt ein Ergebnis ohne Quelle.
+    /// Verweist der Server auf Hilfe (`needs_help`), führt die Karte neutral ins Gespräch, damit die KI es dort selbst sagt.
     func testOhneQuelleOhneHinweis() {
         let user = proposal("rechercheHilfe")
         search(user); user.expect("Dazu gibt es keine Quelle", timeout: 20); user.settle(); user.photograph("recherche-hilfe", in: self)
-        user.expectNoEmergencyNote("Ergebnis ohne Quelle"); user.expect("Stell die Frage anders")
+        user.expectNoEmergencyNote("Ergebnis ohne Quelle"); user.expect("Frag mich das direkt im Gespräch")
+        XCTAssertFalse(user.element("Stell die Frage anders").exists, "Zwei Ratschläge widersprechen sich")
     }
 
     /// Ein Laborwort braucht „Trotzdem suchen“, ein eigener Blutdruckwert bleibt hier, bis er aus der Frage ist. Ein Hinweis allein sperrt nicht.
