@@ -35,7 +35,7 @@ struct KraftUebungKarte: View {
             .background(Theme.Fitness.inner, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.card, lineWidth: 1) }
             foot
         }
-        .background(Theme.Fitness.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.faint, lineWidth: 1) }
+        .background(Theme.Fitness.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.knob, lineWidth: 1) }
         .accessibilityElement(children: .contain).accessibilityLabel(name)
     }
 
@@ -91,7 +91,7 @@ struct KraftUebungKarte: View {
             Picker("Pause nach jedem Satz", selection: Binding(get: { block.restSeconds }, set: { control.changeRest(ofBlock: block.id, to: $0) })) {
                 ForEach(TrainingText.restChoices(with: block.restSeconds), id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
-        } label: { KraftKreis("stopwatch", size: 33, fill: isOn ? Theme.Fitness.active : Theme.Fitness.faint, hasRim: false) }
+        } label: { FitnessKreis("stopwatch", size: 33, fill: isOn ? Theme.Fitness.active : Theme.Fitness.knob, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Pause bei \(name)").accessibilityValue(isOn ? TrainingText.spokenTime(block.restSeconds) : "Aus")
     }
 
@@ -113,7 +113,7 @@ struct KraftUebungKarte: View {
                 if count > 1 { Button("Alle umsortieren", systemImage: "arrow.up.arrow.down") { perform(.reorder) } }
             }
             Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) }
-        } label: { KraftKreis("ellipsis", size: 33, fill: Theme.Fitness.faint, hasRim: false) }
+        } label: { FitnessKreis("ellipsis", size: 33, fill: Theme.Fitness.knob, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Optionen für \(name)")
     }
     private var plateTarget: Double { (block.sets.first { !$0.done && $0.weightKg > 0 } ?? block.sets.last { $0.weightKg > 0 })?.weightKg ?? 20 }
@@ -187,7 +187,7 @@ struct KraftKette: View {
         HStack(spacing: 11.5) {
             line
             Button(action: press) {
-                KraftKreis("link", fill: isLinked ? Theme.Fitness.active : Theme.Fitness.glass, sign: isLinked ? Theme.text : Theme.Fitness.quiet)
+                FitnessKreis("link", fill: isLinked ? Theme.Fitness.active : Theme.Fitness.glass, sign: isLinked ? Theme.text : Theme.Fitness.mid)
             }
             .buttonStyle(.tap(.toggle))
             .accessibilityLabel(isLinked ? "Verbindung mit der nächsten Übung lösen" : "Mit der nächsten Übung verbinden").accessibilityValue(isLinked ? group ?? "" : "")

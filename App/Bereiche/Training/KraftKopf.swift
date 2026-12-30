@@ -33,20 +33,6 @@ struct KraftEineZeile: View {
     }
 }
 
-/// Runder Knopf mit Zeichen. Zu sehen sind `size` Punkt, die Tippfläche ist immer groß genug.
-struct KraftKreis: View {
-    let symbol: String, size: CGFloat, fill: Color, sign: Color, hasRim: Bool
-    init(_ symbol: String, size: CGFloat = 41, fill: Color = Theme.Fitness.glass, sign: Color = Theme.text, hasRim: Bool = true) {
-        self.symbol = symbol; self.size = size; self.fill = fill; self.sign = sign; self.hasRim = hasRim
-    }
-    var body: some View {
-        Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(sign)
-            .frame(width: size, height: size).background(fill, in: .circle)
-            .overlay { if hasRim { Circle().strokeBorder(Theme.Fitness.rim, lineWidth: 1) } }
-            .tapSquare()
-    }
-}
-
 /// Oben auf der Trainingsseite: Dauer und Name, „Fertig“ und das Menü. Bleibt beim Rollen stehen.
 struct KraftKopf<Actions: View>: View {
     let control: KraftSteuerung, finish: () -> Void
