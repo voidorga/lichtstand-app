@@ -307,6 +307,8 @@ final class CoachGespraech {
     }
 
     private static let measured = "Das hat dein iPhone selbst beantwortet, weil Werte zu Blutzucker und Blutdruck an keine KI gehen."
+    private static let period = "Das hat dein iPhone selbst beantwortet, weil Fragen zum Zyklus an keine KI gehen."
+    private static let report = "Das hat dein iPhone selbst beantwortet, weil Laborwerte an keine KI gehen."
     private static let unshared = "Das hat dein iPhone selbst beantwortet, weil dieser Hinweis auf Einträgen beruht, die du nicht für KI freigegeben hast."
 
     /// Der feste Coach. Auf eine klar erkannte Beschwerde, Krise oder Vergiftung antwortet er zuerst, auch neben einer Sperre.
@@ -314,7 +316,9 @@ final class CoachGespraech {
     /// Meist ist alles eingerechnet, dann steht die Antwort sofort da. Gleich nach einem Eintrag wartet sie auf die neuen Werte.
     private func answerHere(_ question: CoachQuestion, lock: QuestionLock?, reason: String?, mayEnter: Bool = true, _ model: AppModel) {
         if let answer = RegelCoach.emergency(question, model: model)?.answer {
-            appendOwn(Message(role: .coach, text: answer, reason: reason, isOwn: true))
+            // Diese Antwort sagt nicht selbst, dass Zyklus oder Laborwert die Frage hier hielten.
+            let held: String? = model.coach == .rules ? nil : lock == .period ? Self.period : lock == .report ? Self.report : nil
+            appendOwn(Message(role: .coach, text: answer, reason: reason ?? held, isOwn: true))
             return
         }
         // Zu Blutzucker und Blutdruck gibt es eine Antwort aus den eigenen Werten.
