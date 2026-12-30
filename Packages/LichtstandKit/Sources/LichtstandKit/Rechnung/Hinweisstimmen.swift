@@ -321,6 +321,10 @@ enum BriefingVoice {
     private static func sleepTitles(_ s: BriefingFacts.Sleep, _ persona: Persona) -> [String] {
         let isShort = s.standing == .attention ? s.gap >= 30 : s.isShort, isSlight = s.gap < 60
         let short = isSlight ? "etwas zu kurz" : "zu kurz", but = isSlight ? short : "aber zu kurz"
+        // Ohne sicheren Schlafwert steht nur die Dauer fest, ein Urteil über die Nacht gibt es dann nicht.
+        if s.standing == .unknown {
+            return s.isShort ? ["Eine kurze Nacht", "Weniger Schlaf als nötig", "Kürzer geschlafen als nötig"] : ["Lang genug geschlafen", "Genug Stunden geschlafen", "Die Dauer hat gepasst"]
+        }
         switch (persona, s.standing) {
         case (.friendly, .good): return isShort ? ["Gut geschlafen, \(but)", "Schöne Nacht, \(but)", "Gut, aber \(short)"] : ["Schön geschlafen", "Das war eine gute Nacht", "Richtig gut geschlafen"]
         case (.friendly, .attention): return isShort ? ["Die Nacht war zu kurz", "Das war zu wenig Schlaf", "Du hast zu wenig geschlafen"] : ["Das war keine gute Nacht", "Eine schwierige Nacht", "Die Nacht war nicht leicht"]
@@ -336,7 +340,7 @@ enum BriefingVoice {
 
     private static func analyticSleep(_ s: BriefingFacts.Sleep) -> [Wording] {
         let asleep = Text.duration(s.asleep), need = Text.duration(s.need), gap = Text.duration(abs(s.gap))
-        let rank = switch s.standing { case .good: "Gut geschlafen"; case .attention: "Schwache Nacht"; default: "Solide Nacht" }
+        let rank = switch s.standing { case .good: "Gut geschlafen"; case .attention: "Schwache Nacht"; case .okay: "Solide Nacht"; case .unknown: "Deine Nacht" }
         let compared = s.isExact ? "Das passt genau" : s.gap > 0 ? "Es fehlten \(gap)" : "Das waren \(gap) mehr"
         // Die Regelmäßigkeit zählt auch, steht hier aber nie. Deshalb nicht „die meisten Punkte“.
         let cause: String? = switch s.cause {

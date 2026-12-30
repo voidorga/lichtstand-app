@@ -17,12 +17,11 @@ import Testing
         #expect(today { $0.oxygenSaturation = 0.91 }.recovery!.score < normal)
     }
 
-    @Test func brauchtZweiNaechteBasis() {
-        let out = run(history(4))
-        let days = (0..<4).map { out.days[DayKey(number: lastDay.number - 3 + $0)]! }
-        #expect(days[0].recovery == nil); #expect(days[1].recovery == nil)
-        #expect(days[2].recovery != nil)
-        #expect(abs(days[3].recovery!.baselineCoverage - 0.1) < 1e-9)
+    /// Sicher erst mit fünf Nächten zum Vergleich. Was vorher gilt, steht in `RingeTests`.
+    @Test func sicherAbFuenfVergleichsnaechten() {
+        let out = run(history(7)), days = (0..<7).map { out.days[DayKey(number: lastDay.number - 6 + $0)]! }
+        #expect(days.map { $0.recovery != nil } == [false, false, false, false, false, true, true])
+        #expect(abs(days[6].recovery!.baselineCoverage - 0.2) < 1e-9)
         #expect(today(70).recovery!.baselineCoverage == 1)
     }
 
@@ -52,7 +51,7 @@ import Testing
             #expect(report.recovery == nil && report.recoveryGap == gap && report.load != nil && !report.vitals.isEmpty, "\(gap)")
         }
         #expect(today().recoveryGap == nil)
-        #expect(today(1).recoveryGap == .comparison(2)); #expect(today(2).recoveryGap == .comparison(1)); #expect(today(3).recovery != nil)
+        #expect(today(1).recoveryGap == .comparison(5)); #expect(today(2).recoveryGap == .comparison(4)); #expect(today(6).recovery != nil)
     }
 
     /// Fehlen Atmung, Temperatur und Sauerstoff, zählen sie wie in einer normalen Nacht. HRV, Puls und Schlaf behalten ihr Gewicht.
@@ -99,8 +98,8 @@ import Testing
             run(history(40) { offset, r in if offset <= 1 { let own = record(r.day, wakingPulse: waking); r.heartRate = own.heartRate } }).days[lastDay]!
         }
         let strong = report(waking: 75), weak = report(waking: 54)
-        #expect(strong.sleep!.score > weak.sleep!.score + 2); #expect(abs(strong.recovery!.score - weak.recovery!.score) < 1e-9)
-        #expect(weak.recovery!.parts.first { $0.id == "sleep" }!.valueText == "\(Text.number(weak.sleep!.score)) %")
+        #expect(strong.sleep!.score! > weak.sleep!.score! + 2); #expect(abs(strong.recovery!.score - weak.recovery!.score) < 1e-9)
+        #expect(weak.recovery!.parts.first { $0.id == "sleep" }!.valueText == "\(Text.number(weak.sleep!.score!)) %")
     }
 
     /// Einzelne gestörte Nächte in den 60 Tagen davor verschieben Vergleich und Bereich kaum.
@@ -174,7 +173,8 @@ import Testing
         let records = history(40) { $1.oxygenSaturation = $0 == 0 ? 0.91 : 0.92 }
         let part = run(records).days[lastDay]!.recovery!.parts.first { $0.id == "oxygen" }!
         #expect(part.standing == .attention); #expect(part.comparison == "dein Bereich ab 92 %")
-        #expect(today(4).recovery!.parts.first { $0.id == "oxygen" }!.comparison == "üblich ab 95 %")
+        guard case .estimated(let early) = today(4).ratedRecovery else { Issue.record("nicht geschätzt"); return }
+        #expect(early.parts.first { $0.id == "oxygen" }!.comparison == "üblich ab 95 %")
     }
 
     @Test func stuetzeBrauchtPunkte() {

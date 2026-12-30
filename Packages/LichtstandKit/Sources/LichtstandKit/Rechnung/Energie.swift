@@ -57,7 +57,7 @@ enum EnergyModel {
                 switch phases[b] {
                 case .main(let owner):
                     let r = days[owner].report
-                    energy = asleep(energy, hours: hours, quality: quality(sleep: r.sleep?.score, recovery: r.recovery?.score))
+                    energy = asleep(energy, hours: hours, quality: quality(sleep: r.sleepRing.shown, recovery: r.recovery?.score))
                 case .nap: energy = asleep(energy, hours: hours, quality: 0.9)
                 case .assumed: energy = asleep(energy, hours: hours, quality: 0.8)
                 case .awake:
