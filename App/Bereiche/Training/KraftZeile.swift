@@ -53,7 +53,7 @@ struct KraftZeile: View {
             .background(isFocused ? Theme.Fitness.glass : isDone ? Theme.Fitness.done : .clear, in: shape)
             .overlay { shape.strokeBorder(isFocused ? Theme.text : rim, lineWidth: isFocused ? 2 : rimWidth) }
             // Die ganze Fläche öffnet das Feld, auch der Rand darüber und darunter.
-            .tapArea(maxWidth: .infinity).onTapGesture { focus.wrappedValue = field }
+            .tapArea(maxWidth: .infinity).onTapGesture { focus.wrappedValue = field }.tint(Theme.Fitness.restSign)
     }
     private func unit(_ name: String) -> some View {
         Text(name).lineLimit(1).fixedSize().fontWeight(.medium).foregroundStyle(isDone ? Theme.Fitness.doneText : Theme.Fitness.unit).accessibilityHidden(true)
@@ -130,7 +130,7 @@ struct KraftHalten: View {
             Text.ganz("Zählt herunter und danach weiter, bis du abhakst.").font(.footnote).foregroundStyle(Theme.Fitness.mid)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.s)
+        .frame(maxWidth: .infinity).padding(.top, Theme.Space.s).padding(.bottom, 10)
     }
 }
 
@@ -149,8 +149,8 @@ struct KraftPause: View {
     /// Öffnet das Blatt für diese Pause.
     let change: () -> Void
 
-    /// Der Abstand zu den Zeilen ist kleiner als die Tippfläche, sie ragt deshalb darüber hinaus.
-    static let overlap: CGFloat = 6
+    /// Der Abstand zu den Zeilen ist kleiner als die Tippfläche, sie ragt deshalb darüber hinaus. Die laufende Pause ist höher.
+    private var overlap: CGFloat { isCounting ? 3 : 6 }
     /// Angehalten steht die Restzeit still und lässt sich nicht ändern.
     private var isCounting: Bool { stand == .running && !control.isPaused }
 
@@ -159,11 +159,11 @@ struct KraftPause: View {
             line
             if isCounting { step("−15", "15 Sekunden kürzer", by: -15) }
             capsule
-            if isRecord { KraftRekord().padding(.leading, Theme.Space.s) }
+            if isRecord { KraftRekord().padding(.leading, Theme.Space.xs) }
             if isCounting { step("+15", "15 Sekunden länger", by: 15) }
             line
         }
-        .padding(.vertical, -Self.overlap)
+        .padding(.vertical, -overlap)
     }
 
     private var line: some View { Theme.Fitness.line.frame(height: 1).frame(maxWidth: .infinity).accessibilityHidden(true) }

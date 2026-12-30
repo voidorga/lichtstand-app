@@ -85,10 +85,10 @@ struct KraftSatzart: View {
 
     private static func text(_ kind: SetKind) -> (name: String, detail: String, symbol: String) {
         switch kind {
-        case .work: ("Arbeitssatz", "Zählt für Gewicht und Rekorde", "dumbbell")
-        case .warmup: ("Aufwärmen", "Zählt nicht mit", "flame")
+        case .work: ("Arbeitssatz", "Zählt für Gewicht und Rekorde", "dumbbell.fill")
+        case .warmup: ("Aufwärmen", "Zählt nicht mit", "flame.fill")
         case .cooldown: ("Abkühlen", "Zählt nicht mit", "snowflake")
-        case .failure: ("Bis zum Versagen", "Bis keine Wiederholung mehr geht", "bolt")
+        case .failure: ("Bis zum Versagen", "Bis keine Wiederholung mehr geht", "bolt.fill")
         case .drop: ("Dropsatz", "Ohne Pause mit weniger Gewicht weiter", "line.3.horizontal.decrease")
         }
     }
@@ -114,7 +114,7 @@ struct KraftReihenfolge: View {
                 }
                 .listStyle(.plain).environment(\.editMode, .constant(.active)).environment(\.defaultMinListRowHeight, 0)
                 .scrollContentBackground(.hidden).scrollDisabled(true)
-                .frame(height: blocks.reduce(0) { $0 + (heights[$1.id] ?? 60) + 8 })
+                .frame(height: blocks.reduce(0) { $0 + (heights[$1.id] ?? 72) + 8 })
             }
         } actions: {
             Button(ganz: "Fertig") { save(); dismiss() }.buttonStyle(.fitness)
@@ -126,7 +126,7 @@ struct KraftReihenfolge: View {
             UebungsBild(model.exercise(block.exerciseID)?.equipment, size: 40)
             FitnessText(title: model.exerciseName(block.exerciseID), detail: detail(block))
         }
-        .padding(.leading, 14).padding(.vertical, 6).frame(minHeight: 60)
+        .padding(.leading, 14).padding(.vertical, 6).frame(minHeight: 72)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[block.id] = $0 }
         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0)).listRowSeparator(.hidden)
         .listRowBackground(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card).padding(.vertical, 4))

@@ -22,6 +22,8 @@ struct KraftUebungKarte: View {
 
     var body: some View {
         let record = control.record(of: block.exerciseID)
+        // Unter einer Pause fehlt sonst der Abstand, den eine Zeile mitbringt.
+        let below = block.sets.last.map { showsRest(after: $0) } == true ? Theme.Space.l : Theme.Space.s
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 head
@@ -35,7 +37,7 @@ struct KraftUebungKarte: View {
                 }
                 ForEach(block.sets) { set in row(set, isRecord: set.id == record) }
             }
-            .padding(.horizontal, 15).padding(.top, 15).padding(.bottom, Theme.Space.s)
+            .padding(.horizontal, 15).padding(.top, 15).padding(.bottom, below)
             .background(Theme.Fitness.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
             foot
         }
