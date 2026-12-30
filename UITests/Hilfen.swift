@@ -411,6 +411,23 @@ struct Bediener {
         target.tap()
     }
 
+    /// Sichert im Blatt von iOS für Dateien. Liegt dort schon ein Export vom selben Tag, etwa aus einem anderen Test im selben Simulator, fragt iOS nach dem Ersetzen.
+    func saveExport(picture: (name: String, test: XCTestCase), file: StaticString = #filePath, line: UInt = #line) {
+        tapFirst(["Sichern", "Speichern", "Save"], picture: picture, file: file, line: line)
+        let done = "Deine Daten sind gesichert."
+        tapFirst(["Ersetzen", "Replace"], unless: element(done))
+        expect(done, timeout: 20, file: file, line: line)
+    }
+
+    /// Tippt wie `tapFirst`, sobald eine der Beschriftungen da ist. Kommt vorher `other`, war der Tipp nicht nötig.
+    private func tapFirst(_ labels: [String], unless other: XCUIElement) {
+        let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        let either = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in target.exists || other.exists }, object: nil)
+        guard XCTWaiter().wait(for: [either], timeout: 20) == .completed, target.exists else { return }
+        waitForPlace(of: target)
+        target.tap()
+    }
+
     /// Ein Hinweis über der Seite, ohne Rollen zu sehen. `picture`: vor dem Schließen fotografieren.
     func confirmNotice(_ title: String, picture: (name: String, test: XCTestCase)? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let alert = app.alerts[title].firstMatch, button = alert.buttons["Verstanden"].firstMatch

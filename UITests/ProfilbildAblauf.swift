@@ -93,7 +93,7 @@ extension AblaufTests {
 
         user = Bediener(keepsData: true); user.tap("Einstellungen")
         user.tap("Daten sichern"); user.expect("Daten als JSON sichern"); user.settle(); user.photograph("profilbild-export", in: self)
-        user.tap("Daten als JSON sichern"); user.tapFirst(["Sichern", "Speichern", "Save"], picture: (name: "profilbild-export-ordner", test: self)); user.expect("Deine Daten sind gesichert.", timeout: 20)
+        user.tap("Daten als JSON sichern"); user.saveExport(picture: (name: "profilbild-export-ordner", test: self))
         user.tap(user.app.navigationBars["Daten sichern"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
         user.tap("Alle eigenen Daten löschen"); user.expect("Profilbild,"); user.settle(); user.photograph("profilbild-alles-loeschen", in: self)
         user.tap(user.app.alerts.buttons["Löschen"].firstMatch); user.expect("Los geht", timeout: 20)

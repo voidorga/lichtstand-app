@@ -14,7 +14,7 @@ final class KopfleisteTests: XCTestCase {
     /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
     private static let fitsLarge: Set = [
         "altersverlauf", "datenSichern", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "mitteilungen", "muskeln", "naehrwerte",
-        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "uebersicht", "verlauf", "ziele", "zyklusEinstellungen"
+        "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "uebersicht", "verlauf", "weckerStellen", "ziele", "zyklusEinstellungen"
     ]
     private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "uebersicht", "zyklusEinstellungen"]
 
