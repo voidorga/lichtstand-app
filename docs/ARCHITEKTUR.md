@@ -1,6 +1,6 @@
 # Architektur
 
-Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 26, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server noch bezahltes Entwicklerkonto. Nur der Assistent mit Claude, den der Nutzer selbst einschaltet, fragt über unseren Server.
+Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 26, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server. Zum Signieren braucht es ein bezahltes Entwicklerkonto, das verlangt Apple für das Wetter (WeatherKit). Nur der Assistent mit Claude, den der Nutzer selbst einschaltet, fragt über unseren Server.
 
 ## Schichten
 
@@ -225,7 +225,7 @@ Nur `Mitteilungsdienst` spricht mit dem Mitteilungsdienst von iOS. Laut Apples D
 
 ## Verteilen
 
-`Scripts/testflight.sh` baut das Archiv und lädt es hoch, die CI und der Workflow „TestFlight“ benutzen dasselbe Skript. Version steht in `project.yml`, die Build-Nummer kommt vom Workflow. `App/PrivacyInfo.xcprivacy` nennt Apple die benutzten Schnittstellen und alle Daten, die ein fremder Dienst länger als für die Anfrage behalten kann: was an Claude geht (auch die geöffnete Seite, Alter und Geschlecht, Termine und Fragen für die Suche im Netz), was für die eigene KI auf unserem Server liegt, die Kennung des Kontos dort, den gerundeten Standort (Open-Meteo) und vorsichtshalber Suchbegriffe (Open Food Facts); ändert sich, was die App sendet, ändert sich diese Datei mit. Einrichtung: [TESTFLIGHT.md](TESTFLIGHT.md).
+`Scripts/testflight.sh` baut das Archiv und lädt es hoch, die CI und der Workflow „TestFlight“ benutzen dasselbe Skript. Version steht in `project.yml`, die Build-Nummer kommt vom Workflow. `App/PrivacyInfo.xcprivacy` nennt Apple die benutzten Schnittstellen und alle Daten, die ein fremder Dienst länger als für die Anfrage behalten kann: was an Claude geht (auch die geöffnete Seite, Alter und Geschlecht, Termine und Fragen für die Suche im Netz), was für die eigene KI auf unserem Server liegt, die Kennung des Kontos dort, vorsichtshalber den gerundeten Standort (Apple Weather) und Suchbegriffe (Open Food Facts); ändert sich, was die App sendet, ändert sich diese Datei mit. Einrichtung: [TESTFLIGHT.md](TESTFLIGHT.md).
 
 ## Prüfen im Simulator
 

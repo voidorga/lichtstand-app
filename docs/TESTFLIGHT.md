@@ -12,12 +12,14 @@ Auf [developer.apple.com/programs/enroll](https://developer.apple.com/programs/e
 
 Unter [Identifiers](https://developer.apple.com/account/resources/identifiers/list) zuerst mit „+“ die **App Group** `group.de.voidlesh.lichtstand` anlegen, danach vier **App IDs** (Typ „App“, „Explicit“):
 
-| Bundle ID | App Groups | HealthKit |
-|---|---|---|
-| `de.voidlesh.lichtstand` | ja | ja |
-| `de.voidlesh.lichtstand.widgets` | ja | nein |
-| `de.voidlesh.lichtstand.watch` | ja | ja |
-| `de.voidlesh.lichtstand.watch.widgets` | ja | nein |
+| Bundle ID | App Groups | HealthKit | WeatherKit |
+|---|---|---|---|
+| `de.voidlesh.lichtstand` | ja | ja | ja |
+| `de.voidlesh.lichtstand.widgets` | ja | nein | nein |
+| `de.voidlesh.lichtstand.watch` | ja | ja | nein |
+| `de.voidlesh.lichtstand.watch.widgets` | ja | nein | nein |
+
+**WeatherKit** bei `de.voidlesh.lichtstand` an zwei Stellen anhaken: unter „Capabilities“ **und** unter „App Services“, dann „Save“. [Apple verlangt beides](https://developer.apple.com/help/account/services/weatherkit/). Fehlt „App Services“, kann das Hochladen trotzdem klappen, die App bekommt dann aber kein Wetter. Verlass dich nicht darauf, dass das Hochladen die Haken selbst setzt. Gibt es die App ID schon, dort öffnen und nachtragen. Bis das Wetter danach kommt, kann es eine halbe Stunde und länger dauern.
 
 Bei jeder App ID neben „App Groups“ auf „Configure“ klicken und die Gruppe von oben auswählen. Zertifikate und Profile legt Xcode beim Hochladen selbst an.
 

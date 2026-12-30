@@ -3,18 +3,22 @@ import Foundation
 import LichtstandKit
 import MapKit
 import Observation
+import WeatherKit
 
-/// Aktuelles Wetter von Open-Meteo, der Ortsname dazu von Apple. Beide bekommen nur auf zwei Nachkommastellen gerundete
-/// Koordinaten (rund 1 km).
+/// Aktuelles Wetter und Ortsname von Apple. Dorthin gehen nur auf zwei Nachkommastellen gerundete Koordinaten (rund 1 km).
+/// Heißt wie der Dienst aus WeatherKit, der deshalb immer `WeatherKit.WeatherService` geschrieben wird.
 @MainActor @Observable
 final class WeatherService {
     static let shared = WeatherService()
 
     /// Was für das Wetter das iPhone verlässt. Steht überall, wo man es einschalten kann.
-    static let privacy = "Dafür schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Open-Meteo und für den Ortsnamen an Apple. Gesundheitswerte sind nicht dabei."
+    static let privacy = "Dafür schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Apple, für das Wetter und den Ortsnamen. Gesundheitswerte sind nicht dabei."
 
-    /// Open-Meteo verlangt die Nennung mit Verweis und Lizenz. Steht im `WetterBlatt` und in den Einstellungen.
-    static let source = URL(string: "https://open-meteo.com/"), license = URL(string: "https://creativecommons.org/licenses/by/4.0/deed.de")
+    /// Apple verlangt sein Zeichen und den Verweis auf die Rechtsseite überall, wo Wetter steht, siehe `WetterQuelle`.
+    static let mark = "\u{F8FF} Weather"
+    /// Bis Apple geantwortet hat, gelten die feste Adresse und das Zeichen als Text.
+    struct Source { var legalPage = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!, lightMark: URL?, darkMark: URL? }
+    private(set) var source = Source()
 
     struct Current { var temperature: Double, symbol: String, text: String, place: String?, sun: SunTimes }
     private(set) var current: Current?
@@ -77,11 +81,11 @@ final class WeatherService {
             guard isWanted else { return }
             let latitude = Self.rounded(exact.coordinate.latitude), longitude = Self.rounded(exact.coordinate.longitude)
             async let place = Self.placeName(latitude: latitude, longitude: longitude)
-            let answer = try await Self.fetch(latitude: latitude, longitude: longitude)
-            let (symbol, text) = Self.describe(answer.current.weather_code, isDay: answer.current.is_day == 1)
+            let new = try await Self.fetch(latitude: latitude, longitude: longitude)
             let name = await place
             guard isWanted else { return }
-            finish(Current(temperature: answer.current.temperature_2m, symbol: symbol, text: text, place: name, sun: answer.sun))
+            finish(Current(temperature: new.temperature, symbol: new.symbol, text: new.text, place: name, sun: new.sun))
+            Task { await loadSource() }
         } catch is CancellationError {
         } catch {
             guard isWanted else { return }
@@ -93,32 +97,26 @@ final class WeatherService {
 
     private static func rounded(_ value: Double) -> Double { (value * 100).rounded() / 100 }
 
-    private struct Answer: Decodable, Sendable {
-        struct Now: Decodable, Sendable { var temperature_2m: Double, weather_code: Int, is_day: Int }
-        /// Unixzeit je Tag am Ort, siehe `SunTimes`.
-        struct Days: Decodable, Sendable { var sunrise: [Double?]?, sunset: [Double?]? }
-        var current: Now, daily: Days?
-        var sun: SunTimes {
-            func dates(_ list: [Double?]?) -> [Date?] { (list ?? []).map { $0.map { Date(timeIntervalSince1970: $0) } } }
-            return SunTimes(sunrises: dates(daily?.sunrise), sunsets: dates(daily?.sunset), isDay: current.is_day == 1)
-        }
+    private struct Unavailable: LocalizedError { var errorDescription: String? { "Das Wetter ließ sich nicht laden. Prüfe dein Internet und versuche es später noch einmal." } }
+
+    private static func fetch(latitude: Double, longitude: Double) async throws -> Current {
+        let now = Date(), place = CLLocation(latitude: latitude, longitude: longitude)
+        do {
+            // Gestern, heute und morgen am Ort: Im Norden wird es erst nach Mitternacht dunkel.
+            let (current, days) = try await WeatherKit.WeatherService.shared.weather(
+                for: place, including: .current, .daily(startDate: now.addingTimeInterval(-48 * 3600), endDate: now.addingTimeInterval(24 * 3600)))
+            let (symbol, text) = describe(current)
+            let sun = SunTimes(days: days.map { (start: $0.date, sunrise: $0.sun.sunrise, sunset: $0.sun.sunset) }, isDay: current.isDaylight, now: now)
+            return Current(temperature: current.temperature.converted(to: .celsius).value, symbol: symbol, text: text, place: nil, sun: sun)
+        } catch let error as URLError { throw error
+        } catch let error as CancellationError { throw error
+        } catch { throw Unavailable() }     // Die Texte von WeatherKit sind nicht für die Oberfläche gedacht.
     }
 
-    private static func fetch(latitude: Double, longitude: Double) async throws -> Answer {
-        var parts = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
-        parts.queryItems = [
-            URLQueryItem(name: "latitude", value: String(format: "%.2f", latitude)),
-            URLQueryItem(name: "longitude", value: String(format: "%.2f", longitude)),
-            URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
-            URLQueryItem(name: "daily", value: "sunrise,sunset"),
-            URLQueryItem(name: "timeformat", value: "unixtime"),
-            // „auto“: Der Dienst schließt vom Ort auf den Tag dort, die Zeitzone des iPhones geht nicht mit. Gestern zählt mit, weil es im Norden erst nach Mitternacht dunkel wird.
-            URLQueryItem(name: "timezone", value: "auto"), URLQueryItem(name: "past_days", value: "1"), URLQueryItem(name: "forecast_days", value: "2"),
-        ]
-        var request = URLRequest(url: parts.url!); request.timeoutInterval = 15
-        let (data, response) = try await URLSession.shared.data(for: request)
-        try NetworkText.check(response, service: "Der Wetterdienst")
-        return try JSONDecoder().decode(Answer.self, from: data)
+    /// Fehlt die Antwort, bleibt es beim festen Verweis. Das Wetter hängt nicht daran.
+    private func loadSource() async {
+        guard source.darkMark == nil, let answer = try? await WeatherKit.WeatherService.shared.attribution else { return }
+        source = Source(legalPage: answer.legalPageURL, lightMark: answer.combinedMarkLightURL, darkMark: answer.combinedMarkDarkURL)
     }
 
     private static func placeName(latitude: Double, longitude: Double) async -> String? {
@@ -128,26 +126,45 @@ final class WeatherService {
         return items?.first?.addressRepresentations?.cityName
     }
 
-    /// WMO-Wettercodes, wie Open-Meteo sie liefert.
-    private static func describe(_ code: Int, isDay: Bool) -> (String, String) {
-        switch code {
-        case 0: (isDay ? "sun.max.fill" : "moon.stars.fill", "Klar")
-        case 1: (isDay ? "sun.max.fill" : "moon.stars.fill", "Überwiegend klar")
-        case 2: (isDay ? "cloud.sun.fill" : "cloud.moon.fill", "Teils bewölkt")
-        case 3: ("cloud.fill", "Bedeckt")
-        case 45, 48: ("cloud.fog.fill", "Nebel")
-        case 51, 53, 55: ("cloud.drizzle.fill", "Nieselregen")
-        case 56, 57: ("cloud.sleet.fill", "Gefrierender Niesel")
-        case 61, 63: ("cloud.rain.fill", "Regen")
-        case 65: ("cloud.heavyrain.fill", "Starker Regen")
-        case 66, 67: ("cloud.sleet.fill", "Gefrierender Regen")
-        case 71, 73, 75, 77: ("cloud.snow.fill", "Schnee")
-        case 80, 81: (isDay ? "cloud.sun.rain.fill" : "cloud.moon.rain.fill", "Schauer")
-        case 82: ("cloud.heavyrain.fill", "Kräftige Schauer")
-        case 85, 86: ("cloud.snow.fill", "Schneeschauer")
-        case 95: ("cloud.bolt.rain.fill", "Gewitter")
-        case 96, 99: ("cloud.hail.fill", "Gewitter mit Hagel")
-        default: ("cloud.fill", "Wechselhaft")
+    /// Eigene Zeichen und Wörter, damit Himmel (`SkyBackdrop`) und Text in jeder Sprache des iPhones gleich bleiben.
+    private static func describe(_ now: CurrentWeather) -> (String, String) {
+        let isDay = now.isDaylight
+        switch now.condition {
+        case .clear: return (isDay ? "sun.max.fill" : "moon.stars.fill", "Klar")
+        case .mostlyClear: return (isDay ? "sun.max.fill" : "moon.stars.fill", "Überwiegend klar")
+        case .partlyCloudy: return (isDay ? "cloud.sun.fill" : "cloud.moon.fill", "Teils bewölkt")
+        case .mostlyCloudy: return ("cloud.fill", "Stark bewölkt")
+        case .cloudy: return ("cloud.fill", "Bedeckt")
+        case .foggy: return ("cloud.fog.fill", "Nebel")
+        case .haze: return (isDay ? "sun.haze.fill" : "moon.haze.fill", "Dunst")
+        case .smoky: return ("smoke.fill", "Rauch")
+        case .blowingDust: return (isDay ? "sun.dust.fill" : "moon.dust.fill", "Staub")
+        case .breezy: return ("wind", "Leichter Wind")
+        case .windy: return ("wind", "Windig")
+        case .hot: return ("thermometer.high", "Heiß")
+        case .frigid: return ("thermometer.low", "Eiskalt")
+        case .drizzle: return ("cloud.drizzle.fill", "Nieselregen")
+        case .rain: return ("cloud.rain.fill", "Regen")
+        case .heavyRain: return ("cloud.heavyrain.fill", "Starker Regen")
+        case .sunShowers: return ("cloud.sun.rain.fill", "Schauer mit Sonne")
+        case .freezingDrizzle: return ("cloud.sleet.fill", "Gefrierender Niesel")
+        case .freezingRain: return ("cloud.sleet.fill", "Gefrierender Regen")
+        case .sleet, .wintryMix: return ("cloud.sleet.fill", "Schneeregen")
+        case .flurries: return ("cloud.snow.fill", "Leichter Schnee")
+        case .sunFlurries: return ("cloud.snow.fill", "Schnee mit Sonne")
+        case .snow: return ("cloud.snow.fill", "Schnee")
+        case .heavySnow: return ("cloud.snow.fill", "Starker Schnee")
+        case .blowingSnow: return ("wind.snow", "Schneetreiben")
+        case .blizzard: return ("wind.snow", "Schneesturm")
+        case .hail: return ("cloud.hail.fill", "Hagel")
+        case .isolatedThunderstorms: return ("cloud.bolt.rain.fill", "Einzelne Gewitter")
+        case .scatteredThunderstorms: return ("cloud.bolt.rain.fill", "Örtlich Gewitter")
+        case .thunderstorms: return ("cloud.bolt.rain.fill", "Gewitter")
+        case .strongStorms: return ("cloud.bolt.rain.fill", "Schwere Gewitter")
+        case .tropicalStorm: return ("tropicalstorm", "Tropensturm")
+        case .hurricane: return ("hurricane", "Hurrikan")
+        // Kommt mit einem neuen iOS etwas dazu, gilt die Angabe von Apple.
+        @unknown default: return (now.symbolName, now.condition.description)
         }
     }
 }
