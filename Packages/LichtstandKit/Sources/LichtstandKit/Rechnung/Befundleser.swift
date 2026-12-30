@@ -145,6 +145,9 @@ public struct ReportReader: Sendable {
     public func read(_ pages: [ReportPage]) -> ReportReading {
         var found: [Found] = [], rows: [ReportRow] = [], sample = Sample.blood
         for (index, page) in pages.enumerated() {
+            var page = page
+            let isAskew = page.tables.isEmpty && ReportRow.isAskew(page.pieces)
+            if isAskew, grid(isTable: false).tiles(page.pieces).rows.isEmpty { page.pieces = page.pieces.map { ReportPiece($0.text, left: $0.left, leftY: $0.leftY, right: $0.right, rightY: $0.rightY, height: $0.height, isFaint: true) } }
             let raw = ReportRow.lines(page.pieces), straight = ReportRow.straight(page.pieces), (tiles, rest) = grid(isTable: false).tiles(straight)
             let lines = tiles.isEmpty ? grid(isTable: false).arranged(raw) : (grid(isTable: false).arranged(ReportRow.lines(rest)) + tiles).sorted { $0.y < $1.y }
             // Kacheln hält Vision auch für eine Tabelle und mischt in deren Zellen Wert, Veränderung und Skala.
@@ -220,23 +223,42 @@ public struct ReportReader: Sendable {
         for (index, row) in rows.enumerated() {
             if let new = row.columns { columns = new; head = row.text; continue }
             if row.cells.count == 1, !row.text.contains(where: \.isNumber) { title = row.text }
-            // Ein Laborwert, dessen Zahl nicht zuzuordnen war, fehlt nicht still. Ein Körperwert auch nicht, wenn seine Nachbarn eine haben.
+            // Ein bekannter Name ohne Zahl fehlt nicht still. Bloßes „Fett“ kann alles Mögliche sein, und Ziele oder Körperteile fehlen niemandem.
             if samples[index] != .urine, !row.tokens.contains(where: { ReportRow.number($0.text) != nil }) {
                 for cell in row.cells {
-                    guard let label = label(cell), row.isMissing || label.targets.contains(where: { if case .lab = $0 { true } else { false } }) else { continue }
-                    var item = Found(targets: [], name: label.name, isExact: false, mayAssign: false, row: ReportRow.Reading(), source: cell.text, page: page, reason: .unclear)
-                    item.waiting = label.targets
-                    found.append(item)
+                    guard let label = label(cell), !label.targets.isEmpty else { continue }
+                    let isLab = label.targets.contains { if case .lab = $0 { true } else { false } }
+                    guard isLab || topics[index](cell.x) == nil && !["fett", "fat"].contains(ReportNames.words(label.name).joined()) else { continue }
+                    found.append(missing(label.name, label.targets, source: cell.text, page: page))
                 }
             }
             for part in split(row) {
-                guard let x = part.cells.first?.x, var item = read(part, columns: row.isArranged ? nil : columns, sample: samples[index], topic: topics[index](x), page: page) else { continue }
+                guard let x = part.cells.first?.x else { continue }
+                guard var item = read(part, columns: row.isArranged ? nil : columns, sample: samples[index], topic: topics[index](x), page: page) else {
+                    if samples[index] != .urine, topics[index](x) == nil, let item = onlyRange(part, page: page) { found.append(item) }
+                    continue
+                }
                 func line(_ name: String, _ text: String?) -> String? { text.flatMap { $0.isEmpty ? nil : "\(name): \($0.prefix(120))" } }
                 item.context = [line("Überschrift", title), line("Spalten", head), line("Zeile davor", index > 0 ? rows[index - 1].text : nil), line("Zeile danach", index + 1 < rows.count ? rows[index + 1].text : nil)].compactMap { $0 }.joined(separator: "\n")
                 found.append(item)
             }
         }
         return found
+    }
+
+    private func missing(_ name: String, _ targets: [ReportTarget], source: String, page: Int) -> Found {
+        var item = Found(targets: [], name: name, isExact: false, mayAssign: false, row: ReportRow.Reading(), source: source, page: page, reason: .noNumber)
+        item.waiting = targets
+        return item
+    }
+
+    /// „Ferritin | | µg/l | 30 - 400“: Name, Einheit und Bereich stehen da, nur der Wert fehlt.
+    private func onlyRange(_ row: ReportRow, page: Int) -> Found? {
+        let tokens = row.tokens
+        guard let known = leading(tokens.map(\.text)), !known.targets.isEmpty else { return nil }
+        let items = ReportRow.items(Array(tokens.dropFirst(known.count)), units: units, allowsLitre: false)
+        guard items.contains(where: \.isMeasure), items.allSatisfy({ $0.number.map { "<≤>≥".contains($0.first ?? " ") } != false }) else { return nil }
+        return missing(tokens.prefix(known.count).map(\.text).joined(separator: " "), known.targets, source: row.text, page: page)
     }
 
     // MARK: Aufbau
