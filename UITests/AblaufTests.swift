@@ -114,6 +114,24 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-essen-fertig", in: self)
     }
 
+    /// Ohne eigene Routine steht unter Fitness keine fremde, sondern ein Platz zum Anlegen. Danach steht dort nur die eigene.
+    func testEigeneRoutineAnlegen() {
+        let user = Bediener("training", options: ["-eigene", "-frisch"]), new = user.app.buttons["Neue Routine anlegen"]
+        XCTAssertTrue(user.scroll(to: new), "Der Platz für eine neue Routine fehlt")
+        XCTAssertFalse(user.element("Ganzkörper").exists, "Eine Routine, die niemand angelegt hat")
+        user.settle(); user.photograph("routinen-leer", in: self)
+        user.tap(new)
+        user.type("Mein Rumpf", into: user.app.textFields["Name der Routine"])
+        user.tap("Fertig"); user.tap("Übungen hinzufügen")
+        let field = user.app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        user.tap(field); field.typeText("trap bar")
+        user.tap("Kreuzheben mit der Trap Bar"); user.tap("1 hinzufügen"); user.tap("Sichern")
+        user.expect("Mein Rumpf starten"); user.settle()
+        XCTAssertFalse(new.exists, "Der leere Platz bleibt neben der eigenen Routine stehen")
+        user.photograph("routinen-eigene", in: self)
+    }
+
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training", options: ["-meldung-steht"])
         user.tap("Ganzkörper A starten")
