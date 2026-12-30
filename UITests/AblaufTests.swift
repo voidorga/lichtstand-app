@@ -17,7 +17,8 @@ final class AblaufTests: XCTestCase {
         user.app.typeText("\n")
         XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Die Tastatur bleibt offen")
         see("02-name", user)
-        user.tap("Weiter"); user.expect("Schritt 3 von 10"); see("03-geburtstag", user)
+        // Ein Doppeltipp darf den Startwert des Rads auf der nächsten Seite nicht bestätigen.
+        user.app.buttons["Weiter"].firstMatch.doubleTap(); user.settle(); user.expect("Schritt 3 von 10"); see("03-geburtstag", user)
         user.tap("Weiter"); user.expect("Schritt 4 von 10"); user.settle()
         XCTAssertFalse(user.app.buttons["Weiter"].firstMatch.isEnabled, "„Weiter“ geht ohne Wahl")
         user.tap("Männlich"); see("04-geschlecht", user)

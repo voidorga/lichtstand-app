@@ -11,6 +11,8 @@ struct StartView: View {
     @State private var step: StartStep
     @State private var answers = StartAnswers()
     @State private var isBusy = false
+    /// Seit wann diese Seite da ist.
+    @State private var arrived: ContinuousClock.Instant?
     /// Apple Health ließ sich nicht fragen. „Weiter“ geht dann ohne.
     @State private var problem: String?
     @State private var hasAsked = false
@@ -119,8 +121,14 @@ struct StartView: View {
     /// Auf Seiten mit Karten zählt „Weiter“ erst mit einer Wahl.
     private var lacksChoice: Bool { step == .sex && answers.sex == nil || step == .focus && answers.focus == nil }
 
+    /// Der zweite Tipp eines Doppeltipps träfe schon die nächste Seite und bestätigte dort etwa den Startwert des Rads.
+    private func once(_ action: () -> Void) {
+        if let arrived, arrived.duration(to: .now) < .milliseconds(400) { return }
+        action()
+    }
+
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button { once(action) } label: {
             ZStack {
                 Text.ganz(title).opacity(isBusy ? 0 : 1)
                 if isBusy { ProgressView().tint(Theme.onAccent) }
@@ -130,7 +138,7 @@ struct StartView: View {
     }
 
     private func secondary(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle()).disabled(isBusy)
+        Button { once(action) } label: { Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity) }.buttonStyle(TextButtonStyle()).disabled(isBusy)
     }
 
     // MARK: Ablauf
@@ -138,7 +146,7 @@ struct StartView: View {
     private func advance() { if let next = step.next { go(next) } }
 
     private func go(_ next: StartStep) {
-        problem = nil
+        problem = nil; arrived = .now
         withAnimation(reducesMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.5)) { step = next }
     }
 
