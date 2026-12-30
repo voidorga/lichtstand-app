@@ -12,6 +12,7 @@ struct ProfilbildBlatt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var photos = Fotomappe.shared
     @State private var draft: Draft?
     @State private var crop: PhotoCrop?
@@ -26,7 +27,7 @@ struct ProfilbildBlatt: View {
     @State private var problem: String?
 
     var body: some View {
-        CompactSheet("Profilbild", pinsActions: true, discards: draft != nil) {
+        CompactSheet("Profilbild", pinsActions: true, discards: draft != nil, isLocked: isSaving) {
             if let problem { note(problem) }
             if let draft, let crop {
                 ProfilbildZuschnitt(image: draft.image, crop: Binding(get: { self.crop ?? crop }, set: { self.crop = $0 })).disabled(isSaving)
@@ -58,24 +59,24 @@ struct ProfilbildBlatt: View {
         VStack(spacing: 0) {
             picker
             if hasCamera {
-                Divider().overlay(Theme.line).padding(.leading, Theme.Space.l)
-                Button { openCamera() } label: { row(FarbLabel("Foto aufnehmen", "camera.fill", Theme.water)) }.buttonStyle(.tap)
+                divider
+                Button { openCamera() } label: { row { Zielzeile { FarbLabel("Foto aufnehmen", "camera.fill", Theme.water) } } }.buttonStyle(.tap)
             }
             if photos.portrait != nil {
-                Divider().overlay(Theme.line).padding(.leading, Theme.Space.l)
-                Button { asksToRemove = true } label: { row(FarbLabel("Bild entfernen", "trash.fill", Theme.alert, titleColor: Theme.alert)) }.buttonStyle(.tap)
+                divider
+                Button { asksToRemove = true } label: { row { FarbLabel("Bild entfernen", "trash.fill", Theme.alert, titleColor: Theme.alert) } }.buttonStyle(.tap)
             }
         }
         .disabled(isReading).glassCard(padding: 0)
         if isDenied { denied }
-        Text.ganz("Nur für dich. Dein Bild geht nie an den Assistenten, eine verbundene KI oder unseren Server. Ort und Aufnahmedaten entfernt Lichtstand.")
-            .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        Text.ganz("Nur für dich. Dein Bild geht nie an den Assistenten, eine verbundene KI oder unseren Server.")
+            .font(.footnote).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var picker: some View {
         #if DEBUG
         if FotoBeispiel.isOn {
-            Button { let sample = FotoBeispiel.next(); read { sample?.data } } label: { row(pickerLabel) }.buttonStyle(.tap)
+            Button { let sample = FotoBeispiel.next(); read { sample?.data } } label: { pickerRow }.buttonStyle(.tap)
         } else { systemPicker }
         #else
         systemPicker
@@ -83,11 +84,16 @@ struct ProfilbildBlatt: View {
     }
 
     /// Die Auswahl von iOS braucht keine Erlaubnis, Lichtstand sieht nur das gewählte Foto.
-    private var systemPicker: some View { PhotosPicker(selection: $picked, matching: .images) { row(pickerLabel) }.buttonStyle(.tap) }
-    private var pickerLabel: FarbLabel { FarbLabel(isReading ? "Foto wird gelesen" : "Foto auswählen", "photo.fill", Theme.accent) }
+    private var systemPicker: some View { PhotosPicker(selection: $picked, matching: .images) { pickerRow }.buttonStyle(.tap) }
+    private var pickerRow: some View { row { Zielzeile { FarbLabel(isReading ? "Foto wird gelesen" : "Foto auswählen", "photo.fill", Theme.accent) } } }
 
-    private func row(_ label: FarbLabel) -> some View {
-        label.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+    /// Beginnt unter dem Text. In sehr großer Schrift steht das Zeichen darüber, dann beginnt sie am Rand.
+    private var divider: some View {
+        Divider().overlay(Theme.line).padding(.leading, typeSize.isAccessibilitySize ? 0 : 44).padding(.horizontal, Theme.Space.l)
+    }
+
+    private func row(@ViewBuilder _ content: () -> some View) -> some View {
+        content().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(minHeight: 56).contentShape(.rect)
     }
 

@@ -10,6 +10,10 @@ public struct PhotoKind: Sendable, Hashable {
     let isBackedUp: Bool
 
     public static let profile = PhotoKind(folder: "profil", longestSide: 1024, isBackedUp: true)
+    #if DEBUG
+    /// Nur für die Probe im Simulator: eine Art, die nicht in die Gerätesicherung gehört.
+    public static let probe = PhotoKind(folder: "probe", longestSide: 1024, isBackedUp: false)
+    #endif
 }
 
 /// Ein JPEG, das nur noch das Bild enthält. Ort, Kameradaten, Vorschaubilder, Kommentare und alles hinter dem Ende sind weg.
@@ -138,10 +142,18 @@ public struct PhotoStore: Sendable {
     private func prepare(_ kind: PhotoKind) throws {
         let place = self.place(of: kind)
         guard !FileManager.default.fileExists(atPath: place.path) else { return }
-        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true, attributes: Self.attributes)
-        guard !kind.isBackedUp else { return }
-        // Bliebe der leere Ordner ohne Merkmal stehen, hielte ihn der nächste Versuch für fertig.
-        do { try Self.mark(place, isBackedUp: false) } catch { try? FileManager.default.removeItem(at: place); throw error }
+        guard !kind.isBackedUp else { try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true, attributes: Self.attributes); return }
+        // Erst markieren, dann an seinen Platz: Endet die App dazwischen, steht dort nie ein Ordner ohne Merkmal, den der nächste Versuch für fertig hielte.
+        let draft = self.draft(of: kind)
+        do {
+            try FileManager.default.createDirectory(at: draft, withIntermediateDirectories: true, attributes: Self.attributes)
+            try Self.mark(draft, isBackedUp: false)
+            try FileManager.default.moveItem(at: draft, to: place)
+        } catch {
+            try? FileManager.default.removeItem(at: draft)
+            // Ein zweiter Aufruf zur selben Zeit war schneller. Was dort steht, ist markiert.
+            guard FileManager.default.fileExists(atPath: place.path) else { throw error }
+        }
     }
 
     private static func mark(_ place: URL, isBackedUp: Bool) throws {
@@ -157,6 +169,7 @@ public struct PhotoStore: Sendable {
     // MARK: Namen
 
     private func place(of kind: PhotoKind) -> URL { folder.appendingPathComponent(kind.folder, isDirectory: true) }
+    func draft(of kind: PhotoKind) -> URL { folder.appendingPathComponent(".\(kind.folder)-neu", isDirectory: true) }
     private func place(of owner: UUID, _ kind: PhotoKind) -> URL { place(of: kind).appendingPathComponent(owner.uuidString, isDirectory: true) }
 
     private static func milliseconds(_ date: Date) -> Int { Int(min(max(date.timeIntervalSince1970 * 1000, 0), 999_999_999_999_999).rounded()) }

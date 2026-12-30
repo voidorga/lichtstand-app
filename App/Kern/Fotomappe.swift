@@ -35,6 +35,7 @@ enum FotoFehler: LocalizedError {
     @ObservationIgnored private var isRead = false
     /// Was während des Lesens gewählt oder gelöscht wird, geht vor.
     @ObservationIgnored private var changes = 0
+    @ObservationIgnored private var erasures = 0
 
     private init() {}
 
@@ -53,8 +54,9 @@ enum FotoFehler: LocalizedError {
 
     /// `generation`: `AppModel.dataGeneration` von dem Moment, in dem die Person das Foto gewählt hat.
     func setPortrait(_ photo: CleanPhoto, _ model: AppModel, generation: Int) async throws {
+        let start = erasures
         guard let picture = await Self.ready(photo.data) else { throw FotoFehler.unreadable }
-        guard model.dataGeneration == generation, !model.data.settings.demoMode else { throw FotoFehler.outdated }
+        guard model.dataGeneration == generation, !model.isErasing, !model.data.settings.demoMode else { throw FotoFehler.outdated }
         let store = Self.store
         let stored: StoredPhoto
         do {
@@ -63,7 +65,8 @@ enum FotoFehler: LocalizedError {
             #endif
             stored = try await Task.detached(priority: .userInitiated) { try store.replace(with: photo, for: Self.person, .profile, date: Date()) }.value
         } catch { throw FotoFehler.notSaved }
-        guard model.dataGeneration == generation else { try? store.remove(stored); throw FotoFehler.outdated }
+        // Das alte Bild ist hier schon weg. Entfernt wird das neue deshalb nur, wenn inzwischen alles gelöscht wird. Nach einem Wechsel zu den Beispieldaten bleibt es, dort ist es nur nicht zu sehen.
+        guard !model.isErasing, erasures == start else { try? store.remove(stored); throw FotoFehler.outdated }
         show(picture)
     }
 
@@ -73,10 +76,13 @@ enum FotoFehler: LocalizedError {
     }
 
     /// Nach dem Löschen aller Daten. Die Dateien löscht `LocalStore.erase`.
-    func forget() { show(nil) }
+    func forget() { erasures += 1; show(nil) }
 
     /// Datei des Profilbilds für den Export. `nil`: Es gibt keins.
     nonisolated static func portraitFile() throws -> URL? { try store.photos(of: person, .profile).last?.url }
+
+    /// Was der Export mitnimmt, nach dem Namen im Ordner „Bilder“.
+    nonisolated static func exportFiles() throws -> [String: URL] { try portraitFile().map { ["Profilbild.jpg": $0] } ?? [:] }
 
     private func show(_ picture: UIImage?) { changes += 1; portrait = picture; isRead = true; hasLooked = true }
 

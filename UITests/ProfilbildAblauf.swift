@@ -11,6 +11,12 @@ extension AblaufTests {
         return user
     }
 
+    /// Von der Einrichtung bis zum Profil, in der ganzen App.
+    private func openProfileInApp(_ user: Bediener) {
+        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        user.tap("Einstellungen"); user.tap("Profil"); XCTAssertTrue(user.app.navigationBars["Profil"].waitForExistence(timeout: 10), "Das Profil öffnet sich nicht")
+    }
+
     private func crop(_ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any)["ausschnitt"].firstMatch }
     private func isClosed(_ user: Bediener) -> Bool { user.sheetTitle("Profilbild").waitForNonExistence(timeout: 15) }
 
@@ -69,17 +75,22 @@ extension AblaufTests {
         user = openProfile([]); user.expect("Bild ändern"); user.settle(); user.photograph("profilbild-altes-bleibt", in: self)
     }
 
-    /// „Alle eigenen Daten löschen“ nimmt das Bild mit, auch von der Platte.
+    /// „Alle eigenen Daten löschen“ nimmt das Bild mit, auch von der Platte. In der ganzen App: Dort steht nach dem Löschen wieder „Los geht“.
     func testProfilbildLoeschen() {
-        var user = openProfile(["-frisch", "-bild-probe", "berge"])
+        var user = Bediener(options: ["-bild-probe", "berge"])
+        openProfileInApp(user)
         user.tap("Bild hinzufügen"); user.tap("Foto auswählen"); XCTAssertTrue(crop(user).isThere(within: 20)); user.tap("Sichern"); XCTAssertTrue(isClosed(user)); user.expect("Bild ändern")
-        user = Bediener("einstellungen", options: Self.own)
+        // Derselbe Ordner, den „Daten sichern“ gleich anbietet, hier geschrieben und aufgelistet.
+        let probe = Bediener("fotomappe", options: Self.own), files = "Export: Bilder, Bilder/Profilbild.jpg, Lichtstand.json"
+        XCTAssertTrue(probe.app.staticTexts[files].waitForExistence(timeout: 30), probe.element("Export:").label)
+
+        user = Bediener(keepsData: true); user.tap("Einstellungen")
         user.tap("Daten sichern"); user.expect("Dein Profilbild liegt als Datei daneben"); user.settle(); user.photograph("profilbild-export", in: self)
         user.tap("Daten als JSON sichern"); user.tapFirst(["Sichern", "Speichern", "Save"], picture: (name: "profilbild-export-ordner", test: self)); user.expect("Deine Daten sind gesichert.", timeout: 20)
         user.tap(user.app.navigationBars["Daten sichern"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
         user.tap("Alle eigenen Daten löschen"); user.expect("Profilbild,"); user.settle(); user.photograph("profilbild-alles-loeschen", in: self)
-        user.tap(user.app.alerts.buttons["Löschen"].firstMatch) { user.app.alerts.firstMatch.waitForNonExistence(timeout: 10) }; user.settle()
-        user = openProfile([]); user.expect("Bild hinzufügen")
+        user.tap(user.app.alerts.buttons["Löschen"].firstMatch); user.expect("Los geht", timeout: 20)
+        user = Bediener(keepsData: true); openProfileInApp(user); user.expect("Bild hinzufügen")
     }
 
     /// Größte Schrift: Alles ist zu erreichen und groß genug, der Ausschnitt lässt sich nur mit Knöpfen einstellen.

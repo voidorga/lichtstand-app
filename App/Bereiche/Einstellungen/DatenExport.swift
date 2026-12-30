@@ -14,9 +14,11 @@ struct JSONDokument: FileDocument {
     var isFolder: Bool { !papers.isEmpty || !pictures.isEmpty }
     init(data: Data, papers: [String: URL] = [:], pictures: [String: URL] = [:]) { self.data = data; self.papers = papers; self.pictures = pictures }
     init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { try wrapper(as: configuration.contentType) }
+    /// Eigene Funktion, weil sich `WriteConfiguration` in der Probe `fotomappe` nicht anlegen lässt.
+    func wrapper(as type: UTType) throws -> FileWrapper {
         let json = FileWrapper(regularFileWithContents: data)
-        guard configuration.contentType == .folder else { return json }
+        guard type == .folder else { return json }
         var parts = ["Lichtstand.json": json]
         for (name, files) in [("Dokumente", papers), ("Bilder", pictures)] where !files.isEmpty {
             parts[name] = FileWrapper(directoryWithFileWrappers: try files.mapValues { try FileWrapper(url: $0) })

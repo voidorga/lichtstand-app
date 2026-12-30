@@ -79,11 +79,33 @@ enum FotoBeispiel: String {
 /// Arbeitet in einem eigenen Ordner, das Profilbild bleibt unberührt.
 struct FotomappeProbe: View {
     @State private var result = "läuft"
+    @State private var files = "läuft"
 
     var body: some View {
-        Text.ganz("Fotomappe: \(result)").padding().task {
+        VStack {
+            Text.ganz("Fotomappe: \(result)")
+            Text.ganz("Export: \(files)")
+        }
+        .padding().task {
+            files = await Task.detached(priority: .userInitiated) { Self.exported() }.value
             result = await Task.detached(priority: .userInitiated) { Self.check() }.value
         }
+    }
+
+    /// Schreibt den Ordner, den „Daten sichern“ anbietet, und nennt, was wirklich darin liegt. Das Profilbild wird dabei nur gelesen.
+    private nonisolated static func exported() -> String {
+        let folder = URL.temporaryDirectory.appending(path: "export-probe", directoryHint: .isDirectory)
+        try? FileManager.default.removeItem(at: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        do {
+            let pictures = try Fotomappe.exportFiles(), document = JSONDokument(data: Data("{}".utf8), pictures: pictures)
+            guard document.isFolder else { return "ohne Bilder" }
+            try document.wrapper(as: .folder).write(to: folder, options: .atomic, originalContentsURL: nil)
+            for (name, original) in pictures {
+                guard try Data(contentsOf: folder.appending(path: "Bilder/\(name)")) == Data(contentsOf: original) else { return "\(name) ist verändert" }
+            }
+            return try FileManager.default.subpathsOfDirectory(atPath: folder.path).sorted().joined(separator: ", ")
+        } catch { return "Fehler: \(error.localizedDescription)" }
     }
 
     private nonisolated static func check() -> String {
@@ -118,7 +140,13 @@ struct FotomappeProbe: View {
             try store.add(photo, to: owner, .profile, date: Date())
             guard !store.isBackedUp(.profile), try store.photos(of: owner, .profile).count == 2 else { return "Nach dem nächsten Foto wieder gesichert" }
             try store.setBackup(true, for: .profile)
-            return store.isBackedUp(.profile) ? nil : "Einschalten wirkt nicht"
+            guard store.isBackedUp(.profile) else { return "Einschalten wirkt nicht" }
+            // Eine Art, die nicht gesichert werden soll: Das Merkmal kommt mit dem Ordner an seinen Platz.
+            try store.add(photo, to: owner, .probe, date: Date())
+            guard !store.isBackedUp(.probe) else { return "Art ohne Sicherung wird gesichert" }
+            try store.setBackup(true, for: .probe)
+            try store.add(photo, to: owner, .probe, date: Date())
+            return store.isBackedUp(.probe) ? nil : "Die Wahl hält nicht"
         } catch { return "Speicher: \(error.localizedDescription)" }
     }
 

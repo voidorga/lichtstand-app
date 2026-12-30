@@ -111,6 +111,7 @@ private extension AppModel {
 }
 
 /// Die echte Schätzseite, vorher ohne oder mit auffälligen Werten. Der UI-Test vergleicht, was sie sendet, Byte für Byte.
+/// Mit Werten bleibt das Probebild liegen, solange die Seite offen ist. Erst der Durchgang ohne Werte nimmt es weg, deshalb kommt er im Test zuletzt.
 struct KanarienSchaetzung: View {
     let isMarked: Bool
     @Environment(AppModel.self) private var model

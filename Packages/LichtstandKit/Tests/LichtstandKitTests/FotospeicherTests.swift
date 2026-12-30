@@ -129,6 +129,31 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: store.folder.path))
     }
 
+    /// Endet die App beim Anlegen einer Art ohne Sicherung, bleibt nur der Entwurf liegen. Der nächste Versuch räumt ihn weg und markiert den richtigen Ordner.
+    @Test func abbruchBeimAnlegen() throws {
+        defer { clean() }
+        let owner = UUID(), draft = store.draft(of: other), place = store.folder.appendingPathComponent("probe")
+        try FileManager.default.createDirectory(at: draft, withIntermediateDirectories: true)
+        #expect(try store.photos(of: owner, other).isEmpty && !FileManager.default.fileExists(atPath: place.path))
+        try store.add(photo(), to: owner, other, date: start)
+        #expect(try store.photos(of: owner, other).count == 1 && !FileManager.default.fileExists(atPath: draft.path))
+        #if canImport(Darwin)
+        #expect(!store.isBackedUp(other))
+        #endif
+    }
+
+    /// Lässt sich der Ordner nicht fertig anlegen, steht an seinem Platz nichts, das der nächste Versuch für fertig hielte.
+    @Test func gescheitertesAnlegenHinterlaesstNichts() throws {
+        defer { clean() }
+        let place = store.folder.appendingPathComponent("probe")
+        try FileManager.default.createDirectory(at: store.folder, withIntermediateDirectories: true)
+        try Data().write(to: store.draft(of: other))      // An der Stelle des Entwurfs liegt eine Datei.
+        #expect(throws: (any Error).self) { try store.add(photo(), to: UUID(), other, date: start) }
+        #expect(!FileManager.default.fileExists(atPath: place.path))
+        try store.add(photo(), to: UUID(), other, date: start)
+        #expect(FileManager.default.fileExists(atPath: place.path))
+    }
+
     #if canImport(Darwin)
     /// Unter Linux gibt es das Merkmal nicht, dort prüft es die Ansicht `fotomappe` im Simulator.
     @Test func sicherungJeArt() throws {

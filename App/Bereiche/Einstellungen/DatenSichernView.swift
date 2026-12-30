@@ -58,14 +58,13 @@ struct DatenSichernView: View {
         let all = Dictionary(uniqueKeysWithValues: chosen.map { (names[$0.id] ?? "\($0.id).pdf", Dokumentmappe.store.url($0.id)) })
         let papers = all.filter { FileManager.default.fileExists(atPath: $0.value.path) }
         missingDocuments = all.count - papers.count
-        var pictures: [String: URL] = [:]
-        do { pictures["Profilbild.jpg"] = try Fotomappe.portraitFile() } catch { isPreparing = false; message = "Dein Profilbild ließ sich nicht lesen. Versuch es noch einmal."; return }
-        let chosenPictures = pictures
+        let pictures: [String: URL]
+        do { pictures = try Fotomappe.exportFiles() } catch { isPreparing = false; message = "Dein Profilbild ließ sich nicht lesen. Versuch es noch einmal."; return }
         Task {
             defer { isPreparing = false }
             do {
                 let data = try await Task.detached(priority: .userInitiated) { try package.json() }.value
-                document = JSONDokument(data: data, papers: papers, pictures: chosenPictures); isExporting = true
+                document = JSONDokument(data: data, papers: papers, pictures: pictures); isExporting = true
             } catch { message = "Export fehlgeschlagen: \(error.localizedDescription)" }
         }
     }
