@@ -21,8 +21,6 @@ struct ReportRow: Sendable {
     var isArranged = false, isLoose = false
     /// Aus einer Kachel (`ReportGrid.tiles`): Auch ohne Einheit ist es eine Messung.
     var isTile = false
-    /// Nur der Name: Die Namen daneben haben eine Zahl bekommen, dieser nicht.
-    var isMissing = false
 
     init(_ cells: [Cell]) { self.cells = cells }
 
@@ -110,17 +108,55 @@ struct ReportRow: Sendable {
     }
     private static func isLevel(_ piece: ReportPiece) -> Bool { abs(piece.rightY - piece.leftY) < 0.0001 }
 
-    /// Neigung des Blatts: der mittlere Winkel. Lange Stücke zählen viel mehr, denn bei kurzen misst die Texterkennung ihn schlecht oder gar nicht.
+    /// Neigung des Blatts: der Winkel, bei dem die meisten Stücke nebeneinander auf einer Höhe liegen. Zur Wahl stehen nur die Winkel der längsten Stücke und null.
+    /// Eine einzelne schiefe Zeile auf einem geraden Blatt ändert so nichts. Liegt nirgends etwas nebeneinander, zählt der mittlere Winkel.
     static func tilt(_ pieces: [ReportPiece]) -> Double {
-        var long: [(angle: Double, weight: Double)] = [], total = 0.0
+        var long: [(angle: Double, width: Double)] = [], total = 0.0
         for piece in pieces {
             let width: Double = piece.right - piece.left, rise: Double = piece.rightY - piece.leftY
             guard width > piece.height * 3 else { continue }
-            long.append((angle: atan2(rise, width), weight: width * width)); total += width * width
+            long.append((angle: atan2(rise, width), width: width)); total += width
         }
+        let measured = long.filter { abs($0.angle) > 0.0005 }.sorted { $0.width > $1.width }.prefix(12)
+        guard !measured.isEmpty else { return 0 }
+        var best = (angle: 0.0, score: evenness(pieces, at: 0))
+        for item in measured {
+            let score = evenness(pieces, at: item.angle)
+            // Null gilt, solange nichts deutlich besser passt.
+            if score > best.score * (best.angle == 0 ? 1.05 : 1.001) { best = (angle: item.angle, score: score) }
+        }
+        if best.score > 0 { return best.angle }
         var sum = 0.0
-        for item in long.sorted(by: { $0.angle < $1.angle }) { sum += item.weight; if sum >= total / 2 { return item.angle } }
+        for item in long.sorted(by: { $0.angle < $1.angle }) { sum += item.width; if sum >= total / 2 { return item.angle } }
         return 0
+    }
+
+    /// Wie gut die Stücke nebeneinander auf einer Höhe liegen, wenn das Blatt um `angle` geneigt ist. Es zählt nur ihre Mitte, die misst die Texterkennung immer richtig.
+    private static func evenness(_ pieces: [ReportPiece], at angle: Double) -> Double {
+        let cosine = cos(angle), sine = sin(angle)
+        let heights = pieces.map { piece -> Double in
+            let x: Double = (piece.left + piece.right) / 2, y: Double = (piece.leftY + piece.rightY) / 2
+            return y * cosine - x * sine
+        }
+        var score = 0.0
+        for one in pieces.indices {
+            for two in pieces.indices where pieces[two].left > pieces[one].right {
+                let slack: Double = 0.3 * min(pieces[one].height, pieces[two].height), off: Double = abs(heights[one] - heights[two])
+                if off < slack { score += 1 - off / slack }
+            }
+        }
+        return score
+    }
+
+    /// Kein Stück zeigt eine Neigung, aber bei einem anderen Winkel lägen viel mehr davon auf einer Höhe: Dann ist nicht sicher, welche Zahl zu welchem Namen gehört.
+    static func isAskew(_ pieces: [ReportPiece]) -> Bool {
+        guard pieces.count > 5, pieces.allSatisfy({ abs($0.rightY - $0.leftY) < 0.0005 }) else { return false }
+        let limit: Double = 1.5 * evenness(pieces, at: 0) + 2
+        for step in 3...15 {
+            let angle: Double = Double(step) / 100
+            if evenness(pieces, at: angle) > limit || evenness(pieces, at: -angle) > limit { return true }
+        }
+        return false
     }
 
     // MARK: Spalten

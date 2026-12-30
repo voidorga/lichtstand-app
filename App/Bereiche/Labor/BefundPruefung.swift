@@ -273,6 +273,7 @@ private struct BefundPruefung: View {
         case .repeated: "Steht im Dokument schon an anderer Stelle."
         case .notKept: "Dafür hat Lichtstand keinen Platz."
         case .unclear: "Welche Zahl gilt, ist nicht sicher."
+        case .noNumber: "Dazu wurde keine Zahl erkannt."
         }
     }
 

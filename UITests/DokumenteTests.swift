@@ -179,13 +179,16 @@ final class DokumenteTests: BiologieTestfall {
         user.expect("So steht es im Dokument", timeout: 60); user.settle()
         user.photograph("auslesen-kacheln", in: self)
         XCTAssertFalse(user.element("0,6").exists, "Eine Veränderung steht als Wert da")
-        for key in ["weight", "bodyFat", "muscleMass", "boneMass", "bodyWater"] {
+        // Die einzelne „6“ übersieht die Texterkennung manchmal. Dann steht der Name mit einem Grund unten.
+        let hasFigure = user.element("Sichern (6)", in: .button).exists
+        XCTAssertTrue(hasFigure || user.element("Sichern (5)", in: .button).exists, "Es sind weder fünf noch sechs Werte angekreuzt")
+        for (key, value) in [("weight", "76,2"), ("bodyFat", "18,4"), ("muscleMass", "38,1"), ("boneMass", "3,4")] + (hasFigure ? [("visceralFat", "Viszeralfett 6")] : []) + [("bodyWater", "59,7")] {
             XCTAssertTrue(isFound("body.\(key)", user) && user.app.buttons["befund-body.\(key)"].firstMatch.isSelected, "\(key) ist nicht angekreuzt")
+            XCTAssertTrue(user.element(value).exists, "\(key) ist nicht \(value)")
         }
-        user.expectBelow("Nicht übernommen (")
+        user.expectBelow(hasFigure ? "Nicht übernommen (3)" : "Nicht übernommen (4)")
         user.tap("Nicht übernommen (", in: .any); user.settle()
-        // Die einzelne „6“ übersieht die Texterkennung manchmal. Dann steht dort der Name mit einem Grund.
-        user.expectBelow("Viszeralfett")
+        if !hasFigure { user.expectBelow("Viszeralfett") }
         user.photograph("auslesen-kacheln-gruende", pages: 2, in: self)
     }
 

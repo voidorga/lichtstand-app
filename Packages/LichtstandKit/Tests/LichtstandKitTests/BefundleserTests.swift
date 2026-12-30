@@ -255,7 +255,7 @@ private extension ReportReading {
             let values = Dictionary(reading.findings.map { ($0.target.key, $0.text) }) { $1 }
             #expect(values == ["body.weight": "76,2", "body.bodyFat": "18,4", "body.muscleMass": "38,1", "body.boneMass": "3,4", "body.bodyWater": "59,7"].merging(hasFat ? ["body.visceralFat": "6"] : [:]) { $1 }, "\(isLeaning) \(tables.count)")
             #expect(chosen(reading).count == (hasFat ? 6 : 5), "\(isLeaning) \(tables.count): \(reading.findings.map { ($0.source, $0.doubts) })")
-            #expect(reading.unknown.contains { $0.name == "Viszeralfett" && $0.reason == .unclear } == !hasFat && reading.unknown.count == (hasFat ? 3 : 4), "\(isLeaning) \(tables.count): \(reading.unknown.map { ($0.source, $0.reason) })")
+            #expect(reading.unknown.contains { $0.name == "Viszeralfett" && $0.reason == .noNumber } == !hasFat && reading.unknown.count == (hasFat ? 3 : 4), "\(isLeaning) \(tables.count): \(reading.unknown.map { ($0.source, $0.reason) })")
         }
     }
 

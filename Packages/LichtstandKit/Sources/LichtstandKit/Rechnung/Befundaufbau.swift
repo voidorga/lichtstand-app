@@ -20,6 +20,8 @@ public enum ReportReason: Hashable, Sendable {
     case notKept
     /// Es stehen Zahlen da, aber nicht, welche gilt.
     case unclear
+    /// Der Name steht da, eine Zahl dazu nicht. Vielleicht hat die Texterkennung sie übersehen.
+    case noNumber
 }
 
 /// Welche Werte aus demselben Dokument einander widersprechen.
@@ -73,7 +75,8 @@ enum ReportLayout {
     static func isArrow(_ text: String) -> Bool { ["→", "➔", "➜", "➞", "⇒", "->", "=>"].contains(text) }
     static func isMoment(_ text: String) -> Bool {
         let rest = ReportDates.without(text)
-        if rest != text, !rest.contains(where: { $0.isLetter || $0.isNumber }) { return true }
+        // „01.06.2026 - 14.06.2026“ ist ein Zeitraum, dann steht darunter ein Mittel.
+        if rest != text, !rest.contains(where: { $0.isLetter || $0.isNumber || "-–—~".contains($0) }) { return true }
         return ReportNames.words(text).first.map(moments.contains) == true
     }
     static func isFood(_ words: [String]) -> Bool { words.contains { word in foods.contains { word.hasPrefix($0) } } }
@@ -281,12 +284,10 @@ struct ReportGrid {
             // Folgt gleich noch eine Zahl, die genauso passt, ist es ein Verlauf ohne Datum. Welche gilt, steht nirgends.
             let isSeries = isDown && found.count == 1 && next.indices.contains(place.index + 2) && groups(next[place.index + 2].cells).map { $0.count == 1 && fit(found[0].label, $0[0]) == .fits } == true
             replaced[place.index] = found.map { joined($0.label, $0.group.cells, y: next[place.index].y, isLoose: isLoose || isSeries) }
-            // Eine einzelne Ziffer übersieht die Texterkennung manchmal. Dann fehlt der Wert nicht still.
-            if found.count > 1 {
-                for label in place.labels where !label.targets.isEmpty && !found.contains(where: { $0.label.cell.left == label.cell.left }) {
-                    var row = ReportRow([label.cell]); row.y = next[place.index].y; row.isMissing = true
-                    replaced[place.index]?.append(row)
-                }
+            // Eine einzelne Ziffer übersieht die Texterkennung manchmal. Der Name bleibt stehen, dann fehlt der Wert nicht still.
+            for label in place.labels where !label.targets.isEmpty && !found.contains(where: { $0.label.cell.left == label.cell.left }) {
+                var row = ReportRow([label.cell]); row.y = next[place.index].y
+                replaced[place.index]?.append(row)
             }
             gone.insert(place.index + (isDown ? 1 : -1))
         }
@@ -360,7 +361,9 @@ struct ReportGrid {
             let one = pieces[index]
             guard names[index]?.targets.isEmpty == false, !found.contains(where: { $0.name == index }) else { return one }
             let right = beside(index).map { pieces[$0].right } ?? one.right
-            let isOpen = pieces.indices.contains { isBig($0, index) && figure(pieces[$0].text) != nil && y($0) > y(index) + 0.6 * one.height && y($0) - y(index) < 6 * one.height && pieces[$0].left < right && pieces[$0].right > one.left }
+            // Neben Kacheln mit großem Wert: Hier fehlt er, und die kleine Zahl ist die Veränderung.
+            let isLeft = found.contains { isBig($0.value, $0.name) && isLevel($0.name, index) }
+            let isOpen = isLeft || pieces.indices.contains { isBig($0, index) && figure(pieces[$0].text) != nil && y($0) > y(index) + 0.6 * one.height && y($0) - y(index) < 6 * one.height && pieces[$0].left < right && pieces[$0].right > one.left }
             return isOpen ? ReportPiece(one.text, left: one.left, leftY: one.leftY, right: one.right, rightY: one.rightY, height: one.height, isFaint: true) : one
         }
         guard found.contains(where: { !$0.label.targets.isEmpty || $0.upper != nil }) else { return ([], pieces.count == all.count ? pieces.indices.map(doubted) : all) }
@@ -479,8 +482,9 @@ struct ReportGrid {
         guard words.first?.contains(where: \.isLetter) == true else { return nil }
         // Ein Symbol vor dem Namen wird zu einem einzelnen Buchstaben.
         // „Ø Gewicht“ ist kein Symbol, sondern ein Mittel aus mehreren Tagen.
-        if ["Ø", "ø", "⌀", "∅"].contains(words[0]), words.count > 1 {
-            let name = "Durchschnitt " + words.dropFirst().joined(separator: " ")
+        if words.count > 1, let sign = words.firstIndex(where: { ["Ø", "ø", "⌀", "∅"].contains($0.filter { !"()[]".contains($0) }) }) {
+            words.remove(at: sign)
+            let name = "Durchschnitt " + words.joined(separator: " ")
             return Label(cell: ReportRow.Cell(text: name, x: (piece.left + piece.right) / 2, isFaint: piece.isFaint, left: piece.left, height: piece.height), name: name, targets: [], unit: nil, hasForeignUnit: false)
         }
         if let known = known(words, piece) ?? (words[0].count == 1 ? known(Array(words.dropFirst()), piece) : nil) { return known }
@@ -533,11 +537,14 @@ struct ReportGrid {
             var hasNumber = false, isSigned = false
             for word in cell.text.split(whereSeparator: \.isWhitespace).map(String.init) {
                 if bare(word) != nil { if !hasNumber { isSigned = word.first.map { Self.signs.contains($0) } == true || cell.text.first.map { Self.signs.contains($0) } == true }; hasNumber = true; continue }
+                // „82,4kg“ und „59,7%“
+                let core = word.drop { Self.signs.contains($0) }, figures = core.prefix { "0123456789.,".contains($0) }
+                if !figures.isEmpty, units.contains(ReportNames.unitForm(String(core.dropFirst(figures.count)))) {
+                    if !hasNumber { isSigned = core.count < word.count || cell.text.first.map { Self.signs.contains($0) } == true }
+                    hasNumber = true; continue
+                }
                 if !word.contains(where: \.isLetter) || units.contains(ReportNames.unitForm(word)) || ReportLayout.isStatus(ReportNames.words(word)) { continue }
-                // „82,4kg“
-                let figures = word.prefix { "0123456789.,".contains($0) }
-                guard !figures.isEmpty, units.contains(ReportNames.unitForm(String(word.dropFirst(figures.count)))) else { return nil }
-                hasNumber = true
+                return nil
             }
             if hasNumber { groups.append(Group(cells: [cell], isSigned: isSigned)) } else if !groups.isEmpty { groups[groups.count - 1].cells.append(cell) }
         }
