@@ -9,7 +9,7 @@ struct SkyBackdrop: View {
 
     private var image: ImageResource {
         let sky = weather ?? ""
-        if ["rain", "snow", "sleet", "drizzle", "fog", "bolt", "hail"].contains(where: sky.contains) || sky == "cloud.fill" { return daytime == .night ? .himmelNacht : .himmelBedeckt }
+        if ["rain", "snow", "sleet", "drizzle", "fog", "bolt", "hail", "tropicalstorm", "hurricane"].contains(where: sky.contains) || sky == "cloud.fill" { return daytime == .night ? .himmelNacht : .himmelBedeckt }
         switch daytime { case .night: return .himmelNacht; case .morning, .evening: return .himmelAbend; case .day: return .himmelKlar }
     }
 

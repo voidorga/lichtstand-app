@@ -25,6 +25,13 @@ public struct SunTimes: Sendable, Equatable {
         self.isDay = isDay
     }
 
+    /// Die Tage am Ort, je mit ihrem Beginn. Am Polartag und in der Polarnacht fehlen Auf- oder Untergang: Trifft das heute zu, zählt nur `isDay`,
+    /// sonst gälte nach dem letzten Untergang davor den ganzen Tag Nacht.
+    public init(days: [(start: Date, sunrise: Date?, sunset: Date?)], isDay: Bool, now: Date) {
+        let today = days.last { $0.start <= now }, hasTimes = today?.sunrise != nil && today?.sunset != nil
+        self.init(sunrises: hasTimes ? days.map(\.sunrise) : [], sunsets: hasTimes ? days.map(\.sunset) : [], isDay: isDay)
+    }
+
     public func light(at now: Date) -> Light {
         guard !days.isEmpty else { return isDay ? .day : .night }
         // Erst der Tag, an dem die Sonne jetzt am Himmel steht: Am Polartag schließt der nächste nahtlos an.

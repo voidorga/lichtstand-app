@@ -606,7 +606,7 @@ final class AblaufTests: XCTestCase {
         for group in ["Allgemein", "Verbindungen"] { user.expect(exactly: group, timeout: 20) }
         user.settle(); user.photograph("einstellungen-oben", in: self)
         let rows: [(row: String, title: String, sentence: String, name: String)] = [
-            ("Profil", "Profil", "Zielwerte", "profil"), ("Übersicht", "Übersicht", "Wetterdaten von Open-Meteo.com", "uebersicht"), ("Mitteilungen", "Mitteilungen", "Morgenbericht", "mitteilungen"),
+            ("Profil", "Profil", "Zielwerte", "profil"), ("Übersicht", "Übersicht", "Quellen der Wetterdaten", "uebersicht"), ("Mitteilungen", "Mitteilungen", "Morgenbericht", "mitteilungen"),
             ("Wecker", "Wecker", "Nur ein Beispiel", "wecker"), ("Zyklus", "Zyklus", "Zykluskalender", "zyklus"), ("Apple Health", "Apple Health", "", "health"),
             ("Kalender", "Kalender", "Im Demo-Modus liest", "kalender"), ("Assistent", "Assistent", "Ohne Sprachmodell", "assistent"), ("Änderungen", "Änderungen", "", "aenderungen"),
             ("Daten sichern", "Daten sichern", "Im Demo-Modus gesperrt", "sichern"), ("Wie wird gerechnet", "Wie wird gerechnet?", "Erholung", "rechnung"), ("Datenquellen und Lizenzen", "Datenquellen", "", "quellen")
@@ -922,8 +922,8 @@ final class AblaufTests: XCTestCase {
         let on = user.app.buttons["Einschalten"].firstMatch
         user.tap(on) { on.waitForNonExistence(timeout: 10) }
         user.expect("Bedeckt, 4 Grad in Hamburg"); user.settle()
-        XCTAssertFalse(user.element("Wetterdaten von Open-Meteo.com").exists, "Die Quelle steht noch auf der Übersicht")
-        user.tap("Bedeckt, 4 Grad in Hamburg"); user.expect("Wetterdaten von Open-Meteo.com"); user.expect("Lizenz CC BY 4.0"); user.settle()
+        XCTAssertFalse(user.element("Quellen der Wetterdaten").exists, "Die Quelle steht noch auf der Übersicht")
+        user.tap("Bedeckt, 4 Grad in Hamburg"); user.expect("Quellen der Wetterdaten"); user.expect("Apple Weather"); user.settle()
         user.photograph("wetter-blatt", in: self)
     }
 
@@ -935,12 +935,12 @@ final class AblaufTests: XCTestCase {
         denied.photograph("wetter-gesperrt-blatt", in: self)
         let user = Bediener("heute", options: ["-wetterfall", "fehler"])
         user.tap("Wetter nicht geladen"); user.expect("Erneut versuchen"); user.settle(); user.photograph("wetter-fehler-blatt", in: self)
-        user.tap("Erneut versuchen"); user.expect("Bedeckt in Hamburg"); user.expect("Lizenz CC BY 4.0")
+        user.tap("Erneut versuchen"); user.expect("Bedeckt in Hamburg"); user.expect("Apple Weather")
     }
 
     /// Auf Fitness führt die Temperatur auch zur Quelle.
     func testWetterAufFitness() {
         let user = Bediener("training", options: ["-wetter"])
-        user.tap("Bedeckt, 4 Grad in Hamburg"); user.expect("Wetterdaten von Open-Meteo.com")
+        user.tap("Bedeckt, 4 Grad in Hamburg"); user.expect("Quellen der Wetterdaten")
     }
 }
