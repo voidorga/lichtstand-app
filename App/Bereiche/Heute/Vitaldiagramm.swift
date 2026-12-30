@@ -30,28 +30,6 @@ extension VitalReport {
     }
     var shortName: String { kind.title }
     var valueText: String { value.map { text($0) } ?? "–" }
-    /// Kürzeste Form für die Säulen der Übersicht.
-    var tinyName: String {
-        switch kind {
-        case .restingHeartRate: "Ruhepuls"
-        case .hrv: "HRV"
-        case .respiratoryRate: "Atmung"
-        case .oxygenSaturation: "Sauerstoff"
-        case .wristTemperature: "Temp."
-        case .sleepDuration: "Schlaf"
-        }
-    }
-    /// Wert ohne lange Einheit, passend zu `tinyName`.
-    var compactValue: String {
-        guard let value else { return "–" }
-        switch kind {
-        case .sleepDuration: let m = Int(value.rounded()); return String(format: "%d:%02d", m / 60, m % 60)
-        case .oxygenSaturation: return "\(Format.number(plotted(value))) %"
-        case .wristTemperature: return "\(Format.number(value, digits: 1))°"
-        case .respiratoryRate: return Format.number(value, digits: 1)
-        case .restingHeartRate, .hrv: return Format.number(value)
-        }
-    }
 
     /// Lage in Worten, passend zur Bewertung aus dem Rechenkern.
     var positionWord: String {
@@ -66,11 +44,6 @@ extension VitalReport {
     }
     /// Lage als ganzer Satzteil, wo Platz ist: „im Bereich, aber unter deinem Mittel“.
     var positionText: String { leaning.map { "\(positionWord), aber \($0)" } ?? positionWord }
-    /// 0…1 auf der kleinen Skala; der übliche Bereich liegt zwischen 0,25 und 0,75.
-    var scalePosition: Double? {
-        guard let value, let low, let high, high > low else { return nil }
-        return min(max(0.25 + (value - low) / (high - low) * 0.5, 0), 1)
-    }
     var rangeText: String? {
         guard let low, let high else { return nil }
         return "Dein Bereich: \(text(low)) bis \(text(high))"

@@ -252,6 +252,36 @@ final class BilderTests: XCTestCase {
         return picture.cropping(to: CGRect(x: 0, y: 112 * scale, width: 28 * scale, height: 18 * scale).integral).flatMap { UIImage(cgImage: $0).pngData() }
     }
 
+    /// Karten der Übersicht mit fehlenden, auffälligen und äußersten Werten, normal und in größter Schrift. Läuft auch auf dem kleinen iPhone.
+    func testUebersichtskarten() {
+        showScreens(["uebersichtKarten"], pages: 6)
+        showScreens(["uebersichtKarten"], pages: 8, prefix: "xxxl-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        showScreens(["uebersichtKarten"], pages: 18, prefix: "riesig-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let user = Bediener("uebersichtKarten"); user.settle()
+        user.expect("Atemfrequenz, keine Daten"); user.expect("Herzfrequenzvariabilität, 60 ms, üblich")
+        // Auffällig und harmlos abweichend unterscheiden sich im Wort, nicht nur in der Farbe.
+        user.expect("Ruhepuls, 72 S/min, darüber, auffällig"); user.expect("Sauerstoffsättigung, 90 %, niedrig, auffällig")
+        user.expect("Schlafdauer, 10 Std., höher"); XCTAssertFalse(user.element("Schlafdauer, 10 Std.", in: .button).label.contains("auffällig"), "Mehr Schlaf als sonst gilt als auffällig")
+        // Eine Kachel ohne Wert ist so hoch wie ihre Nachbarin.
+        for (left, right) in [("Ruhepuls, 72", "Herzfrequenzvariabilität, 60"), ("Atemfrequenz, keine", "Sauerstoffsättigung, 90"), ("Handgelenktemperatur, 35,5", "Schlafdauer, 10")] {
+            let one = user.element(left, in: .button).frame, other = user.element(right, in: .button).frame
+            XCTAssertEqual(one.height, other.height, accuracy: 1, "\(left) und \(right) sind verschieden hoch")
+            XCTAssertEqual(one.minY, other.minY, accuracy: 1, "\(left) und \(right) stehen nicht nebeneinander")
+        }
+        user.expectBelow("Heutiger Stress 0, niedrig. Höchster Wert 100, tiefster Wert 0, Durchschnitt 12")
+        user.expectBelow("Stress im Schnitt 45, mittel"); user.expectBelow("Heutiger Stress, keine Daten"); user.expectBelow("Energie, keine Daten")
+    }
+
+    /// Die Überschrift führt zu allen Vitalwerten, eine Kachel gleich zu ihrem Wert.
+    func testVitalkachelnFuehrenWeiter() {
+        let user = Bediener("heute")
+        user.tap("Alle Vitalwerte öffnen")
+        XCTAssertTrue(user.app.navigationBars["Vitalwerte"].waitForExistence(timeout: 8), "Die Seite Vitalwerte öffnet sich nicht")
+        user.settle(); user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
+        user.tap("Atemfrequenz, ")
+        XCTAssertTrue(user.app.navigationBars["Atemfrequenz"].waitForExistence(timeout: 8), "Die Seite Atemfrequenz öffnet sich nicht")
+    }
+
     /// Die gemessene Höhe kommt an: Beide Blätter sind beim ersten Öffnen nach dem Start so hoch wie ihr Inhalt.
     /// Den früheren Fehler zeigt das nicht, an diesen beiden passte es auch mit dem alten Code. Er trat am Blatt „Alkohol“ im Journal auf.
     func testBlatthoehe() {

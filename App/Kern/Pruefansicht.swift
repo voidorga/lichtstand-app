@@ -26,6 +26,8 @@ enum Pruefansicht: String, CaseIterable {
     case recherche
     /// Alle gemeinsamen Bausteine und die Platzhalter der Unterseiten, siehe `BausteineProbe`.
     case bausteine, platzhalter
+    /// Karten der Übersicht in seltenen Zuständen, siehe `UebersichtProbe`.
+    case uebersichtKarten
     case kalender, kalenderZustimmung, kalenderEcht
     case checkIns, checkInsLeer, gespraecheCheckIns
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
@@ -246,6 +248,7 @@ enum Pruefansicht: String, CaseIterable {
         switch self {
         case .bausteine: BausteineProbe()
         case .platzhalter: PlatzhalterProbe()
+        case .uebersichtKarten: UebersichtProbe()
         case .schlaf: SchlafView()
         case .erholung: ErholungView()
         case .belastung: BelastungView()
