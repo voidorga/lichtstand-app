@@ -9,6 +9,7 @@ private let head = ["Untersuchung", "Ergebnis", "Einheit", "Referenzbereich"]
 private func read(_ pages: [ReportPage], own: [LabMarker] = []) -> ReportReading { ReportReader(own: own, today: today).read(pages) }
 private func table(_ rows: [[String]], own: [LabMarker] = []) -> ReportReading { read([ReportPage(tables: [rows])], own: own) }
 
+private func chosen(_ reading: ReportReading) -> [ReportTarget] { reading.findings.compactMap { ReportEntry($0, own: []) }.filter { $0.isSelected(.new, last: nil) }.map(\.target) }
 /// Eine Seite ohne erkannte Tabelle: Stücke spaltenweise, das Blatt um `angle` gedreht. Werte in Seitenbreiten.
 private func page(_ rows: [[String]], angle: Double = 0, columns: [Double] = [0.1, 0.4, 0.56, 0.7]) -> ReportPage {
     var pieces: [ReportPiece] = []
@@ -315,7 +316,6 @@ private extension ReportReading {
     private func cells(_ line: String) -> [String] { line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) } }
     private func lines(_ lines: String...) -> ReportReading { table(lines.map(cells)) }
     private func first(_ line: String) -> ReportFinding? { lines(line).findings.first }
-    private func chosen(_ reading: ReportReading) -> [ReportTarget] { reading.findings.compactMap { ReportEntry($0, own: []) }.filter { $0.isSelected(.new, last: nil) }.map(\.target) }
 
     /// Dieselben Befunde, die der Bedientest zeichnet: Was hier angekreuzt ist, zählt dort „Sichern (7)“.
     @Test func probebefunde() {
