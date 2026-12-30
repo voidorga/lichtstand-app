@@ -276,7 +276,7 @@ enum SleepScore {
     /// Die Regelmäßigkeit zählt im Wert mit, steht aber für sich: `parts` und die Überschrift gehen auch an Assistent, Hinweise und Export.
     static func report(_ night: Night, day: DayContext, parts all: [ScorePart], need: SleepNeed, account: Double, tonight: TonightPlan) -> SleepReport {
         let score = all.score, parts = all.filter { $0.id != regularityID }, missing = need.total - night.asleep
-        // Ohne Wachzeit stehen nur Dauer und Pulsabsenkung hinter dem Wert, höchstens die Hälfte der Gewichte.
+        // Ohne Wachzeit ist nicht bekannt, wie ruhig die Nacht war. Hinter dem Wert stehen dann vor allem Dauer und Regelmäßigkeit.
         let isSure = night.awakeAfterOnset != nil
         return SleepReport(score: isSure ? score : nil, standing: isSure ? standing(score) : .unknown,
                            headline: isSure ? headline(score, parts: parts, missing: missing) : missing >= 20 ? "Kürzer als dein Bedarf" : "Dein Bedarf ist gedeckt",

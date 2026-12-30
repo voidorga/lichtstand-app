@@ -10,18 +10,20 @@ struct BelastungView: View {
     var body: some View {
         let workouts = model.record(model.selectedDay)?.workouts ?? []
         let series = Dictionary(uniqueKeysWithValues: LoadMetric.allCases.map { ($0, $0.series(model)) })
+        let ring = model.selected?.loadRing ?? .missing(.movement)
         let hasValues = series.values.contains { $0.count > 0 }
         // Zur Auswahl steht nur, was es in den Daten gibt, dazu immer die gewählte Kennzahl.
         let shown = LoadMetric.allCases.filter { $0 == metric || (series[$0]?.count ?? 0) > 0 }
         DetailPage(title: "Belastung", look: .dunes, about: about) {
-            if let load = model.selected?.load {
-                DetailHero(label: "Belastung", value: load.score, ramp: .load, headline: HeuteText.title(HeuteText.loadWord(load)), standing: load.standing, target: load.target.range)
+            if let report = model.selected, let load = report.load {
+                DetailHero(label: "Belastung", ring: report.loadRing, ramp: .load, headline: HeuteText.title(HeuteText.loadWord(load)), standing: load.standing, target: load.target.range)
+            } else if ring.isEstimated { DetailHero(label: "Belastung", ring: ring, ramp: .load) }
+            if ring.gap == .effort || !hasValues, let gap = ring.gap {
+                EmptyNote(symbol: "flame", title: "Keine Belastung berechnet", text: gap.text)
             }
-            if !hasValues {
-                EmptyNote(symbol: "flame", title: "Keine Belastung berechnet", text: "Dafür braucht Lichtstand Puls, Schritte oder ein Training von diesem Tag.")
-            } else {
+            if hasValues {
                 if let line = series[metric] {
-                    LoadOverview(load: model.selected?.load, day: model.selectedDay, shown: shown, series: line, metric: $metric)
+                    LoadOverview(load: model.selected?.load, isEstimated: ring.isEstimated, day: model.selectedDay, shown: shown, series: line, metric: $metric)
                 }
                 cards(series)
             }
@@ -30,7 +32,7 @@ struct BelastungView: View {
                 LoadCurve(load: load, day: model.selectedDay)
                 ZoneSection(minutes: load.zoneMinutes, workouts: workouts)
                 ShareSection(load: load)
-            }
+            } else if case .estimated(let estimate)? = model.selected?.ratedLoad { ZoneSection(minutes: estimate.zoneMinutes, workouts: workouts) }
         }
     }
 
@@ -115,7 +117,7 @@ private struct LoadMetricCard: View {
 
 /// Großer Wert, Ziel, Auswahl der Kennzahl und der Verlauf über 14 Tage.
 private struct LoadOverview: View {
-    let load: LoadReport?, day: DayKey, shown: [LoadMetric], series: DaySeries
+    let load: LoadReport?, isEstimated: Bool, day: DayKey, shown: [LoadMetric], series: DaySeries
     @Binding var metric: LoadMetric
     @State private var selection: Date?
 
@@ -179,7 +181,7 @@ private struct LoadOverview: View {
         .accessibilityElement(children: .combine)
     }
     private var loadPosition: (text: String, standing: Standing)? {
-        guard let load else { return ("Noch nicht berechnet", .unknown) }
+        guard let load else { return (isEstimated ? "Nur geschätzt" : "Noch nicht berechnet", .unknown) }
         switch load.targetPosition {
         case .above: return (load.isLimitOnly ? "Über der Grenze" : "Über dem Ziel", .attention)
         case .within: return (load.isLimitOnly ? "Im Rahmen" : "Im Zielbereich", .good)

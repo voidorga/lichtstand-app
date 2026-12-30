@@ -185,7 +185,11 @@ import Testing
     }
 
     @Test func pulsImSchlafFolgtDerselbenRegel() {
-        func pulse(_ count: Int, _ value: Double) -> Standing { today(count) { $0.overnightHeartRate = value }.recovery!.parts.first { $0.id == "heartRate" }!.standing }
+        func pulse(_ count: Int, _ value: Double) -> Standing {
+            let report = today(count) { $0.overnightHeartRate = value }
+            let parts = if case .estimated(let early) = report.ratedRecovery { early.parts } else { report.recovery?.parts ?? [] }
+            return parts.first { $0.id == "heartRate" }!.standing
+        }
         #expect(pulse(40, 53) == .good); #expect(pulse(40, 60) == .attention); #expect(pulse(40, 45) == .okay)
         #expect(pulse(4, 60) == .unknown)      // Bereich entsteht noch, wie bei den Vitalwerten
     }

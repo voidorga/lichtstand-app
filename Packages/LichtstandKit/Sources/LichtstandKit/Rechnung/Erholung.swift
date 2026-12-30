@@ -70,7 +70,7 @@ struct RecoveryModel {
         // Die Pulsabsenkung bleibt hier weg: Der Puls im Schlaf zählt oben schon. Zu lesen ist der Schlafwert, den auch die Schlafseite zeigt.
         let shown = sleep.score, rest = sleep.filter { $0.id != "dip" }.balanced()
         parts.append(ScorePart("sleep", RecoveryReport.PartName.sleep.rawValue, points: rest.isEmpty ? shown : rest.score, weight: Weight.sleep,
-                               value: "\(Text.number(shown)) %", standing: SleepScore.standing(shown)))
+                               value: "\(Text.number(shown)) %", comparison: night.awakeAfterOnset == nil ? Ring.mark : nil, standing: SleepScore.standing(shown)))
         if let value = day.record.respiratoryRate, let s = respiration.usual(before: day.number, prior: Prior.respiration, minimum: 2) {
             let points = Maths.curve(s.z(value, prior: Prior.respiration), [(0, Self.normal), (0.5, 90), (1, 75), (2, 40), (3, 10)])
             parts.append(ScorePart("respiration", RecoveryReport.PartName.respiration.rawValue, points: points, weight: Weight.respiration, value: "\(Text.number(value, 1))/min",

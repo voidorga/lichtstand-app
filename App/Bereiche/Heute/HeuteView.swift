@@ -16,8 +16,10 @@ struct HeuteView: View {
                 VStack(alignment: .leading, spacing: Abstand.section) {
                     TodayHeader()
                     WeckerWarnung()
-                    if showsRings { DayRings(day: model.selectedDay) { router.show(.score($0)) }.padding(.vertical, -Theme.Space.xs) }
-                    LoadFailureNote()
+                    DayRings(day: model.selectedDay) { router.show(.score($0)) }.padding(.vertical, -Theme.Space.xs)
+                    // Ohne Apple Health erklärt `RingNote`, was trotzdem geht.
+                    if !model.lacksHealth { LoadFailureNote() }
+                    RingNote(reload: reload)
                     content
                     if model.selectedDay == .today, model.data.settings.cycle.onToday { ZyklusEinstieg() }
                 }
@@ -46,11 +48,6 @@ struct HeuteView: View {
 
     /// Mit Wetter nach der Sonne am Ort, sonst nach der Uhr. Die Begrüßung geht immer nach der Uhr.
     private func sky(at now: Date) -> Daytime { weather.map { Daytime($0.sun.light(at: now)) } ?? .at(model.clock) }
-
-    /// Ohne Zugriff auf Apple Health nur, wenn eigene Einträge schon einen Wert ergeben.
-    private var showsRings: Bool {
-        !model.needsHealthAccess || model.output.days.values.contains { $0.load != nil || $0.recovery != nil || $0.sleep != nil }
-    }
 
     // MARK: Leiste
 
@@ -103,17 +100,8 @@ struct HeuteView: View {
             TodayVitals(vitals: report.vitals)
         } else if model.isRefreshing {
             Wartezeile(text: "Lichtstand liest deine Werte …").font(.subheadline).glassCard()
-        } else if model.phase == .ready {
-            emptyDay
-        }
-    }
-
-    @ViewBuilder private var emptyDay: some View {
-        if model.selectedDay == .today {
-            EmptyNote(symbol: "heart.text.clipboard", title: "Noch keine Werte für heute",
-                      text: "Trage deine Apple Watch und erlaube Lichtstand das Lesen: Health-App, Profilbild, Apps, Lichtstand.",
-                      actionTitle: "Neu laden") { Task { await reload() } }
-        } else {
+        } else if model.phase == .ready, model.selectedDay != .today {
+            // Für heute steht das schon unter den Ringen.
             EmptyNote(symbol: "calendar", title: "Keine Werte an diesem Tag",
                       text: "Apple Health hat für diesen Tag nichts aufgezeichnet.",
                       actionTitle: "Zu heute") { model.selectedDay = .today }
@@ -206,17 +194,12 @@ private struct TodayHeader: View {
 
 // MARK: Die drei Ringe
 
-enum DayScore: String, CaseIterable, Identifiable {
-    case load, recovery, sleep
-    var id: String { rawValue }
-    var name: String { switch self { case .load: "Belastung"; case .recovery: "Erholung"; case .sleep: "Schlaf" } }
-    var ramp: Ramp { switch self { case .load: .load; case .recovery: .recovery; case .sleep: .sleep } }
+typealias DayScore = RingKind
 
-    func value(_ report: DayReport?) -> Double? {
-        switch self { case .load: report?.load?.score; case .recovery: report?.recovery?.score; case .sleep: report?.sleep?.score }
-    }
+extension RingKind {
+    /// Ein Wort zu einem sicheren Wert.
     func word(_ report: DayReport?) -> String {
-        switch self { case .load: HeuteText.loadWord(report?.load); case .recovery: report?.recovery == nil ? report?.recoveryGap?.short ?? HeuteText.recoveryWord(nil) : HeuteText.recoveryWord(report?.recovery); case .sleep: HeuteText.sleepWord(report?.sleep) }
+        switch self { case .load: HeuteText.loadWord(report?.load); case .recovery: HeuteText.recoveryWord(report?.recovery); case .sleep: HeuteText.sleepWord(report?.sleep) }
     }
     @MainActor @ViewBuilder var page: some View {
         switch self { case .load: BelastungView(); case .recovery: ErholungView(); case .sleep: SchlafView() }
@@ -263,31 +246,44 @@ private struct RingRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let report = model.report(day), isLarge = typeSize.isAccessibilitySize
+        let report = model.report(day), rings = RingSet(report, source: model.healthSource), isLarge = typeSize.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.l)) : AnyLayout(HStackLayout(alignment: .top, spacing: 17))
         layout {
             ForEach(DayScore.allCases) { (score: DayScore) in
-                Button { open(score) } label: { label(score, report, isLarge: isLarge) }
+                Button { open(score) } label: { RingTile(score.name, ring: rings[score], ramp: score.ramp, target: score == .load ? report?.load?.target.range : nil) }
                     .buttonStyle(.card)
-                    .accessibilityLabel(score.name).accessibilityValue(spoken(score, report))
+                    .accessibilityLabel(score.name).accessibilityValue(spoken(score, rings[score], report))
             }
         }
         .accessibilityHidden(!isCurrent)
     }
 
-    private func label(_ score: DayScore, _ report: DayReport?, isLarge: Bool) -> some View {
-        let layout = isLarge ? AnyLayout(HStackLayout(spacing: Theme.Space.l)) : AnyLayout(VStackLayout(spacing: 6))
-        return layout {
-            ScoreRing(value: score.value(report), ramp: score.ramp, target: score == .load ? report?.load?.target.range : nil)
-                .frame(maxWidth: 124)
-            Text(score.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .center).contentShape(.rect)
-    }
-
-    private func spoken(_ score: DayScore, _ report: DayReport?) -> String {
-        guard let value = score.value(report) else { return score.word(report) }
+    private func spoken(_ score: DayScore, _ ring: Ring, _ report: DayReport?) -> String {
+        guard case .sure = ring else { return ring.spoken }
         let goal = score == .load ? report?.load.map { ", \($0.target.text) Prozent" } ?? "" : ""
-        return "\(Format.number(value)) Prozent, \(score.word(report))\(goal)"
+        return "\(ring.spoken), \(score.word(report))\(goal)"
+    }
+}
+
+/// Unter den Ringen: warum einer leer ist, oder für heute die Karte, solange noch gar nichts da ist.
+private struct RingNote: View {
+    let reload: () async -> Void
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let rings = RingSet(model.selected, source: model.healthSource)
+        // Vor der ersten Verbindung sagt es die Karte zum Zugriff, nach einem Ladefehler die Karte dazu.
+        if rings.source != .notConnected, model.phase == .ready || model.lacksHealth, model.selected != nil || !model.isRefreshing {
+            if model.selectedDay == .today, let note = rings.emptyNote {
+                if rings.source == .unavailable { EmptyNote(symbol: "flame", title: note.title, text: note.text) } else {
+                    EmptyNote(symbol: "heart.text.clipboard", title: note.title, text: note.text, actionTitle: "Neu laden") { Task { await reload() } }
+                }
+            } else if model.selected != nil, !rings.reasons.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    ForEach(rings.reasons, id: \.self) { Text.ganz($0).fixedSize(horizontal: false, vertical: true) }
+                }
+                .font(.footnote).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }
