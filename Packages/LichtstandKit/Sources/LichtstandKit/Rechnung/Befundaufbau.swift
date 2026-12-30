@@ -377,8 +377,9 @@ struct ReportGrid {
             let one = pieces[index]
             guard names[index]?.targets.isEmpty == false, !found.contains(where: { $0.name == index }) else { return one }
             let right = beside(index).map { pieces[$0].right } ?? one.right
-            // Neben Kacheln mit großem Wert: Hier fehlt er, und die kleine Zahl ist die Veränderung.
-            let isLeft = found.contains { isBig($0.value, $0.name) && isLevel($0.name, index) }
+            // Auf einer Seite mit großen Werten: Hier fehlt er, und die kleine Zahl gleich beim Namen ist die Veränderung.
+            let isNear = one.text.contains(where: \.isNumber) || beside(index) != nil
+            let isLeft = found.contains { isBig($0.value, $0.name) && (isLevel($0.name, index) || isNear && abs(pieces[$0.name].height - one.height) < 0.2 * one.height) }
             let isOpen = isLeft || pieces.indices.contains { isBig($0, index) && figure(pieces[$0].text) != nil && y($0) > y(index) + 0.6 * one.height && y($0) - y(index) < 6 * one.height && pieces[$0].left < right && pieces[$0].right > one.left }
             return isOpen ? ReportPiece(one.text, left: one.left, leftY: one.leftY, right: one.right, rightY: one.rightY, height: one.height, isFaint: true) : one
         }
@@ -580,7 +581,8 @@ struct ReportGrid {
         // Deutlich kleiner als der eigene Name: die Achse einer Kurve oder die Veränderung. Die Nachbarn zählen nicht, iOS misst jedes Stück etwas anders hoch.
         let groups = all.filter { group in
             let own = labels.min { abs($0.cell.left - group.left) < abs($1.cell.left - group.left) }
-            return (group.cells[0].height ?? 1) >= 0.75 * (own?.cell.height ?? 0)
+            let height: Double = group.cells[0].height ?? 1, tallest: Double = labels.compactMap(\.cell.height).max() ?? 0
+            return height >= 0.75 * (own?.cell.height ?? 0) && height >= 0.6 * tallest
         }
         if labels.count == 1, let first = groups.first, abs(first.left - labels[0].cell.left) < (isTable ? 0.5 : 0.3) {
             return [(labels[0], groups.count == 1 ? first : Group(cells: rows[index].cells, isSigned: first.isSigned))]
