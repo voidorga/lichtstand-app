@@ -272,6 +272,7 @@ private struct BefundPruefung: View {
         case .impossible: "So kann der Wert nicht stimmen."
         case .repeated: "Steht im Dokument schon an anderer Stelle."
         case .notKept: "Dafür hat Lichtstand keinen Platz."
+        case .unclear: "Welche Zahl gilt, ist nicht sicher."
         }
     }
 

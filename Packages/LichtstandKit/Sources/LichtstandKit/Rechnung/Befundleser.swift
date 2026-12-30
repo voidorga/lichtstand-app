@@ -268,7 +268,7 @@ public struct ReportReader: Sendable {
         guard !all.contains(where: { $0.words.contains { $0.contains(where: \.isNumber) } || $0.words.count > 6 }) else { return nil }
         let found = all.compactMap { cell, words -> (x: Double, topic: ReportLayout.Topic?)? in
             guard label(cell) == nil else { return nil }
-            if let topic = ReportLayout.topic(words), !ReportLayout.isStatus(words) { return ReportLayout.isHeading(row.text, ReportNames.words(row.text), topic) ? (cell.x, topic) : nil }
+            if let topic = ReportLayout.topic(words), !ReportLayout.isStatus(words) { return (cell.x, ReportLayout.isHeading(row.text, ReportNames.words(row.text), topic) ? topic : .maybe) }
             return ReportLayout.isWhole(words) ? (cell.x, nil) : nil
         }
         return found.isEmpty ? nil : found
@@ -429,7 +429,11 @@ public struct ReportReader: Sendable {
             if let reason = sieve.reason, !sieve.items.contains(where: { $0.number != nil }) { return skipped(reason) }
             items = sieve.items; isUnsure = sieve.isUnsure
         }
-        guard var value = ReportRow.reading(items, columns: columns, nameCell: nameCell, isPressure: isPressure, cells: row.cells, isSame: { isSame($0, $1, $2, $3, known?.targets ?? []) }) else { return nil }
+        guard var value = ReportRow.reading(items, columns: columns, nameCell: nameCell, isPressure: isPressure, cells: row.cells, isSame: { isSame($0, $1, $2, $3, known?.targets ?? []) }) else {
+            // „23,5 - 23,3“: kein Bereich, denn der wäre aufsteigend. Vielleicht vorher und jetzt.
+            let isBackwards = row.text.firstMatch(of: #/(\d+(?:[.,]\d+)?)\s*[-–—]\s*(\d+(?:[.,]\d+)?)/#).map { (Self.exact(String($0.output.1)) ?? 0) >= (Self.exact(String($0.output.2)) ?? .infinity) } == true
+            return known != nil && ReportDates.without(row.text) == row.text && (row.isTile || isBackwards) ? skipped(.unclear) : nil
+        }
         if row.isFaint, !value.doubts.contains(.unclear) { value.doubts.append(.unclear) }
         if sample == .unsure { value.doubts.append(.sample) }
         if row.isLoose { value.doubts.append(.layout) }
@@ -447,7 +451,8 @@ public struct ReportReader: Sendable {
         // Worum es geht, sagt zuerst der Name selbst, dann der Abschnitt. Arm und Bein stehen manchmal hinter der Einheit.
         let nameWords = ReportNames.words(name)
         // Ein Abschnitt mit Zielen oder Veränderungen gilt nur für Körperwerte. Beim Blut stehen solche Wörter in Hinweisen zwischen den Zeilen.
-        var subject = (known != nil && added.isEmpty ? nil : ReportLayout.topic(nameWords)) ?? (known == nil || isBody ? topic : nil)
+        var subject = (known != nil && added.isEmpty ? nil : ReportLayout.topic(nameWords)) ?? (isBody || known == nil && topic != .maybe ? topic : nil)
+        if subject == .maybe { subject = nil; if !value.doubts.contains(.layout) { value.doubts.append(.layout) } }
         // „Startgewicht“
         if known == nil, subject == nil, value.unit != nil, ReportLayout.isEarlier(nameWords) { return skipped(.earlier, value) }
         if isDivisible, subject == nil, ReportNames.words(row.text).contains(where: ReportLayout.isLimb) { subject = .segment }
@@ -523,7 +528,8 @@ public struct ReportReader: Sendable {
         for (index, item) in kept.enumerated() {
             let target = item.targets[0]
             var doubts = item.row.doubts, targets = item.targets
-            if !item.isExact { doubts.append(.name) }
+            // Bloßes „Fett“ kann auch das im Essen sein.
+            if !item.isExact || item.isBareFat { doubts.append(.name) }
             // Zwischen anderen Laborwerten ist „Blutzucker“ eher der aus der Blutabnahme.
             if hasLab, targets == [.body(.bloodGlucose)] { targets += [.lab("glucose"), .lab("glucose-random")] }
             if targets.count > 1 { doubts.append(.meaning) }
