@@ -106,7 +106,8 @@ struct ReportRow: Sendable {
             return ReportPiece(piece.text, left: piece.left, leftY: piece.leftY - rise, right: piece.right, rightY: piece.rightY + rise, height: piece.height, isFaint: piece.isFaint)
         }
     }
-    private static func isLevel(_ piece: ReportPiece) -> Bool { abs(piece.rightY - piece.leftY) < 0.0001 }
+    /// Bis hierhin ist die gemeldete Neigung nur Rauschen: Auf einem deutlich schiefen Blatt lagen die Enden eines kurzen Stücks um 0,0013 auseinander, in die falsche Richtung.
+    private static func isLevel(_ piece: ReportPiece) -> Bool { abs(piece.rightY - piece.leftY) < 0.002 }
 
     /// Neigung des Blatts: der Winkel, bei dem die meisten Stücke nebeneinander auf einer Höhe liegen. Zur Wahl stehen nur die Winkel der längsten Stücke und null.
     /// Eine einzelne schiefe Zeile auf einem geraden Blatt ändert so nichts. Liegt nirgends etwas nebeneinander, zählt der mittlere Winkel.
@@ -115,9 +116,9 @@ struct ReportRow: Sendable {
         for piece in pieces {
             let width: Double = piece.right - piece.left, rise: Double = piece.rightY - piece.leftY
             guard width > piece.height * 3 else { continue }
-            long.append((angle: atan2(rise, width), width: width)); total += width
+            long.append((angle: isLevel(piece) ? 0 : atan2(rise, width), width: width)); total += width
         }
-        let measured = long.filter { abs($0.angle) > 0.0005 }.sorted { $0.width > $1.width }.prefix(12)
+        let measured = long.filter { $0.angle != 0 }.sorted { $0.width > $1.width }.prefix(12)
         guard !measured.isEmpty else { return 0 }
         var best = (angle: 0.0, score: evenness(pieces, at: 0))
         for item in measured {
@@ -150,7 +151,7 @@ struct ReportRow: Sendable {
 
     /// Kein Stück zeigt eine Neigung, aber bei einem anderen Winkel lägen viel mehr davon auf einer Höhe: Dann ist nicht sicher, welche Zahl zu welchem Namen gehört.
     static func isAskew(_ pieces: [ReportPiece]) -> Bool {
-        guard pieces.count > 5, pieces.allSatisfy({ abs($0.rightY - $0.leftY) < 0.0005 }) else { return false }
+        guard pieces.count > 5, pieces.allSatisfy(isLevel) else { return false }
         let limit: Double = 1.5 * evenness(pieces, at: 0) + 2
         for step in 3...15 {
             let angle: Double = Double(step) / 100

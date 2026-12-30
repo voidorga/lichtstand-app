@@ -145,9 +145,6 @@ public struct ReportReader: Sendable {
     public func read(_ pages: [ReportPage]) -> ReportReading {
         var found: [Found] = [], rows: [ReportRow] = [], sample = Sample.blood
         for (index, page) in pages.enumerated() {
-            var page = page
-            let isAskew = page.tables.isEmpty && ReportRow.isAskew(page.pieces)
-            if isAskew, grid(isTable: false).tiles(page.pieces).rows.isEmpty { page.pieces = page.pieces.map { ReportPiece($0.text, left: $0.left, leftY: $0.leftY, right: $0.right, rightY: $0.rightY, height: $0.height, isFaint: true) } }
             let raw = ReportRow.lines(page.pieces), straight = ReportRow.straight(page.pieces), (tiles, rest) = grid(isTable: false).tiles(straight)
             let lines = tiles.isEmpty ? grid(isTable: false).arranged(raw) : (grid(isTable: false).arranged(ReportRow.lines(rest)) + tiles).sorted { $0.y < $1.y }
             // Kacheln hält Vision auch für eine Tabelle und mischt in deren Zellen Wert, Veränderung und Skala.
@@ -164,7 +161,9 @@ public struct ReportReader: Sendable {
             }
             // Was die Tabelle schon hergab, zählt nicht noch einmal. Die Zeilen füllen nur auf, was ihr fehlt.
             let known = Set(here.map(\.key)), sources = Set(here.map(\.source))
-            found += here + scan(lines, samples: around.samples, topics: around.topics, page: index).filter { !known.contains($0.key) && !sources.contains($0.source) }
+            var extra = scan(lines, samples: around.samples, topics: around.topics, page: index)
+            if tiles.isEmpty, isShifted(lines, extra, pieces: page.pieces) { extra = scan(lines.map(\.faded), samples: around.samples, topics: around.topics, page: index) }
+            found += here + extra.filter { !known.contains($0.key) && !sources.contains($0.source) }
             // Auf der nächsten Seite kann der Urin weitergehen.
             if let last = around.samples.last { sample = last == .blood ? .blood : .unsure }
         }
@@ -221,21 +220,22 @@ public struct ReportReader: Sendable {
     private func scan(_ rows: [ReportRow], samples: [Sample], topics: [Topics], page: Int) -> [Found] {
         var found: [Found] = [], columns: ReportRow.Columns?, head = "", title = ""
         for (index, row) in rows.enumerated() {
-            if let new = row.columns { columns = new; head = row.text; continue }
-            if row.cells.count == 1, !row.text.contains(where: \.isNumber) { title = row.text }
+            let header = row.columns
+            if let header { columns = header; head = row.text }
+            else if row.cells.count == 1, !row.text.contains(where: \.isNumber) { title = row.text }
             // Ein bekannter Name ohne Zahl fehlt nicht still. Bloßes „Fett“ kann alles Mögliche sein, und Ziele oder Körperteile fehlen niemandem.
             if samples[index] != .urine, !row.tokens.contains(where: { ReportRow.number($0.text) != nil }) {
                 for cell in row.cells {
                     guard let label = label(cell), !label.targets.isEmpty else { continue }
-                    let isLab = label.targets.contains { if case .lab = $0 { true } else { false } }
-                    guard isLab || topics[index](cell.x) == nil && !["fett", "fat"].contains(ReportNames.words(label.name).joined()) else { continue }
+                    guard Self.isLab(label.targets) || topics[index](cell.x) == nil && !["fett", "fat"].contains(ReportNames.words(label.name).joined()) else { continue }
                     found.append(missing(label.name, label.targets, source: cell.text, page: page))
                 }
             }
+            if header != nil { continue }
             for part in split(row) {
                 guard let x = part.cells.first?.x else { continue }
                 guard var item = read(part, columns: row.isArranged ? nil : columns, sample: samples[index], topic: topics[index](x), page: page) else {
-                    if samples[index] != .urine, topics[index](x) == nil, let item = onlyRange(part, page: page) { found.append(item) }
+                    if samples[index] != .urine, let item = lost(part, hasTopic: topics[index](x) != nil, page: page) { found.append(item) }
                     continue
                 }
                 func line(_ name: String, _ text: String?) -> String? { text.flatMap { $0.isEmpty ? nil : "\(name): \($0.prefix(120))" } }
@@ -252,13 +252,36 @@ public struct ReportReader: Sendable {
         return item
     }
 
-    /// „Ferritin | | µg/l | 30 - 400“: Name, Einheit und Bereich stehen da, nur der Wert fehlt.
-    private func onlyRange(_ row: ReportRow, page: Int) -> Found? {
+    private static func isLab(_ targets: [ReportTarget]) -> Bool { targets.contains { if case .lab = $0 { true } else { false } } }
+
+    /// Eine Zeile mit bekanntem Namen, aus der kein Wert wurde. „Ferritin | | µg/l | 30 - 400“: Name, Einheit und Bereich stehen da, nur der Wert fehlt.
+    /// Ein Laborwert steht immer da, egal warum nichts daraus wurde und in welchem Abschnitt. Nur ein ganzer Satz oder ein Kürzel ohne Einheit und Bereich ist keine Messung.
+    private func lost(_ row: ReportRow, hasTopic: Bool, page: Int) -> Found? {
         let tokens = row.tokens
         guard let known = leading(tokens.map(\.text)), !known.targets.isEmpty else { return nil }
         let items = ReportRow.items(Array(tokens.dropFirst(known.count)), units: units, allowsLitre: false)
-        guard items.contains(where: \.isMeasure), items.allSatisfy({ $0.number.map { "<≤>≥".contains($0.first ?? " ") } != false }) else { return nil }
+        let isMeasured = items.contains { switch $0.kind { case .range, .unit: true; default: false } }
+        if Self.isLab(known.targets) {
+            let words = items.filter { if case .word = $0.kind { true } else { false } }.count
+            guard isMeasured || known.length > 3 && words < 4 else { return nil }
+        } else {
+            guard !hasTopic, items.contains(where: \.isMeasure), items.allSatisfy({ $0.number.map { "<≤>≥".contains($0.first ?? " ") } != false }) else { return nil }
+        }
         return missing(tokens.prefix(known.count).map(\.text).joined(separator: " "), known.targets, source: row.text, page: page)
+    }
+
+    /// Bleibt ein bekannter Name ohne Zahl übrig und in der Spalte der Werte eine Zahl ohne Namen, ist wahrscheinlich alles um eine Zeile verrutscht, etwa auf einem schrägen Foto.
+    /// Dann steht jeder Wert neben einem fremden Namen und passt oft trotzdem. Dasselbe gilt, wenn die Stücke bei einer anderen Neigung viel besser zusammenliegen.
+    private func isShifted(_ rows: [ReportRow], _ found: [Found], pieces: [ReportPiece]) -> Bool {
+        guard found.contains(where: { $0.reason == .noNumber }) else { return false }
+        let grid = grid(isTable: false)
+        var values: [ReportRow.Cell] = [], alone: [ReportRow.Cell] = []
+        for row in rows {
+            let numbers = row.cells.filter { grid.groups([$0]) != nil }
+            if leading(row.tokens.map(\.text))?.targets.isEmpty == false { values += numbers }
+            else if ReportDates.without(row.text) == row.text, let groups = grid.groups(row.cells), !groups.contains(where: \.isSigned) { alone += numbers }
+        }
+        return alone.contains { one in values.contains { abs($0.left - one.left) < 0.08 || abs($0.x - one.x) < 0.06 } } || ReportRow.isAskew(pieces)
     }
 
     // MARK: Aufbau
