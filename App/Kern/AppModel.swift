@@ -12,13 +12,13 @@ final class AppModel {
 
     private(set) var phase: Phase = .loading
     /// Die eigenen Daten sind da, die ersten Werte aus Apple Health noch nicht: Die App ist schon zu sehen, `RootView` zeigt statt der Seiten Platzhalter.
-    /// Mit Beispieldaten immer `false`, dort bleibt bis zum Ende der Ladebildschirm.
+    /// Mit den Beispieldaten der Bedientests immer `false`, dort bleibt bis zum Ende der Ladebildschirm.
     private(set) var awaitsFirstValues = false
     private(set) var isRefreshing = false
     /// Pläne, deren Sichern auf die Trainings aus Apple Health wartet (`savePlan`). Ihre Seite sagt es, siehe `isWaiting`.
     var waitingPlans: [TrainingPlan] = []
     private(set) var lastRefresh: Date?
-    /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem. In den Beispieldaten immer `false`.
+    /// Apple Health wurde noch nie um Zugriff gebeten. Eigene Einträge funktionieren trotzdem.
     private(set) var needsHealthAccess = false
     /// Das Laden scheiterte, weil dieses Gerät kein Apple Health hat oder es sperrt. Ein neuer Versuch ändert daran nichts.
     private(set) var lacksHealth = false
@@ -31,7 +31,7 @@ final class AppModel {
     /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
     var finishedAnswer: FinishedAnswer?
 
-    /// Eigene Daten und Beispieldaten, streng getrennt. Gespeichert werden nur die eigenen.
+    /// Die eigenen Daten. Nur Bedientests und Bilder zeigen stattdessen Beispieldaten (`UserData.isDemo`), gespeichert werden immer nur die eigenen.
     private(set) var userData = UserData()
     var data: UserCollections { userData.shown }
     private(set) var records: [DayKey: DayRecord] = [:]
@@ -50,13 +50,13 @@ final class AppModel {
     @ObservationIgnored private lazy var recalculation = Recalculation<Calculation, Calculation>(
         read: { [weak self] in self?.calculation }, calculate: { input in await Task.detached(priority: .userInitiated) { await input.run() }.value },
         take: { [weak self] in self?.show($0) })
-    /// Messwerte aus Apple Health oder, im Demo-Modus, aus dem Beispiel; ohne die eigenen Einträge.
+    /// Messwerte aus Apple Health, ohne die eigenen Einträge.
     /// Beobachtet, damit Tagessummen einen Eintrag sofort zeigen.
     var cache = RecordCache()
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
     @ObservationIgnored private(set) var isErasing = false
-    /// Wechselt mit den Beispieldaten und beim Löschen von allem. Was davor begann und länger dauert, gehört danach nirgends mehr hin.
+    /// Wechselt beim Löschen von allem. Was davor begann und länger dauert, gehört danach nirgends mehr hin.
     @ObservationIgnored private(set) var dataGeneration = 0
     @ObservationIgnored private var planReading = PlanReading.none
     @ObservationIgnored private var isServerConnected = false
@@ -69,7 +69,7 @@ final class AppModel {
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
     /// Worüber schon ein Hinweis kam. Körperwerte melden sich je Art, sonst bliebe nach einem abgelehnten Getränk auch der Blutdruck stumm.
     @ObservationIgnored private var toldAboutDenial: Set<String> = []
-    /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
+    /// In die Beispieldaten eingetragene Getränke, damit Bedientests sie zurücknehmen können.
     @ObservationIgnored private var demoDrinks: [LocalValue] = []
     /// Zuletzt gezeigte Seite, damit „Warum ist der Wert so?“ im Gespräch zur Seite passt.
     @ObservationIgnored var lastPage: ShownPage?
@@ -93,12 +93,14 @@ final class AppModel {
     // MARK: Lesen
 
     var today: DayReport? { output.days[.today] }
-    /// Uhrzeit, zu der die gezeigten Werte gehören. Die Beispieldaten reichen immer bis zum Abend.
+    /// Uhrzeit, zu der die gezeigten Werte gehören.
     var clock: Date {
         #if DEBUG
         if let fixed = Pruefansicht.fixedClock { return fixed }
+        // Die Beispieldaten reichen immer bis zum Abend.
+        if userData.isDemo { return DemoData.clock() }
         #endif
-        return userData.isDemo ? DemoData.clock() : Date()
+        return Date()
     }
     var selected: DayReport? { output.days[selectedDay] }
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
@@ -154,7 +156,8 @@ final class AppModel {
         if wasDamaged, isLoaded { save() }
         #if DEBUG
         if Pruefansicht.current != nil {
-            userData.change(\.settings) { $0.onboardingDone = true; $0.demoMode = !Pruefansicht.usesOwnData; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            if !Pruefansicht.usesOwnData { userData.useSamples() }
+            userData.change(\.settings) { $0.onboardingDone = true; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
             if let peaks = Pruefansicht.pulsePeaks { userData.change(\.pulsePeaks) { $0 = peaks } }
             // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
             userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
@@ -189,15 +192,15 @@ final class AppModel {
 
     // MARK: Assistent
 
-    /// Beispieldaten gehen nie an den Server.
+    /// Beispieldaten gehen nie an den Server. Der nachgestellte im Bedientest ist keiner.
     var isServerBlocked: Bool {
         #if DEBUG
-        if NachgestellterServer.isOn { return NachgestellterServer.isDemo }
+        if NachgestellterServer.isOn { return false }
         #endif
-        return data.settings.demoMode
+        return userData.isDemo
     }
 
-    /// Wer im Gespräch wirklich antwortet. Ohne Server und mit Beispieldaten ist Claude nie dabei.
+    /// Wer im Gespräch wirklich antwortet. Ohne Server ist Claude nie dabei.
     var coach: AppSettings.CoachProvider {
         data.settings.coach == .claude && (isServerBlocked || !ServerZugang.shared.isConfigured) ? .rules : data.settings.coach
     }
@@ -283,17 +286,9 @@ final class AppModel {
     private func load() async {
         var ticket = cache.ticket
         if userData.isDemo {
-            needsHealthAccess = false
-            if userData.needsSample(for: .today) {
-                let day = DayKey.today
-                let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
-                guard accept(demo.input.records, hasAccess: true, for: ticket) else { return }
-                userData.show(sample: UserCollections(demo: demo), for: day)
-                #if DEBUG
-                Pruefansicht.keepOnlyWatch(&userData); Pruefansicht.coverAge(&userData)
-                #endif
-            }
-            await recalculation.calculateNow()
+            #if DEBUG
+            guard await loadSamples(ticket) else { return }
+            #endif
         } else if data.settings.onboardingDone {
             let access = await health.access()
             guard cache.isCurrent(ticket) else { return }
@@ -339,7 +334,6 @@ final class AppModel {
                 guard cache.isCurrent(ticket) else { return }
                 if case HealthProblem.unavailable = error { lacksHealth = true } else { lacksHealth = false }
                 takeCycle(cycleValues, for: cycleTicket); finishLoading(.failed(error.localizedDescription))
-                if cache.loaded == nil { SnapshotPublisher.clearSample() }
                 return
             }
         }
@@ -347,6 +341,22 @@ final class AppModel {
         lastRefresh = Date(); finishLoading(.ready)
         Reminders.reschedule(settings: data.settings, today: today)
     }
+
+    #if DEBUG
+    /// Beispieldaten für Bedientests und Bilder, statt Apple Health.
+    private func loadSamples(_ ticket: RecordCache.Ticket) async -> Bool {
+        needsHealthAccess = false
+        if userData.needsSample(for: .today) {
+            let day = DayKey.today
+            let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
+            guard accept(demo.input.records, hasAccess: true, for: ticket) else { return false }
+            userData.show(sample: UserCollections(demo: demo), for: day)
+            Pruefansicht.keepOnlyWatch(&userData); Pruefansicht.coverAge(&userData)
+        }
+        await recalculation.calculateNow()
+        return true
+    }
+    #endif
 
     /// Übernimmt ein Ladeergebnis. Kam währenddessen ein Eintrag dazu, bleibt die Anzeige, wie sie ist, und es wird neu geladen.
     private func accept(_ loaded: [DayKey: DayRecord], hasAccess: Bool, for ticket: RecordCache.Ticket) -> Bool {
@@ -357,7 +367,7 @@ final class AppModel {
         }
     }
 
-    /// Andere Herkunft der Daten: verwirft alle Werte und alles, was gerade noch lädt oder rechnet.
+    /// Beim Start und beim Löschen: verwirft alle Werte und alles, was gerade noch lädt oder rechnet.
     private func forgetValues() {
         recalculation.discard(); awaitsFirstValues = false
         cache.reset(); demoDrinks = []; cycle.forget()
@@ -367,7 +377,7 @@ final class AppModel {
     /// Alles für eine Rechnung, als Kopie: Die Oberfläche läuft währenddessen weiter.
     private struct Calculation: Sendable {
         var input: EngineInput, output = EngineOutput()
-        let manualWorkouts: [Workout], localValues: [LocalValue], bodyResults: [BodyResult], efforts: [UUID: Double], isDemo: Bool, now: Date
+        let manualWorkouts: [Workout], localValues: [LocalValue], bodyResults: [BodyResult], efforts: [UUID: Double], now: Date
         var isHeld = false
 
         func run() async -> Calculation {
@@ -400,7 +410,7 @@ final class AppModel {
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm, pulsePeaks: data.pulsePeaks)
-        var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, bodyResults: data.bodyResults, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
+        var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, bodyResults: data.bodyResults, efforts: data.efforts, now: clock)
         #if DEBUG
         next.isHeld = Pruefansicht.isHeld && phase == .ready
         #endif
@@ -409,17 +419,19 @@ final class AppModel {
 
     private func show(_ done: Calculation) {
         records = done.input.records; output = done.output
-        if isLoaded, !done.isDemo, !userData.isDemo, pulsePeaks != data.pulsePeaks { let peaks = pulsePeaks; update(\.pulsePeaks, recompute: false) { $0 = peaks } }
+        if isLoaded, !userData.isDemo, pulsePeaks != data.pulsePeaks { let peaks = pulsePeaks; update(\.pulsePeaks, recompute: false) { $0 = peaks } }
         refreshCycle()
         // Ohne Messwerte behalten Widgets und Uhr den letzten vollständigen Stand.
         // Kam beim Rechnen etwas dazu, veröffentlicht erst die nächste Rechnung. `settledNow` gibt es beim ersten Laden noch nicht.
         guard let loaded = cache.loaded, recalculation.isUpToDate else { return }
-        let snapshot = Snapshot(output: output, day: .today, record: records[.today], profile: done.input.profile, now: done.now, isDemo: done.isDemo)
+        Abgleich.shared.changed()
+        // Beispielwerte kommen nie auf Widgets und Uhr.
+        guard !userData.isDemo else { return }
+        let snapshot = Snapshot(output: output, day: .today, record: records[.today], profile: done.input.profile, now: done.now)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now))
-        Abgleich.shared.changed()
     }
 
     /// Wartet, bis geladen ist und alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
@@ -464,7 +476,7 @@ final class AppModel {
         Task { try? await saveNow(); do { try await store.removeGoalFromCopies() } catch { notice = "Dein Ziel ließ sich nicht aus einer alten Kopie löschen: \(error.localizedDescription)" } }
     }
 
-    /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
+    /// Wie `update`, aber immer für die eigenen Daten, auch wenn gerade Beispieldaten zu sehen sind.
     func changeUserData(_ change: (inout UserData) -> Void) { change(&userData); save() }
 
     func save() {
@@ -507,7 +519,7 @@ final class AppModel {
 
     func addWeight(_ kg: Double, at date: Date = Date()) async { await enterBody([BodyResult(kind: .weight, value: kg, date: date)], tellsKnown: false) }
 
-    /// Schreibt nach Apple Health, im Demo-Modus nur ins Beispiel. Nimmt Health den Wert nicht an, bleibt er in der App.
+    /// Schreibt nach Apple Health. Nimmt Health den Wert nicht an, bleibt er in der App.
     /// Kehrt zurück, sobald der Wert dort oder auf der Platte liegt. Neu gerechnet wird danach, darauf wartet hier niemand.
     /// Einen Hinweis gibt es nur, wenn etwas schiefging, nicht wenn nie nach Zugriff gefragt wurde.
     func enter(_ value: LocalValue) async {
@@ -643,28 +655,16 @@ final class AppModel {
         await refresh()
     }
 
-    /// Sichert zuerst das eigene Profil, damit es nach den Beispieldaten schon da ist.
-    func finishOnboarding(profile: UserProfile, demo: Bool, weather: Bool) async {
+    func finishOnboarding(profile: UserProfile, weather: Bool) async {
         update(\.profile, recompute: false) { $0 = profile; $0.name = UserProfile.trimmed(profile.name) }
-        update(\.settings, recompute: false) { $0.onboardingDone = true; $0.demoMode = demo; $0.weatherEnabled = weather }
+        update(\.settings, recompute: false) { $0.onboardingDone = true; $0.weatherEnabled = weather }
         NachtFrage.skipToday()
         recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
         // Das erste Laden nach der Einrichtung liest alles und dauert am längsten.
-        // `loading` auch für die eigenen: Sonst hielten Karten und Check-ins den leeren Stand für fertig.
+        // `loading`: Sonst hielten Karten und Check-ins den leeren Stand für fertig.
         phase = .loading
-        if !demo { awaitsFirstValues = true; Startmessung.begin(); Startmessung.mark(.appShown) }
+        awaitsFirstValues = true; Startmessung.begin(); Startmessung.mark(.appShown)
         await refresh()
-    }
-    func setDemoMode(_ on: Bool) async {
-        Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
-        update(\.settings, recompute: false) { $0.demoMode = on }
-        dataGeneration += 1
-        forgetValues(); phase = .loading
-        // Zurück zu den eigenen Daten liest Apple Health alles neu. Im selben Schritt wie `phase`, sonst blitzte der Ladebildschirm auf.
-        awaitsFirstValues = showsPlaceholders
-        if !on { await recoverActions() }
-        await refresh()
-        if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
     /// Ob es geklappt hat. Wenn nicht, steht der Grund schon in `notice`.
     @discardableResult func eraseAll() async -> Bool {

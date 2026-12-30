@@ -37,7 +37,7 @@ enum Pruefansicht: String, CaseIterable {
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
 
-    /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
+    /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch Beispieldaten zeigen.
     static let arguments: [String] = {
         #if targetEnvironment(simulator)
         return ProcessInfo.processInfo.arguments

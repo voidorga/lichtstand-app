@@ -33,7 +33,6 @@ struct WeckerView: View {
     private func content(_ lage: WeckerLage, date: Date) -> some View {
         let display = lage.display, now = lage.now(date)
         return VStack(alignment: .leading, spacing: Abstand.section) {
-            if let demo = display.demo(now: now) { WeckerZeile(symbol: "theatermasks.fill", title: "Demo-Modus", line: demo) }
             if display.alarm.isUntouched {
                 VStack(spacing: Theme.Space.m) {
                     EmptyNote(symbol: "alarm", title: "Noch kein Wecker",

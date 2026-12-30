@@ -3,7 +3,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Was die Oberfläche über den Wecker zeigt: der eigene, im Demo-Modus der Beispielwecker. Alle Sätze stehen in `WakeDisplay`.
+/// Was die Oberfläche über den Wecker zeigt. Alle Sätze stehen in `WakeDisplay`.
 @MainActor
 struct WeckerLage {
     let display: WakeDisplay
@@ -19,23 +19,20 @@ extension AppModel {
 
     var wecker: WeckerLage {
         #if DEBUG
-        if Pruefansicht.current != nil, Pruefansicht.alarmProbe != nil, let probe = WeckerProbe.current {
+        // Zu Beispieldaten gehört der Beispielwecker, nie der eigene auf diesem Gerät.
+        if Pruefansicht.current != nil, userData.isDemo || Pruefansicht.alarmProbe != nil, let probe = WeckerProbe.current {
             let shown = probe.show(data.wakeAlarm)
             return WeckerLage(display: shown.display, clock: shown.clock)
         }
         #endif
-        let real = Wecker.shared.display
-        guard data.settings.demoMode else { return WeckerLage(display: real) }
-        let sample = data.wakeAlarm, status = sample.next(after: Date()).map { WakeStatus.armed(next: $0) } ?? .off
-        return WeckerLage(display: WakeDisplay(alarm: sample, status: status, watch: real.watch, expiry: real.expiry, own: .init(alarm: real.alarm, status: real.status)))
+        return WeckerLage(display: Wecker.shared.display)
     }
 
-    /// Stellt den Wecker oder schaltet ihn aus. Im Demo-Modus ändert sich nur das Beispiel. `false`: `Wecker.problem` sagt, was gilt.
+    /// Stellt den Wecker oder schaltet ihn aus. `false`: `Wecker.problem` sagt, was gilt.
     func setWakeAlarm(_ alarm: WakeAlarm) async -> Bool {
-        if data.settings.demoMode { update(\.wakeAlarm) { $0 = alarm }; return true }
+        if userData.isDemo { update(\.wakeAlarm) { $0 = alarm }; return true }
         guard await Wecker.shared.set(alarm) else { return false }
-        // Wurde inzwischen der Demo-Modus eingeschaltet, holt der nächste Start den neueren Stand nach.
-        if !data.settings.demoMode { update(\.wakeAlarm) { $0 = alarm } }
+        update(\.wakeAlarm) { $0 = alarm }
         // Läuft die App bald ab, kann nur eine Mitteilung rechtzeitig daran erinnern.
         if alarm.isOn, Wecker.expiry != nil { Task { if await Reminders.requestPermission() { await Wecker.shared.refresh() } } }
         return true
