@@ -86,6 +86,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-meldung-steht`: Was sonst nach Sekunden verschwindet, bleibt bis zum Ruf, siehe `Kurzmeldung`.
     static let holdsNotices = arguments.contains("-meldung-steht")
 
+    /// `-seiten`: Beim Rollen vergleicht der Test Bilder vom Kopf jeder Seite, die Uhren im Krafttraining stehen dafür still.
+    static let holdsClock = arguments.contains("-seiten")
+
     /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
 

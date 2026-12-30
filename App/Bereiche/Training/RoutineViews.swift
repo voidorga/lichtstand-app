@@ -131,7 +131,7 @@ struct RoutineEditor: View {
         KraftBlockKarte(
             block: Binding(get: { draft.blocks.first { $0.id == block.id } ?? block },
                            set: { new in if let i = draft.blocks.firstIndex(where: { $0.id == block.id }) { draft.blocks[i] = new } }),
-            exercise: model.exercise(block.exerciseID), last: [], isLive: false, position: index, count: draft.blocks.count, focus: $focus,
+            exercise: model.exercise(block.exerciseID), position: index, count: draft.blocks.count, focus: $focus,
             perform: { perform($0, on: block) })
     }
 
@@ -174,7 +174,6 @@ struct RoutineEditor: View {
 
     private func perform(_ action: KraftAktion, on block: ExerciseBlock) {
         switch action {
-        case .toggle: break // Haken gibt es nur im laufenden Training.
         case .addSet: draft.blocks.addSet(to: block.id, timed: TrainingSets.isTimed(block, model.exercise(block.exerciseID)))
         case .moveUp: draft.blocks.shift(block.id, by: -1)
         case .moveDown: draft.blocks.shift(block.id, by: 1)
@@ -190,7 +189,7 @@ struct RoutineEditor: View {
 
     @ViewBuilder private func sheetContent(_ sheet: KraftSheet) -> some View {
         switch sheet {
-        case .add, .finish:
+        case .add:
             UebungsAuswahl(title: "Übungen", allowsMany: true) { list in draft.blocks.append(contentsOf: list.map { model.newBlock(for: $0) }) }
         case .replace(let id):
             UebungsAuswahl(title: "Übung ersetzen", allowsMany: false) { list in

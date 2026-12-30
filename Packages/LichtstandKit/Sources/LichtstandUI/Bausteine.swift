@@ -68,6 +68,24 @@ public extension ButtonStyle where Self == MainButtonStyle {
     static func main(_ haptic: Haptic?) -> MainButtonStyle { MainButtonStyle(haptic: haptic) }
 }
 
+/// Hauptknopf im Bereich Fitness: gleiche Form wie `.main`, aber grau mit heller Schrift. Außerhalb von `App/Bereiche/Training` meldet ihn `Scripts/pruefe.sh`.
+public struct FitnessButtonStyle: ButtonStyle {
+    let haptic: Haptic?
+    @Environment(\.isEnabled) private var isEnabled
+    public init(haptic: Haptic? = .tap) { self.haptic = haptic }
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.text : Theme.textSoft).multilineTextAlignment(.center)
+            .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+            .frame(maxWidth: .infinity, minHeight: 50).background(isEnabled ? Theme.Fitness.button : Theme.cardStrong, in: MainButtonStyle.shape)
+            .overlay { MainButtonStyle.shape.strokeBorder(Theme.Fitness.barRim) }.contentShape(MainButtonStyle.shape)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .pressHaptic(haptic, isPressed: configuration.isPressed)
+    }
+}
+public extension ButtonStyle where Self == FitnessButtonStyle {
+    static var fitness: FitnessButtonStyle { FitnessButtonStyle() }
+}
+
 // MARK: Überschriften
 
 /// Titel einer Hauptseite mit grauer Zeile darunter.

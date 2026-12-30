@@ -52,6 +52,32 @@ public enum Theme {
     // Glaskugel des Begleiters
     public static let orbTop = hex(0x646778), orbBottom = hex(0x26272D)
 
+    /// Trainingsseite und Hauptknöpfe im Bereich Fitness, siehe `docs/ARCHITEKTUR.md`, „Krafttraining“.
+    public enum Fitness {
+        /// Hauptknopf: grau statt weiß, nur in diesem Bereich.
+        public static let button = Theme.hex(0x6F707E)
+        // Grund unten und Leiste: braun im Satz, blau vor dem Satz und in der Pause.
+        public static let workGround = Theme.hex(0x3A2822), workBar = Theme.hex(0x6A5650), workSign = Theme.hex(0xFFB95E)
+        public static let restGround = Theme.hex(0x1F303C), restBar = Theme.hex(0x4B5863), restSign = Theme.hex(0x6AA5FF)
+        public static let heart = Theme.hex(0xFF6235)
+        /// „Fertig“.
+        public static let finish = Theme.hex(0x5D4843), finishText = Theme.hex(0xFFAB8A)
+        /// Erledigter Satz.
+        public static let done = Theme.hex(0x2B4A3A), doneText = Theme.hex(0x8FD8AB), doneMark = Theme.hex(0x5FB981)
+        /// Uhr-Knopf und Kette, solange sie an sind.
+        public static let active = Theme.hex(0x6C6E7A)
+        public static let picture = Theme.hex(0x3B3D45), pictureSign = Theme.hex(0xC9CAD0)
+        /// Ruhiges Zeichen, etwa die Kette.
+        public static let quiet = Theme.hex(0x9A9BA1)
+        // Flächen und Ränder über dem farbigen Grund, von zart nach kräftig.
+        public static let inner = Color.white.opacity(0.03), card = Color.white.opacity(0.04), faint = Color.white.opacity(0.06), chip = Color.white.opacity(0.07)
+        public static let line = Color.white.opacity(0.08), rim = Color.white.opacity(0.09), glass = Color.white.opacity(0.12), barRim = Color.white.opacity(0.15)
+        /// Rand des Satzes, der gerade läuft oder dran ist.
+        public static let current = Color.white.opacity(0.5)
+        /// Die laufende Pause.
+        public static let restFill = Color.white
+    }
+
     static func hex(_ value: UInt32) -> Color {
         Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }

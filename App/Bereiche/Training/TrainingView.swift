@@ -109,7 +109,12 @@ private struct TrainingWeitermachen: View {
                     Text.ganz("\(done) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt").font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(session.start, style: .timer).scaledFigure(20, relativeTo: .headline).foregroundStyle(Theme.text).multilineTextAlignment(.trailing).frame(maxWidth: 96, alignment: .trailing)
+                // Ohne die Unterbrechungen, wie auf der Trainingsseite.
+                KraftTakt(start: session.start) { now in
+                    let seconds = Int(session.activeSeconds(from: session.start, to: now) + 0.05)
+                    Text(TrainingText.running(seconds)).lineLimit(1).minimumScaleFactor(0.6).scaledFigure(20, relativeTo: .headline).foregroundStyle(Theme.text)
+                        .frame(maxWidth: 96, alignment: .trailing).accessibilityLabel("Dauer").accessibilityValue(TrainingText.spokenTime(seconds))
+                }
             }
             TrainingHauptknopf("Weitermachen", symbol: "play.fill", action: resume)
         }

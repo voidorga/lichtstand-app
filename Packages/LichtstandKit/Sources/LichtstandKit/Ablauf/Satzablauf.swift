@@ -14,6 +14,8 @@ public struct LiveTraining: Codable, Sendable, Hashable {
     public internal(set) var activity: Activity?
     /// Der zuletzt abgehakte Satz. Von ihm aus bestimmt `nextSet(after:)` den nächsten.
     public internal(set) var lastSetID: UUID?
+    /// Nach „Übung überspringen“: Hier geht es weiter statt beim üblichen nächsten Satz.
+    public internal(set) var nextSetID: UUID?
 
     public init(planID: UUID? = nil, unitID: UUID? = nil) { self.planID = planID; self.unitID = unitID }
 
@@ -21,7 +23,7 @@ public struct LiveTraining: Codable, Sendable, Hashable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self), losses = decoder.losses
         planID = c.lenient(.planID, losses); unitID = c.lenient(.unitID, losses)
-        activity = c.lenient(.activity, losses); lastSetID = c.lenient(.lastSetID, losses)
+        activity = c.lenient(.activity, losses); lastSetID = c.lenient(.lastSetID, losses); nextSetID = c.lenient(.nextSetID, losses)
     }
 }
 
@@ -56,6 +58,17 @@ public extension StrengthSession {
     /// Die Pause, auch wenn ihr Ende gerade erreicht ist.
     var rest: SetRest? { if case .rest(let rest)? = live?.activity { return rest } else { return nil } }
 
+    /// Der begonnene Satz, auch solange das Training angehalten ist.
+    var runningSet: LiveTraining.RunningSet? {
+        if case .set(let running)? = live?.activity, isOpen(running.setID) { return running } else { return nil }
+    }
+
+    /// Der Satz, der als Nächstes dran ist: der nach dem Überspringen, sonst der übliche.
+    var upcoming: (block: Int, set: Int)? {
+        if let chosen = live?.nextSetID, isOpen(chosen) { return place(of: chosen) }
+        return nextSet(after: live?.lastSetID)
+    }
+
     func phase(at now: Date) -> LivePhase {
         if let open = openInterruption { return .paused(since: open.start) }
         switch live?.activity {
@@ -82,6 +95,23 @@ public extension StrengthSession {
         return max(0, seconds)
     }
 
+    /// So lange war nach diesem Satz wirklich Pause: bis der nächste begann. `nil`, solange keiner begonnen hat oder die Zeiten fehlen.
+    func restTaken(after id: UUID) -> TimeInterval? {
+        guard let place = self.place(of: id), let finished = blocks[place.block].sets[place.set].finishedAt else { return nil }
+        var begins: [Date] = blocks.flatMap(\.sets).filter { $0.id != id }.compactMap(\.startedAt)
+        if let running = runningSet { begins.append(running.start) }
+        guard let next = begins.filter({ $0 >= finished }).min() else { return nil }
+        return activeSeconds(from: finished, to: next)
+    }
+
+    /// Ob nach diesem Satz überhaupt eine Pause kommt: nicht vor einem Reduktionssatz und in einem Supersatz erst nach der letzten Übung der Runde.
+    func expectsRest(after id: UUID) -> Bool {
+        guard let place = self.place(of: id) else { return false }
+        let block = blocks[place.block], next = place.set + 1
+        if let group = block.supersetGroup, blocks[(place.block + 1)...].contains(where: { $0.supersetGroup == group && $0.sets.indices.contains(place.set) }) { return false }
+        return !(block.sets.indices.contains(next) && block.sets[next].kind == .drop)
+    }
+
     /// Vorschlag für das Ende: jetzt, oder der letzte Satz, wenn der über 45 Minuten her ist.
     func suggestedEnd(at now: Date) -> Date {
         let finished: [Date] = blocks.flatMap(\.sets).filter(\.done).compactMap(\.finishedAt)
@@ -97,13 +127,29 @@ public extension StrengthSession {
         resumeTraining(at: now)
         if case .set(let running)? = live?.activity, running.setID == id { return }
         setActivity(.set(LiveTraining.RunningSet(setID: id, start: now)))
+        live?.nextSetID = nil
     }
 
-    /// Hakt einen Satz ab oder öffnet ihn wieder. Er muss vorher nicht begonnen sein, dann fehlt nur sein Beginn. Das brauchen ältere Dateien,
-    /// die Uhr und die jetzige Oberfläche. Die neue Trainingsseite des iPhones bietet es nicht an: dort immer erst Play, dann Haken.
+    /// Hakt den begonnenen Satz ab, einen anderen kann die App nicht abhaken: immer erst Play, dann Haken.
+    @discardableResult
+    mutating func finishSet(isTimed: Bool, at now: Date) -> CheckResult {
+        guard let running = runningSet else { return .missing }
+        return check(running.setID, isTimed: isTimed, at: now)
+    }
+
+    /// Öffnet einen erledigten Satz wieder. Bei jedem anderen passiert nichts.
+    @discardableResult
+    mutating func reopen(_ id: UUID, at now: Date) -> CheckResult {
+        guard let place = self.place(of: id), blocks[place.block].sets[place.set].done else { return .missing }
+        return check(id, isTimed: false, at: now)
+    }
+
+    /// Hakt einen Satz ab oder öffnet ihn wieder. Er muss vorher nicht begonnen sein, dann fehlt nur sein Beginn. Absichtlich nur im Paket:
+    /// Die App nimmt `startSet`, `finishSet` und `reopen`, die Uhr hat bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf.
+    /// Zählt die Übung nach Zeit und war der Satz begonnen, gelten die wirklich gehaltenen Sekunden.
     /// Ohne Wiederholungen oder, wenn die Übung nach Zeit zählt, ohne Sekunden ändert sich nichts.
     @discardableResult
-    mutating func check(_ id: UUID, isTimed: Bool, at now: Date) -> CheckResult {
+    internal mutating func check(_ id: UUID, isTimed: Bool, at now: Date) -> CheckResult {
         guard end == nil, let place = self.place(of: id) else { return .missing }
         let set = blocks[place.block].sets[place.set]
         if set.done {
@@ -111,10 +157,12 @@ public extension StrengthSession {
             if let rest, rest.setID == id { setActivity(nil) }
             return .reopened
         }
-        guard (isTimed ? set.seconds ?? 0 : set.reps) > 0 else { return .needsAmount }
-        resumeTraining(at: now)
         var started: Date?
         if case .set(let running)? = live?.activity, running.setID == id { started = min(running.start, now) }
+        let held: Int? = isTimed ? started.map { max(1, Int(activeSeconds(from: $0, to: now).rounded())) } ?? set.seconds : nil
+        guard (isTimed ? held ?? 0 : set.reps) > 0 else { return .needsAmount }
+        resumeTraining(at: now)
+        if isTimed { blocks[place.block].sets[place.set].seconds = held }
         blocks[place.block].sets[place.set].done = true
         blocks[place.block].sets[place.set].startedAt = started
         blocks[place.block].sets[place.set].finishedAt = now
@@ -138,7 +186,58 @@ public extension StrengthSession {
         return seconds > 0 ? .rest(SetRest(setID: block.sets[s].id, end: now.addingTimeInterval(seconds), total: seconds)) : .ready
     }
 
+    /// Überträgt Gewicht und Wiederholungen auf die offenen Sätze danach, aber nur auf Sätze derselben Art, die genauso geplant waren.
+    /// `planned`: der Satz vor der Änderung. So bleibt eine geplante Steigerung oder ein leichterer Satz am Ende, wie er ist.
+    mutating func fillOpenSets(after id: UUID, planned: StrengthSet) {
+        guard end == nil, let place = self.place(of: id) else { return }
+        let set = blocks[place.block].sets[place.set]
+        for s in blocks[place.block].sets.indices where s > place.set {
+            let other = blocks[place.block].sets[s]
+            guard !other.done, other.kind == set.kind else { continue }
+            if other.weightKg == planned.weightKg { blocks[place.block].sets[s].weightKg = set.weightKg }
+            if other.reps == planned.reps { blocks[place.block].sets[s].reps = set.reps }
+        }
+    }
+
+    /// Wohin „Übung überspringen“ führt: der erste offene Satz einer anderen Übung, zuerst dahinter, dann davor.
+    func setAfterSkipping(_ blockID: UUID) -> UUID? {
+        guard let b = blocks.firstIndex(where: { $0.id == blockID }) else { return nil }
+        let order = Array(blocks[(b + 1)...]) + Array(blocks[..<b])
+        return order.lazy.compactMap { $0.sets.first { !$0.done }?.id }.first
+    }
+    /// Die übersprungene Übung bleibt offen und kommt am Ende wieder dran. Ein begonnener Satz darin ist wieder offen, eine Pause läuft weiter.
+    mutating func skip(_ blockID: UUID, at now: Date) {
+        guard end == nil, let next = setAfterSkipping(blockID) else { return }
+        if let running = runningSet, blocks.contains(where: { $0.id == blockID && $0.sets.contains { $0.id == running.setID } }) { setActivity(nil) }
+        var new = live ?? LiveTraining()
+        new.nextSetID = next
+        live = new
+    }
+
     // MARK: Pause
+
+    /// Ändert die Pause nach einem Satz. Läuft sie gerade, zählt mit, was schon vergangen ist.
+    mutating func changeRest(after id: UUID, to seconds: Int, at now: Date) {
+        guard end == nil, let place = self.place(of: id) else { return }
+        blocks[place.block].sets[place.set].restSeconds = seconds == blocks[place.block].restSeconds ? nil : seconds
+        if rest?.setID == id { retimeRest(to: seconds, at: now) }
+    }
+    /// Ändert die Pause der ganzen Übung, 0 schaltet sie aus. Eigene Pausen offener Sätze gelten dann nicht mehr.
+    mutating func changeRest(ofBlock id: UUID, to seconds: Int, at now: Date) {
+        guard end == nil, let b = blocks.firstIndex(where: { $0.id == id }) else { return }
+        let running = rest?.setID
+        blocks[b].restSeconds = seconds
+        for s in blocks[b].sets.indices where !blocks[b].sets[s].done || blocks[b].sets[s].id == running { blocks[b].sets[s].restSeconds = nil }
+        if blocks[b].sets.contains(where: { $0.id == running }) { retimeRest(to: seconds, at: now) }
+    }
+    private mutating func retimeRest(to seconds: Int, at now: Date) {
+        guard var rest else { return }
+        let moment = openInterruption?.start ?? now, total = TimeInterval(seconds)
+        let left = total - (rest.total - rest.remaining(at: moment))
+        guard left > 0 else { setActivity(nil); return }
+        rest.end = moment.addingTimeInterval(left); rest.total = total
+        setActivity(.rest(rest))
+    }
 
     /// Verlängert oder verkürzt die laufende Pause. Bleibt nichts übrig, endet sie.
     mutating func adjustRest(by seconds: TimeInterval, at now: Date) {

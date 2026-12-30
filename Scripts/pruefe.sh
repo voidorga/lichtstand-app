@@ -127,7 +127,7 @@ Tagebuch/EssenEintragenView.swift 3 #64
 Tagebuch/EssenGericht.swift 2 #64
 Tagebuch/EssenMenge.swift 4 #64
 Tagebuch/EssenSchaetzung.swift 5 #64
-Training/KraftView.swift 5 #64
+Training/KraftView.swift 3 #64
 Training/PlanViews.swift 2 #64
 Training/PlanWoche.swift 2 #64
 Training/RoutineViews.swift 2 #64
@@ -424,15 +424,28 @@ guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." 
   "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
 
 # Rückblick, Notizen zu Übungen, Satzzeiten und Unterbrechungen eines Krafttrainings. Notizen heißen überall `note`, die fängt nur die Kanarienprobe.
+# Apple Health bekommt nur, wann das Training angehalten war, sonst stimmten dort Dauer und Kalorien nicht.
 guarded "Privates aus dem Krafttraining" \
   'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)' \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
-  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
+  Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
 # `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
 hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
   grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)
-[ -n "$hits" ] && report "Satz am Ablauf vorbei abgehakt. Lösung: StrengthSession.check(_:isTimed:at:) benutzen, dort stehen Zeiten, Pause und nächster Schritt." "$hits"
+[ -n "$hits" ] && report "Satz am Ablauf vorbei abgehakt. Lösung: StrengthSession.startSet und finishSet benutzen, dort stehen Zeiten, Pause und nächster Schritt." "$hits"
+# Immer erst Play, dann Haken. In einer öffentlichen Erweiterung wäre `check` ohne `internal` auch in der App zu sehen.
+if [ -e "$kit"/Ablauf/Satzablauf.swift ] && ! grep -qE '^ *internal mutating func check\(' "$kit"/Ablauf/Satzablauf.swift; then
+  report "Abhaken ohne Play. Lösung: StrengthSession.check bleibt internal, die App nimmt startSet, finishSet und reopen." "$kit/Ablauf/Satzablauf.swift: internal mutating func check("
+fi
+# Die Uhr von iOS zählt weiter, während das Training angehalten ist.
+hits=$(grep -rnE 'style: *\.(timer|relative)|timerInterval:' App/Bereiche/Training --include='*.swift')
+[ -n "$hits" ] && report "Uhr im Training, die Unterbrechungen mitzählt. Lösung: KraftTakt mit activeSeconds(from:to:) benutzen." "$hits"
+# Der Hauptknopf ist im Bereich Fitness grau statt weiß, überall sonst weiß.
+hits=$(grep -rnE '\.buttonStyle\(\.fitness|FitnessButtonStyle' App Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift' | grep -v '^App/Bereiche/Training/'
+  grep -rnE '\.buttonStyle\(\.main|MainButtonStyle|\.hauptknopf\(' App/Bereiche/Training --include='*.swift')
+[ -n "$hits" ] && report "Hauptknopf in der falschen Farbe. Lösung: in App/Bereiche/Training .buttonStyle(.fitness) oder TrainingHauptknopf, überall sonst .buttonStyle(.main)." "$hits"
 hits=$(grep -rnE 'UserDefaults|@SceneStorage|@AppStorage' App/Bereiche/Training --include='*.swift' | grep -vE '@AppStorage\("training\.(stange|scheiben)"\)')
 [ -n "$hits" ] && report "Zustand eines Trainings neben seiner Datei. Lösung: in StrengthSession oder LiveTraining ablegen, dann übersteht er den Neustart und verschwindet beim Löschen." "$hits"
 # Verglichen, verneint oder als Liste: `!= .warmup`, `.warmup !=`, `!(… == .warmup)`, `![.warmup].contains(…)`, `[.work, .drop].contains(…)`.
