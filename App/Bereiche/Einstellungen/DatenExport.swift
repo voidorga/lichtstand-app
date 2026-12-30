@@ -21,9 +21,15 @@ struct JSONDokument: FileDocument {
         guard type == .folder else { return json }
         var parts = ["Lichtstand.json": json]
         for (name, files) in [("Dokumente", papers), ("Bilder", pictures)] where !files.isEmpty {
-            // Nur der Inhalt: `FileWrapper(url:)` brächte den Namen aus dem Speicher der App mit, und der gälte statt des Namens im Export.
-            parts[name] = FileWrapper(directoryWithFileWrappers: try files.mapValues { FileWrapper(regularFileWithContents: try Data(contentsOf: $0, options: .mappedIfSafe)) })
+            parts[name] = FileWrapper(directoryWithFileWrappers: Dictionary(uniqueKeysWithValues: try files.map { ($0.key, try Self.file($0.value, as: $0.key)) }))
         }
         return FileWrapper(directoryWithFileWrappers: parts)
+    }
+    /// Ein `FileWrapper` aus einer Adresse bringt den Namen aus dem Speicher der App mit, und der gälte statt des Namens im Export.
+    /// Gelesen wird erst beim Schreiben: Viele große PDFs lägen sonst gleichzeitig im Arbeitsspeicher.
+    private static func file(_ url: URL, as name: String) throws -> FileWrapper {
+        let file = try FileWrapper(url: url)
+        file.filename = nil; file.preferredFilename = name
+        return file
     }
 }
