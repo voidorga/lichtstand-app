@@ -93,7 +93,8 @@ final class KraftTests: XCTestCase {
         guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
         user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
         user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft")
-        let open = user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " starten", "Nächsten Satz starten"))
+        // Nur Zeilen von Sätzen: Kacheln der Seite dahinter enden auch auf „ starten“.
+        let open = user.app.buttons.matching(NSPredicate(format: "label MATCHES %@", "(Satz|.*satz) [0-9]+ starten"))
         for _ in 0..<8 where open.count > 0 {
             let before = open.count, name = String(open.firstMatch.label.dropLast(" starten".count))
             guard let number = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", "))) else { return XCTFail("Die Nummer von „\(name)“ fehlt") }
