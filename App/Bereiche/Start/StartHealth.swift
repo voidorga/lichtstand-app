@@ -7,17 +7,17 @@ struct StartHealth: View {
     let isAvailable: Bool, problem: String?
     private static let kinds = [["Schlaf", "Puls", "Trainings"], ["Aktivität", "Gewicht", "Atmung"]]
 
-    /// Dieselbe Rechnung gilt für alle, nur mit Claude geht etwas an den Server.
+    /// Dieselbe Rechnung gilt für alle, nur mit Lichtstand Intelligence geht etwas an den Server.
     private var privacy: String {
         ServerZugang.shared.isConfigured
-            ? "Alles wird auf deinem iPhone berechnet. Nur wenn du den Assistenten mit Claude einschaltest, gehen die Werte für deine Frage über unseren Server."
+            ? "Alles wird auf deinem iPhone berechnet. Nur wenn du Lichtstand Intelligence einschaltest, gehen die Werte für deine Frage über unseren Server."
             : "Alles wird auf deinem iPhone berechnet, ohne Konto und ohne Lichtstand-Server."
     }
 
     var body: some View {
         StartSeite(title: "Apple Health verbinden", text: isAvailable
                    ? "Lichtstand liest deine Messwerte und schreibt nur, was du selbst einträgst."
-                   : "Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.") {
+                   : "Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand trotzdem benutzen.") {
             IconRing("heart.fill", color: Theme.food).frame(width: 116, height: 116)
         } content: {
             if isAvailable {

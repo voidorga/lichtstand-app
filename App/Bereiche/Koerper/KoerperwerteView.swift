@@ -43,7 +43,7 @@ struct KoerperwerteView: View {
     }
 
     /// Nach jeder Änderung neu: hier Eingetragenes sofort, Apple Health nach dem nächsten Laden.
-    private var loadKey: String { "\(model.data.bodyResults.hashValue) \(model.lastRefresh?.timeIntervalSince1970 ?? 0) \(model.data.settings.demoMode)" }
+    private var loadKey: String { "\(model.data.bodyResults.hashValue) \(model.lastRefresh?.timeIntervalSince1970 ?? 0)" }
 
     private func load() async {
         let (found, issue) = await model.body.entries()
@@ -67,7 +67,7 @@ struct KoerperwerteView: View {
             Text.ganz(KoerperwertText.day(day)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.s).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(entries) { entry in
-                    Button { edited = entry } label: { KoerperwertZeile(entry: entry, showsPlace: !model.data.settings.demoMode) }.buttonStyle(.card)
+                    Button { edited = entry } label: { KoerperwertZeile(entry: entry, showsPlace: !model.showsSamples) }.buttonStyle(.card)
                     if entry.id != entries.last?.id { Divider().overlay(Theme.line).padding(.leading, 60) }
                 }
             }

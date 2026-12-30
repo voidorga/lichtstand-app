@@ -322,10 +322,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var tonightNeedMinutes: Double?
     /// `stress` ist das Tagesmittel, weil es keine frische Messung gibt.
     public var stressIsAverage = false
-    /// Beispieldaten aus dem Demo-Modus. Widgets und Uhr kennzeichnen sie.
-    public var isDemo: Bool
-    public init(day: DayKey, updated: Date = Date(), sleep: Double? = nil, recovery: Double? = nil, load: Double? = nil, targetLow: Double? = nil, targetHigh: Double? = nil, stress: Double? = nil, energy: Double? = nil, sleepMinutes: Double? = nil, needMinutes: Double? = nil, energyCurve: [Sample] = [], stressCurve: [Sample] = [], headline: String = "", waterMl: Double = 0, waterGoalMl: Double = 2500, bedtime: Date? = nil, tonightNeedMinutes: Double? = nil, isDemo: Bool = false) {
-        self.day = day; self.updated = updated; self.sleep = sleep; self.recovery = recovery; self.load = load; self.targetLow = targetLow; self.targetHigh = targetHigh; self.stress = stress; self.energy = energy; self.sleepMinutes = sleepMinutes; self.needMinutes = needMinutes; self.energyCurve = energyCurve; self.stressCurve = stressCurve; self.headline = headline; self.waterMl = waterMl; self.waterGoalMl = waterGoalMl; self.bedtime = bedtime; self.tonightNeedMinutes = tonightNeedMinutes; self.isDemo = isDemo
+    public init(day: DayKey, updated: Date = Date(), sleep: Double? = nil, recovery: Double? = nil, load: Double? = nil, targetLow: Double? = nil, targetHigh: Double? = nil, stress: Double? = nil, energy: Double? = nil, sleepMinutes: Double? = nil, needMinutes: Double? = nil, energyCurve: [Sample] = [], stressCurve: [Sample] = [], headline: String = "", waterMl: Double = 0, waterGoalMl: Double = 2500, bedtime: Date? = nil, tonightNeedMinutes: Double? = nil) {
+        self.day = day; self.updated = updated; self.sleep = sleep; self.recovery = recovery; self.load = load; self.targetLow = targetLow; self.targetHigh = targetHigh; self.stress = stress; self.energy = energy; self.sleepMinutes = sleepMinutes; self.needMinutes = needMinutes; self.energyCurve = energyCurve; self.stressCurve = stressCurve; self.headline = headline; self.waterMl = waterMl; self.waterGoalMl = waterGoalMl; self.bedtime = bedtime; self.tonightNeedMinutes = tonightNeedMinutes
     }
 
     // Ein älterer Stand auf der Platte oder von der anderen Hälfte der App bleibt lesbar.
@@ -343,7 +341,14 @@ public struct Snapshot: Codable, Sendable, Equatable {
         waterMl = try number(.waterMl) ?? 0; waterGoalMl = try number(.waterGoalMl) ?? 2500
         bedtime = try c.decodeIfPresent(Date.self, forKey: .bedtime)
         stressIsAverage = try c.decodeIfPresent(Bool.self, forKey: .stressIsAverage) ?? false
-        isDemo = try c.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false
+        // Bis 1.1 konnten hier erfundene Werte stehen. Davon bleibt nichts, der nächste Stand bringt die eigenen.
+        if Self.wasInvented(decoder) { self = Snapshot(day: day, updated: updated) }
+    }
+
+    /// Ob dieser Stand aus dem früheren Beispiel stammt.
+    static func wasInvented(_ decoder: Decoder) -> Bool {
+        enum OldKey: String, CodingKey { case isDemo }
+        return (try? decoder.container(keyedBy: OldKey.self).decodeIfPresent(Bool.self, forKey: .isDemo)) == true
     }
 }
 

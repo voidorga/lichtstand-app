@@ -103,17 +103,12 @@ struct StartView: View {
     }
 
     @ViewBuilder private var finishButtons: some View {
-        if hasHealth {
-            primary("Lichtstand öffnen") { finish(demo: false) }
-        } else {
-            primary("Mit Beispieldaten ansehen") { finish(demo: true) }
-        }
+        primary("Lichtstand öffnen") { finish() }
         if !typeSize.isAccessibilitySize { finishRest }
     }
 
     /// In den Bedienungshilfe-Größen am Ende der Seite, sonst bliebe über den Knöpfen kaum Platz zum Lesen.
     @ViewBuilder private var finishRest: some View {
-        if hasHealth { secondary("Mit Beispieldaten ansehen") { finish(demo: true) } }
         Text.ganz("Lichtstand ersetzt keinen ärztlichen Rat.").font(.caption).foregroundStyle(Theme.text.opacity(0.78)).multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -186,16 +181,16 @@ struct StartView: View {
         }
     }
 
-    private func finish(demo: Bool) {
+    private func finish() {
         isBusy = true
         // Die App liest gleich selbst alles, zweimal zugleich wäre nur langsamer.
         loading?.cancel()
         Task {
-            // Vor dem Umschalten auf Beispieldaten und vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
+            // Vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
             var known: Sample?
             if hasAsked, answers.weight != nil { known = try? await model.health.latestWeight() }
             if let weight = answers.weightToEnter(known: known) { await model.enter(LocalValue(kind: .weight, amount: weight, date: Date())) }
-            await model.finishOnboarding(answers, takesMeasuredGoal: takesOffer, demo: demo, weather: wantsWeather)
+            await model.finishOnboarding(answers, takesMeasuredGoal: takesOffer, weather: wantsWeather)
             isBusy = false
         }
     }

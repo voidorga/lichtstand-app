@@ -21,7 +21,7 @@ public protocol BodyStore: Sendable {
 @MainActor public protocol BodyHost: AnyObject {
     /// Mit Beispieldaten geht nichts nach Apple Health.
     var isBodyDemo: Bool { get }
-    /// Wechselt mit dem Beispiel und beim Löschen aller Daten. Was davor begann, fasst die neuen Daten nicht an.
+    /// Wechselt beim Löschen aller Daten. Was davor begann, fasst die neuen Daten nicht an.
     var bodyGeneration: Int { get }
     /// Was nur in Lichtstand liegt.
     var phoneBody: [BodyResult] { get }
@@ -113,7 +113,7 @@ public protocol BodyStore: Sendable {
         guard let host, !host.isBodyDemo else { return nil }
         var first: (any Error)?
         for result in host.phoneBody where result.kind.healthGroup != nil && !unchecked.contains(result.id) {
-            // Inzwischen alles gelöscht oder Beispieldaten an.
+            // Inzwischen alles gelöscht.
             guard !host.isBodyDemo, host.phoneBody.contains(result) else { continue }
             // Nachgereicht wird oft viel später. Hat eine andere App denselben Wert inzwischen gebracht, stünde er sonst zweimal da.
             if ids == nil, let others = try? await store.body(like: result.standard), others.contains(where: { $0.id != result.id && result.isSameMeasurement(as: $0) }) {

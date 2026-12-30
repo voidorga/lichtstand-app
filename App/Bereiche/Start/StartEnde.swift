@@ -15,7 +15,6 @@ struct StartWerte: Sendable {
 /// Letzte Seite: Ringe mit echten Werten oder leer, nie mit Beispielen.
 struct StartEnde<Rest: View>: View {
     let name: String?, values: StartWerte, isLoading: Bool, offer: GoalOffer?
-    /// Ohne Apple Health auf dem Gerät gibt es nur die Beispieldaten.
     let hasHealth: Bool
     @Binding var takesOffer: Bool
     @Binding var wantsWeather: Bool
@@ -23,7 +22,7 @@ struct StartEnde<Rest: View>: View {
 
     private var text: String {
         let first = "Erholung siehst du nach \(RecoveryReport.firstNight) Nächten mit HRV und Puls, etwa von einer Apple Watch."
-        if !hasHealth { return "Auf diesem Gerät gibt es kein Apple Health. Sieh dir Lichtstand mit Beispieldaten an." }
+        if !hasHealth { return "Auf diesem Gerät gibt es kein Apple Health. Schlaf und Erholung bleiben leer, Belastung zählt ab deinem ersten Training." }
         if isLoading { return "Lichtstand liest deine Werte …" }
         if values.today?.recovery != nil { return "Deine ersten Werte sind da." }
         return values.hasScore ? "Deine ersten Werte sind da. \(first)" : "Schlaf und Belastung erscheinen, sobald Werte da sind. \(first)"

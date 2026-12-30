@@ -9,12 +9,14 @@ public struct CoachValues: Sendable {
         public var vitals: [VitalReport] = [], nutrition: NutritionReport?
         public var hrv: Double?, restingHeartRate: Double?
     }
-    public let isDemo: Bool, needsHealthAccess: Bool
+    public let needsHealthAccess: Bool
     public let age: Double?, sex: Sex
     public var days: [DayKey: Day] = [:]
     public var training: TrainingStatusReport?
     public var plan: TrainingPlan?, completed: Set<UUID> = []
     /// Nur aus mitgelieferten oder freigegebenen Einträgen, wie in den Aktionen des Assistenten.
     public var insights: [JournalInsight] = []
+    /// Das Ziel aus dem Profil, `nil` auch, wenn darin etwas Geschütztes steht.
+    public var personalGoal: String?
     public var biologicalAge: (biological: Double, chronological: Double)?
 }

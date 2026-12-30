@@ -14,10 +14,10 @@ extension LineBreaks {
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten
         auf|schlagen auf|schreibst aufwärm|satz aufwärm|sätze ausdauer|basis ausdauer|training ausein|ander auseinander|gleiten auseinander|ziehen
         ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet aus|geschaltet
-        aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
+        aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|schnitt aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
         bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
-        bein|schlagen bein|schläge bein|schwung bein|strecker beispiel|daten beispiel|wecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
+        bein|schlagen bein|schläge bein|schwung bein|strecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
         benutzer|definierten be|obachtungs|studien bereit|liegt bereit|schaft berg|steiger be|richtigen beschleu|nigen be|schreiben be|schreibung
         be|schrei|bungen be|schwerden bestand|teil bestand|teile bestand|teilen be|stätigung be|teiligten beweg|lichkeit bio|logischen bio|logisches
         bizeps|maschine blut|abnahme blut|abnahmen blut|befunden blut|bildung blut|farbstoff blut|farbstoffs blut|gerinnung blut|körperchen blut|plättchen
@@ -40,7 +40,7 @@ extension LineBreaks {
         ge|speicherte ge|spreizten ge|strecktem ge|streckten ge|streckter ge|strecktes ge|strichelt ge|strichelte gesund|heits|werte ge|wichtetes
         gewichts|gürtel gewichts|ziel gewohn|heiten gleich|gewicht gleich|mäßig gleich|mäßige gleich|zeitig grie|chischer griff|stelle grund|bedarf
         grund|lebens|mittel grund|sprüngen grund|technik grund|umsatz grund|übungen grätsch|sprung gymnastik|ball hacken|schmidt hack|kniebeuge hafer|flocken
-        halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur
+        halb|marathon halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur
         hand|trainer hand|wandern hand|wechsel hantel|scheibe hantel|schwung haselnuss|mus haupt|muskel haupt|muskeln haupt|schlaf haupt|straße
         haut|temperatur hebel|maschine heran|ziehen heraus|suchen herein|ziehen herunter|rutschen herunter|steigen herz|frequenz herz|frequenz|varia|bilität
         herz|infarkt herz|schläge herz|schlägen hier|bleiben hinder|nissen hinter|grund hintergrund|aktuali|sierung hinzu|gefügt hoch|drücken hoch|schieben hoch|springen
@@ -101,7 +101,7 @@ extension LineBreaks {
         rück|gängig nach|tragen liege|stütz körper|fett hand|rücken ge|schlecht ge|sättigte blut|werten bäuch|lings aus|geführt arzt|praxis wider|stand
         wach|phasen vor|schläge ver|glichen ver|gleicht ver|bundene unter|griff über|nommen über|nimmst über|nehmen trai|nieren spätes|tens sicher|heit
         seit|licher schwä|chere profil|bild kreuz|heben inter|valle ent|lastung donners|tag be|schreibt zenti|meter weg|drücken vor|gebeugt ver|standen
-        ver|gleiche um|benennen stress|wert schlum|mern mit|teilung man|schette mager|masse kraft|werte holz|hacker hand|fläche ge|sprächen front|heben
+        ver|gleiche ver|größern ver|größert um|benennen stress|wert schlum|mern mit|teilung man|schette mager|masse kraft|werte holz|hacker hand|fläche ge|sprächen front|heben
         er|scheinen erreich|bar ein|richten brust|mitte aus|gewählt ärzt|lichen an|genommen an|geheftet zusätz|lich zu|geklappt ziga|retten wochen|tage
         weit|sprung waden|heben vor|schlägt vorhe|riger vor|handene vier|füßler ver|rechnen ver|bindest unter|sucht un|bekannte tages|ziele tages|werte
         tages|licht sitz|sprung seit|liches schien|bein rutsch|pads regel|mäßig medi|tation lese|rechte kontin|gent kern|schlaf hammer|curl ge|schützte
@@ -129,6 +129,6 @@ extension LineBreaks {
         grenz|werte grenz|werten um|rechnung zusammen|hing emp|feh|lungen pflanzen|öl gesät|tigten schwings|hackl zu|gesetz|tem aus|drücklich ein|stufung curry|wurst salami|pizza fach|gesell|schaften ver|tretbar zar|garza|deh dahinter|steht
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
-        aller|dings dran|bleibst
+        aller|dings dran|bleibst recht|liches
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

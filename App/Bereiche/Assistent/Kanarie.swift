@@ -34,9 +34,9 @@ import SwiftUI
 @MainActor private final class KanarienWirt: ChatHost {
     let chatID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     let isConfidential = false
-    private let model: AppModel, isMarked: Bool
-    init(_ model: AppModel, isMarked: Bool) { self.model = model; self.isMarked = isMarked }
-    var chatFacts: ChatFacts { model.chatFacts() }
+    private let model: AppModel, isMarked: Bool, consent: ClaudeConsent
+    init(_ model: AppModel, isMarked: Bool, consent: ClaudeConsent = .full) { self.model = model; self.isMarked = isMarked; self.consent = consent }
+    var chatFacts: ChatFacts { model.chatFacts(consent) }
     func readContext() async throws -> ReadContext { try await model.readContext() }
     /// Zwei feste Termine, nie der Kalender des Geräts. Einen Titel mit Geschütztem ersetzt die App durch keinen, dann sind beide Durchgänge gleich.
     func appointments(in period: CalendarPeriod) async -> CalendarAnswer {
@@ -49,7 +49,7 @@ import SwiftUI
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person, .ziel, .bild]
 
     /// Der Name aus dem Profil geht in keine Anfrage.
     static let person = Kanarienprobe(
@@ -57,6 +57,13 @@ private extension Kanarienprobe {
         fill: { model in model.update(\.profile, recompute: false) { $0.name = "Kanarienname" }; return true },
         arrived: { model in model.data.profile.firstName == "Kanarienname" },
         words: ["Kanarienname"])
+
+    /// Ein Ziel, in dem Geschütztes steht, bleibt hier. Dass ein harmloses ankommt und wo es nie steht, prüft `ownGoal`.
+    static let ziel = Kanarienprobe(
+        clear: { model in model.update(\.profile, recompute: false) { $0.personalGoal = nil } },
+        fill: { model in model.update(\.profile, recompute: false) { $0.personalGoal = PersonalGoal("Ferritin über \(CanaryValue.lab.value) bringen") }; return true },
+        arrived: { model in model.data.profile.personalGoal?.text.contains("\(CanaryValue.lab.value)") == true },
+        words: CanaryValue.lab.words + ["Ferritin"])
 
     /// Blutdruck und Blutzucker an jedem Tag.
     static let blut = Kanarienprobe(
@@ -104,6 +111,7 @@ private extension AppModel {
 }
 
 /// Die echte Schätzseite, vorher ohne oder mit auffälligen Werten. Der UI-Test vergleicht, was sie sendet, Byte für Byte.
+/// Mit Werten bleibt das Probebild liegen, solange die Seite offen ist. Erst der Durchgang ohne Werte nimmt es weg, deshalb kommt er im Test zuletzt.
 struct KanarienSchaetzung: View {
     let isMarked: Bool
     @Environment(AppModel.self) private var model
@@ -139,7 +147,8 @@ struct KanarienView: View {
         guard model.phase == .ready, model.today != nil else { return }
         // Die Uhr der Beispieldaten läuft ab 19 Uhr mit. Beide Durchgänge brauchen dieselbe Zeit.
         Pruefansicht.fixedClock = model.clock
-        defer { Pruefansicht.fixedClock = nil }
+        // Das Probebild soll in keinem späteren Test liegen.
+        defer { Pruefansicht.fixedClock = nil; Kanarienprobe.bild.clear(model) }
         // Zwei Anläufe: Mitternacht dazwischen ändert den Tag auch ohne Leck.
         for _ in 0..<2 {
             for probe in Kanarienprobe.all { probe.clear(model) }
@@ -149,7 +158,10 @@ struct KanarienView: View {
             guard Kanarienprobe.all.allSatisfy({ $0.arrived(model) }) else { result = "ohne Daten"; return }
             let marked = try await texts(settled, isMarked: true)
             let found = Kanarienprobe.all.flatMap { $0.words }.filter { word in marked.contains { $0.localizedCaseInsensitiveContains(word) } }
-            if clean == marked, found.isEmpty { result = try await foreignNames() ?? "sauber"; return }
+            if clean == marked, found.isEmpty {
+                if let problem = try await foreignNames() { result = problem; return }
+                result = try await ownGoal() ?? "sauber"; return
+            }
             // Mit den Fundstellen: Sonst ließe sich ein Zufallstreffer nicht von einem Leck unterscheiden.
             let places = found.compactMap { word in marked.lazy.compactMap { text in text.range(of: word, options: .caseInsensitive).map { Self.excerpt(text, at: $0.lowerBound) } }.first }
             result = "Leck \(found.joined(separator: ", ")) \(places.joined(separator: " | ")) \(clean == marked ? "Texte gleich" : CanaryCompare.differences(clean, marked).joined(separator: " | "))"
@@ -176,6 +188,32 @@ struct KanarienView: View {
         if let leak = unasked.first(where: { $0.contains(word) }) { return "Name einer KI \(leak.range(of: word).map { Self.excerpt(leak, at: $0.lowerBound) } ?? "")" }
         guard unasked.allSatisfy({ !$0.isEmpty }), unasked[0].contains("von einer verbundenen KI"), unasked[1].contains("von einer verbundenen KI") else { return "Plan der KI fehlt" }
         return server.bodies.dropFirst().contains { $0.contains(word) } && engine.record.asksFirst ? nil : "Pläne nicht gelesen"
+    }
+
+    /// Ein harmloses Ziel aus dem Profil: Claude bekommt es einmal je Gespräch und nur mit einer Zustimmung, die es nennt, das Modell auf dem iPhone immer.
+    /// In Karten, Rückfragen und Mitteilungen steht es nie. Aktionen, Export und Abgleich prüft der Rechenkern. `nil`: alles in Ordnung.
+    private func ownGoal() async throws -> String? {
+        let word = "Zwirbelziel", before = model.data.profile.personalGoal, changes = model.data.changes
+        model.update(\.profile, recompute: false) { $0.personalGoal = PersonalGoal("\(word) erreichen") }
+        defer { model.update(\.profile, recompute: false) { $0.personalGoal = before }; model.updateChanges { $0 = changes } }
+        let settled = try await model.recomputeForProbe(), context = try await model.readContext(), cardServer = MitschreibServer()
+        guard let question = CoachQuestion(fixed: "Was steht heute an?").outgoing else { return "Frage fehlt" }
+        var sent: [String] = []
+        for consent in [ClaudeConsent(given: [3]), .full] {
+            var log: [String] = []
+            let server = MitschreibServer(), host = KanarienWirt(model, isMarked: false, consent: consent), engine = ChatEngine(server: server, host: host, runner: model.actions)
+            for _ in 0..<2 { _ = await engine.ask(question, model: .standard) { _ in } }
+            withExtendedLifetime(host) { log = server.bodies }
+            guard let last = log.last else { return "Gespräch fehlt" }
+            sent.append(last)
+        }
+        guard !sent[0].contains(word) else { return "Ziel ohne neue Zustimmung" }
+        guard sent[1].components(separatedBy: word).count == 2 else { return "Ziel steht nicht genau einmal im Gespräch" }
+        guard CoachKontext.text(model.coachValues(settled)).contains(word) else { return "Ziel fehlt auf dem iPhone" }
+        if let brief = CardBrief(context) { _ = try? await CardServer.make(brief, on: cardServer) }
+        let hints = (model.today?.briefings ?? []).map { CoachQuestion(about: $0, tags: model.data.tags, foreign: model.foreignTexts).text }
+        let notices = CheckInNotice.planned(model.data.checkIns, after: model.clock, others: 0).map(\.title)
+        return (cardServer.bodies + hints + notices).contains { $0.contains(word) } ? "Ziel in Karten, Rückfragen oder Mitteilungen" : nil
     }
 
     private static func excerpt(_ text: String, at place: String.Index) -> String {
@@ -240,7 +278,7 @@ struct KanarienView: View {
     private func reloaded(_ talk: CoachGespraech) throws -> CoachGespraech {
         var stored = Conversation(at: model.clock, usesMemory: true, provider: .claude, isThorough: false, persona: .calm, sharing: "")
         stored.items = talk.messages.map(\.item)
-        return CoachGespraech(try JSONDecoder().decode(Conversation.self, from: JSONEncoder().encode(stored)), isDemo: model.data.settings.demoMode)
+        return CoachGespraech(try JSONDecoder().decode(Conversation.self, from: JSONEncoder().encode(stored)))
     }
 
     /// Ein echtes Gespräch: alle Fragen an den festen Coach, danach mit Claude die, die das iPhone nicht verlassen dürfen.

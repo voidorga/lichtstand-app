@@ -126,18 +126,11 @@ final class AblaufTests: XCTestCase {
         }
     }
 
-    func testErsterStartMitBeispieldaten() {
-        let user = Bediener(options: ["-start-fertig"])
-        user.tap("Mit Beispieldaten ansehen")
-        user.expect("Erholung", timeout: 20)
-    }
-
-    /// Ohne Apple Health auf dem Gerät bleiben die Beispieldaten.
+    /// Ohne Apple Health auf dem Gerät geht es trotzdem in die App.
     func testEinrichtungOhneAppleHealth() {
         let user = Bediener("startHealth", options: ["-ohnehealth"])
         user.expect("gibt es kein Apple Health", timeout: 20); user.settle(); user.photograph("einrichtung-ohne-health", in: self)
-        user.tap("Weiter"); user.expect("Schritt 10 von 10"); user.expect("Mit Beispieldaten ansehen"); user.settle()
-        XCTAssertFalse(user.element("Lichtstand öffnen").exists, "Ohne Apple Health öffnet sich eine leere App")
+        user.tap("Weiter"); user.expect("Schritt 10 von 10"); user.expect("Belastung zählt ab deinem ersten Training"); user.settle()
         user.photograph("einrichtung-ohne-health-fertig", in: self)
     }
 
@@ -147,11 +140,12 @@ final class AblaufTests: XCTestCase {
         user.expect("Stress und Energie", timeout: 30); user.settle()
         XCTAssertGreaterThan(food.firstMatch.frame.minY, stress.frame.minY, "Ohne Schwerpunkt steht Ernährung schon vorn")
         for (name, picture) in [("Essen", "essen"), ("Training", "training")] {
-            user.tap("Einstellungen")
+            user.tap("Einstellungen"); user.tap("Übersicht, "); XCTAssertTrue(user.app.navigationBars["Übersicht"].waitForExistence(timeout: 10), "Die Seite Übersicht öffnet sich nicht")
             let menu = user.app.buttons["Schwerpunkt"].firstMatch
             XCTAssertTrue(user.scroll(to: menu), "Der Schwerpunkt fehlt in den Einstellungen"); user.settle()
             if name == "Essen" { user.photograph("schwerpunkt-einstellung", in: self) }
             user.tap(menu); user.tap(user.app.buttons[name].firstMatch); user.settle()
+            user.tap(user.app.navigationBars["Übersicht"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
             user.tap(user.app.navigationBars["Einstellungen"].buttons["Schließen"]); user.settle()
             user.photograph("schwerpunkt-\(picture)", in: self)
             if name == "Essen" {
@@ -465,27 +459,22 @@ final class AblaufTests: XCTestCase {
         user.photograph("mitternacht-plus-blatt", in: self)
     }
 
-    /// Eigene Einträge dürfen durch den Demo-Modus weder verschwinden noch mit den Beispieldaten vermischt werden.
-    func testEigenerEintragUeberlebtDemoModus() {
-        let user = Bediener(options: ["-start-fertig"])
+    /// Wer beim Update den früheren Demo-Modus eingeschaltet hatte, sieht danach die eigenen Einträge, und neue bleiben auch nach dem nächsten Start.
+    func testUpdateMitAltemDemoModus() {
+        var user = Bediener(options: ["-start-fertig"])
         user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen")
         user.tap("250 ml")
-        user.expectWater("250 ml")
-        user.open(tab: "Übersicht")
-        switchDemo(user)
-        user.expect("Du siehst Beispieldaten", timeout: 20)
-        user.photograph("ablauf-demo-an", in: self)
-        switchDemo(user)
-        user.expectWater("250 ml")
-        user.photograph("ablauf-demo-aus", in: self)
-    }
-
-    private func switchDemo(_ user: Bediener) {
-        user.tap("Einstellungen")
-        user.toggle("Demo-Modus")
-        XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10), "Der Demo-Modus schaltet nicht um")
-        user.settle()
+        user.expectWater("250 ml"); user.settle()
+        user = Bediener(keepsData: true, options: ["-alter-demo-modus"])
+        user.expectWater("250 ml", timeout: 30)
+        user.photograph("ablauf-update-demo-journal", in: self)
+        user.open(tab: "Übersicht"); user.settle(); user.photograph("ablauf-update-demo-uebersicht", in: self)
+        user.open(tab: "Eintragen")
+        user.tap("250 ml")
+        user.expectWater("500 ml"); user.settle()
+        user = Bediener(keepsData: true)
+        user.expectWater("500 ml", timeout: 30)
     }
 
     func testMahlzeitEintragen() {
@@ -703,22 +692,161 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(user.element("TelefonSeelsorge").exists, "Unter der Rückfrage zu einem Hinweis steht keine Notrufnummer")
     }
 
+    /// Jede Zeile der Einstellungen führt auf ihre Seite und zurück, von oben nach unten: Getippt wird nur, was darunter liegt.
     func testEinstellungenUnterseiten() {
         let user = Bediener("einstellungen")
-        for (row, name) in [("Profil", "profil"), ("Apple Health", "health"), ("Assistent", "assistent"), ("Wie wird gerechnet", "rechnung"), ("Datenquellen", "quellen")] {
+        for group in ["Allgemein", "Verbindungen"] { user.expect(exactly: group, timeout: 20) }
+        user.settle(); user.photograph("einstellungen-oben", in: self)
+        let rows: [(row: String, title: String, sentence: String, name: String)] = [
+            ("Profil", "Profil", "Zielwerte", "profil"), ("Übersicht", "Übersicht", "Wetterdaten von Open-Meteo.com", "uebersicht"), ("Mitteilungen", "Mitteilungen", "Morgenbericht", "mitteilungen"),
+            ("Wecker", "Wecker", "Klingelt spätestens", "wecker"), ("Zyklus", "Zyklus", "Zykluskalender", "zyklus"), ("Apple Health", "Apple Health", "", "health"),
+            ("Kalender", "Kalender", "Geplante Trainings eintragen", "kalender"), ("Assistent", "Assistent", "Ohne Sprachmodell", "assistent"), ("Änderungen", "Änderungen", "", "aenderungen"),
+            ("Daten sichern", "Daten sichern", "Enthält alles, was du in Lichtstand eingetragen hast", "sichern"), ("Wie wird gerechnet", "Wie wird gerechnet?", "Erholung", "rechnung"), ("Datenquellen und Lizenzen", "Datenquellen", "", "quellen")
+        ]
+        for (row, title, sentence, name) in rows {
             user.tap(row)
-            Thread.sleep(forTimeInterval: 0.8)
-            user.photograph("einstellungen-\(name)", pages: name == "rechnung" ? 6 : 2, in: self)
-            user.tap(user.app.navigationBars.buttons.firstMatch)
+            let bar = user.app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 10), "„\(row)“ öffnet nicht die Seite „\(title)“")
+            if !sentence.isEmpty { user.expect(sentence) }
+            user.settle(); user.photograph("einstellungen-\(name)", pages: name == "rechnung" ? 6 : name == "profil" ? 3 : 2, in: self)
+            user.tap(bar.buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
         }
+        user.expectBelow("ersetzen keine ärztliche Untersuchung"); user.expect("Version "); user.settle(); user.photograph("einstellungen-unten", in: self)
         user.tap("Wie wird gerechnet"); user.tap("Erholung")
         user.settle(); user.photograph("einstellungen-rechnung-thema", pages: 2, in: self)
+    }
+
+    /// Dieselben Seiten in größter Schrift und ohne Beispieldaten: ohne Name, ohne Geburtsdatum, ohne Apple Watch.
+    func testEinstellungenGross() {
+        let options = ["-eigene", "-frisch", "-zugriffgefragt", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        let user = Bediener("einstellungen", options: options)
+        user.expect("Geburtsdatum fehlt", timeout: 20); user.settle(); user.photograph("einstellungen-gross", pages: 14, in: self)
+        for (row, title, name) in [("Dein Profil", "Profil", "profil"), ("Übersicht", "Übersicht", "uebersicht"), ("Mitteilungen", "Mitteilungen", "mitteilungen"), ("Daten sichern", "Daten sichern", "sichern")] {
+            let page = Bediener("einstellungen", options: options)
+            // Die Karte heißt für VoiceOver „Profil“.
+            page.tap(name == "profil" ? "Profil" : row)
+            XCTAssertTrue(page.app.navigationBars[title].waitForExistence(timeout: 10), "„\(row)“ öffnet nicht die Seite „\(title)“")
+            page.settle()
+            let small = page.smallTargets()
+            XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe auf „\(title)“: \(small.joined(separator: ", "))")
+            page.photograph("einstellungen-gross-\(name)", pages: name == "profil" ? 11 : 4, in: self)
+        }
+    }
+
+    /// Die Zielwerte öffnen die vorhandenen Blätter und zeigen danach den neuen Stand. Das Profil sichert beim Verlassen und nimmt sie nicht zurück.
+    func testProfilZielwerte() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt"]), sleep = user.element("Schlaf, ", in: .button)
+        user.tap("Profil"); user.expect("Nach Empfehlung"); user.expectBelow("2,5 l"); user.expectBelow("Kein Ziel"); user.settle(); user.photograph("zielwerte", in: self)
+        user.tap(sleep); user.expect("Empfohlen für Erwachsene")
+        XCTAssertFalse(user.element("Der Empfehlung folgen").exists, "Ohne eigenes Ziel gilt die Empfehlung schon")
+        user.tap(user.app.buttons["Mehr"].firstMatch); user.expect("8 Std. 15 Min."); user.tap("Übernehmen")
+        XCTAssertTrue(user.element("Empfohlen für Erwachsene").waitForNonExistence(timeout: 10), "Das Blatt ist noch offen"); user.settle()
+        XCTAssertTrue(sleep.label.contains("8 Std. 15 Min."), "Die Zeile zeigt das neue Ziel nicht: \(sleep.label)")
+
+        // Beim Verlassen sichert die Seite Name und Größe, das neue Schlafziel bleibt.
+        typeName("Alex", user); user.settle()
+        user.tap(user.app.navigationBars["Profil"].buttons.firstMatch); user.expect("Alex"); user.settle(); user.photograph("zielwerte-karte", in: self)
+        user.tap("Profil"); user.settle()
+        XCTAssertTrue(sleep.label.contains("8 Std. 15 Min."), "Nach dem Verlassen ist das Schlafziel weg: \(sleep.label)")
+
+        user.tap(sleep); user.tap("Der Empfehlung folgen"); user.expect("Es gilt wieder die Empfehlung"); user.settle(); user.photograph("zielwerte-empfehlung", in: self); user.tap("Übernehmen")
+        user.expect("Nach Empfehlung"); user.settle()
+
+        user.tap("Kalorien und Protein"); user.toggle("Automatisch aus dem Verbrauch"); user.settle()
+        user.tap(user.app.navigationBars["Ziele"].buttons["Sichern"]) { user.app.navigationBars["Ziele"].waitForNonExistence(timeout: 10) }
+        // Nur diese Zeile: „Maximalpuls automatisch“ steht weiter unten auf derselben Seite.
+        user.settle(); let food = user.element("Kalorien und Protein", in: .button)
+        XCTAssertFalse(food.label.contains("Automatisch"), "Das feste Kalorienziel steht nicht im Profil: \(food.label)"); user.photograph("zielwerte-kalorien", in: self)
+        for row in ["Wasser", "Gewicht"] {
+            user.tap(row); let bar = user.app.navigationBars["Ziele"]
+            XCTAssertTrue(bar.waitForExistence(timeout: 10), "„\(row)“ öffnet die Ziele nicht")
+            user.tap(bar.buttons["Abbrechen"]) { bar.waitForNonExistence(timeout: 10) }
+        }
+    }
+
+    /// „Mein Ziel“ eintragen, ändern und löschen. Es steht im Profil und auf der Karte in den Einstellungen, auch nach dem Verlassen der Seite.
+    func testMeinZiel() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch"])
+        user.tap("Profil"); user.expect("Worauf arbeitest du hin?"); user.settle(); user.photograph("ziel-leer", in: self)
+        user.tap("Worauf arbeitest du hin?"); let sheet = user.sheetTitle("Mein Ziel")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "Das Blatt geht nicht auf")
+        XCTAssertFalse(user.app.buttons["Sichern"].firstMatch.isEnabled, "Leer lässt sich nichts sichern"); XCTAssertFalse(user.app.buttons["Ziel löschen"].exists)
+        user.expect("Sobald du hier einen Satz sicherst")
+        user.type("Einen Halbmarathon laufen", into: goalField(user)); user.expect("Der Assistent kennt diesen Satz"); user.expect("25 von 120 Zeichen")
+        user.settle(); user.photograph("ziel-eingabe", in: self)
+        user.app.typeText("\n"); XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
+        user.expect("25 von 120 Zeichen"); save(sheet, user)
+        user.expect("Einen Halbmarathon laufen"); user.settle(); user.photograph("ziel-profil", in: self)
+        user.tap(user.app.navigationBars["Profil"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
+        user.expect("Einen Halbmarathon laufen"); user.settle(); user.photograph("ziel-einstellungen", in: self)
+
+        // Ein geschützter Wert: Der Satz bleibt hier, und die App sagt es am Feld und auf der Karte.
+        user.tap("Profil"); user.tap("Mein Ziel, ")
+        user.type(", Ferritin über 100", into: goalField(user), at: endOfGoal(user)); user.expect("Der Assistent kennt diesen Satz nicht"); user.settle(); user.photograph("ziel-geschuetzt", in: self)
+        save(sheet, user); user.expect("Bleibt auf deinem iPhone"); user.settle(); user.photograph("ziel-geschuetzt-profil", in: self)
+
+        // Verworfen wird mit dem X, gelöscht erst nach der Rückfrage.
+        user.tap("Mein Ziel, "); user.type(" und mehr", into: goalField(user), at: endOfGoal(user)); user.tap("Abbrechen")
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen"); user.settle()
+        XCTAssertFalse(user.element("und mehr").exists, "Verworfenes wurde gesichert")
+        user.tap("Mein Ziel, "); user.tap("Ziel löschen"); user.expect("Das lässt sich nicht rückgängig machen"); user.settle(); user.photograph("ziel-loeschen", in: self)
+        user.tap(user.app.buttons["Löschen"].firstMatch); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
+        user.expect("Worauf arbeitest du hin?"); XCTAssertFalse(user.element("Halbmarathon").exists, "Das Ziel steht noch da")
+    }
+
+    /// Die Zustimmung zu Claude stammt aus der Zeit vor dem Ziel: Die App fragt beim Sichern. Ohne Ja bleibt der Satz da und wartet, danach fragt sie nicht mehr.
+    func testZielAlteZustimmung() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-server-nachgestellt", "text", "-zustimmung-ohne-ziel"]), sheet = user.sheetTitle("Mein Ziel")
+        user.tap("Profil"); user.tap("Worauf arbeitest du hin?"); user.type("Zehn Kilometer am Stück", into: goalField(user)); user.expect("Claude kennt diesen Satz erst")
+        user.tap(user.app.buttons["Sichern"].firstMatch); user.expect("Darf Claude dein Ziel kennen?"); user.settle(); user.photograph("ziel-zustimmung", in: self)
+        user.tap("Nur auf dem iPhone"); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
+        user.expect("Claude kennt dein Ziel noch nicht"); user.settle(); user.photograph("ziel-wartet", in: self)
+        user.tap("Mein Ziel, "); user.tap(user.app.buttons["Sichern"].firstMatch); user.tap("Zustimmen"); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
+        user.settle(); XCTAssertFalse(user.element("Claude kennt dein Ziel noch nicht").exists, "Nach dem Ja wartet es noch")
+        user.tap("Mein Ziel, "); user.expect("Der Assistent kennt diesen Satz"); save(sheet, user)
+    }
+
+    /// Der längste Satz in größter Schrift, im Blatt, im Profil und in den Einstellungen.
+    func testMeinZielGross() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        user.tap("Profil"); user.tap("Worauf arbeitest du hin?")
+        // 125 Zeichen, bei 120 ist Schluss.
+        user.type(String(repeating: "Jeden Tag etwas mehr laufen. ", count: 4) + "Und dann!", into: goalField(user)); user.settle(); user.photograph("ziel-gross-eingabe", in: self)
+        // Beim Tippen steht „Sichern“ über der Tastatur, und die Eingabetaste schließt sie, statt einen Absatz zu schreiben.
+        let button = user.app.buttons["Sichern"].firstMatch, keyboard = user.app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.exists, "Die Tastatur ist schon zu"); XCTAssertLessThanOrEqual(button.frame.maxY, keyboard.frame.minY, "„Sichern“ liegt unter der Tastatur")
+        XCTAssertTrue(user.isReachable(button), "„Sichern“ ist verdeckt")
+        user.app.typeText("\n"); XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
+        user.settle(); user.photograph("ziel-gross-fertig", pages: 3, in: self)
+        user.expectBelow("120 von 120 Zeichen")
+        let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe im Blatt: \(small.joined(separator: ", "))")
+        user.tap("Sichern"); XCTAssertTrue(user.sheetTitle("Mein Ziel").waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
+        user.expect("Jeden Tag etwas mehr"); user.settle(); user.photograph("ziel-gross-profil", pages: 3, in: self)
+        user.tap(user.app.navigationBars["Profil"].buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("ziel-gross-einstellungen", pages: 2, in: self)
+    }
+
+    /// Überschrift, Karte und Feld heißen gleich, gemeint ist das Feld.
+    func goalField(_ user: Bediener) -> XCUIElement {
+        let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Mein Ziel' AND elementType IN {49, 52}")).firstMatch
+        XCTAssertTrue(field.isThere(within: 8), "Das Feld für das Ziel fehlt")
+        return field
+    }
+    /// Das Feld steht unter Bild, Ziel und Zielwerten, je nach iPhone also unter dem Rand.
+    func typeName(_ name: String, _ user: Bediener) {
+        let field = user.app.textFields["Name"].firstMatch
+        XCTAssertTrue(user.reach(field), "Das Feld für den Namen ist nicht zu erreichen"); user.type(name, into: field)
+    }
+    /// Hinter dem letzten Buchstaben, damit Getipptes dort landet.
+    private func endOfGoal(_ user: Bediener) -> XCUICoordinate { goalField(user).coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)) }
+    private func save(_ sheet: XCUIElement, _ user: Bediener) {
+        user.tap(user.app.buttons["Sichern"].firstMatch); XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Das Blatt ist noch offen")
     }
 
     /// Der gemerkte Maximalpuls steht mit Datum im Profil. Verworfen gilt der nächste, dann die Schätzung, und alles lässt sich zurückholen.
     func testMaximalpuls() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-hoechstpuls"])
-        user.tap("Profil"); user.expect("204 S/min"); user.expect("Erreicht am"); user.settle(); user.photograph("maximalpuls", in: self)
+        user.tap("Profil"); user.expectBelow("204 S/min"); user.expectBelow("Erreicht am"); user.settle(); user.photograph("maximalpuls", in: self)
         user.tap("Messwert verwerfen"); user.expect("199 S/min")
         user.tap("Messwert verwerfen"); user.expect("Geschätzt"); user.settle(); user.photograph("maximalpuls-verworfen", in: self)
         user.tap("Verworfene wieder zulassen"); user.expect("204 S/min")
@@ -757,7 +885,7 @@ final class AblaufTests: XCTestCase {
         let bar = user.app.navigationBars["Erholung"], from = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
         from.press(forDuration: 0.1, thenDragTo: user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)), withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "Herunterwischen schließt das Blatt nicht")
-        user.expect("Du siehst Beispieldaten")
+        user.expect(Bediener.written(.dateTime.month(.wide)))
     }
 
     /// „Dazu nachfragen“ aus dem Blatt eines Werts: Es schließt, das Gespräch geht auf, danach ist der Wert wieder da und dann die Übersicht.
@@ -814,7 +942,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die Frage bleibt stehen")
     }
 
-    /// „Nicht jetzt“ gilt auch nach dem nächsten Start, und mit Beispieldaten fragt die App nie.
+    /// „Nicht jetzt“ gilt auch nach dem nächsten Start, und wer einen Namen hat, wird nie gefragt.
     func testNameNichtJetzt() {
         let user = Bediener("heute", options: ["-frisch", "-eigene"])
         user.tap("Wie heißt du?")
@@ -825,16 +953,15 @@ final class AblaufTests: XCTestCase {
         let again = Bediener("heute", options: ["-eigene"])
         again.expect("Guten Tag!", timeout: 20); again.settle()
         XCTAssertFalse(again.element("Wie heißt du?").exists, "Nach dem nächsten Start fragt die App wieder")
-        let demo = Bediener("heute", options: ["-frisch"])
-        demo.expect("Du siehst Beispieldaten", timeout: 20)
-        XCTAssertFalse(demo.element("Wie heißt du?").exists, "Mit Beispieldaten fragt die App nach dem Namen")
+        let named = Bediener("heute", options: ["-frisch"])
+        named.expect(Bediener.written(.dateTime.month(.wide)), timeout: 20); named.settle()
+        XCTAssertFalse(named.element("Wie heißt du?").exists, "Die App fragt nach dem Namen, obwohl sie ihn kennt")
     }
 
     /// Unter der Begrüßung hat jede Zeile ihre ganze Tippfläche, keine ragt in die nächste.
     func testKopfOhneUeberlappung() {
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        let cases = [(["-wetterfall", "aus"], "Wetter einschalten", "Du siehst Beispieldaten"), (["-wetter"], "Bedeckt, 4 Grad in Hamburg", "Du siehst Beispieldaten"),
-                     (["-frisch", "-eigene", "-wetterfall", "aus"], "Wie heißt du?", "Wetter einschalten")]
+        let cases = [(["-frisch", "-eigene", "-wetter"], "Wie heißt du?", "Bedeckt, 4 Grad in Hamburg"), (["-frisch", "-eigene", "-wetterfall", "aus"], "Wie heißt du?", "Wetter einschalten")]
         for (options, first, second) in cases {
             for size in [[], large] {
                 let user = Bediener("heute", options: options + size)

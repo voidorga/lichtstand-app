@@ -13,7 +13,8 @@ struct World: Sendable {
         return World(own: UserCollections(demo: demo), records: demo.input.records)
     }()
 
-    init(own: UserCollections, records: [DayKey: DayRecord]) { self.own = own; self.records = records; output = EngineOutput(); compute() }
+    /// Ohne das Ziel aus den Beispieldaten: Es steht vor jeder ersten Frage, Tests dazu tragen es selbst ein.
+    init(own: UserCollections, records: [DayKey: DayRecord]) { self.own = own; self.own.profile.personalGoal = nil; self.records = records; output = EngineOutput(); compute() }
 
     /// Rechnet alles neu, damit ein Wert auch auf dem Umweg über die Berichte auffiele.
     mutating func compute() {
@@ -212,7 +213,9 @@ final class FakeApp: ActionHost, ChatHost {
     var gap: ChatFacts.HealthGap?
     /// Wie im Gespräch eingestellt.
     var usesMemory = true, isConfidential = false
-    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080), gap: gap, usesMemory: usesMemory, isConfidential: isConfidential) }
+    /// Wozu die Person bei Claude ja gesagt hat.
+    var consent = ClaudeConsent.full
+    var chatFacts: ChatFacts { ChatFacts(world.own, page: .sleep, valuesFrom: world.now.addingTimeInterval(-1080), gap: gap, consent: consent, usesMemory: usesMemory, isConfidential: isConfidential) }
     /// Wie in der App: erst einrechnen lassen, dann lesen.
     func readContext() async throws -> ReadContext {
         let work = duringRead

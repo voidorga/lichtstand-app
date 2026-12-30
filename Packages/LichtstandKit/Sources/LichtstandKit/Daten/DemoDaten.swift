@@ -1,3 +1,5 @@
+#if DEBUG
+// Nur für Tests und Bilder: Die ausgelieferte App enthält keine Beispieldaten.
 import Foundation
 
 /// Erfundener, aber realistischer Verlauf: sportlich, 38 Jahre, Kraft, Laufen, Rad und Fußball mit Uhr, selten eine Einheit ohne.
@@ -80,6 +82,7 @@ private struct DemoMaker {
         profile.name = "Demo"; profile.sex = .male; profile.heightCm = 176; profile.weightGoalKg = 75
         profile.birthDate = calendar.date(byAdding: .day, value: -13_900, to: today.start(calendar))
         profile.lifestyle = Lifestyle(isDone: true); profile.seenAgeWeek = today.monday; profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
+        profile.personalGoal = PersonalGoal("Einen Halbmarathon unter zwei Stunden laufen")
         let input = EngineInput(records: records, profile: profile, strength: sessions, journal: journal, tags: DefaultTags.start, meals: meals)
         return (input, StarterRoutines.all, plan(trainedToday: records[today]?.workouts.isEmpty == false))
     }
@@ -487,3 +490,4 @@ public extension DayRecord {
     /// Für Bilder: eine Nacht ohne HRV.
     mutating func dropVariability() { overnightRMSSD = nil; overnightHRV = nil; hrv = [] }
 }
+#endif

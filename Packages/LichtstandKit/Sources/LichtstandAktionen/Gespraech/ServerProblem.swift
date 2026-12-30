@@ -15,7 +15,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         // Recherche im Netz.
         case researchOff = "research_off"
         // Auf dem iPhone festgestellt.
-        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged, photosFull
+        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged, goalChanged, photosFull
         case calendarChanged
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
@@ -44,7 +44,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
     public func remedies(hasEffect: Bool, hasPhoto: Bool = false) -> [Remedy] {
         let known: [Remedy] = switch code {
         case .interrupted where hasEffect: [.retry]
-        case .invalidRequest, .conversationTooLong, .memoryChanged, .calendarChanged, .photosFull: [.newChat]
+        case .invalidRequest, .conversationTooLong, .memoryChanged, .goalChanged, .calendarChanged, .photosFull: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
         case .inviteInvalid: [.signIn]
         case .noConsent: [.settings, .withoutClaude]
@@ -105,6 +105,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .addressNotAllowed: "Lichtstand unterstützt diese KI noch nicht. Es wurde nichts freigegeben."
         case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
         case .changeClosed: "Dieser Vorschlag ist nicht mehr offen."
+        case .goalChanged: "Dieses Gespräch kennt dein Ziel aus dem Profil noch so, wie es vorher war. Davon geht nichts mehr an Claude. Beginne ein neues."
         case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
         case .photosFull: "In diesem Gespräch stecken schon \(CoachQuestion.mostPhotos) Fotos, mehr gehen nicht. In einem neuen kannst du wieder eins anhängen."
         case .researchOff: "Die Suche im Netz macht gerade Pause. Versuche es später noch einmal."

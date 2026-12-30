@@ -14,7 +14,7 @@ struct StandEntry: TimelineEntry {
     var today: Snapshot? { snapshot.flatMap { $0.day == DayKey(date) ? $0 : nil } }
     var bedtime: Date? { snapshot?.bedtime.flatMap { today != nil || $0 > date ? $0 : nil } }
 
-    /// Beispiel für die Widget-Auswahl, solange es noch keinen echten Stand gibt.
+    /// Platzhalter für die Widget-Auswahl von iOS, solange es noch keinen echten Stand gibt.
     static func sample(_ now: Date) -> StandEntry {
         let start = DayKey(now).start()
         let energy = [38.0, 62, 84, 80, 71, 66, 58, 49], stress = [12.0, 10, 24, 41, 55, 38, 46, 30]
@@ -81,11 +81,11 @@ enum Metric: String, CaseIterable {
     func inline(_ snapshot: Snapshot?) -> String { text(snapshot) + (isPercent && value(snapshot) != nil ? " %" : "") }
     /// Sichtbarer Name in schmalen Zeilen: „Stress Ø“ beim Tagesmittel. Vorgelesen wird `label`.
     func title(_ snapshot: Snapshot?) -> String {
-        name + (self == .stress && snapshot?.stressIsAverage == true ? " Ø" : "") + (snapshot?.isDemo == true ? " (Beispiel)" : "")
+        name + (self == .stress && snapshot?.stressIsAverage == true ? " Ø" : "")
     }
-    /// Name mit dem Hinweis auf Tagesmittel und Demo-Modus.
+    /// Name mit dem Hinweis auf das Tagesmittel.
     func label(_ snapshot: Snapshot?) -> String {
-        name + (self == .stress && snapshot?.stressIsAverage == true ? ", Tagesmittel" : "") + (snapshot?.isDemo == true ? " (Beispiel)" : "")
+        name + (self == .stress && snapshot?.stressIsAverage == true ? ", Tagesmittel" : "")
     }
     /// Zielbereich, nur bei der Belastung.
     func target(_ snapshot: Snapshot?) -> LoadTarget? { self == .load ? snapshot?.target : nil }
@@ -138,8 +138,7 @@ struct WidgetTicks: View {
 /// Ring mit Zahl für einen der fünf Werte.
 struct MetricRing: View {
     let metric: Metric, snapshot: Snapshot?, size: CGFloat
-    /// `marksDemo` aus, wenn das Widget „Beispiel“ schon selbst nennt.
-    var showsSymbol = false, showsUnit = false, marksDemo = true
+    var showsSymbol = false, showsUnit = false
 
     var body: some View {
         GeometryReader { geo in
@@ -151,11 +150,7 @@ struct MetricRing: View {
                         Text.ganz(metric.text(snapshot)).font(.figure(size))
                         if showsUnit, metric.isPercent, metric.value(snapshot) != nil { Text("%").font(.system(size: size * 0.6, weight: .semibold)) }
                     }.lineLimit(1).minimumScaleFactor(0.5)
-                    // Rund ist nur Platz für eines von beiden, und Beispieldaten müssen erkennbar sein.
-                    if showsSymbol {
-                        if marksDemo, snapshot?.isDemo == true { Text("Bsp.").font(.system(size: size * 0.45, weight: .semibold)) }
-                        else { Image(systemName: metric.symbol).font(.system(size: size * 0.5)).foregroundStyle(metric.color) }
-                    }
+                    if showsSymbol { Image(systemName: metric.symbol).font(.system(size: size * 0.5)).foregroundStyle(metric.color) }
                 }
                 .foregroundStyle(Theme.text).padding(.horizontal, width * 0.14)
             }
@@ -165,16 +160,6 @@ struct MetricRing: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(metric.label(snapshot))
         .accessibilityValue(metric.spoken(snapshot))
-    }
-}
-
-/// Zeile unter den Werten, solange der Demo-Modus an ist.
-struct DemoLine: View {
-    let snapshot: Snapshot?
-    var body: some View {
-        if snapshot?.isDemo == true {
-            Text("Beispieldaten").font(.system(size: 10)).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
-        }
     }
 }
 

@@ -17,7 +17,7 @@ final class ClaudeLeitung: ChatHost {
         usesMemory = talk?.usesMemory ?? true; isConfidential = talk?.isConfidential ?? false
     }
 
-    var chatFacts: ChatFacts { model.chatFacts(usesMemory: usesMemory, isConfidential: isConfidential) }
+    var chatFacts: ChatFacts { model.chatFacts(ServerZugang.shared.consent, usesMemory: usesMemory, isConfidential: isConfidential) }
     func readContext() async throws -> ReadContext { try await model.readContext() }
     func appointments(in period: CalendarPeriod) async -> CalendarAnswer { KalenderZugang.shared.appointments(in: period) }
     var sharedCalendars: Set<String> { KalenderZugang.shared.sharedCalendars }

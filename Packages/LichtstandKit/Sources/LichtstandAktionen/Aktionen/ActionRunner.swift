@@ -448,7 +448,7 @@ public final class ActionRunner {
     private static let replaced = "Inzwischen zeigt Lichtstand andere Daten."
     private static func unsaved(_ error: Error) -> String { "Sichern fehlgeschlagen: \(error.localizedDescription)" }
 
-    /// `nil` auch dann, wenn inzwischen der Demo-Modus wechselte oder alles gelöscht wurde.
+    /// `nil` auch dann, wenn inzwischen alles gelöscht wurde.
     private func change(_ id: UUID) -> ChangeRecord? { host.changes.first { $0.id == id } }
     private func put(_ record: ChangeRecord) { host.updateChanges { $0.put(record) } }
     private func discard(_ id: UUID, restoring old: ChangeRecord?) {

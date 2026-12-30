@@ -233,10 +233,7 @@ final class UnterseitenTests: XCTestCase {
     /// Zeichnet die Widgets in echter Größe, ohne sie auf einen Home-Bildschirm zu legen.
     func testWidgets() throws {
         let full = StandEntry.sample(Date()), empty = StandEntry(date: Date(), snapshot: nil)
-        var sample = full.snapshot
-        sample?.isDemo = true
-        let demo = StandEntry(date: full.date, snapshot: sample)
-        for (name, stand) in [("voll", full), ("leer", empty), ("beispiel", demo)] {
+        for (name, stand) in [("voll", full), ("leer", empty)] {
             try draw("widgets-\(name)") {
                 HStack {
                     self.home(170, .recovery) { EinWertView(entry: WertEntry(stand: stand, metric: .recovery)) }

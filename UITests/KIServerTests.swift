@@ -668,7 +668,8 @@ final class KIServerTests: XCTestCase {
 
     /// Laborwerte, Zyklus, Blutzucker, Blutdruck und nicht freigegebene Einträge ändern an der gesendeten Schätzung kein Byte.
     func testEssenKanarie() {
-        let bodies = ["schaetzungOhneWerte", "schaetzungMitWerten"].map { screen in
+        // Ohne Werte zuletzt: Dieser Durchgang räumt auf, sonst läge das Probebild in späteren Tests.
+        let bodies = ["schaetzungMitWerten", "schaetzungOhneWerte"].map { screen in
             let user = open(screen, "text")
             user.expect("Was hast du gegessen?", timeout: 40)
             estimate(user); user.expect("Bergkäse", timeout: 20)

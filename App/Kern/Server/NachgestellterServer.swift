@@ -6,7 +6,7 @@ import Observation
 import SwiftUI
 
 /// Nur für Tests im Simulator: antwortet an Stelle des Servers, ohne Netz. Start: `-server-nachgestellt <Fall>`, dazu
-/// `-zustimmung-alt` für eine Zustimmung, die nicht mehr reicht, `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
+/// `-zustimmung-alt` für eine Zustimmung, die nicht mehr reicht, `-zustimmung-ohne-ziel` für eine, die weiter gilt, aber das Ziel aus dem Profil noch nicht nennt, `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
 /// `-alter-schluessel`, wenn außerdem ein eigener Schlüssel aus Fassung 1.0 da ist. Die Ströme sind gebaut wie die in `Vertrag/beispiele`.
 final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     /// Fälle bis `offlineSpaet` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
@@ -57,8 +57,6 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         return Fall(rawValue: args[i + 1]) ?? .text
     }()
     static let isOn = fall != nil
-    /// `-server-beispiel`: Beispieldaten sperren den Server wie in der echten App.
-    static let isDemo = isOn && Pruefansicht.arguments.contains("-server-beispiel")
     static let isMoved = isOn && Pruefansicht.arguments.contains("-server-umzug")
     static let isSignedIn = isOn && !isMoved && !Pruefansicht.arguments.contains("-server-neu")
     static let hasOldKey = Pruefansicht.arguments.contains("-alter-schluessel")

@@ -14,8 +14,6 @@ private struct EintragMeldung: ViewModifier {
         return content
             .tagebuchHinweis(hint, undo: undo)
             .haptic(.tap, trigger: router.barShowsClose) { _, isOpen in isOpen }
-            // Der Eintrag gehört zu den Daten, die eben noch zu sehen waren.
-            .onChange(of: model.data.settings.demoMode) { router.entryHint = nil }
     }
 
     private func undo(_ value: LocalValue) {

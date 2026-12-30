@@ -20,6 +20,8 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
     case fotospuren
+    /// Prüft den Speicher für eigene Fotos im Simulator.
+    case fotomappe
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
     case eigeneKI
@@ -35,7 +37,7 @@ enum Pruefansicht: String, CaseIterable {
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
 
-    /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
+    /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch Beispieldaten zeigen.
     static let arguments: [String] = {
         #if targetEnvironment(simulator)
         return ProcessInfo.processInfo.arguments
@@ -157,6 +159,8 @@ enum Pruefansicht: String, CaseIterable {
     }()
     /// Die Plandatei ist beim Start beschädigt.
     static let breaksPlans = arguments.contains("-plaene-defekt")
+    /// `-alter-demo-modus`: Vor dem Update war der frühere Demo-Modus eingeschaltet.
+    static let hadDemoMode = arguments.contains("-alter-demo-modus")
     /// `-kalender <fall>`: was im nachgestellten Kalender steht, siehe `NachgestellterKalender`.
     static let calendarSample: String? = {
         guard let i = arguments.firstIndex(of: "-kalender"), arguments.indices.contains(i + 1) else { return nil }
@@ -250,6 +254,7 @@ enum Pruefansicht: String, CaseIterable {
         case .koerperwertEintrag: KoerperwertEintrag()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()
+        case .fotomappe: FotomappeProbe()
         case .kalenderZustimmung: KalenderZustimmung {}
         case .kalenderEcht: KalenderEchtprobe()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())

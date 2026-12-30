@@ -159,7 +159,6 @@ enum Daytime {
 private struct TodayHeader: View {
     private enum Page: String, Identifiable { case name, weather; var id: String { rawValue } }
     @Environment(AppModel.self) private var model
-    @Environment(AppRouter.self) private var router
     @State private var page: Page?
 
     var body: some View {
@@ -170,7 +169,6 @@ private struct TodayHeader: View {
                 if model.selectedDay != .today {
                     link("Zurück zu heute", symbol: "arrow.uturn.backward", haptic: nil) { model.selectedDay = .today }
                 } else { today }
-                if model.data.settings.demoMode { link("Du siehst Beispieldaten", symbol: "arrow.right") { router.sheet = .einstellungen } }
             }
             .font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.top, -Theme.Space.xs).padding(.bottom, -Theme.Space.s)
         }

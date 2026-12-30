@@ -113,6 +113,7 @@ public struct DocumentStore: Sendable {
     #endif
 }
 
+#if DEBUG
 public extension HealthDocument {
     /// Erfundene Dokumente für die Beispieldaten. Die Seiten dazu zeichnet die App.
     static func samples(today: DayKey) -> [HealthDocument] {
@@ -123,3 +124,4 @@ public extension HealthDocument {
         return [sample(1, "Körperscan im Studio", .body, daysAgo: 12), sample(2, "Großes Blutbild", .blood, daysAgo: 20, pages: 2), sample(3, "Bericht vom Hausarzt", .letter, daysAgo: 75)]
     }
 }
+#endif

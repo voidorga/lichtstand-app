@@ -120,22 +120,6 @@ final class ZyklusTests: XCTestCase {
         user.open(tab: "Journal")
         XCTAssertFalse(user.element("Periode").exists)
     }
-
-    func testDemoSchreibtNicht() {
-        let user = Bediener("heute", options: ["-zyklus"])
-        user.settle()
-        user.tap("Periode ab etwa")
-        user.tap("Stark")
-        XCTAssertTrue(user.app.buttons["Stark"].isSelected)
-        user.tap(user.app.navigationBars.buttons.firstMatch)
-        user.tap("Einstellungen")
-        user.toggle("Demo-Modus")
-        XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10))
-        user.settle()
-        user.tap("Noch keine Einträge")
-        user.expect("Noch keine Periode eingetragen")
-        user.photograph("zyklus-demo-aus", in: self)
-    }
 }
 
 /// Den Health-Dialog zeigt iOS nur einmal. `Scripts/uitests.sh` setzt den Simulator deshalb vor dieser Klasse zurück.

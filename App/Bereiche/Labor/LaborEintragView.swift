@@ -480,7 +480,7 @@ struct LaborEintragView: View {
     }
 
     /// Nur das große Blatt hat einen Entwurf; „Fehlende eintragen“ lässt ihn liegen.
-    private var ownsDraft: Bool { !model.data.settings.demoMode && fixedDay == nil && preset.isEmpty }
+    private var ownsDraft: Bool { !model.showsSamples && fixedDay == nil && preset.isEmpty }
 
     private func keep() {
         guard ownsDraft else { return }
