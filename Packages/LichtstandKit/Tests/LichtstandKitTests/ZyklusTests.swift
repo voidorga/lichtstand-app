@@ -205,17 +205,16 @@ import Testing
         try #require(UserCollections.files.first { $0.file == "zyklus.json" }).encode(data.own)
     }
 
-    @Test func demoAendertEigenesNicht() throws {
+    @Test func beispielAendertEigenesNicht() throws {
         var data = UserData()
         data.change(\.cycle) { $0.set(.light, on: lastDay, keepsDeletion: false) }
         let before = try file(data)
-        data.change(\.settings) { $0.demoMode = true }
+        data.useSamples()
         data.show(sample: UserCollections(demo: DemoData.make(days: 20, now: at(lastDay, 19), calendar: berlin)), for: lastDay)
         #expect(data.shown.cycle.count > 30)
         data.change(\.cycle) { $0.set(.heavy, on: lastDay, keepsDeletion: false) }
         #expect(try file(data) == before)
-        data.change(\.settings) { $0.demoMode = false }
-        #expect(data.shown.cycle == [CycleEntry(day: lastDay, mark: .light)])
+        #expect(data.own.cycle == [CycleEntry(day: lastDay, mark: .light)])
     }
 
     @Test func geaenderterEintragBleibtBeimUmzug() {
@@ -245,7 +244,7 @@ import Testing
         #expect(export.components(separatedBy: "spotting").count == 2)        // nur die eigene Sammlung
         #expect(export.contains("\"cycle\""))
         let output = run(records)
-        let snapshot = Snapshot(output: output, day: lastDay, record: records[lastDay], profile: adult, now: at(lastDay, 22), isDemo: false)
+        let snapshot = Snapshot(output: output, day: lastDay, record: records[lastDay], profile: adult, now: at(lastDay, 22))
         let text = try #require(String(data: try JSONEncoder().encode(snapshot), encoding: .utf8))
         for word in ["cycle", "spotting", "period"] { #expect(!text.contains(word), "\(word)") }
     }

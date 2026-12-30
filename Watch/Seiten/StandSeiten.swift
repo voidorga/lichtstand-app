@@ -18,7 +18,6 @@ private struct StandTitle: View {
     private var detail: String {
         let day = WatchText.day(snapshot.day)
         let lead = isAverage ? "Mittel · " : ""
-        if snapshot.isDemo { return lead + (model.isStale ? "Beispiel, \(day)" : "Beispiel") }
         return lead + (model.isStale ? day : isAverage ? Format.time(snapshot.updated) : "Stand \(Format.time(snapshot.updated))")
     }
 }
@@ -158,7 +157,7 @@ struct NachtPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            WatchTitle("Heute Nacht", detail: snapshot.isDemo ? "Beispiel" : nil)
+            WatchTitle("Heute Nacht")
             if let bedtime = model.bedtime {
                 VStack(alignment: .leading, spacing: -2) {
                     Text.ganz("Ins Bett um").font(.footnote).foregroundStyle(Theme.textSoft)

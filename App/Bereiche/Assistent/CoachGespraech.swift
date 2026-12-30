@@ -110,8 +110,6 @@ final class CoachGespraech {
     @ObservationIgnored private var isSaved: Bool
     /// Aus der Ablage geholt.
     @ObservationIgnored private var isLoaded: Bool
-    /// Beispieldaten und eigene Daten haben getrennte Gespräche.
-    @ObservationIgnored private var isDemo: Bool?
     /// Womit es beginnt. Das nächste Gespräch ist wieder ein gewöhnliches, deshalb steht es nicht im Plan.
     @ObservationIgnored private var origin = Conversation.Origin.chat
     @ObservationIgnored private var title = ""
@@ -126,8 +124,8 @@ final class CoachGespraech {
     convenience init(about card: AssistantCard) { self.init(.normal); origin = .card(card.title) }
 
     /// Ein gespeichertes Gespräch. Eine Antwort, die beim Beenden der App noch lief, gilt als abgebrochen: Von selbst fragt niemand noch einmal.
-    init(_ stored: Conversation, isDemo: Bool) {
-        id = stored.id; isLoaded = true; isSaved = true; self.isDemo = isDemo; stage = .begun(stored); chat = stored.chat
+    init(_ stored: Conversation) {
+        id = stored.id; isLoaded = true; isSaved = true; stage = .begun(stored); chat = stored.chat
         messages = stored.items.map(Message.init)
         // Die Aufgabe bleibt eine Aufgabe, auch bei einem neuen Versuch nach dem Neustart.
         // Entscheidend ist die Herkunft: Fehlt der Termin, gilt der Beginn des Gesprächs, und die Sperre für Änderungen bleibt.
@@ -147,11 +145,8 @@ final class CoachGespraech {
     /// Der Verlauf für Claude, wie er gerade ist.
     private var record: ChatRecord? { line?.engine.record ?? chat }
 
-    /// Ob es hierher sichern darf.
-    private func belongs(to model: AppModel) -> Bool { isSaved && isDemo ?? model.data.settings.demoMode == model.data.settings.demoMode }
-
     func save(_ model: AppModel) {
-        guard stage.begun != nil, belongs(to: model) else { return }
+        guard stage.begun != nil, isSaved else { return }
         let items = messages.map(\.item), chat = record
         model.update(\.talks, recompute: false) { [stage, isLoaded] in $0.keep(stage, items, chat, isLoaded: isLoaded, at: Gespraeche.now) }
     }
@@ -160,16 +155,15 @@ final class CoachGespraech {
     private func begin(_ model: AppModel) {
         guard stage.begun == nil else { return }
         let settings = model.data.settings
-        isDemo = settings.demoMode
         stage.begin(id: id, at: Gespraeche.now, provider: model.coach, isThorough: settings.thoroughModel, persona: settings.persona, sharing: Gespraeche.sharing(model), origin: origin, term: term, title: title)
     }
 
     /// Die einzige Frage steht wieder im Eingabefeld. Das Gespräch ist dann wieder geplant wie vor ihr, mit denselben Einstellungen, und in
     /// der Liste steht nichts Leeres.
     private func reopen(_ model: AppModel) {
-        if belongs(to: model) { model.update(\.talks, recompute: false) { [id] in $0.remove(id) } }
+        if isSaved { model.update(\.talks, recompute: false) { [id] in $0.remove(id) } }
         stage.reopen()
-        line = nil; chat = nil; isDemo = nil; isLoaded = false; hints = HintMemory()
+        line = nil; chat = nil; isLoaded = false; hints = HintMemory()
     }
 
     func ask(_ question: CoachFrage, model: AppModel) { ask(CoachQuestion(fixed: question.title(model)), model: model) }

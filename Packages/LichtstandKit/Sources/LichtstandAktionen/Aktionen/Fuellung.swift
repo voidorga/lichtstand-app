@@ -118,7 +118,7 @@ public extension UserCollections {
 public extension CoachValues {
     /// `completed`: erledigte Einheiten des laufenden Plans. `Settled` wie oben.
     init(_ own: UserCollections, _: Settled, records: [DayKey: DayRecord], output: EngineOutput, completed: Set<UUID>, needsHealthAccess: Bool) {
-        self.init(isDemo: own.settings.demoMode, needsHealthAccess: needsHealthAccess, age: own.profile.age(), sex: own.profile.sex)
+        self.init(needsHealthAccess: needsHealthAccess, age: own.profile.age(), sex: own.profile.sex)
         for (key, report) in output.days {
             func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }
             days[key] = Day(day: key, sleep: report.sleep.map { ShareableSleep($0) }, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy?.withoutAlarm,

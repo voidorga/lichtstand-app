@@ -53,13 +53,12 @@ struct ProfilKarte: View {
 struct ProfilKopf: View {
     let profile: UserProfile
     @Binding var goal: ZielEntwurf?
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         Section {
             ProfilbildKnopf(profile: profile).frame(maxWidth: .infinity)
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
-            MeinZielAbschnitt(draft: $goal).disabled(model.data.settings.demoMode)
+            MeinZielAbschnitt(draft: $goal)
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
         }
     }

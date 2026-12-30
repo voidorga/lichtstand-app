@@ -9,7 +9,7 @@ public struct CoachValues: Sendable {
         public var vitals: [VitalReport] = [], nutrition: NutritionReport?
         public var hrv: Double?, restingHeartRate: Double?
     }
-    public let isDemo: Bool, needsHealthAccess: Bool
+    public let needsHealthAccess: Bool
     public let age: Double?, sex: Sex
     public var days: [DayKey: Day] = [:]
     public var training: TrainingStatusReport?

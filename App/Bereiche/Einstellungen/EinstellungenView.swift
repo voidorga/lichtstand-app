@@ -93,7 +93,6 @@ struct EinstellungenView: View {
     }
 
     private var healthText: String {
-        if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
         if model.needsHealthAccess { return "Noch nicht verbunden" }
         if case .failed = model.phase { return "Letztes Laden fehlgeschlagen" }
         return model.lastRefresh.map { "Aktualisiert um \(Format.clock($0))" } ?? "Noch nicht geladen"
@@ -173,23 +172,11 @@ struct SchalterStil: ToggleStyle {
     }
 }
 
-extension AppModel {
-    /// Beispieldaten ein oder aus, von jeder Seite der Einstellungen.
-    func switchDemo(_ isOn: Bool, _ router: AppRouter) {
-        router.sheet = nil   // Die App lädt neu, dahinter baut sich alles neu auf.
-        Task {
-            await setDemoMode(isOn)
-            Reminders.reschedule(settings: data.settings, today: today)
-        }
-    }
-}
-
 // MARK: Daten
 
 private struct DatenAbschnitt: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
-    @State private var asksForDemo = false
     @State private var asksToErase = false
     @State private var isErasing = false
     /// Der Server ließ sich nicht erreichen: später oder nur hier löschen?
@@ -197,19 +184,9 @@ private struct DatenAbschnitt: View {
     /// Warum nichts gelöscht wurde.
     @State private var problem: String?
 
-    private var isDemo: Bool { model.data.settings.demoMode }
-
     var body: some View {
         Section {
-            NavigationLink { DatenSichernView() } label: { FarbLabel("Daten sichern", "square.and.arrow.down", Theme.accent, detail: isDemo ? "Im Demo-Modus gesperrt" : "Export als Datei") }
-            // Während der Rückfrage steht der Schalter schon an und springt nur bei „Abbrechen“ zurück.
-            Toggle(isOn: Binding(get: { isDemo || asksForDemo }, set: { if $0 { asksForDemo = true } else { model.switchDemo(false, router) } })) {
-                FarbLabel("Demo-Modus", "theatermasks.fill", Theme.strength, detail: isDemo ? "Du siehst Beispieldaten. Was du jetzt einträgst, wird nicht behalten." : nil)
-            }
-            .rueckfrage("Demo-Modus einschalten?", isPresented: $asksForDemo) {
-                Button("Einschalten") { model.switchDemo(true, router) }
-                Button("Abbrechen", role: .cancel) { asksForDemo = false }
-            } message: { Text("Er zeigt Beispieldaten. Deine eigenen Einträge bleiben gespeichert und sind nach dem Ausschalten wieder da. Was du im Demo-Modus einträgst, wird nicht behalten.") }
+            NavigationLink { DatenSichernView() } label: { FarbLabel("Daten sichern", "square.and.arrow.down", Theme.accent, detail: "Export als Datei") }
             Button(role: .destructive) { asksToErase = true } label: {
                 HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }

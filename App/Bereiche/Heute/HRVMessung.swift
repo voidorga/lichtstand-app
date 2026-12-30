@@ -69,7 +69,9 @@ struct HRVMessungView: View {
 
     private func load() async {
         let days = (0..<30).map { model.day.adding(-$0) }
-        if model.data.settings.demoMode { nights = days.compactMap { Self.demo($0, model) }; return }
+        #if DEBUG
+        if model.showsSamples { nights = days.compactMap { Self.demo($0, model) }; return }
+        #endif
         var sleep: [DayKey: SleepSession] = [:]
         for day in days { if let night = model.records[day]?.sleep { sleep[day] = night } }
         do { nights = try await model.health.measuredNights(sleep); problem = nil } catch {
@@ -78,10 +80,13 @@ struct HRVMessungView: View {
         }
     }
 
+    #if DEBUG
+    /// Erfundene Messreihen zu den Beispieldaten der Bedientests.
     fileprivate static func demo(_ day: DayKey, _ model: AppModel) -> MeasuredNight? {
         guard let night = model.records[day]?.sleep, let value = model.output.days[day]?.vitals.first(where: { $0.kind == .hrv })?.value else { return nil }
         return MeasuredNight.demo(day, value: value, from: night.start)
     }
+    #endif
 }
 
 /// Eine Nacht mit jeder ihrer Messreihen und den Werten aus Apple Health daneben.

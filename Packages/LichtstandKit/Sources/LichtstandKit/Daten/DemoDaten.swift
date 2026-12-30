@@ -1,3 +1,5 @@
+#if DEBUG
+// Nur für Tests und Bilder: Die ausgelieferte App enthält keine Beispieldaten.
 import Foundation
 
 /// Erfundener, aber realistischer Verlauf: sportlich, 38 Jahre, Kraft, Laufen, Rad und Fußball mit Uhr, selten eine Einheit ohne.
@@ -488,3 +490,4 @@ public extension DayRecord {
     /// Für Bilder: eine Nacht ohne HRV.
     mutating func dropVariability() { overnightRMSSD = nil; overnightHRV = nil; hrv = [] }
 }
+#endif

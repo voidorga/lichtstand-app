@@ -112,7 +112,7 @@ import Testing
     @Test func aufraeumenTrifftDieEigenenDaten() throws {
         var data = UserData(own: try own())
         let id = try #require(data.own.confidential.all.first).id
-        data.change(\.settings) { $0.demoMode = true }
+        data.useSamples()
         var sample = UserCollections()
         sample.talks.put(talk("Beispiel", .day))
         data.show(sample: sample, for: lastDay)

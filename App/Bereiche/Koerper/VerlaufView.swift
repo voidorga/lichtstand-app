@@ -85,7 +85,7 @@ private struct VerlaufErklaerung: View {
             part("Zum Zeitraum davor", "Dein Durchschnitt im Vergleich zum gleich langen Zeitraum direkt davor.")
             if metric.needsFullDay { part("Heute", "Der heutige Tag läuft noch und zählt erst ab morgen mit.") }
             // Der Vergleich über 12 Monate braucht auch das Jahr davor.
-            if !model.data.settings.demoMode, model.data.settings.historyDays < 2 * VerlaufView.Span.year.rawValue {
+            if model.data.settings.historyDays < 2 * VerlaufView.Span.year.rawValue {
                 part("Gelesene Tage", "Lichtstand liest zurzeit \(model.data.settings.historyDays) Tage aus Apple Health. Für längere Vergleiche kannst du in den Einstellungen mehr wählen.")
             }
         }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s) }

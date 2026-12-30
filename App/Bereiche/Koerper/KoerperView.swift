@@ -45,7 +45,7 @@ struct KoerperView: View {
                     #if DEBUG
                     if Pruefansicht.holdsPicture, report != nil { await Halt.bild.wait(); if Task.isCancelled { return } }
                     #endif
-                    picture = report.flatMap { AltersBild($0, isDemo: model.data.settings.demoMode) }
+                    picture = report.flatMap { AltersBild($0) }
                 }
         }
     }
@@ -69,7 +69,7 @@ struct KoerperView: View {
     /// Das Bild zum Teilen entsteht neu, sobald sich etwas darauf ändert.
     private var pictureKey: String {
         guard let report else { return "" }
-        return "\(report.asOf) \(report.biological) \(report.chronological) \(model.data.settings.demoMode)"
+        return "\(report.asOf) \(report.biological) \(report.chronological)"
     }
 
     /// Zwei Einträge statt einer Gruppe: In einer Gruppe schließt iOS das offene Menü, sobald „Teilen“ dazukommt.

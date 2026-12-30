@@ -20,7 +20,7 @@ struct ZielEntwurf {
 extension AppModel {
     /// Sichert das Ziel, `nil` löscht es, auch aus alten Kopien. Ob es an Claude darf, entscheidet erst `OutgoingGoal`.
     func storeGoal(_ goal: PersonalGoal?) {
-        guard !data.settings.demoMode, goal != data.profile.personalGoal else { return }
+        guard goal != data.profile.personalGoal else { return }
         update(\.profile, recompute: false) { $0.personalGoal = goal }
         if goal == nil { removeGoalFromCopies() }
     }
@@ -33,12 +33,10 @@ extension AppModel {
 struct MeinZielAbschnitt: View {
     @Binding var draft: ZielEntwurf?
     @Environment(AppModel.self) private var model
-    @Environment(\.isEnabled) private var isEnabled
     @State private var asksForConsent = false
 
     private var goal: PersonalGoal? { model.data.profile.personalGoal }
-    /// Beispieldaten sieht kein Assistent mit Claude, dort gibt es nichts zu sagen.
-    private var remark: String? { isEnabled && goal != nil ? Self.reach(goal).remark : nil }
+    private var remark: String? { goal != nil ? Self.reach(goal).remark : nil }
 
     static func reach(_ goal: PersonalGoal?) -> GoalReach {
         let server = ServerZugang.shared
@@ -64,10 +62,10 @@ struct MeinZielAbschnitt: View {
     private var sentence: some View {
         Button { draft = ZielEntwurf(goal) } label: {
             VStack(spacing: Theme.Space.xs) {
-                SatzZeile(pencil: isEnabled && goal != nil ? 1 : nil) {
+                SatzZeile(pencil: goal != nil ? 1 : nil) {
                     Text.ganz(goal?.text ?? frage).font(.title3.weight(.semibold)).foregroundStyle(goal == nil ? Theme.textFaint : Theme.text)
                 }
-                if isEnabled, goal == nil { Text.ganz("Eintragen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent) }
+                if goal == nil { Text.ganz("Eintragen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent) }
                 if let remark { Text.ganz(remark).font(.footnote).foregroundStyle(Theme.textSoft) }
             }
             .fixedSize(horizontal: false, vertical: true).tapArea(maxWidth: .infinity)

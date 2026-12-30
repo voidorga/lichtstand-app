@@ -16,11 +16,7 @@ struct ProfilView: View {
     var body: some View {
         Form {
             ProfilKopf(profile: draft, goal: $goal)
-            if model.data.settings.demoMode {
-                Section { Text.ganz("Im Demo-Modus gehört dieses Profil zu den Beispieldaten und lässt sich nicht ändern. Schalte den Demo-Modus in den Einstellungen aus, um dein eigenes einzutragen.").foregroundStyle(Theme.textSoft) }
-                    .listRowBackground(Theme.card)
-            }
-            if isLoaded { fields.disabled(model.data.settings.demoMode) }
+            if isLoaded { fields }
         }
         .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
@@ -87,7 +83,7 @@ struct ProfilView: View {
 
     /// Schreibt nur die Felder dieser Seite zurück. Die Zielwerte speichern ihre Blätter selbst, ein alter Stand von hier nähme sie zurück.
     private func save() {
-        guard isLoaded, !model.data.settings.demoMode else { return }
+        guard isLoaded else { return }
         var changed = model.data.profile
         changed.name = UserProfile.trimmed(draft.name)
         changed.birthDate = draft.birthDate; changed.sex = draft.sex; changed.heightCm = draft.heightCm

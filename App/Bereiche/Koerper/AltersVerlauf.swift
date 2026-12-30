@@ -113,8 +113,8 @@ struct AltersBild: Transferable {
         DataRepresentation(exportedContentType: .png) { $0.png }.suggestedFileName("Biologisches Alter.png")
     }
 
-    @MainActor init?(_ report: BioAgeReport, isDemo: Bool) {
-        let renderer = ImageRenderer(content: AltersBildKarte(report: report, isDemo: isDemo).environment(\.colorScheme, .dark))
+    @MainActor init?(_ report: BioAgeReport) {
+        let renderer = ImageRenderer(content: AltersBildKarte(report: report).environment(\.colorScheme, .dark))
         renderer.scale = 3
         guard let picture = renderer.uiImage, let data = picture.pngData() else { return nil }
         png = data; image = Image(uiImage: picture)
@@ -122,7 +122,7 @@ struct AltersBild: Transferable {
 }
 
 private struct AltersBildKarte: View {
-    let report: BioAgeReport, isDemo: Bool
+    let report: BioAgeReport
 
     var body: some View {
         VStack(spacing: 0) {
@@ -131,7 +131,7 @@ private struct AltersBildKarte: View {
             Text.ganz(Format.number(report.biological, digits: 1)).font(.figure(76)).foregroundStyle(Theme.text).padding(.top, 26)
             Text.ganz(AltersText.sentence(report.gap)).font(.system(size: 18, weight: .semibold)).foregroundStyle(AltersText.color(report.gap))
             Spacer(minLength: 0)
-            Text.ganz(isDemo ? "Lichtstand, Beispieldaten" : "Lichtstand").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz("Lichtstand").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.textSoft)
         }
         .padding(.vertical, 34).frame(width: 390, height: 460)
         .background(alignment: .bottom) { AltersBogen(chronological: report.chronological, biological: report.biological).padding(.bottom, 66) }

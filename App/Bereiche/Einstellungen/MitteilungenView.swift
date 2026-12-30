@@ -30,7 +30,6 @@ struct MitteilungenZeile: View {
         let settings = model.data.settings
         let chosen = [settings.notifyMorning ? "Morgenbericht" : nil, settings.notifyBedtime ? "Zeit fürs Bett" : nil].compactMap { $0 }
         if chosen.isEmpty { return "Aus" }
-        if settings.demoMode { return "Pausiert, Demo-Modus ist an" }
         return isDenied ? "In iOS ausgeschaltet" : chosen.joined(separator: ", ")
     }
 }
@@ -53,7 +52,7 @@ private struct NachrichtenAbschnitt: View {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }
-        } footer: { if model.data.settings.demoMode { Text.ganz("Im Demo-Modus kommen keine Mitteilungen.") } }
+        }
         .listRowBackground(Theme.card)
         .task { isDenied = await Reminders.isDenied() }
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben.

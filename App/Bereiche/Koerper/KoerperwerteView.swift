@@ -43,7 +43,7 @@ struct KoerperwerteView: View {
     }
 
     /// Nach jeder Änderung neu: hier Eingetragenes sofort, Apple Health nach dem nächsten Laden.
-    private var loadKey: String { "\(model.data.bodyResults.hashValue) \(model.lastRefresh?.timeIntervalSince1970 ?? 0) \(model.data.settings.demoMode)" }
+    private var loadKey: String { "\(model.data.bodyResults.hashValue) \(model.lastRefresh?.timeIntervalSince1970 ?? 0)" }
 
     private func load() async {
         let (found, issue) = await model.body.entries()
@@ -68,7 +68,7 @@ struct KoerperwerteView: View {
             VStack(spacing: 0) {
                 let all = estimates(day, entries)
                 ForEach(entries) { entry in
-                    Button { edited = entry } label: { KoerperwertZeile(entry: entry, showsPlace: !model.data.settings.demoMode) }.buttonStyle(.card)
+                    Button { edited = entry } label: { KoerperwertZeile(entry: entry, showsPlace: !model.showsSamples) }.buttonStyle(.card)
                     // Neben dem Wert vom Gerät steht gleich der berechnete, auch wenn beide abweichen.
                     if entry.id == entries.last(where: { $0.result.kind == entry.result.kind })?.id, let estimate = all.first(where: { $0.kind == entry.result.kind }) { BerechneteZeile(estimate: estimate) }
                     if entry.id != entries.last?.id { Divider().overlay(Theme.line).padding(.leading, 60) }

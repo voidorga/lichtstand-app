@@ -301,15 +301,9 @@ final class EigeneKITests: XCTestCase {
         show("eigene-ki-freigabe-beendet", user, pages: 3)
     }
 
-    /// Beispieldaten: keine einzige Anfrage, auch nicht beim Weglegen und Öffnen. Trennen und Löschen gehen trotzdem. Ohne Server ist nichts davon zu sehen.
-    func testBeispieldatenUndOhneServer() {
-        var user = open("kiVerbunden", more: ["-server-beispiel"])
-        user.expect("Im Demo-Modus ruht die Übertragung"); show("eigene-ki-demo", user)
-        XCUIDevice.shared.press(.home); user.app.activate(); Thread.sleep(forTimeInterval: 13)
-        XCTAssertEqual(requests(user), 0, "Beispieldaten lösten eine Anfrage aus")
-        user.tap("Übertragung beenden und Kopie löschen"); user.tap(user.app.buttons["Beenden und löschen"].firstMatch)
-        gone("Kopie wird gelöscht", user); XCTAssertGreaterThan(requests(user), 0, "Mit Beispieldaten ging das Löschen nicht")
-        user = open(nil, screen: "einstellungen")
+    /// Ohne Server ist nichts davon zu sehen. Mit ihm nennt die Zeile in den Einstellungen den Stand.
+    func testOhneServer() {
+        var user = open(nil, screen: "einstellungen")
         // Die Zeile stünde direkt darüber.
         user.expectBelow("Änderungen"); user.settle()
         XCTAssertFalse(user.element("Deine eigene KI").exists, "Ohne Server steht die Zeile da")

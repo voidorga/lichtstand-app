@@ -56,7 +56,7 @@ enum FotoFehler: LocalizedError {
     func setPortrait(_ photo: CleanPhoto, _ model: AppModel, generation: Int) async throws {
         let start = erasures
         guard let picture = await Self.ready(photo.data) else { throw FotoFehler.unreadable }
-        guard model.dataGeneration == generation, !model.isErasing, !model.data.settings.demoMode else { throw FotoFehler.outdated }
+        guard model.dataGeneration == generation, !model.isErasing, !model.showsSamples else { throw FotoFehler.outdated }
         let store = Self.store
         let stored: StoredPhoto
         do {
@@ -65,7 +65,7 @@ enum FotoFehler: LocalizedError {
             #endif
             stored = try await Task.detached(priority: .userInitiated) { try store.replace(with: photo, for: Self.person, .profile, date: Date()) }.value
         } catch { throw FotoFehler.notSaved }
-        // Das alte Bild ist hier schon weg. Entfernt wird das neue deshalb nur, wenn inzwischen alles gelöscht wird. Nach einem Wechsel zu den Beispieldaten bleibt es, dort ist es nur nicht zu sehen.
+        // Das alte Bild ist hier schon weg. Entfernt wird das neue deshalb nur, wenn inzwischen alles gelöscht wird.
         guard !model.isErasing, erasures == start else { try? store.remove(stored); throw FotoFehler.outdated }
         show(picture)
     }

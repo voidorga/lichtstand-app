@@ -103,7 +103,7 @@ struct StartView: View {
     private var healthPage: some View {
         StartSeite(title: "Apple Health verbinden", text: HealthGateway.isAvailable
                    ? "Lichtstand liest deine Messwerte aus Apple Health und schreibt nur, was du hier einträgst."
-                   : "Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.") {
+                   : "Auf diesem Gerät gibt es kein Apple Health. Eintragen kannst du trotzdem alles selbst.") {
             IconRing("heart.fill", color: Theme.food).frame(width: 132, height: 132).frame(maxWidth: .infinity)
         } content: {
             if HealthGateway.isAvailable {
@@ -167,13 +167,7 @@ struct StartView: View {
                     primary("Weiter") { go(.goals) }
                 }
             case .goals: primary("Weiter") { go(.finish) }
-            case .finish:
-                if HealthGateway.isAvailable {
-                    primary("Lichtstand öffnen") { finish(demo: false) }
-                    secondary("Mit Beispieldaten ansehen") { finish(demo: true) }
-                } else {
-                    primary("Mit Beispieldaten ansehen") { finish(demo: true) }
-                }
+            case .finish: primary("Lichtstand öffnen", action: finish)
             }
         }
     }
@@ -217,12 +211,12 @@ struct StartView: View {
         }
     }
 
-    private func finish(demo: Bool) {
+    private func finish() {
         isBusy = true
         Task {
-            // Vor dem Umschalten auf Beispieldaten und vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
+            // Vor dem langen Laden, sonst ginge das eigene Gewicht verloren.
             if let weight, GoalSuggestion(profile: profile, records: records).weight == nil { await model.enter(LocalValue(kind: .weight, amount: weight, date: Date())) }
-            await model.finishOnboarding(profile: profile, demo: demo, weather: wantsWeather)
+            await model.finishOnboarding(profile: profile, weather: wantsWeather)
             isBusy = false
         }
     }
