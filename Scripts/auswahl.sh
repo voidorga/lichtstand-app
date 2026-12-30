@@ -81,7 +81,7 @@ App/Kern/ActionHost.swift|kanarie|Aktionen/testVorschlagUebernehmenUndZurueckneh
 App/Bereiche/Einstellungen/Daten*|kanarie|Ablauf/testEinstellungenUnterseiten Labor/testDokumentSichern
 App/Bereiche/Einstellungen/CoachEinstellungenView.swift|kanarie|KIServer/testEinrichtung Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Einstellungen/Aenderungen*||Aktionen/testSeiten Aktionen/testRueckfrageUndFehler
-App/Bereiche/Einstellungen/EinstellungenView.swift|kanarie|Ablauf/testEinstellungenUnterseiten Ablauf/testDemoRueckfrage
+App/Bereiche/Einstellungen/EinstellungenView.swift|kanarie|Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Einstellungen/ProfilFoto.swift|kanarie|Ablauf/testProfilbild
 App/Bereiche/Einstellungen/Profilbild*|kanarie|Ablauf/testProfilbild Ablauf/testProfilbildGross Ablauf/testProfilbildFehler
 App/Bereiche/Einstellungen/FotoBeispiel.swift||Ablauf/testProfilbild Ablauf/testFotomappe
@@ -101,7 +101,7 @@ App/Bereiche/Koerper/VerlaufView.swift||Bilder/testWeitereSeiten Unterseiten/tes
 App/Bereiche/Koerper/KoerperView.swift||Bilder/testHauptseiten
 App/Bereiche/Koerper/*||Unterseiten/testWeitereBlaetter Bilder/testHauptseiten
 App/Bereiche/Labor/*|kanarie|Labor/testKanarie Labor/testSeiten Labor/testBefundEintragen
-App/Bereiche/Start/*||Ablauf/testErsterStartMitBeispieldaten Ablauf/testErsterStartOhneDaten
+App/Bereiche/Start/*||Ablauf/testErsterStartOhneDaten
 App/Bereiche/Tagebuch/JournalKanarie.swift|kanarie|
 App/Bereiche/Tagebuch/TagebuchFreigabe.swift|kanarie|Ablauf/testWasserEintragenUndZuruecknehmen
 App/Bereiche/Tagebuch/Ess*||Ablauf/testMahlzeitEintragen Unterseiten/testWeitereBlaetter
@@ -122,7 +122,7 @@ App/Kern/WeatherService.swift||Bilder/testWetter
 App/Kern/AppModel.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/Kern/LocalStore.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/Kern/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
-App/LichtstandApp.swift|gemeinsam|Ablauf/testErsterStartMitBeispieldaten Ablauf/testDetailsVonHeute
+App/LichtstandApp.swift|gemeinsam|Ablauf/testErsterStartOhneDaten Ablauf/testDetailsVonHeute
 App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
 */Sources/LichtstandKit/Daten/Trennstellen.swift||KIServer/testTrennstellen
 */Sources/LichtstandKit/Daten/Uebung*||Uebungen/testListeSucheFilterUndDetail
