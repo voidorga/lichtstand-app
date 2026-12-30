@@ -275,8 +275,12 @@ enum SleepScore {
 
     /// Die Regelmäßigkeit zählt im Wert mit, steht aber für sich: `parts` und die Überschrift gehen auch an Assistent, Hinweise und Export.
     static func report(_ night: Night, day: DayContext, parts all: [ScorePart], need: SleepNeed, account: Double, tonight: TonightPlan) -> SleepReport {
-        let score = all.score, parts = all.filter { $0.id != regularityID }
-        return SleepReport(score: score, standing: standing(score), headline: headline(score, parts: parts, missing: need.total - night.asleep), parts: parts, regularity: all.first { $0.id == regularityID },
+        let score = all.score, parts = all.filter { $0.id != regularityID }, missing = need.total - night.asleep
+        // Ohne Wachzeit stehen nur Dauer und Pulsabsenkung hinter dem Wert, höchstens die Hälfte der Gewichte.
+        let isSure = night.awakeAfterOnset != nil
+        return SleepReport(score: isSure ? score : nil, standing: isSure ? standing(score) : .unknown,
+                           headline: isSure ? headline(score, parts: parts, missing: missing) : missing >= 20 ? "Kürzer als dein Bedarf" : "Dein Bedarf ist gedeckt",
+                           estimate: isSure ? nil : Estimated(SleepEstimate(score: score, parts: parts), .wakeUnknown), parts: isSure ? parts : [], regularity: all.first { $0.id == regularityID },
                            asleepMinutes: night.asleep, inBedMinutes: night.inBed, needMinutes: need.total, goalMinutes: need.goal, accountMinutes: account, napMinutes: day.napMinutes,
                            efficiency: night.efficiency, latencyMinutes: night.latency, awakenings: night.awakenings, stageMinutes: night.stages,
                            bedtime: night.session.start, wakeTime: night.session.end, tonight: tonight)

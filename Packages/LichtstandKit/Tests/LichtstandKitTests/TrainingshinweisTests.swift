@@ -9,7 +9,7 @@ import Testing
     private func report(recovery: Double?, score: Double = 20, low: Double = 45, high: Double = 65, briefings: [Briefing] = []) -> DayReport {
         let load = LoadReport(score: score, targetLow: low, targetHigh: high, standing: .okay, headline: "", cardio: 0, muscular: 0, everyday: 0, zoneMinutes: [], curve: [])
         let rested = recovery.map { RecoveryReport(score: $0, standing: $0 >= 70 ? .good : $0 >= 45 ? .okay : .attention, headline: "", parts: [], baselineCoverage: 1) }
-        return DayReport(day: lastDay, sleep: nil, recovery: rested, load: load, stress: nil, energy: nil, vitals: [], nutrition: nil, briefings: briefings)
+        return DayReport(day: lastDay, sleep: nil, ratedRecovery: rested.map { .sure($0) } ?? .missing(.recovery(.night)), ratedLoad: .sure(load), stress: nil, energy: nil, vitals: [], nutrition: nil, briefings: briefings)
     }
     private func hint(_ report: DayReport?, units: [PlannedWorkout] = [], completed: Set<UUID> = [], workouts: [Workout] = [],
                       next: (unit: PlannedWorkout, day: DayKey)? = nil, phase: TrainingStatusReport.Phase? = nil) -> Briefing? {
