@@ -22,6 +22,8 @@ enum Pruefansicht: String, CaseIterable {
     case gespraeche, gespraecheLeer, gespraecheVoll, gespraecheUnlesbar, gespraech, gespraechsprobe, gedaechtnis, gedaechtnisLeer, gedaechtnisAus, gedaechtnisVoll, persoenlichkeit, diagramme
     case textLeer, textLang, textOhneClaude, textAus
     case recherche
+    /// Alle gemeinsamen Bausteine, siehe `BausteineProbe`.
+    case bausteine
     case kalender, kalenderZustimmung, kalenderEcht
     case checkIns, checkInsLeer, gespraecheCheckIns
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
@@ -158,6 +160,7 @@ enum Pruefansicht: String, CaseIterable {
 
     @MainActor @ViewBuilder private func detail(_ model: AppModel) -> some View {
         switch self {
+        case .bausteine: BausteineProbe()
         case .schlaf: SchlafView()
         case .erholung: ErholungView()
         case .belastung: BelastungView()
