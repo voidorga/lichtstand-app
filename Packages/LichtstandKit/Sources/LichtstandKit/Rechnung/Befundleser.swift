@@ -266,8 +266,8 @@ public struct ReportReader: Sendable {
             let words = items.filter { if case .word = $0.kind { true } else { false } }.count
             // „CRP | < 5,0“ und „TSH | 1,84“: Eine Zahl in der nächsten Zelle gehört zum Wert, auch wenn die Einheit fehlt.
             let beside = items.filter { $0.number != nil && $0.cell != tokens[0].cell }
-            // „TSH 1,84“ in einem Stück. Fünf Ziffern hinter einem Kürzel sind eher eine Postleitzahl.
-            let isShort = tokens.count > known.count && tokens.count < known.count + 3 && items.first?.number.map { !$0.allSatisfy(\.isNumber) || $0.count < 5 } == true
+            // „TSH 1,84“ in einem Stück. „Fe 12“ kann alles sein, und fünf Ziffern hinter einem Kürzel sind eher eine Postleitzahl.
+            let isShort = known.length > 2 && tokens.count > known.count && tokens.count < known.count + 3 && items.first?.number.map { !$0.allSatisfy(\.isNumber) || $0.count < 5 } == true
             guard isMeasured || !beside.isEmpty || isShort || known.length > 3 && words < 4 else { return nil }
             isBare = !isMeasured && (isShort ? items : beside).contains { $0.number.map { !"<≤>≥".contains($0.first ?? " ") } == true }
         } else {
@@ -285,7 +285,7 @@ public struct ReportReader: Sendable {
 
     /// Kann auf dieser Seite alles um eine Zeile verrutscht sein, etwa auf einem schrägen Foto? Dann steht jeder Wert neben einem fremden Namen und passt oft trotzdem.
     /// Zuerst zählt, was sich messen lässt: der Rand der Namen und lange Zeilen gegen die Neigung, mit der gelesen wurde. Reicht das nicht, zählen die Folgen:
-    /// ein bekannter Name ohne Zahl und in der Spalte der Werte eine Zahl ohne Namen, oder eine andere Neigung, bei der alles viel besser zusammenliegt.
+    /// eine Zahl, die nicht zu ihrem Namen passt, ein bekannter Name ohne Zahl und in der Spalte der Werte eine Zahl ohne Namen, oder eine andere Neigung, bei der alles viel besser zusammenliegt.
     private func isShifted(_ rows: [ReportRow], _ found: [Found], pieces: [ReportPiece], margin: ReportRow.Margin?) -> Bool {
         func hasNumber(_ cell: ReportRow.Cell) -> Bool { ReportRow.items(ReportRow([cell]).tokens, units: units, allowsLitre: false).contains { $0.number != nil } }
         let grid = grid(isTable: false)
@@ -310,6 +310,8 @@ public struct ReportReader: Sendable {
                 if off + margin.error < limit { return false }
             }
         }
+        // Neben einem Namen steht eine Zahl, die nicht zu ihm passt: „Natrium 189 U/l“. Ist auch die Neigung nicht sicher, stammt sie wahrscheinlich aus der Nachbarzeile.
+        if found.contains(where: { $0.waiting.isEmpty && [.unit, .impossible].contains($0.reason) }) { return true }
         guard found.contains(where: { $0.reason == .noNumber }) else { return false }
         return alone.contains { one in values.contains { abs($0.left - one.left) < 0.08 || abs($0.x - one.x) < 0.06 } } || ReportRow.isAskew(pieces)
     }
