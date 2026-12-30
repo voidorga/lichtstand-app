@@ -37,7 +37,7 @@ extension LineBreaks {
         geburts|datum geburts|tage ge|frierender gegen|einander|pressen gegen|einander|schlagen gegen|ellbogen gegen|gewicht gegen|gleich gegenüber|liegenden
         gegenüber|liegendes gelenk|freundlich gemüse|suppe genauig|keit ge|polsterte geräte|sicherung gesamt|chole|sterin gesamt|eiweiß gesamt|menge
         ge|schlechts geschlechts|hormon ge|schlossenen ge|schrieben ge|schätzten ge|schätzter ge|schätztes ge|schützter ge|schütztes ge|speichert
-        ge|speicherte ge|spreizten ge|strecktem ge|streckten ge|streckter ge|strecktes ge|strichelt ge|strichelte gesund|heits|werte ge|wichtetes
+        halb|marathon ge|speicherte ge|spreizten ge|strecktem ge|streckten ge|streckter ge|strecktes ge|strichelt ge|strichelte gesund|heits|werte ge|wichtetes
         gewichts|gürtel gewichts|ziel gewohn|heiten gleich|gewicht gleich|mäßig gleich|mäßige gleich|zeitig grie|chischer griff|stelle grund|bedarf
         grund|lebens|mittel grund|sprüngen grund|technik grund|umsatz grund|übungen grätsch|sprung gymnastik|ball hacken|schmidt hack|kniebeuge hafer|flocken
         halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur

@@ -315,6 +315,15 @@ guarded "Laborwerte" \
   App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift "$kit"/Modelle/Koerperwerte.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
 
+# „Mein Ziel“ aus dem Profil. An Claude geht es nur als OutgoingGoal, und das entsteht nur mit einer Zustimmung, die es nennt.
+aktionen=Packages/LichtstandKit/Sources/LichtstandAktionen
+guarded "Ziel aus dem Profil" \
+  '[Pp]ersonalGoal|OutgoingGoal|GoalReach|MeinZiel' \
+  "Den Satz kennen nur das Profil und der eigene Assistent. Eine verbundene KI, Aktionen, Export für die KI, Abgleich, Karten, Widgets, Uhr und Mitteilungen bekommen ihn nie." \
+  App/Bereiche/Einstellungen/{MeinZiel,ProfilKopf,ProfilView,ProfilZielwerte}.swift App/Bereiche/Assistent/{CoachKontext,Kanarie}.swift \
+  "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/DemoDaten.swift \
+  "$aktionen"/Aktionen/{OutgoingGoal,Fuellung,ChatOpening,CoachValues}.swift "$aktionen"/Gespraech/ChatLog.swift
+
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \
   'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \

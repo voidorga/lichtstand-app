@@ -32,6 +32,7 @@ struct ProfilView: View {
     }
 
     @ViewBuilder private var fields: some View {
+        MeinZielAbschnitt { save(); goal = .personal }
         // Erst sichern: Das Blatt rechnet mit Alter, Größe und Geschlecht aus dem gespeicherten Profil.
         ProfilZielwerte(age: draft.age()) { save(); goal = $0 }
         Section {
