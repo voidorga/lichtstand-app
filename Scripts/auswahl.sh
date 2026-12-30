@@ -99,7 +99,9 @@ App/Bereiche/Tagebuch/Ernaehrung*||Ablauf/testMahlzeitEintragen Bilder/testWeite
 App/Bereiche/Tagebuch/Einblicke*||Bilder/testWeitereSeiten
 App/Bereiche/Tagebuch/*||Ablauf/testWasserEintragenUndZuruecknehmen Bilder/testBlaetter
 App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail
-App/Bereiche/Training/Plan*||Unterseiten/testTrainingsseiten
+App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten
+App/Bereiche/Training/Plan*||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testPausierenUndVerschieben
+App/Bereiche/Training/VorDemStart.swift||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten
 App/Bereiche/Training/Routine*||Unterseiten/testTrainingsseiten Uebungen/testNeueUebungInRoutine
 App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/testTrainingsseiten

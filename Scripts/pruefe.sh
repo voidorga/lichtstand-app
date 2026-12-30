@@ -185,7 +185,7 @@ hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_mask
       sub(/\/\/.*/, "", line)
       while (gsub(/\{[^{}]*\}/, " ", line)) {}  # was in Klammern steht, gehört einer anderen Ansicht, etwa in .overlay { … }
       mask = match(line, /unterLeisteAusblenden\(/) ? RSTART : 0
-      ground = match(line, /\.(pageBackground|starrySheetBackground|lichtForm|trainingScreen|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
+      ground = match(line, /\.(pageBackground|starrySheetBackground|lichtForm|trainingScreen|planGrund|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
       bar = match(line, /safeAreaBar\(edge: \.top/) ? RSTART : 0
       if (mask && !masked) {
         masked = 1

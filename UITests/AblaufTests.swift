@@ -411,24 +411,17 @@ final class AblaufTests: XCTestCase {
         user.photograph("routinen-eigene", in: self)
     }
 
-    /// Ein Plan Woche für Woche: Er öffnet in der laufenden, eine andere ist einen Tipp entfernt. Im Editor dasselbe, mit einer neuen Einheit.
-    func testPlanWocheFuerWoche() {
+    /// Der Plan im Editor: Er beginnt in der laufenden Woche, eine verdoppelte und eine neue Einheit stehen danach auf der Planseite.
+    func testPlanBearbeiten() {
         let user = Bediener("plan")
-        user.expect("Woche 3 von 8")
-        func week(_ number: Int) -> XCUIElement { user.app.buttons["Woche \(number)"].firstMatch }
-        XCTAssertTrue(user.scroll(to: week(3))); XCTAssertTrue(week(3).isSelected, "Der Plan öffnet nicht in der laufenden Woche")
-        user.settle(); user.photograph("plan-woche-3", pages: 2, in: self)
-        user.app.swipeDown(velocity: .fast)
-        XCTAssertTrue(user.scroll(to: week(4))); user.tap(week(4)); user.settle()
-        XCTAssertTrue(week(4).isSelected && !week(3).isSelected, "Die Woche wechselt nicht")
-        user.photograph("plan-woche-4", in: self)
-        user.tap("Optionen für den Plan"); user.expect("Pausieren"); user.tap("Bearbeiten")
+        user.expect("Woche 3: ")
+        user.tap("Plan ändern"); user.tap("Plan bearbeiten")
         user.tap("Optionen für Woche 3"); user.tap("Woche duplizieren")
         user.expect("Optionen für Woche 4"); user.settle(); user.photograph("plan-editor", in: self)
         user.tap("Einheit am Sonntag hinzufügen"); user.expect("Neue Einheit"); user.tap(user.app.buttons["Samstag"].firstMatch)
         user.type("Probeeinheit", into: user.app.textFields["Titel"]); user.settle(); user.photograph("plan-einheit", in: self)
         user.tap("Fertig"); user.expect("Probeeinheit"); user.tap("Sichern")
-        user.expect("Woche 3 von 9")
+        user.tap("Trainingszeitplan"); user.expectBelow("Woche 9, ")
     }
 
     /// Der Score gilt je Tag: erst der Fortschritt mit Punkten am Eintrag, dann der Wert, und jeder weitere Eintrag verändert ihn sichtbar.

@@ -164,6 +164,15 @@ Regeln: Die Einrichtung setzt die Auswahl, sie ergänzt keine frühere. Jede Fre
 - Einen Satz mit denselben Vorgaben legt `StrengthSet.fresh` an, sonst ginge die eigene Pause verloren. Die Länge einer Pause sagt `ExerciseBlock.rest(after:)`, auch auf der Uhr.
 - Rückblick, Notizen, Satzzeiten, eigene Satzpausen und Unterbrechungen bleiben auf dem iPhone, nur Apple Health erfährt, wann ein Training angehalten war (`HealthWrite`). `Fuellung.swift` baut jedes Training und jede Routine für Assistent und eigene KI ohne sie neu auf. Das Kennzeichen, an dem das iPhone eine inzwischen geänderte Routine erkennt (`SentCopies.mark`), rechnet sie mit und bleibt hier. Nur der selbst ausgelöste Gesamtexport enthält sie.
 
+## Trainingspläne
+
+- `PlanProgress` (`Rechnung/Planstand.swift`) sagt für jede Einheit Tag, Zustand (erledigt, ausgelassen, heute, kommt noch, wartet) und Training. Alle Planseiten lesen nur ihn, `AppModel.planProgress` füllt ihn. `PlanSummary` ist die Zusammenfassung am Ende.
+- Ein Plan beginnt immer an einem Montag. „Startdatum ändern“ und Fortsetzen verschieben in `Rechnung/Planzeit.swift` nur, was offen ist: Erledigtes behält seinen Tag (`doneOn`), dazwischen entstehen Ruhewochen, also leere Wochen ohne Nummer.
+- `isSkipped`, `doneOn`, `pausedOn` und `finishedOn` sind optional, ältere Dateien bleiben lesbar.
+- Seiten in `App/Bereiche/Training`: `PlanListe` (alle Pläne, Vorlagen), `PlanSeite` (Bogen und zwei Wochen), `PlanZeitplan` (jeder Tag), `PlanGeschafft`, `VorDemStart` (eine Einheit). Menü, Rückfragen und kleine Blätter stehen einmal in `PlanAktionen`.
+- **Entschieden:** Die Planseiten öffnen sich als Unterseiten statt als Blatt, weil über einem zweiten Blatt kein Menü aufgeht.
+- Geändert wird nur mit `savePlan(_:since:)`, damit Reihenfolge und Kalender stimmen.
+
 ## Übungskatalog
 
 `ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät und ID, auch über Trennzeichen hinweg, in der Einzahl und über wenige Zweitnamen. Treffer am Wortanfang gehen vor Treffern mitten im Wort. Zur Uhr gehen nur die Übungen aus Routinen.

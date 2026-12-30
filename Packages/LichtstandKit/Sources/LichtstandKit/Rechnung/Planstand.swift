@@ -129,7 +129,7 @@ public struct PlanSummary: Sendable, Equatable {
             return x == y ? a.exerciseID < b.exerciseID : x > y
         }
         let lastWeek = progress.weeks.last { $0.number != nil }?.start ?? plan.start
-        reachedEnd = end >= lastWeek || (total > 0 && done == total)
+        reachedEnd = end >= lastWeek || (total > 0 && progress.units.allSatisfy { $0.state == .done || $0.unit.isSkipped == true })
     }
 }
 

@@ -10,6 +10,8 @@ enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
+    /// Planseiten in anderen Zuständen, siehe `PlanBeispiel`.
+    case plaeneAlle, plaeneLeer, planPausiert, planGeschafft, planRuhewochen, zeitplan, vorDemStart
     case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
@@ -276,7 +278,14 @@ enum Pruefansicht: String, CaseIterable {
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .plaene: PlaeneView()
         case .plan: if let plan = model.data.plans.first { PlanDetailView(planID: plan.id) }
-        case .vorlage: if let plan = StarterPlans.all(start: .today).first { PlanVorlageView(template: plan) }
+        case .vorlage: if let plan = StarterPlans.all(start: .today).first { PlanVorlageView(template: plan) {} }
+        case .plaeneAlle: PlanBeispiel(show: .all)
+        case .plaeneLeer: PlanBeispiel(show: .none)
+        case .planPausiert: PlanBeispiel(show: .paused)
+        case .planGeschafft: PlanBeispiel(show: .finished)
+        case .planRuhewochen: PlanBeispiel(show: .rested)
+        case .zeitplan: PlanBeispiel(show: .schedule)
+        case .vorDemStart: PlanBeispiel(show: .unit)
         case .routinen: RoutinenView()
         case .uebung: if let id = model.data.routines.first?.blocks.first?.exerciseID { UebungDetailView(exerciseID: id) }
         case .eigeneUebung: EigeneUebungView { _ in }

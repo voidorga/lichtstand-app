@@ -2,14 +2,10 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Eine Zahl je Woche in einer wischbaren Reihe, die gewählte hell. Auf dem Vorschlag, der Planseite und im Editor dieselbe.
+/// Eine Zahl je Woche in einer wischbaren Reihe, die gewählte hell. Auf dem Vorschlag, in der Vorlage und im Editor dieselbe.
 struct Wochenwahl: View {
     let count: Int
     @Binding var selection: Int
-    /// Anteil der erledigten Einheiten je Woche als Ring. Leer: ohne Ring.
-    var shares: [Double] = []
-    /// Die laufende Woche, ihre Zahl ist grün.
-    var current: Int?
     /// Hängt eine Woche an. Ohne: kein Plus am Ende.
     var add: (() -> Void)?
 
@@ -36,151 +32,65 @@ struct Wochenwahl: View {
     private func week(_ index: Int) -> some View {
         let isOn = index == selection
         return Button { selection = index } label: {
-            Text.ganz("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : index == current ? Theme.good : Theme.text)
+            Text.ganz("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
-                .overlay { if shares.indices.contains(index), shares[index] > 0 { MiniRing(shares[index], color: Theme.good, lineWidth: 3, track: .clear) } }
         }
-        .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityValue(spoken(index)).accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func spoken(_ index: Int) -> String {
-        var parts = index == current ? ["diese Woche"] : []
-        if shares.indices.contains(index) { parts.append("\(Int((shares[index] * 100).rounded())) % erledigt") }
-        return parts.joined(separator: ", ")
+        .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
-/// Der Plan Woche für Woche: oben die Wochen, darunter die gewählte von Montag bis Sonntag. Beginnt in der laufenden.
+/// Die Wochen einer Vorlage zum Durchblättern: jeder Tag mit seinen Einheiten oder als Ruhetag.
 struct PlanWochen: View {
-    @Environment(AppModel.self) private var model
     let plan: TrainingPlan
-    @State private var chosen: Int?
-    /// Womit ein Plan öffnet, der nicht läuft. Festgehalten, sonst spränge die Seite beim Abhaken weiter.
-    @State private var opened: Int?
-
-    /// Entwurf und Vorlage haben noch nichts Erledigtes.
-    private var hasProgress: Bool { plan.status != .draft }
-    private var hasDates: Bool { plan.status == .active || plan.status == .paused }
+    @State private var chosen = 0
 
     var body: some View {
-        let completed = hasProgress ? model.completedUnits(in: plan) : [], current = plan.status == .active ? plan.weekIndex(for: model.day) : nil
-        let shown = min(chosen ?? current ?? (plan.status == .active ? start : opened ?? start), max(0, plan.weeks.count - 1))
-        TrainingAbschnitt(TrainingText.week(shown)) {
-            if hasDates { Text.ganz(dates(shown)) }
-        } content: {
-            if plan.weeks.count > 1 {
-                Wochenwahl(count: plan.weeks.count, selection: Binding(get: { shown }, set: { chosen = $0 }), shares: hasProgress ? shares(completed) : [], current: current)
-                    .padding(.bottom, Theme.Space.xs)
-            }
-            if plan.weeks.indices.contains(shown) {
+        TrainingAbschnitt(TrainingText.week(chosen)) {
+            if plan.weeks.count > 1 { Wochenwahl(count: plan.weeks.count, selection: $chosen).padding(.bottom, Theme.Space.xs) }
+            if plan.weeks.indices.contains(chosen) {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     ForEach(1...7, id: \.self) { weekday in
                         if weekday > 1 { Divider().overlay(Theme.line) }
-                        PlanTag(plan: plan, week: shown, weekday: weekday, completed: completed)
+                        PlanTag(units: plan.weeks[chosen].filter { $0.weekday == weekday }, weekday: weekday)
                     }
                 }
-                .glassCard().id(shown).transition(.opacity)
+                .glassCard().id(chosen).transition(.opacity)
             }
         }
-        .animation(.smooth(duration: 0.25), value: shown)
-        .onAppear { if opened == nil, plan.status != .active { opened = start } }
-        .onChange(of: plan.status) { opened = plan.status == .active ? nil : start }
-    }
-
-    /// Ein angehaltener Plan öffnet dort, wo „Fortsetzen“ weitermacht, ein laufender vor dem Beginn vorn und nach dem Ende hinten.
-    private var start: Int {
-        guard plan.status == .active else { return plan.trainingResumeWeek }
-        return model.day < plan.start ? 0 : max(0, plan.weeks.count - 1)
-    }
-
-    private func shares(_ completed: Set<UUID>) -> [Double] {
-        plan.weeks.map { week in week.isEmpty ? 0 : Double(week.filter { completed.contains($0.id) }.count) / Double(week.count) }
-    }
-
-    private func dates(_ index: Int) -> String {
-        "\(TrainingText.shortDate(plan.trainingDay(week: index, weekday: 1).start())) bis \(TrainingText.shortDate(plan.trainingDay(week: index, weekday: 7).start()))"
+        .animation(.smooth(duration: 0.25), value: chosen)
     }
 }
 
-/// Ein Wochentag des Plans: links der Tag, daneben seine Einheiten oder der Ruhetag. In sehr großer Schrift steht der Tag darüber.
+/// Ein Wochentag der Vorlage: links der Tag, daneben seine Einheiten oder der Ruhetag. In sehr großer Schrift steht der Tag darüber.
 private struct PlanTag: View {
-    @Environment(AppModel.self) private var model
-    /// Fehlt, wenn die Seite nicht unter Fitness offen ist, sondern als Blatt über dem Gespräch. Dann gibt es keinen Knopf zum Starten.
-    @Environment(TrainingAblauf.self) private var flow: TrainingAblauf?
     @Environment(\.dynamicTypeSize) private var typeSize
-    let plan: TrainingPlan, week: Int, weekday: Int, completed: Set<UUID>
-
-    private var units: [PlannedWorkout] { plan.weeks[week].filter { $0.weekday == weekday } }
-    private var canTick: Bool { plan.status == .active || plan.status == .paused }
-    /// Nur ein laufender Plan hat feste Tage.
-    private var day: DayKey? { plan.status == .active ? plan.trainingDay(week: week, weekday: weekday) : nil }
+    let units: [PlannedWorkout], weekday: Int
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.m))
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.m))
         layout {
-            date
+            Text.ganz(isLarge ? TrainingText.weekday(weekday) : TrainingText.weekdaysShort[weekday - 1], spoken: TrainingText.weekday(weekday))
+                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(minWidth: 28, minHeight: isLarge ? nil : 44)
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                if units.isEmpty { rest }
-                ForEach(units) { unit in row(unit, isCompleted: completed.contains(unit.id)) }
+                if units.isEmpty {
+                    ZeichenReihe(alignment: .center) { ActivityDot(.plannedRest, size: 36) } content: { Text.ganz("Ruhetag").font(.subheadline).foregroundStyle(Theme.textFaint) }.frame(minHeight: 44)
+                }
+                ForEach(units) { unit in row(unit) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private var date: some View {
-        let isToday = day == model.day, name = typeSize.isAccessibilitySize ? TrainingText.weekday(weekday) : TrainingText.weekdaysShort[weekday - 1]
-        return VStack(spacing: 1) {
-            Text.ganz(name, spoken: isToday ? "Heute, \(TrainingText.weekday(weekday))" : TrainingText.weekday(weekday)).font(.footnote.weight(.semibold)).foregroundStyle(isToday ? Theme.today : Theme.textSoft)
-            if let day, !typeSize.isAccessibilitySize {
-                Text.ganz("\(day.day)").font(.headline.monospacedDigit()).foregroundStyle(isToday ? Theme.today : Theme.text)
+    private func row(_ unit: PlannedWorkout) -> some View {
+        ZeichenReihe(alignment: .center) { ActivityDot(.planned(symbol: unit.kind.trainingSymbol, color: unit.kind.trainingColor), size: 36) } content: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text.ganz(unit.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(Format.duration(Double(unit.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
             }
-        }
-        .frame(minWidth: 28, minHeight: typeSize.isAccessibilitySize ? nil : 44)
-    }
-
-    private var rest: some View {
-        ZeichenReihe(alignment: .center) { ActivityDot(day.map { $0 < model.day } == true ? .rest : .plannedRest, size: 36) } content: {
-            Text.ganz("Ruhetag").font(.subheadline).foregroundStyle(Theme.textFaint)
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: 44)
-    }
-
-    private func row(_ unit: PlannedWorkout, isCompleted: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: Theme.Space.m) {
-                ZeichenReihe(alignment: .center) { ActivityDot(dot(unit.kind, isCompleted: isCompleted), size: 36) } content: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text.ganz(unit.title, spoken: spoken(unit, isCompleted: isCompleted)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text.ganz(detail(unit)).font(.footnote).foregroundStyle(Theme.textSoft)
-                    }
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if canTick { PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted) }
-            }
-            .frame(minHeight: 44)
-            if let flow, let day, day == model.day, !isCompleted {
-                let isStrength = unit.kind.isStrength
-                Button(ganz: isStrength ? "Starten" : "Eintragen", systemImage: isStrength ? "play.fill" : "plus") { flow.start(unit, plan: plan, day: day, model: model) }
-                    .buttonStyle(.trainingNebenBreit).accessibilityLabel("\(unit.title) \(isStrength ? "starten" : "eintragen")")
-            }
-        }
-    }
-
-    /// Ein beendeter Plan hat keinen Haken mehr, der es sagt, und das Zeichen ist für VoiceOver stumm.
-    private func spoken(_ unit: PlannedWorkout, isCompleted: Bool) -> String {
-        plan.status == .finished ? "\(unit.title), \(isCompleted ? "erledigt" : "nicht erledigt")" : unit.title
-    }
-
-    private func dot(_ kind: WorkoutKind, isCompleted: Bool) -> ActivityDot.State {
-        if isCompleted { return .done(symbol: kind.trainingSymbol, color: kind.trainingColor) }
-        if plan.status == .finished || day.map({ $0 < model.day }) == true { return .missed(symbol: kind.trainingSymbol) }
-        return .planned(symbol: kind.trainingSymbol, color: kind.trainingColor)
-    }
-
-    /// Dauer und die Routine, wenn sie anders heißt als die Einheit.
-    private func detail(_ unit: PlannedWorkout) -> String {
-        let routine = unit.routineID.flatMap { id in model.data.routines.first { $0.id == id }?.name }
-        return TrainingText.joined([Format.duration(Double(unit.targetMinutes))] + (routine.map { unit.title.hasPrefix($0) ? [] : [$0] } ?? []))
     }
 }
 

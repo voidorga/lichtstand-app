@@ -88,6 +88,22 @@ public enum Theme {
         public static let restFill = Color.white
     }
 
+    /// Planseiten und die Seite vor dem Start, Werte aus dem freigegebenen Entwurf.
+    public enum Plan {
+        // Oberes Ende des Verlaufs: laufend, angehalten, vor dem Start. `unitGround`: worin der letzte endet.
+        public static let running = Theme.hex(0x3A5542), resting = Theme.hex(0x3B3D47), unit = Theme.hex(0x453D35), unitGround = Theme.hex(0x2D2F37)
+        /// Bogen und Ring: Spur, erledigt, erledigt in einem angehaltenen Plan, offen, ausgelassen. `tick`: der gestrichelte Kreis innen.
+        public static let track = Theme.hex(0x17181B), done = Theme.hex(0x5EBBA0), doneResting = Theme.hex(0x8D909C), open = Theme.hex(0x3B3C42), skipped = Theme.hex(0x6C6E79), tick = Color.white.opacity(0.08)
+        /// Hantel im Bogen, Schrift zur laufenden Woche, Sport ohne Hantel.
+        public static let sign = Theme.hex(0x5ED0A2), word = Theme.hex(0x5FD3A7), move = Theme.hex(0x25C4A0)
+        // Balken einer Woche.
+        public static let barDone = Theme.hex(0x7BC290), barSkipped = Theme.hex(0x8B8C94), barOpen = Theme.hex(0x474950)
+        /// Gewählte Zeile in einem Blatt und die Zeile „Gerät“.
+        public static let chosen = Theme.hex(0x454852), device = Theme.hex(0x52545E)
+        // Zeilen im Zeitplan.
+        public static let restRow = Color.white.opacity(0.03), restMark = Color.white.opacity(0.05), line = Color.white.opacity(0.05), dashed = Color.white.opacity(0.19)
+    }
+
     static func hex(_ value: UInt32) -> Color {
         Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }

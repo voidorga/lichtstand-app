@@ -579,3 +579,12 @@ Die Zuordnung der Lebensmittel, die Anteile an Fleisch in Gerichten, die Regeln 
 - **Scheiben:** größte zuerst, je Seite. Geht ein Gewicht nicht genau auf, zeigt die App die nächstkleinere mögliche Beladung.
 
 **Grenzen:** Die Frische beschreibt nur erfasstes Training, keinen Muskelkater und keine Verletzung.
+
+## Trainingsplan
+
+- **Zeit einer Woche:** links die erreichte, rechts die geplante. Erreicht ist die gemessene Dauer der Trainings zum Plan. Von Hand Abgehaktes ohne Training zählt mit der geplanten Dauer, eine andere gibt es nicht. Trainings außerhalb des Plans zählen nicht mit.
+- **Belastung eines Trainings:** derselbe Wert wie auf der Seite Belastung, hier nur aus diesem einen Training.
+- **Ausgelassen** ist eine Einheit, die jemand auslässt oder deren Tag ohne Training vorbei ist. Ein Training an dem Tag geht immer vor.
+- **Geschafft** ist ein Plan, wenn seine letzte Woche begonnen hat oder alles erledigt oder bewusst ausgelassen ist. Sonst heißt er „Beendet“.
+- **„trainiert“** in der Zusammenfassung zählt nur Gemessenes und Eingetragenes, ab 10 Stunden in ganzen Stunden.
+- **Zuwachs:** das schwerste Gewicht einer Übung im ersten und im letzten Training des Plans, ohne Aufwärmen und Abkühlen. Gezeigt werden die fünf größten im Verhältnis, Rückgänge nicht.

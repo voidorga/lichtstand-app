@@ -214,9 +214,10 @@ private struct TrainingTagKapsel: View {
     private var mark: Mark {
         let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
         // Offenes geht vor: Ein Spaziergang hakt die geplante Krafteinheit nicht ab.
-        if let unit = units.first(where: { !completed.contains($0.id) }) { return day < .today ? .missed(unit.kind) : .planned(unit.kind) }
+        if let unit = units.first(where: { !completed.contains($0.id) && $0.isSkipped != true }) { return day < .today ? .missed(unit.kind) : .planned(unit.kind) }
         if let first = activities.first { return .done(first.kind) }
-        if let unit = units.first { return .done(unit.kind) }
+        if let unit = units.first(where: { completed.contains($0.id) }) { return .done(unit.kind) }
+        if let unit = units.first { return .missed(unit.kind) }
         // Ruhetag: im Plan frei, oder vergangen ohne Training.
         return day < .today || model.activePlan?.weekIndex(for: day) != nil ? .rest : .open
     }
@@ -234,7 +235,7 @@ private struct TrainingTagKapsel: View {
         switch mark {
         case .done: "Training erledigt"
         case .planned: "Training geplant"
-        case .missed: "geplant, noch offen"
+        case .missed: "Training ausgelassen"
         case .rest: "Ruhetag"
         case .open: "nichts geplant"
         }
@@ -350,15 +351,15 @@ private struct TrainingTag: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func look(_ kind: WorkoutKind, isCompleted: Bool) -> (dot: ActivityDot.State, word: String, color: Color) {
-        let color = kind.trainingColor, symbol = kind.trainingSymbol
+    private func look(_ unit: PlannedWorkout, isCompleted: Bool) -> (dot: ActivityDot.State, word: String, color: Color) {
+        let color = unit.kind.trainingColor, symbol = unit.kind.trainingSymbol
         if isCompleted { return (.done(symbol: symbol, color: color), "Erledigt", Theme.good) }
-        if day < .today { return (.missed(symbol: symbol), "Offen", Theme.textSoft) }
+        if day < .today || unit.isSkipped == true { return (.missed(symbol: symbol), "Ausgelassen", Theme.textSoft) }
         return (.planned(symbol: symbol, color: color), "Geplant", color)
     }
 
     private func planned(_ unit: PlannedWorkout, plan: TrainingPlan, isCompleted: Bool) -> some View {
-        let look = self.look(unit.kind, isCompleted: isCompleted)
+        let look = self.look(unit, isCompleted: isCompleted)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 ActivityDot(look.dot, size: 44)
@@ -370,7 +371,7 @@ private struct TrainingTag: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted)
             }
-            if !isCompleted, day <= .today || unit.kind.isStrength {
+            if !isCompleted, unit.isSkipped != true, day <= .today || unit.kind.isStrength {
                 TrainingHauptknopf(unit.kind.isStrength ? "Starten" : "Eintragen", symbol: unit.kind.isStrength ? "play.fill" : "plus") { flow.start(unit, plan: plan, day: day, model: model) }
             }
         }

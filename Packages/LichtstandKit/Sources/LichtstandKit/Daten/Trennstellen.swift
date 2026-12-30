@@ -69,11 +69,11 @@ extension LineBreaks {
         schulter|blätter schulter|breit schulter|drücken schulter|heben schulter|höhe schulter|presse schulter|tippen schwanger|schaft schweine|schnitzel
         schwung|drücken schwäch|sten schät|zungen schätzungs|weise seil|klettern seil|springen seiten|wechsel seit|sprünge silben|trennung sitz|polster
         skater|sprung ski|langlauf snow|boarden sonntag|abend spazier|gang speicher|form speise|karte sperr|bildschirm spiri|tuose sprach|modell sprung|kniebeuge
-        sprung|kraft spuren|element stand|weitsprung stangen|enden statis|tischen statt|dessen steh|stunden sterbe|risiko sterb|lichkeit stern|sprung stock|werke
+        sprung|kraft spuren|element stand|weitsprung stangen|enden start|datum statis|tischen statt|dessen steh|stunden sterbe|risiko sterb|lichkeit stern|sprung stock|werke
         steuer|zeichen stirn|drücken stress|hormon studien|reihe stumm|schaltung stütz|position such|begriff systo|lischer süß|kartoffel tages|belastung
         tages|durch|schnitt tages|mittel tages|planung tages|summen tages|verlauf tages|werten team|training technik|übung teilchen|zahl telefon|Seelsorge
         telefon|nummern testo|steron thrombo|zyten tipp|fehlers tisch|tennis trai|niertes trainings|frei trainings|minuten trainings|plan trainings|pläne
-        trocken|obst trainings|punkte trainings|reize trainings|stand trainings|tag trainings|vorlagen trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
+        trocken|obst trainings|punkte trainings|reize trainings|routine trainings|stand trainings|tag trainings|vorlagen trainings|zeit|plan trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
         treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf trizeps|maschine trizeps|strecken um|gekehrter um|gerechnet umlenk|rolle
         um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|günstiger un|verändert un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
         unter|brochen unter|fangen unter|halten unter|haltung unter|scheiden unter|schenkeln unter|schied unter|schiede unter|schied|lich unter|stützt
@@ -117,12 +117,12 @@ extension LineBreaks {
         hoch|tragen hoch|stoßen hoch|rollen hoch|führen hoch|federn hoch|curlen hinzu|sehen hinaus|geht häufigs|tes hand|tücher hämo|globin hämato|krit
         halte|übung hals|ansatz hafer|drink günsti|gere grund|liste grund|lagen grund|kraft gewohn|heit gewich|tete ge|trocknet gesund|heit ge|streckte
         ge|stellten ge|schluckt ge|schätzte ge|rundeter ge|rundeten ge|mischtes ge|faltetes ganz|körper frühes|tens frucht|bare frisch|käse freund|lich
-        fest|legung fest|gelegt faust|regel fach|wörter erwach|sene erledig|ten erhö|hungen ergeb|nisse erdnuss|mus ent|zündung ent|spannen emp|fohlene
+        fest|legung fest|gelegt faust|regel fach|wörter erwach|sene erledig|ten erledig|tes erhö|hungen ergeb|nisse erdnuss|mus ent|zündung ent|spannen emp|fohlene
         ein|zugeben ein|teilung ent|hüllung ein|geladen ein|flüssen ein|armigen durch|hängt corn|flakes chroni|sche buch|staben brust|punkt brauch|bare blut|zellen
         blatt|salat bishe|riger bild|schirm biblio|thek beweg|liche be|urteilen bett|zeiten be|stätigst be|schädigt be|rechnete belie|bigen bein|beugen
         beid|händig beid|beinig be|antworte bauch|nabel basket|ball aus|weichen aus|rechnen aus|gefüllt aus|bleiben auf|teilung auf|stellen auf|steigen
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
-        adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
+        adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche ruhe|wochen
         wach|phase um|benannt mes|sungen mess|reihen herz|schlag aus|sortiert magne|sium an|meldung auf|wärmen ab|schalten ab|weichungen an|gebracht aus|geruhter aus|gewogener aus|klingen
         doku|menten probe|dokument arzt|briefe körper|scan körper|scans labor|bericht labor|berichte auffällig|keiten freund|lichen tri|glyceride körper|analyse wieder|gefundenes ge|wechselt muskel|masse körper|wasser knochen|masse viszeral|fett bauch|umfang körper|wert
         ge|trocknetes hülsen|früchte hülsen|früchten pflanzen|öle un|gesät|tigten ver|arbeitetes zu|gesetzter ab|geleitet gesamt|zucker un|bedenk|lich dokumen|tation zu|gesetzten

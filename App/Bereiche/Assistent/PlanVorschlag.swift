@@ -197,7 +197,7 @@ struct Vorschlagsinhalt: View {
                 Text(verbatim: "„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
             // Beim Starten und Fortsetzen verschiebt sich der Plan auf diese Woche.
             case .plan(let before?, let after?) where after.status == .active && before.status == .paused:
-                note("Geht dann diese Woche mit Woche\u{A0}\(max(0, model.day.days(since: after.start)) / 7 + 1) weiter.")
+                note("Geht dann diese Woche mit Woche\u{A0}\(after.weekNumber(max(0, model.day.days(since: after.start)) / 7) ?? 1) weiter.")
             case .plan(let before?, let after?) where after.status == .active && before.status == .draft && before.start != after.start:
                 note("Beginnt dann diese Woche, nicht am \(TrainingText.shortDay(before.start)).")
             case .routine(_, let routine?): Routineninhalt(routine: routine)

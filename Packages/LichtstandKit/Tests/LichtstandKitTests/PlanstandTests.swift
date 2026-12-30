@@ -177,6 +177,18 @@ import Testing
         #expect(!PlanProgress(plan, today: monday.adding(17)) { _ in [] }.isOver)
     }
 
+    /// Früh fertig, weil alles erledigt oder bewusst ausgelassen ist, heißt geschafft. Verpasstes zählt nicht dazu.
+    @Test func fruehFertigIstGeschafft() {
+        var plan = newPlan()
+        for w in plan.weeks.indices { for u in plan.weeks[w].indices { plan.weeks[w][u].isDone = true } }
+        plan.weeks[2][1].isDone = false; plan.weeks[2][1].isSkipped = true
+        plan.status = .finished; plan.finishedOn = monday.adding(12)
+        func reachedEnd(_ plan: TrainingPlan) -> Bool { PlanSummary(plan, PlanProgress(plan, today: today.adding(30)) { _ in [] }, today: today.adding(30)) { _ in nil }.reachedEnd }
+        #expect(reachedEnd(plan))
+        plan.weeks[2][1].isSkipped = nil
+        #expect(!reachedEnd(plan))
+    }
+
     /// Eine Datei aus einer Fassung ohne die neuen Felder.
     @Test func alteDateiBleibtLesbar() throws {
         let old = """
