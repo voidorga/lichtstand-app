@@ -212,7 +212,7 @@ private final class PatternView: UIView {
     private func arrange() {
         guard let pattern, let tint, window != nil, bounds.width > 0 else { return }
         let scale = traitCollection.displayScale, height = PatternBlock.height, first = Int((y / height).rounded(.down))
-        func block(_ number: Int) -> PatternBlock { PatternBlock(pattern: pattern, number: number, width: bounds.width, scale: scale, tint: tint) }
+        func block(_ number: Int) -> PatternBlock { PatternBlock(pattern: pattern, index: number, width: bounds.width, scale: scale, tint: tint) }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         var hasNew = false
         for number in first..<first + slots.count {
@@ -228,7 +228,7 @@ private final class PatternView: UIView {
 
     private func fill(_ slot: Slot, with key: PatternBlock) {
         // Wechselt nur die Farbe, bleibt das alte Bild stehen, bis das neue fertig ist.
-        let isSame = slot.key.map { $0.number == key.number && $0.pattern == key.pattern } ?? false, image = PatternStore.shared.ready(key)
+        let isSame = slot.key.map { $0.index == key.index && $0.pattern == key.pattern } ?? false, image = PatternStore.shared.ready(key)
         slot.key = key; slot.work?.cancel()
         if image != nil || !isSame { slot.layer.contents = image }
         guard image == nil else { return }
@@ -284,7 +284,7 @@ private final class PatternView: UIView {
 /// Ein Block der Seite mit allen Stücken, die hineinragen.
 struct PatternBlock: Hashable, Sendable {
     static let height: CGFloat = 340
-    let pattern: PagePattern, number: Int, width: CGFloat, scale: CGFloat, tint: Color.Resolved
+    let pattern: PagePattern, index: Int, width: CGFloat, scale: CGFloat, tint: Color.Resolved
 
     /// Rechnet das Bild, nie auf dem Hauptthread.
     func image() -> CGImage? {
@@ -292,7 +292,7 @@ struct PatternBlock: Hashable, Sendable {
         var detail = scale
         if case .stars = pattern {} else { detail = min(scale, 2) }
         guard let canvas = PatternBrush.canvas(width: width, height: Self.height, scale: detail) else { return nil }
-        let top = CGFloat(number) * Self.height
+        let top = CGFloat(index) * Self.height
         for piece in pattern.pieces(from: top, height: Self.height) {
             let y = pattern.top(of: piece) - top
             guard y < Self.height, y + pattern.height > 0 else { continue }
