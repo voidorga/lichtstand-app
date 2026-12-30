@@ -189,8 +189,9 @@ import Testing
                 for (place, value) in [right, picked, wrong, open.count, bad].enumerated() { sum[place] += value }
                 let tilt = ReportRow.tilt(one.page.pieces)
                 print("RUTSCH # \(one.name) | r \(right) | a \(picked) | f \(wrong) | n \(open.count) | FA \(bad)\(reading.isUnderstood ? "" : " | NICHT VERSTANDEN") | Neigung \(Double(Int(tilt * 1000)) / 1000)")
-                // Mit einer langen Zeile oder auf einem geraden Bild steht alles richtig da.
-                if ["T7", "T8", "G1", "G3", "H1"].contains(String(one.name.prefix(2))) { #expect(open.isEmpty && picked == right && wrong == 0, "\(one.name): fehlt \(open.keys.sorted()), \(notes)") }
+                // Mit einer langen Zeile oder auf einem geraden Bild steht alles richtig da. In T8 fragt die App bei „Glucose“ nach, ob es nüchtern war.
+                let certain = one.name.hasPrefix("T8") ? right - 1 : right
+                if ["T7", "T8", "G1", "G3", "H1"].contains(String(one.name.prefix(2))) { #expect(open.isEmpty && picked == certain && wrong == 0, "\(one.name): fehlt \(open.keys.sorted()), \(notes)") }
                 // Laborwerte fehlen nie still.
                 if part == "Labor" {
                     let all = reading.findings.map(\.source) + reading.unknown.map(\.source)
