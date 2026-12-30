@@ -174,6 +174,18 @@ public struct TrainingStatusReport: Codable, Sendable {
     public var focusLow: Double, focusHigh: Double, focusAnaerobic: Double   // Anteile der letzten 28 Tage, Summe 1
 }
 
+/// Unterschied zum Kalenderalter, wie er dasteht. Er entsteht nur aus den beiden angezeigten Zahlen mit einer Stelle, sonst sähe „36,9“ neben „38,1“ mit „1,1 Jahre jünger“ wie ein Rechenfehler aus.
+public struct AgeGap: Sendable, Equatable {
+    public let years: Double         // negativ = jünger
+
+    public init(_ age: Double, calendar: Double) { years = ((Self.shown(age) - Self.shown(calendar)) * 10).rounded() / 10 }
+
+    /// Rundet mit derselben Formatierung wie die Anzeige.
+    private static func shown(_ age: Double) -> Double {
+        Double(age.formatted(.number.precision(.fractionLength(1)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))) ?? age
+    }
+}
+
 public struct BioAgeReport: Codable, Sendable {
     public struct Marker: Codable, Sendable, Identifiable {
         public enum Group: String, Codable, Sendable, CaseIterable { case sleep, activity, fitness, body, habits }
@@ -185,6 +197,8 @@ public struct BioAgeReport: Codable, Sendable {
         public var id: String, group: Group, name: String, valueText: String, targetText: String
         public var years: Double         // negativ = verjüngt
         public var isMeasured: Bool
+        /// So viel Vertrauen fehlt, weil der Wert fehlt oder Lücken hat.
+        public var missingTrust: Double
         /// Name in der Oberfläche. Das biologische Alter rechnet immer mit dem Ruhepuls aus Apple Health. Heißt sonst der Puls im Schlaf
         /// „Ruhepuls“, steht die Herkunft dabei.
         public func title(_ basis: NightBasis) -> String {
@@ -192,13 +206,23 @@ public struct BioAgeReport: Codable, Sendable {
         }
     }
     public var chronological: Double, biological: Double
+    /// Zum Rechnen. Die Oberfläche zeigt `gap`.
     public var delta: Double { biological - chronological }
-    public var confidence: Double        // 0…1
+    public var gap: AgeGap { AgeGap(biological, calendar: chronological) }
+    /// Vertrauen ohne Blutwerte, 0 bis 0,62. Nur diese Zahl darf hinausgehen, die Seite Biologie zeigt `BioAgeTrust`.
+    public var confidence: Double
     public var confidenceNote: String
     public var markers: [Marker]
     public var weekChange: Double?
     public var history: [Sample]         // ein Wert je Woche
     public var asOf: DayKey, nextUpdate: DayKey
+
+    /// Änderung zur Vorwoche aus den beiden angezeigten Zahlen. `weekChange` ist zum Rechnen.
+    public var weekGap: AgeGap? { weekChange == nil ? nil : history.dropLast().last.map { AgeGap(biological, calendar: $0.value) } }
+    /// Grund zu feiern: jünger als im Kalender (ab dem halben Jahr, das die Seite auch so nennt) oder jünger als letzte Woche.
+    public var isGoodNews: Bool { gap.years <= -0.5 || (weekGap?.years ?? 0) < 0 }
+    /// Diese Wochenrechnung war noch nicht zu sehen. `seen`: `asOf` der zuletzt aufgedeckten.
+    public func isNew(after seen: DayKey?) -> Bool { seen.map { asOf > $0 } ?? true }
 }
 
 public struct JournalInsight: Codable, Sendable, Identifiable {

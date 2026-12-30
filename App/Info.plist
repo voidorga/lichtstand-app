@@ -42,9 +42,9 @@
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Lichtstand liest Schlaf, Puls, einzelne Herzschläge, Herzfrequenzvariabilität, Atmung, Blutsauerstoff, Temperatur am Handgelenk, Blutdruck, Blutzucker, Gewicht, Körperfett, Magermasse, Ausdauer (VO₂max), Trainings samt Anstrengung, Bewegung, Energieverbrauch, Stehstunden, Tageslicht, Wasser und Koffein. Daraus berechnet die App deine Tageswerte auf dem Gerät. Nur wenn du den Zykluskalender einschaltest, liest es auch Periode, Zwischenblutung, Schwangerschaft, Stillzeit und Verhütung.</string>
+	<string>Lichtstand liest Schlaf, Puls, einzelne Herzschläge, Herzfrequenzvariabilität, Atmung, Blutsauerstoff, Temperatur am Handgelenk, Blutdruck, Blutzucker, Gewicht, Körperfett, Magermasse, Bauchumfang, BMI, Ausdauer (VO₂max), Trainings samt Anstrengung, Bewegung, Energieverbrauch, Stehstunden, Tageslicht, Wasser und Koffein. Daraus berechnet die App deine Tageswerte auf dem Gerät. Nur wenn du den Zykluskalender einschaltest, liest es auch Periode, Zwischenblutung, Schwangerschaft, Stillzeit und Verhütung.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Lichtstand speichert Trainings, Wasser, Koffein, Ernährung und Gewicht, die du hier einträgst, in Apple Health. Mit eingeschaltetem Zykluskalender auch Periode und Zwischenblutung.</string>
+	<string>Lichtstand speichert Trainings, Wasser, Koffein, Ernährung, Körperwerte, Blutdruck und Blutzucker, die du hier einträgst, in Apple Health. Mit eingeschaltetem Zykluskalender auch Periode und Zwischenblutung.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Lichtstand zeigt das Wetter an deinem Ort. Dafür wird nur der ungefähre Standort benutzt.</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
@@ -71,6 +71,6 @@
 	<key>NSMotionUsageDescription</key>
 	<string>Lichtstand lässt das Licht auf den Karten der Neigung deines iPhones folgen. Die Bewegungsdaten bleiben auf dem Gerät und werden nicht gespeichert.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Es werden keine Bilder gespeichert. Ein Foto verlässt dein iPhone nur mit deiner Zustimmung, um dein Essen zu schätzen oder deine Frage im Gespräch zu beantworten.</string>
+	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Diese Bilder werden nicht gespeichert. Außerdem scannst du damit auf Wunsch Befunde und andere Dokumente, sie bleiben auf deinem iPhone und in dessen Sicherung. Ein Foto verlässt dein iPhone nur mit deiner Zustimmung, um dein Essen zu schätzen oder deine Frage im Gespräch zu beantworten.</string>
 </dict>
 </plist>

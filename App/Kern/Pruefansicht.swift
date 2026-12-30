@@ -13,6 +13,8 @@ enum Pruefansicht: String, CaseIterable {
     case startEnde, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     case labor, laborwert, laborwechsel, blutalter, laborEintrag, laborlang, laborpunkt, laborgeburt
+    case dokumente, dokument
+    case koerperwerte, koerperwertEintrag
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
     case fotospuren
@@ -96,6 +98,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ohne-modell`: Apples Sprachmodell gilt als nicht verfügbar, auch wenn der Simulator es hat.
     static let lacksModel = arguments.contains("-ohne-modell")
 
+    /// `-nur-uhr`: wie ohne Körperwerte, Journal und Blutwerte. Mit `-ohne-antworten` öffnet sich die Einrichtung des biologischen Alters.
+    static let hasOnlyWatch = arguments.contains("-nur-uhr")
+
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
     static let isHeld = arguments.contains("-angehalten")
 
@@ -145,7 +150,31 @@ enum Pruefansicht: String, CaseIterable {
     /// Für die Kanarienprobe: Blutdruck und Blutzucker aller Beispieltage auffällig (`true`) oder nicht gemessen (`false`).
     @MainActor static var blood: Bool?
 
+    /// Die Körperwerte nimmt `markBlood` heraus.
+    @MainActor static func keepOnlyWatch(_ data: inout UserData) {
+        guard hasOnlyWatch, data.isDemo else { return }
+        data.change(\.journal) { $0 = [] }
+        if arguments.contains("-ohne-antworten") { data.change(\.profile) { $0.lifestyle = nil } }
+        data.change(\.labResults) { $0 = [] }
+        data.change(\.bodyResults) { $0 = [] }
+    }
+
+    /// `-probedokument`: Unter „Dokument hinzufügen“ steht ein selbst gezeichnetes PDF, die Auswahl von iOS lässt sich im Test nicht sicher bedienen.
+    static let addsSampleDocument = arguments.contains("-probedokument")
+
+    /// `-dokument-ohne-eintrag`: Beim Start liegt eine Dokumentdatei da, die in keiner Liste steht, wie nach einem Abbruch.
+    static let losesDocumentEntry = arguments.contains("-dokument-ohne-eintrag")
+
+    /// `-konfetti-steht`: Das Konfetti nach der Enthüllung bleibt mitten im Flug stehen, sonst wäre es auf keinem Bild.
+    static let holdsConfetti = arguments.contains("-konfetti-steht")
+
+    /// `-neue-woche`: Die aktuelle Rechnung des biologischen Alters ist noch verdeckt.
+    @MainActor static func coverAge(_ data: inout UserData) {
+        if data.isDemo, arguments.contains("-neue-woche") { data.change(\.profile) { $0.seenAgeWeek = nil } }
+    }
+
     @MainActor static func markBlood(_ records: inout [DayKey: DayRecord]) {
+        if hasOnlyWatch { for day in records.keys { records[day]?.bodyFat = nil; records[day]?.leanMassKg = nil } }
         guard let isMarked = blood else { return }
         for day in records.keys { records[day]?.markBlood(isMarked) }
     }
@@ -195,6 +224,7 @@ enum Pruefansicht: String, CaseIterable {
         case .weckerStellen: WeckerStellenSheet()
         case .schlafziel: SchlafzielBlatt()
         case .laborEintrag: LaborEintragView()
+        case .koerperwertEintrag: KoerperwertEintrag()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()
         case .kalenderZustimmung: KalenderZustimmung {}
@@ -221,6 +251,7 @@ enum Pruefansicht: String, CaseIterable {
         case .verlauf: VerlaufView(metric: .hrv)
         // Kleine Spanne: Jede Linie der Achse braucht eine andere Zahl.
         case .verlaufGewicht: VerlaufView(metric: .weight)
+        case .koerperwerte: KoerperwerteView()
         case .trainingsdetail:
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .plaene: PlaeneView()
@@ -242,6 +273,8 @@ enum Pruefansicht: String, CaseIterable {
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         case .labor: LaborwerteView()
+        case .dokumente: DokumenteView()
+        case .dokument: if let document = model.data.documents.first { DokumentView(id: document.id) }
         case .laborwert: LaborWertView("ldl")
         case .laborwechsel: LaborWertView("ferritin")
         case .blutalter: BlutalterView()

@@ -148,12 +148,13 @@ import Testing
         var data = ownData()
         data.change(\.recipes) { $0 = [Recipe(name: "Eintopf", ingredients: [Recipe.Ingredient(food: self.meal("Linsen").food, grams: 200)])] }
         data.change(\.localValues) { $0 = [LocalValue(kind: .weight, amount: 80, date: self.noon)] }
+        data.change(\.bodyResults) { $0 = [BodyResult(kind: .bloodPressure, value: 120, lower: 80, date: self.noon, changed: self.noon)] }
         let id = UUID()
         data.change(\.efforts) { $0[id] = 7 }
         data.change(\.pulsePeaks) { $0 = [PulsePeak(id: id, date: self.noon, bpm: 191, isDismissed: true)] }
         var read = UserCollections()
         for file in UserCollections.files { try file.decode(try file.encode(data.own), &read) }
-        #expect(try files(UserData(own: read)) == files(data)); #expect(read.recipes == data.own.recipes && read.localValues == data.own.localValues && read.pulsePeaks == data.own.pulsePeaks)
+        #expect(try files(UserData(own: read)) == files(data)); #expect(read.recipes == data.own.recipes && read.localValues == data.own.localValues && read.pulsePeaks == data.own.pulsePeaks && read.bodyResults == data.own.bodyResults)
 
         let json = try #require(try JSONSerialization.jsonObject(with: UserExport(data, records: [lastDay: record(lastDay)]).json()) as? [String: Any])
         // Vertrauliche Gespräche und ihre Körbe sind die einzige Ausnahme.

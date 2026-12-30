@@ -24,6 +24,8 @@ public struct EngineOutput: Sendable {
     public var days: [DayKey: DayReport] = [:]
     public var training: TrainingStatusReport?
     public var bioAge: BioAgeReport?
+    /// Dasselbe ohne die Antworten zu Rauchen und Alkohol. Nur dieses geht an Assistent und eigene KI.
+    public var shareableBioAge: BioAgeReport?
     public var insights: [JournalInsight] = []
     public var strength: StrengthReport?
     /// Vorschlag für das Schlafziel aus den letzten 90 Tagen. Er ändert nichts, bis ihn jemand übernimmt.
@@ -127,7 +129,10 @@ public enum Engine {
         output.basis = basis; output.pulsePeaks = peaks
         output.suggestedSleepGoal = SleepGoal(age: HeartZones.plausibleAge(profile, on: now, calendar: calendar)).suggestion(from: days.filter { $0.number > today.number - 90 })
         output.training = TrainingStatus.report(days, calendar: calendar)
-        output.bioAge = BioAge.report(days, input: input, today: today, now: now, calendar: calendar)
+        var unasked = input
+        unasked.profile.lifestyle = nil
+        output.shareableBioAge = BioAge.report(days, input: unasked, today: today, now: now, calendar: calendar)
+        output.bioAge = profile.lifestyle?.hasAnswers == true ? BioAge.report(days, input: input, today: today, now: now, calendar: calendar) : output.shareableBioAge
         output.insights = Insights.find(days, input: input, today: today)
         output.strength = StrengthSummary.report(sessions, days: days, library: library, now: now, calendar: calendar)
         for i in days.indices {

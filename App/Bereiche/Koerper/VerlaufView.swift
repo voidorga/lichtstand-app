@@ -15,6 +15,7 @@ struct VerlaufView: View {
     @Environment(AppModel.self) private var model
     @State private var span: Span = .month
     @State private var showsInfo = false
+    @State private var enters = false
 
     init(metric: TrendMetric) { self.metric = metric }
 
@@ -25,7 +26,10 @@ struct VerlaufView: View {
         .pageBackground(metric.color)
         .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
+        .haptic(.tap, trigger: showsInfo) { _, new in new }
+        .haptic(.tap, trigger: enters) { _, new in new }
         .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric, basis: model.output.basis) }
+        .sheet(isPresented: $enters) { if let kind = metric.bodyKind { KoerperwertEintrag([kind]) } }
         .refreshable { await model.refresh() }
     }
 
@@ -39,10 +43,22 @@ struct VerlaufView: View {
             LoadFailureNote()
             VerlaufDiagramm(metric: metric, series: series, last: last, range: metric.usualRange(on: last.day, model: model), span: $span)
             VerlaufKennzahlen(metric: metric, series: series)
+            own
             note
         } else {
             PillPicker(Span.allCases, selection: $span) { $0.label }
             EmptyNote(symbol: metric.symbol, title: "Keine Werte in diesem Zeitraum", text: metric.missingHint)
+            own
+        }
+    }
+
+    /// Was sich selbst eintragen lässt, geht auch von hier.
+    @ViewBuilder private var own: some View {
+        if let kind = metric.bodyKind {
+            VStack(spacing: Theme.Space.s) {
+                Button(ganz: "Eintragen", systemImage: "plus") { enters = true }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
+                NavigationLink { KoerperwerteView(kind: kind) } label: { LinkText("Eigene Einträge").tapArea(isWide: true) }.buttonStyle(.tap)
+            }
         }
     }
 
@@ -100,7 +116,7 @@ private struct VerlaufDiagramm: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             header
             PillPicker(VerlaufView.Span.allCases, selection: $span) { $0.label }
-            chart.frame(height: 250)
+            chart.frame(height: 250).padding(.top, ScrubPoint.labelRoom - Theme.Space.m)
             legend
         }
         .onChange(of: span) { touched = nil }
@@ -179,6 +195,10 @@ private struct VerlaufDiagramm: View {
 
     private func tone(_ value: Double) -> Color { metric.tone(value) }
 
+    private var scrubbed: ScrubPoint? {
+        selected.map { ScrubPoint(x: $0.date, y: $0.value, lower: $0.lower, value: metric.text($0.value, lower: $0.lower), caption: KoerperText.shortDate($0.day), color: tone($0.value), lowerColor: Theme.sleep) }
+    }
+
     private var chart: some View {
         Chart {
             bandMark
@@ -187,10 +207,8 @@ private struct VerlaufDiagramm: View {
             curve(\.shownValue, \.shownAverage, name: "Wert") { tone($0) }
             meanMark
             endMark
-            selectionMarks
         }
         .chartYScale(domain: bounds)
-        .chartXSelection(value: $touched)
         .dateAxis(period)
         .measuresMean(mean.map { metric.text($0) }, $measure)
         .chartYAxis {
@@ -202,7 +220,7 @@ private struct VerlaufDiagramm: View {
             }
         }
         .chartLegend(.hidden)
-        .sensoryFeedback(.selection, trigger: selected?.day)
+        .scrub($touched, at: scrubbed)
         .accessibilityLabel("Verlauf \(metric.name), \(span.label)")
         .accessibilityValue(spokenSummary)
     }
@@ -259,16 +277,6 @@ private struct VerlaufDiagramm: View {
         let value = showsDays ? last.value : last.average
         PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(110).foregroundStyle(Theme.text)
         PointMark(x: .value("Tag", last.date), y: .value("Letzter Wert", value)).symbolSize(54).foregroundStyle(tone(value))
-    }
-
-    @ChartContentBuilder private var selectionMarks: some ChartContent {
-        if let selected {
-            RuleMark(x: .value("Auswahl", selected.date)).lineStyle(StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.textSoft)
-            PointMark(x: .value("Auswahl", selected.date), y: .value("Wert", selected.value)).symbolSize(70).foregroundStyle(Theme.text)
-            if let lower = selected.lower {
-                PointMark(x: .value("Auswahl", selected.date), y: .value("Unterer Wert", lower)).symbolSize(70).foregroundStyle(Theme.text)
-            }
-        }
     }
 
     private var spokenSummary: String {

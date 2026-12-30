@@ -79,7 +79,7 @@ private struct DemoMaker {
         var profile = UserProfile()
         profile.name = "Demo"; profile.sex = .male; profile.heightCm = 176; profile.weightGoalKg = 75
         profile.birthDate = calendar.date(byAdding: .day, value: -13_900, to: today.start(calendar))
-        profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
+        profile.lifestyle = Lifestyle(isDone: true); profile.seenAgeWeek = today.monday; profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
         let input = EngineInput(records: records, profile: profile, strength: sessions, journal: journal, tags: DefaultTags.start, meals: meals)
         return (input, StarterRoutines.all, plan(trainedToday: records[today]?.workouts.isEmpty == false))
     }
@@ -413,6 +413,25 @@ private struct DemoMaker {
 private extension Double {
     func rounded(toTenth: Bool) -> Double { (self * 10).rounded() / 10 }
     func rounded(toQuarter: Bool) -> Double { (self * 4).rounded() / 4 }
+}
+
+// MARK: Körperwerte
+
+public extension DemoData {
+    /// Zwei Messungen auf einer Körperwaage, frei erfunden. Was auch im Verlauf steht, stimmt damit überein.
+    static func bodyResults(_ records: [DayKey: DayRecord]) -> [BodyResult] {
+        let days = records.values.filter { $0.weightKg != nil && $0.bodyFat != nil }.map(\.day).sorted()
+        guard let last = days.last else { return [] }
+        let scans: [(day: DayKey, muscle: Double, water: Double, bone: Double, visceral: Double, waist: Double)] = [
+            (days.last { $0 <= last.adding(-9) } ?? last, 38.6, 59.8, 3.4, 5, 83), (days.last { $0 <= last.adding(-70) } ?? days[0], 37.9, 58.9, 3.4, 6, 85),
+        ]
+        return scans.enumerated().flatMap { index, scan -> [BodyResult] in
+            guard let record = records[scan.day], let weight = record.weightKg, let fat = record.bodyFat else { return [] }
+            let rows: [(BodyKind, Double)] = [(.weight, weight), (.bodyFat, fat * 100), (.muscleMass, scan.muscle), (.bodyWater, scan.water), (.boneMass, scan.bone), (.visceralFat, scan.visceral), (.waist, scan.waist)]
+            let date = scan.day.start().addingTimeInterval(8 * 3600)
+            return rows.enumerated().map { row, item in BodyResult(id: UUID(uuidString: "00000000-0000-4000-8000-0000000002\(index)\(row)") ?? UUID(), kind: item.0, value: item.1, date: date, changed: date) }
+        }
+    }
 }
 
 // MARK: Laborwerte

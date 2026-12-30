@@ -202,9 +202,9 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     /// Was nötig ist, damit Werte entstehen.
     var missingHint: String {
         switch self {
-        case .weight, .bodyFat, .leanMass: "Trage den Wert in Apple Health ein oder verbinde eine Waage, dann erscheint er hier."
+        case .weight, .bodyFat, .leanMass: "Trag den Wert hier ein oder verbinde eine Waage mit Apple Health, dann erscheint er hier."
         case .vo2Max: "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
-        case .bloodPressure, .bloodGlucose: "Trage deine Messungen in Apple Health ein oder verbinde ein Messgerät, dann erscheint hier der Verlauf."
+        case .bloodPressure, .bloodGlucose: "Trag deine Messungen hier ein oder verbinde ein Messgerät mit Apple Health, dann erscheint der Verlauf."
         case .distance, .walkingSpeed: "Der Wert kommt vom iPhone oder der Apple Watch, wenn du unterwegs bist. Prüfe, ob Lichtstand ihn in Apple Health lesen darf."
         case .walkingHeartRate, .exerciseMinutes, .activeEnergy, .standHours, .daylight:
             "Trage die Apple Watch tagsüber und prüfe, ob Lichtstand den Wert in Apple Health lesen darf."

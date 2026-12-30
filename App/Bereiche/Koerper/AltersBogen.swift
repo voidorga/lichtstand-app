@@ -6,6 +6,8 @@ import SwiftUI
 /// Der farbige Abschnitt reicht vom biologischen Alter (Ring) bis zum Kalenderalter (Punkt).
 struct AltersBogen: View {
     let chronological: Double, biological: Double
+    /// Endwert, solange `biological` noch dorthin läuft. Sonst rückte die Skala dabei zusammen.
+    var settles: Double? = nil
 
     static let height: CGFloat = 188
     /// Abstand der Bandmitte vom unteren Rand. Darunter steht das Kalenderalter.
@@ -17,7 +19,10 @@ struct AltersBogen: View {
 
     private var shown: Double { min(max(biological, chronological - Self.youngerReach), chronological + Self.olderReach) }
     /// Jahre zwischen Mitte und Rand. Bei großen Unterschieden rückt die Skala zusammen.
-    private var span: Double { max(7, abs(shown - chronological) * 1.15) }
+    private var span: Double {
+        let end = min(max(settles ?? biological, chronological - Self.youngerReach), chronological + Self.olderReach)
+        return max(7, abs(end - chronological) * 1.15)
+    }
     private func angle(_ year: Double) -> Double { (year - chronological) / span * Self.valueReach }
 
     var body: some View {

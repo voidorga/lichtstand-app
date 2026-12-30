@@ -311,7 +311,7 @@ Die Grenzen 0,8 und 1,5 orientieren sich an [Gabbett 2016](https://pubmed.ncbi.n
 
 ## Biologisches Alter
 
-Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jahre, 20 Messtage, 4 Marker.
+Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jahre, 20 Messtage, 4 Marker. Jede neue Rechnung liegt auf der Seite Biologie einmal verdeckt bereit (`UserProfile.seenAgeWeek`), ohne Ergebnis erscheint nichts. Die Walzen beim Aufdecken rechnet `DigitReel`, sie enden immer auf der angezeigten Zahl.
 
 **Rechenweg:** Studien nennen für jede Gewohnheit ein relatives Sterberisiko (HR). Das Risiko verdoppelt sich etwa alle 8 Lebensjahre ([Gompertz-Gesetz](https://en.wikipedia.org/wiki/Gompertz%E2%80%93Makeham_law_of_mortality)) [Q]. Daraus folgt `Jahre = ln(HR) ÷ (ln 2 ÷ 8)`. HR 1,09 entspricht etwa einem Jahr. Jede Kurve wird durch ihren Wert am neutralen Punkt geteilt, dort ist der Einfluss null.
 
@@ -342,8 +342,35 @@ Der [Schlafregelmäßigkeitsindex](https://pubmed.ncbi.nlm.nih.gov/28607474/) ve
 - **Doppelzählung:** Schritte, Training, VO₂max und Ruhepuls hängen zusammen. In jedem Verbund (Schlaf · Bewegung, Fitness und Körper · Gewohnheiten) zählt der stärkste Marker voll, jeder weitere halb so viel wie der davor, mindestens 20 %.
 - **Wenig Körperfett ist kein Vorteil:** Unter dem Bereich schwindet der Bonus und ist 5 Prozentpunkte tiefer ganz weg. In derselben Studie ist der Zusammenhang J-förmig, das geringste Risiko lag bei rund 25 % [Q]. Einen Aufschlag für sehr niedrige Werte gibt es nicht (eigene Festlegung).
 - **Lücken:** Jeder Marker zählt mit dem Anteil seiner Messtage (20 Tage = voll). VO₂max und Körperwerte gelten bis zu 90 Tage weiter, dann mit halbem Gewicht. Alkohol und Rauchen brauchen 14 beantwortete Tage.
-- **Weiche Gesamtgrenze:** höchstens 15 % des Alters jünger (max. 10 Jahre) und 25 % älter (max. 15 Jahre). Die Jahre der Marker ergeben zusammen genau den angezeigten Unterschied.
-- **Datenlage:** gewichteter Anteil vorhandener Messungen. Gut ab 80 %, mittel ab 55 %.
+- **Weiche Gesamtgrenze:** höchstens 15 % des Alters jünger (max. 10 Jahre) und 25 % älter (max. 15 Jahre). Die Jahre der Marker ergeben zusammen genau den gerechneten Unterschied. Angezeigt wird die Differenz der beiden gerundeten Zahlen (`AgeGap`), sie kann davon um bis zu 0,1 Jahre abweichen.
+
+### Angaben zu Rauchen und Alkohol
+
+Die Einrichtung fragt nach beidem, früher und heute. Das Journal geht vor, sobald 14 Tage in vier Wochen beantwortet sind.
+
+- **Früher geraucht:** `HR = 1 + (HR der damaligen Menge − 1) × Rest`. Rest nach Jahren ohne Zigaretten: 0→1 · 2,5→0,80 · 7,5→0,48 · 12,5→0,36 · 17,5→0,20 · 20→0,02. Eigene Umrechnung aus [Kenfield 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2879642/) (HR gegenüber Rauchenden: nie 0,36 · unter 5 Jahre 0,87 · 5 bis 10 0,67 · 10 bis 15 0,59 · 15 bis 20 0,49 · ab 20 0,37) [Q]. Untersucht wurden nur Frauen. Gerechnet wird ab der Mitte des genannten Jahres.
+- **Früher getrunken:** zählt 0 Jahre. In [Zhao 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10066463/) haben frühere Trinker zwar ein höheres Risiko (RR 1,26), aber viele hören auf, weil sie krank sind [Q]. Das lässt sich nicht trennen, also behauptet Lichtstand nichts.
+- **Nach außen** geht das Alter ohne diese Angaben (`shareableBioAge`).
+
+### Vertrauen
+
+Wie genau die Schätzung ist, steht als Prozentzahl daneben. Sie ist eine eigene Festlegung, keine Wahrscheinlichkeit.
+
+| Bereich | Anteil | darin |
+|---|---|---|
+| Schlaf | 14 % | Dauer 8 · Regelmäßigkeit 6 |
+| Aktivität | 16 % | Schritte 6 · moderat 4 · intensiv 3 · Kraft 3 |
+| Fitness | 14 % | VO₂max 8 · Ruhepuls 6 |
+| Gewohnheiten | 7 % | Alkohol 3,5 · Rauchen 3,5 |
+| Körper | 11 % | Körperfett oder Magermasse |
+| Blutwerte | 28 % | alle neun Werte des Alters aus Blutwerten |
+| nie erreichbar | 10 % | es bleibt eine Schätzung |
+
+- **Warum so:** Uhr und iPhone messen vor allem Verhalten. Daraus schließen Studien auf Gruppen, nicht auf eine einzelne Person. Blutwerte und Körperzusammensetzung messen den Zustand des Körpers selbst. Deshalb bleibt die Schätzung nur mit Uhrdaten bei 44 %, also unter der Hälfte. Mit Journal sind es 51 %, mit Körperfett 62 %, mit Blutwerten 90 %.
+- **Lücken:** Jeder Marker zählt mit dem Anteil seiner Messtage wie oben. Was fehlt, wird nicht herausgerechnet.
+- **Blutwerte** ändern das biologische Alter nicht, sie prüfen es unabhängig. Sie zählen voll bis 365 Tage nach der Abnahme, halb bis 730 Tage, danach nicht mehr. Liegt das Alter aus Blutwerten außerhalb des Üblichen und das biologische Alter mindestens ein halbes Jahr auf der anderen Seite, zählen sie nicht. Unter 20 und ab 85 Jahren gilt die Formel nicht, dann ist bei 62 % Schluss.
+- **Stufen:** gut ab 75 %, grob ab 60 %, darunter ungenau. Ohne Körper- und Blutwerte bleibt es also immer bei „ungenau“.
+- **Nach außen** (Assistent, eigene KI) geht nur das Vertrauen ohne Blutwerte, sonst ließe sich ablesen, dass es Laborwerte gibt.
 
 **Grenzen:** Die Studien zeigen Zusammenhänge, keine Ursachen, und untersuchten überwiegend Menschen ab etwa 40 Jahren. Unter 30 Jahren folgt die Sterblichkeit dem Gompertz-Gesetz nur schlecht, dort ist der Wert vor allem eine Orientierung an Gewohnheiten.
 

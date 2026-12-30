@@ -29,6 +29,21 @@ import Testing
         #expect(b.markers.filter { !$0.isMeasured }.allSatisfy { $0.years == 0 })
     }
 
+    /// Der gezeigte Unterschied passt immer zu den beiden gezeigten Zahlen.
+    @Test func unterschiedPasstZurAnzeige() {
+        #expect(AgeGap(36.94, calendar: 38.07).years == -1.2)      // gezeigt 36,9 und 38,1, ungerundet −1,13
+        #expect(AgeGap(38.07, calendar: 36.94).years == 1.2)
+        #expect(AgeGap(40.04, calendar: 39.96).years == 0)         // beide 40,0
+        #expect(AgeGap(37.6, calendar: 38.1).years == -0.5)        // Grenze zu „Etwa so alt wie im Kalender“
+        for step in 0..<400 {
+            let age = 30 + Double(step) * 0.037, calendar = 38 + Double(step) * 0.0113
+            let shown = [age, calendar].map { Double($0.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE"))).replacingOccurrences(of: ",", with: "."))! }
+            #expect(abs(AgeGap(age, calendar: calendar).years - (shown[0] - shown[1])) < 1e-9)
+        }
+        let b = bio()!
+        #expect(b.gap == AgeGap(b.biological, calendar: b.chronological) && abs(b.gap.years - b.delta) < 0.11)
+    }
+
     @Test func bessereWerteVerjuengen() {
         let base = bio()!.biological
         #expect(bio({ $0.steps = 12_000 })!.biological < base); #expect(bio({ $0.steps = 2500 })!.biological > base)
@@ -77,5 +92,163 @@ import Testing
     @Test func mehrDatenMehrSicherheit() {
         #expect(bio({ $0.vo2Max = 48; $0.bodyFat = 0.18 })!.confidence > bio()!.confidence)
         #expect(bio()!.confidenceNote.contains("VO₂max"))
+    }
+
+    // MARK: Vertrauen
+
+    /// Nur die Uhr, wie ohne Körpermessung, Blutwerte und Journal: früher 88 bis 90 %, jetzt unter der Hälfte.
+    @Test func nurUhrdatenSindUngenau() throws {
+        let b = try #require(bio({ $0.vo2Max = 48; $0.workouts = [workout(.running, $0.day, from: 17, minutes: 40, pulse: 140)] }))
+        let trust = BioAgeTrust(b, blood: .none, today: lastDay)
+        #expect(b.markers.filter { !$0.isMeasured }.map(\.id).sorted() == ["alcohol", "bodyFat", "smoking"])
+        #expect(trust.value > 0.40 && trust.value < BioAgeTrust.fair && trust.blood == .missing)
+        #expect(b.confidenceNote.hasPrefix("Dünne Datenlage"))
+    }
+
+    /// Auch wer Rauchen und Alkohol beantwortet, hat ohne Körper- und Blutwerte nur eine ungenaue Schätzung.
+    @Test func gewohnheitenAlleinReichenNicht() throws {
+        let journal = (1...40).flatMap { day in ["smoking", "alcohol"].map { JournalEntry(day: lastDay.adding(-day), tagID: $0, value: 0) } }
+        let b = try #require(bio({ $0.vo2Max = 48; $0.workouts = [workout(.running, $0.day, from: 17, minutes: 40, pulse: 140)] }, journal: journal))
+        #expect(b.markers.filter { !$0.isMeasured }.map(\.id) == ["bodyFat"])
+        #expect(BioAgeTrust(b, blood: .none, today: lastDay).value < BioAgeTrust.fair)
+    }
+
+    /// Ohne Blutwerte ist bei 62 % Schluss, auch wenn sonst nichts fehlt. Mehr als 90 % gibt es nie.
+    @Test func ohneBlutwerteIstBeiZweiDrittelnSchluss() throws {
+        let b = try #require(complete()), trust = BioAgeTrust(b, blood: .none, today: lastDay)
+        #expect(b.markers.allSatisfy(\.isMeasured) && abs(trust.value - 0.62) < 0.02 && trust.value < BioAgeTrust.good)
+        let full = BioAgeTrust(b, blood: blood(days: 30), today: lastDay)
+        #expect(full.blood == .current && full.value > BioAgeTrust.good && full.value <= 0.9 + 1e-9)
+    }
+
+    @Test func blutwerteVeralten() throws {
+        let b = try #require(complete())
+        func trust(_ days: Int) -> BioAgeTrust { BioAgeTrust(b, blood: blood(days: days), today: lastDay) }
+        #expect(trust(365).blood == .current && trust(366).blood == .aging && trust(730).blood == .aging && trust(731).blood == .outdated)
+        #expect(abs(trust(366).value - b.confidence - 0.14) < 1e-9 && trust(731).value == b.confidence)
+    }
+
+    /// Zeigen Blutwerte deutlich in die andere Richtung, machen sie die Schätzung nicht sicherer.
+    @Test func widersprechendeBlutwerteStuetzenNicht() throws {
+        var b = try #require(complete())
+        b.biological = b.chronological - 3
+        #expect(BioAgeTrust(b, blood: blood(days: 30, delta: 12), today: lastDay).blood == .contradicts)
+        #expect(BioAgeTrust(b, blood: blood(days: 30, delta: 12), today: lastDay).value == b.confidence)
+        b.biological = b.chronological + 3
+        #expect(BioAgeTrust(b, blood: blood(days: 30, delta: 12), today: lastDay).blood == .current)
+        #expect(BioAgeTrust(b, blood: blood(days: 30, delta: -20), today: lastDay).blood == .contradicts)
+    }
+
+    /// Unter 20 gibt es die Formel nicht, also verspricht die Seite dort auch nichts dafür.
+    @Test func ohneFormelKeinVersprechen() throws {
+        var b = try #require(complete())
+        b.chronological = 19.5
+        let trust = BioAgeTrust(b, blood: .none, today: lastDay)
+        #expect(trust.blood == .unavailable && trust.missingBlood == 0 && trust.value == b.confidence)
+        // Eine Abnahme mit 84 zählt ab 85 nicht weiter.
+        b.chronological = 85
+        #expect(BioAgeTrust(b, blood: blood(days: 30), today: lastDay).blood == .unavailable)
+    }
+
+    /// Was die Seite als fehlend nennt, ergibt mit dem Vertrauen zusammen genau das Höchste.
+    @Test func fehlendesErgibtDenRest() throws {
+        for b in [try #require(bio()), try #require(complete())] {
+            #expect(abs(b.confidence + b.markers.reduce(0) { $0 + $1.missingTrust } - 0.62) < 1e-9)
+        }
+    }
+
+    // MARK: Antworten aus der Einrichtung
+
+    private func smoker(_ answer: Lifestyle.Smoking?, journal: Double? = nil) throws -> BioAgeReport.Marker {
+        var profile = adult; profile.lifestyle = Lifestyle(smoking: answer)
+        let entries = journal.map { value in (1...40).map { JournalEntry(day: lastDay.adding(-$0), tagID: "smoking", value: value) } } ?? []
+        return try #require(bio(profile: profile, journal: entries)?.markers.first { $0.id == "smoking" })
+    }
+
+    /// Nach dem Aufhören sinkt der Beitrag, nach 20 Jahren ist er fast weg.
+    @Test func rauchstoppZaehltMitDenJahren() throws {
+        let years = try [Lifestyle.Smoking.current(perDay: 10), .former(stopped: 2024, perDay: 10), .former(stopped: 2016, perDay: 10), .former(stopped: 2000, perDay: 10), .never].map { try smoker($0).years }
+        #expect(years == years.sorted(by: >) && years[0] > 2 && years[3] < 0.3 && years[4] == 0)
+        #expect(try smoker(.former(stopped: 2016, perDay: 10)).valueText == "rauchfrei seit 2016")
+        #expect(try smoker(nil).isMeasured == false)
+        // Kenfield 2008: 0,49 gegenüber Rauchenden nach 15 bis 20 Jahren, nie geraucht 0,36.
+        #expect(abs(Maths.curve(17.5, BioAge.afterSmoking) - (0.49 - 0.36) / (1 - 0.36)) < 0.01)
+    }
+
+    @Test func journalGehtVor() throws {
+        #expect(try smoker(.never, journal: 10).valueText == "10,0 Zigaretten am Tag")
+        // Laut Journal rauchfrei, laut Antwort nicht: wie gerade aufgehört.
+        #expect(try smoker(.current(perDay: 10), journal: 0).years == smoker(.current(perDay: 10)).years)
+        let days = (1...40).map { lastDay.adding(-$0) }
+        #expect(KnownHabits([], today: lastDay).asksSmoking && KnownHabits([], today: lastDay).asksDrinking)
+        let free = KnownHabits(days.flatMap { [JournalEntry(day: $0, tagID: "smoking", value: 0), JournalEntry(day: $0, tagID: "alcohol", value: 1)] }, today: lastDay)
+        #expect(free.asksSmoking && !free.asksDrinking && free.cigarettes == 0)
+        #expect(!KnownHabits(days.map { JournalEntry(day: $0, tagID: "smoking", value: 5) }, today: lastDay).asksSmoking)
+    }
+
+    @Test func alkoholFrueherZaehltNicht() {
+        #expect(BioAge.drinking(nil, .former)?.years == 0 && BioAge.drinking(nil, .current(perWeek: 20))!.years > 1)
+        #expect(BioAge.drinking(1, .current(perWeek: 40))?.text == "7,0 Gläser je Woche" && BioAge.drinking(nil, nil) == nil)
+    }
+
+    /// Mit Antworten steigt das Vertrauen auf der Seite, nach außen ändert sich nichts.
+    @Test func antwortenBleibenAufDerSeite() throws {
+        var profile = adult; profile.lifestyle = Lifestyle(smoking: .current(perDay: 20), drinking: .current(perWeek: 30), isDone: true)
+        let without = run(history(60)), with = run(history(60), profile: profile)
+        #expect(with.bioAge!.biological > without.bioAge!.biological && abs(with.bioAge!.confidence - without.bioAge!.confidence - 0.07) < 1e-9)
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        #expect(try encoder.encode(with.shareableBioAge!) == encoder.encode(without.bioAge!))
+    }
+
+    /// Profile aus früheren Fassungen kennen das Feld nicht.
+    @Test func altesProfilBleibtLesbar() throws {
+        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(adult)) as? [String: Any])
+        #expect(old["lifestyle"] == nil && old["seenAgeWeek"] == nil)
+        old["name"] = "Alt"
+        let read = try JSONDecoder().decode(UserProfile.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(read.lifestyle == nil && read.seenAgeWeek == nil && read.name == "Alt")
+        var new = adult; new.lifestyle = Lifestyle(smoking: .former(stopped: 2010, perDay: 8), drinking: .former, isDone: true); new.seenAgeWeek = lastDay.monday
+        #expect(try JSONDecoder().decode(UserProfile.self, from: JSONEncoder().encode(new)) == new)
+    }
+
+    /// Verdeckt ist jede Wochenrechnung genau einmal, auch beim ersten Start nach dem Update.
+    @Test func neueWocheGenauEinmal() {
+        let b = bio()!
+        #expect(b.isNew(after: nil) && b.isNew(after: b.asOf.adding(-7)))
+        #expect(!b.isNew(after: b.asOf) && !b.isNew(after: b.nextUpdate))
+        #expect(run(history(60), now: at(lastDay, 8)).bioAge!.isNew(after: b.asOf) == false)
+    }
+
+    /// Gefeiert wird nur, was auf der Seite auch als jünger dasteht.
+    @Test func guteNachricht() {
+        func report(_ age: Double, before: Double?) -> BioAgeReport {
+            var b = bio()!
+            b.chronological = 38; b.biological = age; b.weekChange = before.map { age - $0 }
+            b.history = [before, age].compactMap { $0 }.map { Sample(Date(timeIntervalSince1970: 0), $0) }
+            return b
+        }
+        #expect(report(36, before: 35).isGoodNews && report(37.5, before: nil).isGoodNews)
+        #expect(report(40, before: 40.3).isGoodNews)
+        #expect(!report(40, before: 39).isGoodNews && !report(40, before: 40).isGoodNews && !report(37.8, before: nil).isGoodNews)
+        // Beide Zahlen lauten 40,1: Auf der Seite steht „Wie letzte Woche“.
+        #expect(!report(40.06, before: 40.14).isGoodNews)
+    }
+
+    /// Die Änderung passt zu den beiden Zahlen, die im Verlauf stehen.
+    @Test func wochenaenderungPasstZurAnzeige() {
+        var b = bio()!
+        b.biological = 36.94; b.history[b.history.count - 1].value = 36.94; b.history[b.history.count - 2].value = 37.06; b.weekChange = -0.12
+        #expect(b.weekGap?.years == -0.2)
+        b.weekChange = nil
+        #expect(b.weekGap == nil)
+    }
+
+    private func complete() -> BioAgeReport? {
+        let days = (1...40).map { lastDay.adding(-$0) }
+        return bio({ $0.vo2Max = 48; $0.bodyFat = 0.18; $0.workouts = [workout(.running, $0.day, from: 17, minutes: 40, pulse: 140)] },
+                   journal: days.flatMap { day in ["smoking", "alcohol"].map { JournalEntry(day: day, tagID: $0, value: 0) } })
+    }
+    private func blood(days: Int, delta: Double = -5) -> PhenoAgeState {
+        .ready([PhenoAgeReport(day: lastDay.adding(-days), value: 30 + delta, age: 30, ageGroup: "20 bis 39", usualLow: -12.5, usualHigh: 1.6)])
     }
 }

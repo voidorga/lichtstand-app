@@ -34,7 +34,13 @@ struct LaborwerteView: View {
         }
         .pageBackground(Theme.accent)
         .navigationTitle("Laborwerte").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Befund eintragen", systemImage: "plus") { enters = true } } }
+        .toolbar {
+            if !entries.isEmpty, model.phenoAge == PhenoAgeState.none {
+                ToolbarItem(placement: .topBarTrailing) { InfoButton("Laborwerte", "Für das Alter aus Blutwerten braucht es neun bestimmte Werte aus derselben Blutabnahme.", isInBar: true) }
+            }
+            ToolbarItem(placement: .topBarTrailing) { Button("Befund eintragen", systemImage: "plus") { enters = true } }
+        }
+        .haptic(.tap, trigger: enters) { _, new in new }
         .sheet(isPresented: $enters) { LaborEintragView() }
     }
 
@@ -54,11 +60,6 @@ struct LaborwerteView: View {
         }
         if chosen == .outside { outsideNote(LabHistory.summary(entries), total: entries.count) }
         ForEach(groups, id: \.self) { group in card(group, shown.filter { $0.marker.group == group }) }
-        if model.phenoAge == PhenoAgeState.none {
-            Text.ganz("Für das Alter aus Blutwerten braucht es neun bestimmte Werte aus derselben Blutabnahme.")
-                .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
-        }
     }
 
     /// Ein Haken steht nur, wenn wirklich jeder Wert verglichen wurde.

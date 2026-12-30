@@ -42,6 +42,7 @@ final class AppModel {
     var day: DayKey { days.today }
     let cycle = ZyklusStand()
     @ObservationIgnored private(set) lazy var actions = ActionRunner(host: self)
+    @ObservationIgnored private(set) lazy var body = BodyBook(store: health, host: self)
 
     @ObservationIgnored let health: HealthGateway
     @ObservationIgnored private let store: LocalStore
@@ -55,6 +56,8 @@ final class AppModel {
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isStarting = false
     @ObservationIgnored private var isErasing = false
+    /// Wechselt mit den Beispieldaten und beim Löschen von allem. Was davor begann und länger dauert, gehört danach nirgends mehr hin.
+    @ObservationIgnored private(set) var dataGeneration = 0
     @ObservationIgnored private var planReading = PlanReading.none
     @ObservationIgnored private var isServerConnected = false
     @ObservationIgnored private var isSettlingAccess = false
@@ -64,7 +67,8 @@ final class AppModel {
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var hasAskedForNewTypes = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
-    @ObservationIgnored private var toldAboutDenial = false
+    /// Worüber schon ein Hinweis kam. Körperwerte melden sich je Art, sonst bliebe nach einem abgelehnten Getränk auch der Blutdruck stumm.
+    @ObservationIgnored private var toldAboutDenial: Set<String> = []
     /// Im Demo-Modus eingetragene Getränke; nur sie lassen sich dort zurücknehmen.
     @ObservationIgnored private var demoDrinks: [LocalValue] = []
     /// Zuletzt gezeigte Seite, damit „Warum ist der Wert so?“ im Gespräch zur Seite passt.
@@ -100,7 +104,7 @@ final class AppModel {
     func report(_ day: DayKey) -> DayReport? { output.days[day] }
     func record(_ day: DayKey) -> DayRecord? { records[day] }
     /// Der Tag mit allem bis eben Eingetragenen. `record` und die Berichte folgen erst nach dem Rechnen, bis dahin trüge man sonst doppelt ein.
-    func entered(_ day: DayKey) -> DayRecord? { cache.day(day, with: data.localValues) }
+    func entered(_ day: DayKey) -> DayRecord? { cache.day(day, with: data.localValues, body: data.bodyResults) }
     /// Tage aufsteigend, die Daten haben; höchstens `count` bis heute.
     func recentDays(_ count: Int) -> [DayReport] { (0..<count).reversed().compactMap { output.days[DayKey.today.adding(-$0)] } }
     /// Höchster gehaltener Puls je Training, die gemerkten und die aus den geladenen Trainings.
@@ -139,6 +143,11 @@ final class AppModel {
         Startmessung.mark(.ownData)
         // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
         if userData.prune(at: Gespraeche.now), isLoaded { save() }
+        #if DEBUG
+        if Pruefansicht.losesDocumentEntry { try? Dokumentmappe.store.add(Data("%PDF".utf8), as: UUID()) }
+        #endif
+        let unlisted = isLoaded ? Dokumentmappe.store.unlisted(in: userData.own.documents) : []
+        if !unlisted.isEmpty { userData.recover(unlisted); save() }
         let own = userData.own.wakeAlarm
         if let ownAlarm = Wecker.shared.follow(isComplete || !own.isUntouched ? own : nil), ownAlarm != own { userData.adopt(ownAlarm); if isLoaded { save() } }
         // Die beschädigte Datei liegt jetzt beiseite. Ohne Sichern hielte der nächste Start sie für nie angelegt und nähme die Vorgabe.
@@ -237,7 +246,7 @@ final class AppModel {
     }
 
     private func healthAnswered() async {
-        toldAboutDenial = false
+        toldAboutDenial = []
         await refresh()
         observeHealth()      // sofort beobachten statt erst beim nächsten Versuch
     }
@@ -280,6 +289,9 @@ final class AppModel {
                 let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
                 guard accept(demo.input.records, hasAccess: true, for: ticket) else { return }
                 userData.show(sample: UserCollections(demo: demo), for: day)
+                #if DEBUG
+                Pruefansicht.keepOnlyWatch(&userData); Pruefansicht.coverAge(&userData)
+                #endif
             }
             await recalculation.calculateNow()
         } else if data.settings.onboardingDone {
@@ -290,7 +302,9 @@ final class AppModel {
             if Pruefansicht.hasAskedForHealth { needsHealthAccess = false }
             #endif
             if access == .newTypes { askForNewTypes() }
+            await moveOldWeights()
             await handOverLocalValues()
+            await body.handOver()
             await handOverCycle(reports: false)
             guard cache.isCurrent(ticket) else { return }
             ticket = cache.ticket
@@ -319,8 +333,8 @@ final class AppModel {
                 // Die eigenen Einträge sind trotzdem da. Ohne sie stünde „Heute noch nichts“, und man trüge alles doppelt ein.
                 // Nicht nach der Phase fragen: Auch nach gescheitertem Löschen oder der Einrichtung sind die Berichte noch leer.
                 if cache.loaded == nil {
-                    var counted: [LocalValue]
-                    repeat { counted = data.localValues; await recalculation.calculateNow() } while counted != data.localValues      // kam beim Rechnen etwas dazu?
+                    var counted: ([LocalValue], [BodyResult])
+                    repeat { counted = (data.localValues, data.bodyResults); await recalculation.calculateNow() } while counted != (data.localValues, data.bodyResults)      // kam beim Rechnen etwas dazu?
                 }
                 guard cache.isCurrent(ticket) else { return }
                 if case HealthProblem.unavailable = error { lacksHealth = true } else { lacksHealth = false }
@@ -353,7 +367,7 @@ final class AppModel {
     /// Alles für eine Rechnung, als Kopie: Die Oberfläche läuft währenddessen weiter.
     private struct Calculation: Sendable {
         var input: EngineInput, output = EngineOutput()
-        let manualWorkouts: [Workout], localValues: [LocalValue], efforts: [UUID: Double], isDemo: Bool, now: Date
+        let manualWorkouts: [Workout], localValues: [LocalValue], bodyResults: [BodyResult], efforts: [UUID: Double], isDemo: Bool, now: Date
         var isHeld = false
 
         func run() async -> Calculation {
@@ -366,6 +380,7 @@ final class AppModel {
                 merged[day, default: DayRecord(day: day)].workouts.append(workout)
             }
             for value in localValues { merged.add(value) }
+            merged.add(bodyResults)
             for (day, var record) in merged {
                 for i in record.workouts.indices { if let effort = efforts[record.workouts[i].id] { record.workouts[i].effort = effort } }
                 record.workouts.sort { $0.start < $1.start }
@@ -385,7 +400,7 @@ final class AppModel {
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
             journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm, pulsePeaks: data.pulsePeaks)
-        var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
+        var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, bodyResults: data.bodyResults, efforts: data.efforts, isDemo: userData.isDemo, now: clock)
         #if DEBUG
         next.isHeld = Pruefansicht.isHeld && phase == .ready
         #endif
@@ -486,7 +501,7 @@ final class AppModel {
 
     func addWater(_ ml: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .water, amount: ml, date: date)); recalculate() }
     func addCaffeine(_ mg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .caffeine, amount: mg, date: date)); recalculate() }
-    func addWeight(_ kg: Double, at date: Date = Date()) async { await enter(LocalValue(kind: .weight, amount: kg, date: date)); recalculate() }
+    func addWeight(_ kg: Double, at date: Date = Date()) async { await enterBody([BodyResult(kind: .weight, value: kg, date: date)], tellsKnown: false) }
 
     /// Schreibt nach Apple Health, im Demo-Modus nur ins Beispiel. Nimmt Health den Wert nicht an, bleibt er in der App.
     /// Kehrt zurück, sobald der Wert dort oder auf der Platte liegt. Neu gerechnet wird danach, darauf wartet hier niemand.
@@ -531,6 +546,15 @@ final class AppModel {
             do { removed = try await health.delete(drink, id: value.id) } catch { cache.endWrite(ticket, nil); throw error }
             if let removed { cache.endWrite(ticket) { $0[day]?.remove(drink, removed) } } else { cache.endWrite(ticket, nil) }
         }
+    }
+
+    /// Scheitert das Sichern, bleibt das alte Gewicht zusätzlich liegen, und der nächste Start versucht es noch einmal.
+    private func moveOldWeights() async {
+        guard data.localValues.contains(where: { $0.kind == .weight }) else { return }
+        let ids = userData.copyOldWeights()
+        guard (try? await saveNow()) != nil else { return }
+        for id in ids { userData.handedOver(id) }
+        save()
     }
 
     /// Reicht Werte nach, die bisher nur in der App liegen. Was Apple Health nicht annimmt, bleibt hier.
@@ -578,10 +602,9 @@ final class AppModel {
         return removed.value
     }
 
-    func reportUnsynced(_ what: String, _ error: Error) {
-        if case HealthProblem.writeDenied = error {
-            guard !toldAboutDenial else { return }
-            toldAboutDenial = true
+    func reportUnsynced(_ what: String, _ error: Error, perKind: Bool = false) {
+        if case HealthProblem.writeDenied(let name, _) = error {
+            guard toldAboutDenial.insert(perKind ? name : "").inserted else { return }
         }
         notice = "\(what) ist gespeichert, aber nur in Lichtstand. \(error.localizedDescription)"
     }
@@ -629,6 +652,7 @@ final class AppModel {
     func setDemoMode(_ on: Bool) async {
         Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
+        dataGeneration += 1
         forgetValues(); phase = .loading
         // Zurück zu den eigenen Daten liest Apple Health alles neu. Im selben Schritt wie `phase`, sonst blitzte der Ladebildschirm auf.
         awaitsFirstValues = showsPlaceholders
@@ -636,8 +660,10 @@ final class AppModel {
         await refresh()
         if !on { connectWatch() }      // liefert nach, was die Uhr im Demo-Modus geschickt hat
     }
-    func eraseAll() async {
+    /// Ob es geklappt hat. Wenn nicht, steht der Grund schon in `notice`.
+    @discardableResult func eraseAll() async -> Bool {
         isErasing = true; defer { isErasing = false }
+        dataGeneration += 1
         // Zuerst: Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
         KalenderZugang.shared.forget()
         let before = userData
@@ -645,11 +671,12 @@ final class AppModel {
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
         await health.forgetNights()
         saveNumber += 1
-        do { try await store.erase(number: saveNumber); WeatherService.shared.stop() }
+        do { try await store.erase(number: saveNumber); WeatherService.shared.stop(); return true }
         catch {
             userData = before; save(); recalculation.discard()
             await refresh()
             notice = "Löschen fehlgeschlagen: \(error.localizedDescription)"
+            return false
         }
     }
 }

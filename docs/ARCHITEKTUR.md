@@ -32,7 +32,7 @@ Alles in `LichtstandUI`, anzusehen mit `-pruefansicht bausteine`.
 
 Datenfluss: HealthKit → `DayRecord` je Tag → `Engine.run(EngineInput)` → `EngineOutput` → `AppModel` → Oberfläche. Oberflächen rechnen nichts selbst. Jede Messgröße in `DayRecord` wird in `App/Bereiche` gezeigt oder in der Rechnung benutzt, das prüft `Scripts/pruefe.sh`.
 
-Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Kommt mit einem Update eine Datenart dazu (`HealthTypes.added`), bleiben alle Seiten normal, und die App fragt beim ersten Laden im Vordergrund von selbst danach. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke und Gewicht liegen dann in `UserCollections.localValues` und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.
+Zugriff auf Apple Health: `AppModel.needsHealthAccess` ist wahr, solange iOS noch nicht gefragt hat, `requestHealthAccess()` zeigt den Dialog. Kommt mit einem Update eine Datenart dazu (`HealthTypes.added`), bleiben alle Seiten normal, und die App fragt beim ersten Laden im Vordergrund von selbst danach. Ohne Zugriff lädt die App normal, nur ohne Messwerte. Getränke liegen dann in `UserCollections.localValues`, Körperwerte in `bodyResults`, und ziehen beim nächsten Laden nach Apple Health um, sobald es sie annimmt. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen einfach.
 
 ## Start
 
@@ -70,7 +70,19 @@ Jede Frage an den Assistenten geht durch `QuestionTopic.route` (`CoachGespraech.
 
 Sprachmodelle nehmen als Frage und Verlauf nur `OutgoingText`, und der entsteht nur in `CoachQuestion`. Bereitet die App eine Frage aus einem Hinweis vor (`CoachQuestion(about:dated:tags:)`), prüft der Typ den Zusammenhang darin (`Briefing.insight`) mit demselben Filter wie `CoachValues`. Ist der Eintrag nicht freigegeben, ist `outgoing` leer: Der feste Coach antwortet, und die Runde fehlt im Verlauf. Dasselbe gilt für alle Antworten des festen Coachs (`Message.isOwn`). Ändert sich eine Freigabe, beginnt das Gespräch neu.
 
+### Dokumente
+
+Unter „…“ → „Dokumente“ legt die Person Befunde, Körperscans und Briefe ab (`DokumenteView`). `Dokumentleser` macht aus Scan, Foto oder Bilddatei ein PDF, eine PDF bleibt, wie sie ist. Die Datei liegt mit ihrer Kennung als Namen in `Application Support/befunde`, nicht in der App Group, lesbar nur bei entsperrtem iPhone und Teil der Gerätesicherung. Die Liste mit den Titeln ist wie alle eigenen Einträge ab dem ersten Entsperren lesbar. `UserCollections.documents` enthält nur Titel, Art, Datum, Seitenzahl und Prüfsumme, nie Text aus dem Dokument. Ein unbekanntes Datum bleibt leer.
+
+Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem Abbruch höchstens eine Datei ohne Eintrag, und die holt `AppModel.start` zurück. Im Demo-Modus zeichnet `Musterdokument` die Seiten, Hinzugefügtes bleibt im Arbeitsspeicher. Der Export nimmt die Dateien nur auf Wunsch mit und wird dann ein Ordner. Links in fremden PDFs öffnet die App nicht.
+
+### Aufbewahrung
+
 Die Werte liegen auf dem iPhone und in dessen Sicherung, wie alle eigenen Daten. Ein angefangener Befund liegt in den Einstellungen der App (`UserDefaults`), bis er gesichert oder verworfen ist. Ein späterer Zugang für eine fremde KI braucht für Laborwerte eine eigene Freigabe.
+
+## Körperwerte
+
+Körperwerte (`BodyKind`) trägt man auf der Seite Biologie ein. `BodyBook` (`Rechnung/Koerperspeicher.swift`) fragt beim ersten Eintrag einer Art nach dem Recht, solange das Blatt offen ist, sichert dann sofort in Lichtstand, vergleicht mit Apple Health und schreibt dorthin (`HealthBody`). Danach liegt der Wert nur noch dort, deshalb liest die Liste „Eigene Körperwerte“ ihn von da. Für Muskelmasse, Körperwasser, Knochenmasse und Viszeralfett hat Apple Health keine Datenart, sie bleiben in Lichtstand, ebenso alle Laborwerte: Dafür gibt es dort außer Blutzucker nichts Passendes.
 
 ## Zyklus
 

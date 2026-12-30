@@ -8,7 +8,7 @@ extension LineBreaks {
         schlaf|ziel wechseln|den
         abbau|produkt abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
-        alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt an|gefangener an|geheftete an|gehobenem an|genommenen an|gestrengt
+        alltags|werte alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt an|gefangener an|geheftete an|gehobenem an|genommenen an|gestrengt
         an|gewinkelt an|gewinkelten an|gezogenen an|melde|verfahren an|strengend an|strengung an|vertraust an|weisungen apfel|schnitze apo|lipo|protein
         ar|beitenden arbeits|satz arbeits|seite arbeits|sätze assis|tenten atem|frequenz aufeinander|folgenden auf|forderung auf|fälligen auf|fälliger
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten
@@ -27,7 +27,7 @@ extension LineBreaks {
         doppel|tippen drei|viertel druck|fehler dupli|zieren durch|drücken durch|gehend durch|gestreckt durch|gezogene durch|hängen durch|reichen durch|sacken
         durch|schlafen durch|schlagen durch|schnitt durch|schnitt|liche durch|schnitt|licher durch|schnitt|liches durch|schnitts|puls durch|strecken
         durch|suchen ein|beiniger ein|beiniges ein|gehakten ein|gerichtet ein|geschaltet ein|geschal|tetem ein|geschlafen ein|geschätzt ein|gestellten
-        ein|getragen ein|getragene einladungs|code ein|richtest ein|schalten ein|schaltest ein|schlafen ein|stellungen ein|verstanden einzel|heiten
+        ein|getragen ein|getragene einladungs|code ein|richtest ein|richtung ein|schalten ein|schaltest ein|schlafen ein|stellungen ein|verstanden einzel|heiten
         ein|zutragen eiweiß|stoff|wechsel empfind|lich energie|bilanz energie|kurve energie|stoff|wechsel energie|vorrat energie|wert energy|drink
         ent|lastungs|wochen ent|scheidest ent|scheidet ent|schieden ent|wicklung ent|zündungen eosino|phile erd|geschoss erholungs|wert er|wachsenen
         er|wachsener erythro|zyten essens|qualität fang|stangen fang|stiften fang|stopper fehl|geschlagen ferritin|wert fersen|rutschen fett|teilchen
@@ -118,11 +118,12 @@ extension LineBreaks {
         halte|übung hals|ansatz hafer|drink günsti|gere grund|liste grund|lagen grund|kraft gewohn|heit gewich|tete ge|trocknet gesund|heit ge|streckte
         ge|stellten ge|schluckt ge|schätzte ge|rundeter ge|rundeten ge|mischtes ge|faltetes ganz|körper frühes|tens frucht|bare frisch|käse freund|lich
         fest|legung fest|gelegt faust|regel fach|wörter erwach|sene erledig|ten erhö|hungen ergeb|nisse erdnuss|mus ent|zündung ent|spannen emp|fohlene
-        ein|zugeben ein|teilung ein|geladen ein|flüssen ein|armigen durch|hängt corn|flakes chroni|sche buch|staben brust|punkt brauch|bare blut|zellen
+        ein|zugeben ein|teilung ent|hüllung ein|geladen ein|flüssen ein|armigen durch|hängt corn|flakes chroni|sche buch|staben brust|punkt brauch|bare blut|zellen
         blatt|salat bishe|riger bild|schirm biblio|thek beweg|liche be|urteilen bett|zeiten be|stätigst be|schädigt be|rechnete belie|bigen bein|beugen
         beid|händig beid|beinig be|antworte bauch|nabel basket|ball aus|weichen aus|rechnen aus|gefüllt aus|bleiben auf|teilung auf|stellen auf|steigen
         auf|rechtes auf|rechten auf|gewacht auf|gehoben auf|fällige arm|wischen an|zuhalten an|schauung an|gewendet ange|nehmer all|gemeine alka|lische
         adduk|toren ab|springen ab|gleichen ab|genommen ab|gehakter abend|runde abend|essen connec|tors raum|wärme schwim|men rück|nahme mit|kommen auf|kommen ruhe|woche
         wach|phase um|benannt mes|sungen mess|reihen herz|schlag aus|sortiert magne|sium an|meldung auf|wärmen
+        doku|menten probe|dokument arzt|briefe körper|scan körper|scans labor|bericht labor|berichte auffällig|keiten freund|lichen tri|glyceride körper|analyse wieder|gefundenes ge|wechselt muskel|masse körper|wasser knochen|masse viszeral|fett bauch|umfang körper|wert
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }
