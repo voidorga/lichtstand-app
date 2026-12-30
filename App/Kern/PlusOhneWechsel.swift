@@ -57,7 +57,8 @@ private final class PlusWaechter: NSObject, UITabBarControllerDelegate {
         #if DEBUG
         if pause() > .zero { MenueWeg.shared.note("ueberhoert") }
         #endif
-        action(); cover(bar)
+        action()
+        if !ProcessInfo.processInfo.arguments.contains("-ohne-deckel") { cover(bar) }
     }
 
     /// Fängt weitere Tipps auf das Plus ab, bevor die Leiste sie sieht, solange die App sie ohnehin überhört.

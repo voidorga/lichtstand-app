@@ -281,9 +281,14 @@ final class AblaufTests: XCTestCase {
 
     /// Nach jedem Doppeltipp steht der runde Knopf noch für VoiceOver da und wirkt. iOS 27 versteckte ihn nach einem überhörten Tipp in 7 von 20 Fällen, iOS 26 nie.
     /// Damit es auch dort auffällt: Kein überhörter Tipp darf die Leiste erreichen („ueberhoert“ in `MenueWeg`).
-    func testPlusBleibtNachDoppeltipp() {
+    func testPlusBleibtNachDoppeltipp() { doubleTaps([]) }
+    /// Nur Wegwerf-Branch: ohne Deckel muss derselbe Ablauf rot werden.
+    func testPlusGegenprobe() {
+        XCTExpectFailure("ohne Deckel", strict: true) { doubleTaps(["-ohne-deckel"]) }
+    }
+    private func doubleTaps(_ more: [String]) {
         continueAfterFailure = true
-        let user = Bediener("heute", options: ["-menue-weg"]), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars.firstMatch
+        let user = Bediener("heute", options: ["-menue-weg"] + more), first = user.app.buttons["Wasser"].firstMatch, bar = user.app.tabBars.firstMatch
         let report = user.app.descendants(matching: .any)["menueweg"].firstMatch, plus = bar.buttons["Eintragen"], cross = bar.buttons["Schließen"]
         XCTAssertTrue(plus.waitForExistence(timeout: 10), "Das Plus fehlt"); user.settle()
         for round in 1...5 {
