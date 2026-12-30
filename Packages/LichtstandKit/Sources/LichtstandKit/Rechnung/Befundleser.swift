@@ -341,13 +341,13 @@ public struct ReportReader: Sendable {
     private func isShifted(_ rows: [ReportRow], _ found: [Found], pieces: [ReportPiece], margin: ReportRow.Margin?) -> Bool {
         func hasNumber(_ cell: ReportRow.Cell) -> Bool { ReportRow.items(ReportRow([cell]).tokens, units: units, allowsLitre: false).contains { $0.number != nil } }
         let grid = grid(isTable: false)
-        var values: [ReportRow.Cell] = [], alone: [ReportRow.Cell] = [], heights: [Double] = [], reach = 0.0
-        for row in rows {
+        var values: [ReportRow.Cell] = [], alone: [(cell: ReportRow.Cell, row: Int)] = [], empty: [Int] = [], heights: [Double] = [], reach = 0.0
+        for (index, row) in rows.enumerated() {
             let numbers = row.cells.filter { grid.groups([$0]) != nil && hasNumber($0) }
             if let first = row.cells.first, leading(row.tokens.map(\.text))?.targets.isEmpty == false {
-                values += numbers; heights.append(row.y)
+                values += numbers; heights.append(row.y); if numbers.isEmpty { empty.append(index) }
                 if let number = numbers.first { reach = max(reach, number.x - first.left) }
-            } else if ReportDates.without(row.text) == row.text, let groups = grid.groups(row.cells), !groups.contains(where: \.isSigned) { alone += numbers }
+            } else if ReportDates.without(row.text) == row.text, let groups = grid.groups(row.cells), !groups.contains(where: \.isSigned) { alone += numbers.map { (cell: $0, row: index) } }
         }
         // Steht jeder Wert im selben Stück wie sein Name, kann nichts verrutschen.
         guard reach > 0 else { return false }
@@ -368,7 +368,9 @@ public struct ReportReader: Sendable {
         // Neben einem Namen steht eine Zahl, die nicht zu ihm passt: „Natrium 189 U/l“. Ist auch die Neigung nicht sicher, stammt sie wahrscheinlich aus der Nachbarzeile.
         if found.contains(where: { $0.waiting.isEmpty && [.unit, .impossible].contains($0.reason) }) { return true }
         guard found.contains(where: { $0.reason == .noNumber }) else { return false }
-        return alone.contains { one in values.contains { abs($0.left - one.left) < 0.08 || abs($0.x - one.x) < 0.06 } } || ReportRow.isAskew(pieces)
+        // Verrutscht heißt: Der leere Name steht an einem Ende und die übrige Zahl am anderen. Stehen beide beisammen, fehlt nur dort etwas.
+        let isApart = alone.contains { one in empty.contains { abs($0 - one.row) > 2 } && values.contains { abs($0.left - one.cell.left) < 0.08 || abs($0.x - one.cell.x) < 0.06 } }
+        return isApart || ReportRow.isAskew(pieces)
     }
 
     // MARK: Aufbau

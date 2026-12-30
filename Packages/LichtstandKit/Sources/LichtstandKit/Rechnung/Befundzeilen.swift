@@ -119,8 +119,9 @@ struct ReportRow: Sendable {
         guard let one = edge(column(names), \.left), let two = [edge(column(values), \.left), edge(column(values), \.right)].compactMap({ $0 }).min(by: { $0.error < $1.error }) else { return nil }
         let apart: Double = two.x - one.x, off: Double = two.angle - one.angle
         guard abs(apart) > 0.15 else { return Margin(angle: (one.angle + two.angle) / 2, error: max(one.error, two.error) + abs(off) / 2) }
-        let share: Double = (0.5 - one.x) / apart
-        return Margin(angle: one.angle + share * off, error: abs(1 - share) * one.error + abs(share) * two.error + 0.15 * abs(off))
+        // Die Spalten streuen unabhängig voneinander.
+        let share: Double = (0.5 - one.x) / apart, first: Double = (1 - share) * one.error, second: Double = share * two.error
+        return Margin(angle: one.angle + share * off, error: (first * first + second * second).squareRoot() + 0.15 * abs(off))
     }
 
     /// Die linke von mehreren Spalten.
@@ -153,7 +154,7 @@ struct ReportRow: Sendable {
     /// Auf einem schrägen Foto passen die Zeilen um eine verschoben oft fast genauso gut.
     static func tilt(_ pieces: [ReportPiece], margin: Margin?) -> Double {
         let angle = tilt(pieces)
-        guard let margin, margin.error < 0.035, abs(margin.angle - angle) > 0.012 else { return angle }
+        guard let margin, margin.error < 0.045, abs(margin.angle - angle) > 0.012 else { return angle }
         var best = (angle: margin.angle, score: evenness(pieces, at: margin.angle))
         for step in -5...5 where step != 0 {
             let near: Double = margin.angle + Double(step) * 0.002, score = evenness(pieces, at: near)
