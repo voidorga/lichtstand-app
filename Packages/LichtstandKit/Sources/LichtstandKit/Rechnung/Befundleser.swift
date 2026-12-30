@@ -269,7 +269,7 @@ public struct ReportReader: Sendable {
         guard !all.contains(where: { $0.words.contains { $0.contains(where: \.isNumber) } || $0.words.count > 6 }) else { return nil }
         let found = all.compactMap { cell, words -> (x: Double, topic: ReportLayout.Topic?)? in
             guard label(cell) == nil else { return nil }
-            if let topic = ReportLayout.topic(words), !ReportLayout.isStatus(words) { return ReportLayout.isHeading(row.text, ReportNames.words(row.text), topic) ? (cell.x, topic) : nil }
+            if let topic = ReportLayout.topic(words), !ReportLayout.isStatus(words) { return (cell.x, ReportLayout.isHeading(row.text, ReportNames.words(row.text), topic) ? topic : .maybe) }
             return ReportLayout.isWhole(words) ? (cell.x, nil) : nil
         }
         return found.isEmpty ? nil : found
@@ -408,6 +408,7 @@ public struct ReportReader: Sendable {
         // Eine Zahl in der nächsten Spalte ist der Wert: „Apolipoprotein B | 100“.
         let end = tokens.firstIndex { $0.cell != first.cell && ReportRow.number($0.text) != nil } ?? tokens.count
         var known = leading(tokens[..<end].map(\.text))
+        if known?.targets == [.body(.basalRate)] { tokens = Self.inKilocalories(tokens) }
         func rest(after count: Int) -> [ReportRow.Item] { ReportRow.items(Array(tokens.dropFirst(count)), units: units, allowsLitre: known?.targets.contains(.body(.bodyWater)) == true) }
         var items = rest(after: known?.count ?? 0)
         // „Apolipoprotein B 100 mg/dl“ in einem Stück: Ohne die 100 bliebe kein Wert.
@@ -432,7 +433,11 @@ public struct ReportReader: Sendable {
         }
         // Kilojoule kennt Lichtstand nicht. Ohne die Einheit sähe die Zahl wie Kilokalorien aus.
         if known?.targets == [.body(.basalRate)], original.allSatisfy({ $0.unit == nil }), row.text.lowercased().contains("kj") { return skipped(.unit) }
-        guard var value = ReportRow.reading(items, columns: columns, nameCell: nameCell, isPressure: isPressure, cells: row.cells, isSame: { isSame($0, $1, $2, $3, known?.targets ?? []) }) else { return nil }
+        guard var value = ReportRow.reading(items, columns: columns, nameCell: nameCell, isPressure: isPressure, cells: row.cells, isSame: { isSame($0, $1, $2, $3, known?.targets ?? []) }) else {
+            // „23,5 - 23,3“: kein Bereich, denn der wäre aufsteigend. Vielleicht vorher und jetzt.
+            let isBackwards = row.text.firstMatch(of: #/(\d+(?:[.,]\d+)?)\s*[-–—]\s*(\d+(?:[.,]\d+)?)/#).map { (Self.exact(String($0.output.1)) ?? 0) >= (Self.exact(String($0.output.2)) ?? .infinity) } == true
+            return known != nil && ReportDates.without(row.text) == row.text && (row.isTile || isBackwards) ? skipped(.unclear) : nil
+        }
         if row.isFaint, !value.doubts.contains(.unclear) { value.doubts.append(.unclear) }
         if sample == .unsure { value.doubts.append(.sample) }
         if row.isLoose { value.doubts.append(.layout) }
@@ -450,7 +455,8 @@ public struct ReportReader: Sendable {
         // Worum es geht, sagt zuerst der Name selbst, dann der Abschnitt. Arm und Bein stehen manchmal hinter der Einheit.
         let nameWords = ReportNames.words(name)
         // Ein Abschnitt mit Zielen oder Veränderungen gilt nur für Körperwerte. Beim Blut stehen solche Wörter in Hinweisen zwischen den Zeilen.
-        var subject = (known != nil && added.isEmpty ? nil : ReportLayout.topic(nameWords)) ?? (known == nil || isBody ? topic : nil)
+        var subject = (known != nil && added.isEmpty ? nil : ReportLayout.topic(nameWords)) ?? (isBody || known == nil && topic != .maybe ? topic : nil)
+        if subject == .maybe { subject = nil; if !value.doubts.contains(.layout) { value.doubts.append(.layout) } }
         // „Startgewicht“
         if known == nil, subject == nil, value.unit != nil, ReportLayout.isEarlier(nameWords) { return skipped(.earlier, value) }
         if isDivisible, subject == nil, ReportNames.words(row.text).contains(where: ReportLayout.isLimb) { subject = .segment }
@@ -470,11 +476,23 @@ public struct ReportReader: Sendable {
         // Ohne bekannte Einheit ist es keine Messung, sondern Anschrift, Telefon oder Befundnummer. Steht die Zahl unter „Ergebnis“ und ein Bereich dabei,
         // ließ sich die Einheit nur nicht lesen: Dann fehlt die Zeile nicht still, sondern steht bei „Nicht übernommen“.
         let isResult = hasRange && items.contains { $0.number != nil && $0.cell != nameCell && columns?.kind(at: row.cells[$0.cell].x) == .result }
-        guard value.unit != nil || isResult || row.isTile, name.filter(\.isLetter).count >= 3 else { return nil }
+        guard value.unit != nil || isResult || row.isTile || ReportLayout.isDeviceAge(nameWords), name.filter(\.isLetter).count >= 3 else { return nil }
         // Absolute Lymphozyten statt des Anteils: Der Name ist klar, die Einheit passt nicht. Da hilft auch kein Modell.
         let isExtra = ReportLayout.isExtra(nameWords), reason: ReportReason = urine ? .sample : isExtra ? .notKept : isKnown || value.unit == nil ? .unit : .unknown
         let mayAssign: Bool = reason == .unknown && !ReportNames.isOther(nameWords.joined())
         return Found(targets: [], name: name, isExact: false, mayAssign: mayAssign, row: value, source: source, page: page, reason: reason)
+    }
+
+    /// „6.544 kJ 1.564 kcal“: Es zählen die Kilokalorien. „1 564 kcal“ ist eine Zahl.
+    private static func inKilocalories(_ tokens: [ReportRow.Token]) -> [ReportRow.Token] {
+        var kept: [ReportRow.Token] = []
+        let hasBoth = tokens.contains { $0.text.lowercased().contains("kcal") }
+        for token in tokens {
+            if hasBoth, token.text.lowercased() == "kj", let last = kept.last, ReportRow.number(last.text) != nil { kept.removeLast(); continue }
+            if let last = kept.last, last.cell == token.cell, last.text.count == 1, last.text.allSatisfy(\.isNumber), token.text.count == 3, token.text.allSatisfy(\.isNumber) { kept[kept.count - 1] = ReportRow.Token(text: last.text + token.text, cell: token.cell); continue }
+            kept.append(token)
+        }
+        return kept
     }
 
     /// „GOT 37 °C“: die Temperatur beim Messen, kein Wert.
@@ -526,7 +544,8 @@ public struct ReportReader: Sendable {
         for (index, item) in kept.enumerated() {
             let target = item.targets[0]
             var doubts = item.row.doubts, targets = item.targets
-            if !item.isExact { doubts.append(.name) }
+            // Bloßes „Fett“ kann auch das im Essen sein.
+            if !item.isExact || item.isBareFat { doubts.append(.name) }
             // Zwischen anderen Laborwerten ist „Blutzucker“ eher der aus der Blutabnahme.
             if hasLab, targets == [.body(.bloodGlucose)] { targets += [.lab("glucose"), .lab("glucose-random")] }
             if targets.count > 1 { doubts.append(.meaning) }

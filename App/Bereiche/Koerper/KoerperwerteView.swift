@@ -90,14 +90,14 @@ struct KoerperwerteView: View {
 
     /// Ohne Größe gibt es keinen FFMI. Dann steht da, was fehlt.
     @ViewBuilder private func missing(_ shown: [BodyEntry]) -> some View {
-        if model.data.profile.heightCm == nil, kind == nil, shown.contains(where: { [.weight, .leanMass, .ffmi].contains($0.result.kind) }) {
+        if model.data.profile.heightCm == nil, kind == nil || kind == .ffmi, shown.contains(where: { [.weight, .leanMass, .ffmi].contains($0.result.kind) }) {
             Text.ganz("Um den FFMI selbst zu berechnen, braucht Lichtstand deine Größe. Trag sie in den Einstellungen im Profil ein.")
                 .font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
         }
     }
 
     private var note: some View {
-        Text.ganz("Hier steht nur, was du in Lichtstand eingetragen hast. Werte von Waagen und anderen Apps findest du im Verlauf.")
+        Text.ganz("Hier steht, was du in Lichtstand eingetragen hast. Was Lichtstand selbst rechnet, heißt „berechnet“. Werte von Waagen und anderen Apps findest du im Verlauf.")
             .font(.footnote).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).padding(.top, Theme.Space.s)
     }
 }
