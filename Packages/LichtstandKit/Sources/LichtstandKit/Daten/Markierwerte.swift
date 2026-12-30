@@ -60,15 +60,16 @@ public extension StrengthSession {
 }
 
 public extension Routine {
-    /// Dasselbe für eine Routine: ihre Notizen und die eigenen Pausen einzelner Sätze.
+    /// Dasselbe für eine Routine: ihre Notizen, die Kategorie und die eigenen Pausen einzelner Sätze.
     mutating func markPrivate(_ isMarked: Bool) {
+        routineCategory = isMarked ? StrengthSession.privateMark : nil
         note = isMarked ? StrengthSession.privateMark : ""
         for b in blocks.indices {
             blocks[b].note = isMarked ? StrengthSession.privateMark : ""
             for s in blocks[b].sets.indices { blocks[b].sets[s].restSeconds = isMarked ? 1234 : nil }
         }
     }
-    var carriesPrivateMark: Bool { note == StrengthSession.privateMark && blocks.contains { $0.note == StrengthSession.privateMark } }
+    var carriesPrivateMark: Bool { note == StrengthSession.privateMark && routineCategory == StrengthSession.privateMark && blocks.contains { $0.note == StrengthSession.privateMark } }
 }
 
 /// Vergleicht die Texte ohne und mit geschützten Werten und nennt jede Abweichung, nicht nur die erste: Jeder Lauf auf einem Mac ist teuer.

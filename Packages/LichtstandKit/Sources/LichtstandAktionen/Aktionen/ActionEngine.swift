@@ -215,7 +215,9 @@ public enum ActionEngine {
             let exerciseID = value["exercise_id"]?.text ?? "", place = "Feld blocks[\(index)]"
             guard let exercise = context.exercise(exerciseID) else { throw ActionFailure.invalid(.init("\(place): Die Übung \(exerciseID) gibt es nicht. Suche sie mit search_exercises.", user: "Eine der Übungen gibt es nicht.")) }
             let reps = value["reps"]?.int, seconds = value["seconds"]?.int
-            guard exercise.isTimed ? seconds != nil && reps == nil : reps != nil && seconds == nil else {
+            // Hat die Person die Übung in dieser Routine umgestellt, gilt auch das.
+            let isSwitched = unused.contains { $0.exerciseID == exerciseID && $0.workSets.first.map { $0.isTimed != exercise.isTimed } == true }
+            guard (seconds == nil) != (reps == nil), (seconds != nil) == exercise.isTimed || isSwitched else {
                 throw ActionFailure.invalid(.init("\(place): „\(exercise.name)“ braucht \(exercise.isTimed ? "seconds statt reps" : "reps statt seconds").",
                                                           user: exercise.isTimed ? "„\(exercise.name)“ zählt nach Zeit, nicht nach Wiederholungen." : "„\(exercise.name)“ zählt nach Wiederholungen, nicht nach Zeit."))
             }
@@ -240,7 +242,7 @@ public enum ActionEngine {
             return block
         }
         var routine = Routine(id: id, name: arguments["name"]?.text ?? "", blocks: blocks, note: old?.note ?? "")
-        routine.textsFromAI = old?.textsFromAI
+        routine.textsFromAI = old?.textsFromAI; routine.routineCategory = old?.routineCategory; routine.isPinned = old?.isPinned
         guard routine != old else { throw ActionFailure.invalid(.both("Die Routine ist schon genau so gesichert.")) }
         let exercises = blocks.count == 1 ? "1 Übung" : "\(blocks.count) Übungen"
         return result(old == nil ? "Routine „\(routine.name)“ mit \(exercises) angelegt" : "Routine „\(routine.name)“ geändert, \(exercises)",

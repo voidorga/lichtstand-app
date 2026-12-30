@@ -110,11 +110,13 @@ public struct ExerciseSearch: Sendable {
 
     /// Alphabetisch; bei Suchbegriff der genaue Name zuerst, dann Wortanfänge, Treffer mitten im Wort zuletzt.
     public func matches(_ query: String = "", muscle: Muscle? = nil, equipment: Equipment? = nil) -> [Exercise] {
+        matches(query, filter: ExerciseFilter(muscles: Set([muscle].compactMap { $0 }), equipment: Set([equipment].compactMap { $0 })))
+    }
+
+    /// Dasselbe mit mehreren Muskeln und Geräten zugleich: einer der Muskeln und eines der Geräte.
+    public func matches(_ query: String = "", filter: ExerciseFilter) -> [Exercise] {
         let typed = Self.words(query)
-        let pool = entries.filter { entry in
-            (muscle.map { entry.exercise.primary.contains($0) || entry.exercise.secondary.contains($0) } ?? true)
-                && (equipment.map { entry.exercise.equipment == $0 } ?? true)
-        }
+        let pool = entries.filter { filter.allows($0.exercise) }
         // Nur Zeichen wie „-“ oder ein Bildzeichen: das ist eine Suche ohne Treffer, keine leere Suche.
         if typed.isEmpty { return query.allSatisfy(\.isWhitespace) ? pool.map(\.exercise) : [] }
         let variants = Self.variants(typed).map(Query.init)

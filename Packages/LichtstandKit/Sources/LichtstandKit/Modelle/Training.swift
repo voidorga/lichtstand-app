@@ -14,6 +14,8 @@ public struct Exercise: Codable, Sendable, Identifiable, Hashable {
     public var equipment: Equipment
     public var isTimed: Bool                 // Halteübung: Sekunden statt Wiederholungen
     public var hint: String                  // eigene Ausführungshilfe, 1–2 Sätze
+    /// Zählt nur Wiederholungen, ein Gewicht steht dann nirgends. Gibt es nur bei eigenen Übungen.
+    public var countsRepsOnly: Bool?
     public init(id: String, name: String, primary: [Muscle], secondary: [Muscle] = [], equipment: Equipment, isTimed: Bool = false, hint: String = "") {
         self.id = id; self.name = name; self.primary = primary; self.secondary = secondary
         self.equipment = equipment; self.isTimed = isTimed; self.hint = hint
@@ -53,6 +55,8 @@ public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
 
     /// Neuer offener Satz mit denselben Vorgaben, auch der eigenen Pause.
     public var fresh: StrengthSet { StrengthSet(kind: kind, weightKg: weightKg, reps: reps, seconds: seconds, restSeconds: restSeconds) }
+    /// Zählt dieser Satz nach Zeit? Das sagt der Satz selbst: Jede Übung lässt sich an der Tastatur auf Dauer umstellen und zurück.
+    public var isTimed: Bool { seconds != nil }
     /// Nur für die Uhr, die bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf hat (`StrengthFlow`).
     public mutating func markDone() { done = true }
 
@@ -75,6 +79,10 @@ public struct ExerciseBlock: Codable, Sendable, Identifiable, Hashable {
 public struct Routine: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, name: String, blocks: [ExerciseBlock], note: String
     public var textsFromAI: [String]?
+    /// Eigener Name der Kategorie, unter der die Routine in der Liste steht. Bleibt wie die Notiz auf dem iPhone.
+    public var routineCategory: String?
+    /// Steht in der Liste ganz oben. Fehlt in älteren Dateien.
+    public var isPinned: Bool?
     public init(id: UUID = UUID(), name: String, blocks: [ExerciseBlock] = [], note: String = "") { self.id = id; self.name = name; self.blocks = blocks; self.note = note }
 }
 

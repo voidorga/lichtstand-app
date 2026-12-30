@@ -45,7 +45,9 @@ public enum StrengthMath {
                 continue
             }
             carried[set.kind] = (set.weightKg, before.weightKg)
-            result.sets[i].weightKg = before.weightKg; result.sets[i].reps = before.reps; result.sets[i].seconds = before.seconds ?? block.sets[i].seconds
+            result.sets[i].weightKg = before.weightKg
+            // Zählt die Vorlage inzwischen anders, etwa nach Zeit, gilt ihre eigene Vorgabe.
+            if before.isTimed == set.isTimed { result.sets[i].reps = before.reps; result.sets[i].seconds = before.seconds }
         }
         return result
     }
