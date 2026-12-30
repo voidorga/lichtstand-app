@@ -40,6 +40,7 @@ private struct EintragMenueEbene: ViewModifier {
     private var way: CGFloat { max(height - frame.bar, 1) }
 
     func body(content: Content) -> some View {
+        let _ = Zuruf.mark("ebene \(section)")
         content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.background { PlusOhneWechsel(pause: { router.plusPause }) { router.toggleEntryMenu() } }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
@@ -215,6 +216,7 @@ private struct EintragMenue: View {
     private var day: DayKey { opened ?? model.day }
 
     var body: some View {
+        let _ = Zuruf.mark("menue")
         Group {
             if isLarge {
                 // In sehr großer Schrift wäre der Inhalt höher als ein kleiner Bildschirm. Wer am Anfang weiter nach unten zieht, schließt es.
@@ -295,6 +297,7 @@ private struct EintragMenue: View {
 
     /// Schließt das Menü schon, zählt ein weiterer Tipp nicht. Sonst trüge ein Doppeltipp zweimal ein.
     private func open(_ item: SchnellBlatt) {
+        Zuruf.mark("KNOPF held=\(isHeld)")
         guard router.isEntryMenuOpen, !isHeld else { return }
         router.show(.eintrag(SchnellZiel(sheet: item, day: day)))
     }

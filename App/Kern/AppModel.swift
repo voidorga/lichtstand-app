@@ -219,7 +219,7 @@ final class AppModel {
     /// Lädt neu. Kommt währenddessen eine weitere Anfrage, läuft danach genau ein weiterer Durchgang.
     func refresh() async {
         guard !isRefreshing else { refreshAgain = true; return }
-        isRefreshing = true; defer { isRefreshing = false }
+        Zuruf.mark("LADEN"); isRefreshing = true; defer { isRefreshing = false; Zuruf.mark("GELADEN") }
         repeat { refreshAgain = false; await load() } while refreshAgain
     }
 

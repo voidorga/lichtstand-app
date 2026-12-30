@@ -5,7 +5,7 @@ data=$1; out=$2; mkdir -p "$out"
 runs=("${3:+-only-testing:$3}")
 # Nur Wegwerf-Branch: „Gespraeche/testKanarie“ startet die ganze Auswahl zum Plus-Menü. Auf iOS 27 läuft nur, was das Menü bedient, das Schließen dreimal.
 neu=""
-[ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ] && runs=("-only-testing:LichtstandUITests/AblaufTests/testPlusUeberMitternacht -test-iterations 12")
+[ "${3:-}" = LichtstandUITests/GespraecheTests/testKanarie ] && runs=("-only-testing:LichtstandUITests/AblaufTests/testPlusUeberMitternacht -test-iterations 20")
 # Den Rechte-Dialog gibt es je Simulator nur einmal: Wer ihn ein zweites Mal braucht, läuft danach im zurückgesetzten.
 [ "${3:-}" = LichtstandUITests/ZyklusTests ] && runs+=("-only-testing:LichtstandUITests/ZyklusAblehnenTests")
 # Einzige Tests am echten Kalender von iOS, deshalb für sich im zurückgesetzten Simulator. Sie laufen vor den Kalenderseiten auf dem kleinen iPhone, so dauern beide Teile gleich lang.

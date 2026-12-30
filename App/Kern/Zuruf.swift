@@ -54,9 +54,21 @@ enum Zuruf {
             let phase = switch touch.phase { case .began: "Beginn"; case .ended: "Ende"; default: "Abbruch" }
             let place = touch.location(in: nil), target = touch.view.map { String(describing: type(of: $0)).prefix(40) } ?? "nichts"
             let taken = (touch.gestureRecognizers ?? []).filter { [.began, .changed, .ended].contains($0.state) }.map { String(describing: type(of: $0)).prefix(40) }
+            // Wegwerf: wie spät die App die Berührung bekam und welche Gesten im Weg liegen.
+            let late = Int((CACurrentMediaTime() - touch.timestamp) * 1000)
+            var way: [String] = [], view = touch.view
+            while let one = view {
+                for gesture in one.gestureRecognizers ?? [] where gesture.state != .possible { way.append("\(String(describing: type(of: gesture)).prefix(28))=\(gesture.state.rawValue)@\(String(describing: type(of: one)).prefix(16))") }
+                view = one.superview
+            }
+            mark("SPAET \(late) [\(way.joined(separator: ","))]")
             trace.append("\(phase) \(Int(place.x)),\(Int(place.y)) auf \(target)" + (taken.isEmpty ? "" : " für \(taken.joined(separator: ", "))"))
         }
-        trace = Array(trace.suffix(6))
+        trace = Array(trace.suffix(60))
+    }
+    /// Wegwerf: was die App sonst gerade tut.
+    @MainActor static func mark(_ text: String) {
+        trace.append("\(Int(CACurrentMediaTime() * 1000) % 1_000_000):\(text)"); trace = Array(trace.suffix(60))
     }
 
     @MainActor private static var lastEnd: TimeInterval = 0

@@ -151,7 +151,7 @@ struct Bediener {
     }
 
     /// Schreibt ins Protokoll, was sich in der App gerade bewegt. `Scripts/ruhe.sh` und die Bilder nennen sonst nur, dass etwas hing, nicht was.
-    private func noteMovement(_ occasion: String) {
+    func noteMovement(_ occasion: String) {
         Self.call("lichtstand.bewegungen")
         let field = app.descendants(matching: .any)["bewegungen"].firstMatch
         let text = field.waitForExistence(timeout: 5) ? field.label : "Die App antwortet nicht"
