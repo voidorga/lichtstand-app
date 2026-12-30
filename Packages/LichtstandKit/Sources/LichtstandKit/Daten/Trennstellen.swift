@@ -33,7 +33,7 @@ extension LineBreaks {
         er|wachsener erythro|zyten essens|qualität fang|stangen fang|stiften fang|stopper fehl|geschlagen ferritin|wert fersen|rutschen fett|teilchen
         filter|kaffee filter|leistung finger|rollen finger|spitzen fisch|stäbchen fort|geschritten fort|geschrit|tene fort|laufend fort|schritt fort|schritte
         foto|grafieren foto|grafierst frage|zeichen franken|stein frei|gegeben frei|gegebene frei|gegebenen front|ablage front|kniebeuge frosch|sprünge
-        frucht|barkeit frucht|gummi frucht|joghurt früchte|müsli funktio|nieren fußball|spiel fußball|training gallen|wegen ganz|tägigen ge|antwortet
+        frucht|barkeit frucht|gummi frucht|joghurt früchte|müsli funktio|nieren fußball|spiel fußball|training gallen|wegen ganz|tägigen ge|messener ge|antwortet
         geburts|datum geburts|tage ge|frierender gegen|einander|pressen gegen|einander|schlagen gegen|ellbogen gegen|gewicht gegen|gleich gegenüber|liegenden
         gegenüber|liegendes gelenk|freundlich gemüse|suppe genauig|keit ge|polsterte geräte|sicherung gesamt|chole|sterin gesamt|eiweiß gesamt|menge
         ge|schlechts geschlechts|hormon ge|schlossenen ge|schrieben ge|schätzten ge|schätzter ge|schätztes ge|schützter ge|schütztes ge|speichert
