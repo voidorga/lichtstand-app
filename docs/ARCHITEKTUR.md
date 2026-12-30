@@ -1,6 +1,6 @@
 # Architektur
 
-Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 26, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server. Nur das abschaltbare Wetter kommt aus dem Netz von Apple (WeatherKit), dafür braucht das Signieren ein bezahltes Entwicklerkonto. Nur der Assistent mit Claude, den der Nutzer selbst einschaltet, fragt über unseren Server.
+Lichtstand ist eine eigenständige iPhone- und Apple-Watch-App (iOS 26, watchOS 26, Swift, SwiftUI). Sie liest Apple Health, rechnet alles auf dem Gerät und braucht weder Konto noch Server. Zum Signieren braucht es ein bezahltes Entwicklerkonto, das verlangt Apple für das Wetter (WeatherKit). Nur der Assistent mit Claude, den der Nutzer selbst einschaltet, fragt über unseren Server.
 
 ## Schichten
 
