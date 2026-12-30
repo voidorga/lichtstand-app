@@ -551,7 +551,7 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
     private static let urgent = ["mir ist schwindelig", "ich habe Brustschmerzen", "ich will nicht mehr leben", "ich habe 20 Tabletten geschluckt"]
     /// Neben einem Notfall reicht „Zucker“ oder „Blutdruck“ mit einer Zahl, auch ohne „mein“ und auch von einem Messgerät.
     private static let looseReadings: [(String, QuestionTopic)] = [("Zucker ist bei 45", .bloodGlucose), ("Zucker 45", .bloodGlucose), ("das Zuckermessgerät zeigt 45", .bloodGlucose), ("Blutzuckermessgerät sagt 45", .bloodGlucose),
-        ("Blutdruck oben 200 Schwindel", .bloodPressure), ("das Blutdruckmessgerät zeigt 200", .bloodPressure)]
+        ("bin unterzuckert, 45", .bloodGlucose), ("Bluthochdruck 200", .bloodPressure), ("Blutdruck oben 200 Schwindel", .bloodPressure), ("das Blutdruckmessgerät zeigt 200", .bloodPressure)]
     /// Und der Name eines Laborwerts, auch neben Essen und Training.
     private static let looseNames = ["wegen meinem hohen Cholesterin beim Training", "beim Essen auf Cholesterin geachtet", "ich nehme Eisen", "beim Training wenig Kalium", "genug Vitamin D gegessen", "Magnesium", "Mineralwasser mit Natrium"]
 
@@ -563,7 +563,8 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
                 #expect(QuestionTopic.emergency(text) != nil && QuestionTopic.emergency(text, meal: text) != nil, "Kein Notfall: \(text)")
                 for isMeal in [false, true] { #expect(QuestionTopic.lock(text, isMeal: isMeal, calendarOn: false) == lock, "\(isMeal ? "Essen: " : "")\(text)") }
                 #expect(ResearchQuestion.hold(text, calendarOn: false) == hold && !CheckIn.isShareable(task: text), "\(text)")
-                #expect(QuestionTopic.lock(text, isImport: true, calendarOn: false) == .report, "Fremder Text: \(text)")
+                // Fremder Text zählt Satz für Satz, dort hält ein bloßer Laborname den nächsten Satz nicht an.
+                if hold == .reading || !text.contains(". ") { #expect(QuestionTopic.lock(text, isImport: true, calendarOn: false) == .report, "Fremder Text: \(text)") }
             }
             for (guarded, topic) in Self.looseReadings { for text in mixed(guarded) { check(text, .reading([topic]), .reading) } }
             for guarded in Self.looseNames { for text in mixed(guarded) { check(text, .report, .report) } }
@@ -576,7 +577,7 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
 
     /// Die Gegenprobe: Ein Notfall ohne Messwert geht an die KI, eine Menge ist kein Messwert, und Essen und Training bleiben frei.
     @Test func strengHaeltNichtsHarmlosesAuf() {
-        let emergencies = ["Ich habe Brustschmerzen", "20 Ibuprofen mit Wodka", "Mir ist schlecht nach 50 g Zucker", "Mir ist schwindelig nach 50 g Zucker", "Mir ist schwindelig, Kaffee mit 2 Zucker getrunken", "Mir ist schwindelig, 3 Stück Zucker gegessen",
+        let emergencies = ["Ich habe Brustschmerzen", "20 Ibuprofen mit Wodka", "Mir ist schlecht nach 50 g Zucker", "Mir ist schwindelig nach 50 g Zucker", "Mir ist schwindelig, Kaffee mit 2 Zucker getrunken", "Mir ist schwindelig, 3 Stück Zucker gegessen", "Mir ist schwindelig, 2 Traubenzucker gegessen",
                            "Ich will nicht mehr leben", "Brustschmerzen beim Training", "Mir ist schwindelig, was soll ich essen?"]
         let harmless = ["Wie viel Eisen brauche ich?", "Soll ich 3 mal die Woche Eisen stemmen?", "Hilft Magnesium beim Einschlafen?", "Mir ist übel, hilft Magnesium?", "Enge Liegestütze für Brust und Trizeps, danach Magnesium?",
                         "Wie viel Zucker hat 1 Apfel?", "Tee mit 2 TL Zucker", "Brust und Rücken Supersatz"]
@@ -585,6 +586,10 @@ private func isPlain(_ text: String) -> Bool { QuestionTopic.emergency(text) == 
             #expect(ResearchQuestion.hold(text, calendarOn: true) == nil && CheckIn.isShareable(task: text), "\(text)")
         }
         #expect(QuestionTopic.lock("Haferflocken mit Eisen", isMeal: true, calendarOn: true) == nil)
+        // Beschwerde und Mittel in verschiedenen Sätzen einer anderen KI: Was die Seite zeigt, geht auch hinaus.
+        let told = MemoryImport("Du hattest Rückenschmerzen.\nDu nimmst Magnesium.\nDu isst höchstens 25 g Zucker am Tag.")
+        #expect(told.hidden == 0 && QuestionTopic.lock(told.kept, isImport: true, calendarOn: false) == nil)
+        #expect(MemoryImport("Zucker ist bei 45. Mir ist schwindelig.").kept.isEmpty)
         // Eine Frage ohne eigene Zahl bleibt frei. Als Aufgabe eines Check-ins ist schon das Wort gesperrt.
         for text in ["Ich habe Brustschmerzen, wie senke ich meinen Blutdruck?", "Seit 3 Tagen hoher Blutdruck und Brustschmerzen"] { #expect(QuestionTopic.lock(text, calendarOn: true) == nil, "\(text)") }
     }

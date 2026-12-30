@@ -38,8 +38,9 @@ extension QuestionTopic {
     }
 
     /// Text aus einer anderen KI, Satz für Satz: So lässt `MemoryImport` weg, was hierbleibt, und so prüft `lock` den Rest. Als Ganzes geprüft
-    /// hielte ein Wort aus einem Satz mit einer Zahl aus einem anderen den ganzen Text an.
-    public static func staysHere(imported text: String) -> Bool { sentences(text).contains { lock($0, calendarOn: false) != nil } }
+    /// hielte ein Wort aus einem Satz mit einer Zahl aus einem anderen den ganzen Text an. Die Beschwerde zu „Zucker ist bei 45.“ kann deshalb im
+    /// nächsten Satz stehen, ohne dass es auffiele: In fremdem Text zählt „Zucker“ immer so, als stünde sie daneben.
+    public static func staysHere(imported text: String) -> Bool { sentences(text).contains { lock($0, calendarOn: false) != nil || !readings(in: $0, beside: .unclear).isEmpty } }
 
     public static func sentences(_ text: String) -> [String] {
         var result: [String] = []
@@ -62,7 +63,9 @@ extension QuestionTopic {
         let word = found[index]
         if ["tablett", "mittel", "medikament", "senker", "sirup"].contains(where: { word.contains($0) }) || !isLoose && word.contains("gerat") { return nil }
         if word.contains("blutdruck") || word.hasPrefix("systol") || word.hasPrefix("diastol") || Intake.distance(word, "blutdruck", limit: 1) <= 1 { return .bloodPressure }
-        if isLoose, word.hasPrefix("zucker"), !MeasuredText.isProduct(word) { return .bloodGlucose }
+        // Auch „unterzuckert“ und „Bluthochdruck“, nach dem Bau des Wortes.
+        if isLoose, word.contains("zucker"), !MeasuredText.isProduct(word) { return .bloodGlucose }
+        if isLoose, word.hasPrefix("blut"), word.contains("druck") { return .bloodPressure }
         if word == "bz" || word == "zucker" && index > 0 && found[index - 1].hasPrefix("mein") { return .bloodGlucose }
         let names = ["blutzucker", "zuckerwert", "zuckerspiegel", "glukose", "glucose", "nuchternzucker"]
         return names.contains(where: { word.contains($0) }) || Intake.distance(word, "blutzucker", limit: 1) <= 1 ? .bloodGlucose : nil

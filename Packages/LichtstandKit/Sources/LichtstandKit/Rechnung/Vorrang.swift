@@ -32,12 +32,11 @@ public extension QuestionTopic {
     /// `isImport`: Text aus einer anderen KI, siehe `staysHere(imported:)`.
     static func lock(_ text: String, isMeal: Bool = false, isCleared: Bool = false, isImport: Bool = false, calendarOn: Bool) -> QuestionLock? {
         if calendarOn, mentionsPeriodTopic(text) { return .period }
-        let concern = guardConcern(text, isMeal: isMeal), own = readings(in: text, beside: concern), isStrict = concern == .clear
-        // Über den ganzen Text gilt nur die strenge Stufe, sonst zählt jeder Satz für sich.
-        if isImport { return staysHere(imported: text) || isStrict && (!own.isEmpty || namesReport(text)) ? .report : nil }
+        if isImport { return staysHere(imported: text) ? .report : nil }
+        let concern = guardConcern(text, isMeal: isMeal), own = readings(in: text, beside: concern)
         // Zuerst: „Blutzucker 240 mg/dl“ hat auch eine Einheit vom Befund.
         if !own.isEmpty { return .reading(own) }
-        let isReport = isStrict && namesReport(text) || (isMeal ? mentionsReport(inMeal: text) : mentionsBloodReport(text))
+        let isReport = concern == .clear && namesReport(text) || (isMeal ? mentionsReport(inMeal: text) : mentionsBloodReport(text))
         return isReport && !(isMeal && isCleared) ? .report : nil
     }
 
