@@ -130,5 +130,6 @@ extension LineBreaks {
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
         aller|dings dran|bleibst
+        kraft|einheit trainings|einheit aus|rüstung be|gonnener muskel|aufbau unter|körper
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

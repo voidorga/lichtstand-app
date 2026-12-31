@@ -314,6 +314,7 @@ enum Script {
             if CheckInRun.isLead(text) { return [.checkIns] }
             if text.hasPrefix("[Stand: ") { return [.day] }
             if text.hasPrefix("Schätze d") { return [.food] }
+            if text.hasPrefix("Erstelle einen Trainingsplan für mich.\nZiel: ") { return [.plan] }
             if text.hasPrefix("[Gedächtnis. ") || text.hasPrefix("[Wunsch zum Ton, ") { return [.memory] }
             if text.hasPrefix("["), text.hasSuffix("]") {
                 let parts = text.dropFirst().dropLast().components(separatedBy: ". ").map { part -> SharedWithClaude? in part.hasPrefix("Person: ") ? .person : part.hasPrefix("Zuletzt geöffnete Seite: ") ? .page : nil }
@@ -344,8 +345,12 @@ enum Script {
         #expect(server.bodies.count == 5)
         let meals = [ServerCall.meal("Brot", photo: nil), ServerCall.meal("", photo: photo), ServerCall.meal("Brot", photo: photo)].compactMap { $0?.content }
         #expect(photo != nil && meals.count == 3)
+        var answers = PlanAnswers()
+        answers.aim = .strength
+        let order = try #require(PlanOrder(answers, from: PlanSource(given.world.own), on: lastDay))
+        let plan = try #require(ServerCall.plan(order, rounds: [], model: .standard, revision: nil).content)
         var named: Set<SharedWithClaude> = []
-        for body in server.bodies + meals + [cards] {
+        for body in server.bodies + meals + [cards, plan] {
             for message in body["messages"]?.items ?? [] {
                 for block in message["content"]?.items ?? [] {
                     let found = consent(block, message["role"]?.text ?? "", isMeal: body["kind"]?.text == "meal", questions: asked)
