@@ -15,7 +15,7 @@ extension LineBreaks {
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten
         auf|schlagen auf|schreibst aufwärm|satz aufwärm|sätze ausdauer|basis ausdauer|training ausein|ander auseinander|gleiten auseinander|ziehen
         ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet aus|geschaltet aus|geschal|tetem
-        aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
+        aus|gesucht sport|arten aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
         bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
         bein|schlagen bein|schläge bein|schwung bein|strecker beispiel|daten beispiel|wecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
@@ -35,7 +35,7 @@ extension LineBreaks {
         filter|kaffee filter|leistung finger|rollen finger|spitzen fisch|stäbchen fort|geschritten fort|geschrit|tene fort|laufend fort|schritt fort|schritte
         foto|grafieren foto|grafierst frage|zeichen franken|stein frei|gegeben frei|gegebene frei|gegebenen front|ablage front|kniebeuge frosch|sprünge
         frucht|barkeit frucht|gummi frucht|joghurt früchte|müsli funktio|nieren fußball|spiel fußball|training gallen|wegen ganz|tägigen ge|antwortet
-        geburts|datum geburts|tage ge|frierender gegen|einander|pressen gegen|einander|schlagen gegen|ellbogen gegen|gewicht gegen|gleich gegenüber|liegenden
+        geburts|datum geburts|tage ge|brauchen ge|frierender gegen|einander|pressen gegen|einander|schlagen gegen|ellbogen gegen|gewicht gegen|gleich gegenüber|liegenden
         gegenüber|liegendes gelenk|freundlich gemüse|suppe genauig|keit ge|polsterte geräte|sicherung gesamt|chole|sterin gesamt|eiweiß gesamt|menge
         ge|schlechts geschlechts|hormon ge|schlossenen ge|schrieben ge|schätzten ge|schätzter ge|schätztes ge|schützter ge|schütztes ge|speichert
         ge|speicherte ge|spreizten ge|strecktem ge|streckten ge|streckter ge|strecktes ge|strichelt ge|strichelte gesund|heits|werte ge|wichtetes
@@ -131,5 +131,6 @@ extension LineBreaks {
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
         aller|dings dran|bleibst gesamt|dauer weg|gelassen
+        kraft|einheit trainings|einheit aus|rüstung be|gonnener muskel|aufbau unter|körper
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

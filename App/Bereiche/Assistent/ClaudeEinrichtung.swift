@@ -7,6 +7,8 @@ import SwiftUI
 struct ClaudeEinrichtung: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// Vor „Mit KI erstellen“: Die Angaben zum Plan stehen zuerst, danach geht es dort weiter. Wer im Gespräch antwortet, bleibt.
+    var isForPlan = false
     /// Nach einer erfolgreichen Anmeldung.
     var done: () -> Void = {}
     @State private var server = ServerZugang.shared
@@ -21,7 +23,7 @@ struct ClaudeEinrichtung: View {
                     VStack(spacing: Theme.Space.xl) {
                         // Mit Tastatur stünde sonst nur ihr unterer Teil unter dem X.
                         if !isTyping { LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true) }
-                        if isFinished { finished } else if !server.hasConsent { consent } else {
+                        if isFinished, !isForPlan { finished } else if !server.hasConsent { consent } else {
                             heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note(isExpired: server.access == .expired))
                             EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: $isTyping, done: finish)
                         }
@@ -49,13 +51,13 @@ struct ClaudeEinrichtung: View {
     // MARK: Zustimmung
 
     @ViewBuilder private var consent: some View {
-        heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
+        heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. \(isForPlan ? "Für deinen Plan" : "Damit Claude antworten kann,") verlassen diese Angaben dein iPhone.")
         if let older = server.olderConsent {
-            Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: \(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, Fragen für die Suche im Netz sowie Check-ins und Karten vom Assistenten. Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
+            Label { Text.ganz(Self.news(since: older)).foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }
                 .labelStyle(ZeichenUeberText()).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         }
-        Hinausliste(leaves: SharedWithClaude.allCases.map(\.text), stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
+        Hinausliste(leaves: leaves, stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
                     note: "Das gilt für die Daten in der App. Was du selbst in eine Frage schreibst oder fotografierst, geht mit hinaus.")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text.ganz("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
@@ -72,10 +74,24 @@ struct ClaudeEinrichtung: View {
         }
     }
 
+    /// Was seit der letzten Zustimmung dazugekommen ist.
+    private static func news(since older: Int) -> String {
+        let plan = "Trainingspläne mit KI"
+        let more = older < 3 ? "\(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, Fragen für die Suche im Netz, Check-ins und Karten vom Assistenten sowie \(plan). Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest, ein Plan" : "\(plan). Ein Plan"
+        return "Du hast schon einmal zugestimmt. Neu ist: \(more) entsteht erst, wenn du „Mit KI erstellen“ wählst. Deshalb fragen wir noch einmal."
+    }
+
+    /// Die Zustimmung gilt für alles, was an Claude geht. Deshalb steht auch vor einem Plan die ganze Liste da.
+    private var leaves: [String] {
+        let all = SharedWithClaude.allCases
+        return (isForPlan ? all.filter { $0 == .plan } + all.filter { $0 != .plan } : all).map(\.text)
+    }
+
     // MARK: Fertig
 
     private func finish() {
         guard !isFinished else { return }
+        if isForPlan { isFinished = true; done(); dismiss(); return }
         model.update(\.settings, recompute: false) { $0.coach = .claude }
         isFinished = true
         done()

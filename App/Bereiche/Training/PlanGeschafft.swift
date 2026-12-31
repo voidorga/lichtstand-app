@@ -95,8 +95,8 @@ struct PlanGeschafft: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 9)) : AnyLayout(HStackLayout(spacing: 9))
         return VStack(spacing: 9) {
             // Wer weitergeht, hat diesen Plan beendet. Sonst hieße er neben dem neuen „pausiert“.
-            PlanNeuMenue(way: Binding(get: { way }, set: { finish(); way = $0 })) { PlanKnopftext(title: "Nächsten Plan erstellen") }
-                .menuStyle(.button).buttonStyle(.fitness)
+            PlanNeuKnopf(way: Binding(get: { way }, set: { finish(); way = $0 })) { PlanKnopftext(title: "Nächsten Plan erstellen") }
+                .buttonStyle(.fitness)
             layout {
                 Button { if let other = model.activePlan, other.id != plan.id { asksReplace = true } else { again() } } label: { Text.ganz("Nochmal starten").font(.subheadline.weight(.semibold)) }
                     .rueckfrage("Plan wechseln?", isPresented: $asksReplace) {

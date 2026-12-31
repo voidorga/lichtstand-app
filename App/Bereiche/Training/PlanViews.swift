@@ -48,23 +48,6 @@ struct PlanKarte: View {
     }
 }
 
-/// Kopf einer Vorlage: Zeichen, Stand, Name und Ziel in der Mitte.
-private struct PlanKopf<Mark: View>: View {
-    let word: String, color: Color, name: String, goal: String
-    @ViewBuilder let mark: () -> Mark
-    var body: some View {
-        VStack(spacing: Theme.Space.m) {
-            mark().frame(width: 88, height: 88)
-            VStack(spacing: 4) {
-                Text.ganz(word).font(.subheadline.weight(.semibold)).foregroundStyle(color)
-                PageTitle(name, alignment: .center)
-                if !goal.isEmpty { Text.ganz(goal).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
-            }
-        }
-        .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.xs)
-    }
-}
-
 /// Auswahl des Startmontags: diese und die nächsten Wochen.
 struct PlanStartwahl: View {
     @Binding var start: DayKey
@@ -78,41 +61,6 @@ struct PlanStartwahl: View {
     private func label(_ day: DayKey) -> String {
         let monday = DayKey.today.trainingMonday, date = TrainingText.shortDate(day.start())
         return day == monday ? "\(date) (diese Woche)" : day == monday.adding(7) ? "\(date) (nächste Woche)" : date
-    }
-}
-
-/// Vorschau einer Vorlage mit Start.
-struct PlanVorlageView: View {
-    @Environment(AppModel.self) private var model
-    let template: TrainingPlan, started: () -> Void
-    @State private var start = DayKey.today.trainingMonday
-    @State private var asksReplace = false
-
-    var body: some View {
-        let kind = template.trainingMainKind
-        return TrainingSeite {
-            PlanKopf(word: TrainingText.count(template.weeks.count, "Woche", "Wochen"), color: kind.trainingColor, name: template.name, goal: template.goal) {
-                TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 88)
-            }
-            PlanStartwahl(start: $start).rowCard()
-            PlanWartet(plan: template)
-            PlanWochen(plan: template)
-        }
-        .untenFest {
-            TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
-                .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { begin() }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
-                    Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
-                }
-                .disabled(model.isWaiting(template))
-                .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-        }
-        .trainingScreen()
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func begin() {
-        model.savePlan(template.trainingCopy(start: start, status: .active), since: nil)
-        started()
     }
 }
 
@@ -151,18 +99,18 @@ struct PlanHaken: View {
     }
 }
 
-/// Plan erstellen oder bearbeiten.
+/// Einen eigenen Plan bearbeiten. Neue entstehen in `PlanBauen`.
 struct PlanEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    private let original: TrainingPlan, isNew: Bool
+    private let original: TrainingPlan
     @State private var draft: TrainingPlan
     @State private var unit: PlanEinheitEntwurf?
     @State private var chosen: Int
     @State private var asksDiscard = false
 
-    init(plan: TrainingPlan, isNew: Bool) {
-        original = plan; self.isNew = isNew; _draft = State(initialValue: plan)
+    init(plan: TrainingPlan) {
+        original = plan; _draft = State(initialValue: plan)
         // Beginnt wie die Planseite in der laufenden Woche.
         _chosen = State(initialValue: plan.status == .active ? plan.weekIndex(for: .today) ?? 0 : 0)
     }
@@ -174,7 +122,7 @@ struct PlanEditor: View {
             TrainingSeite { content }
                 .scrollDismissesKeyboard(.interactively)
                 .trainingScreen()
-                .navigationTitle(isNew ? "Neuer Plan" : "Plan").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle("Plan").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
         }
         .interactiveDismissDisabled(draft != original)
@@ -189,7 +137,7 @@ struct PlanEditor: View {
             Divider().overlay(Theme.line)
             TextField(leise: "Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44).tippKasten()
             // Ein laufender Plan verschiebt sich nur über „Startdatum ändern“, dort behält Erledigtes seinen Tag.
-            if isNew || original.status == .draft {
+            if original.status == .draft {
                 Divider().overlay(Theme.line)
                 PlanStartwahl(start: $draft.start)
             }
@@ -276,7 +224,7 @@ struct PlanEditor: View {
     private func save() {
         var plan = draft
         plan.name = cleanName
-        model.savePlan(plan, since: isNew ? nil : original)
+        model.savePlan(plan, since: original)
         dismiss()
     }
 }

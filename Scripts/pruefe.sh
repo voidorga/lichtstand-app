@@ -544,6 +544,11 @@ guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.resea
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
 guarded "Auswertungen im Bereich Fitness" 'TrainingAnalysis|LoadBalance|Muscle(Status|Group)|Endurance(Entry|Summary)|Strength(Entry|Period)|ExerciseTrend|\.analysis([^A-Za-z]|$)' "Belastung je Art, Muskeln, Ausdauer und Krafttraining stehen nur in App/Bereiche/Training. Wer etwas davon an Assistent, eigene KI, Server oder Export geben will, braucht dafür zuerst eine Entscheidung." \
   App/Bereiche/Training/ App/Kern/Pruefansicht.swift "$kit"/Berichte/Auswertung.swift "$kit"/Daten/Koerperformen.swift "$kit"/Rechnung/{Engine,Belastungsbereich,Muskelgruppen,Zeitraumwerte}.swift
+guarded "Begonnener Trainingsplan" 'planDraft|PlanDraft([^A-Za-z]|$)' "Der Entwurf steht nur in „Plan erstellen“. An Claude geht er über PlanOrder, dort sind Notizen weg und Geschütztes bleibt hier." \
+  "$kit"/Planbau/PlanEntwurf.swift "$kit"/Daten/{Ablage,EigeneDaten}.swift "$actions"/Gespraech/Planauftrag.swift \
+  App/Bereiche/Training/{TrainingBasis,PlanBauen,PlanFragen,PlanEntstehung,PlanVorschau,PlanSelbst,PlanBeispiel}.swift
+guarded "Auftrag für einen Plan mit KI" '(^|[^A-Za-z])PlanOrder\(|PlanServer\.make|open\(\.plan|listen\(\.plan' "Nur PlanEntstehung sendet ihn, nach der Zustimmung und nach der Prüfung des Wunsches." \
+  "$actions"/Gespraech/{Planauftrag,PlanServer}.swift App/Bereiche/Training/PlanEntstehung.swift App/Bereiche/Assistent/Kanarie.swift
 guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
   "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
 guarded "Hinweis in der Stimme der Persönlichkeit" '\.wording([^A-Za-z]|$)|BriefingVoice' "Die Fassung ist nur zum Anzeigen auf der Übersicht. Alles andere nimmt title und text des Briefing." \

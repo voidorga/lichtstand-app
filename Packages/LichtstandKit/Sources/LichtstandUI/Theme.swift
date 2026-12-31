@@ -115,6 +115,10 @@ public enum Theme {
         public static let chosen = Theme.hex(0x454852), device = Theme.hex(0x52545E)
         // Zeilen im Zeitplan.
         public static let restRow = Color.white.opacity(0.03), restMark = Color.white.opacity(0.05), line = Color.white.opacity(0.05), dashed = Color.white.opacity(0.19)
+        // „Plan erstellen“: Grund der Fragen, oberes Ende beim Entstehen und in der Vorschau, Fläche hinter „Studio, Zuhause“, laufender Schritt.
+        public static let build = Theme.hex(0x26272D), making = Theme.hex(0x3B342A), draft = Theme.hex(0x2F4437), switchGround = Theme.hex(0x1B1C20), ring = Theme.hex(0xF9BE68)
+        /// Unterzeile auf der hellen, gewählten Kachel, und der leere Kreis einer Möglichkeit.
+        public static let onLight = Theme.hex(0x4B4D56), unchosen = Color.white.opacity(0.24)
     }
 
     /// Auswertungen im Bereich Fitness, siehe `docs/ARCHITEKTUR.md`, „Auswertungen“.

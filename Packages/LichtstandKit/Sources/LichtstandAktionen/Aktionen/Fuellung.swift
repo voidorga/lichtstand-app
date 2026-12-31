@@ -127,6 +127,15 @@ public extension CoachValues {
     }
 }
 
+public extension PlanSource {
+    /// Alter in ganzen Jahren, Geschlecht und was trainiert wurde. Eine eigene Übung mit geschütztem Namen fehlt ganz.
+    init(_ own: UserCollections) {
+        let facts = ChatFacts(own, page: nil, valuesFrom: nil, usesMemory: false)
+        self.init(ageYears: facts.ageYears, sex: facts.sex, sessions: own.sessions.filter { $0.end != nil }.map(\.shareable),
+                  customExercises: own.customExercises.map(\.shareable).filter { !$0.name.isEmpty }, routines: own.routines.map(\.shareable))
+    }
+}
+
 public extension EditContext {
     /// `workouts`: Trainings aus Apple Health, die nachgetragenen kommen von selbst dazu.
     init(_ own: UserCollections, workouts: [Workout] = [], completed: Set<UUID>, changeID: UUID, source: ChangeRecord.Source, now: Date, calendar: Calendar = .current) {

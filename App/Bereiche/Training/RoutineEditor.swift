@@ -16,10 +16,11 @@ struct RoutineEditor: View {
     @State private var isRenaming = false
     @FocusState private var focus: SatzFeld?
     @FocusState private var isNaming: Bool
+    private let saving: ((Routine) -> Void)?
 
-    /// `adding`: kommt beim Öffnen dazu und zählt schon als Änderung.
-    init(routine: Routine, adding blocks: [ExerciseBlock] = []) {
-        original = routine
+    /// `adding`: kommt beim Öffnen dazu und zählt schon als Änderung. `saving`: Dann geht sie dorthin statt in die Liste der eigenen, etwa in den Entwurf eines Plans.
+    init(routine: Routine, adding blocks: [ExerciseBlock] = [], saving: ((Routine) -> Void)? = nil) {
+        original = routine; self.saving = saving
         var draft = routine
         draft.blocks += blocks
         _draft = State(initialValue: draft)
@@ -143,13 +144,16 @@ struct RoutineEditor: View {
                     Button("Verwerfen", role: .destructive) { dismiss() }
                 }
         }
-        if !isNew {
+        // Im Entwurf eines Plans gibt es nur, was dort ankommt. Anheften, Kategorie und Löschen träfen die gesicherte Routine in der Liste.
+        if !isNew, saving == nil || draft.blocks.count > 1 {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button(draft.isPinned == true ? "Lösen" : "Anheften", systemImage: draft.isPinned == true ? "pin.slash" : "pin") { draft.isPinned = draft.isPinned == true ? nil : true }
+                    if saving == nil { Button(draft.isPinned == true ? "Lösen" : "Anheften", systemImage: draft.isPinned == true ? "pin.slash" : "pin") { draft.isPinned = draft.isPinned == true ? nil : true } }
                     if draft.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { open(.reorder) } }
-                    Button("Kategorie ändern", systemImage: "square.grid.2x2") { open(.category) }
-                    Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { finishTyping(); asksDelete = true } }
+                    if saving == nil {
+                        Button("Kategorie ändern", systemImage: "square.grid.2x2") { open(.category) }
+                        Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { finishTyping(); asksDelete = true } }
+                    }
                 } label: { Image(systemName: "ellipsis") }
                     .accessibilityLabel("Routine ändern")
             }
@@ -233,9 +237,7 @@ struct RoutineEditor: View {
         guard canSave else { return }
         var routine = draft
         routine.name = cleanName
-        model.update(\.routines) { list in
-            if let i = list.firstIndex(where: { $0.id == routine.id }) { list[i] = routine } else { list.append(routine) }
-        }
+        if let saving { saving(routine) } else { model.update(\.routines) { $0.keep(routine) } }
         dismiss()
     }
 }

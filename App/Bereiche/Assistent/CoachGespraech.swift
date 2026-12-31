@@ -540,7 +540,6 @@ final class CoachGespraech {
 
 /// Feste Fragen aus dem Bereich Fitness. Nur Wortlaut der App, Namen und Werte aus dem Plan können hier nicht stehen.
 enum PlanFrage: String, CaseIterable {
-    case new = "Erstell mir einen Trainingsplan."
     case change = "Ich möchte meinen Trainingsplan ändern."
 
     var question: CoachQuestion { CoachQuestion(fixed: rawValue) }

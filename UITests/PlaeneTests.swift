@@ -54,18 +54,6 @@ final class PlaeneTests: XCTestCase {
         user.tap(move); XCTAssertTrue(user.element("Ausgelassen").waitForNonExistence(timeout: 8), "Die Einheit liegt nicht auf heute")
     }
 
-    /// Ohne Plan führt der Knopf zu den Vorlagen, und die gestartete steht danach in der Liste.
-    func testErsterPlan() {
-        let user = Bediener("training", options: ["-frisch", "-eigene", "-zugriffgefragt"])
-        user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
-        user.expect("Noch kein Plan"); picture(user, "plaene-ohne")
-        user.tap(user.app.buttons["Plan erstellen"].firstMatch); user.expect("Selbst bauen"); picture(user, "plaene-wege", inMenu: true)
-        user.tap("Vorlage nehmen"); user.expect("Vorlagen"); user.settle()
-        user.tap("Wochen. "); user.tap("Plan starten")
-        user.expect("Läuft gerade"); picture(user, "plaene-gestartet")
-        Bediener("heute", options: ["-frisch", "-eigene"]).settle()
-    }
-
     // MARK: Wege
 
     private func open() -> Bediener {

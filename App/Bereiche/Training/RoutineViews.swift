@@ -244,3 +244,8 @@ struct KategorieBlatt: View {
             .onChange(of: text) { if text.count > RoutineShelf.longestName { text = String(text.prefix(RoutineShelf.longestName)) } }
     }
 }
+
+extension [Routine] {
+    /// Ersetzt eine Routine an ihrem Platz oder hängt eine neue an.
+    mutating func keep(_ routine: Routine) { if let i = firstIndex(where: { $0.id == routine.id }) { self[i] = routine } else { append(routine) } }
+}

@@ -64,6 +64,9 @@ extension StarterRoutines {
 
 /// Drei Pläne über acht Wochen. Jede vierte Woche entlastet, sonst steigt der Umfang um höchstens rund 12 % je Woche.
 public enum StarterPlans {
+    /// Die Pläne, deren Wochen sich unterscheiden oder die aus anderen Sportarten bestehen. „Grundkraft“ steht unter `PlanTemplate`.
+    public static func withFixedWeeks(start: DayKey) -> [TrainingPlan] { Array(all(start: start).dropFirst()) }
+
     public static func all(start: DayKey) -> [TrainingPlan] {
         let monday = start.monday
         return [

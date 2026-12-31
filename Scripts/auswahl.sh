@@ -49,6 +49,7 @@ KomplikationAnsichten/*||Unterseiten/testWidgets
 App/Kern/Kalender/KalenderDienst.swift|kanarie|KalenderEcht/testAmEchtenKalender Kalender/testPlanLandetImKalender
 App/Kern/Kalender/KalenderEchtprobe.swift||KalenderEcht/testAmEchtenKalender
 App/Kern/Kalender/*|kanarie|Kalender/testPlanLandetImKalender Kalender/testZustimmung
+App/Bereiche/Einstellungen/KalenderFragen.swift|kanarie|Kalender/testPlanLandetImKalender Kalender/testEinschaltenUndBehalten
 App/Bereiche/Einstellungen/KalenderView.swift|kanarie|Kalender/testPlanLandetImKalender Kalender/testZustimmung
 */LichtstandAktionen/Kalender/*|kanarie|Kalender/testPlanLandetImKalender Kalender/testAssistentLiestTermine
 App/Kern/Server/*Recherche*|kanarie|Recherche/testSuchen
@@ -76,6 +77,7 @@ App/Bereiche/Assistent/Gespraeche*|kanarie|Gespraeche/testListe Gespraeche/testV
 App/Bereiche/Assistent/ClaudeEinrichtung.swift|kanarie|KIServer/testEinrichtung
 App/Bereiche/Assistent/Aktionszeile.swift|kanarie|Aktionen/testCoachTraegtEin Aktionen/testHinweisUeberAktionszeile
 App/Bereiche/Assistent/*|kanarie|Ablauf/testAssistentAntwortet KIServer/testMahlzeitPruefen
+*/LichtstandAktionen/Gespraech/Plan*|kanarie|PlanErstellen/testMitKI PlanErstellen/testMitKIAendern
 */LichtstandAktionen/*|kanarie gemeinsam|Aktionen/testVorschlagUebernehmenUndZuruecknehmen KIServer/testMahlzeitPruefen
 App/Kern/ActionHost.swift|kanarie|Aktionen/testVorschlagUebernehmenUndZuruecknehmen
 App/Bereiche/Einstellungen/DatenExport.swift|kanarie|Ablauf/testEinstellungenUnterseiten
@@ -106,7 +108,13 @@ App/Bereiche/Training/TrainingKraftverlaufView.swift||Auswertungen/testSeiten Au
 App/Bereiche/Training/TrainingStand.swift||Auswertungen/testWege Bilder/testHauptseiten
 App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail Uebungen/testFilterUndKeinTreffer Uebungen/testUebungsseite Uebungen/testEigeneUebung Uebungen/testGrosseSchrift
 App/Bereiche/Training/MuskelKarte.swift||Uebungen/testUebungsseite Uebungen/testEigeneUebung
-App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten
+App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten PlanErstellen/testSeiten
+App/Bereiche/Training/PlanEntstehung.swift|kanarie|PlanErstellen/testMitKI PlanErstellen/testMitKIAendern PlanErstellen/testOhneNetz PlanErstellen/testKontingent PlanErstellen/testRiesig
+App/Bereiche/Training/PlanBauen.swift|kanarie|PlanErstellen/testMitKI PlanErstellen/testZustimmung PlanErstellen/testBeispieldaten PlanErstellen/testVorlage PlanErstellen/testRiesig
+App/Bereiche/Training/PlanFragen.swift||PlanErstellen/testMitKI PlanErstellen/testRiesig
+App/Bereiche/Training/PlanVorschau.swift||PlanErstellen/testVorlage PlanErstellen/testStartWartet PlanErstellen/testPlanWechseln PlanErstellen/testSeiten PlanErstellen/testGrosseSchrift
+App/Bereiche/Training/PlanVorlagen.swift||PlanErstellen/testVorlage PlanErstellen/testSeiten
+App/Bereiche/Training/PlanSelbst.swift||PlanErstellen/testSelbstBauen PlanErstellen/testVorlage PlanErstellen/testSeiten
 App/Bereiche/Training/Plan*||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testPausierenUndVerschieben Plaene/testVerpasstesVerschieben Ablauf/testPlanBearbeiten
 App/Bereiche/Training/VorDemStart.swift||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten Plaene/testVerpasstesVerschieben
 App/Bereiche/Training/Routine*||Uebungen/testRoutineBearbeiten Uebungen/testRoutinenOrdnen Uebungen/testLeer Uebungen/testStartAusDerListe Uebungen/testNeueUebungInRoutine Uebungen/testGrosseSchrift KIServer/testRoutineOeffnenUndZurueck
@@ -136,6 +144,7 @@ App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
 */Sources/LichtstandKit/Ablauf/Notizentwurf.swift||KraftLeiste/testAndereBlaetter Kraft/testRueckblickUndNotizen
 */Sources/LichtstandKit/Ablauf/Trainingsleiste.swift||KraftLeiste/testZustaende KraftLeiste/testLeerUndAllesErledigt
 */Sources/LichtstandKit/Ablauf/Blattwechsel.swift|gemeinsam|KraftLeiste/testAndereBlaetter Aktionen/testVorschlagUebernehmenUndZuruecknehmen
+*/Sources/LichtstandKit/Planbau/*|kanarie|PlanErstellen/testMitKI PlanErstellen/testVorlage PlanErstellen/testSelbstBauen
 */Sources/LichtstandKit/Daten/Trennstellen.swift||KIServer/testTrennstellen
 */Sources/LichtstandKit/Daten/Uebung*||Uebungen/testListeSucheFilterUndDetail
 */Sources/LichtstandKit/*/Zyklus*|kanarie|Zyklus/testKanarie Zyklus/testBilder

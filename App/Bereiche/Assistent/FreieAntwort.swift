@@ -26,6 +26,11 @@ extension RegelCoach {
     /// Dieselbe Prüfung für die Beschreibung auf der Schätzseite.
     static func mealPriority(_ text: String, isCleared: Bool, model: AppModel) -> Priority? { QuestionTopic.mealPriority(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
 
+    /// Dieselbe Prüfung für den Wunsch an einen Planentwurf.
+    static func routeWish(_ wish: String, model: AppModel, app: (Priority, String?) -> Void, coach: (String?) -> Void) {
+        QuestionTopic.route(wish, calendarOn: model.data.settings.cycle.isOn, app: app, coach: coach)
+    }
+
     /// Dieselben Sperren für eine Frage ans Netz, siehe `ResearchQuestion`.
     static func researchHold(_ text: String, model: AppModel) -> ResearchQuestion.Hold? { ResearchQuestion.hold(text, calendarOn: model.data.settings.cycle.isOn) }
     static func research(_ text: String, isCleared: Bool, model: AppModel) -> ResearchQuestion? { ResearchQuestion(text, isCleared: isCleared, calendarOn: model.data.settings.cycle.isOn) }
