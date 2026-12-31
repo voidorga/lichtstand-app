@@ -30,7 +30,7 @@ struct KraftErgebnis: View {
             .unterLeisteAusblenden(isBelowPills: true)
             .modifier(KraftErgebnisKopf(title: session.title, close: close) { asksDelete = true })
             .untenFest { buttons }
-            .background { LinearGradient(stops: [.init(color: Theme.Fitness.finishTop, location: 0), .init(color: Theme.page, location: 0.34)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+            .background { ground }
             .overlay { KraftKonfetti(time: cheer) }
             .allowsHitTesting(isReady)
             .haptic(.success, trigger: isShown)
@@ -41,6 +41,10 @@ struct KraftErgebnis: View {
                 Button("Training löschen", role: .destructive) { control.deleteFinished(); Task { await Rueckfragen.closed(); close() } }
                 Button("Abbrechen", role: .cancel) { asksDelete = false }
             } message: { Text("Sätze und Werte verschwinden. Das lässt sich nicht zurücknehmen.") }
+    }
+
+    private var ground: some View {
+        LinearGradient(stops: [.init(color: Theme.Fitness.finishTop, location: 0), .init(color: Theme.page, location: 0.34)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
     }
 
     /// Einmal beim Erscheinen. Mit „Bewegung reduzieren“ fliegt nichts.
