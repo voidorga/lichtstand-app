@@ -28,13 +28,23 @@ public enum SharedContainer {
 public struct PhoneState: Codable, Sendable {
     public var snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date
     public var wake: PhoneWake?
+    /// Was heute an Krafttraining im Plan steht, damit es auf der Uhr oben steht.
+    public var plannedToday: PlannedStrength?
+    /// Geänderte Werte gelten auch für die folgenden gleichen Sätze, wie auf dem iPhone eingestellt.
+    public var fillsSets: Bool?
+    /// Sätze, die unten als Aufwärmen stehen und Abkühlen sind. Eine ältere Uhr übergeht das, siehe `readableByOlderWatch`.
+    private var coolingSets: [UUID]?
     /// Beim Lesen verworfen, weil bis 1.1 auch erfundene Werte auf die Uhr kamen. Wird nicht gesichert.
     public private(set) var droppedInvented = false
-    public init(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date = Date(), wake: PhoneWake? = nil) {
+    public init(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date = Date(), wake: PhoneWake? = nil,
+                plannedToday: PlannedStrength? = nil, fillsSets: Bool? = nil) {
         self.snapshot = snapshot; self.routines = routines.map(\.readableByOlderWatch); self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent; self.wake = wake
+        self.plannedToday = plannedToday; self.fillsSets = fillsSets
+        let cooling: [UUID] = routines.flatMap(\.blocks).flatMap(\.sets).filter { $0.kind == .cooldown }.map(\.id)
+        coolingSets = cooling.isEmpty ? nil : cooling
     }
 
-    private enum CodingKeys: String, CodingKey { case snapshot, routines, exercises, maxHeartRate, sent, wake }
+    private enum CodingKeys: String, CodingKey { case snapshot, routines, exercises, maxHeartRate, sent, wake, plannedToday, fillsSets, coolingSets }
     /// Der Wecker war auch damals der eigene und bleibt.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -44,6 +54,11 @@ public struct PhoneState: Codable, Sendable {
         routines = droppedInvented ? [] : try c.decode([Routine].self, forKey: .routines)
         exercises = droppedInvented ? [] : try c.decode([Exercise].self, forKey: .exercises)
         maxHeartRate = droppedInvented ? 0 : try c.decode(Double.self, forKey: .maxHeartRate)
+        plannedToday = droppedInvented ? nil : try c.decodeIfPresent(PlannedStrength.self, forKey: .plannedToday)
+        fillsSets = try c.decodeIfPresent(Bool.self, forKey: .fillsSets)
+        coolingSets = droppedInvented ? nil : try c.decodeIfPresent([UUID].self, forKey: .coolingSets)
+        let cooling = Set(coolingSets ?? [])
+        routines = routines.map { $0.cooling(cooling) }
     }
 }
 
@@ -54,6 +69,13 @@ extension Routine {
         var copy = self
         copy.routineCategory = nil; copy.isPinned = nil
         for b in copy.blocks.indices { for s in copy.blocks[b].sets.indices where copy.blocks[b].sets[s].kind == .cooldown { copy.blocks[b].sets[s].kind = .warmup } }
+        return copy
+    }
+    /// Auf dieser Uhr heißen sie wieder, was sie sind.
+    func cooling(_ ids: Set<UUID>) -> Routine {
+        guard !ids.isEmpty else { return self }
+        var copy = self
+        for b in copy.blocks.indices { for s in copy.blocks[b].sets.indices where ids.contains(copy.blocks[b].sets[s].id) { copy.blocks[b].sets[s].kind = .cooldown } }
         return copy
     }
 }

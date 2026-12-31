@@ -20,6 +20,8 @@ public struct LiveTraining: Codable, Sendable, Hashable {
     public internal(set) var planned: [UUID: StrengthSet]?
     /// Was vor dem Umschalten zwischen Wiederholungen und Dauer dastand, damit es beim Zurückschalten wiederkommt.
     public internal(set) var switched: [UUID: StrengthSet]?
+    /// Stempel für den Abgleich mit der Uhr. Fehlt, wenn das Training nur auf dem iPhone läuft.
+    public internal(set) var sync: TrainingSync?
 
     public init(planID: UUID? = nil, unitID: UUID? = nil) { self.planID = planID; self.unitID = unitID }
 
@@ -29,6 +31,7 @@ public struct LiveTraining: Codable, Sendable, Hashable {
         planID = c.lenient(.planID, losses); unitID = c.lenient(.unitID, losses)
         activity = c.lenient(.activity, losses); lastSetID = c.lenient(.lastSetID, losses); nextSetID = c.lenient(.nextSetID, losses)
         planned = c.lenient(.planned, losses); switched = c.lenient(.switched, losses)
+        sync = c.lenient(.sync, losses)
     }
 }
 
@@ -188,7 +191,7 @@ public extension StrengthSession {
     }
 
     /// Hakt einen Satz ab oder öffnet ihn wieder. Er muss vorher nicht begonnen sein, dann fehlt nur sein Beginn. Absichtlich nur im Paket:
-    /// Die App nimmt `startSet`, `finishSet` und `reopen`, die Uhr hat bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf.
+    /// iPhone und Uhr nehmen `startSet`, `finishSet` und `reopen`.
     /// Zählt die Übung nach Zeit und war der Satz begonnen, gelten die wirklich gehaltenen Sekunden.
     /// Ohne Wiederholungen oder, wenn die Übung nach Zeit zählt, ohne Sekunden ändert sich nichts.
     @discardableResult
@@ -198,6 +201,8 @@ public extension StrengthSession {
         if set.done {
             blocks[place.block].sets[place.set].reopen()
             if let rest, rest.setID == id { setActivity(nil) }
+            // Am anderen Gerät begonnen, hier inzwischen erledigt: Geöffnet liefe er sonst seit damals.
+            if case .set(let running)? = live?.activity, running.setID == id { setActivity(nil) }
             return .reopened
         }
         var started: Date?

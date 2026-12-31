@@ -673,6 +673,8 @@ import Testing
         full.markPrivate(true)
         full.live?.activity = .rest(SetRest(setID: UUID(), end: begin, total: 90)); full.live?.lastSetID = UUID(); full.live?.nextSetID = UUID()
         full.live?.planned = [UUID(): StrengthSet(weightKg: 60, reps: 8)]; full.live?.switched = [UUID(): StrengthSet(seconds: 30)]
+        full.watchEntry = true
+        full.live?.sync = TrainingSync(values: [UUID(): TrainingSync.Stamp(time: begin, device: .watch)])
         func empty(_ value: Any) -> [String] {
             Mirror(reflecting: value).children.compactMap { child in
                 let inner = Mirror(reflecting: child.value)

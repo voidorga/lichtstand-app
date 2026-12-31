@@ -373,13 +373,6 @@ enum KraftBlatt: Identifiable, Hashable {
     var id: Self { self }
 }
 
-extension Exercise {
-    /// Übliche Sprünge je Gerät.
-    var trainingWeightStep: Double {
-        switch equipment { case .barbell, .machine, .cable: 2.5; case .dumbbell, .kettlebell: 2; case .bodyweight, .band, .other: 1 }
-    }
-}
-
 /// Welche Scheiben auf jede Seite der Stange kommen.
 struct ScheibenRechner: View {
     @Environment(\.dismiss) private var dismiss
