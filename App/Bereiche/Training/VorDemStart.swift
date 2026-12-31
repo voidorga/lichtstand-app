@@ -187,7 +187,12 @@ private struct UebungVorschau: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let block: ExerciseBlock, exercise: Exercise?, name: String
 
-    private var isTimed: Bool { TrainingSets.isTimed(block, exercise) }
+    /// Ob Zeit oder Wiederholungen zählen, steht am Satz, wie beim Start (`KraftSteuerung.attach`).
+    private var sets: [StrengthSet] {
+        var block = self.block
+        if exercise?.isTimed == true { block.countHoldsByTime() }
+        return block.sets
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -208,9 +213,9 @@ private struct UebungVorschau: View {
     private var rows: [Zeile] {
         var number = 0
         // Die Stelle als Kennung: Vorgefüllte Sätze bekommen bei jedem Aufbau eine neue, dann finge jede Zeile von vorn an.
-        return block.sets.enumerated().map { place, set in
+        return sets.enumerated().map { place, set in
             if set.kind.countsAsWork { number += 1 }
-            let seconds = block.rest(after: set), amount = isTimed ? set.seconds ?? 0 : set.reps, unit = isTimed ? "Sek." : "Wdh."
+            let seconds = block.rest(after: set), isTimed = set.isTimed, amount = set.seconds ?? set.reps, unit = isTimed ? "Sek." : "Wdh."
             let weight = set.weightKg > 0 ? TrainingText.weight(set.weightKg) : "–", title = set.kind.countsAsWork ? "Satz \(number)" : set.kind.trainingName
             let spoken: [String?] = [title, set.weightKg > 0 ? "\(weight) Kilogramm" : nil, isTimed ? "\(amount) Sekunden" : TrainingText.count(amount, "Wiederholung", "Wiederholungen"),
                           seconds > 0 ? "\(TrainingText.spokenTime(seconds)) Pause" : "keine Pause"]
@@ -223,7 +228,7 @@ private struct UebungVorschau: View {
         VStack(spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
                 Text("SATZ").lineLimit(1).minimumScaleFactor(0.7).frame(width: 37)
-                ForEach(["KG", isTimed ? "ZEIT" : "WDH.", "PAUSE"], id: \.self) { title in Text(title).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity) }
+                ForEach(["KG", sets.allSatisfy(\.isTimed) ? "ZEIT" : "WDH.", "PAUSE"], id: \.self) { title in Text(title).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity) }
             }
             .font(.caption2.weight(.semibold)).foregroundStyle(Theme.Fitness.soft).accessibilityHidden(true)
             ForEach(rows) { row in
