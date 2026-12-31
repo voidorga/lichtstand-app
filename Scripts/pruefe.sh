@@ -424,12 +424,12 @@ guarded "Sammlung aller eigenen Daten" \
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
   "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
 
-# Rückblick, Notizen zu Übungen, Satzzeiten und Unterbrechungen eines Krafttrainings. Notizen heißen überall `note`, die fängt nur die Kanarienprobe.
+# Rückblick, Notizen zu Übungen, angefangene Notizen, Satzzeiten und Unterbrechungen eines Krafttrainings. Notizen heißen überall `note`, die fängt nur die Kanarienprobe.
 # Apple Health bekommt nur, wann das Training angehalten war, sonst stimmten dort Dauer und Kalorien nicht.
 guarded "Privates aus dem Krafttraining" \
-  'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)' \
+  'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)|[nN]ote(Drafts|Texts)' \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
-  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
 # `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.

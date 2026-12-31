@@ -5,9 +5,11 @@ import SwiftUI
 /// Das weggezogene Training über den Bereichen: was dran ist, die Zeit dazu und der nächste Schritt. Ein Tipp öffnet es wieder.
 struct KraftKlein: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var steps = 0
+    @State private var refusals = 0
     let control: KraftSteuerung
 
     /// Zustand und Knopf wechseln nur mit dem Training, die Zeit kommt aus dem Takt.
@@ -24,7 +26,9 @@ struct KraftKlein: View {
         .background(tint(bar.stage), in: .capsule).overlay { Capsule().strokeBorder(Theme.Fitness.barRim, lineWidth: 1).allowsHitTesting(false) }
         .animation(reducesMotion ? nil : .easeInOut(duration: 0.4), value: bar.stage)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .haptic(.toggle, trigger: steps)
+        .haptic(.toggle, trigger: steps).haptic(.warning, trigger: refusals)
+        // „Ohne Pause weiter“ und „Dropsatz“ stehen nur auf der Trainingsseite. Ist sie offen, sagt sie es selbst an.
+        .onChange(of: control.hint) { _, hint in if let hint, router.sheet?.isTraining != true { AccessibilityNotification.Announcement(hint).post() } }
     }
 
     private func opener(_ bar: StrengthSession.SmallBar) -> some View {
@@ -53,13 +57,13 @@ struct KraftKlein: View {
     /// Wie auf der Trainingsseite zählt der zweite Tipp eines Doppeltipps nicht. Play öffnet das Training, der Haken lässt es klein.
     private func press() {
         guard control.accepts(.bar), let step = bar.step else { return }
-        steps += 1
         switch step {
-        case .start(let id): control.start(id); TrainingAblauf.shared.open()
-        case .resume: control.resume(); TrainingAblauf.shared.open()
+        case .start(let id): steps += 1; control.start(id); TrainingAblauf.shared.open()
+        case .resume: steps += 1; control.resume(); TrainingAblauf.shared.open()
         case .finish:
             // Ohne Wiederholungen bleibt der Satz offen, das Feld dafür steht nur auf der Seite.
-            guard let field = control.finishSet() else { return }
+            guard let field = control.finishSet() else { steps += 1; return }
+            refusals += 1
             control.missingField = field
             TrainingAblauf.shared.open()
         }

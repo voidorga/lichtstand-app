@@ -88,14 +88,22 @@ final class KraftLeisteTests: XCTestCase {
         open(user)
         user.tap("Training ändern"); user.tap("Reihenfolge ändern")
         XCTAssertTrue(user.sheetTitle("Reihenfolge").waitForExistence(timeout: 8)); user.settle()
-        Bediener.call("lichtstand.aenderung.getippt")
-        XCTAssertTrue(user.sheetTitle("Änderungen").waitForExistence(timeout: 15), "Über dem Training kommt das Blatt der Mitteilung nicht")
-        XCTAssertTrue(user.element("Training ändern").waitForNonExistence(timeout: 8), "Unter dem Blatt liegt das Training noch offen")
-        user.settle(); user.photograph("kraftleiste-mitteilung", in: self)
-        user.tap("Schließen")
-        XCTAssertTrue(user.sheetTitle("Änderungen").waitForNonExistence(timeout: 8)); user.settle()
+        interrupt(user, picture: "kraftleiste-mitteilung")
         says(user, "Kniebeuge, Aufwärmsatz 1 läuft")
         open(user); user.expect("Aufwärmsatz 1 läuft")
+
+        // Mitten im Schreiben: Der angefangene Rückblick steht danach wieder da. Erst das X verwirft ihn.
+        user.tap("Rückblick hinzufügen"); XCTAssertTrue(user.sheetTitle("Rückblick").waitForExistence(timeout: 10)); user.settle()
+        user.type("Lief rund", into: reflection(user)); user.settle()
+        interrupt(user)
+        open(user); user.tap("Rückblick hinzufügen")
+        XCTAssertTrue(user.sheetTitle("Rückblick").waitForExistence(timeout: 10)); user.settle()
+        XCTAssertEqual(reflection(user).value as? String, "Lief rund", "Der angefangene Rückblick ist weg"); user.photograph("kraftleiste-entwurf", in: self)
+        user.tap(user.app.buttons["Abbrechen"].firstMatch) { user.sheetTitle("Rückblick").waitForNonExistence(timeout: 8) }
+        user.settle(); user.tap("Rückblick hinzufügen")
+        XCTAssertTrue(user.sheetTitle("Rückblick").waitForExistence(timeout: 10)); user.settle()
+        XCTAssertNotEqual(reflection(user).value as? String, "Lief rund", "Ein verworfener Rückblick kommt zurück")
+        user.tap(user.app.buttons["Abbrechen"].firstMatch) { user.sheetTitle("Rückblick").waitForNonExistence(timeout: 8) }
     }
 
     /// Läuft schon ein Training, öffnet jeder Start dieses, und kein zweites beginnt.
@@ -147,13 +155,20 @@ final class KraftLeisteTests: XCTestCase {
         says(user, "Freies Training. Dauer", timeout: 40)
         XCTAssertFalse(user.element("Training ändern").exists, "Nach dem Neustart liegt das Training über der App")
         user.settle(); user.photograph("kraftleiste-neustart", in: self)
-        open(user); shrink(user)
+        // Beim Löschen läuft noch eine Pause. Endet sie danach, sichert das Training ein letztes Mal, genau das brächte es zurück.
+        open(user); user.tap("Übung hinzufügen")
+        let search = user.app.searchFields.firstMatch
+        XCTAssertTrue(search.isThere(within: 15)); user.type("Unterarmstütz", into: search)
+        user.tap("Unterarmstütz"); user.tap(user.app.buttons["1 hinzufügen"].firstMatch) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
+        shrink(user); says(user, "Pause, danach Unterarmstütz")
 
         user.open(tab: "Übersicht"); user.tap("Einstellungen")
         user.tap("Alle eigenen Daten löschen"); user.expect("Alle eigenen Daten löschen?"); user.tap(user.app.alerts.buttons["Löschen"])
-        gone(user, "nach dem Löschen")
-        // Länger, als das Training mit dem Sichern wartet. Danach käme nichts mehr nach.
+        XCTAssertTrue(user.app.alerts.firstMatch.waitForNonExistence(timeout: 8)); gone(user, "nach dem Löschen")
+        Bediener.release(.meldung)
         user.settle(); user.settle(); user.photograph("kraftleiste-geloescht", in: self)
+        // Hier zeigt die App die Einrichtung, dort fehlt die Leiste immer. Erst der Neustart zeigt die Bereiche wieder und damit, was in den Daten steht.
         user = Bediener("training", options: Self.own)
         XCTAssertTrue(orb(user).waitForExistence(timeout: 40)); user.settle()
         gone(user, "nach dem Löschen und einem Neustart"); XCTAssertGreaterThan(orb(user).frame.width, 150, "Die Frageleiste ist nicht wieder ganz da")
@@ -235,6 +250,20 @@ final class KraftLeisteTests: XCTestCase {
         user.settle()
     }
     private func press(_ user: Bediener) { user.tap(step(user)) }
+    /// Jemand tippt die Mitteilung zu einer Änderung an und schließt deren Blatt wieder. Vom Training bleibt die Leiste.
+    private func interrupt(_ user: Bediener, picture: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        Bediener.call("lichtstand.aenderung.getippt")
+        XCTAssertTrue(user.sheetTitle("Änderungen").waitForExistence(timeout: 15), "Über dem Training kommt das Blatt der Mitteilung nicht", file: file, line: line)
+        XCTAssertTrue(user.element("Training ändern").waitForNonExistence(timeout: 8), "Unter dem Blatt liegt das Training noch offen", file: file, line: line)
+        user.settle()
+        if let picture { user.photograph(picture, in: self) }
+        user.tap("Schließen")
+        XCTAssertTrue(user.sheetTitle("Änderungen").waitForNonExistence(timeout: 8), "Das Blatt der Mitteilung bleibt offen", file: file, line: line)
+        user.settle()
+    }
+    private func reflection(_ user: Bediener) -> XCUIElement {
+        user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN {49, 52}", "Rückblick")).firstMatch
+    }
 
     private func says(_ user: Bediener, _ text: String, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line) {
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", text), object: bar(user))

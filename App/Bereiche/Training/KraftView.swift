@@ -66,7 +66,13 @@ struct KraftView: View {
             guard let field else { return }
             // Vorher ist das Blatt noch unterwegs, und iOS öffnete keine Tastatur.
             try? await Task.sleep(for: .milliseconds(600))
-            if control.set(field.setID)?.done == false { focus = field }
+            guard control.set(field.setID)?.done == false else { return }
+            focus = field
+            // Der Haken war in der kleinen Leiste, dort hat es niemand gehört. Mit Vorrang, sonst ginge es unter, wenn VoiceOver zum Feld springt.
+            guard let hint = control.hint else { return }
+            var spoken = AttributedString(hint)
+            spoken.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(spoken).post()
         }
     }
 

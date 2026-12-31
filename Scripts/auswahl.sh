@@ -119,6 +119,7 @@ App/Kern/LocalStore.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/
 App/Kern/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/LichtstandApp.swift|gemeinsam|Ablauf/testErsterStartMitBeispieldaten Ablauf/testDetailsVonHeute
 App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
+*/Sources/LichtstandKit/Ablauf/Notizentwurf.swift||KraftLeiste/testAndereBlaetter Kraft/testRueckblickUndNotizen
 */Sources/LichtstandKit/Ablauf/Trainingsleiste.swift||KraftLeiste/testZustaende KraftLeiste/testLeerUndAllesErledigt
 */Sources/LichtstandKit/Ablauf/Blattwechsel.swift|gemeinsam|KraftLeiste/testAndereBlaetter Aktionen/testVorschlagUebernehmenUndZuruecknehmen
 */Sources/LichtstandKit/Daten/Trennstellen.swift||KIServer/testTrennstellen

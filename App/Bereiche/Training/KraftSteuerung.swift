@@ -62,6 +62,8 @@ final class KraftSteuerung {
     @ObservationIgnored private var closed: () -> Void = {}
     /// Hier fehlte beim Haken in der kleinen Leiste die Menge. Die Trainingsseite öffnet das Feld, sobald sie zu sehen ist.
     @ObservationIgnored var missingField: SatzFeld?
+    /// Angefangene Notizen, deren Blatt ein anderes verdrängt hat. Nur im Speicher, mit dem Training sind sie weg.
+    @ObservationIgnored var noteDrafts = NoteDrafts<KraftNotiz>()
     @ObservationIgnored private let taps = TapGuard<SatzKnopf>()
 
     init(session: StrengthSession) { id = session.id; self.session = session }
@@ -344,6 +346,7 @@ final class KraftSteuerung {
 
     private func close() {
         isClosed = true
+        noteDrafts = NoteDrafts()
         closed()
         saveTask?.cancel(); displayTask?.cancel()
         restTask?.cancel(); noticeTask?.cancel()
