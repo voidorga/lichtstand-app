@@ -52,20 +52,20 @@ struct TrainingPlus: View {
 
 /// Abschnitt mit Überschrift und Karten in den festen Abständen des Entwurfs.
 struct TrainingAbschnitt<Trailing: View, Content: View>: View {
-    let title: String, trailing: Trailing, content: Content
-    init(_ title: String, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
-        self.title = title; self.trailing = trailing(); self.content = content()
+    let title: String, detail: String?, trailing: Trailing, content: Content
+    init(_ title: String, detail: String? = nil, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
+        self.title = title; self.detail = detail; self.trailing = trailing(); self.content = content()
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            SectionHeader(title) { trailing }
+            SectionHeader(title, detail: detail) { trailing }
             VStack(alignment: .leading, spacing: 10) { content }
         }
     }
 }
 
 extension TrainingAbschnitt where Trailing == EmptyView {
-    init(_ title: String, @ViewBuilder content: () -> Content) { self.title = title; trailing = EmptyView(); self.content = content() }
+    init(_ title: String, @ViewBuilder content: () -> Content) { self.title = title; detail = nil; trailing = EmptyView(); self.content = content() }
 }
 
 /// Seite mit Abschnitten: 26 Punkt zwischen den Abschnitten, 8 davon bringt die Überschrift mit.

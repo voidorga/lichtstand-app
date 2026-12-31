@@ -697,6 +697,28 @@ final class AppModel {
             await refresh()
         }
     }
+    /// Ein früheres Krafttraining mit seinen Sätzen nachtragen. `unit`: die Einheit im Plan, die es erledigt.
+    func addSession(_ session: StrengthSession, for unit: PlanTick? = nil) {
+        var new = session
+        if let unit { new.planTick = tickUnit(unit.unitID, in: unit.planID, on: DayKey(new.start)) }
+        finishSession(new)
+    }
+    /// Sichert ein geändertes Krafttraining. Sein Haken im Plan zieht mit dem Tag mit, der Eintrag in Apple Health wird ersetzt.
+    func changeSession(_ session: StrengthSession) {
+        guard session.end != nil, data.sessions.contains(where: { $0.id == session.id }) else { return }
+        if session.planTick != nil { update(\.plans, recompute: false) { $0.follow(session) } }
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == session.id }) { list[i] = session } }
+        guard !showsSamples else { return }
+        let saving = strengthBook.replace(session, bodyWeightKg: latestWeightKg)
+        Task {
+            do { try await saving.value } catch { reportUnsynced("Das Training", error) }
+            await refresh()
+        }
+    }
+    /// Sichert ein geändertes Training, das jemand von Hand eingetragen hat.
+    func changeManualWorkout(_ workout: Workout) {
+        update(\.manualWorkouts) { list in if let i = list.firstIndex(where: { $0.id == workout.id }) { list[i] = workout } }
+    }
     /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
     func deleteSession(_ id: UUID) {
         guard let session = data.sessions.first(where: { $0.id == id }) else { return }

@@ -72,7 +72,7 @@ import Testing
     @Test func zeichenImKalender() {
         let unit = PlannedWorkout(weekday: 3, title: "A", kind: .strength)
         var skipped = unit; skipped.isSkipped = true
-        func mark(_ day: DayKey, _ units: [PlannedWorkout] = [], done: Set<UUID> = [], _ workouts: [Workout] = [], inPlan: Bool = true, _ filter: TrainingFilter = .all) -> TrainingMonth.Mark {
+        func mark(_ day: DayKey, _ units: [PlannedWorkout] = [], done: Set<UUID> = [], _ workouts: [Workout] = [], inPlan: Bool = true, filter: TrainingFilter = .all) -> TrainingMonth.Mark {
             TrainingMonth.mark(day, today: lastDay, units: units, completed: done, workouts: workouts, isInPlan: inPlan, filter: filter)
         }
         let run = workout(.running, from: 9, minutes: 30)
@@ -81,7 +81,7 @@ import Testing
         #expect(mark(ago(1), [unit], done: [unit.id]) == .done(.strength) && mark(ago(0), [unit], [run]) == .done(.running))
         #expect(mark(ago(-1)) == .plannedRest && mark(ago(-1), inPlan: false) == .empty && mark(ago(1)) == .empty)
         // Ausgeblendetes ist kein Ruhetag.
-        #expect(mark(ago(-1), [unit], .endurance) == .empty && mark(ago(0), [unit], [run], .strength) == .planned(.strength))
+        #expect(mark(ago(-1), [unit], filter: .endurance) == .empty && mark(ago(0), [unit], [run], filter: .strength) == .planned(.strength))
     }
 
     @Test func kalenderNachMesswert() {

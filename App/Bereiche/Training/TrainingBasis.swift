@@ -201,6 +201,29 @@ extension AppModel {
         return (workouts + extra).sorted { $0.start < $1.start }
     }
 
+    /// Alle gelesenen Trainings bis heute, das neueste zuerst.
+    var trainingHistory: [Workout] {
+        let sessions = Dictionary(grouping: finishedSessions) { DayKey($0.start) }
+        let days = Set(sessions.keys).union(records.values.filter { !$0.workouts.isEmpty }.map(\.day))
+        return days.filter { $0 <= .today }.flatMap { trainingActivities(on: $0, sessions: sessions[$0] ?? []) }.sorted { ($0.start, $0.id.uuidString) > ($1.start, $1.id.uuidString) }
+    }
+
+    /// „52 min · 14 Sätze · 6.099 kg“ oder „36 min · 6,2 km · Puls 148“. Was fehlt, steht nicht da. `isShort`: nur Dauer und Umfang.
+    func trainingLine(_ workout: Workout, isShort: Bool = false) -> [String] {
+        let minutes = activeMinutes(of: workout)
+        // Unter einer Minute stünde sonst „0 min“ da.
+        var parts = [minutes < 1 ? TrainingText.length(minutes * 60) : AuswertungText.duration(minutes)]
+        if workout.kind.isStrength {
+            guard let session = strengthSession(for: workout), session.workingSets > 0 else { return parts }
+            parts.append(TrainingText.count(session.workingSets, "Satz", "Sätze"))
+            if !isShort, session.volumeKg >= 1 { parts.append("\(Format.number(session.volumeKg)) kg") }
+        } else {
+            if let km = workout.trainingKilometers { parts.append("\(AuswertungText.kilometers(km)) km") }
+            if !isShort, let pulse = workout.averageHeartRate { parts.append("Puls \(Format.number(pulse))") }
+        }
+        return parts
+    }
+
     /// Aktueller Stand eines Trainings, falls es sich seit dem Öffnen geändert hat.
     func currentWorkout(_ workout: Workout) -> Workout {
         trainingActivities(on: DayKey(workout.start)).first { $0.id == workout.id } ?? workout
@@ -286,8 +309,9 @@ extension AppModel {
             let day = today.adding(offset)
             next = plannedUnits(on: day).first { !$0.isDone && $0.isSkipped != true }.map { ($0, day) }
         }
+        let sessions = finishedSessions, results = sessions.filter { DayKey($0.start) == today }.compactMap { TrainingHint.Result($0, earlier: sessions) }
         return TrainingHint.make(on: today, report: report(today), units: plannedUnits(on: today), completed: completedUnits(on: today),
-                                 workouts: trainingActivities(on: today), next: next, phase: output.training?.phase, now: clock)
+                                 workouts: trainingActivities(on: today), results: results, next: next, phase: output.training?.phase, now: clock)
     }
 
     /// Nur der laufende Plan gleicht sich mit Trainings ab. Bei allen anderen zählt, was beim Anhalten festgehalten wurde.
@@ -312,6 +336,9 @@ extension AppModel {
                 for u in plans[p].weeks[w].indices where plans[p].weeks[w][u].id == unitID { plans[p].weeks[w][u].setDone(done) }
             }
         }
+        // Von Hand entfernt: Auch das Training trägt den Haken nicht mehr, sonst nähme sein Löschen später einen neuen mit.
+        let tick = PlanTick(planID: planID, unitID: unitID)
+        if !done, data.sessions.contains(where: { $0.planTick == tick }) { update(\.sessions, recompute: false) { $0.forget(tick) } }
     }
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. Die Regeln dafür stehen im Rechenkern.

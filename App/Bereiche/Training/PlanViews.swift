@@ -10,7 +10,7 @@ extension TrainingPlan {
     }
 }
 
-/// Laufender Plan mit Ring für die Woche des Tages.
+/// Laufender Plan mit kleinem Bogen für die Woche des Tages.
 struct PlanKarte: View {
     @Environment(AppModel.self) private var model
     let plan: TrainingPlan, day: DayKey
@@ -18,8 +18,8 @@ struct PlanKarte: View {
     var body: some View {
         let completed = model.completedUnits(in: plan), week = plan.weekIndex(for: day).map { plan.weeks[$0] } ?? []
         let done = week.filter { completed.contains($0.id) }.count
-        HStack(spacing: 15) {
-            SegmentRing(done: done, total: week.count, symbol: plan.trainingMainKind.trainingSymbol).frame(width: 44, height: 44)
+        HStack(spacing: 14) {
+            PlanMiniBogen(kind: plan.trainingMainKind, share: week.isEmpty ? 0 : Double(done) / Double(week.count))
             VStack(alignment: .leading, spacing: 2) {
                 label
                 Text.ganz(plan.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
@@ -28,13 +28,13 @@ struct PlanKarte: View {
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             TrainingPfeil()
         }
-        .glassCard().accessibilityElement(children: .combine)
+        .fitnessKarte(vertical: 13).accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var label: some View {
         let font = Font.footnote.weight(.semibold)
         if let index = plan.weekIndex(for: day) {
-            Text.ganz(plan.weekNumber(index).map { "Woche \($0)" } ?? "Ruhewoche").font(font).foregroundStyle(Theme.good)
+            Text.ganz(plan.weekNumber(index).map { "Woche \($0)" } ?? "Ruhewoche").font(font).foregroundStyle(Theme.Plan.word)
         } else if day < plan.start {
             Text.ganz("Startet noch").font(font).foregroundStyle(Theme.textSoft)
         } else {
@@ -43,7 +43,7 @@ struct PlanKarte: View {
     }
 
     private func detail(done: Int, total: Int) -> String {
-        if plan.weekIndex(for: day) != nil { return total == 0 ? "Kein Training" : "\(done)/\(total) Trainings abgeschlossen" }
+        if plan.weekIndex(for: day) != nil { return total == 0 ? "Kein Training" : "\(done) von \(PlanWorte.trainings(total)) abgeschlossen" }
         return day < plan.start ? "Beginnt am \(TrainingText.fullDate(plan.start.start()))" : "Lief bis \(TrainingText.longDate(plan.lastDay.start())). Tippe, um ihn zu beenden."
     }
 }
