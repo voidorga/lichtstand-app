@@ -8,6 +8,7 @@ enum Pruefansicht {
     /// Zustände rund ums Training, die sonst eine echte Messung brauchen. Außer `lauf` gehört jeder zum Krafttraining, in der Reihenfolge des Entwurfs.
     enum Training: String {
         case auswahl, satz, laeuft, pause, gewicht, wiederholungen, pausiert, uebungen, anstrengung, fertig, immeran, immeranpause, halten, beenden, steuerung, supersatz
+        case saetze, ungewaehlt, gesperrt
         case lauf
     }
 
@@ -69,12 +70,13 @@ extension TrainingRunner {
         }
         guard page != .auswahl else { return }
         let training = Self.sample(page, at: now)
-        guard page == .anstrengung || page == .fertig else {
+        guard [.anstrengung, .ungewaehlt, .fertig, .gesperrt].contains(page) else {
             show(.active, kind: .strength, title: training.title, started: training.start, reading: reading, training: training)
             return
         }
         let done = training.ended(at: now, measuredByWatch: true)
-        let summary = Summary(kind: .strength, title: done.title, seconds: 1884, reading: reading, workoutID: UUID(), strength: done, measuresDistance: false, asksEffort: page == .anstrengung, hasRecord: true)
+        let summary = Summary(kind: .strength, title: done.title, seconds: 1884, reading: reading, workoutID: page == .gesperrt ? nil : UUID(), waitsForUnlock: page == .gesperrt, strength: done, measuresDistance: false,
+                              asksEffort: page == .anstrengung || page == .ungewaehlt, hasRecord: true)
         show(.summary(summary), kind: .strength, title: done.title, started: nil, reading: reading, training: nil)
     }
 
@@ -98,10 +100,10 @@ extension TrainingRunner {
         case .laeuft, .immeran, .beenden, .steuerung: finish(1, last: 200); begin(28)
         case .pause, .wiederholungen, .immeranpause: finish(2, last: 32)
         case .pausiert: finish(2, last: 200); session.endRest(); session.pauseTraining(at: now.addingTimeInterval(-20))
-        case .uebungen: finish(5, last: 200); session.endRest()
+        case .uebungen, .saetze: finish(5, last: 200); session.endRest()
         case .supersatz: session.choose(session.blocks[2].id); finish(1, last: 60); begin(18)
         case .halten: session.choose(session.blocks[4].id); begin(14)
-        case .anstrengung, .fertig: finish(8, last: 60)
+        case .anstrengung, .ungewaehlt, .fertig, .gesperrt: finish(8, last: 60)
         }
         return session
     }

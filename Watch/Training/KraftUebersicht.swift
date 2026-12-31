@@ -87,9 +87,9 @@ struct Beenden: View {
     }
 }
 
-/// Rechts: alle Übungen mit einem Strich je Satz. Ein Tipp macht eine zur nächsten.
+/// Rechts: alle Übungen mit einem Strich je Satz. Ein Tipp macht eine zur nächsten. Ist sie das schon oder ganz erledigt, öffnet er ihre erledigten Sätze.
 struct Uebungsliste: View {
-    let training: StrengthSession, onSelect: () -> Void
+    let training: StrengthSession, onSelect: () -> Void, showsSets: (UUID) -> Void
     @Environment(TrainingRunner.self) private var runner
 
     var body: some View {
@@ -102,7 +102,10 @@ struct Uebungsliste: View {
 
     private func row(_ block: ExerciseBlock) -> some View {
         let done = block.sets.filter(\.done).count, isCurrent = runner.currentBlock?.id == block.id, name = runner.exercise(block.exerciseID)?.name ?? "Unbekannte Übung"
-        return Button { runner.choose(block.id); onSelect() } label: {
+        let opensSets = done > 0 && (isCurrent || done == block.sets.count)
+        return Button {
+            if opensSets { WKInterfaceDevice.current().play(.click); showsSets(block.id) } else { runner.choose(block.id); onSelect() }
+        } label: {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     Text.ganz(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
@@ -118,7 +121,45 @@ struct Uebungsliste: View {
             .contentShape(.rect)
         }
         .buttonStyle(UhrPillenStil())
-        .disabled(done == block.sets.count)
         .accessibilityLabel(name).accessibilityValue("\(done) von \(block.sets.count) Sätzen")
+        .accessibilityHint(opensSets ? "Erledigte Sätze ändern" : "")
+    }
+}
+
+/// Die erledigten Sätze einer Übung. Ein Tipp öffnet Gewicht und Menge.
+struct Satzliste: View {
+    let training: StrengthSession, block: ExerciseBlock, edit: (Werteseite.Goal) -> Void, onClose: () -> Void
+    @Environment(TrainingRunner.self) private var runner
+
+    private var exercise: Exercise? { runner.exercise(block.exerciseID) }
+    private var showsWeight: Bool { exercise?.countsRepsOnly != true }
+
+    var body: some View {
+        UhrSeite(head: runner.isPaused ? .word("Pausiert", Theme.Fitness.bright) : .whole, tone: runner.isPaused ? Theme.Uhr.paused : Theme.strength, training: training) {
+            UhrRollseite {
+                VStack(spacing: 5) {
+                    Text.ganz(exercise?.name ?? "Unbekannte Übung").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).accessibilityAddTraits(.isHeader)
+                    ForEach(block.sets) { set in if set.done { row(set) } }
+                    Button { WKInterfaceDevice.current().play(.click); onClose() } label: { Text.ganz("Zurück") }.buttonStyle(UhrKnopfStil(role: .plain))
+                }.padding(.horizontal, 6)
+            }
+        }
+    }
+
+    private func row(_ set: StrengthSet) -> some View {
+        let place = WatchText.place(of: set, in: block).short, amount = WatchText.amount(set, showsWeight: showsWeight) ?? "–"
+        return Button { WKInterfaceDevice.current().play(.click); edit(.init(setID: set.id, field: set.weightKg > 0 ? .weight : .amount, isDone: true)) } label: {
+            HStack(spacing: 6) {
+                Text.ganz(place).font(.footnote).foregroundStyle(Theme.Fitness.bright).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                Text.ganz(amount).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44)
+            .background(Theme.Uhr.field, in: .rect(cornerRadius: 17, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(UhrPillenStil())
+        .accessibilityLabel(place).accessibilityValue(amount).accessibilityHint("Gewicht und Menge ändern")
     }
 }

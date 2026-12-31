@@ -735,8 +735,9 @@ final class AppModel {
         let all = data.sessions
         if session.planTick != nil { update(\.plans, recompute: false) { $0.untick(session, among: all) } }
         update(\.sessions) { $0.removeAll { $0.id == id } }
-        // Den Eintrag der Uhr kann nur sie selbst löschen.
-        if session.watchEntry != nil { PhoneLink.shared.rememberDiscarded(id); KraftUhr.shared.deleted(id) }
+        // Immer gemerkt: Auch ohne Eintrag dort brächte ein später Stand der Uhr es sonst zurück. Den Eintrag der Uhr kann nur sie selbst löschen.
+        PhoneLink.shared.remember(id, as: .removed)
+        if session.watchEntry != nil { KraftUhr.shared.deleted(id) }
         Task {
             do { if try await strengthBook.delete(id) { await refresh() } } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
         }

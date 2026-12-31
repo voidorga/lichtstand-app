@@ -245,6 +245,20 @@ import Testing
         #expect(!isThere)
     }
 
+    /// Auf der Uhr kommt „gelöscht“ gleich nach dem Ende, der Eintrag dauert dort aber noch. Es wartet auf ihn, auch wenn zweimal gelöscht wird.
+    @Test @MainActor func uhrLoeschtErstNachDemEintragen() async throws {
+        let store = FakeStrength(), book = StrengthBook(store: store), s = training([])
+        let writing = book.save(s.id) { try await store.saveStrengthSession(s, bodyWeightKg: nil) }
+        let deleting = (0..<2).map { _ in Task { @MainActor in try await book.delete(s.id) } }
+        while await !store.isWaiting { await Task.yield() }
+        await store.release()
+        var found = 0
+        for task in deleting { if try await task.value { found += 1 } }
+        try await writing.value
+        let log = await store.log, entries = await store.entries
+        #expect(found >= 1 && log.first == "gesichert" && log.dropFirst().contains("gelöscht") && entries.isEmpty)
+    }
+
     /// Schreiben war nie erlaubt: Dort steht nichts, also gibt es beim Löschen auch keinen Fehler.
     @Test @MainActor func loeschenOhneSchreibrecht() async throws {
         let store = FakeStrength(), book = StrengthBook(store: store), s = training([])

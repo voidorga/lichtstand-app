@@ -80,13 +80,16 @@ final class PhoneLink: NSObject {
         if message.mustArrive { session.transferUserInfo(payload) }
     }
 
-    /// Zuletzt verworfene Trainings. Hier und nicht bei den Trainings, denn auch nach „Alle eigenen Daten löschen“ darf die Uhr keines zurückbringen.
-    func rememberDiscarded(_ id: UUID) {
-        let known = UserDefaults.standard.stringArray(forKey: Self.discardedKey) ?? []
-        UserDefaults.standard.set(Array((known + [id.uuidString]).suffix(20)), forKey: Self.discardedKey)
+    /// Trainings, die es hier nicht mehr gibt. Hier und nicht bei den Trainings, denn auch nach „Alle eigenen Daten löschen“ darf die Uhr keines zurückbringen.
+    var closed: ClosedTrainings {
+        UserDefaults.standard.data(forKey: Self.closedKey).flatMap { try? JSONDecoder().decode(ClosedTrainings.self, from: $0) } ?? ClosedTrainings()
     }
-    func isDiscarded(_ id: UUID) -> Bool { (UserDefaults.standard.stringArray(forKey: Self.discardedKey) ?? []).contains(id.uuidString) }
-    private static let discardedKey = "uhr.verworfen"
+    func remember(_ id: UUID, as fate: ClosedTrainings.Fate) {
+        var list = closed
+        list.remember(id, as: fate)
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: Self.closedKey)
+    }
+    private static let closedKey = "uhr.verworfen"
 
     private func push() {
         guard isActivated else { return }
@@ -242,11 +245,15 @@ extension AppModel {
         guard !showsSamples else { PhoneLink.shared.postpone(event); return }
         switch event {
         case .finishedStrength(let session):
-            takeFinished(session, writesIfNeeded: false)
+            // Eine Uhr mit dieser Fassung schickt daneben eine Nachricht, die auch kennt, was wieder geöffnet wurde. Die zählt zuerst.
+            KraftUhr.shared.afterMessages { [weak self] in self?.takeFinished(session, writesIfNeeded: false) }
         case .effort(let workoutID, let value):
             update(\.efforts) { $0[workoutID] = value }
         case .strengthEffort(let sessionID, let value):
-            update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == sessionID }) { list[i].effort = value } }
+            // Danach, sonst gäbe es das Training vielleicht noch nicht.
+            KraftUhr.shared.afterMessages { [weak self] in
+                self?.update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == sessionID }) { list[i].effort = value } }
+            }
         // Gehen in `PhoneLink` direkt an den Wecker.
         case .wakeReadiness, .wakeConfirmed: break
         }
@@ -254,16 +261,16 @@ extension AppModel {
     /// Ein auf der Uhr beendetes Krafttraining. Es kommt über zwei Wege, damit es sicher ankommt, und zählt trotzdem einmal: Läuft es hier noch, endet es,
     /// ist es schon gesichert, kommt nur dazu, was fehlt. `writesIfNeeded`: Konnte die Uhr nicht messen, trägt das iPhone es in Apple Health ein.
     /// Eine ältere Uhr hat es immer selbst getan, sagt es aber nicht.
-    func takeFinished(_ session: StrengthSession, writesIfNeeded: Bool) {
-        guard !PhoneLink.shared.isDiscarded(session.id) else { return }
+    func takeFinished(_ session: StrengthSession, last: StrengthSession? = nil, writesIfNeeded: Bool) {
+        guard PhoneLink.shared.closed.fate(of: session.id) == nil else { return }
         defer { if writesIfNeeded { writeStrengthIfNeeded(session.id) } }
-        if let control = TrainingAblauf.shared.control, control.id == session.id, !control.isClosed { control.finish(with: session); return }
+        if let control = TrainingAblauf.shared.control, control.id == session.id, !control.isClosed { control.finish(with: session, last: last); return }
         if data.sessions.contains(where: { $0.id == session.id }) {
-            update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == session.id }) { list[i].complete(with: session) } }
+            update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == session.id }) { list[i].complete(with: session, last: last) } }
             return
         }
         // Ohne einen erledigten Satz gibt es nichts zu zeigen. Zeit und Puls stehen als Training der Uhr in Apple Health.
-        guard session.doneSets > 0 else { return }
+        guard session.doneSets > 0 else { PhoneLink.shared.remember(session.id, as: .empty); return }
         var done = session.restoringCooldown(from: data.routines)
         if done.end == nil { done.end = Date() }
         done.takeNotes(from: data.routines.first { $0.id == done.routineID })

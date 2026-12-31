@@ -37,7 +37,8 @@ fotografiere() {
   xcrun simctl shutdown "$watch"      # sonst bremst sie den iPhone-Simulator aus
 }
 # Krafttraining, in der Reihenfolge des Entwurfs
-training=(auswahl satz laeuft pause gewicht wiederholungen pausiert uebungen anstrengung fertig immeran immeranpause halten beenden steuerung supersatz)
+training=(auswahl satz laeuft pause gewicht wiederholungen pausiert uebungen anstrengung fertig immeran immeranpause halten beenden steuerung supersatz
+  saetze ungewaehlt gesperrt)
 wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weckerakku weckereinmal weckerlauscht weckerklingelt weckerstopp weckersendet weckeraus weckeroffline weckernoch weckerunklar weckermorgen
   weckerproblem+unten weckerakku+unten weckerstumm+unten weckerlauscht+unten
   # Große Schrift nur für den Wecker: Ihn liest man im Halbschlaf.

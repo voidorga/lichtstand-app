@@ -51,9 +51,10 @@ struct Wertfelder: View {
     }
 }
 
-/// Gewicht und Menge des nächsten oder laufenden Satzes, während daneben die Zeit weiterläuft.
+/// Gewicht und Menge des nächsten, laufenden oder eines erledigten Satzes, während daneben die Zeit weiterläuft.
 struct Werteseite: View {
-    struct Goal: Hashable { let setID: UUID, field: Wertfelder.Field }
+    /// `isDone`: ein schon erledigter Satz, geöffnet aus der Übungsliste. Ändert sich das nebenbei am iPhone, schließt sich die Seite.
+    struct Goal: Hashable { let setID: UUID, field: Wertfelder.Field; var isDone = false }
     let training: StrengthSession, block: ExerciseBlock, set: StrengthSet, onClose: () -> Void
     @Environment(TrainingRunner.self) private var runner
     @State private var draft: StrengthSet

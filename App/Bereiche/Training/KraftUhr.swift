@@ -42,11 +42,11 @@ final class KraftUhr {
             if !Task.isCancelled { self?.giveUp(id) }
         }
     }
-    private func giveUp(_ id: UUID) {
+    private func giveUp(_ id: UUID, because reason: String = "Die Apple Watch antwortet nicht.") {
         guard invited == id else { return }
-        invited = nil
-        guard let control = control(id) else { return }
-        model?.notice = "Die Apple Watch antwortet nicht. Dein Training läuft auf dem iPhone, ohne Puls."
+        invited = nil; waiting?.cancel()
+        guard let control = self.control(id) else { return }
+        model?.notice = "\(reason) Dein Training läuft auf dem iPhone, ohne Puls."
         if !KraftMitteilung.isTrainingVisible, control.doneSets == 0 { TrainingAblauf.shared.open() }
     }
 
@@ -59,16 +59,17 @@ final class KraftUhr {
         }
     }
     private func sendState(_ id: UUID) {
-        guard let model, let control = control(id), control.session.isShared else { return }
+        guard let model, let control = self.control(id), control.session.isShared else { return }
         send(.state(of: control.session, own: model.data.customExercises))
     }
-    func finished(_ session: StrengthSession) { sending?.cancel(); send(.finished(session.wire)) }
+    /// `last`: der Stand vor dem Beenden, mit allem, was offen blieb.
+    func finished(_ session: StrengthSession, last: StrengthSession) { sending?.cancel(); send(.finished(session.wire, last: last.wire)) }
     func hasRecord(_ id: UUID) { send(.record(sessionID: id)) }
     func deleted(_ id: UUID) { send(.deleted(sessionID: id)) }
     /// Verworfen oder mit allen Daten gelöscht. Gemerkt wird es, damit ein später Stand der Uhr es nicht zurückbringt.
     func discarded(_ id: UUID) {
         sending?.cancel()
-        PhoneLink.shared.rememberDiscarded(id)
+        PhoneLink.shared.remember(id, as: .removed)
         send(.discarded(sessionID: id))
     }
 
@@ -89,6 +90,12 @@ final class KraftUhr {
         }
     }
 
+    /// Nach allem, was die Uhr bis hierher geschickt hat. Für Ereignisse, die denselben Inhalt noch einmal bringen, aber ungenauer.
+    func afterMessages(_ work: @escaping @MainActor () -> Void) {
+        let previous = inbox
+        inbox = Task { await previous?.value; work() }
+    }
+
     private func control(_ id: UUID) -> KraftSteuerung? { TrainingAblauf.shared.control.flatMap { $0.id == id && !$0.isClosed ? $0 : nil } }
 
     private func handle(_ message: TrainingMessage) async {
@@ -97,13 +104,23 @@ final class KraftUhr {
         // Ungelesene Daten sagen nicht, ob es das Training schon gibt. Die Uhr schickt ihren Stand beim nächsten Schritt wieder.
         guard model.isFullyLoaded, !model.showsSamples else { return }
         TrainingAblauf.shared.follow(model)
+        switch PhoneLink.shared.closed.answer(to: message) {
+        case .handle: break
+        case .ignore: return
+        case .reply(let answer): send(answer); return
+        }
         switch message {
         case .state(let session, _): take(session, model)
         case .pulse(let id, let bpm, let date):
             // Ein Puls je paar Sekunden ist nichts zum Sichern.
-            if let control = control(id), let pulse = TrainingPulse(bpm: bpm, measuredAt: date) { control.receive(pulse) }
+            if let control = self.control(id), let pulse = TrainingPulse(bpm: bpm, measuredAt: date) { control.receive(pulse) }
             return
-        case .finished(let session): model.takeFinished(session, writesIfNeeded: true)
+        case .restEnded(let id, let end): control(id)?.restReported(end: end); return
+        case .busy(let id): giveUp(id, because: "Auf der Apple Watch läuft schon ein anderes Training."); return
+        case .finished(let session, let last): model.takeFinished(session, last: last, writesIfNeeded: true)
+        case .interrupted(let session, let last):
+            // Die Uhr war lange aus. Läuft das Training hier noch, geht es weiter, und sie macht wieder mit.
+            if let control = self.control(session.id) { _ = control.merge(last); sendState(session.id) } else { model.takeFinished(session, last: last, writesIfNeeded: true) }
         case .discarded(let id): control(id)?.discard(isFromWatch: true)
         case .recorded(let id): model.watchRecorded(id)
         case .notRecorded(let id): model.watchDidNotRecord(id)
@@ -117,9 +134,8 @@ final class KraftUhr {
 
     private func take(_ session: StrengthSession, _ model: AppModel) {
         if invited == session.id { invited = nil; waiting?.cancel() }
-        if PhoneLink.shared.isDiscarded(session.id) { send(.discarded(sessionID: session.id)); return }
-        if let known = model.data.sessions.first(where: { $0.id == session.id && $0.end != nil }) { send(.finished(known.wire)); return }
-        if let control = control(session.id) {
+        if let known = model.data.sessions.first(where: { $0.id == session.id && $0.end != nil }) { send(.finished(known.wire, last: nil)); return }
+        if let control = self.control(session.id) {
             if control.merge(session) { sendState(session.id) }
         } else { TrainingAblauf.shared.adopt(session, model: model) }
     }
@@ -128,7 +144,7 @@ final class KraftUhr {
     /// Eine gedachte Uhr für die Bedientests: Sie macht mit und misst einen Puls.
     private func play(_ id: UUID) {
         invited = nil
-        if let pulse = TrainingPulse(bpm: 131, measuredAt: Date().addingTimeInterval(3600)) { control(id)?.receive(pulse) }
+        control(id)?.playPulse()
     }
     #endif
 }

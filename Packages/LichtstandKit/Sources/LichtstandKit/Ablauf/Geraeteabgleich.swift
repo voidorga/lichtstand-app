@@ -155,15 +155,24 @@ public extension StrengthSession {
         return (self != before, sync.knowsMore(than: theirs))
     }
 
-    /// Übernimmt aus einem auf dem anderen Gerät beendeten Training, was hier fehlt: Erledigtes, das dieses Gerät noch offen sieht oder gar nicht kennt.
-    /// Zurückgenommen wird nichts. Liefert, ob etwas dazukam. Kommt es zweimal an, ändert das zweite Mal nichts.
+    /// Nimmt aus einem auf dem anderen Gerät beendeten Training, was hier fehlt. Mit seinem letzten Stand geht das so genau wie bei jedem Schritt,
+    /// dann bleibt auch ein zurückgenommener Haken zurückgenommen. Ohne ihn, oder wenn es hier schon beendet ist, zählt nur das Erledigte.
+    mutating func gather(_ finished: StrengthSession, last: StrengthSession?) {
+        guard finished.id == id else { return }
+        guard let last, last.id == id, end == nil, last.end == nil, isShared, last.isShared else { absorb(finished); return }
+        merge(last)
+        if effort == nil { effort = finished.effort }
+    }
+
+    /// Übernimmt Erledigtes, das dieses Gerät noch offen sieht oder gar nicht kennt. Zurückgenommen wird nichts.
+    /// Liefert, ob etwas dazukam. Kommt es zweimal an, ändert das zweite Mal nichts.
     @discardableResult
-    mutating func absorb(_ finished: StrengthSession) -> Bool {
+    internal mutating func absorb(_ finished: StrengthSession) -> Bool {
         guard finished.id == id else { return false }
         let before = self
         var blocks = self.blocks
         for block in finished.blocks {
-            let done = block.sets.filter(\.done)
+            let done = block.sets.filter { $0.done && !isTakenBack($0) }
             guard !done.isEmpty else { continue }
             guard let b = blocks.firstIndex(where: { $0.id == block.id }) else {
                 var copy = block
@@ -182,10 +191,22 @@ public extension StrengthSession {
         return self != before
     }
 
+    /// Ob dieser Haken hier nach seinem Ende wieder geöffnet oder mit dem Satz gelöscht wurde.
+    private func isTakenBack(_ finished: StrengthSet) -> Bool {
+        guard let sync = live?.sync, let moment = finished.finishedAt else { return false }
+        if let mine = set(finished.id) { return !mine.done && sync.checks[finished.id].map { $0.time > moment } ?? false }
+        return sync.removed[finished.id].map { $0.time >= moment } ?? false
+    }
+
     /// Dasselbe für ein Training, das hier schon gesichert ist oder nur noch offen in den Daten steht.
-    mutating func complete(with finished: StrengthSession) {
-        absorb(finished)
-        guard end == nil else { return }
+    mutating func complete(with finished: StrengthSession, last: StrengthSession? = nil) {
+        guard finished.id == id else { return }
+        gather(finished, last: last)
+        guard end == nil else {
+            // Hier wartete der Eintrag in Apple Health auf die Uhr, sie hat aber nicht gemessen.
+            if watchEntry == false, finished.watchEntry == nil { watchEntry = nil }
+            return
+        }
         for b in blocks.indices { blocks[b].sets.removeAll { !$0.done } }
         blocks.removeAll { $0.sets.isEmpty }
         blocks.normalizeSupersets()
@@ -208,6 +229,13 @@ public extension StrengthSession {
         copy.note = ""; copy.reflection = nil; copy.planTick = nil
         for b in copy.blocks.indices { copy.blocks[b].note = "" }
         return copy
+    }
+
+    /// Gewicht und Menge eines Satzes von der Uhr. Haken und Zeiten bleiben, wie sie sind, auch wenn die Seite dort einen älteren Stand zeigte.
+    mutating func takeValues(of set: StrengthSet) {
+        edit { session in
+            for b in session.blocks.indices { if let s = session.blocks[b].sets.firstIndex(where: { $0.id == set.id }) { session.blocks[b].sets[s].takeValues(of: set) } }
+        }
     }
 
     // MARK: Nachsehen

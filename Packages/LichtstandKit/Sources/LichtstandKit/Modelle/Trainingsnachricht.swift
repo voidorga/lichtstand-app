@@ -6,8 +6,10 @@ public enum TrainingMessage: Codable, Sendable, Equatable {
     /// Der ganze Stand des laufenden Trainings, dazu die eigenen Übungen darin, die das andere Gerät sonst nicht benennen könnte.
     case state(StrengthSession, exercises: [Exercise])
     case pulse(sessionID: UUID, bpm: Int, measuredAt: Date)
-    /// Beendet und gesichert.
-    case finished(StrengthSession)
+    /// Beendet und gesichert. `last`: der letzte Stand davor. Nur dort steht, was wieder geöffnet oder gelöscht wurde, das andere Gerät hielte es sonst für erledigt.
+    case finished(StrengthSession, last: StrengthSession?)
+    /// Die Uhr war lange aus und weiß nicht, ob das Training am iPhone weiterläuft. Nur wenn nicht, ist es damit beendet.
+    case interrupted(StrengthSession, last: StrengthSession)
     case discarded(sessionID: UUID)
     /// Das iPhone fand im beendeten Training einen Rekord.
     case record(sessionID: UUID)
@@ -16,6 +18,10 @@ public enum TrainingMessage: Codable, Sendable, Equatable {
     case notRecorded(sessionID: UUID)
     /// Das gesicherte Training wurde gelöscht. Die Uhr nimmt ihren Eintrag in Apple Health zurück, das darf nur sie.
     case deleted(sessionID: UUID)
+    /// Die Uhr hat das Ende dieser Pause gemeldet. Das iPhone zieht dann seine eigene Mitteilung zurück.
+    case restEnded(sessionID: UUID, end: Date)
+    /// Auf der Uhr läuft gerade ein anderes Training, dieses kann sie nicht mitmachen.
+    case busy(sessionID: UUID)
     /// Die Uhr ist bereit und will den Stand wissen.
     case ask
 
@@ -28,8 +34,8 @@ public enum TrainingMessage: Codable, Sendable, Equatable {
     /// Was auch ohne Verbindung ankommen muss, sobald es wieder eine gibt. Ein Stand oder ein Puls ist dann längst überholt.
     public var mustArrive: Bool {
         switch self {
-        case .finished, .discarded, .recorded, .notRecorded, .deleted: true
-        case .state, .pulse, .record, .ask: false
+        case .finished, .interrupted, .discarded, .recorded, .notRecorded, .deleted: true
+        case .state, .pulse, .record, .restEnded, .busy, .ask: false
         }
     }
 
@@ -37,6 +43,61 @@ public enum TrainingMessage: Codable, Sendable, Equatable {
     public static func state(of session: StrengthSession, own: [Exercise]) -> TrainingMessage {
         let used = Set(session.blocks.map(\.exerciseID))
         return .state(session.wire, exercises: own.filter { used.contains($0.id) })
+    }
+}
+
+/// Trainings, die es auf dem iPhone nicht mehr gibt, von denen die Uhr aber noch etwas schicken könnte. Ein später Stand legt keines wieder an,
+/// und was die Uhr inzwischen in Apple Health eingetragen hat, nimmt sie wieder heraus.
+public struct ClosedTrainings: Codable, Sendable, Equatable {
+    public enum Fate: String, Codable, Sendable {
+        /// Verworfen oder gelöscht.
+        case removed
+        /// Auf der Uhr ohne einen erledigten Satz beendet. Zeit und Puls stehen zu Recht in Apple Health.
+        case empty
+    }
+    public enum Answer: Equatable, Sendable {
+        /// Damit hat diese Liste nichts zu tun.
+        case handle
+        case ignore
+        case reply(TrainingMessage)
+    }
+    private struct Entry: Codable, Sendable, Equatable { var id: UUID, fate: Fate }
+    private var entries: [Entry] = []
+    private static let limit = 50
+
+    public init() {}
+
+    /// Was einmal gelöscht ist, bleibt es, egal was danach noch gemeldet wird.
+    public mutating func remember(_ id: UUID, as fate: Fate) {
+        let known = entries.first { $0.id == id }?.fate
+        entries.removeAll { $0.id == id }
+        entries.append(Entry(id: id, fate: known == .removed ? .removed : fate))
+        entries = Array(entries.suffix(Self.limit))
+    }
+    public func fate(of id: UUID) -> Fate? { entries.first { $0.id == id }?.fate }
+
+    /// Was mit einer Nachricht der Uhr geschieht, bevor sie irgendetwas ändert.
+    public func answer(to message: TrainingMessage) -> Answer {
+        guard let id = message.sessionID, let fate = self.fate(of: id) else { return .handle }
+        guard fate == .removed else { return .ignore }
+        switch message {
+        case .state: return .reply(.discarded(sessionID: id))
+        // Die Uhr hat eingetragen, bevor sie vom Löschen wusste, etwa ohne Verbindung.
+        case .recorded: return .reply(.deleted(sessionID: id))
+        case .finished, .interrupted, .discarded, .pulse, .record, .notRecorded, .deleted, .restEnded, .busy, .ask: return .ignore
+        }
+    }
+}
+
+public extension TrainingMessage {
+    /// Zu welchem Training sie gehört.
+    var sessionID: UUID? {
+        switch self {
+        case .state(let session, _), .finished(let session, _), .interrupted(let session, _): session.id
+        case .pulse(let id, _, _), .restEnded(let id, _): id
+        case .discarded(let id), .record(let id), .recorded(let id), .notRecorded(let id), .deleted(let id), .busy(let id): id
+        case .ask: nil
+        }
     }
 }
 
@@ -91,9 +152,21 @@ public extension StrengthSet {
         let place = weightKg / step, base = turns > 0 ? (place + 1e-6).rounded(.down) : (place - 1e-6).rounded(.up)
         weightKg = min(max((base + Double(turns)) * step, 0), 999)
     }
+    /// Ein erledigter Satz behält mindestens eine Wiederholung oder fünf Sekunden, sonst hätte er nie stattgefunden.
     mutating func turn(amount turns: Int) {
-        if let old = seconds { seconds = min(max(old + turns * 5, 0), 3600) } else { reps = min(max(reps + turns, 0), 999) }
+        if let old = seconds { seconds = min(max(old + turns * 5, done ? min(old, 5) : 0), 3600) } else { reps = min(max(reps + turns, done ? min(reps, 1) : 0), 999) }
     }
+}
+
+// MARK: Pausenende
+
+public extension StrengthSession {
+    /// So lange wartet das iPhone nach dem Ende der Pause, ob die Uhr es meldet.
+    static var watchHeadStart: TimeInterval { 5 }
+    /// Wann das iPhone das Pausenende meldet. Misst die Uhr mit, tippt sie ans Handgelenk, und das iPhone springt nur ein, wenn sie ausfällt.
+    func restAlert(at now: Date) -> Date? { restToAwait(at: now).map { recorder == .watch ? $0.end.addingTimeInterval(Self.watchHeadStart) : $0.end } }
+    /// Ob die Uhr mit diesem Ende die Pause gemeldet hat, auf die hier gewartet wird. Wurde sie inzwischen länger, gilt die Meldung nicht für sie.
+    func isRestReported(end: Date, at now: Date) -> Bool { restToAwait(at: now).map { $0.end <= end.addingTimeInterval(1) } ?? true }
 }
 
 // MARK: Apple Health

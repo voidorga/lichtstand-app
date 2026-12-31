@@ -15,8 +15,10 @@ final class TrainingRunner {
 
     struct Summary: Equatable {
         var kind: WorkoutKind, title: String, seconds: Double, reading: Reading
-        /// `nil`, solange Apple Health das Training noch nicht hat, etwa bei gesperrter Uhr.
+        /// `nil`, solange Apple Health das Training noch nicht hat.
         var workoutID: UUID?
+        /// Bei gesperrter Uhr legt Apple Health das Training erst nach dem Entsperren ab.
+        var waitsForUnlock = false
         var strength: StrengthSession?
         var measuresDistance: Bool
         /// Ob noch gefragt wird, wie anstrengend es war. Beendet am iPhone hat die Person dort schon geantwortet.
@@ -36,7 +38,7 @@ final class TrainingRunner {
         struct OldFlow: Codable { var session: StrengthSession }
     }
     /// Was das iPhone noch einmal fragen könnte und was noch zu löschen ist. Bleibt über einen Neustart.
-    private struct Kept: Codable { var finished: StrengthSession?, discarded: [UUID] = [], toDelete: [UUID] = [] }
+    private struct Kept: Codable { var finished: StrengthSession?, last: StrengthSession?, discarded: [UUID] = [], toDelete: [UUID] = [] }
     /// Knöpfe, bei denen der zweite Tipp eines Doppeltipps nicht zählt.
     private enum Tap: Hashable, Sendable { case start(UUID), finish(UUID) }
 
@@ -59,7 +61,9 @@ final class TrainingRunner {
     /// Der letzte Stand vom iPhone: Übungen aus den Routinen und die Einstellung zum Übernehmen geänderter Werte.
     @ObservationIgnored var phoneState: @MainActor () -> PhoneState? = { nil }
     @ObservationIgnored private let store = HKHealthStore()
-    @ObservationIgnored private let health = HealthGateway()
+    @ObservationIgnored private let health: HealthGateway
+    /// Löschen wartet hier auf ein Eintragen, das noch läuft.
+    @ObservationIgnored private let book: StrengthBook
     @ObservationIgnored private let bridge = SessionBridge()
     @ObservationIgnored private var session: HKWorkoutSession? { didSet { isMeasuring = session != nil } }
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
@@ -86,7 +90,13 @@ final class TrainingRunner {
     /// Bis 1.1 wartete hier ein beendetes Krafttraining auf die Anstrengung.
     @ObservationIgnored private let unsentFile = LocalFile<StrengthSession>(name: "watch-kraft-fertig.json")
 
-    init() { bridge.runner = self }
+    init() {
+        let health = HealthGateway()
+        self.health = health; book = StrengthBook(store: health)
+        // Sofort: Eine Nachricht vor dem Wiederaufnehmen überschriebe sonst, was hier gemerkt ist.
+        memory = memoryFile.load() ?? Kept()
+        bridge.runner = self
+    }
 
     var isPaused: Bool { training.map { $0.stage(at: Date()) == .paused } ?? isSessionPaused }
 
@@ -183,6 +193,8 @@ final class TrainingRunner {
     private func openSession(_ configuration: HKWorkoutConfiguration) async throws -> HKWorkoutSession {
         // Das letzte Training wird gerade noch gesichert, watchOS erlaubt nur eine Sitzung.
         for _ in 0..<100 where recording != nil { try await Task.sleep(for: .milliseconds(100)) }
+        // Dauert es länger, behält das Eintragen seine Sitzung, hier beginnt eine eigene.
+        if recording != nil { session = nil; builder = nil }
         try await health.requestAuthorization()
         guard store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { throw HealthProblem.writeDenied("Trainings") }
         let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
@@ -220,19 +232,26 @@ final class TrainingRunner {
     /// Nimmt nach einem Neustart ein laufendes Training wieder auf und schickt Liegengebliebenes ab.
     func restore() async {
         guard phase == .idle, !isRestoring else { return }
-        isRestoring = true; defer { isRestoring = false }
+        // Gelöscht wird erst danach: Vielleicht kommt hier noch ein Training zum Eintragen, das inzwischen gelöscht ist.
+        isRestoring = true; defer { isRestoring = false; Task { await deleteWaiting() } }
         if let unsent = unsentFile.load() { onEvent(.finishedStrength(unsent)); try? unsentFile.save(nil) }
-        memory = memoryFile.load() ?? Kept()
-        Task { await deleteWaiting() }
         let draft = draftFile.load()
         if draft != nil { phase = .starting }
         let recovered: HKWorkoutSession? = try? await store.recoverActiveWorkoutSession()
         // Ohne Entwurf blieb die App bedienbar; ein inzwischen neu gestartetes Training geht vor.
         guard phase == (draft == nil ? .idle : .starting) else { return }
-        if let done = draft?.finished {
-            phase = .idle
-            if let recovered { attach(recovered); await record(done) } else { send(.notRecorded(sessionID: done.id)); clearDraft() }
-            return
+        if let draft, let done = draft.finished {
+            // Daneben kann schon das nächste Training stehen, dann gehört die Sitzung dem.
+            let isAlone = draft.training == nil && draft.kind == .strength
+            if isAlone, let recovered {
+                attach(recovered)
+                write(done)
+                if recovered.state == .running || recovered.state == .paused { recovered.stopActivity(with: done.end ?? Date()) }
+                phase = .idle
+                return
+            }
+            send(.notRecorded(sessionID: done.id))
+            if isAlone { phase = .idle; clearDraft(); return }
         }
         if let draft, let open = draft.training ?? draft.flow?.session { await restore(open, from: draft, recovered: recovered); return }
         guard let recovered else { phase = .idle; clearDraft(); return }
@@ -251,7 +270,15 @@ final class TrainingRunner {
         let now = Date()
         var training = open
         training.share()
-        if recovered == nil, now.timeIntervalSince(draft.updated) > 2 * 3600 { keepLog(of: training, until: draft.updated); return }
+        guard !memory.discarded.contains(open.id), !memory.toDelete.contains(open.id) else { phase = .idle; clearDraft(); recovered?.end(); return }
+        if recovered == nil, now.timeIntervalSince(draft.updated) > 2 * 3600 {
+            // Vielleicht läuft es am iPhone weiter, dann geht es hier mit.
+            for _ in 0..<5 where offered == nil { send(.ask); await waitForPhone(seconds: 1) }
+            guard phase == .starting else { return }
+            guard let other = offered, other.id == open.id else { keepLog(of: training, until: draft.updated); return }
+            offered = nil
+            training.merge(other)
+        }
         training.recover(at: now)
         if let recovered, recovered.state == .running || recovered.state == .paused {
             attach(recovered)
@@ -266,20 +293,23 @@ final class TrainingRunner {
         }
         guard phase == .starting else { return }
         training.setRecorder(session == nil ? .phone : .watch, by: .watch, at: now)
+        offered = nil
         show(training)
         sendState()
         send(.ask)
     }
 
-    /// Zu lange her, um weiterzulaufen. Die erledigten Sätze bleiben erhalten, eintragen kann sie nur noch das iPhone.
+    /// Zu lange her, um weiterzulaufen, und das iPhone antwortet nicht. Die erledigten Sätze bleiben erhalten, eintragen kann sie nur noch das iPhone.
+    /// Ob das Training zu Ende ist, entscheidet auch das iPhone: Läuft es dort noch, geht es weiter.
     private func keepLog(of open: StrengthSession, until last: Date) {
         phase = .idle
         clearDraft()
-        guard open.doneSets > 0 else { return }
-        let done = open.ended(at: last, measuredByWatch: false)
-        memory.finished = done; saveMemory()
-        send(.finished(done.wire)); onEvent(.finishedStrength(done))
-        notice = "Dein letztes Krafttraining wurde unterbrochen. Die erledigten Sätze sind gesichert."
+        if open.doneSets > 0 {
+            send(.interrupted(open.ended(at: last, measuredByWatch: false).wire, last: open.wire))
+            notice = "Dein letztes Krafttraining wurde unterbrochen. Die erledigten Sätze sind gesichert."
+        }
+        // Am iPhone läuft inzwischen ein anderes.
+        if offered != nil { Task { await join(TrainingChoice.freeStrength.configuration) } }
     }
 
     // MARK: Steuern
@@ -349,7 +379,7 @@ final class TrainingRunner {
             let workout = try await builder.finishWorkout()
             let seconds = workout?.duration ?? builder.elapsedTime(at: end)
             reading = SessionBridge.reading(from: builder)
-            phase = .summary(Summary(kind: kind, title: title, seconds: seconds, reading: reading, workoutID: workout?.uuid, measuresDistance: measuresDistance, asksEffort: workout != nil))
+            phase = .summary(Summary(kind: kind, title: title, seconds: seconds, reading: reading, workoutID: workout?.uuid, waitsForUnlock: workout == nil, measuresDistance: measuresDistance, asksEffort: workout != nil))
             clearDraft()
             session.end()
             play(.success)
@@ -397,11 +427,7 @@ final class TrainingRunner {
     /// Gewicht oder Menge von der Krone. Die Raste hat sie schon gespürt.
     func change(_ set: StrengthSet) {
         guard training?.set(set.id).map({ $0 != set }) == true else { return }
-        step { session in
-            session.edit { session in
-                for b in session.blocks.indices { if let s = session.blocks[b].sets.firstIndex(where: { $0.id == set.id }) { session.blocks[b].sets[s] = set } }
-            }
-        }
+        step { $0.takeValues(of: set) }
     }
 
     func extendRest(by seconds: Double) {
@@ -437,6 +463,7 @@ final class TrainingRunner {
             self.training?.endRest()
             self.saveDraft()
             self.play(.notification)
+            if let id = self.training?.id { self.send(.restEnded(sessionID: id, end: rest.end)) }
         }
     }
     private func cancelRest() { restTask?.cancel(); restTask = nil }
@@ -449,16 +476,18 @@ final class TrainingRunner {
     private func finish(_ open: StrengthSession) {
         guard phase == .active else { return }
         let done = open.ended(at: open.suggestedEnd(at: Date()), measuredByWatch: session != nil)
-        send(.finished(done.wire))
+        memory.last = open.wire
+        send(.finished(done.wire, last: open.wire))
         if open.doneSets > 0 { onEvent(.finishedStrength(done)) }
         end(done, asksEffort: true)
     }
 
     /// Am iPhone beendet. Hat die Uhr einen Satz, von dem es noch nichts weiß, bekommt es ihn jetzt.
-    private func follow(_ finished: StrengthSession) {
+    private func follow(_ finished: StrengthSession, last: StrengthSession?) {
         guard phase == .active, var done = training, done.id == finished.id else { return }
-        done.complete(with: finished)
-        if done.doneSets > finished.doneSets { send(.finished(done.wire)) }
+        done.complete(with: finished, last: last)
+        memory.last = nil
+        if done.doneSets > finished.doneSets { send(.finished(done.wire, last: nil)) }
         end(done, asksEffort: false)
     }
 
@@ -470,24 +499,32 @@ final class TrainingRunner {
         let seconds = done.activeSeconds(from: done.start, to: done.end ?? Date())
         phase = .summary(Summary(kind: .strength, title: done.title, seconds: seconds, reading: reading, strength: done, measuresDistance: false, asksEffort: asksEffort))
         play(.success)
-        guard let session, done.watchEntry == false else { dropSession(); clearDraft(); return }
-        recording = done; waitingEffort = done.effort
+        guard done.watchEntry == false else { dropSession(); clearDraft(); return }
+        // Das iPhone wartet auf diese Uhr, gemessen hat sie aber nicht.
+        guard let session else { send(.notRecorded(sessionID: done.id)); clearDraft(); return }
+        waitingEffort = done.effort
+        write(done)
         saveDraft()
-        let end = done.end ?? Date()
-        endDate = end
-        session.stopActivity(with: end)
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            guard let self, self.recording?.id == done.id else { return }
-            await self.record(done)
+        session.stopActivity(with: done.end ?? Date())
+    }
+
+    /// Eingetragen wird, sobald die Sitzung steht. Angemeldet ist es sofort: Kommt gleich danach „gelöscht“, wartet das Löschen darauf.
+    private func write(_ done: StrengthSession) {
+        guard let session, let builder else { return }
+        recording = done
+        let writing = book.save(done.id) { [weak self] in
+            // Falls das System den Stopp nicht meldet, geht es nach fünf Sekunden trotzdem weiter.
+            for _ in 0..<50 where session.state != .stopped && session.state != .ended { try? await Task.sleep(for: .milliseconds(100)) }
+            await self?.record(done, session, builder)
         }
+        Task { [weak self] in _ = await writing.result; await self?.deleteWaiting() }
     }
 
     /// Trägt das Krafttraining in Apple Health ein und bestätigt es dem iPhone. Geht es nicht, trägt das iPhone es ein.
-    private func record(_ done: StrengthSession) async {
-        guard !isFinalizing, let session, let builder else { return }
-        isFinalizing = true; defer { isFinalizing = false }
+    /// Arbeitet nur mit seiner eigenen Sitzung, daneben kann schon das nächste Training laufen.
+    private func record(_ done: StrengthSession, _ session: HKWorkoutSession, _ builder: HKLiveWorkoutBuilder) async {
         let end = done.end ?? Date()
+        var collectionEnded = false
         for attempt in 1...3 {
             do {
                 if !collectionEnded {
@@ -497,7 +534,7 @@ final class TrainingRunner {
                 let workout = try await builder.finishWorkout()
                 send(.recorded(sessionID: done.id))
                 if case .summary(var summary) = phase, summary.strength?.id == done.id {
-                    summary.reading = SessionBridge.reading(from: builder); summary.workoutID = workout?.uuid
+                    summary.reading = SessionBridge.reading(from: builder); summary.workoutID = workout?.uuid; summary.waitsForUnlock = workout == nil
                     phase = .summary(summary)
                 }
                 if let id = workout?.uuid, let waitingEffort { onEvent(.effort(workoutID: id, value: waitingEffort)) }
@@ -509,9 +546,9 @@ final class TrainingRunner {
             }
         }
         session.end()
-        self.session = nil; self.builder = nil
-        recording = nil; waitingEffort = nil
-        clearDraft()
+        if self.session === session { self.session = nil; self.builder = nil }
+        if recording?.id == done.id { recording = nil; waitingEffort = nil }
+        if phase == .active { saveDraft() } else { clearDraft() }
     }
 
     /// Die Messung ist weg, das Training geht weiter. Dann trägt das iPhone es am Ende ein.
@@ -544,29 +581,37 @@ final class TrainingRunner {
     func receive(_ message: TrainingMessage) {
         switch message {
         case .state(let other, let own): take(other, own: own)
-        case .finished(let other):
+        case .finished(let other, let last):
             if offered?.id == other.id { offered = nil }
-            follow(other)
+            follow(other, last: last)
         case .discarded(let id):
             if offered?.id == id { offered = nil }
             remember(discarded: id)
-            guard training?.id == id else { return }
-            discardSession(); clearDraft(); play(.stop)
+            leave(id)
         case .record(let id):
             if case .summary(var summary) = phase, summary.strength?.id == id { summary.hasRecord = true; phase = .summary(summary) }
         case .deleted(let id):
+            if offered?.id == id { offered = nil }
             memory.toDelete.append(id); saveMemory()
+            // Die Meldung vom Ende davor ging verloren oder ist noch unterwegs.
+            leave(id)
             Task { await deleteWaiting() }
         case .ask: sendState()
-        case .pulse, .recorded, .notRecorded: break
+        case .pulse, .recorded, .notRecorded, .restEnded, .busy, .interrupted: break
         }
+    }
+    /// Am iPhone gibt es das laufende Training nicht mehr.
+    private func leave(_ id: UUID) {
+        guard training?.id == id else { return }
+        discardSession(); clearDraft(); play(.stop)
     }
 
     private func take(_ other: StrengthSession, own: [Exercise]) {
         if memory.discarded.contains(other.id) { send(.discarded(sessionID: other.id)); return }
-        if let done = memory.finished, done.id == other.id { send(.finished(done.wire)); return }
+        if let done = memory.finished, done.id == other.id { send(.finished(done.wire, last: memory.last)); return }
         if var mine = training {
-            guard mine.id == other.id, phase == .active else { return }
+            guard mine.id == other.id else { send(.busy(sessionID: other.id)); return }
+            guard phase == .active else { return }
             ownExercises = own
             let result = mine.merge(other)
             if result.isChanged { training = mine; settle() }
@@ -576,14 +621,17 @@ final class TrainingRunner {
         ownExercises = own; offered = other
         switch phase {
         case .idle, .summary: Task { await join(TrainingChoice.freeStrength.configuration) }
-        default: break
+        // Ein Lauf etwa. Ein zweites Training kann watchOS daneben nicht messen.
+        case .active, .saving, .unsaved: send(.busy(sessionID: other.id))
+        case .starting: break
         }
     }
 
-    /// Einträge, die am iPhone gelöscht wurden. Ist Apple Health gerade gesperrt, klappt es beim nächsten Mal.
+    /// Einträge, die am iPhone gelöscht wurden. Einer, der gerade noch entsteht, wird abgewartet. Ist Apple Health gesperrt, klappt es beim nächsten Mal.
     func deleteWaiting() async {
+        guard !isRestoring else { return }
         for id in memory.toDelete {
-            guard (try? await health.deleteStrengthSession(id)) != nil else { continue }
+            guard (try? await book.delete(id)) != nil else { continue }
             memory.toDelete.removeAll { $0 == id }; saveMemory()
         }
     }
@@ -592,11 +640,12 @@ final class TrainingRunner {
 
     // MARK: Abschluss
 
-    /// Die Antwort auf „Wie anstrengend war es?“. Das Training ist dann schon gesichert, sie kommt einzeln nach.
-    func rate(_ effort: Double) {
+    /// Die Antwort auf „Wie anstrengend war es?“, `nil` ohne Wahl. Das Training ist dann schon gesichert, sie kommt einzeln nach.
+    func rate(_ effort: Double?) {
         guard case .summary(var summary) = phase else { return }
         summary.asksEffort = false
         phase = .summary(summary)
+        guard let effort else { play(.click); return }
         if let id = summary.strength?.id { onEvent(.strengthEffort(sessionID: id, value: effort)) }
         if let id = summary.workoutID { onEvent(.effort(workoutID: id, value: effort)) } else if recording != nil { waitingEffort = effort }
         play(.success)
@@ -619,7 +668,8 @@ final class TrainingRunner {
             isSessionPaused = state == .paused
             followPause()
         case .stopped, .ended:
-            if let recording { Task { await record(recording) } } else if training != nil { lostSession(nil) } else { Task { await finalize(at: date) } }
+            // Ein beendetes Krafttraining trägt `write` ein.
+            if training != nil { lostSession(nil) } else if recording == nil { Task { await finalize(at: date) } }
         default: break
         }
     }

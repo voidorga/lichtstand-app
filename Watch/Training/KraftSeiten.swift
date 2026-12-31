@@ -1,6 +1,7 @@
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
+import WatchKit
 
 /// Das laufende Krafttraining: waagerecht Steuerung, Satz und Übungen, darüber die Krone für Gewicht und Menge und die Frage beim Beenden.
 struct KraftLaufend: View {
@@ -9,6 +10,8 @@ struct KraftLaufend: View {
     @Environment(\.isLuminanceReduced) private var isDimmed
     @State private var page = Page.first
     @State private var editing: Werteseite.Goal?
+    /// Die Übung, deren erledigte Sätze zu sehen sind.
+    @State private var listed: UUID?
     @State private var isEnding = false
 
     private enum Page: Hashable {
@@ -16,7 +19,7 @@ struct KraftLaufend: View {
         static var first: Page {
             #if DEBUG
             if Pruefansicht.training == .steuerung || Pruefansicht.training == .pausiert { return .controls }
-            if Pruefansicht.training == .uebungen { return .list }
+            if Pruefansicht.training == .uebungen || Pruefansicht.training == .saetze { return .list }
             #endif
             return .main
         }
@@ -29,6 +32,7 @@ struct KraftLaufend: View {
             #if DEBUG
             .onAppear {
                 isEnding = Pruefansicht.training == .beenden
+                if Pruefansicht.training == .saetze { listed = training.blocks.first?.id }
                 guard let id = training.currentSetID else { return }
                 if Pruefansicht.training == .gewicht { editing = .init(setID: id, field: .weight) }
                 if Pruefansicht.training == .wiederholungen { editing = .init(setID: id, field: .amount) }
@@ -39,14 +43,16 @@ struct KraftLaufend: View {
     @ViewBuilder private var pages: some View {
         if isEnding {
             Beenden(training: training) { isEnding = false }
-        } else if let goal = editing, let set = training.set(goal.setID), let block = training.block(of: goal.setID), !set.done {
+        } else if let goal = editing, let set = training.set(goal.setID), let block = training.block(of: goal.setID), set.done == goal.isDone {
             Werteseite(training: training, block: block, set: set, field: goal.field) { editing = nil }.id(goal)
+        } else if let id = listed, let block = training.blocks.first(where: { $0.id == id }), block.sets.contains(where: \.done) {
+            Satzliste(training: training, block: block, edit: { editing = $0 }) { listed = nil }
         } else {
             UhrSeite(head: head, tone: tone, training: training) {
                 TabView(selection: $page) {
                     Steuerung(training: training, showsTraining: { page = .main }, onEnd: { isEnding = true }).tag(Page.controls)
                     KraftHauptseite(training: training, isShown: page == .main, edit: { editing = $0 }, onEnd: { isEnding = true }).tag(Page.main)
-                    if training.allSets > 0 { Uebungsliste(training: training) { page = .main }.tag(Page.list) }
+                    if training.allSets > 0 { Uebungsliste(training: training, onSelect: { page = .main }, showsSets: { listed = $0 }).tag(Page.list) }
                 }
                 .tabViewStyle(.page(indexDisplayMode: isDimmed ? .never : .automatic))
             }
@@ -198,7 +204,7 @@ private struct SatzLaeuft: View {
                     }
                     if isLinked { Spacer(minLength: 4); UhrPuls() }
                 }.padding(.horizontal, isLinked ? 6 : 0)
-                Button { edit(.init(setID: set.id, field: .amount)) } label: {
+                Button { WKInterfaceDevice.current().play(.click); edit(.init(setID: set.id, field: .amount)) } label: {
                     Text.ganz(amount).font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: isLinked ? .leading : .center).contentShape(.rect)
                 }.buttonStyle(.plain).accessibilityHint("Gewicht und Menge ändern")
@@ -262,7 +268,7 @@ private struct Satzpause: View {
                 Spacer(minLength: 0)
                 shift(15, "+15", "Pause 15 Sekunden länger")
             }
-            Button { edit(.init(setID: set.id, field: .weight)) } label: {
+            Button { WKInterfaceDevice.current().play(.click); edit(.init(setID: set.id, field: .weight)) } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
                         Text.ganz(next).font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7)

@@ -261,12 +261,14 @@ import Testing
 
     @Test func nachrichtenUeberstehenDenWeg() throws {
         let one = UUID(), session = pair(block()).phone
-        let all: [TrainingMessage] = [.state(session, exercises: []), .pulse(sessionID: one, bpm: 120, measuredAt: start), .finished(session), .discarded(sessionID: one), .record(sessionID: one),
-                                      .recorded(sessionID: one), .notRecorded(sessionID: one), .deleted(sessionID: one), .ask]
+        let all: [TrainingMessage] = [.state(session, exercises: []), .pulse(sessionID: one, bpm: 120, measuredAt: start), .finished(session, last: nil), .finished(session, last: session), .interrupted(session, last: session),
+                                      .discarded(sessionID: one), .record(sessionID: one), .recorded(sessionID: one), .notRecorded(sessionID: one), .deleted(sessionID: one),
+                                      .restEnded(sessionID: one, end: start), .busy(sessionID: one), .ask]
         for message in all { #expect(TrainingMessage(payload: message.payload) == message) }
+        #expect(all.compactMap(\.sessionID).count == all.count - 1)
         // Etwas Unbekanntes aus einer neueren Fassung wird übergangen. Der Schlüssel ist ein anderer als für den Stand, den eine ältere Uhr liest.
         #expect(TrainingMessage(data: Data(#"{"hologram":{}}"#.utf8)) == nil && TrainingMessage(payload: [:]) == nil && TrainingMessage.key != WireFormat.key)
-        #expect(all.filter(\.mustArrive).count == 5)
+        #expect(all.filter(\.mustArrive).count == 7)
     }
 
     // MARK: Beginn auf der Uhr
@@ -315,6 +317,47 @@ import Testing
         var hold = StrengthSet(seconds: 45)
         hold.turn(amount: 2)
         #expect(hold.seconds == 55 && hold.reps == 0)
+        // Ein erledigter Satz wird nie leer.
+        var finished = StrengthSet(weightKg: 60, reps: 3, done: true), held = StrengthSet(seconds: 12, done: true)
+        finished.turn(amount: -10); held.turn(amount: -10)
+        #expect(finished.reps == 1 && held.seconds == 5)
+    }
+
+    /// Ein erledigter Satz lässt sich auf der Uhr noch ändern, und das iPhone bekommt es. Er bleibt erledigt, auch wenn die Seite einen alten Stand zeigte.
+    @Test func erledigterSatzAufDerUhrGeaendert() throws {
+        var (phone, watch) = pair(block())
+        let first = id(watch, 0)
+        var draft = try #require(watch.set(first))
+        watch.step(by: .watch, at: after(10)) { $0.startSet(first, at: after(10)) }
+        watch.step(by: .watch, at: after(40)) { $0.finishSet(isTimed: false, at: after(40)) }
+        draft.turn(weight: 2, step: 2.5); draft.turn(amount: -1)
+        watch.step(by: .watch, at: after(60)) { $0.takeValues(of: draft) }
+        phone.merge(try sent(watch))
+        let set = try #require(phone.set(first))
+        #expect(set.done && set.weightKg == 65 && set.reps == 7 && set.finishedAt == after(40) && isSame(phone, watch))
+    }
+
+    // MARK: Pausenende
+
+    /// Misst die Uhr mit, meldet sie das Pausenende. Das iPhone hat trotzdem immer eine Mitteilung stehen, nur etwas später.
+    @Test func pausenendeOhneUhr() throws {
+        var (phone, watch) = pair(block())
+        let first = id(phone, 0)
+        phone.step(by: .phone, at: after(10)) { $0.startSet(first, at: after(10)) }
+        phone.step(by: .phone, at: after(40)) { $0.finishSet(isTimed: false, at: after(40)) }
+        #expect(phone.restAlert(at: after(41)) == after(130))
+        watch.setRecorder(.watch, by: .watch, at: after(42))
+        phone.merge(try sent(watch))
+        #expect(phone.restAlert(at: after(43)) == after(135) && phone.isRestReported(end: after(130), at: after(130)))
+        // Am iPhone um 15 Sekunden verlängert, die Uhr weiß es noch nicht: Ihre Meldung gilt nicht für diese Pause.
+        phone.step(by: .phone, at: after(128)) { $0.adjustRest(by: 15, at: after(128)) }
+        #expect(!phone.isRestReported(end: after(130), at: after(130)) && phone.restAlert(at: after(130)) == after(150))
+        // Angehalten wartet niemand, und nach dem Ende gibt es nichts mehr zu melden.
+        phone.step(by: .phone, at: after(131)) { $0.pauseTraining(at: after(131)) }
+        #expect(phone.restAlert(at: after(132)) == nil)
+        phone.step(by: .phone, at: after(133)) { $0.resumeTraining(at: after(133)) }
+        phone.endRest()
+        #expect(phone.restAlert(at: after(134)) == nil && phone.isRestReported(end: after(130), at: after(134)))
     }
 
     // MARK: Ende
@@ -354,6 +397,91 @@ import Testing
         #expect(phone.end == after(100) && phone.set(first)?.done == true && phone.runningSet == nil)
         // Ohne Messung trägt das iPhone ein.
         #expect(watch.ended(at: after(100), measuredByWatch: false).watchEntry == nil)
+    }
+
+    /// Auf einem Gerät wieder geöffnet, auf dem anderen ohne Verbindung beendet: Der Satz kommt nicht als erledigt zurück, egal wer beendet.
+    @Test func zurueckgenommenerHakenBleibtOffen() throws {
+        var (phone, watch) = pair(block())
+        let first = id(phone, 0), second = id(phone, 1)
+        for (set, time) in [(first, 10.0), (second, 100.0)] {
+            phone.step(by: .phone, at: after(time)) { $0.startSet(set, at: after(time)) }
+            phone.step(by: .phone, at: after(time + 30)) { $0.finishSet(isTimed: false, at: after(time + 30)) }
+        }
+        watch.merge(try sent(phone))
+        phone.step(by: .phone, at: after(140)) { $0.reopen(first, at: after(140)) }
+        // Am iPhone beendet: Die Uhr hielt den Satz noch für erledigt.
+        let onPhone = phone.ended(at: after(200), measuredByWatch: true)
+        var follower = watch
+        follower.complete(with: onPhone.wire, last: phone.wire)
+        #expect(follower.doneSets == 1 && follower.set(second)?.done == true && follower.end == after(200) && follower.watchEntry == false)
+        // Auf der Uhr beendet, mit und ohne ihren letzten Stand.
+        let onWatch = watch.ended(at: after(200), measuredByWatch: true)
+        for last in [watch.wire, nil] {
+            var target = phone
+            target.gather(onWatch.wire, last: last)
+            #expect(target.set(first)?.done == false && target.set(second)?.done == true && target.end == nil)
+        }
+        // Umgekehrt: Nur die Uhr weiß, dass er wieder offen ist.
+        var known = phone
+        known.merge(try sent(watch))
+        watch.step(by: .watch, at: after(150)) { $0.reopen(second, at: after(150)) }
+        known.gather(watch.ended(at: after(200), measuredByWatch: true).wire, last: watch.wire)
+        #expect(known.doneSets == 0)
+    }
+
+    /// Erledigt gelöscht bleibt gelöscht, offen gelöscht und auf der Uhr geschafft kommt zurück.
+    @Test func geloeschterSatzNachDemEnde() throws {
+        var (phone, watch) = pair(block())
+        let first = id(phone, 0), second = id(phone, 1)
+        watch.step(by: .watch, at: after(10)) { $0.startSet(first, at: after(10)) }
+        watch.step(by: .watch, at: after(40)) { $0.finishSet(isTimed: false, at: after(40)) }
+        phone.merge(try sent(watch))
+        phone.step(by: .phone, at: after(50)) { $0.edit { $0.blocks[0].sets.removeAll { $0.id == first || $0.id == second } } }
+        watch.step(by: .watch, at: after(60)) { $0.startSet(second, at: after(60)) }
+        watch.step(by: .watch, at: after(90)) { $0.finishSet(isTimed: false, at: after(90)) }
+        let ended = watch.ended(at: after(100), measuredByWatch: true)
+        for last in [watch.wire, nil] {
+            var target = phone
+            target.gather(ended.wire, last: last)
+            #expect(target.set(first) == nil && target.set(second)?.done == true)
+        }
+    }
+
+    /// Das iPhone wartet nach dem Ende auf den Eintrag der Uhr. Sagt sie, dass sie nicht gemessen hat, trägt es gleich selbst ein statt nach zwei Stunden.
+    @Test func uhrHatDochNichtGemessen() {
+        let (phone, watch) = pair(block())
+        var done = phone.ended(at: after(100), measuredByWatch: true)
+        done.complete(with: watch.ended(at: after(110), measuredByWatch: false))
+        #expect(done.watchEntry == nil && done.end == after(100))
+        // Hat sie eingetragen, bleibt es dabei, und ein eigener Eintrag wird nicht zu einem versprochenen.
+        done.watchEntry = true; done.complete(with: watch.ended(at: after(110), measuredByWatch: false))
+        #expect(done.watchEntry == true)
+        done.watchEntry = nil; done.complete(with: watch.ended(at: after(110), measuredByWatch: true))
+        #expect(done.watchEntry == nil)
+    }
+
+    /// Ein gelöschtes oder verworfenes Training kommt mit keiner Nachricht zurück, und was die Uhr dazu schon eingetragen hat, nimmt sie wieder heraus.
+    @Test func geloeschtesBleibtGeloescht() throws {
+        let session = pair(block()).phone, id = session.id, empty = UUID()
+        var closed = ClosedTrainings()
+        #expect(closed.answer(to: .recorded(sessionID: id)) == .handle && closed.fate(of: id) == nil)
+        closed.remember(id, as: .removed)
+        #expect(closed.answer(to: .state(session, exercises: [])) == .reply(.discarded(sessionID: id)))
+        #expect(closed.answer(to: .recorded(sessionID: id)) == .reply(.deleted(sessionID: id)))
+        for message: TrainingMessage in [.finished(session, last: session), .interrupted(session, last: session), .notRecorded(sessionID: id), .pulse(sessionID: id, bpm: 120, measuredAt: start), .discarded(sessionID: id)] {
+            #expect(closed.answer(to: message) == .ignore)
+        }
+        #expect(closed.answer(to: .ask) == .handle && closed.answer(to: .recorded(sessionID: UUID())) == .handle)
+        // Ohne einen Satz auf der Uhr beendet: Sein Eintrag bleibt, nur zurück kommt es nicht. Später gelöscht zählt mehr, umgekehrt nicht.
+        closed.remember(empty, as: .empty)
+        #expect(closed.answer(to: .recorded(sessionID: empty)) == .ignore)
+        closed.remember(empty, as: .removed); closed.remember(id, as: .empty)
+        #expect(closed.fate(of: empty) == .removed && closed.fate(of: id) == .removed)
+        // Übersteht den Neustart und wächst nicht endlos.
+        var read = try JSONDecoder().decode(ClosedTrainings.self, from: JSONEncoder().encode(closed))
+        #expect(read == closed)
+        for _ in 0..<49 { read.remember(UUID(), as: .removed) }
+        #expect(read.fate(of: id) == .removed && read.fate(of: empty) == nil)
     }
 
     @Test func woerterFuerDieAnstrengung() { #expect(EffortWords.all.count == 10 && Set(EffortWords.all).count == 10) }

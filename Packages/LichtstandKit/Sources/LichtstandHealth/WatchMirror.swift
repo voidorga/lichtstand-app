@@ -26,8 +26,6 @@ public final class WatchMirror {
         }
     }
 
-    public var isConnected: Bool { session != nil }
-
     /// Öffnet die App auf der Uhr und bittet sie, eine Trainingssitzung zu beginnen.
     public func startWatchApp() async throws {
         let configuration = HKWorkoutConfiguration()

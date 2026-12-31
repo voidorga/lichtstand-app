@@ -130,6 +130,8 @@ import Testing
     /// Ohne Gerät, abgeschaltet oder veraltet steht kein Puls da, und nie eine 0.
     @Test func pulsNurSolangeErStimmt() {
         #expect(TrainingPulse(bpm: 0, measuredAt: start) == nil && TrainingPulse(bpm: 400, measuredAt: start) == nil)
+        // Die Uhr am Handgelenk geht eine Stunde vor: Der Wert gilt trotzdem nur 30 Sekunden.
+        #expect(TrainingPulse(bpm: 118, measuredAt: after(3610), now: after(10))?.end == after(40))
         var session = training()
         session.startSet(session.blocks[0].sets[0].id, at: after(5)); session.finishSet(isTimed: false, at: after(10))
         let pulse = TrainingPulse(bpm: 118, measuredAt: after(10))

@@ -127,6 +127,8 @@ private struct StaysVisible: ViewModifier {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
                 let screen = WKInterfaceDevice.current().screenBounds
+                // Die Nachbarseite einer waagerechten `TabView` ist vielleicht schon da, liegt aber ganz daneben.
+                if let frame, frame.minX >= screen.maxX || frame.maxX <= screen.minX { return }
                 guard let frame, screen.contains(frame) else { fatalError("\(name) ist ohne Scrollen nicht ganz zu sehen: \(String(describing: frame)) in \(screen)") }
             }
         #else

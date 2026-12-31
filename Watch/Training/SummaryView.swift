@@ -11,34 +11,49 @@ struct SummaryView: View {
     }
 }
 
-/// Gefühlte Anstrengung von 1 bis 10 mit der Krone. Beginnt wie auf dem iPhone in der Mitte der Skala.
+/// Gefühlte Anstrengung von 1 bis 10 mit der Krone. Gewählt ist erst etwas, wenn sich die Krone bewegt hat: Niemand sichert einen Wert, den er nicht
+/// gewählt hat. Bis dahin heißt der Knopf „Überspringen“, wie auf dem iPhone.
 private struct Anstrengung: View {
     @Environment(TrainingRunner.self) private var runner
     @FocusState private var hasCrown: Bool
+    /// Die Krone beginnt in der Mitte der Skala, wie der Bogen auf dem iPhone.
     @State private var value = 6.0
+    @State private var isChosen = Anstrengung.startsChosen
     private var level: Int { min(max(Int(value.rounded()), 1), 10) }
+
+    private static var startsChosen: Bool {
+        #if DEBUG
+        return Pruefansicht.training == .anstrengung
+        #else
+        return false
+        #endif
+    }
 
     var body: some View {
         UhrSeite(head: .word("Geschafft", Theme.Fitness.tintText), tone: Theme.strength) {
             VStack(spacing: 2) {
                 Text.ganz("Wie anstrengend war es?").font(.footnote).foregroundStyle(Theme.Fitness.bright).lineLimit(1).minimumScaleFactor(0.7)
                 VStack(spacing: 2) {
-                    Text(verbatim: "\(level)").font(.figure(58)).foregroundStyle(Theme.Fitness.workSign).lineLimit(1).minimumScaleFactor(0.5)
-                    Text.ganz(WatchText.effort(level)).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(verbatim: isChosen ? "\(level)" : "–").font(.figure(58)).foregroundStyle(isChosen ? Theme.Fitness.workSign : Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.5)
+                    // Ohne Wahl hält die Zeile nur ihren Platz, sonst spränge die Zahl beim ersten Drehen.
+                    Text.ganz(WatchText.effort(level)).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7).opacity(isChosen ? 1 : 0)
                 }
+                .contentShape(.rect)
+                .onTapGesture { if !isChosen { WKInterfaceDevice.current().play(.click); isChosen = true } }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Anstrengung").accessibilityValue("\(level) von 10, \(WatchText.effort(level))")
-                .accessibilityAdjustableAction { value = min(max(Double(level) + ($0 == .increment ? 1 : -1), 1), 10) }
+                .accessibilityLabel("Anstrengung").accessibilityValue(isChosen ? "\(level) von 10, \(WatchText.effort(level))" : "Keine Angabe")
+                .accessibilityAdjustableAction { value = min(max(Double(level) + ($0 == .increment ? 1 : -1), 1), 10); isChosen = true }
                 HStack(spacing: 4) {
-                    ForEach(1..<11, id: \.self) { step in Capsule().fill(step <= level ? Theme.strength : Theme.Uhr.open).frame(height: 9) }
+                    ForEach(1..<11, id: \.self) { step in Capsule().fill(isChosen && step <= level ? Theme.strength : Theme.Uhr.open).frame(height: 9) }
                 }.padding(.horizontal, 10).padding(.top, 6).accessibilityHidden(true)
                 Spacer(minLength: 4)
-                UhrKnopf("Sichern") { runner.rate(Double(level)) }.handGestureShortcut(.primaryAction)
+                UhrKnopf(isChosen ? "Sichern" : "Überspringen", role: isChosen ? .main : .plain) { runner.rate(isChosen ? Double(level) : nil) }.handGestureShortcut(.primaryAction)
             }
             .padding(.horizontal, 6)
             .focusable()
             .focused($hasCrown)
             .digitalCrownRotation($value, from: 1, through: 10, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+            .onChange(of: value) { isChosen = true }
             .onAppear { hasCrown = true }
         }
     }
@@ -49,15 +64,14 @@ private struct Abschluss: View {
     @Environment(TrainingRunner.self) private var runner
 
     var body: some View {
-        UhrSeite(head: .word("Gesichert", Theme.Fitness.doneText), tone: Theme.good) {
+        UhrSeite(head: .word(summary.waitsForUnlock ? "Geschafft" : "Gesichert", Theme.Fitness.doneText), tone: Theme.good) {
             VStack(alignment: .leading, spacing: 5) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text.ganz(summary.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
-                    if summary.hasRecord {
-                        HStack(spacing: 5) {
-                            Image(systemName: "trophy").font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
-                            Text.ganz("Neuer Rekord").font(.system(.footnote, weight: .semibold)).lineLimit(1)
-                        }.foregroundStyle(Theme.Fitness.tintText)
+                    if summary.waitsForUnlock {
+                        line("lock", "Gesichert nach dem Entsperren", Theme.Fitness.bright)
+                    } else if summary.hasRecord {
+                        line("trophy", "Neuer Rekord", Theme.Fitness.tintText)
                     }
                 }.padding(.horizontal, 6)
                 Grid(horizontalSpacing: 6, verticalSpacing: 5) {
@@ -69,6 +83,13 @@ private struct Abschluss: View {
                 UhrKnopf("Fertig") { WKInterfaceDevice.current().play(.click); runner.close() }.handGestureShortcut(.primaryAction)
             }.padding(.horizontal, 6)
         }
+    }
+
+    private func line(_ symbol: String, _ text: String, _ color: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
+            Text.ganz(text).font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        }.foregroundStyle(color)
     }
 
     private var rows: [[Kachel]] { stride(from: 0, to: tiles.count, by: 2).map { Array(tiles[$0..<min($0 + 2, tiles.count)]) } }
