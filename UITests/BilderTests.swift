@@ -245,7 +245,7 @@ final class BilderTests: XCTestCase {
         }
     }
 
-    /// Jede Kulisse sieht hinter der Übersicht anders aus, mit und ohne Glas und in größter Schrift. Verglichen wird der Streifen neben und über den Ringen.
+    /// Jede Kulisse sieht hinter der Übersicht anders aus, auch in größter Schrift. Verglichen wird der Streifen neben und über den Ringen.
     func testKulissen() {
         var shots: [(name: String, image: CGImage)] = []
         for name in ["weather", "dunes", "sky", "none"] {
@@ -269,6 +269,11 @@ final class BilderTests: XCTestCase {
         showScreens(["heute", "tagebuch", "training", "koerper", "schlaf", "belastung", "assistent", "blutalter", "dokumente"], pages: 2, prefix: "ohneglas-", options: ["-wetter", "-ohneglas"])
         showScreens(["heute", "assistent"], pages: 2, prefix: "riesig-ohneglas-", options: ["-ohneglas", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let user = Bediener("heute", options: ["-ohneglas"]); user.expect("Heute", timeout: 20); user.settle()
+        // Ohne das Glas von iOS teilen sich beide einen Platz in der Kopfleiste, die `smallTargets` auslässt.
+        for name in ["Zur Seite Fitness", "Einstellungen"] {
+            let size = user.app.buttons[name].firstMatch.frame.size
+            XCTAssertGreaterThanOrEqual(min(size.width, size.height), 43.5, "„\(name)“ ist oben zu klein: \(size)")
+        }
         user.tap(user.app.tabBars.buttons["Eintragen"]); user.settle(); user.photograph("ohneglas-plus", in: self)
     }
 

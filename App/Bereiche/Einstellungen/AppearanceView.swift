@@ -19,15 +19,21 @@ struct AppearanceView: View {
 
 // MARK: Wetter
 
+private extension AppModel {
+    /// Eingeschaltet, aber nichts da. Solange noch brauchbares Wetter da ist, fehlt nichts.
+    var lacksWeather: Bool { data.settings.weatherEnabled && WeatherService.shared.current == nil && WeatherService.shared.problem != nil }
+    /// Ob der Himmel gerade dem Wetter folgen kann.
+    var showsWeather: Bool { data.settings.weatherEnabled && !lacksWeather }
+}
+
 private struct WetterAbschnitt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
 
     private var service: WeatherService { .shared }
     private var isOn: Bool { model.data.settings.weatherEnabled }
-    /// Solange noch brauchbares Wetter da ist, fehlt nichts.
     private var problem: String? {
-        guard isOn, service.current == nil, service.problem != nil else { return nil }
+        guard model.lacksWeather else { return nil }
         let text = service.lacksLocation ? "Für das Wetter fehlt der Standort. Du kannst ihn in den iOS-Einstellungen unter Lichtstand erlauben." : "Das Wetter ließ sich nicht laden."
         return model.data.settings.scenery == .weather ? text + " Bis dahin folgt der Himmel der Uhrzeit." : text
     }
@@ -81,19 +87,16 @@ private struct KulisseAbschnitt: View {
             .accessibilityElement(children: .contain).accessibilityLabel("Kulisse")
             .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
         } header: { FormTitel("Kulisse") } footer: {
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text.ganz(sentence)
-                Text.ganz("Du wählst das Wetter, eine feste Kulisse oder keine.")
-            }
+            Text.ganz(sentence)
         }
         .listRowBackground(Theme.card)
     }
 
     private var sentence: String {
         switch model.data.settings.scenery {
-        case .weather: model.data.settings.weatherEnabled ? "Der Himmel oben in der Übersicht zeigt Wetter und Tageszeit." : "Der Himmel oben in der Übersicht folgt nur der Uhrzeit."
-        case .dunes: "Oben in der Übersicht stehen immer die Dünen."
-        case .sky: "Oben in der Übersicht steht immer derselbe klare Himmel."
+        case .weather: model.showsWeather ? "Der Himmel oben in der Übersicht zeigt Wetter und Tageszeit." : "Der Himmel oben in der Übersicht folgt nur der Uhrzeit."
+        case .dunes: "Oben in der Übersicht stehen die Dünen, egal wie das Wetter ist."
+        case .sky: "Oben in der Übersicht steht ein klarer Himmel, egal wie das Wetter ist."
         case .none: "Oben in der Übersicht steht ein ruhiger, dunkler Grund."
         }
     }
@@ -114,7 +117,7 @@ private struct KulisseAbschnitt: View {
 
     @ViewBuilder private func picture(_ scenery: Scenery) -> some View {
         switch scenery {
-        case .weather: image(.himmelBedeckt)
+        case .weather: image(model.showsWeather ? .himmelBedeckt : .himmelAbend)
         case .dunes: image(.landschaftDuenen)
         case .sky: image(.himmelKlar)
         case .none: Theme.page.overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.solidEdge, lineWidth: 1) }
@@ -205,7 +208,7 @@ private struct GlasVorschau: View {
     }
 }
 
-// MARK: Bewegung
+// MARK: Neigung
 
 private struct NeigungAbschnitt: View {
     @Environment(AppModel.self) private var model
@@ -215,22 +218,20 @@ private struct NeigungAbschnitt: View {
         Section {
             // Gesperrt steht er auf „aus“, die eigene Wahl bleibt gespeichert.
             Toggle(isOn: Binding(get: { glass.movesLight }, set: { isOn in model.update(\.settings, recompute: false) { $0.lightFollowsTilt = isOn } })) {
-                FarbLabel("Licht folgt der Neigung", "iphone.radiowaves.left.and.right", Theme.load)
+                FarbLabel("Licht folgt der Neigung", "iphone.radiowaves.left.and.right", Theme.load, detail: needsGlass ? "Nur mit Glas" : nil)
             }
             .disabled(glass.tiltBlock != nil)
-        } header: { FormTitel("Bewegung") } footer: {
-            if let block = glass.tiltBlock { Sperrgrund(text: reason(block)) } else { Text.ganz("Der Glanz auf dem Glas wandert, wenn du das iPhone kippst.") }
+        } footer: {
+            if glass.tiltBlock == .motion {
+                Sperrgrund(text: "In den iOS-Einstellungen ist „Bewegung reduzieren“ an. Deshalb bleibt das Licht ruhig.")
+            } else {
+                Text.ganz("Der Glanz auf dem Glas wandert, wenn du das iPhone kippst.")
+            }
         }
         .listRowBackground(Theme.card)
     }
 
-    private func reason(_ block: GlassLook.TiltBlock) -> String {
-        switch block {
-        case .transparency: "In den iOS-Einstellungen ist „Transparenz reduzieren“ an. Ohne Glas gibt es keinen Glanz."
-        case .withoutGlass: "Oben ist „Ohne Glas“ gewählt. Ohne Glas gibt es keinen Glanz."
-        case .motion: "In den iOS-Einstellungen ist „Bewegung reduzieren“ an. Deshalb bleibt das Licht ruhig."
-        }
-    }
+    private var needsGlass: Bool { glass.tiltBlock == .withoutGlass || glass.tiltBlock == .transparency }
 }
 
 /// Warum eine Wahl gerade gesperrt ist.
