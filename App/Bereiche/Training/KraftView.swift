@@ -12,6 +12,10 @@ struct KraftView: View {
     @State private var asksFinish = false
     @State private var asksDiscard = false
     @State private var blockToRemove: UUID?
+    @State private var photos = Trainingsfotos.shared
+    @State private var showsCamera = false
+    /// Das Foto, das gerade dazukam. Der Hinweis verschwindet von selbst.
+    @State private var savedPhoto: StoredPhoto?
     /// Geräte mit Balken für die Home-Geste halten unten schon Platz frei.
     @State private var hasHomeBar = true
     @FocusState private var focus: SatzFeld?
@@ -35,7 +39,15 @@ struct KraftView: View {
         // Der Griff steht im Kopf und ist dort auch ein Knopf.
         .presentationDragIndicator(.hidden).presentationCornerRadius(34).presentationBackground(control.finished == nil ? AnyShapeStyle(Theme.page) : AnyShapeStyle(.clear))
         .modifier(KraftSignale(control: control))
-        .onDisappear { control.saveNow(); setVisible(false) }
+        // Unter der Kamera läuft die Seite weiter, sonst käme dort eine Mitteilung zum Pausenende und der Bildschirm ginge aus.
+        .onDisappear { control.saveNow(); if !showsCamera || control.isClosed { setVisible(false) } }
+        .fullScreenCover(isPresented: $showsCamera, onDismiss: { if !control.isClosed { setVisible(true) } }) { TrainingKamera(training: control.id, kept: { savedPhoto = $0 }) }
+        .task(id: savedPhoto?.id) {
+            guard savedPhoto != nil else { return }
+            AccessibilityNotification.Announcement("Foto gesichert").post()
+            await Kurzmeldung.wait(.seconds(2.5))
+            if !Task.isCancelled { savedPhoto = nil }
+        }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }
         // Nach dem Sichern schließt mit dem Abschluss auch diese Seite, egal ob über einen Knopf oder durch Wischen.
         .sheet(item: $sheet, onDismiss: { if control.finished != nil { dismiss() } }) { sheet in sheetContent(sheet) }
@@ -64,6 +76,7 @@ struct KraftView: View {
 
     private func appear(_ reader: ScrollViewProxy) {
         setVisible(true)
+        photos.load(control.id, model)
         control.showActivity()
         Task { showCurrent(reader) }
         openMissingField()
@@ -109,12 +122,20 @@ struct KraftView: View {
         return "\(open) von \(open + done) Sätzen \(open == 1 ? "ist" : "sind") noch offen. Nur erledigte Sätze werden gesichert."
     }
     private var discardText: String {
-        let done = control.doneSets, end = "Das lässt sich nicht zurücknehmen."
+        let done = control.doneSets, count = photos.photos(of: control.id).count, end = "Das lässt sich nicht zurücknehmen."
+        let shots = count == 1 ? "das Foto" : "alle Fotos"
         switch done {
-        case 0: return "Noch kein Satz ist erledigt. \(end)"
-        case 1: return "Dein erledigter Satz wird gelöscht. \(end)"
-        default: return "Deine \(TrainingText.word(done)) erledigten Sätze werden gelöscht. \(end)"
+        case 0: return count == 0 ? "Noch kein Satz ist erledigt. \(end)" : "Noch kein Satz ist erledigt. \(count == 1 ? "Das Foto" : "Alle Fotos") von heute \(count == 1 ? "wird" : "werden") gelöscht. \(end)"
+        case 1: return count == 0 ? "Dein erledigter Satz wird gelöscht. \(end)" : "Dein erledigter Satz und \(shots) von heute werden gelöscht. \(end)"
+        default: return "Deine \(TrainingText.word(done)) erledigten Sätze \(count == 0 ? "" : "und \(shots) von heute ")werden gelöscht. \(end)"
         }
+    }
+
+    /// Sind schon zehn da, geht es statt zur Kamera zu den Fotos, dort lässt sich eins löschen.
+    private func shoot() {
+        finishTyping()
+        photos.load(control.id, model)
+        if photos.photos(of: control.id).count < Trainingsfotos.most { showsCamera = true } else { sheet = .photos }
     }
 
     // MARK: Inhalt
@@ -125,7 +146,7 @@ struct KraftView: View {
         ScrollView { content.padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xl) }
             .scrollDismissesKeyboard(.interactively)
             .unterLeisteAusblenden(isBelowPills: true)
-            .safeAreaBar(edge: .top) { KraftKopf(control: control, minimize: minimize, finish: finish) { menu } }
+            .safeAreaBar(edge: .top) { KraftKopf(control: control, photos: photos.photos(of: control.id).count, minimize: minimize, shoot: shoot, finish: finish) { menu } }
             .overlay { if focus == nil, hasSets || control.isPaused { KraftVerlauf(stage: control.stage) } }
             // Der Abstand hält den Satz, zu dem gerollt wird, über dem Verlauf.
             .safeAreaInset(edge: .bottom, spacing: focus == nil ? 36 : Theme.Space.s) { bottom(show: show) }
@@ -195,6 +216,7 @@ struct KraftView: View {
                 if control.isPaused { Button("Weiter trainieren", systemImage: "play") { Haptic.tap.play(); control.resume() } } else { Button("Training pausieren", systemImage: "pause") { Haptic.tap.play(); finishTyping(); control.pause() } }
                 Button("Übung hinzufügen", systemImage: "plus") { Haptic.tap.play(); present(.add) }
                 if control.session.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "list.bullet") { Haptic.tap.play(); present(.reorder) } }
+                Button("Fotos ansehen", systemImage: "photo") { Haptic.tap.play(); present(.photos) }
                 Button("Notiz zum Training", systemImage: "doc.text") { Haptic.tap.play(); present(.note(.session)) }
             }
             Section { Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); present(.settings) } }
@@ -205,8 +227,11 @@ struct KraftView: View {
 
     /// Beim Tippen steht hier die Leiste der Tastatur, angehalten die beiden Knöpfe, ein Hinweis bleibt darüber. Ohne Sätze gibt es nichts zu starten.
     @ViewBuilder private func bottom(show: @escaping () -> Void) -> some View {
-        if focus != nil || control.isPaused || hasSets || control.hint != nil {
+        if focus != nil || control.isPaused || hasSets || control.hint != nil || savedPhoto != nil {
             VStack(spacing: Theme.Space.s) {
+                if let savedPhoto {
+                    FotoMeldung(text: "Foto gesichert") { FotoBild(photo: savedPhoto, side: 200).frame(width: 32, height: 32).clipShape(.rect(cornerRadius: 10, style: .continuous)) }
+                }
                 if let hint = control.hint { KraftHinweis(text: hint).padding(.horizontal, 18) }
                 if let focus, let block = control.session.blocks.block(containing: focus.setID), let set = control.set(focus.setID) {
                     KraftEingabe(part: focus.part, stepText: TrainingSets.stepText(focus, block: block, weightStep: weightStep(focus)), showsPlates: showsPlates(focus), isTimed: set.done ? nil : set.isTimed, step: step, plates: openPlates,
@@ -302,6 +327,7 @@ struct KraftView: View {
         case .reorder: KraftReihenfolge(control: control)
         case .finish: KraftAbschluss(control: control) { self.sheet = nil }
         case .settings: KraftEinstellungen()
+        case .photos: TrainingsfotosSeite(training: control.id)
         case .note(let topic): KraftNotizBlatt(control: control, topic: topic)
         case .kind(let id):
             if let block = control.session.blocks.block(containing: id), let set = control.set(id) {
@@ -369,7 +395,7 @@ private struct KraftLeer: View {
 
 /// Blätter über dem laufenden Training.
 enum KraftBlatt: Identifiable, Hashable {
-    case add, replace(UUID), detail(String), plates(Double), reorder, finish, settings, note(KraftNotiz), kind(UUID), rest(UUID), restForAll(UUID)
+    case add, replace(UUID), detail(String), plates(Double), reorder, finish, settings, photos, note(KraftNotiz), kind(UUID), rest(UUID), restForAll(UUID)
     var id: Self { self }
 }
 

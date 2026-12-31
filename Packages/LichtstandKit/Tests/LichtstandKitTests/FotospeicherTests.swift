@@ -129,6 +129,62 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: store.folder.path))
     }
 
+    // MARK: Trainingsfotos
+
+    /// Wird mitten im Sichern alles gelöscht, darf das späte Foto den Ordner der Art nicht wieder anlegen. Er hätte sein Merkmal für die Gerätesicherung nicht.
+    @Test func spaetesFotoLegtNichtsNeuAn() throws {
+        defer { clean() }
+        let owner = UUID(), kind = PhotoKind.training
+        #expect(throws: (any Error).self) { try store.makePlace(of: owner, kind) }
+        #expect(!FileManager.default.fileExists(atPath: store.folder.path))
+        try store.add(photo(), to: owner, kind, date: start)
+        // Ein schon vorhandener Ordner ist kein Fehler, eine Datei an seiner Stelle schon.
+        let place = try store.makePlace(of: owner, kind), blocked = UUID()
+        #expect(try store.photos(of: owner, kind).first?.url.deletingLastPathComponent().path == place.path)
+        try Data().write(to: place.deletingLastPathComponent().appendingPathComponent(blocked.uuidString))
+        #expect(throws: (any Error).self) { try store.add(photo(), to: blocked, kind, date: start) }
+    }
+
+    @Test func hoechstensZehnJeTraining() throws {
+        defer { clean() }
+        let owner = UUID(), second = UUID()
+        for n in 0..<10 { try store.add(photo(), to: owner, .training, date: start.addingTimeInterval(Double(n))) }
+        #expect(throws: PhotoStore.Problem.full) { try store.add(photo(), to: owner, .training, date: start) }
+        try store.add(photo(2048, 1536), to: second, .training, date: start)
+        try store.remove(try #require(try store.photos(of: owner, .training).first))
+        try store.add(photo(), to: owner, .training, date: start)
+        #expect(try store.photos(of: owner, .training).count == 10 && store.photos(of: second, .training).count == 1)
+    }
+
+    /// „Alle Trainingsfotos löschen“ trifft auch Fotos ohne Training, aber nichts anderes.
+    @Test func eineArtLoeschen() throws {
+        defer { clean() }
+        #expect(try store.usage(.training) == PhotoUsage())
+        try store.removeAll(.training)
+        let first = UUID(), second = UUID(), size = jpeg().count
+        for owner in [first, first, second] { try store.add(photo(), to: owner, .training, date: start) }
+        let portrait = try store.add(photo(), to: first, .profile, date: start)
+        #expect(try store.usage(.training) == PhotoUsage(photos: 3, owners: 2, bytes: 3 * size))
+        // Ein leerer Ordner zählt nicht als Training mit Fotos.
+        for photo in try store.photos(of: second, .training) { try store.remove(photo) }
+        #expect(try store.usage(.training) == PhotoUsage(photos: 2, owners: 1, bytes: 2 * size))
+        try store.removeAll(.training)
+        #expect(try store.usage(.training) == PhotoUsage() && store.photos(of: first, .profile) == [portrait])
+        #expect(FileManager.default.fileExists(atPath: store.folder.appendingPathComponent("training").path))
+    }
+
+    @Test func namenImExport() throws {
+        defer { clean() }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let owner = UUID(), second = UUID()                 // start: 15. Januar 2027, 8 Uhr
+        let one = try store.add(photo(), to: owner, .training, date: start), two = try store.add(photo(), to: second, .training, date: start.addingTimeInterval(20))
+        let late = try store.add(photo(), to: owner, .training, date: start.addingTimeInterval(3 * 3600 + 5 * 60))
+        try store.add(photo(), to: owner, .profile, date: start)
+        let files = try store.exportFiles(.training, name: "Training", calendar: calendar)
+        #expect(files == ["Training 2027-01-15 08-00.jpg": one.url, "Training 2027-01-15 08-00 (2).jpg": two.url, "Training 2027-01-15 11-05.jpg": late.url])
+    }
+
     /// Endet die App beim Anlegen einer Art ohne Sicherung, bleibt nur der Entwurf liegen. Der nächste Versuch räumt ihn weg und markiert den richtigen Ordner.
     @Test func abbruchBeimAnlegen() throws {
         defer { clean() }
@@ -166,6 +222,17 @@ import Testing
         #expect(store.isBackedUp(other))
         try store.setBackup(false, for: other)
         #expect(!store.isBackedUp(other) && store.isBackedUp(.profile))
+    }
+
+    /// Aus ist der Standard, und die Wahl übersteht „Alle Trainingsfotos löschen“.
+    @Test func trainingsfotosOhneSicherung() throws {
+        defer { clean() }
+        #expect(!store.isBackedUp(.training))
+        try store.add(photo(), to: UUID(), .training, date: start)
+        #expect(!store.isBackedUp(.training))
+        try store.setBackup(true, for: .training); try store.removeAll(.training)
+        try store.add(photo(), to: UUID(), .training, date: start)
+        #expect(store.isBackedUp(.training))
     }
     #endif
 

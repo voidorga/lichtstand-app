@@ -200,6 +200,7 @@ hits=$(grep -rnE 'Toggle\(.*\.labelsHidden\(\)' App --include='*.swift' | grep -
 ohne_maske=(
   App/Bereiche/Assistent/AssistentView.swift      # blendet an einer Stelle für alle drei Seiten aus, das prüft die nächste Zeile
   App/Bereiche/Assistent/GespraecheBeispiel.swift # Prüfansicht, nur beim Entwickeln
+  App/Bereiche/Training/FotoAufnahme.swift        # „Kein Zugriff auf die Kamera“ rollt unter dem eigenen Kopf mit dem X und reicht nie bis zur Uhrzeit
   App/Bereiche/Zyklus/ZyklusFaelle.swift          # Prüfansicht, nur beim Entwickeln
   App/Kern/Ladeseite.swift                        # Platzhalter, rollt nicht (scrollDisabled)
   App/Kern/EintragMenue.swift                     # Menü hinter dem Plus, liegt unten in eigenem Glas und reicht nie bis zur Uhrzeit
@@ -303,7 +304,8 @@ begruendet() {      # Aufruf: begruendet <Kategorie> <Suchmuster>
   for target in App Watch Widgets WatchWidgets; do
     dirs=("$target" Packages/LichtstandKit/Sources)
     case $target in App) dirs+=(KraftKnoepfe) ;; Widgets) dirs+=(WidgetsGemeinsam WidgetsAnsichten KraftKnoepfe) ;; WatchWidgets) dirs+=(WidgetsGemeinsam KomplikationAnsichten) ;; esac
-    grep -rqE "$2" "${dirs[@]}" --include='*.swift' || continue
+    # `asset.creationDate` gehört zur Fotos-App (PHAssetCreationRequest), nicht zu einer Datei.
+    [ -n "$(grep -rhE "$2" "${dirs[@]}" --include='*.swift' | grep -vE '^ *asset\.creationDate = date$')" ] || continue
     grep -qs "NSPrivacyAccessedAPICategory$1<" "$target/PrivacyInfo.xcprivacy" || hits+="$target: $1"$'\n'
   done
 }
@@ -410,25 +412,36 @@ hits=$(grep -E 'PrivateCloudCompute|LanguageModelSession\([^)]*model:|LanguageMo
 [ -n "$hits" ] && report "Sprachmodell, das nicht sicher auf dem iPhone läuft. Lösung: LanguageModelSession(instructions: …), das nimmt immer SystemLanguageModel.default." "$hits"
 
 # Eigene Fotos, die bleiben (Fotomappe). Auch dass es eins gibt, erfährt niemand.
-fotos='Fotomappe|FotoFehler|Fotoleser|FotoBeispiel|Photo(Store|Kind|Crop)([^A-Za-z]|$)|StoredPhoto|CleanPhoto|ProfilFoto|Profilbild[A-Z]|ProfilKreis|Profil(Karte|Kopf|Knopf)\(|"fotos["/]|\.portrait([^A-Za-z]|$)'
+fotos='Trainingsfoto|TrainingKamera|fotoSession|fotoTitle|(^|[^A-Za-z])Foto(Aufnahme|Eingang|Knopf|Fehlerzeile|Meldung|Stand|Kapsel|Bild|Platz|Gross|sicherung|streifen)|Photo(Usage|Moment)([^A-Za-z]|$)|photoMoment|Kamera(Geraet|Bild|Zoom)|Fotomappe|FotoFehler|Fotoleser|FotoBeispiel|Photo(Store|Kind|Crop)([^A-Za-z]|$)|StoredPhoto|CleanPhoto|ProfilFoto|Profilbild[A-Z]|ProfilKreis|Profil(Karte|Kopf|Knopf)\(|"fotos["/]|\.portrait([^A-Za-z]|$)'
+# Fotos aus dem Training: Kamera, Fotoseite, Streifen und Einstellungen. In den Dateien aus `mitfoto` steht auch anderes, dort gelten feste Zeilen.
+trainingsfotos=("$kit"/Ablauf/Fotomoment.swift App/Kern/Trainingsfotos.swift App/Bereiche/Training/{FotoAufnahme,FotoGross,Fotosicherung,Fotostreifen,Kamera,KameraGeraet,TrainingKamera,TrainingsfotosEinstellungen,TrainingsfotosSeite,TrainingsfotosBeispiel,TrainingsfotosKanarie}.swift)
+mitfoto=(App/Kern/AppModel.swift App/Bereiche/Assistent/{Kanarie,Probefoto}.swift App/Bereiche/Training/{KraftEinstellungen,KraftSteuerung,KraftView,TrainingDetailView}.swift)
 guarded "Eigene Fotos" "$fotos" \
   "Sie bleiben in Fotomappe.swift und den Ansichten, die sie zeigen, und gehen an kein Sprachmodell, keinen Server, keine Uhr, kein Widget und in keine Mitteilung." \
-  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/{Fotomappe,Kopfleiste,LocalStore,Pruefansicht}.swift \
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/{Fotomappe,Kopfleiste,LocalStore,Pruefansicht}.swift "${trainingsfotos[@]}" "${mitfoto[@]}" \
   App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie,DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift
 # Wie bei den Dokumenten: In diesen Dateien sind nur ganze, feste Zeilen erlaubt.
 erlaubt='try Fotomappe\.store\.erase\(\)$|Fotomappe\.shared\.forget\(\)$|case \.fotomappe: FotomappeProbe\(\)$|ProfilFoto\(size: 33\) \{$|let picture = Fotomappe\.shared\.portrait == nil \? "" : "Profilbild, "$'
 erlaubt+='|ProfilKnopf\(\)$|ProfilKopf\(profile: draft, goal: \$goal\)$|Section \{ NavigationLink \{ ProfilView\(\)\.arrivalHaptic\(\) \} label: \{ ProfilKarte\(profile: model\.data\.profile\) \} \}$'
 erlaubt+='|do \{ pictures = try Fotomappe\.exportFiles\(\) \} catch \{[^{}]*\}$'
-hits=$(grep -HnE "$fotos" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+erlaubt+='|case \.training(sfotos|MitFotos): TrainingsfotosBeispiel\(showsDetail: (true|false)\)$|case trainingsfotos, trainingMitFotos$|/// Fotos an einem beendeten Training, siehe `TrainingsfotosBeispiel`\.$|try\? FotoBeispiel\.trainings\.erase\(\)$'
+erlaubt+='|Trainingsfotos\.shared\.removeAll\(of: id, (self|model)\)$|@State private var photos = Trainingsfotos\.shared$|@State private var savedPhoto: StoredPhoto\?$|if let session \{ Fotostreifen\(session: session\) \}$'
+erlaubt+='|static let all: \[Kanarienprobe\] = [][ .a-z,]*$|defer \{ Pruefansicht\.fixedClock = nil; Kanarienprobe\.bild\.clear\(model\); Kanarienprobe\.trainingsfoto\.clear\(model\) \}$'
+erlaubt+='|\.sheet\(isPresented: \$showsPhotos\) \{ TrainingsfotosEinstellungen\(\) \}$|Button \{ showsPhotos = true \} label: \{ FitnessZeile\("Trainingsfotos", [^{}]*\) \{ FitnessPfeil\(\) \} \}$|case \.photos: TrainingsfotosSeite\(training: control\.id\)$'
+erlaubt+='|\.fullScreenCover\(isPresented: \$showsCamera, onDismiss: \{ if !control\.isClosed \{ setVisible\(true\) \} \}\) \{ TrainingKamera\(training: control\.id, kept: \{ savedPhoto = \$0 \}\) \}$'
+erlaubt+='|if photos\.photos\(of: control\.id\)\.count < Trainingsfotos\.most \{ showsCamera = true \} else \{ sheet = \.photos \}$|FotoMeldung\(text: "Foto gesichert"\) \{ FotoBild\(photo: savedPhoto, side: 200\)[^{}]*\}$'
+erlaubt+='|model\.strengthSession\(for: workout\)\.map \{ !Trainingsfotos\.shared\.photos\(of: \$0\.id\)\.isEmpty \} \?\? false$'
+hits=$(grep -HnE "$fotos" "${mitfoto[@]}" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
 [ -n "$hits" ] && report "Eigene Fotos in einer Datei, die mehr als Bilder zeigt. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
 hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|UIActivity|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults|AppStorage|PhoneLink|WCSession|SnapshotPublisher|WidgetCenter|Abgleich|SyncEngine|ServerZugang|ServerSession|(^|[^A-Za-z])ImageRenderer|PHPhotoLibrary|UIImageWriteToSavedPhotosAlbum' \
-  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/Fotomappe.swift App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie}.swift)
-[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der eigenen Fotos. Lösung: Hinaus geht ein Foto nur mit dem Export, von Hand." "$hits"
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/Fotomappe.swift App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie}.swift "${trainingsfotos[@]}" \
+  | grep -vE '^App/Bereiche/Training/Fotosicherung\.swift:[0-9]+: *(return switch await PHPhotoLibrary\.requestAuthorization\(for: \.addOnly\) \{ case \.authorized, \.limited: true; default: false \}|try await PHPhotoLibrary\.shared\(\)\.performChanges \{)$')
+[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der eigenen Fotos. Lösung: Hinaus geht ein Foto nur von Hand, mit dem Export oder mit „Sichern“ in Fotosicherung.swift, die nur das Recht zum Hinzufügen kennt." "$hits"
 # Der Speicher nimmt nur gereinigte Fotos und liegt nur an einer Stelle. Woanders entsteht aus einem Bild nur in festen Dateien eine Bilddatei.
 hits=$(grep -rnE 'PhotoStore\(' App Packages/LichtstandKit/Sources --include='*.swift' | grep -vE '^App/(Kern/Fotomappe|Bereiche/Einstellungen/FotoBeispiel)\.swift:')
 [ -n "$hits" ] && report "Zweiter Fotospeicher. Lösung: Fotomappe.store benutzen und in PhotoKind eine Art ergänzen." "$hits"
 hits=$(grep -rnE '(jpeg|png|heic|heif)(Data|Representation)\(|CGImageDestination|UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary' App Packages/LichtstandKit/Sources --include='*.swift' \
-  | grep -vE '^App/(Kern/Fotomappe|Bereiche/(Einstellungen/(ProfilbildBlatt|FotoBeispiel)|Tagebuch/EssenFoto|Assistent/Probefoto|Koerper/AltersVerlauf|Labor/(Dokumentmappe|Probebefund)))\.swift:')
+  | grep -vE '^App/(Kern/(Fotomappe|Trainingsfotos)|Bereiche/(Training/Fotosicherung|Einstellungen/(ProfilbildBlatt|FotoBeispiel)|Tagebuch/EssenFoto|Assistent/Probefoto|Koerper/AltersVerlauf|Labor/(Dokumentmappe|Probebefund)))\.swift:')
 [ -n "$hits" ] && report "Neue Stelle, die aus einem Bild eine Datei macht. Lösung: Ein Foto, das bleiben soll, geht nur mit Fotoleser und Fotomappe.store. Bleibt es nicht, die Datei hier bewusst erlauben." "$hits"
 
 guarded "Antworten zu Rauchen und Alkohol" \
@@ -521,7 +534,7 @@ guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." 
 guarded "Privates aus dem Krafttraining" \
   'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)|[nN]ote(Drafts|Texts)' \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
-  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf,Fotomoment}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
 # Die Live-Aktivität ist die eine Ausnahme: Sie bekommt die Uhren, die gerade laufen (Satz, Pause, Training), damit iOS sie weiterzählt, sonst nichts davon.
 # Welche das sind, legt nur `KraftStand` fest (Test `kanarieImStand`), und kein anderes Widget, keine Uhr und kein Assistent darf ihn benutzen.

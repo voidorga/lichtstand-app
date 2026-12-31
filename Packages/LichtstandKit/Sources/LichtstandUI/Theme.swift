@@ -99,6 +99,9 @@ public enum Theme {
         // Routinen und Übungen. `segment`: Grund eines Umschalters, `tile`: Kachel eines Satzes.
         public static let segment = Theme.hex(0x17181B), tile = Theme.hex(0x43454D)
         public static let link = Theme.hex(0x7DB1FF), curve = Theme.hex(0xEA854B)
+        // Fotos: Grund der Kamera und des großen Fotos, Flächen über dem Bild, der helle Hinweis danach und der Knopf zu den Fotos.
+        public static let camera = Theme.hex(0x0D0E10), cameraGlass = Theme.hex(0x17181B).opacity(0.8), cameraKnob = Color.black.opacity(0.4)
+        public static let notice = Theme.hex(0xF4F4F6), noticeShade = Color.black.opacity(0.4), albumTop = Theme.hex(0x6A6F7E), albumEnd = Theme.hex(0x33363E)
         /// Muskelkarte: Umriss, Muskel in Ruhe, Hauptmuskel und was mithilft.
         public static let body = Theme.hex(0x3C3E47), muscle = Theme.hex(0x5B5E69), mainMuscle = Theme.hex(0xF1A842), helper = Theme.hex(0xA87C42)
     }

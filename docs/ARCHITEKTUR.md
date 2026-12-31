@@ -96,9 +96,16 @@ Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem A
 
 ### Eigene Fotos
 
-`Fotomappe` (`App/Kern/Fotomappe.swift`) ist der einzige Speicher für Fotos, die bleiben sollen. Bisher gibt es nur das Profilbild. Darunter liegt `PhotoStore` im Rechenkern: `Application Support/fotos/<Art>/<Kennung, zu der es gehört>/<Zeit>-<Kennung des Fotos>.jpg`, nicht in der App Group. Der Dateiname ist der Eintrag, eine Liste daneben gibt es nicht, deshalb laufen beide nie auseinander. Zu einer Kennung können mehrere Fotos gehören, geordnet nach Zeit. Größe und Gerätesicherung hängen an der Art (`PhotoKind`). Das Merkmal für die Sicherung trägt der Ordner der Art, `setBackup` wirkt deshalb auch auf vorhandene Fotos. Der Ordner einer Art ohne Sicherung entsteht unter anderem Namen und kommt erst mit dem Merkmal an seinen Platz.
+`Fotomappe` (`App/Kern/Fotomappe.swift`) ist der einzige Speicher für Fotos, die bleiben sollen. Es gibt zwei Arten: das Profilbild und Fotos aus dem Training. Darunter liegt `PhotoStore` im Rechenkern: `Application Support/fotos/<Art>/<Kennung, zu der es gehört>/<Zeit>-<Kennung des Fotos>.jpg`, nicht in der App Group. Der Dateiname ist der Eintrag, eine Liste daneben gibt es nicht, deshalb laufen beide nie auseinander. Zu einer Kennung können mehrere Fotos gehören, geordnet nach Zeit. Größe und Gerätesicherung hängen an der Art (`PhotoKind`). Das Merkmal für die Sicherung trägt der Ordner der Art, `setBackup` wirkt deshalb auch auf vorhandene Fotos. Der Ordner einer Art ohne Sicherung entsteht unter anderem Namen und kommt erst mit dem Merkmal an seinen Platz.
 
 `Fotoleser` liest ein gewähltes Foto verkleinert und richtig herum, `PhotoCrop` rechnet den Ausschnitt, danach wird neu gezeichnet und gepackt. `PhotoStore` nimmt nur `CleanPhoto`: Der Typ behält vom JPEG nur, was zum Zeichnen nötig ist, Ort, Kameradaten, Vorschaubilder und Kommentare fallen weg. Beim Ersetzen liegt zuerst das neue Foto da, dann geht das alte. Das Profilbild liest die App einmal und hält es fertig zum Zeichnen im Speicher. Der Export legt es unter `Bilder` neben `Lichtstand.json` und ist dann ein Ordner.
+
+**Trainingsfotos** (`App/Kern/Trainingsfotos.swift`) gehören zur Kennung ihres Trainings, höchstens zehn je Training, ohne Eintrag am Training selbst: Kein Weg, auf dem ein Training die App verlässt, kann sie deshalb mitnehmen. Was unter einem Foto steht („Pause, Bankdrücken“), rechnet `StrengthSession.photoMoment(at:)` aus seiner Zeit und den Satzzeiten. In die Gerätesicherung kommen sie nur, wenn die Person es unter „Trainingsfotos“ einschaltet. Im Export heißen sie nach ihrer Zeit.
+
+- `FotoAufnahme` ist die Aufnahmeseite: Kamera, Vorschau mit „Nochmal“ und „Behalten“, Ausweg ohne Kamera. Sie weiß nichts vom Training: Hinweis, Kapsel oben, Weg zu den Fotos und das Sichern gibt der Aufrufer hinein. `TrainingKamera` macht daraus die Seite für ein Training.
+- `KameraGeraet` hält `AVCaptureSession` in einer eigenen Warteschlange und fasst den Ton nicht an, damit Musik und Pausenton bleiben. Im Simulator gibt es keine Kamera, dort liefert `FotoBeispiel` die Fotos, nur im Debug-Bau.
+- `TrainingsfotosSeite` zeigt alle Fotos eines Trainings, `FotoGross` eines davon, `Fotostreifen(session:)` ist der Baustein für die Seite eines beendeten Trainings und braucht nur das Training.
+- `Fotosicherung` ist der einzige Weg in die Fotos-App und fragt nur nach dem Recht, etwas hinzuzufügen. Ausgewählt wird mit der Auswahl von iOS, die braucht kein Recht.
 
 ### Aufbewahrung
 
