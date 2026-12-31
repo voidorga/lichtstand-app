@@ -338,9 +338,10 @@ final class BilderTests: XCTestCase {
             }
             func share(_ first: CGImage?, _ second: CGImage?) -> Double? { first.flatMap { first in second.flatMap { difference(first, $0, rows: 0...1) } } }
             let middle = picture("mitte")
-            user.slide(name, from: 0, to: 0.4); XCTAssertEqual(slider.value as? String, "Vorgabe", name); let nearMiddle = picture("mitte-daneben")
+            // Jeder Zug ändert die Stufe. Verliert der Simulator einen, fällt es am Wert auf, statt dass der Test nichts prüft.
             user.slide(name, from: 0, to: 2); XCTAssertEqual(slider.value as? String, "2 Stufen stärker", name); let second = picture("zwei")
-            user.slide(name, from: 2, to: 2.4); XCTAssertEqual(slider.value as? String, "2 Stufen stärker", name); let nearSecond = picture("zwei-daneben")
+            user.slide(name, from: 2, to: 0.4); XCTAssertEqual(slider.value as? String, "Vorgabe", name); let nearMiddle = picture("mitte-daneben")
+            user.slide(name, from: 0, to: 1.6); XCTAssertEqual(slider.value as? String, "2 Stufen stärker", name); let nearSecond = picture("zwei-daneben")
             guard let off = share(middle, nearMiddle), let offSecond = share(second, nearSecond), let apart = share(middle, second) else { XCTFail("\(name): Die Bilder lassen sich nicht vergleichen"); continue }
             XCTContext.runActivity(named: "RASTET \(name): Mitte \(String(format: "%.3f", off * 100)) %, zwei \(String(format: "%.3f", offSecond * 100)) %, zwei Stufen \(String(format: "%.3f", apart * 100)) % anders") { _ in }
             XCTAssertGreaterThan(apart, 0.01, "\(name): Der Knopf ist auf den Bildern nicht zu sehen, so prüft der Test nichts")
