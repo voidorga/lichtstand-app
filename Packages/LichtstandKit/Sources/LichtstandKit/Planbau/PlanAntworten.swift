@@ -124,7 +124,7 @@ public enum PlanExercises {
                            "single-leg-glute-bridge", "floor-back-extension", "superman-hold", "bird-dog", "plank", "side-plank", "dead-bug", "crunch", "reverse-crunch", "mountain-climber",
                            "single-leg-calf-raise", "wall-sit", "burpee"]
     /// Braucht eine Stange, die es nur im Studio sicher gibt.
-    static let gymOnly = ["pull-up", "hanging-knee-raise"]
+    public static let gymOnly = ["pull-up", "hanging-knee-raise"]
 
     /// `own`: Übungen aus den eigenen letzten Trainings. Sie kommen dazu, wenn das Gerät gewählt ist.
     public static func allowed(for answers: PlanAnswers, own: [Exercise]) -> [Exercise] { allowed(gear: answers.gear, hasBar: answers.place == .gym, own: own) }

@@ -53,10 +53,10 @@ public struct PlanOrder: Sendable, Equatable {
         let recent = Self.recent(source.sessions, today)
         let ids = Set(build.plan.trainingUnits.compactMap(\.routineID))
         let routines = ids.compactMap { build.routine($0, saved: source.routines) }
-        let inPlan = Self.used(in: routines.map(\.blocks), source), owned = gear ?? Set(inPlan.map(\.equipment))
-        let known = PlanExercises.allowed(gear: owned, hasBar: inPlan.contains { PlanExercises.gymOnly.contains($0.id) } || owned.contains(.machine) || owned.contains(.cable),
-                                          own: Self.used(in: recent.map(\.blocks), source))
-        let names = Set(known.map(\.id))
+        let inPlan = Self.used(in: routines.map(\.blocks), source), owned: Set<Equipment> = gear ?? Set(inPlan.map { $0.equipment })
+        let hasBar = owned.contains(.machine) || owned.contains(.cable) || inPlan.contains { PlanExercises.gymOnly.contains($0.id) }
+        let known: [Exercise] = PlanExercises.allowed(gear: owned, hasBar: hasBar, own: Self.used(in: recent.map(\.blocks), source))
+        let names = Set(known.map { $0.id })
         answers = nil; self.today = today; start = today.monday; goal = build.plan.goal; self.source = source
         exercises = known + inPlan.filter { !names.contains($0.id) }
         var lines = ["Ändere meinen Trainingsplan nach diesem Wunsch: \(wish)", "Alles andere bleibt so nah wie möglich am Entwurf. Lege den ganzen Plan neu an, auch was gleich bleibt.", "", "Entwurf:"]
