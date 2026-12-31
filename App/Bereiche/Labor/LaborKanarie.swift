@@ -23,7 +23,6 @@ extension Kanarienprobe {
             model.saveLab(demo.results + [marked])
             model.update(\.documents, recompute: false) { $0 = [HealthDocument(title: "Kanariendokument", kind: .blood, day: .today, added: Date(), pages: 1)] }
             // Blutdruck und Blutzucker mit denselben Werten wie aus Apple Health, die übrigen kennt nur die eigene Liste.
-            let now = model.clock
             model.update(\.bodyResults, recompute: false) { $0 = [
                 BodyResult(kind: .bloodPressure, value: CanaryValue.systolic.value, lower: CanaryValue.diastolic.value, date: now), BodyResult(kind: .bloodGlucose, value: CanaryValue.glucose.value, date: now),
                 BodyResult(kind: .muscleMass, value: 43.2176, date: now), BodyResult(kind: .waist, value: 87.6123, date: now),
