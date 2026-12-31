@@ -15,7 +15,7 @@ final class KopfleisteTests: XCTestCase {
     private static let fitsLarge: Set = [
         "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "muskeln", "naehrwerte",
         // Je nach Wochentag ist in der laufenden Woche mehr oder weniger erledigt.
-        "plan", "planPausiert",
+        "plan", "planBearbeiten", "planPausiert",
         "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
     ]
     private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "scheiben", "zyklusEinstellungen"]
