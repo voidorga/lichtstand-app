@@ -15,6 +15,7 @@ struct TrainingDetailView: View {
     /// Bleibt stehen, bis die Rückfrage zu ist: Nach dem Löschen gäbe es sonst einen anderen Titel zu sehen.
     @State private var removal = TrainingRemoval.training
     @State private var showsAll = false
+    @State private var showsShare = false
 
     private enum Blatt: Identifiable {
         case edit, effort, photos, routine(Routine)
@@ -43,7 +44,11 @@ struct TrainingDetailView: View {
         .pageBackground()
         .navigationBarTitleDisplayMode(.inline)
         .modifier(TitelNachDemRollen(title: workout.title ?? workout.kind.name, detail: PlanWorte.longDay(DayKey(workout.start))))
-        .toolbar { if hasMenu(workout, session) { ToolbarItem(placement: .primaryAction) { menu(workout, session) } } }
+        .toolbar {
+            if session?.end != nil { ToolbarItem(placement: .primaryAction) { Button("Teilen", systemImage: "square.and.arrow.up") { Haptic.tap.play(); showsShare = true } } }
+            if hasMenu(workout, session) { ToolbarItem(placement: .primaryAction) { menu(workout, session) } }
+        }
+        .sheet(isPresented: $showsShare) { if let session { TeilenSeite(session: session) } }
         .sheet(item: $sheet) { sheet in content(sheet, workout, session) }
         .rueckfrage(removal == .sets ? "Sätze löschen?" : "Training löschen?", isPresented: $asksDelete) {
             Button(removal == .sets ? "Sätze löschen" : "Training löschen", role: .destructive) { Haptic.tap.play(); delete(workout, session) }
@@ -53,9 +58,8 @@ struct TrainingDetailView: View {
     }
 
     private func question(_ session: StrengthSession?) -> String {
-        guard let session else { return removal.question(for: nil, photos: 0) }
-        let photos = Trainingsfotos.shared.photos(of: session.id).count
-        return removal.question(for: session, photos: photos)
+        guard let session else { return removal.question(for: nil, photos: 0, shared: 0) }
+        return removal.question(for: session, photos: Trainingsfotos.shared.photos(of: session.id).count, shared: Trainingsfotos.shared.shared(of: session.id).count)
     }
 
     private func effort(_ workout: Workout, _ session: StrengthSession?) -> Double? { workout.effort ?? session?.effort }

@@ -32,12 +32,17 @@ import UIKit
 
     // MARK: Lesen
 
-    func photos(of training: UUID) -> [StoredPhoto] { lists[training] ?? [] }
+    /// Nur aufgenommene und ausgewählte Fotos, ohne geteilte Bilder.
+    func photos(of training: UUID) -> [StoredPhoto] { (lists[training] ?? []).filter { !$0.isShared } }
+    /// Geteilte Bilder, das neueste zuerst.
+    func shared(of training: UUID) -> [StoredPhoto] { (lists[training] ?? []).filter(\.isShared).reversed() }
+    /// Beides in der Reihenfolge, in der es am Training steht: Geteiltes zuerst.
+    func all(of training: UUID) -> [StoredPhoto] { shared(of: training) + photos(of: training) }
 
     /// Lässt sich der Ordner gerade nicht lesen, heißt es ja: Lieber bleibt ein leeres Training stehen, als dass Fotos ihres verlieren.
     func mayHave(of training: UUID, _ model: AppModel) -> Bool { (try? store(model).photos(of: training, .training))?.isEmpty != true }
 
-    /// Beendete Trainings mit mindestens einem Foto.
+    /// Beendete Trainings mit mindestens einem Foto oder geteilten Bild.
     func trainings(_ model: AppModel) -> Set<UUID> {
         let store = self.store(model)
         return Set(model.finishedSessions.map(\.id).filter { (try? store.photos(of: $0, .training))?.isEmpty == false })
@@ -72,6 +77,16 @@ import UIKit
     /// `generation`: `AppModel.dataGeneration` von dem Moment, in dem das Foto entstand. Fehlt der Platz oder das Training, kommt ein Fehler und nichts bleibt liegen.
     @discardableResult
     func add(_ photo: CleanPhoto, to training: UUID, date: Date, _ model: AppModel, generation: Int) async throws -> StoredPhoto {
+        try await write(to: training, model, generation: generation) { try $0.add(photo, to: training, .training, date: date) }
+    }
+
+    /// Ein Bild, das die Person gerade geteilt, gesichert oder kopiert hat. Es gelten dieselben Regeln wie für die Fotos.
+    @discardableResult
+    func addShared(_ picture: CleanPhoto, to training: UUID, _ model: AppModel, generation: Int) async throws -> StoredPhoto {
+        try await write(to: training, model, generation: generation) { try $0.addShared(picture, to: training, .training, date: Date()) }
+    }
+
+    private func write(to training: UUID, _ model: AppModel, generation: Int, _ add: @escaping @Sendable (PhotoStore) throws -> StoredPhoto) async throws -> StoredPhoto {
         let start = erasures, store = self.store(model)
         try check(training, model, generation: generation, start: start)
         let stored: StoredPhoto
@@ -79,7 +94,7 @@ import UIKit
             #if DEBUG
             if FotoBeispiel.isFull { throw CocoaError(.fileWriteOutOfSpace) }
             #endif
-            stored = try await Task.detached(priority: .userInitiated) { try store.add(photo, to: training, .training, date: date) }.value
+            stored = try await Task.detached(priority: .userInitiated) { try add(store) }.value
         } catch PhotoStore.Problem.full { throw FotoFehler.full } catch { throw FotoFehler.notSaved }
         // Während des Schreibens kann das Training verschwunden sein. Dann geht auch dieses Foto.
         do { try check(training, model, generation: generation, start: start) } catch { try? store.remove(stored); throw error }

@@ -185,6 +185,61 @@ import Testing
         #expect(files == ["Training 2027-01-15 08-00.jpg": one.url, "Training 2027-01-15 08-00 (2).jpg": two.url, "Training 2027-01-15 11-05.jpg": late.url])
     }
 
+    // MARK: Geteilte Bilder
+
+    private func chunk(_ name: String, _ content: [UInt8]) -> [UInt8] { [0, 0, UInt8(content.count >> 8), UInt8(content.count & 0xFF)] + Array(name.utf8) + content + [1, 2, 3, 4] }
+    private func png(_ width: Int = 1080, _ height: Int = 1920, extra: [UInt8] = [], tail: [UInt8] = []) -> Data {
+        let size: [UInt8] = [0, 0, UInt8(width >> 8), UInt8(width & 0xFF), 0, 0, UInt8(height >> 8), UInt8(height & 0xFF), 8, 6, 0, 0, 0]
+        let parts: [[UInt8]] = [[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], chunk("IHDR", size), chunk("sRGB", [0]), extra, chunk("IDAT", [7, 8, 9]), chunk("IEND", []), tail]
+        return Data(parts.flatMap { $0 })
+    }
+
+    @Test func pngOhneAngaben() throws {
+        let hidden: [UInt8] = ["tEXt", "iTXt", "eXIf", "tIME", "zTXt"].flatMap { chunk($0, Array("GPS".utf8)) }
+        let clean = try #require(CleanPhoto(png: png(extra: hidden, tail: Array("GPS".utf8))))
+        #expect(clean.data == png() && clean.isPNG && clean.width == 1080 && clean.height == 1920)
+        #expect(CleanPhoto(png: jpeg()) == nil && CleanPhoto(png()) == nil && CleanPhoto(png: png(0, 5)) == nil)
+        for count in 0..<png().count { #expect(CleanPhoto(png: png().prefix(count)) == nil, "Nach \(count) Bytes abgeschnitten") }
+    }
+
+    /// Geteiltes liegt bei den Fotos des Trainings, nimmt ihnen keinen Platz und geht mit ihnen.
+    @Test func geteiltesLiegtDaneben() throws {
+        defer { clean() }
+        let owner = UUID(), clear = try #require(CleanPhoto(png: png()))
+        for n in 0..<10 { try store.add(photo(), to: owner, .training, date: start.addingTimeInterval(Double(n))) }
+        let first = try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(60))
+        let second = try store.addShared(clear, to: owner, .training, date: start.addingTimeInterval(120))
+        #expect(first.isShared && first.url.pathExtension == "jpg" && second.url.pathExtension == "png")
+        #expect(try store.photos(of: owner, .training).filter(\.isShared) == [first, second])
+        #expect(throws: PhotoStore.Problem.full) { try store.add(photo(), to: owner, .training, date: start) }
+        // Dasselbe Bild noch einmal geteilt ist kein zweites, es rückt nur nach vorn.
+        let again = try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(180))
+        #expect(again.id == first.id && again.date == start.addingTimeInterval(180))
+        #expect(try store.photos(of: owner, .training).filter(\.isShared) == [second, again])
+        #expect(try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(180)) == again)
+        let usage = try store.usage(.training)
+        #expect(usage.photos == 10 && usage.shared == 2 && usage.owners == 1 && usage.named == "10 Fotos und 2 geteilte Bilder")
+        #expect(PhotoUsage(photos: 1).named == "1 Foto" && PhotoUsage(shared: 1).named == "1 geteiltes Bild")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let files = try store.exportFiles(.training, name: "Training", calendar: calendar)
+        #expect(files["Training 2027-01-15 08-02.png"] == second.url && files.count == 12)
+        try store.removeAll(of: owner, .training)
+        #expect(try store.photos(of: owner, .training).isEmpty)
+    }
+
+    @Test func geteiltesVerschwindetNieVonSelbst() throws {
+        defer { clean() }
+        let owner = UUID(), own = try store.add(photo(), to: owner, .training, date: start)
+        for n in 0..<12 { try store.addShared(photo(600 + n, 400), to: owner, .training, date: start.addingTimeInterval(Double(n + 1))) }
+        let all = try store.photos(of: owner, .training), shared = all.filter(\.isShared)
+        #expect(all.first == own && shared.count == 12 && shared.first?.date == start.addingTimeInterval(1))
+        #expect(throws: PhotoStore.Problem.self) { try store.addShared(photo(2049, 10), to: owner, .training, date: start) }
+        // Ein PNG ist immer ein geteiltes Bild, nie ein Foto.
+        let clear = try #require(CleanPhoto(png: png()))
+        #expect(throws: PhotoStore.Problem.self) { try store.add(clear, to: owner, .training, date: start) }
+    }
+
     /// Endet die App beim Anlegen einer Art ohne Sicherung, bleibt nur der Entwurf liegen. Der nächste Versuch räumt ihn weg und markiert den richtigen Ordner.
     @Test func abbruchBeimAnlegen() throws {
         defer { clean() }

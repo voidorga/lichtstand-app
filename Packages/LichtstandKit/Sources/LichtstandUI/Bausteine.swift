@@ -74,19 +74,19 @@ public extension ButtonStyle where Self == MainButtonStyle {
 public struct FitnessButtonStyle: ButtonStyle {
     /// `main`: die eine Haupthandlung. `second`: der Knopf darunter auf einer Seite, `quiet` in einem Blatt. `remove`: wie `quiet`, löscht aber etwas.
     public enum Kind: Sendable { case main, second, quiet, remove }
-    let kind: Kind, haptic: Haptic?, height: CGFloat
+    let kind: Kind, haptic: Haptic?, height: CGFloat, isLow: Bool
     @Environment(\.isEnabled) private var isEnabled
-    /// `height`: kleiner nur in einer Karte, nie unter 44.
-    public init(_ kind: Kind = .main, haptic: Haptic? = .tap, height: CGFloat = 54) { self.kind = kind; self.haptic = haptic; self.height = height }
+    /// `height`: kleiner nur in einer Karte, nie unter 44. `isLow`: niedriger und kleiner geschrieben, für zwei Knöpfe nebeneinander unter dem Hauptknopf.
+    public init(_ kind: Kind = .main, haptic: Haptic? = .tap, height: CGFloat = 54, isLow: Bool = false) { self.kind = kind; self.haptic = haptic; self.height = height; self.isLow = isLow }
 
     private var fill: Color {
         guard isEnabled else { return Theme.cardStrong }
         switch kind { case .main: return Theme.Fitness.button; case .second: return Theme.Fitness.second; case .quiet, .remove: return Theme.Fitness.chip }
     }
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).foregroundStyle(!isEnabled ? Theme.textSoft : kind == .remove ? Theme.Fitness.danger : Theme.text).multilineTextAlignment(.center)
+        configuration.label.font(isLow ? .subheadline.weight(.semibold) : .headline).foregroundStyle(!isEnabled ? Theme.textSoft : kind == .remove ? Theme.Fitness.danger : Theme.text).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: max(height, 44)).background(fill, in: MainButtonStyle.shape)
+            .frame(maxWidth: .infinity, minHeight: isLow ? 48 : max(height, 44)).background(fill, in: MainButtonStyle.shape)
             .overlay { MainButtonStyle.shape.strokeBorder(Theme.Fitness.buttonRim) }.contentShape(MainButtonStyle.shape)
             .opacity(configuration.isPressed ? 0.75 : 1)
             .pressHaptic(haptic, isPressed: configuration.isPressed)
@@ -95,7 +95,7 @@ public struct FitnessButtonStyle: ButtonStyle {
 public extension ButtonStyle where Self == FitnessButtonStyle {
     static var fitness: FitnessButtonStyle { FitnessButtonStyle() }
     /// `haptic: nil` nur, wo die Handlung selbst spielt, etwa weil ein gesperrter zweiter Tipp still bleibt.
-    static func fitness(_ kind: FitnessButtonStyle.Kind, haptic: Haptic? = .tap, height: CGFloat = 54) -> FitnessButtonStyle { FitnessButtonStyle(kind, haptic: haptic, height: height) }
+    static func fitness(_ kind: FitnessButtonStyle.Kind, haptic: Haptic? = .tap, height: CGFloat = 54, isLow: Bool = false) -> FitnessButtonStyle { FitnessButtonStyle(kind, haptic: haptic, height: height, isLow: isLow) }
 }
 
 // MARK: Überschriften

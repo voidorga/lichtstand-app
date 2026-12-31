@@ -52,18 +52,24 @@ public enum TrainingRemoval: Sendable, Equatable {
     /// Nur die Sätze in Lichtstand. Der Eintrag in Apple Health bleibt, und mit ihm das Training samt seinen Fotos.
     case sets
 
-    /// Was die Rückfrage davor sagt: genau das, was danach fehlt, und wer den Eintrag in Apple Health löscht. `photos`: wie viele Fotos am Training hängen.
-    public func question(for session: StrengthSession?, photos: Int) -> String {
-        let end = "Das lässt sich nicht zurücknehmen."
-        guard self == .training else {
-            return "Der Eintrag in Apple Health \(photos == 0 ? "bleibt" : photos == 1 ? "und das Foto bleiben" : "und deine Fotos bleiben"). \(end)"
-        }
-        let picture = photos == 0 ? nil : photos == 1 ? "das Foto" : "Fotos"
-        let parts: [String] = session?.blocks.isEmpty == false ? ["Sätze", "Werte"] : [photos == 0 ? "Die Werte" : "Werte"], all = parts + [picture].compactMap { $0 }
-        let gone = all.count == 1 ? all[0] : "\(all.dropLast().joined(separator: ", ")) und \(all[all.count - 1])"
+    /// Was die Rückfrage davor sagt: genau das, was danach fehlt, und wer den Eintrag in Apple Health löscht. `photos` und `shared`: wie viele Fotos und geteilte Bilder am Training hängen.
+    public func question(for session: StrengthSession?, photos: Int, shared: Int) -> String {
+        let end = "Das lässt sich nicht zurücknehmen.", pictures = Self.pictures(photos: photos, shared: shared)
+        func list(_ parts: [String]) -> String { parts.count == 1 ? parts[0] : "\(parts.dropLast().joined(separator: ", ")) und \(parts[parts.count - 1])" }
+        guard self == .training else { return "\(list(["Der Eintrag in Apple Health"] + pictures)) \(pictures.isEmpty ? "bleibt" : "bleiben"). \(end)" }
+        let values: [String] = session?.blocks.isEmpty == false ? ["Sätze", "Werte"] : ["Die Werte"]
         // Auf der Uhr liegen nur die letzten Tage. Ältere Einträge findet sie nicht mehr.
         let watch = session?.watchEntry == nil ? "" : " Den Eintrag in Apple Health löscht deine Apple Watch, falls sie ihn noch hat."
-        return "\(gone) verschwinden.\(watch) \(end)"
+        return "\(list(values + pictures)) verschwinden.\(watch) \(end)"
+    }
+
+    /// „die drei Fotos“, „das geteilte Bild“. Was es nicht gibt, fehlt.
+    private static func pictures(photos: Int, shared: Int) -> [String] {
+        let words = ["zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn"]
+        func named(_ count: Int, _ one: String, _ many: String) -> String? {
+            count <= 0 ? nil : count == 1 ? one : "die \(words.indices.contains(count - 2) ? words[count - 2] : "\(count)") \(many)"
+        }
+        return [named(photos, "das Foto", "Fotos"), named(shared, "das geteilte Bild", "geteilten Bilder")].compactMap { $0 }
     }
 }
 

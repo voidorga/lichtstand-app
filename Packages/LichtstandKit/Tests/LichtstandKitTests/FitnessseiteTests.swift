@@ -300,14 +300,17 @@ import Testing
         let s = session(), end = " Das lässt sich nicht zurücknehmen."
         var empty = s, watch = s
         empty.blocks = []; watch.assignEntry(measuredByWatch: true)
-        #expect(TrainingRemoval.training.question(for: s, photos: 0) == "Sätze und Werte verschwinden." + end)
-        #expect(TrainingRemoval.training.question(for: s, photos: 1) == "Sätze, Werte und das Foto verschwinden." + end)
-        #expect(TrainingRemoval.training.question(for: s, photos: 3) == "Sätze, Werte und Fotos verschwinden." + end)
-        #expect(TrainingRemoval.training.question(for: nil, photos: 0) == "Die Werte verschwinden." + end)
-        #expect(TrainingRemoval.training.question(for: empty, photos: 2) == "Werte und Fotos verschwinden." + end)
-        #expect(TrainingRemoval.training.question(for: watch, photos: 0) == "Sätze und Werte verschwinden. Den Eintrag in Apple Health löscht deine Apple Watch, falls sie ihn noch hat." + end)
-        #expect(TrainingRemoval.sets.question(for: s, photos: 0) == "Der Eintrag in Apple Health bleibt." + end)
-        #expect(TrainingRemoval.sets.question(for: s, photos: 2) == "Der Eintrag in Apple Health und deine Fotos bleiben." + end)
+        #expect(TrainingRemoval.training.question(for: s, photos: 0, shared: 0) == "Sätze und Werte verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: s, photos: 1, shared: 0) == "Sätze, Werte und das Foto verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: s, photos: 3, shared: 0) == "Sätze, Werte und die drei Fotos verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: nil, photos: 0, shared: 0) == "Die Werte verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: empty, photos: 2, shared: 0) == "Die Werte und die zwei Fotos verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: watch, photos: 0, shared: 0) == "Sätze und Werte verschwinden. Den Eintrag in Apple Health löscht deine Apple Watch, falls sie ihn noch hat." + end)
+        #expect(TrainingRemoval.sets.question(for: s, photos: 0, shared: 0) == "Der Eintrag in Apple Health bleibt." + end)
+        #expect(TrainingRemoval.sets.question(for: s, photos: 2, shared: 0) == "Der Eintrag in Apple Health und die zwei Fotos bleiben." + end)
+        // Geteilte Bilder gehen und bleiben wie die Fotos.
+        #expect(TrainingRemoval.sets.question(for: s, photos: 1, shared: 1) == "Der Eintrag in Apple Health, das Foto und das geteilte Bild bleiben." + end)
+        #expect(TrainingRemoval.training.question(for: watch, photos: 0, shared: 2) == "Sätze, Werte und die zwei geteilten Bilder verschwinden. Den Eintrag in Apple Health löscht deine Apple Watch, falls sie ihn noch hat." + end)
     }
 
     /// „Sätze löschen“ nimmt die Fotos nicht mit: Das Training steht weiter da, und ohne seine Kennung fände sie niemand mehr.

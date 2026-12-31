@@ -39,12 +39,7 @@ struct KraftErgebnis: View {
             .rueckfrage("Training löschen?", isPresented: $asksDelete) {
                 Button("Training löschen", role: .destructive) { Haptic.tap.play(); control.deleteFinished(); Task { await Rueckfragen.closed(); close() } }
                 Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
-            } message: { Text(deleteText) }
-    }
-
-    private var deleteText: String {
-        let photos = Trainingsfotos.shared.photos(of: session.id).count
-        return TrainingRemoval.training.question(for: session, photos: photos)
+            } message: { Text(TrainingRemoval.training.question(for: session, photos: Trainingsfotos.shared.photos(of: session.id).count, shared: Trainingsfotos.shared.shared(of: session.id).count)) }
     }
 
     private var ground: some View {
@@ -78,6 +73,7 @@ struct KraftErgebnis: View {
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 50).padding(.bottom, 7)
             if let load = finished.load { KraftBelastung(score: load.score, level: load.level, isShown: isShown).modifier(KraftAuftritt(isShown: isShown, place: 0)) }
             KraftWerte(values: model.values(of: session)).modifier(KraftAuftritt(isShown: isShown, place: 1))
+            KraftFotokarte(session: session).modifier(KraftAuftritt(isShown: isShown, place: 2))
             ForEach(finished.records) { best in
                 KraftRekordkarte(name: model.exerciseName(best.exerciseID), best: best).modifier(KraftAuftritt(isShown: isShown, place: 2))
             }

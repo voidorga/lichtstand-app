@@ -121,6 +121,9 @@ public enum Theme {
         public static let notice = Theme.hex(0xF4F4F6), noticeShade = Color.black.opacity(0.4), albumTop = Theme.hex(0x6A6F7E), albumEnd = Theme.hex(0x33363E)
         // Startseite, Kalender und Verlauf: Kapsel eines Tages, Text unter einer großen Zahl, Fläche des Kalenders, „Heute“ und ein Muskel mit weniger Sätzen.
         public static let day = Theme.hex(0x3B3C43), caption = Theme.hex(0xD5D6DC), calendar = Theme.hex(0x2E3038), toToday = Theme.hex(0xB3D0FF), lessSets = Theme.hex(0xC98D3F)
+        // Teilen: Karo hinter einem Bild ohne Foto, der Platz daneben, Punkte darunter, Rand eines ausgeschalteten Werts und der Schatten.
+        public static let checkLight = Theme.hex(0x3B3D45), checkDark = Theme.hex(0x30323A), pane = Color.white.opacity(0.06), dot = Color.white.opacity(0.32)
+        public static let offRim = Color.white.opacity(0.2), pictureShade = Color.black.opacity(0.35), textShade = Color.black.opacity(0.45)
         /// Muskelkarte: Umriss, Muskel in Ruhe, Hauptmuskel und was mithilft.
         public static let body = Theme.hex(0x3C3E47), muscle = Theme.hex(0x5B5E69), mainMuscle = Theme.hex(0xF1A842), helper = Theme.hex(0xA87C42)
     }

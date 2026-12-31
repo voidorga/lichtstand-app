@@ -7,9 +7,9 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// Nur für Tests im Simulator: selbst gezeichnete Fotos mit Ort und Aufnahmedaten statt der Mediathek.
-/// Start: `-bild-probe berge|see|breit|gedreht|gross|kaputt`, auch mehrere nacheinander (`berge,see`). `-foto-voll`: Beim Sichern fehlt der Platz.
+/// Start: `-bild-probe berge|see|breit|gedreht|gross|kaputt|hell`, auch mehrere nacheinander (`berge,see`). `-foto-voll`: Beim Sichern fehlt der Platz.
 enum FotoBeispiel: String {
-    case berge, see, breit, gedreht, gross, kaputt
+    case berge, see, breit, gedreht, gross, kaputt, hell
 
     /// Steht in den Aufnahmedaten jedes Beispiels und darf in keinem gesicherten Bild vorkommen.
     static let mark = "Kanarienort"
@@ -20,7 +20,11 @@ enum FotoBeispiel: String {
         return args[i + 1].split(separator: ",").compactMap { FotoBeispiel(rawValue: String($0)) }
     }()
     static let isOn = !samples.isEmpty
+    /// Nur fast weiße Fotos, auch an Beispieltrainings: Darauf ist zu messen, ob der Text einen Schatten hat.
+    static let isBright = samples.first == .hell
     static let isFull = Pruefansicht.arguments.contains("-foto-voll")
+    /// `-sichern-haelt`: Das Sichern in die Fotos-App wartet auf `Halt.bild`.
+    static let holdsSaving = Pruefansicht.arguments.contains("-sichern-haelt")
     /// `-fotos-verboten`: Die Person hat Lichtstand verboten, Bilder in ihre Fotos zu legen.
     static let deniesLibrary = Pruefansicht.arguments.contains("-fotos-verboten")
     /// Fotos zu Beispieltrainings liegen für sich und bei jedem Start leer, nie zwischen eigenen.
@@ -68,6 +72,7 @@ enum FotoBeispiel: String {
         format.scale = 1; format.opaque = true; format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let width = size.width, height = size.height
+            if self == .hell { UIColor(Theme.Fitness.notice).setFill(); context.fill(CGRect(origin: .zero, size: size)); return }
             UIColor(self == .see ? Theme.sleep : Theme.water).setFill()
             context.fill(CGRect(origin: .zero, size: size))
             UIColor(Theme.attention).setFill()

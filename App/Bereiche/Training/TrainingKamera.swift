@@ -80,7 +80,7 @@ private struct FotoStand: View {
     }
 }
 
-private struct FotoKapsel<Content: View>: View {
+struct FotoKapsel<Content: View>: View {
     @ViewBuilder let content: () -> Content
     var body: some View {
         content().font(.callout.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.l).frame(minHeight: 40).background(Theme.Fitness.cameraGlass, in: .capsule)

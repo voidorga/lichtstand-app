@@ -155,7 +155,7 @@ extension KraftTests {
         user.tap(user.app.buttons["Optionen für das Training"].firstMatch) { user.app.buttons["Training löschen"].firstMatch.waitForExistence(timeout: 8) }; user.settle()
         XCTAssertTrue(user.app.buttons["Fotos hinzufügen"].firstMatch.exists, "Im Menü des Trainings fehlt „Fotos hinzufügen“"); user.photograph("foto-training-menue", in: self)
         user.tap(user.app.buttons["Training löschen"].firstMatch) { removal.waitForExistence(timeout: 8) }
-        user.expect("Sätze, Werte und Fotos verschwinden."); user.settle(); user.photograph("foto-training-loeschen", in: self)
+        user.expect("Sätze, Werte und die zwei Fotos verschwinden."); user.settle(); user.photograph("foto-training-loeschen", in: self)
         user.tap(removal.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
     }
 
