@@ -170,7 +170,7 @@ final class CoachGespraech {
     /// Eine Anschlussfrage aus der festen Tabelle.
     func ask(following question: String, model: AppModel) { ask(CoachQuestion(fixed: question), model: model) }
 
-    /// `withoutClaude`: Die Frage stand nach einem Fehler im Eingabefeld, und dort fiel die Wahl auf „Antwort ohne Claude“.
+    /// `withoutClaude`: Die Frage stand nach einem Fehler im Eingabefeld, und dort fiel die Wahl auf „Antwort ohne KI“.
     func ask(_ question: CoachQuestion, model: AppModel, withoutClaude: Bool = false) {
         guard !isAnswering, !question.text.isEmpty else { return }
         begin(model)
@@ -248,7 +248,7 @@ final class CoachGespraech {
             return
         }
         let isWithoutPhoto = asked.question?.hasPhoto == true
-        failure = CoachFehler(message: isWithoutPhoto ? "Diese Antwort wurde nicht fertig. Das Foto ist nicht mehr da, Claude macht ohne es weiter." : "Diese Antwort wurde nicht fertig.", remedies: stage.begun?.provider == .claude ? isWithoutPhoto ? [.retry, .byHand] : [.retry, .withoutClaude] : [.retry])
+        failure = CoachFehler(message: isWithoutPhoto ? "Diese Antwort wurde nicht fertig. Das Foto ist nicht mehr da, der Assistent macht ohne es weiter." : "Diese Antwort wurde nicht fertig.", remedies: stage.begun?.provider == .claude ? isWithoutPhoto ? [.retry, .byHand] : [.retry, .withoutClaude] : [.retry])
     }
 
     /// Claude hat für diese Frage schon etwas gelesen oder eingetragen und weiß es noch.
@@ -433,7 +433,7 @@ final class CoachGespraech {
         } else { carry = nil }
     }
 
-    /// „Antwort ohne Claude“: Die letzte Frage im Gespräch beantwortet der feste Coach.
+    /// „Antwort ohne KI“: Die letzte Frage im Gespräch beantwortet der feste Coach.
     func answerWithoutClaude(_ model: AppModel) {
         guard !isAnswering, let question = messages.last(where: { $0.role == .user })?.question else { return }
         failure = nil; failureNote = nil; returned = nil

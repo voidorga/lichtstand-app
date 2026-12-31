@@ -64,11 +64,11 @@ struct KalenderView: View {
                     choice
                 }
             } else {
-                Text.ganz("Das geht nur, wenn Claude antwortet. Auswählen kannst du das in den Einstellungen unter „Lichtstand Intelligence“.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Das geht nur mit Lichtstand Intelligence. Auswählen kannst du es in den Einstellungen.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } header: { FormTitel("Assistent") } footer: {
-            Text.ganz("Damit plant der Assistent dein Training um deine Termine herum. Braucht er sie für deine Frage, gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Claude.")
+            Text.ganz("Damit plant der Assistent dein Training um deine Termine herum. Braucht er sie für deine Frage, gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Lichtstand Intelligence.")
         }
         .listRowBackground(Theme.card)
     }
@@ -228,7 +228,7 @@ struct KalenderZustimmung: View {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         Text.ganz("Der Assistent liest höchstens 14 Tage auf einmal. Die gelesenen Termine speichert Lichtstand nicht. Nennt er einen Termin in seiner Antwort oder in einem Vorschlag, den du übernimmst, bleibt das stehen.")
                         Text.ganz("Termine schreiben oft andere. Deshalb ändert der Assistent danach in diesem Gespräch nichts mehr von selbst, sondern fragt dich jedes Mal.")
-                        Text.ganz("Der Weg ist derselbe wie bei deinen Fragen: verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
+                        Text.ganz("Der Weg ist derselbe wie bei deinen Fragen: verschlüsselt über unseren Server in Frankfurt an Claude von Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
                         Text.ganz("\(done == nil ? "" : "Danach wählst du die Kalender einzeln aus. Am Anfang ist keiner gewählt. ")Ausschalten kannst du es jederzeit hier unter „Kalender“.").foregroundStyle(Theme.text)
                     }
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)

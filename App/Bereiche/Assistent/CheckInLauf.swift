@@ -10,9 +10,9 @@ extension Gespraeche {
         guard let checkIn = model.data.checkIns[id: target.checkIn] else { model.notice = "Diesen Check-in gibt es nicht mehr."; return }
         if let last = checkIn.lastRun, last >= target.day, let run = model.data.talks.latestRun(of: checkIn.id) { open(run.id, model); return }
         let term = checkIn.term(on: target.day)
-        guard model.canRunCheckIns else { model.notice = "Check-ins beantwortet nur Claude, und nur mit deiner Zustimmung. Beides findest du in den Einstellungen unter „Lichtstand Intelligence“."; return }
+        guard model.canRunCheckIns else { model.notice = "Check-ins beantwortet nur Lichtstand Intelligence, und nur mit deiner Zustimmung. Beides findest du in den Einstellungen."; return }
         let question = CoachQuestion(checkIn: checkIn.task, term: term)
-        guard question.outgoing != nil else { model.notice = "Die Aufgabe von „\(checkIn.title)“ nennt etwas Geschütztes und geht deshalb nicht an Claude. Ändere sie in den Einstellungen unter „Check-ins“."; return }
+        guard question.outgoing != nil else { model.notice = "Die Aufgabe von „\(checkIn.title)“ nennt etwas Geschütztes und geht deshalb nicht hinaus. Ändere sie in den Einstellungen unter „Check-ins“."; return }
         begin(CoachGespraech(run: checkIn, term: term))
         // Vor der Frage: Endet die App mittendrin, läuft derselbe Termin nicht noch einmal.
         model.update(\.checkIns, recompute: false) { $0.ran(CheckIn.Occurrence(checkIn: checkIn.id, day: target.day, date: Self.now)) }
@@ -99,5 +99,5 @@ struct CheckInInhalt: View {
         }
         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
-    static let note = "Diese Aufgabe geht bei jedem Öffnen an Claude."
+    static let note = "Diese Aufgabe geht bei jedem Öffnen an Lichtstand Intelligence."
 }

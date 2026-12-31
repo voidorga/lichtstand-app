@@ -67,7 +67,7 @@ struct FotoBlatt: View {
                         sources
                         // Ohne ein weiteres Foto gäbe es hierzu nichts zu beachten.
                         reports
-                        Text.ganz("Claude bekommt das Foto mit deiner Frage und mit jeder weiteren in diesem Gespräch. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
+                        Text.ganz("Das Foto geht mit deiner Frage und mit jeder weiteren in diesem Gespräch an Claude von Anthropic. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
                             .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
                 }

@@ -24,7 +24,7 @@ struct CoachEinstellungenView: View {
             if server.isConfigured, server.hasConsent || server.access != .none { connectionSection }
         }
         .unterLeisteAusblenden().lichtForm()
-        .navigationTitle("Assistent").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Lichtstand Intelligence").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showsSetup) { ClaudeEinrichtung() }
         .task { await server.refreshAccess(); await server.loadAccount() }
     }
@@ -81,7 +81,7 @@ struct CoachEinstellungenView: View {
                 NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
                 if isClaude { Toggle(ganz: "Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
             } header: { FormTitel("Regelmäßig") } footer: {
-                if isClaude { Text.ganz("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
+                if isClaude { Text.ganz("Mit Karten schreibt Lichtstand Intelligence Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude von Anthropic, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
             }
             .listRowBackground(Theme.card)
         }
@@ -153,7 +153,7 @@ struct CoachEinstellungenView: View {
                         Button("Zurückziehen", role: .destructive, action: withdraw)
                         Button("Abbrechen", role: .cancel) { asksToWithdraw = false }
                     } message: {
-                        Text("Ab sofort geht nichts mehr an Claude.\(model.coach == .claude ? " Lichtstand antwortet dann ohne Sprachmodell." : "")")
+                        Text("Ab sofort geht nichts mehr an Claude von Anthropic.\(model.coach == .claude ? " Lichtstand antwortet dann ohne Sprachmodell." : "")")
                     }
             }
             if server.access != .none {
@@ -162,15 +162,15 @@ struct CoachEinstellungenView: View {
                         Button("Löschen", role: .destructive, action: disconnect)
                         Button("Abbrechen", role: .cancel) { asksToDelete = false }
                     } message: {
-                        Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
+                        Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für Lichtstand MCP und jede Verbindung dazu" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
-        } header: { FormTitel("Verbindung zu Claude") }
+        } header: { FormTitel("Zustimmung und Zugang") }
         .listRowBackground(Theme.card)
     }
 
     /// Die eigene KI hängt an derselben Anmeldung.
-    private var leftover: String { Abgleich.shared.engine.flatMap { $0.hasSomething ? " Für deine eigene KI gilt: \(SyncText.expired($0.state, now: Date()))" : nil } ?? "" }
+    private var leftover: String { Abgleich.shared.engine.flatMap { $0.hasSomething ? " Für Lichtstand MCP gilt: \(SyncText.expired($0.state, now: Date()))" : nil } ?? "" }
 
     private func useRules() {
         if model.data.settings.coach == .claude { model.update(\.settings, recompute: false) { $0.coach = .rules } }
@@ -181,7 +181,7 @@ struct CoachEinstellungenView: View {
     private func withdraw() {
         server.setConsent(false)
         useRules()
-        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Claude ist aus")
+        model.tell("Es geht nichts mehr an Claude von Anthropic.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Zustimmung und Zugang“.")", title: "Zustimmung beendet")
     }
 
     private func disconnect() {
@@ -193,10 +193,10 @@ struct CoachEinstellungenView: View {
                 let isDeleted = try await server.deleteAccount()
                 server.setConsent(false)
                 useRules()
-                if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
+                if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für Lichtstand MCP und jede Verbindung dazu" : "").", title: "Verbindung gelöscht") }
                 else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
             } catch {
-                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht")
+                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).copyText())", title: "Nicht gelöscht")
             }
         }
     }
@@ -264,5 +264,5 @@ private struct ProviderZeile: View {
 }
 
 extension AppSettings.CoachProvider {
-    var coachName: String { switch self { case .rules: "Ohne Sprachmodell"; case .onDevice: "Auf dem iPhone"; case .claude: "Lichtstand mit Claude" } }
+    var coachName: String { switch self { case .rules: "Ohne Sprachmodell"; case .onDevice: "Auf dem iPhone"; case .claude: "Lichtstand Intelligence" } }
 }

@@ -820,8 +820,8 @@ enum Script {
             #expect(text.hasSuffix(".") && text.count < 140 && !text.contains(code.rawValue + " "), "\(code): \(text)")
             for word in ["Abo", "Pro ", "bezahl", "kaufen", "Upgrade"] { #expect(!text.contains(word), "\(code)") }
         }
-        #expect(ServerProblem(.schemaFailed).text() == "Claude hat keine brauchbare Antwort geliefert. Es wurde nichts eingetragen.")
-        #expect(ServerProblem(.schemaFailed).text(hasEntry: true) == "Claude hat keine brauchbare Antwort geliefert. Was darüber als eingetragen steht, gilt.")
+        #expect(ServerProblem(.schemaFailed).text() == "Der Assistent hat keine brauchbare Antwort geliefert. Es wurde nichts eingetragen.")
+        #expect(ServerProblem(.schemaFailed).text(hasEntry: true) == "Der Assistent hat keine brauchbare Antwort geliefert. Was darüber als eingetragen steht, gilt.")
         let used = ServerProblem(try JSONValue(data: Data(#"{"type":"error","code":"quota_used","resets_at":"2026-06-21T22:00:00Z"}"#.utf8)), status: 429)
         #expect(used.text(calendar: berlin) == "Dein Kontingent ist bis Montag, 0\u{A0}Uhr aufgebraucht." && used.remedies == [.withoutClaude])
         // Ohne Netz und nach einem Abriss kann das iPhone selbst antworten, aber nicht neben etwas, das schon eingetragen ist.

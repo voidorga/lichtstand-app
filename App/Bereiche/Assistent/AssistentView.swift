@@ -148,7 +148,7 @@ struct AssistentView: View {
         talks.ask(question, model, withoutClaude: withoutClaude)
     }
 
-    /// „Nochmal versuchen“ und „Antwort ohne Claude“. Was sie fragen, steht für beide in `QuestionAgain`.
+    /// „Nochmal versuchen“ und „Antwort ohne KI“. Was sie fragen, steht für beide in `QuestionAgain`.
     private var nextQuestion: QuestionAgain {
         QuestionAgain(returned: talk.returned, field: talk.entry.trimmed, photo: attached?.photo, describesMeal: talk.entry.isDescribing, over: talk.entry.origin)
     }
@@ -475,7 +475,7 @@ struct AssistentView: View {
         return [turn] + sizes + [keyboardMoves ? "fährt" : "ruht"]
     }
 
-    /// Nach „Antwort ohne Claude“ stehen zwei Antworten unter einer Frage.
+    /// Nach „Antwort ohne KI“ stehen zwei Antworten unter einer Frage.
     private var isSecondAnswer: Bool { talk.messages.suffix(2).map(\.role) == [.coach, .coach] }
     /// Neue Höhe, oder `nil`, wenn sie praktisch gleich ist. Jedes Schreiben zeichnete das Gespräch neu.
     private func changed(_ measured: CGFloat, _ old: CGFloat?) -> CGFloat? {
@@ -685,7 +685,7 @@ private extension AppSettings.CoachProvider {
         switch self {
         case .rules: "Tippe eine Frage an oder schreib deine eigene. Die Antwort entsteht auf deinem iPhone aus deinen Berichten."
         case .onDevice: "Apples Sprachmodell antwortet auf deinem iPhone. Es kann sich irren, prüfe Wichtiges an deinen Werten."
-        case .claude: "Claude bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Claude kann sich irren, prüfe Wichtiges an deinen Werten."
+        case .claude: "Lichtstand Intelligence bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Es kann sich irren, prüfe Wichtiges an deinen Werten."
         }
     }
 }
@@ -1079,7 +1079,7 @@ extension ServerProblem.Remedy {
         switch self {
         case .retry: "Nochmal versuchen"
         case .newChat: "Neues Gespräch"
-        case .withoutClaude: "Antwort ohne Claude"
+        case .withoutClaude: "Antwort ohne KI"
         case .signIn: ServerZugang.shared.codeTitle
         case .settings: "Assistent einstellen"
         case .describe: "Beschreiben"

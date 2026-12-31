@@ -158,7 +158,7 @@ struct EigeneKIEinrichtung: View {
                 }
                 .glassCard(padding: Theme.Space.xl)
                 Hinausliste(leaves: leaves, stays: Hinausliste.never + ["Notizen und Gespräche mit dem Assistenten", Hinausliste.ownEntries], note: chosen.contains(.journal) ? "Anders als beim Assistenten gehören „Schmerzen“ und „Krank gefühlt“ hier zum Journal und gehen mit hinaus." : nil)
-                text("Das änderst du jederzeit unter „Deine eigene KI“.", Theme.textSoft).font(.footnote)
+                text("Das änderst du jederzeit unter „Lichtstand MCP“.", Theme.textSoft).font(.footnote)
                 if let problem { Hinweiszeile(text: "Nicht eingerichtet. \(problem.copyText())") }
                 VStack(spacing: Theme.Space.m) {
                     Button("Zustimmen") { engine.agree(); if server.access == .ready { finish() } else { step = .code } }.buttonStyle(.main).disabled(isFinishing)

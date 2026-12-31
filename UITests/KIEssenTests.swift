@@ -186,14 +186,14 @@ final class KIEssenTests: XCTestCase {
         user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20); XCTAssertEqual(pictures(user), [], "Das Foto ging trotzdem hinaus")
     }
 
-    /// „Antwort ohne Claude“ nimmt nur, was im Feld steht. Mit Foto gibt es den Weg nicht, das iPhone kann es nicht lesen.
+    /// „Antwort ohne KI“ nimmt nur, was im Feld steht. Mit Foto gibt es den Weg nicht, das iPhone kann es nicht lesen.
     func testOhneClaudeMitFoto() {
         let user = open("offline", more: ["-foto-probe", "teller"])
         ask("300 ml Wasser", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
-        XCTAssertTrue(user.element("Antwort ohne Claude", in: .button).exists, "„Antwort ohne Claude“ fehlt")
-        attach(user); XCTAssertFalse(user.element("Antwort ohne Claude", in: .button).exists, "Mit Foto gibt es „Antwort ohne Claude“"); user.expect("Von Hand eintragen"); user.photograph("foto-ohne-claude", in: self)
+        XCTAssertTrue(user.element("Antwort ohne KI", in: .button).exists, "„Antwort ohne KI“ fehlt")
+        attach(user); XCTAssertFalse(user.element("Antwort ohne KI", in: .button).exists, "Mit Foto gibt es „Antwort ohne KI“"); user.expect("Von Hand eintragen"); user.photograph("foto-ohne-claude", in: self)
         // Das Fotoblatt hat das Kontingent abgefragt, erst ab hier darf nichts mehr hinaus.
-        user.tap("Foto entfernen"); user.settle(); let before = requests(user); user.tap("Antwort ohne Claude"); user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
+        user.tap("Foto entfernen"); user.settle(); let before = requests(user); user.tap("Antwort ohne KI"); user.expect("300 ml Wasser eingetragen", timeout: 15); user.settle()
         XCTAssertFalse(user.element("Foto angehängt").exists || user.element("Du, mit Foto").exists, "Das entfernte Foto ist wieder da"); XCTAssertEqual(requests(user), before, "Ohne Claude ging etwas hinaus")
     }
 
@@ -322,7 +322,7 @@ final class KIEssenTests: XCTestCase {
             for way in [asking, "Von Hand eintragen"].compactMap(\.self) { XCTAssertTrue(user.element(way, in: .button).exists, "\(fall): „\(way)“ fehlt") }
             // Auf der Fehlerkarte sind die Wege ohne Rollen zu sehen, auch unter einem Notrufhinweis.
             if fall != "fotoUnklar" { for way in [asking, "Von Hand eintragen"].compactMap(\.self) { seeWhole(user.element(way, in: .button), user, fall) } }
-            XCTAssertFalse(user.app.buttons["Antwort ohne Claude"].exists, "\(fall): Das iPhone kann kein Foto lesen")
+            XCTAssertFalse(user.app.buttons["Antwort ohne KI"].exists, "\(fall): Das iPhone kann kein Foto lesen")
             switch fall {
             case "fotoGrenze":
                 user.tap("Beschreiben"); user.settle(); ask("Haferbrei und Joghurt", user, isOpen: true); user.expect("2\u{A0}Lebensmittel", timeout: 20)

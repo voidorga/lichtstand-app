@@ -400,7 +400,7 @@ import Testing
         for code in ServerProblem.Code.allCases {
             for hasEffect in [false, true] {
                 let problem = ServerProblem(code), ways = problem.remedies(hasEffect: hasEffect, hasPhoto: true), text = problem.text(hasEffect: hasEffect, hasPhoto: true)
-                for (word, way) in [("ohne Claude", ServerProblem.Remedy.withoutClaude), ("eschreib", .describe), ("selbst ein", .byHand), ("ein neues", .newChat), ("einem neuen geht", .newChat), ("noch einmal", .retry)] where text.contains(word) {
+                for (word, way) in [("ohne KI", ServerProblem.Remedy.withoutClaude), ("eschreib", .describe), ("selbst ein", .byHand), ("ein neues", .newChat), ("einem neuen geht", .newChat), ("noch einmal", .retry)] where text.contains(word) {
                     #expect(ways.contains(way), "\(code), \(hasEffect): \(text)")
                 }
                 #expect(text.count < 150 && text.hasSuffix("."), "\(code): \(text)")
@@ -682,7 +682,7 @@ import Testing
 
     /// Ohne Claude sieht niemand das Foto. Die Antwort sagt das und tut nicht so, als gehörte sie dazu.
     @Test func ohneClaudeKeinBlickAufsFoto() throws {
-        let picture = try photo(), sentence = "Dein Foto kann ich ohne Claude nicht ansehen."
+        let picture = try photo(), sentence = "Dein Foto kann ich ohne KI nicht ansehen."
         #expect(PhotoQuestion.unseen("Du hast gut geschlafen.", to: CoachQuestion(typed: "Wie war mein Schlaf?", over: nil, photo: picture)) == sentence + "\n\nDu hast gut geschlafen.")
         for text in [PhotoQuestion.meal.text, CoachQuestion.onlyPhoto] { #expect(PhotoQuestion.unseen("Antwort", to: CoachQuestion(typed: text, over: nil, photo: picture)) == sentence) }
         #expect(PhotoQuestion.unseen("Antwort", to: CoachQuestion(typed: "Wie war mein Schlaf?")) == "Antwort")

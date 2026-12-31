@@ -56,11 +56,11 @@ struct EinstellungenView: View {
         Section {
             NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Lichtstand Intelligence", "bubble.left.and.text.bubble.right.fill", Theme.sleep) }
             if Abgleich.shared.isOffered {
-                NavigationLink { EigeneKIView() } label: { FarbLabel("Deine eigene KI", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
+                NavigationLink { EigeneKIView() } label: { FarbLabel("Lichtstand MCP", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
             }
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { FormTitel("Lichtstand Intelligence") } footer: {
-            Text.ganz("Unter „Änderungen“ steht, was Assistent und KI geändert haben. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
+            Text.ganz("Unter „Änderungen“ steht, was der Assistent und verbundene KIs geändert haben. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
     }

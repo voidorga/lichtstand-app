@@ -17,7 +17,7 @@ struct EigeneKIView: View {
                 EmptyView()
             }
         }
-        .navigationTitle("Deine eigene KI").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Lichtstand MCP").navigationBarTitleDisplayMode(.inline)
         .task { await server.refreshAccess() }
     }
 }
@@ -62,14 +62,14 @@ private struct EigeneKIInhalt: View {
         ScrollView {
             VStack(spacing: Theme.Space.xl) {
                 LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true)
-                PageTitle("Lichtstand MCP", alignment: .center)
+                PageTitle("Verbinde deine KI", alignment: .center)
                 if let left = engine.leftover {
                     VStack(alignment: .leading, spacing: Theme.Space.m) { rest(left) }.glassCard()
                 } else if engine.hasConfirmedStop {
                     Hinweiszeile(text: "Deine Kopie auf dem Server ist gelöscht, und alle Verbindungen sind getrennt.", symbol: "checkmark.circle.fill", color: Theme.good)
                 }
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    point("bubble.left.and.text.bubble.right.fill", "Frag deine eigene KI nach Schlaf, Erholung, Training und mehr.")
+                    point("bubble.left.and.text.bubble.right.fill", "Frag deine KI nach Schlaf, Erholung, Training und mehr.")
                     point("person.crop.circle.badge.checkmark", "Geht mit Claude, auch kostenlos. Bei ChatGPT nur mit Business, Enterprise oder Edu.")
                     point("eye.fill", "Sie sieht nur die Bereiche, die du einschaltest. Am Anfang ist alles aus.")
                     point("pencil.circle.fill", "Ändern darf sie nur, was du ihr extra erlaubst, zum Beispiel deinen Trainingsplan.")

@@ -20,11 +20,11 @@ struct GedaechtnisView: View {
                 Toggle(ganz: "Gedächtnis nutzen", isOn: Binding(get: { isOn }, set: { on in model.update(\.settings, recompute: false) { $0.usesMemory = on } })).foregroundStyle(Theme.text)
             } footer: {
                 if book.lines.isEmpty {
-                    Text.ganz(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Claude in jedem neuen Gespräch. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt."
+                    Text.ganz(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Lichtstand Intelligence in jedem neuen Gespräch. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt."
                               : "Ausgeschaltet merkt sich der Assistent nichts Neues.")
                 } else {
-                    Text.ganz(isOn ? "Claude kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt. Alles erkennt es nicht, lies deine Zeilen also durch."
-                              : "Ausgeschaltet merkt sich der Assistent nichts Neues, und nichts davon geht mehr an Claude. Die Zeilen bleiben gespeichert. Gespräche, die sie schon kennen, kannst du nur noch lesen.")
+                    Text.ganz(isOn ? "Lichtstand Intelligence kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt. Alles erkennt es nicht, lies deine Zeilen also durch."
+                              : "Ausgeschaltet merkt sich der Assistent nichts Neues, und nichts davon geht mehr hinaus. Die Zeilen bleiben gespeichert. Gespräche, die sie schon kennen, kannst du nur noch lesen.")
                 }
             }
             .listRowBackground(Theme.card)
@@ -40,7 +40,7 @@ struct GedaechtnisView: View {
                         } message: { Text("Das lässt sich nicht rückgängig machen. Es verschwindet auch aus „Änderungen“.") }
                 }
             } footer: {
-                if !book.lines.isEmpty { Text.ganz("Was du löschst oder änderst, geht so nicht mehr an Claude. Gespräche, die es schon kennen, kannst du danach nur noch lesen.") }
+                if !book.lines.isEmpty { Text.ganz("Was du löschst oder änderst, geht so nicht mehr hinaus. Gespräche, die es schon kennen, kannst du danach nur noch lesen.") }
             }
             .listRowBackground(Theme.card)
         }
@@ -174,7 +174,7 @@ struct GedaechtnisImport: View {
         let found = MemoryImport(text)
         Form {
             if model.coach != .claude {
-                EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Claude", text: "Zeilen aus einem Text heraussuchen kann nur Claude. Wähle es in den Einstellungen unter „Lichtstand Intelligence“ aus oder schreib die Zeilen selbst.")
+                EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Lichtstand Intelligence", text: "Nur damit lassen sich Zeilen aus einem Text heraussuchen. Wähle es in den Einstellungen aus oder schreib die Zeilen selbst.")
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } else if !model.data.settings.usesMemory {
                 EmptyNote(symbol: "brain.head.profile", title: "Das Gedächtnis ist aus", text: "Schalte es eine Seite zurück ein, dann kann der Assistent sich etwas merken.")
@@ -189,7 +189,7 @@ struct GedaechtnisImport: View {
                 // für eine feste Leiste zu hoch. In einer Zeile bleiben beide zusammen.
                 Section {
                     VStack(spacing: Theme.Space.m) {
-                        Text.ganz("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.")
+                        Text.ganz("Der Text geht in einem neuen Gespräch an Lichtstand Intelligence. Gemerkt wird erst, was du dort übernimmst.")
                             .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s)
                         Button(ganz: "Vorschläge holen") { if let question = found.question { router.ask(question, inNewTalk: true) } }.buttonStyle(.main).disabled(found.question == nil)
                     }
@@ -213,7 +213,7 @@ struct GedaechtnisImport: View {
             if found.preview != nil {
                 Button(ganz: showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
             }
-        } header: { FormTitel("Das geht an Claude") } footer: {
+        } header: { FormTitel("Das geht an Lichtstand Intelligence") } footer: {
             Text.ganz("Erkennt Lichtstand etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, lässt es das und den Rest des Absatzes weg. Alles erkennt es nicht. Lies den Text durch und lösche oben, was nicht mitgehen soll.")
         }
         .listRowBackground(Theme.card)

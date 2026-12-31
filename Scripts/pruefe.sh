@@ -25,6 +25,10 @@ hits=$(find "${src[@]}" -name '*.swift' -print0 | xargs -0 perl Scripts/nur-debu
 hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' App Watch Widgets* --include='*.swift')
 [ -n "$hits" ] && report "„Coach“ in der Oberfläche. Lösung: „Assistent“ schreiben, zwei Wörter für dasselbe verwirren." "$hits"
 
+# Die Person kennt nur „Lichtstand Intelligence“ und „Lichtstand MCP“. Claude steht noch da, wo sie zustimmt oder ihre eigene App gemeint ist.
+hits=$(find "${src[@]}" \( -name '*.swift' -o -name '*.plist' \) -print0 | xargs -0 perl Scripts/ki-namen.pl 2>&1)
+[ -n "$hits" ] && report "„Claude“ oder „eigene KI“ in der Oberfläche, oder ein Satz der Zustimmung fehlt. Lösung: „Lichtstand Intelligence“ oder „der Assistent“ schreiben, für verbundene KIs „Lichtstand MCP“. Geht es um Zustimmung, Datenschutz oder die eigene App der Person, den Satz mit Grund in Scripts/ki-namen.pl eintragen." "$hits"
+
 hits=$(grep -rnE '"[^"]*Anthropic (kann|löscht|speichert|behält)' App Packages/LichtstandKit/Sources --include='*.swift' | grep -v '/SharedWithClaude.swift:')
 [ -n "$hits" ] && report "Eigener Satz zur Speicherfrist bei Anthropic. Lösung: SharedWithClaude.deletion oder deletionInFull, zwei Fassungen widersprechen sich." "$hits"
 
@@ -71,7 +75,7 @@ hits=$(grep -rnF 'systemName: "ellipsis"' App/Bereiche/Tagebuch --include='*.swi
 [ -n "$hits" ] && report "Menü „…“ von Hand neben einen Eintrag gesetzt. Lösung: AktionsReihe(name:) { … } actions: { … } benutzen." "$hits"
 # Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
-[ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
+[ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Nicht gelöscht“." "$hits"
 
 # Während der Suche blendet iOS die obere Leiste aus, dann fehlt „Fertig“ und das Blatt lässt sich nicht schließen.
 hits=$(grep -rlF '.searchable(' App --include='*.swift' | xargs grep -lE 'placement: \.(confirmation|cancellation)Action' | xargs -r grep -LF '.searchPresentationToolbarBehavior(.avoidHidingContent)')

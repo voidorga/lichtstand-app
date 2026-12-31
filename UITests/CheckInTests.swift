@@ -18,7 +18,7 @@ final class CheckInTests: XCTestCase {
     func testAnlegen() {
         let user = Bediener("checkInsLeer", options: server("text"))
         user.expect("Noch keine Check-ins", timeout: 20); user.settle(); user.photograph("checkins-leer", in: self)
-        user.tap("Trainingstag"); user.expect("Neuer Check-in"); user.expect("geht Wort für Wort an Claude"); user.settle()
+        user.tap("Trainingstag"); user.expect("Neuer Check-in"); user.expect("geht Wort für Wort an Lichtstand Intelligence"); user.settle()
         XCTAssertTrue(user.app.descendants(matching: .any).matching(identifier: "notruf-fest").allElementsBoundByIndex.contains(where: \.isHittable), "Beim Schreiben der Aufgabe fehlt die 112")
         user.photograph("checkin-vorlage", pages: 2, in: self)
         user.tap(user.app.buttons["Sichern"].firstMatch)
@@ -62,9 +62,9 @@ final class CheckInTests: XCTestCase {
     /// Ohne Server und ohne Zustimmung kommt nichts, und die Seite sagt es.
     func testOhneClaude() {
         let user = Bediener("checkIns", options: ["-umbruch"])
-        user.expect("Dafür brauchst du Claude", timeout: 20); user.settle(); user.photograph("checkins-ohne-claude", in: self)
+        user.expect("Dafür brauchst du Lichtstand Intelligence", timeout: 20); user.settle(); user.photograph("checkins-ohne-claude", in: self)
         XCTAssertFalse(user.element("Eigener Check-in").exists, "Anlegen geht, obwohl nichts käme")
-        Bediener("checkIns", options: server("text") + ["-server-neu"]).expect("Check-ins beantwortet nur Claude", timeout: 20)
+        Bediener("checkIns", options: server("text") + ["-server-neu"]).expect("Nur damit lassen sich Check-ins beantworten", timeout: 20)
     }
 
     // MARK: Lauf
@@ -173,7 +173,7 @@ final class CheckInTests: XCTestCase {
         let user = Bediener("assistent", options: server("checkIn"))
         let input = user.app.descendants(matching: .any).matching(identifier: "frage").firstMatch
         XCTAssertTrue(input.isThere(within: 20)); user.type("Erinnere mich jeden Abend", into: input); user.tap("Senden")
-        user.expect("Ich melde mich jeden Abend", timeout: 30); user.expect("Täglich um 20:00 Uhr"); user.expect("Wie war mein Tag?"); user.expect("geht bei jedem Öffnen an Claude")
+        user.expect("Ich melde mich jeden Abend", timeout: 30); user.expect("Täglich um 20:00 Uhr"); user.expect("Wie war mein Tag?"); user.expect("geht bei jedem Öffnen an Lichtstand Intelligence")
         user.settle(); user.photograph("checkin-im-gespraech", in: self)
         user.tap("Rückgängig"); user.expect("Zurückgenommen", timeout: 15)
     }

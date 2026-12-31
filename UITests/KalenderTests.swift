@@ -126,7 +126,7 @@ final class KalenderTests: XCTestCase {
         show("keiner-gewaehlt", user)
         user.toggle("Arbeit", turnsOn: true); user.settle()
         XCTAssertFalse(user.element("Wähle mindestens einen Kalender").exists); show("einer-gewaehlt", user, pages: 2); up(user)
-        user.expect("gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Claude")
+        user.expect("gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Lichtstand Intelligence")
         user.tap("Was hinausgeht"); user.expect("verlassen diese Angaben dein iPhone"); XCTAssertFalse(user.app.buttons["Zustimmen"].exists, "Zum Nachlesen steht noch einmal „Zustimmen“ da"); show("nachlesen", user, pages: 3)
         user.tap("Schließen"); XCTAssertTrue(user.element("verlassen diese Angaben dein iPhone").waitForNonExistence(timeout: 8)); user.settle()
         user.toggle(Self.reading); user.settle(); XCTAssertFalse(user.element("Arbeit", in: .switch).exists, "Nach dem Ausschalten bleibt die Auswahl")
@@ -189,7 +189,7 @@ final class KalenderTests: XCTestCase {
     func testOhneClaude() {
         let user = Bediener("kalender", options: Self.own + ["-frisch", "-kalender", "bereit"])
         user.expect(Self.entering); user.settle()
-        XCTAssertFalse(user.element("Claude").exists, "Claude steht auf der Seite"); XCTAssertFalse(user.element("Assistent").exists, "Der Teil zum Lesen steht da")
+        for word in ["Claude", "Lichtstand Intelligence"] { XCTAssertFalse(user.element(word).exists, "\(word) steht auf der Seite") }; XCTAssertFalse(user.element("Assistent").exists, "Der Teil zum Lesen steht da")
         show("ohne-claude", user)
     }
 

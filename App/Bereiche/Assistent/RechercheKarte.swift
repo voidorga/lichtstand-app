@@ -240,7 +240,7 @@ private struct RechercheErgebnis<Help: View>: View {
         if findings.hidden > 0 {
             Text.ganz(findings.hidden == 1 ? "Eine weitere Quelle wird hier nicht gezeigt." : "\(findings.hidden) weitere Quellen werden hier nicht gezeigt.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
-        Text.ganz("Zusammengefasst von Claude aus fremden Seiten, nicht aus deinen Werten. Kein Ersatz für ärztlichen Rat.").font(.footnote).foregroundStyle(Theme.textSoft)
+        Text.ganz("Zusammengefasst von Lichtstand Intelligence aus fremden Seiten, nicht aus deinen Werten. Kein Ersatz für ärztlichen Rat.").font(.footnote).foregroundStyle(Theme.textSoft)
     }
 
     /// Aufzählungen rücken ein wie im Gespräch, der Text bleibt reiner Text.

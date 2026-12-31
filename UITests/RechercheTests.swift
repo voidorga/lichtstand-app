@@ -210,7 +210,7 @@ final class RechercheTests: XCTestCase {
         let user = proposal("rechercheLangsam")
         search(user); user.expect("Sucht im Netz")
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt")
-        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch); user.confirmNotice("Claude ist aus")
+        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch); user.confirmNotice("Zustimmung beendet")
         // Erst jetzt antwortet der Server. Ankommen darf davon nichts.
         Bediener.release(.suche); Thread.sleep(forTimeInterval: 3); user.settle()
         user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
@@ -328,7 +328,7 @@ final class RechercheTests: XCTestCase {
         // Weiter oben ansetzen, unten läge der Finger auf der festen Leiste und nichts rollte.
         user.photograph("\(prefix)recherche-\(fall)", pages: pages, from: 0.6, in: self)
         guard pages > 1, ["gefunden", "gekuerzt", "lang"].contains(fall) else { return }
-        let end = user.element("Zusammengefasst von Claude"), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
+        let end = user.element("Zusammengefasst von Lichtstand Intelligence"), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
         XCTAssertTrue(end.exists && end.frame.maxY <= bar.frame.minY + 1, "\(prefix)\(fall): Der Schluss des Ergebnisses ist auf keinem Bild")
     }
 }

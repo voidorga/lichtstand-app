@@ -593,7 +593,7 @@ final class AblaufTests: XCTestCase {
         let rows: [(row: String, title: String, sentence: String, name: String)] = [
             ("Profil", "Profil", "Zielwerte", "profil"), ("Übersicht", "Übersicht", "Quellen der Wetterdaten", "uebersicht"), ("Mitteilungen", "Mitteilungen", "Morgenbericht", "mitteilungen"),
             ("Wecker", "Wecker", "Klingelt spätestens", "wecker"), ("Zyklus", "Zyklus", "Zykluskalender", "zyklus"), ("Apple Health", "Apple Health", "", "health"),
-            ("Kalender", "Kalender", "Geplante Trainings eintragen", "kalender"), ("Lichtstand Intelligence", "Assistent", "Ohne Sprachmodell", "assistent"), ("Änderungen", "Änderungen", "", "aenderungen"),
+            ("Kalender", "Kalender", "Geplante Trainings eintragen", "kalender"), ("Lichtstand Intelligence", "Lichtstand Intelligence", "Ohne Sprachmodell", "assistent"), ("Änderungen", "Änderungen", "", "aenderungen"),
             ("Daten sichern", "Daten sichern", "Mit Tageswerten", "sichern"), ("Wie wird gerechnet", "Wie wird gerechnet?", "Erholung", "rechnung"), ("Datenquellen und Lizenzen", "Datenquellen", "", "quellen")
         ]
         for (row, title, sentence, name) in rows {
@@ -690,12 +690,12 @@ final class AblaufTests: XCTestCase {
     /// Die Zustimmung zu Claude stammt aus der Zeit vor dem Ziel: Die App fragt beim Sichern. Ohne Ja bleibt der Satz da und wartet, danach fragt sie nicht mehr.
     func testZielAlteZustimmung() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-server-nachgestellt", "text", "-zustimmung-ohne-ziel"])
-        user.tap("Profil"); openGoal("Worauf arbeitest du hin?", user); user.type("Zehn Kilometer am Stück", into: goalField(user)); user.expect("Claude kennt diesen Satz erst")
+        user.tap("Profil"); openGoal("Worauf arbeitest du hin?", user); user.type("Zehn Kilometer am Stück", into: goalField(user)); user.expect("Lichtstand Intelligence kennt diesen Satz erst")
         user.tap(user.app.buttons["Sichern"].firstMatch); user.expect("Darf Claude dein Ziel kennen?"); user.settle(); user.photograph("ziel-zustimmung", in: self)
         user.tap("Nur auf dem iPhone"); seeClosed(user)
-        user.expect("Claude kennt dein Ziel noch nicht"); user.settle(); user.photograph("ziel-wartet", in: self)
+        user.expect("Lichtstand Intelligence kennt dein Ziel noch nicht"); user.settle(); user.photograph("ziel-wartet", in: self)
         openGoal("Mein Ziel, ", user); user.tap(user.app.buttons["Sichern"].firstMatch); user.tap("Zustimmen"); seeClosed(user)
-        user.settle(); XCTAssertFalse(user.element("Claude kennt dein Ziel noch nicht").exists, "Nach dem Ja wartet es noch")
+        user.settle(); XCTAssertFalse(user.element("Lichtstand Intelligence kennt dein Ziel noch nicht").exists, "Nach dem Ja wartet es noch")
         openGoal("Mein Ziel, ", user); user.expect("Der Assistent kennt diesen Satz"); save(user)
     }
 

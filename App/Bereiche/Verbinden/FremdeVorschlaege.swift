@@ -201,7 +201,7 @@ struct GeaendertVon: View {
 
     private func origin(_ record: ChangeRecord) -> some View {
         Button { opened = record.id } label: {
-            Text.ganz("\(isNew(record) ? "Angelegt" : "Geändert") von \(record.authorName), \(SyncText.moment(record.date, today: model.day))").font(.footnote.monospacedDigit()).underline().foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
+            Text.ganz("\(isNew(record) ? "Angelegt" : "Geändert") von \(record.authorAfterVon), \(SyncText.moment(record.date, today: model.day))").font(.footnote.monospacedDigit()).underline().foregroundStyle(Theme.textSoft).multilineTextAlignment(.leading)
         }
         .buttonStyle(TextButtonStyle(alignment: .leading)).accessibilityHint("Zeigt, was genau geändert wurde")
     }

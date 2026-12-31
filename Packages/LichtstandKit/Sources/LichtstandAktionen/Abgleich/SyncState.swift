@@ -207,7 +207,7 @@ public struct AIService: Codable, Sendable, Equatable {
 
     public var title: String { switch kind { case .claude: "Claude"; case .chatgpt: "ChatGPT"; case .computer: "Programm auf einem Computer" } }
     /// Für eine Verbindung, die es nicht mehr gibt.
-    static let unknownName = "Eigene KI"
+    static let unknownName = ChangeRecord.Source.unknownName
     public var request: String { kind == .computer ? "Ein Programm auf einem Computer möchte zugreifen" : "\(title) möchte zugreifen" }
 }
 
