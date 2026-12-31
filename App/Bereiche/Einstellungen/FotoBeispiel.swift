@@ -21,6 +21,16 @@ enum FotoBeispiel: String {
     }()
     static let isOn = !samples.isEmpty
     static let isFull = Pruefansicht.arguments.contains("-foto-voll")
+    /// `-fotos-verboten`: Die Person hat Lichtstand verboten, Bilder in ihre Fotos zu legen.
+    static let deniesLibrary = Pruefansicht.arguments.contains("-fotos-verboten")
+    /// Fotos zu Beispieltrainings liegen für sich und bei jedem Start leer, nie zwischen eigenen.
+    static let trainings: PhotoStore = {
+        let store = PhotoStore(folder: URL.temporaryDirectory.appending(path: "beispielfotos", directoryHint: .isDirectory))
+        try? store.erase()
+        return store
+    }()
+    /// Statt des laufenden Bilds der Kamera.
+    @MainActor static var live: some View { Image(uiImage: berge.drawn).resizable().aspectRatio(contentMode: .fill) }
     @MainActor private static var taken = 0
     /// Jede Auswahl bekommt das nächste Foto, das letzte bleibt.
     @MainActor static func next() -> FotoBeispiel? {
@@ -130,6 +140,10 @@ struct FotomappeProbe: View {
             guard let photo = Fotoleser.cut(small, crop, for: .profile) else { return "\(sample.rawValue) nicht geschnitten" }
             guard photo.width == photo.height, photo.width <= PhotoKind.profile.longestSide, UIImage(data: photo.data) != nil else { return "\(sample.rawValue) falsch geschnitten: \(photo.width) × \(photo.height)" }
             guard !hasPlace(photo.data), photo.data.range(of: Data(FotoBeispiel.mark.utf8)) == nil else { return "Ort noch im Bild" }
+            // Ein Trainingsfoto bleibt ganz, sonst gilt dasselbe.
+            guard let whole = Fotoleser.whole(data, for: .training) else { return "\(sample.rawValue) nicht gelesen" }
+            guard max(whole.width, whole.height) <= PhotoKind.training.longestSide, sample != .gedreht || whole.height > whole.width, UIImage(data: whole.data) != nil else { return "\(sample.rawValue) falsch gelesen: \(whole.width) × \(whole.height)" }
+            guard !hasPlace(whole.data), whole.data.range(of: Data(FotoBeispiel.mark.utf8)) == nil else { return "Ort noch im Trainingsfoto" }
         }
         guard FotoBeispiel.kaputt.data.flatMap({ Fotoleser.small($0, for: .profile) }) == nil else { return "Kaputtes angenommen" }
         return backup() ?? "in Ordnung"

@@ -703,6 +703,7 @@ final class AppModel {
         let all = data.sessions
         if session.planTick != nil { update(\.plans, recompute: false) { $0.untick(session, among: all) } }
         update(\.sessions) { $0.removeAll { $0.id == id } }
+        Trainingsfotos.shared.removeAll(of: id, self)
         Task {
             do { if try await strengthBook.delete(id) { await refresh() } } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
         }

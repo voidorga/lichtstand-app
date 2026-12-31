@@ -214,7 +214,7 @@ private struct DatenAbschnitt: View {
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
         let picture = Fotomappe.shared.portrait == nil ? "" : "Profilbild, "
-        return "Profil, \(picture)Journal, Mahlzeiten, Gerichte, Trainings, Pläne, höchster Puls, Wecker, Laborwerte, Dokumente, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
+        return "Profil, \(picture)Journal, Mahlzeiten, Gerichte, Trainings mit Fotos, Pläne, höchster Puls, Wecker, Laborwerte, Dokumente, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
     }
 
     private var hasCopy: Bool { Abgleich.shared.engine?.hasSomething == true }

@@ -134,6 +134,6 @@ extension LineBreaks {
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
         abge|legtes aller|dings an|gekreuzt diffe|rence dran|bleibst druck|datum gesamt|dauer körper|werten muskel|protein normal|gewicht recht|liches
-        über|gewicht über|schrift unter|gewicht von|einander weg|gelassen kraft|einheit trainings|einheit aus|rüstung be|gonnener muskel|aufbau unter|körper
+        über|gewicht über|schrift unter|gewicht von|einander weg|gelassen kraft|einheit trainings|einheit aus|rüstung be|gonnener muskel|aufbau unter|körper trainings|foto trainings|fotos hinzu|zu|fügen
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }
