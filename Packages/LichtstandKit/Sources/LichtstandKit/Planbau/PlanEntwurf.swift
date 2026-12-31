@@ -271,6 +271,13 @@ public struct PlanDraft: Codable, Sendable, Equatable {
         result = build; isChanged = true
         if way == .own { own = build }
     }
+    /// Ändert den eigenen Bau. Zeigt die Vorschau ihn schon, ändert sie sich mit, sonst startete später der alte Stand.
+    public mutating func changeOwn(start: DayKey, _ edit: (inout PlanBuild) -> Void) {
+        if way == .own, result != nil { change(edit); return }
+        var build = own ?? .empty(start: start)
+        edit(&build)
+        own = build
+    }
     /// Übernimmt einen Vorschlag zu „Mit KI ändern“.
     public mutating func adopt(_ build: PlanBuild) { change { $0 = build }; wish = "" }
 

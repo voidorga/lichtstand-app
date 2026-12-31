@@ -311,8 +311,10 @@ import Testing
     @Test func geraeteImWunsch() {
         #expect(PlanExercises.named(in: "Mit Kettlebell, bitte") == [.kettlebell])
         #expect(PlanExercises.named(in: "Mehr mit Kurzhanteln und Widerstandsbändern") == [.dumbbell, .band])
-        #expect(PlanExercises.named(in: "Mehr Maschinen, weniger Langhantel") == [.machine, .barbell])
-        for wish in ["Vorsicht wegen der Bandscheibe", "Mehr Rücken", "Kürzer"] { #expect(PlanExercises.named(in: wish).isEmpty, "\(wish)") }
+        #expect(PlanExercises.named(in: "Mehr Maschinen, weniger Langhantel") == [.machine])
+        #expect(PlanExercises.named(in: "Ohne Langhantel und Kabelzug, dafür Kettlebell") == [.kettlebell])
+        #expect(PlanExercises.named(in: "Keine Maschinen aber Bänder") == [.band])
+        for wish in ["Ohne Langhantel", "Bitte keine Kurzhanteln", "Vorsicht wegen der Bandscheibe", "Mehr Rücken", "Kürzer"] { #expect(PlanExercises.named(in: wish).isEmpty, "\(wish)") }
     }
 
     @Test func eineEinheitTauschen() throws {
@@ -323,6 +325,22 @@ import Testing
         #expect(last.id == unit.id && last.title == "Lauf" && build.plan.weeks[1].count == 3 && build.plan.weeks[0] == before)
         build.replace(unit.id, with: nil)
         #expect(build.plan.weeks[1].count == 2)
+    }
+
+    /// Aus der Vorschau zurück in den eigenen Bau: Was dort geändert wird, zeigt und startet auch die Vorschau, selbst wenn die App dazwischen endet.
+    @Test func eigenerBauUndVorschauBleibenGleich() throws {
+        let lauf = PlannedWorkout(weekday: 1, title: "Lauf", kind: .running)
+        var draft = PlanDraft()
+        draft.changeOwn(start: monday) { $0.set([lauf], weekday: 1, week: nil) }
+        #expect(draft.result == nil && draft.own?.hasUnits == true)
+        draft.show(try #require(draft.own), from: .own)
+        draft.changeOwn(start: monday) { $0.set([lauf], weekday: 3, week: nil) }
+        #expect(draft.result == draft.own && draft.result?.plan.weeks.first?.map(\.weekday) == [1, 3])
+        // Zeigt die Vorschau eine Vorlage, bleibt die unberührt.
+        let other = try template("kurz").build(start: monday, sessions: [])
+        draft.show(other, from: .template)
+        draft.changeOwn(start: monday) { $0.setLength(5) }
+        #expect(draft.result == other && draft.own?.plan.weeks.count == 5)
     }
 
     @Test func dauerImSchnitt() {

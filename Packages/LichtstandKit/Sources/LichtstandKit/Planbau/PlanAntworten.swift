@@ -139,9 +139,16 @@ public enum PlanExercises {
     /// Braucht eine Stange, die es nur im Studio sicher gibt.
     public static let gymOnly = ["pull-up", "hanging-knee-raise"]
 
-    /// Geräte, die ein getippter Wunsch beim Namen nennt. „Bandscheibe“ ist keines.
+    /// Geräte, die ein getippter Wunsch haben will. „Bandscheibe“ ist keines, und was nach „ohne“, „keine“ oder „weniger“ steht, zählt bis zum nächsten Satzzeichen, „mit“, „mehr“ oder „aber“ nicht.
     public static func named(in wish: String) -> Set<Equipment> {
-        let words = wish.lowercased().components(separatedBy: CharacterSet.letters.inverted)
+        var words: [String] = []
+        for part in wish.lowercased().components(separatedBy: CharacterSet(charactersIn: ",.;:!?\n")) {
+            var isUnwanted = false
+            for word in part.components(separatedBy: CharacterSet.letters.inverted) {
+                if ["ohne", "kein", "keine", "keinen", "weniger"].contains(word) { isUnwanted = true } else if ["mit", "mehr", "aber"].contains(word) { isUnwanted = false }
+                if !isUnwanted { words.append(word) }
+            }
+        }
         let parts: [(Equipment, [String])] = [(.kettlebell, ["kettlebell", "kugelhantel"]), (.dumbbell, ["kurzhantel"]), (.barbell, ["langhantel"]), (.cable, ["kabelzug", "seilzug"])]
         var found = Set(parts.filter { part in words.contains { word in part.1.contains { word.contains($0) } } }.map(\.0))
         if words.contains(where: { $0.hasPrefix("maschine") }) { found.insert(.machine) }

@@ -28,9 +28,7 @@ struct PlanSelbst: View {
 
     private func change(_ edit: @escaping (inout PlanBuild) -> Void) {
         model.changePlanDraft { draft in
-            if isDraft { draft.change(edit); return }
-            var own = draft.own ?? .empty(start: model.day)
-            edit(&own); draft.own = own
+            if isDraft { draft.change(edit) } else { draft.changeOwn(start: model.day, edit) }
         }
     }
 
