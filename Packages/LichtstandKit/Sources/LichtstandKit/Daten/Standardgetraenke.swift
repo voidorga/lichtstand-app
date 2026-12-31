@@ -89,7 +89,7 @@ public extension [StandardDrink] {
         if let index = firstIndex(where: { $0.id == item.id }) { self[index] = item } else if count < StandardDrinks.most { append(item) }
     }
 
-    /// Nur Gültiges, höchstens so viele wie erlaubt.
+    /// Nur Gültiges, höchstens so viele wie erlaubt. Unbekannte Symbole und Mengen außerhalb der Grenzen werden ersetzt und zählen beim Laden nicht als Verlust.
     fileprivate func cleaned(_ drink: Drink) -> [StandardDrink] {
         var result: [StandardDrink] = [], ids: Set<String> = [], places = drink.quickPlaces
         for item in self where result.count < StandardDrinks.most {

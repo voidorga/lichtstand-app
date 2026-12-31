@@ -61,7 +61,7 @@ struct ErnaehrungView: View {
         case .edit(let meal):
             ErnaehrungMengeAendern(meal: meal, entry: report?.entries[meal.id]) { text in hint = TagebuchHinweis(text: text, score: model.scoreChange(on: DayKey(meal.date))) }
         case .goals: ZielAuswahl { nextGoal = $0; sheet = nil }
-        case .goal(let target): target.sheet { hint = TagebuchHinweis(text: "Ziel gesichert") }
+        case .goal(let target): target.sheet { hint = TagebuchHinweis(text: "Gesichert") }
         case .values(let report): ErnaehrungWerteBlatt(report: report)
         case .score(let report): ErnaehrungScoreBlatt(report: report, isToday: day == model.day)
         case .part(let part): ErnaehrungBestandteilBlatt(part: part, meals: model.meals(on: day), entries: report?.entries ?? [:])
