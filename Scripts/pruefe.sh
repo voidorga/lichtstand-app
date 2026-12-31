@@ -103,6 +103,10 @@ hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
 [ -n "$hits" ] && report "Blatt mit eigener Höhe ohne größere Tippflächen. Lösung: .blattHoehe([…]) benutzen." "$hits"
 hits=$(grep -rnE '[hH]eight: 44(, alignment: [^)]*)?\)\.contentShape\(\.rect\)' App Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift')
 [ -n "$hits" ] && report "Feste Tippfläche, in einem niedrigen Blatt ist sie zu klein. Lösung: .tapArea() oder .tapSquare() im Knopf." "$hits"
+# `.tap` nimmt nur an, was gezeichnet ist: Ein bloßer Rahmen um den Text macht Platz, reagiert aber nicht.
+hits=$(perl -0777 -ne '
+  while (/\.frame\([^()]*minHeight: \d+[^()]*\)\s*\}\s*\.buttonStyle\((?:\.tap\b|TapButtonStyle\()/g) { print "$ARGV:", 1 + (substr($_, 0, $-[0]) =~ tr/\n//), ": $&\n" =~ s/\s*\n\s*(?=.)/ /gr }' $(find App Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift'))
+[ -n "$hits" ] && report "Knopf mit .tap, bei dem nur der Text reagiert. Lösung: .tapArea() statt .frame(minHeight: …)." "$hits"
 
 # In einem gezeichneten Kasten reagiert von allein nur die Textzeile. Zwei Punkt daneben öffnet sich keine Tastatur.
 hits=$(perl -0777 -ne '
