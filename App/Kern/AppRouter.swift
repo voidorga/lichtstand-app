@@ -35,17 +35,12 @@ final class AppRouter {
     private var flow = SheetFlow<Sheet>() {
         didSet {
             if flow.sheet != nil || flow.next != nil { closeEntryMenu() }
-            // Erst im nächsten Durchlauf, wie `barShowsClose`.
-            let isOpen = flow.sheet?.isTraining == true
-            if isOpen != oldValue.sheet?.isTraining ?? false { DispatchQueue.main.async { self.showsTraining = self.sheet?.isTraining == true } }
         }
     }
     var sheet: Sheet? {
         get { flow.sheet }
         set { flow.sheet = newValue }
     }
-    /// Das Training liegt groß über der App. Die kleine Leiste darunter ist dann für VoiceOver nicht da, sonst stünde alles doppelt da.
-    private(set) var showsTraining = false
     /// Das Menü hinter dem Plus ist offen. Kein Blatt: Es gehört zur Leiste, siehe `eintragMenue`. Jedes Blatt schließt es, siehe `flow`.
     private(set) var isEntryMenuOpen = false {
         didSet { if oldValue != isEntryMenuOpen { DispatchQueue.main.async { self.barShowsClose = self.isEntryMenuOpen } } }

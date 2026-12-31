@@ -202,12 +202,10 @@ private struct FrageUeberDerLeiste: ViewModifier {
 
 /// iOS hat über den Bereichen nur einen Platz: Läuft ein Krafttraining, steht dort die kleine Leiste, und von der Frageleiste bleibt links die Kugel.
 private struct UeberDerLeiste: View {
-    @Environment(AppRouter.self) private var router
     let ask: () -> Void
     var body: some View {
         if let control = TrainingAblauf.shared.bar {
             HStack(spacing: Theme.Space.s) { FrageLeiste(isSmall: true, open: ask); KraftKlein(control: control) }
-                .accessibilityHidden(router.showsTraining)
         } else { FrageLeiste(isSmall: false, open: ask) }
     }
 }

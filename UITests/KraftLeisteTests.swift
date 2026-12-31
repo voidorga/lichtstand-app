@@ -246,7 +246,10 @@ final class KraftLeisteTests: XCTestCase {
     }
     private func grown(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         user.expect("Training ändern", timeout: 10, file: file, line: line)
-        XCTAssertTrue(bar(user).waitForNonExistence(timeout: 8), "Die kleine Leiste ist unter dem offenen Training noch zu bedienen", file: file, line: line)
+        // Im Baum steht sie weiter, das Blatt liegt darüber und sperrt sie.
+        let end = Date(timeIntervalSinceNow: 8)
+        while user.isReachable(bar(user)), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertFalse(user.isReachable(bar(user)), "Die kleine Leiste ist unter dem offenen Training noch zu bedienen", file: file, line: line)
         user.settle()
     }
     private func press(_ user: Bediener) { user.tap(step(user)) }
