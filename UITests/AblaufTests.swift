@@ -1042,6 +1042,8 @@ final class AblaufTests: XCTestCase {
         user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.expect("Quellen der Wetterdaten"); user.settle()
         let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
         user.photograph("appearance", pages: 4, in: self)
+        // Nach den Bildern steht die Seite unten, der Schalter ganz oben ist dort nicht geladen.
+        for _ in 0..<6 where !user.element("Wetter anzeigen", in: .switch).exists { user.app.swipeDown() }
         user.toggle("Wetter anzeigen", until: "folgt nur der Uhrzeit")
         XCTAssertTrue(user.element("Quellen der Wetterdaten").waitForNonExistence(timeout: 10), "Ohne Wetter steht dort noch eine Quelle")
         user.settle(); user.photograph("appearance-ohne-wetter", in: self)
