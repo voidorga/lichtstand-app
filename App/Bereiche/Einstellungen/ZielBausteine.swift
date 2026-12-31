@@ -13,6 +13,8 @@ struct ZielSeite<Content: View>: View {
     var isEditing = false
     /// Was beim Schließen verloren ginge.
     var unsaved = "Dein neues Ziel ist noch nicht gesichert."
+    /// Zahlenfeld der Seite. Die Zifferntastatur hat keine Taste zum Schließen, dafür steht dann „Fertig“ darüber.
+    var typing: FocusState<Bool>.Binding?
     let save: () -> Void
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
@@ -24,6 +26,11 @@ struct ZielSeite<Content: View>: View {
                 .environment(\.editMode, .constant(isEditing ? .active : .inactive))
                 .unterLeisteAusblenden().hauptknopf("Sichern", isLocked: !isChanged || !isValid) { save(); dismiss() }.lichtForm()
                 .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        if let typing, typing.wrappedValue { Spacer(); Button("Fertig") { Haptic.tap.play(); typing.wrappedValue = false }.fontWeight(.semibold) }
+                    }
+                }
                 .rueckfrage("Änderungen verwerfen?", isPresented: $asksToDiscard) {
                     Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() }
                     Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDiscard = false }
@@ -88,5 +95,14 @@ extension View {
 
 /// Ziele in Worten, überall gleich geschrieben.
 enum ZielText {
+    /// Solange Apple Health liest, wäre jede andere Aussage geraten.
+    static let reading = "Deine Werte werden noch gelesen"
+
     static func liters(_ ml: Double) -> String { Format.number(ml / 1000, digits: ml.truncatingRemainder(dividingBy: 100) == 0 ? 1 : 2) }
+    /// Eine Stelle nach dem Komma, bei feineren älteren Zielen zwei. Ohne Tausenderpunkt, damit `TagebuchZahl.parse` es wieder liest.
+    static func decimal(_ value: Double) -> String {
+        String(format: abs(value * 10 - (value * 10).rounded()) < 0.001 ? "%.1f" : "%.2f", value).replacingOccurrences(of: ".", with: ",")
+    }
+    /// Für eine Zeile: „62 kg“, „62,5 kg“.
+    static func kg(_ value: Double) -> String { "\(value == value.rounded() ? Format.number(value) : decimal(value)) kg" }
 }

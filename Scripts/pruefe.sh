@@ -156,7 +156,7 @@ hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n
 alter_stil='
 Koerper/KoerperwertEintrag.swift 2 #64
 Labor/LaborEintragView.swift 8 #64
-Tagebuch/ErnaehrungBlaetter.swift 10 #64
+Tagebuch/ErnaehrungBlaetter.swift 4 #64
 Tagebuch/ErnaehrungKarten.swift 3 #64
 Tagebuch/EssenBarcode.swift 1 #64
 Tagebuch/EssenEintragenView.swift 3 #64
