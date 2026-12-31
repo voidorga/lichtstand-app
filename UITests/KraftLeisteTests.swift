@@ -239,6 +239,8 @@ final class KraftLeisteTests: XCTestCase {
         XCTAssertTrue(bar(user).waitForExistence(timeout: 10), "Das Training ist nicht als Leiste da", file: file, line: line)
         XCTAssertTrue(user.element("Training ändern").waitForNonExistence(timeout: 10), "Das Training liegt noch über der App", file: file, line: line)
         user.settle()
+        // Gegenprobe zu `grown`: Offen da ist sie zu bedienen.
+        XCTAssertTrue(user.isReachable(bar(user)), "Die kleine Leiste ist nicht zu bedienen", file: file, line: line)
     }
     private func open(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         user.tap(bar(user), file: file, line: line) { user.element("Training ändern").waitForExistence(timeout: 10) }
@@ -247,10 +249,10 @@ final class KraftLeisteTests: XCTestCase {
     private func grown(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         user.expect("Training ändern", timeout: 10, file: file, line: line)
         // Im Baum steht sie weiter, das Blatt liegt darüber und sperrt sie.
-        let end = Date(timeIntervalSinceNow: 8)
-        while user.isReachable(bar(user)), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
-        XCTAssertFalse(user.isReachable(bar(user)), "Die kleine Leiste ist unter dem offenen Training noch zu bedienen", file: file, line: line)
         user.settle()
+        let end = Date(timeIntervalSinceNow: 8)
+        while user.isReachable(bar(user)) || user.isReachable(step(user)), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertFalse(user.isReachable(bar(user)) || user.isReachable(step(user)), "Die kleine Leiste ist unter dem offenen Training noch zu bedienen", file: file, line: line)
     }
     private func press(_ user: Bediener) { user.tap(step(user)) }
     /// Jemand tippt die Mitteilung zu einer Änderung an und schließt deren Blatt wieder. Vom Training bleibt die Leiste.
