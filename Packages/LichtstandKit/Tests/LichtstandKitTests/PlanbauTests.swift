@@ -124,7 +124,7 @@ import Testing
         let routine = Routine(name: "A", blocks: [ExerciseBlock(exerciseID: "deadlift", sets: sets)])
         var build = PlanBuild.make(name: "A", goal: "", days: [1], weeks: 1, routines: [routine], start: monday)
         build.fillWeights(from: [])
-        #expect(build.routines.flatMap(\.blocks).flatMap(\.sets).allSatisfy(\.weightKg.isZero))
+        #expect(build.routines.flatMap(\.blocks).flatMap(\.sets).allSatisfy { $0.weightKg.isZero })
     }
 
     // MARK: Bearbeiten
