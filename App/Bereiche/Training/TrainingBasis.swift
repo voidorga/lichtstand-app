@@ -196,9 +196,17 @@ extension AppModel {
         let linked = Set(workouts.compactMap { strengthSession(for: $0)?.id })
         let extra = sessions.filter { !linked.contains($0.id) }.map { session in
             Workout(id: session.id, kind: .strength, start: session.start, end: session.end ?? session.start, title: session.title,
-                    effort: session.effort, strengthSessionID: session.id, isFromThisPhone: session.isFromWatch == true ? false : nil)
+                    effort: session.effort, strengthSessionID: session.id, isFromThisPhone: session.watchEntry != nil ? false : nil)
         }
-        return (workouts + extra).sorted { $0.start < $1.start }
+        return (workouts.map(named) + extra).sorted { $0.start < $1.start }
+    }
+
+    /// Die Uhr trägt keinen Namen ein. Zu ihrem Eintrag gehört der des Krafttrainings.
+    private func named(_ workout: Workout) -> Workout {
+        guard workout.title == nil, let id = workout.strengthSessionID, let session = data.sessions.first(where: { $0.id == id }), !session.title.isEmpty else { return workout }
+        var copy = workout
+        copy.title = session.title
+        return copy
     }
 
     /// Ein anderes Training in dieser Zeit, auch eins vom Vorabend über Mitternacht. `except`: das Training, um das es geht.
@@ -329,6 +337,14 @@ extension AppModel {
     /// Erledigte Einheiten eines Tages im aktiven Plan: abgehakt oder durch ein Training belegt.
     func completedUnits(on day: DayKey) -> Set<UUID> {
         PlanMatching.completedUnits(plannedUnits(on: day), workouts: trainingActivities(on: day))
+    }
+
+    /// Das Krafttraining, das heute im Plan steht und noch offen ist. Die Uhr bietet es zuerst an.
+    var plannedStrengthToday: PlannedStrength? {
+        guard let plan = activePlan else { return nil }
+        let done = completedUnits(on: .today)
+        guard let unit = plannedUnits(on: .today).first(where: { $0.kind.isStrength && !$0.isDone && $0.isSkipped != true && !done.contains($0.id) }) else { return nil }
+        return PlannedStrength(day: .today, planID: plan.id, unitID: unit.id, title: unit.title, routineID: unit.routineID)
     }
 
     /// Hinweise zu Training und Belastung eines Tages, heute mit dem Tageshinweis zuerst.
@@ -520,7 +536,7 @@ struct SatzFeld: Hashable {
 
 /// Verständliche Worte zu jeder Stufe der Anstrengung.
 enum TrainingEffort {
-    static let words = ["Kaum spürbar", "Sehr leicht", "Leicht", "Zügig", "Mittel", "Fordernd", "Hart", "Sehr hart", "Fast alles", "Alles gegeben"]
+    static let words = EffortWords.all
     static let details = [
         "Wie ein ruhiger Spaziergang.", "Du könntest nebenbei singen.", "Unterhalten geht ohne Mühe.", "Du atmest tiefer, sprichst aber in ganzen Sätzen.",
         "Sprechen geht, du merkst es aber deutlich.", "Nur noch kurze Sätze.", "Nur noch einzelne Wörter, du willst bald eine Pause.",

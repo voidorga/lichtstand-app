@@ -12,9 +12,12 @@ final class PhoneLink: NSObject {
     /// Empfänger der Uhr-Ereignisse. Beim Setzen wird alles nachgeliefert, was vorher ankam.
     var onEvent: (@MainActor (WatchEvent) -> Void)? { didSet { deliver() } }
 
+    /// Nachrichten zum laufenden Krafttraining, siehe `KraftUhr`.
+    var onTraining: (@MainActor (TrainingMessage) -> Void)?
+
     enum WatchLink { case none, appMissing, ok }
 
-    private struct Content: Equatable { var snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, wake: PhoneWake? }
+    private struct Content: Equatable { var snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, wake: PhoneWake?, plannedToday: PlannedStrength?, fillsSets: Bool }
     private var latest: Content?, sent: Content?
     /// Zuletzt ohne vollen Stand geschickter Wecker.
     private var sentWake: PhoneWake?
@@ -37,10 +40,10 @@ final class PhoneLink: NSObject {
 
     // MARK: Senden
 
-    func send(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double) {
+    func send(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, plannedToday: PlannedStrength?, fillsSets: Bool) {
         activate()
         let used = Set(routines.flatMap(\.blocks).map(\.exerciseID))
-        latest = Content(snapshot: snapshot, routines: routines, exercises: exercises.filter { used.contains($0.id) }, maxHeartRate: maxHeartRate, wake: wake)
+        latest = Content(snapshot: snapshot, routines: routines, exercises: exercises.filter { used.contains($0.id) }, maxHeartRate: maxHeartRate, wake: wake, plannedToday: plannedToday, fillsSets: fillsSets)
         push()
     }
 
@@ -62,9 +65,36 @@ final class PhoneLink: NSObject {
     private static var noWake: PhoneWake { PhoneWake(alarm: WakeAlarm().turnedOff(at: Date()), isArmed: false, at: Date()) }
 
     var watch: WatchLink {
+        #if DEBUG
+        if Pruefansicht.watchAnswers != nil { return .ok }
+        #endif
         guard isActivated, WCSession.default.activationState == .activated, WCSession.default.isPaired else { return .none }
         return WCSession.default.isWatchAppInstalled ? .ok : .appMissing
     }
+
+    /// Eine Nachricht zum laufenden Krafttraining: sofort, wenn die Uhr gerade erreichbar ist, und was ankommen muss, zusätzlich über die Warteschlange von iOS.
+    func send(_ message: TrainingMessage) {
+        guard isActivated, WCSession.default.activationState == .activated, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled else { return }
+        let session = WCSession.default, payload = message.payload
+        if session.isReachable { session.sendMessage(payload, replyHandler: nil, errorHandler: nil) }
+        if message.mustArrive { session.transferUserInfo(payload) }
+    }
+
+    /// Trainings, die es hier nicht mehr gibt. Hier und nicht bei den Trainings, denn auch nach „Alle eigenen Daten löschen“ darf die Uhr keines zurückbringen.
+    var closed: ClosedTrainings {
+        UserDefaults.standard.data(forKey: Self.closedKey).flatMap { try? JSONDecoder().decode(ClosedTrainings.self, from: $0) } ?? ClosedTrainings()
+    }
+    func remember(_ id: UUID, as fate: ClosedTrainings.Fate) {
+        var list = closed
+        list.remember(id, as: fate)
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: Self.closedKey)
+    }
+    func forget(_ id: UUID) {
+        var list = closed
+        list.forget(id)
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: Self.closedKey)
+    }
+    private static let closedKey = "uhr.verworfen"
 
     private func push() {
         guard isActivated else { return }
@@ -103,7 +133,8 @@ final class PhoneLink: NSObject {
 
     /// Kürzt bei Bedarf in der Reihenfolge, in der es auf der Uhr am wenigsten fehlt.
     private static func message(for content: Content) throws -> [String: Any] {
-        var state = PhoneState(snapshot: content.snapshot, routines: content.routines, exercises: content.exercises, maxHeartRate: content.maxHeartRate, wake: content.wake)
+        var state = PhoneState(snapshot: content.snapshot, routines: content.routines, exercises: content.exercises, maxHeartRate: content.maxHeartRate, wake: content.wake,
+                               plannedToday: content.plannedToday, fillsSets: content.fillsSets)
         func encoded() throws -> (message: [String: Any], bytes: Int) {
             let message = try WireFormat.encode(state)
             return (message, (message[WireFormat.key] as? Data)?.count ?? 0)
@@ -181,8 +212,21 @@ extension PhoneLink: WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        if let message = TrainingMessage(payload: userInfo) { Task { @MainActor in self.onTraining?(message) }; return }
         guard let event = try? WireFormat.decode(WatchEvent.self, from: userInfo) else { return }
         Task { @MainActor in self.receive(event) }
+    }
+
+    /// Lichtstand ist auf der Uhr gerade offen. Läuft hier ein gemeinsames Training, sieht sie es gleich.
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        guard session.isReachable else { return }
+        Task { @MainActor in self.onTraining?(.ask) }
+    }
+
+    /// Ein Schritt im laufenden Krafttraining. iOS weckt die App dafür auch im Hintergrund.
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let message = TrainingMessage(payload: message) else { return }
+        Task { @MainActor in self.onTraining?(message) }
     }
 
     /// „Ich bin wach“ mit Antwort. iOS weckt die App dafür auch im Hintergrund.
@@ -202,23 +246,46 @@ private struct Answer: @unchecked Sendable {
 extension AppModel {
     /// Übernimmt ein Ereignis der Uhr. Das Training steht dann schon in Apple Health und wird nicht noch einmal geschrieben.
     func receive(_ event: WatchEvent) {
+        guard !event.isForOlderPhone else { return }
         // Beispieldaten nicht mit echten Einträgen mischen: Dann wartet es auf den nächsten Start.
         guard !showsSamples else { PhoneLink.shared.postpone(event); return }
         switch event {
-        case .finishedStrength(let session):
-            var done = session.restoringCooldown(from: data.routines)
-            if done.end == nil { done.end = Date() }
-            done.isFromWatch = true
-            update(\.sessions) { list in list.removeAll { $0.id == done.id }; list.append(done) }
-            // Die Uhr meldet sich erst nach dem Aufräumen beim Laden. Eine dort benutzte mitgelieferte Routine ist dann wieder da.
-            let missing = StarterRoutines.missing([done.routineID].compactMap { $0 }, in: data.routines)
-            if !missing.isEmpty { update(\.routines) { $0 += missing } }
+        case .finishedStrength(let session, _):
+            // Eine Uhr mit dieser Fassung schickt daneben eine Nachricht, die auch kennt, was wieder geöffnet wurde. Die zählt zuerst.
+            KraftUhr.shared.afterMessages { [weak self] in self?.takeFinished(session, writesIfNeeded: false) }
         case .effort(let workoutID, let value):
             update(\.efforts) { $0[workoutID] = value }
         case .strengthEffort(let sessionID, let value):
-            update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == sessionID }) { list[i].effort = value } }
+            // Danach, sonst gäbe es das Training vielleicht noch nicht.
+            KraftUhr.shared.afterMessages { [weak self] in
+                self?.update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == sessionID }) { list[i].effort = value } }
+            }
         // Gehen in `PhoneLink` direkt an den Wecker.
         case .wakeReadiness, .wakeConfirmed: break
         }
+    }
+    /// Ein auf der Uhr beendetes Krafttraining. Es kommt über zwei Wege, damit es sicher ankommt, und zählt trotzdem einmal: Läuft es hier noch, endet es,
+    /// ist es schon gesichert, kommt nur dazu, was fehlt. `writesIfNeeded`: Konnte die Uhr nicht messen, trägt das iPhone es in Apple Health ein.
+    /// Eine ältere Uhr hat es immer selbst getan, sagt es aber nicht.
+    func takeFinished(_ session: StrengthSession, last: StrengthSession? = nil, writesIfNeeded: Bool) {
+        guard PhoneLink.shared.closed.fate(of: session.id) == nil else { return }
+        defer { if writesIfNeeded { writeStrengthIfNeeded(session.id) } }
+        if let control = TrainingAblauf.shared.control, control.id == session.id, !control.isClosed { control.finish(with: session, last: last); return }
+        if data.sessions.contains(where: { $0.id == session.id }) {
+            update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == session.id }) { list[i].complete(with: session, last: last) } }
+            return
+        }
+        // Ohne einen erledigten Satz gibt es nichts zu zeigen. Zeit und Puls stehen als Training der Uhr in Apple Health.
+        guard session.doneSets > 0 else { PhoneLink.shared.remember(session.id, as: .empty); return }
+        var done = session.restoringCooldown(from: data.routines)
+        if done.end == nil { done.end = Date() }
+        if !writesIfNeeded { done.endedOnOlderWatch() }
+        done.takeNotes(from: data.routines.first { $0.id == done.routineID })
+        // In einen eigenen Wert: Die Änderung darf nichts aus dem Modell lesen.
+        let new = done
+        update(\.sessions) { list in list.append(new) }
+        // Die Uhr meldet sich erst nach dem Aufräumen beim Laden. Eine dort benutzte mitgelieferte Routine ist dann wieder da.
+        let missing = StarterRoutines.missing([new.routineID].compactMap { $0 }, in: data.routines)
+        if !missing.isEmpty { update(\.routines) { $0 += missing } }
     }
 }

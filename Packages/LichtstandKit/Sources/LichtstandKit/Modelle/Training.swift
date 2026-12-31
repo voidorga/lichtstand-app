@@ -57,8 +57,6 @@ public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     public var fresh: StrengthSet { StrengthSet(kind: kind, weightKg: weightKg, reps: reps, seconds: seconds, restSeconds: restSeconds) }
     /// Zählt dieser Satz nach Zeit? Das sagt der Satz selbst: Jede Übung lässt sich an der Tastatur auf Dauer umstellen und zurück.
     public var isTimed: Bool { seconds != nil }
-    /// Nur für die Uhr, die bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf hat (`StrengthFlow`).
-    public mutating func markDone() { done = true }
 
     var withoutTimes: StrengthSet { var copy = self; copy.startedAt = nil; copy.finishedAt = nil; return copy }
     /// Wieder offen, ohne die alten Zeiten.
@@ -108,8 +106,10 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     public internal(set) var live: LiveTraining?
     /// Die Planeinheit, die dieses Training abgehakt hat. Fehlt, wenn sie es schon war. Wer das Training löscht, nimmt nur diesen Haken zurück.
     public var planTick: PlanTick?
-    /// Auf der Uhr trainiert und von ihr in Apple Health eingetragen. Das iPhone kann diesen Eintrag nicht ändern, auch solange es ihn noch nicht gelesen hat.
-    public var isFromWatch: Bool?
+    /// Ob die Uhr dieses Training in Apple Health eingetragen hat. `false`: Sie hat es noch nicht bestätigt. Fehlt, wenn das iPhone es einträgt.
+    public internal(set) var watchEntry: Bool?
+    /// Was die Person nach dem Ende am iPhone geändert hat. Ab dann zählt nur dieser Stand, die Uhr ergänzt nichts mehr.
+    public internal(set) var edited: TrainingEdit?
     public init(id: UUID = UUID(), routineID: UUID? = nil, title: String, start: Date = Date(), end: Date? = nil, blocks: [ExerciseBlock] = [], effort: Double? = nil, note: String = "", live: LiveTraining? = nil) {
         self.id = id; self.routineID = routineID; self.title = title; self.start = start; self.end = end; self.blocks = blocks; self.effort = effort; self.note = note; self.live = live
     }
@@ -123,7 +123,8 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
         textsFromAI = try c.decodeIfPresent([String].self, forKey: .textsFromAI); reflection = try c.decodeIfPresent(String.self, forKey: .reflection)
         let parts: [Lenient<TrainingInterruption>] = c.lenient(.interruptions, losses) ?? [], known: [TrainingInterruption] = parts.compactMap(\.value)
         interruptions = known.isEmpty ? nil : known
-        live = c.lenient(.live, losses); planTick = c.lenient(.planTick, losses); isFromWatch = try c.decodeIfPresent(Bool.self, forKey: .isFromWatch)
+        live = c.lenient(.live, losses); planTick = c.lenient(.planTick, losses)
+        watchEntry = c.lenient(.watchEntry, losses); edited = c.lenient(.edited, losses)
     }
     /// Bewegte Last aller erledigten Arbeitssätze in kg (ohne Aufwärmen und Abkühlen).
     public var volumeKg: Double {
@@ -131,6 +132,14 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     }
     /// Erledigte Arbeitssätze.
     public var workingSets: Int { blocks.reduce(0) { $0 + $1.sets.filter { $0.done && $0.kind.countsAsWork }.count } }
+}
+
+/// Eine Änderung an einem beendeten Training.
+public enum TrainingEdit: String, Codable, Sendable {
+    /// Nur Sätze und Notizen, die liegen in Lichtstand.
+    case content
+    /// Auch Name, Tag oder Zeit, die stehen im Eintrag in Apple Health.
+    case moved
 }
 
 public struct PlannedWorkout: Codable, Sendable, Identifiable, Hashable {
@@ -211,4 +220,9 @@ public struct TrainingPlan: Codable, Sendable, Identifiable, Hashable {
     public func weekIndex(for day: DayKey) -> Int? {
         let d = day.days(since: start); guard d >= 0, d / 7 < weeks.count else { return nil }; return d / 7
     }
+}
+
+/// Worte zur gefühlten Anstrengung von 1 bis 10, auf iPhone und Uhr dieselben.
+public enum EffortWords {
+    public static let all = ["Kaum spürbar", "Sehr leicht", "Leicht", "Zügig", "Mittel", "Fordernd", "Hart", "Sehr hart", "Fast alles", "Alles gegeben"]
 }

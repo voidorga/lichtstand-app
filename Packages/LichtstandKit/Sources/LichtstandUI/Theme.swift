@@ -52,6 +52,23 @@ public enum Theme {
     // Glaskugel des Begleiters
     public static let orbTop = hex(0x646778), orbBottom = hex(0x26272D)
 
+    /// Krafttraining auf der Uhr, Werte aus demselben Entwurf. Hauptknopf und Kopfzeit nehmen `strength` und `Fitness`.
+    public enum Uhr {
+        // Lichtschein oben: Satz läuft, angehalten. Vor dem Satz `strength`, in der Pause `Fitness.restSign`, gesichert `good`.
+        public static let work = Theme.hex(0xFF8A4C), paused = Theme.hex(0x8B8C94)
+        /// Zeilen unter dem Namen der Übung.
+        public static let soft = Theme.hex(0xC9CAD1)
+        /// „Beenden“ und „Verwerfen“, Schrift darauf `Fitness.finishText`.
+        public static let quit = Theme.hex(0x5A3A35)
+        // Flächen über Schwarz: Feld, sein Rand, offener Satz, leerer Ring, „Übernehmen“.
+        public static let field = Color.white.opacity(0.122), fieldRim = Color.white.opacity(0.08), open = Color.white.opacity(0.18)
+        public static let track = Color.white.opacity(0.14), plain = Color.white.opacity(0.16)
+        // Bernstein als Fläche: gewähltes Feld, heutige Einheit und laufende Übung, Rand, „Pause“.
+        public static let chosen = Theme.strength.opacity(0.15), today = Theme.strength.opacity(0.2), todayRim = Theme.strength.opacity(0.35), hold = Theme.strength.opacity(0.25)
+        // Always-On: Name, Unterzeile, Zeit im Satz, Restzeit der Pause.
+        public static let dimText = Theme.hex(0xB9BAC1), dimSoft = Theme.hex(0x9B9CA4), dimWork = Theme.hex(0xC98F45), dimRest = Theme.hex(0x7F9FCF)
+    }
+
     /// Bereich Fitness, Werte aus dem freigegebenen Entwurf, siehe `docs/ARCHITEKTUR.md`, „Krafttraining“.
     public enum Fitness {
         /// Hauptknopf: grau statt weiß, nur in diesem Bereich. `second`: der Knopf darunter.

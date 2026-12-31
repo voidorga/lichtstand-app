@@ -96,7 +96,7 @@ final class AuswertungenTests: XCTestCase {
         user.expect("Noch kein Training"); XCTAssertFalse(user.element("Runde am See").exists, "Das gelöschte Training steht noch da")
     }
 
-    /// Ein eigenes Krafttraining aus Apple Health lässt sich umbenennen und löschen. Den Eintrag der Uhr kann Lichtstand dort nicht ändern:
+    /// Ein eigenes Krafttraining aus Apple Health lässt sich umbenennen und löschen. Einen fremden Eintrag kann Lichtstand dort nicht ändern:
     /// Name, Tag und Zeit fehlen, die Anstrengung geht. Löschen lassen sich nur die Sätze, das Training bleibt.
     func testKraftAusHealth() {
         let user = Bediener("trainings", options: ["-umbruch"]), menu = user.app.buttons["Optionen für das Training"].firstMatch, back = user.app.navigationBars.buttons.firstMatch
@@ -105,11 +105,11 @@ final class AuswertungenTests: XCTestCase {
 
         open("Ganzkörper B")
         user.tap(menu); XCTAssertTrue(user.app.buttons["Bearbeiten"].firstMatch.waitForExistence(timeout: 8))
-        XCTAssertFalse(user.app.buttons["Training löschen"].exists, "Der Eintrag der Uhr lässt sich scheinbar löschen")
+        XCTAssertFalse(user.app.buttons["Training löschen"].exists, "Der fremde Eintrag lässt sich scheinbar löschen")
         user.settle(); user.photograph("fitness-uhr-menue", in: self)
         user.tap(user.app.buttons["Bearbeiten"].firstMatch); XCTAssertTrue(user.sheetTitle("Bearbeiten").waitForExistence(timeout: 8)); user.settle()
         XCTAssertTrue(user.app.buttons["Anstrengung"].firstMatch.exists)
-        for name in ["Name", "Tag", "Zeit"] { XCTAssertFalse(user.app.buttons[name].exists, "„\(name)“ steht beim Eintrag der Uhr da") }
+        for name in ["Name", "Tag", "Zeit"] { XCTAssertFalse(user.app.buttons[name].exists, "„\(name)“ steht beim fremden Eintrag da") }
         user.photograph("fitness-uhr-bearbeiten", in: self)
         user.tap(user.app.buttons["Abbrechen"].firstMatch) { user.sheetTitle("Bearbeiten").waitForNonExistence(timeout: 8) }
         user.settle()

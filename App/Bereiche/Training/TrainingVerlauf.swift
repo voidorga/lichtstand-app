@@ -2,21 +2,25 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Alle Trainings nach Wochen, das neueste zuerst.
+/// Alle Trainings nach Wochen, das neueste zuerst. Mit `only` nur diese, etwa die mit Fotos.
 struct TrainingVerlauf: View {
     @Environment(AppModel.self) private var model
     @Environment(TrainingAblauf.self) private var flow
+    /// Dann steht die Seite in einem Blatt: Nachtragen und Kalender gehören zur Startseite dahinter.
+    var only: Set<UUID>?
     @State private var chosen = TrainingFilter.all
     /// Tag, mit dem der Kalender von hier aufgeht.
     @State private var day = DayKey.today
     @State private var page: StartZiel?
 
     var body: some View {
-        let history = model.trainingHistory, options = self.options(history), filter = options.contains { $0.value == chosen } ? chosen : .all
+        let history = self.history, options = self.options(history), filter = options.contains { $0.value == chosen } ? chosen : .all
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                Text.ganz("Trainings").massSchrift(30, .semibold).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader).padding(.horizontal, 2).padding(.bottom, options.isEmpty ? 0 : Theme.Space.s)
-                if history.isEmpty { empty } else {
+                Text.ganz(only == nil ? "Trainings" : "Trainings mit Fotos").massSchrift(30, .semibold).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader).padding(.horizontal, 2).padding(.bottom, options.isEmpty ? 0 : Theme.Space.s)
+                if history.isEmpty {
+                    if only == nil { empty } else { Text.ganz("Hier gibt es keine Fotos mehr.").massSchrift(15).foregroundStyle(Theme.Fitness.mid).padding(.horizontal, 2).padding(.top, Theme.Space.s) }
+                } else {
                     if !options.isEmpty { AuswertungFilter(name: "Sportart", options: options, selection: Binding(get: { filter }, set: { chosen = $0 })) }
                     ForEach(TrainingWeek.make(history, filter: filter) { model.activeMinutes(of: $0) }) { week in section(week) }
                 }
@@ -26,12 +30,21 @@ struct TrainingVerlauf: View {
         .unterLeisteAusblenden().trainingScreen()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button("Training nachtragen", systemImage: "plus") { Haptic.tap.play(); backfill() } }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) { Button("Kalender", systemImage: "calendar") { Haptic.tap.play(); page = .calendar } }
+            if only == nil {
+                ToolbarItem(placement: .topBarTrailing) { Button("Training nachtragen", systemImage: "plus") { Haptic.tap.play(); backfill() } }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { Button("Kalender", systemImage: "calendar") { Haptic.tap.play(); page = .calendar } }
+            }
         }
-        .navigationDestination(item: $page) { page in StartZielSeite(target: page, day: $day) }
+        .navigationDestination(item: $page) { page in
+            if only != nil, case .workout(let workout) = page { TrainingDetailView(workout: workout, isAfterTraining: true) } else { StartZielSeite(target: page, day: $day) }
+        }
         .onChange(of: model.day) { old, new in day = day.following(from: old, to: new) }
+    }
+
+    private var history: [Workout] {
+        guard let only else { return model.trainingHistory }
+        return model.trainingHistory.filter { workout in model.strengthSession(for: workout).map { only.contains($0.id) } ?? false }
     }
 
     private func backfill() { flow.entry = TrainingEintragVorgabe(day: model.day) }

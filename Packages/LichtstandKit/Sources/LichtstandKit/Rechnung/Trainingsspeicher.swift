@@ -15,6 +15,7 @@ public enum TrainingRights: Sendable, Equatable {
     /// Alles, auch Name, Tag, Zeit und Löschen.
     case full
     /// Nur Sätze und Anstrengung, die liegen in Lichtstand. Der Eintrag in Apple Health gehört der Uhr, einer anderen App oder ist gesperrt.
+    /// Löschen ist ein eigenes Recht, siehe `removal`.
     case content
     case none
 
@@ -38,6 +39,8 @@ public enum TrainingRights: Sendable, Equatable {
             guard let session else { return nil }
             // Nur aus der Krafteinheit gebaut: In Apple Health hat die App keinen Eintrag dazu gelesen, also bleibt auch keiner.
             if workout.id == session.id { return .training }
+            // Den Eintrag der eigenen Uhr nimmt sie selbst zurück, und bis dahin blendet `hideWatchEntries` ihn aus.
+            if session.watchEntry != nil, workout.strengthSessionID == session.id { return .training }
             return session.blocks.isEmpty ? nil : .sets
         }
     }
@@ -46,8 +49,35 @@ public enum TrainingRights: Sendable, Equatable {
 public enum TrainingRemoval: Sendable, Equatable {
     /// Alles verschwindet.
     case training
-    /// Nur die Sätze in Lichtstand. Der Eintrag in Apple Health bleibt, und mit ihm das Training.
+    /// Nur die Sätze in Lichtstand. Der Eintrag in Apple Health bleibt, und mit ihm das Training samt seinen Fotos.
     case sets
+
+    /// Was die Rückfrage davor sagt: genau das, was danach fehlt, und wer den Eintrag in Apple Health löscht. `photos`: wie viele Fotos am Training hängen.
+    public func question(for session: StrengthSession?, photos: Int) -> String {
+        let end = "Das lässt sich nicht zurücknehmen."
+        guard self == .training else {
+            return "Der Eintrag in Apple Health \(photos == 0 ? "bleibt" : photos == 1 ? "und das Foto bleiben" : "und deine Fotos bleiben"). \(end)"
+        }
+        let picture = photos == 0 ? nil : photos == 1 ? "das Foto" : "Fotos"
+        let parts: [String] = session?.blocks.isEmpty == false ? ["Sätze", "Werte"] : [photos == 0 ? "Die Werte" : "Werte"], all = parts + [picture].compactMap { $0 }
+        let gone = all.count == 1 ? all[0] : "\(all.dropLast().joined(separator: ", ")) und \(all[all.count - 1])"
+        // Auf der Uhr liegen nur die letzten Tage. Ältere Einträge findet sie nicht mehr.
+        let watch = session?.watchEntry == nil ? "" : " Den Eintrag in Apple Health löscht deine Apple Watch, falls sie ihn noch hat."
+        return "\(gone) verschwinden.\(watch) \(end)"
+    }
+}
+
+public extension [StrengthSession] {
+    /// „Sätze löschen“. `keepsPhotos`: Dann bleibt das Training ohne Inhalt stehen, denn an ihm hängen die Fotos.
+    mutating func removeSets(of id: UUID, keepsPhotos: Bool) {
+        guard keepsPhotos else { removeAll { $0.id == id }; return }
+        guard let i = firstIndex(where: { $0.id == id }) else { return }
+        let old = self[i]
+        var left = StrengthSession(id: old.id, title: old.title, start: old.start, end: old.end, effort: old.effort)
+        left.planTick = old.planTick; left.watchEntry = old.watchEntry; left.textsFromAI = old.textsFromAI
+        left.markEdited(old.edited ?? .content)
+        self[i] = left
+    }
 }
 
 /// Der alte Eintrag steht noch in Apple Health. Dann bleibt das Training auch hier, wo es war, sonst stünde es dort an zwei Tagen.
@@ -56,7 +86,31 @@ public struct NotReplaced: LocalizedError {
     public var errorDescription: String? { reason.localizedDescription }
 }
 
+/// Einträge, die die Uhr aus Apple Health zurücknehmen soll. Bleibt über einen Neustart.
+public struct EntryRemovals: Codable, Sendable, Equatable {
+    private struct Order: Codable, Sendable, Equatable { let id: UUID, since: Date }
+    private var orders: [Order] = []
+    /// Bei gesperrter Uhr beendet: Apple Health legt den Eintrag erst nach dem Entsperren ab. Bis dahin ist dort nichts zu finden, obwohl er noch kommt.
+    private var expected: [UUID] = []
+    /// So lange wird auf einen solchen Eintrag gewartet.
+    public static let patience: TimeInterval = 7 * 86_400
+
+    public init() {}
+
+    public var open: [UUID] { orders.map(\.id) }
+    public func contains(_ id: UUID) -> Bool { orders.contains { $0.id == id } }
+    public mutating func expect(_ id: UUID) { expected = Array((expected.filter { $0 != id } + [id]).suffix(20)) }
+    public mutating func order(_ id: UUID, at now: Date) { if !contains(id) { orders.append(Order(id: id, since: now)) } }
+    /// Nach einem Versuch. Erledigt ist es, wenn etwas gelöscht wurde, wenn keiner mehr kommt oder wenn es zu lange dauert.
+    public mutating func tried(_ id: UUID, isFound: Bool, at now: Date) {
+        guard let order = orders.first(where: { $0.id == id }) else { return }
+        if !isFound, expected.contains(id), now.timeIntervalSince(order.since) < Self.patience { return }
+        orders.removeAll { $0.id == id }; expected.removeAll { $0 == id }
+    }
+}
+
 /// Merkt sich, was gerade eingetragen wird: Wer sofort danach löscht, löschte sonst ins Leere, und das Training käme aus Apple Health zurück.
+/// iPhone und Uhr benutzen dasselbe, jedes Gerät für seine eigenen Einträge.
 @MainActor public final class StrengthBook {
     private let store: any StrengthStore
     private var saving: [UUID: Task<Void, any Error>] = [:]
@@ -66,8 +120,12 @@ public struct NotReplaced: LocalizedError {
     /// Ohne `async`: Ein `delete` direkt danach weiß schon davon.
     public func save(_ session: StrengthSession, bodyWeightKg: Double?) -> Task<Void, any Error> {
         let store = self.store
-        let task = Task<Void, any Error> { try await store.saveStrengthSession(session, bodyWeightKg: bodyWeightKg) }
-        saving[session.id] = task
+        return save(session.id) { try await store.saveStrengthSession(session, bodyWeightKg: bodyWeightKg) }
+    }
+    /// Für die Uhr: Dort trägt die Trainingssitzung ein, das dauert einige Sekunden und beginnt vielleicht erst, wenn „gelöscht“ schon da ist.
+    public func save(_ id: UUID, _ write: @escaping @MainActor () async throws -> Void) -> Task<Void, any Error> {
+        let task = Task<Void, any Error> { try await write() }
+        saving[id] = task
         return task
     }
 
@@ -87,7 +145,8 @@ public struct NotReplaced: LocalizedError {
 
     /// Liefert, ob dort etwas stand. Ohne Eintrag gibt es auch keinen Fehler, etwa wenn das Schreiben nie erlaubt war.
     public func delete(_ id: UUID) async throws -> Bool {
-        if let task = saving.removeValue(forKey: id) { _ = await task.result }
+        // Gemerkt bleibt es, bis es fertig ist: Ein zweites Löschen daneben wartet genauso.
+        if let task = saving[id] { _ = await task.result; if saving[id] == task { saving[id] = nil } }
         guard try await store.hasStrengthSession(id) else { return false }
         try await store.deleteStrengthSession(id)
         return true

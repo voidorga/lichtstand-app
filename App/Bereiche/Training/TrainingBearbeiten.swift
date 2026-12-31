@@ -39,7 +39,8 @@ struct TrainingBearbeiten: View {
         if isMoved, let session = draft.session, session.shift(start: draft.span.start, end: draft.span.end) == nil, let times = session.setTimes {
             return "Die Sätze gingen von \(Format.time(times.lowerBound)) bis \(Format.clock(times.upperBound))."
         }
-        return draft.session != nil && !draft.blocks.flatMap(\.sets).contains { $0.reps > 0 || ($0.seconds ?? 0) > 0 } ? "Ein Satz braucht Wiederholungen oder eine Dauer." : nil
+        // Ohne Sätze steht ein Training da, wenn nur seine Fotos übrig sind.
+        return !original.blocks.isEmpty && !draft.blocks.flatMap(\.sets).contains { $0.reps > 0 || ($0.seconds ?? 0) > 0 } ? "Ein Satz braucht Wiederholungen oder eine Dauer." : nil
     }
 
     /// Name, Tag und Zeit stehen in Apple Health. Gehört der Eintrag dort der Uhr, ändert sie hier niemand.

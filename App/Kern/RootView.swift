@@ -33,6 +33,7 @@ struct RootView: View {
                 if phase == .active {
                     checkDay()
                     showNotice()
+                    TrainingAblauf.shared.control?.retryActivity()
                     Gespraeche.shared.prune(model)
                     Task { await model.checkWecker() }
                     Task { await model.settleAccess() }

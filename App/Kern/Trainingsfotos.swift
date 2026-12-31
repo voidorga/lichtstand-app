@@ -34,6 +34,15 @@ import UIKit
 
     func photos(of training: UUID) -> [StoredPhoto] { lists[training] ?? [] }
 
+    /// Lässt sich der Ordner gerade nicht lesen, heißt es ja: Lieber bleibt ein leeres Training stehen, als dass Fotos ihres verlieren.
+    func mayHave(of training: UUID, _ model: AppModel) -> Bool { (try? store(model).photos(of: training, .training))?.isEmpty != true }
+
+    /// Beendete Trainings mit mindestens einem Foto.
+    func trainings(_ model: AppModel) -> Set<UUID> {
+        let store = self.store(model)
+        return Set(model.finishedSessions.map(\.id).filter { (try? store.photos(of: $0, .training))?.isEmpty == false })
+    }
+
     /// Bei einem Fehler, etwa vor dem ersten Entsperren, bleibt stehen, was schon da ist.
     func load(_ training: UUID, _ model: AppModel) {
         let store = self.store(model)

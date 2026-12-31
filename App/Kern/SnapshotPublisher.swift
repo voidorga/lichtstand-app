@@ -10,23 +10,24 @@ enum SnapshotPublisher {
     private static let log = Logger(subsystem: "Lichtstand", category: "Snapshot")
 
     /// Braucht den Beleg aus `RecordCache`: Ohne geladene Messwerte gibt es nichts zu veröffentlichen.
-    static func publish(_ snapshot: Snapshot, from _: RecordCache.Loaded, routines: [Routine], exercises: [Exercise], maxHeartRate: Double) {
-        handOver(snapshot, routines: routines, exercises: exercises, maxHeartRate: maxHeartRate)
+    static func publish(_ snapshot: Snapshot, from _: RecordCache.Loaded, routines: [Routine], exercises: [Exercise], maxHeartRate: Double,
+                        plannedToday: PlannedStrength?, fillsSets: Bool) {
+        handOver(snapshot, routines: routines, exercises: exercises, maxHeartRate: maxHeartRate, plannedToday: plannedToday, fillsSets: fillsSets)
     }
 
-    private static func handOver(_ snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double) {
+    private static func handOver(_ snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, plannedToday: PlannedStrength?, fillsSets: Bool) {
         let previous = last ?? SharedContainer.loadSnapshot()
         do {
             try SharedContainer.saveSnapshot(snapshot)
             last = snapshot
             if previous.map(withoutTime) != withoutTime(snapshot) { WidgetCenter.shared.reloadAllTimelines() }
         } catch { log.error("Stand für Widgets nicht gesichert: \(error.localizedDescription, privacy: .public)") }
-        PhoneLink.shared.send(snapshot: snapshot, routines: routines, exercises: exercises, maxHeartRate: maxHeartRate)
+        PhoneLink.shared.send(snapshot: snapshot, routines: routines, exercises: exercises, maxHeartRate: maxHeartRate, plannedToday: plannedToday, fillsSets: fillsSets)
     }
 
     /// Nach dem Löschen aller Daten: Widgets und Uhr zeigen wieder „keine Daten“.
     static func clear() {
-        handOver(Snapshot(day: .today), routines: [], exercises: [], maxHeartRate: HeartZones.estimatedMaximum(age: nil))
+        handOver(Snapshot(day: .today), routines: [], exercises: [], maxHeartRate: HeartZones.estimatedMaximum(age: nil), plannedToday: nil, fillsSets: true)
     }
 
     /// Die Uhrzeit allein ist keine Änderung; das Kontingent für Widget-Aktualisierungen ist begrenzt.

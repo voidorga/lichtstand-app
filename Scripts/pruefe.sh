@@ -423,12 +423,12 @@ erlaubt='try Fotomappe\.store\.erase\(\)$|Fotomappe\.shared\.forget\(\)$|case \.
 erlaubt+='|ProfilKnopf\(\)$|ProfilKopf\(profile: draft, goal: \$goal\)$|Section \{ NavigationLink \{ ProfilView\(\)\.arrivalHaptic\(\) \} label: \{ ProfilKarte\(profile: model\.data\.profile\) \} \}$'
 erlaubt+='|do \{ pictures = try Fotomappe\.exportFiles\(\) \} catch \{[^{}]*\}$'
 erlaubt+='|case \.training(sfotos|MitFotos): TrainingsfotosBeispiel\(showsDetail: (true|false)\)$|case trainingsfotos, trainingMitFotos$|/// Fotos an einem beendeten Training, siehe `TrainingsfotosBeispiel`\.$|try\? FotoBeispiel\.trainings\.erase\(\)$'
-erlaubt+='|Trainingsfotos\.shared\.removeAll\(of: id, (self|model)\)$|@State private var photos = Trainingsfotos\.shared$|@State private var (saved|kept)Photo: StoredPhoto\?$|if let session \{ Fotostreifen\(session: session\) \}$'
+erlaubt+='|Trainingsfotos\.shared\.removeAll\(of: id, (self|model)\)$|let keepsPhotos = (Trainingsfotos\.shared\.mayHave\(of: id, self\)|model\.map \{ Trainingsfotos\.shared\.mayHave\(of: id, \$0\) \} \?\? false)$|@State private var photos = Trainingsfotos\.shared$|@State private var (saved|kept)Photo: StoredPhoto\?$|if let session \{ (Fotostreifen\(session: session\)|TrainingsfotosSeite\(training: session\.id\)) \}$'
 erlaubt+='|static let all: \[Kanarienprobe\] = [][ .a-z,]*$|defer \{ Pruefansicht\.fixedClock = nil; Kanarienprobe\.bild\.clear\(model\); Kanarienprobe\.trainingsfoto\.clear\(model\) \}$'
 erlaubt+='|\.sheet\(isPresented: \$showsPhotos\) \{ TrainingsfotosEinstellungen\(\) \}$|Button \{ showsPhotos = true \} label: \{ FitnessZeile\("Trainingsfotos", [^{}]*\) \{ FitnessPfeil\(\) \} \}$|case \.photos: TrainingsfotosSeite\(training: control\.id\)$'
 erlaubt+='|\.fullScreenCover\(isPresented: \$showsCamera, onDismiss: cameraClosed\) \{ TrainingKamera\(training: control\.id, kept: \{ keptPhoto = \$0 \}\) \}$'
 erlaubt+='|if photos\.photos\(of: control\.id\)\.count < Trainingsfotos\.most \{ showsCamera = true \} else \{ sheet = \.photos \}$|FotoMeldung\(text: "Foto gesichert"\) \{ FotoBild\(photo: savedPhoto, side: 200\)[^{}]*\}$'
-erlaubt+='|model\.strengthSession\(for: workout\)\.map \{ !Trainingsfotos\.shared\.photos\(of: \$0\.id\)\.isEmpty \} \?\? false$|let photos = Trainingsfotos\.shared\.photos\(of: session\.id\)\.count$'
+erlaubt+='|let photos = Trainingsfotos\.shared\.photos\(of: session\.id\)\.count$'
 hits=$(grep -HnE "$fotos" "${mitfoto[@]}" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
 [ -n "$hits" ] && report "Eigene Fotos in einer Datei, die mehr als Bilder zeigt. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
 hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|UIActivity|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults|AppStorage|PhoneLink|WCSession|SnapshotPublisher|WidgetCenter|Abgleich|SyncEngine|ServerZugang|ServerSession|(^|[^A-Za-z])ImageRenderer|PHPhotoLibrary|UIImageWriteToSavedPhotosAlbum' \
@@ -532,7 +532,7 @@ guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." 
 guarded "Privates aus dem Krafttraining" \
   'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)|[nN]ote(Drafts|Texts)' \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
-  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf,Fotomoment}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Geraeteabgleich,Notizentwurf,Fotomoment}.swift "$kit"/Modelle/{Training,Trainingsnachricht,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
 # Die Live-Aktivität ist die eine Ausnahme: Sie bekommt die Uhren, die gerade laufen (Satz, Pause, Training), damit iOS sie weiterzählt, sonst nichts davon.
 # Welche das sind, legt nur `KraftStand` fest (Test `kanarieImStand`), und kein anderes Widget, keine Uhr und kein Assistent darf ihn benutzen.
@@ -563,8 +563,8 @@ hits=$(grep -rnE 'StrengthMath\.records?\(' App --include='*.swift' | grep -v '/
 hits=$(grep -rnE '\\\.sessions[,)].*\.(remove(All|First|Last|Subrange)?\(|removeAll *\{|filter)|deleteStrengthSession\(|hasStrengthSession\(' App --include='*.swift' | grep -vE '^App/Kern/AppModel\.swift:|end == nil|\.append\(')
 [ -n "$hits" ] && report "Krafttraining am gemeinsamen Weg vorbei gelöscht. Lösung: model.deleteSession(id), dann verschwinden auch der Eintrag in Apple Health und der Haken im Plan." "$hits"
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
-# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
-hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
+# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Auch die Uhr hatte früher ihren eigenen Ablauf.
+hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|\]\.markDone|StrengthFlow' App Watch --include='*.swift' | grep -vE 'self\.done =|case \.done ='
   grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)
 [ -n "$hits" ] && report "Satz am Ablauf vorbei abgehakt. Lösung: StrengthSession.startSet und finishSet benutzen, dort stehen Zeiten, Pause und nächster Schritt." "$hits"
 # Immer erst Play, dann Haken. In einer öffentlichen Erweiterung wäre `check` ohne `internal` auch in der App zu sehen.

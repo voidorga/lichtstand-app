@@ -7,7 +7,7 @@ struct TrainingDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     private let original: Workout
-    /// Direkt nach dem Sichern geöffnet. Der Abschluss dahinter bietet die Routine selbst an, und ein neues Training ginge über ihm auf.
+    /// Über dem Abschluss oder in den Einstellungen geöffnet. Der Abschluss bietet die Routine selbst an, und ein neues Training ginge hinter dem Blatt auf.
     private let isAfterTraining: Bool
     @State private var maximum: Double?
     @State private var sheet: Blatt?
@@ -17,8 +17,8 @@ struct TrainingDetailView: View {
     @State private var showsAll = false
 
     private enum Blatt: Identifiable {
-        case edit, effort, routine(Routine)
-        var id: String { switch self { case .edit: "bearbeiten"; case .effort: "anstrengung"; case .routine: "routine" } }
+        case edit, effort, photos, routine(Routine)
+        var id: String { switch self { case .edit: "bearbeiten"; case .photos: "aufnahmen"; case .effort: "anstrengung"; case .routine: "routine" } }
     }
 
     init(workout: Workout, isAfterTraining: Bool = false) { original = workout; self.isAfterTraining = isAfterTraining }
@@ -48,8 +48,14 @@ struct TrainingDetailView: View {
         .rueckfrage(removal == .sets ? "Sätze löschen?" : "Training löschen?", isPresented: $asksDelete) {
             Button(removal == .sets ? "Sätze löschen" : "Training löschen", role: .destructive) { Haptic.tap.play(); delete(workout, session) }
             Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
-        } message: { Text(removal == .sets ? "Der Eintrag in Apple Health bleibt. Das lässt sich nicht zurücknehmen." : session == nil ? "Die Werte verschwinden. Das lässt sich nicht zurücknehmen." : "Sätze und Werte verschwinden. Das lässt sich nicht zurücknehmen.") }
+        } message: { Text(question(session)) }
         .onAppear { maximum = HeartZones.maxHeartRate(profile: model.data.profile, peaks: model.pulsePeaks, on: workout.start) }
+    }
+
+    private func question(_ session: StrengthSession?) -> String {
+        guard let session else { return removal.question(for: nil, photos: 0) }
+        let photos = Trainingsfotos.shared.photos(of: session.id).count
+        return removal.question(for: session, photos: photos)
     }
 
     private func effort(_ workout: Workout, _ session: StrengthSession?) -> Double? { workout.effort ?? session?.effort }
@@ -70,7 +76,7 @@ struct TrainingDetailView: View {
     }
 
     private func values(_ workout: Workout, _ session: StrengthSession?) -> some View {
-        var list: [KraftWerte.Wert] = session.map { model.values(of: $0) } ?? own(workout)
+        var list: [KraftWerte.Wert] = session.flatMap { $0.blocks.isEmpty ? nil : model.values(of: $0) } ?? own(workout)
         if let drop = workout.heartRateRecovery { list.append(KraftWerte.Wert(name: "Pulserholung", text: "−\(Format.number(drop)) in 1 min")) }
         return KraftWerte(values: list)
     }
@@ -131,17 +137,19 @@ struct TrainingDetailView: View {
 
     // MARK: Menü
 
-    private func hasMenu(_ workout: Workout, _ session: StrengthSession?) -> Bool { model.rights(for: workout) != .none || (!isAfterTraining && session?.blocks.isEmpty == false) }
+    private func hasMenu(_ workout: Workout, _ session: StrengthSession?) -> Bool { session != nil || model.rights(for: workout) != .none }
 
     private func menu(_ workout: Workout, _ session: StrengthSession?) -> some View {
         let rights = model.rights(for: workout), copy = session.flatMap { Routine(from: $0) }
         return Menu {
-            if rights != .none { Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
+            // Ohne Sätze gibt es an einem fremden Eintrag nur die Anstrengung zu ändern, und die hat ihre Kachel.
+            if rights == .full || (rights == .content && session?.blocks.isEmpty == false) { Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
+            if session != nil { Button("Fotos hinzufügen", systemImage: "camera") { Haptic.tap.play(); sheet = .photos } }
             if !isAfterTraining, let session, let copy {
                 Button("Nochmal trainieren", systemImage: "play.fill") { Haptic.tap.play(); repeatTraining(session, copy) }
                 Button("Als Routine sichern", systemImage: "square.on.square") { Haptic.tap.play(); sheet = .routine(copy) }
             }
-            // Den Eintrag der Uhr oder einer anderen App kann Lichtstand in Apple Health nicht löschen, die eigenen Sätze dazu schon.
+            // Den Eintrag einer anderen App kann Lichtstand in Apple Health nicht löschen, die eigenen Sätze dazu schon. Den der Uhr löscht sie selbst.
             if let kind = rights.removal(of: workout, session: session) {
                 Section { Button(kind == .sets ? "Sätze löschen" : "Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); removal = kind; asksDelete = true } }
             }
@@ -166,6 +174,8 @@ struct TrainingDetailView: View {
         switch sheet {
         case .edit: TrainingBearbeiten(workout: workout, session: session)
         case .effort: AnstrengungBlatt(value: effort(workout, session), isStrength: workout.kind.isStrength) { model.setTrainingEffort($0, for: workout) }
+        case .photos:
+            if let session { TrainingsfotosSeite(training: session.id) }
         case .routine(let routine):
             RoutineEditor(routine: routine).onDisappear {
                 // Gehört das Training schon zu einer, bleibt es dabei.

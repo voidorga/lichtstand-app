@@ -52,14 +52,35 @@ final class TrainingAblauf {
     }
 
     /// Läuft schon ein Training, öffnet es sich. Ein zweites beginnt nie daneben.
-    func start(_ start: TrainingStart, model: AppModel) {
+    /// `device`: Womit trainiert wird. Bleibt das iPhone in der Tasche, öffnet sich hier keine Seite, nur die Leiste und die Live-Aktivität stehen da.
+    func start(_ start: TrainingStart, device chosen: KraftGeraet? = nil, model: AppModel) {
         if let control, !control.isClosed { open(); return }
         if control == nil, let open = model.openSession { take(open, model: model); self.open(); return }
         let blocks = (model.data.routines.first { $0.id == start.routineID }?.blocks ?? start.blocks).map { model.prefilled($0) }
-        let session = StrengthSession(routineID: start.routineID, title: start.title, blocks: blocks, live: LiveTraining(planID: start.planID, unitID: start.unitID))
+        let device = chosen ?? .standard
+        var new = StrengthSession(routineID: start.routineID, title: start.title, blocks: blocks, live: LiveTraining(planID: start.planID, unitID: start.unitID))
+        if device != .phone {
+            for i in new.blocks.indices where model.exercise(new.blocks[i].exerciseID)?.isTimed == true { new.blocks[i].countHoldsByTime() }
+            new.share()
+        }
+        let session = new
         model.update(\.sessions, recompute: false) { $0.append(session) }
         take(session, model: model)
-        open()
+        if device == .watch { control?.showActivity() } else { open() }
+        if device != .phone { KraftUhr.shared.invite(session.id) }
+    }
+
+    /// Auf der Uhr begonnen. Läuft hier schon ein anderes, bleibt es dabei: Das der Uhr kommt dann nach seinem Ende.
+    func adopt(_ session: StrengthSession, model: AppModel) {
+        guard control.map(\.isClosed) ?? true, model.openSession == nil else { return }
+        let routines = model.data.routines, missing = StarterRoutines.missing([session.routineID].compactMap { $0 }, in: routines)
+        if !missing.isEmpty { model.update(\.routines) { $0 += missing } }
+        var new = session
+        new.takeNotes(from: (routines + missing).first { $0.id == session.routineID })
+        let adopted = new
+        model.update(\.sessions, recompute: false) { $0.append(adopted) }
+        take(adopted, model: model)
+        control?.showActivity()
     }
 
     /// Die Trainingsseite als Blatt. Ist sie schon offen, bleibt alles, wie es ist.
@@ -75,6 +96,8 @@ final class TrainingAblauf {
     /// Zuerst, bevor alle Daten verschwinden oder andere erscheinen. Was danach noch sichern wollte, brächte das Training sonst zurück.
     func leave() {
         closeSheet()
+        // Sonst schickte die Uhr es mit ihrem nächsten Stand zurück.
+        if let control, !control.isClosed, control.session.isShared { KraftUhr.shared.discarded(control.id) }
         control?.leave()
         control = nil; bar = nil; pendingTarget = nil
         exerciseDrafts = ExerciseDrafts()
@@ -90,9 +113,9 @@ final class TrainingAblauf {
     private func closeSheet() { if case .kraft? = router?.sheet { router?.sheet = nil } }
 
     /// Planeinheit beginnen: Kraft läuft live, alles andere wird eingetragen.
-    func start(_ unit: PlannedWorkout, plan: TrainingPlan, day: DayKey, model: AppModel) {
+    func start(_ unit: PlannedWorkout, plan: TrainingPlan, day: DayKey, device: KraftGeraet? = nil, model: AppModel) {
         if unit.kind.isStrength {
-            start(TrainingStart(title: unit.title, routineID: unit.routineID, planID: plan.id, unitID: unit.id), model: model)
+            start(TrainingStart(title: unit.title, routineID: unit.routineID, planID: plan.id, unitID: unit.id), device: device, model: model)
         } else {
             entry = TrainingEintragVorgabe(kind: unit.kind, day: min(day, .today), minutes: unit.targetMinutes, title: unit.title, planID: plan.id, unitID: unit.id)
         }

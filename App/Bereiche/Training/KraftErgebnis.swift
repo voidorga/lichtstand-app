@@ -44,8 +44,7 @@ struct KraftErgebnis: View {
 
     private var deleteText: String {
         let photos = Trainingsfotos.shared.photos(of: session.id).count
-        let gone = photos == 0 ? "Sätze und Werte verschwinden." : photos == 1 ? "Sätze, Werte und das Foto verschwinden." : "Sätze, Werte und Fotos verschwinden."
-        return "\(gone) Das lässt sich nicht zurücknehmen."
+        return TrainingRemoval.training.question(for: session, photos: photos)
     }
 
     private var ground: some View {
@@ -101,7 +100,7 @@ struct KraftErgebnis: View {
             Button(ganz: "Fertig", action: close).buttonStyle(.fitness)
             layout {
                 if let routine {
-                    if !hasAdapted, !RoutineChange.list(from: routine, to: finished.full).isEmpty { second("Routine anpassen") { sheet = .adapt(routine) } }
+                    if !hasAdapted, !session.blocks.isEmpty, !RoutineChange.list(from: routine, to: finished.full).isEmpty { second("Routine anpassen") { sheet = .adapt(routine) } }
                 } else if !hasAdapted, let new = Routine(from: finished.full) {
                     second("Als Routine sichern") { sheet = .create(new) }
                 }

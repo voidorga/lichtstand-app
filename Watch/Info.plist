@@ -36,6 +36,7 @@
 	<array>
 		<string>workout-processing</string>
 		<string>alarm</string>
+		<string>audio</string>
 	</array>
 </dict>
 </plist>

@@ -188,6 +188,64 @@ final class UebungenTests: XCTestCase {
         user.photograph("routinen-gestartet", in: self)
     }
 
+    // MARK: Gerät
+
+    /// Mit einer gekoppelten Uhr stehen drei Geräte zur Wahl, vorgegeben sind beide. Ihr Puls steht dann in der Leiste.
+    func testGeraet() {
+        let user = beforeStart("-uhr-da"), device = user.element("Gerät", in: .button)
+        XCTAssertEqual(device.value as? String, "iPhone und Apple Watch")
+        see(small: user, "bei der Wahl des Geräts"); user.photograph("geraet", in: self)
+        user.tap("Gerät")
+        for name in ["iPhone und Apple Watch", "Nur iPhone", "Nur Apple Watch"] { XCTAssertTrue(choice(name, user).waitForExistence(timeout: 8), "„\(name)“ fehlt im Menü") }
+        user.settle(); user.photograph("geraet-menue", in: self)
+        choose("Nur iPhone", user)
+        user.settle(); user.photograph("geraet-iphone", in: self)
+        user.tap("Gerät"); choose("iPhone und Apple Watch", user)
+        user.tap(user.app.buttons["Starten"].firstMatch); user.expect("Training ändern", timeout: 15); user.settle()
+        XCTAssertTrue(pulse(user).contains("Puls 131"), "Der Puls der Uhr fehlt in der Leiste: \(pulse(user))")
+        user.photograph("geraet-mit-puls", in: self)
+    }
+
+    /// „Nur Apple Watch“: Auf dem iPhone läuft es klein mit, ohne die Seite zu öffnen.
+    func testNurAufDerUhr() {
+        let user = beforeStart("-uhr-da")
+        user.tap("Gerät"); choose("Nur Apple Watch", user)
+        user.tap(user.app.buttons["Starten"].firstMatch)
+        XCTAssertTrue(user.app.buttons["training-klein"].firstMatch.waitForExistence(timeout: 15), "Das Training läuft auf dem iPhone nicht mit")
+        user.settle()
+        XCTAssertFalse(user.element("Training ändern").exists, "Die Trainingsseite öffnet sich, obwohl nur die Uhr gewählt ist")
+        user.photograph("geraet-nur-uhr", in: self)
+    }
+
+    /// Meldet sich die Uhr nicht, geht das Training hier weiter, die App sagt es, und nirgends steht ein Puls.
+    func testUhrAntwortetNicht() {
+        let user = beforeStart("-uhr-stumm")
+        user.tap(user.app.buttons["Starten"].firstMatch)
+        let notice = user.app.alerts.containing(NSPredicate(format: "label BEGINSWITH %@", "Die Apple Watch antwortet nicht.")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 20), "Die App sagt nicht, dass die Uhr fehlt")
+        user.settle(); user.photograph("geraet-uhr-stumm", in: self)
+        user.tap(notice.buttons.firstMatch); XCTAssertTrue(notice.waitForNonExistence(timeout: 8))
+        user.expect("Training ändern", timeout: 15); user.settle()
+        XCTAssertFalse(pulse(user).contains("Puls"), "Ohne Uhr steht ein Puls da: \(pulse(user))")
+    }
+
+    private func beforeStart(_ watch: String) -> Bediener {
+        let user = Bediener("training", options: ["-umbruch", watch])
+        openRoutines(user); user.settle(); user.tap(user.app.buttons["Ganzkörper A starten"])
+        user.expect("Trainingsroutine", timeout: 15); user.settle()
+        return user
+    }
+    private func pulse(_ user: Bediener) -> String { user.app.buttons["trainingsleiste"].firstMatch.value as? String ?? "" }
+    /// Ein Eintrag im Menü. Sein Name beginnt mit dem Gerät, dahinter steht der zweite Text.
+    private func choice(_ name: String, _ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != 48", name)).firstMatch }
+    private func choose(_ name: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let item = choice(name, user), device = user.element("Gerät", in: .button)
+        XCTAssertTrue(item.waitForExistence(timeout: 8), "„\(name)“ fehlt im Menü", file: file, line: line)
+        user.tap(item)
+        let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", name), object: device)
+        XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 8), .completed, "„\(name)“ ist nicht gewählt", file: file, line: line)
+    }
+
     // MARK: Größte Schrift
 
     func testGrosseSchrift() {

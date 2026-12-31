@@ -6,6 +6,9 @@ import SwiftUI
 struct TrainingsfotosEinstellungen: View {
     @Environment(AppModel.self) private var model
     @State private var photos = Trainingsfotos.shared
+    /// Beendete Trainings mit Fotos, für „Trainings mit Fotos ansehen“. Das laufende steht noch in keiner Liste.
+    @State private var trainings: Set<UUID> = []
+    @State private var showsTrainings = false
     @State private var asksRemove = false
     @State private var isRemoving = false
     @State private var problem: String?
@@ -24,7 +27,10 @@ struct TrainingsfotosEinstellungen: View {
                 }
                 SectionHeader("Speicher").padding(.top, Theme.Space.s)
                 VStack(alignment: .leading, spacing: 9) {
-                    FitnessGruppe { usage }
+                    FitnessGruppe(inset: Theme.Space.l) {
+                        usage
+                        if !trainings.isEmpty { Button { showsTrainings = true } label: { history }.buttonStyle(.tap) }
+                    }
                     Text.ganz("Bis zu \(Trainingsfotos.most) Fotos je Training, automatisch verkleinert.").font(.footnote).foregroundStyle(Theme.Fitness.soft)
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
                 }
@@ -34,7 +40,13 @@ struct TrainingsfotosEinstellungen: View {
         } actions: {
             if count > 0 { Button { asksRemove = true } label: { FitnessKnopfText("Alle Trainingsfotos löschen", symbol: "trash") }.buttonStyle(.fitness(.remove)).disabled(isRemoving) }
         }
-        .task(id: photos.usage == nil) { if photos.usage == nil { await photos.readUsage(model) } }
+        .task(id: photos.usage == nil) {
+            trainings = photos.trainings(model)
+            if photos.usage == nil { await photos.readUsage(model) }
+        }
+        .sheet(isPresented: $showsTrainings, onDismiss: { trainings = photos.trainings(model) }) {
+            RisingPage { TrainingVerlauf(only: trainings) }.environment(TrainingAblauf.shared)
+        }
         .rueckfrage("Alle Fotos löschen?", isPresented: $asksRemove) {
             Button(TrainingText.count(count, "Foto löschen", "Fotos löschen"), role: .destructive) { Haptic.tap.play(); removeAll() }
             Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksRemove = false }
@@ -74,6 +86,15 @@ struct TrainingsfotosEinstellungen: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m).frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
+    }
+
+    private var history: some View {
+        HStack(spacing: Theme.Space.s) {
+            Text.ganz("Trainings mit Fotos ansehen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            FitnessPfeil()
+        }
+        .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(minHeight: 54).contentShape(.rect)
     }
 
     private func removeAll() {

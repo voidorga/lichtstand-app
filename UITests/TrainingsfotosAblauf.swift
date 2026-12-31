@@ -153,9 +153,35 @@ extension KraftTests {
         user.photograph("foto-streifen-zwei", in: self)
 
         user.tap(user.app.buttons["Optionen für das Training"].firstMatch) { user.app.buttons["Training löschen"].firstMatch.waitForExistence(timeout: 8) }; user.settle()
-        user.tap(user.app.buttons["Training löschen"].firstMatch) { user.app.buttons["Löschen"].firstMatch.waitForExistence(timeout: 8) }
-        user.expect("Die Fotos verschwinden mit."); user.settle(); user.photograph("foto-training-loeschen", in: self)
-        user.tap(user.app.buttons["Löschen"].firstMatch) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
+        XCTAssertTrue(user.app.buttons["Fotos hinzufügen"].firstMatch.exists, "Im Menü des Trainings fehlt „Fotos hinzufügen“"); user.photograph("foto-training-menue", in: self)
+        user.tap(user.app.buttons["Training löschen"].firstMatch) { removal.waitForExistence(timeout: 8) }
+        user.expect("Sätze, Werte und Fotos verschwinden."); user.settle(); user.photograph("foto-training-loeschen", in: self)
+        user.tap(removal.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
+    }
+
+    /// „Trainings mit Fotos ansehen“ zeigt den Verlauf nur mit diesen, und von dort geht das Training auf.
+    func testTrainingsfotosVerlauf() {
+        let user = beginWithPhotos()
+        openCamera(user); take(user); Bediener.release(.meldung)
+        user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
+        user.tap("Fertig")
+        let question = user.app.alerts["Training beenden?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
+        user.tap(question.buttons["Beenden und sichern"]) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }; user.settle()
+        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
+        guard let done = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@", "Fertig"))) else { return XCTFail("„Fertig“ fehlt im Abschluss") }
+        user.tap(done) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }; user.settle()
+
+        // Im nächsten Training führen die Einstellungen zu den Fotos des letzten.
+        user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
+        openPhotoSettings(user); user.expect("1 Foto aus 1 Training"); user.settle(); user.photograph("trainingsfotos-verlauf-zeile", in: self)
+        let title = user.app.staticTexts["Trainings mit Fotos"].firstMatch
+        user.tap("Trainings mit Fotos ansehen") { title.waitForExistence(timeout: 10) }; user.settle(); user.photograph("trainingsfotos-verlauf", in: self)
+        let rows = user.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Heute' AND label CONTAINS 'Ganzkörper A' AND label CONTAINS ' min'"))
+        XCTAssertFalse(user.app.buttons["Training nachtragen"].exists && user.isReachable(user.app.buttons["Training nachtragen"].firstMatch), "Im Blatt steht „Training nachtragen“")
+        guard let row = user.front(rows) else { return XCTFail("Das Training mit dem Foto fehlt") }
+        user.tap(row) { user.app.buttons["Optionen für das Training"].firstMatch.waitForExistence(timeout: 8) }
+        user.settle(); user.expect("Foto von"); user.photograph("trainingsfotos-verlauf-training", in: self)
     }
 
     /// Sicherung aus, an, und alle auf einmal löschen.

@@ -286,6 +286,43 @@ import Testing
         // Den Eintrag der Uhr gibt es dort nicht (mehr).
         #expect(TrainingRights.content.removal(of: built, session: s) == .training && TrainingRights.content.removal(of: built, session: empty) == .training)
         #expect(TrainingRights.none.removal(of: foreign, session: nil) == nil)
+        // Den Eintrag der eigenen Uhr nimmt sie selbst zurück, auch bevor sie ihn bestätigt hat. Ein fremder zur selben Zeit bleibt.
+        var measured = s
+        measured.assignEntry(measuredByWatch: true)
+        let own = Workout(kind: .strength, start: s.start, end: at(lastDay, 18), strengthSessionID: s.id, isFromThisPhone: false)
+        #expect(TrainingRights(own, session: s.id, mayWrite: true) == .content)
+        #expect(TrainingRights.content.removal(of: own, session: measured) == .training && TrainingRights.content.removal(of: own, session: s) == .sets)
+        #expect(TrainingRights.content.removal(of: foreign, session: measured) == .sets)
+    }
+
+    /// Die Rückfrage nennt genau, was verschwindet, und verspricht nichts, was nur die Uhr kann.
+    @Test func rueckfrageVorDemLoeschen() {
+        let s = session(), end = " Das lässt sich nicht zurücknehmen."
+        var empty = s, watch = s
+        empty.blocks = []; watch.assignEntry(measuredByWatch: true)
+        #expect(TrainingRemoval.training.question(for: s, photos: 0) == "Sätze und Werte verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: s, photos: 1) == "Sätze, Werte und das Foto verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: s, photos: 3) == "Sätze, Werte und Fotos verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: nil, photos: 0) == "Die Werte verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: empty, photos: 2) == "Werte und Fotos verschwinden." + end)
+        #expect(TrainingRemoval.training.question(for: watch, photos: 0) == "Sätze und Werte verschwinden. Den Eintrag in Apple Health löscht deine Apple Watch, falls sie ihn noch hat." + end)
+        #expect(TrainingRemoval.sets.question(for: s, photos: 0) == "Der Eintrag in Apple Health bleibt." + end)
+        #expect(TrainingRemoval.sets.question(for: s, photos: 2) == "Der Eintrag in Apple Health und deine Fotos bleiben." + end)
+    }
+
+    /// „Sätze löschen“ nimmt die Fotos nicht mit: Das Training steht weiter da, und ohne seine Kennung fände sie niemand mehr.
+    @Test func saetzeLoeschenLaesstDieFotosStehen() {
+        var s = session()
+        s.note = "Gurt enger"; s.reflection = "Gut"; s.planTick = PlanTick(planID: UUID(), unitID: UUID()); s.routineID = UUID()
+        var with = [s, session(ago(7))], without = with
+        with.removeSets(of: s.id, keepsPhotos: true); without.removeSets(of: s.id, keepsPhotos: false)
+        #expect(without.count == 1 && without[0].id != s.id && with.count == 2)
+        let left = with[0]
+        #expect(left.id == s.id && left.start == s.start && left.end == s.end && left.planTick == s.planTick)
+        #expect(left.blocks.isEmpty && left.note.isEmpty && left.reflection == nil && left.routineID == nil)
+        // Ein später Stand der Uhr bringt die Sätze nicht zurück.
+        with[0].complete(with: s)
+        #expect(with[0] == left)
     }
 
     /// Ältere Dateien kennen weder Quelle noch Haken.

@@ -295,6 +295,7 @@ final class AppModel {
             if lacksValues { recalculation.beginReading() }
             await load()
         } while refreshAgain
+        writeMissingStrength()
         recalculation.endReading()
     }
 
@@ -423,6 +424,7 @@ final class AppModel {
 
     private var calculation: Calculation {
         var records = cache.records
+        if !showsSamples { records.hideWatchEntries(closed: PhoneLink.shared.closed, sessions: data.sessions) }
         #if DEBUG
         Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records)
         #endif
@@ -450,7 +452,8 @@ final class AppModel {
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) { exercise($0) } }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
-                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now))
+                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now),
+                                  plannedToday: plannedStrengthToday, fillsSets: data.settings.strength.fillsSets)
     }
 
     /// Wartet, bis geladen ist und alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
@@ -711,12 +714,44 @@ final class AppModel {
         let final = done
         update(\.sessions) { list in list.removeAll { $0.id == final.id }; list.append(final) }
         guard !showsSamples else { return }
+        // Hat die Uhr gemessen, trägt sie das Training ein, sonst stünde es dort zweimal. Bestätigt sie es nicht, holt es `writeMissingStrength` nach.
+        guard final.watchEntry == nil else { Task { await refresh() }; return }
+        writeStrength(final)
+    }
+    private func writeStrength(_ final: StrengthSession) {
         let saving = strengthBook.save(final, bodyWeightKg: latestWeightKg)
         Task {
             do { try await saving.value } catch { reportUnsynced("Das Training", error) }
             await refresh()
         }
     }
+    /// Für ein Training, das die Uhr ohne Messung beendet hat. Steht es in Apple Health schon, kommt nichts dazu.
+    func writeStrengthIfNeeded(_ id: UUID) {
+        guard !showsSamples, let session = data.sessions.first(where: { $0.id == id && $0.end != nil }), session.watchEntry == nil else { return }
+        writeStrength(session)
+    }
+    /// Die Uhr hat das Training eingetragen. War das iPhone schneller, weil sie lange weg war, nimmt es seinen Eintrag zurück.
+    func watchRecorded(_ id: UUID) {
+        guard let session = data.sessions.first(where: { $0.id == id && $0.end != nil }) else { return }
+        // Inzwischen steht das Training hier woanders oder heißt anders. Dann weicht der Eintrag der Uhr, sonst käme der alte Stand zurück.
+        guard !session.keepsOwnEntry else { KraftUhr.shared.deleted(id); Task { await refresh() }; return }
+        var isDouble = false
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { isDouble = list[i].watchDidRecord() } }
+        let removes = isDouble
+        Task {
+            if removes { _ = try? await strengthBook.delete(id) }
+            await refresh()
+        }
+    }
+    func watchDidNotRecord(_ id: UUID) {
+        guard let session = data.sessions.first(where: { $0.id == id && $0.end != nil }), !showsSamples else { return }
+        var writes = false
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { writes = list[i].watchDidNotRecord() } }
+        if writes { writeStrength(session) }
+    }
+    /// Trainings, deren Eintrag die Uhr versprochen hat und die sie nicht mehr meldet. Steht es in Apple Health doch schon, kommt nichts dazu.
+    private func writeMissingStrength() { for session in data.sessions where session.waitsTooLongForWatch(at: Date()) { watchDidNotRecord(session.id) } }
+
     /// Ein früheres Krafttraining mit seinen Sätzen nachtragen. `unit`: die Einheit im Plan, die es erledigt.
     func addSession(_ session: StrengthSession, for unit: PlanTick? = nil) {
         var new = session
@@ -731,9 +766,11 @@ final class AppModel {
     func changeSession(_ id: UUID, _ change: (inout StrengthSession) -> Void, moving: (@MainActor (inout StrengthSession) -> Void)? = nil) {
         guard let before = data.sessions.first(where: { $0.id == id && $0.end != nil }) else { return }
         let entry = trainingActivities(on: DayKey(before.start)).first { strengthSession(for: $0)?.id == id }
-        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { change(&list[i]) } }
+        let changesEntry = entry.map { rights(for: $0) == .full } ?? true, edit: TrainingEdit = changesEntry && moving != nil ? .moved : .content
+        // Sofort vermerkt: Meldet sich die Uhr, während der Eintrag gerade wandert, gilt schon die neue Stelle.
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { change(&list[i]); list[i].markEdited(edit) } }
         // Sätze stehen nicht in Apple Health. Gehört der Eintrag der Uhr oder ist er gesperrt, bleibt er, wie er ist.
-        guard entry.map({ rights(for: $0) == .full }) ?? true else {
+        guard changesEntry else {
             // Das Recht kann wegfallen, während das Blatt offen ist.
             if moving != nil { reportUnmoved("Lichtstand kann den Eintrag in Apple Health nicht ändern.") }
             return
@@ -758,9 +795,10 @@ final class AppModel {
         return after
     }
     /// Den eigenen Eintrag gibt es in Apple Health nicht mehr. Bis zum nächsten Lesen stünde das Training sonst an beiden Tagen.
-    private func dropEntry(of session: StrengthSession) {
+    /// `isDeleted`: Dann auch der Eintrag der Uhr, sie löscht ihn selbst.
+    private func dropEntry(of session: StrengthSession, isDeleted: Bool = false) {
         let day = DayKey(session.start)
-        func isEntry(_ workout: Workout) -> Bool { workout.strengthSessionID == session.id && workout.isFromThisPhone == true }
+        func isEntry(_ workout: Workout) -> Bool { workout.strengthSessionID == session.id && (isDeleted || workout.isFromThisPhone == true) }
         guard records[day]?.workouts.contains(where: isEntry) == true else { return }
         records[day]?.workouts.removeAll(where: isEntry)
         let ticket = cache.beginWrite()
@@ -773,26 +811,34 @@ final class AppModel {
     }
     /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
     /// Bleibt der Eintrag dort stehen, kommt das Training zurück: Ohne seine Sätze ließe er sich hier nie wieder löschen.
-    /// `.sets`: Der Eintrag in Apple Health gehört nicht der App und bleibt. Das Training hat also stattgefunden, und seine Einheit im Plan bleibt erledigt.
+    /// `.sets`: Der Eintrag in Apple Health gehört nicht der App und bleibt. Das Training hat also stattgefunden, seine Fotos bleiben, und seine Einheit im Plan bleibt erledigt.
     func deleteSession(_ id: UUID, _ removal: TrainingRemoval = .training) {
         guard let session = data.sessions.first(where: { $0.id == id }) else { return }
-        guard removal == .training else { update(\.sessions) { $0.removeAll { $0.id == id } }; return }
+        guard removal == .training else {
+            let keepsPhotos = Trainingsfotos.shared.mayHave(of: id, self)
+            update(\.sessions) { $0.removeSets(of: id, keepsPhotos: keepsPhotos) }
+            return
+        }
         untick(session)
         update(\.sessions) { $0.removeAll { $0.id == id } }
-        dropEntry(of: session)
+        dropEntry(of: session, isDeleted: true)
         guard !showsSamples else {
             Trainingsfotos.shared.removeAll(of: id, self)
             return
         }
+        // Immer gemerkt und vor dem Löschen: Auch ohne Eintrag dort brächte ein später Stand der Uhr es sonst zurück.
+        PhoneLink.shared.remember(id, as: .removed)
         let generation = dataGeneration
         Task {
             do {
                 let wasThere = try await strengthBook.delete(id)
-                // Erst jetzt: Scheitert das Löschen, kommt das Training mit seinen Fotos zurück.
+                // Erst jetzt: Scheitert das Löschen, kommt das Training mit seinen Fotos zurück. Den Eintrag der Uhr kann nur sie selbst löschen.
+                if session.watchEntry != nil { KraftUhr.shared.deleted(id) }
                 Trainingsfotos.shared.removeAll(of: id, self)
                 if wasThere { await refresh() }
             } catch {
                 guard generation == dataGeneration, !data.sessions.contains(where: { $0.id == id }) else { return }
+                PhoneLink.shared.forget(id)
                 var back = session
                 if let tick = session.planTick { back.planTick = tickUnit(tick.unitID, in: tick.planID, on: DayKey(session.start)) }
                 let restored = back
