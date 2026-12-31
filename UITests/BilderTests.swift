@@ -330,7 +330,7 @@ final class BilderTests: XCTestCase {
 
         let late = Bediener("nachtragen")
         late.settle()
-        late.feel("Liste der Sportarten") { late.tap("Sportart") }
+        late.feel("Liste der Sportarten") { late.tap("Sportart", in: .any) }
         XCTAssertTrue(late.app.buttons["Radfahren"].firstMatch.waitForExistence(timeout: 10), "Die Liste der Sportarten geht nicht auf")
         late.tap(late.app.navigationBars.buttons.firstMatch); late.settle()
         // Ein Feld, das mitwächst, führt XCTest als Textansicht.
@@ -355,19 +355,24 @@ final class BilderTests: XCTestCase {
         let other = weights.element(boundBy: weights.element(boundBy: 0).isSelected ? 1 : 0)
         plates.feel("Segment") { plates.tap(other) }
         plates.feel("Segment, schon gewählt") { plates.tap(other) }
+        plates.tap(weights.element(boundBy: 0))
 
         let form = Bediener("coach", options: ["-server-nachgestellt", "text"]), choice = form.app.buttons["Antworten"].firstMatch
         form.settle()
         XCTAssertTrue(form.reach(choice), "Das Menü im Formular ist nicht zu sehen")
         form.feel("Menü im Formular") { form.tap(choice) }
         form.feel("Wahl im Menü") { form.tap(form.app.buttons["Gründlich"].firstMatch) }
+        // Die Einstellung bliebe für den nächsten Test im selben Simulator liegen.
+        form.settle(); form.tap(choice); form.tap(form.app.buttons["Standard"].firstMatch); form.settle()
 
         let meal = Bediener("schaetzung", options: ["-server-nachgestellt", "text"]), photo = meal.app.buttons["Foto auswählen"].firstMatch
         meal.settle()
         XCTAssertTrue(meal.reach(photo), "„Foto auswählen“ ist nicht zu sehen")
         meal.feel("Foto auswählen") { meal.tap(photo) }
-        meal.settle(); meal.photograph("haptik-fotoauswahl", in: self)
-        XCTAssertFalse(photo.isHittable, "Die Fotoauswahl geht nicht auf")
+        // Die Auswahl läuft als eigenes Programm und braucht beim ersten Mal länger.
+        let covered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !meal.isReachable(photo) } }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [covered], timeout: 30), .completed, "Die Fotoauswahl geht nicht auf")
+        meal.photograph("haptik-fotoauswahl", in: self)
 
         // Das Blatt von iOS bleibt offen, danach startet die App neu.
         let biology = Bediener("koerper"), share = biology.app.navigationBars.buttons["Teilen"].firstMatch

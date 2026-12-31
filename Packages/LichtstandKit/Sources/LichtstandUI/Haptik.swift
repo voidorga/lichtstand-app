@@ -166,9 +166,6 @@ public extension View {
         environment(\.openURL, OpenURLAction { _ in MainActor.assumeIsolated { Haptic.tap.play() }; return .systemAction })
     }
 
-    /// An etwas von iOS, das beim Tipp eine Seite öffnet und dafür keine Handlung hat, etwa `PhotosPicker` oder ein `Picker` mit eigener Seite.
-    func openingHaptic() -> some View { simultaneousGesture(TapGesture().onEnded { Haptic.tap.play() }) }
-
     /// An das Ziel eines `NavigationLink`, den iOS zeichnet: Die Zeile hat keine Handlung, also spielt die Seite beim Aufgehen.
     func arrivalHaptic() -> some View { modifier(ArrivalHaptic()) }
 
