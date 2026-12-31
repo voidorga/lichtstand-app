@@ -201,7 +201,7 @@ extension KraftTests {
         user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
         openPhotoSettings(user); user.expect("1 Foto aus 1 Training"); user.settle(); user.photograph("trainingsfotos-verlauf-zeile", in: self)
         let title = user.app.staticTexts["Trainings mit Fotos"].firstMatch
-        user.tap("Trainings mit Fotos ansehen") { title.waitForExistence(timeout: 10) }; user.settle(); user.photograph("trainingsfotos-verlauf", in: self)
+        user.tap(user.element("Trainings mit Fotos ansehen", in: .button)) { title.waitForExistence(timeout: 10) }; user.settle(); user.photograph("trainingsfotos-verlauf", in: self)
         let rows = user.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Heute' AND label CONTAINS 'Ganzkörper A' AND label CONTAINS ' min'"))
         XCTAssertFalse(user.app.buttons["Training nachtragen"].exists && user.isReachable(user.app.buttons["Training nachtragen"].firstMatch), "Im Blatt steht „Training nachtragen“")
         guard let row = user.front(rows) else { return XCTFail("Das Training mit dem Foto fehlt") }
