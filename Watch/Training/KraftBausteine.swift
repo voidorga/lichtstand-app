@@ -81,22 +81,49 @@ private struct UhrFlaeche<Content: View>: View {
     var body: some View {
         GeometryReader { geo in
             let gap = clockArea > 0 ? min(max(geo.frame(in: .global).minY - clockArea, 0), 24) : 0
-            page.frame(width: geo.size.width, height: geo.size.height + gap).offset(y: -gap)
+            page
+                #if DEBUG
+                .modifier(Hoehenwache(room: geo.size.height + gap))
+                #endif
+                .frame(width: geo.size.width, height: geo.size.height + gap).offset(y: -gap)
         }
         #if DEBUG
         .modifier(Textwache())
         #endif
     }
-    /// Verglichen wird, wie hoch eine Fassung mindestens ist: Zeit, Ring, Felder und Knopf nennen als Wunschhöhe ihr kleinstes Maß und wachsen danach in den Platz.
+    /// `ViewThatFits` fragt jede Fassung mit offener Höhe und vergleicht die Antwort mit dem Platz. Was danach mitwächst, muss dabei sein kleinstes Maß nennen:
+    /// Zeit und Ring mit `idealHeight`, Felder und Knopf mit `minHeight` über einem niedrigeren Inhalt. Ein `aspectRatio` außen nähme stattdessen die Breite.
+    /// Rollt eine Seite in normaler Schrift, macht `Rollfassung` das Prüfbild rot.
     @ViewBuilder private var page: some View {
         if isFitted {
             ViewThatFits(in: .vertical) {
                 content
                 // Wer große Schrift eingestellt hat, bekommt keine kleine, dort rollt die Seite.
                 content.environment(\.isTight, !typeSize.isAccessibilitySize)
-                UhrRollseite(endsAboveDots: hasDots) { content }
+                Rollfassung(hasDots: hasDots) { content.environment(\.isTight, !typeSize.isAccessibilitySize) }
             }
         } else { content }
+    }
+}
+
+/// Letzte Fassung einer Trainingsseite, wenn keine andere passt. In normaler Schrift ist das ein Fehler, `Scripts/bilder.sh` meldet ihn.
+struct Rollfassung<Content: View>: View {
+    let hasDots: Bool, content: Content
+    #if DEBUG
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var room: CGFloat = 0
+    #endif
+    init(hasDots: Bool = false, @ViewBuilder content: () -> Content) { self.hasDots = hasDots; self.content = content() }
+    var body: some View {
+        UhrRollseite(endsAboveDots: hasDots) {
+            content
+                #if DEBUG
+                .modifier(Hoehenwache(room: typeSize.isAccessibilitySize ? .infinity : room, isRolling: true))
+                #endif
+        }
+        #if DEBUG
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+        #endif
     }
 }
 
@@ -262,6 +289,7 @@ struct UhrZeit: View {
 struct UhrRing<Label: View>: View {
     let fraction: Double, color: Color, label: (CGFloat) -> Label
     @Environment(\.isTight) private var isTight
+    private var least: CGFloat { isTight ? 48 : 52 }
     init(fraction: Double, color: Color, @ViewBuilder label: @escaping (_ diameter: CGFloat) -> Label) { self.fraction = fraction; self.color = color; self.label = label }
     var body: some View {
         GeometryReader { geo in
@@ -273,6 +301,8 @@ struct UhrRing<Label: View>: View {
             }
             .frame(width: diameter, height: diameter).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: isTight ? 48 : 52, maxWidth: 92, minHeight: isTight ? 48 : 52, maxHeight: 92).aspectRatio(1, contentMode: .fit)
+        .aspectRatio(1, contentMode: .fit)
+        // Außen, damit der Ring bei offener Höhe sein kleinstes Maß nennt. Allein nähme `aspectRatio` dann die ganze Breite.
+        .frame(minHeight: least, idealHeight: least, maxHeight: 92)
     }
 }

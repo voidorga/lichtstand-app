@@ -139,7 +139,8 @@ private struct StaysVisible: ViewModifier {
         #if DEBUG
         content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .task {
-                guard Pruefansicht.wecker != nil || Pruefansicht.training != nil, !Pruefansicht.startsAtBottom, atLargeType || !typeSize.isAccessibilitySize else { return }
+                // Ans Ende gerollt muss der Knopf einer Trainingsseite auch in großer Schrift ganz zu sehen sein.
+                guard Pruefansicht.startsAtBottom ? Pruefansicht.training != nil : (Pruefansicht.wecker != nil || Pruefansicht.training != nil) && (atLargeType || !typeSize.isAccessibilitySize) else { return }
                 // Erst wenn die Seite steht, aber noch vor dem Bild.
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }

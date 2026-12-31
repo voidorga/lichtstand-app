@@ -6,6 +6,7 @@ import WatchKit
 /// Nur in den Prüfansichten des Krafttrainings: misst nach dem Bild jeden Text der Seite und schreibt nach stderr, welcher gekürzt ist oder einen anderen überdeckt.
 /// `Scripts/bilder.sh` liest die Zeilen und meldet die Seite. Gemessen wird das fertige Layout, nicht das Bild.
 /// Ob die Messung überhaupt etwas findet, sagt jedes Mal eine Probe mit absichtlich gekürztem Text.
+/// Der Rest der Datei misst Höhen (`Hoehenwache`).
 struct Textwache: ViewModifier {
     @State private var isMeasuring = false
 
@@ -51,7 +52,7 @@ struct Textwache: ViewModifier {
     private static func place(_ rect: CGRect) -> String {
         rect.isNull ? "unbekannt" : "x \(Int(rect.minX)) bis \(Int(rect.maxX)), y \(Int(rect.minY)) bis \(Int(rect.maxY))"
     }
-    fileprivate static func write(_ line: String) { FileHandle.standardError.write(Data("TEXTWACHE \(line)\n".utf8)) }
+    static func write(_ line: String) { FileHandle.standardError.write(Data("TEXTWACHE \(line)\n".utf8)) }
 
     /// Ein Text, der sicher zu lang ist, und einer, der sicher passt. Findet die Messung nicht genau den ersten, taugt sie nichts.
     private struct Probe: View {
@@ -65,6 +66,24 @@ struct Textwache: ViewModifier {
             }
             .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
         }
+    }
+}
+
+/// Meldet eine Trainingsseite, die höher ist als ihr Platz: Sie rollt in normaler Schrift, oder sie ragt über die Seitenpunkte oder den Rand hinaus.
+/// Der ganze Bildschirm als Grenze wie bei `staysVisible` reicht dafür nicht, der Platz endet schon über den Punkten.
+struct Hoehenwache: ViewModifier {
+    let room: CGFloat
+    var isRolling = false
+    @State private var height: CGFloat = 0
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            // Beim ersten Bild ist die Höhe der Uhrzeit noch nicht gemessen. Vor `staysVisible`, damit die Zeile auch vor einem Abbruch dasteht.
+            .task(id: [height, room]) {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let page = Pruefansicht.training, room > 0, height > room + 0.5 || isRolling && room.isFinite else { return }
+                Textwache.write("Höhe: \(page.rawValue) \(isRolling ? "rollt" : "ragt hinaus") und braucht \(Int(height.rounded(.up))) von \(Int(room)) Punkt")
+            }
     }
 }
 #endif

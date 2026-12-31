@@ -65,6 +65,7 @@ private struct Anstrengung: View {
 private struct Abschluss: View {
     let summary: TrainingRunner.Summary
     @Environment(TrainingRunner.self) private var runner
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         UhrSeite(head: .word(summary.waitsForUnlock ? "Geschafft" : "Gesichert", Theme.Fitness.doneText), tone: Theme.good) {
@@ -73,7 +74,7 @@ private struct Abschluss: View {
                 page(.wide)
                 page(.narrow)
                 page(.smallest)
-                UhrRollseite { page(.wide) }
+                Rollfassung { page(typeSize.isAccessibilitySize ? .wide : .smallest) }
             }.belowClock(isFitted: false)
         }
     }

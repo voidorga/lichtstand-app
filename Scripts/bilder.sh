@@ -40,7 +40,8 @@ fotografiere() {
     sleep 5
     xcrun simctl io "$watch" screenshot "$out/$prefix-${page//+/-}.png" >/dev/null 2>&1
     # Ganz nach unten gerollt darf neben der Uhrzeit nichts durchscheinen.
-    [[ $page != *+unten* ]] || python3 "$hier/uhrkopf.py" "$out/$prefix-${page//+/-}.png" || fail=1
+    # Trainingsseiten haben dort ihren Kopf, die prüft „--kopf“ weiter unten: Text, der hineinrollt, macht ihn höher.
+    [[ $page != *+unten* || " ${training[*]} " == *" $page "* ]] || python3 "$hier/uhrkopf.py" "$out/$prefix-${page//+/-}.png" || fail=1
     running=$(xcrun simctl spawn "$watch" launchctl list)      # erst sammeln: grep -q schließt die Leitung zu früh, das zählte als Absturz
     if ! laeuft "$id" <<<"$running"; then
       echo "ABGESTÜRZT: $prefix $page"; fail=1
@@ -55,7 +56,7 @@ fotografiere() {
 }
 # Krafttraining, in der Reihenfolge des Entwurfs
 training=(auswahl satz laeuft pause gewicht wiederholungen pausiert uebungen anstrengung fertig immeran immeranpause halten beenden steuerung supersatz
-  saetze ungewaehlt gesperrt langername langepause pausewechsel supersatzlang immeranlang satz+gross pause+gross)
+  saetze ungewaehlt gesperrt langername langepause pausewechsel supersatzlang immeranlang satz+gross satz+gross+unten pause+gross)
 wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weckerakku weckereinmal weckerlauscht weckerklingelt weckerstopp weckersendet weckeraus weckeroffline weckernoch weckerunklar weckermorgen
   weckerproblem+unten weckerakku+unten weckerstumm+unten weckerlauscht+unten
   # Große Schrift hier auf mehr Seiten: Den Wecker liest man im Halbschlaf.

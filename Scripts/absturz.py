@@ -40,10 +40,10 @@ def lesbar(namen):
 
 try:
     with open(meldung, encoding="utf-8", errors="replace") as f:
-        eigene = [z.strip() for z in f if z.strip() and not z.startswith("TEXTWACHE")]
+        eigene = [z.strip() for z in f if z.strip() and (not z.startswith("TEXTWACHE") or z.startswith("TEXTWACHE Höhe"))]
 except OSError:
     eigene = []
-for zeile in [z for z in eigene if re.search("fatal error", z, re.I)] or eigene[-3:]:
+for zeile in [z for z in eigene if re.search("fatal error|TEXTWACHE Höhe", z, re.I)] or eigene[-3:]:
     zeige("App: " + zeile)
 
 # macOS schreibt den Bericht erst einige Sekunden nach dem Absturz.

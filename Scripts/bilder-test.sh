@@ -31,6 +31,7 @@ kopf "mit Unterlänge" 34 62 255 ""
 kopf "unter der Uhrzeit, wie watchOS den Titel setzt" 70 92 255 "steht nichts"
 kopf "grau statt farbig" 35 57 120 "steht nichts"
 kopf "zu tief" 44 66 255 "5 Punkt unter der Uhrzeit"
+kopf "Inhalt beim Rollen über dem Kopf" 20 57 255 "über der Uhrzeit"
 kopf "Inhalt ragt hinein" 35 90 255 "stößt an den Inhalt"
 bild 0 0 0; gleich "Always-On, links frei" "$(python3 Scripts/uhrkopf.py "$dir/bild.png")" ""
 bild 35 57 200; gleich "Always-On, links Text" "$(python3 Scripts/uhrkopf.py "$dir/bild.png")" "TEXT UNTER DER UHRZEIT"
@@ -40,6 +41,7 @@ text "alles passt" 'Rauschen\nTEXTWACHE Probe gut\nTEXTWACHE fertig, 7 Texte\n' 
 text "gekürzt" 'TEXTWACHE Probe gut\nTEXTWACHE gekürzt bei x 60 bis 80, y 50 bis 70\nTEXTWACHE fertig, 7 Texte\n' "gekürzt bei x 60"
 text "übereinander" 'TEXTWACHE Probe gut\nTEXTWACHE überdeckt bei a und b\nTEXTWACHE fertig, 7 Texte\n' "überdeckt bei a und b"
 text "Probe versagt" 'TEXTWACHE Probe schlecht: [false, false]\nTEXTWACHE fertig, 7 Texte\n' "Probe schlecht"
+text "Seite rollt" 'TEXTWACHE Höhe: pause rollt und braucht 170 von 156 Punkt\nTEXTWACHE Probe gut\nTEXTWACHE fertig, 7 Texte\n' "SEITE ZU HOCH: seite: pause rollt und braucht 170 von 156 Punkt"
 text "gar nicht gemessen" 'Rauschen\n' "nicht gemessen"
 
 # Ein Bericht, wie macOS ihn schreibt: erst eine Kopfzeile, dann der Bericht.
@@ -47,6 +49,8 @@ berichte="$dir/Berichte"; mkdir "$berichte"
 absturz() { python3 Scripts/absturz.py LichtstandWatch "$1" "$dir/stderr" "$berichte" 0; }
 echo 'Watch/Seiten/WatchBausteine.swift:140: Fatal error: Fertig ist ohne Scrollen nicht ganz zu sehen' >"$dir/stderr"
 gleich "Absturz ohne Bericht, Satz der App" "$(absturz 0)" "Fertig ist ohne Scrollen nicht ganz zu sehen"
+printf 'TEXTWACHE Höhe: pause rollt und braucht 170 von 156 Punkt\nTEXTWACHE Probe gut\n' >>"$dir/stderr"
+gleich "Absturz, Seite zu hoch" "$(absturz 0)" "pause rollt und braucht 170"
 gleich "Absturz ohne Bericht" "$(absturz 0)" "Kein Absturzbericht"
 python3 -I - "$berichte/LichtstandWatch-2026-01-01-000000.ips" <<'PY'
 import json, sys
