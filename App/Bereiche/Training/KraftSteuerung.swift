@@ -121,8 +121,6 @@ final class KraftSteuerung {
     @ObservationIgnored private var pulseTask: Task<Void, Never>?
     /// iOS hat die Live-Aktivität abgelehnt.
     @ObservationIgnored private var missesActivity = false
-    /// Gestellt ist die Mitteilung für den Fall, dass die Uhr das Pausenende nicht meldet.
-    @ObservationIgnored private var isBackupPlanned = false
 
     init(session: StrengthSession) { id = session.id; self.session = session }
 
@@ -134,8 +132,8 @@ final class KraftSteuerung {
         for block in session.blocks { loadLast(block.exerciseID) }
         for i in session.blocks.indices where model.exercise(session.blocks[i].exerciseID)?.isTimed == true { session.blocks[i].countHoldsByTime() }
         session.recover(at: Date())
-        // Auch die Mitteilung neu: Nach einem Wechsel der Daten gibt es sie nicht mehr.
-        if session.restToAwait(at: Date()) != nil { restChanged() }
+        // Auch die Mitteilung neu: Nach einem Wechsel der Daten gibt es sie nicht mehr. Ist die Pause vorbei, steht vielleicht noch der Rückfall von vor dem Neustart.
+        restChanged()
         saveNow()
         #if DEBUG
         if Pruefansicht.hasPulse { playPulse() }
@@ -379,13 +377,12 @@ final class KraftSteuerung {
     /// Mitteilung und Warten folgen der Pause.
     private func restChanged() {
         restTask?.cancel(); noticeTask?.cancel()
-        KraftMitteilung.cancel(); isBackupPlanned = false
+        KraftMitteilung.cancel()
         let now = Date()
         guard let rest = session.restToAwait(at: now), let alert = session.restAlert(at: now) else { return }
         waitForRest(rest)
         // Misst die Uhr mit, tippt sie am Ende der Pause ans Handgelenk und sagt es hier. Die Mitteilung steht trotzdem, kurz danach: Fällt die Uhr aus,
         // merkte es bei gesperrtem iPhone sonst niemand.
-        isBackupPlanned = alert > rest.end
         let notice = KraftMitteilung.schedule(at: alert, text: nextText, playsSound: model?.data.settings.strength.playsSound ?? true)
         noticeTask = Task { [weak self] in
             let isPlanned = await notice.value
@@ -395,13 +392,11 @@ final class KraftSteuerung {
 
     /// Die Uhr hat das Ende dieser Pause gemeldet.
     func restReported(end: Date) {
-        guard isBackupPlanned, session.isRestReported(end: end, at: Date()) else { return }
-        isBackupPlanned = false; KraftMitteilung.cancel()
+        if session.isRestReported(end: end, at: Date()) { KraftMitteilung.cancel() }
     }
     /// Nach der Pause steht der Rückfall noch einige Sekunden. Ging es hier oder auf der Uhr schon weiter, braucht ihn niemand.
     private func dropBackup(at now: Date) {
-        guard isBackupPlanned, session.restToAwait(at: now) == nil else { return }
-        isBackupPlanned = false; KraftMitteilung.cancel()
+        if session.restToAwait(at: now) == nil { KraftMitteilung.cancel() }
     }
 
     private func waitForRest(_ rest: SetRest) {

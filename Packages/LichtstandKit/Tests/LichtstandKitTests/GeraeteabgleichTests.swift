@@ -360,6 +360,35 @@ import Testing
         #expect(phone.restAlert(at: after(134)) == nil && phone.isRestReported(end: after(130), at: after(134)))
     }
 
+    /// Genau einer meldet das Pausenende: die Uhr, wenn sie misst, sonst das iPhone. Nur wenn das nicht da ist, springt die Uhr ein, und nie zu spät.
+    @Test func pausenendeNurEinmal() {
+        var session = pair(block()).phone
+        let end = after(130)
+        session.setRecorder(.watch, by: .watch, at: after(5))
+        #expect(session.watchTapsRest(end: end, at: after(130.5), phoneListens: true) && session.isRestReported(end: end, at: after(131)))
+        #expect(!session.watchTapsRest(end: end, at: after(132), phoneListens: true) && !session.watchTapsRest(end: end, at: after(900), phoneListens: false))
+        session.setRecorder(.phone, by: .watch, at: after(6))
+        #expect(!session.watchTapsRest(end: end, at: after(130.5), phoneListens: true) && session.watchTapsRest(end: end, at: after(130.5), phoneListens: false))
+        #expect(!session.watchTapsRest(end: end, at: after(140), phoneListens: false) && !session.isRestReported(end: end, at: after(131)))
+    }
+
+    /// Was eine iPhone-App bis 1.1 kennt.
+    private enum OldEvent: Codable { case finishedStrength(StrengthSession) }
+
+    /// Neue Uhr, altes iPhone: Ein lange unterbrochenes Training kommt dort trotzdem an. Ein neues iPhone wartet stattdessen auf `.interrupted`.
+    @Test func unterbrochenesErreichtEinAltesIPhone() throws {
+        let done = pair(block()).watch.ended(at: after(100), measuredByWatch: false)
+        let event = WatchEvent.finishedStrength(done, isInterrupted: true)
+        guard case .finishedStrength(let old)? = try WireFormat.decode(OldEvent.self, from: WireFormat.encode(event)) else { throw Lost() }
+        #expect(old == done)
+        let read = try #require(try WireFormat.decode(WatchEvent.self, from: WireFormat.encode(event)))
+        #expect(read.isForOlderPhone)
+        // Eine alte Uhr schickt den Zusatz nicht, ein gewöhnliches Ende zählt auch hier.
+        let plain = try #require(try WireFormat.decode(WatchEvent.self, from: WireFormat.encode(OldEvent.finishedStrength(done))))
+        guard case .finishedStrength(let session, _) = plain else { throw Lost() }
+        #expect(session == done && !plain.isForOlderPhone && !WatchEvent.finishedStrength(done).isForOlderPhone)
+    }
+
     // MARK: Ende
 
     /// Auf der Uhr beendet, während das iPhone noch einen Satz mehr und einen weniger kennt. Beide Sätze zählen, und ein zweites Mal ändert nichts.

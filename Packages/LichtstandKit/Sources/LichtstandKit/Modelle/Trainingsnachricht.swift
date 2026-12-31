@@ -166,7 +166,11 @@ public extension StrengthSession {
     /// Wann das iPhone das Pausenende meldet. Misst die Uhr mit, tippt sie ans Handgelenk, und das iPhone springt nur ein, wenn sie ausfällt.
     func restAlert(at now: Date) -> Date? { restToAwait(at: now).map { recorder == .watch ? $0.end.addingTimeInterval(Self.watchHeadStart) : $0.end } }
     /// Ob die Uhr mit diesem Ende die Pause gemeldet hat, auf die hier gewartet wird. Wurde sie inzwischen länger, gilt die Meldung nicht für sie.
-    func isRestReported(end: Date, at now: Date) -> Bool { restToAwait(at: now).map { $0.end <= end.addingTimeInterval(1) } ?? true }
+    /// Misst die Uhr nicht, meldet das iPhone selbst, und das bleibt so.
+    func isRestReported(end: Date, at now: Date) -> Bool { recorder == .watch && restToAwait(at: now).map { $0.end <= end.addingTimeInterval(1) } ?? true }
+    /// Ob die Uhr das Ende dieser Pause meldet. Ohne Messung hält watchOS die App an und sie merkt es vielleicht erst beim nächsten Blick, das wäre zu spät.
+    /// `phoneListens`: Das iPhone ist in Reichweite und kennt das Training. Misst die Uhr nicht, meldet es dann genau zum Ende, und beide zusammen wären doppelt.
+    func watchTapsRest(end: Date, at now: Date, phoneListens: Bool) -> Bool { now.timeIntervalSince(end) < 2 && (recorder == .watch || !phoneListens) }
 }
 
 // MARK: Apple Health

@@ -259,6 +259,25 @@ import Testing
         #expect(found >= 1 && log.first == "gesichert" && log.dropFirst().contains("gelöscht") && entries.isEmpty)
     }
 
+    /// Bei gesperrter Uhr beendet und gelöscht: Apple Health hat den Eintrag noch nicht, also bleibt der Auftrag, bis er kommt, aber nicht ewig.
+    @Test func geloeschtBeiGesperrterUhr() throws {
+        let locked = UUID(), plain = UUID(), day = 86_400.0
+        var list = EntryRemovals()
+        list.expect(locked)
+        for id in [locked, plain, locked] { list.order(id, at: at(lastDay, 18)) }
+        #expect(list.open == [locked, plain])
+        // Ohne Aussicht auf einen Eintrag ist nichts mehr zu tun.
+        for id in list.open { list.tried(id, isFound: false, at: at(lastDay, 19)) }
+        #expect(list.open == [locked] && list.contains(locked) && !list.contains(plain))
+        var read = try JSONDecoder().decode(EntryRemovals.self, from: JSONEncoder().encode(list)), late = read
+        read.tried(locked, isFound: true, at: at(lastDay, 20))
+        #expect(read.open.isEmpty)
+        late.tried(locked, isFound: false, at: at(lastDay, 18).addingTimeInterval(6 * day))
+        #expect(late.open == [locked])
+        late.tried(locked, isFound: false, at: at(lastDay, 18).addingTimeInterval(7 * day))
+        #expect(late.open.isEmpty && late == EntryRemovals())
+    }
+
     /// Schreiben war nie erlaubt: Dort steht nichts, also gibt es beim Löschen auch keinen Fehler.
     @Test @MainActor func loeschenOhneSchreibrecht() async throws {
         let store = FakeStrength(), book = StrengthBook(store: store), s = training([])

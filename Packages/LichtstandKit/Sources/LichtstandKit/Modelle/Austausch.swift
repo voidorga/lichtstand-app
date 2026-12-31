@@ -99,12 +99,16 @@ public extension StrengthSession {
 /// Watch → iPhone (als `transferUserInfo`, geht auch ohne Verbindung nicht verloren).
 public enum WatchEvent: Codable, Sendable {
     /// Auf der Uhr beendetes Krafttraining. Das HealthKit-Training hat die Uhr schon gesichert.
-    case finishedStrength(StrengthSession)
+    /// `isInterrupted`: Die Uhr war lange aus. Das meldet sie daneben mit `TrainingMessage.interrupted`, eine ältere iPhone-App kennt aber nur dieses Ereignis und liest den Zusatz nicht.
+    case finishedStrength(StrengthSession, isInterrupted: Bool? = nil)
     case effort(workoutID: UUID, value: Double)
     /// Anstrengung, die erst nach dem Senden der Krafteinheit angegeben wurde. Nur der Wert, damit Änderungen am iPhone erhalten bleiben.
     case strengthEffort(sessionID: UUID, value: Double)
     case wakeReadiness(WatchReadiness)
     case wakeConfirmed(WakeConfirmation)
+
+    /// Nur für eine ältere iPhone-App. Diese hier entscheidet nach der Nachricht daneben, ob das Training wirklich zu Ende ist.
+    public var isForOlderPhone: Bool { if case .finishedStrength(_, isInterrupted: true?) = self { true } else { false } }
 }
 
 public enum WireFormat {

@@ -38,7 +38,7 @@ final class TrainingRunner {
         struct OldFlow: Codable { var session: StrengthSession }
     }
     /// Was das iPhone noch einmal fragen könnte und was noch zu löschen ist. Bleibt über einen Neustart.
-    private struct Kept: Codable { var finished: StrengthSession?, last: StrengthSession?, discarded: [UUID] = [], toDelete: [UUID] = [] }
+    private struct Kept: Codable { var finished: StrengthSession?, last: StrengthSession?, discarded: [UUID] = [], removals = EntryRemovals() }
     /// Knöpfe, bei denen der zweite Tipp eines Doppeltipps nicht zählt.
     private enum Tap: Hashable, Sendable { case start(UUID), finish(UUID) }
 
@@ -60,6 +60,8 @@ final class TrainingRunner {
     @ObservationIgnored var onMessage: @MainActor (TrainingMessage) -> Void = { _ in }
     /// Der letzte Stand vom iPhone: Übungen aus den Routinen und die Einstellung zum Übernehmen geänderter Werte.
     @ObservationIgnored var phoneState: @MainActor () -> PhoneState? = { nil }
+    /// Ob das iPhone in Reichweite ist und gemeinsame Trainings kennt.
+    @ObservationIgnored var phoneListens: @MainActor () -> Bool = { false }
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private let health: HealthGateway
     /// Löschen wartet hier auf ein Eintragen, das noch läuft.
@@ -270,7 +272,7 @@ final class TrainingRunner {
         let now = Date()
         var training = open
         training.share()
-        guard !memory.discarded.contains(open.id), !memory.toDelete.contains(open.id) else { phase = .idle; clearDraft(); recovered?.end(); return }
+        guard !memory.discarded.contains(open.id), !memory.removals.contains(open.id) else { phase = .idle; clearDraft(); recovered?.end(); return }
         if recovered == nil, now.timeIntervalSince(draft.updated) > 2 * 3600 {
             // Vielleicht läuft es am iPhone weiter, dann geht es hier mit.
             for _ in 0..<5 where offered == nil { send(.ask); await waitForPhone(seconds: 1) }
@@ -305,7 +307,9 @@ final class TrainingRunner {
         phase = .idle
         clearDraft()
         if open.doneSets > 0 {
-            send(.interrupted(open.ended(at: last, measuredByWatch: false).wire, last: open.wire))
+            let done = open.ended(at: last, measuredByWatch: false).wire
+            send(.interrupted(done, last: open.wire))
+            onEvent(.finishedStrength(done, isInterrupted: true))
             notice = "Dein letztes Krafttraining wurde unterbrochen. Die erledigten Sätze sind gesichert."
         }
         // Am iPhone läuft inzwischen ein anderes.
@@ -462,8 +466,9 @@ final class TrainingRunner {
             guard !Task.isCancelled, let self, self.phase == .active, self.training?.rest == rest else { return }
             self.training?.endRest()
             self.saveDraft()
+            guard let training = self.training, training.watchTapsRest(end: rest.end, at: Date(), phoneListens: self.phoneListens()) else { return }
             self.play(.notification)
-            if let id = self.training?.id { self.send(.restEnded(sessionID: id, end: rest.end)) }
+            if training.recorder == .watch { self.send(.restEnded(sessionID: training.id, end: rest.end)) }
         }
     }
     private func cancelRest() { restTask?.cancel(); restTask = nil }
@@ -532,6 +537,7 @@ final class TrainingRunner {
                     try await builder.endCollection(at: end); collectionEnded = true
                 }
                 let workout = try await builder.finishWorkout()
+                if workout == nil { memory.removals.expect(done.id); saveMemory() }
                 send(.recorded(sessionID: done.id))
                 if case .summary(var summary) = phase, summary.strength?.id == done.id {
                     summary.reading = SessionBridge.reading(from: builder); summary.workoutID = workout?.uuid; summary.waitsForUnlock = workout == nil
@@ -592,7 +598,7 @@ final class TrainingRunner {
             if case .summary(var summary) = phase, summary.strength?.id == id { summary.hasRecord = true; phase = .summary(summary) }
         case .deleted(let id):
             if offered?.id == id { offered = nil }
-            memory.toDelete.append(id); saveMemory()
+            memory.removals.order(id, at: Date()); saveMemory()
             // Die Meldung vom Ende davor ging verloren oder ist noch unterwegs.
             leave(id)
             Task { await deleteWaiting() }
@@ -627,12 +633,12 @@ final class TrainingRunner {
         }
     }
 
-    /// Einträge, die am iPhone gelöscht wurden. Einer, der gerade noch entsteht, wird abgewartet. Ist Apple Health gesperrt, klappt es beim nächsten Mal.
+    /// Einträge, die am iPhone gelöscht wurden. Einer, der gerade noch entsteht oder erst nach dem Entsperren kommt, wird abgewartet. Ist Apple Health gesperrt, klappt es beim nächsten Mal.
     func deleteWaiting() async {
         guard !isRestoring else { return }
-        for id in memory.toDelete {
-            guard (try? await book.delete(id)) != nil else { continue }
-            memory.toDelete.removeAll { $0 == id }; saveMemory()
+        for id in memory.removals.open {
+            guard let isFound = try? await book.delete(id) else { continue }
+            memory.removals.tried(id, isFound: isFound, at: Date()); saveMemory()
         }
     }
     private func remember(discarded id: UUID) { memory.discarded = Array((memory.discarded + [id]).suffix(20)); saveMemory() }

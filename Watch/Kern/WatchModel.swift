@@ -103,6 +103,9 @@ final class WatchModel {
         if let link, link.isActive { link.send(message) } else if message.mustArrive { waitingMessages.append(message) }
     }
 
+    /// Das iPhone ist in Reichweite und kennt gemeinsame Trainings. Eine ältere App dort schickt `fillsSets` noch nicht.
+    var phoneListens: Bool { link?.isReachable == true && state?.fillsSets != nil }
+
     /// Fragt das iPhone direkt. Ohne Verbindung wird nichts nachgereicht.
     func ask(_ event: WatchEvent) async -> WakeAnswer { await link?.ask(event) ?? .notSent }
 

@@ -29,6 +29,9 @@ struct KraftLaufend: View {
         pages
             .onChange(of: isDimmed) { _, dimmed in if dimmed { page = .main } }
             .onChange(of: runner.isPaused) { _, isPaused in if !isPaused { page = .main } }
+            // Was nicht mehr zu sehen ist, ist zu: Sonst ginge es beim nächsten Haken von selbst wieder auf.
+            .onChange(of: openGoal) { _, goal in if goal == nil { editing = nil } }
+            .onChange(of: openList == nil) { _, isGone in if isGone { listed = nil } }
             #if DEBUG
             .onAppear {
                 isEnding = Pruefansicht.training == .beenden
@@ -40,12 +43,17 @@ struct KraftLaufend: View {
             #endif
     }
 
+    /// Nur, solange der Satz noch so erledigt oder offen ist wie beim Öffnen.
+    private var openGoal: Werteseite.Goal? { editing.flatMap { goal in training.set(goal.setID)?.done == goal.isDone ? goal : nil } }
+    /// Nur, solange die Übung noch etwas Erledigtes hat.
+    private var openList: ExerciseBlock? { training.blocks.first { $0.id == listed && $0.sets.contains(where: \.done) } }
+
     @ViewBuilder private var pages: some View {
         if isEnding {
             Beenden(training: training) { isEnding = false }
-        } else if let goal = editing, let set = training.set(goal.setID), let block = training.block(of: goal.setID), set.done == goal.isDone {
+        } else if let goal = openGoal, let set = training.set(goal.setID), let block = training.block(of: goal.setID) {
             Werteseite(training: training, block: block, set: set, field: goal.field) { editing = nil }.id(goal)
-        } else if let id = listed, let block = training.blocks.first(where: { $0.id == id }), block.sets.contains(where: \.done) {
+        } else if let block = openList {
             Satzliste(training: training, block: block, edit: { editing = $0 }) { listed = nil }
         } else {
             UhrSeite(head: head, tone: tone, training: training) {

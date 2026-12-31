@@ -241,10 +241,11 @@ private struct Answer: @unchecked Sendable {
 extension AppModel {
     /// Übernimmt ein Ereignis der Uhr. Das Training steht dann schon in Apple Health und wird nicht noch einmal geschrieben.
     func receive(_ event: WatchEvent) {
+        guard !event.isForOlderPhone else { return }
         // Beispieldaten nicht mit echten Einträgen mischen: Dann wartet es auf den nächsten Start.
         guard !showsSamples else { PhoneLink.shared.postpone(event); return }
         switch event {
-        case .finishedStrength(let session):
+        case .finishedStrength(let session, _):
             // Eine Uhr mit dieser Fassung schickt daneben eine Nachricht, die auch kennt, was wieder geöffnet wurde. Die zählt zuerst.
             KraftUhr.shared.afterMessages { [weak self] in self?.takeFinished(session, writesIfNeeded: false) }
         case .effort(let workoutID, let value):

@@ -121,7 +121,9 @@ final class KraftUhr {
         case .interrupted(let session, let last):
             // Die Uhr war lange aus. Läuft das Training hier noch, geht es weiter, und sie macht wieder mit.
             if let control = self.control(session.id) { _ = control.merge(last); sendState(session.id) } else { model.takeFinished(session, last: last, writesIfNeeded: true) }
-        case .discarded(let id): control(id)?.discard(isFromWatch: true)
+        case .discarded(let id):
+            // Hier schon beendet: Es bleibt, und die Uhr trägt es nicht mehr ein.
+            if let control = self.control(id) { control.discard(isFromWatch: true) } else { model.watchDidNotRecord(id) }
         case .recorded(let id): model.watchRecorded(id)
         case .notRecorded(let id): model.watchDidNotRecord(id)
         case .ask: if let id = TrainingAblauf.shared.control?.id { sendState(id) }

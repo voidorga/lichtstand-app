@@ -16,6 +16,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     var isActive: Bool { WCSession.default.activationState == .activated }
+    var isReachable: Bool { isActive && WCSession.default.isReachable }
     var hasContentPending: Bool { WCSession.default.hasContentPending }
 
     func activate() {

@@ -35,6 +35,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         runner.onEvent = { [weak model] event in model?.send(event) }
         runner.onMessage = { [weak model] message in model?.send(message) }
         runner.phoneState = { [weak model] in model?.state }
+        runner.phoneListens = { [weak model] in model?.phoneListens ?? false }
         model.onTraining = { [weak runner] message in runner?.receive(message) }
         wake.onEvent = { [weak model] event in model?.send(event) }
         wake.onAsk = { [weak model] event in await model?.ask(event) ?? .notSent }
