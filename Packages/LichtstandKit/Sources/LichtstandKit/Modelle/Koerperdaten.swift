@@ -96,8 +96,10 @@ public struct DayRecord: Codable, Sendable, Identifiable {
     public var overnightHRV: Double?         // SDNN in ms, Median im Hauptschlaf ohne wache Zeiten
     /// RMSSD in ms aus den Einzelherzschlägen im Hauptschlaf. `nil` auch in älteren Dateien. Welche der beiden zählt, sagt `NightBasis`.
     public var overnightRMSSD: Double?
-    /// Zahl der Messreihen hinter `overnightRMSSD`. Aus einer einzelnen ist der Wert unsicherer, das steht dann daneben.
+    /// Zahl der Messreihen hinter `overnightRMSSD`.
     public var overnightSeries: Int?
+    /// Ob diese Messreihen weit auseinanderliegen. Dann ist der Wert weniger sicher (`NightDoubt`).
+    public var overnightIsSpread: Bool?
     public var overnightHeartRate: Double?   // Mittel im Hauptschlaf ohne wache Zeiten
     public var restingHeartRate: Double?     // von Apple Health berechnet
     public var respiratoryRate: Double?      // Atemzüge/min im Schlaf
@@ -168,6 +170,8 @@ public struct UserProfile: Codable, Sendable, Equatable {
     public var lifestyle: Lifestyle?
     /// Montag der zuletzt aufgedeckten Wochenrechnung des biologischen Alters. `nil`: Es war noch keine zu sehen.
     public var seenAgeWeek: DayKey?
+    /// `nil`: keins eingetragen, auch in Dateien aus der Zeit davor.
+    public var personalGoal: PersonalGoal?
     public init() {}
 
     /// Für die Begrüßung. `nil`: kein Name, Leerraum zählt nicht. Verlässt das iPhone nie.

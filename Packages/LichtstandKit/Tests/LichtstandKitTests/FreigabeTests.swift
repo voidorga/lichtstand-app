@@ -36,6 +36,7 @@ import Testing
         // Ein Tag, an dem nur der Blutdruck gemessen wurde, darf nicht einmal als leerer Tag auftauchen.
         world.records[lastDay.adding(-118)] = nil
         world.own.profile.name = "Kanarienname"
+        world.own.profile.personalGoal = PersonalGoal("Ferritin über \(lab) bringen")
         let marker = LabMarker.own(name: "Kanarienwert", unit: "mg/dl")
         world.own.labMarkers = [marker]
         world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: lab, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: lab, unit: "mg/dl")]
@@ -142,11 +143,11 @@ import Testing
     @Test func anzahlDerMessungenBleibtHier() throws {
         var world = world
         var report = try #require(world.output.days[lastDay])
-        report.vitals = report.vitals.map { var copy = $0; copy.measurements = 1; return copy }
+        report.vitals = report.vitals.map { var copy = $0; copy.measurements = 1; copy.isSpread = true; return copy }
         world.output.days[lastDay] = report
         let read = try #require(world.read.days[lastDay]).vitals
         let coach = try #require(CoachValues(world.own, Settled(), records: world.records, output: world.output, completed: [], needsHealthAccess: false).days[lastDay]).vitals
-        #expect(!read.isEmpty && !coach.isEmpty); #expect((read + coach).allSatisfy { $0.measurements == nil })
+        #expect(!read.isEmpty && !coach.isEmpty); #expect((read + coach).allSatisfy { $0.measurements == nil && $0.isSpread == nil })
     }
 
     /// Die Regelmäßigkeit erzählt von den üblichen Schlafzeiten. Sie steht nur auf der Schlafseite.

@@ -9,7 +9,7 @@ struct WasserPage: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            WatchTitle("Wasser", detail: (model.isDemo ? "Beispiel, " : "") + "Ziel \(WatchText.liters(model.waterGoalMl)) l")
+            WatchTitle("Wasser", detail: "Ziel \(WatchText.liters(model.waterGoalMl)) l")
             HStack(spacing: Theme.Space.m) {
                 RingMeter(fraction: (model.waterMl ?? 0) / max(model.waterGoalMl, 1), ramp: .water) {
                     Image(systemName: "drop.fill").font(.title3).foregroundStyle(Theme.water)
@@ -59,12 +59,8 @@ private struct WaterEntry: View {
             .accessibilityAdjustableAction { direction in
                 amount = min(max(amount + (direction == .increment ? 50 : -50), 50), 1000)
             }
-            if model.isDemo {
-                Text.ganz("Demo-Modus: kommt nicht in Apple Health").font(.caption2).foregroundStyle(Theme.textSoft)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
-            }
             Button { Task { await save() } } label: {
-                Text.ganz(isDone ? (model.isDemo ? "Im Beispiel" : "Gesichert") : model.isSavingWater ? "Sichert …" : "Sichern").frame(maxWidth: .infinity)
+                Text.ganz(isDone ? "Gesichert" : model.isSavingWater ? "Sichert …" : "Sichern").frame(maxWidth: .infinity)
             }
             .mainButton(Theme.water)
             .disabled(model.isSavingWater || isDone)

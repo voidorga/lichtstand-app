@@ -413,8 +413,8 @@ private extension PlanCalendar {
         own.plans = plans
         let whole = PlanReading(isRead: true, isPartial: false)
         #expect(UserData(own: own).ownPlans(.none) == nil && UserData(own: own).ownPlans(whole) == OwnPlans(plans))
-        own.settings.demoMode = true
-        #expect(UserData(own: own).ownPlans(whole) == nil)
+        var data = UserData(own: own); data.useSamples()
+        #expect(data.ownPlans(whole) == nil)
     }
 
     /// Nach einer Neuinstallation kennt die App ihren Kalender noch, aber keinen Plan. Einschalten allein löscht nichts.
@@ -452,7 +452,7 @@ private extension PlanCalendar {
             do { return (UserData(own: try files.load()), files.plans, false) } catch let problem as FileStore.LoadProblem { return (UserData(own: problem.collections), problem.plans, !problem.locked.isEmpty) }
         }
         var first = files(), own = UserCollections()
-        own.plans = plans; own.settings.demoMode = way == "Beispieldaten"
+        own.plans = plans
         try first.save(UserData(own: own))
         start().turnOn(plans)
         try Data("kaputt".utf8).write(to: home.appendingPathComponent("plaene.json"))
@@ -463,12 +463,11 @@ private extension PlanCalendar {
         var second = files()
         var (data, reading, isLocked) = try read(&second)
         #expect(isLocked == (way == "andere Datei gesperrt"))
-        if way == "Beispieldaten" { #expect(data.ownPlans(reading) == nil); try second.save(data) }
+        if way == "Beispieldaten" { data.useSamples(); #expect(data.ownPlans(reading) == nil); try second.save(data) }
         if isLocked { try FileManager.default.removeItem(at: meals) }
 
         var third = files()
         (data, reading, isLocked) = try read(&third)
-        data.change(\.settings) { $0.demoMode = false }
         let calendar = start()
         calendar.sync(data.ownPlans(reading))
         #expect(!isLocked && data.own.plans.isEmpty && titles().count == 5 && calendar.isWaiting)

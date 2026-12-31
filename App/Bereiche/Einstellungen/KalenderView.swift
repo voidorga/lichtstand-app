@@ -7,7 +7,6 @@ import UIKit
 /// Der Kalender des iPhones: was der Assistent darin lesen darf, und geplante Trainings im eigenen Kalender „Lichtstand“.
 struct KalenderView: View {
     @Environment(AppModel.self) private var model
-    @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
     @State private var zugang = KalenderZugang.shared
     @State private var asksForConsent = false
@@ -20,18 +19,10 @@ struct KalenderView: View {
 
     var body: some View {
         Form {
-            if model.data.settings.demoMode {
-                Section {
-                    Hinweiszeile(text: "Im Demo-Modus liest und schreibt Lichtstand nichts in deinem Kalender.", symbol: "theatermasks.fill", color: Theme.strength)
-                    Button(ganz: "Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile()
-                }
-                .listRowBackground(Theme.card)
-            } else {
-                if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { question }
-                // Ohne Server gibt es niemanden, der Termine lesen könnte.
-                if ServerZugang.shared.isConfigured || zugang.consent.isGiven { reading }
-                training
-            }
+            if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { question }
+            // Ohne Server gibt es niemanden, der Termine lesen könnte.
+            if ServerZugang.shared.isConfigured || zugang.consent.isGiven { reading }
+            training
         }
         .unterLeisteAusblenden().lichtForm(Theme.water)
         .navigationTitle("Kalender").navigationBarTitleDisplayMode(.inline)
@@ -73,7 +64,7 @@ struct KalenderView: View {
                     choice
                 }
             } else {
-                Text.ganz("Das geht nur, wenn Claude antwortet. Auswählen kannst du das in den Einstellungen unter „Assistent“.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Das geht nur, wenn Claude antwortet. Auswählen kannst du das in den Einstellungen unter „Lichtstand Intelligence“.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } header: { FormTitel("Assistent") } footer: {
@@ -195,7 +186,6 @@ struct KalenderView: View {
 
     @MainActor static func summary(_ model: AppModel) -> String {
         let zugang = KalenderZugang.shared
-        if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
         var parts: [String] = zugang.consent.isGiven ? ["Assistent: \(reading(model))"] : []
         switch zugang.state {
         case .on: parts.append("Trainings werden eingetragen")
@@ -229,7 +219,7 @@ struct KalenderZustimmung: View {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     VStack(spacing: Theme.Space.s) {
-                        Text.ganz(done == nil ? "Was hinausgeht" : "Darf Claude Termine lesen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                        Text.ganz(done == nil ? "Was hinausgeht" : "Darf Lichtstand Intelligence deine Termine lesen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                         Text.ganz("Damit der Assistent um deine Termine herum planen kann, verlassen diese Angaben dein iPhone, sobald er sie für eine Frage braucht.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     }
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)

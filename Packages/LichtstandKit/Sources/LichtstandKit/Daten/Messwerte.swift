@@ -1,6 +1,6 @@
 import Foundation
 
-/// Messwerte im Speicher. Laden dauert, währenddessen trägt der Nutzer weiter ein, schaltet den Demo-Modus um oder löscht alles.
+/// Messwerte im Speicher. Laden dauert, währenddessen trägt der Nutzer weiter ein oder löscht alles.
 /// Ein Ladeergebnis zählt deshalb nur, wenn nichts davon passiert ist; der Beleg dafür ist ein `Ticket` vom Beginn.
 public struct RecordCache: Sendable {
     public struct Ticket: Sendable { fileprivate let source: Int, writes: Int }
@@ -8,7 +8,7 @@ public struct RecordCache: Sendable {
         case taken
         /// Es kam ein Eintrag dazu, den das Ergebnis noch nicht kennen muss: neu laden.
         case outdated
-        /// Demo-Modus umgeschaltet oder alles gelöscht: Ergebnis wegwerfen.
+        /// Inzwischen alles gelöscht: Ergebnis wegwerfen.
         case foreign
     }
 

@@ -15,7 +15,7 @@ private extension BodyKind {
         case .bmi: [(HKQuantityType(.bodyMassIndex), .count(), 1)]
         case .bloodPressure: [(HKQuantityType(.bloodPressureSystolic), .millimeterOfMercury(), 1), (HKQuantityType(.bloodPressureDiastolic), .millimeterOfMercury(), 1)]
         case .bloodGlucose: [(HKQuantityType(.bloodGlucose), .milligramPerDeciliter, 1)]
-        case .muscleMass, .bodyWater, .boneMass, .visceralFat: []
+        case .muscleMass, .bodyWater, .boneMass, .visceralFat, .ffmi, .muscleProtein, .basalRate: []
         }
     }
     static func types(_ groups: Set<HealthGroup>) -> Set<HKQuantityType> {

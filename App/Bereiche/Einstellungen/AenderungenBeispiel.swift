@@ -44,7 +44,7 @@ struct AenderungenBeispiel: View {
         if let plan = model.activePlan, let week = plan.weekIndex(for: today), let unit = plan.weeks[week + 1].last { change(unit.id, in: plan.id) }
     }
 
-    /// So steht es da, wenn die Schreibrechte in Apple Health inzwischen fehlen. Im Demo-Modus kommt das nicht vor.
+    /// So steht es da, wenn die Schreibrechte in Apple Health inzwischen fehlen.
     private func showFailure(_ id: UUID) async {
         let text = "Der Eintrag bleibt in Apple Health. \(HealthProblem.writeDenied("Mahlzeiten", isChange: true).localizedDescription)"
         model.update(\.changes, recompute: false) { list in if let i = list.firstIndex(where: { $0.id == id }) { list[i].note = text } }

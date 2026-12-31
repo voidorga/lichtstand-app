@@ -154,7 +154,7 @@ struct Bediener {
     enum Halt: String {
         case antwort, suche, rechnen, zuruecknehmen
         case ki, netz, rueckzug
-        case laden
+        case laden, bild
         case meldung
     }
 
@@ -407,6 +407,23 @@ struct Bediener {
         let isThere = target.waitForExistence(timeout: timeout)
         if let picture { settle(); photograph(picture.name, in: picture.test) }
         guard isThere else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
+        waitForPlace(of: target)
+        target.tap()
+    }
+
+    /// Sichert im Blatt von iOS für Dateien. Liegt dort schon ein Export vom selben Tag, etwa aus einem anderen Test im selben Simulator, fragt iOS nach dem Ersetzen.
+    func saveExport(picture: (name: String, test: XCTestCase), file: StaticString = #filePath, line: UInt = #line) {
+        tapFirst(["Sichern", "Speichern", "Save"], picture: picture, file: file, line: line)
+        let done = "Deine Daten sind gesichert."
+        tapFirst(["Ersetzen", "Replace"], unless: element(done))
+        expect(done, timeout: 20, file: file, line: line)
+    }
+
+    /// Tippt wie `tapFirst`, sobald eine der Beschriftungen da ist. Kommt vorher `other`, war der Tipp nicht nötig.
+    private func tapFirst(_ labels: [String], unless other: XCUIElement) {
+        let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        let either = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in target.exists || other.exists }, object: nil)
+        guard XCTWaiter().wait(for: [either], timeout: 20) == .completed, target.exists else { return }
         waitForPlace(of: target)
         target.tap()
     }

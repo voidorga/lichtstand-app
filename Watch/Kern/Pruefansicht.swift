@@ -23,9 +23,7 @@ enum Pruefansicht {
         return args[i + 1]
         #endif
     }()
-    /// `beispiel` zeigt die erste Seite so, wie sie im Demo-Modus aussieht.
-    private static let isDemo = name == "beispiel"
-    static let page = isDemo ? WatchModel.Page.stand : name.flatMap(WatchModel.Page.init)
+    static let page = name.flatMap(WatchModel.Page.init)
     static let training = name.flatMap(Training.init)
     static let wecker = name.flatMap(Wecker.init)
     /// `-unten`: Die Wecker-Seite beginnt am Ende, für Bilder des unteren Teils.
@@ -34,7 +32,7 @@ enum Pruefansicht {
 
     static func sampleState() -> PhoneState {
         let demo = DemoData.make(), now = DemoData.clock(), profile = demo.input.profile
-        let snapshot = Snapshot(output: Engine.run(demo.input, now: now), day: .today, record: demo.input.records[.today], profile: profile, now: now, isDemo: isDemo)
+        let snapshot = Snapshot(output: Engine.run(demo.input, now: now), day: .today, record: demo.input.records[.today], profile: profile, now: now)
         let routines = demo.routines.map { StrengthMath.filled($0, from: demo.input.strength) }
         // Wie vom iPhone: nur die Übungen, die in den Routinen vorkommen.
         let used = Set(routines.flatMap(\.blocks).map(\.exerciseID))

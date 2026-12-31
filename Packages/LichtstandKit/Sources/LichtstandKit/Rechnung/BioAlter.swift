@@ -226,9 +226,9 @@ enum BioAge {
         let range = bodyFatRange(profile.sex), fatTarget = "\(Text.number(range.low * 100)) bis \(Text.percent(range.high))"
         if let fat = recent(\.bodyFat) {
             add("bodyFat", .body, .bodyFat, "\(Text.number(fat.value * 100, 1)) %", fatTarget, bodyFatYears(fat.value, range: range), 2, fat.inWindow ? 1 : 0.5, bodyShare)
-        } else if let lean = recent(\.leanMassKg), let height = profile.heightCm, height > 100 {
+        } else if let lean = recent(\.leanMassKg), let index = BodyFormula.leanIndex(lean.value, heightCm: profile.heightCm) {
             // Nur deutlich zu wenig Magermasse zählt (Grenze 17 bzw. 15 kg/m²), mehr Muskeln geben keinen Bonus.
-            let index = lean.value / pow(height / 100, 2), limit = isMale ? 17.0 : isFemale ? 15 : 16
+            let limit = isMale ? 17.0 : isFemale ? 15 : 16
             add("leanMass", .body, .leanMass, "\(Text.number(index, 1)) kg/m²", "ab \(Text.number(limit)) kg/m²", max(0, limit - index), 2, lean.inWindow ? 1 : 0.5, bodyShare)
         } else {
             add("bodyFat", .body, .bodyFat, nil, fatTarget, 0, 2, 0, bodyShare)

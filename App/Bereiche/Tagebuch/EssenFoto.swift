@@ -49,6 +49,8 @@ struct EssenFoto: Identifiable {
 
 /// Kamera des Systems für ein einzelnes Foto. `nil`, wenn abgebrochen wurde.
 struct EssenFotoKamera: UIViewControllerRepresentable {
+    /// Beginnt mit der Frontkamera.
+    var isSelfie = false
     let done: (UIImage?) -> Void
 
     static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
@@ -67,6 +69,7 @@ struct EssenFotoKamera: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
+        if isSelfie, UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
         picker.delegate = context.coordinator
         return picker
     }

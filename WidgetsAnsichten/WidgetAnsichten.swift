@@ -31,7 +31,7 @@ struct WertEntry: TimelineEntry {
     var date: Date { stand.date }
 }
 
-/// Uhrzeit des Stands, „Beispiel“ im Demo-Modus oder der nächste Schritt, wenn für heute noch nichts da ist.
+/// Uhrzeit des Stands oder der nächste Schritt, wenn für heute noch nichts da ist.
 /// Mit `lead` steht die Angabe kurz dahinter: „Ziel 45 bis 65 · 12:19“.
 private struct StandLine: View {
     let entry: StandEntry
@@ -40,8 +40,8 @@ private struct StandLine: View {
     private var text: String {
         guard let today = entry.today else { return "App öffnen" }
         let time = Format.time(today.updated)
-        if let lead { return "\(lead) · \(today.isDemo ? "Beispiel" : time)" }
-        return today.isDemo ? "Beispiel" : "Stand \(time)"
+        if let lead { return "\(lead) · \(time)" }
+        return "Stand \(time)"
     }
 }
 
@@ -108,13 +108,13 @@ struct TagesringeView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text.ganz(entry.date.formatted(Date.FormatStyle(locale: Self.german).weekday(.wide))).font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
             Text.ganz(entry.date.formatted(Date.FormatStyle(locale: Self.german).day())).font(.figure(24)).foregroundStyle(Theme.text)
-            Text.ganz(entry.today.map { $0.isDemo ? "Beispiel" : entry.date.formatted(Date.FormatStyle(locale: Self.german).month(.wide)) } ?? "App öffnen")
+            Text.ganz(entry.today == nil ? "App öffnen" : entry.date.formatted(Date.FormatStyle(locale: Self.german).month(.wide)))
                 .font(.caption2.weight(.medium)).foregroundStyle(Theme.textSoft)
         }.lineLimit(1).minimumScaleFactor(0.6).accessibilityElement(children: .combine)
     }
 
     private func ring(_ metric: Metric) -> some View {
-        MetricRing(metric: metric, snapshot: entry.today, size: 18, showsSymbol: true, marksDemo: false).frame(maxWidth: .infinity, maxHeight: .infinity)
+        MetricRing(metric: metric, snapshot: entry.today, size: 18, showsSymbol: true).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -195,7 +195,7 @@ struct NachtView: View {
             WidgetTitle(title: "Heute Nacht", symbol: "moon.fill", color: Theme.sleep)
             Spacer(minLength: 0)
             if let bedtime = entry.bedtime {
-                Text(entry.snapshot?.isDemo == true ? "Beispiel: ins Bett um" : "Ins Bett um").font(.caption).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+                Text("Ins Bett um").font(.caption).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
                 Text(Format.time(bedtime)).font(.figure(40)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                 if let need = entry.snapshot?.tonightNeedMinutes {
                     Text("Bedarf \(Format.duration(need))").font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
@@ -220,7 +220,7 @@ struct WasserView: View {
             Text(footer).font(.caption2).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(today?.isDemo == true ? "Wasser (Beispiel)" : "Wasser")
+        .accessibilityLabel("Wasser")
         .accessibilityValue(today.map { "\(liters($0.waterMl)) von \(liters($0.waterGoalMl)) Litern" } ?? "keine Daten")
     }
 
@@ -240,8 +240,7 @@ struct WasserView: View {
 
     private var footer: String {
         guard let today else { return "App öffnen" }
-        let goal = "von \(liters(today.waterGoalMl)) l"
-        return "\(goal) · \(today.isDemo ? "Beispiel" : Format.percent(fraction))"
+        return "von \(liters(today.waterGoalMl)) l · \(Format.percent(fraction))"
     }
 
     private func liters(_ ml: Double) -> String { (ml / 1000).formatted(.number.precision(.fractionLength(1...2)).locale(Locale(identifier: "de_DE"))) }
@@ -276,16 +275,13 @@ struct SperrRechteckView: View {
     private let three: [Metric] = [.load, .recovery, .sleep]
 
     var body: some View {
-        VStack(spacing: 1) {
-            HStack(spacing: 6) {
-                ForEach(three, id: \.self) { metric in
-                    VStack(spacing: 1) {
-                        MetricRing(metric: metric, snapshot: stand.today, size: 18)
-                        Text(metric.name).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.7)
-                    }.frame(maxWidth: .infinity)
-                }
+        HStack(spacing: 6) {
+            ForEach(three, id: \.self) { metric in
+                VStack(spacing: 1) {
+                    MetricRing(metric: metric, snapshot: stand.today, size: 18)
+                    Text(metric.name).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.7)
+                }.frame(maxWidth: .infinity)
             }
-            DemoLine(snapshot: stand.today)
         }
     }
 }

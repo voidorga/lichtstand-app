@@ -2,7 +2,7 @@ import Foundation
 
 /// Werte vom Körper, die man selbst einträgt. Laborwerte aus dem Blut stehen getrennt davon in `LabCatalog`.
 public enum BodyKind: String, Codable, Sendable, CaseIterable, Identifiable {
-    case weight, bodyFat, leanMass, muscleMass, bodyWater, boneMass, visceralFat, waist, bmi, bloodPressure, bloodGlucose
+    case weight, bodyFat, leanMass, muscleMass, bodyWater, boneMass, visceralFat, waist, bmi, ffmi, muscleProtein, basalRate, bloodPressure, bloodGlucose
     public var id: String { rawValue }
 
     public var title: String {
@@ -16,6 +16,9 @@ public enum BodyKind: String, Codable, Sendable, CaseIterable, Identifiable {
         case .visceralFat: "Viszeralfett"
         case .waist: "Bauchumfang"
         case .bmi: "BMI"
+        case .ffmi: "FFMI"
+        case .muscleProtein: "Muskelprotein"
+        case .basalRate: "Grundumsatz"
         case .bloodPressure: "Blutdruck"
         case .bloodGlucose: "Blutzucker"
         }
@@ -24,28 +27,33 @@ public enum BodyKind: String, Codable, Sendable, CaseIterable, Identifiable {
     /// Einheiten zur Wahl. In der ersten nimmt Apple Health den Wert an.
     public var units: [String] {
         switch self {
-        case .weight, .leanMass, .boneMass: ["kg"]
+        case .weight, .leanMass, .boneMass, .muscleProtein: ["kg"]
         case .bodyFat: ["%"]
         case .muscleMass: ["kg", "%"]
         case .bodyWater: ["%", "l"]
         case .visceralFat: ["Stufe", "cm²"]
         case .waist: ["cm"]
-        case .bmi: [""]
+        case .bmi, .ffmi: [""]
+        case .basalRate: ["kcal"]
         case .bloodPressure: ["mmHg"]
         case .bloodGlucose: ["mg/dl", "mmol/l"]
         }
     }
 
     /// Welche Werte Apple Health kennt und zusammen erfragt. Für die übrigen hat es keine Datenart, sie bleiben in Lichtstand.
+    /// Der Grundumsatz auch: Die Ruheenergie dort ist Verbrauch über eine Zeit, ein Eintrag würde den Tagesverbrauch verfälschen.
     public enum HealthGroup: Sendable, CaseIterable { case body, bloodPressure, bloodGlucose }
     public var healthGroup: HealthGroup? {
         switch self {
         case .weight, .bodyFat, .leanMass, .waist, .bmi: .body
         case .bloodPressure: .bloodPressure
         case .bloodGlucose: .bloodGlucose
-        case .muscleMass, .bodyWater, .boneMass, .visceralFat: nil
+        case .muscleMass, .bodyWater, .boneMass, .visceralFat, .ffmi, .muscleProtein, .basalRate: nil
         }
     }
+
+    /// Das Gerät misst ihn nicht, es rechnet ihn aus. Deshalb steht dabei, woher er kommt.
+    public var isDeviceEstimate: Bool { self == .ffmi || self == .muscleProtein || self == .basalRate }
 
     /// Schwankt am selben Tag und wird oft mehrmals gemessen. Dann gehört die Uhrzeit dazu, und in den Verlauf geht der Schnitt.
     public var isMomentary: Bool { self == .bloodPressure || self == .bloodGlucose }
@@ -62,6 +70,9 @@ public enum BodyKind: String, Codable, Sendable, CaseIterable, Identifiable {
         case .visceralFat: unit == "cm²" ? 1...600 : 1...60
         case .waist: 30...250
         case .bmi: 8...100
+        case .ffmi: 8...45
+        case .muscleProtein: 2...45
+        case .basalRate: 500...6000
         case .bloodPressure: 50...280
         case .bloodGlucose: unit == "mmol/l" ? 1.1...33.3 : 20...600
         }
@@ -136,7 +147,7 @@ public extension [DayKey: DayRecord] {
                     let old = self[day]
                     self[day, default: DayRecord(day: day)].systolic = Self.mean(old?.systolic, same.map(\.value))
                     self[day, default: DayRecord(day: day)].diastolic = Self.mean(old?.diastolic, same.compactMap(\.lower))
-                case .muscleMass, .bodyWater, .boneMass, .visceralFat, .waist, .bmi: break
+                case .muscleMass, .bodyWater, .boneMass, .visceralFat, .waist, .bmi, .ffmi, .muscleProtein, .basalRate: break
                 }
             }
         }
@@ -177,15 +188,18 @@ public struct BodyDraft: Sendable, Equatable, Identifiable {
     /// `nil` auch bei einem leeren Feld.
     public var issue: BodyIssue? {
         guard !isEmpty else { return nil }
-        guard kind == .bloodPressure else { return Self.issue(text, limits: kind.limits(in: unit)) }
+        guard kind == .bloodPressure else { return Self.issue(figures, limits: kind.limits(in: unit)) }
         if Self.isBlank(text) || Self.isBlank(lowerText) { return .incomplete }
         if let issue = Self.issue(text, limits: kind.limits(in: unit)) ?? Self.issue(lowerText, limits: BodyKind.lowerPressure) { return issue }
         guard let upper = Self.number(text), let lower = Self.number(lowerText) else { return .notANumber }
         return lower < upper ? nil : .reversed
     }
 
+    /// „1.840 kcal“ kann nur 1840 heißen.
+    private var figures: String { kind == .basalRate && text.wholeMatch(of: #/\s*[1-9]\.\d{3}\s*/#) != nil ? text.replacingOccurrences(of: ".", with: "") : text }
+
     public func result(id: UUID = UUID(), at date: Date, now: Date = Date()) -> BodyResult? {
-        guard !isEmpty, issue == nil, let value = Self.number(text) else { return nil }
+        guard !isEmpty, issue == nil, let value = Self.number(figures) else { return nil }
         return BodyResult(id: id, kind: kind, value: value, lower: kind == .bloodPressure ? Self.number(lowerText) : nil, unit: unit, date: date, changed: now)
     }
 
@@ -241,7 +255,7 @@ public enum BodyText {
 
     private static func digits(_ kind: BodyKind, _ unit: String) -> Int {
         switch kind {
-        case .bloodPressure, .visceralFat: 0
+        case .bloodPressure, .visceralFat, .basalRate: 0
         case .bloodGlucose: unit == "mmol/l" ? 1 : 0
         default: 1
         }

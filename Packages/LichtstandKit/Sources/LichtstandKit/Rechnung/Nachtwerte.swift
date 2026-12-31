@@ -165,6 +165,27 @@ public enum NightValues {
         return middle / farthest...middle * farthest
     }
     private static let farthest = 2.0
+
+    /// Bleiben zwei Messreihen und ist eine mehr als das 2,5-Fache der anderen, trifft ihr Mittel die Nacht seltener. Bei weniger Abstand
+    /// ist der Unterschied in echten Nächten meist echt und sagt nichts über den Wert (`docs/BERECHNUNG.md`).
+    static func isSpread(_ counted: [Double]) -> Bool {
+        guard counted.count == 2, let low = counted.min(), let high = counted.max() else { return false }
+        return high > doubtfulSpread * low
+    }
+    private static let doubtfulSpread = 2.5
+}
+
+/// Warum der HRV-Wert einer Nacht weniger sicher ist. Eine einzelne Messung allein ist kein Grund: Bei manchen Uhren ist das eine normale Nacht.
+public enum NightDoubt: Sendable, Equatable {
+    /// Die zwei Messungen liegen weit auseinander.
+    case spread
+    /// Nur eine Messung, und sie liegt außerhalb des üblichen Bereichs.
+    case single
+
+    init?(value: Double?, count: Int?, isSpread: Bool, range: ClosedRange<Double>?) {
+        guard let value, let count else { return nil }
+        if isSpread { self = .spread } else if count == 1, let range, !range.contains(value) { self = .single } else { return nil }
+    }
 }
 
 extension Array {

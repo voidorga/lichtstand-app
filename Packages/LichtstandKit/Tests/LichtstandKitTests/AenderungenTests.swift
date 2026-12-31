@@ -218,11 +218,11 @@ import Testing
         #expect(rows.count == 501 && rows.contains { $0.state == .running } && !rows.contains { $0.state == .applied && $0.isOlder(than: 180, at: now) })
     }
 
-    /// Demo: Änderungen und Verlauf treffen nur das Beispiel.
-    @Test func demoAendertNurDasBeispiel() throws {
+    /// Mit Beispieldaten treffen Änderungen und Verlauf nur das Beispiel.
+    @Test func beispielAendertNurSich() throws {
         let world = planWorld()
         var data = UserData(own: world.own)
-        data.change(\.settings) { $0.demoMode = true }
+        data.useSamples()
         data.show(sample: UserCollections(demo: DemoData.make(days: 5, now: world.now, calendar: berlin)), for: lastDay)
         let outcome = try outcome("log_drink", ["kind": "water", "amount": 300], world)
         data.change(\.editable) { for edit in outcome.edits { $0.apply(edit) } }

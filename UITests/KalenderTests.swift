@@ -118,9 +118,9 @@ final class KalenderTests: XCTestCase {
     /// Ohne „Zustimmen“ bleibt alles aus, danach ist noch kein Kalender gewählt.
     func testZustimmung() {
         let user = open("kalender", "bereit", more: ["-frisch"])
-        user.toggle(Self.reading); user.expect("Darf Claude Termine lesen?"); show("zustimmung", user, pages: 3)
+        user.toggle(Self.reading); user.expect("Darf Lichtstand Intelligence deine Termine lesen?"); show("zustimmung", user, pages: 3)
         user.tap("Nicht jetzt"); user.expect(Self.entering); XCTAssertFalse(isOn(Self.reading, user), "Ohne Zustimmung an")
-        user.toggle(Self.reading); user.expect("Darf Claude Termine lesen?"); user.tap("Zustimmen")
+        user.toggle(Self.reading); user.expect("Darf Lichtstand Intelligence deine Termine lesen?"); user.tap("Zustimmen")
         user.expect("Wähle mindestens einen Kalender"); user.settle()
         XCTAssertTrue(["Arbeit", "Familie", "Feiertage"].allSatisfy { !isOn($0, user) }, "Ein Kalender ist schon gewählt")
         show("keiner-gewaehlt", user)
@@ -181,10 +181,8 @@ final class KalenderTests: XCTestCase {
         var user = open("kalender", "teils", more: ["-frisch"])
         user.tap("Aus der Auswahl nehmen"); XCTAssertTrue(user.element("Einen ausgewählten Kalender gibt es").waitForNonExistence(timeout: 8)); XCTAssertTrue(isOn("Arbeit", user), "Der vorhandene Kalender ist mit verschwunden")
         user = Bediener("kalender", options: ["-umbruch", "-zugriffgefragt", "-kalender", "eingetragen"])
-        user.expect("Im Demo-Modus liest und schreibt"); XCTAssertTrue(user.app.buttons["Demo-Modus ausschalten"].isHittable, "Der Weg aus dem Demo-Modus fehlt"); XCTAssertEqual(trainings(listing(user)), 0, "Beispieldaten stehen im Kalender"); show("beispieldaten", user)
-        user.tap("Demo-Modus ausschalten"); user.expect(Self.entering, timeout: 60); user.settle()
-        XCTAssertFalse(user.element("Im Demo-Modus liest und schreibt").exists, "Der Hinweis zum Demo-Modus steht noch da"); XCTAssertTrue(isOn(Self.entering, user), "Das Eintragen ist nach dem Demo-Modus aus")
-        XCTAssertTrue(listing(user).contains("Laufschuhe abholen"), "Der eigene Eintrag ist weg"); show("demo-aus", user)
+        user.expect(Self.entering, timeout: 20); user.settle()
+        XCTAssertEqual(trainings(listing(user)), 0, "Erfundene Pläne stehen im Kalender"); XCTAssertTrue(listing(user).contains("Laufschuhe abholen"), "Der eigene Eintrag ist weg")
     }
 
     /// Ohne Server kommt Claude nicht vor, und es gibt nichts zu lesen. Eintragen geht trotzdem.

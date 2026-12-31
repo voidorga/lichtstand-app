@@ -51,7 +51,7 @@ struct ClaudeEinrichtung: View {
     @ViewBuilder private var consent: some View {
         heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
         if let older = server.olderConsent {
-            Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: \(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, Fragen für die Suche im Netz sowie Check-ins und Karten vom Assistenten. Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
+            Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: \(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, Fragen für die Suche im Netz, dein Ziel aus dem Profil sowie Check-ins und Karten vom Assistenten. Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }
                 .labelStyle(ZeichenUeberText()).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         }
@@ -60,7 +60,7 @@ struct ClaudeEinrichtung: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text.ganz("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
             Text.ganz("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
-            Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
+            Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Lichtstand Intelligence“ zurückziehen.")
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {
                 Text.ganz("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
             }

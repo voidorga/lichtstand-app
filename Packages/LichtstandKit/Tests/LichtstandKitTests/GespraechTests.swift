@@ -314,6 +314,7 @@ enum Script {
             if CheckInRun.isLead(text) { return [.checkIns] }
             if text.hasPrefix("[Stand: ") { return [.day] }
             if text.hasPrefix("Schätze d") { return [.food] }
+            if text.hasPrefix("[Ziel. ") { return [.goal] }
             if text.hasPrefix("[Gedächtnis. ") || text.hasPrefix("[Wunsch zum Ton, ") { return [.memory] }
             if text.hasPrefix("["), text.hasSuffix("]") {
                 let parts = text.dropFirst().dropLast().components(separatedBy: ". ").map { part -> SharedWithClaude? in part.hasPrefix("Person: ") ? .person : part.hasPrefix("Zuletzt geöffnete Seite: ") ? .page : nil }
@@ -331,6 +332,7 @@ enum Script {
         let given = FakeApp(World.shared)
         try given.world.own.memories.add("Ich trainiere morgens.", at: given.clock, isOwn: true)
         given.world.own.settings.toneWish = "Bitte kurz."
+        given.world.own.profile.personalGoal = PersonalGoal("Einen Halbmarathon laufen")
         let (engine, server, app) = engine([Script.calls([("t1", "get_sleep", Script.sleep), ("t2", "log_drink", #"{"kind":"water","amount":300}"#)]), Script.says("Gut."), Script.says("Ja."), Script.says("Gern."), Script.says("Suppe.")], given)
         let asked: Set<String> = ["Schlaf?", "Und morgen?", "Fass meine Woche zusammen.", "Was ist das?"]
         _ = await engine.ask(try question("Schlaf?"), model: .standard) { _ in }
@@ -1051,7 +1053,7 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
         #expect(!LostAccess.later.mayForgetOldKey && LostAccess.nothing.mayForgetOldKey && LostAccess.oldKey.mayForgetOldKey)
         #expect(LostAccess.nothing.note == nil && LostAccess.later.note == nil)
         #expect(LostAccess.oldKey.note?.contains("API-Schlüssel") == true && LostAccess.missing.note?.contains("Schlüssel") == false)
-        #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Assistent“") == true)
+        #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Lichtstand Intelligence“") == true)
 
         let store = FakeStore(); store.isLocked = true
         let session = ServerSession(transport: FakeTransport { _ in (500, "") }, store: store, isAllowed: { true })

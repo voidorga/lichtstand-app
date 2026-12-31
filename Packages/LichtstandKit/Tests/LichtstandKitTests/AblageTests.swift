@@ -112,7 +112,7 @@ import Testing
     @Test func aufraeumenTrifftDieEigenenDaten() throws {
         var data = UserData(own: try own())
         let id = try #require(data.own.confidential.all.first).id
-        data.change(\.settings) { $0.demoMode = true }
+        data.useSamples()
         var sample = UserCollections()
         sample.talks.put(talk("Beispiel", .day))
         data.show(sample: sample, for: lastDay)
@@ -173,6 +173,33 @@ import Testing
         #expect(!names.contains { $0.contains("aenderungen.json") && $0 != "aenderungen.json" }, "In „Änderungen“ steht derselbe Text")
         clean()
         try files.removeCopies(of: ["memories"])      // ohne Ordner gibt es nichts zu tun
+    }
+
+    /// Löscht die Person ihr Ziel, verschwindet der Satz aus jeder Kopie der Profildatei. Alles andere darin bleibt, auch in einer abgerissenen Datei.
+    @Test func zielVerschwindetAusKopien() throws {
+        defer { clean() }
+        var files = store(), own = try self.own()
+        own.profile.name = "Beispiel"; own.profile.waterGoalMl = 3100; own.profile.personalGoal = PersonalGoal(#"Zwölf „Runden“ \ "laufen" {}"#)
+        try files.save(UserData(own: own))
+        let whole = try Data(contentsOf: file("profil.json")), key = try #require(whole.range(of: Data(#""personalGoal""#.utf8)))
+        try Data("{kaputt".utf8).write(to: file("mahlzeiten.json"))
+        #expect(throws: FileStore.LoadProblem.self) { _ = try files.load() }
+        // Unlesbar, einmal mit ungültigem UTF-8 davor und einmal mitten im Satz abgerissen.
+        let broken = Data([0xFF, 0x85]) + whole, torn = whole.prefix(upTo: key.upperBound + 16)
+        try broken.write(to: file("profil.json.defekt-2026-01-01-120000")); try torn.write(to: file("profil.json.defekt-2026-01-02-120000"))
+        try files.removeGoalFromCopies()
+
+        let backup = try #require(try FileManager.default.contentsOfDirectory(atPath: folder.path).first { $0.hasPrefix("sicherung-") })
+        let kept = try JSONDecoder().decode(UserProfile.self, from: Data(contentsOf: file(backup).appendingPathComponent("profil.json")))
+        var wanted = own.profile; wanted.personalGoal = nil
+        #expect(kept == wanted)
+        let first = try Data(contentsOf: file("profil.json.defekt-2026-01-01-120000")), second = try Data(contentsOf: file("profil.json.defekt-2026-01-02-120000"))
+        for copy in [first, second] { #expect(copy.range(of: Data("Zw".utf8)) == nil && copy.range(of: Data("Runden".utf8)) == nil) }
+        #expect(first.starts(with: [0xFF, 0x85]) && first.range(of: Data("Beispiel".utf8)) != nil && first.last == whole.last && second.starts(with: whole.prefix(upTo: key.lowerBound)))
+        // Die Datei selbst fasst nur das Sichern an.
+        #expect(try Data(contentsOf: file("profil.json")) == whole)
+        clean()
+        try files.removeGoalFromCopies()      // ohne Ordner gibt es nichts zu tun
     }
 
     /// Gerade nicht lesbar heißt nie „leer“: Nichts wird überschrieben. Ein Ordner an der Stelle der Datei verhält sich wie eine gesperrte.

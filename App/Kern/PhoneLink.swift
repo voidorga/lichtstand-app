@@ -130,7 +130,7 @@ final class PhoneLink: NSObject {
 
     private func receive(_ event: WatchEvent) {
         switch event {
-        // Der Wecker wartet nicht auf die Oberfläche und nicht auf das Ende des Demo-Modus.
+        // Der Wecker wartet nicht auf die Oberfläche und nicht auf die eigenen Daten.
         case .wakeReadiness(let readiness): Task { await Wecker.shared.report(readiness) }; return
         // „Ich bin wach“ zählt nur als direkte Nachricht mit Antwort. Nachgereicht käme es zu spät.
         case .wakeConfirmed: return
@@ -202,8 +202,8 @@ private struct Answer: @unchecked Sendable {
 extension AppModel {
     /// Übernimmt ein Ereignis der Uhr. Das Training steht dann schon in Apple Health und wird nicht noch einmal geschrieben.
     func receive(_ event: WatchEvent) {
-        // Beispieldaten nicht mit echten Einträgen mischen: warten, bis der Demo-Modus aus ist.
-        guard !data.settings.demoMode else { PhoneLink.shared.postpone(event); return }
+        // Beispieldaten nicht mit echten Einträgen mischen: Dann wartet es auf den nächsten Start.
+        guard !showsSamples else { PhoneLink.shared.postpone(event); return }
         switch event {
         case .finishedStrength(let session):
             var done = session.restoringCooldown(from: data.routines)

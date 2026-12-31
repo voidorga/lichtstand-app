@@ -114,7 +114,7 @@ public struct ChatRecord: Codable, Sendable, Equatable {
     public var open: [JSONValue], hints: [String]
     /// Im Verlauf steht Text aus einer anderen KI. Gilt bis zum Ende des Gesprächs.
     public var asksFirst: Bool
-    /// Gemerktes, das im Verlauf steht. Gibt es eine Zeile so nicht mehr, geht der Verlauf nie wieder hinaus.
+    /// Gemerktes und das Ziel aus dem Profil, das im Verlauf steht. Gibt es eine Zeile so nicht mehr, geht der Verlauf nie wieder hinaus.
     public var memories: [Memory]
     /// Die Frage, zu der `open` gehört. Ihre Antwort war noch nicht fertig.
     public var midway: UUID?
@@ -205,12 +205,13 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
 
     /// Ob es weitergehen kann. Sonst lässt es sich nur lesen, und die nächste Frage beginnt ein neues.
     public enum Continuation: Sendable, Equatable {
-        case possible, otherProvider, otherSharing, otherMemory, otherDay, tooOld, otherCalendar
+        case possible, otherProvider, otherSharing, otherMemory, otherGoal, otherDay, tooOld, otherCalendar
         public var text: String? {
             switch self {
             case .possible: nil
             case .otherProvider: "Hier hat ein anderer Assistent geantwortet als der, den du jetzt gewählt hast. Deine nächste Frage beginnt ein neues Gespräch."
             case .otherSharing: "Seit diesem Gespräch hast du geändert, welche Einträge der Assistent kennen darf. Deine nächste Frage beginnt ein neues Gespräch."
+            case .otherGoal: "Dieses Gespräch kennt dein Ziel aus dem Profil noch so, wie es vorher war. Deshalb geht davon nichts mehr an Claude. Deine nächste Frage beginnt ein neues Gespräch."
             case .otherMemory: "Dieses Gespräch kennt Gemerktes, das du inzwischen gelöscht, geändert oder ausgeschaltet hast. Deshalb geht davon nichts mehr an Claude. Deine nächste Frage beginnt ein neues Gespräch."
             case .otherDay: "Dieses Gespräch gehört zu einem anderen Tag. Deine nächste Frage beginnt ein neues Gespräch."
             case .tooOld: "Dieses Gespräch ist zu alt zum Weiterführen, lesen kannst du es weiter. Deine nächste Frage beginnt ein neues Gespräch."
@@ -288,7 +289,7 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
         return (word.count > longestTitle / 2 ? word : cut).trimmingCharacters(in: .whitespaces) + "…"
     }
 
-    /// `memories`: was gerade hinausdarf, leer bei ausgeschaltetem Gedächtnis. `calendars`: was der Assistent gerade lesen darf.
+    /// `memories`: was gerade hinausdarf, mit dem Ziel aus dem Profil und ohne Gemerktes bei ausgeschaltetem Gedächtnis. `calendars`: was der Assistent gerade lesen darf.
     public func continuation(provider: AppSettings.CoachProvider, sharing: String, memories: [Memory], calendars: Set<String> = [], now: Date, calendar: Calendar = .current) -> Continuation {
         guard provider == self.provider else { return .otherProvider }
         switch provider {
@@ -299,7 +300,11 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
             guard sharing == self.sharing else { return .otherSharing }
             guard let chat else { return .tooOld }
             guard chat.calendars.isSubset(of: calendars) else { return .otherCalendar }
-            return chat.memories.isOutdated(by: usesMemory ? memories : []) ? .otherMemory : .possible
+            return switch chat.memories.outdated(by: memories.allowed(usesMemory: usesMemory)) {
+            case nil: .possible
+            case .memory: .otherMemory
+            case .goal: .otherGoal
+            }
         }
     }
 }

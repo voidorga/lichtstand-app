@@ -64,7 +64,6 @@ public struct ResearchQuestion: Sendable, Equatable {
 
 /// Ob sich gerade suchen lässt, und was dazu über und unter dem Feld steht. Nur einer der Fälle gilt, deshalb widersprechen sich nie zwei Sätze.
 public enum ResearchProspect: Sendable, Equatable {
-    case demo
     /// Das Gespräch geht nicht weiter, etwa nach dem Zurückziehen der Zustimmung.
     case ended
     /// Die Frage selbst bleibt hier, bis jemand sie ändert.
@@ -73,8 +72,7 @@ public enum ResearchProspect: Sendable, Equatable {
     case loading
     case personal, open
 
-    public init(isDemo: Bool, canContinue: Bool, isLoading: Bool, hold: ResearchQuestion.Hold?, soundsPersonal: Bool) {
-        if isDemo { self = .demo; return }
+    public init(canContinue: Bool, isLoading: Bool, hold: ResearchQuestion.Hold?, soundsPersonal: Bool) {
         guard canContinue else { self = .ended; return }
         switch hold {
         case .period: self = .period
@@ -88,20 +86,19 @@ public enum ResearchProspect: Sendable, Equatable {
     /// Die Frage darf hinaus.
     public var isPossible: Bool { self == .open || self == .personal }
     /// Es liegt höchstens an der Frage. Nur dann hilft es, sie zu ändern.
-    public var canContinue: Bool { self != .demo && self != .ended }
+    public var canContinue: Bool { self != .ended }
     /// Über dem Feld.
     public var warning: String? {
         switch self {
         case .period: "Fragen zum Zyklus gehen an keine KI. Ändere die Frage, dann kannst du suchen."
         case .reading: "Werte zu Blutzucker und Blutdruck gehen an keine KI. Nimm sie aus der Frage, dann kannst du suchen."
         case .personal: "Das klingt nach einer persönlichen Angabe. Nimm sie heraus, wenn sie hierbleiben soll."
-        case .demo, .ended, .loading, .open: nil
+        case .ended, .loading, .open: nil
         }
     }
     /// Unter dem Feld, vor dem Knopf.
     public var text: String? {
         switch self {
-        case .demo: "Mit Beispieldaten geht nichts ins Netz."
         case .ended: "Dieses Gespräch geht nicht weiter, deshalb lässt sich hier nicht mehr suchen."
         case .period, .reading: nil
         case .loading: "Lichtstand liest gerade noch deine Werte. Gleich kannst du suchen."

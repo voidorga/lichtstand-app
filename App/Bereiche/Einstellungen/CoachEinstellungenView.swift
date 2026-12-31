@@ -36,9 +36,8 @@ struct CoachEinstellungenView: View {
     private var providers: some View {
         Section {
             ForEach(available, id: \.self) { provider in
-                let isBlocked = provider == .claude && model.isServerBlocked
-                Button { choose(provider) } label: { ProviderZeile(provider: provider, isSelected: model.coach == provider, isBlocked: isBlocked) }
-                    .buttonStyle(.plain).disabled(isBlocked)
+                Button { choose(provider) } label: { ProviderZeile(provider: provider, isSelected: model.coach == provider) }
+                    .buttonStyle(.plain)
                     .accessibilityAddTraits(model.coach == provider ? .isSelected : [])
             }
         } header: { FormTitel("Wer in Lichtstand antwortet") } footer: { Text.ganz("Beim Wechsel beginnt ein neues Gespräch.") }
@@ -82,7 +81,7 @@ struct CoachEinstellungenView: View {
                 NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
                 if isClaude { Toggle(ganz: "Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
             } header: { FormTitel("Regelmäßig") } footer: {
-                if isClaude { Text.ganz("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell oder zu den Beispieldaten, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
+                if isClaude { Text.ganz("Mit Karten schreibt Claude Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
             }
             .listRowBackground(Theme.card)
         }
@@ -148,6 +147,7 @@ struct CoachEinstellungenView: View {
     private var connectionSection: some View {
         Section {
             if server.hasConsent {
+                Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) { Text.ganz("Datenschutz bei Anthropic").foregroundStyle(Theme.accent).tapArea() }.formularZeile()
                 Button { asksToWithdraw = true } label: { Warnzeile(title: "Zustimmung zurückziehen", symbol: "hand.raised.fill") }.padding(.vertical, Theme.Space.s).formularZeile()
                     .rueckfrage("Zustimmung zurückziehen?", isPresented: $asksToWithdraw) {
                         Button("Zurückziehen", role: .destructive, action: withdraw)
@@ -235,7 +235,7 @@ private struct Einstellwert: View {
 }
 
 private struct ProviderZeile: View {
-    let provider: AppSettings.CoachProvider, isSelected: Bool, isBlocked: Bool
+    let provider: AppSettings.CoachProvider, isSelected: Bool
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
@@ -258,7 +258,7 @@ private struct ProviderZeile: View {
         switch provider {
         case .rules: "Kurze Antworten aus deinen Berichten, nach festen Regeln. Ohne Internet, kostenlos."
         case .onDevice: GeraeteCoach.unavailableReason ?? "Freie Fragen, Apple Intelligence antwortet auf dem iPhone. Kostenlos."
-        case .claude: isBlocked ? "Mit Beispieldaten nicht möglich. Dafür brauchst du deine eigenen Daten." : "Freie Fragen, Einträge, Trainingspläne und Essen vom Foto. Braucht Internet und einen Einladungscode."
+        case .claude: "Freie Fragen, Einträge, Trainingspläne und Essen vom Foto. Braucht Internet und einen Einladungscode."
         }
     }
 }

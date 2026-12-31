@@ -92,7 +92,7 @@ gleich "Durchgänge" "$(Scripts/teile.sh durchgaenge "$U/ZyklusAblehnenTests/tes
 gleich "DIALOG in Scripts/teile.sh nennt jeden Test mit Bediener.healthDialog" "$(sed -n 's/^DIALOG="\(.*\)"$/\1/p' Scripts/teile.sh | tr ' ' '\n' | sort)" "$(awk '
   /^[^\/]*class +[A-Za-z0-9_]+/ { k = $0; sub(/^.*class +/, "", k); sub(/[^A-Za-z0-9_].*/, "", k) }
   /^ *func +/ { t = $0; sub(/^ *func +/, "", t); sub(/\(.*/, "", t) }
-  /Bediener\.healthDialog/ { print k "/" t }' UITests/*Tests.swift | sort -u)"
+  /Bediener\.healthDialog|[^a-zA-Z]answerHealth\(/ { print k "/" t }' UITests/*Tests.swift | sort -u)"
 
 # Jeder einzeln genannte Test muss bestanden haben. Aufruf: gelaufen <Fall> <erwartet: gut|rot> <Auswahl> <Zeile …>, Zeile „<Stand> <Klasse> <Test>“
 gelaufen() {
@@ -132,7 +132,7 @@ hinaus=$(
   eval "printf '%s\n' $(grep -E '^for path in .*outside\+=' Scripts/pruefe.sh | sed -E 's/^for path in (.*); do \[ -e .*/\1/')"
   guarded() { shift 3; printf '%s\n' "$@"; }
   eval "$(awk '/^guarded "Datenexport"/ { f = 1 } f { print; if ($0 !~ /\\$/) exit }' Scripts/pruefe.sh)")
-for datei in "Daten/Conversation.swift" "Daten/Ablage.swift" "Einstellungen/EinstellungenView.swift" "App/Kern/Server"; do
+for datei in "Daten/Conversation.swift" "Daten/Ablage.swift" "Einstellungen/DatenSichernView.swift" "App/Kern/Server"; do
   grep -qE "$datei\$" <<<"$hinaus" || { echo "Aus Scripts/pruefe.sh nicht gelesen: $datei. Lösung: das Lesen von „outside“ und „Datenexport“ hier anpassen."; fail=1; }
 done
 hits=$(Scripts/auswahl.sh merker $(git -c safe.directory='*' ls-files -- $hinaus) | grep -vE '\|(.* )?kanarie( |$)')
@@ -372,7 +372,7 @@ vorschlag "Server" "testKanarie ist Pflicht" App/Kern/Server/ServerClient.swift
 vorschlag "gemeinsam" "'teile=[\"Ablauf/testMahlzeitEintragen\",\"Ablauf/testDetailsVonHeute\"]'" App/Kern/RootView.swift Packages/LichtstandKit/Sources/LichtstandUI/Theme.swift
 vorschlag "unbekannt" "  App/Bereiche/Neu/NeuView.swift" App/Bereiche/Neu/NeuView.swift
 vorschlag "unbekannt wird gebaut" "'teile=[\"Ablauf/testDetailsVonHeute\"]'" App/Bereiche/Neu/NeuView.swift
-vorschlag "Export" "testKanarie ist Pflicht" App/Bereiche/Einstellungen/EinstellungenView.swift
+vorschlag "Export" "testKanarie ist Pflicht" App/Bereiche/Einstellungen/DatenSichernView.swift
 vorschlag "nur Watch" "'teile=[\"WatchBilder\"]'" Watch/Seiten/WeckerPage.swift
 vorschlag "Watch und Labor" "\"Labor/testBefundEintragen\",\"WatchBilder\"]'" Watch/Seiten/WeckerPage.swift App/Bereiche/Labor/LaborwerteView.swift
 vorschlag "nur Archiv" "'teile=[]' -f archiv=true" Scripts/testflight.sh

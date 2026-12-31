@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 /// Ein Dokument: erste Seite, darunter Titel, Art und Datum zum Ändern.
 struct DokumentView: View {
     let id: UUID
+    /// Gerade abgelegt: Dann beginnt das Auslesen von selbst.
+    var isNew = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -16,6 +18,10 @@ struct DokumentView: View {
     @State private var pdf: Data?
     @State private var problem: String?
     @State private var asksToDelete = false
+    /// Wird gerade ausgelesen und geprüft.
+    @State private var examined: HealthDocument?
+    /// Von selbst nur einmal, nicht noch einmal nach dem Blättern in den Seiten.
+    @State private var hasStarted = false
 
     private var document: HealthDocument? { model.data.documents.first { $0.id == id } }
 
@@ -31,9 +37,13 @@ struct DokumentView: View {
             Button("Löschen", role: .destructive) { delete() }
             Button("Abbrechen", role: .cancel) { asksToDelete = false }
         } message: { Text("Das lässt sich nicht rückgängig machen.") }
+        .befundPruefung($examined)
         .haptic(.tap, trigger: asksToDelete) { _, new in new }
         .haptic(.warning, trigger: problem != nil) { _, new in new }
-        .task { await load() }
+        .task {
+            await load()
+            if isNew, !hasStarted, problem == nil, let document { hasStarted = true; examined = document }
+        }
         .onChange(of: isNaming) { if !isNaming { rename() } }
         // Auch wer mitten im Tippen zurückgeht oder die App verlässt, behält den Titel.
         .onChange(of: scenePhase) { _, phase in if phase != .active { rename() } }
@@ -49,6 +59,7 @@ struct DokumentView: View {
                     DokumentSeite(document: document, isCropped: false).frame(maxWidth: .infinity, maxHeight: 420)
                 }
                 .buttonStyle(.card).disabled(pdf == nil).accessibilityLabel("Seiten ansehen")
+                examine(document)
             }
             VStack(spacing: 0) {
                 row("Titel") {
@@ -72,6 +83,11 @@ struct DokumentView: View {
             Text.ganz([DokumentText.added(document), document.pages.map(DokumentText.pages)].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(Theme.textFaint).padding(.horizontal, Theme.Space.xs)
         }
+    }
+
+    private func examine(_ document: HealthDocument) -> some View {
+        Button(ganz: "Werte auslesen", systemImage: "text.viewfinder") { isNaming = false; rename(); Haptic.tap.play(); examined = document }
+            .buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
     }
 
     private func row(_ name: String, @ViewBuilder _ value: () -> some View) -> some View {

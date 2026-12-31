@@ -295,18 +295,6 @@ final class RechercheTests: XCTestCase {
         XCTAssertFalse(user.element("Hilft mir etwas beim Einschlafen?").exists, "Das vertrauliche Gespräch ist nach seiner Frist noch da")
     }
 
-    func testBeispieldaten() {
-        let user = Bediener("recherche", options: server("recherche") + ["-server-beispiel"])
-        user.expect("Mit Beispieldaten geht nichts ins Netz", timeout: 20); user.settle()
-        XCTAssertFalse(user.element("Lies sie vorher durch").exists, "Zwei Sätze widersprechen sich")
-        XCTAssertFalse(button("Suchen", user).isEnabled, "Mit Beispieldaten lässt sich suchen")
-        user.photograph("recherche-beispieldaten", in: self)
-        // Auch eine gesperrte Frage verspricht dann nicht, dass eine andere ginge.
-        let held = Bediener("recherche", options: ["-recherche", "zyklus", "-zyklus"] + server("recherche") + ["-server-beispiel"])
-        held.expect("Mit Beispieldaten geht nichts ins Netz", timeout: 20); held.settle()
-        XCTAssertFalse(held.element("dann kannst du suchen").exists, "Zwei Sätze widersprechen sich"); held.photograph("recherche-beispieldaten-zyklus", in: self)
-    }
-
     /// Jeder gespeicherte Zustand als Bild.
     func testZustaende() {
         for fall in ["gefunden", "gekuerzt", "lang"] { show(fall, "Aus dem Netz", prefix: "ganz-", pages: 8, more: []) }

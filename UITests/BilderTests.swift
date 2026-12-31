@@ -6,7 +6,11 @@ final class BilderTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
     func testHauptseiten() { showScreens(["heute", "tagebuch", "training", "koerper"], pages: 7) }
-    func testTagesdetails() { showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "hrvMessung", "hrvMessnacht", "hrvEineMessung", "puls"], pages: 5) }
+    func testTagesdetails() {
+        showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "hrv", "hrvBeispiele", "hrvMessung", "hrvMessnacht", "hrvWeitAuseinander", "puls"], pages: 5)
+        // Zwei Zahlen nebeneinander stehen in größter Schrift untereinander.
+        showScreens(["hrv", "hrvBeispiele"], pages: 6, prefix: "riesig-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
     /// Strich, Punkt und Wert beim Streichen, fest eingeblendet.
     func testStreichen() { showScreens(["erholung", "stress", "belastung", "energie", "puls"], pages: 4, prefix: "streichen-", options: ["-streichen"]) }
     func testWeitereSeiten() { showScreens(["ernaehrung", "einblicke", "verlauf", "trainingsdetail", "einstellungen"], pages: 4) }
@@ -53,11 +57,6 @@ final class BilderTests: XCTestCase {
         let sample = Bediener("heute", options: ["-laden-haelt", "-zugriffgefragt"])
         XCTAssertTrue(sample.app.otherElements["Lichtstand lädt"].waitForExistence(timeout: 30)); XCTAssertFalse(grey.exists, "Beispieldaten zeigen keine Platzhalter")
         Bediener.release(.laden); sample.settle(); sample.photograph("laden-vergleich-heute", in: self)
-        // Zurück zu den eigenen Daten: Die App steht schon, also Platzhalter statt des Logos.
-        sample.tap("Einstellungen"); sample.toggle("Demo-Modus")
-        XCTAssertTrue(grey.waitForExistence(timeout: 30), "Nach dem Demo-Modus fehlen die Platzhalter"); XCTAssertFalse(sample.app.otherElements["Lichtstand lädt"].exists, "Nach dem Demo-Modus steht wieder das Logo da")
-        sample.photograph("laden-demo-aus", in: self)
-        Bediener.release(.laden); XCTAssertTrue(grey.waitForNonExistence(timeout: 30), "Die Platzhalter bleiben nach dem Demo-Modus stehen")
 
         let pages = Bediener("platzhalter")
         XCTAssertTrue(grey.waitForExistence(timeout: 30)); pages.photograph("laden-unterseiten", in: self)
@@ -144,7 +143,6 @@ final class BilderTests: XCTestCase {
         // Mit Beispieldaten gibt es einen Vorschlag, und der Bedarf nennt die Empfehlung.
         user = Bediener("schlafziel"); user.expect("Vorschlag aus 90 Tagen", timeout: 20); user.settle(); user.photograph("schlafziel-vorschlag", in: self)
         user = Bediener("schlaf"); user.expect("Schlafphasen", timeout: 20); user.settle()
-        XCTAssertFalse(user.element("Schlafziel festlegen").exists, "Beispieldaten fragen nach dem Schlafziel")
         user.tap("Schlafbedarf letzte Nacht"); user.expect("Schlafkonto aus 7 Tagen"); user.settle(); user.photograph("schlafbedarf", in: self)
     }
 
@@ -361,8 +359,7 @@ final class BilderTests: XCTestCase {
             user.tap(create.firstMatch); XCTAssertTrue(user.element("Neuer Eintrag").waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
 
             user = Bediener("einstellungen", options: options)
-            user.tap("Profil"); user.expect("Im Demo-Modus gehört dieses Profil"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
-            // Mit Beispieldaten sind die Felder gesperrt, die Erklärung lässt sich trotzdem lesen.
+            user.tap("Profil"); user.expect("Über dich"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
             user = Bediener("einstellungen", options: options)
             user.tap("Profil"); user.tap("Erklärung zu Über dich"); user.expect("Die Größe hilft beim Kalorienziel"); user.settle(); user.photograph("\(name)-erklaerung", in: self)
 
@@ -374,7 +371,7 @@ final class BilderTests: XCTestCase {
             user = Bediener("verlauf", options: options)
             user.tap("Erklärung"); user.expect("Die farbige Fläche zeigt"); user.settle(); user.photograph("\(name)-verlauf", in: self)
             user = Bediener("koerper", options: options)
-            user.tap("Vertrauen"); user.expect("Die Zahl sagt, wie vollständig"); user.settle(); user.photograph("\(name)-vertrauen", pages: 2, in: self)
+            user.tap("Vertrauen"); user.expect("Uhr und iPhone zeigen, wie du lebst"); user.settle(); user.photograph("\(name)-vertrauen", pages: 2, in: self)
         }
     }
 }

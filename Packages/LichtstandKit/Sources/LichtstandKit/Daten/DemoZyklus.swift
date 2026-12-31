@@ -1,3 +1,5 @@
+#if DEBUG
+// Nur für Tests und Bilder: Die ausgelieferte App enthält keine Beispieldaten.
 import Foundation
 
 /// Beispielzyklen. Ohne Zufall und ohne `DemoMaker`, sonst änderten sich alle anderen Beispielwerte.
@@ -17,3 +19,4 @@ public enum DemoCycle {
         return entries.filter { $0.day <= today }
     }
 }
+#endif

@@ -18,7 +18,7 @@ final class Kartenvorrat {
 
     private init() { stock = Self.stored() ?? CardStock(day: .today) }
 
-    /// Eingeschaltet, Claude gewählt, Zustimmung da und keine Beispieldaten.
+    /// Eingeschaltet, Claude gewählt, Zustimmung da.
     static func isOn(_ model: AppModel) -> Bool { model.data.settings.assistantCards && model.coach == .claude && ServerZugang.shared.hasConsent }
 
     /// Was auf dieser Seite steht: die Hinweise der App, ergänzt um Karten von heute.
@@ -31,7 +31,7 @@ final class Kartenvorrat {
     func refresh(_ model: AppModel, isPulled: Bool) {
         // Solange Apple Health nichts geliefert hat, gäbe es nur Karten über leere Tage.
         if current != nil { isPullWaiting = isPullWaiting || isPulled; return }
-        guard Self.isOn(model), model.lastRefresh != nil || model.data.settings.demoMode, let session = ServerZugang.shared.session, ServerZugang.shared.isReady else { return }
+        guard Self.isOn(model), model.lastRefresh != nil, let session = ServerZugang.shared.session, ServerZugang.shared.isReady else { return }
         stock.move(to: model.day)
         guard stock.next(isPulled: isPulled, hasSleep: true) != nil else { return }
         let id = UUID()

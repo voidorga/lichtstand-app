@@ -51,9 +51,16 @@ public struct NightCache: Codable, Sendable, Equatable {
     }
     /// Aus wie vielen Messreihen dieser Wert entstand.
     public func measurements(in night: SleepSession, series stamps: [SeriesStamp], at now: Date) -> Int? {
+        counted(in: night, series: stamps, at: now)?.count
+    }
+    /// Ob sie weit auseinanderliegen (`NightDoubt.spread`).
+    public func isSpread(in night: SleepSession, series stamps: [SeriesStamp], at now: Date) -> Bool? {
+        counted(in: night, series: stamps, at: now).map(NightValues.isSpread)
+    }
+    private func counted(in night: SleepSession, series stamps: [SeriesStamp], at now: Date) -> [Double]? {
         guard variability(in: night, series: stamps, at: now) != nil else { return nil }
         let values = Self.asleep(stamps, in: night).compactMap { measure(of: $0.id)?.value }
-        return values.filter(NightValues.usual(values).contains).count
+        return values.filter(NightValues.usual(values).contains)
     }
     func isComplete(_ night: SleepSession, series stamps: [SeriesStamp], at now: Date) -> Bool {
         Self.asleep(stamps, in: night).allSatisfy { isSettled($0, at: now) }

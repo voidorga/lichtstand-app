@@ -397,9 +397,9 @@ import Testing
         #expect(WakeAlarm.newer(saved, WakeAlarm()) == saved)
     }
 
-    @Test func demoModusLaesstDenEchtenWeckerInRuhe() {
+    @Test func beispielLaesstDenEchtenWeckerInRuhe() {
         var data = UserData()
-        data.change(\.settings) { $0.demoMode = true }
+        data.useSamples()
         data.show(sample: UserCollections(demo: DemoData.make(days: 20, now: at(lastDay, 19), calendar: berlin)), for: lastDay)
         let sample = data.shown.wakeAlarm, own = alarm(6, 30)
         #expect(sample.isOn && sample.weekdays.count == 7)

@@ -43,16 +43,13 @@ struct KomplikationRechteck: View {
     private var threeValues: some View {
         let base: [Metric] = [.load, .recovery, .sleep]
         let all: [Metric] = [metric] + base.filter { $0 != metric }
-        return VStack(spacing: 1) {
-            HStack(spacing: 6) {
-                ForEach(all, id: \.self) { item in
-                    VStack(spacing: 1) {
-                        MetricRing(metric: item, snapshot: snapshot, size: 18)
-                        Text(item.name).font(.system(size: 10)).foregroundStyle(item == metric ? Theme.text : Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
-                    }.frame(maxWidth: .infinity)
-                }
+        return HStack(spacing: 6) {
+            ForEach(all, id: \.self) { item in
+                VStack(spacing: 1) {
+                    MetricRing(metric: item, snapshot: snapshot, size: 18)
+                    Text(item.name).font(.system(size: 10)).foregroundStyle(item == metric ? Theme.text : Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+                }.frame(maxWidth: .infinity)
             }
-            DemoLine(snapshot: snapshot)
         }
     }
 }

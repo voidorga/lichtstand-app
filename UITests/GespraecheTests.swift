@@ -7,7 +7,7 @@ final class GespraecheTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = true }
 
-    /// Löschen, „Alles löschen“ und der Wechsel zu den Beispieldaten, während eine Antwort läuft.
+    /// Löschen, Abbrechen, „Alles löschen“ und der Wechsel des Modells, während eine Antwort läuft.
     func testMittenInDerAntwort() {
         let user = Bediener("gespraechsprobe", options: ["-frisch"] + Self.own + server("angehalten"))
         XCTAssertTrue(user.app.staticTexts["Probe: sauber"].waitForExistence(timeout: 180), user.element("Probe:").label)
@@ -457,7 +457,7 @@ final class GespraecheBilderTests: XCTestCase {
         var seen = [hint.label]
         user.photograph("hinweise-ruhig", in: self)
         for (index, name) in ["Zahlenmensch", "Direkt", "Freundlich"].enumerated() {
-            user.tap("Einstellungen"); user.tap("Assistent")
+            user.tap("Einstellungen"); user.tap("Lichtstand Intelligence")
             let row = user.element("Persönlichkeit", in: .button)
             XCTAssertTrue(user.scroll(to: row), "Die Zeile „Persönlichkeit“ fehlt")
             user.tap(row); user.settle()
@@ -479,7 +479,7 @@ final class GespraecheBilderTests: XCTestCase {
         let user = Bediener("heute", options: ["-umbruch"]), hint = user.app.buttons["hinweis"].firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 15), "Auf der Übersicht fehlt der Hinweis"); user.settle()
         let before = hint.label
-        user.tap("Einstellungen"); user.tap("Assistent"); user.expect("Ohne Sprachmodell")
+        user.tap("Einstellungen"); user.tap("Lichtstand Intelligence"); user.expect("Ohne Sprachmodell")
         let row = user.element("Persönlichkeit", in: .button)
         XCTAssertTrue(user.scroll(to: row), "Ohne Claude fehlt die Zeile „Persönlichkeit“")
         user.tap(row); user.settle()

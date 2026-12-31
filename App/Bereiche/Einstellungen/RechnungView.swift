@@ -76,8 +76,6 @@ struct RechnungView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text.ganz("Alles entsteht auf deinem iPhone. Wo die Forschung eine Formel hergibt, benutzt Lichtstand sie. Was wir selbst festgelegt haben, steht bei jedem Thema dabei.")
-                    .font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.Space.m)
                 ForEach(Self.topics) { topic in
                     NavigationLink { RechnungThema(topic: topic) } label: { row(topic) }.buttonStyle(.card)
                 }
@@ -169,13 +167,10 @@ struct QuellenView: View {
     var body: some View {
         Form {
             source("Apple Health", "Schlaf, Puls, Aktivität, Trainings und Körperwerte. Lichtstand liest und schreibt nur, was du in Apple Health erlaubst.", links: [])
-            source("Open-Meteo", "Wetterdaten von Open-Meteo.com, Lizenz CC BY 4.0. Übertragen wird nur dein auf etwa einen Kilometer gerundeter Standort. Den Ortsnamen liefert Apple.",
-                   links: [("Open-Meteo.com", "https://open-meteo.com/"), ("Lizenz CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de")])
+            source("Apple Wetter", "Wetterdaten von \(WeatherService.mark). Übertragen wird nur dein auf etwa einen Kilometer gerundeter Standort, auch für den Ortsnamen.",
+                   links: [("Quellen der Wetterdaten", WeatherService.shared.source.legalPage.absoluteString)])
             source("Open Food Facts", "Lebensmittel und Nährwerte von den Beitragenden zu Open Food Facts. Die Datenbank steht unter der Open Database License (ODbL). Übertragen werden nur Suchbegriff oder Strichcode. Angaben können Fehler enthalten.",
                    links: [("Open Food Facts", "https://world.openfoodfacts.org/"), ("Lizenz ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")])
-            if ServerZugang.shared.isConfigured {
-                source("Claude von Anthropic", "Nur mit deiner Zustimmung, über unseren Server. Claude bekommt deine Fragen, eine Übersicht deines heutigen Tages, die zuletzt geöffnete Seite, Alter und Geschlecht und die Werte, die der Assistent dafür nachliest, beim Schätzen von Essen deine Beschreibung oder dein verkleinertes Foto und im Gespräch Fotos, die du anhängst. Unser Server speichert keine Inhalte.", links: [("Datenschutz bei Anthropic", "https://www.anthropic.com/legal/privacy")])
-            }
         }
         .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Datenquellen").navigationBarTitleDisplayMode(.inline)

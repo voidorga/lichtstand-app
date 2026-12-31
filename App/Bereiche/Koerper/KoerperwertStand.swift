@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Verbindet die eigenen Körperwerte mit der App. Was wohin gehört, entscheidet `BodyBook`.
 extension AppModel: BodyHost {
-    var isBodyDemo: Bool { data.settings.demoMode }
+    var isBodyDemo: Bool { showsSamples }
     var bodyGeneration: Int { dataGeneration }
     var phoneBody: [BodyResult] { data.bodyResults }
     func changePhoneBody(_ change: (inout [BodyResult]) -> Void) async throws {
@@ -41,7 +41,7 @@ extension AppModel: BodyHost {
     /// Mehrere Messungen am Tag mittelt Apple Health, und nach dem Löschen gilt dort vielleicht ein anderer Wert. Beides steht erst nach neuem Laden da.
     private func finishBody() {
         recalculate()
-        if !data.settings.demoMode { Task { await refresh() } }
+        if !showsSamples { Task { await refresh() } }
     }
 }
 
@@ -76,7 +76,9 @@ extension BodyKind {
         case .boneMass: "figure.stand"
         case .visceralFat: "circle.dashed"
         case .waist: "ruler.fill"
-        case .bmi: "function"
+        case .bmi, .ffmi: "function"
+        case .muscleProtein: "figure.strengthtraining.functional"
+        case .basalRate: "flame.fill"
         case .bloodPressure: "gauge.with.needle"
         case .bloodGlucose: "drop.fill"
         }
