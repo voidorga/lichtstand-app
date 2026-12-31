@@ -1,118 +1,329 @@
+import AppIntents
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
 // Ansichten der Live-Aktivität. Sie kennen ActivityKit nicht und lassen sich deshalb auch in Tests zeichnen.
+// Farben und Zeichen sind die der Trainingsseite: orange im Satz, blau in der Pause, grau angehalten.
 
-extension KraftStand {
-    /// Pause, solange sie läuft. `isOver`: Ihr Ende ist erreicht, die App konnte den Stand aber noch nicht erneuern.
-    func runningRest(isOver: Bool) -> ClosedRange<Date>? { isOver ? nil : rest }
-    var exerciseText: String { exercise ?? (totalSets == 0 ? "Noch keine Übung" : "Alle Sätze erledigt") }
-    var setText: String? { exercise == nil ? nil : "Satz \(set) von \(sets)" }
-    var fraction: Double { totalSets == 0 ? 0 : Double(doneSets) / Double(totalSets) }
+/// Alles, was eine Live-Aktivität zu einem Zeitpunkt zeigt. Welche Uhr läuft, entscheidet nur `KraftStand.shown`.
+struct KraftBild {
+    let id: UUID, title: String, stand: KraftStand, shown: KraftStand.Shown
+
+    init(id: UUID, title: String, stand: KraftStand, isStale: Bool = false, now: Date = Date()) {
+        self.id = id; self.title = title; self.stand = stand; shown = stand.shown(isStale: isStale, at: now)
+    }
+    /// Ohne Wiederholungen führt der Tipp gleich zum Feld dafür.
+    var target: URL { (stand.needsAmount ? KraftZiel.amount : .page).url }
+    var isResting: Bool { shown.phase == .resting && !shown.isRestOver }
+    var tint: Color { switch shown.phase { case .working: Theme.Fitness.workSign; case .resting: Theme.Fitness.restClock; default: Theme.Fitness.bright } }
+    var name: String { stand.headline(isRestOver: shown.isRestOver) }
 }
 
-/// Zählt vom System aus weiter, ohne dass die App etwas aktualisiert.
-struct KraftDauer: View {
-    let start: Date
-    var body: some View {
-        Text(timerInterval: start...start.addingTimeInterval(86_400), countsDown: false)
-            .monospacedDigit().multilineTextAlignment(.trailing).lineLimit(1)
-    }
-}
+// MARK: Uhren
 
-struct KraftCountdown: View {
-    let rest: ClosedRange<Date>
+/// Zählt vom System aus weiter, ohne dass die App etwas aktualisiert. Angehalten steht sie.
+struct KraftUhr: View {
+    let clock: KraftStand.Clock
+
     var body: some View {
-        Text(timerInterval: rest, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing).lineLimit(1)
+        switch clock {
+        case .up(let from): Text(timerInterval: Self.day(from), countsDown: false).monospacedDigit().lineLimit(1)
+        case .down(let range): Text(timerInterval: range, countsDown: true).monospacedDigit().lineLimit(1)
+        case .still(let from, let moment): Text(timerInterval: Self.day(from), pauseTime: moment, countsDown: false).monospacedDigit().lineLimit(1)
+        case .over(let from):
+            HStack(spacing: 0) { Text("+").lineLimit(1).layoutPriority(1); Text(timerInterval: Self.day(from), countsDown: false).monospacedDigit().lineLimit(1) }
+        }
     }
+    /// Länger lässt iOS keine Live-Aktivität stehen.
+    private static func day(_ start: Date) -> ClosedRange<Date> { start...start.addingTimeInterval(86_400) }
 }
 
 /// Ring, der mit der Pause abläuft. Bewegt wird er vom System.
 struct KraftPausenring: View {
-    let rest: ClosedRange<Date>
+    let clock: KraftStand.Clock?
+
     var body: some View {
-        ProgressView(timerInterval: rest, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-            .progressViewStyle(.circular).tint(Theme.strength).accessibilityHidden(true)
+        if case .down(let rest)? = clock {
+            ProgressView(timerInterval: rest, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                .progressViewStyle(.circular).tint(Theme.Fitness.restSign).accessibilityHidden(true)
+        }
     }
 }
 
-/// Übung und Satz, daneben die Pause als große Zahl mit Ring.
-struct KraftAktuell: View {
-    let stand: KraftStand, isOver: Bool
+// MARK: Zeichen
+
+/// Das Zeichen von Lichtstand: Kreis mit Licht bis zur Welle.
+struct KraftLogo: View {
+    let size: CGFloat
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(stand.exerciseText).font(.headline).foregroundStyle(Theme.text).lineLimit(2).minimumScaleFactor(0.7)
-                if let text = stand.setText { Text(text).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft).lineLimit(1) }
+        Canvas { context, area in
+            let unit = area.width / 100
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * unit, y: y * unit) }
+            var wave = Path()
+            wave.move(to: point(11, 55))
+            wave.addQuadCurve(to: point(50, 54), control: point(31, 64))
+            wave.addQuadCurve(to: point(89, 52), control: point(69, 44))
+            wave.addArc(center: point(50, 50), radius: 39 * unit, startAngle: .degrees(3), endAngle: .degrees(172.6), clockwise: false)
+            wave.closeSubpath()
+            context.fill(wave, with: .color(Theme.Fitness.workSign))
+            context.stroke(Path(ellipseIn: CGRect(x: 4 * unit, y: 4 * unit, width: 92 * unit, height: 92 * unit)), with: .color(Theme.text), lineWidth: 6 * unit)
+        }
+        .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
+/// Fünf Säulen im Satz, sonst vier Punkte, wie in der kleinen Leiste der App. Hier stehen sie still.
+struct KraftSaeulen: View {
+    let isWorking: Bool
+
+    var body: some View {
+        HStack(spacing: 2.4) {
+            if isWorking {
+                ForEach(Array([4.0, 12, 6, 14, 4].enumerated()), id: \.offset) { _, height in Capsule().frame(width: 2.2, height: height) }
+            } else {
+                ForEach(0..<4, id: \.self) { _ in Circle().frame(width: 3.2, height: 3.2) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let rest = stand.runningRest(isOver: isOver) {
-                KraftCountdown(rest: rest).font(.figure(36)).foregroundStyle(Theme.text).minimumScaleFactor(0.6).frame(width: 92, alignment: .trailing)
-                KraftPausenring(rest: rest).frame(width: 40, height: 40)
-            } else if stand.rest != nil {
-                Text("Pause vorbei").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.strength).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(isWorking ? Theme.Fitness.workSign : Theme.Fitness.restSign).frame(height: 14).accessibilityHidden(true)
+    }
+}
+
+struct KraftPuls: View {
+    let pulse: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(pulse, format: .number).lineLimit(1).monospacedDigit().foregroundStyle(Theme.text)
+            Image(systemName: "heart.fill").foregroundStyle(Theme.Fitness.heart)
+        }
+        .fixedSize().accessibilityElement(children: .ignore).accessibilityLabel("Puls").accessibilityValue("\(pulse)")
+    }
+}
+
+// MARK: Karte
+
+/// Was gerade dran ist, daneben groß die Zeit.
+struct KraftAktuell: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let picture: KraftBild
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(picture.name).lineLimit(1).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
+                if let detail = picture.stand.detail(isShort: typeSize.isAccessibilitySize) {
+                    Text(detail).lineLimit(1).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.Fitness.bright)
+                }
+            }
+            .minimumScaleFactor(0.65).frame(maxWidth: .infinity, alignment: .leading)
+            if let clock = picture.shown.clock {
+                KraftUhr(clock: clock).font(.figure(38)).foregroundStyle(picture.tint).minimumScaleFactor(0.5).multilineTextAlignment(.trailing)
+                    .frame(width: 116, alignment: .trailing)
             }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Erledigte Sätze als Balken mit Zahl.
-struct KraftBalken: View {
+/// Je Satz ein Strich, der begonnene halb hell. Bei sehr vielen Sätzen ein durchgehender Balken.
+struct KraftStriche: View {
     let stand: KraftStand
 
     var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            LevelBar(value: stand.fraction, color: Theme.good, height: 6)
-            Text("\(stand.doneSets) / \(stand.totalSets)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.textSoft).lineLimit(1)
-                .accessibilityLabel("\(stand.doneSets) von \(stand.totalSets) Sätzen erledigt")
+        Group {
+            if stand.totalSets <= 24 {
+                HStack(spacing: 3) { ForEach(0..<stand.totalSets, id: \.self) { Capsule().fill(color($0)) } }
+            } else {
+                GeometryReader { area in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.Fitness.buttonRim)
+                        Capsule().fill(Theme.Fitness.workSign).frame(width: area.size.width * CGFloat(stand.doneSets) / CGFloat(max(1, stand.totalSets)))
+                    }
+                }
+            }
         }
+        .frame(height: 5).accessibilityElement(children: .ignore).accessibilityLabel("\(stand.doneSets) von \(stand.totalSets) Sätzen erledigt")
+    }
+    private func color(_ index: Int) -> Color {
+        if index < stand.doneSets { return Theme.Fitness.workSign }
+        return index == stand.doneSets && stand.line?.isRunning == true ? Theme.Fitness.workSign.opacity(0.5) : Theme.Fitness.buttonRim
     }
 }
 
-/// Zeichen der Einheit im Kreis.
-struct KraftZeichen: View {
-    let size: CGFloat
-    var body: some View { ActivityDot(.done(symbol: "figure.strengthtraining.traditional", color: Theme.strength), size: size) }
-}
-
-/// Sperrbildschirm und Banner.
-struct KraftAktivitaetAnsicht: View {
-    let title: String, start: Date, stand: KraftStand
-    var isOver = false
+/// Der eine große Knopf, in der laufenden Pause daneben −15 und +15. Bei gesperrtem iPhone verlangt iOS vorher das Entsperren.
+struct KraftKnoepfe: View {
+    @Environment(\.isLuminanceReduced) private var isDimmed
+    let picture: KraftBild
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: Theme.Space.s) {
-                KraftZeichen(size: 24)
-                Text(title).foregroundStyle(Theme.strength).lineLimit(1)
-                Spacer(minLength: Theme.Space.s)
-                KraftDauer(start: start).foregroundStyle(Theme.textSoft).frame(width: 74, alignment: .trailing)
+        HStack(spacing: Theme.Space.s) {
+            if picture.isResting { shift("−15", .shorter, "15 Sekunden kürzer"); shift("+15", .longer, "15 Sekunden länger") }
+            if picture.stand.needsAmount {
+                Link(destination: picture.target) { face("Wiederholungen eintragen", nil) }
+            } else if let button = picture.stand.button {
+                Button(intent: KraftIntent(button, session: picture.id)) { face(title(button), symbol(button)) }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func shift(_ text: String, _ button: KraftKnopf, _ spoken: String) -> some View {
+        Button(intent: KraftIntent(button, session: picture.id)) {
+            Text(text).lineLimit(1).minimumScaleFactor(0.6).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+                .frame(width: 62, height: 44).background(Theme.Fitness.open.opacity(isDimmed ? 0.5 : 1), in: .capsule).contentShape(.capsule)
+        }
+        .accessibilityLabel(spoken)
+    }
+    /// Gedimmt bleibt vom vollen Orange nur Rand und Schrift, eine große helle Fläche blendet und brennt ein.
+    private func face(_ title: String, _ symbol: String?) -> some View {
+        HStack(spacing: 7) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(title).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .font(.subheadline.weight(.semibold)).foregroundStyle(isDimmed ? Theme.Fitness.workSign : Theme.Fitness.onSign)
+        .padding(.horizontal, Theme.Space.m).frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
+        .background { if isDimmed { Capsule().strokeBorder(Theme.Fitness.workSign.opacity(0.6), lineWidth: 1) } else { Capsule().fill(Theme.Fitness.workSign) } }
+        .contentShape(.capsule)
+    }
+    private func title(_ button: KraftKnopf) -> String { switch button { case .finish: "Fertig"; case .resume: "Weiter"; default: "Satz starten" } }
+    private func symbol(_ button: KraftKnopf) -> String { if case .finish = button { "checkmark" } else { "play.fill" } }
+}
+
+/// Sperrbildschirm und Banner. Ab 160 Punkt Höhe schneidet iOS ab. Deshalb wächst die Schrift nur begrenzt, und je größer sie ist, desto weniger steht da:
+/// erst fehlen die Striche, dann der Kopf. Übung, Zeit und Knöpfe bleiben immer.
+struct KraftAktivitaetAnsicht: View {
+    static let largest = DynamicTypeSize.accessibility2
+    let picture: KraftBild
+
+    var body: some View { Karte(picture: picture).dynamicTypeSize(...Self.largest) }
+
+    /// Eine Ebene tiefer, damit sie die begrenzte Schriftgröße sieht.
+    private struct Karte: View {
+        @Environment(\.dynamicTypeSize) private var typeSize
+        let picture: KraftBild
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: typeSize > .xxLarge ? 4 : 6) {
+                if !typeSize.isAccessibilitySize { head }
+                KraftAktuell(picture: picture)
+                if typeSize <= .large, picture.stand.totalSets > 0 { KraftStriche(stand: picture.stand) }
+                KraftKnoepfe(picture: picture)
+            }
+            .padding(.horizontal, Theme.Space.l).padding(.vertical, 11)
+        }
+
+        private var head: some View {
+            HStack(spacing: 7) {
+                KraftLogo(size: 16)
+                Text(picture.title).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Theme.Fitness.tintText).frame(maxWidth: .infinity, alignment: .leading)
+                if let pulse = picture.shown.pulse { KraftPuls(pulse: pulse) }
+                if let whole = picture.shown.whole { KraftDauer(clock: whole) }
             }
             .font(.footnote.weight(.semibold))
-            KraftAktuell(stand: stand, isOver: isOver)
-            KraftBalken(stand: stand)
         }
-        .padding(Theme.Space.l)
-        // Das System schneidet ab 160 Punkt Höhe ab, deshalb wächst die Schrift hier nur begrenzt.
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
-/// Schmale Stelle der Dynamic Island: Pause als Countdown, sonst der Satz.
-struct KraftKurz: View {
-    let stand: KraftStand, isOver: Bool
-
+/// Dauer des ganzen Trainings, klein im Kopf. Die Breite ist fest, weil iOS einer laufenden Uhr sonst die ganze Zeile gibt.
+struct KraftDauer: View {
+    let clock: KraftStand.Clock
     var body: some View {
-        if let rest = stand.runningRest(isOver: isOver) {
-            KraftCountdown(rest: rest).foregroundStyle(Theme.strength).minimumScaleFactor(0.7).frame(width: 44)
-        } else if stand.exercise != nil {
-            Text("\(stand.set)/\(stand.sets)").monospacedDigit().foregroundStyle(Theme.text).lineLimit(1)
-                .accessibilityLabel(stand.setText ?? "")
-        } else {
-            Image(systemName: stand.totalSets == 0 ? "plus" : "checkmark").foregroundStyle(Theme.strength).accessibilityLabel(stand.exerciseText)
+        KraftUhr(clock: clock).minimumScaleFactor(0.6).multilineTextAlignment(.trailing).foregroundStyle(Theme.Fitness.bright).frame(width: 54, alignment: .trailing)
+            .accessibilityElement(children: .combine).accessibilityHint("Dauer des Trainings")
+    }
+}
+
+// MARK: Dynamic Island
+
+/// Oben links in der großen Insel, neben der Kamera.
+struct KraftInselTitel: View {
+    let picture: KraftBild
+    var body: some View {
+        HStack(spacing: 6) { KraftLogo(size: 15); Text(picture.title).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Theme.Fitness.tintText) }
+            .font(.footnote.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xLarge).padding(.leading, 4)
+    }
+}
+
+/// Oben rechts in der großen Insel.
+struct KraftInselWerte: View {
+    let picture: KraftBild
+    var body: some View {
+        HStack(spacing: 5) {
+            if let pulse = picture.shown.pulse { KraftPuls(pulse: pulse) }
+            if let whole = picture.shown.whole { KraftDauer(clock: whole) }
         }
+        .font(.footnote.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xLarge).padding(.trailing, 4)
+    }
+}
+
+/// Darunter dasselbe wie auf dem Sperrbildschirm, etwas enger: Mit der Reihe neben der Kamera sind es zusammen höchstens 160 Punkt.
+struct KraftInselInhalt: View {
+    let picture: KraftBild
+    var body: some View { Inhalt(picture: picture).dynamicTypeSize(...DynamicTypeSize.xLarge) }
+
+    private struct Inhalt: View {
+        @Environment(\.dynamicTypeSize) private var typeSize
+        let picture: KraftBild
+        var body: some View {
+            VStack(alignment: .leading, spacing: 5) {
+                KraftAktuell(picture: picture)
+                if typeSize <= .large, picture.stand.totalSets > 0 { KraftStriche(stand: picture.stand) }
+                KraftKnoepfe(picture: picture)
+            }
+        }
+    }
+}
+
+/// Links in der kleinen Insel: im Satz die Säulen mit seiner Nummer, in der Pause der ablaufende Ring.
+struct KraftInselLinks: View {
+    let picture: KraftBild
+    var body: some View {
+        Group {
+            if picture.isResting { KraftPausenring(clock: picture.shown.clock).frame(width: 22, height: 22) } else if picture.shown.phase == .paused {
+                Image(systemName: "pause.fill").foregroundStyle(Theme.Fitness.bright)
+            } else if let line = picture.stand.line {
+                HStack(spacing: 5) {
+                    KraftSaeulen(isWorking: picture.shown.phase == .working)
+                    Text("\(line.number)/\(line.count)").lineLimit(1).monospacedDigit().foregroundStyle(picture.shown.phase == .working ? Theme.Fitness.tintText : Theme.Fitness.bright)
+                }
+                .fixedSize()
+            } else { KraftLogo(size: 20) }
+        }
+        .font(.subheadline.weight(.semibold)).dynamicTypeSize(.large)
+        .accessibilityElement(children: .ignore).accessibilityLabel([picture.name, picture.stand.detail()].compactMap(\.self).joined(separator: ", "))
+    }
+}
+
+/// Rechts in der kleinen Insel die Zeit, um die es gerade geht.
+struct KraftInselRechts: View {
+    let picture: KraftBild
+    var body: some View {
+        Group {
+            if let clock = picture.shown.clock ?? picture.shown.whole { KraftUhr(clock: clock).minimumScaleFactor(0.6).multilineTextAlignment(.trailing).frame(width: 48, alignment: .trailing) }
+        }
+        .font(.subheadline.weight(.semibold)).foregroundStyle(picture.tint).dynamicTypeSize(.large)
+    }
+}
+
+/// Der kleine Kreis, wenn noch eine andere App in der Insel steht.
+struct KraftInselMinimal: View {
+    let picture: KraftBild
+    var body: some View {
+        ZStack {
+            if picture.isResting {
+                KraftPausenring(clock: picture.shown.clock)
+                Image(systemName: "dumbbell.fill").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.Fitness.restClock)
+            } else {
+                switch picture.shown.phase {
+                case .working: KraftSaeulen(isWorking: true)
+                case .paused: Image(systemName: "pause.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.Fitness.bright)
+                case .done: Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.Fitness.doneText)
+                case .empty, .ready, .resting: KraftLogo(size: 20)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel([picture.name, picture.stand.detail()].compactMap(\.self).joined(separator: ", "))
     }
 }

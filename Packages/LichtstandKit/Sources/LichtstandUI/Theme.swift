@@ -71,6 +71,8 @@ public enum Theme {
         public static let workGround = Theme.hex(0x3A2822), workBar = Theme.hex(0x6A5650), workSign = Theme.hex(0xFFB95E)
         public static let restGround = Theme.hex(0x1F303C), restBar = Theme.hex(0x4B5863), restSign = Theme.hex(0x7DB1FF)
         public static let heart = Theme.hex(0xFF6A3D)
+        /// Live-Aktivität: Grund auf dem Sperrbildschirm, Restzeit der Pause und Schrift auf dem orangen Knopf.
+        public static let lockGround = Theme.hex(0x1B1C21).opacity(0.93), restClock = Theme.hex(0x9CC3FF), onSign = Theme.hex(0x1F2024)
         /// „Fertig“.
         public static let finish = Theme.hex(0x5D4843), finishText = Theme.hex(0xFFAB8A)
         /// Erledigter Satz. `doneSign`: Haken auf `doneMark`.

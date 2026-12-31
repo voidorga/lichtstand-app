@@ -216,6 +216,8 @@ public struct StrengthSettings: Codable, Sendable, Equatable {
     public var defaultRest = 120
     /// Kurzer Ton am Ende der Pause, wenn das Training offen ist.
     public var playsSound = true
+    /// Puls in der Live-Aktivität auf Sperrbildschirm und Dynamic Island. Auf der Trainingsseite steht er immer.
+    public var showsPulse = true
 
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -223,6 +225,7 @@ public struct StrengthSettings: Codable, Sendable, Equatable {
         fillsSets = try c.decodeIfPresent(Bool.self, forKey: .fillsSets) ?? d.fillsSets
         defaultRest = try c.decodeIfPresent(Int.self, forKey: .defaultRest) ?? d.defaultRest
         playsSound = try c.decodeIfPresent(Bool.self, forKey: .playsSound) ?? d.playsSound
+        showsPulse = try c.decodeIfPresent(Bool.self, forKey: .showsPulse) ?? d.showsPulse
     }
 }
 

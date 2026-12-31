@@ -27,6 +27,7 @@ struct RootView: View {
             .overlay(alignment: .bottomLeading) { Startzeiten() }
             #endif
             .task { await model.start() }
+            .onOpenURL { url in if let target = KraftZiel(url: url) { TrainingAblauf.shared.open(target) } }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     checkDay()

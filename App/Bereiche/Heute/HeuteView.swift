@@ -38,8 +38,6 @@ struct HeuteView: View {
         .onChange(of: router.sheet?.id) {
             if router.sheet?.isScore == true { hasOpenScore = true } else if hasOpenScore, router.sheet == nil, router.next == nil { hasOpenScore = false; model.lastPage = .today }
         }
-        // Diese Seite steht als erste. Hier enden Live-Aktivitäten, zu denen es kein offenes Training mehr gibt.
-        .onChange(of: model.openSession?.id, initial: true) { _, open in KraftAnzeige.end(except: open) }
     }
 
     private var weather: WeatherService.Current? { model.data.settings.weatherEnabled ? WeatherService.shared.current : nil }

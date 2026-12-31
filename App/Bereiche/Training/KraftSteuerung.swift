@@ -28,8 +28,8 @@ enum KraftMitteilung {
     static func cancel() { Mitteilungsdienst.removePending([identifier], Mitteilungsdienst.begin(.rest)) }
 }
 
-/// Knopf für Play und Haken: der in der Leiste oder der eines Satzes.
-enum SatzKnopf: Hashable { case bar, set(UUID), save }
+/// Knopf für Play und Haken: der in der Leiste, der eines Satzes oder der in der Live-Aktivität.
+enum SatzKnopf: Hashable { case bar, set(UUID), save, activity }
 
 /// Ein gesichertes Training und was der Abschluss dazu zeigt. Gerechnet wird einmal beim Sichern, danach zählt es selbst zu den früheren.
 struct KraftFertig {
@@ -91,6 +91,9 @@ final class KraftSteuerung {
     /// Der Satz, dessen Rekord noch nicht zu sehen war.
     @ObservationIgnored private var freshRecord: UUID?
     @ObservationIgnored private let taps = TapGuard<SatzKnopf>()
+    /// Der letzte Puls, solange er aktuell ist. Ihn liefert nur ein Gerät, das gerade misst: Apple Health ist bei gesperrtem iPhone nicht zu lesen.
+    private(set) var pulse: TrainingPulse?
+    @ObservationIgnored private var pulseTask: Task<Void, Never>?
 
     init(session: StrengthSession) { id = session.id; self.session = session }
 
@@ -105,6 +108,9 @@ final class KraftSteuerung {
         // Auch die Mitteilung neu: Nach einem Wechsel der Daten gibt es sie nicht mehr.
         if session.restToAwait(at: Date()) != nil { restChanged() }
         saveNow()
+        #if DEBUG
+        if Pruefansicht.hasPulse, let pulse = TrainingPulse(bpm: 131, measuredAt: Date().addingTimeInterval(3600)) { receive(pulse) }
+        #endif
         refreshDisplay()
     }
     /// Erst mit der Trainingsseite beginnt eine Live-Aktivität. Nach einem Neustart steht zuerst nur die kleine Leiste da, dort geht höchstens eine vorhandene weiter.
@@ -260,6 +266,39 @@ final class KraftSteuerung {
         }
     }
 
+    // MARK: Live-Aktivität
+
+    /// Ein Tipp auf dem Sperrbildschirm oder in der Dynamic Island. Er zählt nur, wenn er zu dem passt, was gerade läuft, und nach einem Schritt
+    /// zählt der zweite eines Doppeltipps auf keinem Knopf: Dort steht dann schon der nächste. −15 und +15 zählen dagegen jedes Mal.
+    func press(_ button: KraftKnopf) {
+        guard !isClosed, session.allows(button, at: Date()), taps.last != .activity else { return }
+        if !button.isShift, !accepts(.activity) { return }
+        switch button {
+        case .start(let id): start(id)
+        // Die Anzeige bietet den Haken nur mit Wiederholungen an. Fehlen sie doch, öffnet die Seite beim nächsten Mal das Feld.
+        case .finish: missingField = finishSet()
+        case .resume: resume()
+        case .longer: extendRest(by: 15)
+        case .shorter: extendRest(by: -15)
+        }
+    }
+    /// Der Tipp auf „Wiederholungen eintragen“ in der Live-Aktivität: Die Seite öffnet sich gleich mit dem Feld.
+    func askForAmount() { if let running = session.runningSet, set(running.setID)?.done == false { missingField = SatzFeld(setID: running.setID, part: .amount) } }
+
+    /// Ein neuer Messwert. Kommt keiner mehr nach, verschwindet er von selbst, statt als alter Wert stehen zu bleiben.
+    func receive(_ pulse: TrainingPulse) {
+        guard !isClosed, pulse.end > Date() else { return }
+        self.pulse = pulse
+        pulseTask?.cancel()
+        pulseTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(pulse.end.timeIntervalSinceNow))
+            guard !Task.isCancelled, let self else { return }
+            self.pulse = nil
+            self.refreshDisplay()
+        }
+        refreshDisplay()
+    }
+
     // MARK: Pause
 
     private var nextText: String {
@@ -311,17 +350,21 @@ final class KraftSteuerung {
         }
     }
 
-    // MARK: Live-Aktivität
+    // MARK: Stand der Live-Aktivität
 
     private var stand: KraftStand {
-        var stand = KraftStand(doneSets: doneSets, totalSets: doneSets + openSets)
-        if let next = session.upcoming {
-            let block = session.blocks[next.block]
-            stand.exercise = model?.exerciseName(block.exerciseID)
-            stand.set = next.set + 1; stand.sets = block.sets.count
+        let showsPulse = model?.data.settings.strength.showsPulse ?? true
+        return session.activityState(at: Date(), pulse: showsPulse ? pulse : nil) { block, set in
+            KraftStand.SetLine(exercise: model?.exerciseName(block.exerciseID) ?? TrainingText.unknownExercise, title: block.sets.title(of: set), amount: TrainingText.planned(set))
         }
-        if let rest = session.restToAwait(at: Date()) { stand.restStart = rest.end.addingTimeInterval(-rest.total); stand.restEnd = rest.end }
-        return stand
+    }
+    /// „Puls auf dem Sperrbildschirm“ wurde umgeschaltet.
+    func pulseSettingChanged() { refreshDisplay() }
+
+    /// Kehrt zurück, wenn iOS den letzten Stand hat.
+    func displayed() async {
+        await displayTask?.value
+        await KraftAnzeige.settled()
     }
 
     /// Fasst zusammen, was in einem Zug passiert: Abhaken und Pausenbeginn ergeben eine Aktualisierung.
@@ -430,7 +473,7 @@ final class KraftSteuerung {
         noteDrafts = NoteDrafts(); keptEffort = nil
         closed()
         saveTask?.cancel(); displayTask?.cancel()
-        restTask?.cancel(); noticeTask?.cancel()
+        restTask?.cancel(); noticeTask?.cancel(); pulseTask?.cancel()
         KraftMitteilung.cancel()
         session.endRest()
         KraftAnzeige.end(except: nil)

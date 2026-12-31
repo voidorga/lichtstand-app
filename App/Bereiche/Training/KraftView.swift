@@ -212,7 +212,7 @@ struct KraftView: View {
                     }
                     .padding(.horizontal, 20)
                 } else if hasSets {
-                    KraftLeiste(control: control, pulse: nil, press: pressMain, show: show).padding(.horizontal, 18)
+                    KraftLeiste(control: control, pulse: control.pulse?.bpm, press: pressMain, show: show).padding(.horizontal, 18)
                 }
             }
             .padding(.bottom, hasHomeBar ? 0 : Theme.Space.m)

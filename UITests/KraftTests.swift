@@ -322,7 +322,7 @@ final class KraftTests: XCTestCase {
         user.tap("Training ändern"); user.tap("Einstellungen")
         XCTAssertTrue(user.sheetTitle("Einstellungen").waitForExistence(timeout: 8))
         user.settle(); user.photograph("kraft-einstellungen", in: self); see(small: user, "in den Einstellungen")
-        for name in ["Sätze automatisch ausfüllen", "Ton am Pausenende"] {
+        for name in ["Sätze automatisch ausfüllen", "Ton am Pausenende", "Puls auf dem Sperrbildschirm"] {
             let control = user.element(name, in: .switch)
             XCTAssertEqual(control.value as? String, "1", "\(name) ist am Anfang aus")
             user.toggle(name)
@@ -332,6 +332,45 @@ final class KraftTests: XCTestCase {
         XCTAssertTrue(user.sheetTitle("Standard-Pause").waitForExistence(timeout: 8)); user.settle()
         choose("1 Minute, 30 Sekunden", user); apply("Standard-Pause", user)
         XCTAssertTrue(waitFor(user.element("Standard-Pause", in: .button), value: "1 Minute, 30 Sekunden"))
+    }
+
+    /// Dynamic Island: Haken, −15, +15 und Play wirken ohne die App auf dasselbe Training, und nach dem Verwerfen ist sie weg.
+    /// Den Sperrbildschirm kann ein Bedientest nicht öffnen, dort stehen dieselben Ansichten (`testLiveAktivitaet`).
+    func testInsel() {
+        let user = begin(options: ["-puls"])
+        // Das kleine iPhone hat keine Insel.
+        guard user.app.frame.height > 800 else { return }
+        user.tap("Aufwärmsatz 1 starten"); user.expect("Satz abhaken"); user.settle()
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func picture(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        func press(_ name: String, until next: String) {
+            let button = system.buttons[name].firstMatch
+            guard button.isThere(within: 10) else { picture("insel-fehlt"); return XCTFail("„\(name)“ fehlt in der Insel") }
+            user.tapOutside(button)
+            XCTAssertTrue(system.buttons[next].firstMatch.waitForExistence(timeout: 20), "Nach „\(name)“ steht „\(next)“ nicht in der Insel")
+        }
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(user.app.wait(for: .runningBackground, timeout: 10) || user.app.state == .runningBackgroundSuspended, "Die App liegt nicht im Hintergrund")
+        user.settle(); picture("insel-kompakt-satz")
+        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.5)
+        XCTAssertTrue(system.buttons["Fertig"].firstMatch.waitForExistence(timeout: 10), "Die Insel geht nicht auf"); picture("insel-satz")
+        press("Fertig", until: "15 Sekunden länger"); picture("insel-pause")
+        press("15 Sekunden länger", until: "Satz starten")
+        press("Satz starten", until: "Fertig"); picture("insel-zweiter-satz")
+
+        user.app.activate()
+        user.expect("Aufwärmsatz 2 läuft"); user.expect("Aufwärmsatz 1 wieder öffnen"); user.settle()
+        user.tap("Training ändern"); user.tap("Training verwerfen")
+        let discard = user.app.alerts["Training verwerfen?"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 8)); user.settle()
+        user.tap(discard.buttons["Training verwerfen"]) { discard.waitForNonExistence(timeout: 8) }
+        XCUIDevice.shared.press(.home); user.settle(); picture("insel-weg")
+        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.5)
+        XCTAssertFalse(system.buttons["Fertig"].firstMatch.waitForExistence(timeout: 3), "Nach dem Verwerfen steht das Training noch in der Insel")
+        user.app.activate()
     }
 
     /// Tauschen, entfernen mit Rückfrage und verwerfen.
