@@ -463,19 +463,23 @@ struct Bediener {
     }
 
     /// Eigene Knöpfe, die kleiner als 44 × 44 Punkt sind. Bedienelemente von iOS legen ihre Trefferfläche selbst fest.
-    func smallTargets() -> [String] {
+    /// `inMenu`: Ein Menü von iOS ist offen. Seine Einträge sind immer 250 Punkt breit und in normaler Schrift 42 hoch, das legt iOS fest (gemessen im Lauf 52875850262).
+    /// Ausgelassen wird nur ein Knopf dieser Breite ab dieser Höhe, alles andere auf der Seite zählt weiter. Ist gar kein Menü offen, meldet es das, sonst bliebe die Ausnahme unbemerkt stehen.
+    func smallTargets(inMenu: Bool = false) -> [String] {
         guard let root = try? app.snapshot() else { return [] }
-        var found: [String] = [], open: [any XCUIElementSnapshot] = [root]
+        var found: [String] = [], open: [any XCUIElementSnapshot] = [root], hasMenu = false
         let system: Set<XCUIElement.ElementType> = [.navigationBar, .toolbar, .tabBar, .segmentedControl, .stepper, .datePicker, .keyboard]
         while let next = open.popLast() {
             if system.contains(next.elementType) { continue }
             let size = next.frame.size
+            if inMenu, next.elementType == .button, abs(size.width - 250) < 0.5, size.height > 41 { hasMenu = true; continue }
             // Die Griffe zum Umsortieren zeichnet iOS selbst.
             if next.elementType == .button, !next.label.contains("neu anordnen"), size.width > 0, size.height > 0, min(size.width, size.height) < 43.5 {
                 found.append("\(next.label) (\(Int(size.width)) × \(Int(size.height)))")
             }
             open += next.children
         }
+        if inMenu, !hasMenu { found.append("kein offenes Menü") }
         return found
     }
 
