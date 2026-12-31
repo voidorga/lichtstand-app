@@ -19,8 +19,9 @@ private final class FakeNotices: @unchecked Sendable {
     func remove(_ old: [String]) {
         let isMain = DispatchQueue.getSpecific(key: Self.isMain) == true
         let waits = locked { asked = true; held = held || isMain; return stuck && !isMain }
-        // Die Grenze ist nur die Notbremse. Neben allen anderen Tests kommt der Hauptthread manchmal erst nach Minuten wieder dran, in Lauf 52989340495 nach 395 Sekunden.
-        if waits { _ = answer.wait(timeout: .now() + 1_200) }
+        // Ohne Zeitgrenze: Neben allen anderen Tests kommt der Hauptthread manchmal erst nach Minuten wieder dran, in Lauf 52989340495 nach 395 Sekunden, und zwei Grenzen waren schon zu knapp.
+        // Einen echten Hänger beendet die Grenze des CI-Jobs. Wer mit `isStuck` beginnt, ruft deshalb auf jedem Weg `recover`.
+        if waits { answer.wait() }
         locked { ids.subtract(old); removals += 1 }
     }
     func add(_ id: String, _ done: @escaping @Sendable (Bool) -> Void) { locked { _ = ids.insert(id) }; done(true) }
@@ -58,6 +59,8 @@ struct DienstreiheTests {
     @Test("Der Hauptthread läuft weiter, während der Dienst nicht antwortet")
     func hauptthreadWartetNie() async throws {
         let line = ServiceLine<Topic>("test"), service = FakeNotices(isStuck: true)
+        // Auch wenn das Warten unten abbricht. Ein zweiter Ruf schadet nicht.
+        defer { service.recover() }
         let planned = plan(["abend"], line, service)
         while !service.isAsked { try await Task.sleep(for: .milliseconds(1)) }
         // Hier ist der Hauptthread schon wieder frei, der Aufruf hängt noch.
