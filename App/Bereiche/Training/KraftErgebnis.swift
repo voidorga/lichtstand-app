@@ -39,7 +39,13 @@ struct KraftErgebnis: View {
             .rueckfrage("Training löschen?", isPresented: $asksDelete) {
                 Button("Training löschen", role: .destructive) { Haptic.tap.play(); control.deleteFinished(); Task { await Rueckfragen.closed(); close() } }
                 Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
-            } message: { Text("Sätze und Werte verschwinden. Das lässt sich nicht zurücknehmen.") }
+            } message: { Text(deleteText) }
+    }
+
+    private var deleteText: String {
+        let photos = Trainingsfotos.shared.photos(of: session.id).count
+        let gone = photos == 0 ? "Sätze und Werte verschwinden." : photos == 1 ? "Sätze, Werte und das Foto verschwinden." : "Sätze, Werte und Fotos verschwinden."
+        return "\(gone) Das lässt sich nicht zurücknehmen."
     }
 
     private var ground: some View {

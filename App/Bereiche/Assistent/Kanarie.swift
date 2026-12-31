@@ -49,7 +49,7 @@ import SwiftUI
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person, .training, .ziel, .bild]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person, .training, .ziel, .bild, .trainingsfoto]
 
     /// Der Name aus dem Profil geht in keine Anfrage.
     static let person = Kanarienprobe(
@@ -165,8 +165,8 @@ struct KanarienView: View {
         guard model.phase == .ready, model.today != nil else { return }
         // Die Uhr der Beispieldaten läuft ab 19 Uhr mit. Beide Durchgänge brauchen dieselbe Zeit.
         Pruefansicht.fixedClock = model.clock
-        // Das Probebild soll in keinem späteren Test liegen.
-        defer { Pruefansicht.fixedClock = nil; Kanarienprobe.bild.clear(model) }
+        // Die Probebilder sollen in keinem späteren Test liegen.
+        defer { Pruefansicht.fixedClock = nil; Kanarienprobe.bild.clear(model); Kanarienprobe.trainingsfoto.clear(model) }
         // Zwei Anläufe: Mitternacht dazwischen ändert den Tag auch ohne Leck.
         for _ in 0..<2 {
             for probe in Kanarienprobe.all { probe.clear(model) }

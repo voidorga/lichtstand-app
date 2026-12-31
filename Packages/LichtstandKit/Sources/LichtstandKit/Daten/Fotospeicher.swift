@@ -8,8 +8,12 @@ public struct PhotoKind: Sendable, Hashable {
     public let longestSide: Int
     /// Ob neue Ordner dieser Art in die Gerätesicherung kommen, bis `PhotoStore.setBackup` etwas anderes sagt.
     let isBackedUp: Bool
+    /// So viele nimmt eine Kennung höchstens auf. `nil`: ohne Grenze.
+    public internal(set) var most: Int?
 
     public static let profile = PhotoKind(folder: "profil", longestSide: 1024, isBackedUp: true)
+    /// Fotos aus einem Krafttraining, die Kennung ist die des Trainings. In die Gerätesicherung kommen sie nur, wenn die Person es einschaltet.
+    public static let training = PhotoKind(folder: "training", longestSide: 2048, isBackedUp: false, most: 10)
     #if DEBUG
     /// Nur für die Probe im Simulator: eine Art, die nicht in die Gerätesicherung gehört.
     public static let probe = PhotoKind(folder: "probe", longestSide: 1024, isBackedUp: false)
@@ -74,12 +78,19 @@ public struct StoredPhoto: Sendable, Identifiable, Hashable {
     public let id: UUID, date: Date, url: URL
 }
 
+/// Was eine Art auf dem iPhone belegt.
+public struct PhotoUsage: Sendable, Equatable {
+    /// `owners`: zu wie vielen Kennungen mindestens ein Foto da ist.
+    public let photos: Int, owners: Int, bytes: Int
+    public init(photos: Int = 0, owners: Int = 0, bytes: Int = 0) { self.photos = photos; self.owners = owners; self.bytes = bytes }
+}
+
 /// Einziger Speicher für Fotos: `<Art>/<Kennung, zu der es gehört>/<Zeit>-<Kennung des Fotos>.jpg`.
 ///
 /// Der Dateiname ist der Eintrag. So können Datei und Liste nie auseinanderlaufen, und ein Foto verschwindet nur, wenn es jemand löscht.
 /// Fremde Dateien darin bleiben unberührt und erscheinen nirgends.
 public struct PhotoStore: Sendable {
-    public enum Problem: Error { case tooLarge, notExcluded }
+    public enum Problem: Error { case tooLarge, notExcluded, full }
 
     public let folder: URL
     public init(folder: URL) { self.folder = folder }
@@ -94,12 +105,23 @@ public struct PhotoStore: Sendable {
 
     @discardableResult public func add(_ photo: CleanPhoto, to owner: UUID, _ kind: PhotoKind, date: Date) throws -> StoredPhoto {
         guard max(photo.width, photo.height) <= kind.longestSide else { throw Problem.tooLarge }
+        if let most = kind.most, try photos(of: owner, kind).count >= most { throw Problem.full }
         try prepare(kind)
-        let place = self.place(of: owner, kind)
-        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true, attributes: Self.attributes)
+        let place = try makePlace(of: owner, kind)
         let stored = Self.stored(UUID(), milliseconds: Self.milliseconds(date), in: place)
         try photo.data.write(to: stored.url, options: Self.options)
         return stored
+    }
+
+    /// Ordner einer Kennung. Der Ordner der Art muss schon da sein: Löscht jemand in genau diesem Moment alles, scheitert das Foto, statt ihn ohne sein
+    /// Merkmal für die Gerätesicherung neu anzulegen.
+    func makePlace(of owner: UUID, _ kind: PhotoKind) throws -> URL {
+        let place = self.place(of: owner, kind)
+        do { try FileManager.default.createDirectory(at: place, withIntermediateDirectories: false, attributes: Self.attributes) } catch {
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: place.path, isDirectory: &isFolder), isFolder.boolValue else { throw error }
+        }
+        return place
     }
 
     /// Für Arten mit nur einem Foto. Zuerst liegt das neue da, dann gehen die alten: Reicht der Platz nicht, bleibt das bisherige.
@@ -119,8 +141,53 @@ public struct PhotoStore: Sendable {
     /// Alle Fotos zu einer Kennung.
     public func removeAll(of owner: UUID, _ kind: PhotoKind) throws { try Self.delete(place(of: owner, kind)) }
 
+    /// Alle Fotos dieser Art, auch von Kennungen, die es sonst nirgends mehr gibt. Der Ordner der Art bleibt und mit ihm die Wahl zur Gerätesicherung.
+    /// Lässt sich eines nicht löschen, gehen die übrigen trotzdem, danach kommt der Fehler.
+    public func removeAll(_ kind: PhotoKind) throws {
+        var problem: (any Error)?
+        for owner in try owners(kind) { do { try removeAll(of: owner, kind) } catch { problem = error } }
+        if let problem { throw problem }
+    }
+
     /// Alle Fotos jeder Art.
     public func erase() throws { try Self.delete(folder) }
+
+    // MARK: Übersicht
+
+    /// Kennungen mit einem Ordner dieser Art, auch einem leeren.
+    private func owners(_ kind: PhotoKind) throws -> [UUID] {
+        let place = self.place(of: kind)
+        guard FileManager.default.fileExists(atPath: place.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(atPath: place.path).compactMap { UUID(uuidString: $0) }
+    }
+
+    public func usage(_ kind: PhotoKind) throws -> PhotoUsage {
+        var count = 0, filled = 0, bytes = 0
+        for owner in try owners(kind) {
+            let photos = try self.photos(of: owner, kind)
+            count += photos.count; filled += photos.isEmpty ? 0 : 1
+            for photo in photos {
+                // Verschwindet eine Datei gerade, zählt sie nur nicht mehr mit.
+                bytes += (try? photo.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            }
+        }
+        return PhotoUsage(photos: count, owners: filled, bytes: bytes)
+    }
+
+    /// Dateien für den Export, benannt nach ihrer Zeit: „Training 2026-12-30 17-22.jpg“, bei derselben Minute mit Nummer dahinter.
+    public func exportFiles(_ kind: PhotoKind, name: String, calendar: Calendar) throws -> [String: URL] {
+        var files: [String: URL] = [:]
+        let all: [StoredPhoto] = try owners(kind).flatMap { try photos(of: $0, kind) }
+        for photo in all.sorted(by: { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }) {
+            let part = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: photo.date)
+            func two(_ number: Int?) -> String { (number ?? 0) < 10 ? "0\(number ?? 0)" : "\(number ?? 0)" }
+            let base = "\(name) \(part.year ?? 0)-\(two(part.month))-\(two(part.day)) \(two(part.hour))-\(two(part.minute))"
+            var number = 1, title = base
+            while files["\(title).jpg"] != nil { number += 1; title = "\(base) (\(number))" }
+            files["\(title).jpg"] = photo.url
+        }
+        return files
+    }
 
     // MARK: Gerätesicherung
 

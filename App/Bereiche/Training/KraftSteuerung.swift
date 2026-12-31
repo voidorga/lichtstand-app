@@ -502,6 +502,7 @@ final class KraftSteuerung {
         close()
         let id = session.id
         model.update(\.sessions, recompute: false) { $0.removeAll { $0.id == id && $0.end == nil } }
+        Trainingsfotos.shared.removeAll(of: id, model)
     }
 
     /// Sichert ein letztes Mal und lässt das Training offen in seinen Daten stehen. Danach ändert hier nichts mehr etwas.

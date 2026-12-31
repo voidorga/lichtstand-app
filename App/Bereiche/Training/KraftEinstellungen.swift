@@ -7,6 +7,7 @@ struct KraftEinstellungen: View {
     @Environment(AppModel.self) private var model
     @State private var changesRest = false
     @State private var showsPlates = false
+    @State private var showsPhotos = false
 
     private var rest: Int { model.data.settings.strength.defaultRest }
 
@@ -29,6 +30,8 @@ struct KraftEinstellungen: View {
                 FitnessGruppe {
                     Button { showsPlates = true } label: { FitnessZeile("Scheibenrechner", detail: "Stange und deine Scheiben", symbol: "circle.circle") { FitnessPfeil() } }
                         .buttonStyle(.tap)
+                    Button { showsPhotos = true } label: { FitnessZeile("Trainingsfotos", detail: "Sicherung und belegter Platz", symbol: "photo") { FitnessPfeil() } }
+                        .buttonStyle(.tap)
                 }
                 if KraftSteuerung.hasPulseSource {
                     FitnessGruppe {
@@ -41,6 +44,7 @@ struct KraftEinstellungen: View {
         .sheet(isPresented: $changesRest) {
             KraftPausenblatt("Standard-Pause", subtitle: "Für neue Übungen", seconds: rest) { seconds, _ in value(\.defaultRest).wrappedValue = seconds }
         }
+        .sheet(isPresented: $showsPhotos) { TrainingsfotosEinstellungen() }
         .sheet(isPresented: $showsPlates) { ScheibenRechner(weight: 60) }
     }
 

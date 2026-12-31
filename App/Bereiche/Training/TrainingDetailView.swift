@@ -20,6 +20,7 @@ struct TrainingDetailView: View {
         let workout = self.workout, session = model.strengthSession(for: workout)
         return TrainingSeite {
             TrainingKopf(workout: workout, minutes: workout.activeMinutes(in: session))
+            if let session { Fotostreifen(session: session) }
             TrainingKennzahlen(workout: workout, volume: session?.volumeKg)
             if let maximum { TrainingPuls(workout: workout, maximum: maximum) }
             TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: effortBinding).glassCard() }
@@ -80,6 +81,10 @@ struct TrainingDetailView: View {
     /// Löschbar ist nur, was in Lichtstand entstanden ist und nicht aus Apple Health kommt.
     private func canDelete(_ workout: Workout) -> Bool { workout.isManual || workout.id == workout.strengthSessionID }
 
+    private func hasPhotos(_ workout: Workout) -> Bool {
+        model.strengthSession(for: workout).map { !Trainingsfotos.shared.photos(of: $0.id).isEmpty } ?? false
+    }
+
     private func menu(_ workout: Workout) -> some View {
         Menu {
             Button("Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true }
@@ -91,7 +96,7 @@ struct TrainingDetailView: View {
                 if workout.isManual { model.deleteManualWorkout(workout.id) } else { model.deleteSession(workout.id) }
                 dismiss()
             }
-        } message: { Text("Deine Belastung wird danach neu berechnet.") }
+        } message: { Text(hasPhotos(workout) ? "Die Fotos verschwinden mit. Deine Belastung wird danach neu berechnet." : "Deine Belastung wird danach neu berechnet.") }
     }
 }
 

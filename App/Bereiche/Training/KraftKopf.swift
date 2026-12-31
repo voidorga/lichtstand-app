@@ -35,7 +35,8 @@ struct KraftEineZeile: View {
 
 /// Oben auf der Trainingsseite: Griff, Dauer und Name, „Fertig“ und das Menü. Bleibt beim Rollen stehen.
 struct KraftKopf<Actions: View>: View {
-    let control: KraftSteuerung, minimize: () -> Void, finish: () -> Void
+    /// `photos`: wie viele Fotos das Training schon hat. `shoot`: der Knopf dafür.
+    let control: KraftSteuerung, photos: Int, minimize: () -> Void, shoot: () -> Void, finish: () -> Void
     /// Das Menü „…“.
     @ViewBuilder let menu: () -> Actions
 
@@ -48,7 +49,7 @@ struct KraftKopf<Actions: View>: View {
                     KraftEineZeile(text: control.isPaused ? "Pausiert · \(control.session.title)" : control.session.title)
                         .font(.subheadline.weight(.medium)).foregroundStyle(control.isPaused ? Theme.Fitness.bright : Theme.Fitness.soft)
                 }
-                // Links von „Fertig“ ist Platz für einen weiteren Knopf in der Größe des Menüs.
+                camera.padding(.horizontal, -1)
                 Button(action: finish) {
                     Text("Fertig").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.Fitness.finishText).lineLimit(1).fixedSize()
                         .padding(.horizontal, 18).frame(minHeight: 44).background(Theme.Fitness.finish, in: .capsule).tapArea()
@@ -61,6 +62,19 @@ struct KraftKopf<Actions: View>: View {
         .padding(.bottom, Theme.Space.xs).contentShape(.rect)
         // Größer nähme der Kopf auf einem kleinen iPhone den Übungen den Platz.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var camera: some View {
+        Button(action: shoot) {
+            FitnessKreis("camera")
+                .overlay(alignment: .topTrailing) {
+                    if photos > 0 {
+                        Text(photos, format: .number).lineLimit(1).fixedSize().font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.Fitness.onSign)
+                            .padding(.horizontal, 5).frame(minWidth: 19, minHeight: 19).background(Theme.Fitness.notice, in: .capsule).offset(x: 2, y: -3)
+                    }
+                }
+        }
+        .buttonStyle(.tap).accessibilityLabel("Foto aufnehmen").accessibilityValue(photos > 0 ? TrainingText.count(photos, "Foto", "Fotos") : "")
     }
 
     /// Die Tippfläche ragt in den Kopf hinein, der Kopf selbst liegt darüber.
