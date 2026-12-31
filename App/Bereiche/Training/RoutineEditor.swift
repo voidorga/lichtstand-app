@@ -152,7 +152,10 @@ struct RoutineEditor: View {
                     if draft.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { open(.reorder) } }
                     if saving == nil {
                         Button("Kategorie ändern", systemImage: "square.grid.2x2") { open(.category) }
-                        Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { finishTyping(); asksDelete = true } }
+                        // Nach einem freien Training steht hier schon alles, gesichert ist sie aber noch nicht.
+                        if model.data.routines.contains(where: { $0.id == original.id }) {
+                            Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { finishTyping(); asksDelete = true } }
+                        }
                     }
                 } label: { Image(systemName: "ellipsis") }
                     .accessibilityLabel("Routine ändern")

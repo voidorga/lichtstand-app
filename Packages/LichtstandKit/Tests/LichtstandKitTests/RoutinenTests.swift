@@ -244,7 +244,7 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
     }
     private func sets(_ weight: Double, _ reps: Int...) -> [StrengthSet] { reps.map { StrengthSet(weightKg: weight, reps: $0) } }
 
-    /// Der Pokal steht an demselben Satz wie „Neuer Rekord“ im Training, nie im ersten Training und höchstens einmal je Training.
+    /// Der Pokal steht am wichtigsten Rekordsatz eines Trainings, also höchstens einmal, und nie im ersten Training.
     @Test func bestwerte() {
         let all = [training(35, sets(52.5, 8, 8)), training(28, sets(55, 8, 8, 7)), training(21, sets(55, 8, 8)), training(14, sets(55, 9) + sets(50, 12)), training(7, sets(50, 20)), training(0, sets(57.5, 5, 8, 6))]
         let entries = history(all.reversed()).entries

@@ -187,6 +187,9 @@ import Testing
         // An einem anderen Tag trainiert: Der Tag kommt mit dem Haken und geht mit ihm.
         let later = plans.tick(unit.id, in: plan.id, on: lastDay.adding(1))
         #expect(later == tick && plans[0].weeks[0][0].doneOn == lastDay.adding(1))
+        // Ein zweites Training aus derselben Einheit, wieder an einem anderen Tag: Der Haken bleibt beim ersten, auch wenn das zweite gelöscht wird.
+        let first = plans, second = plans.tick(unit.id, in: plan.id, on: lastDay.adding(3))
+        #expect(second == nil && plans == first)
         if let later { plans.untick(later) }
         #expect(plans == before)
         // Den Plan gibt es nicht mehr.

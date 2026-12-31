@@ -5,7 +5,7 @@ public struct ExerciseHistory: Sendable {
     /// Ein Training mit dieser Übung.
     public struct Entry: Identifiable, Sendable, Equatable {
         public let id: UUID, date: Date, title: String, sets: [StrengthSet], volumeKg: Double
-        /// Der Satz, der besser war als alles davor. Beim allerersten Training gibt es keinen.
+        /// Der wichtigste Rekordsatz dieses Trainings, das laufende Training markiert jeden. Beim allerersten Training gibt es keinen.
         public let recordID: UUID?
     }
 
@@ -69,7 +69,7 @@ public struct ExerciseHistory: Sendable {
             let blocks: [ExerciseBlock] = session.blocks.filter { $0.exerciseID == exerciseID }
             let sets: [StrengthSet] = blocks.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }
             guard !sets.isEmpty else { continue }
-            // Dieselbe Rechnung wie „Neuer Rekord“ im Training.
+            // Dieselbe Rechnung wie „Neuer Rekord“ im Training, hier nur der wichtigste.
             let record: UUID? = StrengthMath.record(in: sets, since: before)?.setID
             before += sets
             let volume: Double = sets.reduce(0) { $0 + $1.weightKg * Double($1.reps) }

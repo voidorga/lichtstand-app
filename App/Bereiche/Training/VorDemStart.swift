@@ -155,20 +155,36 @@ struct RoutineVorDemStart: View {
     let routineID: UUID
     @State private var device = KraftGeraet.phone
     @State private var sheet: Blatt?
+    /// Bis das Blatt ganz weg ist.
+    @State private var isCovered = false
 
-    private enum Blatt: String, Identifiable { case edit, settings; var id: String { rawValue } }
+    /// Mit der Routine, sonst wäre das Blatt schon leer, während es nach dem Löschen noch schließt.
+    private enum Blatt: Identifiable {
+        case edit(Routine), settings
+        var id: String { switch self { case .edit: "edit"; case .settings: "settings" } }
+    }
+
+    private var routine: Routine? { model.data.routines.first { $0.id == routineID } }
 
     var body: some View {
-        if let routine = model.data.routines.first(where: { $0.id == routineID }) { page(routine) } else {
-            Theme.page.ignoresSafeArea().onAppear { dismiss() }
+        ZStack {
+            if let routine { page(routine) } else { Theme.page.ignoresSafeArea().onAppear { if !isCovered { dismiss() } } }
+        }
+        // Im Blatt gelöscht: Zurück geht es erst, wenn es ganz zu ist. Beides zugleich nähme iOS nicht immer an.
+        .sheet(item: $sheet, onDismiss: { isCovered = false; if routine == nil { dismiss() } }) { sheet in
+            switch sheet {
+            case .edit(let routine): RoutineEditor(routine: routine)
+            case .settings: KraftEinstellungen()
+            }
         }
     }
+    private func show(_ new: Blatt) { isCovered = true; sheet = new }
 
     private func page(_ routine: Routine) -> some View {
         ScrollView {
             VStack(spacing: 0) {
                 head(routine)
-                RoutineVorschau(routine: routine) { sheet = .edit }
+                RoutineVorschau(routine: routine) { show(.edit(routine)) }
             }
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xl)
         }
@@ -185,15 +201,9 @@ struct RoutineVorDemStart: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Mehr", systemImage: "ellipsis") {
-                    Button("Routine bearbeiten", systemImage: "pencil") { sheet = .edit }
-                    Button("Einstellungen", systemImage: "gearshape") { sheet = .settings }
+                    Button("Routine bearbeiten", systemImage: "pencil") { show(.edit(routine)) }
+                    Button("Einstellungen", systemImage: "gearshape") { show(.settings) }
                 }
-            }
-        }
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .edit: RoutineEditor(routine: routine)
-            case .settings: KraftEinstellungen()
             }
         }
     }

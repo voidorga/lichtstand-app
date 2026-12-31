@@ -24,7 +24,7 @@ struct KraftAbschluss: View {
 private struct KraftAnstrengung: View {
     @Environment(\.dismiss) private var dismiss
     let control: KraftSteuerung
-    /// Beginnt in der Mitte der Skala, wie im Entwurf. Hat eine Mitteilung die Seite geschlossen, hält `keptEffort` die Wahl.
+    /// Beginnt in der Mitte der Skala, wie im Entwurf. Bis zum Sichern oder Verwerfen hält `keptEffort` die Wahl, egal was die Seite schließt.
     @State private var value: Int
     /// Gilt ab dem Öffnen: Wer hier überlegt, trainiert nicht mehr.
     @State private var end: Date
@@ -62,7 +62,7 @@ private struct KraftAnstrengung: View {
 
     private var back: some View {
         HStack {
-            Button { control.keptEffort = nil; dismiss() } label: { FitnessKreis("chevron.left", size: 45) }.buttonStyle(.tap).accessibilityLabel("Zurück zum Training")
+            Button { dismiss() } label: { FitnessKreis("chevron.left", size: 45) }.buttonStyle(.tap).accessibilityLabel("Zurück zum Training")
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.Space.l).padding(.top, isTight ? 10 : Theme.Space.l)

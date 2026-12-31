@@ -150,11 +150,12 @@ public struct PlanTick: Codable, Sendable, Hashable {
 }
 
 public extension [TrainingPlan] {
-    /// Hakt eine Einheit über ein Training an diesem Tag ab. `nil`, wenn es sie nicht gibt oder sie es schon war: Dann gehört der Haken jemand anderem.
+    /// Hakt eine Einheit über ein Training an diesem Tag ab. `nil`, wenn es sie nicht gibt oder sie es schon war: Dann gehört der Haken jemand anderem
+    /// und behält seinen Tag. Sonst stünde er nach dem Löschen dieses Trainings an einem Tag ohne Training.
     mutating func tick(_ unitID: UUID, in planID: UUID, on day: DayKey) -> PlanTick? {
-        guard let p = firstIndex(where: { $0.id == planID }), let unit = self[p].weeks.joined().first(where: { $0.id == unitID }) else { return nil }
+        guard let p = firstIndex(where: { $0.id == planID }), let unit = self[p].weeks.joined().first(where: { $0.id == unitID }), !unit.isDone else { return nil }
         self[p].complete(unitID, on: day)
-        return unit.isDone ? nil : PlanTick(planID: planID, unitID: unitID)
+        return PlanTick(planID: planID, unitID: unitID)
     }
     mutating func untick(_ tick: PlanTick) {
         guard let p = firstIndex(where: { $0.id == tick.planID }) else { return }

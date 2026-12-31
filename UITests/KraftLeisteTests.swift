@@ -109,7 +109,7 @@ final class KraftLeisteTests: XCTestCase {
         user.tap(user.app.buttons["Abbrechen"].firstMatch) { user.sheetTitle("Rückblick").waitForNonExistence(timeout: 8) }
     }
 
-    /// Mitten im Eintragen kommt eine Mitteilung: Die eigene Übung und die gewählte Anstrengung stehen danach wieder da. Erst „Verwerfen“ und „Zurück“ vergessen sie.
+    /// Mitten im Eintragen kommt eine Mitteilung: Die eigene Übung und die gewählte Anstrengung stehen danach wieder da. Die Übung vergisst erst „Verwerfen“, die Anstrengung bleibt auch nach „Zurück“.
     func testEntwuerfe() {
         let user = begin(), name = user.app.textFields["Name der Übung"].firstMatch
         openOwnExercise(user)
@@ -136,7 +136,7 @@ final class KraftLeisteTests: XCTestCase {
         open(user); end(user); XCTAssertEqual(dial.value as? String, "8 von 10, Sehr hart", "Die gewählte Anstrengung ist weg")
         user.photograph("kraftleiste-entwurf-anstrengung", in: self)
         user.tap("Zurück zum Training"); XCTAssertTrue(dial.waitForNonExistence(timeout: 8)); user.settle()
-        end(user); XCTAssertEqual(dial.value as? String, "6 von 10, Fordernd", "Nach „Zurück zum Training“ bleibt die alte Wahl")
+        end(user); XCTAssertEqual(dial.value as? String, "8 von 10, Sehr hart", "„Zurück zum Training“ vergisst die gewählte Anstrengung")
     }
 
     /// Läuft schon ein Training, öffnet jeder Start dieses, und kein zweites beginnt.
