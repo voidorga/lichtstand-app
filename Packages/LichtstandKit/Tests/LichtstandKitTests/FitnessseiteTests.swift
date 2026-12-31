@@ -170,7 +170,7 @@ import Testing
         s.retime(start: after(10), end: after(40))
         #expect(s.start == after(10) && s.end == after(40) && s.setTimes == after(30)...after(32))
         // Ohne Satzzeiten, etwa nachgetragen, passt jede Zeit.
-        #expect(session().shift(start: at(lastDay, 10), end: at(lastDay, 10.25)) == -7 * 3600)
+        #expect(session().shift(start: at(lastDay, 10), end: at(lastDay, 10.25)) == -25_200.0)
     }
 
     /// Ein nachgetragenes Training ohne Sätze trägt seinen Haken wie eines mit Sätzen.
