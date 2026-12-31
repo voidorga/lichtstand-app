@@ -359,7 +359,7 @@ final class BilderTests: XCTestCase {
             user.tap(create.firstMatch); XCTAssertTrue(user.element("Neuer Eintrag").waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
 
             user = Bediener("einstellungen", options: options)
-            user.tap("Profil"); user.expect("Zielwerte"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
+            user.tap("Profil"); user.expect("Über dich"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
             user = Bediener("einstellungen", options: options)
             user.tap("Profil"); user.tap("Erklärung zu Über dich"); user.expect("Die Größe hilft beim Kalorienziel"); user.settle(); user.photograph("\(name)-erklaerung", in: self)
 
@@ -371,7 +371,7 @@ final class BilderTests: XCTestCase {
             user = Bediener("verlauf", options: options)
             user.tap("Erklärung"); user.expect("Die farbige Fläche zeigt"); user.settle(); user.photograph("\(name)-verlauf", in: self)
             user = Bediener("koerper", options: options)
-            user.tap("Vertrauen"); user.expect("Die Zahl sagt, wie vollständig"); user.settle(); user.photograph("\(name)-vertrauen", pages: 2, in: self)
+            user.tap("Vertrauen"); user.expect("Uhr und iPhone zeigen, wie du lebst"); user.settle(); user.photograph("\(name)-vertrauen", pages: 2, in: self)
         }
     }
 }

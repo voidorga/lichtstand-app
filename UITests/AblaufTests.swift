@@ -710,8 +710,7 @@ final class AblaufTests: XCTestCase {
         // Die Schreibmarke steht am Ende, also muss die letzte Zeile frei liegen. Die Eingabetaste schließt die Tastatur, statt einen Absatz zu schreiben.
         seeAboveKeyboard(goalField(user), "Die Zeile mit der Schreibmarke", user)
         user.app.typeText("\n"); XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
-        user.settle(); user.photograph("ziel-gross-fertig", pages: 3, in: self)
-        user.expectBelow("120 von 120 Zeichen")
+        user.expect("120 von 120 Zeichen"); user.settle(); user.photograph("ziel-gross-fertig", pages: 3, in: self)
         let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe beim Schreiben: \(small.joined(separator: ", "))")
         XCTAssertTrue(user.reach(user.app.buttons["Sichern"].firstMatch), "„Sichern“ ist nicht zu erreichen"); save(user)
         user.expect("Jeden Tag etwas mehr"); user.settle(); user.photograph("ziel-gross-profil", pages: 3, in: self)
