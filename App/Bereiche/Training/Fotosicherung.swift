@@ -3,7 +3,7 @@ import LichtstandUI
 import Photos
 import SwiftUI
 
-/// Legt ein Trainingsfoto auf Wunsch in die Fotos-App. Gefragt wird nur nach dem Recht, etwas hinzuzufügen: Die Mediathek selbst sieht Lichtstand nie.
+/// Legt ein Trainingsfoto oder ein geteiltes Bild auf Wunsch in die Fotos-App. Gefragt wird nur nach dem Recht, etwas hinzuzufügen: Die Mediathek selbst sieht Lichtstand nie.
 /// Der einzige Weg dorthin (`Scripts/pruefe.sh`).
 @MainActor @Observable final class Fotosicherung {
     private(set) var isBusy = false
@@ -12,12 +12,15 @@ import SwiftUI
     var isDenied = false
     var hasFailed = false
 
-    func save(_ photo: StoredPhoto) async {
-        guard !isBusy else { return }
+    func save(_ photo: StoredPhoto) async { await save(photo.url, date: photo.date) }
+
+    /// `true`: Das Bild liegt in der Fotos-App.
+    @discardableResult func save(_ file: URL, date: Date) async -> Bool {
+        guard !isBusy else { return false }
         isBusy = true
         defer { isBusy = false }
-        guard await Self.isAllowed() else { isDenied = true; return }
-        do { try await Self.write(photo); savedCount += 1; Haptic.success.play() } catch { Haptic.warning.play(); hasFailed = true }
+        guard await Self.isAllowed() else { isDenied = true; return false }
+        do { try await Self.write(file, date: date); savedCount += 1; Haptic.success.play(); return true } catch { Haptic.warning.play(); hasFailed = true; return false }
     }
 
     private nonisolated static func isAllowed() async -> Bool {
@@ -27,8 +30,7 @@ import SwiftUI
         return switch await PHPhotoLibrary.requestAuthorization(for: .addOnly) { case .authorized, .limited: true; default: false }
     }
 
-    private nonisolated static func write(_ photo: StoredPhoto) async throws {
-        let url = photo.url, date = photo.date
+    private nonisolated static func write(_ url: URL, date: Date) async throws {
         try await PHPhotoLibrary.shared().performChanges {
             let asset = PHAssetCreationRequest.forAsset()
             asset.creationDate = date

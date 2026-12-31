@@ -11,6 +11,7 @@ struct TrainingDetailView: View {
     @State private var effort: Double?
     @State private var maximum: Double?
     @State private var asksDelete = false
+    @State private var showsShare = false
 
     init(workout: Workout) { original = workout; _effort = State(initialValue: workout.effort) }
 
@@ -28,7 +29,11 @@ struct TrainingDetailView: View {
         }
         .trainingScreen(workout.kind.trainingColor)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if canDelete(workout) { ToolbarItem(placement: .primaryAction) { menu(workout) } } }
+        .toolbar {
+            if session?.end != nil { ToolbarItem(placement: .primaryAction) { Button("Teilen", systemImage: "square.and.arrow.up") { Haptic.tap.play(); showsShare = true } } }
+            if canDelete(workout) { ToolbarItem(placement: .primaryAction) { menu(workout) } }
+        }
+        .sheet(isPresented: $showsShare) { if let session { TeilenSeite(session: session) } }
         .onAppear {
             effort = workout.effort ?? session?.effort
             maximum = HeartZones.maxHeartRate(profile: model.data.profile, peaks: model.pulsePeaks, on: workout.start)
@@ -82,7 +87,7 @@ struct TrainingDetailView: View {
     private func canDelete(_ workout: Workout) -> Bool { workout.isManual || workout.id == workout.strengthSessionID }
 
     private func hasPhotos(_ workout: Workout) -> Bool {
-        model.strengthSession(for: workout).map { !Trainingsfotos.shared.photos(of: $0.id).isEmpty } ?? false
+        model.strengthSession(for: workout).map { !Trainingsfotos.shared.all(of: $0.id).isEmpty } ?? false
     }
 
     private func menu(_ workout: Workout) -> some View {

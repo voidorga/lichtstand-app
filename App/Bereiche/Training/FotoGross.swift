@@ -14,18 +14,21 @@ struct FotoGross: View {
     @State private var asksRemove = false
     @State private var problem: String?
     @State private var saving = Fotosicherung()
+    @State private var sharing: StrengthSession?
 
     init(training: UUID, first: StoredPhoto) { self.training = training; _chosen = State(initialValue: first.id) }
 
-    private var list: [StoredPhoto] { photos.photos(of: training) }
+    private var list: [StoredPhoto] { photos.all(of: training) }
     private var current: StoredPhoto? { list.first { $0.id == chosen } }
+    /// Teilen lässt sich erst ein beendetes Training.
+    private var finished: StrengthSession? { model.fotoSession(training).flatMap { $0.end == nil ? nil : $0 } }
 
     var body: some View {
         VStack(spacing: Theme.Space.l) {
             head
             TabView(selection: $chosen) {
                 ForEach(list) { photo in
-                    FotoBild(photo: photo, side: 2048, isWhole: true).accessibilityHidden(false).accessibilityElement().accessibilityLabel(name(photo)).accessibilityAddTraits(.isImage).tag(photo.id)
+                    FotoBild(photo: photo, side: 2048, isWhole: true, corner: photo.isShared ? 26 : 0).accessibilityHidden(false).accessibilityElement().accessibilityLabel(name(photo)).accessibilityAddTraits(.isImage).tag(photo.id)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -36,8 +39,9 @@ struct FotoGross: View {
         .background { Theme.Fitness.camera.ignoresSafeArea() }.umbruchwache()
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .modifier(FotosicherungFrage(saving: saving))
-        .rueckfrage("Foto löschen?", isPresented: $asksRemove) {
-            Button("Foto löschen", role: .destructive) { Haptic.tap.play(); remove() }
+        .sheet(item: $sharing) { TeilenSeite(session: $0, first: current.flatMap { $0.isShared ? nil : $0 }) }
+        .rueckfrage(current?.isShared == true ? "Bild löschen?" : "Foto löschen?", isPresented: $asksRemove) {
+            Button(current?.isShared == true ? "Bild löschen" : "Foto löschen", role: .destructive) { Haptic.tap.play(); remove() }
             Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksRemove = false }
         } message: { Text(Self.removeText) }
     }
@@ -48,7 +52,7 @@ struct FotoGross: View {
             Button { dismiss() } label: { FotoKnopf("xmark", fill: Theme.Fitness.glass) }.buttonStyle(.tap).accessibilityLabel("Schließen")
             VStack(spacing: 1) {
                 if let current {
-                    Text.ganz(model.fotoTitle(current, in: session)).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz(current.isShared ? "Geteiltes Bild" : model.fotoTitle(current, in: session)).font(.headline).foregroundStyle(Theme.text)
                     Text("\(current.date.formatted(Date.FormatStyle(locale: TrainingText.german).day().month(.wide))), \(Format.time(current.date))").lineLimit(1).font(.footnote).foregroundStyle(Theme.Fitness.soft)
                 }
             }
@@ -65,7 +69,10 @@ struct FotoGross: View {
                     ForEach(list) { photo in
                         let isOn = photo.id == chosen, shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
                         Button { chosen = photo.id } label: {
-                            FotoBild(photo: photo, side: 200).frame(width: 44, height: 56).clipShape(shape).opacity(isOn ? 1 : 0.6)
+                            FotoBild(photo: photo, side: 200).frame(width: 44, height: 56).background(Theme.Fitness.picture).overlay {
+                                if photo.isShared { Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).shadow(color: Theme.Fitness.textShade, radius: 4) }
+                            }
+                            .clipShape(shape).opacity(isOn ? 1 : 0.6)
                                 .overlay { if isOn { shape.strokeBorder(Theme.text, lineWidth: 2) } }.contentShape(shape)
                         }
                         .buttonStyle(.tap(.select)).accessibilityLabel(name(photo)).accessibilityAddTraits(isOn ? .isSelected : []).id(photo.id)
@@ -82,17 +89,25 @@ struct FotoGross: View {
 
     private var actions: some View {
         HStack(spacing: 9) {
-            Button { if let current { Task { await saving.save(current) } } } label: { FitnessKnopfText("Sichern", symbol: "square.and.arrow.down") }.buttonStyle(.fitness).disabled(saving.isBusy)
+            if let finished {
+                let isShared = current?.isShared == true
+                Button { sharing = finished } label: { FitnessKnopfText(isShared ? "Nochmal teilen" : "Teilen", symbol: "square.and.arrow.up") }.buttonStyle(.fitness(.second)).layoutPriority(isShared ? 1 : 0)
+                save(.second)
+            } else { save(.main) }
             Button { asksRemove = true } label: {
                 Image(systemName: "trash").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.Fitness.danger).frame(width: 54, height: 54).background(Theme.Fitness.chip, in: .circle).contentShape(.circle)
             }
-            .buttonStyle(.tap).accessibilityLabel("Foto löschen")
+            .buttonStyle(.tap).accessibilityLabel(current?.isShared == true ? "Bild löschen" : "Foto löschen")
         }
         .overlay(alignment: .top) { if list.count < 2 { FotosicherungMeldung(saving: saving).offset(y: -58) } }
         .padding(.horizontal, 20).padding(.bottom, Theme.Space.s)
     }
 
-    private func name(_ photo: StoredPhoto) -> String { "Foto von \(TrainingText.fotoTime(photo.date, in: model.fotoSession(training)))" }
+    private func save(_ kind: FitnessButtonStyle.Kind) -> some View {
+        Button { if let current { Task { await saving.save(current) } } } label: { FitnessKnopfText("Sichern", symbol: "square.and.arrow.down") }.buttonStyle(.fitness(kind)).disabled(saving.isBusy)
+    }
+
+    private func name(_ photo: StoredPhoto) -> String { "\(photo.isShared ? "Geteiltes Bild" : "Foto") von \(TrainingText.fotoTime(photo.date, in: model.fotoSession(training)))" }
 
     /// Danach steht das nächste da, nach dem letzten schließt die Seite.
     private func remove() {

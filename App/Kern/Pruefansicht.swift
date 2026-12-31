@@ -15,7 +15,7 @@ enum Pruefansicht: String, CaseIterable {
     /// Seiten von „Plan erstellen“.
     case planVorlagen, planVorschau, planSelbst
     /// Fotos an einem beendeten Training, siehe `TrainingsfotosBeispiel`.
-    case trainingsfotos, trainingMitFotos
+    case trainingsfotos, trainingMitFotos, trainingTeilen
     case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
@@ -301,6 +301,7 @@ enum Pruefansicht: String, CaseIterable {
         case .trainingsdetail:
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .trainingMitFotos: TrainingsfotosBeispiel(showsDetail: true)
+        case .trainingTeilen: TrainingsfotosBeispiel(showsDetail: false, isShare: true)
         case .plaene: PlaeneView()
         case .plan: if let plan = model.data.plans.first { PlanDetailView(planID: plan.id) }
         case .plaeneAlle: PlanBeispiel(show: .all)
