@@ -93,7 +93,8 @@ final class KraftTests: XCTestCase {
         guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
         user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
         user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft")
-        let open = user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " starten", "Nächsten Satz starten"))
+        // Nur Zeilen von Sätzen: Kacheln der Seite dahinter enden auch auf „ starten“.
+        let open = user.app.buttons.matching(NSPredicate(format: "label MATCHES %@", "(Satz|.*satz) [0-9]+ starten"))
         for _ in 0..<8 where open.count > 0 {
             let before = open.count, name = String(open.firstMatch.label.dropLast(" starten".count))
             guard let number = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", "))) else { return XCTFail("Die Nummer von „\(name)“ fehlt") }
@@ -162,7 +163,7 @@ final class KraftTests: XCTestCase {
         user.photograph("kraft-zurueckgefedert", in: self)
         user.drag(from: 0.115, to: 0.6, x: 0.3)
         user.expect("Läuft gerade"); user.settle(); user.photograph("kraft-heruntergezogen", in: self)
-        user.tap("Weitermachen"); user.expect("Training ändern")
+        carryOn(user); user.expect("Training ändern")
     }
 
     /// Ein vor dem Verkleinern geändertes Gewicht füllt auch danach noch die folgenden gleichen Sätze.
@@ -172,7 +173,7 @@ final class KraftTests: XCTestCase {
         user.type("162,5", into: field("Satz 1, Gewicht in Kilogramm", user))
         user.tap(user.app.buttons["Weiter"]) { user.app.buttons["Dauer"].waitForExistence(timeout: 8) }
         closeKeyboard(user)
-        user.tap("Training verkleinern"); user.expect("Läuft gerade"); user.tap("Weitermachen"); user.expect("Training ändern"); user.settle()
+        user.tap("Training verkleinern"); user.expect("Läuft gerade"); carryOn(user); user.expect("Training ändern"); user.settle()
         user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
         XCTAssertTrue(waitFor(field("Satz 2, Gewicht in Kilogramm", user), value: "162,5"), "Der nächste gleiche Satz ist nach dem Weitermachen nicht ausgefüllt")
     }
@@ -189,7 +190,7 @@ final class KraftTests: XCTestCase {
         // Nach dem Verkleinern und Weitermachen ist alles noch da.
         user.tap("Training verkleinern")
         user.expect("Läuft gerade"); user.settle(); user.photograph("kraft-weitermachen", in: self)
-        user.tap("Weitermachen")
+        carryOn(user)
         XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "value == %@", "Es lief rund")).firstMatch.waitForExistence(timeout: 8), "Der Rückblick ist nach dem Weitermachen weg")
     }
 
@@ -298,7 +299,8 @@ final class KraftTests: XCTestCase {
         XCTAssertEqual(weight.value as? String, "162,5")
         user.tap("Satz abhaken")
         XCTAssertTrue(user.app.buttons["Satz 1 wieder öffnen"].firstMatch.waitForExistence(timeout: 8), "Der Satz ist nicht abgehakt")
-        XCTAssertEqual(field("Satz 2, Gewicht in Kilogramm", user).value as? String, "162,5", "Der nächste gleiche Satz ist nicht ausgefüllt")
+        user.photograph("kraft-ausgefuellt", in: self)
+        XCTAssertTrue(waitFor(field("Satz 2, Gewicht in Kilogramm", user), value: "162,5"), "Der nächste gleiche Satz ist nicht ausgefüllt")
 
         user.tap("Nächsten Satz starten"); user.expect("Satz 2 läuft"); user.expect("Neuer Rekord")
         user.settle(); user.photograph("kraft-rekord", in: self)
@@ -433,6 +435,12 @@ final class KraftTests: XCTestCase {
     private func count(_ name: String, _ user: Bediener) -> Int { user.app.buttons.matching(NSPredicate(format: "label == %@", name)).count }
 
     /// Hinter den Wiederholungen schließt „Weiter“ die Tastatur.
+    /// Die Karte steht oben auf der Seite. Zum Start war sie nach unten gerollt.
+    private func carryOn(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(user.reach(user.element("Weitermachen", in: .button)), "„Weitermachen“ ist nicht zu erreichen", file: file, line: line)
+        user.tap("Weitermachen", file: file, line: line)
+    }
+
     private func closeKeyboard(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         user.tap(user.app.buttons["Weiter"].firstMatch, file: file, line: line) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
     }
