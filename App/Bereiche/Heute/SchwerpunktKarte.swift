@@ -6,6 +6,7 @@ import SwiftUI
 struct SchwerpunktKarte: View {
     let focus: Focus, report: DayReport
     @Environment(AppRouter.self) private var router
+    @Environment(AppModel.self) private var model
 
     private var score: DayScore? {
         switch focus { case .sleep: .sleep; case .recovery: .recovery; case .training: .load; case .food: nil }
@@ -16,20 +17,20 @@ struct SchwerpunktKarte: View {
             VStack(alignment: .leading, spacing: Abstand.header) {
                 SectionHeader(focus.name)
                 Button { router.show(.score(score)) } label: { card(score) }.buttonStyle(.card)
-                    .accessibilityLabel("Schwerpunkt \(focus.name): \(headline). \(detail)").accessibilityIdentifier("schwerpunkt")
+                    .accessibilityLabel("Schwerpunkt \(focus.name): \(texts.headline). \(texts.detail)").accessibilityIdentifier("schwerpunkt")
             }
         } else { TodayNutrition(report: report.nutrition) }
     }
 
     private func card(_ score: DayScore) -> some View {
-        let value = score.value(report)
+        let texts = self.texts
         return HStack(spacing: Theme.Space.m) {
             ZeichenReihe(alignment: .center, spacing: Theme.Space.l) {
-                IconRing(focus.symbol, color: focus.color, fraction: min(max((value ?? 0) / 100, 0), 1)).frame(width: 56, height: 56)
+                IconRing(focus.symbol, color: focus.color, fraction: min(max((report.reading(score)?.value ?? 0) / 100, 0), 1)).frame(width: 56, height: 56)
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(headline).font(.headline).foregroundStyle(Theme.text)
-                    Text.ganz(detail).font(.subheadline).foregroundStyle(Theme.textSoft)
+                    Text.ganz(texts.headline).font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz(texts.detail).font(.subheadline).foregroundStyle(Theme.textSoft)
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
@@ -39,21 +40,20 @@ struct SchwerpunktKarte: View {
         .glassCard()
     }
 
-    private var headline: String {
-        switch focus {
-        case .sleep: report.sleep?.headline ?? "Noch keine Nacht"
-        case .recovery: report.recovery?.headline ?? "Noch kein Wert"
-        case .training: report.load?.headline ?? "Noch keine Belastung"
-        case .food: ""
-        }
-    }
-
-    private var detail: String {
-        switch focus {
-        case .sleep: report.sleep.map { "\(Format.duration($0.asleepMinutes)) geschlafen, Bedarf \(Format.duration($0.needMinutes))" } ?? "Schlaf kommt aus Apple Health, etwa von einer Apple Watch."
-        case .recovery: report.recovery.map { "\(Format.number($0.score)) von 100, \(HeuteText.recoveryWord($0))" } ?? (report.recoveryGap ?? .night).text
-        case .training: report.load.map { "\(Format.number($0.score)) von 100. \($0.target.text)" } ?? "Sie entsteht aus Puls, Trainings und Bewegung."
-        case .food: ""
+    /// Dieselben drei Zustände wie am Ring darüber: Ein geschätzter Wert steht nie ohne „geschätzt“ da, und ein leerer nennt den Grund.
+    private var texts: (headline: String, detail: String) {
+        guard let score else { return ("", "") }
+        switch RingSet(report, source: model.healthSource)[score] {
+        case .sure:
+            switch score {
+            case .sleep: return report.sleep.map { ($0.headline, "\(Format.duration($0.asleepMinutes)) geschlafen, Bedarf \(Format.duration($0.needMinutes))") } ?? ("", "")
+            case .recovery: return report.recovery.map { ($0.headline, "\(Format.number($0.score)) von 100, \(HeuteText.recoveryWord($0))") } ?? ("", "")
+            case .load: return report.load.map { ($0.headline, "\(Format.number($0.score)) von 100. \($0.target.text)") } ?? ("", "")
+            }
+        case .estimated(_, let reason):
+            return (report.reading(score).map { $0.full("\(Format.number($0.value)) von 100") } ?? Ring.mark, reason.text)
+        case .missing(let gap):
+            return (score == .load ? "Noch keine Belastung" : "Noch kein Wert", gap.text(model.healthSource))
         }
     }
 }
