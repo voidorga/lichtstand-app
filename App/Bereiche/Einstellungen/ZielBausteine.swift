@@ -9,6 +9,8 @@ struct ZielSeite<Content: View>: View {
     let isChanged: Bool
     /// `false`: Eine Eingabe passt noch nicht.
     var isValid = true
+    /// Die Zeilen zeigen Griffe zum Verschieben.
+    var isEditing = false
     /// Was beim Schließen verloren ginge.
     var unsaved = "Dein neues Ziel ist noch nicht gesichert."
     /// Zahlenfeld der Seite. Die Zifferntastatur hat keine Taste zum Schließen, dafür steht dann „Fertig“ darüber.
@@ -21,6 +23,7 @@ struct ZielSeite<Content: View>: View {
     var body: some View {
         RisingPage(close: { if isChanged { asksToDiscard = true } else { dismiss() } }) {
             Form { content }
+                .environment(\.editMode, .constant(isEditing ? .active : .inactive))
                 .unterLeisteAusblenden().hauptknopf("Sichern", isLocked: !isChanged || !isValid) { save(); dismiss() }.lichtForm()
                 .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
                 .toolbar {

@@ -4,15 +4,16 @@ import SwiftUI
 
 /// Welche Seite eine Zeile unter „Zielwerte“ öffnet. Kalorien, Wasser und Gewicht gibt es auch in der Ernährung hinter „Ziele anpassen“.
 enum ProfilZiel: String, Identifiable {
-    case sleep, energy, water, weight
+    case sleep, energy, water, caffeine, weight
     var id: String { rawValue }
 
-    /// `done`: gesichert. Der Schlaf meldet es nicht, ihn gibt es nur im Profil.
+    /// `done`: gesichert. Schlaf und Koffein melden es nicht, beide gibt es nur im Profil.
     @MainActor @ViewBuilder func sheet(done: @escaping () -> Void = {}) -> some View {
         switch self {
         case .sleep: SchlafzielBlatt()
         case .energy: KalorienSeite(done: done)
         case .water: WasserSeite(done: done)
+        case .caffeine: KoffeinSeite()
         case .weight: GewichtSeite(done: done)
         }
     }
@@ -30,7 +31,13 @@ struct ProfilZielwerte: View {
     var body: some View {
         Section {
             ZielwertZeile(title: "Schlaf", symbol: "moon.fill", color: Theme.sleep, value: Format.duration(sleep), detail: profile.ownSleepGoal == nil ? "Nach Empfehlung" : nil) { open(.sleep) }.formularZeile()
-            ForEach(NaehrZiel.all) { target in ZielwertZeile(target, model) { open(target.id) }.formularZeile() }
+            ForEach(NaehrZiel.all) { target in
+                ZielwertZeile(target, model, detail: target.id == .water ? "Ziel und Standardgetränke" : nil) { open(target.id) }.formularZeile()
+                // Koffein hat kein Ziel, nur eigene Getränke.
+                if target.id == .water {
+                    ZielwertZeile(title: "Koffein", symbol: "cup.and.saucer.fill", color: Theme.goldEdge, value: nil, detail: "Standardgetränke") { open(.caffeine) }.formularZeile()
+                }
+            }
         } header: {
             FormTitel("Zielwerte", info: ["An deinem Schlafziel misst Lichtstand deinen Schlaf. Ein eigenes Ziel ändert sich nicht von selbst, sonst gilt die Empfehlung für dein Alter. Zuschläge für Belastung und Schlafdefizit kommen immer dazu.",
                                           "Kalorien, Protein, Wasser und Gewicht sind dieselben Ziele wie auf der Seite Ernährung. Jedes hat seine eigene Seite."])
@@ -56,7 +63,7 @@ private struct NaehrZiel: Identifiable {
             return ("\(Format.number(energy.kcal)) kcal", isOwn ? "Eigenes Ziel" : energy.source == .reference ? "Richtwert" : "Automatisch")
         case .water: return ("\(ZielText.liters(profile.waterGoalMl)) l", nil)
         case .weight: return (profile.weightGoalKg.map(ZielText.kg) ?? "Kein Ziel", nil)
-        case .sleep: return (nil, nil)
+        case .sleep, .caffeine: return (nil, nil)
         }
     }
 }
@@ -105,8 +112,9 @@ private struct ZielwertZeile: View {
 }
 
 private extension ZielwertZeile {
-    init(_ target: NaehrZiel, _ model: AppModel, open: @escaping () -> Void) {
+    /// `detail`: ergänzt den Stand, wo die Seite noch mehr enthält.
+    init(_ target: NaehrZiel, _ model: AppModel, detail: String? = nil, open: @escaping () -> Void) {
         let state = target.state(model)
-        self.init(title: target.title, symbol: target.symbol, color: target.color, value: state.value, detail: state.detail, open: open)
+        self.init(title: target.title, symbol: target.symbol, color: target.color, value: state.value, detail: detail ?? state.detail, open: open)
     }
 }

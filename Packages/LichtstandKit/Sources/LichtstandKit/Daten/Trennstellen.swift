@@ -131,5 +131,6 @@ extension LineBreaks {
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
         aller|dings dran|bleibst recht|liches
         abge|legtes diffe|rence normal|gewicht über|gewicht unter|gewicht von|einander muskel|protein über|schrift körper|werten an|gekreuzt druck|datum
+        standard|getränke schwarz|tee trink|flasche koffein|getränk
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }
