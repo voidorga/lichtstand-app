@@ -6,7 +6,6 @@ import SwiftUI
 /// Claude entwirft den Plan. Scheitert es, steht hier, warum, und nichts Getipptes ist weg.
 struct PlanEntstehung: View {
     @Environment(AppModel.self) private var model
-    @Environment(AppRouter.self) private var router
     /// Der Entwurf, den der Wunsch ändern soll. Ohne: ein neuer Plan aus den Antworten.
     let changes: PlanBuild?
     let done: (PlanBuild) -> Void, back: () -> Void

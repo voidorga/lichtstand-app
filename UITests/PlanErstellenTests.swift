@@ -200,8 +200,8 @@ final class PlanErstellenTests: XCTestCase {
         _ = all.firstMatch.isThere(within: 10); user.settle()
         let free = all.allElementsBoundByIndex.filter { user.isReachable($0) }
         // Nach Bildern bis zum Ende der Seite liegt das Ziel auch einmal weiter oben, und `front` rollt nur nach unten.
-        let first = all.firstMatch
-        guard let target = (isTop ? free.last : free.first) ?? (user.reach(first) ? first : user.front(all)) else { return XCTFail("„\(label)“ fehlt oder ist verdeckt", file: file, line: line) }
+        let wanted = isTop ? all.allElementsBoundByIndex.last ?? all.firstMatch : all.firstMatch
+        guard let target = (isTop ? free.last : free.first) ?? (user.reach(wanted) ? wanted : user.front(all)) else { return XCTFail("„\(label)“ fehlt oder ist verdeckt", file: file, line: line) }
         user.tap(target)
     }
     private func pressLast(_ label: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) { press(label, user, isTop: true, file: file, line: line) }

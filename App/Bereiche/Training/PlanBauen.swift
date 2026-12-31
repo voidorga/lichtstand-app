@@ -138,7 +138,7 @@ extension View {
 }
 
 /// Rand der Knöpfe, die unten fest stehen.
-let planRand = EdgeInsets(top: Theme.Space.s, leading: 20, bottom: Theme.Space.m, trailing: 20)
+var planRand: EdgeInsets { EdgeInsets(top: Theme.Space.s, leading: 20, bottom: Theme.Space.m, trailing: 20) }
 
 /// Frage groß, darunter ein ruhiger Satz.
 struct PlanTitel: View {
