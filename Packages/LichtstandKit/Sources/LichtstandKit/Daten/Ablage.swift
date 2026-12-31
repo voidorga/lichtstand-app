@@ -59,6 +59,7 @@ public extension UserCollections {
             },
             CollectionFile("hoechstpuls", "Höchster Puls im Training", "pulsePeaks", \.pulsePeaks),
             CollectionFile("messwerte", "Getränke und Gewicht", "localValues", \.localValues),
+            CollectionFile("getraenke", "Standardgetränke", "standardDrinks", \.standardDrinks),
             CollectionFile("wecker", "Wecker", "wakeAlarm", \.wakeAlarm),
             CollectionFile("laborwerte", "Laborwerte", "labResults", \.labResults),
             CollectionFile("eigene-laborwerte", "Eigene Laborwerte", "labMarkers", \.labMarkers),

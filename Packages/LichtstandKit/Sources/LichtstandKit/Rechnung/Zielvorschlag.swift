@@ -1,8 +1,11 @@
 import Foundation
 
-/// Tagesziele für die Einrichtung, bevor es Berichte gibt. Gerechnet wird genau wie später auf der Ernährungsseite.
+/// Tagesziele für die Einrichtung, bevor es Berichte gibt, und für die Seiten der Ziele samt Rechenweg. Gerechnet wird genau wie später auf der Ernährungsseite.
 public struct GoalSuggestion: Sendable, Equatable {
     public let goal: Nutrients
+    public let energy: EnergyGoal, protein: ProteinBasis
+    /// Das Proteinziel stößt an seinen höchsten Anteil der Kalorien.
+    public let isProteinCapped: Bool
     /// Letztes bekanntes Gewicht, eingegeben oder gemessen.
     public let weight: Double?
 
@@ -15,6 +18,9 @@ public struct GoalSuggestion: Sendable, Equatable {
             return active + basal
         }
         let age = HeartZones.plausibleAge(profile, on: today.start(calendar), calendar: calendar)
-        goal = NutritionModel.goal(profile: profile, context: .init(weight: weight, burned: burned, age: age, previousCaffeine: []))
+        let context = NutritionModel.Context(weight: weight, burned: burned, age: age, previousCaffeine: [])
+        goal = NutritionModel.goal(profile: profile, context: context)
+        energy = EnergyGoal(profile: profile, context: context); protein = ProteinBasis(profile: profile, weight: weight)
+        isProteinCapped = NutritionModel.wantedProtein(profile, kg: protein.kg) > goal.kcal * NutritionModel.proteinShare / 4
     }
 }

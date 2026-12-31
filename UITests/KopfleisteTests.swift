@@ -13,10 +13,10 @@ final class KopfleisteTests: XCTestCase {
     /// Seiten, die ganz auf den Bildschirm passen und deshalb nicht rollen, je Gerät. Jede andere Seite, die nicht rollt, macht den Test rot.
     /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
     private static let fitsLarge: Set = [
-        "altersverlauf", "datenSichern", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "mitteilungen", "muskeln", "naehrwerte",
-        "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "uebersicht", "verlauf", "weckerStellen", "ziele", "zyklusEinstellungen"
+        "altersverlauf", "datenSichern", "health", "kalenderblatt", "koffeinSeite", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "mitteilungen", "muskeln", "naehrwerte",
+        "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "uebersicht", "verlauf", "weckerStellen", "zielGewicht", "zielKalorien", "zielWasser", "zyklusEinstellungen"
     ]
-    private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "uebersicht", "zyklusEinstellungen"]
+    private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "uebersicht", "zielGewicht", "zielKalorien", "zielWasser", "zyklusEinstellungen"]
 
     /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
     private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }
@@ -45,7 +45,7 @@ final class KopfleisteTests: XCTestCase {
     func testTraining() {
         roll(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer"])
     }
-    func testTagebuch() { roll(["ernaehrung", "essen", "verwalten", "lebensmittel", "ziele", "mahlzeit", "gericht", "naehrwerte", "qualitaet", "mengeEssen", "trinken", "eintragNeu"]) }
+    func testTagebuch() { roll(["ernaehrung", "essen", "verwalten", "lebensmittel", "zielKalorien", "zielWasser", "zielGewicht", "mahlzeit", "gericht", "naehrwerte", "qualitaet", "mengeEssen", "trinken", "koffeinSeite", "eintragNeu"]) }
     /// „laborgeburt“ löscht das Geburtsdatum und steht deshalb am Ende.
     func testKoerper() {
         roll(["marker", "gemischt", "altersverlauf", "koerperBlatt", "labor", "laborwert", "laborEintrag", "blutalter", "koerperwerte", "dokumente", "zyklus", "zyklusEinstellungen", "laborgeburt"], options: ["-zyklus"])

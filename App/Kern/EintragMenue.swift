@@ -240,7 +240,7 @@ private struct EintragMenue: View {
         VStack(spacing: Theme.Space.l) {
             TagebuchTagHinweis(day: day)
             buttons
-            quick
+            if !choices.isEmpty { quick }
         }
         .padding(.horizontal, Theme.Space.m).padding(.top, Theme.Space.xl).padding(.bottom, bar + Theme.Space.m)
         .frame(maxWidth: .infinity)
@@ -274,11 +274,13 @@ private struct EintragMenue: View {
         }
     }
 
-    /// Übliche Mengen, die ein Tipp sofort einträgt.
+    private var choices: [TagebuchSchnellwahl] { TagebuchSchnellwahl.all(model.data.standardDrinks) }
+
+    /// Eigene Getränke, die ein Tipp sofort einträgt.
     private var quick: some View {
         let layout = isLarge ? AnyLayout(VStackLayout(spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
         return layout {
-            ForEach(TagebuchSchnellwahl.all) { choice in
+            ForEach(choices) { choice in
                 Button { add(choice) } label: {
                     HStack(spacing: 6) {
                         Image(systemName: choice.item.symbol).font(.footnote.weight(.semibold)).foregroundStyle(TagebuchGetraenk.color(choice.drink)).accessibilityHidden(true)

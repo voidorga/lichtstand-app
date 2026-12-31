@@ -156,7 +156,7 @@ hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n
 alter_stil='
 Koerper/KoerperwertEintrag.swift 2 #64
 Labor/LaborEintragView.swift 8 #64
-Tagebuch/ErnaehrungBlaetter.swift 10 #64
+Tagebuch/ErnaehrungBlaetter.swift 4 #64
 Tagebuch/ErnaehrungKarten.swift 3 #64
 Tagebuch/EssenBarcode.swift 1 #64
 Tagebuch/EssenEintragenView.swift 3 #64
@@ -359,6 +359,13 @@ guarded "Ziel aus dem Profil" \
   App/Bereiche/Einstellungen/{MeinZiel,ProfilKopf,ProfilView,ProfilZielwerte}.swift App/Bereiche/Assistent/{CoachKontext,Kanarie}.swift \
   "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/{DemoDaten,Dateiablage}.swift \
   "$aktionen"/Aktionen/{OutgoingGoal,Fuellung,ChatOpening,CoachValues}.swift "$aktionen"/Gespraech/ChatLog.swift
+
+# Die Namen der eigenen Getränke sind freier Text. Hinaus geht von einem Eintrag nur die Menge.
+guarded "Namen der Standardgetränke" \
+  '[Ss]tandardDrink|TagebuchSchnellwahl|Getraenk(eEntwurf|Ziel|eAbschnitt|Blatt)([^A-Za-z]|$)' \
+  "Eigene Getränke kennen nur ihre Seiten, das Eintragsblatt und das Menü hinter dem Plus. Assistent, verbundene KI, Aktionen, Export für die KI, Uhr, Widgets und Mitteilungen bekommen nie ihren Namen." \
+  App/Bereiche/Einstellungen/{GetraenkBlatt,GetraenkeAbschnitt,KoffeinSeite,WasserSeite}.swift App/Bereiche/Tagebuch/TagebuchTrinken.swift App/Kern/EintragMenue.swift \
+  App/Bereiche/Assistent/NamenKanarie.swift "$kit"/Daten/{Standardgetraenke,EigeneDaten,Ablage}.swift
 
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \

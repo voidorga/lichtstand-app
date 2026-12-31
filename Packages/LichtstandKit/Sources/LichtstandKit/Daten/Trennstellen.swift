@@ -16,7 +16,7 @@ extension LineBreaks {
         ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet aus|geschaltet
         aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|schnitt aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
-        bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
+        bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bis|heriges ein|stellst bein|einsatz bein|hebe|stütz
         bein|schlagen bein|schläge bein|schwung bein|strecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
         benutzer|definierten be|obachtungs|studien bereit|liegt bereit|schaft berg|steiger be|richtigen beschleu|nigen be|schreiben be|schreibung
         be|schrei|bungen be|schwerden bestand|teil bestand|teile bestand|teilen be|stätigung be|teiligten beweg|lichkeit bio|logischen bio|logisches
@@ -131,5 +131,6 @@ extension LineBreaks {
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
         aller|dings dran|bleibst recht|liches
         abge|legtes diffe|rence normal|gewicht über|gewicht unter|gewicht von|einander muskel|protein über|schrift körper|werten an|gekreuzt druck|datum
+        standard|getränke schwarz|tee trink|flasche koffein|getränk
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }
