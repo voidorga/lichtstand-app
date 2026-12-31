@@ -133,6 +133,26 @@ extension KraftTests {
         }
     }
 
+    /// Ein großes Foto sichern und sofort zu: Der Satz zur Frist und der Grund, warum es nicht ging, stehen dann über der App.
+    func testFotoSofortZu() {
+        let user = Bediener("trainingMitFotos", options: Self.photos + ["-sichern-haelt", "-fotos-verboten"])
+        let tile = user.element("Foto von", in: .button), save = user.app.buttons["Sichern"].firstMatch, runs = user.element("Wird gesichert"), hint = user.app.alerts["Hinweis"]
+        user.expect("Foto von", timeout: 20); user.settle(); _ = user.reach(tile)
+        user.tap(tile) { save.waitForExistence(timeout: 10) }; user.settle()
+        user.tap(save) { runs.waitForExistence(timeout: 8) }; user.settle()
+        guard let close = user.front(user.app.buttons.matching(identifier: "Schließen")) else { return XCTFail("„Schließen“ fehlt am großen Foto") }
+        user.tap(close) { save.waitForNonExistence(timeout: 8) }; user.settle()
+        XCTAssertFalse(hint.exists, "Der Hinweis steht schon vor der Frist da")
+
+        func see(_ text: String, _ name: String) {
+            XCTAssertTrue(hint.waitForExistence(timeout: 10), "Nach dem Schließen fehlt der Hinweis „\(text)“")
+            user.expect(text); user.settle(); user.photograph(name, in: self)
+            user.tap(hint.buttons["Verstanden"]) { hint.waitForNonExistence(timeout: 8) }; user.settle()
+        }
+        Bediener.release(.frist); see("Das Sichern dauert ungewöhnlich lange", "foto-zu-frist")
+        Bediener.release(.bild); see("Erlaub Lichtstand in den Einstellungen", "foto-zu-fehler")
+    }
+
     /// Die Fotos-App antwortet lange nicht: Die Seite sagt es und lässt sich wieder bedienen, und ein zweiter Tipp schickt das Bild nicht noch einmal los.
     /// Kommt es doch noch an, steht genau das Bild von damals einmal am Training, auch wenn inzwischen ein anderes zu sehen ist.
     func testTeilenHaengt() {

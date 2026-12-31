@@ -26,6 +26,7 @@ private struct TrainingsfotosListe: View {
     @State private var removing: StoredPhoto?
     @State private var problem: String?
     @State private var saving = Fotosicherung()
+    @State private var page = Seitenstand()
 
     private var list: [StoredPhoto] { photos.photos(of: training) }
     private var free: Int { max(0, Trainingsfotos.most - list.count) }
@@ -55,7 +56,7 @@ private struct TrainingsfotosListe: View {
         .navigationTitle("Fotos").navigationSubtitle(subtitle(session)).navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { FotosicherungMeldung(saving: saving).padding(.bottom, Theme.Space.l) }
         .modifier(FotosicherungFrage(saving: saving))
-        .onAppear { photos.load(training, model) }
+        .onAppear { page.open(); photos.load(training, model) }.onDisappear { page.close(model, isCovered: showsCamera || shown != nil) }
         .onChange(of: picked) { if !picked.isEmpty { addPicked() } }
         .fullScreenCover(isPresented: $showsCamera) { TrainingKamera(training: training, openPhotos: { showsCamera = false }) }
         .fullScreenCover(item: $shown) { FotoGross(training: training, first: $0) }
@@ -86,7 +87,7 @@ private struct TrainingsfotosListe: View {
 
     private func menu(_ photo: StoredPhoto) -> some View {
         Menu {
-            Button("In Fotos sichern", systemImage: "square.and.arrow.down") { Haptic.tap.play(); Task { await saving.save(photo) } }
+            Button("In Fotos sichern", systemImage: "square.and.arrow.down") { Haptic.tap.play(); Task { await saving.save(photo, on: page, model) } }
             Section { Button("Foto löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); removing = photo } }
         } label: { FitnessKreis("ellipsis", size: 34, fill: Theme.Fitness.cameraKnob, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Foto sichern oder löschen")
