@@ -66,11 +66,11 @@ struct HeuteView: View {
         } else {
             // Ohne das Glas von iOS teilen sich beide Knöpfe eine feste Fläche.
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: Theme.Space.m) {
+                HStack(spacing: 0) {
                     fitnessButton
                     ProfilKnopf()
                 }
-                .padding(.horizontal, 6).frame(height: 44).background(Theme.card, in: .capsule)
+                .environment(\.fillsTapArea, true).frame(height: 44).background(Theme.card, in: .capsule)
             }
             .sharedBackgroundVisibility(.hidden)
         }
@@ -79,7 +79,7 @@ struct HeuteView: View {
     private var fitnessButton: some View {
         Button { Haptic.tap.play(); router.section = .training } label: {
             Image(systemName: "figure.run").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent)
-                .frame(width: 33, height: 33).background(Theme.accent.opacity(0.24), in: .circle)
+                .frame(width: 33, height: 33).background(Theme.accent.opacity(0.24), in: .circle).kopfTippflaeche()
         }
         .accessibilityLabel("Zur Seite Fitness")
     }

@@ -9,9 +9,9 @@ struct UebersichtKulisse: View {
     var body: some View {
         switch model.data.settings.scenery {
         case .weather: TimelineView(.everyMinute) { time in SkyBackdrop(weather: weather?.symbol, daytime: daytime(at: time.date)) }
-        // Etwas dunkler als hinter der Belastung, weil hier kleine Schrift auf dem Bild steht. Darunter läuft es ins Graphit aus.
-        case .dunes: Backdrop(image: .landschaftDuenen, height: 480, shade: 0.34)
-        case .sky: Backdrop(image: .himmelKlar, height: 480, shade: 0.34)
+        // Etwas dunkler als hinter der Belastung, weil hier kleine graue Schrift auf dem Bild steht und mindestens 4,5 zu 1 Kontrast braucht. Darunter läuft es ins Graphit aus.
+        case .dunes: Backdrop(image: .landschaftDuenen, height: 480, shade: 0.52)
+        case .sky: Backdrop(image: .himmelKlar, height: 480, shade: 0.4)
         case .none: Theme.page.ignoresSafeArea().accessibilityHidden(true)
         }
     }
