@@ -171,13 +171,98 @@ final class BilderTests: XCTestCase {
                 let user = Bediener(screen, options: ["-weckerprobe", "bereit", "-funkeln"] + (hides ? ["-transparenz-reduziert"] : [])); user.expect(sign, timeout: 20); user.settle()
                 for place in screen == "weckerStellen" ? ["oben"] : ["oben", "gerollt"] {
                     if place == "gerollt" { user.app.swipeUp(); user.settle() }
-                    guard let load = user.load() else { XCTFail("\(screen) \(place): Die App antwortet nicht"); continue }
+                    guard var load = user.load() else { XCTFail("\(screen) \(place): Die App antwortet nicht"); continue }
+                    // Mit und ohne Motiv schwankt es manchmal um 30 %. Deshalb zählt der kleinste von bis zu drei Werten, was dauernd rechnet, fällt auch dann auf.
+                    for _ in 0..<2 where load >= 0.1 {
+                        XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) \(hides ? "ohne" : "mit") Motiv noch einmal nach \(Int(load * 100)) %") { _ in }
+                        load = min(load, user.load() ?? load)
+                    }
                     XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) \(hides ? "ohne" : "mit") Motiv: \(Int(load * 100)) %") { _ in }
                     XCTAssertLessThan(load, 0.5, "\(screen) \(place): Die App rechnet dauernd")
                     if hides { plain[place] = load } else if let before = plain[place] { XCTAssertLessThan(load - before, 0.15, "\(screen) \(place): Das Motiv kostet dauernd Rechenzeit") }
                 }
             }
         }
+    }
+
+    /// Beim Rollen wird nur verschoben. Vorher ruckelten diese Seiten: Kippte die Hand, malte SwiftUI bis zu 300 Glaskanten in der Sekunde neu, und manche Blöcke des Motivs bei jedem Schritt.
+    /// Zählen statt Zeit messen, denn wie schnell der Mac zeichnet, sagt nichts über ein iPhone.
+    func testRollen() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("erholung", "Heute, "), ("belastung", "Heute, "), ("stress", "Heute, ")] {
+            let user = Bediener(screen, options: ["-wackeln"]); user.expect(sign, timeout: 20); user.settle()
+            guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
+            for _ in 0..<3 { user.app.swipeUp() }
+            for _ in 0..<3 { user.app.swipeDown() }
+            for _ in 0..<2 { user.app.swipeUp() }
+            guard let after = user.drawings() else { XCTFail("\(screen): Die App antwortet nach dem Rollen nicht"); continue }
+            let tilts = after.tilts - before.tilts, rims = after.rims - before.rims
+            XCTContext.runActivity(named: "ROLLEN \(screen): \(tilts) Neigungen, \(rims) Kanten, \(after.blocks) Blöcke, derselbe höchstens \(after.most)-mal, \(after.charts - before.charts) Diagramme, \(after.pictures - before.pictures) Bilder") { _ in }
+            XCTAssertGreaterThan(tilts, 30, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
+            XCTAssertLessThan(rims, 10, "\(screen): Die Glaskanten zeichnen sich beim Rollen neu")
+            // Bis das Bild steht, rechnet ein Diagramm noch ein paarmal mit.
+            XCTAssertLessThan(after.charts - before.charts, 60, "\(screen): Ein Diagramm rechnet beim Rollen mit, statt als Bild dazustehen")
+            XCTAssertLessThan(after.pictures - before.pictures, 10, "\(screen): Die Bilder der Diagramme entstehen beim Rollen immer wieder neu")
+            // Auf langen Seiten darf der Speicher einen Block vergessen, bis die Seite zurückrollt.
+            XCTAssertGreaterThanOrEqual(after.blocks, 4, "\(screen): Das Motiv wird nicht mitgezählt")
+            XCTAssertLessThanOrEqual(after.most, 3, "\(screen): Das Motiv entsteht beim Rollen immer wieder neu")
+        }
+        // Gegenprobe: Ohne Bilder rechnen die Diagramme bei jedem Schritt mit, sonst merkte der Test es nicht.
+        let user = Bediener("belastung", options: ["-diagramm-lebendig"]); user.expect("Heute, ", timeout: 20); user.settle()
+        guard let before = user.drawings() else { XCTFail("Gegenprobe: Die App antwortet nicht"); return }
+        for _ in 0..<3 { user.app.swipeUp() }
+        for _ in 0..<3 { user.app.swipeDown() }
+        for _ in 0..<2 { user.app.swipeUp() }
+        guard let after = user.drawings() else { XCTFail("Gegenprobe: Die App antwortet nach dem Rollen nicht"); return }
+        XCTContext.runActivity(named: "ROLLEN Gegenprobe: \(after.charts - before.charts) Diagramme") { _ in }
+        XCTAssertGreaterThan(after.charts - before.charts, 500, "Gegenprobe: Lebendige Diagramme fallen nicht auf")
+    }
+
+    /// Das Bild, das beim Rollen statt eines Diagramms dasteht, sieht genauso aus: jede Seite oben, am Ende und am Tag davor, einmal lebendig und einmal als Bild.
+    func testDiagrammbild() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("erholung", "Heute, "), ("belastung", "Heute, "), ("stress", "Heute, ")] {
+            var shots: [[CGImage]] = []
+            for (options, name) in [([], "lebendig"), (["-diagramm-bild"], "bild")] as [([String], String)] {
+                let user = Bediener(screen, options: options); user.expect(sign, timeout: 20); user.settle()
+                for _ in 0..<10 where (user.drawings()?.pictures ?? 0) == 0 { user.settle() }
+                XCTAssertGreaterThan(user.drawings()?.pictures ?? 0, 0, "\(screen): Kein Diagramm hat ein Bild"); user.settle()
+                var pictures = [user.app.screenshot().image.cgImage].compactMap { $0 }
+                user.photograph("diagramm-\(screen)-\(name)-oben", in: self)
+                let before = user.drawings()?.charts ?? 0
+                for _ in 0..<6 { user.app.swipeUp() }
+                if name == "bild" { XCTAssertLessThan((user.drawings()?.charts ?? .max) - before, 5, "\(screen): Hier steht kein Bild, der Vergleich prüfte nichts") }
+                user.settle(); pictures += [user.app.screenshot().image.cgImage].compactMap { $0 }
+                user.photograph("diagramm-\(screen)-\(name)-unten", in: self)
+                // Nach dem Rollen auf den Tag davor: Danach darf nirgends das Bild von heute stehen bleiben.
+                for _ in 0..<7 { user.app.swipeDown() }
+                user.tap(user.app.buttons["Vorheriger Tag"].firstMatch); user.expect("Gestern, "); user.settle(); user.settle()
+                pictures += [user.app.screenshot().image.cgImage].compactMap { $0 }
+                user.photograph("diagramm-\(screen)-\(name)-gestern", in: self)
+                shots.append(pictures)
+            }
+            for (place, pair) in zip(["oben", "unten", "gestern"], zip(shots[0], shots[1])) {
+                guard let share = difference(pair.0, pair.1) else { XCTFail("\(screen) \(place): Die Bilder lassen sich nicht vergleichen"); continue }
+                XCTContext.runActivity(named: "DIAGRAMMBILD \(screen) \(place): \(String(format: "%.4f", share * 100)) % anders") { _ in }
+                XCTAssertLessThan(share, 0.0005, "\(screen) \(place): Das Bild sieht anders aus als das Diagramm")
+            }
+        }
+    }
+
+    /// Anteil der Bildpunkte, die sich sichtbar unterscheiden, ohne das obere Viertel: Dort legt iOS manchmal eine eigene Mitteilung über die Seite.
+    private func difference(_ first: CGImage, _ second: CGImage) -> Double? {
+        guard first.width == second.width, first.height == second.height else { return nil }
+        let width = first.width, height = first.height, top = height / 4
+        func bytes(_ image: CGImage) -> [UInt8]? {
+            var data = [UInt8](repeating: 0, count: width * height * 4)
+            let isDrawn = data.withUnsafeMutableBytes { memory -> Bool in
+                guard let context = CGContext(data: memory.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height)); return true
+            }
+            return isDrawn ? data : nil
+        }
+        guard let one = bytes(first), let two = bytes(second) else { return nil }
+        var changed = 0
+        for pixel in stride(from: top * width * 4, to: one.count, by: 4) where (0..<3).contains(where: { abs(Int(one[pixel + $0]) - Int(two[pixel + $0])) > 24 }) { changed += 1 }
+        return Double(changed) / Double(width * (height - top))
     }
 
     /// Weit unter dem Bild läuft das Motiv weiter: Der freie Rand sieht links anders aus als rechts. Bei „Transparenz reduzieren“ bleibt nur der Farbverlauf, dann sind beide gleich.
@@ -332,6 +417,16 @@ final class BilderTests: XCTestCase {
         user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         XCTAssertTrue(user.element("Ganze Seite", in: .button).exists, "Die Seite fährt nicht wieder herunter")
+
+        // Steht gerade das Bild da, weil die Seite eben noch rollte, nimmt es Streichen und Tippen genauso an.
+        let still = Bediener("bausteine", options: ["-diagramm-bild"]); still.settle()
+        for _ in 0..<10 where (still.drawings()?.pictures ?? 0) == 0 { still.settle() }
+        XCTAssertGreaterThan(still.drawings()?.pictures ?? 0, 0, "Kein Diagramm hat ein Bild")
+        let picture = still.app.descendants(matching: .any)["tippkarte"].firstMatch
+        XCTAssertTrue(still.reach(picture), "Die Karte ist nicht zu sehen"); still.settle()
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.7)).press(forDuration: 0.05, thenDragTo: picture.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        still.expect("Züge 1, geöffnet 0")
+        still.tap(picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))); still.expect("Züge 1, geöffnet 1")
 
         // In großer Schrift braucht der Wert über dem Diagramm mehr Platz, und in den Kacheln darf nichts mit „…“ enden.
         for (size, name) in [("UICTContentSizeCategoryXXXL", "gross"), ("UICTContentSizeCategoryAccessibilityXXXL", "groesste")] {

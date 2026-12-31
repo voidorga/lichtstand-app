@@ -219,7 +219,7 @@ private struct Hypnogram: View {
         .chartXScale(domain: session.start...max(session.end, session.start.addingTimeInterval(60)))
         .chartXAxis(.hidden).chartYAxis(.hidden)
         .frame(height: hasStages ? 170 : 90)
-        .scrub($selection, at: touched(pick))
+        .scrub($selection, at: touched(pick), asPicture: true)
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = session.start.addingTimeInterval(session.end.timeIntervalSince(session.start) * 0.4) } }
         #endif
@@ -325,7 +325,7 @@ private struct SleepAccountSection: View {
         .dayAxis(model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start(), every: 4)
         .valueAxis(scale.values) { metric.axisText($0, scale) }
         .frame(height: 200)
-        .scrub($selection, at: touched(nights))
+        .scrub($selection, at: touched(nights), asPicture: true)
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = nights[nights.count / 2].date } }
         #endif

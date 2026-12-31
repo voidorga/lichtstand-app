@@ -19,6 +19,7 @@ struct BausteineProbe: View {
     @State private var opened = 0
     @State private var page: Page?
     @State private var isLoading = true
+    @State private var roll = PageRoll()
 
     var body: some View {
         ScrollView {
@@ -55,7 +56,7 @@ struct BausteineProbe: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.sleep)
+        .reportsRolling(roll).pageBackground(Theme.sleep)
         .task { try? await Task.sleep(for: .seconds(1)); isLoading = false }
         .sheet(item: $page) { page in
             switch page {
@@ -95,7 +96,7 @@ struct BausteineProbe: View {
         .chartYScale(domain: 40...100)
         .dayAxis(DayKey.today.adding(-13).start()...DayKey.today.adding(1).start(), every: 4).valueAxis([40, 70, 100])
         .frame(height: 150)
-        .scrub(selection, at: point(samples, selection.wrappedValue, lower: lower))
+        .scrub(selection, at: point(samples, selection.wrappedValue, lower: lower), asPicture: true)
     }
 }
 

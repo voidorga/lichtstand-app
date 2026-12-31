@@ -208,7 +208,7 @@ struct VitalCard: View {
             }
         }
         .frame(height: 200)
-        .scrub($selection, at: touched)
+        .scrub($selection, at: touched, asPicture: true)
         .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionText). \(vital.rangeText ?? "")")
     }
 
