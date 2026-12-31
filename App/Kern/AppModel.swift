@@ -733,16 +733,21 @@ final class AppModel {
         let entry = trainingActivities(on: DayKey(before.start)).first { strengthSession(for: $0)?.id == id }
         update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { change(&list[i]) } }
         // Sätze stehen nicht in Apple Health. Gehört der Eintrag der Uhr oder ist er gesperrt, bleibt er, wie er ist.
-        guard entry.map({ rights(for: $0) == .full }) ?? true else { return }
+        guard entry.map({ rights(for: $0) == .full }) ?? true else {
+            // Das Recht kann wegfallen, während das Blatt offen ist.
+            if moving != nil { reportUnmoved("Lichtstand kann den Eintrag in Apple Health nicht ändern.") }
+            return
+        }
         guard !showsSamples else { _ = move(id, moving); return }
         let saving = strengthBook.replace(id, bodyWeightKg: latestWeightKg) { [self] in move(id, moving) }
         Task {
             do { try await saving.value }
-            catch let error as NotReplaced where moving != nil { notice = "Name und Zeit bleiben, wie sie waren. \(error.localizedDescription)" }
+            catch let error as NotReplaced where moving != nil { reportUnmoved(error.localizedDescription) }
             catch { reportUnsynced("Das Training", error) }
             await refresh()
         }
     }
+    private func reportUnmoved(_ reason: String) { notice = "Name und Zeit bleiben, wie sie waren. \(reason)" }
     private func move(_ id: UUID, _ moving: (@MainActor (inout StrengthSession) -> Void)?) -> StrengthSession? {
         guard let before = data.sessions.first(where: { $0.id == id }) else { return nil }
         dropEntry(of: before)
@@ -768,8 +773,10 @@ final class AppModel {
     }
     /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
     /// Bleibt der Eintrag dort stehen, kommt das Training zurück: Ohne seine Sätze ließe er sich hier nie wieder löschen.
-    func deleteSession(_ id: UUID) {
+    /// `.sets`: Der Eintrag in Apple Health gehört nicht der App und bleibt. Das Training hat also stattgefunden, und seine Einheit im Plan bleibt erledigt.
+    func deleteSession(_ id: UUID, _ removal: TrainingRemoval = .training) {
         guard let session = data.sessions.first(where: { $0.id == id }) else { return }
+        guard removal == .training else { update(\.sessions) { $0.removeAll { $0.id == id } }; return }
         untick(session)
         update(\.sessions) { $0.removeAll { $0.id == id } }
         dropEntry(of: session)

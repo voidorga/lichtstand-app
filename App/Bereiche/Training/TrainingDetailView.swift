@@ -12,6 +12,8 @@ struct TrainingDetailView: View {
     @State private var maximum: Double?
     @State private var sheet: Blatt?
     @State private var asksDelete = false
+    /// Bleibt stehen, bis die Rückfrage zu ist: Nach dem Löschen gäbe es sonst einen anderen Titel zu sehen.
+    @State private var removal = TrainingRemoval.training
     @State private var showsAll = false
 
     private enum Blatt: Identifiable {
@@ -42,10 +44,10 @@ struct TrainingDetailView: View {
         .modifier(TitelNachDemRollen(title: workout.title ?? workout.kind.name, detail: PlanWorte.longDay(DayKey(workout.start))))
         .toolbar { if hasMenu(workout, session) { ToolbarItem(placement: .primaryAction) { menu(workout, session) } } }
         .sheet(item: $sheet) { sheet in content(sheet, workout, session) }
-        .rueckfrage("Training löschen?", isPresented: $asksDelete) {
-            Button("Training löschen", role: .destructive) { Haptic.tap.play(); delete(workout); Task { await Rueckfragen.closed(); dismiss() } }
+        .rueckfrage(removal == .sets ? "Sätze löschen?" : "Training löschen?", isPresented: $asksDelete) {
+            Button(removal == .sets ? "Sätze löschen" : "Training löschen", role: .destructive) { Haptic.tap.play(); delete(workout, session) }
             Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
-        } message: { Text(session == nil ? "Die Werte verschwinden. Das lässt sich nicht zurücknehmen." : "Sätze und Werte verschwinden. Das lässt sich nicht zurücknehmen.") }
+        } message: { Text(removal == .sets ? "Der Eintrag in Apple Health bleibt. Das lässt sich nicht zurücknehmen." : session == nil ? "Die Werte verschwinden. Das lässt sich nicht zurücknehmen." : "Sätze und Werte verschwinden. Das lässt sich nicht zurücknehmen.") }
         .onAppear { maximum = HeartZones.maxHeartRate(profile: model.data.profile, peaks: model.pulsePeaks, on: workout.start) }
     }
 
@@ -138,8 +140,10 @@ struct TrainingDetailView: View {
                 Button("Nochmal trainieren", systemImage: "play.fill") { Haptic.tap.play(); repeatTraining(session, copy) }
                 Button("Als Routine sichern", systemImage: "square.on.square") { Haptic.tap.play(); sheet = .routine(copy) }
             }
-            // Den Eintrag der Uhr oder einer anderen App kann Lichtstand in Apple Health nicht löschen.
-            if rights == .full { Section { Button("Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true } } }
+            // Den Eintrag der Uhr oder einer anderen App kann Lichtstand in Apple Health nicht löschen, die eigenen Sätze dazu schon.
+            if let kind = rights.removal(of: workout, session: session) {
+                Section { Button(kind == .sets ? "Sätze löschen" : "Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); removal = kind; asksDelete = true } }
+            }
         } label: { Image(systemName: "ellipsis") }
             .accessibilityLabel("Optionen für das Training")
     }
@@ -150,8 +154,11 @@ struct TrainingDetailView: View {
         TrainingAblauf.shared.start(TrainingStart(title: routine?.name ?? session.title, routineID: routine?.id, blocks: copy.blocks), model: model)
     }
 
-    private func delete(_ workout: Workout) {
-        if workout.isManual { model.deleteManualWorkout(workout.id) } else if let id = workout.strengthSessionID { model.deleteSession(id) }
+    /// Die Kennung kommt vom Krafttraining: Am Eintrag einer anderen App steht keine.
+    private func delete(_ workout: Workout, _ session: StrengthSession?) {
+        if workout.isManual { model.deleteManualWorkout(workout.id) } else if let session { model.deleteSession(session.id, removal) }
+        // Ohne seine Sätze ist das Training noch da, und die Seite auch.
+        if removal == .training { Task { await Rueckfragen.closed(); dismiss() } }
     }
 
     @ViewBuilder private func content(_ sheet: Blatt, _ workout: Workout, _ session: StrengthSession?) -> some View {

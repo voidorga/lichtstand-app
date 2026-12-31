@@ -276,6 +276,18 @@ import Testing
         #expect(TrainingRights(workout(.running, from: 9, minutes: 30), session: nil, mayWrite: false) == .full)
     }
 
+    /// Jedes Training mit Sätzen hier lässt sich loswerden: ganz, oder nur die Sätze, wenn der Eintrag in Apple Health bleibt.
+    @Test func wasLoeschenHeisst() {
+        let s = session()
+        var empty = s; empty.blocks = []
+        let foreign = Workout(kind: .strength, start: s.start, end: at(lastDay, 18)), built = Workout(id: s.id, kind: .strength, start: s.start, end: at(lastDay, 18), strengthSessionID: s.id, isFromThisPhone: false)
+        #expect(TrainingRights.full.removal(of: foreign, session: s) == .training && TrainingRights.full.removal(of: foreign, session: nil) == .training)
+        #expect(TrainingRights.content.removal(of: foreign, session: s) == .sets && TrainingRights.content.removal(of: foreign, session: empty) == nil)
+        // Den Eintrag der Uhr gibt es dort nicht (mehr).
+        #expect(TrainingRights.content.removal(of: built, session: s) == .training && TrainingRights.content.removal(of: built, session: empty) == .training)
+        #expect(TrainingRights.none.removal(of: foreign, session: nil) == nil)
+    }
+
     /// Ältere Dateien kennen weder Quelle noch Haken.
     @Test func altesTrainingBleibtLesbar() throws {
         var run = workout(.running, from: 9, minutes: 30)

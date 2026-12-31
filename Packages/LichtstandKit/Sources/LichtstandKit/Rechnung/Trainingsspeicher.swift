@@ -28,6 +28,26 @@ public enum TrainingRights: Sendable, Equatable {
         if workout.id == session { self = workout.isFromThisPhone == false ? .content : .full; return }
         self = workout.isFromThisPhone == true && mayWrite ? .full : .content
     }
+
+    /// Was „löschen“ hier heißt. `nil`: Es gibt nichts, was Lichtstand löschen kann.
+    public func removal(of workout: Workout, session: StrengthSession?) -> TrainingRemoval? {
+        switch self {
+        case .none: return nil
+        case .full: return .training
+        case .content:
+            guard let session else { return nil }
+            // Nur aus der Krafteinheit gebaut: In Apple Health hat die App keinen Eintrag dazu gelesen, also bleibt auch keiner.
+            if workout.id == session.id { return .training }
+            return session.blocks.isEmpty ? nil : .sets
+        }
+    }
+}
+
+public enum TrainingRemoval: Sendable, Equatable {
+    /// Alles verschwindet.
+    case training
+    /// Nur die Sätze in Lichtstand. Der Eintrag in Apple Health bleibt, und mit ihm das Training.
+    case sets
 }
 
 /// Der alte Eintrag steht noch in Apple Health. Dann bleibt das Training auch hier, wo es war, sonst stünde es dort an zwei Tagen.

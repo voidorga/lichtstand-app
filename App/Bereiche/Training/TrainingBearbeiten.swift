@@ -33,9 +33,10 @@ struct TrainingBearbeiten: View {
     }
 
     private var problem: String? {
-        if let problem = draft.span.problem(now: Date()) { return TrainingSpan.text(problem, draft.span) }
+        let isMoved = changesAll && draft.span != original.span
+        if isMoved, let problem = draft.span.problem(now: Date()) { return TrainingSpan.text(problem, draft.span) }
         // Sonst stimmte die Zeit in den Sätzen nicht mehr.
-        if draft.span != original.span, let session = draft.session, session.shift(start: draft.span.start, end: draft.span.end) == nil, let times = session.setTimes {
+        if isMoved, let session = draft.session, session.shift(start: draft.span.start, end: draft.span.end) == nil, let times = session.setTimes {
             return "Die Sätze gingen von \(Format.time(times.lowerBound)) bis \(Format.clock(times.upperBound))."
         }
         return draft.session != nil && !draft.blocks.flatMap(\.sets).contains { $0.reps > 0 || ($0.seconds ?? 0) > 0 } ? "Ein Satz braucht Wiederholungen oder eine Dauer." : nil
@@ -50,7 +51,7 @@ struct TrainingBearbeiten: View {
                 VStack(alignment: .leading, spacing: 11) {
                     facts.padding(.bottom, 3)
                     if let problem { TrainingHinweiszeile(problem) }
-                    if draft.span != original.span, let other = model.overlap(draft.span, except: workout) { TrainingUeberschneidung(other: other) }
+                    if changesAll, draft.span != original.span, let other = model.overlap(draft.span, except: workout) { TrainingUeberschneidung(other: other) }
                     ForEach(draft.blocks) { block in
                         RoutineUebungKarte(block: binding(block), group: draft.blocks.groupName(of: block), count: draft.blocks.count, isTraining: true, focus: $focus) { perform($0, on: block) }
                     }
@@ -164,7 +165,8 @@ struct TrainingBearbeiten: View {
     private func save() {
         guard problem == nil else { return }
         let effort = draft.effort != original.effort ? draft.effort : nil, blocks = draft.blocks != original.blocks ? draft.blocks : nil
-        let name = changesAll && draft.name != original.name ? draft.name : nil, span = changesAll && draft.span != original.span ? draft.span : nil
+        // Ob Name und Zeit noch gehen, entscheidet `changeSession` und sagt es, wenn nicht.
+        let name = draft.name != original.name ? draft.name : nil, span = draft.span != original.span ? draft.span : nil
         if let session = draft.session {
             if let effort { model.setTrainingEffort(effort, for: workout) }
             // Nur die Anstrengung geändert: Der Eintrag in Apple Health bleibt.
