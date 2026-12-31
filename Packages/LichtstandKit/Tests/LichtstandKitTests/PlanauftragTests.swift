@@ -81,6 +81,8 @@ import Testing
         for wish in ["Mehr Rücken", "Kürzer", "Ohne Langhantel", "Leichter Einstieg"] { #expect(make(wish)?.text.contains("Wunsch: \(wish)\n") == true, "\(wish)") }
         let text = try #require(make("Kürzer")).text
         #expect(text.contains("Woche 1: Tag ") && text.contains("Routine „"))
+        #expect(!build.plan.goal.isEmpty && text.contains("Ziel: \(build.plan.goal)\n"))
+        #expect(!text.contains("\nkettlebell-swing: ") && make("Mit Kettlebell")?.text.contains("\nkettlebell-swing: ") == true, "Wer ein Gerät nennt, bekommt Übungen damit")
     }
 
     // MARK: Was die App annimmt

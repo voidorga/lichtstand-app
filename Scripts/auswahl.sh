@@ -105,7 +105,7 @@ App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten PlanErstellen/testSe
 App/Bereiche/Training/PlanEntstehung.swift|kanarie|PlanErstellen/testMitKI PlanErstellen/testMitKIAendern PlanErstellen/testOhneNetz PlanErstellen/testKontingent PlanErstellen/testRiesig
 App/Bereiche/Training/PlanBauen.swift|kanarie|PlanErstellen/testMitKI PlanErstellen/testZustimmung PlanErstellen/testBeispieldaten PlanErstellen/testVorlage PlanErstellen/testRiesig
 App/Bereiche/Training/PlanFragen.swift||PlanErstellen/testMitKI PlanErstellen/testRiesig
-App/Bereiche/Training/PlanVorschau.swift||PlanErstellen/testVorlage PlanErstellen/testPlanWechseln PlanErstellen/testSeiten PlanErstellen/testGrosseSchrift
+App/Bereiche/Training/PlanVorschau.swift||PlanErstellen/testVorlage PlanErstellen/testStartWartet PlanErstellen/testPlanWechseln PlanErstellen/testSeiten PlanErstellen/testGrosseSchrift
 App/Bereiche/Training/PlanVorlagen.swift||PlanErstellen/testVorlage PlanErstellen/testSeiten
 App/Bereiche/Training/PlanSelbst.swift||PlanErstellen/testSelbstBauen PlanErstellen/testVorlage PlanErstellen/testSeiten
 App/Bereiche/Training/Plan*||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testPausierenUndVerschieben Plaene/testVerpasstesVerschieben Ablauf/testPlanBearbeiten

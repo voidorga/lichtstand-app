@@ -14,7 +14,7 @@ extension LineBreaks {
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten
         auf|schlagen auf|schreibst aufwärm|satz aufwärm|sätze ausdauer|basis ausdauer|training ausein|ander auseinander|gleiten auseinander|ziehen
         ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet aus|geschaltet aus|geschal|tetem
-        aus|gesucht aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
+        aus|gesucht sport|arten aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
         bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
         bein|schlagen bein|schläge bein|schwung bein|strecker beispiel|daten beispiel|wecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt

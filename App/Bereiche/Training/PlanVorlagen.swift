@@ -26,7 +26,7 @@ struct PlanVorlagenListe: View {
                 }
                 if filter == nil {
                     ForEach(more) { plan in
-                        card(plan.name, PlanWorte.size(plan)) { PlanZeichen(kind: plan.trainingMainKind, size: 26).foregroundStyle(plan.trainingMainKind.planColor) } action: { show(Self.build(plan)) }
+                        card(plan.name, PlanWorte.size(plan)) { PlanZeichen(kind: plan.trainingMainKind, size: 26).foregroundStyle(plan.trainingMainKind.planColor) } action: { show(build(plan)) }
                     }
                 }
             }
@@ -69,9 +69,9 @@ struct PlanVorlagenListe: View {
     }
     private func symbol(_ name: String) -> some View { Image(systemName: name).font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.Fitness.tint).accessibilityHidden(true) }
 
-    /// Mit neuen Kennungen, damit sich dieselbe Vorlage zweimal starten lässt, und den mitgelieferten Routinen, falls jemand sie gelöscht hat.
-    private static func build(_ plan: TrainingPlan) -> PlanBuild {
+    /// Mit neuen Kennungen, damit sich dieselbe Vorlage zweimal starten lässt, und den mitgelieferten Routinen, die in der eigenen Liste fehlen. Steht eine dort, vielleicht geändert, gilt sie.
+    private func build(_ plan: TrainingPlan) -> PlanBuild {
         let used = Set(plan.trainingUnits.compactMap(\.routineID))
-        return PlanBuild(plan: plan.trainingCopy(start: plan.start, status: .draft), routines: StarterRoutines.all.filter { used.contains($0.id) })
+        return PlanBuild(plan: plan.trainingCopy(start: plan.start, status: .draft), routines: StarterRoutines.all.filter { item in used.contains(item.id) && !model.data.routines.contains { $0.id == item.id } })
     }
 }

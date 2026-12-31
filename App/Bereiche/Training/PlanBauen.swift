@@ -65,8 +65,8 @@ struct PlanBauen: View {
             PlanWegWahl(ai: ServerZugang.shared.isConfigured || model.isServerBlocked ? { withAI { go(.aim) } } : nil, template: { go(.templates) }, own: { go(.own) })
                 .navigationDestination(for: PlanSchritt.self) { step in page(step) }
         }
-        // Mitten im Entstehen führt nur das X hinaus, sonst bräche ein Wischen den Auftrag unbemerkt ab.
-        .interactiveDismissDisabled(path.last == .making || path.last == .changing)
+        // Mitten im Entstehen führt nur das X hinaus, sonst bräche ein Wischen den Auftrag unbemerkt ab. Ein Vorschlag wäre danach weg, obwohl er schon Kontingent gekostet hat.
+        .interactiveDismissDisabled([.making, .changing, .proposal].contains(path.last))
         .sheet(isPresented: $asksConsent, onDismiss: { let next = afterConsent; afterConsent = nil; if ServerZugang.shared.isReady { next?() } }) { ClaudeEinrichtung(isForPlan: true) }
     }
 

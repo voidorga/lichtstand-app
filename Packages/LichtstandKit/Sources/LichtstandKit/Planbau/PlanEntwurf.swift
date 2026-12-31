@@ -5,6 +5,8 @@ public struct PlanBuild: Codable, Sendable, Equatable {
     public var plan: TrainingPlan
     /// Nur, was mit diesem Entwurf entstanden ist. Einheiten können auch gesicherte Routinen nennen.
     public var routines: [Routine]
+    /// Wie eine gesicherte Routine aussah, bevor sie in diesem Entwurf geändert wurde. Ihre Liste ändert sich erst mit dem Plan.
+    private(set) var originals: [Routine]?
     public init(plan: TrainingPlan, routines: [Routine] = []) { self.plan = plan; self.routines = routines }
 
     /// Leerer Plan zum Selbstbauen.
@@ -89,6 +91,14 @@ public extension PlanBuild {
         dropUnusedRoutines()
     }
 
+    /// Alle Wochen sehen danach aus wie diese.
+    mutating func repeatWeek(_ week: Int) {
+        guard plan.weeks.indices.contains(week) else { return }
+        let units = plan.weeks[week]
+        for index in plan.weeks.indices where index != week { plan.weeks[index] = units.map(\.openCopy) }
+        dropUnusedRoutines()
+    }
+
     /// Länger wird ein Plan mit seinem eigenen Muster: Wechseln sich zwei Wochen ab, tun es auch die neuen.
     mutating func setLength(_ count: Int) {
         let count = min(max(count, 1), TrainingPlan.mostWeeks)
@@ -105,10 +115,13 @@ public extension PlanBuild {
     }
 
     /// Übernimmt eine geänderte Routine. Hieß eine Einheit wie sie, heißt sie weiter so, und die Dauer passt wieder.
-    /// `saved`: wie sie vorher in der Liste der eigenen stand. Dann ist sie dort schon gesichert, und hier ziehen nur Titel und Dauer nach.
+    /// `saved`: wie sie in der Liste der eigenen steht. Dort ändert sie sich erst, wenn der Plan gesichert wird, „Verwerfen“ nimmt es also mit zurück.
     mutating func update(_ routine: Routine, was saved: Routine? = nil) {
         let old = routines.first { $0.id == routine.id } ?? saved
-        if let index = routines.firstIndex(where: { $0.id == routine.id }) { routines[index] = routine } else if saved == nil { routines.append(routine) }
+        if let index = routines.firstIndex(where: { $0.id == routine.id }) { routines[index] = routine } else {
+            routines.append(routine)
+            if let saved { originals = (originals ?? []) + [saved] }
+        }
         for week in plan.weeks.indices {
             for unit in plan.weeks[week].indices where plan.weeks[week][unit].routineID == routine.id {
                 if let old, plan.weeks[week][unit].title == old.name { plan.weeks[week][unit].title = routine.name; plan.weeks[week][unit].textsFromAI = routine.textsFromAI }
@@ -135,6 +148,7 @@ public extension PlanBuild {
     private mutating func dropUnusedRoutines() {
         let used = Set(plan.trainingUnits.compactMap(\.routineID))
         routines.removeAll { !used.contains($0.id) }
+        originals?.removeAll { !used.contains($0.id) }
     }
 }
 
@@ -182,7 +196,16 @@ public extension EditableData {
     mutating func save(_ build: PlanBuild, isRunning: Bool, completed: Set<UUID>, on today: DayKey = .today) {
         var plan = build.plan, known: [UUID: UUID] = [:]
         plan.status = isRunning ? .active : .draft
-        for routine in build.routines where !routines.contains(where: { $0.id == routine.id }) {
+        for routine in build.routines {
+            if let index = routines.firstIndex(where: { $0.id == routine.id }) {
+                // Schon gesichert: Nur, was im Entwurf geändert wurde, kommt dazu. Hat sie sich seitdem auch in der Liste geändert, bleibt die dort, und der Plan bekommt seine eigene.
+                guard let before = build.originals?.first(where: { $0.id == routine.id }), !routines[index].hasSameContent(as: routine) else { continue }
+                if routines[index].hasSameContent(as: before) { routines[index].takeContent(of: routine) } else {
+                    var own = routine
+                    own.id = UUID(); known[routine.id] = own.id; routines.append(own)
+                }
+                continue
+            }
             if let same = routines.first(where: { $0.hasSameContent(as: routine) }) { known[routine.id] = same.id } else { routines.append(routine) }
         }
         for week in plan.weeks.indices {
@@ -195,18 +218,19 @@ public extension EditableData {
 }
 
 extension Routine {
-    /// Gleich bis auf die Kennungen.
-    func hasSameContent(as other: Routine) -> Bool { withoutIDs == other.withoutIDs }
-    private var withoutIDs: Routine {
+    /// Gleich bis auf die Kennungen. Verglichen wird nur, was hier steht: Wie eine Routine einsortiert ist, macht sie nicht zu einer anderen.
+    func hasSameContent(as other: Routine) -> Bool { name == other.name && note == other.note && blocksWithoutIDs == other.blocksWithoutIDs }
+    private var blocksWithoutIDs: [ExerciseBlock] {
         let none = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
-        var copy = self
-        copy.id = none; copy.textsFromAI = nil
-        for b in copy.blocks.indices {
-            copy.blocks[b].id = none
-            for s in copy.blocks[b].sets.indices { copy.blocks[b].sets[s].id = none }
+        var copy = blocks
+        for b in copy.indices {
+            copy[b].id = none
+            for s in copy[b].sets.indices { copy[b].sets[s].id = none }
         }
         return copy
     }
+    /// Übernimmt Name, Übungen und Notiz, der Rest bleibt.
+    mutating func takeContent(of other: Routine) { name = other.name; note = other.note; blocks = other.blocks; textsFromAI = other.textsFromAI }
 }
 
 // MARK: Zwischenstand

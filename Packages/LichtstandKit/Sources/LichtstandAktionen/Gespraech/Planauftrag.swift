@@ -15,7 +15,8 @@ public struct PlanSource: Sendable, Equatable {
 }
 
 /// Was für einen Trainingsplan mit KI an Claude geht, und woran die App die Antwort misst. Nur diese Angaben: Ziel, Tage, Dauer, Ausrüstung,
-/// Alter und Geschlecht, die letzten Trainings und beim Ändern der Entwurf mit dem Wunsch dazu. Keine Übersicht des Tages, keine Notizen, keine Namen von Trainings.
+/// Alter und Geschlecht, die letzten Trainings und beim Ändern der Wunsch und der ganze Entwurf
+/// mit den Namen seiner Einheiten und Routinen. Keine Übersicht des Tages, keine Notizen, von früheren Trainings kein Titel. Kommt etwas dazu, gehört es in `SharedWithClaude.plan`.
 public struct PlanOrder: Sendable, Equatable {
     /// So weit zurück reichen die Trainings, und so viele sind es höchstens.
     static let days = 42, mostSessions = 12
@@ -53,7 +54,7 @@ public struct PlanOrder: Sendable, Equatable {
         let recent = Self.recent(source.sessions, today)
         let ids = Set(build.plan.trainingUnits.compactMap(\.routineID))
         let routines = ids.compactMap { build.routine($0, saved: source.routines) }
-        let inPlan = Self.used(in: routines.map(\.blocks), source), owned: Set<Equipment> = gear ?? Set(inPlan.map { $0.equipment })
+        let inPlan = Self.used(in: routines.map(\.blocks), source), owned: Set<Equipment> = (gear ?? Set(inPlan.map { $0.equipment })).union(PlanExercises.named(in: clean))
         let hasBar = owned.contains(.machine) || owned.contains(.cable) || inPlan.contains { PlanExercises.gymOnly.contains($0.id) }
         let known: [Exercise] = PlanExercises.allowed(gear: owned, hasBar: hasBar, own: Self.used(in: recent.map(\.blocks), source))
         let names = Set(known.map { $0.id })
@@ -129,6 +130,7 @@ public struct PlanOrder: Sendable, Equatable {
     /// Jede verschiedene Woche einmal, danach die Routinen darin. Selbst vergebene Namen nur, wenn sie hinausdürfen.
     private static func describe(_ build: PlanBuild, _ source: PlanSource) -> [String] {
         var lines = ["Länge: \(build.plan.weeks.count) Wochen"], shown: [UUID] = []
+        if !build.plan.goal.isEmpty, let goal = Format.outgoing(build.plan.goal.shareable.replacingOccurrences(of: "\n", with: " ")) { lines.insert("Ziel: \(goal)", at: 0) }
         for week in build.plan.weeks.indices {
             if let twin = build.twin(of: week) { lines.append("Woche \(week + 1): wie Woche \(twin + 1)"); continue }
             let units = build.plan.weeks[week].map { unit -> String in

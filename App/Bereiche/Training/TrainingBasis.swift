@@ -293,6 +293,8 @@ extension AppModel {
     /// Erst danach ist der Zwischenstand weg. Endet die App vorher, steht er beim nächsten Mal noch da.
     func savePlan(_ build: PlanBuild, isRunning: Bool) {
         whenTrainingsKnown(build.plan) { [self] in
+            // Wartet das Sichern, kann der Entwurf inzwischen verworfen sein. Dann startet er nicht mehr.
+            guard data.planDraft.result?.plan.id == build.plan.id else { return }
             let completed = activePlan.map { completedUnits(in: $0) } ?? []
             tellMissingTicks { update(\.editable) { $0.save(build, isRunning: isRunning, completed: completed, on: day) } }
             update(\.planDraft, recompute: false) { if $0.result?.plan.id == build.plan.id { $0.finish() } }

@@ -132,15 +132,42 @@ final class PlanErstellenTests: XCTestCase {
         openPlans(user); press("Plan erstellen", user); press("Selbst bauen", user, isExact: false); user.expect("Deine Woche"); picture(user, "selbst-leer")
         XCTAssertFalse(button("Vorschau ansehen", user).firstMatch.isEnabled, "Ein leerer Plan geht weiter")
         press("Montag", user, isExact: false); user.expect("Neue Routine"); picture(user, "selbst-tag")
-        press("Ganzkörper A", user, isExact: false); user.expect("Ganzkörper A"); user.settle(); picture(user, "selbst-woche")
+        addRoutine(user); user.expect("3 Sätze"); user.settle(); picture(user, "selbst-woche")
+        // Ein zweites Training am selben Tag, danach wieder weg.
+        press("Montag", user, isExact: false); press("Weiteres Training", user); press(Self.routine, user, isExact: false); user.settle()
+        XCTAssertEqual(button(Self.routine, user, isExact: false).count, 2, "Am Montag stehen nicht zwei Trainings"); picture(user, "selbst-zwei-am-tag")
+        press("Montag", user, isExact: false); press("Training entfernen", user); user.settle()
+        XCTAssertEqual(button(Self.routine, user, isExact: false).count, 1, "Das zweite Training ist noch da")
+        // Eine einzelne Woche ändern und danach auf alle übertragen.
+        press("Woche wählen", user); user.tap(user.app.buttons["Woche 2, gleich"].firstMatch); user.settle()
+        press("Mittwoch", user, isExact: false); press(Self.routine, user, isExact: false); user.settle()
+        press("Woche wählen", user); picture(user, "selbst-wochen", inMenu: true); user.tap(user.app.buttons["Alle wie Woche 2"].firstMatch); user.settle()
+        XCTAssertEqual(button("Woche wählen", user).firstMatch.value as? String, "Alle Wochen", "Die Wochen sind nicht gleich")
         press("Zurück", user); user.expect("Wie soll dein Plan entstehen?"); press("Schließen", user); user.settle()
 
         user = Bediener("training", options: own)
-        openPlans(user); press("Plan erstellen", user); press("Selbst bauen", user, isExact: false); user.expect("Ganzkörper A")
-        press("Vorschau ansehen", user); user.expect("1 Tag je Woche"); picture(user, "selbst-vorschau")
+        openPlans(user); press("Plan erstellen", user); press("Selbst bauen", user, isExact: false); user.expect(Self.routine)
+        press("Vorschau ansehen", user); user.expect("2 Tage je Woche"); picture(user, "selbst-vorschau")
         press("Plan starten", user); user.expect("Wann geht es los?"); startNow(user)
         XCTAssertTrue(user.app.navigationBars.buttons["Plan ändern"].waitForExistence(timeout: 15), "Nach dem Start fehlt die Seite des Plans")
         user.expect("Mein Plan")
+        Bediener("heute", options: ["-frisch", "-eigene"]).settle()
+    }
+
+    /// Apple Health liest nach einem Fehler noch einmal: Der Start wartet, „Verwerfen“ und „Behalten“ gibt es solange nicht, und nach dem Schließen startet der Plan von selbst.
+    func testStartWartet() {
+        let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-plan-wartet", "-ladefehler-einmal"])
+        user.expect("Laden hat nicht geklappt", timeout: 30); user.tap("Erneut versuchen")
+        user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"]); user.expect("Laufplan"); user.settle()
+        press("Neuen Plan erstellen", user); press("Vorlage nehmen", user, isExact: false); press("Muskelaufbau", user, isExact: false); user.expect("8 Wochen")
+        press("Plan starten", user); user.expect("Wann geht es los?"); press("Heute", user, isExact: false)
+        user.settle(); pressLast("Plan starten", user); user.expect("Plan wechseln?"); user.tap(user.app.alerts.buttons["Wechseln"])
+        user.expect("liest gerade noch deine Trainings"); picture(user, "start-wartet")
+        XCTAssertFalse(button("Plan starten", user).firstMatch.isEnabled, "Der Plan ließe sich zweimal starten")
+        press("Schließen", user); user.settle(); user.expect("Neuen Plan erstellen")
+        XCTAssertFalse(user.element("Entwurf behalten?").exists, "Verwerfen, obwohl der Start schon wartet")
+        XCTAssertFalse(user.element("Muskelaufbau").exists, "Der Plan steht vor dem Lesen in der Liste")
+        Bediener.release(.laden); user.expect("Muskelaufbau", timeout: 30); user.settle(); picture(user, "start-gewartet")
         Bediener("heute", options: ["-frisch", "-eigene"]).settle()
     }
 
@@ -163,6 +190,19 @@ final class PlanErstellenTests: XCTestCase {
     }
 
     // MARK: Wege
+
+    private static let routine = "Mein Rumpf"
+    /// Ohne eigene Routine führt nur „Neue Routine“ weiter.
+    private func addRoutine(_ user: Bediener) {
+        press("Neue Routine", user)
+        let name = user.app.textFields["Name der Routine"]
+        guard name.isThere(within: 10) else { return XCTFail("Der Editor der Routine fehlt") }
+        user.type(Self.routine, into: name); user.tap("Fertig"); user.tap("Übungen hinzufügen")
+        let field = user.app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "Die Suche fehlt")
+        user.tap(field); field.typeText("trap bar")
+        user.tap("Kreuzheben mit der Trap Bar"); user.tap("1 hinzufügen"); user.tap("Sichern")
+    }
 
     private func open(_ fall: String, more: [String] = []) -> Bediener {
         let user = Bediener("plaeneLeer", options: ["-server-nachgestellt", fall, "-umbruch"] + more)
@@ -206,9 +246,9 @@ final class PlanErstellenTests: XCTestCase {
     }
     private func pressLast(_ label: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) { press(label, user, isTop: true, file: file, line: line) }
 
-    private func picture(_ user: Bediener, _ name: String, pages: Int = 1) {
+    private func picture(_ user: Bediener, _ name: String, pages: Int = 1, inMenu: Bool = false) {
         user.settle()
-        let small = user.smallTargets()
+        let small = user.smallTargets(inMenu: inMenu)
         XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe in \(name): \(small.joined(separator: ", "))")
         user.photograph("erstellen-\(name)", pages: pages, in: self)
     }

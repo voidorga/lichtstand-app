@@ -132,7 +132,7 @@ struct PlaeneView: View {
             VStack(spacing: 0) {
                 PlanMarke(symbol: "calendar", sign: Theme.Plan.move, fill: Theme.Plan.move.opacity(0.15), size: 72).padding(.bottom, 20)
                 Text.ganz("Noch kein Plan").planSchrift(21).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                Text.ganz("Ein Plan sagt dir, was wann dran ist, und steigert dein Gewicht Woche für Woche.").font(.callout).foregroundStyle(Theme.Fitness.mid).padding(.horizontal, 22).padding(.top, 6).padding(.bottom, Theme.Space.xl)
+                Text.ganz("Ein Plan sagt dir, was wann dran ist, und zeigt dir, was du schon geschafft hast.").font(.callout).foregroundStyle(Theme.Fitness.mid).padding(.horizontal, 22).padding(.top, 6).padding(.bottom, Theme.Space.xl)
                 PlanNeuKnopf(way: $way) { PlanKnopftext(title: "Plan erstellen").padding(.horizontal, Theme.Space.l) }
                     .buttonStyle(.fitness).fixedSize(horizontal: true, vertical: false)
                 Button { way = .templates } label: { Text.ganz("Vorlagen ansehen").font(.callout.weight(.semibold)).foregroundStyle(Theme.Fitness.restSign) }

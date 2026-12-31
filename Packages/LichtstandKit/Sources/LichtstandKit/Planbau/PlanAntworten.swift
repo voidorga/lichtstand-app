@@ -52,7 +52,7 @@ public struct PlanAnswers: Codable, Sendable, Equatable {
     /// Erst nach einer Wahl, die App rät kein Ziel.
     public var aim: PlanAim?
     /// 1 = Montag, aufsteigend.
-    public private(set) var days = PlanAnswers.spread(3)
+    public private(set) var days = PlanAnswers.spread(4)
     public var minutes = 60, weeks = 8
     public private(set) var place = PlanPlace.gym
     public private(set) var gear = PlanPlace.gym.usualGear
@@ -138,6 +138,16 @@ public enum PlanExercises {
                            "single-leg-calf-raise", "wall-sit", "burpee"]
     /// Braucht eine Stange, die es nur im Studio sicher gibt.
     public static let gymOnly = ["pull-up", "hanging-knee-raise"]
+
+    /// Geräte, die ein getippter Wunsch beim Namen nennt. „Bandscheibe“ ist keines.
+    public static func named(in wish: String) -> Set<Equipment> {
+        let words = wish.lowercased().components(separatedBy: CharacterSet.letters.inverted)
+        let parts: [(Equipment, [String])] = [(.kettlebell, ["kettlebell", "kugelhantel"]), (.dumbbell, ["kurzhantel"]), (.barbell, ["langhantel"]), (.cable, ["kabelzug", "seilzug"])]
+        var found = Set(parts.filter { part in words.contains { word in part.1.contains { word.contains($0) } } }.map(\.0))
+        if words.contains(where: { $0.hasPrefix("maschine") }) { found.insert(.machine) }
+        if words.contains(where: { ["band", "bänder", "bändern", "theraband", "fitnessband", "widerstandsband"].contains($0) || $0.hasSuffix("sbänder") || $0.hasSuffix("sbändern") }) { found.insert(.band) }
+        return found
+    }
 
     /// `own`: Übungen aus den eigenen letzten Trainings. Sie kommen dazu, wenn das Gerät gewählt ist.
     public static func allowed(for answers: PlanAnswers, own: [Exercise]) -> [Exercise] { allowed(gear: answers.gear, hasBar: answers.place == .gym, own: own) }

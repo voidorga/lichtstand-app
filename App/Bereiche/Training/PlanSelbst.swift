@@ -14,6 +14,8 @@ struct PlanSelbst: View {
     @State private var chosen: Int?
     @State private var day: PlanTagesziel?
     @State private var next: PlanBearbeitungAmTag?
+    /// Tag, der nach dem Blatt für ein weiteres Training noch einmal aufgeht.
+    @State private var adding: Int?
     @State private var editing: PlanBearbeitungAmTag?
 
     private var build: PlanBuild { (isDraft ? model.data.planDraft.result : model.data.planDraft.own) ?? .empty(start: model.day) }
@@ -46,8 +48,8 @@ struct PlanSelbst: View {
         .onAppear { if !isTyped { name = build.plan.name } }
         .onDisappear(perform: keepName)
         .task(id: name) { if isTyped, (try? await Task.sleep(for: .milliseconds(400))) != nil { keepName() } }
-        .sheet(item: $day, onDismiss: { editing = next; next = nil }) { goal in
-            PlanTagRoutine(goal: goal, build: self.build, take: { set($0, at: goal) }, next: $next)
+        .sheet(item: $day, onDismiss: { editing = next; next = nil; day = adding.map { PlanTagesziel(weekday: $0, unit: nil, isAlone: false) }; adding = nil }) { goal in
+            PlanTagRoutine(goal: goal, build: self.build, take: { set($0, at: goal) }, next: $next, adding: $adding)
         }
         .sheet(item: $editing) { item in editor(item) }
     }
@@ -67,7 +69,7 @@ struct PlanSelbst: View {
             ForEach(1...7, id: \.self) { weekday in
                 let planned = units(weekday, build)
                 if planned.isEmpty { rest(weekday) }
-                ForEach(planned) { unit in row(unit, build) }
+                ForEach(planned) { unit in row(unit, build, isAlone: planned.count == 1) }
             }
         }
         .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
@@ -101,6 +103,8 @@ struct PlanSelbst: View {
     private func weeks(_ build: PlanBuild) -> some View {
         Menu {
             if build.isUniform { Button("Alle Wochen") { chosen = nil } }
+            // Unterscheiden sie sich, sagt der Knopf, welche gilt: Was in den anderen steht, wird ersetzt.
+            else if let week, build.plan.weeks.indices.contains(week), !build.plan.weeks[week].isEmpty { Button("Alle wie \(PlanText.week(week, of: build.plan))") { change { $0.repeatWeek(week) }; chosen = nil } }
             ForEach(build.plan.weeks.indices, id: \.self) { index in Button("\(PlanText.week(index, of: build.plan))\(build.twin(of: index) == nil ? "" : ", gleich")") { chosen = index } }
         } label: {
             HStack(spacing: 5) {
@@ -117,8 +121,8 @@ struct PlanSelbst: View {
         return build.plan.weeks.indices.contains(index) ? build.plan.weeks[index].filter { $0.weekday == weekday } : []
     }
 
-    private func row(_ unit: PlannedWorkout, _ build: PlanBuild) -> some View {
-        Button { day = PlanTagesziel(weekday: unit.weekday, unit: unit) } label: {
+    private func row(_ unit: PlannedWorkout, _ build: PlanBuild, isAlone: Bool) -> some View {
+        Button { day = PlanTagesziel(weekday: unit.weekday, unit: unit, isAlone: isAlone) } label: {
             line(unit.weekday, color: Theme.text) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text.ganz(unit.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
@@ -131,7 +135,7 @@ struct PlanSelbst: View {
     }
 
     private func rest(_ weekday: Int) -> some View {
-        Button { day = PlanTagesziel(weekday: weekday, unit: nil) } label: {
+        Button { day = PlanTagesziel(weekday: weekday, unit: nil, isAlone: true) } label: {
             line(weekday, color: Theme.Fitness.soft) { Text.ganz("Ruhetag").font(.subheadline).foregroundStyle(Theme.Fitness.soft) } sign: { "plus" }
                 .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.Fitness.rim, lineWidth: 1) }
         }
@@ -179,6 +183,8 @@ struct PlanSelbst: View {
 /// Ein Tag und was dort gerade steht.
 struct PlanTagesziel: Identifiable {
     let weekday: Int, unit: PlannedWorkout?
+    /// Daneben steht an diesem Tag kein weiteres Training.
+    let isAlone: Bool
     var id: Int { weekday }
 }
 
@@ -194,6 +200,7 @@ private struct PlanTagRoutine: View {
     @Environment(\.dismiss) private var dismiss
     let goal: PlanTagesziel, build: PlanBuild, take: (PlannedWorkout?) -> Void
     @Binding var next: PlanBearbeitungAmTag?
+    @Binding var adding: Int?
 
     /// Erst die aus diesem Entwurf, dann die eigenen.
     private var routines: [Routine] { build.routines + model.data.routines.filter { saved in !build.routines.contains { $0.id == saved.id } } }
@@ -210,7 +217,10 @@ private struct PlanTagRoutine: View {
             if let current { Button(ganz: "Übungen ändern") { open(.change(current, isSaved: !build.routines.contains { $0.id == current.id })) }.buttonStyle(.fitness(.quiet)) }
             Button(ganz: "Neue Routine") { open(.new(Routine(name: ""))) }.buttonStyle(.fitness(.quiet))
             Button(ganz: "Andere Sportart") { open(.other(other)) }.buttonStyle(.fitness(.quiet))
-            if goal.unit != nil { Button(ganz: "Ruhetag") { take(nil); dismiss() }.buttonStyle(.fitness(.quiet)) }
+            if goal.unit != nil {
+                Button(ganz: "Weiteres Training") { adding = goal.weekday; dismiss() }.buttonStyle(.fitness(.quiet))
+                Button(ganz: goal.isAlone ? "Ruhetag" : "Training entfernen") { take(nil); dismiss() }.buttonStyle(.fitness(.quiet))
+            }
         }
     }
 

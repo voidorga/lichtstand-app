@@ -144,15 +144,17 @@ struct PlanEntwurfSeite: View {
     @State private var isWished = false
     @State private var asksLeave = false
     @State private var editing: PlanBearbeitung?
-    /// Dieser Plan ist gesichert, sobald er in der Liste steht. Solange Apple Health liest, dauert das.
-    @State private var leaving: (id: UUID, isRunning: Bool)?
+    @State private var hasLeft = false
 
     private var draft: PlanDraft { model.data.planDraft }
-    private var isSaved: Bool { leaving.map { wanted in model.data.plans.contains { $0.id == wanted.id } } ?? false }
+    /// Gesichert ist der Plan, sobald er in der Liste steht. Solange Apple Health liest, dauert das, auch über ein Schließen hinweg.
+    private var isSaved: Bool { last.map { build in model.data.plans.contains { $0.id == build.plan.id } } ?? false }
+    private var isWaiting: Bool { last.map { model.isWaiting($0.plan) } ?? false }
 
     var body: some View {
         Group { if let build = draft.result ?? last { page(build) } }
-            .planAbbruch("Schließen") { if draft.way == .template, !draft.isChanged { leave() } else { asksLeave = true } }
+            // Wartet das Sichern, führt das X nur hinaus: „Verwerfen“ und „Behalten“ widersprächen dem, was gleich von selbst geschieht.
+            .planAbbruch("Schließen") { if isWaiting { close(nil) } else if draft.way == .template, !draft.isChanged { leave() } else { asksLeave = true } }
             .onAppear { last = draft.result ?? last }
             .onChange(of: draft.result) { _, new in if let new { last = new } }
             .onChange(of: isSaved) { finish() }
@@ -197,32 +199,28 @@ struct PlanEntwurfSeite: View {
 
     private func save(_ build: PlanBuild, isRunning: Bool) {
         // Ein zweiter Tipp sicherte ihn sonst doppelt.
-        guard leaving == nil || !model.isWaiting(build.plan) else { return }
+        guard !isSaved, !model.isWaiting(build.plan) else { return }
         var build = build
         build.plan.name = build.plan.shownName
-        leaving = (build.plan.id, isRunning)
         model.savePlan(build, isRunning: isRunning)
     }
 
     /// Erst wenn das Blatt darüber zu ist, sonst nähme iOS nur eines von beiden weg.
     private func finish() {
-        guard isSaved, !asksStart, let done = leaving else { return }
-        leaving = nil
-        close(done.isRunning ? done.id : nil)
+        guard isSaved, !asksStart, !hasLeft, let id = last?.plan.id else { return }
+        hasLeft = true
+        close(model.activePlan?.id == id ? id : nil)
     }
 }
 
 /// Öffnet den passenden Editor und reicht die Änderung an den Entwurf weiter.
 struct PlanBearbeiter: View {
-    @Environment(AppModel.self) private var model
     let item: PlanBearbeitung, change: (@escaping (inout PlanBuild) -> Void) -> Void
 
     var body: some View {
         switch item {
         case .routine(let routine, let isSaved):
             RoutineEditor(routine: routine) { new in
-                // Eine eigene gesicherte Routine ändert sich wie immer in ihrer Liste.
-                if isSaved { model.update(\.routines) { $0.keep(new) } }
                 change { $0.update(new, was: isSaved ? routine : nil) }
             }
         case .unit(let entry):
@@ -309,6 +307,7 @@ private struct PlanLosBlatt: View {
 
     private func detail(_ day: DayKey) -> String {
         let plan = build.plan.beginning(on: day), name = "\(TrainingText.weekdaysShort[day.trainingWeekday - 1]). \(PlanWorte.longDay(day))", week = PlanText.week(0, of: build.plan)
+        if build.plan.weeks.first?.isEmpty == true, plan.start == day { return TrainingText.joined([name, "Beginnt mit einer Ruhewoche"]) }
         if plan.start > day { return TrainingText.joined([name, "\(week) beginnt am Montag"]) }
         return build.plan.beginsFull(on: day) ? TrainingText.joined([name, "\(week) beginnt voll"]) : TrainingText.joined([name, "\(week) wird kürzer"])
     }

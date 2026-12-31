@@ -19,6 +19,7 @@ import Testing
     /// Der Satz unter den Tagen behauptet keinen Ruhetag, den es nicht gibt.
     @Test func satzUnterDenTagen() {
         var answers = PlanAnswers()
+        #expect(answers.days == [1, 3, 5, 7], "Vorgewählt sind vier Tage")
         let spread = "Zwischen Montag und Sonntag liegt nach jedem Training ein Ruhetag."
         for count in 2...4 { answers.setCount(count); #expect(answers.days.count == count && answers.daysNote == spread) }
         answers.setCount(5); #expect(answers.daysNote == "Deine Ruhetage sind Mittwoch und Samstag.")
@@ -256,16 +257,61 @@ import Testing
         #expect(draft.result == nil && !draft.isChanged)
     }
 
-    /// Eine Routine aus der eigenen Liste ist dort schon gesichert. Im Entwurf ziehen nur Titel und Dauer nach, sonst stünde sie doppelt da.
-    @Test func gesicherteRoutineBleibtInIhrerListe() throws {
+    /// Eine Routine aus der eigenen Liste ändert sich dort erst mit dem Plan. Wer den Entwurf verwirft, hat nichts geändert.
+    @Test func gesicherteRoutineAendertSichErstMitDemPlan() throws {
         let build = try template("kurz").build(start: monday, sessions: [])
         let old = build.routines[0]
         var own = PlanBuild(plan: build.plan, routines: [build.routines[1]]), new = old
         new.name = "Neuer Name"; new.blocks.removeLast()
         own.update(new, was: old)
         let units = own.plan.trainingUnits.filter { $0.routineID == old.id }
-        #expect(own.routines.count == 1 && !units.isEmpty)
+        #expect(own.routines.count == 2 && !units.isEmpty && own.routine(old.id, saved: [old]) == new)
         #expect(units.allSatisfy { $0.title == "Neuer Name" && $0.targetMinutes == new.roughMinutes })
+        new.note = "Zweite Änderung"
+        own.update(new)
+        let read = try JSONDecoder().decode(PlanBuild.self, from: JSONEncoder().encode(own))
+        #expect(read == own, "Nach dem Neustart wüsste der Entwurf nicht mehr, was geändert ist")
+
+        var data = EditableData(plans: [], routines: [old])
+        data.save(read, isRunning: false, completed: [], on: monday)
+        #expect(data.routines.count == 2 && data.routines.first { $0.id == old.id } == new, "Genau einmal, mit der Änderung")
+
+        // Inzwischen auch in der Liste geändert: Keine der beiden Änderungen geht verloren.
+        var later = old
+        later.name = "In der Liste geändert"
+        data = EditableData(plans: [], routines: [later])
+        data.save(read, isRunning: false, completed: [], on: monday)
+        let copy = try #require(data.routines.first { $0.name == "Neuer Name" })
+        #expect(data.routines.first == later && copy.id != old.id && copy.note == "Zweite Änderung")
+        #expect(data.plans.flatMap(\.trainingUnits).allSatisfy { $0.routineID != old.id })
+    }
+
+    /// Ohne Änderung im Entwurf bleibt eine gesicherte Routine, wie sie ist.
+    @Test func gesicherteRoutineOhneAenderungBleibt() throws {
+        let build = try template("kurz").build(start: monday, sessions: [])
+        var mine = build.routines[0]
+        mine.name = "Meine"
+        var data = EditableData(plans: [], routines: [mine])
+        data.save(build, isRunning: false, completed: [], on: monday)
+        #expect(data.routines.first == mine)
+    }
+
+    @Test func alleWochenWieEine() throws {
+        var build = try template("muskelaufbau").build(start: monday, sessions: [])
+        build.set([], weekday: 1, week: 2)
+        #expect(!build.isUniform)
+        build.repeatWeek(2)
+        #expect(build.isUniform && build.plan.weeks.allSatisfy { $0.map(\.weekday) == [3, 5, 7] })
+        #expect(Set(build.plan.trainingUnits.map(\.id)).count == build.plan.trainingUnits.count)
+        build.repeatWeek(99)
+        #expect(build.plan.weeks.count == 8)
+    }
+
+    @Test func geraeteImWunsch() {
+        #expect(PlanExercises.named(in: "Mit Kettlebell, bitte") == [.kettlebell])
+        #expect(PlanExercises.named(in: "Mehr mit Kurzhanteln und Widerstandsbändern") == [.dumbbell, .band])
+        #expect(PlanExercises.named(in: "Mehr Maschinen, weniger Langhantel") == [.machine, .barbell])
+        for wish in ["Vorsicht wegen der Bandscheibe", "Mehr Rücken", "Kürzer"] { #expect(PlanExercises.named(in: wish).isEmpty, "\(wish)") }
     }
 
     @Test func eineEinheitTauschen() throws {

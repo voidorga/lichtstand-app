@@ -24,7 +24,7 @@ public enum SharedWithClaude: Sendable, CaseIterable {
         case .research: "Fragen für die Suche im Netz, jede erst, wenn du „Suchen“ antippst"
         case .checkIns: "Die Aufgabe eines Check-ins, bei jedem Öffnen neu, zusammen mit denselben Angaben wie bei einer Frage, und Namen, Zeiten und Aufgaben aller Check-ins, wenn der Assistent sie nachliest"
         case .cards: "Falls du „Karten vom Assistenten“ einschaltest: höchstens zweimal am Tag dein heutiger Tag und Mittelwerte der letzten Wochen, auch ohne dass du etwas fragst"
-        case .plan: "Für einen Trainingsplan mit KI: Ziel, Tage, Dauer und Ausrüstung, deine Trainings der letzten Wochen mit Übungen, Sätzen und Gewichten und dein Wunsch, wenn du etwas ändern lässt"
+        case .plan: "Für einen Trainingsplan mit KI: Ziel, Tage, Dauer und Ausrüstung und deine Trainings der letzten Wochen mit Übungen, Sätzen und Gewichten. Lässt du etwas ändern, auch dein Wunsch und der ganze Entwurf: Wochen, Tage, Sportarten, Dauer, Pausen und die Namen von Trainings und Routinen"
         }
     }
 }

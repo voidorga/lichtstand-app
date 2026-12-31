@@ -16,6 +16,8 @@ final class KopfleisteTests: XCTestCase {
         "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "muskeln", "naehrwerte",
         // Je nach Wochentag ist in der laufenden Woche mehr oder weniger erledigt.
         "plan", "planBearbeiten", "planPausiert",
+        // „planSelbst“: nach den Maßen im Code auf dem größten iPhone ganz zu sehen, auf dem Bild noch nicht nachgesehen.
+        "planSelbst",
         "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
     ]
     private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "scheiben", "zyklusEinstellungen"]

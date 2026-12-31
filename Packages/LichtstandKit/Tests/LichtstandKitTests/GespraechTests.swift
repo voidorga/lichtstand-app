@@ -314,7 +314,7 @@ enum Script {
             if CheckInRun.isLead(text) { return [.checkIns] }
             if text.hasPrefix("[Stand: ") { return [.day] }
             if text.hasPrefix("Schätze d") { return [.food] }
-            if text.hasPrefix("Erstelle einen Trainingsplan für mich.\nZiel: ") { return [.plan] }
+            if text.hasPrefix("Erstelle einen Trainingsplan für mich.\nZiel: ") || text.hasPrefix("Ändere meinen Trainingsplan nach diesem Wunsch: ") { return [.plan] }
             if text.hasPrefix("[Gedächtnis. ") || text.hasPrefix("[Wunsch zum Ton, ") { return [.memory] }
             if text.hasPrefix("["), text.hasSuffix("]") {
                 let parts = text.dropFirst().dropLast().components(separatedBy: ". ").map { part -> SharedWithClaude? in part.hasPrefix("Person: ") ? .person : part.hasPrefix("Zuletzt geöffnete Seite: ") ? .page : nil }
@@ -349,8 +349,16 @@ enum Script {
         answers.aim = .strength
         let order = try #require(PlanOrder(answers, from: PlanSource(given.world.own), on: lastDay))
         let plan = try #require(ServerCall.plan(order, rounds: [], model: .standard, revision: nil).content)
+        // „Mit KI ändern“ schickt mehr: den ganzen Entwurf. Jede Angabe daraus hat ihr Wort in der Zustimmung.
+        let sketch = try #require(PlanTemplate.all.first).build(start: lastDay, sessions: [])
+        let wish = try #require(PlanOrder(changing: sketch, wish: "Mehr Rücken", gear: nil, from: PlanSource(given.world.own), on: lastDay))
+        let change = try #require(ServerCall.plan(wish, rounds: [], model: .standard, revision: nil).content)
+        for (sent, word) in [("Wunsch: ", "Wunsch"), ("Entwurf:", "Entwurf"), ("Ziel: ", "Ziel"), ("Woche 1: ", "Wochen"), ("Tag 1 „", "Tage"), ("(strength, ", "Sportarten"), (" min)", "Dauer"),
+                             ("Routine „", "Namen von Trainings und Routinen"), (", Pause ", "Pausen"), ("Krafttrainings der letzten Wochen", "Trainings der letzten Wochen")] {
+            #expect(wish.text.contains(sent) && SharedWithClaude.plan.text.contains(word), "\(word)")
+        }
         var named: Set<SharedWithClaude> = []
-        for body in server.bodies + meals + [cards, plan] {
+        for body in server.bodies + meals + [cards, plan, change] {
             for message in body["messages"]?.items ?? [] {
                 for block in message["content"]?.items ?? [] {
                     let found = consent(block, message["role"]?.text ?? "", isMeal: body["kind"]?.text == "meal", questions: asked)
