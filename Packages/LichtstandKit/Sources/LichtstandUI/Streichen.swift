@@ -36,8 +36,17 @@ public extension View {
 }
 
 private struct Scrub<Plot: View>: View {
-    /// Rechnet die Stelle unter dem Finger in die Zeit um, immer mit der Achse des Diagramms, das zuletzt da war.
-    @MainActor final class Axis { var date: (CGFloat) -> Date? = { _ in nil } }
+    /// Rechnet die Stelle unter dem Finger in die Zeit um, auch solange nur das Bild da ist. Eine Klasse, damit neue Zeiten nichts neu zeichnen.
+    @MainActor final class Axis {
+        private var start: Date?, end: Date?, width: CGFloat = 0
+        func read(_ proxy: ChartProxy, width: CGFloat) {
+            self.width = width; start = proxy.value(atX: 0, as: Date.self); end = proxy.value(atX: width, as: Date.self)
+        }
+        func date(at x: CGFloat) -> Date? {
+            guard let start, let end, width > 0 else { return nil }
+            return start.addingTimeInterval(end.timeIntervalSince(start) * Double(min(max(x / width, 0), 1)))
+        }
+    }
     /// Ändert sich etwas davon, passt das Bild nicht mehr.
     struct Look: Equatable { let turn: UUID?, size: CGSize, typeSize: DynamicTypeSize, scale: CGFloat }
     struct Step: Equatable { let look: Look, isRolling: Bool, isTouched: Bool }
@@ -70,7 +79,7 @@ private struct Scrub<Plot: View>: View {
 
     var body: some View {
         ZStack {
-            if let picture, isRolling, selection == nil {
+            if let picture, isRolling, selection == nil, picture.look == look || roll?.isMoving == true {
                 Color.clear.frame(height: picture.look.size.height).overlay { Image(uiImage: picture.image) }.transition(.identity)
             } else { live.transition(.identity) }
         }
@@ -89,7 +98,7 @@ private struct Scrub<Plot: View>: View {
                 #endif
                 if let anchor = proxy.plotFrame {
                     let frame = geo[anchor]
-                    let _ = axis.date = { x in proxy.value(atX: min(max(x, 0), frame.width), as: Date.self) }
+                    let _ = axis.read(proxy, width: frame.width)
                     mark(proxy, plot: frame, width: geo.size.width)
                 }
             }
@@ -108,7 +117,7 @@ private struct Scrub<Plot: View>: View {
     @ViewBuilder private var touchArea: some View {
         if plot.width > 0 {
             Color.clear.contentShape(.rect)
-                .gesture(ScrubGesture { x in selection = x.flatMap { axis.date($0) } })
+                .gesture(ScrubGesture { x in selection = x.flatMap { axis.date(at: $0) } })
                 .frame(width: plot.width, height: plot.height).offset(x: plot.minX, y: plot.minY)
         }
     }
@@ -125,8 +134,8 @@ private struct Scrub<Plot: View>: View {
     /// Das Bild entsteht im Stand auf Vorrat. Beim Rollen bleibt es, wie es ist, auch wenn ein neuer Wert kommt: Danach ist ohnehin wieder das Diagramm da.
     private func takePicture() async {
         guard turn != nil, selection == nil, size.width > 0, size.height > 0 else { return }
-        if isRolling { if picture != nil { return } } else {
-            if picture?.look == look { return }
+        if picture?.look == look { return }
+        if isRolling, picture == nil || roll?.isMoving == true { if picture != nil { return } } else {
             picture = nil
             // Erst nach dem Öffnen und dem Übergang zu einem anderen Tag, sonst stockten diese.
             try? await Task.sleep(for: .milliseconds(500))

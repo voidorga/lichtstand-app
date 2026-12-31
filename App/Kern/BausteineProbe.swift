@@ -19,6 +19,7 @@ struct BausteineProbe: View {
     @State private var opened = 0
     @State private var page: Page?
     @State private var isLoading = true
+    @State private var roll = PageRoll()
 
     var body: some View {
         ScrollView {
@@ -55,7 +56,7 @@ struct BausteineProbe: View {
             }
             .padding(Theme.Space.l)
         }
-        .pageBackground(Theme.sleep)
+        .reportsRolling(roll).pageBackground(Theme.sleep)
         .task { try? await Task.sleep(for: .seconds(1)); isLoading = false }
         .sheet(item: $page) { page in
             switch page {

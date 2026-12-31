@@ -6,14 +6,16 @@ import SwiftUI
 /// Ob die Seite gerade rollt. So lange zeigen ihre Diagramme ein Bild von sich, siehe `scrub(_:at:asPicture:)`.
 @MainActor @Observable public final class PageRoll {
     public private(set) var isRolling = false
+    /// Ohne den Nachlauf. Ändert sich im Nachlauf der Inhalt, etwa der Tag, ist sofort wieder das Diagramm da.
+    @ObservationIgnored private(set) var isMoving = false
     @ObservationIgnored private var pause: Task<Void, Never>?
     public init() {}
 
     /// Kurze Pausen zwischen zwei Zügen zählen mit, sonst entstünden die Diagramme mitten im Rollen neu.
-    public func changed(isScrolling: Bool) {
+    public func changed(isMoving: Bool) {
         guard !Self.alwaysPictures, !Self.neverPictures else { return }
-        pause?.cancel()
-        if isScrolling { if !isRolling { isRolling = true }; return }
+        pause?.cancel(); self.isMoving = isMoving
+        if isMoving { if !isRolling { isRolling = true }; return }
         pause = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
             if !Task.isCancelled { self?.isRolling = false }
@@ -40,7 +42,10 @@ extension EnvironmentValues {
 public extension View {
     /// Direkt an die rollende Seite: sagt ihren Diagrammen, wann sie rollt.
     func reportsRolling(_ roll: PageRoll) -> some View {
-        environment(\.pageRoll, roll).onScrollPhaseChange { _, phase in roll.changed(isScrolling: phase.isScrolling) }
+        environment(\.pageRoll, roll)
+            // `isScrolling` wäre schon wahr, wenn der Finger nur aufliegt, also auch bei jedem Tipp und beim Streichen.
+            .onScrollPhaseChange { _, phase in roll.changed(isMoving: [.interacting, .decelerating, .animating].contains(phase)) }
+            .onDisappear { roll.changed(isMoving: false) }
     }
 }
 #endif

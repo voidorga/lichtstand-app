@@ -217,7 +217,7 @@ final class BilderTests: XCTestCase {
         XCTAssertGreaterThan(after.charts - before.charts, 60, "Gegenprobe: Lebendige Diagramme fallen nicht auf")
     }
 
-    /// Das Bild, das beim Rollen statt eines Diagramms dasteht, sieht genauso aus: jede Seite oben und am Ende, einmal lebendig und einmal als Bild.
+    /// Das Bild, das beim Rollen statt eines Diagramms dasteht, sieht genauso aus: jede Seite oben, am Ende und am Tag davor, einmal lebendig und einmal als Bild.
     func testDiagrammbild() {
         for (screen, sign) in [("schlaf", "Schlafphasen"), ("erholung", "Heute, "), ("belastung", "Heute, "), ("stress", "Heute, ")] {
             var shots: [[CGImage]] = []
@@ -227,12 +227,19 @@ final class BilderTests: XCTestCase {
                 XCTAssertGreaterThan(user.drawings()?.pictures ?? 0, 0, "\(screen): Kein Diagramm hat ein Bild"); user.settle()
                 var pictures = [user.app.screenshot().image.cgImage].compactMap { $0 }
                 user.photograph("diagramm-\(screen)-\(name)-oben", in: self)
+                let before = user.drawings()?.charts ?? 0
                 for _ in 0..<6 { user.app.swipeUp() }
+                if name == "bild" { XCTAssertLessThan((user.drawings()?.charts ?? .max) - before, 5, "\(screen): Hier steht kein Bild, der Vergleich prüfte nichts") }
                 user.settle(); pictures += [user.app.screenshot().image.cgImage].compactMap { $0 }
                 user.photograph("diagramm-\(screen)-\(name)-unten", in: self)
+                // Gleich nach dem Rollen auf den Tag davor: Danach darf nirgends das Bild von heute stehen.
+                for _ in 0..<7 { user.app.swipeDown() }
+                user.tap(user.app.buttons["Vorheriger Tag"].firstMatch); user.expect("Gestern, "); user.settle(); user.settle()
+                pictures += [user.app.screenshot().image.cgImage].compactMap { $0 }
+                user.photograph("diagramm-\(screen)-\(name)-gestern", in: self)
                 shots.append(pictures)
             }
-            for (place, pair) in zip(["oben", "unten"], zip(shots[0], shots[1])) {
+            for (place, pair) in zip(["oben", "unten", "gestern"], zip(shots[0], shots[1])) {
                 guard let share = difference(pair.0, pair.1) else { XCTFail("\(screen) \(place): Die Bilder lassen sich nicht vergleichen"); continue }
                 XCTContext.runActivity(named: "DIAGRAMMBILD \(screen) \(place): \(String(format: "%.4f", share * 100)) % anders") { _ in }
                 XCTAssertLessThan(share, 0.002, "\(screen) \(place): Das Bild sieht anders aus als das Diagramm")
@@ -410,6 +417,16 @@ final class BilderTests: XCTestCase {
         user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         XCTAssertTrue(user.element("Ganze Seite", in: .button).exists, "Die Seite fährt nicht wieder herunter")
+
+        // Steht gerade das Bild da, weil die Seite eben noch rollte, nimmt es Streichen und Tippen genauso an.
+        let still = Bediener("bausteine", options: ["-diagramm-bild"]); still.settle()
+        for _ in 0..<10 where (still.drawings()?.pictures ?? 0) == 0 { still.settle() }
+        XCTAssertGreaterThan(still.drawings()?.pictures ?? 0, 0, "Kein Diagramm hat ein Bild")
+        let picture = still.app.descendants(matching: .any)["tippkarte"].firstMatch
+        XCTAssertTrue(still.reach(picture), "Die Karte ist nicht zu sehen"); still.settle()
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.7)).press(forDuration: 0.05, thenDragTo: picture.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        still.expect("Züge 1, geöffnet 0")
+        still.tap(picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))); still.expect("Züge 1, geöffnet 1")
 
         // In großer Schrift braucht der Wert über dem Diagramm mehr Platz, und in den Kacheln darf nichts mit „…“ enden.
         for (size, name) in [("UICTContentSizeCategoryXXXL", "gross"), ("UICTContentSizeCategoryAccessibilityXXXL", "groesste")] {
