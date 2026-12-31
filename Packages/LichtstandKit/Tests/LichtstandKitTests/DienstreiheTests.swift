@@ -19,8 +19,8 @@ private final class FakeNotices: @unchecked Sendable {
     func remove(_ old: [String]) {
         let isMain = DispatchQueue.getSpecific(key: Self.isMain) == true
         let waits = locked { asked = true; held = held || isMain; return stuck && !isMain }
-        // Die Grenze ist nur die Notbremse. Neben allen anderen Tests kommt der Hauptthread manchmal erst nach Minuten wieder dran.
-        if waits { _ = answer.wait(timeout: .now() + 300) }
+        // Die Grenze ist nur die Notbremse. Neben allen anderen Tests kommt der Hauptthread manchmal erst nach Minuten wieder dran, in Lauf 52989340495 nach 395 Sekunden.
+        if waits { _ = answer.wait(timeout: .now() + 1_200) }
         locked { ids.subtract(old); removals += 1 }
     }
     func add(_ id: String, _ done: @escaping @Sendable (Bool) -> Void) { locked { _ = ids.insert(id) }; done(true) }
