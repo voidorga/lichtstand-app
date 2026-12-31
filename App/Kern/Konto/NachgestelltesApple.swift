@@ -119,14 +119,19 @@ enum NachgestelltesKonto {
     private static let token: JSONValue = ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600, "user": ["id": "konto"]]
 }
 
-/// Liegt durchsichtig über dem echten Knopf, damit im Simulator nie Apples eigenes Blatt aufgeht.
+/// Sieht aus wie Apples Knopf und steht an seiner Stelle. Durchsichtig darüber gelegt, traf ein Tipp aus dem Bedientest Apples Knopf darunter.
 struct NachgestellterAppleKnopf: View {
+    let height: CGFloat
     let received: (AppleAntwort) -> Void, cancelled: () -> Void
     var body: some View {
         Button {
             Haptic.tap.play()
             Task { if await NachgestelltesApple.ask(), let answer = NachgestelltesApple.answer { received(answer) } else { cancelled() } }
-        } label: { Color.clear.contentShape(.rect) }
+        } label: {
+            HStack(spacing: height * 0.1) { Image(systemName: "apple.logo"); Text(verbatim: "Mit Apple fortfahren") }
+                .font(.system(size: height * 0.35, weight: .medium)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Theme.onAccent)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.selected).contentShape(.rect)
+        }
             .buttonStyle(.plain).accessibilityLabel("Mit Apple fortfahren")
     }
 }

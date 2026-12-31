@@ -8,6 +8,7 @@ struct KontoAbschnitt: View {
     /// Der Vorname von Apple, nur bei der allerersten Anmeldung.
     let named: (String) -> Void
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var server = ServerZugang.shared
     @State private var flow = KontoAblauf()
     @State private var showsCode = false
@@ -73,11 +74,16 @@ struct KontoAbschnitt: View {
 
     @ViewBuilder private var signedIn: some View {
         Section {
-            ZeichenReihe(alignment: .center) { Image(systemName: "apple.logo").foregroundStyle(Theme.text).accessibilityHidden(true) } content: {
+            // In großer Schrift steht der Haken oben neben dem Zeichen, neben dem Text bräche „angemeldet“ mitten im Wort.
+            ZeichenReihe(alignment: .center) {
+                HStack(spacing: 0) {
+                    Image(systemName: "apple.logo").foregroundStyle(Theme.text).accessibilityHidden(true)
+                    if typeSize.isAccessibilitySize { Spacer(minLength: 0); mark }
+                }
+            } content: {
                 HStack(spacing: Theme.Space.s) {
                     Text.ganz("Mit Apple angemeldet").foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0); mark }
                 }
             }
             .accessibilityElement(children: .combine)
@@ -85,7 +91,7 @@ struct KontoAbschnitt: View {
             Button { Haptic.tap.play(); askToLeave() } label: { KontoWartezeile(title: leaveTitle, isWaiting: leaveTitle != "Abmelden") }
                 .formularZeile(isLocked: flow.isBusy)
                 .rueckfrage("Abmelden?", isPresented: $asksToLeave) {
-                    Button("Abmelden", role: .destructive) { Haptic.tap.play(); signOut(separates: false) }
+                    Button("Abmelden") { Haptic.tap.play(); signOut(separates: false) }
                     Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToLeave = false }
                 } message: { Text("Deine Werte und Einträge bleiben auf dem iPhone. Meldest du dich wieder an, fragt Lichtstand Intelligence noch einmal nach deiner Zustimmung.") }
                 .rueckfrage("Abmelden?", isPresented: $asksToLeaveOwnAI) {
@@ -121,6 +127,8 @@ struct KontoAbschnitt: View {
         }
         .listRowBackground(Theme.card)
     }
+
+    private var mark: some View { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent).accessibilityHidden(true) }
 
     /// Das Blatt hängt außen: Mit dem gültigen Code wird aus dem Knopf eine Zeile, und es ginge sonst mitten im Schließen verloren.
     private var access: some View {

@@ -34,6 +34,29 @@ struct AppleKnopf: View {
     }
 
     private var button: some View {
+        surface
+        // Die Schrift darin wächst mit der Höhe des Knopfs.
+        .frame(height: buttonHeight).clipShape(MainButtonStyle.shape)
+        .overlay {
+            if flow.step == .signingIn {
+                MainButtonStyle.shape.fill(Theme.selected).overlay { ProgressView().tint(Theme.onAccent) }.accessibilityElement(children: .ignore).accessibilityLabel("Wird angemeldet")
+            }
+        }
+        .disabled(flow.isBusy)
+    }
+
+    private var buttonHeight: CGFloat { min(height, 64) }
+
+    /// Im Bedientest steht dort ein nachgezeichneter Knopf, damit nie Apples eigenes Blatt aufgeht.
+    @ViewBuilder private var surface: some View {
+        #if DEBUG
+        if NachgestellterServer.isOn { NachgestellterAppleKnopf(height: buttonHeight, received: received) { flow.forgetProblem() } } else { original }
+        #else
+        original
+        #endif
+    }
+
+    private var original: some View {
         SignInWithAppleButton(.continue) { request in
             Haptic.tap.play()
             nonce = AppleAnmeldung.newNonce()
@@ -42,18 +65,6 @@ struct AppleKnopf: View {
             do { if let answer = try AppleAnmeldung.read(result, nonce: nonce) { received(answer) } else { flow.forgetProblem() } } catch { Haptic.warning.play(); flow.fail(error) }
         }
         .signInWithAppleButtonStyle(.white)
-        #if DEBUG
-        .accessibilityHidden(NachgestellterServer.isOn)
-        .overlay { if NachgestellterServer.isOn { NachgestellterAppleKnopf(received: received) { flow.forgetProblem() } } }
-        #endif
-        // Die Schrift darin wächst mit der Höhe des Knopfs.
-        .frame(height: min(height, 64)).clipShape(MainButtonStyle.shape)
-        .overlay {
-            if flow.step == .signingIn {
-                MainButtonStyle.shape.fill(Theme.selected).overlay { ProgressView().tint(Theme.onAccent) }.accessibilityElement(children: .ignore).accessibilityLabel("Wird angemeldet")
-            }
-        }
-        .disabled(flow.isBusy)
     }
 
     private func received(_ answer: AppleAntwort) {
