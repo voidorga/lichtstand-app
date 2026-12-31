@@ -5,6 +5,7 @@ extension LineBreaks {
     /// `|`: Hier darf ein Trennstrich stehen. Alles steht mit kleinem Anfangsbuchstaben da und gilt auch für den großen.
     /// `Scripts/pruefe.sh` verlangt jedes ab 10 Buchstaben, das die App zeigt.
     public static let longWords = """
+        appear|ance durch|scheinen redu|zieren spiege|lung trans|parenz
         schlaf|ziel wechseln|den
         abbau|produkt abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines

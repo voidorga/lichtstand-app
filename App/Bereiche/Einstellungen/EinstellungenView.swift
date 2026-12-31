@@ -30,7 +30,7 @@ struct EinstellungenView: View {
 
     private var general: some View {
         Section {
-            NavigationLink { UebersichtEinstellungenView().arrivalHaptic() } label: { FarbLabel("Übersicht", "square.grid.2x2.fill", Theme.accent) }
+            NavigationLink { AppearanceView().arrivalHaptic() } label: { FarbLabel("Appearance", "paintpalette.fill", Theme.sleep, detail: "Wetter, Kulisse, Glasoptik") }
             MitteilungenZeile()
             NavigationLink { WeckerView().arrivalHaptic() } label: { alarmLabel }
             NavigationLink { ZyklusEinstellungenView().arrivalHaptic() } label: { FarbLabel("Zyklus", "circle.dashed", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }

@@ -173,7 +173,7 @@ private struct AusDerLeiste: ViewModifier, Animatable {
         let shape = RoundedRectangle(cornerRadius: 40, style: .continuous), shown = min(max(growth, 0), 1)
         Wachstum(progress: isCalm ? 1 : max(growth, 0), start: bar) { content.opacity(shown) }
             .clipShape(shape)
-            .glassEffect(.regular.tint(Theme.page.opacity(0.6)), in: shape)
+            .glassSurface(.regular.tint(Theme.page.opacity(0.6)), in: shape, solid: Theme.raised)
             .menueMarke()
             // Das Glas ist früh dicht, sonst läse man die Seite durch die Knöpfe.
             .opacity(isCalm ? shown : min(shown * 4, 1))

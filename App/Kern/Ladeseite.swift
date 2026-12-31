@@ -21,7 +21,6 @@ struct Ladeseite<Content: View>: View {
 /// Eigene Navigation, damit der Inhalt auf derselben Höhe beginnt wie später, und derselbe Hintergrund wie die Seite.
 private struct Platzhalterseite: View {
     let kind: SkeletonPage.Kind
-    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -31,7 +30,7 @@ private struct Platzhalterseite: View {
     private var ganzeSeite: some View {
         NavigationStack {
             switch kind {
-            case .overview: page.toolbar { knopf }.scrollingBackdrop { SkyBackdrop(weather: weather, daytime: .at(model.clock)) }
+            case .overview: page.toolbar { knopf }.scrollingBackdrop { UebersichtKulisse() }
             case .fitness: page.toolbar { knopf }.trainingScreen()
             case .biology: page.toolbar { knopf }.background { BioHimmel().ignoresSafeArea() }
             case .entry: EmptyView()     // ein kleines Blatt ohne eigene Navigation
@@ -52,8 +51,6 @@ private struct Platzhalterseite: View {
     private var schliessen: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
     }
-
-    private var weather: String? { model.data.settings.weatherEnabled ? WeatherService.shared.current?.symbol : nil }
 
     /// Derselbe Abstand wie auf der Seite, `testLaden` vergleicht die Titel.
     private var top: Double { switch kind { case .journal: 26; case .biology: Theme.Space.xs; default: Theme.Space.s } }

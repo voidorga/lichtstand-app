@@ -93,7 +93,7 @@ App/Bereiche/Heute/Wetter.swift|WetterQuelle()
 App/Bereiche/Heute/Wetter.swift|Link(destination: source.legalPage)
 App/Bereiche/Heute/Wetter.swift|Text.ganz(WeatherService.mark, spoken: "Apple Weather")
 App/Bereiche/Heute/Wetter.swift|.sheet(isPresented: $isOpen) { WetterBlatt() }
-App/Bereiche/Einstellungen/UebersichtEinstellungenView.swift|WetterQuelle(
+App/Bereiche/Einstellungen/AppearanceView.swift|WetterQuelle(
 App/Bereiche/Einstellungen/RechnungView.swift|\(WeatherService.mark)
 App/Bereiche/Einstellungen/RechnungView.swift|WeatherService.shared.source.legalPage
 App/Lichtstand.entitlements|com.apple.developer.weatherkit
@@ -130,6 +130,11 @@ hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets Widge
 # `FileWrapper(url:)` bringt den Namen aus dem Speicher mit: Im Export hieß das Profilbild deshalb anders als angekündigt.
 hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Bereiche/Einstellungen/DatenExport\.swift:[0-9]+:        let file = try FileWrapper\(url: url\)$')
 [ -n "$hits" ] && report "Datei im Export unter fremdem Namen. Lösung: JSONDokument.file(_:as:) benutzen, das setzt den Namen." "$hits"
+
+# „Ohne Glas“ und „Transparenz reduzieren“ gelten für die ganze App. Wer daneben selbst Glas zeichnet oder iOS selbst fragt, bleibt beim Umschalten stehen. Die Uhr hat eigene Bausteine.
+hits=$(grep -rnE '\.glassEffect\(|\.buttonStyle\(\.glass|GlassProminentButtonStyle|GlassButtonStyle|accessibilityReduceTransparency' App Packages/LichtstandKit/Sources --include='*.swift' \
+  | grep -vE '^Packages/LichtstandKit/Sources/LichtstandUI/Flaechen\.swift:[0-9]+: +(content\.glassEffect\(glass\.isOn \? effect : \.identity, in: shape\)|if glass\.isOn \{ content\.buttonStyle\(\.glass\) \} else )|^Packages/LichtstandKit/Sources/LichtstandUI/Glaslicht\.swift:[0-9]+: +@Environment|^App/Kern/Seitenmuster\.swift:[0-9]+: +@Environment')
+[ -n "$hits" ] && report "Glas am Schalter unter Appearance vorbei. Lösung: glassSurface(in:solid:) statt glassEffect, glassButton() statt buttonStyle(.glass), „@ActiveGlass private var glass“ und glass.isOn statt accessibilityReduceTransparency." "$hits"
 
 # Das Motiv hinter den Tagesseiten liegt unter einer rollenden Seite. Als `Canvas` zeichnete SwiftUI es beim Rollen manchmal bei jedem Schritt neu.
 hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift App/Kern/Musterpinsel.swift)

@@ -19,7 +19,7 @@ struct RootView: View {
             .tint(Theme.text)
             .preferredColorScheme(.dark)
             .ohneSilbentrennung()
-            .livingGlass()
+            .livingGlass(usesGlass: model.data.settings.usesGlass, followsTilt: model.data.settings.lightFollowsTilt)
             .tippwache()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
@@ -199,8 +199,9 @@ private struct FrageUeberDerLeiste: ViewModifier {
     }
 }
 
-/// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch.
+/// Leiste über den Bereichen: ein Tipp öffnet das Gespräch. Das Glas zeichnet iOS, ohne Glas liegt eine feste Fläche darauf.
 private struct FrageLeiste: View {
+    @ActiveGlass private var glass
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let open: () -> Void
@@ -215,6 +216,7 @@ private struct FrageLeiste: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
+            .background { if !glass.isOn { Capsule().fill(Theme.cardStrong).overlay { Capsule().strokeBorder(Theme.solidEdge, lineWidth: 1) } } }
         }
         .buttonStyle(.tap).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityValue([model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : nil, hasDue ? "Ein Check-in ist offen" : nil].compactMap { $0 }.joined(separator: ". "))

@@ -11,7 +11,7 @@ struct Seitenfolge: View {
 
     /// Seiten, die es als eigene Prüfansicht nicht gibt.
     private enum Extra: String {
-        case profil, uebersicht, mitteilungen, datenSichern, health, rechnung, rechnungThema, quellen, kalenderblatt, koerperBlatt
+        case profil, appearance, mitteilungen, datenSichern, health, rechnung, rechnungThema, quellen, kalenderblatt, koerperBlatt
         case naehrwerte, qualitaet, mengeEssen, trinken, eintragNeu, kraft, kraftLeer, reihenfolge
     }
 
@@ -48,7 +48,7 @@ struct Seitenfolge: View {
     @ViewBuilder private func view(_ extra: Extra) -> some View {
         switch extra {
         case .profil: NavigationStack { ProfilView() }
-        case .uebersicht: NavigationStack { UebersichtEinstellungenView() }
+        case .appearance: NavigationStack { AppearanceView() }
         case .mitteilungen: NavigationStack { MitteilungenView() }
         case .datenSichern: NavigationStack { DatenSichernView() }
         case .health: NavigationStack { HealthEinstellungenView() }

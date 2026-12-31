@@ -27,6 +27,17 @@ final class SchriftTests: XCTestCase {
         weather.photograph("gross-blatt-belastung", in: self)
     }
 
+    /// Appearance in der größten Schrift: ganz, gesperrt und mit fehlendem Wetter.
+    func testAppearance() {
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        for (options, name, pages) in [(["-wetter"], "", 9), (["-wetterfall", "gesperrt"], "-wetter-gesperrt", 3), (["-ohneglas"], "-ohne-glas", 9), (["-transparenz-reduziert"], "-transparenz", 9)] {
+            let user = Bediener("einstellungen", options: largest + options)
+            user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.settle()
+            let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+            user.photograph("riesig-appearance\(name)", pages: pages, in: self)
+        }
+    }
+
     /// Neben und unter dem „i“ bleibt jedes Feld frei.
     func testAngaben() {
         let user = Bediener(options: Self.large)
