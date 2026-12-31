@@ -153,6 +153,17 @@ private struct Refused: Error {}
         #expect(alarms.entries.count == days.count && sounds == (days.isEmpty ? [] : [.loud]))
     }
 
+    /// Dasselbe ohne neuen Ton: Ein Abgleich in der Sekunde des Klingelns sagt weder den einmaligen noch den knapp gestellten ab.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]], [0.0, 5]) func abgleichGenauZurWeckzeit(days: [Int], delay: Double) async {
+        if !days.isEmpty { alarms.now = at(lastDay, 6.96) }
+        #expect(await waker.set(alarm(days: days)))
+        let before = Set(alarms.entries.keys)
+        alarms.now = ring + delay; await waker.refresh()
+        #expect(before.count == days.count + 1 && Set(alarms.entries.keys) == before)
+        alarms.now = ring + 60; await waker.refresh()
+        #expect(alarms.entries.count == days.count)
+    }
+
     /// Klingelt ein einmaliger noch nicht, hört die Uhr nicht „aus“, egal mit welchem Ton er gestellt ist.
     @Test(arguments: PhoneAlarm.Sound.allCases, PhoneAlarm.Sound.allCases) func wartenderIstNichtAus(set: PhoneAlarm.Sound, now: PhoneAlarm.Sound) async {
         alarms.sound = set
