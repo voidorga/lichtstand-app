@@ -266,6 +266,32 @@ public extension StrengthSession {
     }
 }
 
+/// Welcher Stand als Nächstes zu iOS geht. Je Training wartet höchstens einer: Kommt ein neuerer dazu, ersetzt er ihn, statt sich dahinter anzustellen.
+/// So holt iOS nach vielen schnellen Änderungen auf, und der letzte Stand kommt trotzdem immer an.
+public struct ActivityOutbox<Stand: Equatable & Sendable>: Sendable {
+    /// Der zuletzt gewünschte Stand, egal ob er noch wartet oder schon bei iOS ist.
+    private var newest: [UUID: Stand] = [:]
+    private var waiting: [UUID: Stand] = [:]
+    public init() {}
+
+    /// Liefert, ob dafür ein neuer Auftrag nötig ist. Sonst ist der Stand schon bekannt, oder ein wartender Auftrag nimmt ihn mit.
+    public mutating func put(_ stand: Stand, for id: UUID) -> Bool {
+        guard newest[id] != stand else { return false }
+        newest[id] = stand
+        return waiting.updateValue(stand, forKey: id) == nil
+    }
+    /// Der Auftrag ist dran. `nil`: Ein anderer war schneller, oder das Training ist inzwischen beendet.
+    public mutating func take(_ id: UUID) -> Stand? { waiting.removeValue(forKey: id) }
+    /// Eine neue Aktivität hat diesen Stand schon. Was noch auf die vorige wartet, ist älter.
+    public mutating func begin(_ id: UUID, with stand: Stand) { newest[id] = stand; waiting[id] = nil }
+    /// Nach einem Neustart weiß niemand, was iOS gerade zeigt. Der nächste Stand geht dann in jedem Fall hinaus.
+    public mutating func forget(_ id: UUID) { newest[id] = nil }
+    /// Die Aktivitäten aller anderen Trainings enden.
+    public mutating func keep(only id: UUID?) {
+        newest = newest.filter { $0.key == id }; waiting = waiting.filter { $0.key == id }
+    }
+}
+
 #if canImport(ActivityKit) && os(iOS)
 import ActivityKit
 

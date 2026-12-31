@@ -352,7 +352,8 @@ final class KraftTests: XCTestCase {
             let button = system.buttons[name].firstMatch
             guard button.isThere(within: 10) else { picture("insel-fehlt"); return XCTFail("„\(name)“ fehlt in der Insel") }
             user.tapOutside(button)
-            XCTAssertTrue(system.buttons[next].firstMatch.waitForExistence(timeout: 20), "Nach „\(name)“ steht „\(next)“ nicht in der Insel")
+            // Das Bild sagt, ob die Insel zu ist, noch lädt oder etwas anderes zeigt.
+            guard system.buttons[next].firstMatch.waitForExistence(timeout: 20) else { picture("insel-danach"); return XCTFail("Nach „\(name)“ steht „\(next)“ nicht in der Insel") }
         }
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(user.app.wait(for: .runningBackground, timeout: 10) || user.app.state == .runningBackgroundSuspended, "Die App liegt nicht im Hintergrund")
@@ -371,7 +372,11 @@ final class KraftTests: XCTestCase {
         }
         func shift(_ name: String, small: String? = nil) {
             XCUIDevice.shared.press(.home); user.settle()
-            if let small { XCTAssertFalse(system.buttons[name].firstMatch.exists, "Die Insel ist schon offen, das Bild zeigte nicht die kleine"); picture(small) }
+            if let small {
+                // Das Bild soll die gezeichnete Insel zeigen, nicht iOS beim Zeichnen. Nur Warten, geprüft wird mit dem Knopf und der Pause danach.
+                _ = system.activityIndicators.firstMatch.waitForNonExistence(timeout: 20)
+                XCTAssertFalse(system.buttons[name].firstMatch.exists, "Die Insel ist schon offen, das Bild zeigte nicht die kleine"); picture(small)
+            }
             openIsland()
             press(name, until: name); user.settle()
             user.app.activate(); user.expect("Pause läuft"); user.settle()
