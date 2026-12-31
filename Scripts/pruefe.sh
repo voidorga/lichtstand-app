@@ -127,7 +127,7 @@ Tagebuch/EssenEintragenView.swift 3 #64
 Tagebuch/EssenGericht.swift 2 #64
 Tagebuch/EssenMenge.swift 4 #64
 Tagebuch/EssenSchaetzung.swift 5 #64
-Training/KraftView.swift 3 #64
+Training/KraftView.swift 2 #64
 Training/PlanViews.swift 2 #64
 Training/PlanWoche.swift 2 #64
 Training/RoutineViews.swift 2 #64
@@ -432,6 +432,15 @@ guarded "Privates aus dem Krafttraining" \
   App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
+# Gesichert wird ein Krafttraining genau einmal, auch bei Doppeltipp: Darauf achtet nur `KraftSteuerung.finish`.
+hits=$(grep -rnE '\.finishSession\(' App --include='*.swift' | grep -v '/KraftSteuerung.swift:')
+[ -n "$hits" ] && report "Krafttraining an der Steuerung vorbei gesichert. Lösung: KraftSteuerung.finish(end:effort:)." "$hits"
+# Eine Routine nach dem Training ändert nur das Blatt, das vorher vergleicht, ob sie noch dieselbe ist. Der Abschluss macht daraus nur eine neue.
+hits=$(grep -rnE 'RoutineChange\.list\(|: *RoutineChange([^A-Za-z]|$)' App --include='*.swift' | grep -vE '/Kraft(RoutineAnpassen|Ergebnis)\.swift:')
+[ -n "$hits" ] && report "Routine nach dem Training an anderer Stelle angepasst. Lösung: KraftRoutineAnpassen öffnen, dort geht keine gleichzeitige Änderung verloren." "$hits"
+# „Neuer Rekord“ auf der Seite und im Abschluss kommen aus einer Rechnung.
+hits=$(grep -rnE 'StrengthMath\.records?\(' App --include='*.swift' | grep -v '/KraftSteuerung.swift:')
+[ -n "$hits" ] && report "Eigene Rechnung für Rekorde. Lösung: KraftSteuerung.recordSets(of:) oder KraftFertig.records." "$hits"
 # `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
 hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
   grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)

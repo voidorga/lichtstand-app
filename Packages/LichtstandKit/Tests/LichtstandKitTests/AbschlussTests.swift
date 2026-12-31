@@ -88,6 +88,16 @@ import Testing
         #expect(RoutineChange.list(from: routine, to: open).isEmpty)
     }
 
+    /// Eine Vorlage ohne Gewichte bekommt eines für alle Sätze, auch wenn nur der erste geschafft ist.
+    @Test func vorlageOhneGewicht() {
+        let routine = Routine(name: "A", blocks: [block(bench, plan(0, 8))])
+        let one = training([block(bench, [set(60, 8), set(60, 8, done: false), set(60, 8, done: false)])])
+        #expect(routine.applying(RoutineChange.list(from: routine, to: one)).blocks[0].sets.map(\.weightKg) == [60, 60, 60])
+        // Stehen schon Gewichte darin, bleiben die offenen Sätze, wie sie sind.
+        let heavy = Routine(name: "A", blocks: [block(bench, plan(50, 8))])
+        #expect(heavy.applying(RoutineChange.list(from: heavy, to: one)).blocks[0].sets.map(\.weightKg) == [60, 50, 50])
+    }
+
     @Test func gehalteneZeitIstKeinUnterschied() {
         let routine = Routine(name: "A", blocks: [block("plank", [set(0, 0, seconds: 40, done: false)])])
         #expect(RoutineChange.list(from: routine, to: training([block("plank", [set(0, 0, seconds: 53)])])).isEmpty)
@@ -148,5 +158,20 @@ import Testing
         let s = training([block(bench, plan(60, 8)), block(row, plan(50, 10)), block(bench, [set(45, 12), set(45, 12), set(45, 12)])])
         let new = routine.applying(RoutineChange.list(from: routine, to: s))
         #expect(new.blocks.map { $0.sets[0].weightKg } == [60, 50, 45])
+    }
+
+    /// Jede Stufe liegt auf ihrem Punkt, und an der Lücke unten springt der Wert beim Ziehen nicht ans andere Ende.
+    @Test func bogenDerAnstrengung() {
+        for value in 1...10 {
+            let degrees: Double = EffortDial.degrees(of: Double(value))
+            #expect(EffortDial.value(atDegrees: degrees) == value)
+            #expect(EffortDial.value(atDegrees: degrees - 360) == value)
+        }
+        // Knapp neben den Enden, in der Lücke.
+        #expect(EffortDial.value(atDegrees: 140) == 1)
+        #expect(EffortDial.value(atDegrees: 40) == 10)
+        #expect(EffortDial.value(atDegrees: 40, from: 1) == 1)
+        #expect(EffortDial.value(atDegrees: 140, from: 10) == 10)
+        #expect(EffortDial.value(atDegrees: 145, from: 2) == 1)
     }
 }

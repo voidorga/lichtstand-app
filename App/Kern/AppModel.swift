@@ -632,14 +632,31 @@ final class AppModel {
         if workout.isManual { update(\.manualWorkouts) { list in if let i = list.firstIndex(where: { $0.id == workout.id }) { list[i].effort = effort } } }
         else { update(\.efforts) { $0[workout.id] = effort } }
     }
-    /// Beendetes Krafttraining sichern und als Training nach Apple Health schreiben.
-    func finishSession(_ session: StrengthSession) async {
+    /// Das neueste bekannte Gewicht, für geschätzte Energie.
+    var latestWeightKg: Double? { records.values.sorted { $0.day > $1.day }.lazy.compactMap(\.weightKg).first }
+
+    /// Beendetes Krafttraining sichern und als Training nach Apple Health schreiben. In der Trainingsdatei steht es schon, wenn diese Funktion zurückkehrt.
+    /// Der Auftrag liefert, ob in Apple Health etwas davon stehen kann.
+    @discardableResult
+    func finishSession(_ session: StrengthSession) -> Task<Bool, Never> {
         var done = session; if done.end == nil { done.end = Date() }
-        update(\.sessions) { list in list.removeAll { $0.id == done.id }; list.append(done) }
-        guard !userData.isDemo else { return }
-        do { try await health.saveStrengthSession(done, bodyWeightKg: records.values.sorted { $0.day > $1.day }.lazy.compactMap(\.weightKg).first) }
-        catch { reportUnsynced("Das Training", error) }
-        await refresh()
+        let final = done, weight = latestWeightKg
+        update(\.sessions) { list in list.removeAll { $0.id == final.id }; list.append(final) }
+        guard !userData.isDemo else { return Task { false } }
+        return Task {
+            do { try await health.saveStrengthSession(final, bodyWeightKg: weight) } catch { reportUnsynced("Das Training", error) }
+            await refresh()
+            return true
+        }
+    }
+    /// Löscht ein gerade gesichertes Krafttraining, auch aus Apple Health. `saving`: Erst wenn das Sichern dort fertig ist, gibt es etwas zu löschen.
+    func deleteSession(_ id: UUID, after saving: Task<Bool, Never>) {
+        update(\.sessions) { $0.removeAll { $0.id == id } }
+        Task {
+            guard await saving.value else { return }
+            do { try await health.deleteStrengthSession(id) } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
+            await refresh()
+        }
     }
 
     /// Sichert zuerst das eigene Profil, damit es nach den Beispieldaten schon da ist.

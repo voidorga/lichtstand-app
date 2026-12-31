@@ -32,6 +32,8 @@ extension View {
 
 /// Zusammengehörige Zeilen in einem Blatt, mit einem Strich dazwischen, der unter dem Text beginnt.
 struct FitnessGruppe<Rows: View>: View {
+    /// Hier beginnt der Text und mit ihm der Strich.
+    var inset: CGFloat = 52
     @ViewBuilder let rows: () -> Rows
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -39,7 +41,7 @@ struct FitnessGruppe<Rows: View>: View {
         Group(subviews: rows()) { parts in
             VStack(spacing: 0) {
                 ForEach(parts) { part in
-                    if part.id != parts.first?.id { Theme.Fitness.line.frame(height: 1).padding(.leading, typeSize.isAccessibilitySize ? Theme.Space.l : 52).accessibilityHidden(true) }
+                    if part.id != parts.first?.id { Theme.Fitness.line.frame(height: 1).padding(.leading, typeSize.isAccessibilitySize ? Theme.Space.l : inset).accessibilityHidden(true) }
                     part
                 }
             }

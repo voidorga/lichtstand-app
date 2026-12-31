@@ -162,6 +162,11 @@ private extension ExerciseBlock {
             result[i].weightKg = isSameWeight ? plan.weightKg : set.weightKg
             if plan.isTimed != set.isTimed { result[i].seconds = set.seconds; result[i].reps = set.reps } else if !set.isTimed, !isSameWeight || set.reps > plan.reps { result[i].reps = set.reps }
         }
+        // Stand in der Routine noch kein Gewicht, gilt das von heute auch für die Sätze, die nicht mehr drankamen. Sonst bliebe „60 kg × 8 · 8, 8 Wdh.“.
+        if let first = work.first(where: { sets[$0].weightKg == 0 && result[$0].weightKg > 0 }) {
+            var weight: Double = result[first].weightKg
+            for i in work where i > first && sets[i].weightKg == 0 && !sets[i].isTimed { if result[i].weightKg > 0 { weight = result[i].weightKg } else { result[i].weightKg = weight } }
+        }
         let extra: [StrengthSet] = used.dropFirst(work.count).filter(\.done).map(\.asTemplate)
         result.insert(contentsOf: extra, at: (work.last ?? sets.count - 1) + 1)
         for i in work.dropFirst(used.count).reversed() { result.remove(at: i) }

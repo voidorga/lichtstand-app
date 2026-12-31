@@ -29,7 +29,24 @@ enum KraftMitteilung {
 }
 
 /// Knopf für Play und Haken: der in der Leiste oder der eines Satzes.
-enum SatzKnopf: Hashable { case bar, set(UUID) }
+enum SatzKnopf: Hashable { case bar, set(UUID), save }
+
+/// Ein gesichertes Training und was der Abschluss dazu zeigt. Gerechnet wird einmal beim Sichern, danach zählt es selbst zu den früheren.
+struct KraftFertig {
+    /// `full`: mit allem, was offen blieb. Nur damit lässt sich die Routine vergleichen.
+    let session: StrengthSession, full: StrengthSession
+    let records: [KraftBestwert], load: (score: Int, level: StrengthMath.LoadLevel)?
+    /// „Woche 3“, wenn das Training aus einem Plan stammt.
+    let week: String?
+}
+
+/// Ein Satz, der bei seiner Übung einen oder mehrere Rekorde hält.
+struct KraftBestwert: Identifiable {
+    let exerciseID: String, set: StrengthSet, values: [StrengthRecord.Value]
+    /// Die Rekorde der Übung verteilen sich auf mehrere Sätze: Dann steht dabei, worin dieser der beste ist.
+    let isOneOfMany: Bool
+    var id: UUID { set.id }
+}
 
 /// Bedient ein laufendes Krafttraining: Mitteilung, Anzeige, Sicherung. Was ein Haken oder die Pause bewirkt, steht in `Satzablauf.swift`.
 @MainActor @Observable
@@ -38,6 +55,8 @@ final class KraftSteuerung {
     private(set) var restEndedCount = 0
     /// Jeder umgelegte Haken.
     private(set) var checkedCount = 0
+    /// Jeder Haken, der einen Rekord brachte. Er zählt nicht zu `checkedCount`, sonst spürte man beides zugleich.
+    private(set) var recordCount = 0
     /// Jeder Haken, dem noch Wiederholungen fehlten.
     private(set) var refusedCount = 0
     private(set) var notificationsDenied = false
@@ -46,6 +65,8 @@ final class KraftSteuerung {
     /// Kurzer Hinweis über der Leiste, z. B. zum Supersatz.
     private(set) var hint: String?
     private(set) var lastSets: [String: [StrengthSet]] = [:]
+    /// Das Training ist gesichert, die Seite zeigt den Abschluss.
+    private(set) var finished: KraftFertig?
     /// Alles, was je Übung vor diesem Training geschafft war, für den Rekord.
     @ObservationIgnored private var earlier: [String: [StrengthSet]] = [:]
 
@@ -55,6 +76,11 @@ final class KraftSteuerung {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var displayTask: Task<Void, Never>?
     @ObservationIgnored private var isClosed = false
+    /// Der Satz, dessen Rekord noch nicht zu sehen war.
+    @ObservationIgnored private var freshRecord: UUID?
+    @ObservationIgnored private var saving: Task<Bool, Never>?
+    /// Die Planeinheit, die das Sichern abgehakt hat. Fehlt, wenn sie es schon war.
+    @ObservationIgnored private var tickedUnit: (plan: UUID, unit: UUID)?
     @ObservationIgnored private let taps = TapGuard<SatzKnopf>()
 
     init(session: StrengthSession) { self.session = session }
@@ -103,9 +129,16 @@ final class KraftSteuerung {
     func activeSeconds(at now: Date) -> Int { Int(session.activeSeconds(from: session.start, to: now) + 0.05) }
     /// So lange läuft der begonnene Satz schon.
     func workingSeconds(at now: Date) -> Int { session.runningSet.map { Int(session.activeSeconds(from: $0.start, to: now) + 0.05) } ?? 0 }
-    /// Der Satz, der den bisherigen Bestwert dieser Übung schlägt.
-    func record(of exerciseID: String) -> UUID? {
-        StrengthMath.record(in: TrainingSets.counted(session.blocks, exerciseID: exerciseID), since: earlier[exerciseID] ?? [])?.setID
+    /// Die Sätze, die einen bisherigen Bestwert dieser Übung schlagen.
+    func recordSets(of exerciseID: String) -> Set<UUID> { Set(records(of: exerciseID).map(\.setID)) }
+    private func records(of exerciseID: String) -> [StrengthRecord] {
+        StrengthMath.records(in: TrainingSets.counted(session.blocks, exerciseID: exerciseID), since: earlier[exerciseID] ?? [])
+    }
+    /// Einmal nach dem Haken: Dann springt „Neuer Rekord“ auf, beim Zurückrollen nicht noch einmal.
+    func takeFreshRecord(_ id: UUID) -> Bool {
+        guard freshRecord == id else { return false }
+        freshRecord = nil
+        return true
     }
     func set(_ id: UUID) -> StrengthSet? { session.blocks.block(containing: id)?.sets.first { $0.id == id } }
 
@@ -115,6 +148,8 @@ final class KraftSteuerung {
     func accepts(_ button: SatzKnopf) -> Bool { taps.accepts(button) }
     /// Nach einem Tipp in einer Zeile rollt die Seite erst, wenn ein zweiter nicht mehr zählt. Sonst träfe er den Knopf, der gerade unter dem Finger ankommt.
     func rowSettled() async { if case .set? = taps.last { await taps.settled() } }
+    /// Nach „Training sichern“ stehen dort die Knöpfe des Abschlusses.
+    func saveSettled() async { if taps.last == .save { await taps.settled() } }
 
     // MARK: Ändern
 
@@ -184,7 +219,10 @@ final class KraftSteuerung {
         var result = StrengthSession.CheckResult.missing
         step { result = $0.finishSet(isTimed: current.isTimed, fills: fills, at: Date()) }
         switch result {
-        case .done(let next): hint = text(for: next); checkedCount += 1
+        case .done(let next):
+            hint = text(for: next)
+            let exercise = session.blocks.block(containing: running.setID)?.exerciseID
+            if let exercise, recordSets(of: exercise).contains(running.setID) { freshRecord = running.setID; recordCount += 1 } else { checkedCount += 1 }
         case .needsAmount:
             hint = "Trag zuerst die Wiederholungen ein."
             refusedCount += 1
@@ -313,23 +351,53 @@ final class KraftSteuerung {
         }
     }
 
-    /// Die Einheit, wie sie gespeichert würde: nur erledigte Sätze.
-    func result(end: Date, effort: Double?, note: String) -> StrengthSession {
+    /// Die Einheit, wie sie gespeichert wird: nur erledigte Sätze.
+    private func result(end: Date, effort: Double?) -> StrengthSession {
         var done = session
         for i in done.blocks.indices { done.blocks[i].sets.removeAll { !$0.done } }
         done.blocks.removeAll { $0.sets.isEmpty }
         done.blocks.normalizeSupersets()
-        done.close(at: end); done.effort = effort; done.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        done.close(at: end); done.effort = effort; done.note = session.note.trimmingCharacters(in: .whitespacesAndNewlines)
         let reflection = (session.reflection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         done.reflection = reflection.isEmpty ? nil : reflection
         return done
     }
 
-    func finish(_ done: StrengthSession) {
+    /// Sichert das Training, genau einmal. `effort` fehlt, wenn die Frage übersprungen wurde.
+    func finish(end: Date, effort: Double?) {
         guard let model, !isClosed else { return }
+        let done = result(end: end, effort: effort), full = session, earlier = model.finishedSessions.filter { $0.id != done.id && $0.start < done.start }
+        let load = StrengthMath.load(of: done, earlier: earlier) { model.exercise($0) }
+        let plan = model.data.plans.first { $0.id == session.live?.planID }, week = plan?.weekIndex(for: DayKey(done.start)).map { TrainingText.week($0) }
+        let bests = bestSets
         close()
-        if let plan = session.live?.planID, let unit = session.live?.unitID { model.setUnit(unit, in: plan, done: true) }
-        Task { await model.finishSession(done) }
+        if let plan, let id = session.live?.unitID, let unit = plan.weeks.flatMap({ $0 }).first(where: { $0.id == id }), !unit.isDone {
+            tickedUnit = (plan: plan.id, unit: id)
+            model.setUnit(id, in: plan.id, done: true)
+        }
+        saving = model.finishSession(done)
+        finished = KraftFertig(session: done, full: full, records: bests, load: load, week: week)
+    }
+
+    /// Rekorde für den Abschluss, dieselben wie auf der Seite. Hält ein Satz mehrere, steht er einmal da.
+    private var bestSets: [KraftBestwert] {
+        var seen = Set<String>(), result: [KraftBestwert] = []
+        for id in session.blocks.map(\.exerciseID) where seen.insert(id).inserted {
+            let all = records(of: id), holders = all.map(\.setID).reduce(into: [UUID]()) { list, id in if !list.contains(id) { list.append(id) } }
+            for holder in holders {
+                guard let set = set(holder) else { continue }
+                result.append(KraftBestwert(exerciseID: id, set: set, values: all.filter { $0.setID == holder }.map(\.value), isOneOfMany: holders.count > 1))
+            }
+        }
+        return result
+    }
+
+    /// Löscht das eben gesicherte Training wieder, auch aus Apple Health und dem Plan.
+    func deleteFinished() {
+        guard let model, let finished, let saving else { return }
+        self.saving = nil
+        if let tickedUnit { model.setUnit(tickedUnit.unit, in: tickedUnit.plan, done: false) }
+        model.deleteSession(finished.session.id, after: saving)
     }
 
     func discard() {
