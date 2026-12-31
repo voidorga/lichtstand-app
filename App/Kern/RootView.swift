@@ -216,7 +216,8 @@ private struct FrageLeiste: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
-            .background { if !glass.isOn { Capsule().fill(Theme.cardStrong).overlay { Capsule().strokeBorder(Theme.solidEdge, lineWidth: 1) } } }
+            // Dunkler als andere feste Flächen: iOS hellt hier auf, mit `cardStrong` blieben 3,2 zu 1 Kontrast.
+            .background { if !glass.isOn { Capsule().fill(Theme.raised).overlay { Capsule().strokeBorder(Theme.solidEdge, lineWidth: 1) } } }
         }
         .buttonStyle(.tap).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityValue([model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : nil, hasDue ? "Ein Check-in ist offen" : nil].compactMap { $0 }.joined(separator: ". "))
