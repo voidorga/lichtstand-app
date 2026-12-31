@@ -25,6 +25,8 @@ struct KraftView: View {
                 // Rollt nur, wenn der Satz nicht zu sehen ist, etwa bei der nächsten Übung im Supersatz.
                 .onChange(of: control.current?.id) { Task { await control.rowSettled(); if focus == nil { showCurrent(reader) } } }
         }
+        // Von „Wiederholungen eintragen“ auf dem Sperrbildschirm. War die Seite noch offen, erscheint sie nicht neu.
+        .onChange(of: control.fieldRequests) { if sheet == nil { openMissingField() } }
         .background { KraftGrund(stage: control.stage) }
         .umbruchwache()
         // Hinter dem Abschluss steht schon wieder die App. Dafür verschwinden Seite und Blattgrund.
@@ -63,11 +65,15 @@ struct KraftView: View {
     private func appear(_ reader: ScrollViewProxy) {
         setVisible(true)
         control.showActivity()
-        let field = control.missingField
+        Task { showCurrent(reader) }
+        openMissingField()
+    }
+
+    /// Öffnet das Feld, dem beim Haken außerhalb der Seite die Menge fehlte.
+    private func openMissingField() {
+        guard let field = control.missingField else { return }
         control.missingField = nil
         Task {
-            showCurrent(reader)
-            guard let field else { return }
             // Vorher ist das Blatt noch unterwegs, und iOS öffnete keine Tastatur.
             try? await Task.sleep(for: .milliseconds(600))
             guard control.set(field.setID)?.done == false else { return }

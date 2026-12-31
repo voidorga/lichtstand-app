@@ -366,7 +366,7 @@ final class KraftTests: XCTestCase {
         user.tap("Training ändern"); user.tap("Training verwerfen")
         let discard = user.app.alerts["Training verwerfen?"]
         XCTAssertTrue(discard.waitForExistence(timeout: 8)); user.settle()
-        user.tap(discard.buttons["Training verwerfen"]) { discard.waitForNonExistence(timeout: 8) }
+        user.tap(discard.buttons["Verwerfen"]) { discard.waitForNonExistence(timeout: 8) }
         XCUIDevice.shared.press(.home); user.settle(); picture("insel-weg")
         system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.5)
         XCTAssertFalse(system.buttons["Fertig"].firstMatch.waitForExistence(timeout: 3), "Nach dem Verwerfen steht das Training noch in der Insel")

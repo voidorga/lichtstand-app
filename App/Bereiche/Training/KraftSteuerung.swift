@@ -84,6 +84,8 @@ final class KraftSteuerung {
     @ObservationIgnored private var closed: () -> Void = {}
     /// Hier fehlte beim Haken in der kleinen Leiste die Menge. Die Trainingsseite öffnet das Feld, sobald sie zu sehen ist.
     @ObservationIgnored var missingField: SatzFeld?
+    /// Zählt Tipps in der Live-Aktivität, die zu diesem Feld führen. So merkt es auch eine Seite, die schon offen ist.
+    private(set) var fieldRequests = 0
     /// Angefangene Notizen, deren Blatt ein anderes verdrängt hat. Nur im Speicher, mit dem Training sind sie weg.
     @ObservationIgnored var noteDrafts = NoteDrafts<KraftNotiz>()
     /// Die gewählte Anstrengung, solange der Abschluss noch nicht gesichert ist.
@@ -283,7 +285,10 @@ final class KraftSteuerung {
         }
     }
     /// Der Tipp auf „Wiederholungen eintragen“ in der Live-Aktivität: Die Seite öffnet sich gleich mit dem Feld.
-    func askForAmount() { if let running = session.runningSet, set(running.setID)?.done == false { missingField = SatzFeld(setID: running.setID, part: .amount) } }
+    func askForAmount() {
+        guard let running = session.runningSet, set(running.setID)?.done == false else { return }
+        missingField = SatzFeld(setID: running.setID, part: .amount); fieldRequests += 1
+    }
 
     /// Ein neuer Messwert. Kommt keiner mehr nach, verschwindet er von selbst, statt als alter Wert stehen zu bleiben.
     func receive(_ pulse: TrainingPulse) {
