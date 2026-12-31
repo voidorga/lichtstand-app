@@ -54,4 +54,6 @@ public struct ClaudeConsent: Sendable, Equatable {
     /// Reicht, um Claude überhaupt zu fragen.
     public var isValid: Bool { number.map { $0 >= Self.oldestValid } ?? false }
     public func covers(_ block: SharedWithClaude) -> Bool { isValid && block.since <= (number ?? 0) }
+    /// Ein Ja, das nur diesen Block nannte. Was danach dazukam, wartet weiter.
+    public func adding(_ block: SharedWithClaude) -> ClaudeConsent { ClaudeConsent(given: [number ?? 0, block.since]) }
 }

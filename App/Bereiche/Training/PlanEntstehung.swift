@@ -22,7 +22,7 @@ struct PlanEntstehung: View {
             .planAbbruch("Abbrechen", action: back)
             .task(id: attempt) { await make() }
             .task(id: failure?.resetsAt) { await waitForQuota() }
-            .sheet(isPresented: $asksForCode, onDismiss: { if server.isReady { retry() } }) { ClaudeEinrichtung(isForPlan: true) }
+            .sheet(isPresented: $asksForCode, onDismiss: { if server.mayMakePlan { retry() } }) { ClaudeEinrichtung(isForPlan: true) }
     }
 
     // MARK: Ablauf
@@ -39,7 +39,7 @@ struct PlanEntstehung: View {
             guard let order = made else { throw ServerProblem(.invalidRequest) }
             let depth: AssistantModel = model.data.settings.thoroughModel ? .thorough : .standard
             let result = await ClaudeLeitung.finishing { () async -> Result<(build: PlanBuild, quota: Quota?), any Error> in
-                do { return .success(try await PlanServer.make(order, model: depth, on: session, onStep: { step = $0 })) } catch { return .failure(error) }
+                do { return .success(try await PlanServer.make(order, consent: server.consent, model: depth, on: session, onStep: { step = $0 })) } catch { return .failure(error) }
             }
             // Abgebrochen: Die Seite ist schon weg, ein Ergebnis davon darf nichts mehr öffnen.
             guard !Task.isCancelled else { return }

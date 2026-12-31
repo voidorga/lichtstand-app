@@ -76,8 +76,6 @@ final class ServerZugang {
     private(set) var consent = ClaudeConsent()
     /// Reicht, um Claude zu fragen. Was seit dieser Zustimmung dazukam, prüft `ClaudeConsent.covers`.
     var hasConsent: Bool { consent.isValid }
-    /// Nummer der letzten Zustimmung, wenn sie gar nicht mehr gilt. Die Seite sagt dann, was neu ist.
-    var olderConsent: Int? { consent.isValid ? nil : consent.number }
     private(set) var access = ServerSession.Access.none
     private(set) var account: AccountState?
     private(set) var quota: Quota?
@@ -87,6 +85,8 @@ final class ServerZugang {
     var isConfigured: Bool { session != nil }
     /// Alles da, um Claude zu fragen.
     var isReady: Bool { isConfigured && hasConsent && access == .ready }
+    /// Ein Plan braucht zusätzlich eine Zustimmung, die ihn nennt. Wer früher zugestimmt hat, fragt den Assistenten weiter wie bisher.
+    var mayMakePlan: Bool { isReady && consent.covers(.plan) }
     /// Die Taste zum Einladungscode, überall gleich benannt.
     var codeTitle: String { access == .expired ? "Neuen Code eingeben" : "Code eingeben" }
     /// Zustimmung und keine Beispieldaten. `ServerSession` fragt das direkt vor jeder Anfrage.
@@ -125,8 +125,9 @@ final class ServerZugang {
 
     func refreshAccess() async { access = await session?.access() ?? ServerSession.Access.none }
 
-    func setConsent(_ isGiven: Bool) {
-        consent = isGiven ? .full : ClaudeConsent()
+    /// `block`: Die Rückfrage nannte nur das. Dann gilt das Ja bis zu dessen Fassung und nicht für das, was später dazukam.
+    func setConsent(_ isGiven: Bool, to block: SharedWithClaude? = nil) {
+        consent = !isGiven ? ClaudeConsent() : block.map { consent.adding($0) } ?? .full
         // Wer wieder zustimmt, will das Konto behalten, das nach „Nur hier löschen“ noch zu löschen war.
         if isGiven { Abgleich.shared.engine?.keepAccount() } else {
             // Ohne Claude liest niemand mehr im Kalender. Wer später wieder zustimmt, wählt dort neu.
@@ -137,8 +138,8 @@ final class ServerZugang {
         if NachgestellterServer.isOn { return }      // Kein Test hinterlässt eine Zustimmung.
         #endif
         // Erst die neue: Endet die App dazwischen, ist die alte Zustimmung nicht verloren.
-        if isGiven { UserDefaults.standard.set(true, forKey: Self.consentKey(ClaudeConsent.latest)) }
-        for number in 1...ClaudeConsent.latest where !isGiven || number < ClaudeConsent.latest { UserDefaults.standard.removeObject(forKey: Self.consentKey(number)) }
+        if let number = consent.number { UserDefaults.standard.set(true, forKey: Self.consentKey(number)) }
+        for number in 1...ClaudeConsent.latest where number != consent.number { UserDefaults.standard.removeObject(forKey: Self.consentKey(number)) }
     }
 
     func signUp(_ code: InviteCode) async throws {

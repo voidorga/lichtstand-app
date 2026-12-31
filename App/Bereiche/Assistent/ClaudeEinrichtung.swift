@@ -23,7 +23,7 @@ struct ClaudeEinrichtung: View {
                     VStack(spacing: Theme.Space.xl) {
                         // Mit Tastatur stünde sonst nur ihr unterer Teil unter dem X.
                         if !isTyping { LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true) }
-                        if isFinished, !isForPlan { finished } else if !server.hasConsent { consent } else {
+                        if isFinished, !isForPlan { finished } else if needsConsent { consent } else {
                             heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note(isExpired: server.access == .expired))
                             EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: $isTyping, done: finish)
                         }
@@ -37,8 +37,11 @@ struct ClaudeEinrichtung: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .interactiveDismissDisabled(isSending)
-        .task { await server.refreshAccess(); if server.isReady { finish() } }
+        .task { await server.refreshAccess(); if server.isReady, !needsConsent { finish() } }
     }
+
+    /// Vor einem Plan reicht eine ältere Zustimmung nicht, die ihn noch nicht nannte.
+    private var needsConsent: Bool { isForPlan ? !server.consent.covers(.plan) : !server.hasConsent }
 
     private func heading(_ title: String, _ text: String) -> some View {
         VStack(spacing: Theme.Space.s) {
@@ -51,8 +54,9 @@ struct ClaudeEinrichtung: View {
     // MARK: Zustimmung
 
     @ViewBuilder private var consent: some View {
-        heading("Darf Claude mitlesen?", "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. \(isForPlan ? "Für deinen Plan" : "Damit Claude antworten kann,") verlassen diese Angaben dein iPhone.")
-        if let older = server.olderConsent {
+        heading("Darf Claude mitlesen?", isForPlan ? "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. Für deinen Plan verlassen diese Angaben dein iPhone."
+                : "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
+        if let older = server.consent.number {
             Label { Text.ganz(Self.news(since: older)).foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }
                 .labelStyle(ZeichenUeberText()).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).glassCard()
@@ -77,9 +81,13 @@ struct ClaudeEinrichtung: View {
 
     /// Was seit der letzten Zustimmung dazugekommen ist.
     private static func news(since older: Int) -> String {
-        let plan = "Trainingspläne mit KI"
-        let more = older < 3 ? "\(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, Fragen für die Suche im Netz, Check-ins und Karten vom Assistenten sowie \(plan). Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest, ein Plan" : "\(plan). Ein Plan"
-        return "Du hast schon einmal zugestimmt. Neu ist: \(more) entsteht erst, wenn du „Mit KI erstellen“ wählst. Deshalb fragen wir noch einmal."
+        var parts: [String] = []
+        if older < 2 { parts += ["was der Assistent sich über dich merkt", "dein Wunsch, wie er mit dir reden soll"] }
+        if older < 3 { parts += ["Fotos, die du im Gespräch anhängst", "Fragen für die Suche im Netz", "Check-ins und Karten vom Assistenten"] }
+        if older < 4 { parts.append("dein Ziel aus dem Profil") }
+        let known = parts.isEmpty ? "" : "\(parts.joined(separator: ", ")) sowie "
+        let start = older < 3 ? "Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest, ein Plan" : "Ein Plan"
+        return "Du hast schon einmal zugestimmt. Neu ist: \(known)Trainingspläne mit KI. \(start) entsteht erst, wenn du „Mit KI erstellen“ wählst. Deshalb fragen wir noch einmal."
     }
 
     /// Die Zustimmung gilt für alles, was an Claude geht. Deshalb steht auch vor einem Plan die ganze Liste da.

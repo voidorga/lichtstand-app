@@ -11,10 +11,11 @@ public enum PlanServer {
     /// So viele Anfragen darf ein Plan kosten, mit allen Korrekturen.
     static let mostRounds = 8
 
-    /// `onStep`: der Schritt, der gerade läuft.
+    /// `consent`: Nennt die Zustimmung keinen Plan, geht nichts hinaus. `onStep`: der Schritt, der gerade läuft.
     @MainActor
-    public static func make(_ order: PlanOrder, model: AssistantModel, on server: any ChatServer, now: Date = Date(),
+    public static func make(_ order: PlanOrder, consent: ClaudeConsent, model: AssistantModel, on server: any ChatServer, now: Date = Date(),
                             onStep: (Step) -> Void = { _ in }) async throws -> (build: PlanBuild, quota: Quota?) {
+        guard consent.covers(.plan) else { throw ServerProblem(.noConsent) }
         var sketch = PlanSketch(order, now: now), rounds: [JSONValue] = [], revision: String?, quota: Quota?
         var mayRevise = true, mayRepeat = true, mayRemind = true
         onStep(.exercises)

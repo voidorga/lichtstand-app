@@ -14,6 +14,7 @@ my %files = (
 my @phrases = (
   ["$app/Assistent/ClaudeEinrichtung.swift", "Darf Claude mitlesen?", "Zustimmung"],
   ["$app/Assistent/ClaudeEinrichtung.swift", "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. Damit Claude antworten kann", "Zustimmung"],
+  ["$app/Assistent/ClaudeEinrichtung.swift", "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. Für deinen Plan verlassen", "Zustimmung vor einem Plan mit KI"],
   ["$app/Assistent/ClaudeEinrichtung.swift", "über unseren Server in Frankfurt an Anthropic in den USA", "Zustimmung"],
   ["$app/Assistent/ClaudeEinrichtung.swift", "Claude ist eine KI und kann sich irren.", "Zustimmung"],
   ["$app/Einstellungen/CoachEinstellungenView.swift", "Ab sofort geht nichts mehr an Claude von Anthropic.", "Zustimmung zurückziehen"],

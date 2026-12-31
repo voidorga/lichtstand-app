@@ -299,7 +299,7 @@ struct KanarienView: View {
         for order in [PlanOrder(answers, from: source, on: .today), PlanOrder(changing: build, wish: "Mehr Rücken", gear: nil, from: source, on: .today)] {
             guard let order else { return [] }
             let server = MitschreibServer()
-            _ = try? await PlanServer.make(order, model: .standard, on: server)
+            _ = try? await PlanServer.make(order, consent: .full, model: .standard, on: server)
             if let first = server.bodies.first { bodies.append(first) }
         }
         return bodies

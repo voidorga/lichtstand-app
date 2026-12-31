@@ -129,7 +129,7 @@ import Testing
             return Script.calls([("p", "create_plan", self.plan(replies))])
         }
         var steps: [PlanServer.Step] = []
-        let made = try await PlanServer.make(order, model: .standard, on: server, now: now) { steps.append($0) }
+        let made = try await PlanServer.make(order, consent: .full, model: .standard, on: server, now: now) { steps.append($0) }
         #expect(steps == [.exercises, .weeks, .weights] && made.quota != nil && server.bodies.count == 2)
         let sets = made.build.routines.flatMap(\.blocks)
         let bench = sets.filter { $0.exerciseID == "barbell-bench-press" }.flatMap(\.sets), others = sets.filter { $0.exerciseID != "barbell-bench-press" }.flatMap(\.sets)
@@ -137,20 +137,28 @@ import Testing
     }
     @MainActor @Test func textStattPlanWirdEinmalErinnert() async throws {
         let server = ScriptedServer([Script.says("Wie alt bist du?"), Script.says("Und wie groß?")]), order = try order()
-        await #expect(throws: ServerProblem(.unusable)) { _ = try await PlanServer.make(order, model: .standard, on: server) }
+        await #expect(throws: ServerProblem(.unusable)) { _ = try await PlanServer.make(order, consent: .full, model: .standard, on: server) }
         #expect(server.bodies.count == 2 && server.bodies.last?["messages"]?.items?.count == 3)
     }
     @MainActor @Test func ohneNetzUndLeeresKontingent() async throws {
         let order = try order()
         for problem in [ServerProblem(.offline), ServerProblem(.quotaUsed, resetsAt: now)] {
             let server = ScriptedServer([.problem(problem)])
-            await #expect(throws: problem) { _ = try await PlanServer.make(order, model: .standard, on: server) }
+            await #expect(throws: problem) { _ = try await PlanServer.make(order, consent: .full, model: .standard, on: server) }
         }
+    }
+    /// Eine ältere Zustimmung gilt weiter für Fragen, nennt aber noch keinen Plan.
+    @MainActor @Test func ohneZustimmungZumPlanGehtNichtsHinaus() async throws {
+        let order = try order(), server = ScriptedServer([])
+        for given in [[], [3], [4]] as [[Int]] {
+            await #expect(throws: ServerProblem(.noConsent)) { _ = try await PlanServer.make(order, consent: ClaudeConsent(given: given), model: .standard, on: server) }
+        }
+        #expect(server.bodies.isEmpty)
     }
     /// Eine KI, die es nie richtig macht, kostet höchstens acht Anfragen.
     @MainActor @Test func endetNachAchtAnfragen() async throws {
         let server = ScriptedServer(Array(repeating: Script.calls([("x", "get_sleep", Script.sleep)]), count: 20)), order = try order()
-        await #expect(throws: ServerProblem(.unusable)) { _ = try await PlanServer.make(order, model: .standard, on: server) }
+        await #expect(throws: ServerProblem(.unusable)) { _ = try await PlanServer.make(order, consent: .full, model: .standard, on: server) }
         #expect(server.bodies.count == PlanServer.mostRounds)
     }
 }

@@ -49,6 +49,7 @@ final class PlanErstellenTests: XCTestCase {
     func testZustimmungNeu() {
         let user = open("text", more: ["-zustimmung-ohne-plan"])
         press("Plan erstellen", user); press("Mit KI erstellen", user, isExact: false)
+        // Ihre Zustimmung gilt weiter für Fragen, nur der Plan fragt noch einmal.
         user.expect("Neu ist: Trainingspläne mit KI"); picture(user, "zustimmung-neu")
         press("Zustimmen", user); user.expect("Was ist dein Ziel?", timeout: 20)
     }

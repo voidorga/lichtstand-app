@@ -68,7 +68,7 @@ struct PlanBauen: View {
         }
         // Mitten im Entstehen führt nur das X hinaus, sonst bräche ein Wischen den Auftrag unbemerkt ab. Ein Vorschlag wäre danach weg, obwohl er schon Kontingent gekostet hat.
         .interactiveDismissDisabled([.making, .changing, .proposal].contains(path.last))
-        .sheet(isPresented: $asksConsent, onDismiss: { let next = afterConsent; afterConsent = nil; if ServerZugang.shared.isReady { next?() } }) { ClaudeEinrichtung(isForPlan: true) }
+        .sheet(isPresented: $asksConsent, onDismiss: { let next = afterConsent; afterConsent = nil; if ServerZugang.shared.mayMakePlan { next?() } }) { ClaudeEinrichtung(isForPlan: true) }
     }
 
     /// Der zweite Tipp eines Doppeltipps legte dieselbe Seite sonst noch einmal darauf.
@@ -77,7 +77,7 @@ struct PlanBauen: View {
 
     /// Erst wenn Claude antworten kann, geht es weiter.
     private func withAI(_ next: @escaping () -> Void) {
-        if model.isServerBlocked { go(.unavailable) } else if ServerZugang.shared.isReady { next() } else { afterConsent = next; asksConsent = true }
+        if model.isServerBlocked { go(.unavailable) } else if ServerZugang.shared.mayMakePlan { next() } else { afterConsent = next; asksConsent = true }
     }
 
     @ViewBuilder private func page(_ step: PlanSchritt) -> some View {
