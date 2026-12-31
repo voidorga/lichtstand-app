@@ -117,7 +117,7 @@ struct TrainingEintragenView: View {
         guard problem == nil, let effort else { return }
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         model.addManualWorkout(Workout(kind: kind, start: start, end: end, title: clean.isEmpty ? nil : clean, effort: effort, isManual: true))
-        if let plan = preset?.planID, let unit = preset?.unitID { model.setUnit(unit, in: plan, done: true) }
+        if let plan = preset?.planID, let unit = preset?.unitID { model.setUnit(unit, in: plan, done: true, trainedOn: DayKey(start)) }
         dismiss()
     }
 }

@@ -13,13 +13,13 @@ public struct PlanEntry: Sendable, Equatable {
     /// So weit zurück sucht die App den Eintrag einer verpassten Einheit, die auf einen späteren Tag gerückt ist.
     static let daysBack = 28
 
-    /// Der laufende Plan ab heute. Vergangenes bleibt stehen, wie es war.
+    /// Der laufende Plan ab heute, ohne Ausgelassenes. Vergangenes bleibt stehen, wie es war.
     static func all(_ plans: [TrainingPlan], from today: DayKey) -> [PlanEntry] {
         guard let plan = plans.first(where: { $0.status == .active }) else { return [] }
         var seen: Set<UUID> = [], found: [PlanEntry] = []
         for (index, week) in plan.weeks.enumerated() {
-            for unit in week where (1...7).contains(unit.weekday) {
-                let day = plan.start.adding(index * 7 + unit.weekday - 1), ahead = day.number - today.number
+            for unit in week where (1...7).contains(unit.weekday) && unit.isSkipped != true {
+                let day = plan.day(of: unit, week: index), ahead = day.number - today.number
                 guard ahead >= 0, ahead <= daysAhead, seen.insert(unit.id).inserted else { continue }
                 found.append(PlanEntry(unit: unit.id, day: day, title: name(unit), isDone: unit.isDone))
             }

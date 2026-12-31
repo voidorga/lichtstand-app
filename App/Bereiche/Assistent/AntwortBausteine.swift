@@ -110,8 +110,9 @@ extension View {
 
     /// Eine Leiste, die unten fest steht, immer mit Grund. Einziger Weg dafür: Ohne Grund läge ein Knopf mitten auf dem Text, der dahinter rollt.
     /// Der Grund beginnt schon `Theme.Space.xl` über der Leiste und deckt an ihrem Rand ganz, so viel Abstand braucht der Inhalt an seinem Ende. `distance`: noch mehr davon.
-    func untenFest(distance: CGFloat = 0, @ViewBuilder _ bar: () -> some View) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { bar().leistenGrund().padding(.top, distance) }
+    /// `ground`: die Farbe der Seite an ihrem unteren Ende, wenn es nicht `Theme.page` ist.
+    func untenFest(distance: CGFloat = 0, ground: Color = Theme.page, @ViewBuilder _ bar: () -> some View) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { bar().leistenGrund(ground).padding(.top, distance) }
     }
 
     /// Dasselbe für die Handlungen eines Blatts, die auch fehlen dürfen: Ohne Handlung steht hier nichts, auch kein Grund und kein Abstand. Den Rand setzt deshalb diese
@@ -128,12 +129,12 @@ extension View {
         }
     }
 
-    private func leistenGrund() -> some View {
+    private func leistenGrund(_ ground: Color = Theme.page) -> some View {
         background {
             // Feste Höhe für den Übergang: Die Fläche reicht bis unter die Tastatur, ein Anteil davon läge dann erst hinter dem Eingabefeld.
             VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl)
-                Theme.page
+                LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl)
+                ground
             }
             .padding(.top, -Theme.Space.xl).ignoresSafeArea().allowsHitTesting(false)
         }

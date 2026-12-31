@@ -257,7 +257,7 @@ public enum ActionEngine {
     private static func edits(saving plan: TrainingPlan, _ context: EditContext) -> [Edit] {
         var data = context.data
         let running = data.plans.first { $0.status == .active }.map { Set($0.trainingUnits.map(\.id)) } ?? []
-        data.save(plan, completed: context.completed.intersection(running))
+        data.save(plan, completed: context.completed.intersection(running), on: context.today)
         return data.edits(since: context.data)
     }
 

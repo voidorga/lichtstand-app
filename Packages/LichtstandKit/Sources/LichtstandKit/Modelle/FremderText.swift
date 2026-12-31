@@ -59,7 +59,7 @@ extension TrainingPlan: TextOrigin {
 
 public extension PlannedWorkout {
     /// Dieselbe Einheit noch einmal, offen und mit eigener Kennung. Die Herkunft des Titels geht mit.
-    var openCopy: PlannedWorkout { var copy = self; copy.id = UUID(); copy.isDone = false; return copy }
+    var openCopy: PlannedWorkout { var copy = self; copy.id = UUID(); copy.isDone = false; copy.isSkipped = nil; copy.doneOn = nil; return copy }
 }
 public extension Routine {
     /// Die App selbst hängt etwas an den Namen, das macht ihn nicht zum Text der Person.
