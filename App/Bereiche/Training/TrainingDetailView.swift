@@ -87,7 +87,7 @@ struct TrainingDetailView: View {
         .accessibilityLabel("Optionen für das Training")
         .confirmationDialog("Training löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
-                if workout.isManual { model.deleteManualWorkout(workout.id) } else { model.update(\.sessions) { $0.removeAll { $0.id == workout.id } } }
+                if workout.isManual { model.deleteManualWorkout(workout.id) } else { model.deleteSession(workout.id) }
                 dismiss()
             }
         } message: { Text("Deine Belastung wird danach neu berechnet.") }

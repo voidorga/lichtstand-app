@@ -101,7 +101,12 @@ App/Bereiche/Tagebuch/*||Ablauf/testWasserEintragenUndZuruecknehmen Bilder/testB
 App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail
 App/Bereiche/Training/Plan*||Unterseiten/testTrainingsseiten
 App/Bereiche/Training/Routine*||Unterseiten/testTrainingsseiten Uebungen/testNeueUebungInRoutine
-App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testDoppeltippZaehltEinmal Kraft/testPauseAendern Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testTippenUndAusfuellen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/KraftAbschluss.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/KraftErgebnis.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/KraftKonfetti.swift||Kraft/testAbschluss Kraft/testAbschlussGross
+App/Bereiche/Training/TrainingDetailView.swift||Kraft/testRoutineAnpassen Unterseiten/testTrainingsseiten
+App/Bereiche/Training/KraftRoutineAnpassen.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testDoppeltippZaehltEinmal Kraft/testPauseAendern Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testTippenUndAusfuellen Kraft/testGrosseSchrift Kraft/testAbschluss Kraft/testRoutineAnpassen Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/testTrainingsseiten
 App/Bereiche/Wecker/*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
 App/Kern/Wecker*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten

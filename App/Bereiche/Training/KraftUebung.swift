@@ -21,7 +21,7 @@ struct KraftUebungKarte: View {
     private var isLinked: Bool { block.supersetGroup != nil }
 
     var body: some View {
-        let record = control.record(of: block.exerciseID)
+        let records = control.recordSets(of: block.exerciseID)
         // Unter einer Pause fehlt sonst der Abstand, den eine Zeile mitbringt.
         let below = block.sets.last.map { showsRest(after: $0) } == true ? Theme.Space.l : Theme.Space.s
         return VStack(spacing: 0) {
@@ -35,7 +35,7 @@ struct KraftUebungKarte: View {
                 if block.sets.isEmpty {
                     Text.ganz("Noch keine Sätze.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).padding(.vertical, Theme.Space.s)
                 }
-                ForEach(block.sets) { set in row(set, isRecord: set.id == record) }
+                ForEach(block.sets) { set in row(set, isRecord: records.contains(set.id)) }
             }
             .padding(.horizontal, 15).padding(.top, 15).padding(.bottom, below)
             .background(Theme.Fitness.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
@@ -114,7 +114,7 @@ struct KraftUebungKarte: View {
             KraftZeile(set: binding(set), title: title, mark: set.kind.trainingMark ?? "\(block.sets.number(of: set))", isTimed: isTimed,
                        hasNoWeight: exercise?.equipment == .bodyweight, stand: stand, focus: focus, press: { perform(.press(set)) }, choose: { perform(.choose(set)) })
             if stand == .running, isTimed, let goal = set.seconds, goal > 0 { KraftHalten(control: control, goal: goal) }
-            if isRecord, !isBesideRest { KraftRekord().padding(.vertical, Theme.Space.xs) }
+            if isRecord, !isBesideRest { KraftRekord(control: control, setID: set.id).padding(.vertical, Theme.Space.xs) }
             if showsRest {
                 KraftPause(control: control, set: set, planned: block.rest(after: set), title: title, stand: rest, isRecord: isRecord && isBesideRest) { perform(.rest(set)) }
             } else if set.id != block.sets.last?.id { Color.clear.frame(height: Theme.Space.xs) }
