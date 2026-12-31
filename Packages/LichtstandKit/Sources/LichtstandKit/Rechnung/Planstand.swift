@@ -14,6 +14,8 @@ public struct PlanProgress: Sendable, Equatable {
         public var id: UUID { unit.id }
         /// Gemessene Dauer. Von Hand abgehakt zählt die geplante, eine andere gibt es nicht.
         public var reachedMinutes: Double { state == .done ? trained ?? Double(unit.targetMinutes) : 0 }
+        /// Von Hand abhaken geht heute und nachträglich, auch wenn der Tag ohne Training vorbei ist. Was heute ausgelassen ist, holt erst „Doch machen“ zurück.
+        public func canCheckOff(on today: DayKey) -> Bool { state != .done && (day < today || day == today && state != .skipped) }
     }
 
     public struct Week: Sendable, Equatable, Identifiable {

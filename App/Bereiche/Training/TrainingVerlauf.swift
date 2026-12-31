@@ -63,7 +63,7 @@ struct TrainingVerlauf: View {
             }
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 2).padding(.top, 20).padding(.bottom, 1)
             ForEach(week.workouts) { workout in
-                Button { page = .workout(workout) } label: { row(workout) }.buttonStyle(.card)
+                Button { page = .workout(workout) } label: { row(workout) }.buttonStyle(.card).accessibilityIdentifier("training-eintrag")
             }
         }
     }

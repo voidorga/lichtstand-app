@@ -364,6 +364,9 @@ struct Bediener {
         app.descendants(matching: type).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
     }
 
+    /// Ein Knopf der App mit genau diesem Namen. Bei offener Tastatur heißt auch deren Taste unten rechts „Fertig“ (Kennung „Done“), und `app.buttons["Fertig"]` träfe oft sie.
+    func button(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'Done'", name)).firstMatch }
+
     /// Tippt; liegt das Element weiter unten, wird vorher gescrollt.
     func tap(_ text: String, in type: XCUIElement.ElementType = .button, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: type)
@@ -377,16 +380,18 @@ struct Bediener {
 
     /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
     /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
-    /// `turnsOn`: Der Schalter muss danach an sein. Wo die App ihn von selbst zurückstellen darf, stattdessen `until`: der Satz, an dem man erkennt, dass er wirkte.
-    func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, until sentence: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+    /// `turnsOn` und `turnsOff`: So muss der Schalter danach stehen, sonst ist der Test rot. Ein zweites Mal tippt er nicht, das verdeckte einen Fehler der App.
+    /// Wo die App ihn von selbst zurückstellen darf, stattdessen `until`: der Satz, an dem man erkennt, dass er wirkte.
+    func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, turnsOff: Bool = false, until sentence: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
         let place = isLarge ? target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)) : target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
         _ = target.waitForExistence(timeout: 8)
         guard reach(target, at: place) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
         if isLarge { settle() }
         if let sentence { tap(target, at: place, file: file, line: line) { element(sentence).waitForExistence(timeout: 20) }; return }
-        guard turnsOn else { touch(target, at: place); return }
-        tap(target, at: place, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 15) == .completed }
+        guard turnsOn || turnsOff else { touch(target, at: place); return }
+        let wanted = turnsOn ? "1" : "0"
+        tap(target, at: place, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", wanted), object: target)], timeout: 15) == .completed }
     }
 
     /// Zieht die Seite am linken Rand, dort liegt kein Knopf, und hält am Ende an. Höhen und Abstand vom Rand als Anteil des Bildschirms.
@@ -626,6 +631,7 @@ struct Bediener {
 
     /// Krafttraining von der Startseite Fitness aus. Ohne Namen beginnt es leer, über das Menü hinter dem Plus.
     func startTraining(_ routine: String?, file: StaticString = #filePath, line: UInt = #line) {
+        backToStart(file: file, line: line)
         guard let routine else { open(tab: "Eintragen", file: file, line: line); tap("Krafttraining leer starten", file: file, line: line); return }
         openRoutine(routine, file: file, line: line)
         tap(app.buttons["Starten"].firstMatch, file: file, line: line) { element("Training ändern").waitForExistence(timeout: 10) }
@@ -637,6 +643,21 @@ struct Bediener {
         tap(tile, file: file, line: line) { app.buttons["Starten"].firstMatch.waitForExistence(timeout: 10) }
         settle()
     }
+
+    /// Nach einem Training steht noch die Seite der Routine da, von der aus es begann.
+    func backToStart(file: StaticString = #filePath, line: UInt = #line) {
+        let start = app.buttons["Starten"].firstMatch
+        if start.exists, !element("Heutige Aktivität").exists { tap(app.navigationBars.buttons.firstMatch, file: file, line: line) { start.waitForNonExistence(timeout: 8) } }
+    }
+    /// So viele Trainings mit diesem Namen stehen heute auf der Startseite. Gezählt wird nach der Kennung der Zeile: Zahl und Einheit hält die App mit einem geschützten
+    /// Leerzeichen zusammen, eine Suche nach „ min“ fand deshalb nie etwas, und „0 Trainings“ stimmte immer. `testAbschluss` zeigt, dass ein neues hier mitzählt.
+    func entries(_ title: String, file: StaticString = #filePath, line: UInt = #line) -> Int {
+        settle(); backToStart(file: file, line: line)
+        expect("Heutige Aktivität", file: file, line: line); settle()
+        return trainings(title).count
+    }
+    /// Zeilen von Trainings, auf der Startseite und im Verlauf.
+    func trainings(_ title: String) -> XCUIElementQuery { app.buttons.matching(NSPredicate(format: "identifier == 'training-eintrag' AND label CONTAINS %@", title)) }
 
     /// Im Journal steht heute genau so viel Wasser, z. B. „250 ml“. „1.250 ml“ zählt nicht.
     func expectWater(_ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) { expectDrink("Wasser", amount, timeout: timeout, file: file, line: line) }

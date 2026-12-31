@@ -67,11 +67,18 @@ run_tests() {
     -e 's/^HAENGER (.*)/::warning title=XCTest hing::\1 läuft einmal neu, weil schon vor dem Fehler jeder Schritt eine Minute dauerte. Scheitert er wieder, liegt es an der App./p' <<<"$tests"
   if run_once "$prefix" $(awk '{ print "-only-testing:" $2 }' <<<"$tests") ${options[@]+"${options[@]}"}; then geprueft; else result=1; fi
 }
+# Der einzige Weg, ein iPhone zu starten. Auf einem frischen Simulator legt iOS beim ersten Tippen eine Einführung über die Tastatur („Speed up your typing …“), dann kommt dort kein Tipp an.
+# Der Schlüssel gilt als „schon gesehen“. Er wird bei laufendem Gerät geschrieben und zurückgelesen, `erase` nimmt ihn wieder mit.
+start_phone() {
+  xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+  xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+  xcrun simctl spawn "$phone" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+  [ "$(xcrun simctl spawn "$phone" defaults read com.apple.keyboard.preferences DidShowContinuousPathIntroduction 2>/dev/null)" = 1 ] || echo "::warning title=Einführung der Tastatur::Sie ließ sich nicht abschalten und kann über der Tastatur liegen."
+}
 result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
   if [ "$n" -gt 0 ] || [[ "${runs[$n]}" == "$real"* ]]; then xcrun simctl shutdown "$phone" 2>/dev/null; xcrun simctl erase "$phone"; fi
-  xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
-  xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+  start_phone
   if [[ "${runs[$n]}" == "$real"* ]]; then
     # Auch für einen einzelnen Test daraus. Das Recht vergibt simctl nur an eine App, die schon da ist.
     app=$(ls -d "$data"/Build/Products/*-iphonesimulator/Lichtstand.app | head -1)
@@ -114,8 +121,7 @@ print(next((d[n] for n in ('iPhone SE (3rd generation)','iPhone 16e','iPhone 17e
   if [ -n "$small" ]; then
     echo "Kleines iPhone: $(xcrun simctl list devices | grep "$small" | sed -E 's/ *\(.*//; s/^ *//')"
     xcrun simctl shutdown "$phone"; phone=$small
-    xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
-    xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
+    start_phone
     run_tests klein- "${pages[@]}"
     # Hier kam die App einmal nicht zur Ruhe, die Ursache ist offen. Deshalb dreimal, beim ersten Fehler ist Schluss.
     [ "${3:-}" = LichtstandUITests/KIEssenSeitenTests ] && run_tests klein- -only-testing:LichtstandUITests/KIEssenSeitenTests/testPlatz -test-iterations 3 -run-tests-until-failure

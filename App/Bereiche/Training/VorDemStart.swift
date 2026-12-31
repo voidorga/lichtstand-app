@@ -146,7 +146,7 @@ struct VorDemStart: View {
                         Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); sheet = .settings }
                     }
                 }
-                if item.day <= model.day, item.state != .skipped {
+                if item.canCheckOff(on: model.day) {
                     Button("Als erledigt abhaken", systemImage: "checkmark") { Haptic.tap.play(); model.setUnit(unit.id, in: plan.id, done: true) }.disabled(isLocked)
                 }
                 if item.day >= model.day {

@@ -112,7 +112,7 @@ extension KraftTests {
     /// Ein behaltenes Foto übersteht den Neustart mitten im Training und geht mit „Alle eigenen Daten löschen“.
     func testTrainingsfotoNeustartUndLoeschen() {
         var user = Bediener("training", options: ["-frisch"] + Self.own)
-        user.tap("Freies Training"); user.expect("Womit fängst du an?"); user.settle()
+        user.startTraining(nil); user.expect("Womit fängst du an?"); user.settle()
         openCamera(user); take(user); user.expect("Foto gesichert")
 
         user = Bediener("training", options: Self.own)
@@ -135,7 +135,7 @@ extension KraftTests {
     /// Die App endet mitten im Löschen eines Trainings. Der nächste Start bringt es zu Ende: Das Training bleibt weg, und seine Fotos gehen mit.
     func testLoeschenNachAbbruch() {
         var user = Bediener("training", options: ["-frisch", "-loeschen-haelt"] + Self.own)
-        user.tap("Freies Training"); user.expect("Womit fängst du an?"); user.settle()
+        user.startTraining(nil); user.expect("Womit fängst du an?"); user.settle()
         openCamera(user); take(user); user.expect("Foto gesichert"); Bediener.release(.meldung)
         user.tap("Übung hinzufügen")
         let search = user.exerciseSearch
@@ -152,7 +152,7 @@ extension KraftTests {
 
         // Bis hierher ist nur die Liste leer. Der Neustart beendet die App, bevor sie die Fotos löscht.
         user = Bediener("training", options: Self.own)
-        user.settle(); XCTAssertFalse(user.element("Unterarmstütz").exists, "Das gelöschte Training ist nach dem Neustart wieder da")
+        XCTAssertEqual(user.entries("Freies Training"), 0, "Das gelöschte Training ist nach dem Neustart wieder da")
         let probe = Bediener("fotomappe", options: Self.own)
         XCTAssertTrue(probe.app.staticTexts["Export: ohne Bilder"].waitForExistence(timeout: 30), "Vom gelöschten Training liegt noch ein Foto da: \(probe.element("Export:").label)")
     }
@@ -202,7 +202,7 @@ extension KraftTests {
         openPhotoSettings(user); user.expect("1 Foto aus 1 Training"); user.settle(); user.photograph("trainingsfotos-verlauf-zeile", in: self)
         let title = user.app.staticTexts["Trainings mit Fotos"].firstMatch
         user.tap(user.element("Trainings mit Fotos ansehen", in: .button)) { title.waitForExistence(timeout: 10) }; user.settle(); user.photograph("trainingsfotos-verlauf", in: self)
-        let rows = user.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Heute' AND label CONTAINS 'Ganzkörper A' AND label CONTAINS ' min'"))
+        let rows = user.trainings("Ganzkörper A").matching(NSPredicate(format: "label BEGINSWITH 'Heute'"))
         XCTAssertFalse(user.app.buttons["Training nachtragen"].exists && user.isReachable(user.app.buttons["Training nachtragen"].firstMatch), "Im Blatt steht „Training nachtragen“")
         guard let row = user.front(rows) else { return XCTFail("Das Training mit dem Foto fehlt") }
         user.tap(row) { user.app.buttons["Optionen für das Training"].firstMatch.waitForExistence(timeout: 8) }
@@ -247,7 +247,7 @@ extension KraftTests {
 
     private func beginWithPhotos(_ options: [String] = [], samples: String = "berge,see") -> Bediener {
         let user = Bediener("training", options: ["-meldung-steht", "-umbruch", "-bild-probe", samples] + options)
-        user.tap("Ganzkörper A starten"); user.expect("Training ändern"); user.settle()
+        user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
         return user
     }
     /// Was unter den Fotos auf der Fotoseite steht, der Reihe nach.

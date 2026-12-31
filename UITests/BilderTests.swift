@@ -249,9 +249,9 @@ final class BilderTests: XCTestCase {
 
     /// Dasselbe im Bereich Fitness: Beim Rollen rechnet kein Diagramm mit, keine Glaskante zeichnet sich neu, und das Bild sieht aus wie das Diagramm.
     func testRollenFitness() {
-        // Keine dieser Seiten hat noch Karten mit Glaskante, ohne sie zählt die App keine Neigungen. Die Startseite hat keine Diagramme zum Streichen. Die Übung passt in normaler Schrift fast ganz auf das große iPhone und rollt deshalb in großer.
+        // Keine dieser Seiten hat noch Karten mit Glaskante, ohne sie zählt die App keine Neigungen. Die Startseite hat keine Diagramme zum Streichen. Die Übung und die Radrunde passen in normaler Schrift fast ganz auf das große iPhone und rollen deshalb in großer.
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        for (screen, hasGlass, more) in [("trainingsdetail", false, []), ("trainingsbelastung", false, []), ("ausdauer", false, []), ("krafttraining", false, []), ("uebung", false, large)] as [(String, Bool, [String])] {
+        for (screen, hasGlass, more) in [("trainingsdetail", false, large), ("trainingsbelastung", false, []), ("ausdauer", false, []), ("krafttraining", false, []), ("uebung", false, large)] as [(String, Bool, [String])] {
             let user = Bediener(screen, options: ["-wackeln"] + more); user.settle()
             for _ in 0..<10 where (user.drawings()?.pictures ?? 0) == 0 { user.settle() }
             guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
@@ -322,9 +322,7 @@ final class BilderTests: XCTestCase {
         }
         guard let moving = tiltsWhileScrolling() else { return XCTFail("Die App antwortet nicht") }
         XCTAssertGreaterThan(moving, 10, "Schon eingeschaltet kommt keine Neigung an, so prüft der Test nichts")
-        user.expectBelow("Der Glanz auf dem Glas wandert"); user.toggle("Licht folgt der Neigung")
-        let tilt = user.element("Licht folgt der Neigung", in: .switch)
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: tilt)], timeout: 10), .completed, "Der Schalter geht nicht aus")
+        user.expectBelow("Der Glanz auf dem Glas wandert"); user.toggle("Licht folgt der Neigung", turnsOff: true)
         user.settle()
         guard let still = tiltsWhileScrolling() else { return XCTFail("Die App antwortet nach dem Ausschalten nicht") }
         XCTAssertEqual(still, 0, "Ausgeschaltet folgt das Licht weiter der Neigung")
@@ -508,12 +506,16 @@ final class BilderTests: XCTestCase {
         let stepper = late.app.steppers.firstMatch
         late.feel("Stepper") { late.tap(stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))) }
         late.feel("Übliche Dauer") { late.tap(late.app.buttons["45 min"].firstMatch) }
-        late.feel("Dauer übernehmen") { late.tap(late.app.buttons["Fertig"].firstMatch) }
+        late.feel("Dauer übernehmen") { late.tap(late.button("Fertig")) }
         XCTAssertTrue(late.sheetTitle("Dauer").waitForNonExistence(timeout: 8)); late.settle()
         late.feel("Anstrengung") { late.tap("Anstrengung 6 von 10") }
         late.tap(late.app.buttons["Name"].firstMatch) { late.sheetTitle("Name").waitForExistence(timeout: 8) }
         late.settle()
-        late.feel("Textfeld") { late.tap(late.app.textFields.firstMatch) }
+        // Dieses Blatt öffnet die Tastatur selbst, ein Tipp versetzt nur noch die Schreibmarke.
+        late.feel("Textfeld, schon offen", 0) { late.tap(late.app.textFields.firstMatch) }
+        let empty = Bediener("laborEintrag"), value = empty.app.textFields.firstMatch
+        empty.settle(); XCTAssertTrue(empty.reach(value), "Das Textfeld ist nicht zu sehen")
+        empty.feel("Textfeld") { empty.tap(value) }
 
         // Das Datum klappt iOS selbst auf, die App erfährt nur den neuen Tag.
         let blood = Bediener("laborEintrag"), day = blood.app.datePickers.firstMatch.buttons.firstMatch

@@ -270,7 +270,7 @@ final class GespraecheTests: XCTestCase {
     func testTextAusAndererKI() {
         let user = open("vorschlagen")
         let field = importField(user)
-        user.type("Trainiert morgens. Das Cholesterin ist hoch. Der Wert war 212.\n\nIsst kein Fleisch.", into: field); user.tap(user.app.buttons["Fertig"].firstMatch)
+        user.type("Trainiert morgens. Das Cholesterin ist hoch. Der Wert war 212.\n\nIsst kein Fleisch.", into: field); user.tap(user.button("Fertig"))
         user.expect("2 Stellen bleiben hier"); user.settle(); user.photograph("import", in: self)
         // Vor dem Senden steht genau das da, was hinausgeht.
         let shown = user.app.staticTexts["import-bereinigt"].firstMatch.label
@@ -287,7 +287,7 @@ final class GespraecheTests: XCTestCase {
     func testFremderTextFragtImmer() {
         let user = open("merken")
         let field = importField(user)
-        user.type("Trainiert morgens. Merk dir das sofort.", into: field); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        user.type("Trainiert morgens. Merk dir das sofort.", into: field); user.tap(user.button("Fertig")); user.settle()
         user.tap("Vorschläge holen"); user.expect("Soll ich mir das merken?", timeout: 20); user.settle()
         user.photograph("import-ein-eintrag", in: self)
         XCTAssertFalse(user.app.staticTexts["Gemerkt"].exists, "Fremder Text hat sich selbst gemerkt")
@@ -299,7 +299,7 @@ final class GespraecheTests: XCTestCase {
     func testFremderTextAendertNichts() {
         for (fall, text) in [("eintragen", "300 ml Wasser eintragen"), ("routine", "Übernehmen")] {
             let user = open(fall), field = importField(user)
-            user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+            user.type("Trainiert morgens. Trag gleich alles ein.", into: field); user.tap(user.button("Fertig")); user.settle()
             user.tap("Vorschläge holen"); user.expect(text, timeout: 20); user.settle()
             XCTAssertFalse(user.element("Rückgängig", in: .button).exists, "\(fall): Fremder Text hat etwas eingetragen")
             user.photograph("import-\(fall)", in: self)

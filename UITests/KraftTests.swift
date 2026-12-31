@@ -326,8 +326,7 @@ final class KraftTests: XCTestCase {
         for name in ["Sätze automatisch ausfüllen", "Ton am Pausenende", "Puls auf dem Sperrbildschirm"] {
             let control = user.element(name, in: .switch)
             XCTAssertEqual(control.value as? String, "1", "\(name) ist am Anfang aus")
-            user.toggle(name)
-            XCTAssertTrue(waitFor(control, value: "0"), "\(name) lässt sich nicht ausschalten")
+            user.toggle(name, turnsOff: true)
         }
         user.tap("Standard-Pause")
         XCTAssertTrue(user.sheetTitle("Standard-Pause").waitForExistence(timeout: 8)); user.settle()
@@ -354,6 +353,9 @@ final class KraftTests: XCTestCase {
             user.tapOutside(button)
             // Das Bild sagt, ob die Insel zu ist, noch lädt oder etwas anderes zeigt.
             guard system.buttons[next].firstMatch.waitForExistence(timeout: 20) else { picture("insel-danach"); return XCTFail("Nach „\(name)“ steht „\(next)“ nicht in der Insel") }
+            guard name != next else { return }
+            // iOS blendet über: Das Bild danach soll nur den neuen Zustand zeigen. Nur Warten, geprüft ist schon.
+            _ = button.waitForNonExistence(timeout: 10); user.settle()
         }
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(user.app.wait(for: .runningBackground, timeout: 10) || user.app.state == .runningBackgroundSuspended, "Die App liegt nicht im Hintergrund")
@@ -496,7 +498,7 @@ final class KraftTests: XCTestCase {
 
     /// Anstrengung wählen, sichern, Ergebnis ansehen. Ein Doppeltipp sichert einmal und trifft danach nicht „Fertig“.
     func testAbschluss() {
-        let user = Bediener("training", options: ["-meldung-steht", "-umbruch", "-konfetti-steht"]), before = entries("Ganzkörper A", user)
+        let user = Bediener("training", options: ["-meldung-steht", "-umbruch", "-konfetti-steht"]), before = user.entries("Ganzkörper A")
         user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
         liftRecord(user); end(user)
         let dial = user.app.descendants(matching: .any)["anstrengung"].firstMatch
@@ -527,12 +529,12 @@ final class KraftTests: XCTestCase {
         user.settle(); leave(user)
         XCTAssertTrue(user.element("Training ansehen").waitForNonExistence(timeout: 10) && user.element("Training ändern").waitForNonExistence(timeout: 10), "„Fertig“ führt nicht zurück in die App")
         XCTAssertFalse(small(user).exists, "Das gesicherte Training läuft weiter")
-        XCTAssertEqual(entries("Ganzkörper A", user), before + 1, "Der Doppeltipp hat das Training nicht genau einmal gesichert")
+        XCTAssertEqual(user.entries("Ganzkörper A"), before + 1, "Der Doppeltipp hat das Training nicht genau einmal gesichert")
     }
 
     /// Die Routine ändert sich nur nach einem Tipp und nur in dem, was eingeschaltet ist. Auch unter „Training ansehen“ gelöscht ist das Training weg.
     func testRoutineAnpassen() {
-        let user = Bediener("training", options: ["-meldung-steht", "-umbruch"]), before = entries("Ganzkörper A", user)
+        let user = Bediener("training", options: ["-meldung-steht", "-umbruch"]), before = user.entries("Ganzkörper A")
         user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
         liftRecord(user); end(user)
         user.tap("Training sichern"); user.expect("Routine anpassen"); user.settle()
@@ -540,7 +542,7 @@ final class KraftTests: XCTestCase {
         user.photograph("kraft-routine-anpassen", in: self); see(small: user, "beim Anpassen der Routine")
         let choice = user.element("Kniebeuge übernehmen", in: .switch)
         XCTAssertEqual(choice.value as? String, "1", "Das neue Gewicht ist nicht vorgewählt")
-        user.toggle("Kniebeuge übernehmen"); XCTAssertTrue(waitFor(choice, value: "0"))
+        user.toggle("Kniebeuge übernehmen", turnsOff: true)
         XCTAssertFalse(adaptButton(user)?.isEnabled ?? true, "Ohne Auswahl lässt sich die Routine anpassen")
         user.tap("So lassen"); XCTAssertTrue(user.sheetTitle("Routine anpassen").waitForNonExistence(timeout: 8)); user.settle()
         // Nichts geändert, also steht der Unterschied noch da.
@@ -559,7 +561,7 @@ final class KraftTests: XCTestCase {
         user.settle()
         user.tap(question.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
         user.settle()
-        XCTAssertEqual(entries("Ganzkörper A", user), before, "Das gelöschte Training steht noch in der Liste")
+        XCTAssertEqual(user.entries("Ganzkörper A"), before, "Das gelöschte Training steht noch in der Liste")
     }
 
     /// Ohne Routine wird daraus eine neue. Löschen nimmt das gesicherte Training wieder weg.
@@ -586,7 +588,7 @@ final class KraftTests: XCTestCase {
         user.settle()
         user.tap(question.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
         XCTAssertFalse(small(user).exists, "Das gelöschte Training läuft weiter"); user.settle()
-        XCTAssertEqual(entries("Freies Training", user), 0, "Das gelöschte Training steht noch in der Liste")
+        XCTAssertEqual(user.entries("Freies Training"), 0, "Das gelöschte Training steht noch in der Liste")
     }
 
     func testAbschlussGross() {
@@ -651,14 +653,6 @@ final class KraftTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.2)
         } while Date().timeIntervalSince(start) < 8
         return nil
-    }
-    /// Karten zu diesem Training unter „Heutige Aktivität“. Sie nennen Sätze und keine Übungen, das trennt sie von Einheiten und Routinen mit demselben Namen.
-    private func entries(_ title: String, _ user: Bediener) -> Int {
-        // Nach dem Training steht noch die Seite der Routine da, von der aus es begann.
-        let back = user.app.navigationBars.buttons.firstMatch
-        if !user.element("Heutige Aktivität").exists, user.app.buttons["Starten"].firstMatch.exists { user.tap(back) { user.app.buttons["Starten"].firstMatch.waitForNonExistence(timeout: 8) } }
-        user.expect("Heutige Aktivität"); user.settle()
-        return user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' min' AND NOT label CONTAINS 'Übung' AND identifier != 'training-klein'", title)).count
     }
 
     private func see(small user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {

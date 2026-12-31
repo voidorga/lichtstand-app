@@ -86,7 +86,7 @@ final class AuswertungenTests: XCTestCase {
         user.tap(row) { menu.waitForExistence(timeout: 8) }
         user.settle(); user.tap(menu); user.tap(user.app.buttons["Bearbeiten"].firstMatch); XCTAssertTrue(user.sheetTitle("Bearbeiten").waitForExistence(timeout: 8)); user.settle()
         user.tap(user.app.buttons["Name"].firstMatch); XCTAssertTrue(user.sheetTitle("Name").waitForExistence(timeout: 8)); user.settle()
-        user.type("Runde am See", into: user.app.textFields["Name des Trainings"]); user.tap(user.app.buttons["Fertig"].firstMatch) { user.sheetTitle("Name").waitForNonExistence(timeout: 8) }
+        user.type("Runde am See", into: user.app.textFields["Name des Trainings"]); user.tap(user.button("Fertig")) { user.sheetTitle("Name").waitForNonExistence(timeout: 8) }
         user.settle(); user.tap("Änderungen sichern"); XCTAssertTrue(user.sheetTitle("Bearbeiten").waitForNonExistence(timeout: 8)); user.expect("Runde am See"); user.settle()
 
         let question = user.app.alerts["Training löschen?"]
@@ -124,7 +124,7 @@ final class AuswertungenTests: XCTestCase {
 
         open("Ganzkörper A"); edit()
         user.tap(user.app.buttons["Name"].firstMatch); XCTAssertTrue(user.sheetTitle("Name").waitForExistence(timeout: 8)); user.settle()
-        user.type(" am Abend", into: user.app.textFields["Name des Trainings"]); user.tap(user.app.buttons["Fertig"].firstMatch) { user.sheetTitle("Name").waitForNonExistence(timeout: 8) }
+        user.type(" am Abend", into: user.app.textFields["Name des Trainings"]); user.tap(user.button("Fertig")) { user.sheetTitle("Name").waitForNonExistence(timeout: 8) }
         user.settle(); user.tap("Änderungen sichern"); XCTAssertTrue(user.sheetTitle("Bearbeiten").waitForNonExistence(timeout: 8)); user.expect("am Abend"); user.settle()
         let question = user.app.alerts["Training löschen?"]
         user.tap(menu); user.tap(user.app.buttons["Training löschen"].firstMatch) { question.waitForExistence(timeout: 8) }
@@ -149,12 +149,12 @@ final class AuswertungenTests: XCTestCase {
         var user = Bediener("training", options: ["-frisch"] + options)
         func edit() { user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Fitness bearbeiten"].firstMatch); XCTAssertTrue(user.sheetTitle("Fitness bearbeiten").waitForExistence(timeout: 8)); user.settle() }
         user.expect("Keine Routinen"); edit()
-        user.toggle("Routinen"); user.settle(); user.photograph("fitness-bearbeiten-aus", in: self)
-        user.tap(user.app.buttons["Fertig"].firstMatch) { user.sheetTitle("Fitness bearbeiten").waitForNonExistence(timeout: 8) }
+        user.toggle("Routinen", turnsOff: true); user.settle(); user.photograph("fitness-bearbeiten-aus", in: self)
+        user.tap(user.button("Fertig")) { user.sheetTitle("Fitness bearbeiten").waitForNonExistence(timeout: 8) }
         XCTAssertTrue(user.element("Keine Routinen").waitForNonExistence(timeout: 8), "Der ausgeschaltete Bereich steht noch da")
         user = Bediener("training", options: options)
         user.expect("Trainingspläne"); user.settle(); XCTAssertFalse(user.element("Keine Routinen").exists, "Nach dem Neustart ist der Bereich wieder da")
-        edit(); user.toggle("Routinen"); user.settle(); user.tap(user.app.buttons["Fertig"].firstMatch); user.expect("Keine Routinen")
+        edit(); user.toggle("Routinen", turnsOn: true); user.settle(); user.tap(user.button("Fertig")); user.expect("Keine Routinen")
     }
 
     /// Umschalten wechselt Kurve, Körperbild und Balken. Die Namen für VoiceOver sagen, was zu sehen ist.

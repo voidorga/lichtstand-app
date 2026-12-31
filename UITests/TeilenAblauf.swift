@@ -98,7 +98,7 @@ extension KraftTests {
         choose("A", user); user.photograph("teilen-hell-vorschau", in: self)
         let shown = fields(preview("A", user), user)
         user.tap("Bild sichern"); allowLibrary(user); Bediener.release(.meldung); _ = user.element("Bild gesichert").waitForNonExistence(timeout: 10); user.settle()
-        closeShare(user)
+        closeShare(user); user.expect("Geteiltes Bild von")
         let shared = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Geteiltes Bild von'")).firstMatch
         user.tap(shared) { user.app.buttons["Nochmal teilen"].firstMatch.waitForExistence(timeout: 10) }; user.settle()
         user.photograph("teilen-hell-fertig", in: self)
@@ -162,7 +162,7 @@ extension KraftTests {
     /// Nach dem Training: Karte im Abschluss, Kamera mit dem Text darüber, danach gleich die Teilen-Seite.
     func testAbschlussfoto() {
         let user = Bediener("training", options: Self.photos)
-        user.tap("Ganzkörper A starten"); user.expect("Training ändern"); user.settle()
+        user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
         user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
         user.tap("Fertig")
         let question = user.app.alerts["Training beenden?"]
@@ -207,11 +207,12 @@ extension KraftTests {
     private func closeShare(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         user.tap(user.app.navigationBars["Teilen"].buttons["Schließen"].firstMatch, file: file, line: line) { user.element("Das steht auf dem Bild").waitForNonExistence(timeout: 10) }; user.settle()
     }
-    /// Beim ersten Mal fragt iOS. Dann antwortet der Test wie ein Mensch.
-    private func allowLibrary(_ user: Bediener, until text: String = "Bild gesichert") {
+    /// Beim ersten Mal fragt iOS. Dann antwortet der Test wie ein Mensch. Kommt `text` danach nicht, ist der Test hier rot, mit Bild und Grund.
+    private func allowLibrary(_ user: Bediener, until text: String = "Bild gesichert", file: StaticString = #filePath, line: UInt = #line) {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard"), done = user.element(text), end = Date().addingTimeInterval(60)
         let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN {'Erlauben', 'Hinzufügen erlauben', 'OK', 'Allow'}")).firstMatch
         while Date() < end, !done.exists { if allow.exists { allow.tap() }; Thread.sleep(forTimeInterval: 0.5) }
+        user.expect(text, file: file, line: line)
     }
     private static let columns = 12, rows = 24
     /// Mittlere Helligkeit in jedem Feld eines Bilds in 9:16, das ganz und mittig in `element` steht, Zeile für Zeile.

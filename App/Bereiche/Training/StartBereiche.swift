@@ -183,7 +183,7 @@ struct StartTagesliste: View {
             }
         }
         ForEach(activities) { workout in
-            Button { self.open(.workout(workout)) } label: { StartZeile(kind: workout.kind, look: .done, title: workout.title ?? workout.kind.name, detail: TrainingText.joined(model.trainingLine(workout))) }.buttonStyle(.card)
+            Button { self.open(.workout(workout)) } label: { StartZeile(kind: workout.kind, look: .done, title: workout.title ?? workout.kind.name, detail: TrainingText.joined(model.trainingLine(workout))) }.buttonStyle(.card).accessibilityIdentifier("training-eintrag")
         }
         if open.isEmpty, activities.isEmpty, running == nil { nothing }
     }

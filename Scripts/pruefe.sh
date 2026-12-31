@@ -831,6 +831,13 @@ hits=$(grep -rnE '\.tap\(\)' UITests --include='*.swift' | grep -v '^UITests/Hil
 # UITests übersetzt nur der Mac. Den Block „hat gewirkt“ gibt es nur für ein Element, mit Text wäre es dort ein Baufehler.
 hits=$(grep -rnE '\.tap\("[^"]*"(, in: [^)]*)?\) *\{' UITests --include='*.swift')
 [ -n "$hits" ] && report "user.tap(\"…\") nimmt keinen Block. Lösung: user.tap(user.element(\"…\", in: .button)) { … }." "$hits"
+# Texte, die es so nicht mehr gibt oder die etwas anderes treffen: rot erst nach Stunden auf dem Mac oder, schlimmer, grün ohne zu prüfen.
+hits=$(grep -rnE '\.tap\("(Freies Training|Ganzkörper [AB] starten)"' UITests --include='*.swift')
+[ -n "$hits" ] && report "Die Startseite hat diesen Knopf nicht mehr. Lösung: user.startTraining(\"Ganzkörper A\"), ohne Routine user.startTraining(nil)." "$hits"
+hits=$(grep -rnE '\.tap\([a-z]+\.app\.buttons\["Fertig"\]' UITests --include='*.swift')
+[ -n "$hits" ] && report "Bei offener Tastatur trifft das deren Taste „Fertig“. Lösung: user.button(\"Fertig\")." "$hits"
+hits=$(grep -rnE "(CONTAINS|BEGINSWITH|ENDSWITH)(\[c\])? '[^']* (min|kg|km|Satz|Sätze)\\b" UITests --include='*.swift')
+[ -n "$hits" ] && report "Zahl und Einheit hält TrainingText.joined mit einem geschützten Leerzeichen zusammen, diese Suche findet nie etwas. Lösung: nach der Kennung suchen, z. B. user.trainings(…) oder user.entries(…)." "$hits"
 # XCTest wartet vor dem ersten Blick rund eine Sekunde, auch wenn alles dasteht. Tippen und Schreiben warten danach ohnehin selbst.
 hits=$(find UITests -name '*.swift' ! -name Hilfen.swift -print0 | xargs -0 perl Scripts/wartezeit.pl 2>&1)
 [ -n "$hits" ] && report "Unnötige Sekunde vor dem Tippen. Lösung: element.isThere(within: …) statt element.waitForExistence(timeout: …). Vor einem Bild, einem abgelesenen Wert oder „ist nicht da“ bleibt waitForExistence." "$hits"

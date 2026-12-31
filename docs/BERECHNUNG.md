@@ -664,7 +664,7 @@ Die Zuordnung der Lebensmittel, die Anteile an Fleisch in Gerichten, die Regeln 
 
 - **Zeit einer Woche:** links die erreichte, rechts die geplante. Erreicht ist die gemessene Dauer der Trainings zum Plan, ohne Unterbrechungen. Von Hand Abgehaktes ohne Training zählt mit der geplanten Dauer, eine andere gibt es nicht. Ein vorgezogenes oder nachgeholtes Training zählt zur Woche seiner Einheit. Trainings außerhalb des Plans zählen nicht mit.
 - **Belastung eines Trainings:** derselbe Wert wie auf der Seite Belastung, hier nur aus diesem einen Training.
-- **Ausgelassen** ist eine Einheit, die jemand auslässt oder deren Tag ohne Training vorbei ist. Ein Training an dem Tag geht immer vor.
+- **Ausgelassen** ist eine Einheit, die jemand auslässt oder deren Tag ohne Training vorbei ist. Ein Training an dem Tag geht immer vor, und an einem vergangenen Tag lässt sie sich nachträglich von Hand abhaken.
 - **Geschafft** ist ein Plan, wenn seine letzte Woche begonnen hat oder alles erledigt oder bewusst ausgelassen ist. Sonst heißt er „Beendet“.
 - **„trainiert“** in der Zusammenfassung zählt nur Gemessenes und Eingetragenes, ab 10 Stunden in ganzen Stunden.
 - **Zuwachs:** das schwerste Gewicht einer Übung im ersten und im letzten Training des Plans, ohne Aufwärmen und Abkühlen. Gezeigt werden die fünf größten im Verhältnis, Rückgänge nicht.

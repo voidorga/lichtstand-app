@@ -123,6 +123,9 @@ gelaufen "ganze Klasse, hier nichts zu prüfen" gut "$U/LaborTests"
 gelaufen "ohne Auswahl" gut ""
 grep -qE '^"\$\(dirname "\$0"\)/gelaufen\.sh" uitests\.log \$\{3:-\} \|\| result=1$' Scripts/uitests.sh || { echo "Scripts/uitests.sh prüft nicht mehr, ob jeder genannte Test lief"; fail=1; }
 
+# Jedes iPhone startet über start_phone, sonst liegt beim ersten Tippen die Einführung von iOS über der Tastatur.
+[ "$(grep -c 'simctl boot ' Scripts/uitests.sh)" = 1 ] && [ "$(grep -cE '^ +start_phone$' Scripts/uitests.sh)" = 2 ] && grep -A6 '^start_phone() {$' Scripts/uitests.sh | grep -q 'defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true$' || { echo "Scripts/uitests.sh startet ein iPhone an start_phone vorbei oder lässt die Einführung der Tastatur an"; fail=1; }
+
 # WatchBilder hat keinen Bedientest: Der Schritt dafür läuft nur mit Auswahl, der für die Bilder immer.
 grep -A2 'name: Oberfläche bedienen' .github/workflows/ci.yml | grep -qF "matrix.auswahl != ''" && grep -A2 'name: Watch-Bilder$' .github/workflows/ci.yml | grep -qF "(matrix.teil == 'WatchBilder' ||" || { echo "ci.yml: WatchBilder macht keine Bilder oder startet Bedientests"; fail=1; }
 

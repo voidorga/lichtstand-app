@@ -147,7 +147,7 @@ final class UnterseitenTests: XCTestCase {
     private static let own = ["-eigene", "-zugriffgefragt"]
     /// Eine Zeile oder Kachel, deren Name genau so beginnt. „Glas“ steckt sonst auch in „Kleines Glas“.
     private func drink(_ name: String, _ user: Bediener) -> XCUIElement { user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ", ")).firstMatch }
-    private func exact(_ name: String, _ user: Bediener) -> XCUIElement { user.app.buttons[name].firstMatch }
+    private func exact(_ name: String, _ user: Bediener) -> XCUIElement { user.button(name) }
 
     private func openDrinks(_ page: String, _ user: Bediener) {
         user.tap("Profil"); user.settle()

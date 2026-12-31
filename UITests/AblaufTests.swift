@@ -16,7 +16,7 @@ final class AblaufTests: XCTestCase {
         user.photograph("ablauf-start-ziele", in: self)
         let weight = user.app.textFields["Gewicht in kg"].firstMatch
         XCTAssertTrue(weight.isThere(within: 10), "Ohne Apple Health fehlt das Feld für das Gewicht")
-        user.type("80", into: weight); user.expect("128 g"); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        user.type("80", into: weight); user.expect("128 g"); user.tap(user.button("Fertig")); user.settle()
         user.photograph("ablauf-start-ziele-gewicht", in: self)
         user.tap("Weiter")
         user.photograph("ablauf-start-ende", in: self)
@@ -709,7 +709,7 @@ final class AblaufTests: XCTestCase {
         flip("Gewichtsziel", user) { field.waitForExistence(timeout: 10) }
         user.expect("Noch kein Gewicht bekannt"); user.type("620", into: field); user.expect("Gib ein Ziel zwischen 20 und 350 kg ein"); user.settle(); user.photograph("ziel-gewicht-fehler", in: self)
         XCTAssertFalse(user.app.buttons["Sichern"].firstMatch.isEnabled, "620 kg lassen sich sichern")
-        field.typeText(XCUIKeyboardKey.delete.rawValue); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        field.typeText(XCUIKeyboardKey.delete.rawValue); user.tap(user.button("Fertig")); user.settle()
         user.expect("erst, wenn dein Gewicht bekannt ist"); user.photograph("ziel-gewicht-unbekannt", in: self)
 
         user.tap("Gewicht eintragen"); user.type("64,5", into: user.app.textFields["Gewicht in kg"].firstMatch); user.tap(user.app.buttons["Eintragen"].firstMatch)
@@ -964,7 +964,7 @@ final class AblaufTests: XCTestCase {
         user.tap("Erklärung zu Größe"); user.expect("Für dein Kalorienziel"); user.settle(); user.photograph("angaben-erklaerung", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         user.type("180", into: height, at: cardEdge(beside: height, user))
-        user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        user.tap(user.button("Fertig")); user.settle()
         user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
         user.expect("Guten Tag, Kim!", timeout: 20); user.settle()
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
