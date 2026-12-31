@@ -156,7 +156,8 @@ extension KraftTests {
             user.expect("Foto von", timeout: 20); user.settle()
             if startsBig { openBig(user); saveBig(user); XCTAssertTrue(runs.waitForExistence(timeout: 8)); user.settle(); closeBig(user) } else { saveInList(user); XCTAssertTrue(runs.waitForExistence(timeout: 8)); user.settle(); openBig(user) }
 
-            Bediener.release(.frist); seeHint("Das Sichern dauert ungewöhnlich lange", "frist-einmal-\(place)", user)
+            user.feel("Satz zur Frist über der App") { Bediener.release(.frist); _ = hint.waitForExistence(timeout: 10) }
+            seeHint("Das Sichern dauert ungewöhnlich lange", "frist-einmal-\(place)", user)
             XCTAssertFalse(late.exists, "Der Satz steht auch noch auf einer Seite")
             if startsBig { saveInList(user) } else { saveBig(user) }
             XCTAssertTrue(late.waitForExistence(timeout: 8), "Nach dem zweiten Tipp steht nicht da, warum nichts geschieht"); user.settle(); user.photograph("frist-einmal-\(place)-danach", in: self)
@@ -233,13 +234,7 @@ extension KraftTests {
     /// Nach dem Training: Karte im Abschluss, Kamera mit dem Text darüber, danach gleich die Teilen-Seite.
     func testAbschlussfoto() {
         let user = Bediener("training", options: Self.photos)
-        user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
-        user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
-        user.tap("Fertig")
-        let question = user.app.alerts["Training beenden?"]
-        XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
-        user.tap(question.buttons["Beenden und sichern"]) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }; user.settle()
-        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
+        finishTraining(user)
         user.photograph("abschluss-fotokarte", in: self); seeSmall(user, "an der Fotokarte")
 
         user.tap("Abschlussfoto"); XCTAssertTrue(user.app.buttons["ausloeser"].firstMatch.waitForExistence(timeout: 10)); user.settle()
@@ -256,8 +251,46 @@ extension KraftTests {
         user.expect("Training ansehen"); user.expect("Foto von"); user.photograph("abschluss-fotokarte-danach", in: self)
     }
 
+    /// Auslösen und die Abschlusskamera sofort zu: Das Foto kommt trotzdem ans Training, oder der Grund steht über der App. Die Teilen-Seite geht deshalb nie von selbst auf, auch später nicht.
+    func testAbschlussfotoSofortZu() {
+        for isFull in [true, false] {
+            let user = Bediener("training", options: Self.photos + ["-ausloeser-haelt"] + (isFull ? ["-foto-voll"] : []))
+            let shutter = user.app.buttons["ausloeser"].firstMatch, share = user.element("Das steht auf dem Bild"), hint = user.app.alerts["Hinweis"]
+            finishTraining(user)
+            func open() { user.tap(user.element("Abschlussfoto", in: .button)) { shutter.waitForExistence(timeout: 10) }; user.settle() }
+            func close() {
+                guard let close = user.front(user.app.buttons.matching(identifier: "Schließen")) else { return XCTFail("„Schließen“ fehlt an der Kamera") }
+                user.tap(close) { shutter.waitForNonExistence(timeout: 8) }; user.settle()
+            }
+            open(); user.tap(shutter) { shutter.wait(for: \.isEnabled, toEqual: false, timeout: 8) }; close()
+            XCTAssertFalse(hint.exists || user.element("Foto von").exists, "Das Foto ist schon vor dem Schließen fertig, so prüft es nichts")
+            if isFull {
+                user.feel("Grund nach dem Schließen der Kamera") { Bediener.release(.bild); _ = hint.waitForExistence(timeout: 15) }
+                seeHint("Das Bild ließ sich nicht sichern", "abschluss-zu-fehler", user)
+                XCTAssertFalse(user.element("Foto von").exists, "Nicht gesichert und trotzdem am Training")
+            } else {
+                Bediener.release(.bild)
+                XCTAssertTrue(user.element("Foto von").waitForExistence(timeout: 15), "Das Foto fehlt am Training"); user.settle()
+                XCTAssertFalse(share.exists, "Nach dem Schließen geht die Teilen-Seite auf")
+                user.photograph("abschluss-zu-gesichert", in: self)
+                open(); close()
+                XCTAssertFalse(share.waitForExistence(timeout: 3), "Nach dem Abbrechen geht die Teilen-Seite mit dem alten Foto auf")
+            }
+        }
+    }
+
     // MARK: Hilfen
 
+    /// Ein Satz, beendet und gesichert: Der Abschluss steht da.
+    private func finishTraining(_ user: Bediener) {
+        user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
+        user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
+        user.tap("Fertig")
+        let question = user.app.alerts["Training beenden?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
+        user.tap(question.buttons["Beenden und sichern"]) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }; user.settle()
+        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
+    }
     /// Der Hinweis über der App. Danach ist er zu.
     private func seeHint(_ text: String, _ name: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let hint = user.app.alerts["Hinweis"]

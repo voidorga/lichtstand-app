@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Ganze Seite zum Fotografieren: Kamera, danach das Foto mit „Nochmal“ und „Behalten“. Weiß nichts vom Training, was daran hängt, gibt der Aufrufer hinein.
 /// `note`: was mit dem Foto geschieht. `openPhotos`: der Knopf links unten, ohne ihn steht dort nichts. `status`: Kapsel oben in der Mitte.
-/// `keepsAtOnce`: ohne Rückfrage gleich behalten. `overlay` liegt dabei über dem Bild der Kamera.
+/// `keepsAtOnce`: ohne Rückfrage gleich behalten. Das läuft auch nach dem Schließen zu Ende, `page` sagt dann, ob ein Grund noch auf der Seite zu sehen wäre. `overlay` liegt dabei über dem Bild der Kamera.
 /// `keep` sichert das Foto und bekommt den Stand vom Tipp: vom Auslösen oder Auswählen, wenn es ohne Rückfrage behalten wird, sonst von „Behalten“. Wirft es, bleibt das Foto stehen und der Grund steht darüber, sonst schließt die Seite.
 struct FotoAufnahme<Status: View>: View {
     /// Das fertige Foto, noch nicht gesichert. `date`: wann es entstand.
@@ -15,6 +15,7 @@ struct FotoAufnahme<Status: View>: View {
     /// Ein Blatt liegt darüber. Solange ruht die Kamera.
     var isCovered = false
     var keepsAtOnce = false
+    var page: Seitenstand?
     var overlay: AnyView?
     @ViewBuilder let status: () -> Status
     let keep: (CleanPhoto, Date, Trainingsfotos.Moment) async throws -> Void
@@ -120,7 +121,7 @@ struct FotoAufnahme<Status: View>: View {
                             .background(LinearGradient(colors: [Theme.Fitness.albumTop, Theme.Fitness.albumEnd], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 17, style: .continuous))
                             .overlay { RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(Theme.Fitness.barRim, lineWidth: 1) }.contentShape(.rect)
                     }
-                    .buttonStyle(.tap).disabled(camera.isShooting || isReading).accessibilityLabel("Fotos öffnen")
+                    .buttonStyle(.tap).disabled(camera.isShooting || isReading || draft != nil).accessibilityLabel("Fotos öffnen")
                 } else { empty }
                 Spacer()
                 Button(action: shoot) {
@@ -129,7 +130,7 @@ struct FotoAufnahme<Status: View>: View {
                 .buttonStyle(.tap).disabled(!canShoot).opacity(camera.phase == .live ? 1 : 0.4).accessibilityLabel("Foto aufnehmen").accessibilityIdentifier("ausloeser")
                 Spacer()
                 if camera.canSwitch {
-                    Button { Task { if await !camera.switchSide(), camera.phase == .live { fail(.notSwitched) } } } label: { FotoKnopf("arrow.triangle.2.circlepath.camera", size: 54, fill: Theme.Fitness.glass, rim: Theme.Fitness.rim) }
+                    Button { Task { if await !camera.switchSide(), camera.phase == .live, isOpen { fail(.notSwitched) } } } label: { FotoKnopf("arrow.triangle.2.circlepath.camera", size: 54, fill: Theme.Fitness.glass, rim: Theme.Fitness.rim) }
                         .buttonStyle(.tap).disabled(!canShoot).accessibilityLabel("Kamera wechseln")
                 } else { empty }
             }
@@ -200,6 +201,7 @@ struct FotoAufnahme<Status: View>: View {
     // MARK: Ablauf
 
     private var now: Trainingsfotos.Moment { Trainingsfotos.shared.moment(model) }
+    private var isOpen: Bool { page?.isSeen ?? true }
 
     private func shoot() {
         guard canShoot else { return }
@@ -227,16 +229,18 @@ struct FotoAufnahme<Status: View>: View {
 
     private func save(_ draft: Draft, since moment: Trainingsfotos.Moment) {
         guard !isKeeping else { return }
-        isKeeping = true; problem = nil
+        isKeeping = true; problem = nil; page?.forget()
         Task {
             defer { isKeeping = false }
-            do { try await keep(draft.photo, draft.date, moment); Haptic.success.play(); dismiss() } catch { fail(error as? FotoFehler ?? .notSaved) }
+            do { try await keep(draft.photo, draft.date, moment); Haptic.success.play(); if isOpen { dismiss() } } catch { fail(error as? FotoFehler ?? .notSaved) }
         }
     }
 
     private func fail(_ reason: FotoFehler) {
-        Haptic.warning.play()
+        // Immer: Ohne ihn fehlten nach einem Fehler „Nochmal“ und „Behalten“, und der Auslöser bliebe gesperrt.
         problem = reason.localizedDescription
+        if let page, !page.shows(reason.localizedDescription, model) { return }
+        Haptic.warning.play()
         AccessibilityNotification.Announcement(reason.localizedDescription).post()
     }
 }

@@ -152,7 +152,7 @@ App/Bereiche/Training/KraftAbschluss.swift||KraftLeiste/testEntwuerfe Kraft/test
 App/Bereiche/Training/KraftErgebnis.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/TrainingsfotosKanarie.swift|kanarie|
 App/Bereiche/Training/Teil*||Kraft/testTeilenVorschau Kraft/testTeilenFertig Kraft/testTeilenSchatten Kraft/testTeilenOhneFoto Kraft/testTeilenOhnePlatz Kraft/testTeilenSofortZu Kraft/testTeilenHaengt Kraft/testTeilenBlatt Kraft/testTeilenGross Kraft/testAbschlussfoto
-App/Bereiche/Training/KraftFotokarte.swift||Kraft/testAbschlussfoto Kraft/testAbschluss Kraft/testAbschlussGross
+App/Bereiche/Training/KraftFotokarte.swift||Kraft/testAbschlussfoto Kraft/testAbschlussfotoSofortZu Kraft/testAbschluss Kraft/testAbschlussGross
 App/Bereiche/Training/TrainingsfotosEinstellungen.swift||Kraft/testTrainingsfotosEinstellungen Kraft/testTrainingsfotosVerlauf Kraft/testTrainingsfotosGross
 App/Bereiche/Training/TrainingsfotosBeispiel.swift||Kopfleiste/testTraining Kraft/testTeilenVorschau
 App/Bereiche/Training/Fotosicherung.swift||Kraft/testTrainingsfotoInFotosSichern Kraft/testFotoSofortZu Kraft/testFristGenauEinmal Kraft/testFehlerUnterTeilen Kraft/testTeilenSofortZu Kraft/testTeilenFertig Kraft/testTeilenHaengt
@@ -161,7 +161,7 @@ App/Bereiche/Training/Fotostreifen.swift||Kraft/testTrainingsfotosImDetail Kraft
 App/Bereiche/Training/Trainingsfotos*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testAuswahlNachDemLoeschen Kraft/testFristGenauEinmal Kraft/testTrainingsfotosGross Kopfleiste/testTraining
 App/Bereiche/Training/TrainingKamera.swift||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testWiederholungenNachDerKamera
 App/Bereiche/Training/Kamera*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler
-App/Bereiche/Training/Foto*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testTrainingsfotosGross
+App/Bereiche/Training/Foto*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testAbschlussfotoSofortZu Kraft/testTrainingsfotosGross
 App/Bereiche/Training/KraftAnzeige.swift||Kraft/testInsel Unterseiten/testLiveAktivitaet KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel
 App/Bereiche/Training/KraftUhr.swift||Uebungen/testGeraet Uebungen/testNurAufDerUhr Uebungen/testUhrAntwortetNicht Kraft/testErstPlayDannHaken
 App/Bereiche/Training/KraftFern.swift||Kraft/testInsel

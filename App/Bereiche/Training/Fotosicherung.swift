@@ -27,6 +27,8 @@ import SwiftUI
         last = (text, .now)
         return true
     }
+    /// Der Grund gilt nicht mehr, etwa weil die Person es noch einmal versucht.
+    func forget() { last = nil }
     fileprivate func open() { isOpen = true }
     /// Gleitet die Seite gerade zu, gilt sie noch als offen. Ein Grund aus diesem Moment war kaum zu lesen und steht deshalb danach noch einmal über der App.
     /// Unter etwas anderem nicht: Dann kommt sie mit ihrem Grund wieder.
@@ -76,7 +78,7 @@ struct Seitenmelder: ViewModifier {
         switch await hand(file, date: date, on: page, model) {
         case .saved: if await keep() { tell() }
         // Nur auf einer Seite, die zu sehen ist. Sonst fragte sie beim Wiederkommen noch einmal.
-        case .denied: isDenied = page.shows(Self.deniedText, model)
+        case .denied: if page.shows(Self.deniedText, model) { isDenied = true; Haptic.warning.play() }
         case .failed: if page.shows(Self.failedText, model) { hasFailed = true; Haptic.warning.play() }
         case .busy: break
         }

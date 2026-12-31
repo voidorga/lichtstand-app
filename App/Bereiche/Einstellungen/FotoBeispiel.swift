@@ -27,6 +27,8 @@ enum FotoBeispiel: String {
     static let holdsSaving = Pruefansicht.arguments.contains("-sichern-haelt")
     /// `-auswahl-haelt`: Ein ausgewähltes Foto lädt erst mit `Halt.bild` fertig, wie eines, das noch in iCloud liegt.
     private static let holdsChoice = Pruefansicht.arguments.contains("-auswahl-haelt")
+    /// `-ausloeser-haelt`: Nach dem Auslösen ist das Foto erst mit `Halt.bild` da.
+    private static let holdsShot = Pruefansicht.arguments.contains("-ausloeser-haelt")
     /// `-fotos-verboten`: Die Person hat Lichtstand verboten, Bilder in ihre Fotos zu legen.
     static let deniesLibrary = Pruefansicht.arguments.contains("-fotos-verboten")
     /// Fotos zu Beispieltrainings liegen für sich und bei jedem Start leer, nie zwischen eigenen.
@@ -55,6 +57,12 @@ enum FotoBeispiel: String {
     /// So lädt die Fotoseite ein ausgewähltes Foto.
     func loaded() async -> Data? {
         if Self.holdsChoice { await Halt.bild.wait() }
+        return data
+    }
+
+    /// So liefert es die Kamera.
+    func shot() async -> Data? {
+        if Self.holdsShot { await Halt.bild.wait() }
         return data
     }
 

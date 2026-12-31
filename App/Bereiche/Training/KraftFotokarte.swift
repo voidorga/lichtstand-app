@@ -49,8 +49,15 @@ struct KraftFotokarte: View {
         .onAppear { photos.load(session.id, model) }
         .sheet(item: $sharing) { TeilenSeite(session: session, first: $0.photo) }
         .fullScreenCover(item: $shown) { FotoGross(training: session.id, first: $0) }
-        .fullScreenCover(isPresented: $showsCamera, onDismiss: shareChosen) { AbschlussKamera(session: session) { chosen = $0 } }
+        .fullScreenCover(isPresented: $showsCamera, onDismiss: shareChosen) { AbschlussKamera(session: session) { if showsCamera { chosen = $0 } } }
         .sheet(isPresented: $showsPhotos, onDismiss: shareChosen) { TrainingsfotosSeite(training: session.id) { photo in chosen = photo; showsPhotos = false } }
+    }
+
+    /// Mit zehn Fotos passt keins mehr dazu, dann stehen die vorhandenen zur Wahl.
+    private func open() {
+        // Geteilt wird nur, was die Person ab jetzt wählt.
+        chosen = nil
+        if photos.photos(of: session.id).count < Trainingsfotos.most { showsCamera = true } else { showsPhotos = true }
     }
 
     private func shareChosen() {
@@ -69,9 +76,8 @@ struct KraftFotokarte: View {
         .buttonStyle(.card).accessibilityLabel("\(photo.isShared ? "Geteiltes Bild" : "Foto") von \(TrainingText.fotoTime(photo.date, in: session))")
     }
 
-    /// Mit zehn Fotos passt keins mehr dazu, dann stehen die vorhandenen zur Wahl.
     private var camera: some View {
-        Button { if photos.photos(of: session.id).count < Trainingsfotos.most { showsCamera = true } else { showsPhotos = true } } label: {
+        Button(action: open) {
             FitnessKnopfText("Abschlussfoto", symbol: "camera").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 88).modifier(GestrichelterRand(radius: 16))
         }
@@ -81,6 +87,7 @@ struct KraftFotokarte: View {
 
 /// Die Kamera nach dem Training: Der Text liegt schon über dem Bild, und nach dem Auslösen geht es ohne Rückfrage weiter.
 /// `done` bekommt das neue Foto oder eines, das die Person aus den vorhandenen wählt. Danach schließt die Seite.
+/// Wer sie gleich nach dem Auslösen schließt, behält das Foto am Training. Gewählt ist es dann nicht, `done` kommt nicht mehr.
 struct AbschlussKamera: View {
     let session: StrengthSession, done: (StoredPhoto) -> Void
     @Environment(AppModel.self) private var model
@@ -88,12 +95,13 @@ struct AbschlussKamera: View {
     @State private var photos = Trainingsfotos.shared
     @State private var showsPhotos = false
     @State private var chosen: StoredPhoto?
+    @State private var page = Seitenstand()
 
     init(session: StrengthSession, done: @escaping (StoredPhoto) -> Void) { self.session = session; self.done = done }
 
     var body: some View {
         let facts = model.shareFacts(session)
-        FotoAufnahme(note: "Kommt zu „\(session.title)“.", openPhotos: { showsPhotos = true }, isCovered: showsPhotos, keepsAtOnce: true, overlay: AnyView(text(facts))) {
+        FotoAufnahme(note: "Kommt zu „\(session.title)“.", openPhotos: { showsPhotos = true }, isCovered: showsPhotos, keepsAtOnce: true, page: page, overlay: AnyView(text(facts))) {
             if let line = facts.summary {
                 FotoKapsel {
                     HStack(spacing: Theme.Space.s) {
@@ -103,8 +111,11 @@ struct AbschlussKamera: View {
                 }
             }
         } keep: { photo, date, moment in
-            done(try await photos.add(photo, to: session.id, date: date, model, since: moment))
+            let stored = try await photos.add(photo, to: session.id, date: date, model, since: moment)
+            if page.isSeen { done(stored) }
         }
+        // Die Fotoseite geht nur auf, wenn gerade nichts gesichert wird, sie verdeckt also keinen Grund.
+        .modifier(Seitenmelder(page: page, isCovered: false))
         .sheet(isPresented: $showsPhotos, onDismiss: { if let chosen { done(chosen); dismiss() } }) {
             TrainingsfotosSeite(training: session.id, isAboveCamera: true) { photo in chosen = photo; showsPhotos = false }
         }

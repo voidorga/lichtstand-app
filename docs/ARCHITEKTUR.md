@@ -114,7 +114,7 @@ Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem A
 - `Teilbild` zeichnet in festen Maßen (360 × 640 oder 360 × 450 Punkt), unabhängig von Schriftgröße und Gerät. Die Vorschau ist dieselbe Ansicht, nur verkleinert, das fertige Bild dreifach vergrößert.
 - `Teilausgang` ist der einzige Weg hinaus: Er zeichnet das Bild neu, reinigt es mit `CleanPhoto`, legt es kurz als „Lichtstand.jpg“ oder „Lichtstand.png“ ab und öffnet das Blatt von iOS oder kopiert es. Jede Datei hat ihren eigenen Ordner und geht, sobald sie draußen ist, Reste räumt der nächste Start weg. Text geht nie mit.
 - `TeilenSeite` ist die Seite dazu, geöffnet vom Abschluss (`KraftFotokarte`), von der Seite des Trainings und vom großen Foto. Gesichert, kopiert oder wirklich geteilt liegt das Bild danach am Training.
-- `AbschlussKamera` benutzt `FotoAufnahme` mit dem ersten Overlay über dem Bild der Kamera und ohne Rückfrage danach.
+- `AbschlussKamera` benutzt `FotoAufnahme` mit dem ersten Overlay über dem Bild der Kamera und ohne Rückfrage danach. Schließt jemand sie gleich nach dem Auslösen, kommt das Foto trotzdem ans Training, und was nicht ging, steht über der App. Zum Teilen gewählt ist es dann nicht.
 
 ### Aufbewahrung
 

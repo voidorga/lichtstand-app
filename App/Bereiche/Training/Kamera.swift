@@ -61,7 +61,7 @@ import UIKit
         defer { isShooting = false }
         let date = Date()
         #if DEBUG
-        if FotoBeispiel.isOn { return FotoBeispiel.next()?.data.map { (data: $0, date: date) } }
+        if FotoBeispiel.isOn { return await FotoBeispiel.next()?.shot().map { (data: $0, date: date) } }
         #endif
         return await device.shoot(flash: usesFlash).map { (data: $0, date: date) }
     }
