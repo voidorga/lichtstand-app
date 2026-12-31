@@ -64,8 +64,8 @@ struct CheckInsView: View {
 
     private var needsClaude: some View {
         Section {
-            EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Claude",
-                      text: "Check-ins beantwortet nur Claude. Wähle „Lichtstand mit Claude“ eine Seite zurück aus und stimme zu.\(checkIns.isEmpty ? "" : " Bis dahin kommt keine Mitteilung.")")
+            EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Lichtstand Intelligence",
+                      text: "Nur damit lassen sich Check-ins beantworten. Wähle es eine Seite zurück aus und stimme zu.\(checkIns.isEmpty ? "" : " Bis dahin kommt keine Mitteilung.")")
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
         }
     }

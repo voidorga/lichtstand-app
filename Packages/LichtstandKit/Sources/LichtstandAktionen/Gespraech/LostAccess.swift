@@ -25,7 +25,7 @@ public enum LostAccess: Sendable, Equatable {
         switch self {
         case .nothing, .later: nil
         case .oldKey: "Dein eigener API-Schlüssel wird nicht mehr benutzt, deshalb antwortet Lichtstand wieder selbst aus deinen Berichten. Ändern kannst du das in den Einstellungen unter „Lichtstand Intelligence“."
-        case .missing: "Auf diesem iPhone fehlt dein Zugang zu Claude. Du brauchst dafür einen neuen Einladungscode und gibst ihn in den Einstellungen unter „Lichtstand Intelligence“ ein. Bis dahin antwortet Lichtstand selbst aus deinen Berichten."
+        case .missing: "Auf diesem iPhone fehlt dein Zugang zur KI. Du brauchst dafür einen neuen Einladungscode und gibst ihn in den Einstellungen unter „Lichtstand Intelligence“ ein. Bis dahin antwortet Lichtstand selbst aus deinen Berichten."
         }
     }
 }

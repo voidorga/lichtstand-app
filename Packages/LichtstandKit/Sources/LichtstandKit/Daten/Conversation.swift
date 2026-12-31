@@ -209,11 +209,11 @@ public struct Conversation: Codable, Sendable, Identifiable, Equatable {
             case .possible: nil
             case .otherProvider: "Hier hat ein anderer Assistent geantwortet als der, den du jetzt gewählt hast. Deine nächste Frage beginnt ein neues Gespräch."
             case .otherSharing: "Seit diesem Gespräch hast du geändert, welche Einträge der Assistent kennen darf. Deine nächste Frage beginnt ein neues Gespräch."
-            case .otherGoal: "Dieses Gespräch kennt dein Ziel aus dem Profil noch so, wie es vorher war. Deshalb geht davon nichts mehr an Claude. Deine nächste Frage beginnt ein neues Gespräch."
-            case .otherMemory: "Dieses Gespräch kennt Gemerktes, das du inzwischen gelöscht, geändert oder ausgeschaltet hast. Deshalb geht davon nichts mehr an Claude. Deine nächste Frage beginnt ein neues Gespräch."
+            case .otherGoal: "Dieses Gespräch kennt dein Ziel aus dem Profil noch so, wie es vorher war. Deshalb geht davon nichts mehr hinaus. Deine nächste Frage beginnt ein neues Gespräch."
+            case .otherMemory: "Dieses Gespräch kennt Gemerktes, das du inzwischen gelöscht, geändert oder ausgeschaltet hast. Deshalb geht davon nichts mehr hinaus. Deine nächste Frage beginnt ein neues Gespräch."
             case .otherDay: "Dieses Gespräch gehört zu einem anderen Tag. Deine nächste Frage beginnt ein neues Gespräch."
             case .tooOld: "Dieses Gespräch ist zu alt zum Weiterführen, lesen kannst du es weiter. Deine nächste Frage beginnt ein neues Gespräch."
-            case .otherCalendar: "Für dieses Gespräch hat der Assistent in einem Kalender gelesen, den er jetzt nicht mehr lesen darf. Deshalb geht davon nichts mehr an Claude. Deine nächste Frage beginnt ein neues Gespräch."
+            case .otherCalendar: "Für dieses Gespräch hat der Assistent in einem Kalender gelesen, den er jetzt nicht mehr lesen darf. Deshalb geht davon nichts mehr hinaus. Deine nächste Frage beginnt ein neues Gespräch."
             }
         }
     }

@@ -248,7 +248,7 @@ final class CoachGespraech {
             return
         }
         let isWithoutPhoto = asked.question?.hasPhoto == true
-        failure = CoachFehler(message: isWithoutPhoto ? "Diese Antwort wurde nicht fertig. Das Foto ist nicht mehr da, Claude macht ohne es weiter." : "Diese Antwort wurde nicht fertig.", remedies: stage.begun?.provider == .claude ? isWithoutPhoto ? [.retry, .byHand] : [.retry, .withoutClaude] : [.retry])
+        failure = CoachFehler(message: isWithoutPhoto ? "Diese Antwort wurde nicht fertig. Das Foto ist nicht mehr da, der Assistent macht ohne es weiter." : "Diese Antwort wurde nicht fertig.", remedies: stage.begun?.provider == .claude ? isWithoutPhoto ? [.retry, .byHand] : [.retry, .withoutClaude] : [.retry])
     }
 
     /// Claude hat für diese Frage schon etwas gelesen oder eingetragen und weiß es noch.

@@ -78,7 +78,7 @@ struct StartView: View {
             StartPunkt(symbol: "leaf.fill", color: Theme.recovery, title: "Erholung", text: "Wie bereit er heute ist.")
             StartPunkt(symbol: "moon.fill", color: Theme.sleep, title: "Schlaf", text: "Wie gut die Nacht zu deinem Bedarf passte.")
             StartPunkt(symbol: "lock.fill", color: Theme.accent, title: "Bleibt auf deinem iPhone", text: ServerZugang.shared.isConfigured
-                ? "Alles wird hier berechnet. Nur wenn du den Assistenten mit Claude einschaltest, gehen die Werte für deine Frage über unseren Server." : "Alles wird hier berechnet, ohne Konto und ohne Lichtstand-Server.")
+                ? "Alles wird hier berechnet. Nur wenn du Lichtstand Intelligence einschaltest, gehen die Werte für deine Frage über unseren Server an Claude von Anthropic." : "Alles wird hier berechnet, ohne Konto und ohne Lichtstand-Server.")
         }
     }
 

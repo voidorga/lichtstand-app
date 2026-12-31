@@ -44,17 +44,17 @@ public enum GoalReach: Sendable, Equatable {
         switch self {
         case .staysHere: "Der Assistent kennt diesen Satz nicht. Er bleibt auf deinem iPhone, weil es darin um etwas Geschütztes geht: \(PersonalGoal.protected). Schon ein Wort dazu reicht."
         case .tooLong: "Der Satz ist zu lang. Kürze ihn, dann kannst du ihn sichern."
-        case .onlyHere where isEmpty: "Sobald du hier einen Satz sicherst, kennt ihn der Assistent. An Claude geht er erst, wenn du dort zustimmst."
+        case .onlyHere where isEmpty: "Sobald du hier einen Satz sicherst, kennt ihn der Assistent. An Claude von Anthropic geht er erst, wenn du zustimmst."
         case .known where isEmpty: "Sobald du hier einen Satz sicherst, kennt ihn der Assistent."
-        case .needsConsent: "Claude kennt diesen Satz erst, wenn du es erlaubst. Beim Sichern fragt dich die App danach."
-        case .onlyHere: "Der Assistent kennt diesen Satz. An Claude geht er erst, wenn du dort zustimmst."
+        case .needsConsent: "Lichtstand Intelligence kennt diesen Satz erst, wenn du es erlaubst. Beim Sichern fragt dich die App danach."
+        case .onlyHere: "Der Assistent kennt diesen Satz. An Claude von Anthropic geht er erst, wenn du zustimmst."
         case .known: "Der Assistent kennt diesen Satz."
         }
     }
     /// Kurz, unter dem fertigen Satz im Profil. `nil`: nichts zu entscheiden. Dass ein geschützter Satz hierbleibt, sagt `note` beim Schreiben.
     public var remark: String? {
         switch self {
-        case .needsConsent: "Claude kennt dein Ziel noch nicht. Tippe hier, wenn du es erlauben willst."
+        case .needsConsent: "Lichtstand Intelligence kennt dein Ziel noch nicht. Tippe hier, wenn du es erlauben willst."
         case .tooLong: "Dein Ziel ist zu lang. Der Assistent kennt es erst, wenn du es kürzt."
         case .staysHere, .onlyHere, .known: nil
         }

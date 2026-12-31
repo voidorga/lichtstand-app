@@ -189,8 +189,8 @@ struct EssenSchaetzungView: View {
             if let reason = GeraeteCoach.unavailableReason { byHand(reason, "Assistent einstellen") { showSettings = true } } else { form }
         case .claude:
             if server.isReady { form }
-            else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Claude. Dafür fehlt deine Zustimmung.", "Claude einrichten") { sheet = .setup } }
-            else { byHand("Deine Anmeldung bei Claude fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", server.codeTitle, isMain: true) { sheet = .setup } }
+            else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Lichtstand Intelligence. Dafür fehlt deine Zustimmung.", "Einrichten") { sheet = .setup } }
+            else { byHand("Deine Anmeldung bei Lichtstand Intelligence fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", server.codeTitle, isMain: true) { sheet = .setup } }
         }
     }
 
@@ -249,7 +249,7 @@ struct EssenSchaetzungView: View {
                 }
             } footer: {
                 Text.ganz(provider == .claude
-                    ? "Text und Foto gehen über unseren Server an Claude. Du prüfst alles, erst dann steht es im Tagebuch."
+                    ? "Text und Foto gehen über unseren Server an Lichtstand Intelligence. Du prüfst alles, erst dann steht es im Tagebuch."
                     : "Apples Sprachmodell schätzt auf deinem iPhone. Du prüfst alles, erst dann steht es im Tagebuch.")
                     .padding(.bottom, Theme.Space.xl)
             }
@@ -434,7 +434,7 @@ struct EssenSchaetzungView: View {
         if let problem = error as? ServerProblem {
             if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
             switch problem.code {
-            case .refused: return CoachFehler(message: "Claude schätzt diese Mahlzeit nicht. Beschreib sie anders.", remedy: nil)
+            case .refused: return CoachFehler(message: "Lichtstand Intelligence schätzt diese Mahlzeit nicht. Beschreib sie anders.", remedy: nil)
             case .invalidRequest, .conversationTooLong: return CoachFehler(message: "Diese Anfrage ging nicht durch. Kürze die Beschreibung oder nimm ein anderes Foto.", remedy: nil)
             case .blocked: return CoachFehler(message: "Dein Zugang ist gesperrt. Trag dein Essen von Hand ein.", remedy: nil)
             default: return CoachFehler(problem)
@@ -500,7 +500,7 @@ struct EssenSchaetzungView: View {
     /// Was sich im Gespräch getan hat, während diese Seite offen war. Die Mengen hier bleiben, wie die Person sie berichtigt hat.
     private var changed: String? {
         switch standing {
-        case .waiting(let now) where now.id != record?.id: "Claude hat inzwischen andere Mengen geschätzt. Eingetragen wird, was hier steht."
+        case .waiting(let now) where now.id != record?.id: "Der Assistent hat inzwischen andere Mengen geschätzt. Eingetragen wird, was hier steht."
         case .gone: "Im Gespräch liegt diese Mahlzeit nicht mehr im Korb. „Eintragen“ trägt trotzdem ein, was hier steht."
         case .waiting, .decided: nil
         }

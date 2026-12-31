@@ -57,7 +57,7 @@ struct MeinZielAbschnitt: View {
             Button("Zustimmen") { ServerZugang.shared.setConsent(true); close(with: draft?.typed) }
             Button("Nur auf dem iPhone") { close(with: draft?.typed) }
             Button("Abbrechen", role: .cancel) { asksForConsent = false }
-        } message: { Text("Das ist neu: Dein Ziel geht dann bei jedem Gespräch an Claude. Alles andere bleibt, wie es ist.") }
+        } message: { Text("Lichtstand Intelligence nutzt Claude von Anthropic. Dein Ziel geht dann bei jedem Gespräch dorthin. Alles andere bleibt, wie es ist.") }
     }
 
     private var sentence: some View {

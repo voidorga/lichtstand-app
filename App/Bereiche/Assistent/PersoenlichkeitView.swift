@@ -19,11 +19,11 @@ struct PersoenlichkeitView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                Text.ganz(isClaude ? "So antwortet Claude auf die Frage „Soll ich heute trainieren?“" : "So klingen die festen Hinweise auf der Übersicht, zum Beispiel bei guter Erholung:").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz(isClaude ? "So antwortet Lichtstand Intelligence auf die Frage „Soll ich heute trainieren?“" : "So klingen die festen Hinweise auf der Übersicht, zum Beispiel bei guter Erholung:").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
                 cards
                 if isClaude { wishField }
-                Label { Text.ganz(isClaude ? "Beides gilt ab dem nächsten Gespräch mit Claude. Die festen Hinweise auf der Übersicht klingen sofort wie die gewählte Persönlichkeit." : "Gilt sofort für die festen Hinweise auf der Übersicht.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
+                Label { Text.ganz(isClaude ? "Beides gilt ab dem nächsten Gespräch mit Lichtstand Intelligence. Die festen Hinweise auf der Übersicht klingen sofort wie die gewählte Persönlichkeit." : "Gilt sofort für die festen Hinweise auf der Übersicht.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
             }
             .padding(.vertical, Theme.Space.l)

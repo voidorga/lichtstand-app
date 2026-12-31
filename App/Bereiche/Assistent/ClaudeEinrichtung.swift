@@ -49,7 +49,7 @@ struct ClaudeEinrichtung: View {
     // MARK: Zustimmung
 
     @ViewBuilder private var consent: some View {
-        heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
+        heading("Darf Claude mitlesen?", "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
         if let older = server.olderConsent {
             Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: \(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, Fragen für die Suche im Netz, dein Ziel aus dem Profil sowie Check-ins und Karten vom Assistenten. Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }

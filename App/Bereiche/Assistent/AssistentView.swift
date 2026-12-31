@@ -685,7 +685,7 @@ private extension AppSettings.CoachProvider {
         switch self {
         case .rules: "Tippe eine Frage an oder schreib deine eigene. Die Antwort entsteht auf deinem iPhone aus deinen Berichten."
         case .onDevice: "Apples Sprachmodell antwortet auf deinem iPhone. Es kann sich irren, prüfe Wichtiges an deinen Werten."
-        case .claude: "Claude bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Claude kann sich irren, prüfe Wichtiges an deinen Werten."
+        case .claude: "Lichtstand Intelligence bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Es kann sich irren, prüfe Wichtiges an deinen Werten."
         }
     }
 }
@@ -1079,7 +1079,7 @@ extension ServerProblem.Remedy {
         switch self {
         case .retry: "Nochmal versuchen"
         case .newChat: "Neues Gespräch"
-        case .withoutClaude: "Antwort ohne Claude"
+        case .withoutClaude: "Antwort ohne KI"
         case .signIn: ServerZugang.shared.codeTitle
         case .settings: "Assistent einstellen"
         case .describe: "Beschreiben"

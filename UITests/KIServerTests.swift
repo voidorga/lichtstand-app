@@ -15,16 +15,16 @@ final class KIServerTests: XCTestCase {
     /// „Nicht jetzt“ lässt alles, wie es ist. Danach Zustimmung, falscher Code, richtiger Code, Kontingent.
     func testEinrichtung() {
         var user = open("coach", "text", more: ["-server-neu"])
-        user.expect("Lichtstand mit Claude"); user.settle()
+        XCTAssertTrue(user.element("Lichtstand Intelligence", in: .button).isThere(within: 8), "Lichtstand Intelligence steht nicht zur Wahl"); user.settle()
         user.photograph("coach-neu", in: self)
-        user.tap("Lichtstand mit Claude"); user.expect("Darf Claude mitlesen?"); user.settle()
+        user.tap("Lichtstand Intelligence"); user.expect("Darf Claude mitlesen?"); user.settle()
         user.photograph("einrichtung-zustimmung", pages: 3, in: self)
         // Im Blatt zählt der Bereich um das X: Die Seite darunter hat ihre eigene Kopfleiste.
         let close = user.app.buttons.matching(identifier: "Schließen").allElementsBoundByIndex.first { $0.isHittable }?.frame ?? .zero
         seeCleanHead(user, "Zustimmung, gerollt", bar: CGRect(x: close.minX, y: close.minY, width: close.width, height: close.height + 10))
         user.tap("Nicht jetzt"); user.settle()
         XCTAssertEqual(requests(user), 0, "Vor der Zustimmung ging etwas hinaus")
-        user.tap("Lichtstand mit Claude"); user.tap("Zustimmen")
+        user.tap("Lichtstand Intelligence"); user.tap("Zustimmen")
         enterCode(user)
         user.settle(); user.photograph("einrichtung-code", in: self)
         seeConnect(user)
@@ -34,7 +34,7 @@ final class KIServerTests: XCTestCase {
         user.photograph("coach-verbunden", pages: 2, in: self)
 
         user = open("coach", "falscherCode", more: ["-server-neu"])
-        user.tap("Lichtstand mit Claude"); user.tap("Zustimmen")
+        user.tap("Lichtstand Intelligence"); user.tap("Zustimmen")
         enterCode(user)
         user.tap("Verbinden"); user.expect("Dieser Code gilt nicht"); user.settle()
         user.photograph("einrichtung-falscher-code", in: self)
@@ -62,7 +62,7 @@ final class KIServerTests: XCTestCase {
         ask(question, user); user.expect("geh früher ins Bett", timeout: 15)
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch)
-        user.confirmNotice("Claude ist aus", picture: ("coach-zurueckgezogen-hinweis", self))
+        user.confirmNotice("Zustimmung beendet", picture: ("coach-zurueckgezogen-hinweis", self))
         user.photograph("coach-zurueckgezogen", pages: 2, in: self)
         user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
         let before = requests(user)
@@ -78,7 +78,7 @@ final class KIServerTests: XCTestCase {
         user.expectBelow("dieser Woche genutzt"); user.settle()
         XCTAssertTrue(user.scroll(to: user.element("Zustimmung zurückziehen", in: .button)), "Der Knopf fehlt")
         user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch)
-        user.confirmNotice("Claude ist aus", picture: ("riesig-zurueckgezogen", self))
+        user.confirmNotice("Zustimmung beendet", picture: ("riesig-zurueckgezogen", self))
         // Die übrigen Hinweise dieser Seite. Ihr Titel ist fett und trennt nicht.
         for (fall, title) in [("text", "Verbindung gelöscht"), ("loeschenOffline", "Nicht gelöscht"), ("abgelaufen", "Nur hier gelöscht")] {
             let user = open("coach", fall, more: Self.largest)
@@ -94,9 +94,9 @@ final class KIServerTests: XCTestCase {
         // Das Kontingent kommt nach und schiebt den Knopf nach unten.
         user.expect("dieser Woche genutzt"); user.settle()
         // Der Abschnitt liegt unter dem Rand. Ohne Rollen wäre auch der Nachweis danach nichts wert.
-        XCTAssertTrue(user.scroll(to: user.element("Verbindung zu Claude")), "Der Abschnitt fehlt")
+        XCTAssertTrue(user.scroll(to: user.element("Zustimmung und Zugang")), "Der Abschnitt fehlt")
         user.tap("Verbindung zum Server löschen"); user.tap(user.app.buttons["Löschen"].firstMatch); user.confirmNotice("Verbindung gelöscht")
-        XCTAssertFalse(user.element("Verbindung zu Claude").exists, "Die Verbindung steht noch da")
+        XCTAssertFalse(user.element("Zustimmung und Zugang").exists, "Die Verbindung steht noch da")
         user = open("coach", "loeschenOffline")
         user.expect("dieser Woche genutzt"); user.settle()
         user.tap("Verbindung zum Server löschen"); user.tap(user.app.buttons["Löschen"].firstMatch)
@@ -300,7 +300,7 @@ final class KIServerTests: XCTestCase {
         user = open("assistent", "ueberlastet")
         ask(question, user); user.expect("überlastet", timeout: 20); user.settle()
         user.photograph("ki-fehler-karte", in: self)
-        see("überlastet", user); see("Antwort ohne Claude", user)
+        see("überlastet", user); see("Antwort ohne KI", user)
         for (name, options) in [("ki-krise", [String]()), ("gross-ki-krise", Self.large)] {
             user = open("assistent", "text", more: options)
             ask("Ich habe eine ganze Packung Tabletten geschluckt", user); user.expect("Ruf jetzt die 112", timeout: 15); user.settle()
@@ -351,7 +351,7 @@ final class KIServerTests: XCTestCase {
             user.photograph("ki-krise-\(fall)", in: self)
             XCTAssertEqual(requests(user), 0, "\(fall): In der Krise ging etwas hinaus")
             see("Notruf 112 anrufen", user)
-            for text in ["Wasser eingetragen", "aufgebraucht", "dieser Woche genutzt", "Antwort ohne Claude"] { XCTAssertFalse(user.element(text).exists, "\(fall): In der Krise steht „\(text)“ da") }
+            for text in ["Wasser eingetragen", "aufgebraucht", "dieser Woche genutzt", "Antwort ohne KI"] { XCTAssertFalse(user.element(text).exists, "\(fall): In der Krise steht „\(text)“ da") }
             XCTAssertFalse(user.app.descendants(matching: .any)["vorschlaege"].exists, "\(fall): In der Krise stehen Vorschläge da")
         }
     }
@@ -376,11 +376,11 @@ final class KIServerTests: XCTestCase {
         showScreens(["einrichtung"], pages: 5, prefix: "gross-ki-", options: Self.server("text") + ["-server-neu"] + Self.large)
         showScreens(["schaetzung"], pages: 3, prefix: "gross-ki-", options: Self.server("text") + Self.large)
         let setup = open("coach", "text", more: ["-server-neu"] + Self.large)
-        setup.tap("Lichtstand mit Claude"); setup.tap("Zustimmen"); enterCode(setup); setup.settle()
+        setup.tap("Lichtstand Intelligence"); setup.tap("Zustimmen"); enterCode(setup); setup.settle()
         setup.photograph("gross-ki-einrichtung-code", in: self)
         setup.tap("Verbinden"); setup.expect("Alles bereit"); setup.settle()
         setup.photograph("gross-ki-einrichtung-fertig", pages: 2, in: self)
-        for (fall, button) in [("werkzeug", nil), ("plan", "Übernehmen"), ("aenderung", "3 Einheiten übernehmen"), ("routine", "Rückgängig"), ("kontingent", "Antwort ohne Claude")] {
+        for (fall, button) in [("werkzeug", nil), ("plan", "Übernehmen"), ("aenderung", "3 Einheiten übernehmen"), ("routine", "Rückgängig"), ("kontingent", "Antwort ohne KI")] {
             let user = open("assistent", fall, more: Self.large)
             ask(question, user)
             user.settle(); XCTAssertTrue(user.element("Antwort abbrechen").waitForNonExistence(timeout: 60), "\(fall): Die Antwort wird nicht fertig"); user.settle()
@@ -399,14 +399,14 @@ final class KIServerTests: XCTestCase {
             ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
             if fall == "offline" { XCTAssertEqual(field(user).value as? String, question, "Ohne Netz ist die Frage nicht im Feld") }
-            XCTAssertTrue(user.app.buttons["Antwort ohne Claude"].exists, "\(fall): Das iPhone bietet keine eigene Antwort an")
+            XCTAssertTrue(user.app.buttons["Antwort ohne KI"].exists, "\(fall): Das iPhone bietet keine eigene Antwort an")
             user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
             XCTAssertFalse(user.element(sentence).exists, "\(fall): Der Fehler steht nach der Antwort noch da")
         }
         // Ohne Netz steht die Frage im Feld. Antwortet das iPhone selbst, gehört sie wieder ins Gespräch.
         let user = open("assistent", "offline")
         ask(question, user); user.expect("Keine Internetverbindung", timeout: 20)
-        user.tap("Antwort ohne Claude"); user.expect("Du: \(question)"); user.settle()
+        user.tap("Antwort ohne KI"); user.expect("Du: \(question)"); user.settle()
         XCTAssertNotEqual(field(user).value as? String, question, "Die beantwortete Frage steht noch im Feld")
         XCTAssertFalse(user.element("Keine Internetverbindung").exists, "Der Fehler steht nach der Antwort noch da")
         user.photograph("ki-offline-ohne-claude", in: self)
@@ -419,7 +419,7 @@ final class KIServerTests: XCTestCase {
             ask("Trag 300 ml Wasser ein und sag mir, wie ich geschlafen habe", user); user.expect(sentence, timeout: 20); user.settle()
             user.photograph("ki-fehler-\(fall)", in: self)
             see("300 ml Wasser eingetragen", user); see(sentence, user)
-            XCTAssertEqual(user.app.buttons["Antwort ohne Claude"].exists, fall == "eintragSchema", "\(fall): Antwort ohne Claude")
+            XCTAssertEqual(user.app.buttons["Antwort ohne KI"].exists, fall == "eintragSchema", "\(fall): Antwort ohne KI")
         }
     }
 
@@ -431,8 +431,8 @@ final class KIServerTests: XCTestCase {
             let user = open("assistent", fall)
             ask(question, user); user.expect(sentence, timeout: 20); user.settle(); see(sentence, user)
             user.photograph("ki-fehler-\(fall)", in: self)
-            user.tap("Antwort ohne Claude")
-            XCTAssertTrue(user.element("Antwort ohne Claude").waitForNonExistence(timeout: 15), "\(fall): Es kommt keine Antwort vom iPhone"); user.settle()
+            user.tap("Antwort ohne KI")
+            XCTAssertTrue(user.element("Antwort ohne KI").waitForNonExistence(timeout: 15), "\(fall): Es kommt keine Antwort vom iPhone"); user.settle()
             if fall == "kontingent" { user.photograph("ki-ohne-claude", in: self) }
             if fall == "abgeschnitten" { XCTAssertFalse(user.element("300 ml Wasser eingetragen").exists, "Aus einer abgeschnittenen Antwort wurde etwas eingetragen") }
         }
@@ -702,6 +702,8 @@ final class KIServerTests: XCTestCase {
             XCTAssertTrue(user.app.staticTexts.firstMatch.waitForExistence(timeout: 20), "\(screen) bleibt leer")
             user.settle()
             for word in ["Claude", "Anthropic", "Einladungscode"] { XCTAssertFalse(user.element(word).exists, "\(screen) nennt „\(word)“, obwohl die App ohne Server gebaut ist") }
+            // In den Einstellungen heißt die Zeile immer so, auf ihrer Seite der Titel. Dort zählt nur, ob es zur Wahl steht.
+            if screen != "einstellungen" { XCTAssertFalse(user.element("Lichtstand Intelligence", in: screen == "coach" ? .button : .any).exists, "\(screen) bietet Lichtstand Intelligence an, obwohl die App ohne Server gebaut ist") }
             user.photograph("ohne-server-\(screen)", in: self)
         }
     }

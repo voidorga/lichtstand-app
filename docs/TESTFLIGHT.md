@@ -60,7 +60,7 @@ In App Store Connect unter „TestFlight“ eine Gruppe für **interne Tests** a
 
 Ein Build startet nach 90 Tagen nicht mehr. Lade vorher einen neuen hoch, sonst klingelt danach auch der Wecker nicht verlässlich. Die App selbst warnt bei TestFlight nicht davor, nur die App „TestFlight“ zeigt die Restzeit.
 
-Claude und „Deine eigene KI“ sind nur dabei, wenn die Adresse des Servers als Geheimnis bei GitHub steht (Rechnername ohne „https:“, öffentlicher Schlüssel, Rechnername der Seite zum Verbinden). Ohne sie fehlt beides in der App. Der Lauf nennt am Ende von „Archiv bauen und prüfen“, was gilt.
+„Lichtstand Intelligence“ mit Claude und „Lichtstand MCP“ sind nur dabei, wenn die Adresse des Servers als Geheimnis bei GitHub steht (Rechnername ohne „https:“, öffentlicher Schlüssel, Rechnername der Seite zum Verbinden). Ohne sie fehlt beides in der App. Der Lauf nennt am Ende von „Archiv bauen und prüfen“, was gilt.
 
 ```
 gh secret set SERVER_HOST
