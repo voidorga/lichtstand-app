@@ -148,7 +148,7 @@ struct AssistentView: View {
         talks.ask(question, model, withoutClaude: withoutClaude)
     }
 
-    /// „Nochmal versuchen“ und „Antwort ohne Claude“. Was sie fragen, steht für beide in `QuestionAgain`.
+    /// „Nochmal versuchen“ und „Antwort ohne KI“. Was sie fragen, steht für beide in `QuestionAgain`.
     private var nextQuestion: QuestionAgain {
         QuestionAgain(returned: talk.returned, field: talk.entry.trimmed, photo: attached?.photo, describesMeal: talk.entry.isDescribing, over: talk.entry.origin)
     }
@@ -475,7 +475,7 @@ struct AssistentView: View {
         return [turn] + sizes + [keyboardMoves ? "fährt" : "ruht"]
     }
 
-    /// Nach „Antwort ohne Claude“ stehen zwei Antworten unter einer Frage.
+    /// Nach „Antwort ohne KI“ stehen zwei Antworten unter einer Frage.
     private var isSecondAnswer: Bool { talk.messages.suffix(2).map(\.role) == [.coach, .coach] }
     /// Neue Höhe, oder `nil`, wenn sie praktisch gleich ist. Jedes Schreiben zeichnete das Gespräch neu.
     private func changed(_ measured: CGFloat, _ old: CGFloat?) -> CGFloat? {

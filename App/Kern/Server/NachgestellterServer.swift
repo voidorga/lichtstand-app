@@ -246,7 +246,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             return #""\#(name)":{"phase":"\#(phase)","sharing":1,"sent":"","sentAt":\#(sent)}"#
         }
         // Schon geladen, wie sie auf dem iPhone gesichert wären.
-        // Ohne diese Liste fragt die App erst nach Änderungen, wenn jemand „Deine eigene KI“ öffnet.
+        // Ohne diese Liste fragt die App erst nach Änderungen, wenn jemand „Lichtstand MCP“ öffnet.
         let known = fall == .kiAbgelaufenVerbunden || isChanging ? #","connections":\#(savedLinks)"# : ""
         return state(#""hasConsent":true,"areas":{\#(areas.joined(separator: ","))}\#(known)"#)
     }

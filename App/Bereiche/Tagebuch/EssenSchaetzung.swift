@@ -249,7 +249,7 @@ struct EssenSchaetzungView: View {
                 }
             } footer: {
                 Text.ganz(provider == .claude
-                    ? "Text und Foto gehen über unseren Server an Lichtstand Intelligence. Du prüfst alles, erst dann steht es im Tagebuch."
+                    ? "Text und Foto gehen über unseren Server an Claude von Anthropic. Du prüfst alles, erst dann steht es im Tagebuch."
                     : "Apples Sprachmodell schätzt auf deinem iPhone. Du prüfst alles, erst dann steht es im Tagebuch.")
                     .padding(.bottom, Theme.Space.xl)
             }

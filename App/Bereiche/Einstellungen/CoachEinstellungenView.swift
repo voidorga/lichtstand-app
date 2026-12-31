@@ -81,7 +81,7 @@ struct CoachEinstellungenView: View {
                 NavigationLink { CheckInsView() } label: { Einstellwert(title: "Check-ins", value: activeCheckIns) }.formularZeile()
                 if isClaude { Toggle(ganz: "Karten vom Assistenten", isOn: setting(\.assistantCards)).foregroundStyle(Theme.text) }
             } header: { FormTitel("Regelmäßig") } footer: {
-                if isClaude { Text.ganz("Mit Karten schreibt Lichtstand Intelligence Hinweise für Übersicht und Fitness. Dafür verlassen dein heutiger Tag und Mittelwerte der letzten Wochen dein iPhone, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
+                if isClaude { Text.ganz("Mit Karten schreibt Lichtstand Intelligence Hinweise für Übersicht und Fitness. Dafür gehen dein heutiger Tag und Mittelwerte der letzten Wochen an Claude von Anthropic, höchstens einmal am Tag von selbst und einmal, wenn du eine der Seiten nach unten ziehst. Das zählt zu deinem Kontingent. Schaltest du sie aus oder wechselst zu einem anderen Sprachmodell, sind die Karten von heute weg, und neue kommen oft erst morgen. Ohne Karten stehen dort die Texte der App.") }
             }
             .listRowBackground(Theme.card)
         }
@@ -196,7 +196,7 @@ struct CoachEinstellungenView: View {
                 if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für Lichtstand MCP und jede Verbindung dazu" : "").", title: "Verbindung gelöscht") }
                 else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
             } catch {
-                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht")
+                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).copyText())", title: "Nicht gelöscht")
             }
         }
     }

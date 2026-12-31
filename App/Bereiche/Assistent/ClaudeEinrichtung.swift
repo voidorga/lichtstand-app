@@ -117,7 +117,7 @@ struct EinladungsCode: View {
                 Text.ganz(SyncText.expired(engine.state, now: Date())).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let problem {
-                Label { Text.ganz(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+                Label { Text.ganz(problem.copyText()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
                     .labelStyle(ZeichenUeberText()).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             } else if InviteCode.hasForeign(code) {
                 Text.ganz("Im Code kommen nur Buchstaben und Ziffern vor, aber kein I, L, O, 0 und 1.").font(.subheadline).foregroundStyle(Theme.text)
@@ -125,7 +125,7 @@ struct EinladungsCode: View {
             }
         }
         // Auf einem kleinen iPhone lägen Meldung und Knopf sonst hinter der Tastatur.
-        .task(id: "\(isTyping) \(problem?.text() ?? "")") {
+        .task(id: "\(isTyping) \(problem?.copyText() ?? "")") {
             guard isTyping || problem != nil else { return }
             try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
             if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }

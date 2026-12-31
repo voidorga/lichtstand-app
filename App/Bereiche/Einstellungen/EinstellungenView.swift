@@ -60,7 +60,7 @@ struct EinstellungenView: View {
             }
             NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { FormTitel("Lichtstand Intelligence") } footer: {
-            Text.ganz("Unter „Änderungen“ steht, was Assistent und KI geändert haben. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
+            Text.ganz("Unter „Änderungen“ steht, was der Assistent und verbundene KIs geändert haben. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
         .listRowBackground(Theme.card)
     }
