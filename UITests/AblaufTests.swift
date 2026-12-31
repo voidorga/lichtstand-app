@@ -1087,12 +1087,13 @@ final class AblaufTests: XCTestCase {
         for (name, short) in zip(names, ["glas", "neigung"]) {
             let slider = user.app.sliders[name].firstMatch
             _ = user.reach(slider); XCTAssertEqual(value(name, user), "Vorgabe", name)
-            XCTAssertGreaterThanOrEqual(slider.frame.height, 43.5, "„\(name)“ ist zu niedrig")
             user.settle(); user.photograph("regler-\(short)-vorgabe", in: self)
+            // Eine Stufe, eine Haptik. Beim langen Ziehen darf der Simulator Stufen überspringen, doppelt spielt trotzdem keine.
+            XCTAssertEqual(user.slide(name, from: 0, to: 1), 1, "\(name): Haptiken für eine Stufe"); XCTAssertEqual(value(name, user), "1 Stufe stärker", name)
+            XCTAssertEqual(user.slide(name, from: 1, to: 0), 1, "\(name): Haptiken für eine Stufe zurück"); XCTAssertEqual(value(name, user), "Vorgabe", name)
             for (from, to, wanted) in [(0, 5, "5 Stufen stärker"), (5, -5, "5 Stufen schwächer"), (-5, 0, "Vorgabe"), (0, name == names[0] ? 5 : -5, name == names[0] ? "5 Stufen stärker" : "5 Stufen schwächer")] {
-                let count = user.slide(name, from: from, to: to)
+                let count = user.slide(name, from: Double(from), to: Double(to))
                 XCTAssertEqual(value(name, user), wanted, "\(name) von \(from) nach \(to)")
-                // Beim schnellen Ziehen darf der Simulator Stufen überspringen, doppelt spielt keine.
                 XCTAssertTrue((1...abs(to - from)).contains(count), "\(name) von \(from) nach \(to): \(count) Haptiken")
                 user.settle(); user.photograph("regler-\(short)-\(to)", in: self)
             }

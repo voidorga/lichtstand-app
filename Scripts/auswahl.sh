@@ -101,7 +101,7 @@ App/Bereiche/Einstellungen/KoffeinSeite.swift||Unterseiten/testGetraenkeLeerUndV
 App/Bereiche/Tagebuch/TagebuchTrinken.swift||Unterseiten/testEintragsblaetter Unterseiten/testEintragsblaetterBedienen Unterseiten/testStandardgetraenke Ablauf/testWasserEintragenUndZuruecknehmen
 App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
 App/Bereiche/Einstellungen/AppearanceView.swift||Ablauf/testAppearance Ablauf/testAppearanceGesperrt Schrift/testAppearance
-App/Bereiche/Einstellungen/GlasRegler.swift||Ablauf/testGlasRegler Schrift/testAppearance
+App/Bereiche/Einstellungen/GlasRegler.swift||Ablauf/testGlasRegler Bilder/testReglerRastetEin Schrift/testAppearance
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Heute/HeuteView.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
 App/Bereiche/Heute/HeuteKarten.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
@@ -152,11 +152,11 @@ App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
 */Sources/LichtstandKit/Daten/Essensschaetzung.swift|kanarie|KIServer/testEssenKanarie KIServer/testEssenSchaetzen
 */Sources/LichtstandKit/Daten/ResearchCard.swift|kanarie|Recherche/testSuchen
 */Sources/LichtstandKit/Daten/WebFindings.swift|kanarie|Recherche/testSuchen
-*/Sources/LichtstandKit/Rechnung/Glasstaerke.swift||Bilder/testGlasStaerke Bilder/testRollen Ablauf/testGlasRegler
+*/Sources/LichtstandKit/Rechnung/Glasstaerke.swift||Bilder/testGlasStaerke Bilder/testReglerJeFuerSich Bilder/testRollen Ablauf/testGlasRegler
 */Sources/LichtstandKit/Rechnung/Neigung.swift||Bilder/testLichtFolgtDerNeigung Bilder/testRollen
 */Sources/LichtstandKit/*|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 */LichtstandHealth/*|gemeinsam|Ablauf/testAppleHealthVerbinden
-*/LichtstandUI/Glaslicht.swift|gemeinsam|Bilder/testGlasStaerke Bilder/testRollen Bilder/testLichtFolgtDerNeigung
+*/LichtstandUI/Glaslicht.swift|gemeinsam|Bilder/testReglerJeFuerSich Bilder/testGlasStaerke Bilder/testRollen Bilder/testLichtFolgtDerNeigung
 Packages/LichtstandKit/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 '
 KANARIE=KIServer/testKanarie

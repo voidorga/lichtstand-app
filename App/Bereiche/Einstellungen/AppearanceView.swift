@@ -154,7 +154,7 @@ private struct GlasAbschnitt: View {
             if glass.reducesTransparency {
                 Sperrgrund(text: "In den iOS-Einstellungen ist „Transparenz reduzieren“ an. Deshalb gilt hier „Ohne Glas“.")
             } else {
-                Text.ganz("„Ohne Glas“ zeigt ruhige, feste Flächen ohne Durchscheinen und Spiegelung. Die Leiste unten gehört zu iOS: Sie bleibt aus Glas, auch der Regler ändert sie nicht.")
+                Text.ganz("„Ohne Glas“ zeigt ruhige, feste Flächen ohne Durchscheinen und Spiegelung. Die Leiste unten gehört zu iOS und bleibt aus Glas." + (glass.isOn ? " Der Regler ändert Karten, Ringe und Blätter. Leisten und Knöpfe aus Glas zeichnet iOS, sie bleiben gleich." : ""))
             }
         }
         .listRowBackground(Color.clear)

@@ -32,9 +32,9 @@ public struct GlassLevel: Codable, Hashable, Sendable {
 /// Was der Regler „Stärke des Glases“ an den Flächen ändert, die die App selbst zeichnet. In der Mitte sieht alles aus wie vor dem Regler.
 /// Auf dem Schein liegt Text. Deshalb wird er nur im Rand darüber stärker, siehe `textTop`.
 public struct GlassShine: Equatable, Sendable {
-    /// So hoch ist der Schein auf Karten und Zeilen, in Punkt.
+    /// So hoch ist der Schein auf Karten und Zeilen, in Punkt. Auf runden Scheiben reicht er über die ganze Höhe.
     public static let height = 44.0
-    /// Näher an der Oberkante steht nirgends Text. Ab hier ist der Schein nie heller als in der Vorgabe.
+    /// Näher an der Oberkante einer Karte steht nirgends Text. Ab hier ist der Schein nie heller als in der Vorgabe. Auf runden Scheiben sind es die obersten 14 % der Höhe, dort liegt nur der Ring.
     static let textTop = 6.0
     /// Breiter wird keine Kante: So nah steht Text höchstens an der Seite.
     static let widest = 2.0

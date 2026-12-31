@@ -130,6 +130,7 @@ struct GlasstaerkeTests {
         #expect(contrast([1, 1, 1], brightest) >= 4.4)
         for level in Self.levels {
             let ground = over(brightest, page, GlassShine(level).tint)
+            // `textFaint` und farbige Schrift lägen vor diesem hellsten Grund schon in der Vorgabe unter 4,5. Für sie gilt nur: nie schlechter als dort, siehe `unterTextNieHellerAlsInDerVorgabe`.
             for text in ["text", "textSoft"] { #expect(try contrast(color(text), ground) >= 4.5, "\(text), Stufe \(level.step)") }
         }
     }
