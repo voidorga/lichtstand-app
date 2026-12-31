@@ -116,7 +116,7 @@ import Testing
         let build = try template("muskelaufbau").build(start: monday, sessions: sessions)
         func weights(_ id: String) -> [Double] { build.routines.flatMap(\.blocks).filter { $0.exerciseID == id }.flatMap(\.sets).map(\.weightKg) }
         #expect(weights("barbell-bench-press") == [65, 65, 65, 65])
-        #expect(weights("lat-pulldown").allSatisfy(\.isZero) && weights("leg-press").allSatisfy(\.isZero))
+        #expect(weights("lat-pulldown").allSatisfy { $0.isZero } && weights("leg-press").allSatisfy { $0.isZero })
     }
 
     @Test func fremdeGewichteZaehlenNicht() {
@@ -217,6 +217,16 @@ import Testing
         #expect(!isWholeToo && read.planDraft.way == nil && read.planDraft.wish == "Mehr Rücken" && read.planDraft.result == own.planDraft.result)
     }
 
+    /// Eine Menge hat in jedem Prozess eine andere Reihenfolge. Die Datei darf davon nicht abhängen, und der Export nennt nur Tageswerte „days“.
+    @Test func antwortenStehenInFesterReihenfolge() throws {
+        var answers = PlanAnswers()
+        answers.aim = .fitness; answers.setCount(4); answers.toggle(gear: .band)
+        let data = try JSONEncoder().encode(answers), text = String(decoding: data, as: UTF8.self), back = try JSONDecoder().decode(PlanAnswers.self, from: data)
+        #expect(back == answers)
+        #expect(text.contains(#"["band","barbell","cable","dumbbell","machine"]"#))
+        #expect(!text.contains(#""days""#) && text.contains(#""weekdays":[1,3,5,7]"#))
+    }
+
     @Test func fertigVergisstNurDenEntwurf() throws {
         var draft = PlanDraft()
         draft.answers.aim = .muscle; draft.own = .empty(start: monday)
@@ -225,5 +235,53 @@ import Testing
         #expect(draft.result == nil && draft.own != nil && draft.answers.aim == .muscle)
         draft.show(.empty(start: monday), from: .own); draft.finish()
         #expect(draft.own == nil)
+    }
+
+    /// Unverändert geht bei einer Vorlage nichts verloren, deshalb fragt die Seite nur nach einer Änderung.
+    @Test func aenderungenAmEntwurf() throws {
+        var draft = PlanDraft()
+        draft.show(try template("kurz").build(start: monday, sessions: []), from: .template)
+        draft.change { $0.setLength(6) }
+        #expect(!draft.isChanged && draft.own == nil)
+        draft.change { $0.setLength(5) }
+        #expect(draft.isChanged && draft.result?.plan.weeks.count == 5 && draft.own == nil)
+        draft.wish = "Kürzer"
+        let proposal = try template("einstieg").build(start: monday, sessions: [])
+        draft.adopt(proposal)
+        #expect(draft.result == proposal && draft.wish.isEmpty && draft.way == .template)
+        draft.show(proposal, from: .own); draft.change { $0.plan.name = "Neu" }
+        #expect(draft.own == draft.result && draft.own?.plan.name == "Neu")
+        draft.finish()
+        draft.change { $0.setLength(2) }
+        #expect(draft.result == nil && !draft.isChanged)
+    }
+
+    /// Eine Routine aus der eigenen Liste ist dort schon gesichert. Im Entwurf ziehen nur Titel und Dauer nach, sonst stünde sie doppelt da.
+    @Test func gesicherteRoutineBleibtInIhrerListe() throws {
+        let build = try template("kurz").build(start: monday, sessions: [])
+        let old = build.routines[0]
+        var own = PlanBuild(plan: build.plan, routines: [build.routines[1]]), new = old
+        new.name = "Neuer Name"; new.blocks.removeLast()
+        own.update(new, was: old)
+        let units = own.plan.trainingUnits.filter { $0.routineID == old.id }
+        #expect(own.routines.count == 1 && !units.isEmpty)
+        #expect(units.allSatisfy { $0.title == "Neuer Name" && $0.targetMinutes == new.roughMinutes })
+    }
+
+    @Test func eineEinheitTauschen() throws {
+        var build = try template("kurz").build(start: monday, sessions: [])
+        let unit = build.plan.weeks[1][0], before = build.plan.weeks[0]
+        build.replace(unit.id, with: PlannedWorkout(weekday: 7, title: "Lauf", kind: .running, targetMinutes: 40))
+        let last = try #require(build.plan.weeks[1].last)
+        #expect(last.id == unit.id && last.title == "Lauf" && build.plan.weeks[1].count == 3 && build.plan.weeks[0] == before)
+        build.replace(unit.id, with: nil)
+        #expect(build.plan.weeks[1].count == 2)
+    }
+
+    @Test func dauerImSchnitt() {
+        var build = PlanBuild.empty(weeks: 1, start: monday)
+        #expect(build.usualMinutes == nil)
+        build.plan.weeks[0] = [PlannedWorkout(weekday: 1, title: "A", kind: .running, targetMinutes: 50), PlannedWorkout(weekday: 3, title: "B", kind: .running, targetMinutes: 63)]
+        #expect(build.usualMinutes == 55)
     }
 }

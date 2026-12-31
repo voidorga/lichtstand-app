@@ -283,29 +283,38 @@ extension AppModel {
     /// `before`: der Plan, wie ihn die Seite zeigte, als die Änderung begann, bei einem neuen `nil`. Hat absichtlich keinen Vorgabewert:
     /// Hält eine Seite einen älteren Stand fest, nähme sie sonst zurück, was inzwischen dazukam.
     func savePlan(_ plan: TrainingPlan, since before: TrainingPlan?) {
-        guard !isReadingFirstValues else {
-            let ticket = cache.ticket
-            waitingPlans.append(plan)
-            Task {
-                await actions.whenUnitsKnown { [self] in
-                    if let place = waitingPlans.firstIndex(of: plan) { waitingPlans.remove(at: place) }
-                    // Nach einem Wechsel der Daten gehört der Plan nicht mehr hierher.
-                    guard cache.isCurrent(ticket) else { return }
-                    savePlanNow(plan, since: before)
-                }
-            }
-            return
+        whenTrainingsKnown(plan) { [self] in
+            let completed = activePlan.map { completedUnits(in: $0) } ?? []
+            tellMissingTicks { update(\.editable) { $0.save(plan, since: before, completed: completed) } }
         }
-        savePlanNow(plan, since: before)
+    }
+
+    /// Sichert einen neuen Plan aus „Plan erstellen“ mit seinen Routinen in einem Zug. `isRunning`: Er läuft gleich, der bisher laufende pausiert.
+    /// Erst danach ist der Zwischenstand weg. Endet die App vorher, steht er beim nächsten Mal noch da.
+    func savePlan(_ build: PlanBuild, isRunning: Bool) {
+        whenTrainingsKnown(build.plan) { [self] in
+            let completed = activePlan.map { completedUnits(in: $0) } ?? []
+            tellMissingTicks { update(\.editable) { $0.save(build, isRunning: isRunning, completed: completed, on: day) } }
+            update(\.planDraft, recompute: false) { if $0.result?.plan.id == build.plan.id { $0.finish() } }
+        }
+    }
+
+    private func whenTrainingsKnown(_ plan: TrainingPlan, _ save: @escaping @MainActor () -> Void) {
+        guard isReadingFirstValues else { save(); return }
+        let ticket = cache.ticket
+        waitingPlans.append(plan)
+        Task {
+            await actions.whenUnitsKnown { [self] in
+                if let place = waitingPlans.firstIndex(of: plan) { waitingPlans.remove(at: place) }
+                // Nach einem Wechsel der Daten gehört der Plan nicht mehr hierher.
+                guard cache.isCurrent(ticket) else { return }
+                save()
+            }
+        }
     }
 
     /// Wartet ein Sichern dieses Plans oder ein Start mit seinen Einheiten? Sonst ließe sich eine Vorlage zweimal starten, und der Plan stünde doppelt da.
     func isWaiting(_ plan: TrainingPlan) -> Bool { waitingPlans.contains { $0.id == plan.id || $0.isCopy(of: plan) } }
-
-    private func savePlanNow(_ plan: TrainingPlan, since before: TrainingPlan?) {
-        let completed = activePlan.map { completedUnits(in: $0) } ?? []
-        tellMissingTicks { update(\.editable) { $0.save(plan, since: before, completed: completed) } }
-    }
 
     /// Setzt einen pausierten oder beendeten Plan in dieser Woche fort.
     func resumePlan(_ plan: TrainingPlan) { savePlan(plan.resumed(on: .today), since: plan) }

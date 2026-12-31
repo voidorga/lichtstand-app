@@ -105,15 +105,31 @@ public extension PlanBuild {
     }
 
     /// Übernimmt eine geänderte Routine. Hieß eine Einheit wie sie, heißt sie weiter so, und die Dauer passt wieder.
-    mutating func update(_ routine: Routine) {
-        let old = routines.first { $0.id == routine.id }
-        if let index = routines.firstIndex(where: { $0.id == routine.id }) { routines[index] = routine } else { routines.append(routine) }
+    /// `saved`: wie sie vorher in der Liste der eigenen stand. Dann ist sie dort schon gesichert, und hier ziehen nur Titel und Dauer nach.
+    mutating func update(_ routine: Routine, was saved: Routine? = nil) {
+        let old = routines.first { $0.id == routine.id } ?? saved
+        if let index = routines.firstIndex(where: { $0.id == routine.id }) { routines[index] = routine } else if saved == nil { routines.append(routine) }
         for week in plan.weeks.indices {
             for unit in plan.weeks[week].indices where plan.weeks[week][unit].routineID == routine.id {
-                if let old, plan.weeks[week][unit].title == old.name { plan.weeks[week][unit].title = routine.name }
+                if let old, plan.weeks[week][unit].title == old.name { plan.weeks[week][unit].title = routine.name; plan.weeks[week][unit].textsFromAI = routine.textsFromAI }
                 if let minutes = routine.roughMinutes { plan.weeks[week][unit].targetMinutes = minutes }
             }
         }
+    }
+    /// Ändert eine einzelne Einheit. Ihr Tag darf ein anderer sein. `nil`: Sie fällt weg.
+    mutating func replace(_ id: UUID, with unit: PlannedWorkout?) {
+        for week in plan.weeks.indices {
+            guard let index = plan.weeks[week].firstIndex(where: { $0.id == id }) else { continue }
+            if var unit { unit.id = id; plan.weeks[week][index] = unit } else { plan.weeks[week].remove(at: index) }
+            plan.weeks[week].sort { $0.weekday < $1.weekday }
+        }
+        dropUnusedRoutines()
+    }
+
+    /// So lange dauert ein Training im Schnitt, auf fünf Minuten genau. `nil` ohne Training.
+    var usualMinutes: Int? {
+        let all = plan.trainingUnits.map(\.targetMinutes)
+        return all.isEmpty ? nil : max(5, Int((Double(all.reduce(0, +)) / Double(all.count) / 5).rounded()) * 5)
     }
 
     private mutating func dropUnusedRoutines() {
@@ -208,6 +224,8 @@ public struct PlanDraft: Codable, Sendable, Equatable {
     public var way: Way?
     /// Getippter Wunsch unter „Mit KI ändern“.
     public var wish = ""
+    /// An einer Vorlage hat jemand etwas geändert. Unverändert geht beim Verwerfen nichts verloren.
+    public private(set) var isChanged = false
     public init() {}
 
     /// Ältere und neuere Fassungen bleiben lesbar.
@@ -215,15 +233,26 @@ public struct PlanDraft: Codable, Sendable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self), losses = decoder.losses
         answers = c.lenient(.answers, losses) ?? PlanAnswers()
         own = c.lenient(.own, losses); result = c.lenient(.result, losses); way = c.lenient(.way, losses)
-        wish = c.lenient(.wish, losses) ?? ""
+        wish = c.lenient(.wish, losses) ?? ""; isChanged = c.lenient(.isChanged, losses) ?? false
     }
 
     public static let longestWish = 300
 
-    public mutating func show(_ build: PlanBuild, from way: Way) { result = build; self.way = way; wish = "" }
+    public mutating func show(_ build: PlanBuild, from way: Way) { result = build; self.way = way; wish = ""; isChanged = false }
+    /// Ändert, was die Vorschau zeigt. Unter „Selbst bauen“ steht danach dasselbe.
+    public mutating func change(_ edit: (inout PlanBuild) -> Void) {
+        guard var build = result else { return }
+        edit(&build)
+        guard build != result else { return }
+        result = build; isChanged = true
+        if way == .own { own = build }
+    }
+    /// Übernimmt einen Vorschlag zu „Mit KI ändern“.
+    public mutating func adopt(_ build: PlanBuild) { change { $0 = build }; wish = "" }
+
     /// Gestartet, behalten oder verworfen. Die Antworten bleiben für das nächste Mal, der Bau verschwindet nur, wenn er es war.
     public mutating func finish() {
         if way == .own { own = nil }
-        result = nil; way = nil; wish = ""
+        result = nil; way = nil; wish = ""; isChanged = false
     }
 }

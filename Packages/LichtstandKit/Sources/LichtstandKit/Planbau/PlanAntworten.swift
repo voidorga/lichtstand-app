@@ -58,6 +58,19 @@ public struct PlanAnswers: Codable, Sendable, Equatable {
     public private(set) var gear = PlanPlace.gym.usualGear
     public init() {}
 
+    /// `days` heißen im Export schon die Tageswerte.
+    private enum CodingKeys: String, CodingKey { case aim, days = "weekdays", minutes, weeks, place, gear }
+    /// Mit fester Reihenfolge der Geräte. Sonst sähe derselbe Stand in der Datei jedes Mal anders aus.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(aim, forKey: .aim)
+        try container.encode(days, forKey: .days)
+        try container.encode(minutes, forKey: .minutes)
+        try container.encode(weeks, forKey: .weeks)
+        try container.encode(place, forKey: .place)
+        try container.encode(gear.sorted { $0.rawValue < $1.rawValue }, forKey: .gear)
+    }
+
     /// So verteilt, dass zwischen Montag und Sonntag möglichst oft ein Ruhetag liegt.
     public static func spread(_ count: Int) -> [Int] {
         switch count {

@@ -45,27 +45,6 @@ extension TrainingPlan {
     var canStart: Bool { (status == .draft || status == .paused) && !trainingUnits.isEmpty }
 }
 
-// MARK: Neuer Plan
-
-/// Wie ein neuer Plan entsteht.
-enum PlanWeg: String, Identifiable, CaseIterable {
-    case assistant, template, own
-    var id: String { rawValue }
-}
-
-/// Knopf mit den Wegen zu einem neuen Plan. Was davon aufgeht, zeigt `planWeg(_:)` an der Seite.
-struct PlanNeuMenue<Title: View>: View {
-    @Binding var way: PlanWeg?
-    @ViewBuilder let title: () -> Title
-    var body: some View {
-        Menu {
-            Button("Mit KI erstellen", systemImage: "sparkles") { way = .assistant }
-            Button("Vorlage nehmen", systemImage: "list.bullet.rectangle") { way = .template }
-            Button("Selbst bauen", systemImage: "pencil") { way = .own }
-        } label: { title() }
-    }
-}
-
 /// Beschriftung eines Knopfs mit Zeichen davor.
 struct PlanKnopftext: View {
     let title: String
@@ -75,30 +54,6 @@ struct PlanKnopftext: View {
             if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
             Text.ganz(title)
         }
-    }
-}
-
-extension View {
-    /// Öffnet, was in `PlanNeuMenue` gewählt ist.
-    func planWeg(_ way: Binding<PlanWeg?>) -> some View { modifier(PlanWegZiel(way: way)) }
-}
-
-private struct PlanWegZiel: ViewModifier {
-    @Environment(AppRouter.self) private var router
-    @Binding var way: PlanWeg?
-    @State private var new: TrainingPlan?
-
-    func body(content: Content) -> some View {
-        content
-            .navigationDestination(isPresented: Binding(get: { way == .template }, set: { if !$0, way == .template { way = nil } })) { PlanVorlagenView { way = nil } }
-            .sheet(item: $new) { plan in PlanEditor(plan: plan, isNew: true) }
-            .onChange(of: way) { _, chosen in
-                switch chosen {
-                case .assistant: way = nil; router.ask(PlanFrage.new.question)
-                case .own: way = nil; new = PlaeneView.empty()
-                case .template, nil: break
-                }
-            }
     }
 }
 
@@ -196,7 +151,7 @@ private struct PlanAktionen: ViewModifier {
                 case .edit, .move, .change, .finish, .delete, nil: break
                 }
             }
-            .sheet(isPresented: shows(.edit)) { PlanEditor(plan: plan, isNew: false) }
+            .sheet(isPresented: shows(.edit)) { PlanEditor(plan: plan) }
             .sheet(isPresented: shows(.move)) { PlanStartBlatt(plan: plan, progress: progress) }
             .sheet(isPresented: shows(.change), onDismiss: { way = wantedWay; wantedWay = nil }) { PlanWechselBlatt(current: plan, way: $wantedWay) }
             .rueckfrage("Plan beenden?", isPresented: shows(.finish)) {
@@ -244,7 +199,7 @@ struct PlanWechselBlatt: View {
                         }
                     }
                 }
-                PlanNeuMenue(way: Binding(get: { way }, set: { way = $0; dismiss() })) {
+                PlanNeuKnopf(way: Binding(get: { way }, set: { way = $0; dismiss() })) {
                     HStack(spacing: Theme.Space.m) {
                         Image(systemName: "plus").frame(width: 40).accessibilityHidden(true)
                         Text.ganz("Neuen Plan erstellen").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)

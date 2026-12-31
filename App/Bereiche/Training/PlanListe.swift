@@ -19,7 +19,7 @@ struct PlaeneView: View {
             .navigationTitle("Trainingspläne").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Ohne Plan steht der Weg groß in der Mitte.
-                if !model.data.plans.isEmpty { ToolbarItem(placement: .topBarTrailing) { PlanNeuMenue(way: $way) { Image(systemName: "plus") }.accessibilityLabel("Neuen Plan erstellen") } }
+                if !model.data.plans.isEmpty { ToolbarItem(placement: .topBarTrailing) { PlanNeuKnopf(way: $way) { Image(systemName: "plus") }.accessibilityLabel("Neuen Plan erstellen") } }
             }
             .planWeg($way)
     }
@@ -58,8 +58,8 @@ struct PlaeneView: View {
         }
         .unterLeisteAusblenden()
         .untenFest {
-            PlanNeuMenue(way: $way) { PlanKnopftext(title: "Neuen Plan erstellen", symbol: "plus") }
-                .menuStyle(.button).buttonStyle(.fitness(.second)).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+            PlanNeuKnopf(way: $way) { PlanKnopftext(title: "Neuen Plan erstellen", symbol: "plus") }
+                .buttonStyle(.fitness(.second)).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
         }
     }
 
@@ -133,9 +133,9 @@ struct PlaeneView: View {
                 PlanMarke(symbol: "calendar", sign: Theme.Plan.move, fill: Theme.Plan.move.opacity(0.15), size: 72).padding(.bottom, 20)
                 Text.ganz("Noch kein Plan").planSchrift(21).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                 Text.ganz("Ein Plan sagt dir, was wann dran ist, und steigert dein Gewicht Woche für Woche.").font(.callout).foregroundStyle(Theme.Fitness.mid).padding(.horizontal, 22).padding(.top, 6).padding(.bottom, Theme.Space.xl)
-                PlanNeuMenue(way: $way) { PlanKnopftext(title: "Plan erstellen").padding(.horizontal, Theme.Space.l) }
-                    .menuStyle(.button).buttonStyle(.fitness).fixedSize(horizontal: true, vertical: false)
-                Button { way = .template } label: { Text.ganz("Vorlagen ansehen").font(.callout.weight(.semibold)).foregroundStyle(Theme.Fitness.restSign) }
+                PlanNeuKnopf(way: $way) { PlanKnopftext(title: "Plan erstellen").padding(.horizontal, Theme.Space.l) }
+                    .buttonStyle(.fitness).fixedSize(horizontal: true, vertical: false)
+                Button { way = .templates } label: { Text.ganz("Vorlagen ansehen").font(.callout.weight(.semibold)).foregroundStyle(Theme.Fitness.restSign) }
                     .buttonStyle(TextButtonStyle()).padding(.top, Theme.Space.s)
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
@@ -143,32 +143,4 @@ struct PlaeneView: View {
         }
         .unterLeisteAusblenden()
     }
-
-    static func empty() -> TrainingPlan { TrainingPlan(name: "", start: DayKey.today.trainingMonday, weeks: [[]]) }
-}
-
-/// Fertige Pläne zum Starten.
-struct PlanVorlagenView: View {
-    @State private var templates: [TrainingPlan] = []
-    /// Eine Vorlage ist gestartet.
-    let started: () -> Void
-
-    var body: some View {
-        TrainingSeite {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(templates) { plan in
-                    NavigationLink { PlanVorlageView(template: plan, started: started) } label: {
-                        let kind = plan.trainingMainKind
-                        TrainingZeile(symbol: kind.trainingSymbol, title: plan.name, detail: "\(PlanWorte.weeks(plan.weeks.count)). \(firstSentence(plan.goal))", color: kind.trainingColor) { TrainingPfeil() }.glassCard()
-                    }
-                    .buttonStyle(.card)
-                }
-            }
-        }
-        .planGrund()
-        .navigationTitle("Vorlagen").navigationBarTitleDisplayMode(.inline)
-        .onAppear { if templates.isEmpty { templates = StarterPlans.all(start: DayKey.today.trainingMonday) } }
-    }
-    /// In der Liste reicht der erste Satz, der ganze Text steht in der Vorlage.
-    private func firstSentence(_ text: String) -> String { text.range(of: ". ").map { String(text[..<$0.lowerBound]) + "." } ?? text }
 }

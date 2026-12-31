@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Nur für Bilder und Tests: die Planseiten in Zuständen, die der laufende Beispielplan nicht hat. Danach verhalten sie sich wie die echten.
 struct PlanBeispiel: View {
-    enum Fall { case all, none, paused, finished, rested, schedule, unit, missed }
+    enum Fall { case all, none, paused, finished, rested, schedule, unit, missed, templates, preview, own }
     @Environment(AppModel.self) private var model
     let show: Fall
     @State private var isReady = false
@@ -14,6 +14,9 @@ struct PlanBeispiel: View {
             .task(id: model.phase == .ready) {
                 guard model.phase == .ready, !isReady else { return }
                 if let plan = model.data.plans.first { model.update(\.plans, recompute: false) { $0 = plans(from: plan) } }
+                if show == .preview || show == .own, let template = PlanTemplate.all.first {
+                    model.changePlanDraft { $0.show(template.build(start: model.day.trainingMonday, sessions: model.finishedSessions), from: .template) }
+                }
                 isReady = true
             }
     }
@@ -21,6 +24,9 @@ struct PlanBeispiel: View {
     @ViewBuilder private var page: some View {
         if let plan = model.data.plans.first {
             switch show {
+            case .templates: PlanVorlagenListe { _ in }
+            case .preview: PlanEntwurfSeite(withAI: { $0() }, ask: {}, edit: {}, leave: {}, close: { _ in })
+            case .own: PlanSelbst(isDraft: true, show: {}, back: {})
             case .all, .none: PlaeneView()
             case .paused, .finished: PlanDetailView(planID: plan.id)
             case .rested, .schedule: PlanZeitplanView(planID: plan.id)
@@ -43,7 +49,7 @@ struct PlanBeispiel: View {
         case .paused: return [paused]
         case .finished: return [finished]
         case .rested: return [rested]
-        case .schedule, .unit: return [running]
+        case .schedule, .unit, .templates, .preview, .own: return [running]
         case .missed:
             // Yoga gibt es in den Beispieldaten nicht, sonst hätte ein Training die Einheit erledigt.
             var missed = running

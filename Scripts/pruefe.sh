@@ -518,6 +518,11 @@ guarded "Karte zur Suche im Netz" '(^|[^A-Za-z])ResearchCard([^A-Za-z]|$)' "Aus 
   "$kit"/Daten/{ResearchCard,Conversation}.swift "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,RechercheKarte,RechercheBeispiel,CoachGespraech,Gespraeche}.swift
 guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.research|open\(\.research' "CoachGespraech.search benutzen, dort steht auf der Karte, was hinausgeht." \
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
+guarded "Begonnener Trainingsplan" 'planDraft|PlanDraft([^A-Za-z]|$)' "Der Entwurf steht nur in „Plan erstellen“. An Claude geht er über PlanOrder, dort sind Notizen weg und Geschütztes bleibt hier." \
+  "$kit"/Planbau/PlanEntwurf.swift "$kit"/Daten/{Ablage,EigeneDaten}.swift "$actions"/Gespraech/Planauftrag.swift \
+  App/Bereiche/Training/{TrainingBasis,PlanBauen,PlanFragen,PlanEntstehung,PlanVorschau,PlanSelbst,PlanBeispiel}.swift
+guarded "Auftrag für einen Plan mit KI" '(^|[^A-Za-z])PlanOrder\(|PlanServer\.make|open\(\.plan|listen\(\.plan' "Nur PlanEntstehung sendet ihn, nach der Zustimmung und nach der Prüfung des Wunsches." \
+  "$actions"/Gespraech/{Planauftrag,PlanServer}.swift App/Bereiche/Training/PlanEntstehung.swift App/Bereiche/Assistent/Kanarie.swift
 guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
   "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
 guarded "Hinweis in der Stimme der Persönlichkeit" '\.wording([^A-Za-z]|$)|BriefingVoice' "Die Fassung ist nur zum Anzeigen auf der Übersicht. Alles andere nimmt title und text des Briefing." \

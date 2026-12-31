@@ -232,6 +232,9 @@ struct KanarienView: View {
         let cardServer = MitschreibServer()
         if let brief = CardBrief(try await model.readContext()) { _ = try? await CardServer.make(brief, on: cardServer) }
         guard model.isServerBlocked || cardServer.bodies.count == 1 else { return ["Anfrage für die Karten fehlt \(UUID())"] }
+        // Ein Plan mit KI, neu und als Änderung am laufenden mit seinen eigenen Routinen.
+        let orders = try await planOrders()
+        guard orders.count == 2, orders.allSatisfy({ $0.contains("Nur diese Übungen gehen") }) else { return ["Auftrag für einen Plan fehlt \(UUID())"] }
         let notices = CheckInNotice.planned(model.data.checkIns, after: model.clock, others: 0).map { "\($0.title) \(CheckInNotice.body)" }
         guard !notices.isEmpty, server.bodies.contains(where: { $0.contains(Kanarienprobe.harmlessTask) }) else { return ["Check-in fehlt \(UUID())"] }
         // Auch das Erlaubte muss ankommen, sonst läse die Probe an diesen Wegen vorbei.
@@ -243,7 +246,25 @@ struct KanarienView: View {
         let isComplete = hasAll && sendsPhoto && readsCalendar && server.bodies.count == asked.compactMap(\.outgoing).count + 2
         // Die Suche im Netz, aus derselben App mit denselben Werten.
         let searched = await research(on: server)
-        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete && searched ? "" : "Anfragen fehlen \(UUID())"] + server.bodies + cardServer.bodies + notices
+        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete && searched ? "" : "Anfragen fehlen \(UUID())"] + server.bodies + cardServer.bodies + orders + notices
+    }
+
+    /// Nur die erste Anfrage je Auftrag: Ab der zweiten stehen Kennungen darin, die jedes Mal neu sind. Ein Wunsch mit einem Laborwert wird gar kein Auftrag.
+    private func planOrders() async throws -> [String] {
+        var answers = PlanAnswers()
+        answers.aim = .muscle
+        let source = model.planSource
+        guard let plan = model.data.plans.first else { return [] }
+        let build = PlanBuild(plan: plan)
+        guard PlanOrder(changing: build, wish: "Ferritin \(CanaryValue.lab.value), mehr Rücken", gear: nil, from: source, on: .today) == nil else { return [] }
+        var bodies: [String] = []
+        for order in [PlanOrder(answers, from: source, on: .today), PlanOrder(changing: build, wish: "Mehr Rücken", gear: nil, from: source, on: .today)] {
+            guard let order else { return [] }
+            let server = MitschreibServer()
+            _ = try? await PlanServer.make(order, model: .standard, on: server)
+            if let first = server.bodies.first { bodies.append(first) }
+        }
+        return bodies
     }
 
     /// `false`, wenn die Anfrage nicht hinausging. Die Antwort des Mitschreibers ist keine Recherche, darauf kommt es nicht an.

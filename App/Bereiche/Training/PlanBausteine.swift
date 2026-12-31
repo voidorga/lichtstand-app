@@ -200,8 +200,12 @@ enum PlanWorte {
     static func weeks(_ n: Int) -> String { TrainingText.count(n, "Woche", "Wochen") }
     /// „3 Tage je Woche · 6 Wochen“
     static func size(_ plan: TrainingPlan) -> String {
+        TrainingText.joined([days(plan), weeks(plan.trainingWeeks)])
+    }
+    /// „4 Tage je Woche“
+    static func days(_ plan: TrainingPlan) -> String {
         let days = plan.weeks.map { Set($0.map(\.weekday)).count }.max() ?? 0
-        return TrainingText.joined([days == 1 ? "1 Tag je Woche" : "\(days) Tage je Woche", weeks(plan.trainingWeeks)])
+        return days == 1 ? "1 Tag je Woche" : "\(days) Tage je Woche"
     }
     /// „7. Februar“
     static func longDay(_ day: DayKey) -> String { day.start().formatted(Date.FormatStyle(locale: TrainingText.german).day().month(.wide)) }
@@ -223,9 +227,10 @@ enum PlanWorte {
 
 /// Eine Möglichkeit in einem Blatt, die gewählte mit hellem Rand und Haken.
 struct PlanWahl<Sign: View>: View {
-    let title: String, detail: String, isOn: Bool, sign: Sign, action: () -> Void
-    init(_ title: String, detail: String, isOn: Bool, action: @escaping () -> Void, @ViewBuilder sign: () -> Sign = { EmptyView() }) {
-        self.title = title; self.detail = detail; self.isOn = isOn; self.action = action; self.sign = sign()
+    let title: String, detail: String, isOn: Bool, leadsOn: Bool, sign: Sign, action: () -> Void
+    /// `leadsOn`: Ein Tipp zeigt noch etwas zum Aussuchen.
+    init(_ title: String, detail: String, isOn: Bool, leadsOn: Bool = false, action: @escaping () -> Void, @ViewBuilder sign: () -> Sign = { EmptyView() }) {
+        self.title = title; self.detail = detail; self.isOn = isOn; self.leadsOn = leadsOn; self.action = action; self.sign = sign()
     }
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -235,7 +240,7 @@ struct PlanWahl<Sign: View>: View {
                 if isOn {
                     Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.onAccent)
                         .frame(width: 26, height: 26).background(Theme.selected, in: .circle).accessibilityHidden(true)
-                }
+                } else if leadsOn { FitnessPfeil() }
             }
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).tapArea(maxWidth: .infinity).frame(minHeight: 58)
             .background(isOn ? Theme.Plan.chosen : Theme.Fitness.card, in: shape)

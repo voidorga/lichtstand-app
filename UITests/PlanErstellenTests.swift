@@ -1,0 +1,220 @@
+import XCTest
+
+/// „Plan erstellen“ von der ersten Frage bis zur Planseite: mit KI, aus einer Vorlage und selbst gebaut, dazu jeder Weg zurück und jeder Fehler.
+@MainActor
+final class PlanErstellenTests: XCTestCase {
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    private static let screens = ["planVorlagen", "planVorschau", "planSelbst"]
+
+    override func setUp() { continueAfterFailure = true }
+
+    func testSeiten() { showScreens(Self.screens, pages: 3) }
+    func testGrosseSchrift() { showScreens(Self.screens, pages: 6, prefix: "gross-", options: Self.large) }
+
+    // MARK: Mit KI
+
+    /// Vier Fragen, die Ladeseite in zwei Zuständen, die Vorschau, der Start und danach die Seite des Plans.
+    func testMitKI() {
+        let user = open("angehalten")
+        press("Plan erstellen", user); user.expect("Wie soll dein Plan entstehen?"); picture(user, "weg")
+        press("Mit KI erstellen", user, isExact: false); user.expect("Was ist dein Ziel?"); user.settle()
+        XCTAssertFalse(button("Weiter", user).firstMatch.isEnabled, "Ohne Ziel geht es weiter")
+        answerQuestions(user, pictures: "")
+        user.expect("Dein Plan entsteht"); picture(user, "entsteht")
+        Bediener.release(.antwort); user.expect("Übungen ausgesucht", timeout: 30); picture(user, "entsteht-wochen")
+        Bediener.release(.antwort); user.expect("Ganzkörper im Wechsel", timeout: 30); picture(user, "vorschau", pages: 3)
+        press("Plan starten", user); user.expect("Wann geht es los?"); picture(user, "start")
+        press("Anderer Tag", user, isExact: false); picture(user, "start-anderer-tag"); press("Heute", user, isExact: false)
+        startNow(user)
+        XCTAssertTrue(user.app.navigationBars.buttons["Plan ändern"].waitForExistence(timeout: 15), "Nach dem Start fehlt die Seite des Plans")
+        user.expect("Ganzkörper im Wechsel"); picture(user, "gestartet")
+    }
+
+    /// Ohne Zustimmung geht nichts hinaus. Danach geht es mit der ersten Frage weiter, und wer im Gespräch antwortet, bleibt.
+    func testZustimmung() {
+        let user = open("text", more: ["-server-neu"])
+        press("Plan erstellen", user); press("Mit KI erstellen", user, isExact: false)
+        user.expect("Darf Claude mitlesen?"); user.expect("Für deinen Plan verlassen"); picture(user, "zustimmung", pages: 3)
+        press("Nicht jetzt", user); user.expect("Wie soll dein Plan entstehen?"); user.settle()
+        XCTAssertEqual(requests(user), 0, "Vor der Zustimmung ging etwas hinaus")
+        press("Mit KI erstellen", user, isExact: false); press("Zustimmen", user)
+        let code = user.app.textFields["Einladungscode"]
+        guard code.isThere(within: 10) else { return XCTFail("Das Feld für den Code fehlt") }
+        user.type("ABCDEFGH23", into: code); press("Verbinden", user)
+        user.expect("Was ist dein Ziel?", timeout: 20); picture(user, "ziel-nach-zustimmung")
+    }
+
+    /// Wer schon zugestimmt hatte, liest, was neu ist.
+    func testZustimmungNeu() {
+        let user = open("text", more: ["-zustimmung-ohne-plan"])
+        press("Plan erstellen", user); press("Mit KI erstellen", user, isExact: false)
+        user.expect("Neu ist: Trainingspläne mit KI"); picture(user, "zustimmung-neu")
+        press("Zustimmen", user); user.expect("Was ist dein Ziel?", timeout: 20)
+    }
+
+    /// Ohne Netz bleiben die Antworten stehen, und der zweite Versuch gelingt.
+    func testOhneNetz() {
+        let user = open("offline")
+        press("Plan erstellen", user); press("Mit KI erstellen", user, isExact: false); answerQuestions(user)
+        user.expect("Keine Verbindung", timeout: 20); user.expect("Deine Antworten sind gespeichert."); picture(user, "ohne-netz")
+        press("Abbrechen", user); user.expect("Was hast du zur Hand?"); press("Plan erstellen", user)
+        user.expect("Ganzkörper im Wechsel", timeout: 30)
+    }
+
+    /// Ist das Kontingent verbraucht, sendet nichts mehr, und die Vorlagen sind einen Tipp entfernt.
+    func testKontingent() {
+        let user = open("kontingent")
+        press("Plan erstellen", user); press("Mit KI erstellen", user, isExact: false); answerQuestions(user)
+        user.expect("Kontingent verbraucht", timeout: 20); picture(user, "kontingent")
+        XCTAssertFalse(button("Nochmal versuchen", user).firstMatch.isEnabled, "Trotz leerem Kontingent geht noch eine Anfrage")
+        press("Vorlage nehmen", user); user.expect("Muskelaufbau"); picture(user, "vorlagen")
+    }
+
+    /// Ein Blutdruckwert im Wunsch bleibt hier und bleibt stehen. Ein harmloser Wunsch wird ein Vorschlag, den erst „Übernehmen“ einsetzt.
+    func testMitKIAendern() {
+        let user = open("text")
+        openTemplate(user); press("Mit KI ändern", user); user.expect("Was soll anders sein?"); picture(user, "wunsch")
+        let field = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Dein Wunsch' AND elementType IN {49, 52}")).firstMatch
+        guard field.isThere(within: 8) else { return XCTFail("Das Feld für den Wunsch fehlt") }
+        user.type("Mein Blutdruck war 150 zu 95", into: field); press("Vorschlag holen", user)
+        user.expect("das auf deinem iPhone bleibt"); picture(user, "wunsch-bleibt-hier")
+        XCTAssertEqual(requests(user), 0, "Ein Blutdruckwert ging hinaus")
+        press("Schließen", user, isTop: true); user.expect("Entwurf"); user.settle(); press("Mit KI ändern", user)
+        XCTAssertEqual(field.value as? String, "Mein Blutdruck war 150 zu 95", "Der getippte Wunsch ist weg")
+        user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40), into: field, at: field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
+        press("Mehr Rücken", user); press("Vorschlag holen", user)
+        user.expect("Kraft mit mehr Rücken", timeout: 30); picture(user, "vorschlag")
+        press("Entwurf behalten", user, isTop: true); user.expect("Muskelaufbau"); user.settle()
+        press("Mit KI ändern", user); press("Vorschlag holen", user); user.expect("Kraft mit mehr Rücken", timeout: 30); press("Übernehmen", user)
+        press("Plan starten", user); user.expect("Wann geht es los?")
+    }
+
+    /// Mit Beispieldaten geht kein Plan an Claude.
+    func testBeispieldaten() {
+        let user = open("text", more: ["-server-beispiel"])
+        press("Plan erstellen", user); press("Mit KI erstellen", user, isExact: false)
+        user.expect("Nicht mit Beispieldaten"); picture(user, "beispieldaten")
+        press("Vorlage nehmen", user); user.expect("Muskelaufbau")
+        XCTAssertEqual(requests(user), 0, "Mit Beispieldaten ging etwas hinaus")
+    }
+
+    // MARK: Vorlage
+
+    /// Ansehen kostet nichts: Das X führt zu den anderen Vorlagen. Nach einer Änderung fragt es, und „Behalten“ legt den Entwurf in die Liste.
+    func testVorlage() {
+        let user = open("text")
+        openTemplate(user); press("Schließen", user); user.expect("Kurz und knackig")
+        press("Muskelaufbau", user, isExact: false); user.expect("8 Wochen"); user.settle()
+        press("Unterkörper A", user, isExact: false); user.expect("Beinpresse"); picture(user, "routine-im-entwurf"); press("Abbrechen", user)
+        press("Selbst ändern", user); user.expect("Deine Woche"); user.settle(); press("Eine Woche weniger", user); picture(user, "entwurf-aendern")
+        press("Vorschau ansehen", user); user.expect("7 Wochen"); user.settle()
+        press("Schließen", user); user.expect("Entwurf behalten?"); picture(user, "entwurf-behalten"); user.tap(user.app.alerts.buttons["Behalten"])
+        user.expect("Neuen Plan erstellen", timeout: 15); user.expect("Muskelaufbau"); picture(user, "entwurf-in-der-liste")
+    }
+
+    /// Läuft schon ein Plan, fragt der Start. Danach pausiert der alte.
+    func testPlanWechseln() {
+        let user = Bediener("plaeneAlle", options: ["-server-nachgestellt", "text", "-umbruch"])
+        press("Neuen Plan erstellen", user, isTop: false); press("Vorlage nehmen", user, isExact: false)
+        press("Muskelaufbau", user, isExact: false); press("Plan starten", user); user.expect("Wann geht es los?"); press("Heute", user, isExact: false)
+        user.settle(); pressLast("Plan starten", user); user.expect("Plan wechseln?"); picture(user, "wechseln"); user.tap(user.app.alerts.buttons["Wechseln"])
+        XCTAssertTrue(user.app.navigationBars.buttons["Plan ändern"].waitForExistence(timeout: 15), "Nach dem Start fehlt die Seite des Plans")
+        user.expect("Muskelaufbau"); user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Läuft gerade"); picture(user, "gewechselt", pages: 2)
+    }
+
+    // MARK: Selbst
+
+    /// Leer geht es nicht weiter. Danach steht eine eigene Routine am Montag, und Schließen und ein Neustart kosten nichts.
+    func testSelbstBauen() {
+        let own = ["-eigene", "-zugriffgefragt"]
+        var user = Bediener("training", options: ["-frisch"] + own)
+        openPlans(user); press("Plan erstellen", user); press("Selbst bauen", user, isExact: false); user.expect("Deine Woche"); picture(user, "selbst-leer")
+        XCTAssertFalse(button("Vorschau ansehen", user).firstMatch.isEnabled, "Ein leerer Plan geht weiter")
+        press("Montag", user, isExact: false); user.expect("Neue Routine"); picture(user, "selbst-tag")
+        press("Ganzkörper A", user, isExact: false); user.expect("Ganzkörper A"); user.settle(); picture(user, "selbst-woche")
+        press("Zurück", user); user.expect("Wie soll dein Plan entstehen?"); press("Schließen", user); user.settle()
+
+        user = Bediener("training", options: own)
+        openPlans(user); press("Plan erstellen", user); press("Selbst bauen", user, isExact: false); user.expect("Ganzkörper A")
+        press("Vorschau ansehen", user); user.expect("1 Tag je Woche"); picture(user, "selbst-vorschau")
+        press("Plan starten", user); user.expect("Wann geht es los?"); startNow(user)
+        XCTAssertTrue(user.app.navigationBars.buttons["Plan ändern"].waitForExistence(timeout: 15), "Nach dem Start fehlt die Seite des Plans")
+        user.expect("Mein Plan")
+        Bediener("heute", options: ["-frisch", "-eigene"]).settle()
+    }
+
+    // MARK: Größte Schrift
+
+    func testRiesig() {
+        var user = open("angehalten", more: Self.largest)
+        press("Plan erstellen", user); user.expect("Wie soll dein Plan entstehen?"); picture(user, "riesig-weg", pages: 4)
+        press("Mit KI erstellen", user, isExact: false); answerQuestions(user, pictures: "riesig-", pages: 6)
+        user.expect("Dein Plan entsteht"); picture(user, "riesig-entsteht", pages: 4)
+        Bediener.release(.antwort); user.expect("Übungen ausgesucht", timeout: 30); Bediener.release(.antwort)
+        user.expect("Ganzkörper im Wechsel", timeout: 30); picture(user, "riesig-vorschau", pages: 6)
+        press("Plan starten", user); user.expect("Wann geht es los?"); picture(user, "riesig-start", pages: 4)
+
+        user = open("offlineImmer", more: Self.largest)
+        press("Plan erstellen", user); press("Mit KI erstellen", user, isExact: false); answerQuestions(user)
+        user.expect("Keine Verbindung", timeout: 20); picture(user, "riesig-ohne-netz", pages: 3)
+        press("Vorlage nehmen", user); user.expect("Muskelaufbau"); press("Muskelaufbau", user, isExact: false)
+        press("Mit KI ändern", user); user.expect("Was soll anders sein?"); picture(user, "riesig-wunsch", pages: 3)
+    }
+
+    // MARK: Wege
+
+    private func open(_ fall: String, more: [String] = []) -> Bediener {
+        let user = Bediener("plaeneLeer", options: ["-server-nachgestellt", fall, "-umbruch"] + more)
+        user.expect("Noch kein Plan", timeout: 20); user.settle()
+        return user
+    }
+    private func openPlans(_ user: Bediener) {
+        user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"]); user.expect("Noch kein Plan"); user.settle()
+    }
+    private func openTemplate(_ user: Bediener) {
+        press("Vorlagen ansehen", user); user.expect("Kurz und knackig"); user.settle(); press("Muskelaufbau", user, isExact: false); user.expect("8 Wochen"); user.settle()
+    }
+
+    /// Von „Was ist dein Ziel?“ bis „Plan erstellen“.
+    private func answerQuestions(_ user: Bediener, pictures: String? = nil, pages: Int = 1) {
+        func see(_ name: String) { if let pictures { picture(user, pictures + name, pages: pages) } }
+        user.expect("Was ist dein Ziel?"); press("Muskeln aufbauen", user, isExact: false); see("ziel"); press("Weiter", user)
+        user.expect("Wie oft willst du trainieren?"); see("tage"); press("Weiter", user)
+        user.expect("Wie viel Zeit hast du?"); see("zeit"); press("Weiter", user)
+        user.expect("Was hast du zur Hand?"); see("geraete"); press("Plan erstellen", user)
+    }
+
+    /// Der Knopf im Startblatt heißt wie der auf der Seite darunter.
+    private func startNow(_ user: Bediener) {
+        user.settle(); pressLast("Plan starten", user)
+        XCTAssertTrue(user.element("Wann geht es los?").waitForNonExistence(timeout: 15), "Der Plan ist nicht gestartet")
+    }
+
+    private func button(_ label: String, _ user: Bediener, isExact: Bool = true) -> XCUIElementQuery {
+        user.app.buttons.matching(NSPredicate(format: isExact ? "label == %@" : "label CONTAINS %@", label))
+    }
+    /// Der Knopf mit diesem Namen, der frei liegt: Unter dem Blatt steht auch die Seite „Trainingspläne“ mit ähnlichen Knöpfen. `isTop`: Trägt er denselben Namen wie einer darunter, zählt der obere.
+    private func press(_ label: String, _ user: Bediener, isExact: Bool = true, isTop: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let all = button(label, user, isExact: isExact)
+        _ = all.firstMatch.isThere(within: 10); user.settle()
+        let free = all.allElementsBoundByIndex.filter { user.isReachable($0) }
+        // Nach Bildern bis zum Ende der Seite liegt das Ziel auch einmal weiter oben, und `front` rollt nur nach unten.
+        let first = all.firstMatch
+        guard let target = (isTop ? free.last : free.first) ?? (user.reach(first) ? first : user.front(all)) else { return XCTFail("„\(label)“ fehlt oder ist verdeckt", file: file, line: line) }
+        user.tap(target)
+    }
+    private func pressLast(_ label: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) { press(label, user, isTop: true, file: file, line: line) }
+
+    private func picture(_ user: Bediener, _ name: String, pages: Int = 1) {
+        user.settle()
+        let small = user.smallTargets()
+        XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe in \(name): \(small.joined(separator: ", "))")
+        user.photograph("erstellen-\(name)", pages: pages, in: self)
+    }
+    private func requests(_ user: Bediener) -> Int {
+        let counter = user.element("Anfragen an den Server:")
+        guard counter.waitForExistence(timeout: 5) else { return -1 }
+        return Int(counter.label.filter(\.isNumber)) ?? -1
+    }
+}

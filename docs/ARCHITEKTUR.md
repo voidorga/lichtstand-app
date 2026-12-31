@@ -176,9 +176,18 @@ Regeln: Die Einrichtung setzt die Auswahl, sie ergänzt keine frühere. Jede Fre
 - Was sich an einem laufenden Plan ändern lässt, steht einmal in `Planzeit.swift`: `isPast`, `isRest`, `canDuplicate`, `canRemove`. Editor und KI fragen dieselben Regeln.
 - Wird eine Einheit über ein Training erledigt, hält `TrainingPlan.complete(_:on:)` dessen Tag fest, wenn er vom geplanten abweicht. So zählt das Training nur einmal.
 - `isSkipped`, `doneOn`, `pausedOn` und `finishedOn` sind optional, ältere Dateien bleiben lesbar.
-- Seiten in `App/Bereiche/Training`: `PlanListe` (alle Pläne, Vorlagen), `PlanSeite` (Bogen und zwei Wochen), `PlanZeitplan` (jeder Tag), `PlanGeschafft`, `VorDemStart` (eine Einheit). Menü, Rückfragen und kleine Blätter stehen einmal in `PlanAktionen`, dort schließt `PlanHalter` eine Seite, deren Plan gelöscht ist.
+- Seiten in `App/Bereiche/Training`: `PlanListe` (alle Pläne), `PlanSeite` (Bogen und zwei Wochen), `PlanZeitplan` (jeder Tag), `PlanGeschafft`, `VorDemStart` (eine Einheit). Menü, Rückfragen und kleine Blätter stehen einmal in `PlanAktionen`, dort schließt `PlanHalter` eine Seite, deren Plan gelöscht ist.
 - **Entschieden:** Die Planseiten öffnen sich als Unterseiten statt als Blatt, weil über einem zweiten Blatt kein Menü aufgeht.
-- Geändert wird nur mit `savePlan(_:since:)`, damit Reihenfolge und Kalender stimmen.
+- Geändert wird nur mit `savePlan(_:since:)`, neu kommt ein Plan nur mit `savePlan(_:isRunning:)` dazu, damit Reihenfolge und Kalender stimmen.
+
+### Plan erstellen
+
+- `PlanBauen` ist ein großes Blatt mit eigenem Weg (`PlanSchritt`): KI, Vorlage oder selbst, dann die Vorschau und das Startblatt. Bis „Plan starten“ oder „Behalten“ steht nichts davon in der Liste der Pläne oder Routinen.
+- Der Stand liegt als `PlanDraft` in `plan-entwurf.json`: Antworten, eigener Bau, Vorschau, Wunsch. Er übersteht Schließen, Fehler und Neustart. Gibt es eine Vorschau, beginnt das Blatt dort. Verlassen kostet nur bei einer unveränderten Vorlage keine Frage.
+- `PlanBuild` ist ein Plan mit seinen eigenen Routinen. Alles Rechnen daran (verteilen, Länge, Tag, Beginn, Dauer) steht in `Planbau/` im Rechenkern. `EditableData.save(_:isRunning:completed:on:)` sichert Plan und Routinen in einem Zug, ein laufender Plan wird dabei angehalten, vorher fragt das Startblatt.
+- Vorlagen sind `PlanTemplate`, dazu die beiden fertigen Wochenpläne aus `StarterPlans`. Gewichte kommen nur aus eigenen Trainings mit mindestens so vielen Wiederholungen (`fillWeights`), sonst bleibt das Feld leer. Das gilt auch für den Vorschlag von Claude.
+- **Mit KI:** `PlanOrder` baut den Auftrag aus Antworten, Alter, Geschlecht, letzten Krafttrainings und den Übungen, die mit den Geräten gehen. Ein Wunsch, der etwas Geschütztes nennt, ergibt keinen Auftrag. `PlanServer` fragt über den Weg des Gesprächs, erlaubt nur `save_routine` und `create_plan`, prüft Tage, Wochen und Übungen und führt nichts aus: Heraus kommt ein `PlanBuild`. „Mit KI ändern“ liefert einen Vorschlag, der den Entwurf erst mit „Übernehmen“ ersetzt.
+- Der Server und `Vertrag/` sind dafür unverändert.
 
 ## Übungskatalog
 
