@@ -189,7 +189,8 @@ struct PlanTagesziel: Identifiable {
 /// Was nach dem Blatt eines Tages aufgeht.
 struct PlanBearbeitungAmTag: Identifiable {
     enum Kind { case new(Routine), change(Routine, isSaved: Bool), other(PlannedWorkout) }
-    let id = UUID(), goal: PlanTagesziel, kind: Kind
+    let id = UUID()
+    let goal: PlanTagesziel, kind: Kind
 }
 
 /// Was an einem Tag dran ist: eine Routine, etwas anderes oder nichts.
