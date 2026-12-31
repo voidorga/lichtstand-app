@@ -32,8 +32,12 @@ final class PlaeneTests: XCTestCase {
         user.tap("Trainingszeitplan"); user.settle()
         user.tap("Woche 8, "); user.settle()
         openUnit(user); user.expect("Trainingsroutine"); picture(user, "einheit-vor-dem-start")
-        user.tap("Gerät"); user.expect("Ohne Puls"); picture(user, "einheit-geraet"); user.tap("Nur iPhone"); user.settle()
-        user.tap(user.app.navigationBars.buttons["Mehr"]); user.expect("Andere Routine nehmen"); picture(user, "einheit-menue")
+        user.tap("Gerät")
+        // iOS darf den Untertitel als Teil des Namens oder als Wert des Eintrags melden.
+        let hint = user.app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Ohne Puls", "Ohne Puls")).firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 8) || user.element("Ohne Puls").exists, "Der Untertitel im Gerätemenü fehlt")
+        picture(user, "einheit-geraet", inMenu: true); user.tap("Nur iPhone"); user.settle()
+        user.tap(user.app.navigationBars.buttons["Mehr"]); user.expect("Andere Routine nehmen"); picture(user, "einheit-menue", inMenu: true)
         user.tap(user.app.buttons["Auslassen"].firstMatch); user.expect("Ganzkörper A doch machen"); picture(user, "einheit-ausgelassen")
         user.tap("Ganzkörper A doch machen"); XCTAssertTrue(user.element("Ganzkörper A doch machen").waitForNonExistence(timeout: 8), "Die Einheit bleibt ausgelassen")
         openUnit(user); user.tap(user.app.buttons["Starten"].firstMatch)
@@ -60,9 +64,9 @@ final class PlaeneTests: XCTestCase {
         return user
     }
     private func menu(_ user: Bediener, _ item: String) { user.tap(user.app.navigationBars.buttons["Plan ändern"]); user.tap(item) }
-    private func picture(_ user: Bediener, _ name: String) {
+    private func picture(_ user: Bediener, _ name: String, inMenu: Bool = false) {
         user.settle(); user.photograph(name, in: self)
-        let small = user.smallTargets()
+        let small = user.smallTargets(inMenu: inMenu)
         XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe in \(name): \(small.joined(separator: ", "))")
     }
     /// Die Krafteinheit in der offenen Woche. Ihr Name steht auch auf den Knöpfen daneben, gemeint ist die Zeile mit der Dauer.
