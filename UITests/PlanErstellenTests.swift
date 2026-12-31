@@ -125,6 +125,19 @@ final class PlanErstellenTests: XCTestCase {
         user.expect("Muskelaufbau"); user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Läuft gerade"); picture(user, "gewechselt", pages: 2)
     }
 
+    /// Ohne Plan führt die Startseite Fitness selbst zu „Plan erstellen“, und nach dem Start steht der neue Plan offen da.
+    func testPlanVonDerStartseite() {
+        let user = Bediener("training", options: ["-frisch", "-eigene", "-zugriffgefragt", "-umbruch"])
+        user.expect("Noch kein Plan"); picture(user, "startseite-leer")
+        press("Plan erstellen", user); user.expect("Wie soll dein Plan entstehen?"); user.settle()
+        press("Vorlage nehmen", user, isExact: false); press("Muskelaufbau", user, isExact: false); user.expect("8 Wochen")
+        press("Plan starten", user); user.expect("Wann geht es los?"); press("Heute", user, isExact: false); startNow(user)
+        let change = user.app.navigationBars.buttons["Plan ändern"]
+        XCTAssertTrue(change.waitForExistence(timeout: 15), "Nach dem Start fehlt die Seite des Plans")
+        user.tap(user.app.navigationBars.buttons.firstMatch) { change.waitForNonExistence(timeout: 8) }
+        user.expect("0 von "); user.expect("Heutige Aktivität"); picture(user, "startseite-mit-plan")
+    }
+
     // MARK: Selbst
 
     /// Leer geht es nicht weiter. Danach steht eine eigene Routine am Montag, und Schließen und ein Neustart kosten nichts.
@@ -160,7 +173,7 @@ final class PlanErstellenTests: XCTestCase {
     func testStartWartet() {
         let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-plan-wartet", "-ladefehler-einmal"])
         user.expect("Laden hat nicht geklappt", timeout: 30); user.tap("Erneut versuchen")
-        user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"]); user.expect("Laufplan"); user.settle()
+        user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Trainingspläne"]); user.expect("Laufplan"); user.settle()
         press("Neuen Plan erstellen", user); press("Vorlage nehmen", user, isExact: false); press("Muskelaufbau", user, isExact: false); user.expect("8 Wochen")
         press("Plan starten", user); user.expect("Wann geht es los?"); press("Heute", user, isExact: false)
         user.settle(); pressLast("Plan starten", user); user.expect("Plan wechseln?"); user.tap(user.app.alerts.buttons["Wechseln"])
@@ -212,7 +225,7 @@ final class PlanErstellenTests: XCTestCase {
         return user
     }
     private func openPlans(_ user: Bediener) {
-        user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"]); user.expect("Noch kein Plan"); user.settle()
+        user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Trainingspläne"]); user.expect("Noch kein Plan"); user.settle()
     }
     private func openTemplate(_ user: Bediener) {
         press("Vorlagen ansehen", user); user.expect("Kurz und knackig"); user.settle(); press("Muskelaufbau", user, isExact: false); user.expect("8 Wochen"); user.settle()

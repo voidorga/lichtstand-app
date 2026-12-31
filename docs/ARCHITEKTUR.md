@@ -196,6 +196,16 @@ Regeln: Die Einrichtung setzt die Auswahl, sie ergänzt keine frühere. Jede Fre
 - Einen Satz mit denselben Vorgaben legt `StrengthSet.fresh` an, sonst ginge die eigene Pause verloren. Die Länge einer Pause sagt `ExerciseBlock.rest(after:)`, auch auf der Uhr.
 - Rückblick, Notizen, Satzzeiten, eigene Satzpausen und Unterbrechungen bleiben auf dem iPhone, nur Apple Health erfährt, wann ein Training angehalten war (`HealthWrite`). `Fuellung.swift` baut jedes Training und jede Routine für Assistent und eigene KI ohne sie neu auf. Das Kennzeichen, an dem das iPhone eine inzwischen geänderte Routine erkennt (`SentCopies.mark`), rechnet sie mit und bleibt hier. Nur der selbst ausgelöste Gesamtexport enthält sie.
 
+### Startseite, Verlauf und Kalender
+
+- `TrainingView` zeigt die Abschnitte in der Reihenfolge aus `AppSettings.fitness` (Typ `FitnessHome`, geändert unter „Fitness bearbeiten“). Der Tag steht gleich nach dem Plan, ohne Plan und ohne Training an seiner Stelle die letzten Trainings. Alle Ziele stehen in `StartZiel`, sie hängen an der Seite und nicht an einer Karte.
+- Was ein Tag zeigt, steht einmal in `StartTagesliste`, für die Startseite und den Kalender: laufendes Training, offene Einheiten, Trainings. Eine Einheit und ihr Training stehen nur einmal da.
+- `AppModel.trainingHistory` ist die Liste aller Trainings, `TrainingWeek` fasst sie nach Wochen zusammen, `TrainingMonth` und `TrainingMeasure` rechnen den Kalender.
+- **Nachtragen:** Mit Routine entstehen die Sätze wie beim Start (`StrengthSession.init(backfilling:)`), ohne sie bleibt es ein Training ohne Sätze. Hat eine Einheit des Plans hierher geführt, wird sie für den Tag des Trainings abgehakt.
+- **Bearbeiten:** `TrainingBearbeiten` arbeitet auf einer Kopie und sichert mit `changeSession` oder `changeManualWorkout`. In Apple Health ersetzt der neue Eintrag den alten (`StrengthBook.replace`). Die Uhrzeiten prüft `TrainingSpan`.
+- Wer den Haken einer Einheit von Hand entfernt, löst auch die Trainings davon (`[StrengthSession].forget`). Sonst nähme das Löschen eines Trainings später einen Haken weg, der ihm nicht mehr gehört.
+- „Leer starten“ und die Einheit des Tages stehen auch im Menü hinter dem Plus (`EintragMenue`). Läuft ein Training, steht dort nur dieses.
+
 ## Trainingspläne
 
 - `PlanProgress` (`Rechnung/Planstand.swift`) sagt für jede Einheit Tag, Zustand (erledigt, ausgelassen, heute, kommt noch, wartet) und Training. Alle Planseiten lesen nur ihn, `AppModel.planProgress` füllt ihn. `PlanSummary` ist die Zusammenfassung am Ende.
