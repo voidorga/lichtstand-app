@@ -12,6 +12,8 @@ final class AppRouter {
         case eintrag(SchnellZiel), assistent, einstellungen, aenderungen, plan(UUID), routine(Routine), score(DayScore)
         /// Frage nach der letzten Nacht, mit dem Tag der Antworten.
         case nacht(DayKey)
+        /// Das laufende Krafttraining. Jedes andere Blatt macht daraus die kleine Leiste.
+        case kraft(KraftSteuerung)
         var id: String {
             switch self {
             case .eintrag(let target): "eintrag \(target.id)"
@@ -22,13 +24,19 @@ final class AppRouter {
             case .routine(let routine): "routine \(routine.id)"
             case .nacht(let day): "nacht \(day)"
             case .score(let score): "score \(score.id)"
+            case .kraft(let control): "kraft \(control.id)"
             }
         }
         var isScore: Bool { if case .score = self { true } else { false } }
+        var isTraining: Bool { if case .kraft = self { true } else { false } }
     }
     var section: Section
     /// Reihenfolge der Blätter. Von außen öffnet `show`, das gilt auch, während noch eines schließt.
-    private var flow = SheetFlow<Sheet>() { didSet { if flow.sheet != nil || flow.next != nil { closeEntryMenu() } } }
+    private var flow = SheetFlow<Sheet>() {
+        didSet {
+            if flow.sheet != nil || flow.next != nil { closeEntryMenu() }
+        }
+    }
     var sheet: Sheet? {
         get { flow.sheet }
         set { flow.sheet = newValue }
@@ -84,8 +92,13 @@ final class AppRouter {
     }
     /// Ein Blatt ist ganz zu. Jetzt kommt das gewünschte, danach das Gespräch, aus dem es kam.
     func closed() { flow.closed(); if sheet == nil, next == nil { timesClear += 1 } }
-    /// Aus Belastung, Erholung oder Schlaf heraus schließt erst deren Blatt und kommt danach wieder.
+    /// Aus Belastung, Erholung oder Schlaf heraus schließt erst deren Blatt und kommt danach wieder. Das Training kommt nicht von selbst wieder, es steht
+    /// dann als Leiste da. Ist es schon offen, tut ein weiterer Tipp nichts.
     func show(_ wanted: Sheet) {
+        if wanted.isTraining || sheet?.isTraining == true {
+            if sheet?.id != wanted.id { flow.replace(with: wanted) }
+            return
+        }
         guard let sheet, sheet.isScore else { flow.show(wanted); return }
         if !wanted.isScore { flow.openAlone(wanted, returningTo: sheet) }
     }

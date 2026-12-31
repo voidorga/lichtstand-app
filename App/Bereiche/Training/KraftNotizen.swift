@@ -27,17 +27,17 @@ struct KraftNotizKnopf: View {
 /// Worum es im Blatt geht.
 enum KraftNotiz: Hashable { case reflection, session, exercise(UUID) }
 
-/// Schreiben und Ändern. Erst „Sichern“ übernimmt den Text, das X verwirft ihn.
+/// Schreiben und Ändern. Erst „Sichern“ übernimmt den Text, das X verwirft ihn. Schließt etwas anderes das Blatt, hält `noteDrafts` den Entwurf.
 struct KraftNotizBlatt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let control: KraftSteuerung, topic: KraftNotiz
     /// `other`: ein zweiter Text, der schon an anderer Stelle steht, etwa in der Routine. Neu entsteht dort hier keiner.
-    @State private var draft = Texte()
-    @State private var before = Texte()
+    @State private var draft = NoteTexts()
+    @State private var before = NoteTexts()
+    /// „Sichern“ oder X. Danach ändert höchstens noch die Autokorrektur etwas, das wäre kein Entwurf.
+    @State private var isDone = false
     @FocusState private var isFocused: Bool
-
-    private struct Texte: Equatable { var main = "", other = "" }
 
     var body: some View {
         CompactSheet(title, subtitle: subtitle, look: .fitness, discards: true) {
@@ -51,11 +51,14 @@ struct KraftNotizBlatt: View {
                 }
             }
         } actions: {
-            Button(ganz: "Sichern") { save(); dismiss() }.buttonStyle(.fitness)
-        }
+            Button(ganz: "Sichern") { save(); end(); dismiss() }.buttonStyle(.fitness)
+        } discard: { end() }
         .interactiveDismissDisabled(draft != before)
-        .onAppear { before = stored; draft = before; isFocused = true }
+        .onAppear { before = stored; draft = control.noteDrafts.texts(for: topic, stored: before); isFocused = true }
+        .onChange(of: draft) { if !isDone { control.noteDrafts.keep(draft, before: before, for: topic) } }
     }
+
+    private func end() { isDone = true; control.noteDrafts.drop(topic) }
 
     private struct Kasten: ViewModifier {
         let height: CGFloat
@@ -95,11 +98,11 @@ struct KraftNotizBlatt: View {
     private var block: ExerciseBlock? { if case .exercise(let id) = topic { return control.block(id) } else { return nil } }
     private var exerciseID: String? { block?.exerciseID }
 
-    private var stored: Texte {
+    private var stored: NoteTexts {
         switch topic {
-        case .reflection: Texte(main: control.session.reflection ?? "")
-        case .session: Texte(main: control.session.note, other: routine?.note ?? "")
-        case .exercise: Texte(main: exerciseID.flatMap { model.data.exerciseNotes[$0] } ?? "", other: block?.note ?? "")
+        case .reflection: NoteTexts(main: control.session.reflection ?? "")
+        case .session: NoteTexts(main: control.session.note, other: routine?.note ?? "")
+        case .exercise: NoteTexts(main: exerciseID.flatMap { model.data.exerciseNotes[$0] } ?? "", other: block?.note ?? "")
         }
     }
 

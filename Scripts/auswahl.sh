@@ -110,6 +110,8 @@ App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten
 App/Bereiche/Training/Plan*||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testPausierenUndVerschieben Plaene/testVerpasstesVerschieben Ablauf/testPlanBearbeiten
 App/Bereiche/Training/VorDemStart.swift||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten Plaene/testVerpasstesVerschieben
 App/Bereiche/Training/Routine*||Uebungen/testRoutineBearbeiten Uebungen/testRoutinenOrdnen Uebungen/testLeer Uebungen/testStartAusDerListe Uebungen/testNeueUebungInRoutine Uebungen/testGrosseSchrift KIServer/testRoutineOeffnenUndZurueck
+App/Bereiche/Training/KraftKlein.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testGrosseSchrift
+App/Bereiche/Training/TrainingAblauf.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testZweiterStart
 App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testDoppeltippZaehltEinmal Kraft/testPauseAendern Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testTippenUndAusfuellen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/testTrainingsseiten
 App/Bereiche/Wecker/*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
@@ -119,11 +121,16 @@ App/Bereiche/Zyklus/*|kanarie|Zyklus/testKanarie Zyklus/testBilder Zyklus/testEi
 App/Kern/ZyklusStand.swift|kanarie|Zyklus/testKanarie Zyklus/testEinstiege
 App/Kern/FoodSearch.swift||Ablauf/testMahlzeitEintragen
 App/Kern/WeatherService.swift||Bilder/testWetter
+App/Kern/AppRouter.swift|gemeinsam|KraftLeiste/testAndereBlaetter Ablauf/testPlusMenue Ablauf/testDetailsVonHeute
+App/Kern/RootView.swift|gemeinsam|KraftLeiste/testAndereBlaetter Ablauf/testPlusMenue Ablauf/testDetailsVonHeute
 App/Kern/AppModel.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/Kern/LocalStore.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/Kern/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/LichtstandApp.swift|gemeinsam|Ablauf/testErsterStartMitBeispieldaten Ablauf/testDetailsVonHeute
 App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
+*/Sources/LichtstandKit/Ablauf/Notizentwurf.swift||KraftLeiste/testAndereBlaetter Kraft/testRueckblickUndNotizen
+*/Sources/LichtstandKit/Ablauf/Trainingsleiste.swift||KraftLeiste/testZustaende KraftLeiste/testLeerUndAllesErledigt
+*/Sources/LichtstandKit/Ablauf/Blattwechsel.swift|gemeinsam|KraftLeiste/testAndereBlaetter Aktionen/testVorschlagUebernehmenUndZuruecknehmen
 */Sources/LichtstandKit/Daten/Trennstellen.swift||KIServer/testTrennstellen
 */Sources/LichtstandKit/Daten/Uebung*||Uebungen/testListeSucheFilterUndDetail
 */Sources/LichtstandKit/*/Zyklus*|kanarie|Zyklus/testKanarie Zyklus/testBilder

@@ -421,12 +421,12 @@ guarded "Sammlung aller eigenen Daten" \
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
   "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
 
-# Rückblick, Notizen zu Übungen, Satzzeiten und Unterbrechungen eines Krafttrainings. Notizen heißen überall `note`, die fängt nur die Kanarienprobe.
+# Rückblick, Notizen zu Übungen, angefangene Notizen, Satzzeiten und Unterbrechungen eines Krafttrainings. Notizen heißen überall `note`, die fängt nur die Kanarienprobe.
 # Apple Health bekommt nur, wann das Training angehalten war, sonst stimmten dort Dauer und Kalorien nicht.
 guarded "Privates aus dem Krafttraining" \
-  'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)' \
+  'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)|[nN]ote(Drafts|Texts)' \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
-  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
 # Den Namen einer Kategorie vergibt die Person selbst. Er ordnet nur ihre Liste, nach außen geht er nirgends (`Routine.shareable` baut ohne ihn neu auf).
 guarded "Kategorie einer Routine" \
@@ -458,6 +458,14 @@ hits=$(grep -rnE '\.buttonStyle\(\.fitness|FitnessButtonStyle' App Widgets Widge
 # Ruhewochen zählen in der Oberfläche nicht mit. Aus der Stelle gezählt hieße dieselbe Planwoche auf zwei Seiten verschieden.
 hits=$(grep -rnE 'Woche(\\u\{A0\}| )\\\([^"]*\+ 1\)' App --include='*.swift')
 [ -n "$hits" ] && report "Planwoche nach ihrer Stelle gezählt. Lösung: PlanText.week(_:of:)." "$hits"
+# Das laufende Training gibt es einmal, an der Wurzel. Eine zweite Steuerung sicherte daneben, eine zweite Seite läge über dem Blatt.
+hits=$(grep -rnE '(^|[^A-Za-z.])(KraftSteuerung|KraftView)\(' App --include='*.swift' | grep -vE '^App/Kern/(RootView\.swift:[0-9]+: *case \.kraft\(let control\): KraftView\(control: control\)$|Seitenfolge\.swift:)|^App/Bereiche/Training/TrainingAblauf\.swift:[0-9]+: *let new = KraftSteuerung\(')
+[ -n "$hits" ] && report "Zweites laufendes Training oder zweite Trainingsseite. Lösung: TrainingAblauf.shared.start(…) und open() benutzen, das Blatt zeigt RootView." "$hits"
+# Verschwinden Daten oder kommen andere, brächte das nächste Sichern das Training dort zurück.
+hits=$(awk '/^    [^ ].*func / { name = $0; left = 0 } /^ *TrainingAblauf\.shared\.leave\(\)/ { left = 1 } /dataGeneration \+= 1/ && !left { print FILENAME ":" FNR ": " name }' App/Kern/AppModel.swift)
+[ -n "$hits" ] && report "Andere Daten, während ein Training offen ist. Lösung: vor dataGeneration += 1 TrainingAblauf.shared.leave() aufrufen." "$hits"
+hits=$(grep -nE '\.sessions.*append|list\.append|\$0\.append\((current|session|done)' App/Bereiche/Training/KraftSteuerung.swift)
+[ -n "$hits" ] && report "Die Steuerung legt ein Training neu an, ein gelöschtes käme so zurück. Lösung: updateOpen(…) ersetzt nur, was noch offen dasteht." "$hits"
 hits=$(grep -rnE 'UserDefaults|@SceneStorage|@AppStorage' App/Bereiche/Training --include='*.swift' | grep -vE '@AppStorage\("training\.(stange|scheiben)"\)')
 [ -n "$hits" ] && report "Zustand eines Trainings neben seiner Datei. Lösung: in StrengthSession oder LiveTraining ablegen, dann übersteht er den Neustart und verschwindet beim Löschen." "$hits"
 # Verglichen, verneint oder als Liste: `!= .warmup`, `.warmup !=`, `!(… == .warmup)`, `![.warmup].contains(…)`, `[.work, .drop].contains(…)`.

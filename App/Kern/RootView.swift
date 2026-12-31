@@ -152,6 +152,7 @@ struct RootView: View {
             Tab(router.barShowsClose ? "Schließen" : "Eintragen", systemImage: router.barShowsClose ? "xmark" : "plus", value: Place.add, role: .search) { Theme.page.ignoresSafeArea() }
         }
         .modifier(FrageUeberDerLeiste(isShown: !router.barShowsClose) { router.ask() })
+        .modifier(OffenesTraining())
         // Ab iOS 27 läuft der Inhalt sonst fast ungedämpft hinter Frageleiste und Tab-Leiste durch.
         .scrollEdgeEffectStyle(.soft, for: .bottom)
         .onChange(of: place) { old, new in
@@ -185,6 +186,7 @@ struct RootView: View {
             case .routine(let routine): RoutineEditor(routine: routine)
             case .nacht(let day): NachtBlatt(day: day)
             case .score(let score): RisingPage { score.page }
+            case .kraft(let control): KraftView(control: control)
             }
         }
         // Die Leiste gibt es erst nach Einrichtung und Laden der eigenen Daten. Beides gilt damit auch für die Frage nach der Nacht.
@@ -196,28 +198,49 @@ struct RootView: View {
 private struct FrageUeberDerLeiste: ViewModifier {
     let isShown: Bool, open: () -> Void
     func body(content: Content) -> some View {
-        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isShown) { FrageLeiste(open: open) } } else { content.tabViewBottomAccessory { FrageLeiste(open: open) } }
+        if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: isShown) { UeberDerLeiste(ask: open) } } else { content.tabViewBottomAccessory { UeberDerLeiste(ask: open) } }
     }
 }
 
-/// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch.
+/// iOS hat über den Bereichen nur einen Platz: Läuft ein Krafttraining, steht dort die kleine Leiste, und von der Frageleiste bleibt links die Kugel.
+private struct UeberDerLeiste: View {
+    let ask: () -> Void
+    var body: some View {
+        if let control = TrainingAblauf.shared.bar {
+            HStack(spacing: Theme.Space.s) { FrageLeiste(isSmall: true, open: ask); KraftKlein(control: control) }
+        } else { FrageLeiste(isSmall: false, open: ask) }
+    }
+}
+
+/// Lässt die kleine Leiste dem offenen Training in den Daten folgen. Als eigener Baustein, damit nicht die ganze Wurzel bei jedem Haken neu zeichnet.
+private struct OffenesTraining: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
+    func body(content: Content) -> some View {
+        content.onChange(of: model.openSession?.id, initial: true) { TrainingAblauf.shared.follow(model, router) }
+    }
+}
+
+/// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch. `isSmall`: nur die Kugel, neben einem laufenden Training.
 private struct FrageLeiste: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    let open: () -> Void
+    let isSmall: Bool, open: () -> Void
     var body: some View {
         TimelineView(.everyMinute) { _ in bar(hasDue: !Gespraeche.shared.shownCheckIns(model, isLarge: typeSize.isAccessibilitySize).isEmpty) }
     }
     private func bar(hasDue: Bool) -> some View {
         Button(action: open) {
             HStack(spacing: Theme.Space.m) {
-                LightOrb().frame(width: 28, height: 28).ungelesen(model.data.talks.hasUnread || hasDue)
-                Text("Frag Lichtstand etwas").font(.body).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
+                LightOrb().frame(width: isSmall ? 34 : 28, height: isSmall ? 34 : 28).ungelesen(model.data.talks.hasUnread || hasDue)
+                if !isSmall {
+                    Text("Frag Lichtstand etwas").font(.body).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                }
             }
-            .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
+            .padding(.horizontal, isSmall ? 9 : 14).frame(maxWidth: isSmall ? nil : .infinity, maxHeight: .infinity).contentShape(.rect)
         }
-        .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityLabel("Frag Lichtstand etwas")
         .accessibilityValue([model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : nil, hasDue ? "Ein Check-in ist offen" : nil].compactMap { $0 }.joined(separator: ". "))
     }
 }

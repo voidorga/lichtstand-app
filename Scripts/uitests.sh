@@ -85,6 +85,7 @@ case "${3:-}" in
   LichtstandUITests/ZyklusTests) pages=(-only-testing:LichtstandUITests/ZyklusTests/testBilder -only-testing:LichtstandUITests/ZyklusTests/testEinstiege) ;;
   LichtstandUITests/KopfleisteKleinTests) pages=(-only-testing:LichtstandUITests/KopfleisteTests) ;;
   LichtstandUITests/AuswertungenTests) for t in testSeiten testGrosseSchrift testGroessteSchrift testLeer; do pages+=("-only-testing:LichtstandUITests/AuswertungenTests/$t"); done ;;
+  LichtstandUITests/KraftLeisteTests) for t in testZustaende testAndereBlaetter testGrosseSchrift; do pages+=("-only-testing:LichtstandUITests/KraftLeisteTests/$t"); done ;;
   LichtstandUITests/LaborTests) pages=(-only-testing:LichtstandUITests/LaborTests/testSeiten) ;;
   LichtstandUITests/BilderTests) pages=(-only-testing:LichtstandUITests/BilderTests/testUebersichtskarten) ;;
   LichtstandUITests/AblaufTests) for t in testHinweisSichtbar testPlusMenue testPlusSchliessen testPlusBleibtNachDoppeltipp testPlusRueckgaengig testPlusRueckgaengigGross; do pages+=("-only-testing:LichtstandUITests/AblaufTests/$t"); done ;;

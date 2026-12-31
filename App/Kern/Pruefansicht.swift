@@ -251,7 +251,7 @@ enum Pruefansicht: String, CaseIterable {
         case .fotospuren: FotospurenView()
         case .kalenderZustimmung: KalenderZustimmung {}
         case .kalenderEcht: KalenderEchtprobe()
-        default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
+        default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf.shared)
         }
     }
 

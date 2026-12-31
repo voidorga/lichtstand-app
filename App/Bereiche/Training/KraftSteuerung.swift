@@ -34,6 +34,8 @@ enum SatzKnopf: Hashable { case bar, set(UUID) }
 /// Bedient ein laufendes Krafttraining: Mitteilung, Anzeige, Sicherung. Was ein Haken oder die Pause bewirkt, steht in `Satzablauf.swift`.
 @MainActor @Observable
 final class KraftSteuerung {
+    /// Dieselbe Kennung wie das Training. Wer nur sie braucht, zeichnet sich nicht bei jedem Haken neu.
+    nonisolated let id: UUID
     private(set) var session: StrengthSession
     private(set) var restEndedCount = 0
     /// Jeder umgelegte Haken.
@@ -54,23 +56,33 @@ final class KraftSteuerung {
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var displayTask: Task<Void, Never>?
-    @ObservationIgnored private var isClosed = false
+    /// Beendet, verworfen oder verlassen. Danach sichert nichts mehr.
+    @ObservationIgnored private(set) var isClosed = false
+    /// Die kleine Leiste verschwindet sofort, das Sichern im Abschluss dauert einen Moment länger.
+    @ObservationIgnored private var closed: () -> Void = {}
+    /// Hier fehlte beim Haken in der kleinen Leiste die Menge. Die Trainingsseite öffnet das Feld, sobald sie zu sehen ist.
+    @ObservationIgnored var missingField: SatzFeld?
+    /// Angefangene Notizen, deren Blatt ein anderes verdrängt hat. Nur im Speicher, mit dem Training sind sie weg.
+    @ObservationIgnored var noteDrafts = NoteDrafts<KraftNotiz>()
     @ObservationIgnored private let taps = TapGuard<SatzKnopf>()
 
-    init(session: StrengthSession) { self.session = session }
+    init(session: StrengthSession) { id = session.id; self.session = session }
 
-    func attach(_ model: AppModel) {
+    func attach(_ model: AppModel, closed: @escaping () -> Void = {}) {
         guard self.model == nil else { return }
-        self.model = model
+        self.model = model; self.closed = closed
         // Der gesicherte Stand ist neuer als eine übergebene Kopie.
         if let stored = model.data.sessions.first(where: { $0.id == session.id && $0.end == nil }) { session = stored }
         for block in session.blocks { loadLast(block.exerciseID) }
         for i in session.blocks.indices where model.exercise(session.blocks[i].exerciseID)?.isTimed == true { session.blocks[i].countHoldsByTime() }
         session.recover(at: Date())
-        if let rest = session.restToAwait(at: Date()) { waitForRest(rest) }
+        // Auch die Mitteilung neu: Nach einem Wechsel der Daten gibt es sie nicht mehr.
+        if session.restToAwait(at: Date()) != nil { restChanged() }
         saveNow()
-        KraftAnzeige.start(session, stand: stand)
+        refreshDisplay()
     }
+    /// Erst mit der Trainingsseite beginnt eine Live-Aktivität. Nach einem Neustart steht zuerst nur die kleine Leiste da, dort geht höchstens eine vorhandene weiter.
+    func showActivity() { if !isClosed, model != nil { KraftAnzeige.start(session, stand: stand) } }
 
     // MARK: Lesen
 
@@ -83,26 +95,18 @@ final class KraftSteuerung {
     /// Vorschlag für das Ende: jetzt, oder der letzte Satz, wenn der lange her ist.
     var suggestedEnd: Date { session.suggestedEnd(at: Date()) }
 
-    var isPaused: Bool { if case .paused = session.phase(at: Date()) { return true } else { return false } }
-    /// Was die Seite zeigt. Eine Pause gilt, bis ihr Ende verarbeitet ist: So wechseln Leiste, Kapsel und Grund im selben Moment.
-    enum Stage { case ready, working, resting, paused, allDone }
-    var stage: Stage {
-        if isPaused { return .paused }
-        if session.runningSet != nil { return .working }
-        if session.rest != nil { return .resting }
-        return session.upcoming == nil ? .allDone : .ready
-    }
+    var isPaused: Bool { stage == .paused }
+    typealias Stage = StrengthSession.Stage
+    /// Was die Seite zeigt.
+    var stage: Stage { session.stage(at: Date()) }
     /// Der Satz, der läuft, sonst der, der als Nächstes dran ist. Fehlt, wenn alle erledigt sind.
-    var current: StrengthSet? {
-        if let running = session.runningSet { return set(running.setID) }
-        return session.upcoming.map { session.blocks[$0.block].sets[$0.set] }
-    }
+    var current: StrengthSet? { session.currentSetID.flatMap { set($0) } }
     /// Beginn für die laufende Anzeige, alle Uhren der Seite springen im selben Takt.
     var clockStart: Date { session.start }
-    /// Dauer ohne die Unterbrechungen. Der kleine Zuschlag gleicht Rundungsfehler aus, sonst spränge die Uhr ab und zu um zwei Sekunden.
-    func activeSeconds(at now: Date) -> Int { Int(session.activeSeconds(from: session.start, to: now) + 0.05) }
+    /// Dauer ohne die Unterbrechungen.
+    func activeSeconds(at now: Date) -> Int { session.wholeSeconds(since: session.start, at: now) }
     /// So lange läuft der begonnene Satz schon.
-    func workingSeconds(at now: Date) -> Int { session.runningSet.map { Int(session.activeSeconds(from: $0.start, to: now) + 0.05) } ?? 0 }
+    func workingSeconds(at now: Date) -> Int { session.runningSet.map { session.wholeSeconds(since: $0.start, at: now) } ?? 0 }
     /// Der Satz, der den bisherigen Bestwert dieser Übung schlägt.
     func record(of exerciseID: String) -> UUID? {
         StrengthMath.record(in: TrainingSets.counted(session.blocks, exerciseID: exerciseID), since: earlier[exerciseID] ?? [])?.setID
@@ -313,9 +317,7 @@ final class KraftSteuerung {
         saveTask?.cancel()
         guard !isClosed, let model else { return }
         let current = session
-        model.update(\.sessions, recompute: false) { list in
-            if let i = list.firstIndex(where: { $0.id == current.id }) { list[i] = current } else { list.append(current) }
-        }
+        model.update(\.sessions, recompute: false) { $0.updateOpen(current) }
     }
 
     /// Die Einheit, wie sie gespeichert würde: nur erledigte Sätze.
@@ -344,8 +346,13 @@ final class KraftSteuerung {
         model.update(\.sessions, recompute: false) { $0.removeAll { $0.id == id } }
     }
 
+    /// Sichert ein letztes Mal und lässt das Training offen in seinen Daten stehen. Danach ändert hier nichts mehr etwas.
+    func leave() { saveNow(); if !isClosed { close() } }
+
     private func close() {
         isClosed = true
+        noteDrafts = NoteDrafts()
+        closed()
         saveTask?.cancel(); displayTask?.cancel()
         restTask?.cancel(); noticeTask?.cancel()
         KraftMitteilung.cancel()

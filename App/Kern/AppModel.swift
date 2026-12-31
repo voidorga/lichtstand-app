@@ -657,6 +657,7 @@ final class AppModel {
         await refresh()
     }
     func setDemoMode(_ on: Bool) async {
+        TrainingAblauf.shared.leave()      // sichert noch in die Daten, aus denen das Training stammt
         Gespraeche.shared.forgetAll(keepsPlan: false)      // Eine laufende Antwort gehört zu den anderen Daten.
         update(\.settings, recompute: false) { $0.demoMode = on }
         dataGeneration += 1
@@ -670,6 +671,7 @@ final class AppModel {
     /// Ob es geklappt hat. Wenn nicht, steht der Grund schon in `notice`.
     @discardableResult func eraseAll() async -> Bool {
         isErasing = true; defer { isErasing = false }
+        TrainingAblauf.shared.leave()
         dataGeneration += 1
         // Zuerst: Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
         KalenderZugang.shared.forget()
@@ -681,6 +683,7 @@ final class AppModel {
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop(); return true }
         catch {
             userData = before; save(); recalculation.discard()
+            TrainingAblauf.shared.follow(self)
             await refresh()
             notice = "Löschen fehlgeschlagen: \(error.localizedDescription)"
             return false

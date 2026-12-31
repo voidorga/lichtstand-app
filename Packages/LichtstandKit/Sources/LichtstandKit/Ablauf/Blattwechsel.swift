@@ -17,6 +17,13 @@ public struct SheetFlow<Page> {
         origin = nil
         if next == nil { sheet = wanted } else { next = wanted }
     }
+    /// Wie `show`, aber ein offenes Blatt schließt vorher ganz und kommt nicht wieder. Für ein Blatt mit eigenen Blättern darüber, etwa das laufende
+    /// Training: Tauschte iOS es an Ort und Stelle aus, gingen die darüber verloren oder blieben stehen.
+    public mutating func replace(with wanted: Page) {
+        origin = nil
+        guard sheet != nil else { show(wanted); return }
+        next = wanted; sheet = nil
+    }
     /// Ein Blatt ist ganz zu.
     public mutating func closed() {
         // Etwas anderes ist schon offen.

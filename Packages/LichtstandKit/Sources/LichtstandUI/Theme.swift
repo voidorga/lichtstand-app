@@ -67,7 +67,7 @@ public enum Theme {
         /// Bild oder Zeichen einer Übung.
         public static let picture = Theme.hex(0x3B3D45), pictureSign = Theme.hex(0xD3D4DA)
         // Grund und Leiste der Trainingsseite: braun im Satz, blau vor dem Satz und in der Pause, grau angehalten.
-        public static let behind = Theme.hex(0x141519), pauseGround = Theme.hex(0x2F3036)
+        public static let pauseGround = Theme.hex(0x2F3036)
         public static let workGround = Theme.hex(0x3A2822), workBar = Theme.hex(0x6A5650), workSign = Theme.hex(0xFFB95E)
         public static let restGround = Theme.hex(0x1F303C), restBar = Theme.hex(0x4B5863), restSign = Theme.hex(0x7DB1FF)
         public static let heart = Theme.hex(0xFF6A3D)
@@ -81,9 +81,9 @@ public enum Theme {
         public static let inner = Color.white.opacity(0.02), rimSoft = Color.white.opacity(0.04), card = Color.white.opacity(0.05), group = Color.white.opacity(0.07)
         public static let chip = Color.white.opacity(0.09), line = Color.white.opacity(0.09), knob = Color.white.opacity(0.1), rim = Color.white.opacity(0.11)
         public static let glass = Color.white.opacity(0.12), open = Color.white.opacity(0.14), barRim = Color.white.opacity(0.15), buttonRim = Color.white.opacity(0.17)
-        /// `grip`: Griff oben an einer Seite, die sich herunterziehen lässt. `current`: Rand des Satzes, der gerade läuft oder dran ist.
+        /// `grip`: Griff oben an der Trainingsseite. `current`: Rand des Satzes, der gerade läuft oder dran ist.
         public static let grip = Color.white.opacity(0.24), current = Color.white.opacity(0.55)
-        /// Schatten unter der Leiste, und so dunkel wird die App hinter der Trainingsseite beim Herunterziehen.
+        /// Schatten unter der Leiste.
         public static let shade = Color.black.opacity(0.28)
         /// Die laufende Pause.
         public static let restFill = Color.white

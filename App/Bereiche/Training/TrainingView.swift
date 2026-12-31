@@ -5,7 +5,7 @@ import SwiftUI
 /// Hauptseite Fitness.
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
-    @State private var flow = TrainingAblauf()
+    private let flow = TrainingAblauf.shared
     @State private var day = DayKey.today
     @State private var picksDay = false
     @State private var page: Unterseite?
@@ -25,15 +25,8 @@ struct TrainingView: View {
                 .navigationDestination(item: $page) { page in destination(page) }
         }
         .environment(flow)
-        .fullScreenCover(item: $flow.running) { session in KraftView(session: session) }
         .sheet(item: $flow.entry) { preset in TrainingEintragenView(vorgabe: preset) }
         .sheet(isPresented: $picksDay) { TrainingTagesauswahl(day: $day) }
-        // Hängt an der ganzen Navigation, damit die Frage auch beim Start aus einer Unterseite erscheint.
-        .rueckfrage("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
-            Button("Weitermachen") { flow.resume(model) }
-            Button("Verwerfen und neu beginnen", role: .destructive) { flow.begin(start, model: model) }
-            Button("Abbrechen", role: .cancel) { flow.conflict = nil }
-        } message: { _ in Text("„\(model.openSession?.title ?? "")“ ist noch nicht beendet.") }
         .onChange(of: model.day) { old, new in day = day.following(from: old, to: new) }
     }
 
@@ -74,12 +67,9 @@ struct TrainingView: View {
     }
 
     @ViewBuilder private var notes: some View {
-        if let open = model.openSession { TrainingWeitermachen(session: open) { flow.resume(model) } }
         LoadFailureNote()
         if model.needsHealthAccess, !model.hasFailed { TrainingHealthHinweis() }
     }
-
-    private var conflictShown: Binding<Bool> { Binding(get: { flow.conflict != nil }, set: { if !$0 { flow.conflict = nil } }) }
 }
 
 /// Eigene Trainings gehen auch ohne Apple Health, die der Uhr nicht.
@@ -90,35 +80,6 @@ private struct TrainingHealthHinweis: View {
             TrainingZeile(symbol: "heart.fill", title: "Zugriff erlauben", detail: "Dann erscheinen hier auch die Trainings deiner Uhr.") { TrainingPfeil() }.glassCard()
         }
         .buttonStyle(.card)
-    }
-}
-
-/// Offene Einheit fortsetzen, auch nach einem Neustart der App.
-private struct TrainingWeitermachen: View {
-    let session: StrengthSession, resume: () -> Void
-    private var sets: [StrengthSet] { session.blocks.flatMap(\.sets) }
-    private var done: Int { sets.filter(\.done).count }
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            HStack(spacing: 14) {
-                MiniRing(sets.isEmpty ? 0 : Double(done) / Double(sets.count), color: Theme.strength).frame(width: 44, height: 44)
-                    .overlay { Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Theme.strength).font(.system(size: 18)).accessibilityHidden(true) }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz("Läuft gerade").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
-                    Text.ganz(session.title).font(.headline).foregroundStyle(Theme.text)
-                    Text.ganz("\(done) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt").font(.footnote).foregroundStyle(Theme.textSoft)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Ohne die Unterbrechungen, wie auf der Trainingsseite.
-                KraftTakt(start: session.start) { now in
-                    let seconds = Int(session.activeSeconds(from: session.start, to: now) + 0.05)
-                    Text(TrainingText.running(seconds)).lineLimit(1).minimumScaleFactor(0.6).scaledFigure(20, relativeTo: .headline).foregroundStyle(Theme.text)
-                        .frame(maxWidth: 96, alignment: .trailing).accessibilityLabel("Dauer").accessibilityValue(TrainingText.spokenTime(seconds))
-                }
-            }
-            TrainingHauptknopf("Weitermachen", symbol: "play.fill", action: resume)
-        }
-        .glassCard(featured: true)
     }
 }
 
