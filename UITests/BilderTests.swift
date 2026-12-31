@@ -317,8 +317,8 @@ final class BilderTests: XCTestCase {
         user.feel("Plus") { user.tap(app.tabBars.buttons["Eintragen"]) }
         user.feel("Plus schließen") { user.tap(app.tabBars.buttons["Schließen"]) }
         user.settle()
-        user.feel(0, "Rollen") { app.swipeUp(velocity: .fast) }
-        user.feel(0, "Zurückrollen") { app.swipeDown(velocity: .fast) }
+        user.feel("Rollen", 0) { app.swipeUp(velocity: .fast) }
+        user.feel("Zurückrollen", 0) { app.swipeDown(velocity: .fast) }
         user.feel("Einstellungen öffnen") { user.tap("Einstellungen") }
         user.feel("Zeile in den Einstellungen") { user.tap("Profil") }
         user.feel("Zurück") { user.tap(bars["Profil"].buttons.firstMatch) }
@@ -344,7 +344,7 @@ final class BilderTests: XCTestCase {
         late.feel("Monat zurück") { late.tap(back) }
         late.settle()
         late.feel("Tag im Kalender") { late.tap(late.app.buttons.matching(NSPredicate(format: "label CONTAINS ' 15. '")).firstMatch) }
-        late.feel(0, "Neben den Kalender") { late.tap(late.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06))) }
+        late.feel("Neben den Kalender", 0) { late.tap(late.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06))) }
         late.settle()
         XCTAssertTrue(late.reach(field), "Das Textfeld ist nicht zu sehen")
         late.feel("Textfeld") { late.tap(field) }
@@ -377,7 +377,7 @@ final class BilderTests: XCTestCase {
 
         let settings = Bediener("zyklusEinstellungen"), toggle = settings.app.switches.firstMatch
         settings.settle()
-        settings.feel(0, "Schalter von iOS") { settings.tap(toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))) }
+        settings.feel("Schalter von iOS", 0) { settings.tap(toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))) }
     }
 
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
