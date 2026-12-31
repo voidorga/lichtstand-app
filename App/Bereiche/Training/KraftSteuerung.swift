@@ -3,6 +3,7 @@ import LichtstandKit
 import LichtstandUI
 import Observation
 import SwiftUI
+import UIKit
 import UserNotifications
 
 /// Lokale Mitteilung am Ende der Pause. Ist das Training sichtbar, übernimmt das haptische Signal.
@@ -91,6 +92,7 @@ final class KraftSteuerung {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    /// Wartet auf weitere Änderungen, bevor der Stand zu iOS geht. `nil`: Es wartet keiner.
     @ObservationIgnored private var displayTask: Task<Void, Never>?
     /// Beendet, verworfen oder verlassen. Danach sichert nichts mehr.
     @ObservationIgnored private(set) var isClosed = false
@@ -427,19 +429,28 @@ final class KraftSteuerung {
     /// Kehrt zurück, wenn iOS den letzten Stand hat und die Knöpfe wieder zählen. Hielte iOS die App vorher an, liefe die Sperre erst beim
     /// nächsten Tipp ab, und der zählte nicht.
     func displayed() async {
-        await displayTask?.value
+        sendWaitingDisplay()
         await KraftAnzeige.settled()
         await taps.settled()
     }
 
-    /// Fasst zusammen, was in einem Zug passiert: Abhaken und Pausenbeginn ergeben eine Aktualisierung.
+    /// Solange die App offen ist, sieht niemand die Live-Aktivität. Dann geht erst der letzte Stand hinaus, 300 Millisekunden nach der letzten Änderung:
+    /// iOS zeichnet nach vielen schnellen Tipps sonst jeden einzeln und kommt nicht nach. Tipps in der Anzeige selbst und alles im Hintergrund gehen sofort.
     private func refreshDisplay() {
+        guard !isRemote, UIApplication.shared.applicationState == .active else { return sendDisplay() }
         displayTask?.cancel()
         displayTask = Task { [weak self] in
-            guard !Task.isCancelled, let self, !self.isClosed, self.model != nil else { return }
-            KraftAnzeige.update(self.session.id, stand: self.stand)
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { self?.sendDisplay() }
         }
     }
+    private func sendDisplay() {
+        displayTask?.cancel(); displayTask = nil
+        guard !isClosed, model != nil else { return }
+        KraftAnzeige.update(id, stand: stand)
+    }
+    /// Beim Verlassen der App: Hielte iOS sie an, bliebe der Sperrbildschirm sonst auf dem Stand davor.
+    func sendWaitingDisplay() { if displayTask != nil { sendDisplay() } }
 
     // MARK: Uhr
 

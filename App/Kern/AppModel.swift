@@ -79,7 +79,6 @@ final class AppModel {
     @ObservationIgnored private var hasAskedForNewTypes = false
     /// Trainings, deren Löschen gerade läuft. `finishDeletions` lässt sie in Ruhe.
     @ObservationIgnored private var deleting: Set<UUID> = []
-    @ObservationIgnored private var toldAboutDeletion = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
     /// Worüber schon ein Hinweis kam. Körperwerte melden sich je Art, sonst bliebe nach einem abgelehnten Getränk auch der Blutdruck stumm.
     @ObservationIgnored private var toldAboutDenial: Set<String> = []
@@ -862,7 +861,7 @@ final class AppModel {
                 notice = "Das Training ließ sich nicht löschen. \(error.localizedDescription)"
                 // Erst wenn es wieder auf der Platte steht: Endete die App dazwischen, wären sonst nur seine Sätze weg.
                 try? await saveNow()
-                Loeschvermerk.change { $0.finish(id, .training) }
+                Loeschvermerk.change { $0.restore(id) }
                 await refresh()
             }
         }
@@ -910,10 +909,15 @@ final class AppModel {
                 if order.scope == .training { await completeDeletion(of: id, hasWatchEntry: order.hasWatchEntry, generation: generation, tells: false) }
                 else if generation == dataGeneration { forgetEntry(of: id); Loeschvermerk.change { $0.finish(id, .entry) } }
             } catch {
-                // Einmal je Start, und nicht im Hintergrund: Bei gesperrtem iPhone ist Apple Health zu, das nächste Öffnen erledigt es.
-                guard !toldAboutDeletion, UIApplication.shared.applicationState != .background else { continue }
-                toldAboutDeletion = true
-                notice = "Ein alter Eintrag steht noch in Apple Health. Lichtstand löscht ihn beim nächsten Öffnen, sobald es geht. \(error.localizedDescription)"
+                // Je Vermerk einmal, und nicht im Hintergrund: Bei gesperrtem iPhone ist Apple Health zu, das nächste Öffnen erledigt es.
+                guard generation == dataGeneration, UIApplication.shared.applicationState != .background else { continue }
+                // Ohne Schreibrecht hilft kein neuer Versuch. Der Fehler nennt dann den Weg zum Recht.
+                let isDenied = if case HealthProblem.writeDenied = error { true } else { false }
+                var isNew = false
+                Loeschvermerk.change { isNew = $0.tell(id, isDenied ? .noPermission : .failed) }
+                guard isNew else { continue }
+                let next = isDenied ? "Danach löscht Lichtstand ihn von selbst." : "Lichtstand versucht es beim nächsten Öffnen noch einmal."
+                notice = "Ein alter Eintrag steht noch in Apple Health. \(error.localizedDescription) \(next)"
             }
         }
     }

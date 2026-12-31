@@ -649,6 +649,49 @@ import Testing
         #expect(list == OpenDeletions())
     }
 
+    /// Der Eintrag des iPhones war schon zu viel, dann scheitert auch das Löschen des ganzen Trainings: Es steht wieder da und zählt weiter nur einmal.
+    @Test func gescheitertesLoeschenBehaeltDenVermerk() throws {
+        var session = StrengthSession(title: "Beine", start: start, end: after(3600), blocks: [block()])
+        session.watchEntry = true
+        let id = session.id
+        func shown(_ list: OpenDeletions) -> [Bool?]? {
+            var records = entries(of: id)
+            records.hide(HiddenEntries(closed: ClosedTrainings(), deletions: list, sessions: [session]))
+            return records[lastDay]?.workouts.map(\.isFromThisPhone)
+        }
+        var list = OpenDeletions()
+        list.add(id, .entry, hasWatchEntry: true)
+        #expect(shown(list) == [false, nil])
+        // Auch zweimal hintereinander und über einen Neustart hinweg.
+        list.add(id, .training, hasWatchEntry: true); list.add(id, .training, hasWatchEntry: true)
+        list = try JSONDecoder().decode(OpenDeletions.self, from: JSONEncoder().encode(list))
+        list.restore(id)
+        #expect(list.order(for: id)?.scope == .entry && list.orders.count == 1 && shown(list) == [false, nil])
+        // Die Meldung zum Training kam gerade erst, dieselbe folgt nicht gleich noch einmal.
+        let again = OpenDeletions.Obstacle.allCases.map { list.tell(id, $0) }
+        #expect(again == [false, false])
+        // Ein Vermerk nur für den Eintrag bleibt dabei stehen, und ohne ihn kommt keiner dazu.
+        list.restore(id)
+        #expect(list.order(for: id)?.scope == .entry)
+        var single = OpenDeletions()
+        single.add(id, .training, hasWatchEntry: true); single.restore(id)
+        #expect(single == OpenDeletions() && shown(single) == [false, true, nil])
+    }
+
+    /// Ohne Schreibrecht scheitert das Löschen bei jedem Start. Die Person erfährt es je Vermerk einmal, und noch einmal, wenn es dann am Recht liegt.
+    @Test func offeneLoeschungMeldetSichEinmal() throws {
+        let id = UUID(), other = UUID()
+        // So steht ein Vermerk ohne die neuen Felder auf der Platte.
+        let old = "{\"orders\":[{\"id\":\"\(id.uuidString)\",\"scope\":\"training\",\"hasWatchEntry\":false}]}"
+        var list = try JSONDecoder().decode(OpenDeletions.self, from: Data(old.utf8))
+        list.add(other, .training, hasWatchEntry: false)
+        let first = list.tell(id, .failed), second = list.tell(id, .failed), denied = list.tell(id, .noPermission)
+        #expect(first && !second && denied)
+        list = try JSONDecoder().decode(OpenDeletions.self, from: JSONEncoder().encode(list))
+        let restarted = list.tell(id, .noPermission), neighbour = list.tell(other, .noPermission), unknown = list.tell(UUID(), .failed)
+        #expect(!restarted && neighbour && !unknown)
+    }
+
     /// Eine ältere Uhr trägt immer selbst ein und sagt es nicht. Ohne den Vermerk hielte sich das iPhone für zuständig.
     @Test func aeltereUhrHatEingetragen() {
         var old = StrengthSession(title: "Beine", start: start, end: after(3600), blocks: [block()]), waiting = old

@@ -124,10 +124,21 @@ public struct OpenDeletions: Codable, Sendable, Equatable {
         /// Nur der Eintrag des iPhones, weil die Uhr das Training auch eingetragen hat. Das Training und seine Fotos bleiben.
         case entry
     }
+    /// Warum der Eintrag noch in Apple Health steht.
+    public enum Obstacle: String, Codable, Sendable, CaseIterable {
+        /// Die Person muss dafür etwas tun.
+        case noPermission
+        /// Es klappt später vielleicht von selbst.
+        case failed
+    }
     public struct Order: Codable, Sendable, Equatable {
         public let id: UUID, scope: Scope
         /// Dann muss auch die Uhr davon erfahren.
         public let hasWatchEntry: Bool
+        /// Davor war schon der Eintrag des iPhones zu viel. Kommt das Training zurück, gilt das wieder.
+        fileprivate var replacesEntry: Bool?
+        /// Wovon die Person schon weiß.
+        fileprivate var told: [Obstacle]?
 
         /// Ob der Vermerk noch stimmt. Der Eintrag des iPhones ist nur zu viel, solange es das Training gibt und der Eintrag der Uhr dafür gilt.
         public func applies(to sessions: [StrengthSession]) -> Bool { scope == .training || sessions.contains { $0.id == id && $0.watchEntry == true } }
@@ -140,8 +151,22 @@ public struct OpenDeletions: Codable, Sendable, Equatable {
     /// Wer das ganze Training löscht, löscht auch den Eintrag. Umgekehrt nicht.
     public mutating func add(_ id: UUID, _ scope: Scope, hasWatchEntry: Bool) {
         if scope == .entry, order(for: id) != nil { return }
+        let before = order(for: id), replaces = scope == .training && (before?.scope == .entry || before?.replacesEntry == true)
         orders.removeAll { $0.id == id }
-        orders.append(Order(id: id, scope: scope, hasWatchEntry: hasWatchEntry))
+        orders.append(Order(id: id, scope: scope, hasWatchEntry: hasWatchEntry, replacesEntry: replaces ? true : nil))
+    }
+    /// Das Training ließ sich nicht löschen und steht wieder da. War vorher schon der Eintrag des iPhones zu viel, bleibt der vermerkt, sonst zählte es doppelt.
+    /// Gemeldet ist das schon: Den Grund nennt die Meldung zum Training.
+    public mutating func restore(_ id: UUID) {
+        guard let order = self.order(for: id), order.scope == .training else { return }
+        orders.removeAll { $0.id == id }
+        if order.replacesEntry == true { orders.append(Order(id: id, scope: .entry, hasWatchEntry: order.hasWatchEntry, told: Obstacle.allCases)) }
+    }
+    /// Liefert, ob die Person davon noch nichts weiß. Gemerkt über den Neustart hinaus, sonst käme dieselbe Meldung bei jedem Öffnen.
+    public mutating func tell(_ id: UUID, _ obstacle: Obstacle) -> Bool {
+        guard let i = orders.firstIndex(where: { $0.id == id }), orders[i].told?.contains(obstacle) != true else { return false }
+        orders[i].told = (orders[i].told ?? []) + [obstacle]
+        return true
     }
     /// Erledigt oder hinfällig. `scope`: Wurde aus dem Eintrag inzwischen das ganze Training, bleibt das offen.
     public mutating func finish(_ id: UUID, _ scope: Scope) { orders.removeAll { $0.id == id && $0.scope == scope } }

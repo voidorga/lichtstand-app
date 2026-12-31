@@ -374,7 +374,9 @@ final class KraftTests: XCTestCase {
             XCUIDevice.shared.press(.home); user.settle()
             if let small {
                 // Das Bild soll die gezeichnete Insel zeigen, nicht iOS beim Zeichnen. Nur Warten, geprüft wird mit dem Knopf und der Pause danach.
-                _ = system.activityIndicators.firstMatch.waitForNonExistence(timeout: 20)
+                let opened = Date(), isDrawn = system.activityIndicators.firstMatch.waitForNonExistence(timeout: 20)
+                let seconds = String(format: "%.1f", Date().timeIntervalSince(opened))
+                XCTContext.runActivity(named: "INSEL \(isDrawn ? "ohne Ladekringel" : "lädt noch") nach \(seconds) s") { _ in }
                 XCTAssertFalse(system.buttons[name].firstMatch.exists, "Die Insel ist schon offen, das Bild zeigte nicht die kleine"); picture(small)
             }
             openIsland()

@@ -40,6 +40,9 @@ struct RootView: View {
                     // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
                 }
+                // Schon beim Verlassen, nicht erst im Hintergrund: Der Sperrbildschirm ist sofort zu sehen.
+                if phase != .active { TrainingAblauf.shared.control?.sendWaitingDisplay() }
+                if phase == .background, let control = TrainingAblauf.shared.control { Task { await ClaudeLeitung.finishing { await control.displayed() } } }
                 // Noch offene Löschungen nachholen und vor dem Weglegen den letzten Stand übertragen.
                 if phase == .active { Abgleich.shared.changed(); KalenderZugang.shared.changed() }
                 // Die Zeit ist weitergegangen, und die Erlaubnis kann sich geändert haben.
