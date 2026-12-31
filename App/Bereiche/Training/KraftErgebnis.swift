@@ -78,7 +78,7 @@ struct KraftErgebnis: View {
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 50).padding(.bottom, 7)
             if let load = finished.load { KraftBelastung(score: load.score, level: load.level, isShown: isShown).modifier(KraftAuftritt(isShown: isShown, place: 0)) }
-            KraftWerte(values: values).modifier(KraftAuftritt(isShown: isShown, place: 1))
+            KraftWerte(values: model.values(of: session)).modifier(KraftAuftritt(isShown: isShown, place: 1))
             ForEach(finished.records) { best in
                 KraftRekordkarte(name: model.exerciseName(best.exerciseID), best: best).modifier(KraftAuftritt(isShown: isShown, place: 2))
             }
@@ -90,21 +90,6 @@ struct KraftErgebnis: View {
     }
 
     private var subtitle: String { TrainingText.joined([TrainingText.shortDate(session.start), Format.time(session.start)] + [finished.week].compactMap { $0 }) }
-
-    /// Was fehlt, steht als „–“ da und nie als 0.
-    private var values: [KraftWerte.Wert] {
-        let work = session.blocks.flatMap(\.sets).filter(\.kind.countsAsWork), reps = work.filter { !$0.isTimed }.map(\.reps).reduce(0, +)
-        // Unter einer halben Kilokalorie oder Sekunde stünde gerundet eine 0 da.
-        let energy = model.energy(of: session).flatMap { $0.active >= 0.5 ? $0 : nil }, lifting = session.secondsInSets.flatMap { $0 >= 0.5 ? $0 : nil }
-        return [
-            KraftWerte.Wert(name: "Aktive Dauer", text: lifting.map { TrainingText.length($0) }),
-            KraftWerte.Wert(name: "Gesamtdauer", text: TrainingText.length(session.activeSeconds(from: session.start, to: session.end ?? session.start))),
-            KraftWerte.Wert(name: "Wiederholungen", text: reps > 0 ? Format.number(Double(reps)) : nil),
-            KraftWerte.Wert(name: "Gewicht gesamt", text: session.volumeKg > 0 ? "\(Format.number(session.volumeKg)) kg" : nil),
-            KraftWerte.Wert(name: "Aktive Energie", text: energy.map { "\($0.isMeasured ? "" : "ca. ")\(Format.number($0.active)) kcal" }),
-            KraftWerte.Wert(name: "Energie gesamt", text: energy?.total.map { "ca. \(Format.number($0)) kcal" }),
-        ]
-    }
 
     // MARK: Knöpfe
 
@@ -135,17 +120,9 @@ struct KraftErgebnis: View {
     @ViewBuilder private func sheetContent(_ sheet: Blatt) -> some View {
         switch sheet {
         case .adapt(let routine): KraftRoutineAnpassen(routine: routine, session: finished.full) { hasAdapted = true }
-        case .create(let routine): RoutineEditor(routine: routine).onDisappear { link(to: routine.id) }
-        case .training(let workout): RisingPage { TrainingDetailView(workout: workout) }
+        case .create(let routine): RoutineEditor(routine: routine).onDisappear { if model.link(session.id, to: routine.id) { hasAdapted = true } }
+        case .training(let workout): RisingPage { TrainingDetailView(workout: workout, isAfterTraining: true) }
         }
-    }
-
-    /// Das Training gehört ab jetzt zur neuen Routine, falls sie gesichert wurde.
-    private func link(to id: UUID) {
-        guard model.data.routines.contains(where: { $0.id == id }) else { return }
-        hasAdapted = true
-        let own = session.id
-        model.update(\.sessions, recompute: false) { list in if let i = list.firstIndex(where: { $0.id == own }) { list[i].routineID = id } }
     }
 }
 
@@ -223,7 +200,7 @@ private struct KraftBelastung: View {
 }
 
 /// Die Zahlen des Trainings, zwei nebeneinander, in größter Schrift untereinander.
-private struct KraftWerte: View {
+struct KraftWerte: View {
     struct Wert: Identifiable { let name: String, text: String?; var id: String { name } }
     @Environment(\.dynamicTypeSize) private var typeSize
     let values: [Wert]
@@ -265,8 +242,9 @@ private struct KraftRekordkarte: View {
 }
 
 /// Eine Übung mit allen erledigten Sätzen.
-private struct KraftSatzkarte: View {
+struct KraftSatzkarte: View {
     let name: String, equipment: Equipment?, sets: [StrengthSet], records: Set<UUID>
+    var note = ""
     /// Aufwärmen steht dabei, zählt aber nicht mit.
     private var count: Int { let work = sets.filter(\.kind.countsAsWork).count; return work > 0 ? work : sets.count }
     var body: some View {
@@ -280,6 +258,7 @@ private struct KraftSatzkarte: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             KapselFluss(spacing: 5, rowSpacing: 5) { ForEach(sets) { set in chip(set) } }
+            if !note.isEmpty { Text.ganz(note).font(.footnote).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(.vertical, -5).fitnessCard()
     }

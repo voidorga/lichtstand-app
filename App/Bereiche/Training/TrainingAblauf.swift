@@ -6,8 +6,10 @@ import Observation
 struct TrainingStart {
     var title: String, routineID: UUID?
     var planID: UUID?, unitID: UUID?
-    init(title: String, routineID: UUID? = nil, planID: UUID? = nil, unitID: UUID? = nil) {
-        self.title = title; self.routineID = routineID; self.planID = planID; self.unitID = unitID
+    /// Übungen ohne Routine, etwa beim Wiederholen eines freien Trainings.
+    var blocks: [ExerciseBlock]
+    init(title: String, routineID: UUID? = nil, planID: UUID? = nil, unitID: UUID? = nil, blocks: [ExerciseBlock] = []) {
+        self.title = title; self.routineID = routineID; self.planID = planID; self.unitID = unitID; self.blocks = blocks
     }
 }
 
@@ -53,7 +55,7 @@ final class TrainingAblauf {
     func start(_ start: TrainingStart, model: AppModel) {
         if let control, !control.isClosed { open(); return }
         if control == nil, let open = model.openSession { take(open, model: model); self.open(); return }
-        let blocks = model.data.routines.first { $0.id == start.routineID }?.blocks.map { model.prefilled($0) } ?? []
+        let blocks = (model.data.routines.first { $0.id == start.routineID }?.blocks ?? start.blocks).map { model.prefilled($0) }
         let session = StrengthSession(routineID: start.routineID, title: start.title, blocks: blocks, live: LiveTraining(planID: start.planID, unitID: start.unitID))
         model.update(\.sessions, recompute: false) { $0.append(session) }
         take(session, model: model)

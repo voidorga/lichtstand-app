@@ -519,3 +519,15 @@ final class KraftSteuerung {
         KraftAnzeige.end(except: nil)
     }
 }
+
+extension AppModel {
+    /// Die Sätze eines beendeten Trainings, die damals ein Rekord waren, gerechnet wie währenddessen.
+    func recordSets(of session: StrengthSession) -> Set<UUID> {
+        let before = finishedSessions.filter { $0.id != session.id && $0.start < session.start }.flatMap(\.blocks)
+        var result = Set<UUID>()
+        for id in Set(session.blocks.map(\.exerciseID)) {
+            result.formUnion(StrengthMath.records(in: TrainingSets.counted(session.blocks, exerciseID: id), since: TrainingSets.counted(before, exerciseID: id)).map(\.setID))
+        }
+        return result
+    }
+}

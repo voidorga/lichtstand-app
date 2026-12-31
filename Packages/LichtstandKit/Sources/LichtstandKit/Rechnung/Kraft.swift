@@ -54,12 +54,16 @@ public enum StrengthMath {
     /// Der wichtigste Rekord.
     public static func record(in now: [StrengthSet], since before: [StrengthSet]) -> StrengthRecord? { records(in: now, since: before).first }
     /// Bei wie vielen Übungen ein Training alle früheren schlägt, für die Zahl am Ende eines Plans. Spätere in der Liste zählen nicht.
-    public static func recordCount(in session: StrengthSession, earlier sessions: [StrengthSession]) -> Int {
+    public static func recordCount(in session: StrengthSession, earlier sessions: [StrengthSession]) -> Int { recordExercises(in: session, earlier: sessions).count }
+    /// Welche das sind, in der Reihenfolge des Trainings.
+    static func recordExercises(in session: StrengthSession, earlier sessions: [StrengthSession]) -> [String] {
         let before = sessions.filter { $0.id != session.id && $0.start < session.start }.flatMap(\.blocks)
-        return Set(session.blocks.map(\.exerciseID)).filter { id in
+        var seen = Set<String>()
+        return session.blocks.map(\.exerciseID).filter { id in
+            guard seen.insert(id).inserted else { return false }
             func sets(_ blocks: [ExerciseBlock]) -> [StrengthSet] { blocks.filter { $0.exerciseID == id }.flatMap(\.sets) }
             return record(in: sets(session.blocks), since: sets(before)) != nil
-        }.count
+        }
     }
 
     private static func volume(_ set: StrengthSet) -> Double { set.weightKg * Double(set.reps) }

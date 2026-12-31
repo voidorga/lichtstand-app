@@ -397,6 +397,68 @@ public extension StrengthSession {
         }
     }
 
+    // MARK: Nachtragen und bearbeiten
+
+    /// Ein früheres Training mit den Sätzen einer Routine. Sie gelten als erledigt, Zeiten je Satz gibt es keine. Sätze ohne Angabe fallen weg.
+    init(backfilling blocks: [ExerciseBlock], routineID: UUID?, title: String, start: Date, minutes: Int, effort: Double?) {
+        self.init(routineID: routineID, title: title, start: start, blocks: blocks, effort: effort)
+        end = start.addingTimeInterval(Double(max(1, minutes)) * 60)
+        finishEditing()
+    }
+
+    /// So steht ein beendetes Training zum Bearbeiten da: nur mit dem, was erledigt ist.
+    var editable: StrengthSession {
+        var copy = self
+        var kept: [ExerciseBlock] = []
+        for var block in blocks { block.sets.removeAll { !$0.done }; if !block.sets.isEmpty { kept.append(block) } }
+        copy.blocks = kept
+        return copy
+    }
+
+    /// Nach dem Bearbeiten ist alles erledigt, was eine Angabe hat. Was keine hat, fällt weg, samt leeren Übungen.
+    mutating func finishEditing() {
+        var kept: [ExerciseBlock] = []
+        for var block in blocks {
+            block.sets.removeAll { $0.reps <= 0 && ($0.seconds ?? 0) <= 0 }
+            for s in block.sets.indices { block.sets[s].done = true }
+            if !block.sets.isEmpty { kept.append(block) }
+        }
+        blocks = kept
+    }
+
+    /// Vom ersten bis zum letzten festgehaltenen Satz. `nil` ohne Satzzeiten, etwa nachgetragen.
+    var setTimes: ClosedRange<Date>? {
+        let times: [Date] = blocks.flatMap(\.sets).flatMap { (set: StrengthSet) -> [Date] in [set.startedAt, set.finishedAt].compactMap { $0 } }
+        guard let first = times.min(), let last = times.max() else { return nil }
+        return first...last
+    }
+
+    /// Um so viel wandern die Satzzeiten bei einem neuen Beginn und Ende mit. Gleich lang heißt verschoben, sonst bleiben sie, wo sie waren, solange sie hineinpassen.
+    /// `nil`: Sie passen gar nicht hinein, dann stimmte die Zeit in den Sätzen nicht mehr. Eine Minute Spielraum, denn gewählt wird ohne Sekunden.
+    func shift(start new: Date, end last: Date) -> TimeInterval? {
+        let moved = new.timeIntervalSince(start)
+        guard let times = setTimes else { return moved }
+        let old = end.map { $0.timeIntervalSince(start) } ?? 0, isSameLength = abs(last.timeIntervalSince(new) - old) < 1
+        return (isSameLength ? [moved, 0] : [0, moved]).first {
+            times.lowerBound.addingTimeInterval($0 + 60) >= new && times.upperBound.addingTimeInterval($0 - 60) <= last
+        }
+    }
+
+    /// Neuer Beginn und neues Ende eines beendeten Trainings. Satzzeiten und Unterbrechungen wandern mit, wie `shift` es sagt, und liegen danach dazwischen.
+    mutating func retime(start new: Date, end last: Date) {
+        let shift = self.shift(start: new, end: last) ?? new.timeIntervalSince(start)
+        func moved(_ date: Date) -> Date { max(date.addingTimeInterval(shift), new) }
+        start = new
+        interruptions = interruptions?.map { TrainingInterruption(start: moved($0.start), end: $0.end.map(moved)) }.filter { $0.end.map { $0 > new } ?? true }
+        for b in blocks.indices {
+            for s in blocks[b].sets.indices {
+                blocks[b].sets[s].startedAt = blocks[b].sets[s].startedAt.map(moved)
+                blocks[b].sets[s].finishedAt = blocks[b].sets[s].finishedAt.map(moved)
+            }
+        }
+        close(at: last)
+    }
+
     // MARK: Hilfen
 
     /// Ein begonnener Satz endet mit seinem Satz, eine Pause mit dem Satz davor oder sobald danach nichts mehr offen ist.

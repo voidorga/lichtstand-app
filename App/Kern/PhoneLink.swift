@@ -208,6 +208,7 @@ extension AppModel {
         case .finishedStrength(let session):
             var done = session.restoringCooldown(from: data.routines)
             if done.end == nil { done.end = Date() }
+            done.isFromWatch = true
             update(\.sessions) { list in list.removeAll { $0.id == done.id }; list.append(done) }
             // Die Uhr meldet sich erst nach dem Aufräumen beim Laden. Eine dort benutzte mitgelieferte Routine ist dann wieder da.
             let missing = StarterRoutines.missing([done.routineID].compactMap { $0 }, in: data.routines)

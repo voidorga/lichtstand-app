@@ -78,7 +78,7 @@ final class BilderTests: XCTestCase {
         Bediener.release(.laden)
         XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Der Vorschlag wartet weiter, obwohl alles gelesen ist")
         user.expect("Rückgängig"); user.settle(); user.photograph("laden-uebernommen", in: self)
-        user.tap(user.app.buttons["Schließen"].firstMatch); user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Trainingspläne"])
         user.expect("Laufplan"); user.tap("Laufplan")
         // Weiter geht es in der zweiten Woche: Der Lauf aus der ersten ist abgehakt.
         user.expect("Pausiert: Woche 2 wartet auf dich"); user.settle(); user.photograph("laden-plan-haken", in: self)
@@ -90,7 +90,7 @@ final class BilderTests: XCTestCase {
     func testPlanNachLadefehler() {
         let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-plan-wartet", "-ladefehler-einmal"])
         user.expect("Laden hat nicht geklappt", timeout: 30); user.tap("Erneut versuchen")
-        user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
+        user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Trainingspläne"])
         user.tap("Laufplan"); user.tap("Plan ändern"); user.tap("Pausieren")
         user.expect("liest gerade noch deine Trainings"); user.photograph("ladefehler-pausieren", in: self)
         user.tap("Plan ändern"); user.expect("Pausieren"); user.settle()
@@ -249,9 +249,9 @@ final class BilderTests: XCTestCase {
 
     /// Dasselbe im Bereich Fitness: Beim Rollen rechnet kein Diagramm mit, keine Glaskante zeichnet sich neu, und das Bild sieht aus wie das Diagramm.
     func testRollenFitness() {
-        // Nur die ersten beiden haben Karten mit Glaskante, ohne sie zählt die App keine Neigungen. Die Übung passt in normaler Schrift fast ganz auf das große iPhone und rollt deshalb in großer.
+        // Keine dieser Seiten hat noch Karten mit Glaskante, ohne sie zählt die App keine Neigungen. Die Startseite hat keine Diagramme zum Streichen. Die Übung passt in normaler Schrift fast ganz auf das große iPhone und rollt deshalb in großer.
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        for (screen, hasGlass, more) in [("training", true, []), ("trainingsdetail", true, []), ("trainingsbelastung", false, []), ("ausdauer", false, []), ("krafttraining", false, []), ("uebung", false, large)] as [(String, Bool, [String])] {
+        for (screen, hasGlass, more) in [("trainingsdetail", false, []), ("trainingsbelastung", false, []), ("ausdauer", false, []), ("krafttraining", false, []), ("uebung", false, large)] as [(String, Bool, [String])] {
             let user = Bediener(screen, options: ["-wackeln"] + more); user.settle()
             for _ in 0..<10 where (user.drawings()?.pictures ?? 0) == 0 { user.settle() }
             guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
@@ -445,29 +445,23 @@ final class BilderTests: XCTestCase {
         user.feel("Schließen") { user.tap(bars["Einstellungen"].buttons["Schließen"]) }
         user.feel("Fitness in der Leiste") { user.tap(app.tabBars.buttons["Fitness"]) }
         user.feel("Menü öffnen") { user.tap(bars.buttons["Mehr"]) }
-        user.feel("Eintrag im Menü") { user.tap(app.buttons["Pläne"]) }
+        user.feel("Eintrag im Menü") { user.tap(app.buttons["Trainingspläne"]) }
         user.feel("Zurück aus den Plänen") { user.tap(bars.buttons.firstMatch) }
 
         let late = Bediener("nachtragen")
         late.settle()
-        late.feel("Liste der Sportarten") { late.tap("Sportart") }
-        XCTAssertTrue(late.app.buttons["Radfahren"].firstMatch.waitForExistence(timeout: 10), "Die Liste der Sportarten geht nicht auf")
-        late.tap(late.app.navigationBars.buttons.firstMatch); late.settle()
-        // Ein Feld, das mitwächst, führt XCTest als Textansicht.
-        let long = late.app.textViews.firstMatch, field = long.exists ? long : late.app.textFields.firstMatch
-        let day = late.app.datePickers.firstMatch.buttons.firstMatch, stepper = late.app.steppers.firstMatch
-        XCTAssertTrue(late.reach(stepper), "Der Stepper ist nicht zu sehen")
+        late.feel("Andere Gruppe") { late.tap(late.app.buttons["Ausdauer"].firstMatch) }
+        late.feel("Zeile für die Dauer") { late.tap(late.app.buttons["Dauer"].firstMatch) }
+        XCTAssertTrue(late.sheetTitle("Dauer").waitForExistence(timeout: 10), "Das Blatt für die Dauer geht nicht auf"); late.settle()
+        let stepper = late.app.steppers.firstMatch
         late.feel("Stepper") { late.tap(stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))) }
-        late.feel("Datum aufklappen") { late.tap(day) }
-        late.settle(); late.photograph("haptik-kalender", in: self)
-        let back = late.app.buttons.matching(NSPredicate(format: "label IN %@", ["Vorheriger Monat", "Letzter Monat", "Previous Month"])).firstMatch
-        late.feel("Monat zurück") { late.tap(back) }
+        late.feel("Übliche Dauer") { late.tap(late.app.buttons["45 min"].firstMatch) }
+        late.feel("Dauer übernehmen") { late.tap(late.app.buttons["Fertig"].firstMatch) }
+        XCTAssertTrue(late.sheetTitle("Dauer").waitForNonExistence(timeout: 8)); late.settle()
+        late.feel("Anstrengung") { late.tap("Anstrengung 6 von 10") }
+        late.tap(late.app.buttons["Name"].firstMatch) { late.sheetTitle("Name").waitForExistence(timeout: 8) }
         late.settle()
-        late.feel("Tag im Kalender") { late.tap(late.app.buttons.matching(NSPredicate(format: "label CONTAINS ' 15. '")).firstMatch) }
-        late.feel("Neben den Kalender", 0) { late.tap(late.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06))) }
-        late.settle()
-        XCTAssertTrue(late.reach(field), "Das Textfeld ist nicht zu sehen")
-        late.feel("Textfeld") { late.tap(field) }
+        late.feel("Textfeld") { late.tap(late.app.textFields.firstMatch) }
 
         let plates = Bediener("scheiben"), weights = plates.app.segmentedControls.firstMatch.buttons
         plates.settle()
@@ -478,7 +472,8 @@ final class BilderTests: XCTestCase {
 
         // Fitness: Play und Haken spielen am Knopf, der gesperrte zweite Tipp eines Doppeltipps nichts.
         let lift = Bediener("training", options: ["-meldung-steht"]), running = lift.app
-        lift.feel("Training starten") { lift.tap("Ganzkörper A starten") }
+        lift.openRoutine("Ganzkörper A")
+        lift.feel("Training starten") { lift.tap(running.buttons["Starten"].firstMatch) }
         lift.expect("Training ändern"); lift.settle()
         lift.feel("Play am Satz") { lift.tap("Aufwärmsatz 1 starten") }
         lift.expect("Aufwärmsatz 1 läuft")

@@ -74,9 +74,10 @@ public extension ButtonStyle where Self == MainButtonStyle {
 public struct FitnessButtonStyle: ButtonStyle {
     /// `main`: die eine Haupthandlung. `second`: der Knopf darunter auf einer Seite, `quiet` in einem Blatt. `remove`: wie `quiet`, löscht aber etwas.
     public enum Kind: Sendable { case main, second, quiet, remove }
-    let kind: Kind, haptic: Haptic?
+    let kind: Kind, haptic: Haptic?, height: CGFloat
     @Environment(\.isEnabled) private var isEnabled
-    public init(_ kind: Kind = .main, haptic: Haptic? = .tap) { self.kind = kind; self.haptic = haptic }
+    /// `height`: kleiner nur in einer Karte, nie unter 44.
+    public init(_ kind: Kind = .main, haptic: Haptic? = .tap, height: CGFloat = 54) { self.kind = kind; self.haptic = haptic; self.height = height }
 
     private var fill: Color {
         guard isEnabled else { return Theme.cardStrong }
@@ -85,7 +86,7 @@ public struct FitnessButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).foregroundStyle(!isEnabled ? Theme.textSoft : kind == .remove ? Theme.Fitness.danger : Theme.text).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .frame(maxWidth: .infinity, minHeight: 54).background(fill, in: MainButtonStyle.shape)
+            .frame(maxWidth: .infinity, minHeight: max(height, 44)).background(fill, in: MainButtonStyle.shape)
             .overlay { MainButtonStyle.shape.strokeBorder(Theme.Fitness.buttonRim) }.contentShape(MainButtonStyle.shape)
             .opacity(configuration.isPressed ? 0.75 : 1)
             .pressHaptic(haptic, isPressed: configuration.isPressed)
@@ -94,7 +95,7 @@ public struct FitnessButtonStyle: ButtonStyle {
 public extension ButtonStyle where Self == FitnessButtonStyle {
     static var fitness: FitnessButtonStyle { FitnessButtonStyle() }
     /// `haptic: nil` nur, wo die Handlung selbst spielt, etwa weil ein gesperrter zweiter Tipp still bleibt.
-    static func fitness(_ kind: FitnessButtonStyle.Kind, haptic: Haptic? = .tap) -> FitnessButtonStyle { FitnessButtonStyle(kind, haptic: haptic) }
+    static func fitness(_ kind: FitnessButtonStyle.Kind, haptic: Haptic? = .tap, height: CGFloat = 54) -> FitnessButtonStyle { FitnessButtonStyle(kind, haptic: haptic, height: height) }
 }
 
 // MARK: Überschriften
@@ -122,12 +123,18 @@ private extension View { func scaledTitle() -> some View { modifier(ScaledTitle(
 
 /// Überschrift eines Abschnitts. Knöpfe rechts daneben bekommen von selbst die volle Trefferfläche.
 public struct SectionHeader<Trailing: View>: View {
-    let title: String, trailing: Trailing
-    public init(_ title: String, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) { self.title = title; self.trailing = trailing() }
+    let title: String, detail: String?, trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// `detail`: ruhiger Zusatz neben der Überschrift, etwa „30 Tage“. In sehr großer Schrift steht er darunter.
+    public init(_ title: String, detail: String? = nil, @ViewBuilder trailing: () -> Trailing = { EmptyView() }) { self.title = title; self.detail = detail; self.trailing = trailing() }
     public var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // Drei Texte nebeneinander passen in sehr großer Schrift nicht.
+        let isStacked = typeSize.isAccessibilitySize && detail != nil
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.l)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 5))
+        layout {
             Text.ganz(title).font(.sectionTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-            Spacer()
+            if let detail { Text.ganz(isStacked ? detail : "· \(detail)", spoken: detail).font(.footnote.weight(.medium)).foregroundStyle(Theme.textSoft) }
+            if !isStacked { Spacer(minLength: Theme.Space.s) }
             // Die Trefferfläche ragt über die Zeile hinaus, damit der Abstand zur Karte gleich bleibt.
             trailing.font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
                 .buttonStyle(TextButtonStyle(alignment: .trailing)).infoAtEdge().padding(.vertical, -Theme.Space.m)
@@ -265,19 +272,20 @@ public struct PillPicker<Item: Hashable>: View {
 
 /// Hinweis zum Tag: Emoji, Titel, Text, der ausläuft, Uhrzeit und Pfeil.
 public struct InsightCard: View {
-    let emoji: String, title: String, text: String, stamp: String?
+    let emoji: String?, title: String, text: String, stamp: String?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var fullHeight: CGFloat = 0
     @State private var shownHeight: CGFloat = 0
-    public init(emoji: String, title: String, text: String, stamp: String? = nil) { self.emoji = emoji; self.title = title; self.text = text; self.stamp = stamp }
+    /// Ohne `emoji` ist die Karte ruhig und nur so hoch wie ihr Text, so steht sie im Bereich Fitness.
+    public init(emoji: String?, title: String, text: String, stamp: String? = nil) { self.emoji = emoji; self.title = title; self.text = text; self.stamp = stamp }
     /// „+23 %“ bleibt in einer Zeile.
     private var glued: Text { Text.ganz(text.replacingOccurrences(of: " %", with: "\u{A0}%")) }
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: 6) { Text.ganz(emoji).accessibilityHidden(true); Text.ganz(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
+            HStack(spacing: 6) { if let emoji { Text.ganz(emoji).accessibilityHidden(true) }; Text.ganz(title).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
                 .font(.headline).foregroundStyle(Theme.text)
             // Der unsichtbare Text gibt vier Zeilen Höhe vor, der sichtbare läuft darin aus, ohne „…“ am Ende.
-            glued.lineLimit(4, reservesSpace: true).hidden().frame(maxWidth: .infinity, alignment: .leading)
+            glued.lineLimit(4, reservesSpace: emoji != nil).hidden().frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
                 .overlay(alignment: .topLeading) {
                     glued.foregroundStyle(Theme.text.opacity(0.92)).fixedSize(horizontal: false, vertical: true)
@@ -293,7 +301,7 @@ public struct InsightCard: View {
             }.padding(.bottom, -Theme.Space.xs)
         }
         .multilineTextAlignment(.leading)
-        .glassCard(featured: true)
+        .glassCard(featured: emoji != nil)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(title). \(text)")
     }
     /// Der Text ist länger als die vier Zeilen der Karte.

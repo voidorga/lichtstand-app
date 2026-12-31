@@ -18,6 +18,8 @@ final class KopfleisteTests: XCTestCase {
         "plan", "planBearbeiten", "planPausiert",
         // „planSelbst“: nach den Maßen im Code auf dem größten iPhone ganz zu sehen, auf dem Bild noch nicht nachgesehen.
         "planSelbst",
+        // Ebenso nach den Maßen: sechs Zeilen und ein Knopf, bei „nachtragen“ dazu die Skala.
+        "fitnessBearbeiten", "nachtragen",
         "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "routinen", "scheiben", "start", "trinken", "uebersicht", "verlauf", "weckerStellen", "ziele", "zyklusEinstellungen"
     ]
     private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "uebersicht", "zyklusEinstellungen"]
@@ -28,7 +30,7 @@ final class KopfleisteTests: XCTestCase {
     private static let sheets = [
         "schlaf": [Sheet(name: "schlaf-erklaerung", button: "Erklärung"), Sheet(name: "schlafbedarf", button: "Schlafbedarf letzte Nacht")],
         "verlauf": [Sheet(name: "verlauf-erklaerung", button: "Erklärung")],
-        "training": [Sheet(name: "training-tag", button: "Tag wählen"), Sheet(name: "training-erklaerung", button: "Erklärung zu Trainingsstand")],
+        "trainingsbelastung": [Sheet(name: "training-erklaerung", button: "Erklärung zu Trainingsstand")],
         "planBearbeiten": [Sheet(name: "plan-einheit", button: "Einheit am Montag hinzufügen", bar: "Neue Einheit", close: "Abbrechen")]
     ]
 
@@ -48,6 +50,7 @@ final class KopfleisteTests: XCTestCase {
     func testEinstellungen() { roll(["einstellungen", "profil", "uebersicht", "mitteilungen", "datenSichern", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
     func testTraining() {
         roll(["plaene", "plan", "planVorlagen", "planVorschau", "planSelbst", "routinen", "uebung", "eigeneUebung", "muskeln", "trainingsbelastung", "ausdauer", "krafttraining", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer",
+              "trainings", "trainingskalender", "trainingKraft", "trainingBearbeiten", "fitnessBearbeiten",
               // „planPausiert“ ändert den Beispielplan und steht deshalb am Ende.
               "zeitplan", "vorDemStart", "routineVorDemStart", "trainingsfotos", "trainingMitFotos", "planPausiert"])
     }

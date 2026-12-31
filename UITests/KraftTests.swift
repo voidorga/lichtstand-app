@@ -7,9 +7,9 @@ final class KraftTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     /// Öffnet „Ganzkörper A“: zwei Aufwärmsätze und drei Arbeitssätze Kniebeuge zuerst, am Ende eine Halteübung.
-    private func begin(_ start: String = "Ganzkörper A starten", options: [String] = []) -> Bediener {
+    private func begin(_ routine: String? = "Ganzkörper A", options: [String] = []) -> Bediener {
         let user = Bediener("training", options: ["-meldung-steht", "-umbruch"] + options)
-        user.tap(start)
+        user.startTraining(routine)
         user.expect("Training ändern"); user.settle()
         return user
     }
@@ -89,7 +89,7 @@ final class KraftTests: XCTestCase {
 
     /// Die Pause endet, sobald danach nichts mehr offen ist. Sonst stünde Play da und täte nichts.
     func testLetzteOffeneSaetzeLoeschen() {
-        let user = begin("Freies Training")
+        let user = begin(nil)
         guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
         user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
         user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft")
@@ -437,7 +437,7 @@ final class KraftTests: XCTestCase {
     }
 
     func testFreiesTraining() {
-        let user = begin("Freies Training")
+        let user = begin(nil)
         user.expect("Womit fängst du an?")
         XCTAssertFalse(user.app.buttons["trainingsleiste"].exists, "Ohne Sätze steht eine Leiste da, die nichts startet")
         user.photograph("kraft-leer", in: self); see(small: user, "ohne Übung")
@@ -490,7 +490,7 @@ final class KraftTests: XCTestCase {
     /// Anstrengung wählen, sichern, Ergebnis ansehen. Ein Doppeltipp sichert einmal und trifft danach nicht „Fertig“.
     func testAbschluss() {
         let user = Bediener("training", options: ["-meldung-steht", "-umbruch", "-konfetti-steht"]), before = entries("Ganzkörper A", user)
-        user.tap("Ganzkörper A starten"); user.expect("Training ändern"); user.settle()
+        user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
         liftRecord(user); end(user)
         let dial = user.app.descendants(matching: .any)["anstrengung"].firstMatch
         XCTAssertEqual(dial.value as? String, "6 von 10, Fordernd")
@@ -526,7 +526,7 @@ final class KraftTests: XCTestCase {
     /// Die Routine ändert sich nur nach einem Tipp und nur in dem, was eingeschaltet ist. Auch unter „Training ansehen“ gelöscht ist das Training weg.
     func testRoutineAnpassen() {
         let user = Bediener("training", options: ["-meldung-steht", "-umbruch"]), before = entries("Ganzkörper A", user)
-        user.tap("Ganzkörper A starten"); user.expect("Training ändern"); user.settle()
+        user.startTraining("Ganzkörper A"); user.expect("Training ändern"); user.settle()
         liftRecord(user); end(user)
         user.tap("Training sichern"); user.expect("Routine anpassen"); user.settle()
         openAdapt(user)
@@ -547,16 +547,17 @@ final class KraftTests: XCTestCase {
         user.settle()
         user.tap(user.app.buttons["Optionen für das Training"].firstMatch) { onTop("Training löschen", user) != nil }
         guard let delete = onTop("Training löschen", user) else { return XCTFail("„Training löschen“ fehlt im Menü") }
-        user.tap(delete) { user.app.buttons["Löschen"].firstMatch.waitForExistence(timeout: 8) }
+        let question = user.app.alerts["Training löschen?"]
+        user.tap(delete) { question.waitForExistence(timeout: 8) }
         user.settle()
-        user.tap(user.app.buttons["Löschen"].firstMatch) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
+        user.tap(question.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
         user.settle()
         XCTAssertEqual(entries("Ganzkörper A", user), before, "Das gelöschte Training steht noch in der Liste")
     }
 
     /// Ohne Routine wird daraus eine neue. Löschen nimmt das gesicherte Training wieder weg.
     func testAbschlussOhneRoutine() {
-        let user = begin("Freies Training")
+        let user = begin(nil)
         guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
         user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
         // Zwei Aufwärmsätze zuerst: Erst mit dem dritten gibt es etwas, woraus eine Routine wird.
@@ -644,10 +645,13 @@ final class KraftTests: XCTestCase {
         } while Date().timeIntervalSince(start) < 8
         return nil
     }
-    /// Karten zu diesem Training unter „Heutige Aktivität“. Sie nennen die Zeit, das trennt sie von Routinen mit demselben Namen.
+    /// Karten zu diesem Training unter „Heutige Aktivität“. Sie nennen Sätze und keine Übungen, das trennt sie von Einheiten und Routinen mit demselben Namen.
     private func entries(_ title: String, _ user: Bediener) -> Int {
+        // Nach dem Training steht noch die Seite der Routine da, von der aus es begann.
+        let back = user.app.navigationBars.buttons.firstMatch
+        if !user.element("Heutige Aktivität").exists, user.app.buttons["Starten"].firstMatch.exists { user.tap(back) { user.app.buttons["Starten"].firstMatch.waitForNonExistence(timeout: 8) } }
         user.expect("Heutige Aktivität"); user.settle()
-        return user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' bis '", title)).count
+        return user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' min' AND NOT label CONTAINS 'Übung' AND identifier != 'training-klein'", title)).count
     }
 
     private func see(small user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {

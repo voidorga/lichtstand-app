@@ -624,6 +624,20 @@ struct Bediener {
         tap(button, file: file, line: line) { sheetTitle(title ?? name).waitForExistence(timeout: 10) }
     }
 
+    /// Krafttraining von der Startseite Fitness aus. Ohne Namen beginnt es leer, über das Menü hinter dem Plus.
+    func startTraining(_ routine: String?, file: StaticString = #filePath, line: UInt = #line) {
+        guard let routine else { open(tab: "Eintragen", file: file, line: line); tap("Krafttraining leer starten", file: file, line: line); return }
+        openRoutine(routine, file: file, line: line)
+        tap(app.buttons["Starten"].firstMatch, file: file, line: line) { element("Training ändern").waitForExistence(timeout: 10) }
+    }
+    /// Die Kachel heißt genau wie die Routine, eine Einheit oder ein Training mit demselben Namen nennt auch den Umfang.
+    func openRoutine(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let tile = app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
+        guard tile.isThere(within: 8), scroll(to: tile) else { XCTFail("Die Routine „\(name)“ fehlt auf der Startseite", file: file, line: line); return }
+        tap(tile, file: file, line: line) { app.buttons["Starten"].firstMatch.waitForExistence(timeout: 10) }
+        settle()
+    }
+
     /// Im Journal steht heute genau so viel Wasser, z. B. „250 ml“. „1.250 ml“ zählt nicht.
     func expectWater(_ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) { expectDrink("Wasser", amount, timeout: timeout, file: file, line: line) }
     func expectDrink(_ drink: String, _ amount: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {

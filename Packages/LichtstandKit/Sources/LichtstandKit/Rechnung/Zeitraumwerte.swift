@@ -240,6 +240,20 @@ public extension TrainingAnalysis {
         return StrengthPeriod(total: sum > 0 ? sum : nil, trainings: entries.count, bars: AnalysisBar.make(period, until: today, values, trained: entries.map(day)), exerciseID: nil, trends: trends)
     }
 
+    /// Sätze oder Gewicht im Zeitraum, Tag für Tag zusammengezählt. Der letzte Wert ist die Summe. Leer, wenn nichts zusammenkam.
+    func strengthGrowth(_ metric: StrengthPeriod.Metric, _ period: AnalysisPeriod, calendar: Calendar = .current) -> [Double] {
+        let from = period.start(until: today), count = today.number - from.number + 1
+        var days = [Double](repeating: 0, count: count)
+        for entry in strength {
+            let place = DayKey(entry.start, calendar: calendar).number - from.number
+            guard days.indices.contains(place) else { continue }
+            switch metric { case .weight: days[place] += entry.volume; case .sets: days[place] += Double(entry.sets); case .duration: days[place] += entry.minutes ?? 0; case .oneRepMax: break }
+        }
+        var sum = 0.0
+        let grown = days.map { value -> Double in sum += value; return sum }
+        return sum > 0 ? grown : []
+    }
+
     /// Häufigste Übung zuerst, bei Gleichstand die zuletzt trainierte. `entries`: das neueste zuerst.
     private static func trends(_ entries: [StrengthEntry], isOneRepMax: Bool) -> [ExerciseTrend] {
         var order: [String] = [], lifts: [String: [(date: Date, lift: StrengthEntry.Lift)]] = [:]

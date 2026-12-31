@@ -12,6 +12,8 @@ enum Pruefansicht: String, CaseIterable {
     case plaene, plan, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, muskelnSaetze, trainingsbelastung, trainingsbelastungCardio, ausdauer, krafttraining, kraftMaximum, marker, katalog, puls, altersverlauf
     /// Planseiten in anderen Zuständen, siehe `PlanBeispiel`.
     case plaeneAlle, plaeneLeer, planPausiert, planGeschafft, planRuhewochen, zeitplan, vorDemStart, routineVorDemStart, einheitVerpasst
+    /// Verlauf, Kalender und Bearbeiten im Bereich Fitness. „trainingKraft“ ist ein Krafttraining mit Sätzen.
+    case trainings, trainingskalender, fitnessBearbeiten, trainingKraft, trainingBearbeiten
     /// Seiten von „Plan erstellen“.
     case planVorlagen, planVorschau, planSelbst
     /// Fotos an einem beendeten Training, siehe `TrainingsfotosBeispiel`.
@@ -245,6 +247,9 @@ enum Pruefansicht: String, CaseIterable {
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(day: .today)
         case .nachtragen: TrainingEintragenView()
+        case .fitnessBearbeiten: FitnessBearbeiten(home: model.data.settings.fitness)
+        case .trainingBearbeiten:
+            if let workout = model.trainingHistory.first(where: { model.strengthSession(for: $0) != nil }) { TrainingBearbeiten(workout: workout, session: model.strengthSession(for: workout)) }
         case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
         case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
@@ -301,6 +306,9 @@ enum Pruefansicht: String, CaseIterable {
         case .trainingsdetail:
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .trainingMitFotos: TrainingsfotosBeispiel(showsDetail: true)
+        case .trainings: TrainingVerlauf()
+        case .trainingskalender: TrainingKalender(day: .constant(.today))
+        case .trainingKraft: if let workout = model.trainingHistory.first(where: { model.strengthSession(for: $0) != nil }) { TrainingDetailView(workout: workout) }
         case .plaene: PlaeneView()
         case .plan: if let plan = model.data.plans.first { PlanDetailView(planID: plan.id) }
         case .plaeneAlle: PlanBeispiel(show: .all)

@@ -63,7 +63,7 @@ final class AblaufTests: XCTestCase {
     /// Dasselbe beim Training: Pause beginnen, verkürzen, mit dem nächsten Satz beenden und danach die Rückfrage öffnen.
     func testTrainingspauseOhneMitteilungsdienst() {
         let user = Bediener("training", options: ["-mitteilungen-haengen", "-meldung-steht"])
-        user.tap("Ganzkörper A starten")
+        user.startTraining("Ganzkörper A")
         user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
         user.expect("Pause läuft"); user.tap("15 Sekunden kürzer")
         user.tap("Nächsten Satz starten")
@@ -95,7 +95,7 @@ final class AblaufTests: XCTestCase {
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         for (suffix, options) in [("", []), ("-gross", large)] {
             let user = Bediener("heute", options: options + ["-umbruch"])
-            let first = user.app.buttons["Wasser"].firstMatch, settings = user.element("Einstellungen", in: .button)
+            let first = user.app.buttons["Krafttraining leer starten"].firstMatch, settings = user.element("Einstellungen", in: .button)
             XCTAssertTrue(settings.waitForExistence(timeout: 20), "„Einstellungen“ fehlt\(suffix)")
             let ring = user.app.scrollViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Erholung'")).firstMatch
             XCTAssertTrue(ring.waitForExistence(timeout: 30), "Der Ring „Erholung“ fehlt\(suffix)")
@@ -103,7 +103,7 @@ final class AblaufTests: XCTestCase {
             XCTAssertTrue(first.waitForExistence(timeout: 10), "Das Menü geht nicht auf\(suffix)"); user.settle()
             user.photograph("plus-menue\(suffix)", in: self)
             XCTAssertFalse(user.app.navigationBars["Eintragen"].exists, "Das Menü hat wieder eine Kopfleiste\(suffix)")
-            for name in ["Wasser", "Koffein", "Mahlzeit", "Training", "Gewicht", "Stimmung", "250 ml Wasser eintragen", "500 ml Wasser eintragen", "Filterkaffee mit 90 mg Koffein eintragen"] {
+            for name in ["Krafttraining leer starten", "Wasser", "Koffein", "Mahlzeit", "Training", "Gewicht", "Stimmung", "250 ml Wasser eintragen", "500 ml Wasser eintragen", "Filterkaffee mit 90 mg Koffein eintragen"] {
                 let button = user.app.buttons[name].firstMatch
                 guard button.exists else { XCTFail("„\(name)“ fehlt\(suffix)"); continue }
                 XCTAssertGreaterThanOrEqual(min(button.frame.width, button.frame.height), 43.5, "„\(name)“ ist zu klein\(suffix)")
@@ -234,7 +234,7 @@ final class AblaufTests: XCTestCase {
     /// Jeder Knopf öffnet genau sein Blatt. Danach ist die Seite wieder da, nicht das Menü. Gewicht und Stimmung melden sich über der Seite.
     func testPlusKnoepfe() {
         let user = Bediener("heute", options: ["-meldung-steht"])
-        for (name, title, close) in [("Wasser", "Wasser", "Schließen"), ("Koffein", "Koffein", "Schließen"), ("Mahlzeit", "Essen eintragen", "Fertig"), ("Training", "Training eintragen", "Abbrechen")] {
+        for (name, title, close) in [("Wasser", "Wasser", "Schließen"), ("Koffein", "Koffein", "Schließen"), ("Mahlzeit", "Essen eintragen", "Fertig"), ("Training", "Nachtragen", "Abbrechen")] {
             user.openEntry(name, title: title); user.settle()
             user.photograph("plus-\(name)", in: self)
             user.tap(user.app.buttons[close].firstMatch)
@@ -387,7 +387,7 @@ final class AblaufTests: XCTestCase {
 
     /// Ohne eigene Routine steht unter Fitness keine fremde, sondern ein Platz zum Anlegen. Danach steht dort nur die eigene.
     func testEigeneRoutineAnlegen() {
-        let user = Bediener("training", options: ["-eigene", "-frisch"]), new = user.app.buttons["Neue Routine anlegen"]
+        let user = Bediener("training", options: ["-eigene", "-frisch"]), new = user.app.buttons["Routine anlegen"]
         XCTAssertTrue(user.scroll(to: new), "Der Platz für eine neue Routine fehlt")
         XCTAssertFalse(user.element("Ganzkörper").exists, "Eine Routine, die niemand angelegt hat")
         user.settle(); user.photograph("routinen-leer", in: self)
@@ -398,7 +398,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         user.tap(field); field.typeText("trap bar")
         user.tap("Kreuzheben mit der Trap Bar auswählen"); user.tap("1 Übung hinzufügen"); user.tap("Sichern")
-        user.expect("Mein Rumpf starten"); user.settle()
+        user.expect("Mein Rumpf"); user.settle()
         XCTAssertFalse(new.exists, "Der leere Platz bleibt neben der eigenen Routine stehen")
         user.photograph("routinen-eigene", in: self)
     }
@@ -507,7 +507,7 @@ final class AblaufTests: XCTestCase {
 
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training", options: ["-meldung-steht"])
-        user.tap("Ganzkörper A starten")
+        user.startTraining("Ganzkörper A")
         user.expect("Training ändern"); user.settle()
         user.photograph("ablauf-kraft-start", in: self)
         user.tap("Nächsten Satz starten"); user.expect("Satz abhaken"); user.settle()
