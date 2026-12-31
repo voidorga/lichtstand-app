@@ -63,7 +63,7 @@ for my $file (@ARGV) {
         my ($inner, $outer) = ('', $end);
         if (pos($code) = $end, $code =~ /\G$round/gc) { $outer = pos $code; $inner = substr $all, $end, $outer - $end }
         my $first = substr $code, $end, $outer - $end;
-        next if $inner =~ /^\((?:ganz|verbatim|timerInterval|role|action|value|isOn|destination|selection|isExpanded|content|header|footer|leise|systemImage|item|label):|^\(configuration\)/;
+        next if $inner =~ /^\((?:ganz|verbatim|timerInterval|role|action|intent|value|isOn|destination|selection|isExpanded|content|header|footer|leise|systemImage|item|label):|^\(configuration\)/;
         next if $kind !~ /^Text/ and $inner =~ /^(?:\(\))?$/;
         next if $kind =~ /^Text/ and $first =~ /, (?:format|style): /;
         if ($inner =~ /^\("([^"\\]*)"\s*(?=[,)])/) { next if length($1) <= $longest }

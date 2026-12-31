@@ -76,6 +76,9 @@ public extension StrengthSession {
         return nextSet(after: live?.lastSetID)
     }
 
+    /// Der zuletzt abgehakte Satz.
+    var lastCheckedSetID: UUID? { live?.lastSetID }
+
     func phase(at now: Date) -> LivePhase {
         if let open = openInterruption { return .paused(since: open.start) }
         switch live?.activity {

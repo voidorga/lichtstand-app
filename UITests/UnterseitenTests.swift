@@ -267,23 +267,76 @@ final class UnterseitenTests: XCTestCase {
         }
     }
 
-    /// Zeichnet die Live-Aktivität des Krafttrainings: in der Pause, beim Satz und am Ende.
+    /// Zeichnet die Live-Aktivität des Krafttrainings in jedem Zustand, auf dem Sperrbildschirm und in der Dynamic Island, und misst ihre Höhe.
     func testLiveAktivitaet() throws {
-        let now = Date(), start = now.addingTimeInterval(-1500)
-        let pause = KraftStand(exercise: "Schrägbankdrücken mit Kurzhanteln", set: 3, sets: 4, doneSets: 6, totalSets: 18, restStart: now, restEnd: now.addingTimeInterval(90))
-        let lifting = KraftStand(exercise: "Kniebeuge", set: 1, sets: 3, doneSets: 7, totalSets: 18)
-        let done = KraftStand(doneSets: 18, totalSets: 18)
-        try draw("live-aktivitaet") {
-            ForEach([pause, lifting, done], id: \.self) { stand in
-                KraftAktivitaetAnsicht(title: "Ganzkörper A", start: start, stand: stand)
-                    .frame(width: 364).background(Theme.page).clipShape(.rect(cornerRadius: 26))
-                KraftKurz(stand: stand, isOver: false)
+        let pictures = liveStates()
+        XCTAssertEqual(Set(pictures.map { $0.picture.stand.phase }), Set(KraftStand.Phase.allCases), "Ein Zustand fehlt in den Bildern")
+        for (name, picture) in pictures {
+            try draw("live-\(name)") {
+                self.lock(picture)
+                self.lock(picture).environment(\.isLuminanceReduced, true)
+                self.lock(picture).environment(\.dynamicTypeSize, .xxxLarge)
+                self.lock(picture).environment(\.dynamicTypeSize, .accessibility5)
+                HStack(spacing: 60) { KraftInselLinks(picture: picture); KraftInselRechts(picture: picture) }.padding(.horizontal, 12).frame(height: 37).background(.black, in: .capsule)
+                KraftInselMinimal(picture: picture).frame(width: 31, height: 31).padding(3).background(.black, in: .circle)
+                VStack(spacing: 0) { HStack { KraftInselTitel(picture: picture); Spacer(); KraftInselWerte(picture: picture) }.frame(height: 37); KraftInselInhalt(picture: picture) }
+                    .padding(EdgeInsets(top: 0, leading: 20, bottom: KraftInselInhalt.bottom, trailing: 20)).frame(width: 371).background(.black, in: .rect(cornerRadius: 40))
             }
-            // Schlummernder und klingelnder Wecker
+            // Ab 160 Punkt schneidet iOS unten ab, dort stehen die Knöpfe.
+            for size in DynamicTypeSize.allCases {
+                let card = UIHostingController(rootView: KraftAktivitaetAnsicht(picture: picture).environment(\.dynamicTypeSize, size))
+                let height = card.sizeThatFits(in: CGSize(width: 350, height: CGFloat.greatestFiniteMagnitude)).height
+                XCTAssertLessThanOrEqual(height, 160, "\(name) ist in Schriftgröße \(size) zu hoch")
+                // Die Reihe neben der Kamera baut iOS, messen lässt sich nur der Teil darunter.
+                let island = UIHostingController(rootView: KraftInselInhalt(picture: picture).environment(\.dynamicTypeSize, size))
+                let lower = island.sizeThatFits(in: CGSize(width: 331, height: CGFloat.greatestFiniteMagnitude)).height
+                XCTAssertLessThanOrEqual(lower, KraftInselInhalt.highest, "\(name) ist in der Insel in Schriftgröße \(size) zu hoch")
+            }
+        }
+        // Schlummernder und klingelnder Wecker
+        try draw("live-wecker") {
             ForEach([Date().addingTimeInterval(9 * 60), nil], id: \.self) { fires in
                 WeckerAktivitaetAnsicht(fires: fires).frame(width: 364).background(Theme.page).clipShape(.rect(cornerRadius: 26))
             }
         }
+    }
+
+    private func lock(_ picture: KraftBild) -> some View {
+        KraftAktivitaetAnsicht(picture: picture).frame(width: 371).background(Theme.Fitness.lockGround).clipShape(.rect(cornerRadius: 30))
+    }
+
+    /// Jeder Zustand entsteht wie in der App aus einem Training, keiner ist von Hand zusammengesetzt.
+    private func liveStates() -> [(name: String, picture: KraftBild)] {
+        let now = Date(), start = now.addingTimeInterval(-1500)
+        func training() -> StrengthSession {
+            StrengthSession(title: "Ganzkörper A", start: start, blocks: [
+                ExerciseBlock(exerciseID: "Schrägbankdrücken mit Kurzhanteln", sets: (0..<4).map { _ in StrengthSet(weightKg: 60, reps: 8) }, restSeconds: 90),
+                ExerciseBlock(exerciseID: "Unterarmstütz", sets: [StrengthSet(seconds: 40)]),
+            ])
+        }
+        func picture(_ session: StrengthSession, pulse: Int? = nil, isStale: Bool = false) -> KraftBild {
+            let stand = session.activityState(at: now, pulse: pulse.flatMap { TrainingPulse(bpm: $0, measuredAt: now) }) { block, set in
+                KraftStand.SetLine(exercise: block.exerciseID, title: "Satz \((block.sets.firstIndex { $0.id == set.id } ?? 0) + 1)",
+                                   amount: set.seconds.map { "\($0) s" } ?? (set.reps > 0 ? "62,5 kg × \(set.reps)" : nil))
+            }
+            return KraftBild(id: session.id, title: session.title, stand: stand, isStale: isStale, now: now)
+        }
+        func lift(_ session: inout StrengthSession, _ index: Int, from: TimeInterval, to: TimeInterval?) {
+            session.startSet(session.blocks.flatMap(\.sets)[index].id, at: now.addingTimeInterval(from))
+            // Eine Halteübung zählt nur nach Zeit als geschafft.
+            if let to { session.finishSet(isTimed: session.blocks.flatMap(\.sets)[index].isTimed, at: now.addingTimeInterval(to)) }
+        }
+        let ready = training()
+        var working = training(); lift(&working, 0, from: -300, to: -260); lift(&working, 1, from: -42, to: nil)
+        var resting = training(); lift(&resting, 0, from: -70, to: -28)
+        var paused = working; paused.pauseTraining(at: now.addingTimeInterval(-10))
+        var hold = training(); for index in 0..<4 { lift(&hold, index, from: -600 + 100 * Double(index), to: -560 + 100 * Double(index)) }
+        var done = hold; lift(&done, 4, from: -80, to: -40); lift(&hold, 4, from: -12, to: nil)
+        var over = done; over.reopen(over.blocks[1].sets[0].id, at: now.addingTimeInterval(-60)); lift(&over, 4, from: -52, to: nil)
+        var open = training(); open.blocks[0].sets[0].reps = 0; lift(&open, 0, from: -30, to: nil)
+        return [("bereit", picture(ready)), ("satz", picture(working)), ("satz-puls", picture(working, pulse: 131)), ("ohne-wiederholungen", picture(open)), ("halten", picture(hold, pulse: 131)), ("halten-drueber", picture(over)),
+                ("pause", picture(resting)), ("pause-puls", picture(resting, pulse: 118)), ("pause-vorbei", picture(resting, isStale: true)), ("pausiert", picture(paused, pulse: 96)),
+                ("erledigt", picture(done)), ("leer", picture(StrengthSession(title: "Freies Training", start: start, blocks: [])))]
     }
 
     private func home(_ width: CGFloat, _ metric: Metric, isNight: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {

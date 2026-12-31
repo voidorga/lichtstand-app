@@ -44,6 +44,9 @@ Lichtstand.xcodeproj/*|archiv gemeinsam|Ablauf/testDetailsVonHeute
 Vertrag/*|kanarie|
 Watch/*|uhr|
 WatchWidgets/*||Unterseiten/testWidgets
+KraftKnoepfe/*||Kraft/testInsel
+WidgetsAnsichten/KraftAktivitaetAnsicht.swift||Unterseiten/testLiveAktivitaet Kraft/testInsel
+Widgets/KraftAktivitaetWidget.swift||Kraft/testInsel
 Widgets*||Unterseiten/testWidgets Unterseiten/testLiveAktivitaet
 KomplikationAnsichten/*||Unterseiten/testWidgets
 App/Kern/Kalender/KalenderDienst.swift|kanarie|KalenderEcht/testAmEchtenKalender Kalender/testPlanLandetImKalender
@@ -123,6 +126,9 @@ App/Bereiche/Training/KraftKlein.swift||KraftLeiste/testZustaende KraftLeiste/te
 App/Bereiche/Training/TrainingAblauf.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testEntwuerfe KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testZweiterStart
 App/Bereiche/Training/KraftAbschluss.swift||KraftLeiste/testEntwuerfe Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/KraftErgebnis.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/KraftAnzeige.swift||Kraft/testInsel Unterseiten/testLiveAktivitaet KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel
+App/Bereiche/Training/KraftFern.swift||Kraft/testInsel
+App/Bereiche/Training/KraftEinstellungen.swift||Kraft/testEinstellungen
 App/Bereiche/Training/KraftKonfetti.swift||Kraft/testAbschluss Kraft/testAbschlussGross
 App/Bereiche/Training/TrainingDetailView.swift||Kraft/testRoutineAnpassen Unterseiten/testTrainingsseiten
 App/Bereiche/Training/KraftRoutineAnpassen.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
@@ -142,6 +148,7 @@ App/Kern/LocalStore.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/
 App/Kern/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/LichtstandApp.swift|gemeinsam|Ablauf/testErsterStartMitBeispieldaten Ablauf/testDetailsVonHeute
 App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
+*/Sources/LichtstandKit/Modelle/KraftAktivitaet.swift||Kraft/testInsel Unterseiten/testLiveAktivitaet
 */Sources/LichtstandKit/Ablauf/Notizentwurf.swift||KraftLeiste/testAndereBlaetter Kraft/testRueckblickUndNotizen
 */Sources/LichtstandKit/Ablauf/Trainingsleiste.swift||KraftLeiste/testZustaende KraftLeiste/testLeerUndAllesErledigt
 */Sources/LichtstandKit/Ablauf/Blattwechsel.swift|gemeinsam|KraftLeiste/testAndereBlaetter Aktionen/testVorschlagUebernehmenUndZuruecknehmen

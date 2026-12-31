@@ -90,6 +90,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-meldung-steht`: Was sonst nach Sekunden verschwindet, bleibt bis zum Ruf, siehe `Kurzmeldung`.
     static let holdsNotices = arguments.contains("-meldung-steht")
 
+    /// `-puls`: Im Krafttraining liefert ein gedachtes Gerät einen Puls.
+    static let hasPulse = arguments.contains("-puls")
+
     /// `-seiten`: Beim Rollen vergleicht der Test Bilder vom Kopf jeder Seite, die Uhren im Krafttraining stehen dafür still.
     static let holdsClock = arguments.contains("-seiten")
 

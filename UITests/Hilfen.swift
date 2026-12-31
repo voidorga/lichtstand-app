@@ -206,6 +206,9 @@ struct Bediener {
     /// Dasselbe an einer Stelle der Seite.
     func tap(_ place: XCUICoordinate) { touch(nil, at: place) }
 
+    /// Ein Knopf außerhalb der App, etwa in der Dynamic Island. Die App meldet diese Berührung nicht, deshalb prüft der Aufrufer die Wirkung.
+    func tapOutside(_ target: XCUIElement) { target.tap() }
+
     /// Auf einem langsamen Mac verliert der Simulator vereinzelt eine Berührung. Nur wenn die App keine gemeldet hat (`Zuruf.reportsTouches`), folgt genau ein zweiter Tipp.
     /// Kam sie an und es passiert trotzdem nichts, liegt es an der App, und der Test soll rot werden. `false`: Auch der zweite kam nicht an.
     @discardableResult

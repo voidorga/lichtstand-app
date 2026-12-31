@@ -73,6 +73,11 @@ enum TrainingText {
         if set.weightKg > 0 { return "\(weight(set.weightKg)) kg × \(amount)" }
         return set.seconds == nil ? "\(set.reps) Wdh." : amount
     }
+    /// Dasselbe für einen Satz, der noch kommt. Ohne Wiederholungen nur das Gewicht, ohne beides nichts, nie „× 0“.
+    static func planned(_ set: StrengthSet) -> String? {
+        if (set.seconds ?? set.reps) > 0 { return result(set) }
+        return set.weightKg > 0 ? "\(weight(set.weightKg)) kg" : nil
+    }
     /// Arbeitssätze vom letzten Mal: „60 kg × 8, 8 · 62,5 kg × 6“, ohne Gewicht „20, 18 Wdh.“, nach Zeit „45, 40 Sek.“. `nil` ohne solche Sätze.
     static func lastTime(_ sets: [StrengthSet]) -> String? {
         let runs = StrengthMath.runs(sets).map { run in

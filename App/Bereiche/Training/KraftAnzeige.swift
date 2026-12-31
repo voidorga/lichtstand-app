@@ -10,27 +10,30 @@ enum KraftAnzeige {
     /// Änderungen laufen nacheinander, damit keine ältere eine neuere überschreibt.
     private static var queue: Task<Void, Never>?
 
+    private static func isRunning(_ activity: Activity<KraftAktivitaetAttribute>) -> Bool { activity.activityState != .ended && activity.activityState != .dismissed }
     private static func running(_ id: UUID) -> Activity<KraftAktivitaetAttribute>? {
-        Activity<KraftAktivitaetAttribute>.activities.first {
-            $0.attributes.sessionID == id && $0.activityState != .ended && $0.activityState != .dismissed
-        }
+        Activity<KraftAktivitaetAttribute>.activities.first { $0.attributes.sessionID == id && isRunning($0) }
     }
 
-    /// Veraltet ist der Stand mit dem Pausenende. Dann wechselt die Ansicht von selbst, auch wenn die App schläft.
+    /// Veraltet ist der Stand, sobald sich ohne die App etwas ändert, etwa am Pausenende. Dann zeichnet iOS von selbst neu, auch wenn die App schläft.
     private static func content(_ stand: KraftStand) -> ActivityContent<KraftStand> {
-        ActivityContent(state: stand, staleDate: stand.rest?.upperBound)
+        ActivityContent(state: stand, staleDate: stand.changes)
     }
 
     /// Übernimmt eine Aktivität, die einen Neustart der App überlebt hat, oder beginnt eine neue.
     static func start(_ session: StrengthSession, stand: KraftStand) {
         end(except: session.id)
         if running(session.id) != nil { shown = nil; update(session.id, stand: stand); return }
+        // Nach acht Stunden beendet iOS sie selbst und lässt ihr letztes Bild noch stehen. Neben der neuen stünde dann eine alte.
+        finish(Activity<KraftAktivitaetAttribute>.activities.filter { !isRunning($0) })
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let attributes = KraftAktivitaetAttribute(sessionID: session.id, title: session.title, start: session.start)
+        let attributes = KraftAktivitaetAttribute(session)
         // Lehnt das System ab, etwa weil zu viele Aktivitäten laufen, geht das Training ohne Anzeige weiter.
         guard (try? Activity.request(attributes: attributes, content: content(stand), pushType: nil)) != nil else { return }
         shown = stand
     }
+
+    static func isShown(_ id: UUID) -> Bool { running(id) != nil }
 
     static func update(_ id: UUID, stand: KraftStand) {
         guard stand != shown, let activity = running(id) else { return }
@@ -40,8 +43,14 @@ enum KraftAnzeige {
 
     /// Beendet alle Aktivitäten außer der zur offenen Einheit. `nil` beendet alle.
     static func end(except id: UUID?) {
-        let old = Activity<KraftAktivitaetAttribute>.activities.filter { $0.attributes.sessionID != id }
         if id == nil { shown = nil }
+        finish(Activity<KraftAktivitaetAttribute>.activities.filter { $0.attributes.sessionID != id })
+    }
+
+    /// Kehrt zurück, wenn iOS alles bis hierher angenommen hat.
+    static func settled() async { await queue?.value }
+
+    private static func finish(_ old: [Activity<KraftAktivitaetAttribute>]) {
         guard !old.isEmpty else { return }
         enqueue { for activity in old { await activity.end(nil, dismissalPolicy: .immediate) } }
     }

@@ -33,11 +33,16 @@ final class TrainingAblauf {
     /// Angefangene eigene Übungen, deren Blatt ein anderes verdrängt hat. Nur im Speicher. Hier und nicht am Training, weil es das Blatt auch ohne eines gibt.
     @ObservationIgnored var exerciseDrafts = ExerciseDrafts()
     @ObservationIgnored private weak var router: AppRouter?
+    /// Ein Tipp auf die Live-Aktivität, bevor das Training geladen war.
+    @ObservationIgnored private var pendingTarget: KraftZiel?
 
     /// Hält sich an die gespeicherten Daten: Nach einem Neustart steht das offene Training als Leiste da, ein gelöschtes verschwindet.
     func follow(_ model: AppModel, _ router: AppRouter? = nil) {
         if let router { self.router = router }
         let open = model.openSession
+        // Ungelesene Daten sagen nicht, ob es das Training noch gibt. Sonst endet hier jede Live-Aktivität ohne offenes Training, etwa nach einem Absturz.
+        if model.isFullyLoaded { KraftAnzeige.end(except: open?.id) }
+        defer { if self.router != nil, let target = pendingTarget { pendingTarget = nil; if control != nil { self.open(target) } } }
         // Auch ein gerade beendetes: Bis es gesichert ist, steht es in den Daten noch offen.
         if let control, control.id == open?.id { return }
         if let control, !control.isClosed { closeSheet(); control.leave() }
@@ -58,11 +63,18 @@ final class TrainingAblauf {
     /// Die Trainingsseite als Blatt. Ist sie schon offen, bleibt alles, wie es ist.
     func open() { if let control, !control.isClosed { router?.show(.kraft(control)) } }
 
+    /// Jemand tippt die Live-Aktivität an. Beim Start der App wartet das, bis das Training da ist.
+    func open(_ target: KraftZiel) {
+        guard let control, router != nil else { pendingTarget = target; return }
+        if target == .amount { control.askForAmount() }
+        open()
+    }
+
     /// Zuerst, bevor alle Daten verschwinden oder andere erscheinen. Was danach noch sichern wollte, brächte das Training sonst zurück.
     func leave() {
         closeSheet()
         control?.leave()
-        control = nil; bar = nil
+        control = nil; bar = nil; pendingTarget = nil
         exerciseDrafts = ExerciseDrafts()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
     }

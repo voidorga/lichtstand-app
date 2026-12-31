@@ -4,7 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 fail=0
 report() { echo "FEHLER: $1"; echo "$2" | sed 's/^/  /'; fail=1; }
-src=(App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten Packages/LichtstandKit/Sources)
+src=(App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten KraftKnoepfe Packages/LichtstandKit/Sources)
 
 hits=$(grep -rnE 'Color\((red|hue|white|hex|\.sRGB)|#colorLiteral|\.foregroundStyle\(\.(red|green|blue|orange|yellow|purple|pink|mint|teal|cyan|indigo)\)' "${src[@]}" --include='*.swift' | grep -v 'LichtstandUI/Theme.swift')
 [ -n "$hits" ] && report "Farbe außerhalb von Theme.swift. Lösung: Farbton aus Theme benutzen." "$hits"
@@ -29,14 +29,14 @@ hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE '
 
 # Die Umbruchwache misst nur. Ob gezeichneter Text trennt oder mit „…“ endet, entscheidet allein die Einstellung direkt am Text.
 # Deshalb überall `Text.ganz`, außer der Text ist sicher einzeilig: „… mit 49 bis 69 % Belastung…“ stand so in einem Blatt. Uhr und Widgets zeichnen genauso.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl 2>&1)
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam KraftKnoepfe Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl 2>&1)
 [ -n "$hits" ] && report "Text mit Silbentrennung, er kann mit „…“ enden. Lösung: Text.ganz(…), Label(ganz: …, systemImage: …), Button(ganz: …) oder Toggle(ganz: …) benutzen, sonst den Titel als Text.ganz in label: { … }. Ist er sicher einzeilig: .lineLimit(1) direkt anhängen." "$hits"
 # Ohne die Meldung bliebe es bei Trennstellen in jeder Schriftgröße, „umgerech-/net“ stand so in normaler Schrift da.
 for file in App/LichtstandApp.swift Watch/LichtstandWatchApp.swift; do
   grep -q 'RootView()\.schriftgradMelden()' "$file" || report "Die App meldet ihre Schriftgröße nicht. Lösung: RootView().schriftgradMelden()." "$file"
 done
 # `Text.ganz` setzt schon einen Namen für VoiceOver und Bedientests. Welcher von zweien gilt, sagt SwiftUI nicht.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' -print0 | xargs -0 perl Scripts/mehrzeilig.pl --namen 2>&1)
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam KraftKnoepfe Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' -print0 | xargs -0 perl Scripts/mehrzeilig.pl --namen 2>&1)
 [ -n "$hits" ] && report "Zwei Vorlese-Namen am selben Text. Lösung: Text.ganz(…, spoken: …) statt .accessibilityLabel(…) dahinter." "$hits"
 # Der Grund bringt die Umbruchwache mit, ohne ihn meldet sich auf einer Seite niemand.
 grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.swift && grep -q '\.umbruchwache()' App/Bereiche/Assistent/AntwortBausteine.swift \
@@ -44,7 +44,7 @@ grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 # „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
 # Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam KraftKnoepfe Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
   while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
@@ -266,7 +266,7 @@ begruendet() {      # Aufruf: begruendet <Kategorie> <Suchmuster>
   local target dirs
   for target in App Watch Widgets WatchWidgets; do
     dirs=("$target" Packages/LichtstandKit/Sources)
-    case $target in Widgets) dirs+=(WidgetsGemeinsam WidgetsAnsichten) ;; WatchWidgets) dirs+=(WidgetsGemeinsam KomplikationAnsichten) ;; esac
+    case $target in App) dirs+=(KraftKnoepfe) ;; Widgets) dirs+=(WidgetsGemeinsam WidgetsAnsichten KraftKnoepfe) ;; WatchWidgets) dirs+=(WidgetsGemeinsam KomplikationAnsichten) ;; esac
     grep -rqE "$2" "${dirs[@]}" --include='*.swift' || continue
     grep -qs "NSPrivacyAccessedAPICategory$1<" "$target/PrivacyInfo.xcprivacy" || hits+="$target: $1"$'\n'
   done
@@ -278,9 +278,17 @@ begruendet DiskSpace 'volumeAvailableCapacity|volumeTotalCapacity|systemFreeSize
 begruendet ActiveKeyboards 'activeInputModes'
 [ -n "$hits" ] && report "Schnittstelle ohne Begründung für Apple. Lösung: Kategorie und Grund in <Target>/PrivacyInfo.xcprivacy eintragen (Vorlage: App/PrivacyInfo.xcprivacy)." "${hits%$'\n'}"
 
+# Von Hand ergänzt fehlten einem Ordner im Projekt die letzten Zeilen samt Klammer. Xcode öffnet es dann gar nicht, unter Linux fiele das nicht auf.
+project=Lichtstand.xcodeproj/project.pbxproj
+hits=$(perl -0777 -ne 's/"(?:[^"\\]|\\.)*"//g; s{/\*.*?\*/}{}gs; my @open; my $line = 1; my %pair = ("}" => "{", ")" => "(");
+  while (/([{}()\n])/g) { my $c = $1; if ($c eq "\n") { $line++ } elsif (!$pair{$c}) { push @open, [$c, $line] } elsif (!@open or (pop @open)->[0] ne $pair{$c}) { print "Zeile $line: $c passt nicht\n"; exit } }
+  print "Zeile $_->[1]: $_->[0] bleibt offen\n" for @open' "$project"
+  perl -0777 -ne 'while (/(\w{24}) \/\* ([^*]+) \*\/ = \{\s*isa = PBXFileSystemSynchronizedRootGroup;(.*?)\n\t\t\};/gs) { my ($name, $body) = ($2, $3); print "$name: Ordner ohne path\n" unless $body =~ /\bpath = "?\Q$name\E"?;/ }' "$project")
+[ -n "$hits" ] && report "Xcode-Projekt beschädigt. Lösung: den Eintrag in $project vollständig schreiben, Vorlage ist ein Ordner daneben." "$hits"
+
 # Zwei gleichnamige Dateien in einem Modul brechen den Bau mit „multiple producers“, das zeigt sonst erst Xcode.
 hits=""
-for modul in App Watch "Widgets WidgetsGemeinsam WidgetsAnsichten" "WatchWidgets WidgetsGemeinsam KomplikationAnsichten" Packages/LichtstandKit/Sources/*; do
+for modul in "App KraftKnoepfe" Watch "Widgets WidgetsGemeinsam WidgetsAnsichten KraftKnoepfe" "WatchWidgets WidgetsGemeinsam KomplikationAnsichten" Packages/LichtstandKit/Sources/*; do
   for name in $(find $modul -name '*.swift' | sed 's|.*/||' | sort | uniq -d); do hits+="$name in $modul"$'\n'; done
 done
 [ -n "$hits" ] && report "Zwei Dateien mit gleichem Namen im selben Modul. Lösung: eine umbenennen." "${hits%$'\n'}"
@@ -428,6 +436,15 @@ guarded "Privates aus dem Krafttraining" \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
   App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
+# Die Live-Aktivität ist die eine Ausnahme: Sie bekommt die Uhren, die gerade laufen (Satz, Pause, Training), damit iOS sie weiterzählt, sonst nichts davon.
+# Welche das sind, legt nur `KraftStand` fest (Test `kanarieImStand`), und kein anderes Widget, keine Uhr und kein Assistent darf ihn benutzen.
+guarded "Laufendes Training auf dem Sperrbildschirm" \
+  '(^|[^A-Za-z])(KraftStand|KraftAktivitaetAttribute|KraftIntent|KraftBild|activityState\(at:)([^A-Za-z]|$)' \
+  "Nur die Live-Aktivität zeigt ihn. Alles andere nimmt das Training aus Fuellung.swift oder den Snapshot." \
+  "$kit"/Modelle/KraftAktivitaet.swift App/Bereiche/Training/{KraftSteuerung,KraftAnzeige,KraftFern}.swift KraftKnoepfe/ WidgetsAnsichten/KraftAktivitaetAnsicht.swift Widgets/KraftAktivitaetWidget.swift
+# Zwei Wege für die Knöpfe wären zwei Zustände: Was ein Tipp bewirkt, weiß nur `KraftSteuerung.press`.
+hits=$(grep -rnE 'KraftIntent\.handler|KraftKnopf\(code:|\.press\(button\)' App Widgets WidgetsAnsichten --include='*.swift' | grep -v '^App/Bereiche/Training/KraftFern\.swift:')
+[ -n "$hits" ] && report "Knopf der Live-Aktivität an der Steuerung vorbei. Lösung: Tipps nimmt nur KraftFern an und gibt sie an KraftSteuerung.press." "$hits"
 # Den Namen einer Kategorie vergibt die Person selbst. Er ordnet nur ihre Liste, nach außen geht er nirgends (`Routine.shareable` baut ohne ihn neu auf).
 guarded "Kategorie einer Routine" \
   'routineCategory' \
