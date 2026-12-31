@@ -53,8 +53,6 @@ for my $file (sort @files) {
     while ($code =~ /\.onDelete\b/g) { my $at = $-[0]; $say->('auswahl', $at) unless $code =~ /\G\s*(?:$curly|$round)/gc && ($1 // $2) =~ $plays }
 
     while ($code =~ /\.onTapGesture\b/g) { my $at = $-[0]; $say->('geste', $at) unless $code =~ /\G\s*(?:$round\s*$curly?|$curly)/gc && join('', map { $_ // '' } $1, $2, $3) =~ $plays }
-    # Eigene Gesten zum Tippen und Halten: `play()` in derselben Zeile oder in `onEnded` dahinter.
-    while ($code =~ /\b(?:TapGesture|SpatialTapGesture|LongPressGesture|onLongPressGesture)\b/g) { $say->('geste', $-[0]) unless substr($code, $-[0], 200) =~ $plays }
 
     # Ende eines Aufrufs ab dem Namen und danach die Kette der Modifier.
     my $head = sub { pos($code) = shift; 1 while $code =~ /\G[ \t]*(?:$round|$curly)/gc || $code =~ /\G\s*\w+:\s*$curly/gc; pos($code) // 0 };
@@ -66,6 +64,14 @@ for my $file (sort @files) {
         return @mods;
     };
     my $style = sub { my ($s) = map { $_->[1] } grep { $_->[0] eq 'buttonStyle' } @_; $s };
+
+    # Eigene Gesten zum Tippen und Halten: `play()` in ihrer Handlung.
+    my @gestures; push @gestures, [$-[0], $+[0]] while $code =~ /\b(?:TapGesture|SpatialTapGesture|LongPressGesture|onLongPressGesture)\b/g;
+    for my $g (@gestures) {
+        my $to = $head->($g->[1]); my $does = substr $code, $g->[1], $to - $g->[1];
+        $does .= $_->[1] for grep { $_->[0] =~ /^on(?:Ended|Changed)$/ } $tail->($to);
+        $say->('geste', $g->[0]) if $does !~ $plays;
+    }
 
     my @calls; push @calls, [$-[0], $+[0], $1] while $code =~ /(?<![\w.])(Button|EditButton|NavigationLink|Link|Stepper|Picker|DatePicker|DisclosureGroup|PhotosPicker|ShareLink)\b(?=\s*[({])/g;
     my (@open, @silent); my $i = 0;
@@ -108,7 +114,8 @@ for my $file (sort @files) {
         next if $isPlaying;
         if ($isLoud && $given =~ /\bnil\b/ && !grep { $_->[0] eq 'haptic' } @mods) { $say->('stumm', $start); next }
         next if $isLoud;
-        next if $lines[$n] =~ m{// Haptik: (?:der Stil|die Tippwache|fehlt)} || $n && $lines[$n - 1] =~ m{^\s*// Haptik: (?:der Stil|die Tippwache|fehlt)};     # darüber nur als reine Kommentarzeile
+        my $who = $kind eq 'ShareLink' ? qr/der Stil|die Tippwache|fehlt/ : qr/der Stil/;
+        next if $lines[$n] =~ m{// Haptik: $who} || $n && $lines[$n - 1] =~ m{^\s*// Haptik: $who};     # darüber nur als reine Kommentarzeile
         push @silent, [$given ? 'still' : 'knopf', $start];
     }
     if (@silent > $buttons) { $say->(@$_) for @silent }

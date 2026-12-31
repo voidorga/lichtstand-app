@@ -30,14 +30,15 @@ private final class Tippwache: UIGestureRecognizer {
             let end = touch.location(in: nil)
             if hypot(end.x - start.x, end.y - start.y) < 10 { HapticTouch.settle(with: system) }
         }
-        finish(event)
+        finish(touches, event)
     }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(event) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(touches, event) }
 
-    private func finish(_ event: UIEvent) {
+    private func finish(_ touches: Set<UITouch>, _ event: UIEvent) {
+        // Ein anderer Finger, der noch aufliegt, hält die Berührung nicht offen.
+        if let finger, touches.contains(finger) { HapticTouch.finished() }
         let isOver = (event.touches(for: self) ?? []).allSatisfy { $0.phase == .ended || $0.phase == .cancelled }
         guard isOver else { return }
-        HapticTouch.finished()
         state = .failed
     }
     /// Ruft iOS nach jeder Berührung, auch wenn es sie ohne Ende verwirft.

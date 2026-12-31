@@ -16,7 +16,6 @@ struct LaborFeld: View {
     var replaces: LabResult? = nil
     let focus: FocusState<LaborFocus?>.Binding
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Zählt nur die eigene Wahl im Menü. „mmol/l nehmen“ und ein wiederhergestellter Entwurf ändern die Einheit auch.
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
