@@ -3,7 +3,7 @@ import LichtstandUI
 import Photos
 import SwiftUI
 
-/// Legt ein Trainingsfoto auf Wunsch in die Fotos-App. Gefragt wird nur nach dem Recht, etwas hinzuzufügen: Die Mediathek selbst sieht Lichtstand nie.
+/// Legt ein Trainingsfoto oder ein geteiltes Bild auf Wunsch in die Fotos-App. Gefragt wird nur nach dem Recht, etwas hinzuzufügen: Die Mediathek selbst sieht Lichtstand nie.
 /// Der einzige Weg dorthin (`Scripts/pruefe.sh`).
 @MainActor @Observable final class Fotosicherung {
     private(set) var isBusy = false
@@ -13,15 +13,25 @@ import SwiftUI
     var isDenied = false
     var hasFailed = false
 
+    enum Outcome { case saved, denied, failed, busy }
+    static let deniedText = "Erlaub Lichtstand in den Einstellungen, Bilder zu deinen Fotos hinzuzufügen."
+    static let failedText = "Das Bild ließ sich nicht sichern. Prüfe, ob auf deinem iPhone noch Platz ist."
+
     func save(_ photo: StoredPhoto) async {
-        guard !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
-        guard await Self.isAllowed() else { isDenied = true; return }
-        do { try await Self.write(photo); Haptic.success.play(); tell() } catch { Haptic.warning.play(); hasFailed = true }
+        switch await save(photo.url, date: photo.date) { case .saved: tell(); case .failed: Haptic.warning.play(); case .denied, .busy: break }
     }
 
-    private func tell() {
+    /// `saved`: Das Bild liegt in der Fotos-App. Gemeldet wird es erst mit `tell`, falls danach noch etwas dazugehört.
+    func save(_ file: URL, date: Date) async -> Outcome {
+        guard !isBusy else { return .busy }
+        isBusy = true
+        defer { isBusy = false }
+        guard await Self.isAllowed() else { isDenied = true; return .denied }
+        do { try await Self.write(file, date: date); return .saved } catch { hasFailed = true; return .failed }
+    }
+
+    func tell() {
+        Haptic.success.play()
         notice?.cancel()
         showsSaved = true
         AccessibilityNotification.Announcement("Bild gesichert").post()
@@ -33,17 +43,20 @@ import SwiftUI
 
     private nonisolated static func isAllowed() async -> Bool {
         #if DEBUG
+        if FotoBeispiel.holdsSaving { await Halt.bild.wait() }
         if FotoBeispiel.deniesLibrary { return false }
         #endif
         return switch await PHPhotoLibrary.requestAuthorization(for: .addOnly) { case .authorized, .limited: true; default: false }
     }
 
-    private nonisolated static func write(_ photo: StoredPhoto) async throws {
-        let url = photo.url, date = photo.date
+    private nonisolated static func write(_ url: URL, date: Date) async throws {
         try await PHPhotoLibrary.shared().performChanges {
             let asset = PHAssetCreationRequest.forAsset()
             asset.creationDate = date
-            asset.addResource(with: .photo, fileURL: url, options: nil)
+            // Der eigene Dateiname nennt Zeit und Kennung, die gehen niemanden etwas an.
+            let options = PHAssetResourceCreationOptions()
+            options.originalFilename = "Lichtstand.\(url.pathExtension)"
+            asset.addResource(with: .photo, fileURL: url, options: options)
         }
     }
 }
@@ -76,9 +89,9 @@ struct FotosicherungFrage: ViewModifier {
             .rueckfrage("Kein Zugriff auf Fotos", isPresented: $saving.isDenied) {
                 Button("Einstellungen öffnen") { Haptic.tap.play(); if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
                 Button("Abbrechen", role: .cancel) { Haptic.tap.play(); saving.isDenied = false }
-            } message: { Text("Erlaub Lichtstand in den Einstellungen, Bilder zu deinen Fotos hinzuzufügen.") }
+            } message: { Text(Fotosicherung.deniedText) }
             .rueckfrage("Nicht gesichert", isPresented: $saving.hasFailed) {
                 Button("OK", role: .cancel) { Haptic.tap.play(); saving.hasFailed = false }
-            } message: { Text("Das Bild ließ sich nicht sichern. Prüfe, ob auf deinem iPhone noch Platz ist.") }
+            } message: { Text(Fotosicherung.failedText) }
     }
 }

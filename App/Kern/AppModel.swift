@@ -139,6 +139,7 @@ final class AppModel {
         guard !isLoaded else { Gespraeche.shared.prune(self); await refresh(); return }
         isStarting = true; defer { isStarting = false }
         Mitteilungsdienst.finishErasing()
+        Teilausgang.clean()
         #if DEBUG
         _ = Zuruf.listens; _ = Zuruf.reportsTouches; _ = Zuruf.reportsHaptics
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
@@ -725,6 +726,7 @@ final class AppModel {
         isErasing = true; defer { isErasing = false }
         TrainingAblauf.shared.leave()
         dataGeneration += 1
+        Teilausgang.clean()
         // Zuerst: Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
         KalenderZugang.shared.forget()
         let before = userData

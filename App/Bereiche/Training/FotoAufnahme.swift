@@ -5,6 +5,7 @@ import SwiftUI
 
 /// Ganze Seite zum Fotografieren: Kamera, danach das Foto mit „Nochmal“ und „Behalten“. Weiß nichts vom Training, was daran hängt, gibt der Aufrufer hinein.
 /// `note`: was mit dem Foto geschieht. `openPhotos`: der Knopf links unten, ohne ihn steht dort nichts. `status`: Kapsel oben in der Mitte.
+/// `keepsAtOnce`: ohne Rückfrage gleich behalten. `overlay` liegt dabei über dem Bild der Kamera.
 /// `keep` sichert das Foto. Wirft es, bleibt das Foto stehen und der Grund steht darüber, sonst schließt die Seite.
 struct FotoAufnahme<Status: View>: View {
     /// Das fertige Foto, noch nicht gesichert. `date`: wann es entstand.
@@ -13,6 +14,8 @@ struct FotoAufnahme<Status: View>: View {
     let note: String, openPhotos: (() -> Void)?
     /// Ein Blatt liegt darüber. Solange ruht die Kamera.
     var isCovered = false
+    var keepsAtOnce = false
+    var overlay: AnyView?
     @ViewBuilder let status: () -> Status
     let keep: (CleanPhoto, Date) async throws -> Void
 
@@ -48,10 +51,19 @@ struct FotoAufnahme<Status: View>: View {
                 .clipShape(.rect(bottomLeadingRadius: 34, bottomTrailingRadius: 34, style: .continuous))
                 .ignoresSafeArea(edges: .top)
                 .overlay(alignment: .top) { head.padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.xs) }
-                .overlay(alignment: .bottom) { if draft == nil, !camera.zooms.isEmpty { zooms.padding(.bottom, Theme.Space.xl) } }
-            Group { if let draft { choice(draft) } else { controls } }.frame(maxWidth: .infinity, minHeight: 126)
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: 21) {
+                        if let overlay, !asks { overlay.allowsHitTesting(false).accessibilityHidden(true) }
+                        if !asks, !camera.zooms.isEmpty { zooms }
+                    }
+                    .padding(.bottom, Theme.Space.xl)
+                }
+            Group { if let draft, asks { choice(draft) } else { controls } }.frame(maxWidth: .infinity, minHeight: 126)
         }
     }
+
+    /// „Nochmal“ und „Behalten“ stehen da. Ohne Rückfrage nur, wenn das Sichern gescheitert ist.
+    private var asks: Bool { draft != nil && (!keepsAtOnce || problem != nil) }
 
     @ViewBuilder private var picture: some View {
         if let draft {
@@ -124,7 +136,7 @@ struct FotoAufnahme<Status: View>: View {
         .padding(.horizontal, 34).padding(.top, Theme.Space.xl).padding(.bottom, 18)
     }
     private var empty: some View { Color.clear.frame(width: 54, height: 54).accessibilityHidden(true) }
-    private var canShoot: Bool { camera.phase == .live && !camera.isShooting && !isReading }
+    private var canShoot: Bool { camera.phase == .live && !camera.isShooting && !isReading && draft == nil }
 
     private func choice(_ draft: Draft) -> some View {
         VStack(spacing: Theme.Space.l) {
@@ -203,7 +215,9 @@ struct FotoAufnahme<Status: View>: View {
             defer { isReading = false }
             guard let data = await load() else { fail(.notLoaded); return }
             guard let read = await FotoEingang.read(data, date: date), let image = UIImage(data: read.photo.data) else { fail(.unreadable); return }
-            draft = Draft(photo: read.photo, image: await image.byPreparingForDisplay() ?? image, date: read.date)
+            let new = Draft(photo: read.photo, image: await image.byPreparingForDisplay() ?? image, date: read.date)
+            draft = new
+            if keepsAtOnce { save(new) }
         }
     }
 

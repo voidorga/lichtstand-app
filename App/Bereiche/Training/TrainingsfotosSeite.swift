@@ -8,11 +8,13 @@ struct TrainingsfotosSeite: View {
     let training: UUID
     /// Die Kamera liegt schon darunter. „Aufnehmen“ führt dann zurück statt eine zweite zu öffnen.
     var isAboveCamera = false
-    var body: some View { RisingPage { TrainingsfotosListe(training: training, isAboveCamera: isAboveCamera) }.presentationDragIndicator(.hidden) }
+    /// Ein Tipp wählt das Foto aus, statt es groß zu zeigen.
+    var choose: ((StoredPhoto) -> Void)?
+    var body: some View { RisingPage { TrainingsfotosListe(training: training, isAboveCamera: isAboveCamera, choose: choose) }.presentationDragIndicator(.hidden) }
 }
 
 private struct TrainingsfotosListe: View {
-    let training: UUID, isAboveCamera: Bool
+    let training: UUID, isAboveCamera: Bool, choose: ((StoredPhoto) -> Void)?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -70,7 +72,7 @@ private struct TrainingsfotosListe: View {
     private func tile(_ photo: StoredPhoto, _ session: StrengthSession?) -> some View {
         let title = model.fotoTitle(photo, in: session), time = TrainingText.fotoTime(photo.date, in: session)
         return VStack(alignment: .leading, spacing: 9) {
-            Button { shown = photo } label: { FotoBild(photo: photo, side: 900).aspectRatio(0.8, contentMode: .fit).clipShape(.rect(cornerRadius: 24, style: .continuous)).contentShape(.rect) }
+            Button { if let choose { choose(photo) } else { shown = photo } } label: { FotoBild(photo: photo, side: 900).aspectRatio(0.8, contentMode: .fit).clipShape(.rect(cornerRadius: 24, style: .continuous)).contentShape(.rect) }
                 .buttonStyle(.card).accessibilityLabel("Foto von \(time)").accessibilityHint(title)
                 .overlay(alignment: .topTrailing) { menu(photo).padding(5) }
             VStack(alignment: .leading, spacing: 1) {
@@ -157,13 +159,17 @@ extension TrainingText {
 struct FotoBild: View {
     let photo: StoredPhoto, side: Int
     var isWhole = false
+    /// Welcher Teil bleibt, wenn das Foto höher ist als seine Fläche.
+    var alignment = Alignment.center
+    /// Rundet das Foto selbst, nicht seine Fläche. Nur mit `isWhole`.
+    var corner: CGFloat = 0
     @State private var image: UIImage?
     @State private var isBroken = false
 
     var body: some View {
         Color.clear
-            .overlay {
-                if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: isWhole ? .fit : .fill) } else {
+            .overlay(alignment: alignment) {
+                if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: isWhole ? .fit : .fill).clipShape(.rect(cornerRadius: corner, style: .continuous)) } else {
                     ZStack { Theme.Fitness.picture; if isBroken { Image(systemName: "photo").font(.title2).foregroundStyle(Theme.Fitness.soft) } }
                 }
             }
