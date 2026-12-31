@@ -100,10 +100,10 @@ struct PlanSelbst: View {
 
     private func weeks(_ build: PlanBuild) -> some View {
         Menu {
-            if build.isUniform { Button("Alle Wochen") { chosen = nil } }
+            if build.isUniform { Button("Alle Wochen") { Haptic.select.play(); chosen = nil } }
             // Unterscheiden sie sich, sagt der Knopf, welche gilt: Was in den anderen steht, wird ersetzt.
-            else if let week, build.plan.weeks.indices.contains(week), !build.plan.weeks[week].isEmpty { Button("Alle wie \(PlanText.week(week, of: build.plan))") { change { $0.repeatWeek(week) }; chosen = nil } }
-            ForEach(build.plan.weeks.indices, id: \.self) { index in Button("\(PlanText.week(index, of: build.plan))\(build.twin(of: index) == nil ? "" : ", gleich")") { chosen = index } }
+            else if let week, build.plan.weeks.indices.contains(week), !build.plan.weeks[week].isEmpty { Button("Alle wie \(PlanText.week(week, of: build.plan))") { Haptic.select.play(); change { $0.repeatWeek(week) }; chosen = nil } }
+            ForEach(build.plan.weeks.indices, id: \.self) { index in Button("\(PlanText.week(index, of: build.plan))\(build.twin(of: index) == nil ? "" : ", gleich")") { Haptic.select.play(); chosen = index } }
         } label: {
             HStack(spacing: 5) {
                 Text.ganz(week.map { PlanText.week($0, of: build.plan) } ?? "Alle Wochen").font(.subheadline.weight(.semibold))

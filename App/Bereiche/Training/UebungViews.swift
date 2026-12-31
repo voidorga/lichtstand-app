@@ -45,8 +45,8 @@ struct UebungDetailView: View {
         .sheet(item: $routine) { routine in RoutineEditor(routine: routine, adding: exercise.map { [model.newBlock(for: $0)] } ?? []) }
         .sheet(isPresented: $isEditing) { if let exercise { EigeneUebungView(editing: exercise) } }
         .rueckfrage("Übung löschen?", isPresented: $asksDelete) {
-            Button("Löschen", role: .destructive) { model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
-            Button("Abbrechen", role: .cancel) { asksDelete = false }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
         } message: { Text(deleteMessage) }
     }
 
@@ -87,8 +87,8 @@ struct UebungDetailView: View {
         if isCustom {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("Bearbeiten", systemImage: "pencil") { isEditing = true }
-                    Section { Button("Übung löschen", systemImage: "trash", role: .destructive) { asksDelete = true } }
+                    Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); isEditing = true }
+                    Section { Button("Übung löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true } }
                 } label: { Image(systemName: "ellipsis") }
                     .accessibilityLabel("Übung ändern")
             }
@@ -100,8 +100,8 @@ struct UebungDetailView: View {
                 case .none: EmptyView()
                 case .pick(let chosen, let goal):
                     let isOn = chosen.wrappedValue.contains(exerciseID)
-                    Button { chosen.wrappedValue.toggle(exerciseID) } label: { Image(systemName: isOn ? "checkmark" : "plus") }.accessibilityLabel(goal).accessibilityAddTraits(isOn ? .isSelected : [])
-                case .choose(let action): Button { action(exercise) } label: { Image(systemName: "arrow.left.arrow.right") }.accessibilityLabel("Diese Übung nehmen")
+                    Button { Haptic.select.play(); chosen.wrappedValue.toggle(exerciseID) } label: { Image(systemName: isOn ? "checkmark" : "plus") }.accessibilityLabel(goal).accessibilityAddTraits(isOn ? .isSelected : [])
+                case .choose(let action): Button { Haptic.tap.play(); action(exercise) } label: { Image(systemName: "arrow.left.arrow.right") }.accessibilityLabel("Diese Übung nehmen")
                 case .routines: routineMenu { Image(systemName: "plus") }.accessibilityLabel("Zur Routine hinzufügen")
                 }
             }
@@ -110,8 +110,8 @@ struct UebungDetailView: View {
 
     private func routineMenu(@ViewBuilder _ label: () -> some View) -> some View {
         Menu {
-            ForEach(model.data.routines) { item in Button(item.name) { routine = item } }
-            Section { Button("Neue Routine", systemImage: "plus") { routine = Routine(name: "") } }
+            ForEach(model.data.routines) { item in Button(item.name) { Haptic.tap.play(); routine = item } }
+            Section { Button("Neue Routine", systemImage: "plus") { Haptic.tap.play(); routine = Routine(name: "") } }
         } label: { label() }
     }
 
@@ -192,7 +192,7 @@ private struct UebungFortschritt: View {
 
     private var periodMenu: some View {
         Menu {
-            Picker("Zeitraum", selection: Binding(get: { period }, set: { chosenPeriod = $0 })) { ForEach(ExerciseHistory.Period.allCases) { item in Text(item.name).tag(item) } }
+            Picker("Zeitraum", selection: Binding(get: { period }, set: { chosenPeriod = $0 }).haptic(.select)) { ForEach(ExerciseHistory.Period.allCases) { item in Text(item.name).tag(item) } }
         } label: {
             HStack(spacing: 6) { Text(period.name).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
                 .font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.text).padding(.horizontal, 13).frame(minHeight: 30).background(Theme.Fitness.chip, in: .capsule).tapArea(alignment: .top)

@@ -21,7 +21,7 @@ struct MuskelKoerper: View {
             .gesture(SpatialTapGesture().onEnded { value in
                 guard let tap else { return }
                 let place = CGPoint(x: value.location.x / scale, y: value.location.y / scale + Self.field.minY)
-                if let muscle = BodyPart.muscle(at: place, isBack: isBack) { tap(muscle) }
+                if let muscle = BodyPart.muscle(at: place, isBack: isBack) { Haptic.select.play(); tap(muscle) }
             }, isEnabled: tap != nil)
         }
         .aspectRatio(Self.field.width / Self.field.height, contentMode: .fit)

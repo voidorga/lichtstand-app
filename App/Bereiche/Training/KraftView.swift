@@ -41,18 +41,18 @@ struct KraftView: View {
         .sheet(item: $sheet, onDismiss: { if control.finished != nil { dismiss() } }) { sheet in sheetContent(sheet) }
         .onChange(of: control.finished == nil) { setVisible(false) }
         .rueckfrage("Training beenden?", isPresented: $asksFinish) {
-            if control.doneSets > 0 { Button("Beenden und sichern") { afterQuestion { sheet = .finish } } }
-            Button("Training verwerfen", role: .destructive) { afterQuestion { asksDiscard = true } }
-            Button("Abbrechen", role: .cancel) { asksFinish = false }
+            if control.doneSets > 0 { Button("Beenden und sichern") { Haptic.tap.play(); afterQuestion { sheet = .finish } } }
+            Button("Training verwerfen", role: .destructive) { Haptic.tap.play(); afterQuestion { asksDiscard = true } }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksFinish = false }
         } message: { Text(finishText) }
         .rueckfrage("Training verwerfen?", isPresented: $asksDiscard) {
-            Button("Verwerfen", role: .destructive) { control.discard(); dismiss() }
-            if control.doneSets > 0 { Button("Lieber sichern") { afterQuestion { sheet = .finish } } }
-            Button("Abbrechen", role: .cancel) { asksDiscard = false }
+            Button("Verwerfen", role: .destructive) { Haptic.tap.play(); control.discard(); dismiss() }
+            if control.doneSets > 0 { Button("Lieber sichern") { Haptic.tap.play(); afterQuestion { sheet = .finish } } }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDiscard = false }
         } message: { Text(discardText) }
         .rueckfrage("Übung entfernen?", isPresented: Binding(get: { blockToRemove != nil }, set: { if !$0 { blockToRemove = nil } }), presenting: blockToRemove) { id in
-            Button("Entfernen", role: .destructive) { control.edit { $0.blocks.removeBlock(id) } }
-            Button("Abbrechen", role: .cancel) { blockToRemove = nil }
+            Button("Entfernen", role: .destructive) { Haptic.tap.play(); control.edit { $0.blocks.removeBlock(id) } }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); blockToRemove = nil }
         } message: { _ in Text("Abgehakte Sätze dieser Übung gehen verloren.") }
     }
 
@@ -192,13 +192,13 @@ struct KraftView: View {
     private var menu: some View {
         Menu {
             Section {
-                if control.isPaused { Button("Weiter trainieren", systemImage: "play") { control.resume() } } else { Button("Training pausieren", systemImage: "pause") { finishTyping(); control.pause() } }
-                Button("Übung hinzufügen", systemImage: "plus") { present(.add) }
-                if control.session.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "list.bullet") { present(.reorder) } }
-                Button("Notiz zum Training", systemImage: "doc.text") { present(.note(.session)) }
+                if control.isPaused { Button("Weiter trainieren", systemImage: "play") { Haptic.tap.play(); control.resume() } } else { Button("Training pausieren", systemImage: "pause") { Haptic.tap.play(); finishTyping(); control.pause() } }
+                Button("Übung hinzufügen", systemImage: "plus") { Haptic.tap.play(); present(.add) }
+                if control.session.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "list.bullet") { Haptic.tap.play(); present(.reorder) } }
+                Button("Notiz zum Training", systemImage: "doc.text") { Haptic.tap.play(); present(.note(.session)) }
             }
-            Section { Button("Einstellungen", systemImage: "gearshape") { present(.settings) } }
-            Section { Button("Training verwerfen", systemImage: "trash", role: .destructive) { finishTyping(); asksDiscard = true } }
+            Section { Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); present(.settings) } }
+            Section { Button("Training verwerfen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); finishTyping(); asksDiscard = true } }
         } label: { FitnessKreis("ellipsis") }
             .buttonStyle(.plain).accessibilityLabel("Training ändern")
     }
@@ -230,10 +230,10 @@ struct KraftView: View {
     private func pressMain() {
         guard control.accepts(.bar) else { return }
         switch control.stage {
-        case .paused: control.resume()
-        case .allDone: finish()
-        case .working: focus = control.finishSet()
-        case .ready, .resting: if let next = control.current { control.start(next.id) }
+        case .paused: control.resume(at: .bar)
+        case .allDone: control.feel(.tap, at: .bar); finish()
+        case .working: focus = control.finishSet(at: .bar)
+        case .ready, .resting: if let next = control.current { control.start(next.id, at: .bar) }
         }
     }
 
@@ -268,7 +268,8 @@ struct KraftView: View {
         switch action {
         case .press(let set):
             guard control.accepts(.set(set.id)) else { return }
-            if set.done { control.reopen(set.id) } else if control.session.runningSet?.setID == set.id { focus = control.finishSet() } else { finishTyping(); control.start(set.id) }
+            let place = KraftOrt.set(set.id)
+            if set.done { control.reopen(set.id, at: place) } else if control.session.runningSet?.setID == set.id { focus = control.finishSet(at: place) } else { finishTyping(); control.start(set.id, at: place) }
         case .choose(let set): present(.kind(set.id))
         case .rest(let set): present(.rest(set.id))
         case .restForAll: present(.restForAll(id))
@@ -328,13 +329,10 @@ private struct KraftSignale: ViewModifier {
     let control: KraftSteuerung
     func body(content: Content) -> some View {
         content
-            .haptic(.success, trigger: control.restEndedCount)
-            .haptic(.toggle, trigger: control.checkedCount)
-            .haptic(.success, trigger: control.recordCount)
-            .haptic(.warning, trigger: control.refusedCount)
             .onChange(of: control.restSoundCount) { if model.data.settings.strength.playsSound { KraftTon.play() } }
             .onChange(of: model.data.settings.strength.playsSound) { control.soundChanged() }
-            .onChange(of: control.restEndedCount) { AccessibilityNotification.Announcement("Pause vorbei").post() }
+            // Die Uhr läuft ab, das gehört zu keiner Berührung.
+            .onChange(of: control.restEndedCount) { Haptic.success.playOnItsOwn(); AccessibilityNotification.Announcement("Pause vorbei").post() }
             .onChange(of: control.recordCount) { AccessibilityNotification.Announcement("Neuer Rekord").post() }
             .onChange(of: control.hint) { _, hint in if let hint { AccessibilityNotification.Announcement(hint).post() } }
     }

@@ -156,9 +156,9 @@ struct PlanEditor: View {
         return TrainingAbschnitt(PlanText.week(index, of: draft)) {
             if canAdd || canDuplicate || canRemove {
                 Menu {
-                    if canDuplicate { Button("Woche duplizieren", systemImage: "plus.square.on.square") { duplicateWeek(index) } }
-                    if canAdd { Button("Woche hinzufügen", systemImage: "plus") { addWeek() } }
-                    if canRemove { Button("Woche löschen", systemImage: "trash", role: .destructive) { draft.weeks.remove(at: index) } }
+                    if canDuplicate { Button("Woche duplizieren", systemImage: "plus.square.on.square") { Haptic.tap.play(); duplicateWeek(index) } }
+                    if canAdd { Button("Woche hinzufügen", systemImage: "plus") { Haptic.tap.play(); addWeek() } }
+                    if canRemove { Button("Woche löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); draft.weeks.remove(at: index) } }
                 } label: { Image(systemName: "ellipsis").tapSquare() }
                 .accessibilityLabel("Optionen für \(PlanText.week(index, of: draft))")
             }

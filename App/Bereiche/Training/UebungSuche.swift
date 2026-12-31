@@ -140,7 +140,7 @@ private struct UebungsListe: View {
             Button { chosen.wrappedValue.toggle(exercise.id) } label: {
                 FitnessKreis(isOn ? "checkmark" : "plus", size: 36, fill: isOn ? Theme.selected : Theme.Fitness.chip, sign: isOn ? Theme.onAccent : Theme.text, hasRim: false)
             }
-            .buttonStyle(.tap(nil)).accessibilityLabel("\(exercise.name) auswählen").accessibilityAddTraits(isOn ? .isSelected : [])
+            .buttonStyle(.tap(.select)).accessibilityLabel("\(exercise.name) auswählen").accessibilityAddTraits(isOn ? .isSelected : [])
         case .choose(let action):
             Button { action(exercise) } label: { FitnessKreis("arrow.left.arrow.right", size: 36, fill: Theme.Fitness.chip, hasRim: false) }
                 .buttonStyle(.tap).accessibilityLabel("\(exercise.name) nehmen")
@@ -240,7 +240,7 @@ struct UebungenView: View {
             .pageBackground()
             .navigationTitle("Übungen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { Button { own = EigeneUebungView.Beginn(name: query, filter: filter) } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
+                ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); own = EigeneUebungView.Beginn(name: query, filter: filter) } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
             }
             .sheet(item: $own) { EigeneUebungView($0) }
     }
@@ -271,11 +271,10 @@ struct UebungsAuswahl: View {
                 .pageBackground()
                 .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }
-                    ToolbarItem(placement: .primaryAction) { Button { own = EigeneUebungView.Beginn(name: query, filter: filter) } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
+                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
+                    ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); own = EigeneUebungView.Beginn(name: query, filter: filter) } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
                 }
         }
-        .haptic(.select, trigger: chosen)
         .sheet(item: $own) { beginning in
             EigeneUebungView(beginning, isAdded: true) { exercise in
                 if allowsMany { chosen.append(exercise.id); query = "" } else { take([exercise]) }

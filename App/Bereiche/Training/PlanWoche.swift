@@ -35,7 +35,7 @@ struct Wochenwahl: View {
             Text.ganz(PlanText.weekMark(index, of: plan)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
         }
-        .buttonStyle(.plain).accessibilityLabel(PlanText.week(index, of: plan)).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.tap(.select)).accessibilityLabel(PlanText.week(index, of: plan)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

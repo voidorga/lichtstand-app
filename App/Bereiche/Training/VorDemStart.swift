@@ -129,17 +129,17 @@ struct VorDemStart: View {
         let unit = item.unit, isLocked = model.isWaiting(plan)
         return Menu("Mehr", systemImage: "ellipsis") {
             Section {
-                if canMove { Button("Tag verschieben", systemImage: "calendar") { sheet = .day }.disabled(isLocked) }
+                if canMove { Button("Tag verschieben", systemImage: "calendar") { Haptic.tap.play(); sheet = .day }.disabled(isLocked) }
                 if unit.kind.isStrength {
-                    if routine != nil { Button("Routine bearbeiten", systemImage: "pencil") { sheet = .edit } }
-                    if !model.data.routines.isEmpty { Button("Andere Routine nehmen", systemImage: "arrow.left.arrow.right") { sheet = .routine }.disabled(isLocked) }
-                    Button("Einstellungen", systemImage: "gearshape") { sheet = .settings }
+                    if routine != nil { Button("Routine bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
+                    if !model.data.routines.isEmpty { Button("Andere Routine nehmen", systemImage: "arrow.left.arrow.right") { Haptic.tap.play(); sheet = .routine }.disabled(isLocked) }
+                    Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); sheet = .settings }
                 }
             }
             if item.day >= model.day {
                 Section {
-                    if item.state == .skipped { Button("Doch machen", systemImage: "arrow.uturn.backward") { model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(isLocked) } else {
-                        Button(item.day == model.day ? "Heute auslassen" : "Auslassen", systemImage: "forward.end") { model.changeUnit(unit.id, in: plan) { $0.isSkipped = true }; dismiss() }.disabled(isLocked)
+                    if item.state == .skipped { Button("Doch machen", systemImage: "arrow.uturn.backward") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(isLocked) } else {
+                        Button(item.day == model.day ? "Heute auslassen" : "Auslassen", systemImage: "forward.end") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = true }; dismiss() }.disabled(isLocked)
                     }
                 }
             }
@@ -201,8 +201,8 @@ struct RoutineVorDemStart: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Mehr", systemImage: "ellipsis") {
-                    Button("Routine bearbeiten", systemImage: "pencil") { show(.edit(routine)) }
-                    Button("Einstellungen", systemImage: "gearshape") { show(.settings) }
+                    Button("Routine bearbeiten", systemImage: "pencil") { Haptic.tap.play(); show(.edit(routine)) }
+                    Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); show(.settings) }
                 }
             }
         }

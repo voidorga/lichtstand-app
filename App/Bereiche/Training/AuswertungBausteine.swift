@@ -122,7 +122,7 @@ struct AuswertungSchalter<Value: Hashable>: View {
     private var menu: some View {
         let current = options.first { $0.value == selection }?.name ?? ""
         return Menu {
-            Picker(name, selection: $selection) { ForEach(options.indices, id: \.self) { index in Text(options[index].name).tag(options[index].value) } }
+            Picker(name, selection: $selection.haptic(.select)) { ForEach(options.indices, id: \.self) { index in Text(options[index].name).tag(options[index].value) } }
         } label: {
             HStack(spacing: Theme.Space.s) {
                 Text.ganz(current)

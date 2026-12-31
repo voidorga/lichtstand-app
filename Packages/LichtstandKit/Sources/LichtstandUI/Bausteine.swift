@@ -74,9 +74,9 @@ public extension ButtonStyle where Self == MainButtonStyle {
 public struct FitnessButtonStyle: ButtonStyle {
     /// `main`: die eine Haupthandlung. `second`: der Knopf darunter auf einer Seite, `quiet` in einem Blatt. `remove`: wie `quiet`, löscht aber etwas.
     public enum Kind: Sendable { case main, second, quiet, remove }
-    let kind: Kind
+    let kind: Kind, haptic: Haptic?
     @Environment(\.isEnabled) private var isEnabled
-    public init(_ kind: Kind = .main) { self.kind = kind }
+    public init(_ kind: Kind = .main, haptic: Haptic? = .tap) { self.kind = kind; self.haptic = haptic }
 
     private var fill: Color {
         guard isEnabled else { return Theme.cardStrong }
@@ -88,12 +88,13 @@ public struct FitnessButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 54).background(fill, in: MainButtonStyle.shape)
             .overlay { MainButtonStyle.shape.strokeBorder(Theme.Fitness.buttonRim) }.contentShape(MainButtonStyle.shape)
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .pressHaptic(isPressed: configuration.isPressed)
+            .pressHaptic(haptic, isPressed: configuration.isPressed)
     }
 }
 public extension ButtonStyle where Self == FitnessButtonStyle {
     static var fitness: FitnessButtonStyle { FitnessButtonStyle() }
-    static func fitness(_ kind: FitnessButtonStyle.Kind) -> FitnessButtonStyle { FitnessButtonStyle(kind) }
+    /// `haptic: nil` nur, wo die Handlung selbst spielt, etwa weil ein gesperrter zweiter Tipp still bleibt.
+    static func fitness(_ kind: FitnessButtonStyle.Kind, haptic: Haptic? = .tap) -> FitnessButtonStyle { FitnessButtonStyle(kind, haptic: haptic) }
 }
 
 // MARK: Überschriften

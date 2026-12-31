@@ -113,7 +113,6 @@ struct FitnessSegment<Value: Hashable>: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
         layout { ForEach(options, id: \.value) { option in field(option.value, option.name) } }
             .padding(4).background(Theme.Fitness.segment, in: .rect(cornerRadius: 26, style: .continuous))
-            .haptic(.select, trigger: selection)
             .accessibilityElement(children: .contain).accessibilityLabel(name)
     }
 
@@ -124,7 +123,7 @@ struct FitnessSegment<Value: Hashable>: View {
                 .padding(.horizontal, Theme.Space.xs).tapArea(maxWidth: .infinity)
                 .background(isOn ? Theme.Fitness.button : .clear, in: .capsule).contentShape(.capsule)
         }
-        .buttonStyle(.tap(nil)).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.tap(.select)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

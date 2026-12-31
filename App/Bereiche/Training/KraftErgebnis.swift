@@ -33,13 +33,12 @@ struct KraftErgebnis: View {
             .background { ground }
             .overlay { KraftKonfetti(time: cheer) }
             .allowsHitTesting(isReady)
-            .haptic(.success, trigger: isShown)
             .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasHomeBar = $0 }
             .task { await celebrate() }
             .sheet(item: $sheet, onDismiss: { if !control.rereadFinished() { close() } }) { sheet in sheetContent(sheet) }
             .rueckfrage("Training löschen?", isPresented: $asksDelete) {
-                Button("Training löschen", role: .destructive) { control.deleteFinished(); Task { await Rueckfragen.closed(); close() } }
-                Button("Abbrechen", role: .cancel) { asksDelete = false }
+                Button("Training löschen", role: .destructive) { Haptic.tap.play(); control.deleteFinished(); Task { await Rueckfragen.closed(); close() } }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
             } message: { Text("Sätze und Werte verschwinden. Das lässt sich nicht zurücknehmen.") }
     }
 

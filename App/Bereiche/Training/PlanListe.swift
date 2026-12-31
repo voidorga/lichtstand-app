@@ -19,7 +19,7 @@ struct PlaeneView: View {
             .navigationTitle("Trainingspläne").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Ohne Plan steht der Weg groß in der Mitte.
-                if !model.data.plans.isEmpty { ToolbarItem(placement: .topBarTrailing) { PlanNeuKnopf(way: $way) { Image(systemName: "plus") }.accessibilityLabel("Neuen Plan erstellen") } }
+                if !model.data.plans.isEmpty { ToolbarItem(placement: .topBarTrailing) { Button { Haptic.tap.play(); way = .create } label: { Image(systemName: "plus") }.accessibilityLabel("Neuen Plan erstellen") } }
             }
             .planWeg($way)
     }

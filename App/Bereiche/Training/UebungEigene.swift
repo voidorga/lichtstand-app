@@ -64,8 +64,8 @@ struct EigeneUebungView: View {
                 .navigationTitle(existing == nil ? "Eigene Übung" : "Übung bearbeiten").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen", systemImage: "xmark") { focus = nil; if draft == original { end(); dismiss() } else { asksDiscard = true } }
-                            .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { end(); dismiss() } }
+                        Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); focus = nil; if draft == original { end(); dismiss() } else { asksDiscard = true } }
+                            .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { Haptic.tap.play(); end(); dismiss() } }
                     }
                 }
         }
@@ -126,7 +126,6 @@ struct EigeneUebungView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .fitnessKarte(horizontal: 10, vertical: 14)
-        .haptic(.select, trigger: draft.roles)
     }
     private func figure(isBack: Bool) -> some View {
         MuskelKoerper(isBack: isBack, primary: draft.roles.primary, secondary: draft.roles.secondary) { focus = nil; draft.roles.tap($0) }.frame(width: 86)
@@ -138,7 +137,7 @@ struct EigeneUebungView: View {
             HStack(spacing: 0) {
                 Text.ganz(name).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Menu {
-                    ForEach(draft.roles.unused) { muscle in Button(muscle.shortName) { draft.roles.assign(muscle, isPrimary: isPrimary) } }
+                    ForEach(draft.roles.unused) { muscle in Button(muscle.shortName) { Haptic.select.play(); draft.roles.assign(muscle, isPrimary: isPrimary) } }
                 } label: { FitnessKreis("plus", size: 28, fill: Theme.Fitness.line, hasRim: false) }
                     .buttonStyle(.plain).accessibilityLabel(isPrimary ? "Hauptmuskel hinzufügen" : "Helfenden Muskel hinzufügen")
             }
@@ -147,8 +146,8 @@ struct EigeneUebungView: View {
     }
     private func capsule(_ muscle: Muscle, isPrimary: Bool) -> some View {
         Menu {
-            Button(isPrimary ? "Hilft nur mit" : "Als Hauptmuskel") { draft.roles.assign(muscle, isPrimary: !isPrimary) }
-            Button("Entfernen", systemImage: "trash", role: .destructive) { draft.roles.remove(muscle) }
+            Button(isPrimary ? "Hilft nur mit" : "Als Hauptmuskel") { Haptic.select.play(); draft.roles.assign(muscle, isPrimary: !isPrimary) }
+            Button("Entfernen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); draft.roles.remove(muscle) }
         } label: {
             HStack(spacing: Theme.Space.s) {
                 Circle().fill(isPrimary ? Theme.Fitness.mainMuscle : Theme.Fitness.helper).frame(width: 10, height: 10).accessibilityHidden(true)

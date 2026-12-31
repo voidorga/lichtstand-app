@@ -8,8 +8,6 @@ struct KraftKlein: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    @State private var steps = 0
-    @State private var refusals = 0
     let control: KraftSteuerung
 
     /// Zustand und Knopf wechseln nur mit dem Training, die Zeit kommt aus dem Takt.
@@ -20,13 +18,13 @@ struct KraftKlein: View {
         let bar = self.bar
         HStack(spacing: 0) {
             KraftTakt(start: control.clockStart) { now in opener(control.session.smallBar(at: now)) }
-            if let step = bar.step { button(step) }
+            // Der Stil und die Haptik stehen außen: Nach dem letzten Haken fehlt der Knopf, und mit ihm wäre auch seine Haptik weg.
+            HStack(spacing: 0) { if let step = bar.step { button(step) } }.buttonStyle(.tap(nil)).haptic(at: .small, of: control)
         }
         .foregroundStyle(Theme.text).padding(.trailing, bar.step == nil ? 0 : 5).frame(maxHeight: .infinity)
         .background(tint(bar.stage), in: .capsule).overlay { Capsule().strokeBorder(Theme.Fitness.barRim, lineWidth: 1).allowsHitTesting(false) }
         .animation(reducesMotion ? nil : .easeInOut(duration: 0.4), value: bar.stage)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .haptic(.toggle, trigger: steps).haptic(.warning, trigger: refusals)
         // „Ohne Pause weiter“ und „Dropsatz“ stehen nur auf der Trainingsseite. Ist sie offen, sagt sie es selbst an.
         .onChange(of: control.hint) { _, hint in if let hint, router.sheet?.isTraining != true { AccessibilityNotification.Announcement(hint).post() } }
     }
@@ -41,29 +39,29 @@ struct KraftKlein: View {
             }
             .padding(.leading, Theme.Space.l).padding(.trailing, bar.step == nil ? 18 : 0).frame(maxHeight: .infinity).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap)
         .accessibilityLabel("Zum Training").accessibilityValue(spoken(bar)).accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("training-klein")
     }
 
     private func button(_ step: StrengthSession.SmallBar.Step) -> some View {
+        // Haptik: der Stil und `haptic(at:of:)` stehen in `body`
         Button(action: press) {
             Image(systemName: step == .finish ? "checkmark" : "play.fill").font(.system(size: 20, weight: .semibold))
                 .contentTransition(reducesMotion ? .identity : .symbolEffect(.replace))
                 .frame(maxHeight: .infinity).tapArea(isWide: true)
         }
-        .buttonStyle(.plain).accessibilityLabel(action(step)).accessibilityIdentifier("training-klein-schritt")
+        .accessibilityLabel(action(step)).accessibilityIdentifier("training-klein-schritt")
     }
 
     /// Wie auf der Trainingsseite zählt der zweite Tipp eines Doppeltipps nicht. Play öffnet das Training, der Haken lässt es klein.
     private func press() {
         guard control.accepts(.bar), let step = bar.step else { return }
         switch step {
-        case .start(let id): steps += 1; control.start(id); TrainingAblauf.shared.open()
-        case .resume: steps += 1; control.resume(); TrainingAblauf.shared.open()
+        case .start(let id): control.start(id, at: .small); TrainingAblauf.shared.open()
+        case .resume: control.resume(at: .small); TrainingAblauf.shared.open()
         case .finish:
             // Ohne Wiederholungen bleibt der Satz offen, das Feld dafür steht nur auf der Seite.
-            guard let field = control.finishSet() else { steps += 1; return }
-            refusals += 1
+            guard let field = control.finishSet(at: .small) else { return }
             control.missingField = field
             TrainingAblauf.shared.open()
         }

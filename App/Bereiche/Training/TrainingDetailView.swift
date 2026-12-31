@@ -87,6 +87,7 @@ struct TrainingDetailView: View {
         .accessibilityLabel("Optionen für das Training")
         .confirmationDialog("Training löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
+                Haptic.tap.play()
                 if workout.isManual { model.deleteManualWorkout(workout.id) } else { model.deleteSession(workout.id) }
                 dismiss()
             }

@@ -31,7 +31,7 @@ struct RoutinenView: View {
         .navigationTitle("Routinen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !routines.isEmpty {
-                ToolbarItem(placement: .primaryAction) { Button { sheet = .edit(Routine(name: "")) } label: { Image(systemName: "plus") }.accessibilityLabel("Neue Routine") }
+                ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); sheet = .edit(Routine(name: "")) } label: { Image(systemName: "plus") }.accessibilityLabel("Neue Routine") }
             }
         }
         .navigationDestination(item: $starting) { RoutineVorDemStart(routineID: $0) }
@@ -43,8 +43,8 @@ struct RoutinenView: View {
             }
         }
         .rueckfrage("Routine löschen?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), presenting: toDelete) { routine in
-            Button("Routine löschen", role: .destructive) { model.delete(routine) }
-            Button("Abbrechen", role: .cancel) { toDelete = nil }
+            Button("Routine löschen", role: .destructive) { Haptic.tap.play(); model.delete(routine) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); toDelete = nil }
         } message: { routine in Text(model.deleteMessage(for: routine)) }
     }
 
@@ -83,12 +83,12 @@ struct RoutinenView: View {
     private func menu(_ routine: Routine) -> some View {
         let isPinned = routine.isPinned == true
         return Menu {
-            Button(isPinned ? "Lösen" : "Anheften", systemImage: isPinned ? "pin.slash" : "pin") { model.change(routine) { $0.isPinned = isPinned ? nil : true } }
-            Button("Bearbeiten", systemImage: "pencil") { sheet = .edit(routine) }
-            if routine.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { sheet = .reorder(routine) } }
-            Button("Kategorie ändern", systemImage: "square.grid.2x2") { sheet = .category(routine) }
-            Button("Duplizieren", systemImage: "plus.square.on.square") { duplicate(routine) }
-            Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { toDelete = routine } }
+            Button(isPinned ? "Lösen" : "Anheften", systemImage: isPinned ? "pin.slash" : "pin") { Haptic.tap.play(); model.change(routine) { $0.isPinned = isPinned ? nil : true } }
+            Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit(routine) }
+            if routine.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { Haptic.tap.play(); sheet = .reorder(routine) } }
+            Button("Kategorie ändern", systemImage: "square.grid.2x2") { Haptic.tap.play(); sheet = .category(routine) }
+            Button("Duplizieren", systemImage: "plus.square.on.square") { Haptic.tap.play(); duplicate(routine) }
+            Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); toDelete = routine } }
         } label: { FitnessKreis("ellipsis", size: 38, fill: Theme.Fitness.group, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Optionen für \(routine.name)")
     }
@@ -206,7 +206,6 @@ struct KategorieBlatt: View {
         } actions: {
             FitnessKnopf("Übernehmen") { save(result); dismiss() }.disabled(isWriting && result == nil)
         }
-        .haptic(.select, trigger: chosen)
     }
 
     /// Ein getippter Name, den es schon gibt, meint die vorhandene Kategorie.
@@ -228,7 +227,7 @@ struct KategorieBlatt: View {
             .background(isOn ? Theme.cardStrong : Theme.Fitness.group, in: shape)
             .overlay { shape.strokeBorder(isOn ? Theme.selected : Theme.Fitness.rimSoft, lineWidth: isOn ? 2 : 1) }.contentShape(shape)
         }
-        .buttonStyle(.card(nil)).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.card(.select)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private static let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)

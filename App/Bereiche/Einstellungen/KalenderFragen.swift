@@ -31,17 +31,17 @@ private struct KalenderFragen: ViewModifier {
     func body(content: Content) -> some View {
         content
             .rueckfrage("Nicht mehr eintragen?", isPresented: shows(.end)) {
-                Button("Kalender „Lichtstand“ löschen", role: .destructive) { turnOff(true) }
-                Button("Kalender behalten") { turnOff(false) }
-                Button("Abbrechen", role: .cancel) { question = nil }
+                Button("Kalender „Lichtstand“ löschen", role: .destructive) { Haptic.tap.play(); turnOff(true) }
+                Button("Kalender behalten") { Haptic.tap.play(); turnOff(false) }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); question = nil }
             } message: { Text(zugang.contents?.text ?? "") }
             .rueckfrage("Einen zweiten Kalender anlegen?", isPresented: shows(.namesake)) {
-                Button("Trotzdem anlegen", action: turnOn)
-                Button("Abbrechen", role: .cancel) { question = nil }
+                Button("Trotzdem anlegen") { Haptic.tap.play(); turnOn() }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); question = nil }
             } message: { Text(Self.namesakeText) }
             .rueckfrage("Neuen Kalender anlegen?", isPresented: shows(.lost)) {
-                Button("Trotzdem anlegen", action: turnOn)
-                Button("Abbrechen", role: .cancel) { question = nil }
+                Button("Trotzdem anlegen") { Haptic.tap.play(); turnOn() }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); question = nil }
             } message: { Text(zugang.hasNamesake ? Self.namesakeText : Self.lostText) }
     }
 }

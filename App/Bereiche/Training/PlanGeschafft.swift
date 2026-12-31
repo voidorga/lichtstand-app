@@ -100,8 +100,8 @@ struct PlanGeschafft: View {
             layout {
                 Button { if let other = model.activePlan, other.id != plan.id { asksReplace = true } else { again() } } label: { Text.ganz("Nochmal starten").font(.subheadline.weight(.semibold)) }
                     .rueckfrage("Plan wechseln?", isPresented: $asksReplace) {
-                        Button("Wechseln") { again() }
-                        Button("Abbrechen", role: .cancel) { asksReplace = false }
+                        Button("Wechseln") { Haptic.tap.play(); again() }
+                        Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false }
                     } message: { Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst später dort weitermachen.") }
                 Button { finish(); dismiss() } label: { Text.ganz("Fertig").font(.subheadline.weight(.semibold)) }
             }

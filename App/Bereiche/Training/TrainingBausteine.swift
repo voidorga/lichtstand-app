@@ -225,7 +225,7 @@ struct TrainingZahlenfeld: View {
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(isFocused ? Theme.strength : Color.clear, lineWidth: 1.5))
-            .contentShape(.rect).onTapGesture { focus.wrappedValue = field }
+            .contentShape(.rect).onTapGesture { Haptic.tap.play(); focus.wrappedValue = field }
     }
 
     private var isFocused: Bool { focus.wrappedValue == field }
@@ -306,14 +306,14 @@ struct TrainingReihenfolge: View {
             List {
                 Text.ganz("Halte eine Übung fest und zieh sie an ihren Platz.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).modifier(FreieZeile(bottom: Theme.Space.s))
-                ForEach(blocks) { block in row(block) }.onMove { from, to in move { $0.move(fromOffsets: from, toOffset: to) } }
+                ForEach(blocks) { block in row(block) }.onMove { from, to in Haptic.select.play(); move { $0.move(fromOffsets: from, toOffset: to) } }
             }
             .listStyle(.plain).scrollContentBackground(.hidden)
             .unterLeisteAusblenden().pageBackground()
             .fitnessUnten { FitnessKnopf("Fertig") { save(blocks.map(\.id)); dismiss() } }
             .navigationTitle("Reihenfolge").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
                         Text("Reihenfolge").lineLimit(1).font(.headline).foregroundStyle(Theme.text)
@@ -323,7 +323,6 @@ struct TrainingReihenfolge: View {
                 }
             }
         }
-        .haptic(.select, trigger: blocks.map(\.id))
     }
 
     private func move(_ change: (inout [ExerciseBlock]) -> Void) {
@@ -351,8 +350,8 @@ struct TrainingReihenfolge: View {
         .accessibilityElement(children: .combine)
         // Ohne Ziehen, etwa mit VoiceOver.
         .accessibilityActions {
-            if index > 0 { Button("Nach oben") { move { $0.shift(block.id, by: -1) } } }
-            if index + 1 < blocks.count { Button("Nach unten") { move { $0.shift(block.id, by: 1) } } }
+            if index > 0 { Button("Nach oben") { Haptic.select.play(); move { $0.shift(block.id, by: -1) } } }
+            if index + 1 < blocks.count { Button("Nach unten") { Haptic.select.play(); move { $0.shift(block.id, by: 1) } } }
         }
     }
 

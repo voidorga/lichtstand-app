@@ -15,6 +15,7 @@ enum PlanWeg: String, Identifiable {
 struct PlanNeuKnopf<Title: View>: View {
     @Binding var way: PlanWeg?
     @ViewBuilder let title: () -> Title
+    // Haptik: der Stil, den die Seite setzt
     var body: some View { Button { way = .create } label: { title() } }
 }
 
@@ -130,7 +131,7 @@ extension View {
     /// X oben links statt des Pfeils, dort, wo Zurück etwas anderes tut als eine Seite zurückzugehen.
     func planAbbruch(_ title: String, action: @escaping () -> Void) -> some View {
         navigationBarBackButtonHidden().navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(title, systemImage: "xmark", action: action) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(title, systemImage: "xmark") { Haptic.tap.play(); action() } } }
     }
 
     /// Derselbe Rand wie `planRand`, für einen einzelnen Knopf.
@@ -204,7 +205,7 @@ private struct PlanWegWahl: View {
         .unterLeisteAusblenden()
         .planGrund(Theme.Plan.build, to: Theme.Plan.build)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
     }
 
     private func card(_ title: String, _ detail: String, _ symbol: String, _ sign: Color, _ fill: Color, _ action: @escaping () -> Void) -> some View {

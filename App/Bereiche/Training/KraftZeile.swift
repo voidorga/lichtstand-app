@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Ein Satz im laufenden Training: Nummer, Gewicht, Wiederholungen oder Sekunden und der Knopf, erst Play, dann Haken.
 struct KraftZeile: View {
+    let control: KraftSteuerung
     /// `ready`: als Nächstes dran.
     enum Stand { case open, ready, running, done }
     @Binding var set: StrengthSet
@@ -53,7 +54,7 @@ struct KraftZeile: View {
             .background(isFocused ? Theme.Fitness.glass : isDone ? Theme.Fitness.done : .clear, in: shape)
             .overlay { shape.strokeBorder(isFocused ? Theme.text : rim, lineWidth: isFocused ? 2 : rimWidth) }
             // Die ganze Fläche öffnet das Feld, auch der Rand darüber und darunter.
-            .tapArea(maxWidth: .infinity).onTapGesture { focus.wrappedValue = field }.tint(Theme.Fitness.restSign)
+            .tapArea(maxWidth: .infinity).onTapGesture { Haptic.tap.play(); focus.wrappedValue = field }.tint(Theme.Fitness.restSign)
     }
     private func unit(_ name: String) -> some View {
         Text(name).lineLimit(1).fixedSize().fontWeight(.medium).foregroundStyle(isDone ? Theme.Fitness.doneText : Theme.Fitness.unit).accessibilityHidden(true)
@@ -102,8 +103,7 @@ struct KraftZeile: View {
                     .foregroundStyle(isDone ? Theme.Fitness.doneSign : Theme.text)
             }
         }
-        // Die Haptik spielt die Trainingsseite, auch für den Knopf in der Leiste.
-        .buttonStyle(.tap(nil)).accessibilityLabel(buttonName)
+        .buttonStyle(.tap(nil)).haptic(at: .set(set.id), of: control).accessibilityLabel(buttonName)
         .padding(.horizontal, -slack)
     }
     private var buttonName: String {

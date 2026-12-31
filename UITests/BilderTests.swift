@@ -443,6 +443,27 @@ final class BilderTests: XCTestCase {
         plates.feel("Segment") { plates.tap(other) }
         plates.feel("Segment, schon gewählt") { plates.tap(other) }
 
+        // Fitness: Play und Haken spielen am Knopf, der gesperrte zweite Tipp eines Doppeltipps nichts.
+        let lift = Bediener("training", options: ["-meldung-steht"]), running = lift.app
+        lift.feel("Training starten") { lift.tap("Ganzkörper A starten") }
+        lift.expect("Training ändern"); lift.settle()
+        lift.feel("Play am Satz") { lift.tap("Aufwärmsatz 1 starten") }
+        lift.expect("Aufwärmsatz 1 läuft")
+        lift.feel("Haken in der Leiste") { lift.tap("Satz abhaken") }
+        lift.expect("Pause läuft")
+        let play = running.buttons["Nächsten Satz starten"].firstMatch
+        XCTAssertTrue(play.isThere(within: 8), "Play in der Leiste fehlt")
+        lift.feel("Doppeltipp auf Play") { play.doubleTap() }
+        lift.expect("Aufwärmsatz 2 läuft"); lift.settle()
+        lift.feel("Menü des Trainings") { lift.tap("Training ändern") }
+        lift.feel("Pausieren im Menü") { lift.tap("Training pausieren") }
+        lift.expect("Weiter trainieren"); lift.settle()
+        lift.feel("Weiter in der Leiste") { lift.tap("Weiter trainieren") }
+        lift.settle()
+        lift.feel("Training verkleinern") { lift.tap("Training verkleinern") }
+        lift.settle()
+        lift.feel("Haken in der kleinen Leiste") { lift.tap(running.buttons["training-klein-schritt"].firstMatch) }
+
         let form = Bediener("coach", options: ["-server-nachgestellt", "text"]), choice = form.app.buttons["Antworten"].firstMatch
         form.settle()
         XCTAssertTrue(form.reach(choice), "Das Menü im Formular ist nicht zu sehen")

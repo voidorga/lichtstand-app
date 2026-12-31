@@ -101,7 +101,7 @@ struct KraftLeiste: View {
                 .background(tint, in: .circle).overlay { Circle().strokeBorder(Theme.Fitness.barRim, lineWidth: 1) }
                 .shadow(color: Theme.Fitness.shade, radius: 12, y: 8)
         }
-        .buttonStyle(.card(nil)).accessibilityLabel(action)
+        .buttonStyle(.card(nil)).haptic(at: .bar, of: control).accessibilityLabel(action)
     }
 
     // MARK: Inhalt

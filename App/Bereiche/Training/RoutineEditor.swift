@@ -44,8 +44,8 @@ struct RoutineEditor: View {
         .onChange(of: isNaming) { if !isNaming { isRenaming = false } }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
         .rueckfrage("Routine löschen?", isPresented: $asksDelete) {
-            Button("Routine löschen", role: .destructive) { model.delete(original); dismiss() }
-            Button("Abbrechen", role: .cancel) { asksDelete = false }
+            Button("Routine löschen", role: .destructive) { Haptic.tap.play(); model.delete(original); dismiss() }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
         } message: { Text(model.deleteMessage(for: original)) }
     }
 
@@ -139,22 +139,22 @@ struct RoutineEditor: View {
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Abbrechen", systemImage: "xmark") { if draft == original { dismiss() } else { finishTyping(); asksDiscard = true } }
+            Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); if draft == original { dismiss() } else { finishTyping(); asksDiscard = true } }
                 .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
-                    Button("Verwerfen", role: .destructive) { dismiss() }
+                    Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() }
                 }
         }
         // Im Entwurf eines Plans gibt es nur, was dort ankommt. Anheften, Kategorie und Löschen träfen die gesicherte Routine in der Liste.
         if !isNew, saving == nil || draft.blocks.count > 1 {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    if saving == nil { Button(draft.isPinned == true ? "Lösen" : "Anheften", systemImage: draft.isPinned == true ? "pin.slash" : "pin") { draft.isPinned = draft.isPinned == true ? nil : true } }
-                    if draft.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { open(.reorder) } }
+                    if saving == nil { Button(draft.isPinned == true ? "Lösen" : "Anheften", systemImage: draft.isPinned == true ? "pin.slash" : "pin") { Haptic.tap.play(); draft.isPinned = draft.isPinned == true ? nil : true } }
+                    if draft.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { Haptic.tap.play(); open(.reorder) } }
                     if saving == nil {
-                        Button("Kategorie ändern", systemImage: "square.grid.2x2") { open(.category) }
+                        Button("Kategorie ändern", systemImage: "square.grid.2x2") { Haptic.tap.play(); open(.category) }
                         // Nach einem freien Training steht hier schon alles, gesichert ist sie aber noch nicht.
                         if model.data.routines.contains(where: { $0.id == original.id }) {
-                            Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { finishTyping(); asksDelete = true } }
+                            Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); finishTyping(); asksDelete = true } }
                         }
                     }
                 } label: { Image(systemName: "ellipsis") }
@@ -374,7 +374,7 @@ private struct RoutineUebungKarte: View {
                 changed.restSeconds = new
                 for i in changed.sets.indices { changed.sets[i].restSeconds = nil }
                 block = changed
-            })) {
+            }).haptic(.select)) {
                 ForEach(TrainingText.restChoices(with: block.restSeconds), id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
         } label: { FitnessKreis("stopwatch", size: 33, fill: isOn ? Theme.Fitness.button : Theme.Fitness.line, hasRim: false) }
@@ -383,14 +383,14 @@ private struct RoutineUebungKarte: View {
 
     private var menu: some View {
         Menu {
-            Button("Notiz zur Übung", systemImage: "doc.text") { perform(.note) }
-            Button("Übung tauschen", systemImage: "arrow.left.arrow.right") { perform(.replace) }
-            if block.supersetGroup != nil { Button("Verbindung lösen", systemImage: "link") { perform(.unlink) } } else if count > 1 {
-                Button("Zu Supersatz verbinden", systemImage: "link") { perform(.link) }
+            Button("Notiz zur Übung", systemImage: "doc.text") { Haptic.tap.play(); perform(.note) }
+            Button("Übung tauschen", systemImage: "arrow.left.arrow.right") { Haptic.tap.play(); perform(.replace) }
+            if block.supersetGroup != nil { Button("Verbindung lösen", systemImage: "link") { Haptic.tap.play(); perform(.unlink) } } else if count > 1 {
+                Button("Zu Supersatz verbinden", systemImage: "link") { Haptic.tap.play(); perform(.link) }
             }
-            if count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { perform(.reorder) } }
-            if exercise != nil { Button("Fortschritt ansehen", systemImage: "chart.line.uptrend.xyaxis") { perform(.detail) } }
-            Section { Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) } }
+            if count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { Haptic.tap.play(); perform(.reorder) } }
+            if exercise != nil { Button("Fortschritt ansehen", systemImage: "chart.line.uptrend.xyaxis") { Haptic.tap.play(); perform(.detail) } }
+            Section { Button("Übung entfernen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); perform(.remove) } }
         } label: { FitnessKreis("ellipsis", size: 33, fill: Theme.Fitness.line, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Optionen für \(name)")
     }
@@ -473,7 +473,7 @@ private struct RoutineSatz: View {
             TrainingZahl(value: value, decimals: decimals, maximum: maximum, label: "\(title), \(name)", empty: part == .weight ? "—" : "0", focus: focus, field: field).fixedSize()
             if let text { unit(text) }
         }
-        .onTapGesture { focus.wrappedValue = field }
+        .onTapGesture { Haptic.tap.play(); focus.wrappedValue = field }
     }
 
     /// In der Spalte steht „KG“ darüber, untereinander gehört die Einheit ins Feld.
@@ -490,7 +490,7 @@ private struct RoutineSatz: View {
 
     private var restMenu: some View {
         Menu {
-            Picker("Pause nach diesem Satz", selection: Binding(get: { rest }, set: { new in self.set.restSeconds = new == blockRest ? nil : new })) {
+            Picker("Pause nach diesem Satz", selection: Binding(get: { rest }, set: { new in self.set.restSeconds = new == blockRest ? nil : new }).haptic(.select)) {
                 ForEach(TrainingText.restChoices(with: rest), id: \.self) { seconds in Text(TrainingText.rest(seconds)).tag(seconds) }
             }
         } label: {
@@ -504,8 +504,8 @@ private struct RoutineSatz: View {
 
     private var kindMenu: some View {
         Menu {
-            Picker("Satzart", selection: $set.kind) { ForEach(SetKind.offered, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
-            Button("Satz löschen", systemImage: "trash", role: .destructive, action: remove)
+            Picker("Satzart", selection: $set.kind.haptic(.select)) { ForEach(SetKind.offered, id: \.self) { kind in Text(kind.trainingName).tag(kind) } }
+            Button("Satz löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); remove() }
         } label: {
             Text(mark).lineLimit(1).minimumScaleFactor(0.5).font(.system(.subheadline, weight: .semibold).monospacedDigit()).foregroundStyle(self.set.kind == .work ? Theme.text : Theme.Fitness.tintText)
                 .frame(width: 34, height: 34).background(Theme.Fitness.picture, in: .circle).tapSquare()

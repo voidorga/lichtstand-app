@@ -159,9 +159,9 @@ struct PlanEntwurfSeite: View {
             .onChange(of: draft.result) { _, new in if let new { last = new } }
             .onChange(of: isSaved) { finish() }
             .rueckfrage("Entwurf behalten?", isPresented: $asksLeave) {
-                Button("Behalten") { if let build = draft.result { save(build, isRunning: false) } }
-                Button("Verwerfen", role: .destructive) { model.changePlanDraft { $0.finish() }; close(nil) }
-                Button("Abbrechen", role: .cancel) { asksLeave = false }
+                Button("Behalten") { Haptic.tap.play(); if let build = draft.result { save(build, isRunning: false) } }
+                Button("Verwerfen", role: .destructive) { Haptic.tap.play(); model.changePlanDraft { $0.finish() }; close(nil) }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksLeave = false }
             } message: { Text("Du findest ihn dann unter deinen Plänen.") }
             .sheet(isPresented: $asksStart, onDismiss: finish) {
                 if let build = last { PlanLosBlatt(build: build) { save($0, isRunning: true) } }
@@ -265,8 +265,8 @@ private struct PlanLosBlatt: View {
             Button(ganz: "Plan starten") { if model.activePlan == nil { begin() } else { asksReplace = true } }.buttonStyle(.fitness).disabled(isStarted || isAsking)
         }
         .rueckfrage("Plan wechseln?", isPresented: $asksReplace) {
-            Button("Wechseln", action: begin)
-            Button("Abbrechen", role: .cancel) { asksReplace = false }
+            Button("Wechseln") { Haptic.tap.play(); begin() }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false }
         } message: { Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst später dort weitermachen.") }
         .kalenderFragen($question, turnOn: { wantsCalendar = true }, turnOff: { calendar.turnOff(deletes: $0); wantsCalendar = false })
         .onAppear { calendar.countsContents = true }.onDisappear { calendar.countsContents = false }

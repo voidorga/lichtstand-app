@@ -87,17 +87,17 @@ struct KraftUebungKarte: View {
     private var menu: some View {
         Menu {
             Section {
-                Button("Notiz zur Übung", systemImage: "doc.text") { perform(.note) }
-                Button("Übung tauschen", systemImage: "arrow.left.arrow.right") { perform(.replace) }
-                if isLinked { Button("Supersatz lösen", systemImage: "link") { perform(.unlink) } } else if control.session.blocks.count > 1 {
-                    Button("Zu Supersatz verbinden", systemImage: "link") { perform(.link) }
+                Button("Notiz zur Übung", systemImage: "doc.text") { Haptic.tap.play(); perform(.note) }
+                Button("Übung tauschen", systemImage: "arrow.left.arrow.right") { Haptic.tap.play(); perform(.replace) }
+                if isLinked { Button("Supersatz lösen", systemImage: "link") { Haptic.tap.play(); perform(.unlink) } } else if control.session.blocks.count > 1 {
+                    Button("Zu Supersatz verbinden", systemImage: "link") { Haptic.tap.play(); perform(.link) }
                 }
-                if control.session.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "list.bullet") { perform(.reorder) } }
-                Button("Pausen ändern", systemImage: "stopwatch") { perform(.restForAll) }
+                if control.session.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "list.bullet") { Haptic.tap.play(); perform(.reorder) } }
+                Button("Pausen ändern", systemImage: "stopwatch") { Haptic.tap.play(); perform(.restForAll) }
             }
             Section {
-                if control.canSkip(block.id), block.sets.contains(where: { !$0.done }) { Button("Übung überspringen", systemImage: "forward.end") { perform(.skip) } }
-                Button("Übung entfernen", systemImage: "trash", role: .destructive) { perform(.remove) }
+                if control.canSkip(block.id), block.sets.contains(where: { !$0.done }) { Button("Übung überspringen", systemImage: "forward.end") { Haptic.tap.play(); perform(.skip) } }
+                Button("Übung entfernen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); perform(.remove) }
             }
         } label: { FitnessKreis("ellipsis", size: 33, fill: Theme.Fitness.knob, hasRim: false) }
             .buttonStyle(.plain).accessibilityLabel("Optionen für \(name)")
@@ -111,7 +111,7 @@ struct KraftUebungKarte: View {
         // Neben der Pause steht der Rekord erst, wenn sie vorbei ist, sonst fehlte dort der Platz für −15 und +15.
         let isBesideRest = showsRest && rest != .running && rest != .planned
         return VStack(spacing: 0) {
-            KraftZeile(set: binding(set), title: title, mark: set.kind.trainingMark ?? "\(block.sets.number(of: set))", isTimed: isTimed,
+            KraftZeile(control: control, set: binding(set), title: title, mark: set.kind.trainingMark ?? "\(block.sets.number(of: set))", isTimed: isTimed,
                        hasNoWeight: exercise?.equipment == .bodyweight, showsWeight: exercise?.countsRepsOnly != true, stand: stand, focus: focus, press: { perform(.press(set)) }, choose: { perform(.choose(set)) })
             if stand == .running, isTimed, let goal = set.seconds, goal > 0 { KraftHalten(control: control, goal: goal) }
             if isRecord, !isBesideRest { KraftRekord(control: control, setID: set.id).padding(.vertical, Theme.Space.xs) }

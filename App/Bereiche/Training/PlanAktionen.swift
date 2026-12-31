@@ -96,18 +96,18 @@ struct PlanMenue: View {
         let isLocked = model.isWaiting(plan), isRunning = plan.status == .active
         Menu {
             Section {
-                Button("Plan bearbeiten", systemImage: "pencil") { action = .edit }
-                if isRunning { Button("Mit KI ändern", systemImage: "sparkles") { action = .askAI } }
-                if plan.movableStart(progress, today: model.day) != nil { Button("Startdatum ändern", systemImage: "calendar") { action = .move }.disabled(isLocked) }
+                Button("Plan bearbeiten", systemImage: "pencil") { Haptic.tap.play(); action = .edit }
+                if isRunning { Button("Mit KI ändern", systemImage: "sparkles") { Haptic.tap.play(); action = .askAI } }
+                if plan.movableStart(progress, today: model.day) != nil { Button("Startdatum ändern", systemImage: "calendar") { Haptic.tap.play(); action = .move }.disabled(isLocked) }
             }
             if isRunning || plan.status == .paused {
                 Section {
-                    if isRunning { Button("Pausieren", systemImage: "pause") { action = .pause }.disabled(isLocked) }
-                    if isRunning { Button("Plan wechseln", systemImage: "arrow.left.arrow.right") { action = .change }.disabled(isLocked) }
-                    Button("Plan beenden", systemImage: "flag") { action = .finish }.disabled(isLocked)
+                    if isRunning { Button("Pausieren", systemImage: "pause") { Haptic.tap.play(); action = .pause }.disabled(isLocked) }
+                    if isRunning { Button("Plan wechseln", systemImage: "arrow.left.arrow.right") { Haptic.tap.play(); action = .change }.disabled(isLocked) }
+                    Button("Plan beenden", systemImage: "flag") { Haptic.tap.play(); action = .finish }.disabled(isLocked)
                 }
             }
-            Section { Button("Plan löschen", systemImage: "trash", role: .destructive) { action = .delete } }
+            Section { Button("Plan löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); action = .delete } }
         } label: { Image(systemName: "ellipsis") }
         .accessibilityLabel("Plan ändern")
     }
@@ -155,13 +155,13 @@ private struct PlanAktionen: ViewModifier {
             .sheet(isPresented: shows(.move)) { PlanStartBlatt(plan: plan, progress: progress) }
             .sheet(isPresented: shows(.change), onDismiss: { way = wantedWay; wantedWay = nil }) { PlanWechselBlatt(current: plan, way: $wantedWay) }
             .rueckfrage("Plan beenden?", isPresented: shows(.finish)) {
-                Button("Plan beenden", role: .destructive) { model.setPlan(plan, to: .finished) }
-                if plan.status == .active { Button("Lieber pausieren") { model.setPlan(plan, to: .paused) } }
-                Button("Abbrechen", role: .cancel) { action = nil }
+                Button("Plan beenden", role: .destructive) { Haptic.tap.play(); model.setPlan(plan, to: .finished) }
+                if plan.status == .active { Button("Lieber pausieren") { Haptic.tap.play(); model.setPlan(plan, to: .paused) } }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); action = nil }
             } message: { Text(["Die geplanten Trainings verschwinden aus dem Kalender.", kept].compactMap { $0 }.joined(separator: " ")) }
             .rueckfrage("Plan löschen?", isPresented: shows(.delete)) {
-                Button("Plan löschen", role: .destructive) { model.update(\.plans, recompute: false) { $0.removeAll { $0.id == plan.id } } }
-                Button("Abbrechen", role: .cancel) { action = nil }
+                Button("Plan löschen", role: .destructive) { Haptic.tap.play(); model.update(\.plans, recompute: false) { $0.removeAll { $0.id == plan.id } } }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); action = nil }
             } message: { Text("Der Plan und seine geplanten Trainings verschwinden ganz. Deine erledigten Trainings bleiben im Verlauf.") }
     }
 
@@ -271,7 +271,7 @@ struct PlanKalender: View {
     @Binding var day: DayKey
     let range: ClosedRange<DayKey>
     var body: some View {
-        DatePicker("Tag", selection: Binding(get: { min(max(day, range.lowerBound), range.upperBound).start() }, set: { day = DayKey($0) }), in: range.lowerBound.start()...range.upperBound.start(), displayedComponents: .date)
+        DatePicker("Tag", selection: Binding(get: { min(max(day, range.lowerBound), range.upperBound).start() }, set: { day = DayKey($0) }).dayHaptic(), in: range.lowerBound.start()...range.upperBound.start(), displayedComponents: .date)
             .datePickerStyle(.graphical).labelsHidden().environment(\.locale, TrainingText.german).tint(Theme.Plan.sign)
             .padding(.horizontal, Theme.Space.s).background(Theme.Fitness.card, in: .rect(cornerRadius: 22, style: .continuous))
     }

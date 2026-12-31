@@ -82,19 +82,19 @@ private struct KraftAnstrengung: View {
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).padding(.top, isTight ? 4 : 44)
     }
 
+    /// Der zweite Tipp eines Doppeltipps sichert nicht noch einmal und bleibt still.
     private var buttons: some View {
         VStack(spacing: 9) {
-            Button(ganz: "Training sichern") { save(Double(value)) }.buttonStyle(.fitness)
-            Button { save(nil) } label: {
+            Button(ganz: "Training sichern") { if control.accepts(.save) { Haptic.success.play(); save(Double(value)) } }.buttonStyle(.fitness(.main, haptic: nil))
+            Button { if control.accepts(.save) { Haptic.success.play(); save(nil) } } label: {
                 Text.ganz("Überspringen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.Fitness.bright).tapArea(maxWidth: .infinity)
             }
-            .buttonStyle(.tap)
+            .buttonStyle(.tap(nil))
         }
         .padding(.horizontal, 20).padding(.top, Theme.Space.s).padding(.bottom, hasHomeBar ? 0 : Theme.Space.m)
     }
 
-    /// Der zweite Tipp eines Doppeltipps sichert nicht noch einmal.
-    private func save(_ effort: Double?) { if control.accepts(.save) { control.finish(end: end, effort: effort) } }
+    private func save(_ effort: Double?) { control.finish(end: end, effort: effort) }
 }
 
 /// Bogen von 1 bis 10. Antippen oder am Ring ziehen, daneben rollt die Seite.

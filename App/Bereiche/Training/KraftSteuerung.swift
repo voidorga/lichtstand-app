@@ -1,6 +1,8 @@
 import Foundation
 import LichtstandKit
+import LichtstandUI
 import Observation
+import SwiftUI
 import UserNotifications
 
 /// Lokale Mitteilung am Ende der Pause. Ist das Training sichtbar, übernimmt das haptische Signal.
@@ -31,6 +33,20 @@ enum KraftMitteilung {
 /// Knopf für Play und Haken: der in der Leiste, der eines Satzes oder der in der Live-Aktivität.
 enum SatzKnopf: Hashable { case bar, set(UUID), save, activity }
 
+/// Wo jemand auf Play oder Haken getippt hat: in der großen Leiste, in der kleinen oder am Satz selbst.
+enum KraftOrt: Equatable { case bar, small, set(UUID) }
+
+/// Haptik zu einem angenommenen Tipp. `number` zählt mit, damit auch zweimal dasselbe spielt.
+struct KraftWirkung: Equatable { let place: KraftOrt, haptic: Haptic, number: Int }
+
+extension View {
+    /// An den Knopf für Play und Haken, dessen Stil selbst still ist: Erst die Steuerung weiß, ob es ein Haken, ein Rekord oder eine fehlende Angabe ist.
+    /// Der gesperrte zweite Tipp eines Doppeltipps bewirkt nichts und spielt deshalb auch nichts.
+    func haptic(at place: KraftOrt, of control: KraftSteuerung) -> some View {
+        onChange(of: control.feedback) { _, new in if let new, new.place == place { new.haptic.play() } }
+    }
+}
+
 /// Ein gesichertes Training und was der Abschluss dazu zeigt. Gerechnet wird einmal beim Sichern, danach zählt es selbst zu den früheren.
 struct KraftFertig {
     /// `full`: mit allem, was offen blieb. Nur damit lässt sich die Routine vergleichen.
@@ -56,12 +72,10 @@ final class KraftSteuerung {
     nonisolated let id: UUID
     private(set) var session: StrengthSession
     private(set) var restEndedCount = 0
-    /// Jeder umgelegte Haken.
-    private(set) var checkedCount = 0
-    /// Jeder Haken, der einen Rekord brachte. Er zählt nicht zu `checkedCount`, sonst spürte man beides zugleich.
+    /// Jeder Haken in der App, der einen Rekord brachte.
     private(set) var recordCount = 0
-    /// Jeder Haken, dem noch Wiederholungen fehlten.
-    private(set) var refusedCount = 0
+    /// Was der letzte angenommene Tipp auf Play oder Haken bewirkt hat. Gespielt wird es an genau diesem Knopf, siehe `haptic(at:of:)`.
+    private(set) var feedback: KraftWirkung?
     private(set) var notificationsDenied = false
     /// Zählt nur Pausen, deren Ende die App rechtzeitig mitbekam. Nach der Rückkehr aus dem Hintergrund kam schon die Mitteilung, dann bleibt es still.
     private(set) var restSoundCount = 0
@@ -229,14 +243,14 @@ final class KraftSteuerung {
     // MARK: Satz
 
     /// Play. Ein angehaltenes Training läuft dabei weiter.
-    func start(_ setID: UUID) {
+    func start(_ setID: UUID, at place: KraftOrt? = nil) {
         step { $0.startSet(setID, at: Date()) }
         hint = nil
-        if !isRemote { checkedCount += 1 }
+        feel(.toggle, at: place)
     }
 
     /// Haken am laufenden Satz. Fehlen die Wiederholungen, bleibt er offen, und das Feld dafür kommt zurück.
-    func finishSet() -> SatzFeld? {
+    func finishSet(at place: KraftOrt? = nil) -> SatzFeld? {
         guard let running = session.runningSet, let current = set(running.setID) else { return nil }
         let fills = model?.data.settings.strength.fillsSets == true
         var result = StrengthSession.CheckResult.missing
@@ -253,26 +267,31 @@ final class KraftSteuerung {
             if let exerciseID, recordSets(of: exerciseID).contains(running.setID) {
                 freshRecord = running.setID
                 if !isRemote { recordCount += 1 }
-            } else if !isRemote { checkedCount += 1 }
+                feel(.success, at: place)
+            } else { feel(.toggle, at: place) }
         case .needsAmount:
             hint = "Trag zuerst die Wiederholungen ein."
-            if !isRemote { refusedCount += 1 }
+            feel(.warning, at: place)
             return SatzFeld(setID: running.setID, part: .amount)
         case .reopened, .missing: break
         }
         return nil
     }
 
-    func reopen(_ setID: UUID) {
+    func reopen(_ setID: UUID, at place: KraftOrt) {
         step { $0.reopen(setID, at: Date()) }
-        hint = nil; checkedCount += 1
+        hint = nil; feel(.toggle, at: place)
     }
+
+    /// Ohne Ort kam der Tipp vom Sperrbildschirm, dort spielt iOS.
+    func feel(_ haptic: Haptic, at place: KraftOrt?) { if let place { feedback = KraftWirkung(place: place, haptic: haptic, number: (feedback?.number ?? 0) + 1) } }
 
     func skip(_ blockID: UUID) { step { $0.skip(blockID, at: Date()) }; hint = nil }
     func canSkip(_ blockID: UUID) -> Bool { session.setAfterSkipping(blockID) != nil }
 
     func pause() { step { $0.pauseTraining(at: Date()) } }
-    func resume() { step { $0.resumeTraining(at: Date()) } }
+    /// `place` nur am Knopf in einer Leiste. Alle anderen Knöpfe bringen ihre Haptik selbst mit.
+    func resume(at place: KraftOrt? = nil) { step { $0.resumeTraining(at: Date()) }; feel(.toggle, at: place) }
 
     private func text(for next: StrengthSession.NextStep) -> String? {
         switch next {

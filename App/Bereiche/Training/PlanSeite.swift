@@ -124,8 +124,8 @@ private struct PlanUebersicht: View {
             }
             .disabled(plan.trainingUnits.isEmpty || model.isWaiting(plan))
             .rueckfrage("Plan wechseln?", isPresented: $asksReplace) {
-                Button("Wechseln") { model.startPlan(plan) }
-                Button("Abbrechen", role: .cancel) { asksReplace = false }
+                Button("Wechseln") { Haptic.tap.play(); model.startPlan(plan) }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false }
             } message: { Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst später dort weitermachen.") }
             if plan.status == .paused {
                 Text.ganz("Verpasste Wochen zählen als Ruhewochen.").font(.footnote).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
