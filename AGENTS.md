@@ -12,7 +12,7 @@
 | Keine TODO, Platzhalter oder leeren Knöpfe | `Scripts/pruefe.sh` |
 | Jede Datei ist gültiges Swift | `Scripts/pruefe.sh` (`swiftc -parse`) und CI-Job „App“ |
 | App, Uhr und Widgets benutzen die Tagesnummer aus dem Paket (`DayKey.number`) nicht, sie ist dort unsichtbar und bräche erst auf dem Mac | `Scripts/pruefe.sh` |
-| Wer Typen aus Foundation benutzt, importiert es in derselben Datei | `Scripts/pruefe.sh` |
+| Wer Typen aus Foundation oder aus einem Modul des Pakets benutzt, importiert es in derselben Datei | `Scripts/pruefe.sh`, für das Paket `Scripts/importe.pl` mit allen öffentlichen Typen aus dem Code (Beispiele in `Scripts/importe-test.sh`) |
 | Formeln haben Tests | `Scripts/kern.sh` |
 | Kein Dateiname doppelt im selben Modul | `Scripts/pruefe.sh` |
 | Jede gelesene Messgröße (`DayRecord`) wird angezeigt oder verrechnet | `Scripts/pruefe.sh` |

@@ -731,14 +731,11 @@ hits=$(find Packages/*/Tests -name '*.swift' -print0 | AENDERND="$aendernd" xarg
   END { for my $d (sort keys %f) { for (@{ $f{$d} }) { my ($n, $z, $name) = @$_; print "$d:$n: $z" if $var{$d}{$name} } } }')
 [ -n "$hits" ] && report "Der Aufruf in #expect ändert sein Ziel, das übersetzt nicht. Lösung: vorher in eine Konstante legen oder eine Funktion im Test darum bauen." "$hits"
 
-# Dasselbe für die Typen aus LichtstandAktionen.
-typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z][A-Za-z]+' "$actions" | grep -oE '[A-Za-z]+$' | sort -u | paste -sd'|' -)
-hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
-[ -n "$hits" ] && report "Typ aus LichtstandAktionen ohne Import. Lösung: „import LichtstandAktionen“ in die genannte Datei schreiben." "$hits"
-
-# Farben kommen aus LichtstandUI. Ohne Import fiele das erst beim Bauen auf dem Mac auf.
-hits=$(grep -rlE '\bTheme\.' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -LE '^(@[a-z]+ )?import LichtstandUI')
-[ -n "$hits" ] && report "Theme ohne Import. Lösung: „import LichtstandUI“ in die genannte Datei schreiben." "$hits"
+# Dasselbe für jeden öffentlichen Typ aus dem Paket, etwa `Theme`, `Haptic` oder `ClaudeConsent`. In App, Uhr und Widgets fiele es sonst erst beim Bauen auf dem Mac auf.
+hits=$(perl Scripts/importe.pl App Watch Widgets WatchWidgets WidgetsAnsichten KomplikationAnsichten WidgetsGemeinsam KraftKnoepfe UITests Packages/LichtstandKit/Sources/* 2>&1)
+[ -n "$hits" ] && report "Typ aus dem Paket ohne Import. Lösung: „import …“ mit dem genannten Modul in die Datei schreiben." "$hits"
+hits=$(Scripts/importe-test.sh)
+[ $? != 0 ] && report "Scripts/importe.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/importe-test.sh anpassen." "$hits"
 
 # Gelöschtes geht nur dann mit keinem alten Gespräch mehr hinaus, wenn die Gespräche von jeder neuen Zeile im Gedächtnis erfahren.
 # Das prüft kein Test im Kern, deshalb muss der Aufruf an der einen Stelle stehen, durch die jede Änderung läuft, und kein Weg daran vorbei führen.
