@@ -106,7 +106,7 @@ Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem A
 - `FotoAufnahme` ist die Aufnahmeseite: Kamera, Vorschau mit „Nochmal“ und „Behalten“, Ausweg ohne Kamera. Sie weiß nichts vom Training: Hinweis, Kapsel oben, Weg zu den Fotos und das Sichern gibt der Aufrufer hinein. `TrainingKamera` macht daraus die Seite für ein Training.
 - `KameraGeraet` hält `AVCaptureSession` in einer eigenen Warteschlange und fasst den Ton nicht an, damit Musik und Pausenton bleiben. Liegt ein Blatt darüber (`isCovered`), ruht die Kamera. Im Simulator gibt es keine Kamera, dort liefert `FotoBeispiel` die Fotos, nur im Debug-Bau.
 - `TrainingsfotosSeite` zeigt alle Fotos eines Trainings, `FotoGross` eines davon, `Fotostreifen(session:)` ist der Baustein für die Seite eines beendeten Trainings und braucht nur das Training.
-- `Fotosicherung` ist der einzige Weg in die Fotos-App und fragt nur nach dem Recht, etwas hinzuzufügen. Ausgewählt wird mit der Auswahl von iOS, die braucht kein Recht.
+- `Fotosicherung` ist der einzige Weg in die Fotos-App und fragt nur nach dem Recht, etwas hinzuzufügen. Ausgewählt wird mit der Auswahl von iOS, die braucht kein Recht. iOS nennt keine Frist und lässt einen Auftrag nicht zurücknehmen: Nach 20 Sekunden gibt `Fotosicherung` nur die Seite frei (`isLate`), der Auftrag läuft weiter, und bis zu seiner Antwort beginnt auf keiner Seite ein zweiter.
 
 **Teilen** macht aus einem beendeten Training ein Bild:
 

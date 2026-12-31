@@ -15,6 +15,8 @@ import UIKit
     private(set) var usage: PhotoUsage?
     private(set) var isBackedUp = false
     @ObservationIgnored private var erasures = 0
+    /// Wie oft „Alle Trainingsfotos löschen“ schon lief.
+    @ObservationIgnored private var sweeps = 0
     @ObservationIgnored private let pictures = NSCache<NSString, UIImage>()
 
     /// Ein ganzes Foto braucht zum Zeichnen rund 12 MB, eine Kachel unter 3 MB. Bei wenig Speicher räumt iOS zusätzlich auf.
@@ -80,10 +82,15 @@ import UIKit
         try await write(to: training, model, generation: generation) { try $0.add(photo, to: training, .training, date: date) }
     }
 
-    /// Ein Bild, das die Person gerade geteilt, gesichert oder kopiert hat. Es gelten dieselben Regeln wie für die Fotos.
+    /// Der Stand beim Tipp auf „Bild sichern“, „Kopieren“ oder „Teilen“. Die Fotos-App antwortet manchmal erst viel später.
+    struct Moment { fileprivate let generation: Int, erasures: Int, sweeps: Int }
+    func moment(_ model: AppModel) -> Moment { Moment(generation: model.dataGeneration, erasures: erasures, sweeps: sweeps) }
+
+    /// Ein Bild, das die Person gerade geteilt, gesichert oder kopiert hat. Es gelten dieselben Regeln wie für die Fotos. Sind seit `moment` alle gelöscht, bleibt es dabei.
     @discardableResult
-    func addShared(_ picture: CleanPhoto, to training: UUID, _ model: AppModel, generation: Int) async throws -> StoredPhoto {
-        try await write(to: training, model, generation: generation) { try $0.addShared(picture, to: training, .training, date: Date()) }
+    func addShared(_ picture: CleanPhoto, to training: UUID, _ model: AppModel, since moment: Moment) async throws -> StoredPhoto {
+        guard moment.erasures == erasures, moment.sweeps == sweeps else { throw FotoFehler.outdated }
+        return try await write(to: training, model, generation: moment.generation) { try $0.addShared(picture, to: training, .training, date: Date()) }
     }
 
     private func write(to training: UUID, _ model: AppModel, generation: Int, _ add: @escaping @Sendable (PhotoStore) throws -> StoredPhoto) async throws -> StoredPhoto {
@@ -129,6 +136,7 @@ import UIKit
     /// Alle Fotos aller Trainings.
     func removeAll(_ model: AppModel) async throws {
         let store = self.store(model)
+        sweeps += 1
         let result = await Task.detached(priority: .userInitiated) { Result { try store.removeAll(.training) } }.value
         let known = Array(lists.keys)
         lists = [:]; pictures.removeAllObjects()

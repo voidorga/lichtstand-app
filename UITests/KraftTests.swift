@@ -567,8 +567,12 @@ final class KraftTests: XCTestCase {
     /// Ohne Routine wird daraus eine neue. Löschen nimmt das gesicherte Training wieder weg.
     func testAbschlussOhneRoutine() {
         let user = begin(nil)
-        guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
-        user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+        func addRecent() -> Bool {
+            guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { XCTFail("„Zuletzt benutzt“ ist leer"); return false }
+            user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+            return true
+        }
+        guard addRecent() else { return }
         // Zwei Aufwärmsätze zuerst: Erst mit dem dritten gibt es etwas, woraus eine Routine wird.
         for _ in 0..<3 { user.tap("Nächsten Satz starten"); user.tap("Satz abhaken") }
         user.expect("Pause läuft"); end(user)
@@ -589,6 +593,13 @@ final class KraftTests: XCTestCase {
         user.tap(question.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
         XCTAssertFalse(small(user).exists, "Das gelöschte Training läuft weiter"); user.settle()
         XCTAssertEqual(user.entries("Freies Training"), 0, "Das gelöschte Training steht noch in der Liste")
+
+        // Gegenprobe: Ein gesichertes ohne Routine zählt hier wirklich mit. Vor dem Löschen geht das nicht, vom Abschluss führt kein Weg zur Liste und wieder zurück.
+        user.startTraining(nil); user.expect("Training ändern"); user.settle()
+        guard addRecent() else { return }
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); end(user)
+        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle(); leave(user)
+        XCTAssertEqual(user.entries("Freies Training"), 1, "Ein gesichertes Training ohne Routine steht nicht in der Liste")
     }
 
     func testAbschlussGross() {

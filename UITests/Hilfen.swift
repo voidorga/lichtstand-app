@@ -163,7 +163,7 @@ struct Bediener {
     enum Halt: String {
         case antwort, suche, rechnen, zuruecknehmen
         case ki, netz, rueckzug
-        case laden, bild, loeschen
+        case laden, bild, frist, loeschen
         case meldung
     }
 
@@ -378,20 +378,36 @@ struct Bediener {
         touch(target)
     }
 
-    /// Legt einen Schalter in einer Liste um. Getippt wird rechts auf den Schalter, die Beschriftung daneben reagiert nicht.
+    /// Legt einen Schalter um. Getippt wird auf den Schalter selbst, die Beschriftung daneben reagiert nicht, siehe `track`.
     /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
+    /// `edge`: So weit endet der Schalter vor dem rechten Rand des Bildschirms, wenn in der Zeile rechts davon noch etwas steht, etwa ein Griff.
     /// `turnsOn` und `turnsOff`: So muss der Schalter danach stehen, sonst ist der Test rot. Ein zweites Mal tippt er nicht, das verdeckte einen Fehler der App.
     /// Wo die App ihn von selbst zurückstellen darf, stattdessen `until`: der Satz, an dem man erkennt, dass er wirkte.
-    func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, turnsOff: Bool = false, until sentence: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+    func toggle(_ text: String, isLarge: Bool = false, turnsOn: Bool = false, turnsOff: Bool = false, edge: CGFloat? = nil, until sentence: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(text, in: .switch)
-        let place = isLarge ? target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 1)).withOffset(CGVector(dx: 0, dy: -22)) : target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        // Zum Rollen zählt nur die Höhe.
+        let height = target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: isLarge ? 1 : 0.5)).withOffset(CGVector(dx: 0, dy: isLarge ? -22 : 0))
         _ = target.waitForExistence(timeout: 8)
-        guard reach(target, at: place) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
+        guard reach(target, at: height) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
         if isLarge { settle() }
+        let place = track(of: target, height: height, edge: edge)
         if let sentence { tap(target, at: place, file: file, line: line) { element(sentence).waitForExistence(timeout: 20) }; return }
         guard turnsOn || turnsOff else { touch(target, at: place); return }
         let wanted = turnsOn ? "1" : "0"
         tap(target, at: place, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", wanted), object: target)], timeout: 15) == .completed }
+    }
+
+    /// Die freie Bahn des Schalters neben dem Knauf. In einer Liste ist der Rahmen des Schalters die ganze Zeile, ein Anteil davon traf den Knauf oder einen Griff rechts daneben.
+    /// Auf dem Knauf blieb ein kurzer Tipp in Listen schon ohne Wirkung („auf _UILiquidLensView“, Lauf 52962334306), warum, ist offen.
+    private func track(of target: XCUIElement, height: XCUICoordinate, edge: CGFloat?) -> XCUICoordinate {
+        let isOn = target.value as? String == "1"
+        // In der Zeile steckt meist der Schalter von iOS als eigenes Element. Er ist rund 63 Punkt breit, alles Breitere ist wieder die Zeile.
+        for found in [target, target.descendants(matching: .switch).firstMatch] {
+            if let frame = place(of: found), frame.width < 90 { return found.coordinate(withNormalizedOffset: CGVector(dx: isOn ? 0.2 : 0.8, dy: 0.5)) }
+        }
+        // Ohne dieses Element, gemessen an den Bildern: Der Schalter endet mit der Zeile oder 14 Punkt davor. Beides trifft eingeschaltet 58 und ausgeschaltet 19 Punkt vor ihrem Ende.
+        guard let edge else { return height.withOffset(CGVector(dx: isOn ? -58 : -19, dy: 0)) }
+        return height.withOffset(CGVector(dx: app.frame.maxX - edge - (isOn ? 51 : 12) - target.frame.maxX, dy: 0))
     }
 
     /// Zieht die Seite am linken Rand, dort liegt kein Knopf, und hält am Ende an. Höhen und Abstand vom Rand als Anteil des Bildschirms.

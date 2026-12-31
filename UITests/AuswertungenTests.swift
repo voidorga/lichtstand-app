@@ -149,12 +149,13 @@ final class AuswertungenTests: XCTestCase {
         var user = Bediener("training", options: ["-frisch"] + options)
         func edit() { user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Fitness bearbeiten"].firstMatch); XCTAssertTrue(user.sheetTitle("Fitness bearbeiten").waitForExistence(timeout: 8)); user.settle() }
         user.expect("Keine Routinen"); edit()
-        user.toggle("Routinen", turnsOff: true); user.settle(); user.photograph("fitness-bearbeiten-aus", in: self)
+        // Rechts vom Schalter steht der Griff zum Umsortieren.
+        user.toggle("Routinen", turnsOff: true, edge: 71); user.settle(); user.photograph("fitness-bearbeiten-aus", in: self)
         user.tap(user.button("Fertig")) { user.sheetTitle("Fitness bearbeiten").waitForNonExistence(timeout: 8) }
         XCTAssertTrue(user.element("Keine Routinen").waitForNonExistence(timeout: 8), "Der ausgeschaltete Bereich steht noch da")
         user = Bediener("training", options: options)
         user.expect("Trainingspläne"); user.settle(); XCTAssertFalse(user.element("Keine Routinen").exists, "Nach dem Neustart ist der Bereich wieder da")
-        edit(); user.toggle("Routinen", turnsOn: true); user.settle(); user.tap(user.button("Fertig")); user.expect("Keine Routinen")
+        edit(); user.toggle("Routinen", turnsOn: true, edge: 71); user.settle(); user.tap(user.button("Fertig")); user.expect("Keine Routinen")
     }
 
     /// Umschalten wechselt Kurve, Körperbild und Balken. Die Namen für VoiceOver sagen, was zu sehen ist.

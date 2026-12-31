@@ -23,7 +23,7 @@ enum FotoBeispiel: String {
     /// Nur fast weiße Fotos, auch an Beispieltrainings: Darauf ist zu messen, ob der Text einen Schatten hat.
     static let isBright = samples.first == .hell
     static let isFull = Pruefansicht.arguments.contains("-foto-voll")
-    /// `-sichern-haelt`: Das Sichern in die Fotos-App wartet auf `Halt.bild`.
+    /// `-sichern-haelt`: Das Sichern in die Fotos-App wartet auf `Halt.bild`, seine Frist auf `Halt.frist`.
     static let holdsSaving = Pruefansicht.arguments.contains("-sichern-haelt")
     /// `-fotos-verboten`: Die Person hat Lichtstand verboten, Bilder in ihre Fotos zu legen.
     static let deniesLibrary = Pruefansicht.arguments.contains("-fotos-verboten")

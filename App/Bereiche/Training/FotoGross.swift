@@ -32,6 +32,7 @@ struct FotoGross: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            if saving.isLate { FotoFehlerzeile(text: Fotosicherung.lateText).padding(.horizontal, 20) }
             if let problem { FotoFehlerzeile(text: problem).padding(.horizontal, 20) }
             VStack(spacing: Theme.Space.l) {
                 if list.count > 1 { thumbnails }

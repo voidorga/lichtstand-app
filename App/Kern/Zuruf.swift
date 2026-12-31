@@ -109,6 +109,8 @@ enum Halt: String, CaseIterable, Sendable {
     case laden
     /// Mit `-bild-haelt`: das Bild zum Teilen auf der Seite Biologie.
     case bild
+    /// Mit `-sichern-haelt`: Die Fotos-App hat zu lange nicht geantwortet.
+    case frist
     /// Mit `-loeschen-haelt`: Das Training ist aus der Liste, der Rest seines Löschens steht noch aus.
     case loeschen
     /// Eine Meldung, die sonst nach ein paar Sekunden von selbst verschwindet, siehe `Kurzmeldung`.

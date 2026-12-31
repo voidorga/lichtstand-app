@@ -34,6 +34,7 @@ private struct TrainingsfotosListe: View {
         let session = model.fotoSession(training)
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                if saving.isLate { FotoFehlerzeile(text: Fotosicherung.lateText) }
                 if let problem { FotoFehlerzeile(text: problem) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), alignment: .leading, spacing: 18) {
                     ForEach(list) { tile($0, session) }

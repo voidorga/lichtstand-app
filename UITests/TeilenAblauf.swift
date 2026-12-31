@@ -34,7 +34,7 @@ extension KraftTests {
         user.tap(user.app.buttons["Teilen"].firstMatch) { user.element("Das steht auf dem Bild").waitForExistence(timeout: 10) }; seeReady(user)
         for letter in ["A", "B", "C", "D"] {
             choose(letter, user)
-            user.tap("Bild sichern"); allowLibrary(user)
+            save(user); allowLibrary(user)
             XCTAssertTrue(user.element("Bild gesichert").waitForExistence(timeout: 20), "Overlay \(letter) wird nicht gesichert")
             if letter == "A" { user.settle(); user.photograph("teilen-gesichert", in: self) }
             Bediener.release(.meldung); _ = user.element("Bild gesichert").waitForNonExistence(timeout: 10); user.settle()
@@ -97,7 +97,7 @@ extension KraftTests {
         user.tap(user.app.buttons["Teilen"].firstMatch) { user.element("Das steht auf dem Bild").waitForExistence(timeout: 10) }; seeReady(user)
         choose("A", user); user.photograph("teilen-hell-vorschau", in: self)
         let shown = fields(preview("A", user), user)
-        user.tap("Bild sichern"); allowLibrary(user); Bediener.release(.meldung); _ = user.element("Bild gesichert").waitForNonExistence(timeout: 10); user.settle()
+        save(user); allowLibrary(user); Bediener.release(.meldung); _ = user.element("Bild gesichert").waitForNonExistence(timeout: 10); user.settle()
         closeShare(user); user.expect("Geteiltes Bild von")
         let shared = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Geteiltes Bild von'")).firstMatch
         user.tap(shared) { user.app.buttons["Nochmal teilen"].firstMatch.waitForExistence(timeout: 10) }; user.settle()
@@ -125,7 +125,7 @@ extension KraftTests {
             let user = Bediener("trainingMitFotos", options: Self.photos + ["-sichern-haelt"] + (isDenied ? ["-fotos-verboten"] : []))
             user.expect("Foto von", timeout: 20); user.settle()
             user.tap(user.app.buttons["Teilen"].firstMatch) { user.element("Das steht auf dem Bild").waitForExistence(timeout: 10) }; seeReady(user)
-            user.tap("Bild sichern"); closeShare(user); Bediener.release(.bild)
+            save(user); closeShare(user); Bediener.release(.bild)
             let result = isDenied ? "Erlaub Lichtstand in den Einstellungen" : "Geteiltes Bild von"
             allowLibrary(user, until: result)
             XCTAssertTrue(user.element(result).waitForExistence(timeout: 10), isDenied ? "Der Fehler nach dem Schließen fehlt" : "Das Sichern bricht mit dem Schließen ab")
@@ -133,12 +133,36 @@ extension KraftTests {
         }
     }
 
+    /// Die Fotos-App antwortet lange nicht: Die Seite sagt es und lässt sich wieder bedienen, und ein zweiter Tipp schickt das Bild nicht noch einmal los.
+    /// Kommt es doch noch an, steht genau das Bild von damals einmal am Training, auch wenn inzwischen ein anderes zu sehen ist.
+    func testTeilenHaengt() {
+        let user = Bediener("trainingMitFotos", options: Self.photos + ["-sichern-haelt"]), late = user.element("Das Sichern dauert ungewöhnlich lange"), runs = user.element("Wird gesichert")
+        user.expect("Foto von", timeout: 20); user.settle()
+        user.tap(user.app.buttons["Teilen"].firstMatch) { user.element("Das steht auf dem Bild").waitForExistence(timeout: 10) }; seeReady(user)
+        save(user); XCTAssertTrue(runs.waitForExistence(timeout: 8), "Beim Sichern steht nichts da"); user.settle(); user.photograph("teilen-wird-gesichert", in: self)
+        XCTAssertFalse(late.exists, "Der Satz steht schon vor der Frist da")
+
+        Bediener.release(.frist); XCTAssertTrue(late.waitForExistence(timeout: 10), "Nach der Frist steht kein Grund da"); user.settle(); user.photograph("teilen-haengt", in: self); seeSmall(user, "wenn das Sichern hängt")
+        XCTAssertFalse(runs.exists, "„Wird gesichert“ und der Satz zugleich")
+        user.tap("Bild sichern"); user.settle()
+        XCTAssertTrue(late.exists && !runs.exists, "Der zweite Tipp sichert noch einmal")
+        user.tap(user.app.buttons["Ohne Foto"].firstMatch) { user.app.buttons["Kopieren"].firstMatch.waitForExistence(timeout: 10) }
+
+        Bediener.release(.bild); allowLibrary(user)
+        XCTAssertFalse(late.exists, "Gesichert, und der Satz steht noch da"); Bediener.release(.meldung)
+        closeShare(user)
+        let shared = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Geteiltes Bild von'"))
+        XCTAssertTrue(shared.firstMatch.waitForExistence(timeout: 8), "Das späte Bild fehlt am Training")
+        XCTAssertEqual(shared.count, 1, "Das späte Bild steht mehrmals am Training")
+        user.tap(shared.firstMatch) { user.app.buttons["Nochmal teilen"].firstMatch.waitForExistence(timeout: 10) }; user.settle(); user.photograph("teilen-haengt-fertig", in: self)
+    }
+
     /// Kein Platz für die Kopie am Training: Das Bild ist trotzdem draußen, und genau das steht da, nie beides zugleich.
     func testTeilenOhnePlatz() {
         let user = Bediener("trainingTeilen", options: Self.photos + ["-foto-voll"])
         user.expect("Das steht auf dem Bild", timeout: 20); seeReady(user)
         let saved = "Das Bild liegt in deinen Fotos.", copied = "Das Bild ist kopiert."
-        user.tap("Bild sichern"); allowLibrary(user, until: saved); user.expect(saved); user.settle()
+        save(user); allowLibrary(user, until: saved); user.expect(saved); user.settle()
         XCTAssertFalse(user.element("Bild gesichert").exists, "Gesichert und nicht gesichert zugleich")
         user.photograph("teilen-ohne-platz", in: self)
         user.tap("Kopieren"); user.expect(copied); user.settle()
@@ -207,11 +231,17 @@ extension KraftTests {
     private func closeShare(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         user.tap(user.app.navigationBars["Teilen"].buttons["Schließen"].firstMatch, file: file, line: line) { user.element("Das steht auf dem Bild").waitForNonExistence(timeout: 10) }; user.settle()
     }
+    /// „Bild sichern“ wirkt: Es läuft, ist schon fertig oder nennt einen Grund. Sonst ist der Test hier rot mit „bewirkte nichts“. Hängt danach das Sichern, wird es erst `allowLibrary`.
+    private func save(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let signs = ["Wird gesichert", "Bild gesichert", "Nicht gesichert", "Kein Zugriff auf Fotos", "Das Sichern dauert", "Das Bild liegt in deinen Fotos"].map { "label CONTAINS '\($0)'" }.joined(separator: " OR ")
+        user.tap(user.app.buttons["Bild sichern"].firstMatch, file: file, line: line) { user.app.descendants(matching: .any).matching(NSPredicate(format: signs)).firstMatch.waitForExistence(timeout: 20) }
+    }
     /// Beim ersten Mal fragt iOS. Dann antwortet der Test wie ein Mensch. Kommt `text` danach nicht, ist der Test hier rot, mit Bild und Grund.
     private func allowLibrary(_ user: Bediener, until text: String = "Bild gesichert", file: StaticString = #filePath, line: UInt = #line) {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard"), done = user.element(text), end = Date().addingTimeInterval(60)
         let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN {'Erlauben', 'Hinzufügen erlauben', 'OK', 'Allow'}")).firstMatch
         while Date() < end, !done.exists { if allow.exists { allow.tap() }; Thread.sleep(forTimeInterval: 0.5) }
+        for sign in ["Wird gesichert", "Das Sichern dauert"] where !done.exists && user.element(sign).exists { XCTFail("Der Tipp wirkte, aber das Sichern hängt, es steht noch „\(sign)“ da", file: file, line: line) }
         user.expect(text, file: file, line: line)
     }
     private static let columns = 12, rows = 24

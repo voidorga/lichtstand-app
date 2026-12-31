@@ -69,11 +69,12 @@ run_tests() {
 }
 # Der einzige Weg, ein iPhone zu starten. Auf einem frischen Simulator legt iOS beim ersten Tippen eine Einführung über die Tastatur („Speed up your typing …“), dann kommt dort kein Tipp an.
 # Der Schlüssel gilt als „schon gesehen“. Er wird bei laufendem Gerät geschrieben und zurückgelesen, `erase` nimmt ihn wieder mit.
+# Kommt er nicht zurück, ist der Lauf rot. Die Tests laufen trotzdem, damit ihr Ergebnis nicht fehlt.
 start_phone() {
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100
   xcrun simctl spawn "$phone" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-  [ "$(xcrun simctl spawn "$phone" defaults read com.apple.keyboard.preferences DidShowContinuousPathIntroduction 2>/dev/null)" = 1 ] || echo "::warning title=Einführung der Tastatur::Sie ließ sich nicht abschalten und kann über der Tastatur liegen."
+  [ "$(xcrun simctl spawn "$phone" defaults read com.apple.keyboard.preferences DidShowContinuousPathIntroduction 2>/dev/null)" = 1 ] || { echo "::error title=Einführung der Tastatur::Sie ließ sich nicht abschalten und kann über der Tastatur liegen. Rote Tests beim Tippen können daran liegen."; result=1; }
 }
 result=0; : > uitests.log; rm -f haenger.log durchgang.log; start=$(mktemp)
 for ((n = 0; n < ${#runs[@]}; n++)); do
