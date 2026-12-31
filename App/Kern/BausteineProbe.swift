@@ -95,7 +95,7 @@ struct BausteineProbe: View {
         .chartYScale(domain: 40...100)
         .dayAxis(DayKey.today.adding(-13).start()...DayKey.today.adding(1).start(), every: 4).valueAxis([40, 70, 100])
         .frame(height: 150)
-        .scrub(selection, at: point(samples, selection.wrappedValue, lower: lower))
+        .scrub(selection, at: point(samples, selection.wrappedValue, lower: lower), asPicture: true)
     }
 }
 
