@@ -94,3 +94,32 @@ public extension StrengthMath {
     /// Belastung mehrerer Trainings zusammen. Die Skala ist nicht gerade, deshalb zählen die Rohpunkte.
     static func combined(loads: [Double]) -> Double { DayLoad.score(loads.reduce(0) { $0 + DayLoad.raw($1) }) }
 }
+
+/// Beginn und Ende eines Trainings beim Bearbeiten.
+public struct TrainingSpan: Sendable, Equatable {
+    public var start: Date, end: Date
+    public init(start: Date, end: Date) { self.start = start; self.end = end }
+
+    public enum Problem: Sendable { case future, tooLong }
+    /// Länger als zwölf Stunden ist fast immer eine vertauschte Uhrzeit.
+    public func problem(now: Date) -> Problem? {
+        end > now.addingTimeInterval(60) ? .future : end.timeIntervalSince(start) > 12 * 3600 ? .tooLong : nil
+    }
+
+    /// Dieselbe Uhrzeit an einem anderen Tag, das Training bleibt gleich lang.
+    public func moved(to day: DayKey, calendar: Calendar = .current) -> TrainingSpan {
+        let first = Self.time(of: start, on: day, calendar)
+        return TrainingSpan(start: first, end: first.addingTimeInterval(end.timeIntervalSince(start)))
+    }
+
+    /// Nach einer Änderung der Uhrzeiten: Das Ende liegt am Tag des Beginns oder, über Mitternacht, am Tag danach.
+    public func sorted(calendar: Calendar = .current) -> TrainingSpan {
+        let day = DayKey(start, calendar: calendar), same = Self.time(of: end, on: day, calendar)
+        return TrainingSpan(start: start, end: same > start ? same : Self.time(of: end, on: day.adding(1, calendar: calendar), calendar))
+    }
+
+    private static func time(of date: Date, on day: DayKey, _ calendar: Calendar) -> Date {
+        let parts = calendar.dateComponents([.hour, .minute, .second], from: date), midnight = day.start(calendar)
+        return calendar.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: parts.second ?? 0, of: midnight) ?? midnight
+    }
+}

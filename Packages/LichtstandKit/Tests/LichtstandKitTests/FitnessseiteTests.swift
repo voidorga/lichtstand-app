@@ -196,6 +196,31 @@ import Testing
         #expect(after.count == 4)
     }
 
+    // MARK: Zeiten von Hand
+
+    @Test func zeitAnEinemAnderenTag() {
+        let span = TrainingSpan(start: at(lastDay, 23.5), end: at(lastDay.adding(1, calendar: berlin), 0.75)), earlier = lastDay.adding(-10, calendar: berlin)
+        #expect(span.moved(to: earlier, calendar: berlin) == TrainingSpan(start: at(earlier, 23.5), end: at(earlier.adding(1, calendar: berlin), 0.75)))
+        #expect(span.moved(to: lastDay, calendar: berlin) == span)
+    }
+
+    /// Der Regler für das Ende kennt nur die Uhrzeit. Liegt sie vor dem Beginn, ging das Training über Mitternacht.
+    @Test func endeNachMitternacht() {
+        let next = lastDay.adding(1, calendar: berlin), start = at(lastDay, 23.5)
+        #expect(TrainingSpan(start: start, end: at(lastDay, 0.75)).sorted(calendar: berlin).end == at(next, 0.75))
+        #expect(TrainingSpan(start: at(lastDay, 18), end: at(next, 19)).sorted(calendar: berlin).end == at(lastDay, 19))
+        #expect(TrainingSpan(start: start, end: start).sorted(calendar: berlin).end == at(next, 23.5))
+    }
+
+    @Test func unmoeglicheZeiten() {
+        let start = at(lastDay, 8)
+        #expect(TrainingSpan(start: start, end: at(lastDay, 20)).problem(now: at(lastDay, 21)) == nil)
+        #expect(TrainingSpan(start: start, end: at(lastDay, 20.1)).problem(now: at(lastDay, 21)) == .tooLong)
+        #expect(TrainingSpan(start: start, end: at(lastDay, 9.1)).problem(now: at(lastDay, 9)) == .future)
+        // Gerade eben zu Ende: Die Sekunden dazwischen sind kein Fehler.
+        #expect(TrainingSpan(start: start, end: at(lastDay, 9)).problem(now: at(lastDay, 9).addingTimeInterval(-30)) == nil)
+    }
+
     // MARK: Hinweis danach
 
     @Test func hinweisNachDemTraining() throws {
