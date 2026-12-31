@@ -11,10 +11,10 @@ public struct TrainingPulse: Sendable, Hashable {
     public static let lasts: TimeInterval = 30
     public let bpm: Int, end: Date
 
-    /// `nil` bei einem unmöglichen Wert: So steht nie eine 0 da.
-    public init?(bpm: Int, measuredAt: Date) {
+    /// `nil` bei einem unmöglichen Wert: So steht nie eine 0 da. Geht die Uhr des anderen Geräts vor, gilt der Wert trotzdem nicht länger.
+    public init?(bpm: Int, measuredAt: Date, now: Date = Date()) {
         guard (25...250).contains(bpm) else { return nil }
-        self.bpm = bpm; end = measuredAt.addingTimeInterval(Self.lasts)
+        self.bpm = bpm; end = min(measuredAt, now).addingTimeInterval(Self.lasts)
     }
 }
 

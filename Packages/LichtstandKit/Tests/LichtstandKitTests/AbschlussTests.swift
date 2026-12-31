@@ -245,6 +245,39 @@ import Testing
         #expect(!isThere)
     }
 
+    /// Auf der Uhr kommt „gelöscht“ gleich nach dem Ende, der Eintrag dauert dort aber noch. Es wartet auf ihn, auch wenn zweimal gelöscht wird.
+    @Test @MainActor func uhrLoeschtErstNachDemEintragen() async throws {
+        let store = FakeStrength(), book = StrengthBook(store: store), s = training([])
+        let writing = book.save(s.id) { try await store.saveStrengthSession(s, bodyWeightKg: nil) }
+        let deleting = (0..<2).map { _ in Task { @MainActor in try await book.delete(s.id) } }
+        while await !store.isWaiting { await Task.yield() }
+        await store.release()
+        var found = 0
+        for task in deleting { if try await task.value { found += 1 } }
+        try await writing.value
+        let log = await store.log, entries = await store.entries
+        #expect(found >= 1 && log.first == "gesichert" && log.dropFirst().contains("gelöscht") && entries.isEmpty)
+    }
+
+    /// Bei gesperrter Uhr beendet und gelöscht: Apple Health hat den Eintrag noch nicht, also bleibt der Auftrag, bis er kommt, aber nicht ewig.
+    @Test func geloeschtBeiGesperrterUhr() throws {
+        let locked = UUID(), plain = UUID(), day = 86_400.0
+        var list = EntryRemovals()
+        list.expect(locked)
+        for id in [locked, plain, locked] { list.order(id, at: at(lastDay, 18)) }
+        #expect(list.open == [locked, plain])
+        // Ohne Aussicht auf einen Eintrag ist nichts mehr zu tun.
+        for id in list.open { list.tried(id, isFound: false, at: at(lastDay, 19)) }
+        #expect(list.open == [locked] && list.contains(locked) && !list.contains(plain))
+        var read = try JSONDecoder().decode(EntryRemovals.self, from: JSONEncoder().encode(list)), late = read
+        read.tried(locked, isFound: true, at: at(lastDay, 20))
+        #expect(read.open.isEmpty)
+        late.tried(locked, isFound: false, at: at(lastDay, 18).addingTimeInterval(6 * day))
+        #expect(late.open == [locked])
+        late.tried(locked, isFound: false, at: at(lastDay, 18).addingTimeInterval(7 * day))
+        #expect(late.open.isEmpty && late == EntryRemovals())
+    }
+
     /// Schreiben war nie erlaubt: Dort steht nichts, also gibt es beim Löschen auch keinen Fehler.
     @Test @MainActor func loeschenOhneSchreibrecht() async throws {
         let store = FakeStrength(), book = StrengthBook(store: store), s = training([])

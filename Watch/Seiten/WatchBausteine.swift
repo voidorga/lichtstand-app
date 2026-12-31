@@ -122,11 +122,13 @@ private struct StaysVisible: ViewModifier {
         #if DEBUG
         content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .task {
-                guard Pruefansicht.wecker != nil, !Pruefansicht.startsAtBottom, atLargeType || !typeSize.isAccessibilitySize else { return }
+                guard Pruefansicht.wecker != nil || Pruefansicht.training != nil, !Pruefansicht.startsAtBottom, atLargeType || !typeSize.isAccessibilitySize else { return }
                 // Erst wenn die Seite steht, aber noch vor dem Bild.
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
                 let screen = WKInterfaceDevice.current().screenBounds
+                // Die Nachbarseite einer waagerechten `TabView` ist vielleicht schon da, liegt aber ganz daneben.
+                if let frame, frame.minX >= screen.maxX || frame.maxX <= screen.minX { return }
                 guard let frame, screen.contains(frame) else { fatalError("\(name) ist ohne Scrollen nicht ganz zu sehen: \(String(describing: frame)) in \(screen)") }
             }
         #else
@@ -175,16 +177,24 @@ enum WatchText {
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
     static func day(_ day: DayKey) -> String { day.start().formatted(Date.FormatStyle(locale: german).weekday(.abbreviated).day().month(.abbreviated)) }
-    static func effort(_ value: Int) -> String {
-        switch value {
-        case ...2: "sehr leicht"
-        case 3...4: "leicht"
-        case 5...6: "mittel"
-        case 7...8: "hart"
-        default: "sehr hart"
-        }
+    static func effort(_ value: Int) -> String { EffortWords.all[min(max(value, 1), 10) - 1] }
+    /// Laufende Zeit wie auf einer Stoppuhr: „08:52“, ab einer Stunde „1:02:09“.
+    static func running(_ seconds: Int) -> String {
+        let s = max(0, seconds)
+        return s < 3600 ? String(format: "%02d:%02d", s / 60, s % 60) : String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
     }
-    static func set(_ kind: SetKind) -> String {
-        switch kind { case .warmup: "Aufwärmen"; case .work: "Arbeitssatz"; case .drop: "Reduktion"; case .failure: "Bis zum Ende"; case .cooldown: "Abkühlen" }
+    /// „Satz 2 von 4“. Aufwärmen und Abkühlen zählen für sich, sonst hieße der erste Arbeitssatz „Satz 3“.
+    static func place(of set: StrengthSet, in block: ExerciseBlock) -> (short: String, whole: String) {
+        let same = block.sets.filter { set.kind.countsAsWork ? $0.kind.countsAsWork : $0.kind == set.kind }
+        let name = set.kind == .warmup ? "Aufwärmen" : set.kind == .cooldown ? "Abkühlen" : "Satz"
+        let short = "\(name) \((same.firstIndex { $0.id == set.id } ?? 0) + 1)"
+        return (short, "\(short) von \(same.count)")
+    }
+    /// „62,5 kg × 8“, „45 Sek.“ oder „20 Wdh.“. Ohne Angabe nichts, nie „× 0“.
+    static func amount(_ set: StrengthSet, showsWeight: Bool) -> String? {
+        let count = set.seconds ?? set.reps, unit = set.isTimed ? "Sek." : "Wdh."
+        guard showsWeight, set.weightKg > 0 else { return count > 0 ? "\(count) \(unit)" : nil }
+        guard count > 0 else { return "\(weight(set.weightKg)) kg" }
+        return "\(weight(set.weightKg)) kg × \(count)" + (set.isTimed ? " Sek." : "")
     }
 }

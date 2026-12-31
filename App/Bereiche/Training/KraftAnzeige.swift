@@ -20,17 +20,18 @@ enum KraftAnzeige {
         ActivityContent(state: stand, staleDate: stand.changes)
     }
 
-    /// Übernimmt eine Aktivität, die einen Neustart der App überlebt hat, oder beginnt eine neue.
-    static func start(_ session: StrengthSession, stand: KraftStand) {
+    /// Übernimmt eine Aktivität, die einen Neustart der App überlebt hat, oder beginnt eine neue. `false`: iOS lehnt sie gerade ab, später klappt es vielleicht.
+    static func start(_ session: StrengthSession, stand: KraftStand) -> Bool {
         end(except: session.id)
-        if running(session.id) != nil { shown = nil; update(session.id, stand: stand); return }
+        if running(session.id) != nil { shown = nil; update(session.id, stand: stand); return true }
         // Nach acht Stunden beendet iOS sie selbst und lässt ihr letztes Bild noch stehen. Neben der neuen stünde dann eine alte.
         finish(Activity<KraftAktivitaetAttribute>.activities.filter { !isRunning($0) })
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return true }
         let attributes = KraftAktivitaetAttribute(session)
-        // Lehnt das System ab, etwa weil zu viele Aktivitäten laufen, geht das Training ohne Anzeige weiter.
-        guard (try? Activity.request(attributes: attributes, content: content(stand), pushType: nil)) != nil else { return }
+        // Lehnt das System ab, etwa weil die App im Hintergrund ist oder zu viele Aktivitäten laufen, geht das Training ohne Anzeige weiter.
+        guard (try? Activity.request(attributes: attributes, content: content(stand), pushType: nil)) != nil else { return false }
         shown = stand
+        return true
     }
 
     static func isShown(_ id: UUID) -> Bool { running(id) != nil }

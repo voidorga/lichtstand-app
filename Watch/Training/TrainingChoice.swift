@@ -10,9 +10,11 @@ struct TrainingChoice: Identifiable, Hashable {
     var symbol: String
     var location: HKWorkoutSessionLocationType = .unknown
     var routine: Routine?
+    /// Die Einheit des Plans, die damit beginnt.
+    var plan: PlannedStrength?
     var id: String { "\(kind.rawValue)-\(location.rawValue)-\(routine?.id.uuidString ?? "")" }
 
-    static let freeStrength = TrainingChoice(kind: .strength, title: "Ohne Routine", symbol: "figure.strengthtraining.traditional", location: .indoor)
+    static let freeStrength = TrainingChoice(kind: .strength, title: "Freies Training", symbol: "figure.strengthtraining.traditional", location: .indoor)
     static let endurance: [TrainingChoice] = [
         .init(kind: .running, title: "Laufen draußen", symbol: "figure.run", location: .outdoor),
         .init(kind: .running, title: "Laufband", symbol: "figure.run", location: .indoor),
@@ -36,8 +38,9 @@ struct TrainingChoice: Identifiable, Hashable {
         .init(kind: .mobility, title: "Beweglichkeit", symbol: "figure.flexibility"),
         .init(kind: .other, title: "Sonstiges", symbol: "figure.mixed.cardio"),
     ]
-    static func strength(_ routine: Routine) -> TrainingChoice {
-        .init(kind: .strength, title: routine.name, symbol: "figure.strengthtraining.traditional", location: .indoor, routine: routine)
+    /// `plan`: Steht die Routine heute im Plan, hakt das Training dort ihre Einheit ab.
+    static func strength(_ routine: Routine?, title: String, plan: PlannedStrength? = nil) -> TrainingChoice {
+        .init(kind: .strength, title: title, symbol: "figure.strengthtraining.traditional", location: .indoor, routine: routine, plan: plan)
     }
 
     var configuration: HKWorkoutConfiguration {

@@ -1,3 +1,4 @@
+import HealthKit
 import LichtstandUI
 import SwiftUI
 import WatchKit
@@ -32,18 +33,25 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         #endif
         wake.load()
         runner.onEvent = { [weak model] event in model?.send(event) }
+        runner.onMessage = { [weak model] message in model?.send(message) }
+        runner.phoneState = { [weak model] in model?.state }
+        runner.phoneListens = { [weak model] in model?.phoneListens ?? false }
+        model.onTraining = { [weak runner] message in runner?.receive(message) }
         wake.onEvent = { [weak model] event in model?.send(event) }
         wake.onAsk = { [weak model] event in await model?.ask(event) ?? .notSent }
         model.onWake = { [weak wake] new in wake?.receive(new) }
         model.start()
         #if DEBUG
-        if let page = Pruefansicht.training { runner.preview(page, routine: model.state?.routines.first); return }
+        if let page = Pruefansicht.training { runner.preview(page); return }
         #endif
         Task { await runner.restore() }
     }
 
     /// watchOS übergibt hier die Sitzung des Weckers, wenn die App inzwischen beendet war.
     func handle(_ session: WKExtendedRuntimeSession) { wake.take(session) }
+
+    /// Auf dem iPhone beginnt ein Krafttraining. watchOS öffnet die App dafür, auch wenn sie nicht lief.
+    func handle(_ workoutConfiguration: HKWorkoutConfiguration) { Task { await runner.join(workoutConfiguration) } }
 
     /// Das System startet die App nach einem Absturz während eines Trainings hierüber neu.
     func handleActiveWorkoutRecovery() { Task { await runner.restore() } }

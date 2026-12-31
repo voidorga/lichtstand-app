@@ -95,6 +95,9 @@ enum Pruefansicht: String, CaseIterable {
     /// `-puls`: Im Krafttraining liefert ein gedachtes Gerät einen Puls.
     static let hasPulse = arguments.contains("-puls")
 
+    /// `-uhr-da`: Eine Uhr ist gekoppelt und macht beim Krafttraining mit. `-uhr-stumm`: Sie ist gekoppelt, antwortet aber nicht.
+    static let watchAnswers: Bool? = arguments.contains("-uhr-da") ? true : arguments.contains("-uhr-stumm") ? false : nil
+
     /// `-seiten`: Beim Rollen vergleicht der Test Bilder vom Kopf jeder Seite, die Uhren im Krafttraining stehen dafür still.
     static let holdsClock = arguments.contains("-seiten")
 

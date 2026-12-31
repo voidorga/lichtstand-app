@@ -57,8 +57,6 @@ public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     public var fresh: StrengthSet { StrengthSet(kind: kind, weightKg: weightKg, reps: reps, seconds: seconds, restSeconds: restSeconds) }
     /// Zählt dieser Satz nach Zeit? Das sagt der Satz selbst: Jede Übung lässt sich an der Tastatur auf Dauer umstellen und zurück.
     public var isTimed: Bool { seconds != nil }
-    /// Nur für die Uhr, die bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf hat (`StrengthFlow`).
-    public mutating func markDone() { done = true }
 
     var withoutTimes: StrengthSet { var copy = self; copy.startedAt = nil; copy.finishedAt = nil; return copy }
     /// Wieder offen, ohne die alten Zeiten.
@@ -108,6 +106,8 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     public internal(set) var live: LiveTraining?
     /// Die Planeinheit, die dieses Training abgehakt hat. Fehlt, wenn sie es schon war. Wer das Training löscht, nimmt nur diesen Haken zurück.
     public var planTick: PlanTick?
+    /// Ob die Uhr dieses Training in Apple Health eingetragen hat. `false`: Sie hat es noch nicht bestätigt. Fehlt, wenn das iPhone es einträgt.
+    public internal(set) var watchEntry: Bool?
     public init(id: UUID = UUID(), routineID: UUID? = nil, title: String, start: Date = Date(), end: Date? = nil, blocks: [ExerciseBlock] = [], effort: Double? = nil, note: String = "", live: LiveTraining? = nil) {
         self.id = id; self.routineID = routineID; self.title = title; self.start = start; self.end = end; self.blocks = blocks; self.effort = effort; self.note = note; self.live = live
     }
@@ -122,6 +122,7 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
         let parts: [Lenient<TrainingInterruption>] = c.lenient(.interruptions, losses) ?? [], known: [TrainingInterruption] = parts.compactMap(\.value)
         interruptions = known.isEmpty ? nil : known
         live = c.lenient(.live, losses); planTick = c.lenient(.planTick, losses)
+        watchEntry = c.lenient(.watchEntry, losses)
     }
     /// Bewegte Last aller erledigten Arbeitssätze in kg (ohne Aufwärmen und Abkühlen).
     public var volumeKg: Double {
@@ -184,4 +185,9 @@ public struct TrainingPlan: Codable, Sendable, Identifiable, Hashable {
     public func weekIndex(for day: DayKey) -> Int? {
         let d = day.days(since: start); guard d >= 0, d / 7 < weeks.count else { return nil }; return d / 7
     }
+}
+
+/// Worte zur gefühlten Anstrengung von 1 bis 10, auf iPhone und Uhr dieselben.
+public enum EffortWords {
+    public static let all = ["Kaum spürbar", "Sehr leicht", "Leicht", "Zügig", "Mittel", "Fordernd", "Hart", "Sehr hart", "Fast alles", "Alles gegeben"]
 }

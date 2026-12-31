@@ -24,7 +24,7 @@ enum KraftFern {
     }
 
     /// Im Hintergrund gestartet gibt es noch keine Seite, die das Laden anstößt. Gewartet wird nur auf die eigenen Daten, nicht auf Apple Health.
-    private static func ownData(_ model: AppModel) async {
+    static func ownData(_ model: AppModel) async {
         func isThere() -> Bool { model.phase != .loading || model.awaitsFirstValues }
         guard !isThere() else { return }
         Task { await model.start() }

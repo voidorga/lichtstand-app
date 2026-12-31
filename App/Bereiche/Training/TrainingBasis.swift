@@ -272,6 +272,14 @@ extension AppModel {
         PlanMatching.completedUnits(plannedUnits(on: day), workouts: trainingActivities(on: day))
     }
 
+    /// Das Krafttraining, das heute im Plan steht und noch offen ist. Die Uhr bietet es zuerst an.
+    var plannedStrengthToday: PlannedStrength? {
+        guard let plan = activePlan else { return nil }
+        let done = completedUnits(on: .today)
+        guard let unit = plannedUnits(on: .today).first(where: { $0.kind.isStrength && !$0.isDone && $0.isSkipped != true && !done.contains($0.id) }) else { return nil }
+        return PlannedStrength(day: .today, planID: plan.id, unitID: unit.id, title: unit.title, routineID: unit.routineID)
+    }
+
     /// Hinweise zu Training und Belastung eines Tages, heute mit dem Tageshinweis zuerst.
     func trainingBriefings(on day: DayKey) -> [Briefing] {
         let list = (report(day)?.briefings ?? []).filter { $0.topic == .training || $0.topic == .load }
@@ -452,7 +460,7 @@ struct SatzFeld: Hashable {
 
 /// Verständliche Worte zu jeder Stufe der Anstrengung.
 enum TrainingEffort {
-    static let words = ["Kaum spürbar", "Sehr leicht", "Leicht", "Zügig", "Mittel", "Fordernd", "Hart", "Sehr hart", "Fast alles", "Alles gegeben"]
+    static let words = EffortWords.all
     static let details = [
         "Wie ein ruhiger Spaziergang.", "Du könntest nebenbei singen.", "Unterhalten geht ohne Mühe.", "Du atmest tiefer, sprichst aber in ganzen Sätzen.",
         "Sprechen geht, du merkst es aber deutlich.", "Nur noch kurze Sätze.", "Nur noch einzelne Wörter, du willst bald eine Pause.",

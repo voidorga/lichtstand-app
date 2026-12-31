@@ -196,6 +196,33 @@ import Testing
         #expect(s == alone && s.setAfterSkipping(s.blocks[0].id) == nil, "Es gibt keine andere offene Übung")
     }
 
+    /// Ein Tipp in der Übungsliste der Uhr.
+    @Test func uebungWaehlen() throws {
+        var s = training(block(2), block(1), block(1))
+        s.choose(s.blocks[2].id)
+        #expect(s.upcoming?.block == 2)
+        s = try restarted(s, at: 5)
+        #expect(s.upcoming?.block == 2, "gilt auch nach einem Neustart")
+        // Mitten im Satz: Er läuft weiter, danach ist die gewählte Übung dran.
+        s.startSet(id(s, 0), at: after(10)); s.choose(s.blocks[1].id)
+        #expect(s.runningSet?.setID == id(s, 0) && s.currentSetID == id(s, 0))
+        s.finishSet(isTimed: false, at: after(40))
+        #expect(s.upcoming?.block == 1)
+        // Eine laufende Pause bleibt.
+        let pause = s.rest
+        s.choose(s.blocks[2].id)
+        #expect(s.upcoming?.block == 2 && s.rest == pause && pause != nil)
+        s.startSet(id(s, 0, in: 2), at: after(50)); s.finishSet(isTimed: false, at: after(60))
+        // Erledigt, unbekannt oder schon beendet: Nichts ändert sich.
+        let before = s
+        s.choose(s.blocks[2].id); s.choose(UUID())
+        #expect(s == before)
+        s.close(at: after(100))
+        let closed = s
+        s.choose(s.blocks[0].id)
+        #expect(s == closed)
+    }
+
     // MARK: Was danach kommt
 
     @Test func supersatz() {
@@ -673,6 +700,8 @@ import Testing
         full.markPrivate(true)
         full.live?.activity = .rest(SetRest(setID: UUID(), end: begin, total: 90)); full.live?.lastSetID = UUID(); full.live?.nextSetID = UUID()
         full.live?.planned = [UUID(): StrengthSet(weightKg: 60, reps: 8)]; full.live?.switched = [UUID(): StrengthSet(seconds: 30)]
+        full.watchEntry = true
+        full.live?.sync = TrainingSync(values: [UUID(): TrainingSync.Stamp(time: begin, device: .watch)])
         func empty(_ value: Any) -> [String] {
             Mirror(reflecting: value).children.compactMap { child in
                 let inner = Mirror(reflecting: child.value)

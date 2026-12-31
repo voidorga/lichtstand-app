@@ -2,31 +2,25 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Waagerecht blättern: Steuerung, Messwerte oder Satz, Übungsliste.
+/// Ein laufendes Training: Krafttraining mit seinen eigenen Seiten, jede andere Sportart mit Messwerten.
 struct ActiveTrainingView: View {
     @Environment(TrainingRunner.self) private var runner
-    @Environment(\.isLuminanceReduced) private var isDimmed
-    @State private var page = Page.first
-    private enum Page: Hashable {
-        case controls, main, list
-        static var first: Page {
-            #if DEBUG
-            if [.steuerung, .beenden].contains(Pruefansicht.training) { return .controls }
-            if Pruefansicht.training == .uebungen { return .list }
-            #endif
-            return .main
-        }
+    var body: some View {
+        if let training = runner.training { KraftLaufend(training: training) } else { MeasuredTraining() }
     }
+}
+
+/// Waagerecht blättern: Steuerung und Messwerte.
+private struct MeasuredTraining: View {
+    @Environment(TrainingRunner.self) private var runner
+    @Environment(\.isLuminanceReduced) private var isDimmed
+    @State private var page = Page.main
+    private enum Page: Hashable { case controls, main }
 
     var body: some View {
         TabView(selection: $page) {
             ControlsView().tag(Page.controls)
-            if runner.flow != nil {
-                StrengthPage().tag(Page.main)
-                ExerciseList { page = .main }.tag(Page.list)
-            } else {
-                MetricsView().tag(Page.main)
-            }
+            MetricsView().tag(Page.main)
         }
         .tabViewStyle(.page(indexDisplayMode: isDimmed ? .never : .automatic))
         .background { NightGlow(color: runner.kind.color) }
@@ -57,9 +51,6 @@ struct ControlsView: View {
             Button("Verwerfen", role: .destructive) { runner.discard() }
             Button("Weiter trainieren", role: .cancel) { isAsking = false }
         }
-        #if DEBUG
-        .onAppear { if Pruefansicht.training == .beenden { isAsking = true } }
-        #endif
     }
 }
 
