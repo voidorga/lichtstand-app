@@ -182,9 +182,9 @@ import Testing
         let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true}"#.utf8))
         #expect(old.strength == StrengthSettings() && old.strength.fillsSets && old.strength.defaultRest == 120 && old.strength.playsSound)
         let part = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"strength":{"defaultRest":90}}"#.utf8))
-        #expect(part.strength.defaultRest == 90 && part.strength.fillsSets && part.strength.playsSound)
+        #expect(part.strength.defaultRest == 90 && part.strength.fillsSets && part.strength.playsSound && part.strength.showsPulse)
         var own = AppSettings()
-        own.strength.fillsSets = false; own.strength.defaultRest = 45; own.strength.playsSound = false
+        own.strength.fillsSets = false; own.strength.defaultRest = 45; own.strength.playsSound = false; own.strength.showsPulse = false
         let again = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(own))
         #expect(again == own)
     }

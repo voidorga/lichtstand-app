@@ -21,7 +21,7 @@ targets:
   Lichtstand:
     type: application
     platform: iOS
-    sources: [{ path: App, type: syncedFolder, excludes: [Info.plist, Lichtstand.entitlements] }]
+    sources: [{ path: App, type: syncedFolder, excludes: [Info.plist, Lichtstand.entitlements] }, { path: KraftKnoepfe, type: syncedFolder }]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).lichtstand
@@ -39,7 +39,7 @@ targets:
   LichtstandWidgets:
     type: app-extension
     platform: iOS
-    sources: [{ path: Widgets, type: syncedFolder, excludes: [Info.plist, Widgets.entitlements] }, { path: WidgetsGemeinsam, type: syncedFolder }, { path: WidgetsAnsichten, type: syncedFolder }]
+    sources: [{ path: Widgets, type: syncedFolder, excludes: [Info.plist, Widgets.entitlements] }, { path: WidgetsGemeinsam, type: syncedFolder }, { path: WidgetsAnsichten, type: syncedFolder }, { path: KraftKnoepfe, type: syncedFolder }]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).lichtstand.widgets
@@ -85,6 +85,7 @@ targets:
       - { path: UITests, type: syncedFolder }
       - { path: WidgetsGemeinsam, type: syncedFolder }
       - { path: WidgetsAnsichten, type: syncedFolder }
+      - { path: KraftKnoepfe, type: syncedFolder }
       - { path: KomplikationAnsichten, type: syncedFolder }
     settings:
       base:

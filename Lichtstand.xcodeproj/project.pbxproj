@@ -159,6 +159,15 @@
 			path = Watch;
 			sourceTree = "<group>";
 		};
+		7C41E0D29B5A4F6388D1A2F7 /* KraftKnoepfe */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = KraftKnoepfe;
+			sourceTree = "<group>";
+		};
 		305026AE113C40FDBBBA7086 /* WidgetsAnsichten */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			explicitFileTypes = {
@@ -307,6 +316,7 @@
 				2F87C4DF1834B9F3723393F2 /* Watch */,
 				AFB0415DAF72FAAD89A40AEF /* WatchWidgets */,
 				8F6D3C00126ECFEA26082CE8 /* Widgets */,
+				7C41E0D29B5A4F6388D1A2F7 /* KraftKnoepfe */,
 				305026AE113C40FDBBBA7086 /* WidgetsAnsichten */,
 				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 				385B6A462881F53B66416C2C /* Products */,
@@ -338,6 +348,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				8F6D3C00126ECFEA26082CE8 /* Widgets */,
+				7C41E0D29B5A4F6388D1A2F7 /* KraftKnoepfe */,
 				305026AE113C40FDBBBA7086 /* WidgetsAnsichten */,
 				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 			);
@@ -368,6 +379,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				EB1D97753B3D3536922DC88A /* App */,
+				7C41E0D29B5A4F6388D1A2F7 /* KraftKnoepfe */,
 			);
 			name = Lichtstand;
 			packageProductDependencies = (
@@ -396,6 +408,7 @@
 			fileSystemSynchronizedGroups = (
 				2F63169D752218E876A82899 /* KomplikationAnsichten */,
 				4A728EF698E2493C6116B056 /* UITests */,
+				7C41E0D29B5A4F6388D1A2F7 /* KraftKnoepfe */,
 				305026AE113C40FDBBBA7086 /* WidgetsAnsichten */,
 				B016054B8E65E4A29DFFDBA6 /* WidgetsGemeinsam */,
 			);

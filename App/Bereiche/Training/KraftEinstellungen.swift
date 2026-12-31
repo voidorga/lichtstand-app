@@ -30,8 +30,14 @@ struct KraftEinstellungen: View {
                     Button { showsPlates = true } label: { FitnessZeile("Scheibenrechner", detail: "Stange und deine Scheiben", symbol: "circle.circle") { FitnessPfeil() } }
                         .buttonStyle(.tap)
                 }
+                if KraftSteuerung.hasPulseSource {
+                    FitnessGruppe {
+                        FitnessSchalter("Puls auf dem Sperrbildschirm", detail: "Auch in der Dynamic Island", symbol: "lock", isOn: value(\.showsPulse))
+                    }
+                }
             }
         }
+        .onChange(of: model.data.settings.strength.showsPulse) { TrainingAblauf.shared.control?.pulseSettingChanged() }
         .sheet(isPresented: $changesRest) {
             KraftPausenblatt("Standard-Pause", subtitle: "Für neue Übungen", seconds: rest) { seconds, _ in value(\.defaultRest).wrappedValue = seconds }
         }
