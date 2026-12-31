@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import LichtstandUI
 import UIKit
 
 /// Rufe eines Bedientests an die laufende App. So hängt kein Test davon ab, wie schnell der Mac ist.
@@ -159,7 +160,7 @@ enum Bewegungsmelder {
         }
         let known = Set(lines)
         let moving = known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(25).joined(separator: " | ")
-        return "\(moving). Zuletzt berührt: \(Zuruf.touches). Prozessor \(workingTime) von \(String(format: "%.2f", CACurrentMediaTime())) s"
+        return "\(moving). Zuletzt berührt: \(Zuruf.touches). \(Zeichenzaehler.report). Prozessor \(workingTime) von \(String(format: "%.2f", CACurrentMediaTime())) s"
     }
 
     /// Sekunden, die der Prozessor bisher für die App gerechnet hat, siehe `BilderTests.testRechenzeit`.

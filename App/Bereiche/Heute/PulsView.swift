@@ -73,7 +73,7 @@ struct PulsView: View {
         .chartYScale(domain: low...high)
         .hourAxis(model.selectedDay.interval).valueAxis(DaySeries.marks(low...high))
         .frame(height: 210)
-        .scrub($selection, at: point(samples))
+        .scrub($selection, at: point(samples), asPicture: true)
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = samples.max { $0.value < $1.value }?.date } }
         #endif

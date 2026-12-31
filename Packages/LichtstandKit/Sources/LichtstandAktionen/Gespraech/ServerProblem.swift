@@ -114,10 +114,10 @@ public struct ServerProblem: Error, Equatable, Sendable {
         }
     }
 
-    /// Derselbe Grund auf den Seiten für die eigene KI. Dort antwortet nicht Claude, sondern unser Server.
+    /// Derselbe Grund auf den Seiten für die eigene KI, beim Einladungscode und beim Löschen des Zugangs. Dort antwortet nicht Claude, sondern unser Server.
     public func copyText(calendar: Calendar = .current) -> String {
         switch code {
-        case .appOutdated: "Diese Version kann nicht mehr übertragen. Bitte aktualisiere Lichtstand."
+        case .appOutdated: "Diese Version ist zu alt. Bitte aktualisiere Lichtstand."
         case .invalidRequest, .modelNotAllowed: "Der Server hat das nicht angenommen. Aktualisiere Lichtstand und versuche es noch einmal."
         case .unavailable, .internal, .revisionChanged, .overloaded, .busy, .empty: "Der Server ist gerade nicht erreichbar. Versuche es später noch einmal."
         case .timeout, .interrupted: "Die Verbindung zum Server ist abgebrochen."

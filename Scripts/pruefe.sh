@@ -131,6 +131,14 @@ hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets Widge
 hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Bereiche/Einstellungen/DatenExport\.swift:[0-9]+:        let file = try FileWrapper\(url: url\)$')
 [ -n "$hits" ] && report "Datei im Export unter fremdem Namen. Lösung: JSONDokument.file(_:as:) benutzen, das setzt den Namen." "$hits"
 
+# Das Motiv hinter den Tagesseiten liegt unter einer rollenden Seite. Als `Canvas` zeichnete SwiftUI es beim Rollen manchmal bei jedem Schritt neu.
+hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift App/Kern/Musterpinsel.swift)
+[ -n "$hits" ] && report "Motiv als Canvas, das ruckelt beim Rollen. Lösung: in PatternBlock.image() mit PatternBrush malen." "$hits"
+
+# Ein lebendiges Diagramm baut SwiftUI beim Rollen manchmal bei jedem Bild neu auf, auf diesen Seiten stehen mehrere untereinander.
+hits=$(grep -rnE '(\.|[^A-Za-z.])scrub\(' App/Bereiche/Heute --include='*.swift' | grep -vE 'asPicture: true|///')
+[ -n "$hits" ] && report "Lebendiges Diagramm auf einer Tagesseite, das ruckelt beim Rollen. Lösung in einer Zeile: .scrub(…, asPicture: true) und die Beschreibung mit chartSummary dahinter." "$hits"
+
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
 [ -n "$hits" ] && report "Klammer direkt hinter „…“, das bricht falsch um. Lösung: „…“ oder „…“ schreiben oder ein Wort dazwischensetzen." "$hits"

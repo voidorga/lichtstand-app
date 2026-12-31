@@ -226,10 +226,11 @@ private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
     let ground: Color, tint: Color?, rest: Double, pattern: PagePattern?
     @ViewBuilder let backdrop: () -> Backdrop
     @State private var place = ScrollPlace()
+    @State private var roll = PageRoll()
     func body(content: Content) -> some View {
         // Ohne Motiv zählt nur der Weg, bis das Bild weggerollt ist.
         let end: CGFloat = pattern == nil ? 600 : .infinity
-        return content
+        return content.reportsRolling(roll)
             .onScrollGeometryChange(for: CGFloat.self) { min(max($0.contentOffset.y + $0.contentInsets.top, 0), end) } action: { _, new in place.y = new }
             .background {
                 ZStack {
