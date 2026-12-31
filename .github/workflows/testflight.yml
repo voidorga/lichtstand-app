@@ -18,6 +18,7 @@ jobs:
       SERVER_HOST: "${{ secrets.SERVER_HOST }}"      # ohne diese drei fehlen Claude und die eigene KI in der App
       SERVER_KEY: "${{ secrets.SERVER_KEY }}"
       SERVER_PAGE: "${{ secrets.SERVER_PAGE }}"
+      SERVER_APPLE: "${{ vars.SERVER_APPLE }}"      # Variable, kein Geheimnis: YES oder leer
       BUILD_NUMBER: "${{ github.run_number }}.${{ github.run_attempt }}"      # steigt mit jedem Lauf, das verlangt App Store Connect
     steps:
       - uses: actions/checkout@v5

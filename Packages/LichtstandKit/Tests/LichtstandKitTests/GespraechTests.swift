@@ -993,12 +993,11 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
         let transport = FakeTransport { request in request.call.kind == .refresh ? (200, token("neu")) : (204, "") }
         let session = ServerSession(transport: transport, store: store, isAllowed: { false })
         let meal = try #require(ServerCall.meal("Brot", photo: nil))
-        await #expect(throws: ServerProblem(.noConsent)) { try await session.account() }
         await #expect(throws: ServerProblem(.noConsent)) { try await session.open(meal) }
         await #expect(throws: ServerProblem(.noConsent)) { try await session.open(ServerCall.chat(ChatLog(), model: .standard)) }
         await #expect(throws: ServerProblem(.noConsent)) { try await session.signUp(try #require(InviteCode("ABCDEFGH23"))) }
         #expect(transport.requests.isEmpty)
-        // Löschen geht auch nach dem Widerruf.
+        // Löschen geht auch nach dem Widerruf, ebenso der Stand des Kontos: Mit Apple gibt es eins ohne Claude, und hinaus geht dabei nur der Zugang.
         try await session.deleteAccount()
         #expect(transport.kinds == [.refresh, .deleteAccount] && store.token == nil)
     }
@@ -1054,6 +1053,8 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
         #expect(LostAccess.nothing.note == nil && LostAccess.later.note == nil)
         #expect(LostAccess.oldKey.note?.contains("API-Schlüssel") == true && LostAccess.missing.note?.contains("Schlüssel") == false)
         #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Assistent“") == true)
+        #expect(LostAccess.missing.note?.contains("Zugang zu Lichtstand Intelligence") == true)
+        #expect(LostAccess.missing.note(offersApple: true)?.contains("im Profil mit Apple") == true && LostAccess.missing.note(offersApple: true)?.contains("„Assistent“") == true)
 
         let store = FakeStore(); store.isLocked = true
         let session = ServerSession(transport: FakeTransport { _ in (500, "") }, store: store, isAllowed: { true })

@@ -35,6 +35,7 @@ struct RootView: View {
                     Gespraeche.shared.prune(model)
                     Task { await model.checkWecker() }
                     Task { await model.settleAccess() }
+                    Task { await model.leaveIfRevoked() }
                     // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
                 }
@@ -91,7 +92,7 @@ struct RootView: View {
     private func showNotice() {
         guard !isShowingNotice else { return }
         if let text = model.notice {
-            isShowingNotice = HinweisFenster.show(text, title: model.noticeTitle) {
+            isShowingNotice = HinweisFenster.show(text, title: model.noticeTitle, button: model.noticeButton, haptic: model.noticeHaptic) {
                 isShowingNotice = false
                 if model.notice == text { model.notice = nil }
                 showNotice()

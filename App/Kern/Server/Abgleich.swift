@@ -1,6 +1,7 @@
 import Foundation
 import LichtstandAktionen
 import LichtstandKit
+import LichtstandUI
 import Observation
 
 /// Die eigene KI des Nutzers: verbindet `SyncEngine` mit den Werten der App und merkt sich den Stand auf diesem iPhone.
@@ -25,7 +26,7 @@ final class Abgleich {
         #endif
         let engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { Abgleich.shared.isBlocked }, values: { try await Abgleich.shared.values() }, save: { Abgleich.save($0) },
-            readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Task { await ServerZugang.shared.accountIsGone() } },
+            readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Abgleich.shared.accountIsGone($0, wasPromised: $1) },
             signInLost: { Task { await ServerZugang.shared.refreshAccess() } },
             takeChanges: { await Abgleich.shared.inbox?.run() }, rightsShrank: { Task { await Abgleich.shared.inbox?.sweep() } }))
         self.engine = engine
@@ -82,8 +83,31 @@ final class Abgleich {
         try JSONEncoder().encode(removals).write(to: removalsFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
+    /// Das Konto ist jetzt auch auf dem Server weg: nach „Nur hier löschen“ (`wasPromised`), oder wahrscheinlich weg, nachdem die Antwort auf ein Löschen fehlte.
+    private func accountIsGone(_ result: AccountDeletion, wasPromised: Bool) {
+        // Nach „Nur hier löschen“ ist hier schon alles beendet, und inzwischen Geschriebenes bleibt.
+        if !wasPromised { ServerZugang.shared.setConsent(false); model?.answerWithoutClaude(); pairing?.reset() }
+        Task { await ServerZugang.shared.accountIsGone() }
+        guard !ServerZugang.shared.isDisconnecting else { return }
+        if case .likely(let isApple) = result {
+            let hint = engine?.leftover == nil ? "" : " Ein Hinweis dazu steht in den Einstellungen unter „Lichtstand MCP“."
+            model?.tell("\(AccountDeletion.likelyText(isApple: isApple))\(hint)\(isApple ? " \(ServerProblem.appleMayRemain)" : "")", title: AccountDeletion.likelyTitle(isApple: isApple), button: "OK", haptic: .warning)
+        } else if result == .appleRemains { model?.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK", haptic: .warning) }
+        else if !wasPromised { model?.tell("Dein Zugang auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Zugang gelöscht", button: "OK", haptic: .success) }
+    }
+
+    /// Löscht die Kopie und trennt jede Verbindung. Kehrt erst zurück, wenn der Server das bestätigt hat, sonst wirft es.
+    func separate() async throws {
+        guard let engine else { return }
+        try await engine.stopEverything()
+        await engine.run()
+        if engine.isStopping { throw engine.problem ?? ServerProblem(.unavailable) }
+    }
+
     // MARK: Anlässe
 
+    /// Erst dann kann die App etwas sagen.
+    var isConnected: Bool { model != nil }
     func connect(_ model: AppModel) {
         self.model = model
         if inbox == nil, let engine { inbox = ChangeInbox(engine: engine, runner: model.actions, host: model) { Abgleich.shared.tell($0) } }

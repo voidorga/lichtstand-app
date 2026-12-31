@@ -190,7 +190,7 @@ struct EssenSchaetzungView: View {
         case .claude:
             if server.isReady { form }
             else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Claude. Dafür fehlt deine Zustimmung.", "Claude einrichten") { sheet = .setup } }
-            else { byHand("Deine Anmeldung bei Claude fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", server.codeTitle, isMain: true) { sheet = .setup } }
+            else { byHand("Deine Anmeldung fehlt oder ist abgelaufen. \(server.needsApple ? "Melde dich an, dann geht es weiter." : "Mit einem Einladungscode geht es weiter.")", server.codeTitle, isMain: true) { sheet = .setup } }
         }
     }
 
@@ -432,7 +432,7 @@ struct EssenSchaetzungView: View {
 
     private static func readable(_ error: Error) -> CoachFehler {
         if let problem = error as? ServerProblem {
-            if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
+            Task { await ServerZugang.shared.accessFailed(problem) }
             switch problem.code {
             case .refused: return CoachFehler(message: "Claude schätzt diese Mahlzeit nicht. Beschreib sie anders.", remedy: nil)
             case .invalidRequest, .conversationTooLong: return CoachFehler(message: "Diese Anfrage ging nicht durch. Kürze die Beschreibung oder nimm ein anderes Foto.", remedy: nil)

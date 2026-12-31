@@ -135,7 +135,7 @@ struct StartView: View {
     private var footer: some View {
         VStack(spacing: Theme.Space.xs) {
             switch step {
-            case .welcome: StartKnoepfe { once { go(.name) } }
+            case .welcome: StartKnoepfe(name: $answers.name) { once { go(.name) } }
             case .health: primary("Weiter") { if hasHealth, problem == nil { askHealth() } else { advance() } }
             case .calculate: calculateButton
             case .finish: finishButtons

@@ -12,12 +12,14 @@ Auf [developer.apple.com/programs/enroll](https://developer.apple.com/programs/e
 
 Unter [Identifiers](https://developer.apple.com/account/resources/identifiers/list) zuerst mit „+“ die **App Group** `group.de.voidlesh.lichtstand` anlegen, danach vier **App IDs** (Typ „App“, „Explicit“):
 
-| Bundle ID | App Groups | HealthKit |
-|---|---|---|
-| `de.voidlesh.lichtstand` | ja | ja |
-| `de.voidlesh.lichtstand.widgets` | ja | nein |
-| `de.voidlesh.lichtstand.watch` | ja | ja |
-| `de.voidlesh.lichtstand.watch.widgets` | ja | nein |
+| Bundle ID | App Groups | HealthKit | Sign in with Apple |
+|---|---|---|---|
+| `de.voidlesh.lichtstand` | ja | ja | ja, als „primary App ID“ |
+| `de.voidlesh.lichtstand.widgets` | ja | nein | nein |
+| `de.voidlesh.lichtstand.watch` | ja | ja | nein |
+| `de.voidlesh.lichtstand.watch.widgets` | ja | nein | nein |
+
+Fehlt der Haken bei „Sign in with Apple“, scheitert das Hochladen, auch wenn die Anmeldung in der App noch ausgeschaltet ist.
 
 Bei jeder App ID neben „App Groups“ auf „Configure“ klicken und die Gruppe von oben auswählen. Zertifikate und Profile legt Xcode beim Hochladen selbst an.
 
@@ -65,6 +67,20 @@ gh secret set SERVER_HOST
 gh secret set SERVER_KEY
 gh secret set SERVER_PAGE
 ```
+
+### Anmeldung mit Apple einschalten
+
+Ohne Schalter zeigt die App „Mit Apple fortfahren“ nirgends. Er kommt erst an, wenn der Server die Anmeldung kennt:
+
+1. Auf developer.apple.com unter „Keys“ einen Schlüssel mit „Sign in with Apple“ für die App ID von Lichtstand anlegen. Der Server braucht ihn, um beim Löschen eines Kontos auch bei Apple zu widerrufen.
+2. Den Server darauf vorbereiten (steht in dessen Anleitung) und dort Apple mit der Bundle ID der App als Client-ID einschalten.
+3. Hier den Schalter setzen und neu hochladen:
+
+```
+gh variable set SERVER_APPLE --body YES
+```
+
+Der Lauf nennt am Ende von „Archiv bauen und prüfen“, ob die Anmeldung dabei ist. Beim Bauen in Xcode steht derselbe Schalter in `Config/Local.xcconfig`.
 
 War Lichtstand vorher mit einer kostenlosen Apple-ID über Xcode installiert, muss diese Fassung zuerst gelöscht werden. Dabei gehen eigene Einträge verloren, die nicht in Apple Health stehen. Ein Export unter „Einstellungen › Daten sichern“ sichert sie als Datei, einlesen kann die App ihn noch nicht.
 

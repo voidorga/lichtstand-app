@@ -170,7 +170,7 @@ private struct EigeneKIInhalt: View {
         Section {
             Hinweiszeile(text: "Deine Anmeldung ist abgelaufen. Lichtstand überträgt nichts mehr.")
             if flow.canConnect { Button(ganz: "Neu einrichten") { showsSetup = true }.formularZeile() }
-        } footer: { Text.ganz("\(SyncText.expired(state, now: Date()))\n\nMit einem neuen Einladungscode beginnst du neu und verbindest deine KI noch einmal.") }
+        } footer: { Text.ganz("\(SyncText.expired(state, now: Date()))\(server.needsApple ? "" : "\n\nMit einem neuen Einladungscode beginnst du neu und verbindest deine KI noch einmal.")") }
         .listRowBackground(Theme.card)
     }
 

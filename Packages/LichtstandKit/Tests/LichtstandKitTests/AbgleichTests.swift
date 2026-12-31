@@ -20,6 +20,10 @@ final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
     var changes: [[String: JSONValue]] = [], states: [String: String] = [:], reports: [(id: String, state: String, reason: String?)] = []
     /// Was in einem früheren Konto liegt. Mit einem neuen Code kommt niemand mehr heran.
     var left: [(areas: [String: JSONValue], connections: [[String: JSONValue]])] = [], isRefreshRefused = false, isLocked = false
+    /// Grund von Supabase, wenn es das Erneuern ablehnt. `nil`: ohne Grund, etwa von einer Stelle davor.
+    var refreshReason: String?
+    /// Wer sich mit Apple anmeldet, und ob Apple den Widerruf bestätigt. `nil`: Das Konto hängt nicht an Apple.
+    var user = "konto-1", appleRevoked: Bool?
     /// Läuft vor jeder Antwort dieser Art.
     var before: [Kind: @Sendable () async -> Void] = [:]
 
@@ -129,8 +133,12 @@ final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
         case .signUp:
             left.append((areas, connections)); areas = [:]; connections = []; numbers = [:]
             return (200, ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600])
-        case .refresh: return isRefreshRefused ? refuse(400, "invalid_grant") : (200, ["access_token": "b", "refresh_token": "s", "expires_in": 3600])
-        case .deleteAccount: areas = [:]; connections = []; return (204, nil)
+        case .refresh: return isRefreshRefused ? (400, refreshReason.map { reason -> JSONValue in ["code": 400, "error_code": .string(reason), "msg": "x"] }) : (200, ["access_token": "b", "refresh_token": "s", "expires_in": 3600])
+        case .deleteAccount: areas = [:]; connections = []; return appleRevoked.map { (200, ["apple_revoked": .bool($0)]) } ?? (204, nil)
+        // Dasselbe Konto, also dieselbe Kopie.
+        case .appleSignIn, .appleLink: return (200, ["access_token": "apfel", "refresh_token": "apfel", "expires_in": 3600, "user": ["id": .string(user)]])
+        case .signOut: return (204, nil)
+        case .redeemInvite: return refuse(409, "invite_not_needed")
         case .chat, .meal, .research, .cards: return (500, nil)
         }
     }
@@ -162,7 +170,10 @@ extension CopyServer {
     /// Gesetzt gehen die eigenen Daten aus `app` hinaus, und Apple Health wurde zuletzt dann gelesen.
     var lastRefresh: Date?
     /// Beide Ablagen als Datei, wie sie ein Neustart fände. `nil`: nicht da.
-    var saved: Data?, order: Data?, failsToSaveOrder = false, accountDeletions = 0, hasAssistant = false
+    var saved: Data?, order: Data?, failsToSaveOrder = false, deletions: [AccountDeletion] = [], wasPromised: [Bool] = [], hasAssistant = false
+    /// Die Frist für das Prüfen vor dem Abmelden läuft sofort ab.
+    var endsLimit = false
+    var accountDeletions: Int { deletions.count }
     private(set) var engine: SyncEngine!
     private(set) var session: ServerSession!
     init(_ state: SyncState = SyncState(signIn: "konto", connections: [])) { start(state) }
@@ -180,9 +191,10 @@ extension CopyServer {
         engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { [weak self] in self?.isDemo ?? true }, values: { [weak self] in self.flatMap { $0.canRead ? $0.values : nil } },
             save: { [weak self] in self?.saved = try? JSONEncoder().encode($0) }, readRemovals: { [weak self] in try self?.order.map { try JSONDecoder().decode(Removals.self, from: $0) } },
-            saveRemovals: { [weak self] in try self?.write($0) }, accountDeleted: { [weak self] in self?.accountDeletions += 1 }, takeChanges: { [weak self] in await self?.inbox.run() }, rightsShrank: { [weak self] in Task { await self?.inbox.sweep() } }, now: { clock.now }, sleep: { [weak self] time in
+            saveRemovals: { [weak self] in try self?.write($0) }, accountDeleted: { [weak self] in self?.deletions.append($0); self?.wasPromised.append($1) }, takeChanges: { [weak self] in await self?.inbox.run() }, rightsShrank: { [weak self] in Task { await self?.inbox.sweep() } }, now: { clock.now }, sleep: { [weak self] time in
                 await self?.note(time)
                 // Die Pause vor einem neuen Durchgang läuft im Test nie ab, die kurzen zwischen drei Versuchen sofort.
+                if await self?.endsLimit == true, time == SyncEngine.longestCheck { return }
                 if time > .seconds(9) { try await Task.sleep(for: .seconds(3600)) }
             }))
         inbox = ChangeInbox(engine: engine, runner: app.actions, host: app) { [weak self] in self?.arrivals.append($0) }

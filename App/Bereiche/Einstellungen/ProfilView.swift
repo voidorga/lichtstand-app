@@ -41,6 +41,7 @@ struct ProfilView: View {
             FormTitel("Über dich", info: ["Alter und Geschlecht bestimmen Maximalpuls, Schlafbedarf und die Vergleichswerte des biologischen Alters. Die Größe hilft beim Kalorienziel."])
         }
         .listRowBackground(Theme.card)
+        KontoAbschnitt { if draft.name.isEmpty { draft.name = $0 } }
 
         Section {
             // Vor den ersten Werten ist der gemessene Puls nicht bekannt, übernommen würde nur die Formel.

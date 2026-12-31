@@ -64,6 +64,9 @@ App/Kern/Server/Abgleich.swift|kanarie|FremdeAenderung/testPlanUebernehmenUndZur
 */LichtstandAktionen/Abgleich/*|kanarie|FremdeAenderung/testPlanUebernehmenUndZurueck EigeneKI/testUebersicht
 App/Bereiche/Verbinden/FremdeVorschlaege.swift|kanarie|FremdeAenderung/testPlanUebernehmenUndZurueck
 App/Bereiche/Verbinden/*|kanarie|EigeneKI/testUebersicht EigeneKI/testEinrichtenUndVerbinden
+App/Kern/Konto/*|kanarie|Konto/testStart Konto/testProfil
+App/Bereiche/Start/StartKnoepfe.swift|kanarie|Konto/testStart Konto/testStartFehler
+App/Bereiche/Einstellungen/KontoAbschnitt.swift|kanarie|Konto/testProfil Konto/testAbmelden Konto/testLoeschen
 App/Kern/Server/*|kanarie|KIServer/testMahlzeitPruefen KIServer/testAbbrechen
 App/Bereiche/Assistent/Ess*|kanarie|KIServer/testEssenKanarie KIServer/testEssenSchaetzen KIEssen/testVertraulicherKorb
 App/Bereiche/Assistent/*oto*|kanarie|KIServer/testEssenKanarie KIEssen/testFoto

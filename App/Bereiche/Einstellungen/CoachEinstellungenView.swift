@@ -21,7 +21,8 @@ struct CoachEinstellungenView: View {
             }
             talkSection
             checkInSection
-            if server.isConfigured, server.hasConsent || server.access != .none { connectionSection }
+            // Ein Konto mit Apple meldet man im Profil ab und löscht es dort.
+            if server.isConfigured, server.hasConsent || (server.access != .none && !server.isApple) { connectionSection }
         }
         .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Assistent").navigationBarTitleDisplayMode(.inline)
@@ -122,7 +123,10 @@ struct CoachEinstellungenView: View {
         Section {
             if server.access == .expired {
                 Text.ganz("Deine Anmeldung ist abgelaufen.").foregroundStyle(Theme.text)
-                Button(ganz: server.codeTitle) { showsSetup = true }.formularZeile()
+                Button(ganz: server.codeTitle) { Haptic.tap.play(); showsSetup = true }.formularZeile()
+            } else if server.needsInvite {
+                Text.ganz("Deinem Konto fehlt noch der Einladungscode.").foregroundStyle(Theme.text)
+                Button(ganz: server.codeTitle) { Haptic.tap.play(); showsSetup = true }.formularZeile()
             } else if let quota = server.quota {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     Text.ganz("\(quota.percent)\u{A0}% dieser Woche genutzt").foregroundStyle(Theme.text)
@@ -155,47 +159,49 @@ struct CoachEinstellungenView: View {
                         Text("Ab sofort geht nichts mehr an Claude.\(model.coach == .claude ? " Lichtstand antwortet dann ohne Sprachmodell." : "")")
                     }
             }
-            if server.access != .none {
-                Button { asksToDelete = true } label: { Warnzeile(title: "Verbindung zum Server löschen", symbol: "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
+            if server.access != .none, !server.isApple {
+                Button { Haptic.tap.play(); asksToDelete = true } label: { Warnzeile(title: "Verbindung zum Server löschen", symbol: "trash.fill") }.padding(.vertical, Theme.Space.s).formularZeile(isLocked: isDeleting)
                     .rueckfrage("Verbindung löschen?", isPresented: $asksToDelete) {
-                        Button("Löschen", role: .destructive, action: disconnect)
-                        Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                        Button("Löschen", role: .destructive) { Haptic.tap.play(); disconnect() }
+                        Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
                     } message: {
-                        Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
+                        Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(server.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für Lichtstand MCP und jede Verbindung dazu" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
-        } header: { FormTitel("Verbindung zu Claude") }
+        } header: { FormTitel("Verbindung zu Claude") } footer: { if server.isApple { Text.ganz("Abmelden und „Konto löschen“ findest du im Profil.") } }
         .listRowBackground(Theme.card)
     }
 
     /// Die eigene KI hängt an derselben Anmeldung.
-    private var leftover: String { Abgleich.shared.engine.flatMap { $0.hasSomething ? " Für deine eigene KI gilt: \(SyncText.expired($0.state, now: Date()))" : nil } ?? "" }
-
-    private func useRules() {
-        if model.data.settings.coach == .claude { model.update(\.settings, recompute: false) { $0.coach = .rules } }
-        Gespraeche.shared.forgetAll(keepsPlan: true)
-    }
+    private var leftover: String { Abgleich.shared.engine.flatMap { $0.hasSomething ? " Für Lichtstand MCP gilt: \(SyncText.expired($0.state, now: Date()))" : nil } ?? "" }
 
     /// Was geschehen ist, steht in einem Hinweis über der Seite: Hier fallen dabei Abschnitte weg, und die Seite springt nach oben.
     private func withdraw() {
         server.setConsent(false)
-        useRules()
-        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Claude ist aus")
+        model.answerWithoutClaude()
+        model.tell("Es geht nichts mehr an Claude.\(server.access == .none ? "" : server.isApple ? " Dein Konto besteht noch. Abmelden oder löschen kannst du es im Profil." : " Dein Zugang auf dem Server besteht noch. Löschen kannst du ihn hier unter „Verbindung zu Claude“.")", title: "Claude ist aus")
     }
 
     private func disconnect() {
-        isDeleting = true
-        let hadCopy = Abgleich.shared.engine?.hasSomething == true
+        isDeleting = true; server.isDisconnecting = true
+        let hadCopy = Abgleich.shared.engine?.hasSomething == true, before = server.access
         Task {
-            defer { isDeleting = false }
+            defer { isDeleting = false; server.isDisconnecting = false }
+            await Rueckfragen.closed()
             do {
-                let isDeleted = try await server.deleteAccount()
+                let result = try await server.deleteAccount(before: before)
                 server.setConsent(false)
-                useRules()
-                if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
-                else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
+                model.answerWithoutClaude()
+                switch result {
+                case .ended(.likely(let isApple)): model.tell(Abgleich.shared.engine?.leftover.map { SyncText.leftover($0) } ?? AccountDeletion.likelyText(isApple: isApple), title: AccountDeletion.likelyTitle(isApple: isApple), haptic: .warning)
+                case .ended: model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für Lichtstand MCP und jede Verbindung dazu" : "").", title: "Verbindung gelöscht", haptic: .success)
+                case .onlyHere(let remains): model.tell(remains, title: "Nur hier gelöscht", haptic: .warning)
+                }
             } catch {
-                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht")
+                let problem = error as? ServerProblem ?? ServerProblem(.unavailable)
+                // Fehlt nur die Antwort, weiß niemand, ob die Verbindung noch besteht.
+                if server.isDeletionOpen { model.tell(problem.deletionText(), title: "Löschen nicht bestätigt", haptic: .warning) }
+                else { model.tell("Die Verbindung besteht noch. \(problem.text())", title: "Nicht gelöscht", haptic: .warning) }
             }
         }
     }
@@ -257,7 +263,7 @@ private struct ProviderZeile: View {
         switch provider {
         case .rules: "Kurze Antworten aus deinen Berichten, nach festen Regeln. Ohne Internet, kostenlos."
         case .onDevice: GeraeteCoach.unavailableReason ?? "Freie Fragen, Apple Intelligence antwortet auf dem iPhone. Kostenlos."
-        case .claude: "Freie Fragen, Einträge, Trainingspläne und Essen vom Foto. Braucht Internet und einen Einladungscode."
+        case .claude: "Freie Fragen, Einträge, Trainingspläne und Essen vom Foto. Braucht Internet\(ServerZugang.offersApple ? ", ein Konto" : "") und einen Einladungscode."
         }
     }
 }

@@ -14,8 +14,11 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case notReady = "not_ready", addressNotAllowed = "address_not_allowed", startedBefore = "started_before", changeClosed = "change_closed"
         // Recherche im Netz.
         case researchOff = "research_off"
+        // Konto.
+        case inviteInvalid = "invite_invalid", inviteRequired = "invite_required", inviteNotNeeded = "invite_not_needed", tooManyAttempts = "too_many_attempts", tooManyConnections = "too_many_connections"
+        case signupsFull, appleOff, appleTaken, appleFailed
         // Auf dem iPhone festgestellt.
-        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged, goalChanged, photosFull
+        case offline, notLoaded, interrupted, noConsent, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged, goalChanged, photosFull
         case calendarChanged
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
@@ -47,15 +50,16 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .invalidRequest, .conversationTooLong, .memoryChanged, .goalChanged, .calendarChanged, .photosFull: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
         case .inviteInvalid: [.signIn]
+        case .inviteRequired: [.signIn, .withoutClaude]
         case .noConsent: [.settings, .withoutClaude]
         case .modelNotAllowed: [.settings]
         case .appOutdated, .quotaUsed, .budgetUsed, .aiOff, .blocked, .refused, .schemaFailed, .cut: [.withoutClaude]
         case .overloaded, .unavailable, .internal, .timeout, .empty, .offline, .interrupted: [.retry, .withoutClaude]
         case .busy, .notLoaded, .notSaved, .unusable, .revisionChanged: [.retry]
-        case .syncOff, .mcpOff, .researchOff: [.retry]
+        case .syncOff, .mcpOff, .researchOff, .appleFailed: [.retry]
         case .photoLimit: [.describe, .byHand]
         case .tooManySteps, .tooManyTries, .sharingStopped, .areaTooLarge, .notFound, .wrongNumber, .usedTwice, .codeExpired, .requestExpired, .denied, .notReady,
-             .addressNotAllowed, .startedBefore, .changeClosed: []
+             .addressNotAllowed, .startedBefore, .changeClosed, .inviteNotNeeded, .tooManyAttempts, .tooManyConnections, .signupsFull, .appleOff, .appleTaken: []
         }
         guard hasPhoto, code != .photoLimit else { return known }
         // Beschreiben hilft nur, wo Claude gleich noch antworten kann.
@@ -69,7 +73,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         if hasPhoto, let text = photoText(hasEffect: hasEffect || hasEntry) { return text }
         return switch code {
         case .invalidRequest: "Dieses Gespräch lässt sich nicht fortsetzen. Beginne ein neues."
-        case .unauthorized: "Deine Anmeldung ist abgelaufen. Mit einem neuen Einladungscode geht es weiter."
+        case .unauthorized: "Deine Anmeldung ist abgelaufen. Melde dich neu an, dann geht es weiter."
         case .blocked: "Dein Zugang ist gesperrt. Melde dich bei der Person, die dir den Code gegeben hat."
         case .modelNotAllowed: "„Gründlich“ gehört nicht zu deinem Zugang. Wähle „Standard“."
         case .appOutdated: "Diese Version kann nicht mehr mit Claude sprechen. Bitte aktualisiere Lichtstand."
@@ -86,6 +90,12 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .interrupted: "Die Verbindung ist mitten in der Antwort abgebrochen."
         case .noConsent: "Ohne deine Zustimmung geht nichts an Claude."
         case .inviteInvalid: "Dieser Code gilt nicht. Er ist falsch, abgelaufen oder schon benutzt."
+        case .inviteRequired: "Dafür brauchst du einen Einladungscode. Gib ihn ein, dann geht es weiter."
+        case .inviteNotNeeded: "Du bist schon freigeschaltet. Der Code bleibt gültig."
+        case .tooManyAttempts: "Das waren heute zu viele falsche Codes. Ab Mitternacht kannst du es wieder versuchen."
+        case .tooManyConnections: "Du hast schon 20\u{A0}Programme verbunden. Trenne eins, dann geht es weiter."
+        case .signupsFull, .appleOff, .appleFailed: appleText()
+        case .appleTaken: "Dieses Apple-Konto gehört zu einem anderen Konto bei Lichtstand. Hier wurde nichts geändert."
         case .tooManyTries: "Das waren zu viele Versuche. Warte ein paar Minuten."
         case .notSaved: "Der Schlüsselbund hat den Zugang nicht angenommen. Entsperre dein iPhone und versuche es noch einmal."
         case .refused: "Claude beantwortet diese Frage nicht. Lichtstand kann es ohne Claude versuchen, oder du fragst anders."
@@ -179,11 +189,16 @@ public struct AccountState: Sendable, Equatable {
     public let hasAI: Bool, models: [AssistantModel], quota: Quota, photosLeft: Int
     /// Übertragen und Verbinden sind auf dem Server eingeschaltet. Ältere Antworten ohne Angabe heißen nein.
     public let hasSync: Bool, hasReadAccess: Bool
+    /// Ein Konto ohne Claude. Das Kontingent ist dann ohne Bedeutung.
+    public let needsInvite: Bool
+    /// Apple ist mit dem Konto verknüpft. `nil`: Der Server kennt die Anmeldung mit Apple noch nicht.
+    public let hasApple: Bool?
     /// Nummer der laufenden Freigabe je Bereich.
     let sharing: [String: Int]
     init?(_ value: JSONValue?) {
         guard let ai = value?["features"]?["ai"]?.flag, let names = value?["models"]?.items, let quota = Quota(value?["quota"]), let photos = value?["photos_left"]?.int else { return nil }
         hasSync = value?["features"]?["sync"]?.flag ?? false; hasReadAccess = value?["features"]?["mcp_read"]?.flag ?? false
+        needsInvite = value?["needs_invite"]?.flag ?? false; hasApple = value?["apple"]?.flag
         sharing = (value?["sharing"]?.fields ?? [:]).compactMapValues(\.int)
         hasAI = ai; models = names.compactMap { $0.text.flatMap(AssistantModel.init(rawValue:)) }; self.quota = quota; photosLeft = max(photos, 0)
     }

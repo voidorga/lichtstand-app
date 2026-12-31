@@ -419,7 +419,14 @@ import Testing
                 let old = try #require(CardBrief(clean.read)), new = try #require(CardBrief(marked().read))
                 #expect(ServerCall.cards(old) == ServerCall.cards(new) && ServerCall.cards(new).consent == .claude, "Geschützte Werte ändern die Anfrage für die Karten")
             case .account: #expect(ServerCall.account.content == nil && ServerCall.account.path == "/functions/v1/account")
-            case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
+            case .deleteAccount: // Höchstens der Beleg von Apple, mit dem der Server dort widerruft.
+                #expect(ServerCall.deleteAccount().content == nil && ServerCall.deleteAccount().method == "DELETE")
+                #expect(ServerCall.deleteAccount(AppleConfirmation("beleg")).content == ["authorization_code": "beleg"])
+            // Kein Name, keine E-Mail und nicht die Kennung bei Apple: Der Typ `AppleProof` hat dafür keinen Platz.
+            case .appleSignIn: #expect(ServerCall.appleSignIn(try #require(AppleProof(token: "t", nonce: "n", user: "geheim"))).content == ["provider": "apple", "id_token": "t", "nonce": "n"])
+            case .appleLink: #expect(ServerCall.appleLink(try #require(AppleProof(token: "t", nonce: "n", user: "geheim"))).content == ["provider": "apple", "id_token": "t", "nonce": "n", "link_identity": true])
+            case .signOut: #expect(ServerCall.signOut.content == nil && ServerCall.signOut.path == "/auth/v1/logout?scope=local")
+            case .redeemInvite: #expect(ServerCall.redeemInvite(try #require(InviteCode("abcde-fgh23"))).content == ["code": "ABCDEFGH23"])
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])
             case .refresh: #expect(ServerCall.refresh("r").content == ["refresh_token": "r"])
             case .putArea: // Alle Bereiche im Wortlaut, samt dem Kennzeichen für den Vergleich.
