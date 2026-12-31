@@ -91,13 +91,14 @@ final class PlanErstellenTests: XCTestCase {
         press("Plan starten", user); user.expect("Wann geht es los?")
     }
 
-    /// Mit Beispieldaten geht kein Plan an Claude.
+    /// Mit den erfundenen Trainings der Bedientests entsteht kein Plan mit KI, es sei denn, der Server ist nachgestellt. Es kommt weder die Zustimmung noch eine Frage.
     func testBeispieldaten() {
-        let user = open("text", more: ["-server-beispiel"])
+        let user = Bediener("plaeneLeer", options: ["-umbruch"])
+        user.expect("Noch kein Plan", timeout: 20); user.settle()
         press("Plan erstellen", user); press("Mit KI erstellen", user, isExact: false)
-        user.expect("Nicht mit Beispieldaten"); picture(user, "beispieldaten")
+        user.expect("Nur mit eigenen Daten"); picture(user, "beispieldaten")
+        XCTAssertFalse(user.element("Darf Claude mitlesen?").exists || user.element("Was ist dein Ziel?").exists, "Mit erfundenen Trainings geht es zur KI weiter")
         press("Vorlage nehmen", user); user.expect("Muskelaufbau")
-        XCTAssertEqual(requests(user), 0, "Mit Beispieldaten ging etwas hinaus")
     }
 
     // MARK: Vorlage

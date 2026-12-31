@@ -205,16 +205,12 @@ final class KraftLeisteTests: XCTestCase {
         gone(user, "nach dem Löschen und einem Neustart"); XCTAssertGreaterThan(orb(user).frame.width, 150, "Die Frageleiste ist nicht wieder ganz da")
     }
 
-    /// Ein Training gehört zu seinen Daten: Mit Beispieldaten steht das eigene nicht da, danach ist es noch offen. Eines aus den Beispieldaten kommt nie in die eigenen.
+    /// Ein Training gehört zu seinen Daten. Wer beim Update noch den früheren Schalter für erfundene Daten an hatte, findet sein eigenes laufendes Training wieder und kein fremdes.
     func testDatenwechsel() {
-        let user = beginOwn()
-        switchData(user)
-        user.expect("Du siehst Beispieldaten", timeout: 40); gone(user, "in den Beispieldaten")
-        user.open(tab: "Fitness"); user.tap("Ganzkörper A starten"); user.expect("Training ändern"); user.settle()
-        shrink(user); says(user, "Als Nächstes Kniebeuge, Aufwärmsatz 1")
-        user.open(tab: "Übersicht"); switchData(user)
-        XCTAssertTrue(user.element("Du siehst Beispieldaten").waitForNonExistence(timeout: 40))
+        beginOwn()
+        let user = Bediener("training", options: Self.own + ["-alter-demo-modus"])
         says(user, "Freies Training. Dauer", timeout: 40)
+        XCTAssertFalse(user.element("Ganzkörper A starten").exists, "Nach dem Update stehen erfundene Routinen da")
         user.settle(); user.photograph("kraftleiste-eigene-daten", in: self)
         open(user); user.expect("Womit fängst du an?")
         user.tap("Fertig")
@@ -248,17 +244,11 @@ final class KraftLeisteTests: XCTestCase {
         return user
     }
     /// Ein freies Training in leeren eigenen Daten, schon verkleinert.
-    private func beginOwn() -> Bediener {
+    @discardableResult private func beginOwn() -> Bediener {
         let user = Bediener("training", options: ["-frisch"] + Self.own)
         user.tap("Freies Training"); user.expect("Womit fängst du an?"); user.settle()
         shrink(user); user.open(tab: "Übersicht"); user.settle()
         return user
-    }
-    private func switchData(_ user: Bediener) {
-        user.tap("Einstellungen")
-        user.toggle("Demo-Modus")
-        XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10), "Der Demo-Modus schaltet nicht um")
-        user.settle()
     }
 
     private func bar(_ user: Bediener) -> XCUIElement { user.app.buttons["training-klein"].firstMatch }

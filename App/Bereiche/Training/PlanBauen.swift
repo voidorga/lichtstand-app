@@ -43,7 +43,13 @@ extension AppModel {
     func changePlanDraft(_ change: (inout PlanDraft) -> Void) { update(\.planDraft, recompute: false, change) }
 }
 
-enum PlanSchritt: Hashable { case aim, days, time, gear, making, preview, changing, proposal, templates, own, edit, unavailable }
+enum PlanSchritt: Hashable {
+    case aim, days, time, gear, making, preview, changing, proposal, templates, own, edit
+    #if DEBUG
+    /// Nur in Bedientests und Bildern: Erfundene Trainings gehen auch dort nicht hinaus.
+    case unavailable
+    #endif
+}
 
 struct PlanBauen: View {
     @Environment(AppModel.self) private var model
@@ -77,7 +83,10 @@ struct PlanBauen: View {
 
     /// Erst wenn Claude antworten kann, geht es weiter.
     private func withAI(_ next: @escaping () -> Void) {
-        if model.isServerBlocked { go(.unavailable) } else if ServerZugang.shared.mayMakePlan { next() } else { afterConsent = next; asksConsent = true }
+        #if DEBUG
+        if model.isServerBlocked { go(.unavailable); return }
+        #endif
+        if ServerZugang.shared.mayMakePlan { next() } else { afterConsent = next; asksConsent = true }
     }
 
     @ViewBuilder private func page(_ step: PlanSchritt) -> some View {
@@ -106,7 +115,9 @@ struct PlanBauen: View {
         case .own:
             PlanSelbst(isDraft: false, show: { if let own = model.data.planDraft.own { model.changePlanDraft { $0.show(own, from: .own) }; go(.preview) } }, back: back)
         case .edit: PlanSelbst(isDraft: true, show: back, back: back)
+        #if DEBUG
         case .unavailable: unavailable
+        #endif
         }
     }
 
@@ -116,13 +127,15 @@ struct PlanBauen: View {
         model.changePlanDraft { $0.finish() }
     }
 
+    #if DEBUG
     private var unavailable: some View {
         let hasDraft = path.contains(.preview)
-        return PlanMeldung(symbol: "sparkles", title: "Nicht mit Beispieldaten", text: "Ein Plan mit KI richtet sich nach deinen eigenen Trainings.") {
+        return PlanMeldung(symbol: "sparkles", title: "Nur mit eigenen Daten", text: "Ein Plan mit KI richtet sich nach deinen eigenen Trainings.") {
             if hasDraft { Button(ganz: "Zurück zum Entwurf", action: back).buttonStyle(.fitness) } else { Button(ganz: "Vorlage nehmen") { path = [.templates] }.buttonStyle(.fitness) }
         }
         .planAbbruch("Zurück", action: back)
     }
+    #endif
 }
 
 // MARK: Bausteine der Seiten

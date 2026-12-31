@@ -257,7 +257,7 @@ private struct PlanLosBlatt: View {
         let target = build.plan.beginning(on: day)
         CompactSheet("Wann geht es los?", look: .fitness) {
             choices
-            // Mit Beispieldaten fasst Lichtstand den Kalender nicht an.
+            // Mit den Beispieldaten der Bedientests fasst Lichtstand den Kalender nicht an.
             if !model.isServerBlocked, calendar.state != .unknown { calendarSwitch }
             Text.ganz("Endet am \(TrainingText.fullDate(target.lastDay.start())).").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
                 .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
