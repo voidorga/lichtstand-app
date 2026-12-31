@@ -208,15 +208,40 @@ import Testing
         func json(_ seconds: Double) throws -> String { String(decoding: try JSONEncoder().encode(state(session, at: seconds)), as: UTF8.self) }
         let working = try json(1340)
         session.pauseTraining(at: after(1350))
-        for text in [working, try json(1360)] {
+        let paused = try json(1360)
+        var rested = training()
+        rested.note = "GEHEIM-Notiz"; rested.blocks[0].note = "GEHEIM-Uebung"
+        let first = rested.blocks[0].sets[0].id
+        rested.startSet(first, at: after(1111)); rested.finishSet(isTimed: false, at: after(1222))
+        let resting = String(decoding: try JSONEncoder().encode(state(rested, at: 1230)), as: UTF8.self)
+        #expect(resting.contains("resting") && paused.contains("paused"))
+        // In der Pause geht ihr Beginn hinaus, sonst liefe der Ring nicht. Das Ende des letzten Satzes danach nicht mehr.
+        for (text, past) in [(working, [1111.0, 1222, 1233, 1244]), (paused, [1111.0, 1222, 1233, 1244]), (resting, [1111.0])] {
             #expect(!text.contains("GEHEIM"))
             // Ein neues Feld gehört erst bewusst hierher.
-            let keys = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]).keys
-            #expect(Set(keys).isSubset(of: ["phase", "line", "doneSets", "totalSets", "start", "pausedAt", "setStart", "holdEnd", "restStart", "restEnd", "pulse", "pulseEnd", "button", "needsAmount"]))
-            for seconds in [1111.0, 1222, 1233, 1244] {
+            let object = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            #expect(Set(object.keys).isSubset(of: ["phase", "line", "doneSets", "totalSets", "start", "pausedAt", "setStart", "holdEnd", "restStart", "restEnd", "pulse", "pulseEnd", "button", "needsAmount"]))
+            let line = try #require(object["line"] as? [String: Any])
+            #expect(Set(line.keys).isSubset(of: ["exercise", "title", "amount", "number", "count", "isRunning", "isNewExercise"]))
+            for seconds in past {
                 let stamp = String(Int(after(seconds).timeIntervalSinceReferenceDate))
                 #expect(!text.contains(stamp), "Eine vergangene Zeit steht im Stand: \(seconds)")
             }
+        }
+    }
+
+    /// Der Sperrbildschirm ist für alle zu sehen: Nennt ein eigener Name etwas Geschütztes, steht nur die Art da.
+    @Test func geschuetzteNamenAufDemSperrbildschirm() {
+        for name in ["Training in der Periode", "Zyklus Woche 2", "Nach Laborwerten"] {
+            let session = StrengthSession(title: name, start: start, blocks: [ExerciseBlock(exerciseID: name, sets: [StrengthSet(weightKg: 60, reps: 8)])])
+            let shown = state(session, at: 5)
+            #expect(session.activityTitle == "Krafttraining" && shown.line?.exercise == "Eigene Übung" && shown.headline() == "Eigene Übung", "\(name)")
+        }
+        #expect(training().activityTitle == "Oberkörper" && state(training(), at: 5).line?.exercise == "Bankdrücken")
+        // Keine eingebaute Übung klingt danach.
+        for exercise in ExerciseLibrary.all {
+            let session = StrengthSession(title: "x", start: start, blocks: [ExerciseBlock(exerciseID: exercise.name, sets: [StrengthSet(weightKg: 60, reps: 8)])])
+            #expect(state(session, at: 5).line?.exercise == exercise.name)
         }
     }
 

@@ -16,6 +16,8 @@ enum KraftFern {
         TrainingAblauf.shared.follow(model)
         guard let control = TrainingAblauf.shared.control, control.id == id, !control.isClosed else { return KraftAnzeige.end(except: model.openSession?.id) }
         control.press(button)
+        // Nach acht Stunden hat iOS die Anzeige beendet, ihr letztes Bild steht aber noch da. Wer darauf tippt, bekommt eine neue.
+        if !KraftAnzeige.isShown(id) { control.showActivity() }
         // Sobald diese Funktion endet, darf iOS die App wieder anhalten. Bis dahin müssen Datei und Anzeige stimmen.
         try? await model.saveNow()
         await control.displayed()

@@ -1,8 +1,9 @@
 import Foundation
 
 // Was die Live-Aktivität über ein laufendes Krafttraining zeigt, ohne eigene Uhr und ohne eigenen Zustand: Alles entsteht aus `StrengthSession`.
-// Hinaus gehen nur die Uhren, die gerade laufen, als Zeitpunkte, damit iOS sie ohne die App weiterzählt. Zeiten erledigter Sätze, die Liste der
-// Unterbrechungen, Notizen, Rückblick und eigene Pausen anderer Sätze kennt dieser Typ nicht.
+// Hinaus gehen nur Beginn und Ende dessen, was gerade läuft oder angehalten ist, als Zeitpunkte, damit iOS sie ohne die App weiterzählt.
+// Zeiten erledigter Sätze, die Liste der Unterbrechungen, Notizen, Rückblick und eigene Pausen anderer Sätze kennt dieser Typ nicht.
+// Selbst vergebene Namen, die etwas Geschütztes nennen, stehen dort nie: Der Sperrbildschirm ist für alle zu sehen.
 
 /// Schläge pro Minute, wie sie ein Gerät gerade misst.
 public struct TrainingPulse: Sendable, Hashable {
@@ -163,6 +164,10 @@ public struct KraftStand: Codable, Sendable, Hashable {
 }
 
 public extension StrengthSession {
+    /// Name des Trainings für den Sperrbildschirm. Nennt er etwas Geschütztes, steht nur „Krafttraining“ da, wie im Kalender.
+    var activityTitle: String { Self.isHidden(title) ? "Krafttraining" : title }
+    private static func isHidden(_ name: String) -> Bool { PrivateWords.hide(text: name) || PrivateWords.hide(memory: name) }
+
     /// Der Stand für die Live-Aktivität. `words` nennt Übung, Satz und Menge, `pulse` fehlt ohne Gerät oder wenn er abgeschaltet ist.
     func activityState(at now: Date, pulse: TrainingPulse? = nil, words: (ExerciseBlock, StrengthSet) -> KraftStand.SetLine) -> KraftStand {
         let sets = blocks.flatMap(\.sets), phase = self.phase(at: now), running = runningSet
@@ -184,6 +189,7 @@ public extension StrengthSession {
         if let current, let block = blocks.first(where: { $0.sets.contains { $0.id == current } }), let set = block.sets.first(where: { $0.id == current }) {
             let same = block.sets.filter { set.kind.countsAsWork ? $0.kind.countsAsWork : $0.kind == set.kind }
             var line = words(block, set)
+            if Self.isHidden(line.exercise) { line.exercise = "Eigene Übung" }
             line.number = (same.firstIndex { $0.id == current } ?? 0) + 1; line.count = same.count
             line.isRunning = running != nil
             line.isNewExercise = lastCheckedSetID.map { id in !block.sets.contains { $0.id == id } } ?? false
@@ -252,6 +258,6 @@ import ActivityKit
 public struct KraftAktivitaetAttribute: ActivityAttributes {
     public typealias ContentState = KraftStand
     public var sessionID: UUID, title: String
-    public init(sessionID: UUID, title: String) { self.sessionID = sessionID; self.title = title }
+    public init(_ session: StrengthSession) { sessionID = session.id; title = session.activityTitle }
 }
 #endif

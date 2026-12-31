@@ -30,8 +30,10 @@ struct KraftEinstellungen: View {
                     Button { showsPlates = true } label: { FitnessZeile("Scheibenrechner", detail: "Stange und deine Scheiben", symbol: "circle.circle") { FitnessPfeil() } }
                         .buttonStyle(.tap)
                 }
-                FitnessGruppe {
-                    FitnessSchalter("Puls auf dem Sperrbildschirm", detail: "Auch in der Dynamic Island", symbol: "lock", isOn: value(\.showsPulse))
+                if KraftSteuerung.hasPulseSource {
+                    FitnessGruppe {
+                        FitnessSchalter("Puls auf dem Sperrbildschirm", detail: "Auch in der Dynamic Island", symbol: "lock", isOn: value(\.showsPulse))
+                    }
                 }
             }
         }

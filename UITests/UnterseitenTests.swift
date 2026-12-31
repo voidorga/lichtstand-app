@@ -279,14 +279,18 @@ final class UnterseitenTests: XCTestCase {
                 self.lock(picture).environment(\.dynamicTypeSize, .accessibility5)
                 HStack(spacing: 60) { KraftInselLinks(picture: picture); KraftInselRechts(picture: picture) }.padding(.horizontal, 12).frame(height: 37).background(.black, in: .capsule)
                 KraftInselMinimal(picture: picture).frame(width: 31, height: 31).padding(3).background(.black, in: .circle)
-                VStack(spacing: 5) { HStack { KraftInselTitel(picture: picture); Spacer(); KraftInselWerte(picture: picture) }; KraftInselInhalt(picture: picture) }
-                    .padding(EdgeInsets(top: 10, leading: 20, bottom: 14, trailing: 20)).frame(width: 371).background(.black, in: .rect(cornerRadius: 40))
+                VStack(spacing: 0) { HStack { KraftInselTitel(picture: picture); Spacer(); KraftInselWerte(picture: picture) }.frame(height: 37); KraftInselInhalt(picture: picture) }
+                    .padding(EdgeInsets(top: 0, leading: 20, bottom: KraftInselInhalt.bottom, trailing: 20)).frame(width: 371).background(.black, in: .rect(cornerRadius: 40))
             }
             // Ab 160 Punkt schneidet iOS unten ab, dort stehen die Knöpfe.
             for size in DynamicTypeSize.allCases {
                 let card = UIHostingController(rootView: KraftAktivitaetAnsicht(picture: picture).environment(\.dynamicTypeSize, size))
                 let height = card.sizeThatFits(in: CGSize(width: 350, height: CGFloat.greatestFiniteMagnitude)).height
                 XCTAssertLessThanOrEqual(height, 160, "\(name) ist in Schriftgröße \(size) zu hoch")
+                // Die Reihe neben der Kamera baut iOS, messen lässt sich nur der Teil darunter.
+                let island = UIHostingController(rootView: KraftInselInhalt(picture: picture).environment(\.dynamicTypeSize, size))
+                let lower = island.sizeThatFits(in: CGSize(width: 331, height: CGFloat.greatestFiniteMagnitude)).height
+                XCTAssertLessThanOrEqual(lower, KraftInselInhalt.highest, "\(name) ist in der Insel in Schriftgröße \(size) zu hoch")
             }
         }
         // Schlummernder und klingelnder Wecker
@@ -319,7 +323,8 @@ final class UnterseitenTests: XCTestCase {
         }
         func lift(_ session: inout StrengthSession, _ index: Int, from: TimeInterval, to: TimeInterval?) {
             session.startSet(session.blocks.flatMap(\.sets)[index].id, at: now.addingTimeInterval(from))
-            if let to { session.finishSet(isTimed: false, at: now.addingTimeInterval(to)) }
+            // Eine Halteübung zählt nur nach Zeit als geschafft.
+            if let to { session.finishSet(isTimed: session.blocks.flatMap(\.sets)[index].isTimed, at: now.addingTimeInterval(to)) }
         }
         let ready = training()
         var working = training(); lift(&working, 0, from: -300, to: -260); lift(&working, 1, from: -42, to: nil)
@@ -327,8 +332,9 @@ final class UnterseitenTests: XCTestCase {
         var paused = working; paused.pauseTraining(at: now.addingTimeInterval(-10))
         var hold = training(); for index in 0..<4 { lift(&hold, index, from: -600 + 100 * Double(index), to: -560 + 100 * Double(index)) }
         var done = hold; lift(&done, 4, from: -80, to: -40); lift(&hold, 4, from: -12, to: nil)
+        var over = done; over.reopen(over.blocks[1].sets[0].id, at: now.addingTimeInterval(-60)); lift(&over, 4, from: -52, to: nil)
         var open = training(); open.blocks[0].sets[0].reps = 0; lift(&open, 0, from: -30, to: nil)
-        return [("bereit", picture(ready)), ("satz", picture(working)), ("satz-puls", picture(working, pulse: 131)), ("ohne-wiederholungen", picture(open)), ("halten", picture(hold, pulse: 131)),
+        return [("bereit", picture(ready)), ("satz", picture(working)), ("satz-puls", picture(working, pulse: 131)), ("ohne-wiederholungen", picture(open)), ("halten", picture(hold, pulse: 131)), ("halten-drueber", picture(over)),
                 ("pause", picture(resting)), ("pause-puls", picture(resting, pulse: 118)), ("pause-vorbei", picture(resting, isStale: true)), ("pausiert", picture(paused, pulse: 96)),
                 ("erledigt", picture(done)), ("leer", picture(StrengthSession(title: "Freies Training", start: start, blocks: [])))]
     }

@@ -32,11 +32,34 @@ struct KraftUhr: View {
         case .down(let range): Text(timerInterval: range, countsDown: true).monospacedDigit().lineLimit(1)
         case .still(let from, let moment): Text(timerInterval: Self.day(from), pauseTime: moment, countsDown: false).monospacedDigit().lineLimit(1)
         case .over(let from):
-            HStack(spacing: 0) { Text("+").lineLimit(1).layoutPriority(1); Text(timerInterval: Self.day(from), countsDown: false).monospacedDigit().lineLimit(1) }
+            // Ein Text: Eine laufende Uhr nimmt die ganze Breite, daneben stünde das „+“ weit weg.
+            Text("+\(Text(timerInterval: Self.day(from), countsDown: false))").monospacedDigit().lineLimit(1)
         }
     }
     /// Länger lässt iOS keine Live-Aktivität stehen.
     private static func day(_ start: Date) -> ClosedRange<Date> { start...start.addingTimeInterval(86_400) }
+}
+
+/// Dieselbe Uhr, nur so breit wie nötig. iOS gibt einer laufenden Uhr sonst die ganze Zeile. Zwei Minuten im Voraus ist Platz für die nächste
+/// Stelle, denn neu gezeichnet wird erst beim nächsten Schritt. Dauert der länger, wird die Schrift etwas kleiner.
+struct KraftUhrKnapp: View {
+    let clock: KraftStand.Clock
+    var now = Date()
+
+    private var widest: String {
+        let seconds: TimeInterval, sign: String
+        switch clock {
+        case .up(let from): seconds = now.timeIntervalSince(from) + 120; sign = ""
+        case .over(let from): seconds = now.timeIntervalSince(from) + 120; sign = "+"
+        case .down(let range): seconds = range.upperBound.timeIntervalSince(max(now, range.lowerBound)); sign = ""
+        case .still(let from, let moment): seconds = moment.timeIntervalSince(from); sign = ""
+        }
+        return sign + (seconds < 600 ? "0:00" : seconds < 3600 ? "00:00" : "0:00:00")
+    }
+    var body: some View {
+        Text(widest).lineLimit(1).monospacedDigit().fixedSize().hidden()
+            .overlay(alignment: .trailing) { KraftUhr(clock: clock).minimumScaleFactor(0.6).multilineTextAlignment(.trailing).padding(.leading, -2) }
+    }
 }
 
 /// Ring, der mit der Pause abläuft. Bewegt wird er vom System.
@@ -120,7 +143,8 @@ struct KraftAktuell: View {
             .minimumScaleFactor(0.65).frame(maxWidth: .infinity, alignment: .leading)
             if let clock = picture.shown.clock {
                 KraftUhr(clock: clock).font(.figure(38)).foregroundStyle(picture.tint).minimumScaleFactor(0.5).multilineTextAlignment(.trailing)
-                    .frame(width: 116, alignment: .trailing)
+                    // Ziffern haben keine Unterlängen, der Platz dafür zählte sonst zur Höhe.
+                    .frame(width: 116, alignment: .trailing).padding(.vertical, -3)
             }
         }
         .accessibilityElement(children: .combine)
@@ -226,11 +250,11 @@ struct KraftAktivitaetAnsicht: View {
     }
 }
 
-/// Dauer des ganzen Trainings, klein im Kopf. Die Breite ist fest, weil iOS einer laufenden Uhr sonst die ganze Zeile gibt.
+/// Dauer des ganzen Trainings, klein im Kopf.
 struct KraftDauer: View {
     let clock: KraftStand.Clock
     var body: some View {
-        KraftUhr(clock: clock).minimumScaleFactor(0.6).multilineTextAlignment(.trailing).foregroundStyle(Theme.Fitness.bright).frame(width: 54, alignment: .trailing)
+        KraftUhrKnapp(clock: clock).foregroundStyle(Theme.Fitness.bright)
             .accessibilityElement(children: .combine).accessibilityHint("Dauer des Trainings")
     }
 }
@@ -242,7 +266,7 @@ struct KraftInselTitel: View {
     let picture: KraftBild
     var body: some View {
         HStack(spacing: 6) { KraftLogo(size: 15); Text(picture.title).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Theme.Fitness.tintText) }
-            .font(.footnote.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xLarge).padding(.leading, 4)
+            .font(.footnote.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
@@ -254,12 +278,14 @@ struct KraftInselWerte: View {
             if let pulse = picture.shown.pulse { KraftPuls(pulse: pulse) }
             if let whole = picture.shown.whole { KraftDauer(clock: whole) }
         }
-        .font(.footnote.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xLarge).padding(.trailing, 4)
+        .font(.footnote.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
-/// Darunter dasselbe wie auf dem Sperrbildschirm, etwas enger: Mit der Reihe neben der Kamera sind es zusammen höchstens 160 Punkt.
+/// Darunter dasselbe wie auf dem Sperrbildschirm, etwas enger: Von den 160 Punkt gehen die Reihe neben der Kamera (37) und der untere Rand ab.
 struct KraftInselInhalt: View {
+    /// Unterer Rand in der Insel und was damit für diesen Teil höchstens bleibt, mit 5 Punkt Luft zur Reihe darüber.
+    static let bottom: CGFloat = 14, highest: CGFloat = 160 - 37 - 14 - 5
     let picture: KraftBild
     var body: some View { Inhalt(picture: picture).dynamicTypeSize(...DynamicTypeSize.xLarge) }
 
@@ -267,9 +293,16 @@ struct KraftInselInhalt: View {
         @Environment(\.dynamicTypeSize) private var typeSize
         let picture: KraftBild
         var body: some View {
-            VStack(alignment: .leading, spacing: 5) {
+            // Gibt iOS weniger Platz als gedacht, fehlen die Striche, bevor es den Knopf abschneidet.
+            ViewThatFits(in: .vertical) {
+                if typeSize <= .large, picture.stand.totalSets > 0 { content(hasSets: true) }
+                content(hasSets: false)
+            }
+        }
+        private func content(hasSets: Bool) -> some View {
+            VStack(alignment: .leading, spacing: 4) {
                 KraftAktuell(picture: picture)
-                if typeSize <= .large, picture.stand.totalSets > 0 { KraftStriche(stand: picture.stand) }
+                if hasSets { KraftStriche(stand: picture.stand) }
                 KraftKnoepfe(picture: picture)
             }
         }
@@ -301,7 +334,7 @@ struct KraftInselRechts: View {
     let picture: KraftBild
     var body: some View {
         Group {
-            if let clock = picture.shown.clock ?? picture.shown.whole { KraftUhr(clock: clock).minimumScaleFactor(0.6).multilineTextAlignment(.trailing).frame(width: 48, alignment: .trailing) }
+            if let clock = picture.shown.clock ?? picture.shown.whole { KraftUhrKnapp(clock: clock) }
         }
         .font(.subheadline.weight(.semibold)).foregroundStyle(picture.tint).dynamicTypeSize(.large)
     }

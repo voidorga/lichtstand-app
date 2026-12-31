@@ -93,8 +93,18 @@ final class KraftSteuerung {
     /// Der Satz, dessen Rekord noch nicht zu sehen war.
     @ObservationIgnored private var freshRecord: UUID?
     @ObservationIgnored private let taps = TapGuard<SatzKnopf>()
-    /// Der letzte Puls, solange er aktuell ist. Ihn liefert nur ein Gerät, das gerade misst: Apple Health ist bei gesperrtem iPhone nicht zu lesen.
+    /// Der letzte Puls, solange er aktuell ist. Das iPhone misst selbst keinen, die Quelle wird die Uhr mit ihrer Trainingssitzung.
     private(set) var pulse: TrainingPulse?
+    /// Ob es ein Gerät gibt, das einen Puls liefert. Solange nicht, fehlt auch der Schalter dafür in den Einstellungen.
+    static var hasPulseSource: Bool {
+        #if DEBUG
+        return Pruefansicht.hasPulse
+        #else
+        return false
+        #endif
+    }
+    /// Der Tipp kam aus der Live-Aktivität. Die Seite dahinter spürte ihn sonst nach, sobald sie wieder zu sehen ist.
+    @ObservationIgnored private var isRemote = false
     @ObservationIgnored private var pulseTask: Task<Void, Never>?
 
     init(session: StrengthSession) { id = session.id; self.session = session }
@@ -221,7 +231,8 @@ final class KraftSteuerung {
     /// Play. Ein angehaltenes Training läuft dabei weiter.
     func start(_ setID: UUID) {
         step { $0.startSet(setID, at: Date()) }
-        hint = nil; checkedCount += 1
+        hint = nil
+        if !isRemote { checkedCount += 1 }
     }
 
     /// Haken am laufenden Satz. Fehlen die Wiederholungen, bleibt er offen, und das Feld dafür kommt zurück.
@@ -239,10 +250,13 @@ final class KraftSteuerung {
         case .done(let next):
             hint = text(for: next)
             let exerciseID = session.blocks.block(containing: running.setID)?.exerciseID
-            if let exerciseID, recordSets(of: exerciseID).contains(running.setID) { freshRecord = running.setID; recordCount += 1 } else { checkedCount += 1 }
+            if let exerciseID, recordSets(of: exerciseID).contains(running.setID) {
+                freshRecord = running.setID
+                if !isRemote { recordCount += 1 }
+            } else if !isRemote { checkedCount += 1 }
         case .needsAmount:
             hint = "Trag zuerst die Wiederholungen ein."
-            refusedCount += 1
+            if !isRemote { refusedCount += 1 }
             return SatzFeld(setID: running.setID, part: .amount)
         case .reopened, .missing: break
         }
@@ -275,6 +289,7 @@ final class KraftSteuerung {
     func press(_ button: KraftKnopf) {
         guard !isClosed, session.allows(button, at: Date()), taps.last != .activity else { return }
         if !button.isShift, !accepts(.activity) { return }
+        isRemote = true; defer { isRemote = false }
         switch button {
         case .start(let id): start(id)
         // Die Anzeige bietet den Haken nur mit Wiederholungen an. Fehlen sie doch, öffnet die Seite beim nächsten Mal das Feld.
@@ -366,10 +381,12 @@ final class KraftSteuerung {
     /// „Puls auf dem Sperrbildschirm“ wurde umgeschaltet.
     func pulseSettingChanged() { refreshDisplay() }
 
-    /// Kehrt zurück, wenn iOS den letzten Stand hat.
+    /// Kehrt zurück, wenn iOS den letzten Stand hat und die Knöpfe wieder zählen. Hielte iOS die App vorher an, liefe die Sperre erst beim
+    /// nächsten Tipp ab, und der zählte nicht.
     func displayed() async {
         await displayTask?.value
         await KraftAnzeige.settled()
+        await taps.settled()
     }
 
     /// Fasst zusammen, was in einem Zug passiert: Abhaken und Pausenbeginn ergeben eine Aktualisierung.

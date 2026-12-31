@@ -317,8 +317,9 @@ final class KraftTests: XCTestCase {
         closeKeyboard(user)
     }
 
+    /// Den Schalter für den Puls gibt es nur mit einer Quelle, hier der gedachten.
     func testEinstellungen() {
-        let user = begin()
+        let user = begin(options: ["-puls"])
         user.tap("Training ändern"); user.tap("Einstellungen")
         XCTAssertTrue(user.sheetTitle("Einstellungen").waitForExistence(timeout: 8))
         user.settle(); user.photograph("kraft-einstellungen", in: self); see(small: user, "in den Einstellungen")
@@ -346,6 +347,7 @@ final class KraftTests: XCTestCase {
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
+        func openIsland() { system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.5) }
         func press(_ name: String, until next: String) {
             let button = system.buttons[name].firstMatch
             guard button.isThere(within: 10) else { picture("insel-fehlt"); return XCTFail("„\(name)“ fehlt in der Insel") }
@@ -355,10 +357,34 @@ final class KraftTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(user.app.wait(for: .runningBackground, timeout: 10) || user.app.state == .runningBackgroundSuspended, "Die App liegt nicht im Hintergrund")
         user.settle(); picture("insel-kompakt-satz")
-        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.5)
+        openIsland()
         XCTAssertTrue(system.buttons["Fertig"].firstMatch.waitForExistence(timeout: 10), "Die Insel geht nicht auf"); picture("insel-satz")
+        // Unter dem Knopf bleibt Rand: Die Insel beginnt höchstens 14 Punkt unter der Kante und endet nach 160.
+        XCTAssertLessThanOrEqual(system.buttons["Fertig"].firstMatch.frame.maxY, 14 + 160 - 8, "Der Knopf wird unten abgeschnitten")
         press("Fertig", until: "15 Sekunden länger"); picture("insel-pause")
-        press("15 Sekunden länger", until: "Satz starten")
+
+        // Das Ende der Pause, abgelesen in der App. Es liegt zwischen den beiden Zeitpunkten, egal wie lange das Ablesen dauert.
+        func restEnd() -> ClosedRange<Date> {
+            let before = Date(), left = TimeInterval(remaining(user))
+            XCTAssertGreaterThan(left, 0, "Die Pause läuft nicht mehr")
+            return before.addingTimeInterval(left - 1)...Date().addingTimeInterval(left + 1)
+        }
+        func shift(_ name: String) {
+            XCUIDevice.shared.press(.home); user.settle(); openIsland()
+            press(name, until: name); user.settle()
+            user.app.activate(); user.expect("Pause läuft"); user.settle()
+        }
+        user.app.activate(); user.expect("Pause läuft"); user.settle()
+        // Reserve, damit die Pause auf einem langsamen Mac nicht mittendrin endet.
+        for _ in 0..<8 { user.tap("15 Sekunden länger") }
+        let first = restEnd()
+        shift("15 Sekunden länger")
+        let later = restEnd()
+        XCTAssertGreaterThan(later.lowerBound, first.lowerBound.addingTimeInterval(7), "+15 in der Insel verlängert die Pause nicht")
+        shift("15 Sekunden kürzer")
+        XCTAssertLessThan(restEnd().upperBound, later.upperBound.addingTimeInterval(-7), "−15 in der Insel verkürzt die Pause nicht")
+
+        XCUIDevice.shared.press(.home); user.settle(); openIsland()
         press("Satz starten", until: "Fertig"); picture("insel-zweiter-satz")
 
         user.app.activate()
@@ -368,7 +394,7 @@ final class KraftTests: XCTestCase {
         XCTAssertTrue(discard.waitForExistence(timeout: 8)); user.settle()
         user.tap(discard.buttons["Verwerfen"]) { discard.waitForNonExistence(timeout: 8) }
         XCUIDevice.shared.press(.home); user.settle(); picture("insel-weg")
-        system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.5)
+        openIsland()
         XCTAssertFalse(system.buttons["Fertig"].firstMatch.waitForExistence(timeout: 3), "Nach dem Verwerfen steht das Training noch in der Insel")
         user.app.activate()
     }
@@ -436,6 +462,7 @@ final class KraftTests: XCTestCase {
         user.photograph("riesig-kraft-pause", pages: 2, in: self); see(small: user, "in größter Schrift in der Pause")
         user.tap("Training ändern"); user.tap("Einstellungen"); user.settle()
         user.photograph("riesig-kraft-einstellungen", pages: 2, in: self)
+        XCTAssertFalse(user.element("Puls auf dem Sperrbildschirm", in: .switch).exists, "Der Schalter steht ohne Quelle da und täte nichts")
         user.tap("Standard-Pause"); XCTAssertTrue(user.sheetTitle("Standard-Pause").waitForExistence(timeout: 8)); user.settle()
         user.photograph("riesig-kraft-pausenblatt", pages: 2, in: self)
     }

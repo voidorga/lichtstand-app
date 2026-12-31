@@ -27,11 +27,13 @@ enum KraftAnzeige {
         // Nach acht Stunden beendet iOS sie selbst und lässt ihr letztes Bild noch stehen. Neben der neuen stünde dann eine alte.
         finish(Activity<KraftAktivitaetAttribute>.activities.filter { !isRunning($0) })
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let attributes = KraftAktivitaetAttribute(sessionID: session.id, title: session.title)
+        let attributes = KraftAktivitaetAttribute(session)
         // Lehnt das System ab, etwa weil zu viele Aktivitäten laufen, geht das Training ohne Anzeige weiter.
         guard (try? Activity.request(attributes: attributes, content: content(stand), pushType: nil)) != nil else { return }
         shown = stand
     }
+
+    static func isShown(_ id: UUID) -> Bool { running(id) != nil }
 
     static func update(_ id: UUID, stand: KraftStand) {
         guard stand != shown, let activity = running(id) else { return }

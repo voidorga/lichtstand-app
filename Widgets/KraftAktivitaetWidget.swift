@@ -26,6 +26,7 @@ struct KraftAktivitaetWidget: Widget {
             } minimal: {
                 KraftInselMinimal(picture: picture)
             }
+            .contentMargins([.leading, .trailing], 20, for: .expanded).contentMargins(.bottom, KraftInselInhalt.bottom, for: .expanded)
             .keylineTint(Theme.Fitness.workSign)
             .widgetURL(picture.target)
         }
