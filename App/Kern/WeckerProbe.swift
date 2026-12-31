@@ -20,6 +20,7 @@ final class WeckerProbe: AlarmService {
     let state: Zustand
     private var alarms: [UUID: PhoneAlarm.State] = [:]
     private(set) var permission: AlarmPermission
+    let sound = PhoneAlarm.Sound.loud
     private init(_ state: Zustand) {
         self.state = state
         permission = state == .abgelehnt ? .denied : state == .unbekannt ? .unknown : .allowed

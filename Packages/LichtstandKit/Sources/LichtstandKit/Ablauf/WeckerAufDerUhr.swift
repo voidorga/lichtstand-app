@@ -20,6 +20,16 @@ public protocol WakeSession: AnyObject {
     func chirp()
 }
 
+/// Womit die Uhr weckt. Apple nennt weder Stärke noch Länge der Arten, deshalb wechseln sie: `alarm` ist jeder zweite Stoß.
+public enum WakeHaptic: Sendable {
+    case alarm, failure, retry
+    static let pattern: [WakeHaptic] = [.alarm, .failure, .alarm, .retry]
+    /// Sekunden bis zum nächsten Stoß. watchOS erlaubt mehr als 0 bis 60. Dichter schnitte ein Stoß den vorigen womöglich ab.
+    public static let pause = 1.5
+    /// Der Stoß mit dieser Nummer, ab 0.
+    public static func at(_ index: Int) -> WakeHaptic { pattern[index % pattern.count] }
+}
+
 public enum WakeAnswer: Equatable, Sendable {
     case reply(WakeReply)
     /// Die Nachricht ging sicher nicht hinaus.
