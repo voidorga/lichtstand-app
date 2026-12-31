@@ -128,7 +128,7 @@ extension HealthGateway {
         do {
             try await finish { builder.beginCollection(withStart: session.start, completion: $0) }
             let energy = HKQuantityType(.activeEnergyBurned)
-            if let kcal = Self.estimatedKcal(session, end: end, bodyWeightKg: bodyWeightKg), mayWrite(energy) {
+            if let kcal = StrengthEnergy(session, bodyWeightKg: bodyWeightKg)?.active, mayWrite(energy) {
                 let sample = HKQuantitySample(type: energy, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: session.start, end: end)
                 try await finish { builder.add([sample], completion: $0) }
             }
@@ -151,6 +151,34 @@ extension HealthGateway {
         }
     }
 
+    /// Eigene Einträge zu diesem Training. Lesen darf die App sie auch dann, wenn sie dort nichts mehr ändern darf.
+    private func ownWorkouts(_ id: UUID) async throws -> [HKWorkout] {
+        guard Self.isAvailable, wasAsked(HKObjectType.workoutType()) else { return [] }        // Ohne Rechte hat diese App dort nie etwas eingetragen.
+        let own = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: Self.strengthSessionKey, allowedValues: [id.uuidString]), HKQuery.predicateForObjects(from: HKSource.default()),
+        ])
+        return try await orEmpty([]) {
+            try await HKSampleQueryDescriptor(predicates: [.workout(own)], sortDescriptors: [SortDescriptor(\.startDate)], limit: nil).result(for: self.store)
+        }
+    }
+
+    public func hasStrengthSession(_ id: UUID) async throws -> Bool { try await !ownWorkouts(id).isEmpty }
+
+    /// Löscht, was `saveStrengthSession` zu diesem Training eingetragen hat. Trainings der Uhr und anderer Apps gehören nicht dazu.
+    public func deleteStrengthSession(_ id: UUID) async throws {
+        let found = try await ownWorkouts(id), energy = HKQuantityType(.activeEnergyBurned)
+        guard !found.isEmpty else { return }
+        guard mayWrite(HKObjectType.workoutType()) else { throw HealthProblem.writeDenied("Trainings", isChange: true) }
+        for workout in found {
+            // Beim Löschen des Trainings bliebe seine Energie sonst liegen.
+            if mayWrite(energy) {
+                let part = HKQuery.predicateForObjects(from: workout)
+                try await finish { done in self.store.deleteObjects(of: energy, predicate: part) { success, _, error in done(success, error) } }
+            }
+            try await finish { self.store.delete(workout, withCompletion: $0) }
+        }
+    }
+
     private func alreadyRecorded(_ session: StrengthSession, end: Date) async throws -> Bool {
         let found: [HKWorkout] = try await orEmpty([]) {
             let predicate = HKQuery.predicateForSamples(withStart: session.start, end: end, options: [])
@@ -162,15 +190,6 @@ extension HealthGateway {
             return strength.contains(workout.workoutActivityType)
                 && Self.overlapShare((workout.startDate, workout.endDate), (session.start, end)) > 0.5
         }
-    }
-
-    /// Aktive Energie nach MET-Werten für Krafttraining (3,5 leicht, 5 mittel, 6 hart) ohne den Ruheanteil von 1 MET.
-    private static func estimatedKcal(_ session: StrengthSession, end: Date, bodyWeightKg: Double?) -> Double? {
-        guard let weight = bodyWeightKg, weight > 0 else { return nil }
-        let met: Double
-        switch session.effort { case .some(let e) where e >= 8: met = 6; case .some(let e) where e <= 4: met = 3.5; default: met = 5 }
-        let hours = min(session.activeSeconds(from: session.start, to: end) / 3600, 4)
-        return (met - 1) * weight * hours
     }
 
     /// Macht aus den Rückruf-Methoden von HealthKit eine wartende Funktion mit deutscher Fehlermeldung.
@@ -185,6 +204,8 @@ extension HealthGateway {
         }
     }
 }
+
+extension HealthGateway: StrengthStore {}
 
 private extension Drink {
     var type: HKQuantityTypeIdentifier { self == .water ? .dietaryWater : .dietaryCaffeine }

@@ -2,8 +2,10 @@ import Foundation
 
 /// Der beste Satz, den es bei einer Übung je gab, mit dem bisherigen Bestwert.
 public struct StrengthRecord: Equatable, Sendable {
-    /// `maximum`: geschätztes Einwiederholungsmaximum in Kilogramm.
-    public enum Value: Equatable, Sendable { case seconds(Int, before: Int), maximum(Double, before: Double), reps(Int, before: Int) }
+    /// `maximum`: geschätztes Einwiederholungsmaximum in Kilogramm. `volume`: Gewicht × Wiederholungen eines Satzes.
+    public enum Value: Equatable, Sendable {
+        case seconds(Int, before: Int), maximum(Double, before: Double), weight(Double, before: Double), volume(Double, before: Double), reps(Int, before: Int)
+    }
     public let setID: UUID, value: Value
 }
 
@@ -19,29 +21,63 @@ public enum StrengthMath {
         sets.filter { $0.done && $0.kind.countsAsWork && $0.weightKg > 0 && (1...12).contains($0.reps) }.map { oneRepMax(weight: $0.weightKg, reps: $0.reps) }.max()
     }
 
-    /// Ob diese Sätze einer Übung alle früheren schlagen, und welcher davon. Beim ersten Mal gibt es keinen Rekord, sonst wäre jeder Satz einer.
-    /// Verglichen wird nur Gleiches: Zeit mit Zeit, Schätzwert mit Schätzwert und Wiederholungen nur, wenn nie ein Gewicht dabei war.
-    public static func record(in now: [StrengthSet], since before: [StrengthSet]) -> StrengthRecord? {
+    /// Worin diese Sätze einer Übung alle früheren schlagen, und welcher Satz jeweils. Beim ersten Mal gibt es keinen Rekord, sonst wäre jeder Satz einer.
+    /// Verglichen wird nur Gleiches: Zeit mit Zeit, mit Gewicht der Schätzwert, das Gewicht und das Volumen eines Satzes, und Wiederholungen nur, wenn nie ein
+    /// Gewicht dabei war. Der wichtigste steht vorn. Bei Gleichstand gilt der frühere Satz.
+    public static func records(in now: [StrengthSet], since before: [StrengthSet]) -> [StrengthRecord] {
         let new = now.filter { $0.done && $0.kind.countsAsWork }, old = before.filter { $0.done && $0.kind.countsAsWork }
-        if let best = new.filter(\.isTimed).max(by: { ($0.seconds ?? 0) < ($1.seconds ?? 0) }), new.allSatisfy(\.isTimed) {
-            guard let seconds = best.seconds, let was = old.compactMap(\.seconds).max(), seconds > was else { return nil }
-            return StrengthRecord(setID: best.id, value: .seconds(seconds, before: was))
+        if let best = first(new.filter(\.isTimed), by: { Double($0.seconds ?? 0) }), new.allSatisfy(\.isTimed) {
+            guard let seconds = best.seconds, let was = old.compactMap(\.seconds).max(), seconds > was else { return [] }
+            return [StrengthRecord(setID: best.id, value: .seconds(seconds, before: was))]
         }
-        let rated = new.compactMap { set in self.best([set]).map { (set: set, value: $0) } }
-        if let best = rated.max(by: { $0.value < $1.value }) {
+        let lifted = new.filter { !$0.isTimed && $0.weightKg > 0 && $0.reps > 0 }, liftedBefore = old.filter { !$0.isTimed && $0.weightKg > 0 && $0.reps > 0 }
+        guard lifted.isEmpty else {
+            var result: [StrengthRecord] = []
             // Kleiner als die angezeigte Stelle ist kein Unterschied.
-            guard let was = self.best(old), best.value > was + 0.05 else { return nil }
-            return StrengthRecord(setID: best.set.id, value: .maximum(best.value, before: was))
+            if let best = first(lifted, by: { self.best([$0]) ?? 0 }), let value = self.best([best]), let was = self.best(liftedBefore), value > was + 0.05 {
+                result.append(StrengthRecord(setID: best.id, value: .maximum(value, before: was)))
+            }
+            // Beim selben Gewicht zählt der Satz mit den meisten Wiederholungen.
+            if let top = lifted.map(\.weightKg).max(), let was = liftedBefore.map(\.weightKg).max(), top > was + 0.005,
+               let best = first(lifted.filter { $0.weightKg == top }, by: { Double($0.reps) }) {
+                result.append(StrengthRecord(setID: best.id, value: .weight(top, before: was)))
+            }
+            if let best = first(lifted, by: volume), let was = liftedBefore.map(volume).max(), volume(best) > was + 0.05 {
+                result.append(StrengthRecord(setID: best.id, value: .volume(volume(best), before: was)))
+            }
+            return result
         }
         let counted = new.filter { !$0.isTimed }, was = old.filter { !$0.isTimed }
-        guard (counted + was).allSatisfy({ $0.weightKg == 0 }), let best = counted.max(by: { $0.reps < $1.reps }), let most = was.map(\.reps).max(), best.reps > most else { return nil }
-        return StrengthRecord(setID: best.id, value: .reps(best.reps, before: most))
+        guard (counted + was).allSatisfy({ $0.weightKg == 0 }), let best = first(counted, by: { Double($0.reps) }), let most = was.map(\.reps).max(), best.reps > most else { return [] }
+        return [StrengthRecord(setID: best.id, value: .reps(best.reps, before: most))]
+    }
+    /// Der wichtigste Rekord.
+    public static func record(in now: [StrengthSet], since before: [StrengthSet]) -> StrengthRecord? { records(in: now, since: before).first }
+    /// Bei wie vielen Übungen ein Training alle früheren schlägt, für die Zahl am Ende eines Plans. Spätere in der Liste zählen nicht.
+    public static func recordCount(in session: StrengthSession, earlier sessions: [StrengthSession]) -> Int {
+        let before = sessions.filter { $0.id != session.id && $0.start < session.start }.flatMap(\.blocks)
+        return Set(session.blocks.map(\.exerciseID)).filter { id in
+            func sets(_ blocks: [ExerciseBlock]) -> [StrengthSet] { blocks.filter { $0.exerciseID == id }.flatMap(\.sets) }
+            return record(in: sets(session.blocks), since: sets(before)) != nil
+        }.count
+    }
+
+    private static func volume(_ set: StrengthSet) -> Double { set.weightKg * Double(set.reps) }
+    /// Der erste Satz mit dem höchsten Wert.
+    private static func first(_ sets: [StrengthSet], by value: (StrengthSet) -> Double) -> StrengthSet? {
+        var best: (set: StrengthSet, value: Double)?
+        for set in sets { let new = value(set); if best.map({ new > $0.value }) ?? true { best = (set: set, value: new) } }
+        return best?.set
     }
 
     /// Erledigte Arbeitssätze, zusammengefasst, solange das Gewicht gleich bleibt: für „60 kg × 8, 8 · 62,5 kg × 6“.
     public static func runs(_ sets: [StrengthSet]) -> [[StrengthSet]] {
+        groups(sets.filter { $0.done && $0.kind.countsAsWork })
+    }
+    /// Dasselbe für Sätze, die noch keiner gemacht hat, etwa in einer Routine.
+    public static func groups(_ sets: [StrengthSet]) -> [[StrengthSet]] {
         var result: [[StrengthSet]] = []
-        for set in sets where set.done && set.kind.countsAsWork {
+        for set in sets {
             if let last = result.last?.last, last.weightKg == set.weightKg, last.isTimed == set.isTimed { result[result.count - 1].append(set) } else { result.append([set]) }
         }
         return result

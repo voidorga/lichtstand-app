@@ -107,7 +107,7 @@ struct KraftReihenfolge: View {
     var body: some View {
         CompactSheet("Reihenfolge", subtitle: control.session.title, look: .fitness, pinsActions: true, discards: true) {
             VStack(alignment: .leading, spacing: 10) {
-                Text.ganz("Gilt nur für heute.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).padding(.horizontal, 6)
+                Text.ganz(control.session.routineID == nil ? "Gilt nur für heute." : "Gilt nur für heute. Am Ende kannst du die Routine anpassen.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).padding(.horizontal, 6)
                 // Die Liste von iOS bringt Griff, Bewegung und den Weg für VoiceOver mit. Sie rollt nicht selbst, das macht das Blatt.
                 List {
                     ForEach(blocks) { block in row(block) }.onMove { from, to in blocks.move(fromOffsets: from, toOffset: to); blocks.normalizeSupersets() }

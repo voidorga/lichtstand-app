@@ -51,7 +51,10 @@ final class KraftLeisteTests: XCTestCase {
         shrink(user)
         see(user, "Alle Sätze erledigt", step: nil, "kraftleiste-erledigt")
         open(user); user.tap("Zum Abschluss"); user.expect("Training sichern")
-        user.tap("Training sichern")
+        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
+        // Dahinter liegt die Trainingsseite, auch dort steht „Fertig“.
+        guard let done = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@", "Fertig"))) else { return XCTFail("„Fertig“ fehlt im Abschluss") }
+        user.tap(done) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
         XCTAssertTrue(user.element("Training ändern").waitForNonExistence(timeout: 10), "Nach dem Sichern bleibt das Training offen")
         gone(user, "nach dem Sichern"); user.settle(); user.photograph("kraftleiste-gesichert", in: self)
     }

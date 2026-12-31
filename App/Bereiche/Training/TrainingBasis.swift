@@ -82,6 +82,36 @@ enum TrainingText {
         }
         return runs.isEmpty ? nil : runs.joined(separator: " · ")
     }
+    /// Geplante Arbeitssätze: „3 × 10 mit 40 kg“, „3 × 40 Sek.“, sonst je Gewicht „60 kg × 8, 8 · 62,5 kg × 6“.
+    static func plan(_ sets: [StrengthSet]) -> String {
+        let work = sets.filter(\.kind.countsAsWork)
+        guard let first = work.first else { return "Keine Arbeitssätze" }
+        guard isEven(work) else {
+            return StrengthMath.groups(work).map { run in
+                let amounts = run.map { "\($0.seconds ?? $0.reps)" }.joined(separator: ", "), unit = run[0].isTimed ? "Sek." : "Wdh."
+                return run[0].weightKg > 0 ? "\(weight(run[0].weightKg)) kg × \(amounts)\(run[0].isTimed ? " Sek." : "")" : "\(amounts) \(unit)"
+            }.joined(separator: " · ")
+        }
+        let amount = "\(work.count) × \(first.seconds.map { "\($0) Sek." } ?? "\(first.reps)")"
+        return first.weightKg > 0 ? "\(amount) mit \(weight(first.weightKg)) kg" : amount
+    }
+    /// Der neue Plan neben dem alten. Hat sich nur das Gewicht geändert, reicht das: „3 × 10 mit 37,5 kg → 40 kg“.
+    static func plan(_ sets: [StrengthSet], after before: [StrengthSet]) -> String {
+        let new = sets.filter(\.kind.countsAsWork), old = before.filter(\.kind.countsAsWork)
+        guard let first = new.first, let was = old.first, isEven(new), isEven(old), new.count == old.count, first.weightKg > 0, was.weightKg > 0,
+              first.reps == was.reps, first.seconds == was.seconds else { return plan(sets) }
+        return "\(weight(first.weightKg)) kg"
+    }
+    /// Alle Sätze gleich geplant.
+    private static func isEven(_ sets: [StrengthSet]) -> Bool { sets.allSatisfy { $0.weightKg == sets[0].weightKg && $0.reps == sets[0].reps && $0.seconds == sets[0].seconds } }
+
+    /// „23 min“ oder „1 Std. 12 min“, unter einer Minute Sekunden statt einer 0.
+    static func length(_ seconds: TimeInterval) -> String {
+        guard seconds >= 60 else { return "\(Int(seconds.rounded())) Sek." }
+        let minutes = Int((seconds / 60).rounded())
+        if minutes < 60 { return "\(minutes) min" }
+        return minutes % 60 == 0 ? "\(minutes / 60) Std." : "\(minutes / 60) Std. \(minutes % 60) min"
+    }
     /// Kleine Zahlen in Sätzen als Wort: „zwei“, ab 13 als Ziffern.
     static func word(_ n: Int) -> String {
         let words = ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
@@ -218,21 +248,14 @@ extension AppModel {
         return exercise?.isTimed == true ? min(60, standard) : standard
     }
 
-    /// Neue Bestwerte einer Einheit gegenüber allen früheren.
-    func newBests(in session: StrengthSession) -> [TrainingBest] {
-        let earlier = finishedSessions.filter { $0.id != session.id && $0.start < session.start }
-        var seen = Set<String>()
-        return session.blocks.compactMap { block in
-            guard seen.insert(block.exerciseID).inserted else { return nil }
-            let before = earlier.flatMap { TrainingSets.counted($0.blocks, exerciseID: block.exerciseID) }
-            guard let record = StrengthMath.record(in: TrainingSets.counted(session.blocks, exerciseID: block.exerciseID), since: before) else { return nil }
-            let text = switch record.value {
-            case .seconds(let best, before: let old): "\(best) Sek. gehalten, bisher \(old) Sek."
-            case .maximum(let best, before: let old): "Geschätztes Maximum \(Format.number(best, digits: 1)) kg, bisher \(Format.number(old, digits: 1)) kg"
-            case .reps(let best, before: let old): "\(best) Wiederholungen, bisher \(old)"
-            }
-            return TrainingBest(id: block.exerciseID, name: exerciseName(block.exerciseID), text: text)
-        }
+    /// Energie eines Krafttrainings: gemessen, wenn eine Uhr es getrennt aufgezeichnet hat, sonst geschätzt. `nil`: unbekannt.
+    /// Der Ruheumsatz ist immer eine Schätzung, `total` also auch.
+    func energy(of session: StrengthSession) -> (active: Double, isMeasured: Bool, total: Double?)? {
+        let estimate = StrengthEnergy(session, bodyWeightKg: latestWeightKg)
+        // Ein Eintrag mit der Kennung stammt von Lichtstand selbst und enthält nur dieselbe Schätzung.
+        let measured = trainingActivities(on: DayKey(session.start)).first { $0.strengthSessionID != session.id && strengthSession(for: $0)?.id == session.id }?.energyKcal
+        if let measured, measured > 0 { return (active: measured, isMeasured: true, total: estimate.map { measured + $0.total - $0.active }) }
+        return estimate.map { (active: $0.active, isMeasured: false, total: $0.total) }
     }
 
     // MARK: Plan
@@ -266,6 +289,13 @@ extension AppModel {
     func completedUnits(in plan: TrainingPlan) -> Set<UUID> {
         guard plan.status == .active else { return Set(plan.trainingUnits.filter(\.isDone).map(\.id)) }
         return PlanMatching.completedUnits(in: plan) { day in day > .today ? [] : trainingActivities(on: day) }
+    }
+
+    /// Hakt eine Einheit für ein Training an diesem Tag ab, siehe `StrengthSession.planTick`.
+    func tickUnit(_ unitID: UUID, in planID: UUID, on day: DayKey) -> PlanTick? {
+        var tick: PlanTick?
+        update(\.plans, recompute: false) { tick = $0.tick(unitID, in: planID, on: day) }
+        return tick
     }
 
     /// `trainedOn`: Tag des Trainings, über das sie erledigt ist. Er muss nicht der geplante sein. Ohne: von Hand abgehakt.
@@ -311,8 +341,6 @@ extension AppModel {
     /// Setzt einen pausierten oder beendeten Plan in dieser Woche fort.
     func resumePlan(_ plan: TrainingPlan) { savePlan(plan.resumed(on: .today), since: plan) }
 }
-
-struct TrainingBest: Identifiable { let id: String, name: String, text: String }
 
 /// Reine Regeln für Sätze und Blöcke, gemeinsam für laufendes Training und Routinen.
 enum TrainingSets {
@@ -414,9 +442,15 @@ enum TrainingEffort {
         "Sprechen geht, du merkst es aber deutlich.", "Nur noch kurze Sätze.", "Nur noch einzelne Wörter, du willst bald eine Pause.",
         "Reden geht kaum, lange hältst du das nicht.", "Kurz vor deiner Grenze.", "Mehr ging heute nicht.",
     ]
+    /// Dasselbe nach einem Krafttraining.
+    static let strengthDetails = [
+        "Fast wie nichts getan.", "Da ging noch sehr viel.", "Mit viel Luft nach oben.", "Zügig, aber ohne Kampf.", "Anstrengend, aber gut zu schaffen.",
+        "Schwer, aber im Griff.", "Am Ende wurde es richtig schwer.", "Viel mehr wäre nicht gegangen.", "Kurz vor deiner Grenze.", "Mehr ging heute nicht.",
+    ]
     static func index(_ value: Double) -> Int { min(max(Int(value.rounded()), 1), 10) - 1 }
     static func word(_ value: Double) -> String { words[index(value)] }
     static func detail(_ value: Double) -> String { details[index(value)] }
+    static func strengthDetail(_ value: Double) -> String { strengthDetails[index(value)] }
 }
 
 extension WorkoutKind {

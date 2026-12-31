@@ -127,7 +127,7 @@ Tagebuch/EssenEintragenView.swift 3 #64
 Tagebuch/EssenGericht.swift 2 #64
 Tagebuch/EssenMenge.swift 4 #64
 Tagebuch/EssenSchaetzung.swift 5 #64
-Training/KraftView.swift 3 #64
+Training/KraftView.swift 2 #64
 Training/PlanViews.swift 2 #64
 Training/PlanWoche.swift 2 #64
 Training/TrainingEintragenView.swift 1 #64
@@ -434,6 +434,19 @@ guarded "Kategorie einer Routine" \
   "Sie ordnet nur die Liste auf dem iPhone. Benutze sie in App/Bereiche/Training über RoutineShelf, sonst nirgends." \
   App/Bereiche/Training/ "$kit"/Modelle/{Training,Austausch}.swift "$kit"/Daten/{Markierwerte,Routinenliste}.swift \
   Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/ActionEngine.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Abgleich/Inbox.swift
+# Gesichert wird ein Krafttraining genau einmal, auch bei Doppeltipp: Darauf achtet nur `KraftSteuerung.finish`.
+hits=$(grep -rnE '\.finishSession\(' App --include='*.swift' | grep -v '/KraftSteuerung.swift:')
+[ -n "$hits" ] && report "Krafttraining an der Steuerung vorbei gesichert. Lösung: KraftSteuerung.finish(end:effort:)." "$hits"
+# Eine Routine nach dem Training ändert nur das Blatt, das vorher vergleicht, ob sie noch dieselbe ist. Der Abschluss macht daraus nur eine neue.
+hits=$(grep -rnE 'RoutineChange\.list\(|: *RoutineChange([^A-Za-z]|$)' App --include='*.swift' | grep -vE '/Kraft(RoutineAnpassen|Ergebnis)\.swift:')
+[ -n "$hits" ] && report "Routine nach dem Training an anderer Stelle angepasst. Lösung: KraftRoutineAnpassen öffnen, dort geht keine gleichzeitige Änderung verloren." "$hits"
+# „Neuer Rekord“ auf der Seite und im Abschluss kommen aus einer Rechnung.
+hits=$(grep -rnE 'StrengthMath\.records?\(' App --include='*.swift' | grep -v '/KraftSteuerung.swift:')
+[ -n "$hits" ] && report "Eigene Rechnung für Rekorde. Lösung: KraftSteuerung.recordSets(of:) oder KraftFertig.records." "$hits"
+# Zwei Löschwege liefen auseinander: Der auf der Trainingsseite ließ den Eintrag in Apple Health und den Haken im Plan stehen.
+# Offene Trainings (`end == nil`) verwirft die Steuerung, Ersetzen hängt dahinter wieder an.
+hits=$(grep -rnE '\\\.sessions[,)].*\.(remove(All|First|Last|Subrange)?\(|removeAll *\{|filter)|deleteStrengthSession\(|hasStrengthSession\(' App --include='*.swift' | grep -vE '^App/Kern/AppModel\.swift:|end == nil|\.append\(')
+[ -n "$hits" ] && report "Krafttraining am gemeinsamen Weg vorbei gelöscht. Lösung: model.deleteSession(id), dann verschwinden auch der Eintrag in Apple Health und der Haken im Plan." "$hits"
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
 # `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
 hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='

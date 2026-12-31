@@ -134,11 +134,20 @@ struct KraftHalten: View {
     }
 }
 
-/// Der Satz ist der beste, den es bei dieser Übung je gab.
+/// Der Satz ist der beste, den es bei dieser Übung je gab. Gleich nach dem Haken springt das Schild auf.
 struct KraftRekord: View {
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    let control: KraftSteuerung, setID: UUID
+    @State private var scale: CGFloat = 1
     var body: some View {
         Label(ganz: "Neuer Rekord", systemImage: "trophy").labelStyle(ZeichenUeberText()).font(.footnote.weight(.semibold)).foregroundStyle(Theme.Fitness.tintText)
             .padding(.horizontal, 10).padding(.vertical, Theme.Space.xs).background(Theme.Fitness.tintFill, in: .rect(cornerRadius: 10, style: .continuous))
+            .scaleEffect(scale)
+            .onAppear {
+                guard control.takeFreshRecord(setID), !reducesMotion else { return }
+                scale = 0.5
+                withAnimation(.spring(duration: 0.5, bounce: 0.5)) { scale = 1 }
+            }
     }
 }
 
@@ -159,7 +168,7 @@ struct KraftPause: View {
             line
             if isCounting { step("−15", "15 Sekunden kürzer", by: -15) }
             capsule
-            if isRecord { KraftRekord().padding(.leading, Theme.Space.xs) }
+            if isRecord { KraftRekord(control: control, setID: set.id).padding(.leading, Theme.Space.xs) }
             if isCounting { step("+15", "15 Sekunden länger", by: 15) }
             line
         }

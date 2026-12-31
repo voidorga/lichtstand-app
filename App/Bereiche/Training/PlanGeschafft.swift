@@ -30,7 +30,7 @@ struct PlanGeschafft: View {
         .unterLeisteAusblenden()
         .untenFest { actions.padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s) }
         .planGrund(Theme.Plan.running, reach: 0.5)
-        .onAppear { if records == nil { records = summary.sessions.reduce(0) { $0 + model.newBests(in: $1).count } } }
+        .onAppear { if records == nil { records = summary.sessions.reduce(0) { $0 + StrengthMath.recordCount(in: $1, earlier: model.finishedSessions) } } }
     }
 
     // MARK: Zahlen

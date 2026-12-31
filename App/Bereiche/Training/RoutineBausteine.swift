@@ -92,7 +92,8 @@ struct KapselFluss: Layout {
             // Was allein zu breit ist, bekommt die ganze Zeile und bricht darin um.
             let ideal: CGSize = subviews[index].sizeThatFits(.unspecified)
             let size: CGSize = ideal.width > width ? subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)) : ideal
-            if !row.items.isEmpty, row.width + spacing + size.width > width { rows.append(row); row = Row() }
+            // Ein halber Punkt Spiel: Gerundete Breiten sollen keine Zeile umbrechen.
+            if !row.items.isEmpty, row.width + spacing + size.width > width + 0.5 { rows.append(row); row = Row() }
             row.width += (row.items.isEmpty ? 0 : spacing) + size.width
             row.height = max(row.height, size.height)
             row.items.append((index, size))

@@ -27,13 +27,17 @@ struct KraftView: View {
         }
         .background { KraftGrund(stage: control.stage) }
         .umbruchwache()
+        // Hinter dem Abschluss steht schon wieder die App. Dafür verschwinden Seite und Blattgrund.
+        .opacity(control.finished == nil ? 1 : 0)
         .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasHomeBar = $0 }
         // Der Griff steht im Kopf und ist dort auch ein Knopf.
-        .presentationDragIndicator(.hidden).presentationCornerRadius(34).presentationBackground(Theme.page)
+        .presentationDragIndicator(.hidden).presentationCornerRadius(34).presentationBackground(control.finished == nil ? AnyShapeStyle(Theme.page) : AnyShapeStyle(.clear))
         .modifier(KraftSignale(control: control))
         .onDisappear { control.saveNow(); setVisible(false) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }
-        .sheet(item: $sheet) { sheet in sheetContent(sheet) }
+        // Nach dem Sichern schließt mit dem Abschluss auch diese Seite, egal ob über einen Knopf oder durch Wischen.
+        .sheet(item: $sheet, onDismiss: { if control.finished != nil { dismiss() } }) { sheet in sheetContent(sheet) }
+        .onChange(of: control.finished == nil) { setVisible(false) }
         .rueckfrage("Training beenden?", isPresented: $asksFinish) {
             if control.doneSets > 0 { Button("Beenden und sichern") { afterQuestion { sheet = .finish } } }
             Button("Training verwerfen", role: .destructive) { afterQuestion { asksDiscard = true } }
@@ -289,7 +293,7 @@ struct KraftView: View {
         case .detail(let id): UebungDetailSheet(exerciseID: id)
         case .plates(let weight): ScheibenRechner(weight: weight)
         case .reorder: KraftReihenfolge(control: control)
-        case .finish: KraftAbschluss(control: control, close: { self.sheet = nil; dismiss() })
+        case .finish: KraftAbschluss(control: control) { self.sheet = nil }
         case .settings: KraftEinstellungen()
         case .note(let topic): KraftNotizBlatt(control: control, topic: topic)
         case .kind(let id):
@@ -320,10 +324,12 @@ private struct KraftSignale: ViewModifier {
         content
             .haptic(.success, trigger: control.restEndedCount)
             .haptic(.toggle, trigger: control.checkedCount)
+            .haptic(.success, trigger: control.recordCount)
             .haptic(.warning, trigger: control.refusedCount)
             .onChange(of: control.restSoundCount) { if model.data.settings.strength.playsSound { KraftTon.play() } }
             .onChange(of: model.data.settings.strength.playsSound) { control.soundChanged() }
             .onChange(of: control.restEndedCount) { AccessibilityNotification.Announcement("Pause vorbei").post() }
+            .onChange(of: control.recordCount) { AccessibilityNotification.Announcement("Neuer Rekord").post() }
             .onChange(of: control.hint) { _, hint in if let hint { AccessibilityNotification.Announcement(hint).post() } }
     }
 }
@@ -338,7 +344,7 @@ private struct KraftLeer: View {
                 GeraetZeichen(.barbell, size: 43).foregroundStyle(Theme.Fitness.tint).frame(width: 72, height: 72)
                     .overlay { Circle().strokeBorder(Theme.Fitness.tint.opacity(0.5), style: StrokeStyle(lineWidth: 2, dash: [6, 4])) }
                 Text.ganz("Womit fängst du an?").font(.title3.weight(.semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader).padding(.top, 18)
-                Text.ganz("Such dir eine Übung aus.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.Fitness.mid).padding(.top, 5).padding(.bottom, 20)
+                Text.ganz("Such dir eine Übung aus. Am Ende kannst du daraus eine Routine machen.").font(.subheadline.weight(.medium)).foregroundStyle(Theme.Fitness.mid).padding(.top, 5).padding(.bottom, 20)
                 Button(ganz: "Übung hinzufügen", systemImage: "plus", action: search).buttonStyle(.fitness)
             }
             .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 60)
@@ -367,73 +373,6 @@ extension Exercise {
     /// Übliche Sprünge je Gerät.
     var trainingWeightStep: Double {
         switch equipment { case .barbell, .machine, .cable: 2.5; case .dumbbell, .kettlebell: 2; case .bodyweight, .band, .other: 1 }
-    }
-}
-
-/// Zusammenfassung vor dem Sichern.
-struct KraftAbschluss: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let control: KraftSteuerung, close: () -> Void
-    @State private var effort: Double?
-    @State private var note: String
-    @State private var end: Date
-    private let openedAt = Date()
-
-    init(control: KraftSteuerung, close: @escaping () -> Void) {
-        self.control = control; self.close = close
-        _note = State(initialValue: control.session.note); _end = State(initialValue: control.suggestedEnd)
-    }
-
-    private var result: StrengthSession { control.result(end: end, effort: effort, note: note) }
-
-    var body: some View {
-        NavigationStack {
-            TrainingSeite {
-                summary(result)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .trainingScreen()
-            .navigationTitle("Geschafft").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zurück") { dismiss() } } }
-        }
-    }
-
-    @ViewBuilder private func summary(_ done: StrengthSession) -> some View {
-        let sets = done.blocks.flatMap(\.sets).count, minutes = done.activeSeconds(from: done.start, to: done.end ?? end) / 60
-        VStack(spacing: Theme.Space.m) {
-            TrainingSymbol("checkmark", color: Theme.good, size: 72)
-            PageTitle(done.title, subtitle: Format.duration(minutes), alignment: .center)
-        }
-        TrainingWerte(values: [TrainingWerte.Wert("Sätze", "\(sets)"), TrainingWerte.Wert("Übungen", "\(done.blocks.count)"), TrainingWerte.Wert("Volumen", Format.number(done.volumeKg), unit: "kg")]).glassCard()
-        bests(model.newBests(in: done))
-        TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: $effort).glassCard() }
-        TrainingAbschnitt("Ende und Notiz") {
-            if openedAt.timeIntervalSince(end) > 60 { InfoButton("Ende", "Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.") }
-        } content: {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
-            }
-            .glassCard()
-            TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard().tippKasten()
-        }
-        VStack(spacing: Theme.Space.m) {
-            if control.openSets > 0 {
-                Text.ganz("\(TrainingText.count(control.openSets, "offener Satz wird", "offene Sätze werden")) nicht gespeichert.").font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-            TrainingHauptknopf("Training sichern", symbol: "checkmark") { control.finish(result); close() }
-        }
-    }
-
-    @ViewBuilder private func bests(_ list: [TrainingBest]) -> some View {
-        if !list.isEmpty {
-            TrainingAbschnitt("Neue Bestwerte") {
-                VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    ForEach(list) { best in TrainingZeile(symbol: "trophy.fill", title: best.name, detail: best.text, color: Theme.strength) }
-                }
-                .glassCard()
-            }
-        }
     }
 }
 

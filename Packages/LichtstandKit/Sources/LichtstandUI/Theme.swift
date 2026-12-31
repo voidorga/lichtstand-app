@@ -87,6 +87,13 @@ public enum Theme {
         public static let shade = Color.black.opacity(0.28)
         /// Die laufende Pause.
         public static let restFill = Color.white
+        // Nach dem Training: Grund der Frage nach der Anstrengung und des Abschlusses, dazu der Ring der Belastung.
+        public static let effortTop = Theme.hex(0x26272D), effortGround = Theme.hex(0x4A3524), finishTop = Theme.hex(0x453D35)
+        public static let load = Theme.hex(0xF1A842), loadText = Theme.hex(0xFFBF66)
+        /// Bogen der Anstrengung von 1 bis 10, ein Stück je Schritt.
+        public static let effort: [Color] = [0x7DB1FF, 0x6FC0D6, 0x7BC290, 0xA9CF6A, 0xE6C65A, 0xF1AC52, 0xF08F4E, 0xEB724C, 0xE2574A].map { Theme.hex($0) }
+        /// Konfetti nach dem Training.
+        public static let confetti: [Color] = [0xFFA62B, 0x7BC290, 0x6D8DF6, 0xF7F7F9, 0xEA854B].map { Theme.hex($0) }
         // Routinen und Übungen. `segment`: Grund eines Umschalters, `tile`: Kachel eines Satzes.
         public static let segment = Theme.hex(0x17181B), tile = Theme.hex(0x43454D)
         public static let link = Theme.hex(0x7DB1FF), curve = Theme.hex(0xEA854B)

@@ -529,10 +529,14 @@ final class AblaufTests: XCTestCase {
         let question = user.app.alerts["Training beenden?"]
         XCTAssertTrue(question.waitForExistence(timeout: 8), "Mit offenen Sätzen endet das Training ohne Rückfrage"); user.settle()
         user.photograph("ablauf-kraft-beenden", in: self)
-        user.tap(question.buttons["Beenden und sichern"]) { user.app.navigationBars["Geschafft"].waitForExistence(timeout: 10) }
-        user.settle(); user.photograph("ablauf-kraft-ende", pages: 2, in: self)
-        user.tap("Training sichern")
-        XCTAssertTrue(user.app.navigationBars["Geschafft"].waitForNonExistence(timeout: 10) && user.element("Training ändern").waitForNonExistence(timeout: 10), "Nach dem Sichern bleibt das Training offen")
+        user.tap(question.buttons["Beenden und sichern"]) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("ablauf-kraft-anstrengung", in: self)
+        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
+        user.photograph("ablauf-kraft-ende", pages: 2, in: self)
+        // Dahinter liegt die Trainingsseite, auch dort steht „Fertig“.
+        guard let done = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@", "Fertig"))) else { return XCTFail("„Fertig“ fehlt im Abschluss") }
+        user.tap(done) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
+        XCTAssertTrue(user.element("Training ansehen").waitForNonExistence(timeout: 10) && user.element("Training ändern").waitForNonExistence(timeout: 10), "Nach dem Sichern bleibt das Training offen")
     }
 
     func testAssistentAntwortet() {
