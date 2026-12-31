@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor public enum Zeichenzaehler {
     /// Neigungen und neu gezeichnete Glaskanten, während ein Finger rollt oder die Seite ausläuft.
     static var tilts = 0, rims = 0
+    /// Wie oft ein lebendiges Diagramm dabei neu rechnete. Ein ruhendes ist ein Bild und zählt nicht.
+    static var charts = 0
     /// Wie oft jeder Block des Motivs entstand.
     private static var blocks: [AnyHashable: Int] = [:]
     public static func drew(_ block: AnyHashable) { blocks[block, default: 0] += 1 }
@@ -15,6 +17,6 @@ import SwiftUI
         false
         #endif
     }
-    public static var report: String { "Gerollt \(tilts) Kanten \(rims) Motiv \(blocks.count) höchstens \(blocks.values.max() ?? 0)" }
+    public static var report: String { "Gerollt \(tilts) Kanten \(rims) Motiv \(blocks.count) höchstens \(blocks.values.max() ?? 0) Diagramme \(charts)" }
 }
 #endif

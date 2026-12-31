@@ -196,10 +196,11 @@ final class BilderTests: XCTestCase {
             for _ in 0..<2 { user.app.swipeUp() }
             guard let after = user.drawings() else { XCTFail("\(screen): Die App antwortet nach dem Rollen nicht"); continue }
             let tilts = after.tilts - before.tilts, rims = after.rims - before.rims
-            XCTContext.runActivity(named: "ROLLEN \(screen): \(tilts) Neigungen, \(rims) Kanten, \(after.blocks) Blöcke, derselbe höchstens \(after.most)-mal") { _ in }
+            XCTContext.runActivity(named: "ROLLEN \(screen): \(tilts) Neigungen, \(rims) Kanten, \(after.blocks) Blöcke, derselbe höchstens \(after.most)-mal, \(after.charts - before.charts) Diagramme") { _ in }
             XCTAssertGreaterThan(tilts, 30, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
             XCTAssertLessThan(rims, 10, "\(screen): Die Glaskanten zeichnen sich beim Rollen neu")
             // Auf langen Seiten darf der Speicher einen Block vergessen, bis die Seite zurückrollt.
+            XCTAssertLessThan(after.charts - before.charts, 10, "\(screen): Ein Diagramm rechnet beim Rollen mit, statt als Bild zu ruhen")
             XCTAssertGreaterThanOrEqual(after.blocks, 4, "\(screen): Das Motiv wird nicht mitgezählt")
             XCTAssertLessThanOrEqual(after.most, 3, "\(screen): Das Motiv entsteht beim Rollen immer wieder neu")
         }

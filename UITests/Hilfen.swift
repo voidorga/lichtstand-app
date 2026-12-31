@@ -166,10 +166,10 @@ struct Bediener {
         return (end.work - start.work) / (end.clock - start.clock)
     }
     /// Was seit dem Start beim Rollen neu entstand: nachgestellte Neigungen, dabei gemalte Glaskanten, Blöcke des Motivs und wie oft derselbe Block höchstens entstand.
-    func drawings() -> (tilts: Int, rims: Int, blocks: Int, most: Int)? {
+    func drawings() -> (tilts: Int, rims: Int, blocks: Int, most: Int, charts: Int)? {
         guard let part = report()?.components(separatedBy: "Gerollt ").last else { return nil }
         let numbers = part.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        return numbers.count >= 4 ? (numbers[0], numbers[1], numbers[2], numbers[3]) : nil
+        return numbers.count >= 5 ? (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]) : nil
     }
 
     private func workingTime() -> (work: Double, clock: Double)? {

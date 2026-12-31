@@ -28,45 +28,108 @@ public extension View {
     /// `selection` ist die Stelle unter dem Finger und nach dem Loslassen wieder `nil`. `point` rechnet der Aufrufer daraus, meist der nächste Messwert.
     /// Senkrechtes Rollen und ein kurzer Tipp gehen durch: Das Diagramm darf auf einer Karte liegen, die beim Antippen etwas öffnet.
     /// Über dem Diagramm `ScrubPoint.labelRoom` Punkte frei lassen. Eine feste Höhe direkt an `Chart` vor `scrub` setzen, sonst geht der zusätzliche Platz in großer Schrift vom Diagramm ab.
-    func scrub(_ selection: Binding<Date?>, at point: ScrubPoint?) -> some View { modifier(Scrub(selection: selection, point: point)) }
+    /// `asPicture`: Ohne Finger zeigt das Diagramm ein fertiges Bild von sich. Swift Charts baute es sonst in den ersten Sekunden nach dem Öffnen beim Rollen
+    /// oft bei jedem Bild neu auf, und die Seite ruckelte. Nur für Diagramme, deren Beschreibung für VoiceOver außen steht (`chartSummary`), das Bild hat keine eigene.
+    func scrub(_ selection: Binding<Date?>, at point: ScrubPoint?, asPicture: Bool = false) -> some View {
+        Scrub(chart: self, selection: selection, point: point, turn: asPicture ? UUID() : nil)
+    }
 }
 
-private struct Scrub: ViewModifier {
+private struct Scrub<Plot: View>: View {
+    /// Wo die Zeichenfläche liegt und welche Zeit sie zeigt. Damit gilt die Geste auch, solange nur das Bild da ist.
+    struct Place: Equatable {
+        let plot: CGRect, start: Date, end: Date
+
+        init?(_ proxy: ChartProxy, _ geo: GeometryProxy) {
+            guard let anchor = proxy.plotFrame else { return nil }
+            // Ohne die winzigen Rechenfehler, die mit der Lage auf dem Bildschirm schwanken.
+            func even(_ value: CGFloat) -> CGFloat { (value * 100).rounded() / 100 }
+            let raw = geo[anchor], plot = CGRect(x: even(raw.minX), y: even(raw.minY), width: even(raw.width), height: even(raw.height))
+            guard plot.width > 0, let start = proxy.value(atX: 0, as: Date.self), let end = proxy.value(atX: plot.width, as: Date.self) else { return nil }
+            self.plot = plot; self.start = start; self.end = end
+        }
+
+        func date(at x: CGFloat) -> Date { start.addingTimeInterval(end.timeIntervalSince(start) * Double(min(max(x / plot.width, 0), 1))) }
+    }
+    /// Ändert sich etwas davon, entsteht ein neues Bild.
+    struct Look: Equatable { let turn: UUID?, isPlaced: Bool, isTouched: Bool, size: CGSize, typeSize: DynamicTypeSize, scale: CGFloat }
+
+    let chart: Plot
     @Binding var selection: Date?
     let point: ScrubPoint?
+    /// Neu, sobald der Aufrufer das Diagramm neu baut, also bei jedem neuen Wert. Ohne Angabe bleibt das Diagramm immer lebendig.
+    let turn: UUID?
+    @State private var place: Place?
+    @State private var size = CGSize.zero
+    @State private var picture: UIImage?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.displayScale) private var scale
+    @Environment(\.locale) private var locale
+    @Environment(\.legibilityWeight) private var weight
+    @Environment(\.colorScheme) private var scheme
+
+    /// Punkte und Zeichen am Rand ragen über das Diagramm hinaus.
+    private static var bleed: CGFloat { 24 }
 
     /// Was der Wert über `ScrubPoint.labelRoom` hinaus braucht. Ab der ersten Bedienungshilfe-Größe wächst er nicht weiter.
     private var extraRoom: CGFloat {
         switch typeSize { case ...DynamicTypeSize.large: 0; case .xLarge: 6; case .xxLarge: 11; case .xxxLarge: 18; default: 26 }
     }
 
-    func body(content: Content) -> some View {
-        content
-            .chartOverlay { (proxy: ChartProxy) in
-                GeometryReader { (geo: GeometryProxy) in
-                    if let anchor = proxy.plotFrame { layer(proxy, plot: geo[anchor], width: geo.size.width) }
-                }
-            }
-            .padding(.top, extraRoom)
-            .haptic(.scrub, trigger: selection == nil ? nil : point?.step) { _, new in new != nil }
+    var body: some View {
+        ZStack {
+            if let picture, turn != nil, selection == nil {
+                Color.clear.frame(height: size.height).overlay { Image(uiImage: picture) }.transition(.identity)
+            } else { live.transition(.identity) }
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .overlay(alignment: .topLeading) { touchArea }
+        .task(id: Look(turn: turn, isPlaced: place != nil, isTouched: selection != nil, size: size, typeSize: typeSize, scale: scale)) { await takePicture() }
+        .padding(.top, extraRoom)
+        .haptic(.scrub, trigger: selection == nil ? nil : point?.step) { _, new in new != nil }
     }
 
-    private func layer(_ proxy: ChartProxy, plot: CGRect, width: CGFloat) -> some View {
-        let move: (CGFloat?) -> Void = { place in
-            selection = place.flatMap { (x: CGFloat) -> Date? in proxy.value(atX: min(max(x, 0), plot.width), as: Date.self) }
-        }
-        return ZStack(alignment: .topLeading) {
-            Color.clear.contentShape(.rect)
-                .gesture(ScrubGesture(move: move))
-                .frame(width: plot.width, height: plot.height).offset(x: plot.minX, y: plot.minY)
-            if selection != nil, let point, let x = proxy.position(forX: point.x) {
-                let dots = [(point.y, point.color), (point.lower, point.lowerColor)].compactMap { (value: Double?, color: Color) -> ScrubMark.Dot? in
-                    value.flatMap { proxy.position(forY: $0) }.map { ScrubMark.Dot(y: plot.minY + $0, color: color) }
-                }
-                ScrubMark(point: point, x: plot.minX + min(max(x, 0), plot.width), dots: dots, plot: plot, width: width)
+    private var live: some View {
+        chart.chartOverlay { (proxy: ChartProxy) in
+            GeometryReader { (geo: GeometryProxy) in
+                #if DEBUG
+                let _ = Zeichenzaehler.charts += Zeichenzaehler.isRolling ? 1 : 0
+                #endif
+                if let anchor = proxy.plotFrame { mark(proxy, plot: geo[anchor], width: geo.size.width) }
             }
+            .onGeometryChange(for: Place?.self) { Place(proxy, $0) } action: { place = $0 }
+            .allowsHitTesting(false)
         }
+    }
+
+    /// Bleibt beim Wechsel zwischen Bild und Diagramm dieselbe, sonst bräche das Streichen beim ersten Punkt ab.
+    @ViewBuilder private var touchArea: some View {
+        if let place {
+            Color.clear.contentShape(.rect)
+                .gesture(ScrubGesture { x in selection = x.map { place.date(at: $0) } })
+                .frame(width: place.plot.width, height: place.plot.height).offset(x: place.plot.minX, y: place.plot.minY)
+        }
+    }
+
+    @ViewBuilder private func mark(_ proxy: ChartProxy, plot: CGRect, width: CGFloat) -> some View {
+        if selection != nil, let point, let x = proxy.position(forX: point.x) {
+            let dots = [(point.y, point.color), (point.lower, point.lowerColor)].compactMap { (value: Double?, color: Color) -> ScrubMark.Dot? in
+                value.flatMap { proxy.position(forY: $0) }.map { ScrubMark.Dot(y: plot.minY + $0, color: color) }
+            }
+            ScrubMark(point: point, x: plot.minX + min(max(x, 0), plot.width), dots: dots, plot: plot, width: width)
+        }
+    }
+
+    /// Das alte Bild bleibt stehen, bis das neue fertig ist.
+    private func takePicture() async {
+        guard turn != nil, selection == nil, place != nil || picture != nil, size.width > 0, size.height > 0 else { return }
+        // Beim Öffnen misst das Diagramm noch nach, etwa den Platz für den Durchschnitt. Ein neuer Stand bricht das hier ab.
+        if picture == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        guard !Task.isCancelled else { return }
+        let renderer = ImageRenderer(content: chart.frame(width: size.width, height: size.height).padding(Self.bleed)
+            .environment(\.dynamicTypeSize, typeSize).environment(\.locale, locale).environment(\.legibilityWeight, weight).environment(\.colorScheme, scheme))
+        renderer.scale = scale
+        if let image = renderer.uiImage { picture = image }
     }
 }
 
