@@ -131,7 +131,7 @@ struct Board: Equatable {
         case .weight: .init(width: 123, height: -185)
         case .activity: .init(width: 110, height: -111)
         // „Bewegung aus Apple Health“ reicht in großer Schrift bis über das Geschlecht links und steht dann darunter.
-        case .steps, .burned, .weightGoal: .init(width: 124, height: isLarge ? 148 : 119)
+        case .steps, .burned, .weightGoal: .init(width: 124, height: isLarge ? 155 : 119)
         }
         return CGPoint(x: orb.x + from.width * size.width / 402, y: orb.y + from.height * tall)
     }
