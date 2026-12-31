@@ -239,11 +239,13 @@ private struct DatenAbschnitt: View {
         await Rueckfragen.closed()
         let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
         let access = server.isApple ? "dein Konto" : "dein Zugang"
-        var rest: String?, remains = "", isLikely = false
+        var rest: String?, remains = "", isLikely = false, isPromised = false, ended: AccountDeletion?
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
-            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
-            rest = hadCopy ? "Die Kopie und \(access) auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "\(access.prefix(1).uppercased())\(access.dropFirst()) auf dem Server wird gelöscht, sobald er erreichbar ist."
+            do { isPromised = try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) ?? false } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            // Hat der Abgleich die Anmeldung inzwischen aufgeräumt, gibt es nichts mehr, was später noch gelöscht wird.
+            if !isPromised { ended = Abgleich.shared.engine?.ending(hadAccess: hadAccess) }
+            else { rest = hadCopy ? "Die Kopie und \(access) auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "\(access.prefix(1).uppercased())\(access.dropFirst()) auf dem Server wird gelöscht, sobald er erreichbar ist." }
         } else {
             // Nur mit einem frischen Beleg widerruft Apple die Erlaubnis. Wer dort abbricht, löscht nichts, außer die Person will es ausdrücklich ohne.
             var confirmation: AppleConfirmation?
@@ -252,18 +254,21 @@ private struct DatenAbschnitt: View {
                 guard confirmation != nil else { isUnconfirmed = true; return }
             }
             do {
-                switch try await server.deleteAccount(confirmation) {
-                case .complete?: break
-                case .appleRemains?: remains = " \(ServerProblem.appleRemains)"
-                case .likely(let isApple)?: rest = AccountDeletion.likelyText(isApple: isApple); isLikely = true; if isApple { remains = " \(ServerProblem.appleMayRemain)" }
-                case nil: rest = ServerZugang.accountRemains
+                switch try await server.deleteAccount(confirmation, hadAccess: hadAccess) {
+                case .ended(let result): ended = result
+                case .onlyHere(let text): rest = text
                 }
             } catch {
                 if confirmation != nil, (error as? ServerProblem)?.lacksApple == true { isUnconfirmed = false } else { asksForPhoneOnly = true }
                 return
             }
-            if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
+        switch ended {
+        case .complete?, nil: break
+        case .appleRemains?: remains = " \(ServerProblem.appleRemains)"
+        case .likely(let isApple)?: rest = AccountDeletion.likelyText(isApple: isApple); isLikely = true; if isApple { remains = " \(ServerProblem.appleMayRemain)" }
+        }
+        if !isPromised, let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()

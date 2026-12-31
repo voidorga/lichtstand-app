@@ -28,6 +28,12 @@ public enum AccountDeletion: Sendable, Equatable {
     /// Titel und Text, solange es niemand bestätigt hat.
     public static func likelyTitle(isApple: Bool) -> String { "\(isApple ? "Konto" : "Zugang") wohl gelöscht" }
     public static func likelyText(isApple: Bool) -> String { "Dein \(isApple ? "Konto" : "Zugang") auf dem Server ist wahrscheinlich gelöscht. Der Server hat es aber nicht bestätigt." }
+    /// Mit abgelaufener Anmeldung lässt sich das Konto nicht löschen, nur hier vergessen. Die Frist steht im Nachtlauf des Servers.
+    /// `isOpen`: Ein Löschen ging schon hinaus, und die Antwort fehlt. Dann weiß niemand, ob es noch besteht.
+    public static func remainsText(isOpen: Bool) -> String {
+        isOpen ? "Weil deine Anmeldung abgelaufen ist, besteht dein Zugang auf dem Server vielleicht noch. Dann wird er dort gelöscht, wenn er 180\u{A0}Tage nicht benutzt wurde."
+            : "Weil deine Anmeldung abgelaufen ist, besteht dein Zugang auf dem Server noch. Er wird dort gelöscht, wenn er 180\u{A0}Tage nicht benutzt wurde."
+    }
 }
 
 extension ServerProblem {

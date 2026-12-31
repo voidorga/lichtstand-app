@@ -165,7 +165,7 @@ struct CoachEinstellungenView: View {
                         Button("Löschen", role: .destructive, action: disconnect)
                         Button("Abbrechen", role: .cancel) { asksToDelete = false }
                     } message: {
-                        Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(ServerZugang.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
+                        Text(server.access == .expired ? "Gelöscht wird nur auf diesem iPhone. \(server.accountRemains)\(leftover)" : "Dein Zugang auf dem Server wird gelöscht\(Abgleich.shared.engine?.hasSomething == true ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : ""). Für einen neuen brauchst du wieder einen Einladungscode.")
                     }
             }
         } header: { FormTitel("Verbindung zu Claude") } footer: { if server.isApple { Text.ganz("Abmelden und „Konto löschen“ findest du im Profil.") } }
@@ -184,16 +184,18 @@ struct CoachEinstellungenView: View {
 
     private func disconnect() {
         isDeleting = true
-        let hadCopy = Abgleich.shared.engine?.hasSomething == true
+        let hadCopy = Abgleich.shared.engine?.hasSomething == true, hadAccess = server.access == .ready || server.access == .expired
         Task {
             defer { isDeleting = false }
             do {
-                let result = try await server.deleteAccount()
+                let result = try await server.deleteAccount(hadAccess: hadAccess)
                 server.setConsent(false)
                 model.answerWithoutClaude()
-                if case .likely(let isApple)? = result { model.tell(Abgleich.shared.engine?.leftover.map { SyncText.leftover($0) } ?? AccountDeletion.likelyText(isApple: isApple), title: AccountDeletion.likelyTitle(isApple: isApple)) }
-                else if result != nil { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
-                else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
+                switch result {
+                case .ended(.likely(let isApple)): model.tell(Abgleich.shared.engine?.leftover.map { SyncText.leftover($0) } ?? AccountDeletion.likelyText(isApple: isApple), title: AccountDeletion.likelyTitle(isApple: isApple))
+                case .ended: model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht")
+                case .onlyHere(let remains): model.tell(remains, title: "Nur hier gelöscht")
+                }
             } catch {
                 let problem = error as? ServerProblem ?? ServerProblem(.unavailable)
                 // Fehlt nur die Antwort, weiß niemand, ob die Verbindung noch besteht.

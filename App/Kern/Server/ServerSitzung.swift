@@ -265,28 +265,35 @@ final class ServerZugang {
     /// Stand aus der letzten Antwort.
     func note(_ new: Quota?) { if let new { quota = new } }
 
-    /// Mit abgelaufener Anmeldung lässt sich das Konto nicht löschen, nur hier vergessen. Die Frist steht im Nachtlauf des Servers.
-    static let accountRemains = "Weil deine Anmeldung abgelaufen ist, besteht dein Zugang auf dem Server noch. Er wird dort gelöscht, wenn er 180\u{A0}Tage nicht benutzt wurde."
+    /// Was mit abgelaufener Anmeldung auf dem Server bleibt.
+    var accountRemains: String { AccountDeletion.remainsText(isOpen: isDeletionOpen) }
 
     /// Nach „Nur hier löschen“ hat der Abgleich das Konto nachträglich gelöscht.
     func accountIsGone() async { account = nil; quota = nil; problem = nil; await refreshAccess() }
 
-    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `nil`: Nur dieses iPhone hat den Zugang vergessen.
-    func deleteAccount(_ confirmation: AppleConfirmation? = nil) async throws -> AccountDeletion? {
-        guard let session else { return .complete }
+    /// Wie „Alle eigenen Daten löschen“ und „Verbindung löschen“ enden. `onlyHere`: Nur dieses iPhone hat den Zugang vergessen, der Satz sagt, was bleibt.
+    enum Removal { case ended(AccountDeletion), onlyHere(String) }
+
+    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `hadAccess`: War beim Tippen ein Zugang da? Fehlt er danach, hat der Abgleich ihn
+    /// inzwischen aufgeräumt, und wie das Konto endete, weiß nur er.
+    func deleteAccount(_ confirmation: AppleConfirmation? = nil, hadAccess: Bool) async throws -> Removal {
+        guard let session else { return .ended(.complete) }
         await readAccess()
         let engine = Abgleich.shared.engine
         // Gesperrter Schlüsselbund heißt nicht „kein Konto“.
         guard access != .unreadable else { throw ServerProblem(.notSaved) }
-        guard access != .none else { await engine?.forget(isDeleted: false); return .complete }
+        guard access != .none else { return await isAlreadyGone(hadAccess: hadAccess) }
         var result: AccountDeletion?
         if access != .expired {
             do { result = try await session.deleteAccount(confirmation) } catch {
                 // Dass die Anmeldung abgelaufen ist, zeigt sich manchmal erst jetzt.
                 await readAccess()
+                guard access != .none else { return await isAlreadyGone(hadAccess: true) }
                 guard access == .expired else { throw error }
             }
         }
+        // Vor dem Vergessen: Danach weiß hier niemand mehr, ob ein Löschen offen war.
+        let remains = accountRemains
         if result == nil {
             if signIn?.isLikelyGone == true { engine?.leaveLikelyGone(); result = .likely(isApple: isApple) }
             try await session.forget()
@@ -294,6 +301,13 @@ final class ServerZugang {
         // Mit dem Konto sind auch die Kopie und alle Verbindungen gelöscht. Ohne Bestätigung bleibt ein Hinweis, was dort noch liegt.
         await engine?.forget(isDeleted: result?.isConfirmed == true); Abgleich.shared.pairing?.reset()
         await accountIsGone()
-        return result
+        return result.map { .ended($0) } ?? .onlyHere(remains)
+    }
+
+    private func isAlreadyGone(hadAccess: Bool) async -> Removal {
+        let engine = Abgleich.shared.engine
+        await engine?.forget(isDeleted: false); Abgleich.shared.pairing?.reset()
+        await accountIsGone()
+        return .ended(engine?.ending(hadAccess: hadAccess) ?? .complete)
     }
 }

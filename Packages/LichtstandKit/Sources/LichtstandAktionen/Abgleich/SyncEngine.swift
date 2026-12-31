@@ -52,6 +52,8 @@ public final class SyncEngine {
     /// Dabei ging auch die frühere Verbindung derselben KI verloren.
     public private(set) var hasLostEarlier = false
 
+    /// Wie das zuletzt angemeldete Konto endete, wenn es beim Abgleich geschah. `nil`, sobald wieder eine Anmeldung da ist.
+    @ObservationIgnored private var ended: AccountDeletion?
     @ObservationIgnored let session: ServerSession
     @ObservationIgnored private let host: SyncHost
     /// In der Einrichtung zugestimmt, aber noch nicht angemeldet. Erlaubt nur das Anmelden, nie eine Übertragung.
@@ -201,9 +203,10 @@ public final class SyncEngine {
             // Bestätigt hat es niemand. Deshalb bleibt ein Hinweis auf alles, was dort noch liegen kann.
             let wasPromised = isDeletingAccount
             leaveLikelyGone()
-            if try await session.forgetLikelyGone() { host.accountDeleted(.likely(isApple: gone.appleUser != nil), wasPromised) }
+            if try await session.forgetLikelyGone() { ended = .likely(isApple: gone.appleUser != nil); host.accountDeleted(.likely(isApple: gone.appleUser != nil), wasPromised) }
             found = try await session.signIn()
         }
+        if found != nil { ended = nil }
         if hasExpired != (found?.isExpired == true) { hasExpired.toggle(); if hasExpired { host.rightsShrank() } }
         // Nie eine eigene KI eingerichtet: Dann gibt es nach dem Ablaufen auch nichts mehr zu prüfen. In einem Konto mit Apple kann es ein anderes iPhone gewesen sein.
         if let found, found.isExpired, !found.hadCopy, found.account == nil, state.signIn == found.id, isUnchecked, removals.order == nil { change { $0 = SyncState(signIn: found.id, connections: []) } }
@@ -276,9 +279,13 @@ public final class SyncEngine {
         if isWithdrawing { hasWithdrawn = true }
         note { $0.confirmAccount() }
         change { $0 = SyncState() }
-        hasConfirmedStop = true
+        hasConfirmedStop = true; ended = result
         host.accountDeleted(result, wasPromised)
     }
+
+    /// Beim Löschen ist keine Anmeldung mehr da: Was die App dann über das Konto sagen darf. `hadAccess`: Zu Beginn war noch eine da. Räumte sie
+    /// inzwischen jemand weg und sagt nicht wie, gilt das Konto nie als sicher gelöscht.
+    public func ending(hadAccess: Bool) -> AccountDeletion { ended ?? (hadAccess ? .likely(isApple: false) : .complete) }
 
     /// Ging ein Löschen des Kontos hinaus und fehlt die Antwort, fragt es den Server, ob es das Konto noch gibt. Ist es wahrscheinlich weg, meldet es
     /// das über `SyncHost.accountDeleted`. `false`: noch offen, etwa ohne Netz oder weil die Anmeldung abgelaufen ist. Dann sagt die App weder „gelöscht“ noch „abgemeldet“.
@@ -353,9 +360,10 @@ public final class SyncEngine {
 
     /// Beendet alles: Kopie löschen, jede Verbindung trennen, Zustimmung vergessen. `deletesAccount`: danach auch das Konto.
     /// Ist der Auftrag gesichert, übersteht er alles, was die App hier löscht. Sonst wirft es.
-    public func stopEverything(deletesAccount: Bool = false) async throws {
+    /// `false`: Es ist keine Anmeldung mehr da, also gibt es keinen Auftrag, und die App darf kein späteres Löschen versprechen. Dann gilt `ending`.
+    @discardableResult public func stopEverything(deletesAccount: Bool = false) async throws -> Bool {
         try await attach()
-        guard let id = state.signIn else { return }
+        guard let id = state.signIn else { return false }
         let mayHoldCopy = state.hasCopy || state.hasConsent || (state.mayHoldOldCopy && state.connections == nil)
         let before = removals, wasUnsaved = isUnsaved
         ask {
@@ -369,6 +377,7 @@ public final class SyncEngine {
         host.rightsShrank()
         upload?.cancel(); pause?.cancel()
         start()
+        return true
     }
 
     /// Der Nutzer benutzt sein Konto wieder, bevor es nach „Nur hier löschen“ gelöscht war. Kopie und Verbindungen gehen trotzdem weg.
