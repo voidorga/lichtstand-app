@@ -108,8 +108,8 @@ public struct CheckIn: Codable, Sendable, Identifiable, Equatable {
     public var settings: CheckIn { var copy = self; copy.lastRun = nil; copy.since = .distantPast; return copy }
 }
 
-private extension PrivateWords {
-    /// Was als Name, als Gemerktes oder als eigener Messwert im Gespräch hierbleibt, bleibt auch als Aufgabe hier.
+public extension PrivateWords {
+    /// Was als Name, als Gemerktes oder als eigener Messwert im Gespräch hierbleibt, bleibt auch als Aufgabe eines Check-ins und als Wunsch an einen Plan hier.
     static func hide(sentence: String) -> Bool { hide(text: sentence) || hide(memory: sentence) || QuestionTopic.staysHere(imported: sentence) }
 }
 

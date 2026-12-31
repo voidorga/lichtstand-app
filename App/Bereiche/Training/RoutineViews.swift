@@ -89,8 +89,10 @@ struct RoutineEditor: View {
     @State private var sheet: KraftSheet?
     @State private var asksDiscard = false
     @FocusState private var focus: SatzFeld?
+    private let saving: ((Routine) -> Void)?
 
-    init(routine: Routine) { original = routine; _draft = State(initialValue: routine) }
+    /// `saving`: Dann geht sie dorthin statt in die Liste der eigenen, etwa in den Entwurf eines Plans.
+    init(routine: Routine, saving: ((Routine) -> Void)? = nil) { original = routine; self.saving = saving; _draft = State(initialValue: routine) }
 
     private var cleanName: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -207,9 +209,12 @@ struct RoutineEditor: View {
     private func save() {
         var routine = draft
         routine.name = cleanName
-        model.update(\.routines) { list in
-            if let i = list.firstIndex(where: { $0.id == routine.id }) { list[i] = routine } else { list.append(routine) }
-        }
+        if let saving { saving(routine) } else { model.update(\.routines) { $0.keep(routine) } }
         dismiss()
     }
+}
+
+extension [Routine] {
+    /// Ersetzt eine Routine an ihrem Platz oder hängt eine neue an.
+    mutating func keep(_ routine: Routine) { if let i = firstIndex(where: { $0.id == routine.id }) { self[i] = routine } else { append(routine) } }
 }

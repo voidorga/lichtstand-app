@@ -444,10 +444,13 @@ final class AppModel {
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen. `isMarked` setzt nur `apply`: Eine Aktion hat die Herkunft ihrer Texte schon vermerkt.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, isMarked: Bool = false, _ change: (inout Value) -> Void) {
         let old = data.memories.lines
-        userData.change(path, isMarked: isMarked, change)
+        // Geändert wird eine Kopie: Liest `change` dabei das Modell, stürzte die App sonst ab (doppelter Zugriff auf `userData`). Es sieht dort den Stand davor.
+        var new = userData
+        new.change(path, isMarked: isMarked, change)
+        userData = new
         save()
-        let new = data.memories.lines.filter { !old.contains($0) }
-        if !new.isEmpty { Gespraeche.shared.know(new, self) }
+        let lines = data.memories.lines.filter { !old.contains($0) }
+        if !lines.isEmpty { Gespraeche.shared.know(lines, self) }
         if recompute { recalculation.request(after: .milliseconds(250)) }      // schnelle Eingaben zusammenfassen
     }
 
@@ -464,7 +467,7 @@ final class AppModel {
     }
 
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
-    func changeUserData(_ change: (inout UserData) -> Void) { change(&userData); save() }
+    func changeUserData(_ change: (inout UserData) -> Void) { var new = userData; change(&new); userData = new; save() }
 
     func save() {
         saveNumber += 1

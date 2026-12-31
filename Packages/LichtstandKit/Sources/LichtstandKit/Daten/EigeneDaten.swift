@@ -15,6 +15,7 @@ public struct UserCollections: Sendable {
     public var sessions: [StrengthSession] = []
     public var exerciseNotes: [String: String] = [:]      // eigene Notiz je Übung, gilt in jedem Training
     public var plans: [TrainingPlan] = []
+    public var planDraft = PlanDraft()            // wo jemand beim Erstellen eines Plans steht
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
     public var pulsePeaks: [PulsePeak] = []       // höchster gehaltener Puls je Training
@@ -379,6 +380,7 @@ extension UserCollections {
     /// was keine Änderung des Assistenten oder einer KI nennt. Nur aufrufen, wenn alles dafür Nötige vollständig gelesen ist.
     mutating func dropUnusedStarters() {
         var used = Set(sessions.compactMap(\.routineID)).union(plans.flatMap { $0.weeks.joined().compactMap(\.routineID) })
+        for build in [planDraft.own, planDraft.result].compactMap({ $0 }) { used.formUnion(build.plan.trainingUnits.compactMap(\.routineID)) }
         let candidates = routines.filter { !used.contains($0.id) && StarterRoutines.isUntouched($0) }.map(\.id)
         guard !candidates.isEmpty else { return }
         for record in changes {

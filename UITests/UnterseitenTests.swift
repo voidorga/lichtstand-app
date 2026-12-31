@@ -10,7 +10,7 @@ final class UnterseitenTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
     func testTrainingsseiten() {
-        showScreens(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln"], pages: 3)
+        showScreens(["plaene", "plan", "routinen", "uebung", "eigeneUebung", "muskeln"], pages: 3)
         showScreens(["planBearbeiten", "routineBearbeiten", "uebungen", "katalog", "scheiben"], pages: 2)
     }
 

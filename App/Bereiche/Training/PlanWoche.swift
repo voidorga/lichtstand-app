@@ -2,7 +2,7 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Eine Zahl je Woche in einer wischbaren Reihe, Ruhewochen als „zZ“, die gewählte hell. Auf dem Vorschlag, in der Vorlage und im Editor dieselbe.
+/// Eine Zahl je Woche in einer wischbaren Reihe, Ruhewochen als „zZ“, die gewählte hell. Auf dem Vorschlag und im Editor dieselbe.
 struct Wochenwahl: View {
     let plan: TrainingPlan
     @Binding var selection: Int
@@ -36,61 +36,6 @@ struct Wochenwahl: View {
                 .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
         }
         .buttonStyle(.plain).accessibilityLabel(PlanText.week(index, of: plan)).accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
-
-/// Die Wochen einer Vorlage zum Durchblättern: jeder Tag mit seinen Einheiten oder als Ruhetag.
-struct PlanWochen: View {
-    let plan: TrainingPlan
-    @State private var chosen = 0
-
-    var body: some View {
-        TrainingAbschnitt(PlanText.week(chosen, of: plan)) {
-            if plan.weeks.count > 1 { Wochenwahl(plan: plan, selection: $chosen).padding(.bottom, Theme.Space.xs) }
-            if plan.weeks.indices.contains(chosen) {
-                VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    ForEach(1...7, id: \.self) { weekday in
-                        if weekday > 1 { Divider().overlay(Theme.line) }
-                        PlanTag(units: plan.weeks[chosen].filter { $0.weekday == weekday }, weekday: weekday)
-                    }
-                }
-                .glassCard().id(chosen).transition(.opacity)
-            }
-        }
-        .animation(.smooth(duration: 0.25), value: chosen)
-    }
-}
-
-/// Ein Wochentag der Vorlage: links der Tag, daneben seine Einheiten oder der Ruhetag. In sehr großer Schrift steht der Tag darüber.
-private struct PlanTag: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let units: [PlannedWorkout], weekday: Int
-
-    var body: some View {
-        let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.m))
-        layout {
-            Text.ganz(isLarge ? TrainingText.weekday(weekday) : TrainingText.weekdaysShort[weekday - 1], spoken: TrainingText.weekday(weekday))
-                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(minWidth: 28, minHeight: isLarge ? nil : 44)
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                if units.isEmpty {
-                    ZeichenReihe(alignment: .center) { ActivityDot(.plannedRest, size: 36) } content: { Text.ganz("Ruhetag").font(.subheadline).foregroundStyle(Theme.textFaint) }.frame(minHeight: 44)
-                }
-                ForEach(units) { unit in row(unit) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func row(_ unit: PlannedWorkout) -> some View {
-        ZeichenReihe(alignment: .center) { ActivityDot(.planned(symbol: unit.kind.trainingSymbol, color: unit.kind.trainingColor), size: 36) } content: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(unit.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text.ganz(Format.duration(Double(unit.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
-            }
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(minHeight: 44)
     }
 }
 

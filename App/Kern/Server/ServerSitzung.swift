@@ -67,8 +67,8 @@ struct ZugangsTresor: TokenStore {
 final class ServerZugang {
     static let shared = ServerZugang()
     /// Ändert sich, was übertragen wird, bekommt der Schlüssel eine neue Nummer, und die App fragt erneut.
-    private static let consentKey = "ki.server.zustimmung.3"
-    private static let olderKeys = [1: "ki.server.zustimmung.1", 2: "ki.server.zustimmung.2"]
+    private static let consentKey = "ki.server.zustimmung.4"
+    private static let olderKeys = [1: "ki.server.zustimmung.1", 2: "ki.server.zustimmung.2", 3: "ki.server.zustimmung.3"]
 
     /// `nil`, wenn die App ohne Server gebaut ist.
     @ObservationIgnored let session: ServerSession?
@@ -102,7 +102,8 @@ final class ServerZugang {
         olderConsent = Self.olderKeys.filter { UserDefaults.standard.bool(forKey: $0.value) }.keys.max()
         #if DEBUG
         if NachgestellterServer.isOn {
-            olderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") ? 1 : Pruefansicht.arguments.contains("-zustimmung-ohne-fotos") ? 2 : nil
+            olderConsent = Pruefansicht.arguments.contains("-zustimmung-alt") ? 1 : Pruefansicht.arguments.contains("-zustimmung-ohne-fotos") ? 2
+                : Pruefansicht.arguments.contains("-zustimmung-ohne-plan") ? 3 : nil
             // Eine ältere Zustimmung gilt nicht mehr, auch wenn die Anmeldung noch besteht.
             hasConsent = NachgestellterServer.isSignedIn && olderConsent == nil
         }

@@ -96,7 +96,7 @@ private struct PlanTagZeile: Identifiable {
 }
 
 /// Grundform einer Zeile: Marke, Datum, Titel und was darunter steht, mit einem feinen Strich darüber.
-private struct PlanZeile<Mark: View, Lines: View>: View {
+struct PlanZeile<Mark: View, Lines: View>: View {
     let mark: Mark, lines: Lines
     init(@ViewBuilder mark: () -> Mark, @ViewBuilder lines: () -> Lines) { self.mark = mark(); self.lines = lines() }
     var body: some View {
@@ -108,7 +108,7 @@ private struct PlanZeile<Mark: View, Lines: View>: View {
     }
 }
 
-private struct PlanZeilenRand: ViewModifier {
+struct PlanZeilenRand: ViewModifier {
     var isRest = false
     func body(content: Content) -> some View {
         content.padding(.horizontal, Theme.Space.l).padding(.vertical, 11).background(isRest ? Theme.Plan.restRow : .clear)
@@ -235,7 +235,7 @@ private struct PlanZusatzZeile: View {
     private var amount: String { workout.trainingKilometers.map { "\(Format.number($0, digits: 1)) km" } ?? "\(Int(model.activeMinutes(of: workout).rounded())) min" }
 }
 
-private struct PlanRuheZeile: View {
+struct PlanRuheZeile: View {
     let date: String
     var body: some View {
         PlanZeile {

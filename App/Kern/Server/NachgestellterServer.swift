@@ -6,7 +6,7 @@ import Observation
 import SwiftUI
 
 /// Nur für Tests im Simulator: antwortet an Stelle des Servers, ohne Netz. Start: `-server-nachgestellt <Fall>`, dazu
-/// `-zustimmung-alt` für eine Zustimmung, die nicht mehr reicht, `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
+/// `-zustimmung-alt`, `-zustimmung-ohne-fotos` und `-zustimmung-ohne-plan` für eine Zustimmung, die nicht mehr reicht, `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
 /// `-alter-schluessel`, wenn außerdem ein eigener Schlüssel aus Fassung 1.0 da ist. Die Ströme sind gebaut wie die in `Vertrag/beispiele`.
 final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     /// Fälle bis `offlineSpaet` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
@@ -380,6 +380,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case .abgeschnitten: await stream(Strom.answer([Strom.text(0, "Dein Schlaf in Zahlen, Nacht für Nacht:"), Strom.tool(1, "t1", "log_drink", ["kind": "water", "amount": 300])], "max_tokens"))
         case .schema: await stream(Strom.answer([Strom.text(0, isMeal ? "{" : "Ich trage")], "schema_enforcement_failed"))
         default:
+            if let wanted = Self.planWish(messages) { await answerPlan(wanted, results, isHeld: fall == .angehalten); return }
             if isMeal, fall == .keinEssen { await stream(Strom.answer([Strom.text(0, JSONValue.object(["isFood": false, "items": []]).json)], "end_turn")); return }
             if body["kind"]?.text == "cards" { await stream(Strom.answer([Strom.text(0, Self.cards(body).json)], "end_turn")); return }
             if isMeal { await stream(Strom.answer([Strom.text(0, Self.meal.json)], "end_turn")); return }
@@ -391,6 +392,58 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             if fall == .merken, results.first?["content"]?.text?.contains("shown_to_user") == true { await stream(Strom.answer([Strom.thinking(0), Strom.text(1, Self.closing(.vorschlagen))], "end_turn")); return }
             await stream(Strom.answer([Strom.thinking(0), Strom.text(1, messages.count > 3 && ![.aenderung, .lang, .neueMengen, .fotoPlan, .terminBefehl].contains(fall) ? "Gern geschehen." : Self.closing(fall))], "end_turn"), isHeld: fall == .angehalten)
         }
+    }
+
+    // MARK: Plan mit KI
+
+    /// Was die App unter „Mit KI erstellen“ und „Mit KI ändern“ schickt, erkennbar am Anfang der Aufgabe.
+    private struct Planwunsch { let days: [Int], minutes: Int, weeks: Int, exercises: [String], isChange: Bool }
+    private static func planWish(_ messages: [JSONValue]) -> Planwunsch? {
+        guard let text = messages.first?["content"]?.items?.compactMap({ $0["text"]?.text }).first else { return nil }
+        let isChange = text.hasPrefix("Ändere meinen Trainingsplan nach diesem Wunsch:")
+        guard isChange || text.hasPrefix("Erstelle einen Trainingsplan für mich.") else { return nil }
+        let lines = text.components(separatedBy: "\n")
+        func numbers(_ start: String) -> [Int] {
+            let line = lines.first { $0.hasPrefix(start) } ?? "", part = line.components(separatedBy: "(")[0]
+            return part.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        }
+        let list = lines.drop { !$0.hasPrefix("Nur diese Übungen gehen") }.dropFirst().prefix { !$0.isEmpty }
+        let ids = list.filter { !$0.contains("(nach Zeit") }.compactMap { $0.components(separatedBy: ": ").first }
+        guard !ids.isEmpty else { return nil }
+        let days = numbers("Wochentage:")
+        return Planwunsch(days: days.isEmpty ? [1, 3, 5] : days, minutes: numbers("Dauer je Training:").first ?? 45, weeks: numbers("Länge:").first ?? 8, exercises: ids, isChange: isChange)
+    }
+
+    /// Erst zwei Routinen, dann der Plan. `isHeld`: Vor beidem wartet es auf `Halt.antwort`, so sind die Schritte der Ladeseite zu sehen.
+    private func answerPlan(_ wish: Planwunsch, _ results: [JSONValue], isHeld: Bool) async {
+        begin(200, "text/event-stream")
+        if isHeld { await hold(.antwort) }
+        var blocks: [String] = [Strom.thinking(0)]
+        if results.isEmpty {
+            // Drei Sätze mit 90 Sekunden Pause dauern mit Aufbau siebeneinhalb Minuten.
+            let count = max(2, Int((Double(wish.minutes) / 7.5).rounded())), names = wish.isChange ? ["Rücken und Beine", "Rücken und Brust"] : ["Ganzkörper A", "Ganzkörper B"]
+            for (index, name) in names.enumerated() {
+                let chosen = (0..<count).map { wish.exercises[($0 * 2 + index) % max(wish.exercises.count, 1)] }
+                let content: [JSONValue] = chosen.map { ["exercise_id": .string($0), "sets": 3, "reps": 10, "rest_seconds": 90] }
+                blocks.append(Strom.tool(index + 1, "r\(index)", "save_routine", ["name": .string(name), "blocks": .array(content)]))
+            }
+        } else {
+            let ids: [String] = results.compactMap { result in
+                guard let text = result["content"]?.text, let value = try? JSONValue(data: Data(text.utf8)) else { return nil }
+                return value["routine_id"]?.text
+            }
+            let names = wish.isChange ? ["Rücken und Beine", "Rücken und Brust"] : ["Ganzkörper A", "Ganzkörper B"]
+            let units: [JSONValue] = ids.isEmpty ? [] : wish.days.enumerated().map { index, day -> JSONValue in
+                let place = index % ids.count
+                return ["weekday": .number(Double(day)), "title": .string(names[min(place, 1)]), "kind": "strength", "minutes": .number(Double(wish.minutes)), "routine_id": .string(ids[place])]
+            }
+            let later: [JSONValue] = wish.weeks > 1 ? (2...wish.weeks).map { .number(Double($0)) } : []
+            var week: [String: JSONValue] = ["units": .array(units)]
+            if !later.isEmpty { week["repeat"] = .array(later) }
+            let start = DayKey.today.trainingMonday.description
+            blocks.append(Strom.tool(1, "p1", "create_plan", ["name": .string(wish.isChange ? "Kraft mit mehr Rücken" : "Ganzkörper im Wechsel"), "start": .string(start), "active": false, "weeks": [.object(week)]]))
+        }
+        await stream(Strom.answer(blocks, "tool_use"), hasBegun: true)
     }
 
     private static func calls(_ fall: Fall) -> [(String, JSONValue)]? {
