@@ -271,7 +271,8 @@ private struct TrainingPulsDiagramm: View {
         .clockAxis(workout.start...max(workout.end, workout.start.addingTimeInterval(60)))
         .trainingValueAxis()
         .frame(height: 200)
-        .scrub($selection, at: point)
+        .scrub($selection, at: point, asPicture: true)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Pulsverlauf")
         .accessibilityValue("Im Mittel \(Int(workout.averageHeartRate ?? 0)), höchstens \(Int(workout.maxHeartRate ?? 0)) Schläge pro Minute")
     }

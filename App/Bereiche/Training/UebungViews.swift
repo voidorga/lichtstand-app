@@ -21,6 +21,7 @@ struct UebungDetailView: View {
     @State private var asksDelete = false
     @State private var isEditing = false
     @State private var routine: Routine?
+    @State private var roll = PageRoll()
 
     private var exercise: Exercise? { model.exercise(exerciseID) }
     private var canAdd: Bool { if case .none = plus { false } else { true } }
@@ -38,7 +39,7 @@ struct UebungDetailView: View {
             }
             .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
-        .unterLeisteAusblenden().pageBackground()
+        .unterLeisteAusblenden().reportsRolling(roll).pageBackground()
         // Der Name steht groß auf der Seite. Der Titel bleibt für das Menü am Zurück-Knopf.
         .navigationTitle("Übung").navigationBarTitleDisplayMode(.inline).toolbar(removing: .title)
         .toolbar { bar }
@@ -300,8 +301,9 @@ private struct UebungKurve: View {
             }
         }
         .frame(height: 164)
-        .scrub($selection, at: point)
+        .scrub($selection, at: point, asPicture: true)
         .padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(measure.name) im Verlauf").accessibilityValue(spoken)
     }
 

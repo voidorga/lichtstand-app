@@ -71,12 +71,14 @@ extension TrainingAbschnitt where Trailing == EmptyView {
 /// Seite mit Abschnitten: 26 Punkt zwischen den Abschnitten, 8 davon bringt die Überschrift mit.
 struct TrainingSeite<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    /// Solange die Seite rollt, zeigen ihre Diagramme ein Bild von sich.
+    @State private var roll = PageRoll()
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) { content() }
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
-        .unterLeisteAusblenden()
+        .unterLeisteAusblenden().reportsRolling(roll)
     }
 }
 

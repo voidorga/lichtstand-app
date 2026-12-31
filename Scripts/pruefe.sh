@@ -135,9 +135,9 @@ hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Be
 hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift App/Kern/Musterpinsel.swift)
 [ -n "$hits" ] && report "Motiv als Canvas, das ruckelt beim Rollen. Lösung: in PatternBlock.image() mit PatternBrush malen." "$hits"
 
-# Ein lebendiges Diagramm baut SwiftUI beim Rollen manchmal bei jedem Bild neu auf, auf diesen Seiten stehen mehrere untereinander.
-hits=$(grep -rnE '(\.|[^A-Za-z.])scrub\(' App/Bereiche/Heute --include='*.swift' | grep -vE 'asPicture: true|///')
-[ -n "$hits" ] && report "Lebendiges Diagramm auf einer Tagesseite, das ruckelt beim Rollen. Lösung in einer Zeile: .scrub(…, asPicture: true) und die Beschreibung mit chartSummary dahinter." "$hits"
+# Ein lebendiges Diagramm baut SwiftUI beim Rollen manchmal bei jedem Bild neu auf, auf den Tagesseiten und bei Fitness stehen mehrere untereinander.
+hits=$(grep -rnE '(\.|[^A-Za-z.])scrub\(' App/Bereiche/Heute App/Bereiche/Training --include='*.swift' | grep -vE 'asPicture: true|///')
+[ -n "$hits" ] && report "Lebendiges Diagramm auf einer Tagesseite oder bei Fitness, das ruckelt beim Rollen. Lösung in einer Zeile: .scrub(…, asPicture: true) und die Beschreibung dahinter, mit chartSummary oder accessibilityElement(children: .ignore). Die Seite braucht reportsRolling, TrainingSeite und AuswertungSeite haben es." "$hits"
 
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')

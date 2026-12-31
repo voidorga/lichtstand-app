@@ -247,6 +247,35 @@ final class BilderTests: XCTestCase {
         }
     }
 
+    /// Dasselbe im Bereich Fitness: Beim Rollen rechnet kein Diagramm mit, keine Glaskante zeichnet sich neu, und das Bild sieht aus wie das Diagramm.
+    func testRollenFitness() {
+        for screen in ["training", "trainingsdetail", "trainingsbelastung", "ausdauer", "krafttraining", "uebung"] {
+            let user = Bediener(screen, options: ["-wackeln"]); user.settle()
+            for _ in 0..<10 where (user.drawings()?.pictures ?? 0) == 0 { user.settle() }
+            guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
+            XCTAssertGreaterThan(before.pictures, 0, "\(screen): Kein Diagramm hat ein Bild")
+            for _ in 0..<3 { user.app.swipeUp() }
+            for _ in 0..<3 { user.app.swipeDown() }
+            guard let after = user.drawings() else { XCTFail("\(screen): Die App antwortet nach dem Rollen nicht"); continue }
+            let tilts = after.tilts - before.tilts, rims = after.rims - before.rims, charts = after.charts - before.charts
+            XCTContext.runActivity(named: "ROLLEN \(screen): \(tilts) Neigungen, \(rims) Kanten, \(charts) Diagramme") { _ in }
+            XCTAssertGreaterThan(tilts, 10, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
+            XCTAssertLessThan(rims, 10, "\(screen): Die Glaskanten zeichnen sich beim Rollen neu")
+            XCTAssertLessThan(charts, 60, "\(screen): Ein Diagramm rechnet beim Rollen mit, statt als Bild dazustehen")
+
+            var shots: [CGImage] = []
+            for (options, name) in [([], "lebendig"), (["-diagramm-bild"], "bild")] as [([String], String)] {
+                let still = Bediener(screen, options: options); still.settle()
+                for _ in 0..<10 where (still.drawings()?.pictures ?? 0) == 0 { still.settle() }
+                still.settle(); still.photograph("diagramm-\(screen)-\(name)", in: self)
+                shots += [still.app.screenshot().image.cgImage].compactMap { $0 }
+            }
+            guard shots.count == 2, let share = difference(shots[0], shots[1]) else { XCTFail("\(screen): Die Bilder lassen sich nicht vergleichen"); continue }
+            XCTContext.runActivity(named: "DIAGRAMMBILD \(screen): \(String(format: "%.4f", share * 100)) % anders") { _ in }
+            XCTAssertLessThan(share, 0.0005, "\(screen): Das Bild sieht anders aus als das Diagramm")
+        }
+    }
+
     /// Anteil der Bildpunkte, die sich sichtbar unterscheiden, ohne das obere Viertel: Dort legt iOS manchmal eine eigene Mitteilung über die Seite.
     private func difference(_ first: CGImage, _ second: CGImage) -> Double? {
         guard first.width == second.width, first.height == second.height else { return nil }

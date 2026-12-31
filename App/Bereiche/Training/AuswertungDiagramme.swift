@@ -56,7 +56,7 @@ struct AuswertungBalken: View {
         .chartYScale(domain: 0...ceiling).chartYAxis(.hidden)
         .markAxis(domain) { isLarge in marks(isLarge: isLarge) }
         .frame(height: typeSize.isAccessibilitySize ? 190 : 168)
-        .scrub($selection, at: point)
+        .scrub($selection, at: point, asPicture: true)
         .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(spoken)
     }
 
@@ -140,7 +140,7 @@ struct AuswertungKurve: View {
         }
         .markAxis(first...last) { isLarge in marks(isLarge: isLarge) }
         .frame(height: 172)
-        .scrub($selection, at: point)
+        .scrub($selection, at: point, asPicture: true)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(name) in den letzten 30 Tagen, heute \(Format.number(balance.value))").accessibilityValue(spoken)
     }
 

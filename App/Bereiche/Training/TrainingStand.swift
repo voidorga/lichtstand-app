@@ -90,7 +90,8 @@ struct TrainingStandKarte: View {
         .chartLegend(.hidden)
         .dateAxis(from...until).trainingValueAxis()
         .frame(height: 190)
-        .scrub($selection, at: point(fitness, fatigue))
+        .scrub($selection, at: point(fitness, fatigue), asPicture: true)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Fitness und Ermüdung der letzten 90 Tage")
         .accessibilityValue("Fitness von \(Int(fitness.first?.value ?? 0)) auf \(Int(report.fitness)), Ermüdung zuletzt \(Int(report.fatigue))")
     }
@@ -267,7 +268,8 @@ struct TrainingVolumenKarte: View {
         .markAxis(first...last.addingTimeInterval(7 * 86_400)) { isLarge in marks(weeks, isLarge: isLarge) }
         .trainingValueAxis()
         .frame(height: 170)
-        .scrub($selection, at: point(weeks))
+        .scrub($selection, at: point(weeks), asPicture: true)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Kraftvolumen der letzten 12 Wochen")
         .accessibilityValue("Zuletzt \(Format.number(weeks.last?.value ?? 0)) Kilogramm, höchstens \(Format.number(weeks.map(\.value).max() ?? 0))")
     }

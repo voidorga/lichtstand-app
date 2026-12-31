@@ -10,12 +10,14 @@ import SwiftUI
 /// Seite einer Auswertung. Die Abstände zwischen den Teilen bringt jeder Teil selbst mit.
 struct AuswertungSeite<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    /// Solange die Seite rollt, zeigen ihre Diagramme ein Bild von sich.
+    @State private var roll = PageRoll()
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content() }
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
-        .unterLeisteAusblenden().pageBackground()
+        .unterLeisteAusblenden().reportsRolling(roll).pageBackground()
         .navigationBarTitleDisplayMode(.inline)
     }
 }
