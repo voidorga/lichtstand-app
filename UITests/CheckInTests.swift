@@ -64,7 +64,7 @@ final class CheckInTests: XCTestCase {
         let user = Bediener("checkIns", options: ["-umbruch"])
         user.expect("Dafür brauchst du Lichtstand Intelligence", timeout: 20); user.settle(); user.photograph("checkins-ohne-claude", in: self)
         XCTAssertFalse(user.element("Eigener Check-in").exists, "Anlegen geht, obwohl nichts käme")
-        Bediener("checkIns", options: server("text") + ["-server-neu"]).expect("Check-ins beantwortet nur Lichtstand Intelligence", timeout: 20)
+        Bediener("checkIns", options: server("text") + ["-server-neu"]).expect("Nur damit lassen sich Check-ins beantworten", timeout: 20)
     }
 
     // MARK: Lauf
