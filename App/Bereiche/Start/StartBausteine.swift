@@ -19,7 +19,8 @@ struct StartSeite<Art: View, Content: View>: View {
                     art
                     VStack(spacing: Theme.Space.s) {
                         Text.ganz(title).font(.system(isLarge ? .largeTitle : .title, weight: .semibold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                        if let text { Text.ganz(text).font(.callout).foregroundStyle(Theme.text.opacity(0.78)) }
+                        // Etwas breiter als die Karten, sonst bräche „Berechnet aus deinen Angaben und Apple Health.“ wegen weniger Punkte um.
+                        if let text { Text.ganz(text).font(.callout).foregroundStyle(Theme.text.opacity(0.78)).padding(.horizontal, -Theme.Space.s) }
                     }
                     .multilineTextAlignment(.center).auftritt(0, isIn: showsHeading)
                     content

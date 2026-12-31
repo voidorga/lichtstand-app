@@ -8,6 +8,8 @@ struct StartBerechnen: View {
     let run: Berechnung, steps: GoalSteps, goal: Nutrients, title: String
     /// `isCalm`: „Bewegung reduzieren“. `isList`: große Schrift, alles steht untereinander und niemand muss halten.
     let isCalm: Bool, isList: Bool
+    /// Oberkante der Knöpfe auf dem Bildschirm, dort endet die Liste.
+    let buttons: CGFloat
     let done: () -> Void
     /// Höhe über dem Inhalt, die der Uhrzeit gehört.
     @State private var top: CGFloat = 62
@@ -15,7 +17,11 @@ struct StartBerechnen: View {
 
     var body: some View {
         ZStack {
-            Color.clear.onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { top = $0 }.accessibilityHidden(true)
+            Color.clear.onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { new in
+                // Ohne Uhrzeit rückt auf dem kleinen iPhone der obere Rand nach oben, die goldene Seite bleibt stehen.
+                if !run.coversHeader { top = new }
+            }
+            .accessibilityHidden(true)
             GeometryReader { geo in
                 let board = Board(size: geo.size, top: top)
                 ZStack {
@@ -86,7 +92,7 @@ struct StartBerechnen: View {
                 ForEach(Array(steps.values.enumerated()), id: \.offset) { index, value in Wertkapsel(text: value.label).opacity(run.taken > index ? 0.35 : 1).animation(.easeInOut(duration: 0.3), value: run.taken) }
             }
         }
-        .padding(.top, board.top + 56).padding(.bottom, 110).opacity(isWaiting ? 1 : 0).accessibilityHidden(!isWaiting)
+        .padding(.top, board.top + 56).padding(.bottom, max(board.size.height - buttons, 0)).opacity(isWaiting ? 1 : 0).accessibilityHidden(!isWaiting)
         Goldflaeche().opacity(isWaiting || run.phase == .done ? 0 : 1).animation(.easeInOut(duration: 0.5), value: run.phase)
         if run.phase == .showing || run.phase == .done {
             RechenwegListe(run: run, steps: steps, goal: goal, isCalm: isCalm).padding(.top, board.top)

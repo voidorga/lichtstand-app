@@ -7,7 +7,7 @@ final class AblaufTests: XCTestCase {
 
     /// Der ganze Weg mit Antworten auf jeder Seite, beim Berechnen mit dem Finger. Zurück behält, was eingetragen ist, und danach steht alles dort, wo es hingehört.
     func testEinrichtung() {
-        let user = Bediener(options: ["-ohne-dialog", "-nacht", "-bewegung", "-rechenweg-haelt", "-umbruch"])
+        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-nacht", "-bewegung", "-rechenweg-haelt", "-umbruch"])
         user.expect("klar gelesen", timeout: 20); user.settle(); user.photograph("einrichtung-01-start", in: self)
         user.tap("Los geht"); user.expect("Schritt 2 von 12")
         // Getippt wird auf den Rand der Karte, nicht auf das Feld.
@@ -55,6 +55,7 @@ final class AblaufTests: XCTestCase {
         user.expect("Guten Tag, Kim!", timeout: 20); user.settle(); user.photograph("einrichtung-13-uebersicht", in: self)
         XCTAssertFalse(user.element("Schritt 12 von 12").exists, "Die Einrichtung liegt noch über der Übersicht")
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
+        XCTAssertTrue(user.app.buttons["schwerpunkt"].firstMatch.waitForExistence(timeout: 20), "Nach dem Öffnen fehlt der Schwerpunkt")
         let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
         food.expectBelow("128"); food.settle(); food.photograph("einrichtung-ziele-danach", in: self)
         let home = Bediener("heute", options: ["-eigene", "-zugriffgefragt", "-nacht"]), focus = home.app.buttons["schwerpunkt"].firstMatch
@@ -193,6 +194,7 @@ final class AblaufTests: XCTestCase {
         user.expect("Schritt 9 von 12"); see("09-health", user, pages: 2, prefix: "einrichtung-gross-"); user.tap("Weiter")
         user.expect("Schritt 10 von 12", timeout: 20); see("10-berechnen", user, pages: 4, prefix: "einrichtung-gross-")
         XCTAssertFalse(user.element("Ohne Halten").exists, "In größter Schrift muss niemand halten")
+        XCTAssertLessThanOrEqual(user.element("Bewegung aus Apple Health").frame.maxY, user.app.buttons["Ziele berechnen"].firstMatch.frame.minY, "Die letzte Angabe liegt unter dem Knopf")
         user.tap("Ziele berechnen")
         seeSteps(user, prefix: "einrichtung-gross-10-", pages: 4, basal: "1.780 kcal", movement: "+ 620 kcal", source: "Bewegung aus Apple Health", goal: "2.400")
         see("11-ziele", user, pages: 6, prefix: "einrichtung-gross-")
