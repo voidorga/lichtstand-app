@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Bedient die wichtigsten Wege wie ein Nutzer.
@@ -7,7 +8,7 @@ final class AblaufTests: XCTestCase {
 
     /// Der ganze Weg mit Antworten auf jeder Seite, beim Berechnen mit dem Finger. Zurück behält, was eingetragen ist, und danach steht alles dort, wo es hingehört.
     func testEinrichtung() throws {
-        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-nacht", "-bewegung", "-rechenweg-haelt", "-flug-haelt", "-schreiben-abgelehnt", "-umbruch"])
+        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-nacht", "-bewegung", "-rechenweg-haelt", "-flug-haelt", "-schreiben-abgelehnt", "-meldung-steht", "-umbruch"])
         user.expect("klar gelesen", timeout: 20); user.settle(); user.photograph("einrichtung-01-start", in: self)
         user.tap("Los geht"); user.expect("Schritt 2 von 12")
         // Getippt wird auf den Rand der Karte, nicht auf das Feld.
@@ -63,7 +64,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(user.app.buttons["schwerpunkt"].firstMatch.waitForExistence(timeout: 20), "Nach dem Öffnen fehlt der Schwerpunkt")
         // Das Gewicht nahm Apple Health nicht an. Dazu kommt hier nichts, erst beim nächsten eigenen Eintrag.
         XCTAssertFalse(user.app.alerts.firstMatch.exists, "Nach der Einrichtung erscheint ein Hinweis")
-        user.open(tab: "Eintragen"); user.tap("250 ml"); user.confirmNotice("Hinweis", picture: (name: "einrichtung-hinweis-danach", test: self))
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.expect("Der Eintrag ist gespeichert, aber nur in Lichtstand.", timeout: 20); user.settle(); user.photograph("einrichtung-hinweis-danach", in: self)
         let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
         food.expectBelow("128"); food.settle(); food.photograph("einrichtung-ziele-danach", in: self)
         let home = Bediener("heute", options: ["-eigene", "-zugriffgefragt", "-nacht"]), focus = home.app.buttons["schwerpunkt"].firstMatch
@@ -182,6 +183,11 @@ final class AblaufTests: XCTestCase {
         Bediener.release(.rechenweg); user.expect("Schritt 11 von 12", timeout: 20)
         // Auf der Karte „Ziele“ zählt dann der gemessene Verbrauch, sichtbar und mit seiner Herkunft.
         user.expect("Berechnet aus deinen Angaben und Apple Health.", timeout: 20); user.expect("2.400"); user.settle(); user.photograph("hindernisse-ziele", in: self)
+        // Verkleinert wird ein Name höchstens auf 0,6. Ist die Karte dafür zu schmal, endet er mit „…“.
+        let size = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge)).pointSize
+        let needed = ("Kohlenhydrate" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width * 0.62 + 28
+        let carbs = user.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Kohlenhydrate' AND label CONTAINS '292'")).firstMatch
+        XCTAssertTrue(carbs.exists, "Die Karte „Kohlenhydrate“ fehlt"); XCTAssertGreaterThanOrEqual(carbs.frame.width, needed, "„Kohlenhydrate“ ist abgeschnitten")
         user.tap("Zurück"); user.expect("Deine Daten sind da")
         seeApart(["Deine Daten sind da", "30 Jahre", "Männlich", "180 cm", "80 kg", "Bewegung aus Apple Health"], "hindernisse-daten", user)
     }
@@ -196,12 +202,12 @@ final class AblaufTests: XCTestCase {
         food.expectBelow("2.400"); food.settle(); food.photograph("einrichtung-lesefehler-danach", in: self)
     }
 
-    /// Bild der Seite „Berechnen“. Überschrift und Karten liegen nirgends übereinander, die Karten reichen 14 und 7 Punkt über ihren Text hinaus.
+    /// Bild der Seite „Berechnen“. Zwischen Überschrift und Karten bleiben überall mindestens 4 Punkt. Der Rahmen einer Karte ist schon die ganze Kapsel.
     private func seeApart(_ texts: [String], _ picture: String, _ user: Bediener) {
         user.settle(); user.photograph(picture, in: self)
-        let places = texts.map { ($0, user.app.staticTexts.matching(NSPredicate(format: "label == %@", $0)).firstMatch.frame.insetBy(dx: -14, dy: -7)) }
+        let places = texts.map { ($0, user.app.staticTexts.matching(NSPredicate(format: "label == %@", $0)).firstMatch.frame.insetBy(dx: -2, dy: -2)) }
         for (index, one) in places.enumerated() {
-            for other in places.dropFirst(index + 1) { XCTAssertFalse(one.1.intersects(other.1), "„\(one.0)“ und „\(other.0)“ liegen übereinander: \(one.1), \(other.1)") }
+            for other in places.dropFirst(index + 1) { XCTAssertFalse(one.1.intersects(other.1), "„\(one.0)“ und „\(other.0)“ liegen zu dicht: \(one.1), \(other.1)") }
         }
     }
 

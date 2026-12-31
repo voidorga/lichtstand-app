@@ -14,6 +14,8 @@ struct StartZiele: View {
     /// Kommt die Seite aus dem Berechnen, wandert die große Zahl von dort in die Karte und der Rest steigt nacheinander auf.
     let run: Berechnung?
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// So schmal darf „Kohlenhydrate“ werden, knapp zwei Drittel der vollen Breite. Darunter endete es mit „…“.
+    @ScaledMetric(relativeTo: .footnote) private var leastName: CGFloat = 56
     /// Weg der Zahl vom goldenen Bild bis hierher. `nil`: Er ist noch nicht bekannt.
     @State private var way: CGSize?
     @State private var isSettled = false
@@ -76,20 +78,34 @@ struct StartZiele: View {
         Task { try? await Task.sleep(for: .milliseconds(30)); isSettled = true }
     }
 
+    /// Nebeneinander, solange „Kohlenhydrate“ lesbar in seine Kachel passt, sonst untereinander.
     private var macros: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
-            ForEach(Array(Makro.all(goal).enumerated()), id: \.offset) { index, part in tile(part).auftritt(0.2 + 0.06 * Double(index), isIn: isIn) }
+        let parts = Array(Makro.all(goal).enumerated())
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { ForEach(parts, id: \.offset) { index, part in tile(part).auftritt(0.2 + 0.06 * Double(index), isIn: isIn) } }.fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 10) { ForEach(parts, id: \.offset) { index, part in row(part).auftritt(0.2 + 0.06 * Double(index), isIn: isIn) } }.fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func tile(_ part: Makro) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text.ganz("\(Format.number(part.grams)) g").scaledFigure(22).foregroundStyle(Theme.text).contentTransition(.numericText()).animation(.smooth(duration: 0.5), value: part.grams)
-            Text.ganz(part.name).font(.footnote.weight(.semibold)).foregroundStyle(part.color)
+        VStack(alignment: .leading, spacing: 2) { grams(part); name(part) }
+            .frame(minWidth: leastName, idealWidth: leastName, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .glassCard(padding: 14, radius: 22).accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func row(_ part: Makro) -> some View {
+        if typeSize.isAccessibilitySize { tile(part) } else {
+            HStack(spacing: Theme.Space.m) { name(part); Spacer(minLength: 0); grams(part) }.glassCard(padding: 14, radius: 22).accessibilityElement(children: .combine)
         }
-        .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(padding: 14, radius: 22).accessibilityElement(children: .combine)
+    }
+
+    private func grams(_ part: Makro) -> some View {
+        Text.ganz("\(Format.number(part.grams)) g").scaledFigure(22).foregroundStyle(Theme.text).contentTransition(.numericText()).animation(.smooth(duration: 0.5), value: part.grams)
+            .lineLimit(1).minimumScaleFactor(0.6)
+    }
+
+    private func name(_ part: Makro) -> some View {
+        Text.ganz(part.name).font(.footnote.weight(.semibold)).foregroundStyle(part.color).lineLimit(1).minimumScaleFactor(0.6)
     }
 }
 
