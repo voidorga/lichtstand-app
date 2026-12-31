@@ -72,6 +72,12 @@ enum Pruefansicht: String, CaseIterable {
     /// `-kulisse <dunes|sky|none>` und `-ohneglas`: So ist es unter Appearance eingestellt.
     static let scenery: Scenery = arguments.firstIndex(of: "-kulisse").flatMap { arguments.indices.contains($0 + 1) ? Scenery(rawValue: arguments[$0 + 1]) : nil } ?? .weather
     static let usesGlass = !arguments.contains("-ohneglas")
+    /// `-glasstufe <−5…5>` und `-neigungsstufe <−5…5>`: So stehen die beiden Regler unter Appearance. Ohne Angabe auf der Vorgabe, nur mit `-eigene` bleibt, was gespeichert ist.
+    static let glassLevel = level(after: "-glasstufe"), tiltLevel = level(after: "-neigungsstufe")
+    private static func level(after option: String) -> GlassLevel? {
+        guard let i = arguments.firstIndex(of: option), arguments.indices.contains(i + 1), let step = Int(arguments[i + 1]) else { return usesOwnData ? nil : .standard }
+        return GlassLevel(step)
+    }
 
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil

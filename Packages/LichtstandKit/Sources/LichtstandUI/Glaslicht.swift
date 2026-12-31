@@ -16,6 +16,9 @@ final class GlassLight {
     /// Die beiden Schalter unter Appearance. Nur `livingGlass` setzt sie, lesen lassen sie sich über `ActiveGlass`.
     fileprivate(set) var usesGlass = true
     fileprivate(set) var followsTilt = true
+    /// Die beiden Regler dazu.
+    fileprivate(set) var glassLevel = GlassLevel.standard
+    fileprivate(set) var tiltLevel = GlassLevel.standard
 }
 
 /// Einzige Quelle dafür, ob eine Fläche aus Glas ist: `@ActiveGlass private var glass`, dann `glass.isOn`. Uhr und Widgets kennen die Schalter nicht, dort zählt nur iOS.
@@ -25,9 +28,9 @@ final class GlassLight {
     @Environment(\.glassSample) private var sample
     public init() {}
     @MainActor public var wrappedValue: GlassLook {
-        if let sample { return GlassLook(usesGlass: sample, reducesMotion: true) }
-        return GlassLook(usesGlass: GlassLight.shared.usesGlass, followsTilt: GlassLight.shared.followsTilt,
-                         reducesTransparency: reducesTransparency || Self.pretendsTransparency, reducesMotion: reducesMotion || Self.pretendsMotion)
+        let light = GlassLight.shared
+        return GlassLook(usesGlass: sample ?? light.usesGlass, followsTilt: light.followsTilt, glassLevel: light.glassLevel, tiltLevel: light.tiltLevel,
+                         reducesTransparency: sample == nil && (reducesTransparency || Self.pretendsTransparency), reducesMotion: reducesMotion || Self.pretendsMotion)
     }
 
     #if DEBUG && targetEnvironment(simulator)
@@ -42,6 +45,8 @@ final class GlassLight {
 public extension EnvironmentValues {
     /// Nur für die beiden Vorschauen unter Appearance: mit oder ohne Glas, egal was gerade gilt.
     @Entry var glassSample: Bool?
+    /// Nur für das Beispiel unter „Stärke der Neigung“: Das Licht steht wie bei dieser Schwerkraft entlang der kurzen Seite, egal wie das iPhone liegt.
+    @Entry var glassTiltSample: Double?
 }
 
 /// Das Licht einer einzelnen Kante. SwiftUI malt eine Kante bei jedem neuen Platz mit dem Prozessor auf dem Hauptthread, deshalb bekommt ihn nur, wer zu sehen ist.
@@ -66,6 +71,7 @@ struct GlassRim<Outline: InsettableShape>: View {
     let shape: Outline, line: Color, strength: Double
     var keepsLine = false
     @ActiveGlass private var glass
+    @Environment(\.glassTiltSample) private var sample
     @State private var edge = EdgeLight()
 
     var body: some View {
@@ -74,7 +80,7 @@ struct GlassRim<Outline: InsettableShape>: View {
         } else if !glass.isOn {
             if keepsLine { shape.strokeBorder(line, lineWidth: 1) }
         } else {
-            shape.strokeBorder(line, lineWidth: 1).overlay { LitRim(shape: shape, strength: strength, edge: edge) }
+            shape.strokeBorder(line, lineWidth: 1).overlay { LitRim(shape: shape, strength: strength, look: glass, edge: edge, sample: sample) }
                 #if os(iOS)
                 .onGeometryChange(for: Bool.self) { proxy in
                     guard let window = proxy.bounds(of: .scrollView) else { return true }
@@ -89,32 +95,35 @@ struct GlassRim<Outline: InsettableShape>: View {
 
 /// Der einzige Teil einer Karte, der sich mit der Neigung neu zeichnet.
 private struct LitRim<Outline: InsettableShape>: View {
-    let shape: Outline, strength: Double, edge: EdgeLight
-    var body: some View { Gleam(shape: shape, strength: strength, place: edge.place).opacity(GlassLight.shared.glow).allowsHitTesting(false) }
+    let shape: Outline, strength: Double, look: GlassLook, edge: EdgeLight, sample: Double?
+    var body: some View {
+        // Der Regler ändert nur, wie eine Kante gemalt wird, nie wie oft.
+        let place = sample.map { GlassTilt.target(gravityX: $0, level: look.tiltLevel) } ?? edge.place
+        Gleam(shape: shape, strength: strength, look: look, place: place).opacity(GlassLight.shared.glow).allowsHitTesting(false)
+    }
 
     private struct Gleam: View, Animatable {
-        let shape: Outline, strength: Double
+        let shape: Outline, strength: Double, look: GlassLook
         var place: Double
         var animatableData: Double { get { place } set { place = newValue } }
         var body: some View {
             #if DEBUG
             let _ = Zeichenzaehler.rims += Zeichenzaehler.isRolling ? 1 : 0
             #endif
-            shape.strokeBorder(EllipticalGradient(stops: [.init(color: .white.opacity(strength), location: 0), .init(color: .white.opacity(strength * 0.58), location: 0.3),
-                                                          .init(color: .white.opacity(strength * 0.16), location: 0.65), .init(color: .white.opacity(0), location: 1)],
-                                                  center: UnitPoint(x: GlassTilt.center(place), y: 0), startRadiusFraction: 0, endRadiusFraction: 1), lineWidth: 1)
+            let gleam = look.gleam(strength, at: place)
+            let stops = GlassGleam.fade.map { Gradient.Stop(color: .white.opacity($0.alpha * gleam.peak), location: $0.location) }
+            shape.strokeBorder(EllipticalGradient(stops: stops, center: UnitPoint(x: gleam.center, y: 0), startRadiusFraction: 0, endRadiusFraction: gleam.reach), lineWidth: gleam.width)
         }
     }
 }
 
-/// Feiner Schein auf der oberen Fläche. Er liegt fast ganz im Rand über der ersten Zeile, damit blasse Schrift darauf bei 4,5 zu 1 bleibt.
+/// Feiner Schein auf der oberen Fläche. Er liegt fast ganz im Rand über der ersten Zeile, damit blasse Schrift darauf bei 4,5 zu 1 bleibt, in jeder Stufe des Reglers (`GlassShine`).
 struct GlassSheen<Outline: Shape>: View {
     let shape: Outline
     @ActiveGlass private var glass
     var body: some View {
         if glass.isOn {
-            shape.fill(LinearGradient(stops: [.init(color: .white.opacity(0.05), location: 0), .init(color: .white.opacity(0.025), location: 0.2),
-                                              .init(color: .white.opacity(0.01), location: 0.36), .init(color: .white.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
+            shape.fill(LinearGradient(stops: glass.shine.sheen.map { Gradient.Stop(color: .white.opacity($0.alpha), location: $0.location) }, startPoint: .top, endPoint: .bottom))
                 .opacity(GlassLight.shared.glow).allowsHitTesting(false)
         }
     }
@@ -123,7 +132,7 @@ struct GlassSheen<Outline: Shape>: View {
 extension GlassSheen where Outline == UnevenRoundedRectangle {
     /// Für Karten und Zeilen: immer gleich hoch, egal wie lang die Karte ist. Gehört mit `alignment: .top` auf die Fläche.
     static func top(radius: CGFloat) -> some View {
-        GlassSheen(shape: UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius, style: .continuous)).frame(maxHeight: 44)
+        GlassSheen(shape: UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius, style: .continuous)).frame(maxHeight: GlassShine.height)
     }
 }
 
@@ -154,16 +163,24 @@ private final class GlassMotion {
         if let before, before.followsTilt != stage.followsTilt {
             // Hält auch den Sensor an. `update` beginnt danach neu, ohne Neigung bleibt es beim Aufleuchten.
             stop()
-            if !stage.followsTilt { tilt = GlassTilt(); withAnimation(stage.isCalm ? nil : .smooth(duration: 0.4)) { turn(to: 0) } }
+            if !stage.followsTilt { tilt = GlassTilt(level: tilt.level); withAnimation(stage.isCalm ? nil : .smooth(duration: 0.4)) { turn(to: 0) } }
         }
         update()
+    }
+
+    /// Eine andere „Stärke der Neigung“: Das Licht gleitet mit der nächsten Messung an seinen neuen Platz.
+    func adjust(_ level: GlassLevel) {
+        tilt.level = level
+        #if DEBUG && targetEnvironment(simulator)
+        if work != nil, stage?.followsTilt == true, let fixed = Self.fixedGravity { turn(to: GlassTilt.target(gravityX: fixed, level: level)) }
+        #endif
     }
 
     private func update() {
         guard let stage else { return }
         let light = GlassLight.shared
         if stage.isCalm {
-            stop(); tilt = GlassTilt(); hasLit = stage.phase != .background
+            stop(); tilt = GlassTilt(level: tilt.level); hasLit = stage.phase != .background
             turn(to: 0)
             if light.glow != 1 { light.glow = 1 }
             return
@@ -193,7 +210,7 @@ private final class GlassMotion {
 
     private func follow() {
         #if DEBUG && targetEnvironment(simulator)
-        if let fixed = Self.fixedGravity { turn(to: GlassTilt.target(gravityX: fixed)) }
+        if let fixed = Self.fixedGravity { turn(to: GlassTilt.target(gravityX: fixed, level: tilt.level)) }
         if Self.wobbles { wobble() }
         #endif
         guard manager.isDeviceMotionAvailable else { return }
@@ -249,7 +266,7 @@ private struct LivingGlass: ViewModifier {
     /// `isCalm`: „Bewegung reduzieren“, „Transparenz reduzieren“, Energiesparmodus oder ohne Glas. Dann steht das Licht ruhig oben.
     /// Ohne `followsTilt` leuchtet es noch auf, folgt aber nicht der Neigung.
     struct Stage: Equatable { let phase: ScenePhase, isCalm: Bool, followsTilt: Bool }
-    let usesGlass: Bool, followsTilt: Bool
+    let usesGlass: Bool, followsTilt: Bool, glassLevel: GlassLevel, tiltLevel: GlassLevel
     @Environment(\.scenePhase) private var phase
     @ActiveGlass private var glass
     @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -259,14 +276,18 @@ private struct LivingGlass: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
             .onChange(of: usesGlass, initial: true) { _, isOn in GlassLight.shared.usesGlass = isOn }
             .onChange(of: followsTilt, initial: true) { _, isOn in GlassLight.shared.followsTilt = isOn }
+            .onChange(of: glassLevel, initial: true) { _, level in GlassLight.shared.glassLevel = level }
+            .onChange(of: tiltLevel, initial: true) { _, level in GlassLight.shared.tiltLevel = level; GlassMotion.shared.adjust(level) }
             .onChange(of: Stage(phase: phase, isCalm: !glass.isOn || glass.reducesMotion || savesPower, followsTilt: glass.followsTilt), initial: true) { _, stage in GlassMotion.shared.adapt(stage) }
     }
 }
 
 public extension View {
     /// Einmal an der Wurzel der iPhone-App: Die Glaskanten leuchten beim Öffnen auf und folgen danach der Neigung.
-    /// `usesGlass` und `followsTilt` sind die Schalter unter Appearance.
-    func livingGlass(usesGlass: Bool, followsTilt: Bool) -> some View { modifier(LivingGlass(usesGlass: usesGlass, followsTilt: followsTilt)) }
+    /// `usesGlass` und `followsTilt` sind die Schalter unter Appearance, `glassLevel` und `tiltLevel` ihre Regler.
+    func livingGlass(usesGlass: Bool, followsTilt: Bool, glassLevel: GlassLevel, tiltLevel: GlassLevel) -> some View {
+        modifier(LivingGlass(usesGlass: usesGlass, followsTilt: followsTilt, glassLevel: glassLevel, tiltLevel: tiltLevel))
+    }
 }
 #endif
 #endif

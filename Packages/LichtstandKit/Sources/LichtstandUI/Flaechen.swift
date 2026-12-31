@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import LichtstandKit
 import SwiftUI
 
 /// Ruhige Glaskante für Kapseln und Fenster, die keine Karte sind: Licht von oben, unten kaum. Karten bringen ihre Kante mit, andere Flächen nehmen `glassRim(radius:)`. Dort bewegt sich das Licht.
@@ -8,11 +9,11 @@ public struct GlassEdge<Outline: InsettableShape>: View {
     @ActiveGlass private var glass
     public init(_ shape: Outline) { self.shape = shape }
     public var body: some View {
-        if glass.isOn { shape.strokeBorder(gradient, lineWidth: 1) } else { shape.strokeBorder(Theme.solidEdge, lineWidth: 1) }
+        if glass.isOn { shape.strokeBorder(gradient, lineWidth: glass.shine.width) } else { shape.strokeBorder(Theme.solidEdge, lineWidth: 1) }
     }
     private var gradient: LinearGradient {
-        LinearGradient(stops: [.init(color: .white.opacity(0.42), location: 0), .init(color: .white.opacity(0.18), location: 0.3),
-                               .init(color: .white.opacity(0.08), location: 0.7), .init(color: .white.opacity(0.06), location: 1)], startPoint: .top, endPoint: .bottom)
+        let shine = glass.shine, stops: [(alpha: Double, location: Double)] = [(0.42, 0), (0.18, 0.3), (0.08, 0.7), (0.06, 1)]
+        return LinearGradient(stops: stops.map { Gradient.Stop(color: .white.opacity(shine.edge($0.alpha)), location: $0.location) }, startPoint: .top, endPoint: .bottom)
     }
 }
 

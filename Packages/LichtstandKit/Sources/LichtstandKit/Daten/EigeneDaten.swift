@@ -240,6 +240,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var scenery: Scenery = .weather
     public var usesGlass = true
     public var lightFollowsTilt = true
+    /// Die Regler zu beidem.
+    public var glassLevel = GlassLevel.standard
+    public var tiltLevel = GlassLevel.standard
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -267,6 +270,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         scenery = (try? c.decodeIfPresent(Scenery.self, forKey: .scenery)) ?? d.scenery
         usesGlass = try c.decodeIfPresent(Bool.self, forKey: .usesGlass) ?? d.usesGlass
         lightFollowsTilt = try c.decodeIfPresent(Bool.self, forKey: .lightFollowsTilt) ?? d.lightFollowsTilt
+        glassLevel = (try? c.decodeIfPresent(GlassLevel.self, forKey: .glassLevel)) ?? d.glassLevel
+        tiltLevel = (try? c.decodeIfPresent(GlassLevel.self, forKey: .tiltLevel)) ?? d.tiltLevel
     }
 
     /// Ob die Übersicht nach dem Namen fragt.
