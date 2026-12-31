@@ -1,6 +1,7 @@
 import Foundation
 import LichtstandAktionen
 import LichtstandKit
+import LichtstandUI
 import Observation
 
 /// Die eigene KI des Nutzers: verbindet `SyncEngine` mit den Werten der App und merkt sich den Stand auf diesem iPhone.
@@ -88,10 +89,10 @@ final class Abgleich {
         if !wasPromised { ServerZugang.shared.setConsent(false); model?.answerWithoutClaude(); pairing?.reset() }
         Task { await ServerZugang.shared.accountIsGone() }
         if case .likely(let isApple) = result {
-            let hint = engine?.leftover == nil ? "" : " Ein Hinweis dazu steht in den Einstellungen unter „Deine eigene KI“."
-            model?.tell("\(AccountDeletion.likelyText(isApple: isApple))\(hint)\(isApple ? " \(ServerProblem.appleMayRemain)" : "")", title: AccountDeletion.likelyTitle(isApple: isApple), button: "OK")
-        } else if result == .appleRemains { model?.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK") }
-        else if !wasPromised { model?.tell("Dein Zugang auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Zugang gelöscht", button: "OK") }
+            let hint = engine?.leftover == nil ? "" : " Ein Hinweis dazu steht in den Einstellungen unter „Lichtstand MCP“."
+            model?.tell("\(AccountDeletion.likelyText(isApple: isApple))\(hint)\(isApple ? " \(ServerProblem.appleMayRemain)" : "")", title: AccountDeletion.likelyTitle(isApple: isApple), button: "OK", haptic: .warning)
+        } else if result == .appleRemains { model?.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK", haptic: .warning) }
+        else if !wasPromised { model?.tell("Dein Zugang auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Zugang gelöscht", button: "OK", haptic: .success) }
     }
 
     /// Löscht die Kopie und trennt jede Verbindung. Kehrt erst zurück, wenn der Server das bestätigt hat, sonst wirft es.

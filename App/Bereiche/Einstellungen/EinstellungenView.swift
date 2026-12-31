@@ -191,26 +191,26 @@ private struct DatenAbschnitt: View {
     var body: some View {
         Section {
             NavigationLink { DatenSichernView() } label: { FarbLabel("Daten sichern", "square.and.arrow.down", Theme.accent, detail: "Export als Datei") }
-            Button(role: .destructive) { asksToErase = true } label: {
+            Button(role: .destructive) { Haptic.tap.play(); asksToErase = true } label: {
                 HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }
                 .disabled(isErasing)
                 .rueckfrage("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
-                    Button("Löschen", role: .destructive) { Task { await erase() } }
-                    Button("Abbrechen", role: .cancel) { asksToErase = false }
+                    Button("Löschen", role: .destructive) { Haptic.tap.play(); Task { await erase() } }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
                 .rueckfrage(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
-                    Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
-                    Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
+                    Button("Nur hier löschen", role: .destructive) { Haptic.tap.play(); Task { await erase(onlyHere: true) } }
+                    Button("Später nochmal", role: .cancel) { Haptic.tap.play(); asksForPhoneOnly = false }
                 } message: {
                     // Ging das Löschen schon hinaus und fehlt nur die Antwort, steht nur für das iPhone fest, dass nichts gelöscht ist.
                     let start = ServerZugang.shared.isDeletionOpen ? "Auf dem iPhone ist noch nichts gelöscht." : "Bisher ist nichts gelöscht."
                     Text(hasCopy ? "\(start) Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "\(start) Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
                 }
                 .rueckfrage("Apple hat nicht bestätigt", isPresented: Binding(get: { isUnconfirmed != nil }, set: { if !$0 { isUnconfirmed = nil } }), presenting: isUnconfirmed) { _ in
-                    Button("Nochmal") { Task { await erase() } }
-                    Button("Ohne Apple löschen", role: .destructive) { Task { await erase(withoutApple: true) } }
-                    Button("Abbrechen", role: .cancel) { isUnconfirmed = nil }
+                    Button("Nochmal") { Haptic.tap.play(); Task { await erase() } }
+                    Button("Ohne Apple löschen", role: .destructive) { Haptic.tap.play(); Task { await erase(withoutApple: true) } }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); isUnconfirmed = nil }
                 } message: { Text(ServerProblem.withoutAppleText(wasCancelled: $0, isOpen: ServerZugang.shared.isDeletionOpen)) }
             if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention) }
         } header: { FormTitel("Deine Daten") } footer: {
@@ -242,7 +242,7 @@ private struct DatenAbschnitt: View {
         var rest: String?, remains = "", isLikely = false, isPromised = false, ended: AccountDeletion?
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
-            do { isPromised = try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) ?? false } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            do { isPromised = try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) ?? false } catch { Haptic.warning.play(); problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
             // Hat der Abgleich die Anmeldung inzwischen aufgeräumt, gibt es nichts mehr, was später noch gelöscht wird.
             if !isPromised { ended = Abgleich.shared.engine?.ending(hadAccess: hadAccess) }
             else { rest = hadCopy ? "Die Kopie und \(access) auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "\(access.prefix(1).uppercased())\(access.dropFirst()) auf dem Server wird gelöscht, sobald er erreichbar ist." }
@@ -250,8 +250,8 @@ private struct DatenAbschnitt: View {
             // Nur mit einem frischen Beleg widerruft Apple die Erlaubnis. Wer dort abbricht, löscht nichts, außer die Person will es ausdrücklich ohne.
             var confirmation: AppleConfirmation?
             if server.isApple, server.access == .ready, !withoutApple {
-                do { confirmation = try await AppleAnmeldung.confirmDeletion() } catch { isUnconfirmed = false; return }
-                guard confirmation != nil else { isUnconfirmed = true; return }
+                do { confirmation = try await AppleAnmeldung.confirmDeletion() } catch { Haptic.warning.play(); isUnconfirmed = false; return }
+                guard confirmation != nil else { Haptic.warning.play(); isUnconfirmed = true; return }
             }
             do {
                 switch try await server.deleteAccount(confirmation, hadAccess: hadAccess) {
@@ -259,6 +259,7 @@ private struct DatenAbschnitt: View {
                 case .onlyHere(let text): rest = text
                 }
             } catch {
+                Haptic.warning.play()
                 if confirmation != nil, (error as? ServerProblem)?.lacksApple == true { isUnconfirmed = false } else { asksForPhoneOnly = true }
                 return
             }
@@ -279,9 +280,9 @@ private struct DatenAbschnitt: View {
         // Ging es hier schief, steht das schon da.
         guard isErased else { return }
         if let rest {
-            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)\(remains)", title: isLikely ? "Daten gelöscht" : "Nur hier gelöscht")
+            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)\(remains)", title: isLikely ? "Daten gelöscht" : "Nur hier gelöscht", haptic: .warning)
         } else if hadCopy || hadAccess {
-            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : access) auf dem Server sind gelöscht.\(remains)", title: "Alles gelöscht")
-        }
+            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : access) auf dem Server sind gelöscht.\(remains)", title: "Alles gelöscht", haptic: remains.isEmpty ? .success : .warning)
+        } else { Haptic.success.play() }
     }
 }

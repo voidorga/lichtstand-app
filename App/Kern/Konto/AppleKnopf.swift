@@ -21,8 +21,8 @@ struct AppleKnopf: View {
             if !canSkip { note }
         }
         .rueckfrage("Dieses Apple-Konto wird schon benutzt", isPresented: Binding(get: { flow.taken != nil }, set: { if !$0 { flow.dropTaken() } }), presenting: flow.taken) { answer in
-            Button("Dort anmelden") { signIn(answer, replaces: true) }
-            Button("Abbrechen", role: .cancel) { flow.dropTaken() }
+            Button("Dort anmelden") { Haptic.tap.play(); signIn(answer, replaces: true) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); flow.dropTaken() }
         } message: { _ in Text("Es gehört zu einem anderen Lichtstand-Konto. Hier wurde nichts geändert. Meldest du dich dort an, geht dein bisheriger Zugang mit Code verloren.") }
     }
 
@@ -35,10 +35,11 @@ struct AppleKnopf: View {
 
     private var button: some View {
         SignInWithAppleButton(.continue) { request in
+            Haptic.tap.play()
             nonce = AppleAnmeldung.newNonce()
             AppleAnmeldung.prepare(request, nonce: nonce)
         } onCompletion: { result in
-            do { if let answer = try AppleAnmeldung.read(result, nonce: nonce) { received(answer) } else { flow.forgetProblem() } } catch { flow.fail(error) }
+            do { if let answer = try AppleAnmeldung.read(result, nonce: nonce) { received(answer) } else { flow.forgetProblem() } } catch { Haptic.warning.play(); flow.fail(error) }
         }
         .signInWithAppleButtonStyle(.white)
         #if DEBUG
@@ -62,6 +63,8 @@ struct AppleKnopf: View {
     }
 
     private func signIn(_ answer: AppleAntwort, replaces: Bool) {
-        Task { if await flow.signIn(answer, replaces: replaces) { done() } }
+        Task {
+            if await flow.signIn(answer, replaces: replaces) { Haptic.success.play(); done() } else if flow.problem != nil || flow.taken != nil { Haptic.warning.play() }
+        }
     }
 }

@@ -1053,6 +1053,7 @@ private let accountText = #"{"features":{"ai":true},"models":["standard"],"quota
         #expect(LostAccess.nothing.note == nil && LostAccess.later.note == nil)
         #expect(LostAccess.oldKey.note?.contains("API-Schlüssel") == true && LostAccess.missing.note?.contains("Schlüssel") == false)
         #expect(LostAccess.missing.note?.contains("neuen Einladungscode") == true && LostAccess.missing.note?.contains("„Assistent“") == true)
+        #expect(LostAccess.missing.note?.contains("Zugang zu Lichtstand Intelligence") == true)
         #expect(LostAccess.missing.note(offersApple: true)?.contains("im Profil mit Apple") == true && LostAccess.missing.note(offersApple: true)?.contains("„Assistent“") == true)
 
         let store = FakeStore(); store.isLocked = true

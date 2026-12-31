@@ -146,7 +146,8 @@ final class KontoTests: XCTestCase {
     func testAbmeldenMitEigenerKI() {
         var user = profile("frei", server: "kiVerbunden")
         user.expectBelow("Konto löschen")
-        user.tap("Abmelden"); answer("Abmelden?", with: "Erst trennen und löschen", picture: "konto-abmelden-eigene-ki", user)
+        user.tap("Abmelden"); user.expect("über Lichtstand MCP verbunden", timeout: 20)
+        answer("Abmelden?", with: "Erst trennen und löschen", picture: "konto-abmelden-eigene-ki", user)
         user.expect("Melde dich an, um Lichtstand Intelligence zu benutzen.", timeout: 30)
 
         user = profile("frei", server: "kiOffline")
@@ -160,7 +161,7 @@ final class KontoTests: XCTestCase {
         user.expectBelow("Konto löschen")
         user.tap("Abmelden")
         let unchecked = user.app.alerts["Trotzdem abmelden?"]
-        XCTAssertTrue(unchecked.isThere(within: 20), "Die Rückfrage „Trotzdem abmelden?“ fehlt"); show("konto-abmelden-ungeprueft", user)
+        XCTAssertTrue(unchecked.isThere(within: 20), "Die Rückfrage „Trotzdem abmelden?“ fehlt"); user.expect("über Lichtstand MCP verbunden"); show("konto-abmelden-ungeprueft", user)
         // Hier kommt dieselbe Rückfrage sofort noch einmal. Sie darf nicht verschluckt werden.
         user.tap(unchecked.buttons["Nochmal prüfen"]) { user.element("konnte wieder nicht prüfen").waitForExistence(timeout: 20) }
         answer("Trotzdem abmelden?", with: "Abbrechen", picture: "konto-abmelden-wieder-ungeprueft", user)

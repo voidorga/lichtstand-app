@@ -82,41 +82,41 @@ struct KontoAbschnitt: View {
             }
             .accessibilityElement(children: .combine)
             access
-            Button { askToLeave() } label: { KontoWartezeile(title: leaveTitle, isWaiting: leaveTitle != "Abmelden") }
+            Button { Haptic.tap.play(); askToLeave() } label: { KontoWartezeile(title: leaveTitle, isWaiting: leaveTitle != "Abmelden") }
                 .formularZeile(isLocked: flow.isBusy)
                 .rueckfrage("Abmelden?", isPresented: $asksToLeave) {
-                    Button("Abmelden", role: .destructive) { signOut(separates: false) }
-                    Button("Abbrechen", role: .cancel) { asksToLeave = false }
+                    Button("Abmelden", role: .destructive) { Haptic.tap.play(); signOut(separates: false) }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToLeave = false }
                 } message: { Text("Deine Werte und Einträge bleiben auf dem iPhone. Meldest du dich wieder an, fragt Lichtstand Intelligence noch einmal nach deiner Zustimmung.") }
                 .rueckfrage("Abmelden?", isPresented: $asksToLeaveOwnAI) {
-                    Button("Erst trennen und löschen") { signOut(separates: true) }
-                    Button("Nur abmelden") { signOut(separates: false) }
-                    Button("Abbrechen", role: .cancel) { asksToLeaveOwnAI = false }
-                } message: { Text("Deine eigene KI ist noch verbunden. Auf dem Server liegt eine Kopie der freigegebenen Werte. Nach dem Abmelden kommt nichts Neues dazu, bis du dich anmeldest und wieder etwas freigibst.") }
+                    Button("Erst trennen und löschen") { Haptic.tap.play(); signOut(separates: true) }
+                    Button("Nur abmelden") { Haptic.tap.play(); signOut(separates: false) }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToLeaveOwnAI = false }
+                } message: { Text("Eine KI ist noch über Lichtstand MCP verbunden. Auf dem Server liegt eine Kopie der freigegebenen Werte. Nach dem Abmelden kommt nichts Neues dazu, bis du dich anmeldest und wieder etwas freigibst.") }
                 .rueckfrage("Trotzdem abmelden?", isPresented: $asksToLeaveUnchecked) {
-                    Button("Nochmal prüfen") { askToLeave(isAgain: true) }
-                    Button("Nur abmelden") { signOut(separates: false) }
-                    Button("Abbrechen", role: .cancel) { asksToLeaveUnchecked = false }
-                } message: { Text("Lichtstand konnte \(uncheckedCount > 1 ? "wieder " : "")nicht prüfen, ob deine eigene KI verbunden ist. Falls ja, kann sie die Kopie deiner Werte auf dem Server weiter lesen. Trennen kannst du sie nur angemeldet.") }
+                    Button("Nochmal prüfen") { Haptic.tap.play(); askToLeave(isAgain: true) }
+                    Button("Nur abmelden") { Haptic.tap.play(); signOut(separates: false) }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToLeaveUnchecked = false }
+                } message: { Text("Lichtstand konnte \(uncheckedCount > 1 ? "wieder " : "")nicht prüfen, ob eine KI über Lichtstand MCP verbunden ist. Falls ja, kann sie die Kopie deiner Werte auf dem Server weiter lesen. Trennen kannst du sie nur angemeldet.") }
         } header: { header }
         .listRowBackground(Theme.card)
         Section {
-            Button { asksToDelete = true } label: {
+            Button { Haptic.tap.play(); asksToDelete = true } label: {
                 KontoWartezeile(title: flow.step == .deleting ? "Konto wird gelöscht" : "Konto löschen", isWaiting: flow.step == .deleting).foregroundStyle(flow.isBusy ? Theme.textSoft : Theme.alert)
             }
             .formularZeile(isLocked: flow.isBusy)
             .rueckfrage("Konto löschen?", isPresented: $asksToDelete) {
-                Button("Löschen", role: .destructive) { delete() }
-                Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                Button("Löschen", role: .destructive) { Haptic.tap.play(); delete() }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
             } message: { Text("Das Konto und alles auf dem Server wird gelöscht. Deine Werte und Einträge auf dem iPhone bleiben. Apple fragt gleich noch einmal nach.") }
             .rueckfrage("Löschen nicht bestätigt", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }), presenting: failure) { _ in
-                Button("Nochmal") { delete() }
-                Button("Abbrechen", role: .cancel) { failure = nil }
+                Button("Nochmal") { Haptic.tap.play(); delete() }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); failure = nil }
             } message: { Text($0.deletionText()) }
             .rueckfrage("Apple hat nicht bestätigt", isPresented: Binding(get: { isUnconfirmed != nil }, set: { if !$0 { isUnconfirmed = nil } }), presenting: isUnconfirmed) { _ in
-                Button("Nochmal") { delete() }
-                Button("Ohne Apple löschen", role: .destructive) { delete(withoutApple: true) }
-                Button("Abbrechen", role: .cancel) { isUnconfirmed = nil }
+                Button("Nochmal") { Haptic.tap.play(); delete() }
+                Button("Ohne Apple löschen", role: .destructive) { Haptic.tap.play(); delete(withoutApple: true) }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); isUnconfirmed = nil }
             } message: { Text(ServerProblem.withoutAppleText(wasCancelled: $0, isOpen: server.isDeletionOpen)) }
         }
         .listRowBackground(Theme.card)
@@ -126,7 +126,7 @@ struct KontoAbschnitt: View {
     private var access: some View {
         ZStack {
             if server.needsInvite {
-                Button { showsCode = true } label: { KontoZeile(title: "Lichtstand Intelligence", value: "Code eingeben", valueColor: flow.isBusy ? Theme.textSoft : Theme.accent, titleColor: flow.isBusy ? Theme.textSoft : Theme.text) }
+                Button { Haptic.tap.play(); showsCode = true } label: { KontoZeile(title: "Lichtstand Intelligence", value: "Code eingeben", valueColor: flow.isBusy ? Theme.textSoft : Theme.accent, titleColor: flow.isBusy ? Theme.textSoft : Theme.text) }
                     .formularZeile(isLocked: flow.isBusy)
             } else {
                 KontoZeile(title: "Lichtstand Intelligence", value: "Freigeschaltet", titleColor: flow.isBusy ? Theme.textSoft : Theme.text)
@@ -165,13 +165,13 @@ struct KontoAbschnitt: View {
         Task {
             switch await flow.delete(model, withoutApple: withoutApple) {
             case .ignored: break
-            case .unconfirmed(let wasCancelled): isUnconfirmed = wasCancelled
-            case .done(.complete): model.tell("Dein Konto auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Konto gelöscht", button: "OK")
-            case .done(.appleRemains): model.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK")
-            case .done(.likely(let isApple)): model.tell(AccountDeletion.likelyText(isApple: isApple), title: AccountDeletion.likelyTitle(isApple: isApple), button: "OK")
+            case .unconfirmed(let wasCancelled): Haptic.warning.play(); isUnconfirmed = wasCancelled
+            case .done(.complete): model.tell("Dein Konto auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Konto gelöscht", button: "OK", haptic: .success)
+            case .done(.appleRemains): model.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK", haptic: .warning)
+            case .done(.likely(let isApple)): model.tell(AccountDeletion.likelyText(isApple: isApple), title: AccountDeletion.likelyTitle(isApple: isApple), button: "OK", haptic: .warning)
             // Dann steht hier wieder der Knopf von Apple, und die Rückfrage hätte keinen Platz mehr.
-            case .failed(let problem) where server.access != .ready: model.tell(problem.text(), title: server.isDeletionOpen ? "Löschen nicht bestätigt" : "Nicht gelöscht")
-            case .failed(let problem): failure = problem
+            case .failed(let problem) where server.access != .ready: model.tell(problem.text(), title: server.isDeletionOpen ? "Löschen nicht bestätigt" : "Nicht gelöscht", haptic: .warning)
+            case .failed(let problem): Haptic.warning.play(); failure = problem
             }
         }
     }

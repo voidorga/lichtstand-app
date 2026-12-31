@@ -2,6 +2,7 @@
 import Foundation
 import LichtstandAktionen
 import LichtstandKit
+import LichtstandUI
 import SwiftUI
 import UIKit
 
@@ -123,6 +124,7 @@ struct NachgestellterAppleKnopf: View {
     let received: (AppleAntwort) -> Void, cancelled: () -> Void
     var body: some View {
         Button {
+            Haptic.tap.play()
             Task { if await NachgestelltesApple.ask(), let answer = NachgestelltesApple.answer { received(answer) } else { cancelled() } }
         } label: { Color.clear.contentShape(.rect) }
             .buttonStyle(.plain).accessibilityLabel("Mit Apple fortfahren")

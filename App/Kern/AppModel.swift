@@ -2,6 +2,7 @@ import Foundation
 import LichtstandAktionen
 import LichtstandHealth
 import LichtstandKit
+import LichtstandUI
 import Observation
 import UIKit
 
@@ -31,12 +32,14 @@ final class AppModel {
     }
     var hasFailed: Bool { if case .failed = phase { true } else { false } }
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
-    var notice: String? { didSet { noticeTitle = nil; noticeButton = nil } }
+    var notice: String? { didSet { noticeTitle = nil; noticeButton = nil; noticeHaptic = nil } }
     /// Überschrift über genau diesem `notice`, sonst „Hinweis“. Nur `tell` setzt sie, jeder weitere Hinweis beginnt ohne.
     private(set) var noticeTitle: String?
     /// Aufschrift des Knopfs darunter, sonst „Verstanden“.
     private(set) var noticeButton: String?
-    func tell(_ text: String, title: String, button: String? = nil) { notice = text; noticeTitle = title; noticeButton = button }
+    /// Spielt, sobald der Hinweis erscheint. `nil`, wo die Stelle davor schon selbst etwas spielt.
+    private(set) var noticeHaptic: Haptic?
+    func tell(_ text: String, title: String, button: String? = nil, haptic: Haptic? = nil) { notice = text; noticeTitle = title; noticeButton = button; noticeHaptic = haptic }
     /// Eine Antwort des Assistenten ist da, und niemand hat sie gesehen. Eigener Hinweis mit einem Knopf dorthin.
     var finishedAnswer: FinishedAnswer?
 
@@ -257,7 +260,7 @@ final class AppModel {
         guard (try? await ServerZugang.shared.signOut(only: user)) == true else { return }
         answerWithoutClaude()
         // Wer getrennt hat, weiß die App nicht sicher. Deshalb steht hier nur, was gilt.
-        tell("Lichtstand ist nicht mehr mit deinem Apple-Konto verbunden. Deine Werte und Einträge sind noch da. Im Profil kannst du dich wieder anmelden.", title: "Abgemeldet")
+        tell("Lichtstand ist nicht mehr mit deinem Apple-Konto verbunden. Deine Werte und Einträge sind noch da. Im Profil kannst du dich wieder anmelden.", title: "Abgemeldet", haptic: .warning)
     }
 
     /// Fehlt der Zugang zu Claude, antwortet Lichtstand selbst und sagt warum. Im Hintergrund wartet das: Dort sähe den Hinweis niemand.

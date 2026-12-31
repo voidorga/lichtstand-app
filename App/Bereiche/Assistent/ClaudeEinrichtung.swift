@@ -103,7 +103,7 @@ struct Zugangsschritt: View {
         // Kennt der Server die Anmeldung mit Apple noch nicht, geht es wie früher mit dem Code allein.
         if server.needsApple, flow.problem?.code != .appleOff || server.isApple {
             PageTitle(server.access == .expired ? "Anmeldung abgelaufen" : "Anmelden",
-                      subtitle: server.access == .expired ? "Melde dich neu an, dann geht es weiter." : needsCode ? "Melde dich an, um Lichtstand Intelligence zu benutzen." : "Melde dich an, um deine eigene KI zu verbinden.", alignment: .center)
+                      subtitle: server.access == .expired ? "Melde dich neu an, dann geht es weiter." : needsCode ? "Melde dich an, um Lichtstand Intelligence zu benutzen." : "Melde dich an, um Lichtstand MCP zu benutzen.", alignment: .center)
             AppleKnopf(flow: flow, named: { name in if model.data.profile.name.isEmpty { model.update(\.profile, recompute: false) { $0.name = name } } }, done: { if !needsCode || !server.needsInvite { done() } })
         } else {
             EinladungsCode.heading
@@ -170,7 +170,7 @@ struct EinladungsCode: View {
         Task {
             defer { isSending = false }
             let server = ServerZugang.shared
-            do { if server.isApple { try await server.redeem(invite) } else { try await server.signUp(invite) }; isTyping = false; done() } catch { problem = error as? ServerProblem ?? ServerProblem(.unavailable) }
+            do { if server.isApple { try await server.redeem(invite) } else { try await server.signUp(invite) }; Haptic.success.play(); isTyping = false; done() } catch { Haptic.warning.play(); problem = error as? ServerProblem ?? ServerProblem(.unavailable) }
         }
     }
 }

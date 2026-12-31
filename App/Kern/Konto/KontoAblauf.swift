@@ -1,4 +1,5 @@
 import LichtstandAktionen
+import LichtstandUI
 import Observation
 
 /// Anmelden, Abmelden und Löschen mit Apple. Startseite, Profil und die Einrichtungen benutzen dieselben Schritte.
@@ -26,6 +27,7 @@ final class KontoAblauf {
         guard step == nil else { return false }
         step = .signingIn; problem = nil; taken = nil
         defer { step = nil }
+        if replaces { await Rueckfragen.closed() }
         do { try await ServerZugang.shared.continueWithApple(answer.proof, replaces: replaces); return true } catch {
             if (error as? ServerProblem)?.code == .appleTaken, !replaces { taken = answer } else if !(error is CancellationError) { fail(error) }
             return false
@@ -50,11 +52,12 @@ final class KontoAblauf {
         await Rueckfragen.closed()
         do {
             if separates { try await Abgleich.shared.separate() }
-            try await ServerZugang.shared.signOut()
+            // Hat der Abgleich dabei selbst etwas gemeldet, spielt schon dessen Hinweis.
+            if try await ServerZugang.shared.signOut() { Haptic.success.play() }
             model.answerWithoutClaude()
         } catch {
             let isStopping = Abgleich.shared.engine?.isStopping == true
-            model.tell(isStopping ? "Der Server hat das Löschen noch nicht bestätigt. Lichtstand holt es nach, sobald er erreichbar ist. Melde dich danach ab." : "Entsperre dein iPhone und versuche es noch einmal.", title: "Nicht abgemeldet")
+            model.tell(isStopping ? "Der Server hat das Löschen noch nicht bestätigt. Lichtstand holt es nach, sobald er erreichbar ist. Melde dich danach ab." : "Entsperre dein iPhone und versuche es noch einmal.", title: "Nicht abgemeldet", haptic: .warning)
         }
     }
 
