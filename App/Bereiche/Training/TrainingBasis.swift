@@ -196,9 +196,18 @@ extension AppModel {
         let linked = Set(workouts.compactMap { strengthSession(for: $0)?.id })
         let extra = sessions.filter { !linked.contains($0.id) }.map { session in
             Workout(id: session.id, kind: .strength, start: session.start, end: session.end ?? session.start, title: session.title,
-                    effort: session.effort, strengthSessionID: session.id)
+                    effort: session.effort, strengthSessionID: session.id, isFromThisPhone: session.isFromWatch == true ? false : nil)
         }
         return (workouts + extra).sorted { $0.start < $1.start }
+    }
+
+    /// Ein anderes Training in dieser Zeit, auch eins vom Vorabend über Mitternacht. `except`: das Training, um das es geht.
+    func overlap(_ span: TrainingSpan, except own: Workout? = nil) -> Workout? {
+        let session = own.flatMap { strengthSession(for: $0)?.id }
+        let others = span.days().flatMap { trainingActivities(on: $0) }.filter { other in
+            other.id != own?.id && (session == nil || strengthSession(for: other)?.id != session)
+        }
+        return span.overlap(with: others)
     }
 
     /// Alle gelesenen Trainings bis heute, das neueste zuerst.
@@ -354,11 +363,10 @@ extension AppModel {
         return tick
     }
 
-    /// `trainedOn`: Tag des Trainings, über das sie erledigt ist. Er muss nicht der geplante sein. Ohne: von Hand abgehakt.
-    func setUnit(_ unitID: UUID, in planID: UUID, done: Bool, trainedOn: DayKey? = nil) {
+    /// Von Hand abgehakt oder den Haken entfernt. Über ein Training geht es mit `tickUnit`.
+    func setUnit(_ unitID: UUID, in planID: UUID, done: Bool) {
         update(\.plans, recompute: false) { plans in
             guard let p = plans.firstIndex(where: { $0.id == planID }) else { return }
-            if done, let trainedOn { plans[p].complete(unitID, on: trainedOn); return }
             for w in plans[p].weeks.indices {
                 for u in plans[p].weeks[w].indices where plans[p].weeks[w][u].id == unitID { plans[p].weeks[w][u].setDone(done) }
             }
@@ -366,6 +374,7 @@ extension AppModel {
         // Von Hand entfernt: Auch das Training trägt den Haken nicht mehr, sonst nähme sein Löschen später einen neuen mit.
         let tick = PlanTick(planID: planID, unitID: unitID)
         if !done, data.sessions.contains(where: { $0.planTick == tick }) { update(\.sessions, recompute: false) { $0.forget(tick) } }
+        if !done, data.manualWorkouts.contains(where: { $0.planTick == tick }) { update(\.manualWorkouts, recompute: false) { $0.forget(tick) } }
     }
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. Die Regeln dafür stehen im Rechenkern.

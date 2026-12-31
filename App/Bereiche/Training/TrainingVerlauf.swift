@@ -23,7 +23,7 @@ struct TrainingVerlauf: View {
             }
             .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
-        .unterLeisteAusblenden().pageBackground()
+        .unterLeisteAusblenden().trainingScreen()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { Button("Training nachtragen", systemImage: "plus") { Haptic.tap.play(); backfill() } }

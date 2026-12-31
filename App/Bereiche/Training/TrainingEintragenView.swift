@@ -44,7 +44,6 @@ struct TrainingEintragenView: View {
     /// So viele Sätze hat die gewählte Routine.
     private var sets: Int { routine?.blocks.reduce(0) { $0 + $1.sets.count } ?? 0 }
     private var problem: String? { span.problem(now: Date()).map { TrainingSpan.text($0, span) } }
-    private var overlap: Workout? { model.trainingActivities(on: DayKey(start)).first { min($0.end, end) > max($0.start, start) } }
 
     var body: some View {
         NavigationStack {
@@ -53,7 +52,7 @@ struct TrainingEintragenView: View {
                     FitnessSegment(name: "Art des Trainings", options: Gruppe.allCases.map { (value: $0, name: $0.name) }, selection: Binding(get: { group }, set: { choose($0) })).padding(.bottom, 14)
                     facts
                     if sets > 0 {
-                        FitnessGruppe { FitnessSchalter("Sätze aus der Routine übernehmen", detail: "\(TrainingText.count(sets, "Satz", "Sätze")) wie geplant, danach änderbar", symbol: "list.bullet", isOn: $takesSets) }.padding(.top, Theme.Space.m)
+                        FitnessGruppe { FitnessSchalter("Sätze aus der Routine übernehmen", detail: "\(TrainingText.count(sets, "Satz", "Sätze")) wie geplant, danach änderbar", symbol: "checkmark", isOn: $takesSets) }.padding(.top, Theme.Space.m)
                     }
                     question
                     notes
@@ -74,7 +73,7 @@ struct TrainingEintragenView: View {
     private var facts: some View {
         FitnessGruppe {
             if group == .strength, !model.data.routines.isEmpty {
-                TrainingAuswahl(title: "Routine", value: routine?.name ?? "Ohne", symbol: "list.bullet.rectangle", options: routines, selection: $routineID)
+                TrainingAuswahl(title: "Routine", value: routine?.name ?? "Ohne", symbol: "dumbbell", options: routines, selection: $routineID)
             }
             if group != .strength {
                 TrainingAuswahl(title: "Sportart", value: kind.name, symbol: kind.trainingSymbol, options: group.kinds.map { (value: $0, name: $0.name) }, selection: $kind)
@@ -82,7 +81,7 @@ struct TrainingEintragenView: View {
             // Mit einer Routine heißt das Training wie sie.
             if routine == nil { TrainingAngabe("Name", value: title.isEmpty ? kind.name : title, symbol: "pencil") { sheet = .name } }
             TrainingAngabe("Tag", value: AuswertungText.day(start), symbol: "calendar") { sheet = .day }
-            TrainingAngabe("Beginn", value: Format.time(start), symbol: "clock") { sheet = .start }
+            TrainingAngabe("Beginn", value: Format.time(start), symbol: "stopwatch") { sheet = .start }
             TrainingAngabe("Dauer", value: AuswertungText.duration(Double(minutes)), symbol: "stopwatch") { sheet = .minutes }
         }
     }
@@ -109,9 +108,7 @@ struct TrainingEintragenView: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             TrainingHinweiszeile("Ohne Puls rechnet die App die Belastung aus \(sets > 0 && takesSets ? "Dauer, Sätzen und Anstrengung" : "Dauer und Anstrengung")." + (place.map { " Zählt für \($0)." } ?? ""))
             if let problem { TrainingHinweiszeile(problem, color: Theme.attention) }
-            if let overlap {
-                TrainingHinweiszeile("In dieser Zeit gibt es schon ein Training: \(overlap.title ?? overlap.kind.name), \(Format.time(overlap.start)). Überschneiden sie sich zum großen Teil, zählt nur eines davon.", color: Theme.attention)
-            }
+            if let other = model.overlap(span) { TrainingUeberschneidung(other: other) }
         }
         .padding(.top, 18)
     }
@@ -148,8 +145,7 @@ struct TrainingEintragenView: View {
         title = preset?.title ?? ""
         let day = preset?.day ?? .today
         if day < .today {
-            // Vergangene Tage: üblicher Trainingsabend als Ausgangspunkt.
-            start = day.start().addingTimeInterval(18 * 3600)
+            start = TrainingSpan.evening(of: day)
             startTouched = true
         } else { start = justFinished }
         // Steht an diesem Tag noch etwas im Plan, geht es wohl darum.
@@ -186,8 +182,7 @@ struct TrainingEintragenView: View {
             // Eine Routine ganz ohne Angaben hat keine Sätze, die stattgefunden haben könnten.
             if !session.blocks.isEmpty { model.addSession(session, for: tick); dismiss(); return }
         }
-        model.addManualWorkout(Workout(kind: kind, start: start, end: end, title: name.isEmpty ? nil : name, effort: effort, isManual: true))
-        if let tick { model.setUnit(tick.unitID, in: tick.planID, done: true, trainedOn: DayKey(start)) }
+        model.addManualWorkout(Workout(kind: kind, start: start, end: end, title: name.isEmpty ? nil : name, effort: effort, isManual: true), for: tick)
         dismiss()
     }
 }

@@ -4,11 +4,12 @@ import SwiftUI
 
 extension TrainingMeasure {
     var trainingName: String { switch self { case .trainings: "Trainings"; case .load: "Belastung"; case .duration: "Dauer"; case .volume: "Bewegtes Gewicht" } }
-    fileprivate var symbol: String { switch self { case .trainings: "checkmark.circle"; case .load: "gauge.with.needle"; case .duration: "clock"; case .volume: "scalemass" } }
+    fileprivate var symbol: String { switch self { case .trainings: "dumbbell"; case .load: "bolt.fill"; case .duration: "stopwatch"; case .volume: "scalemass" } }
 }
 
 extension TrainingFilter {
     fileprivate var menuName: String { switch self { case .all: "Kraft und Ausdauer"; case .strength: "Nur Kraft"; case .endurance: "Nur Ausdauer" } }
+    fileprivate var symbol: String { switch self { case .all: "square.grid.2x2"; case .strength: "dumbbell"; case .endurance: "figure.run" } }
 }
 
 /// Alle Tage auf einen Blick: was war, was geplant ist, und darunter die Tage ab dem gewählten. Der Tag gilt auch auf der Startseite.
@@ -76,7 +77,7 @@ struct TrainingKalender: View {
 
     @ViewBuilder private var choices: some View {
         Picker("Messwert", selection: $measure.haptic(.select)) { ForEach(TrainingMeasure.allCases) { item in Label(item.trainingName, systemImage: item.symbol).lineLimit(1).tag(item) } }.pickerStyle(.inline).labelsHidden()
-        Picker("Sportarten", selection: $filter.haptic(.select)) { ForEach(TrainingFilter.allCases) { item in Text(item.menuName).lineLimit(1).tag(item) } }.pickerStyle(.inline).labelsHidden()
+        Picker("Sportarten", selection: $filter.haptic(.select)) { ForEach(TrainingFilter.allCases) { item in Label(item.menuName, systemImage: item.symbol).lineLimit(1).tag(item) } }.pickerStyle(.inline).labelsHidden()
     }
 
     private var bottom: some View {
@@ -203,11 +204,11 @@ struct TrainingKalender: View {
     var spoken: [DayKey: String] = [:]
 
     init(_ first: DayKey, count: Int, _ measure: TrainingMeasure, _ filter: TrainingFilter, _ model: AppModel) {
-        let sessions = Dictionary(grouping: model.finishedSessions) { DayKey($0.start) }, plan = model.activePlan
+        let sessions = Dictionary(grouping: model.finishedSessions) { DayKey($0.start) }
         var values: [DayKey: Double] = [:]
         for offset in 0..<count {
-            let day = first.adding(offset), workouts = model.trainingActivities(on: day, sessions: sessions[day] ?? []), units = plan?.units(on: day) ?? []
-            marks[day] = TrainingMonth.mark(day, today: .today, units: units, completed: PlanMatching.completedUnits(units, workouts: workouts), workouts: workouts, isInPlan: plan?.weekIndex(for: day) != nil, filter: filter)
+            let day = first.adding(offset), workouts = model.trainingActivities(on: day, sessions: sessions[day] ?? [])
+            marks[day] = model.trainingMark(day, workouts: workouts, filter: filter)
             let shown = workouts.filter { filter.includes($0.kind) }
             guard measure != .trainings, !shown.isEmpty else { continue }
             switch measure {
@@ -249,7 +250,7 @@ private struct KalenderTag: View {
                 .tapArea(maxWidth: .infinity)
         }
         .buttonStyle(.tap(.select)).accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(TrainingText.day(day)), \(share == nil ? spoken : value ?? "kein Wert")").accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel("\(TrainingText.day(day)), \(share == nil ? mark.spoken : value ?? "kein Wert")").accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     private var number: some View { Text("\(day.day)").fixedSize().font(.system(size: 13 * typeSize.frameScale, weight: .semibold).monospacedDigit()) }
@@ -259,8 +260,9 @@ private struct KalenderTag: View {
         case .done(let kind): PlanKreis(kind: kind, look: .done, size: size)
         case .planned(let kind): PlanKreis(kind: kind, look: .open, size: size)
         case .skipped(let kind): PlanKreis(kind: kind, look: .skipped, size: size)
-        case .plannedRest: number.foregroundStyle(Theme.Fitness.mid).frame(width: size, height: size).overlay { Circle().strokeBorder(Theme.Fitness.barRim, style: StrokeStyle(lineWidth: 2, dash: [4, 4])) }
-        case .empty: number.foregroundStyle(day > .today ? Theme.Fitness.unit : Theme.text)
+        // Vorbei bleibt ein Ruhetag eine schlichte Zahl, der Rahmen heißt „kommt noch“.
+        case .rest where day >= .today: number.foregroundStyle(Theme.Fitness.mid).frame(width: size, height: size).overlay { Circle().strokeBorder(Theme.Fitness.barRim, style: StrokeStyle(lineWidth: 2, dash: [4, 4])) }
+        case .rest, .empty: number.foregroundStyle(day > .today ? Theme.Fitness.unit : Theme.text)
         }
     }
 
@@ -268,16 +270,6 @@ private struct KalenderTag: View {
     private func measured(_ share: Double, _ size: CGFloat) -> some View {
         number.foregroundStyle(share == 0 && day > .today ? Theme.Fitness.unit : Theme.text).frame(width: size, height: size)
             .background { if share > 0 { Circle().fill(Theme.Fitness.curve.opacity(0.18 + 0.57 * share)) } }
-    }
-
-    private var spoken: String {
-        switch mark {
-        case .done(let kind): "\(kind.name) erledigt"
-        case .planned(let kind): "\(kind.name) geplant"
-        case .skipped(let kind): "\(kind.name) ausgelassen"
-        case .plannedRest: "Ruhetag"
-        case .empty: "kein Training"
-        }
     }
 }
 
@@ -313,6 +305,9 @@ private struct KalenderTagBlatt: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, Theme.Space.s)
                 }
             } actions: { actions(plan, unit, chosen) }
+        } else {
+            // Die Einheit gibt es nicht mehr, etwa weil eine verbundene KI den Plan geändert hat.
+            Color.clear.onAppear { dismiss() }
         }
     }
 

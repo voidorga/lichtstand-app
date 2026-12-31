@@ -70,7 +70,7 @@ private struct StartTagKapsel: View {
     let day: DayKey, isSelected: Bool, select: () -> Void
 
     var body: some View {
-        let mark = StartZeichen.Mark(day, model), scale = typeSize.frameScale
+        let mark = model.trainingMark(day, workouts: model.trainingActivities(on: day)), scale = typeSize.frameScale
         return Button(action: select) {
             VStack(spacing: 3 * scale) {
                 Text(String(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1))).fixedSize().font(.system(size: 13 * scale, weight: .medium))
@@ -90,42 +90,40 @@ private struct StartTagKapsel: View {
     }
 }
 
-/// Runde Marke eines Tages: erledigt, geplant, ausgelassen, Ruhetag oder nichts.
-struct StartZeichen: View {
-    enum Mark {
-        case done(WorkoutKind), planned(WorkoutKind), missed(WorkoutKind), rest, open
-
-        @MainActor init(_ day: DayKey, _ model: AppModel) {
-            let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
-            // Offenes geht vor: Ein Spaziergang hakt die geplante Krafteinheit nicht ab.
-            if let unit = units.first(where: { !completed.contains($0.id) && $0.isSkipped != true }) { self = day < .today ? .missed(unit.kind) : .planned(unit.kind); return }
-            if let first = activities.first { self = .done(first.kind); return }
-            if let unit = units.first(where: { completed.contains($0.id) }) { self = .done(unit.kind); return }
-            if let unit = units.first { self = .missed(unit.kind); return }
-            self = model.activePlan?.weekIndex(for: day) != nil ? .rest : .open
-        }
-
-        var spoken: String {
-            switch self {
-            case .done: "Training erledigt"
-            case .planned: "Training geplant"
-            case .missed: "Training ausgelassen"
-            case .rest: "Ruhetag"
-            case .open: "Nichts geplant"
-            }
+extension TrainingMonth.Mark {
+    var spoken: String {
+        switch self {
+        case .done(let kind): "\(kind.name) erledigt"
+        case .planned(let kind): "\(kind.name) geplant"
+        case .skipped(let kind): "\(kind.name) ausgelassen"
+        case .rest: "Ruhetag"
+        case .empty: "kein Training"
         }
     }
-    let mark: Mark, size: CGFloat
+}
+
+extension AppModel {
+    /// Marke eines Tages. Leiste und Kalender fragen beide hier.
+    func trainingMark(_ day: DayKey, workouts: [Workout], filter: TrainingFilter = .all) -> TrainingMonth.Mark {
+        let units = plannedUnits(on: day)
+        return TrainingMonth.mark(day, today: .today, units: units, completed: PlanMatching.completedUnits(units, workouts: workouts), workouts: workouts,
+                                  isInPlan: activePlan?.weekIndex(for: day) != nil, filter: filter)
+    }
+}
+
+/// Runde Marke eines Tages: erledigt, geplant, ausgelassen, Ruhetag oder nichts.
+struct StartZeichen: View {
+    let mark: TrainingMonth.Mark, size: CGFloat
 
     var body: some View {
         switch mark {
         case .done(let kind): PlanKreis(kind: kind, look: .done, size: size)
         case .planned(let kind): PlanKreis(kind: kind, look: .open, size: size)
-        case .missed(let kind): PlanKreis(kind: kind, look: .skipped, size: size)
+        case .skipped(let kind): PlanKreis(kind: kind, look: .skipped, size: size)
         case .rest:
             Text("zZ").fixedSize().font(.system(size: size * 0.33, weight: .bold)).foregroundStyle(Theme.Fitness.mid)
                 .frame(width: size, height: size).background(Theme.Plan.restMark, in: .circle)
-        case .open: Circle().strokeBorder(Theme.Fitness.barRim, style: StrokeStyle(lineWidth: 2, dash: [4, 4])).frame(width: size, height: size)
+        case .empty: Circle().strokeBorder(Theme.Fitness.barRim, style: StrokeStyle(lineWidth: 2, dash: [4, 4])).frame(width: size, height: size)
         }
     }
 }

@@ -61,19 +61,20 @@ public struct TrainingMonth: Sendable, Hashable, Identifiable {
     /// Was an einem Tag zu sehen ist.
     public enum Mark: Sendable, Equatable {
         case done(WorkoutKind), planned(WorkoutKind), skipped(WorkoutKind)
-        /// Kommender Tag im laufenden Plan ohne Einheit.
-        case plannedRest
+        /// Tag im laufenden Plan ohne Einheit und ohne Training.
+        case rest
         case empty
     }
 
-    /// Ein Training geht vor einer Einheit, eine offene vor einer ausgelassenen. `isInPlan`: Der Tag liegt im laufenden Plan.
+    /// Die eine Regel für jeden Tag, in der Leiste der Startseite und im Kalender. Offenes geht vor: Ein Spaziergang hakt die geplante Krafteinheit nicht ab.
+    /// Danach zählt, was war, dann was ausgelassen ist. `isInPlan`: Der Tag liegt im laufenden Plan.
     public static func mark(_ day: DayKey, today: DayKey, units: [PlannedWorkout], completed: Set<UUID>, workouts: [Workout], isInPlan: Bool, filter: TrainingFilter = .all) -> Mark {
-        if let workout = workouts.first(where: { filter.includes($0.kind) }) { return .done(workout.kind) }
         let shown = units.filter { filter.includes($0.kind) }
+        if day >= today, let unit = shown.first(where: { !completed.contains($0.id) && $0.isSkipped != true }) { return .planned(unit.kind) }
+        if let workout = workouts.first(where: { filter.includes($0.kind) }) { return .done(workout.kind) }
         if let unit = shown.first(where: { completed.contains($0.id) }) { return .done(unit.kind) }
-        if day >= today, let unit = shown.first(where: { $0.isSkipped != true }) { return .planned(unit.kind) }
         if let unit = shown.first { return .skipped(unit.kind) }
-        return day >= today && isInPlan && units.isEmpty && workouts.isEmpty ? .plannedRest : .empty
+        return isInPlan && units.isEmpty && workouts.isEmpty ? .rest : .empty
     }
 
     /// Werte eines Monats im Verhältnis zum höchsten darin, 0…1. Tage ohne Wert fehlen, damit sie nicht wie ein kleiner aussehen.
@@ -117,6 +118,20 @@ public struct TrainingSpan: Sendable, Equatable {
         let day = DayKey(start, calendar: calendar), same = Self.time(of: end, on: day, calendar)
         return TrainingSpan(start: start, end: same > start ? same : Self.time(of: end, on: day.adding(1, calendar: calendar), calendar))
     }
+
+    /// Vergangene Tage: üblicher Trainingsabend als Vorschlag, auch am Tag der Zeitumstellung um 18 Uhr.
+    public static func evening(of day: DayKey, calendar: Calendar = .current) -> Date {
+        let midnight = day.start(calendar)
+        return calendar.date(bySettingHour: 18, minute: 0, second: 0, of: midnight) ?? midnight
+    }
+
+    /// Tage, an denen ein anderes Training in diese Zeit reichen kann. Eins vom Vorabend geht vielleicht über Mitternacht.
+    public func days(calendar: Calendar = .current) -> [DayKey] {
+        let first = DayKey(start, calendar: calendar).adding(-1, calendar: calendar), last = DayKey(end, calendar: calendar)
+        return Array(sequence(first: first) { $0 < last ? $0.adding(1, calendar: calendar) : nil }.prefix(4))
+    }
+    /// Das erste andere Training in dieser Zeit.
+    public func overlap(with workouts: [Workout]) -> Workout? { workouts.first { min($0.end, end) > max($0.start, start) } }
 
     private static func time(of date: Date, on day: DayKey, _ calendar: Calendar) -> Date {
         let parts = calendar.dateComponents([.hour, .minute, .second], from: date), midnight = day.start(calendar)

@@ -34,8 +34,15 @@ struct TrainingBearbeiten: View {
 
     private var problem: String? {
         if let problem = draft.span.problem(now: Date()) { return TrainingSpan.text(problem, draft.span) }
+        // Sonst stimmte die Zeit in den Sätzen nicht mehr.
+        if draft.span != original.span, let session = draft.session, session.shift(start: draft.span.start, end: draft.span.end) == nil, let times = session.setTimes {
+            return "Die Sätze gingen von \(Format.time(times.lowerBound)) bis \(Format.clock(times.upperBound))."
+        }
         return draft.session != nil && !draft.blocks.flatMap(\.sets).contains { $0.reps > 0 || ($0.seconds ?? 0) > 0 } ? "Ein Satz braucht Wiederholungen oder eine Dauer." : nil
     }
+
+    /// Name, Tag und Zeit stehen in Apple Health. Gehört der Eintrag dort der Uhr, ändert sie hier niemand.
+    private var changesAll: Bool { model.rights(for: workout) == .full }
 
     var body: some View {
         NavigationStack {
@@ -43,6 +50,7 @@ struct TrainingBearbeiten: View {
                 VStack(alignment: .leading, spacing: 11) {
                     facts.padding(.bottom, 3)
                     if let problem { TrainingHinweiszeile(problem) }
+                    if draft.span != original.span, let other = model.overlap(draft.span, except: workout) { TrainingUeberschneidung(other: other) }
                     ForEach(draft.blocks) { block in
                         RoutineUebungKarte(block: binding(block), group: draft.blocks.groupName(of: block), count: draft.blocks.count, isTraining: true, focus: $focus) { perform($0, on: block) }
                     }
@@ -69,11 +77,14 @@ struct TrainingBearbeiten: View {
 
     private var facts: some View {
         FitnessGruppe {
-            TrainingAngabe("Name", value: draft.name.isEmpty ? workout.kind.name : draft.name, symbol: workout.kind.trainingSymbol) { open(.name) }
-            TrainingAngabe("Tag", value: AuswertungText.day(draft.span.start), symbol: "calendar") { open(.day) }
-            TrainingAngabe("Zeit", value: "\(Format.time(draft.span.start)) bis \(Format.time(draft.span.end))", symbol: "stopwatch") { open(.time) }
+            if changesAll { place }
             TrainingAngabe("Anstrengung", value: draft.effort.map { "\(TrainingEffort.index($0) + 1), \(TrainingEffort.word($0))" } ?? "Keine Angabe", symbol: "flame.fill") { open(.effort) }
         }
+    }
+    @ViewBuilder private var place: some View {
+        TrainingAngabe("Name", value: draft.name.isEmpty ? workout.kind.name : draft.name, symbol: workout.kind.trainingSymbol) { open(.name) }
+        TrainingAngabe("Tag", value: AuswertungText.day(draft.span.start), symbol: "calendar") { open(.day) }
+        TrainingAngabe("Zeit", value: "\(Format.time(draft.span.start)) bis \(Format.time(draft.span.end))", symbol: "stopwatch") { open(.time) }
     }
 
     // MARK: Übungen
@@ -149,21 +160,38 @@ struct TrainingBearbeiten: View {
         }
     }
 
+    /// Nur was hier geändert wurde, geht auf den aktuellen Stand: Was inzwischen anderswo dazukam, bleibt.
     private func save() {
         guard problem == nil else { return }
-        if let effort = draft.effort, effort != original.effort { model.setTrainingEffort(effort, for: workout) }
-        if var session = draft.session {
-            if !draft.name.isEmpty { session.title = draft.name }
-            session.effort = draft.effort
-            if draft.span != original.span { session.retime(start: draft.span.start, end: draft.span.end) }
-            session.finishEditing()
-            model.changeSession(session)
+        let effort = draft.effort != original.effort ? draft.effort : nil, blocks = draft.blocks != original.blocks ? draft.blocks : nil
+        let name = changesAll && draft.name != original.name ? draft.name : nil, span = changesAll && draft.span != original.span ? draft.span : nil
+        if let session = draft.session {
+            if let effort { model.setTrainingEffort(effort, for: workout) }
+            // Nur die Anstrengung geändert: Der Eintrag in Apple Health bleibt.
+            guard blocks != nil || name != nil || span != nil else { dismiss(); return }
+            let moving: @MainActor (inout StrengthSession) -> Void = { current in
+                if let name, !name.isEmpty { current.title = name }
+                if let span { current.retime(start: span.start, end: span.end) }
+            }
+            model.changeSession(session.id, { current in
+                if let blocks { current.blocks = blocks; current.finishEditing() }
+            }, moving: name == nil && span == nil ? nil : moving)
         } else {
-            var changed = workout
-            changed.title = draft.name.isEmpty ? nil : draft.name; changed.start = draft.span.start; changed.end = draft.span.end; changed.effort = draft.effort
-            model.changeManualWorkout(changed)
+            model.changeManualWorkout(workout.id) { current in
+                if let effort { current.effort = effort }
+                if let name { current.title = name.isEmpty ? nil : name }
+                if let span { current.start = span.start; current.end = span.end }
+            }
         }
         dismiss()
+    }
+}
+
+/// Zwei Trainings zur selben Zeit, beim Bearbeiten und beim Nachtragen gleich.
+struct TrainingUeberschneidung: View {
+    let other: Workout
+    var body: some View {
+        TrainingHinweiszeile("In dieser Zeit gibt es schon ein Training: \(other.title ?? other.kind.name), \(Format.time(other.start)). Überschneiden sie sich zum großen Teil, zählt nur eines davon.", color: Theme.attention)
     }
 }
 

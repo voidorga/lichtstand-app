@@ -50,7 +50,7 @@ final class KopfleisteTests: XCTestCase {
     func testEinstellungen() { roll(["einstellungen", "profil", "uebersicht", "mitteilungen", "datenSichern", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
     func testTraining() {
         roll(["plaene", "plan", "planVorlagen", "planVorschau", "planSelbst", "routinen", "uebung", "eigeneUebung", "muskeln", "trainingsbelastung", "ausdauer", "krafttraining", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer",
-              "trainings", "trainingskalender", "trainingKraft", "trainingBearbeiten", "fitnessBearbeiten", "nachtragen",
+              "trainings", "trainingskalender", "trainingKraft", "trainingBearbeiten", "fitnessBearbeiten",
               // „planPausiert“ ändert den Beispielplan und steht deshalb am Ende.
               "zeitplan", "vorDemStart", "routineVorDemStart", "planPausiert"])
     }

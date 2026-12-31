@@ -128,19 +128,18 @@ struct TrainingDetailView: View {
 
     // MARK: Menü
 
-    /// Ändern und löschen lässt sich nur, was in Lichtstand entstanden ist.
-    private func isOwn(_ workout: Workout, _ session: StrengthSession?) -> Bool { workout.isManual || (session != nil && workout.strengthSessionID == session?.id) }
-    private func hasMenu(_ workout: Workout, _ session: StrengthSession?) -> Bool { isOwn(workout, session) || (!isAfterTraining && session?.blocks.isEmpty == false) }
+    private func hasMenu(_ workout: Workout, _ session: StrengthSession?) -> Bool { model.rights(for: workout) != .none || (!isAfterTraining && session?.blocks.isEmpty == false) }
 
     private func menu(_ workout: Workout, _ session: StrengthSession?) -> some View {
-        let isOwn = self.isOwn(workout, session), copy = session.flatMap { Routine(from: $0) }
+        let rights = model.rights(for: workout), copy = session.flatMap { Routine(from: $0) }
         return Menu {
-            if isOwn { Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
+            if rights != .none { Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
             if !isAfterTraining, let session, let copy {
-                Button("Nochmal trainieren", systemImage: "arrow.clockwise") { Haptic.tap.play(); repeatTraining(session, copy) }
-                Button("Als Routine sichern", systemImage: "square.and.arrow.down") { Haptic.tap.play(); sheet = .routine(copy) }
+                Button("Nochmal trainieren", systemImage: "play.fill") { Haptic.tap.play(); repeatTraining(session, copy) }
+                Button("Als Routine sichern", systemImage: "square.on.square") { Haptic.tap.play(); sheet = .routine(copy) }
             }
-            if isOwn { Section { Button("Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true } } }
+            // Den Eintrag der Uhr oder einer anderen App kann Lichtstand in Apple Health nicht löschen.
+            if rights == .full { Section { Button("Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true } } }
         } label: { Image(systemName: "ellipsis") }
             .accessibilityLabel("Optionen für das Training")
     }
@@ -170,26 +169,6 @@ struct TrainingDetailView: View {
 
 extension Workout {
     var trainingKilometers: Double? { distanceMeters.flatMap { $0 > 0 ? $0 / 1000 : nil } }
-}
-
-/// Name und Tag in der Kopfleiste, sobald der große Titel hinausgerollt ist.
-private struct TitelNachDemRollen: ViewModifier {
-    let title: String, detail: String
-    @State private var isShown = false
-
-    func body(content: Content) -> some View {
-        content
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 66 } action: { _, new in isShown = new }
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 0) {
-                        Text(title).lineLimit(1).font(.headline).foregroundStyle(Theme.text)
-                        Text(detail).lineLimit(1).font(.footnote).foregroundStyle(Theme.textSoft)
-                    }
-                    .opacity(isShown ? 1 : 0).animation(.easeInOut(duration: 0.2), value: isShown).accessibilityHidden(true)
-                }
-            }
-    }
 }
 
 // MARK: Karten

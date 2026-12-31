@@ -78,8 +78,11 @@ import Testing
         let run = workout(.running, from: 9, minutes: 30)
         #expect(mark(ago(0), [unit]) == .planned(.strength) && mark(ago(-1), [unit]) == .planned(.strength))
         #expect(mark(ago(1), [unit]) == .skipped(.strength) && mark(ago(-1), [skipped]) == .skipped(.strength))
-        #expect(mark(ago(1), [unit], done: [unit.id]) == .done(.strength) && mark(ago(0), [unit], [run]) == .done(.running))
-        #expect(mark(ago(-1)) == .plannedRest && mark(ago(-1), inPlan: false) == .empty && mark(ago(1)) == .empty)
+        #expect(mark(ago(1), [unit], done: [unit.id]) == .done(.strength))
+        // Ein Lauf hakt die Krafteinheit von heute nicht ab, gestern zählt, was war.
+        #expect(mark(ago(0), [unit], [run]) == .planned(.strength) && mark(ago(1), [unit], [run]) == .done(.running))
+        #expect(mark(ago(0), [unit], done: [unit.id], [run]) == .done(.running) && mark(ago(0), [skipped], [run]) == .done(.running))
+        #expect(mark(ago(-1)) == .rest && mark(ago(1)) == .rest && mark(ago(-1), inPlan: false) == .empty && mark(ago(1), inPlan: false) == .empty)
         // Ausgeblendetes ist kein Ruhetag.
         #expect(mark(ago(-1), [unit], filter: .endurance) == .empty && mark(ago(0), [unit], [run], filter: .strength) == .planned(.strength))
     }
@@ -151,6 +154,48 @@ import Testing
         #expect(s.end.map { s.activeSeconds(from: s.start, to: $0) } == 600)
     }
 
+    /// Ein kürzeres Training: Die Sätze bleiben, wo sie waren, und ein Ende vor dem letzten Satz geht nicht. Sonst stimmte „Aktive Dauer“ nicht.
+    @Test func endeVorDemLetztenSatz() {
+        let start = at(ago(0), 17)
+        func after(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * 60) }
+        var s = StrengthSession(title: "A", start: start, blocks: [ExerciseBlock(exerciseID: "barbell-bench-press", sets: [StrengthSet(weightKg: 60, reps: 8)])])
+        #expect(s.setTimes == nil)
+        s.startSet(s.blocks[0].sets[0].id, at: after(30)); s.finishSet(isTimed: false, at: after(32)); s.close(at: after(60))
+        #expect(s.setTimes == after(30)...after(32))
+        #expect(s.shift(start: start, end: after(40)) == 0 && s.shift(start: start, end: after(20)) == nil)
+        // Später begonnen: Die Sätze bleiben. Ein anderer Tag: Sie ziehen mit, auch bei anderer Länge.
+        #expect(s.shift(start: after(10), end: after(60)) == 0)
+        #expect(s.shift(start: after(-1440), end: after(-1380)) == -86_400 && s.shift(start: after(-1440), end: after(-1400)) == -86_400)
+        #expect(s.shift(start: after(-1440), end: after(-1420)) == nil)
+        s.retime(start: after(10), end: after(40))
+        #expect(s.start == after(10) && s.end == after(40) && s.setTimes == after(30)...after(32))
+        // Ohne Satzzeiten, etwa nachgetragen, passt jede Zeit.
+        #expect(session().shift(start: at(lastDay, 10), end: at(lastDay, 10.25)) == -7 * 3600)
+    }
+
+    /// Ein nachgetragenes Training ohne Sätze trägt seinen Haken wie eines mit Sätzen.
+    @Test func hakenEinesTrainingsOhneSaetze() {
+        let unit = PlannedWorkout(weekday: 3, title: "A", kind: .running)
+        var plans = [TrainingPlan(name: "P", start: lastDay.monday, weeks: [[unit]], status: .active)]
+        var run = workout(.running, from: 9, minutes: 30), other = session(ago(2))
+        run.planTick = plans.tick(unit.id, in: plans[0].id, on: lastDay)
+        #expect(run.planTick != nil)
+        run.start = at(ago(1), 9)
+        plans.follow(run, calendar: berlin)
+        #expect(plans[0].weeks[0][0].doneOn == ago(1))
+        // Beide Sorten tragen denselben Haken: Er bleibt dem, das noch da ist.
+        other.planTick = run.planTick
+        let all: [any PlanTicking] = [run, other]
+        plans.untick(run, among: all)
+        #expect(plans[0].weeks[0][0].isDone && plans[0].weeks[0][0].doneOn == ago(2))
+        plans.untick(other, among: [other])
+        #expect(!plans[0].weeks[0][0].isDone)
+        // Von Hand entfernt: Auch dieses Training trägt ihn nicht mehr.
+        var list = [run]
+        if let tick = run.planTick { list.forget(tick) }
+        #expect(list[0].planTick == nil)
+    }
+
     @Test func hakenZiehtMitDemTraining() {
         let unit = PlannedWorkout(weekday: 3, title: "A", kind: .strength)
         var plans = [TrainingPlan(name: "P", start: lastDay.monday, weeks: [[unit]], status: .active)]
@@ -185,15 +230,60 @@ import Testing
     /// Geändertes ersetzt in Apple Health den alten Eintrag, auch wenn das erste Sichern noch läuft.
     @Test @MainActor func aendernErsetztDenEintrag() async throws {
         let store = StoreLog(), book = StrengthBook(store: store), s = session()
-        let first = book.save(s, bodyWeightKg: nil), second = book.replace(s, bodyWeightKg: nil)
+        let first = book.save(s, bodyWeightKg: nil), second = book.replace(s.id, bodyWeightKg: nil) { s }
         try await first.value; try await second.value
         let log = await store.log
         #expect(log == ["gesichert", "gelöscht", "gesichert"])
         // Stand dort nichts, gibt es nichts zu löschen.
         let other = session()
-        try await book.replace(other, bodyWeightKg: nil).value
+        try await book.replace(other.id, bodyWeightKg: nil, commit: { other }).value
         let after = await store.log
         #expect(after.count == 4)
+    }
+
+    /// Bleibt der alte Eintrag stehen, ändert sich auch hier nichts: Sonst zählte das Training an zwei Tagen.
+    @Test @MainActor func bleibtDerEintragBleibtDasTraining() async throws {
+        let store = StoreLog(), book = StrengthBook(store: store), s = session()
+        try await book.save(s, bodyWeightKg: nil).value
+        await store.setLocked(true)
+        let commits = Zaehler()
+        await #expect(throws: NotReplaced.self) { try await book.replace(s.id, bodyWeightKg: nil, commit: { commits.count += 1; return s }).value }
+        let kept = await store.log
+        #expect(commits.count == 0 && kept == ["gesichert"])
+        // Inzwischen gelöscht: Es kommt kein neuer Eintrag.
+        await store.setLocked(false)
+        try await book.replace(s.id, bodyWeightKg: nil, commit: { commits.count += 1; return nil }).value
+        let gone = await store.log
+        #expect(commits.count == 1 && gone == ["gesichert", "gelöscht"])
+    }
+
+    // MARK: Was sich ändern lässt
+
+    /// Die Kennung des Krafttrainings schreibt auch die Uhr. Es zählt, wer den Eintrag gemacht hat.
+    @Test func rechteNachDerQuelle() {
+        let s = session()
+        func rights(_ source: Bool?, id: UUID = UUID(), linked: UUID? = nil, session: UUID? = nil, mayWrite: Bool = true) -> TrainingRights {
+            TrainingRights(Workout(id: id, kind: .strength, start: s.start, end: at(lastDay, 18), strengthSessionID: linked, isFromThisPhone: source), session: session, mayWrite: mayWrite)
+        }
+        #expect(rights(true, linked: s.id, session: s.id) == .full)
+        // Uhr, unbekannte Quelle oder Schreibrecht entzogen.
+        #expect(rights(false, linked: s.id, session: s.id) == .content && rights(nil, linked: s.id, session: s.id) == .content)
+        #expect(rights(true, linked: s.id, session: s.id, mayWrite: false) == .content)
+        // Nur über die Zeit gefunden, oder ganz ohne Sätze hier.
+        #expect(rights(false, session: s.id) == .content && rights(false) == .none && rights(true, linked: s.id) == .none)
+        // Noch nicht aus Apple Health gelesen: Dann sagt die Krafteinheit, woher sie ist.
+        #expect(rights(nil, id: s.id, linked: s.id, session: s.id, mayWrite: false) == .full && rights(false, id: s.id, linked: s.id, session: s.id) == .content)
+        #expect(TrainingRights(workout(.running, from: 9, minutes: 30), session: nil, mayWrite: false) == .full)
+    }
+
+    /// Ältere Dateien kennen weder Quelle noch Haken.
+    @Test func altesTrainingBleibtLesbar() throws {
+        var run = workout(.running, from: 9, minutes: 30)
+        let old = try JSONEncoder().encode(run), text = String(decoding: old, as: UTF8.self)
+        #expect(!text.contains("isFromThisPhone") && !text.contains("planTick"))
+        #expect(try JSONDecoder().decode(Workout.self, from: old) == run)
+        run.planTick = PlanTick(planID: UUID(), unitID: UUID()); run.isFromThisPhone = false
+        #expect(try JSONDecoder().decode(Workout.self, from: JSONEncoder().encode(run)) == run)
     }
 
     // MARK: Zeiten von Hand
@@ -210,6 +300,20 @@ import Testing
         #expect(TrainingSpan(start: start, end: at(lastDay, 0.75)).sorted(calendar: berlin).end == at(next, 0.75))
         #expect(TrainingSpan(start: at(lastDay, 18), end: at(next, 19)).sorted(calendar: berlin).end == at(lastDay, 19))
         #expect(TrainingSpan(start: start, end: start).sorted(calendar: berlin).end == at(next, 23.5))
+    }
+
+    /// Auch ein Training vom Vorabend, das über Mitternacht ging, überschneidet sich.
+    @Test func ueberschneidungUeberMitternacht() {
+        let next = lastDay.adding(1, calendar: berlin), late = workout(.running, from: 23.5, minutes: 60), early = TrainingSpan(start: at(next, 0.25), end: at(next, 1))
+        #expect(early.days(calendar: berlin) == [lastDay, next] && early.overlap(with: [late]) == late)
+        #expect(TrainingSpan(start: at(next, 0.5), end: at(next, 1)).overlap(with: [late]) == nil)
+        #expect(TrainingSpan(start: at(lastDay, 23), end: at(next, 1)).days(calendar: berlin) == [ago(1), lastDay, next])
+    }
+
+    @Test func abendAmTagDerZeitumstellung() {
+        for day in [DayKey(year: 2026, month: 3, day: 29), DayKey(year: 2026, month: 10, day: 25), lastDay] {
+            #expect(berlin.component(.hour, from: TrainingSpan.evening(of: day, calendar: berlin)) == 18)
+        }
     }
 
     @Test func unmoeglicheZeiten() {
@@ -249,10 +353,14 @@ import Testing
     }
 }
 
+@MainActor private final class Zaehler { var count = 0 }
+
 private actor StoreLog: StrengthStore {
     private(set) var log: [String] = []
-    private var entries: Set<UUID> = []
+    private var entries: Set<UUID> = [], isLocked = false
+    struct Locked: Error {}
+    func setLocked(_ locked: Bool) { isLocked = locked }
     func saveStrengthSession(_ session: StrengthSession, bodyWeightKg: Double?) async throws { entries.insert(session.id); log.append("gesichert") }
     func hasStrengthSession(_ id: UUID) async throws -> Bool { entries.contains(id) }
-    func deleteStrengthSession(_ id: UUID) async throws { entries.remove(id); log.append("gelöscht") }
+    func deleteStrengthSession(_ id: UUID) async throws { guard !isLocked else { throw Locked() }; entries.remove(id); log.append("gelöscht") }
 }

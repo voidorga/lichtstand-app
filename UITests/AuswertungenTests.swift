@@ -96,6 +96,36 @@ final class AuswertungenTests: XCTestCase {
         user.expect("Noch kein Training"); XCTAssertFalse(user.element("Runde am See").exists, "Das gelöschte Training steht noch da")
     }
 
+    /// Ein eigenes Krafttraining aus Apple Health lässt sich umbenennen und löschen. Den Eintrag der Uhr kann Lichtstand dort nicht ändern:
+    /// Name, Tag, Zeit und Löschen fehlen, die Anstrengung geht.
+    func testKraftAusHealth() {
+        let user = Bediener("trainings", options: ["-umbruch"]), menu = user.app.buttons["Optionen für das Training"].firstMatch, back = user.app.navigationBars.buttons.firstMatch
+        func open(_ name: String) { user.expectBelow(name); user.tap(name); XCTAssertTrue(menu.waitForExistence(timeout: 8), "„\(name)“ geht nicht auf"); user.settle() }
+        func edit() { user.tap(menu); user.tap(user.app.buttons["Bearbeiten"].firstMatch); XCTAssertTrue(user.sheetTitle("Bearbeiten").waitForExistence(timeout: 8)); user.settle() }
+
+        open("Ganzkörper B")
+        user.tap(menu); XCTAssertTrue(user.app.buttons["Bearbeiten"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(user.app.buttons["Training löschen"].exists, "Der Eintrag der Uhr lässt sich scheinbar löschen")
+        user.settle(); user.photograph("fitness-uhr-menue", in: self)
+        user.tap(user.app.buttons["Bearbeiten"].firstMatch); XCTAssertTrue(user.sheetTitle("Bearbeiten").waitForExistence(timeout: 8)); user.settle()
+        XCTAssertTrue(user.app.buttons["Anstrengung"].firstMatch.exists)
+        for name in ["Name", "Tag", "Zeit"] { XCTAssertFalse(user.app.buttons[name].exists, "„\(name)“ steht beim Eintrag der Uhr da") }
+        user.photograph("fitness-uhr-bearbeiten", in: self)
+        user.tap(user.app.buttons["Abbrechen"].firstMatch) { user.sheetTitle("Bearbeiten").waitForNonExistence(timeout: 8) }
+        user.settle(); user.tap(back) { menu.waitForNonExistence(timeout: 8) }
+        user.settle()
+
+        open("Ganzkörper A"); edit()
+        user.tap(user.app.buttons["Name"].firstMatch); XCTAssertTrue(user.sheetTitle("Name").waitForExistence(timeout: 8)); user.settle()
+        user.type(" am Abend", into: user.app.textFields["Name des Trainings"]); user.tap(user.app.buttons["Fertig"].firstMatch) { user.sheetTitle("Name").waitForNonExistence(timeout: 8) }
+        user.settle(); user.tap("Änderungen sichern"); XCTAssertTrue(user.sheetTitle("Bearbeiten").waitForNonExistence(timeout: 8)); user.expect("am Abend"); user.settle()
+        let question = user.app.alerts["Training löschen?"]
+        user.tap(menu); user.tap(user.app.buttons["Training löschen"].firstMatch) { question.waitForExistence(timeout: 8) }
+        user.settle(); user.tap(question.buttons["Training löschen"]) { question.waitForNonExistence(timeout: 8) }
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 8), "Die Seite des gelöschten Trainings steht noch da")
+        XCTAssertFalse(user.element("am Abend").exists, "Das gelöschte Training steht noch da")
+    }
+
     /// Der Kalender wählt den Tag der Startseite, zeigt Messwerte statt Zeichen und führt zurück.
     func testKalender() {
         let user = Bediener("training"), bar = user.app.navigationBars

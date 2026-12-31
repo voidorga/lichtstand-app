@@ -260,7 +260,7 @@ extension HealthGateway {
                 energyKcal: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()),
                 distanceMeters: Self.distance(of: workout), heartRate: pulse[workout.uuid] ?? [],
                 effort: effort[workout.uuid] ?? metadata[Self.effortKey] as? Double, heartRateRecovery: drop?.value,
-                strengthSessionID: Self.sessionID(of: workout), recordedAverageHeartRate: Self.averageHeartRate(of: workout))
+                strengthSessionID: Self.sessionID(of: workout), recordedAverageHeartRate: Self.averageHeartRate(of: workout), isFromThisPhone: Self.isFromThisPhone(workout))
         }
     }
 
@@ -270,6 +270,11 @@ extension HealthGateway {
 
     private static func highestHeartRate(of workout: HKWorkout) -> Double {
         workout.statistics(for: HKQuantityType(.heartRate))?.maximumQuantity()?.doubleValue(for: .perMinute) ?? 0
+    }
+
+    /// Nur eigene Einträge, und keine der Uhr, falls Apple Health beide Apps als eine Quelle führt.
+    static func isFromThisPhone(_ workout: HKWorkout) -> Bool {
+        workout.sourceRevision.source == HKSource.default() && workout.sourceRevision.productType?.hasPrefix("Watch") != true
     }
 
     static func sessionID(of workout: HKWorkout) -> UUID? {

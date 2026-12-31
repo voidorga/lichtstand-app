@@ -15,12 +15,12 @@ extension FitnessSection {
     }
     fileprivate var symbol: String {
         switch self {
-        case .plans: "calendar"
-        case .routines: "list.bullet.rectangle"
-        case .load: "gauge.with.needle"
+        case .plans: "flag"
+        case .routines: "dumbbell"
+        case .load: "bolt.fill"
         case .endurance: "figure.run"
-        case .strength: "dumbbell"
-        case .muscles: "figure.arms.open"
+        case .strength: "chart.line.uptrend.xyaxis"
+        case .muscles: "person"
         }
     }
 }
@@ -63,7 +63,7 @@ struct FitnessBearbeiten: View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: place == 0 ? 26 : 0, bottomLeadingRadius: isLast ? 26 : 0, bottomTrailingRadius: isLast ? 26 : 0, topTrailingRadius: place == 0 ? 26 : 0, style: .continuous)
         return HStack(spacing: Theme.Space.s) {
             FitnessSchalter(section.name, detail: "", symbol: section.symbol, isOn: Binding(get: { item.isShown }, set: { home.show(section, $0) }))
-            Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.Fitness.soft).accessibilityHidden(true)
+            Image(systemName: "equal").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.Fitness.soft).accessibilityHidden(true)
         }
         .padding(.trailing, Theme.Space.l)
         .background(Theme.Fitness.group, in: shape)

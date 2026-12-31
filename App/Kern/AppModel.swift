@@ -676,8 +676,28 @@ final class AppModel {
         Task { try? await health.deleteMeals([meal.id]) }
     }
 
-    func addManualWorkout(_ workout: Workout) { update(\.manualWorkouts) { $0.append(workout) } }
-    func deleteManualWorkout(_ id: UUID) { update(\.manualWorkouts) { $0.removeAll { $0.id == id } } }
+    /// `unit`: die Einheit im Plan, die es erledigt. Der Haken hängt am Training wie bei einem mit Sätzen.
+    func addManualWorkout(_ workout: Workout, for unit: PlanTick? = nil) {
+        var new = workout
+        if let unit { new.planTick = tickUnit(unit.unitID, in: unit.planID, on: DayKey(new.start)) }
+        let final = new
+        update(\.manualWorkouts) { $0.append(final) }
+    }
+    func deleteManualWorkout(_ id: UUID) {
+        guard let workout = data.manualWorkouts.first(where: { $0.id == id }) else { return }
+        untick(workout)
+        update(\.manualWorkouts) { $0.removeAll { $0.id == id } }
+    }
+    /// Der Haken eines gelöschten Trainings geht mit, der eines geänderten folgt seinem Tag. Beides gilt für jedes Training, mit und ohne Sätze.
+    private func untick(_ training: any PlanTicking) {
+        guard training.planTick != nil else { return }
+        let all: [any PlanTicking] = (data.sessions as [any PlanTicking]) + (data.manualWorkouts as [any PlanTicking])
+        update(\.plans, recompute: false) { $0.untick(training, among: all) }
+    }
+    private func moveTick(_ training: (any PlanTicking)?) {
+        guard let training, training.planTick != nil else { return }
+        update(\.plans, recompute: false) { $0.follow(training) }
+    }
     func setEffort(_ effort: Double, for workout: Workout) {
         if workout.isManual { update(\.manualWorkouts) { list in if let i = list.firstIndex(where: { $0.id == workout.id }) { list[i].effort = effort } } }
         else { update(\.efforts) { $0[workout.id] = effort } }
@@ -703,30 +723,69 @@ final class AppModel {
         if let unit { new.planTick = tickUnit(unit.unitID, in: unit.planID, on: DayKey(new.start)) }
         finishSession(new)
     }
-    /// Sichert ein geändertes Krafttraining. Sein Haken im Plan zieht mit dem Tag mit, der Eintrag in Apple Health wird ersetzt.
-    func changeSession(_ session: StrengthSession) {
-        guard session.end != nil, data.sessions.contains(where: { $0.id == session.id }) else { return }
-        if session.planTick != nil { update(\.plans, recompute: false) { $0.follow(session) } }
-        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == session.id }) { list[i] = session } }
-        guard !showsSamples else { return }
-        let saving = strengthBook.replace(session, bodyWeightKg: latestWeightKg)
+    /// Was sich an diesem Training ändern lässt, nach der Quelle, die beim Lesen aus Apple Health gemerkt wurde.
+    func rights(for workout: Workout) -> TrainingRights { TrainingRights(workout, session: strengthSession(for: workout)?.id, mayWrite: showsSamples || health.mayWriteWorkouts) }
+
+    /// Ändert ein beendetes Krafttraining auf seinem aktuellen Stand, `change` fasst nur an, was die Person geändert hat.
+    /// `moving`: neuer Name oder neue Zeit. Sie gelten erst, wenn der alte Eintrag in Apple Health weg ist, sonst stünde das Training an zwei Tagen.
+    func changeSession(_ id: UUID, _ change: (inout StrengthSession) -> Void, moving: (@MainActor (inout StrengthSession) -> Void)? = nil) {
+        guard let before = data.sessions.first(where: { $0.id == id && $0.end != nil }) else { return }
+        let entry = trainingActivities(on: DayKey(before.start)).first { strengthSession(for: $0)?.id == id }
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { change(&list[i]) } }
+        // Sätze stehen nicht in Apple Health. Gehört der Eintrag der Uhr oder ist er gesperrt, bleibt er, wie er ist.
+        guard entry.map({ rights(for: $0) == .full }) ?? true else { return }
+        guard !showsSamples else { _ = move(id, moving); return }
+        let saving = strengthBook.replace(id, bodyWeightKg: latestWeightKg) { [self] in move(id, moving) }
         Task {
-            do { try await saving.value } catch { reportUnsynced("Das Training", error) }
+            do { try await saving.value }
+            catch let error as NotReplaced where moving != nil { notice = "Name und Zeit bleiben, wie sie waren. \(error.localizedDescription)" }
+            catch { reportUnsynced("Das Training", error) }
             await refresh()
         }
     }
-    /// Sichert ein geändertes Training, das jemand von Hand eingetragen hat.
-    func changeManualWorkout(_ workout: Workout) {
-        update(\.manualWorkouts) { list in if let i = list.firstIndex(where: { $0.id == workout.id }) { list[i] = workout } }
+    private func move(_ id: UUID, _ moving: (@MainActor (inout StrengthSession) -> Void)?) -> StrengthSession? {
+        guard let before = data.sessions.first(where: { $0.id == id }) else { return nil }
+        dropEntry(of: before)
+        guard let moving else { return before }
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { moving(&list[i]) } }
+        let after = data.sessions.first { $0.id == id }
+        moveTick(after)
+        return after
+    }
+    /// Den eigenen Eintrag gibt es in Apple Health nicht mehr. Bis zum nächsten Lesen stünde das Training sonst an beiden Tagen.
+    private func dropEntry(of session: StrengthSession) {
+        let day = DayKey(session.start)
+        func isEntry(_ workout: Workout) -> Bool { workout.strengthSessionID == session.id && workout.isFromThisPhone == true }
+        guard records[day]?.workouts.contains(where: isEntry) == true else { return }
+        records[day]?.workouts.removeAll(where: isEntry)
+        let ticket = cache.beginWrite()
+        cache.endWrite(ticket) { $0[day]?.workouts.removeAll(where: isEntry) }
+    }
+    /// Ändert ein Training, das jemand von Hand eingetragen hat, auf seinem aktuellen Stand.
+    func changeManualWorkout(_ id: UUID, _ change: (inout Workout) -> Void) {
+        update(\.manualWorkouts) { list in if let i = list.firstIndex(where: { $0.id == id }) { change(&list[i]) } }
+        moveTick(data.manualWorkouts.first { $0.id == id })
     }
     /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
+    /// Bleibt der Eintrag dort stehen, kommt das Training zurück: Ohne seine Sätze ließe er sich hier nie wieder löschen.
     func deleteSession(_ id: UUID) {
         guard let session = data.sessions.first(where: { $0.id == id }) else { return }
-        let all = data.sessions
-        if session.planTick != nil { update(\.plans, recompute: false) { $0.untick(session, among: all) } }
+        untick(session)
         update(\.sessions) { $0.removeAll { $0.id == id } }
+        dropEntry(of: session)
+        guard !showsSamples else { return }
+        let generation = dataGeneration
         Task {
-            do { if try await strengthBook.delete(id) { await refresh() } } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
+            do { if try await strengthBook.delete(id) { await refresh() } }
+            catch {
+                guard generation == dataGeneration, !data.sessions.contains(where: { $0.id == id }) else { return }
+                var back = session
+                if let tick = session.planTick { back.planTick = tickUnit(tick.unitID, in: tick.planID, on: DayKey(session.start)) }
+                let restored = back
+                update(\.sessions) { $0.append(restored) }
+                notice = "Das Training ließ sich nicht löschen. \(error.localizedDescription)"
+                await refresh()
+            }
         }
     }
 

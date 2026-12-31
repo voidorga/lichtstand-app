@@ -426,15 +426,34 @@ public extension StrengthSession {
         blocks = kept
     }
 
-    /// Verschiebt ein beendetes Training. Satzzeiten und Unterbrechungen wandern mit dem Beginn, danach gilt das neue Ende.
+    /// Vom ersten bis zum letzten festgehaltenen Satz. `nil` ohne Satzzeiten, etwa nachgetragen.
+    var setTimes: ClosedRange<Date>? {
+        let times: [Date] = blocks.flatMap(\.sets).flatMap { (set: StrengthSet) -> [Date] in [set.startedAt, set.finishedAt].compactMap { $0 } }
+        guard let first = times.min(), let last = times.max() else { return nil }
+        return first...last
+    }
+
+    /// Um so viel wandern die Satzzeiten bei einem neuen Beginn und Ende mit. Gleich lang heißt verschoben, sonst bleiben sie, wo sie waren, solange sie hineinpassen.
+    /// `nil`: Sie passen gar nicht hinein, dann stimmte die Zeit in den Sätzen nicht mehr. Eine Minute Spielraum, denn gewählt wird ohne Sekunden.
+    func shift(start new: Date, end last: Date) -> TimeInterval? {
+        let moved = new.timeIntervalSince(start)
+        guard let times = setTimes else { return moved }
+        let old = end.map { $0.timeIntervalSince(start) } ?? 0, isSameLength = abs(last.timeIntervalSince(new) - old) < 1
+        return (isSameLength ? [moved, 0] : [0, moved]).first {
+            times.lowerBound.addingTimeInterval($0 + 60) >= new && times.upperBound.addingTimeInterval($0 - 60) <= last
+        }
+    }
+
+    /// Neuer Beginn und neues Ende eines beendeten Trainings. Satzzeiten und Unterbrechungen wandern mit, wie `shift` es sagt, und liegen danach dazwischen.
     mutating func retime(start new: Date, end last: Date) {
-        let shift = new.timeIntervalSince(start)
+        let shift = self.shift(start: new, end: last) ?? new.timeIntervalSince(start)
+        func moved(_ date: Date) -> Date { max(date.addingTimeInterval(shift), new) }
         start = new
-        interruptions = interruptions?.map { TrainingInterruption(start: $0.start.addingTimeInterval(shift), end: $0.end?.addingTimeInterval(shift)) }
+        interruptions = interruptions?.map { TrainingInterruption(start: moved($0.start), end: $0.end.map(moved)) }.filter { $0.end.map { $0 > new } ?? true }
         for b in blocks.indices {
             for s in blocks[b].sets.indices {
-                blocks[b].sets[s].startedAt = blocks[b].sets[s].startedAt?.addingTimeInterval(shift)
-                blocks[b].sets[s].finishedAt = blocks[b].sets[s].finishedAt?.addingTimeInterval(shift)
+                blocks[b].sets[s].startedAt = blocks[b].sets[s].startedAt.map(moved)
+                blocks[b].sets[s].finishedAt = blocks[b].sets[s].finishedAt.map(moved)
             }
         }
         close(at: last)

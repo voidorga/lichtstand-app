@@ -19,6 +19,7 @@ struct TrainingView: View {
                 .trainingScreen()
                 .shownPage(.training)
                 .navigationBarTitleDisplayMode(.inline)
+                .modifier(TitelNachDemRollen(title: "Fitness", distance: 40))
                 .toolbar { bar }
                 .navigationDestination(item: $page) { page in StartZielSeite(target: page, day: $day) }
                 .planWeg($way)
@@ -33,12 +34,12 @@ struct TrainingView: View {
         ToolbarItem(placement: .topBarLeading) { Button("Kalender", systemImage: "calendar") { Haptic.tap.play(); page = .calendar } }
         ToolbarItem(placement: .topBarTrailing) {
             MehrMenu {
-                Button("Alle Trainings", systemImage: "clock.arrow.circlepath") { Haptic.tap.play(); page = .history }
-                Button("Trainingspläne", systemImage: "calendar.badge.clock") { Haptic.tap.play(); page = .allPlans }
-                Button("Routinen", systemImage: "list.bullet.rectangle") { Haptic.tap.play(); page = .routines }
-                Button("Übungen", systemImage: "figure.strengthtraining.traditional") { Haptic.tap.play(); page = .exercises }
+                Button("Alle Trainings", systemImage: "list.bullet") { Haptic.tap.play(); page = .history }
+                Button("Trainingspläne", systemImage: "flag") { Haptic.tap.play(); page = .allPlans }
+                Button("Routinen", systemImage: "dumbbell") { Haptic.tap.play(); page = .routines }
+                Button("Übungen", systemImage: "magnifyingglass") { Haptic.tap.play(); page = .exercises }
                 Divider()
-                Button("Fitness bearbeiten", systemImage: "slider.horizontal.3") { Haptic.tap.play(); isEditing = true }
+                Button("Fitness bearbeiten", systemImage: "line.3.horizontal.decrease") { Haptic.tap.play(); isEditing = true }
             }
         }
     }

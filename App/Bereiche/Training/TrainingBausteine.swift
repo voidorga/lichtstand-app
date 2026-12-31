@@ -82,6 +82,29 @@ struct TrainingSeite<Content: View>: View {
     }
 }
 
+/// Titel in der Kopfleiste, auf Wunsch mit einer Unterzeile, sobald der große Titel hinausgerollt ist.
+struct TitelNachDemRollen: ViewModifier {
+    let title: String
+    var detail: String?
+    /// So weit muss die Seite dafür rollen.
+    var distance: CGFloat = 66
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > distance } action: { _, new in isShown = new }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text(title).lineLimit(1).font(.headline).foregroundStyle(Theme.text)
+                        if let detail { Text(detail).lineLimit(1).font(.footnote).foregroundStyle(Theme.textSoft) }
+                    }
+                    .opacity(isShown ? 1 : 0).animation(.easeInOut(duration: 0.2), value: isShown).accessibilityHidden(true)
+                }
+            }
+    }
+}
+
 /// Rundes Symbol mit leichter Füllung.
 struct TrainingSymbol: View {
     let symbol: String, color: Color, size: CGFloat

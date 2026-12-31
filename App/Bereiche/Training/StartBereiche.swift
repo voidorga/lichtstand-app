@@ -448,7 +448,6 @@ struct StartAusdauer: View {
         Button { open(.endurance) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 StartKopf("Alle Aktivitäten")
-                Spacer(minLength: Theme.Space.s)
                 Text.ganz(value).massSchrift(20, .semibold).foregroundStyle(Theme.text)
                 Text.ganz(name).massSchrift(13).foregroundStyle(Theme.Fitness.caption)
             }
