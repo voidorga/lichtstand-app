@@ -16,6 +16,7 @@ struct TrainingBelastungView: View {
         AuswertungSeite {
             AuswertungSchalter(name: "Art der Belastung", options: [(.cardio, "Cardio"), (.muscular, "Muskulär")], selection: $kind)
             if let balance = model.output.analysis?.balance(kind) { filled(balance).padding(.top, 14) } else { empty.padding(.top, 70) }
+            if let report = model.output.training { TrainingStandKarte(report: report).padding(.top, Theme.Space.s) }
         }
         .navigationTitle("Trainingsbelastung")
     }

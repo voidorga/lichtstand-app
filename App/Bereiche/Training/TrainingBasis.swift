@@ -226,7 +226,12 @@ extension AppModel {
 
     /// Aktueller Stand eines Trainings, falls es sich seit dem Öffnen geändert hat.
     func currentWorkout(_ workout: Workout) -> Workout {
-        trainingActivities(on: DayKey(workout.start)).first { $0.id == workout.id } ?? workout
+        if let same = trainingActivities(on: DayKey(workout.start)).first(where: { $0.id == workout.id }) { return same }
+        // Nach dem Bearbeiten liegt es vielleicht an einem anderen Tag oder hat in Apple Health einen neuen Eintrag.
+        if let id = workout.strengthSessionID, let session = data.sessions.first(where: { $0.id == id }) {
+            return trainingActivities(on: DayKey(session.start)).first { strengthSession(for: $0)?.id == id } ?? workout
+        }
+        return data.manualWorkouts.first { $0.id == workout.id } ?? workout
     }
 
     func setTrainingEffort(_ effort: Double, for workout: Workout) {
@@ -284,6 +289,28 @@ extension AppModel {
         let measured = trainingActivities(on: DayKey(session.start)).first { $0.strengthSessionID != session.id && strengthSession(for: $0)?.id == session.id }?.energyKcal
         if let measured, measured > 0 { return (active: measured, isMeasured: true, total: estimate.map { measured + $0.total - $0.active }) }
         return estimate.map { (active: $0.active, isMeasured: false, total: $0.total) }
+    }
+
+    /// Die Zahlen eines Krafttrainings, im Abschluss und auf seiner Seite dieselben. Was fehlt, steht als „–“ da und nie als 0.
+    func values(of session: StrengthSession) -> [KraftWerte.Wert] {
+        let work = session.blocks.flatMap(\.sets).filter(\.kind.countsAsWork), reps = work.filter { !$0.isTimed }.map(\.reps).reduce(0, +)
+        // Unter einer halben Kilokalorie oder Sekunde stünde gerundet eine 0 da.
+        let energy = self.energy(of: session).flatMap { $0.active >= 0.5 ? $0 : nil }, lifting = session.secondsInSets.flatMap { $0 >= 0.5 ? $0 : nil }
+        return [
+            KraftWerte.Wert(name: "Aktive Dauer", text: lifting.map { TrainingText.length($0) }),
+            KraftWerte.Wert(name: "Gesamtdauer", text: TrainingText.length(session.activeSeconds(from: session.start, to: session.end ?? session.start))),
+            KraftWerte.Wert(name: "Wiederholungen", text: reps > 0 ? Format.number(Double(reps)) : nil),
+            KraftWerte.Wert(name: "Gewicht gesamt", text: session.volumeKg > 0 ? "\(Format.number(session.volumeKg)) kg" : nil),
+            KraftWerte.Wert(name: "Aktive Energie", text: energy.map { "\($0.isMeasured ? "" : "ca. ")\(Format.number($0.active)) kcal" }),
+            KraftWerte.Wert(name: "Energie gesamt", text: energy?.total.map { "ca. \(Format.number($0)) kcal" }),
+        ]
+    }
+
+    /// Das Training gehört ab jetzt zu dieser Routine, falls sie wirklich gesichert wurde.
+    func link(_ sessionID: UUID, to routineID: UUID) -> Bool {
+        guard data.routines.contains(where: { $0.id == routineID }) else { return false }
+        update(\.sessions, recompute: false) { list in if let i = list.firstIndex(where: { $0.id == sessionID }) { list[i].routineID = routineID } }
+        return true
     }
 
     // MARK: Plan
@@ -408,6 +435,11 @@ extension Array where Element == ExerciseBlock {
         let other = self[i + 1].supersetGroup
         for j in indices where j == i || j == i + 1 || (other != nil && self[j].supersetGroup == other) { self[j].supersetGroup = group }
         normalizeSupersets()
+    }
+    /// Mit der nächsten Übung. Die letzte verbindet sich mit der davor.
+    mutating func linkWithNeighbour(_ id: UUID) {
+        guard let i = firstIndex(where: { $0.id == id }) else { return }
+        linkWithNext(i + 1 < count ? id : self[Swift.max(i - 1, 0)].id)
     }
     /// Trennt die Kette hinter einer Übung. Was davor und dahinter noch zusammenhängt, bleibt zusammen.
     mutating func separate(after id: UUID) {

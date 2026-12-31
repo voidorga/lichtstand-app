@@ -44,7 +44,10 @@ struct VorDemStart: View {
         .untenFest(ground: Theme.Plan.unitGround) { bar(plan, item) }
         .planGrund(Theme.Plan.unit, to: Theme.Plan.unitGround, reach: 0.26)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if item.state != .done { ToolbarItem(placement: .topBarTrailing) { menu(plan, item, routine, canMove: days != nil) } } }
+        .toolbar {
+            // Hat ein Training die Einheit erledigt, gibt es hier nichts zu ändern: Der Haken geht mit dem Training.
+            if item.state != .done || unit.isDone { ToolbarItem(placement: .topBarTrailing) { menu(plan, item, routine, canMove: days != nil) } }
+        }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .day: if let days { PlanTagBlatt(plan: plan, unit: unit, day: item.day, range: days) }
@@ -128,18 +131,25 @@ struct VorDemStart: View {
     private func menu(_ plan: TrainingPlan, _ item: PlanProgress.Unit, _ routine: Routine?, canMove: Bool) -> some View {
         let unit = item.unit, isLocked = model.isWaiting(plan)
         return Menu("Mehr", systemImage: "ellipsis") {
-            Section {
-                if canMove { Button("Tag verschieben", systemImage: "calendar") { Haptic.tap.play(); sheet = .day }.disabled(isLocked) }
-                if unit.kind.isStrength {
-                    if routine != nil { Button("Routine bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
-                    if !model.data.routines.isEmpty { Button("Andere Routine nehmen", systemImage: "arrow.left.arrow.right") { Haptic.tap.play(); sheet = .routine }.disabled(isLocked) }
-                    Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); sheet = .settings }
-                }
-            }
-            if item.day >= model.day {
+            if item.state == .done {
+                Button("Haken entfernen", systemImage: "arrow.uturn.backward") { Haptic.tap.play(); model.setUnit(unit.id, in: plan.id, done: false) }.disabled(isLocked)
+            } else {
                 Section {
-                    if item.state == .skipped { Button("Doch machen", systemImage: "arrow.uturn.backward") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(isLocked) } else {
-                        Button(item.day == model.day ? "Heute auslassen" : "Auslassen", systemImage: "forward.end") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = true }; dismiss() }.disabled(isLocked)
+                    if canMove { Button("Tag verschieben", systemImage: "calendar") { Haptic.tap.play(); sheet = .day }.disabled(isLocked) }
+                    if unit.kind.isStrength {
+                        if routine != nil { Button("Routine bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
+                        if !model.data.routines.isEmpty { Button("Andere Routine nehmen", systemImage: "arrow.left.arrow.right") { Haptic.tap.play(); sheet = .routine }.disabled(isLocked) }
+                        Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); sheet = .settings }
+                    }
+                }
+                if item.day <= model.day, item.state != .skipped {
+                    Button("Als erledigt abhaken", systemImage: "checkmark") { Haptic.tap.play(); model.setUnit(unit.id, in: plan.id, done: true) }.disabled(isLocked)
+                }
+                if item.day >= model.day {
+                    Section {
+                        if item.state == .skipped { Button("Doch machen", systemImage: "arrow.uturn.backward") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(isLocked) } else {
+                            Button(item.day == model.day ? "Heute auslassen" : "Auslassen", systemImage: "forward.end") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = true }; dismiss() }.disabled(isLocked)
+                        }
                     }
                 }
             }

@@ -137,7 +137,7 @@ extension AnalysisPeriod {
     var stepName: String { switch step { case .day: "Tag"; case .week: "Woche"; case .month: "Monat" } }
 }
 
-private extension Pace {
+extension Pace {
     /// „6:12“ oder „24,3“.
     var trainingValue: String { unit == .kilometersPerHour ? Format.number(value, digits: 1) : TrainingText.clock(Int((value * 60).rounded())) }
     var trainingUnit: String {

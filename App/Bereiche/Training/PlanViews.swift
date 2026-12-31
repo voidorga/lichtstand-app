@@ -74,31 +74,6 @@ extension TrainingPlan {
     }
 }
 
-/// Einheit von Hand als erledigt markieren. Hat ein Training sie schon erledigt, steht der Haken fest.
-struct PlanHaken: View {
-    @Environment(AppModel.self) private var model
-    let unit: PlannedWorkout, planID: UUID, isCompleted: Bool
-
-    var body: some View {
-        if isCompleted, !unit.isDone {
-            mark(true).accessibilityElement().accessibilityLabel("\(unit.title) durch ein Training erledigt")
-        } else { button }
-    }
-
-    private func mark(_ isOn: Bool) -> some View {
-        Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(isOn ? Theme.good : Theme.textFaint)
-            .tapSquare()
-    }
-
-    private var button: some View {
-        Button { model.setUnit(unit.id, in: planID, done: !unit.isDone) } label: {
-            mark(unit.isDone)
-        }
-        .buttonStyle(.tap(.toggle))
-        .accessibilityLabel("\(unit.title) erledigt").accessibilityAddTraits(unit.isDone ? .isSelected : [])
-    }
-}
-
 /// Einen eigenen Plan bearbeiten. Neue entstehen in `PlanBauen`.
 struct PlanEditor: View {
     @Environment(AppModel.self) private var model

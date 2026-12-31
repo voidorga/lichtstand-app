@@ -156,48 +156,12 @@ struct TrainingKacheln<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        let column = GridItem(.flexible(), spacing: 10, alignment: .top)
-        LazyVGrid(columns: typeSize.isAccessibilitySize ? [column] : [column, column], spacing: 10) { content() }
+        let column = GridItem(.flexible(), spacing: 11, alignment: .top)
+        LazyVGrid(columns: typeSize.isAccessibilitySize ? [column] : [column, column], spacing: 11) { content() }
     }
 }
 
 // MARK: Eingaben
-
-/// Anstrengung 1–10 mit Worten. Ohne Auswahl bleibt der Wert offen.
-struct TrainingAnstrengung: View {
-    @Binding var value: Double?
-    private var selected: Int? { value.map { TrainingEffort.index($0) + 1 } }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(value.map { TrainingEffort.word($0) } ?? "Noch nicht eingeschätzt").font(.headline).foregroundStyle(value == nil ? Theme.textSoft : Theme.text)
-                Text.ganz(value.map { TrainingEffort.detail($0) } ?? "Wie hart hat es sich insgesamt angefühlt?").font(.subheadline).foregroundStyle(Theme.textSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityHidden(true)
-            row(1...5)
-            row(6...10)
-        }
-    }
-
-    private func row(_ range: ClosedRange<Int>) -> some View {
-        HStack(spacing: Theme.Space.s) { ForEach(Array(range), id: \.self) { step in button(step) } }
-    }
-
-    private func button(_ step: Int) -> some View {
-        let isOn = selected == step
-        return Button { value = Double(step) } label: {
-            Text.ganz("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
-        }
-        .buttonStyle(.tap(.select))
-        .accessibilityLabel("Anstrengung \(step) von 10, \(TrainingEffort.words[step - 1])")
-        .accessibilityHint(TrainingEffort.details[step - 1])
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
 
 /// Knopf zum An- und Abwählen in einem Raster, z. B. Dauer, Scheiben, Muskeln.
 struct TrainingWahl: View {
@@ -363,7 +327,7 @@ struct TrainingReihenfolge: View {
 }
 
 /// Zeile einer Liste ohne deren Grund, Linien und Ränder.
-private struct FreieZeile: ViewModifier {
+struct FreieZeile: ViewModifier {
     let bottom: CGFloat
     func body(content: Content) -> some View {
         content.listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.l, bottom: bottom, trailing: Theme.Space.l))
