@@ -250,7 +250,8 @@ private func routine(_ name: String, _ category: String? = nil, pinned: Bool? = 
         let entries = history(all.reversed()).entries
         #expect(entries.map(\.id) == all.reversed().map(\.id) && entries[0].title == "Beine")
         func record(_ entry: ExerciseHistory.Entry) -> Int? { entry.sets.firstIndex { $0.id == entry.recordID } }
-        #expect(entries.map(record) == [1, nil, 0, nil, 0, nil])
+        // 50 kg × 20 liegt über dem Bereich der Schätzung, ist aber das größte Volumen eines Satzes. Auch dafür steht im Training „Neuer Rekord“.
+        #expect(entries.map(record) == [1, 0, 0, nil, 0, nil])
         #expect(entries[4].volumeKg == 55 * 23)
     }
 
