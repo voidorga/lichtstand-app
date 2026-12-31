@@ -2,9 +2,58 @@
 import SwiftUI
 
 /// Ruhige Glaskante für Kapseln und Fenster, die keine Karte sind: Licht von oben, unten kaum. Karten bringen ihre Kante mit, andere Flächen nehmen `glassRim(radius:)`. Dort bewegt sich das Licht.
-public enum GlassEdge {
-    public static let gradient = LinearGradient(stops: [.init(color: .white.opacity(0.42), location: 0), .init(color: .white.opacity(0.18), location: 0.3),
-                                                        .init(color: .white.opacity(0.08), location: 0.7), .init(color: .white.opacity(0.06), location: 1)], startPoint: .top, endPoint: .bottom)
+/// Ohne Glas ist es eine gleichmäßige Linie, sonst verschwänden die Ränder gestapelter Karten.
+public struct GlassEdge<Outline: InsettableShape>: View {
+    private let shape: Outline
+    @ActiveGlass private var glass
+    public init(_ shape: Outline) { self.shape = shape }
+    public var body: some View {
+        if glass.isOn { shape.strokeBorder(gradient, lineWidth: 1) } else { shape.strokeBorder(Theme.solidEdge, lineWidth: 1) }
+    }
+    private var gradient: LinearGradient {
+        LinearGradient(stops: [.init(color: .white.opacity(0.42), location: 0), .init(color: .white.opacity(0.18), location: 0.3),
+                               .init(color: .white.opacity(0.08), location: 0.7), .init(color: .white.opacity(0.06), location: 1)], startPoint: .top, endPoint: .bottom)
+    }
+}
+
+public extension View {
+    /// Der einzige Weg zu `glassEffect`. Ohne Glas liegt dort eine feste Fläche in `solid` mit einer ruhigen Linie.
+    func glassSurface(_ glass: Glass = .regular, in shape: some InsettableShape, solid: Color = Theme.cardStrong) -> some View {
+        modifier(GlassSurface(effect: glass, shape: shape, solid: solid))
+    }
+
+    /// Der einzige Weg zum Glasknopf von iOS. Ohne Glas eine feste Kapsel in derselben Größe. Die Haptik spielt wie bisher in der Handlung.
+    func glassButton() -> some View { modifier(GlassButton()) }
+}
+
+private struct GlassSurface<Outline: InsettableShape>: ViewModifier {
+    let effect: Glass, shape: Outline, solid: Color
+    @ActiveGlass private var glass
+    /// Kein `if` um den Inhalt: Ein Textfeld darin verlöre beim Umschalten seinen Text.
+    func body(content: Content) -> some View {
+        content.glassEffect(glass.isOn ? effect : .identity, in: shape)
+            .background { if !glass.isOn { shape.fill(solid).overlay { shape.strokeBorder(Theme.solidEdge, lineWidth: 1) } } }
+    }
+}
+
+private struct GlassButton: ViewModifier {
+    @ActiveGlass private var glass
+    func body(content: Content) -> some View {
+        if glass.isOn { content.buttonStyle(.glass) } else { content.buttonStyle(SolidButtonStyle()) }
+    }
+}
+
+/// Feste Kapsel statt des Glasknopfs von iOS.
+private struct SolidButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+    func makeBody(configuration: Configuration) -> some View {
+        let isLarge = controlSize == .large || controlSize == .extraLarge
+        configuration.label.padding(.horizontal, isLarge ? Theme.Space.l : Theme.Space.m).padding(.vertical, isLarge ? Theme.Space.m : 6)
+            .frame(minHeight: isLarge ? 50 : 44)
+            .background { Capsule().fill(Theme.cardStrong).overlay { Capsule().strokeBorder(Theme.solidEdge, lineWidth: 1) } }
+            .contentShape(.capsule).opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.5).pressHaptic(nil, isPressed: configuration.isPressed)
+    }
 }
 
 /// Farbwelt der Karten. Die Schlafseite stellt mit `.environment(\.cardSurface, .night)` auf Nachtblau um.
@@ -37,7 +86,7 @@ private struct Rim: ViewModifier {
     @Environment(\.cardSurface) private var surface
     func body(content: Content) -> some View {
         content.overlay {
-            GlassRim(shape: RoundedRectangle(cornerRadius: radius, style: .continuous), line: line ?? surface.edge, strength: 0.46)
+            GlassRim(shape: RoundedRectangle(cornerRadius: radius, style: .continuous), line: line ?? surface.edge, strength: 0.46, keepsLine: line != nil)
                 .overlay(alignment: .top) { GlassSheen.top(radius: radius) }.allowsHitTesting(false)
         }
     }

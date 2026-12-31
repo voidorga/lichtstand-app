@@ -14,9 +14,9 @@ final class KopfleisteTests: XCTestCase {
     /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
     private static let fitsLarge: Set = [
         "altersverlauf", "datenSichern", "health", "kalenderblatt", "koffeinSeite", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "mitteilungen", "muskeln", "naehrwerte",
-        "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "uebersicht", "verlauf", "weckerStellen", "zielGewicht", "zielKalorien", "zielWasser", "zyklusEinstellungen"
+        "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "verlauf", "weckerStellen", "zielGewicht", "zielKalorien", "zielWasser", "zyklusEinstellungen"
     ]
-    private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "uebersicht", "zielGewicht", "zielKalorien", "zielWasser", "zyklusEinstellungen"]
+    private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "zielGewicht", "zielKalorien", "zielWasser", "zyklusEinstellungen"]
 
     /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
     private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }
@@ -41,7 +41,7 @@ final class KopfleisteTests: XCTestCase {
         }
     }
     func testTagesseiten() { roll(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "puls", "einblicke", "verlauf", "trainingsdetail", "kalenderblatt"]) }
-    func testEinstellungen() { roll(["einstellungen", "profil", "uebersicht", "mitteilungen", "datenSichern", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
+    func testEinstellungen() { roll(["einstellungen", "profil", "appearance", "mitteilungen", "datenSichern", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
     func testTraining() {
         roll(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer"])
     }

@@ -1,7 +1,28 @@
+import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Himmel hinter der Übersicht, passend zu Wetter und Tageszeit. Läuft nach unten in das Graphit der Seite aus.
+/// Was unter Appearance für die Übersicht gewählt ist, auch hinter ihrem Platzhalter beim Laden.
+struct UebersichtKulisse: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        switch model.data.settings.scenery {
+        case .weather: TimelineView(.everyMinute) { time in SkyBackdrop(weather: weather?.symbol, daytime: daytime(at: time.date)) }
+        // Etwas dunkler als hinter der Belastung, weil hier kleine Schrift auf dem Bild steht. Darunter läuft es ins Graphit aus.
+        case .dunes: Backdrop(image: .landschaftDuenen, height: 480, shade: 0.34)
+        case .sky: Backdrop(image: .himmelKlar, height: 480, shade: 0.34)
+        case .none: Theme.page.ignoresSafeArea().accessibilityHidden(true)
+        }
+    }
+
+    private var weather: WeatherService.Current? { model.data.settings.weatherEnabled ? WeatherService.shared.current : nil }
+
+    /// Mit Wetter nach der Sonne am Ort, sonst nach der Uhr. Die Begrüßung geht immer nach der Uhr.
+    private func daytime(at now: Date) -> Daytime { weather.map { Daytime($0.sun.light(at: now)) } ?? .at(model.clock) }
+}
+
+/// Himmel, passend zu Wetter und Tageszeit. Läuft nach unten in das Graphit der Seite aus.
 struct SkyBackdrop: View {
     /// SF Symbol des aktuellen Wetters, `nil` ohne Wetterdaten.
     let weather: String?

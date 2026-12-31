@@ -64,7 +64,7 @@ struct HinweisStapel: View {
     }
     private func edge(inset: CGFloat, drop: CGFloat, opacity: Double) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-        return shape.fill(Theme.card).overlay { shape.strokeBorder(GlassEdge.gradient, lineWidth: 1) }
+        return shape.fill(Theme.card).overlay { GlassEdge(shape) }
             .frame(height: 60).padding(.horizontal, inset).offset(y: drop).opacity(opacity)
     }
 

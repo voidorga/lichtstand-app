@@ -141,23 +141,31 @@ struct WetterBlatt: View {
 /// Apples Zeichen und der Weg zur Rechtsseite mit allen Datenquellen. Ohne Antwort von Apple steht das Zeichen als Text da.
 struct WetterQuelle: View {
     var alignment = HorizontalAlignment.center
+    /// Zeichen links und Verweis rechts, in großer Schrift untereinander.
+    var isWide = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 14
 
     var body: some View {
         let source = WeatherService.shared.source
         Link(destination: source.legalPage) {
-            VStack(alignment: alignment, spacing: Theme.Space.xs) {
+            layout {
                 AsyncImage(url: scheme == .dark ? source.darkMark : source.lightMark) { image in
                     image.resizable().scaledToFit().frame(height: height).accessibilityLabel("Apple Weather")
                 } placeholder: {
                     Text.ganz(WeatherService.mark, spoken: "Apple Weather").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
                 }
+                if isWide, !typeSize.isAccessibilitySize { Spacer(minLength: Theme.Space.m) }
                 Text.ganz("Quellen der Wetterdaten").font(.footnote.weight(.medium)).foregroundStyle(Theme.accent)
             }
             .multilineTextAlignment(alignment == .center ? .center : .leading)
             .tapArea(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
         }
         .linkHaptic()
+    }
+
+    private var layout: AnyLayout {
+        isWide && !typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(alignment: alignment, spacing: Theme.Space.xs))
     }
 }

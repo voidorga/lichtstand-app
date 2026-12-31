@@ -69,7 +69,7 @@ struct OffeneCheckIns: View {
                 Label { Text.ganz(isLarge ? checkIn.title : full).lineLimit(isLarge ? 2 : nil).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "bell.fill").foregroundStyle(Theme.load) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             }
-            .buttonStyle(.glass).padding(.horizontal, Theme.Space.l).accessibilityLabel(full).accessibilityHint("Stellt dem Assistenten deine Aufgabe in einem neuen Gespräch").accessibilityIdentifier("check-in-offen")
+            .glassButton().padding(.horizontal, Theme.Space.l).accessibilityLabel(full).accessibilityHint("Stellt dem Assistenten deine Aufgabe in einem neuen Gespräch").accessibilityIdentifier("check-in-offen")
         }
     }
 

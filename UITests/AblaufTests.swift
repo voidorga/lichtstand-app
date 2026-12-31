@@ -591,7 +591,7 @@ final class AblaufTests: XCTestCase {
         for group in ["Allgemein", "Verbindungen"] { user.expect(exactly: group, timeout: 20) }
         user.settle(); user.photograph("einstellungen-oben", in: self)
         let rows: [(row: String, title: String, sentence: String, name: String)] = [
-            ("Profil", "Profil", "Zielwerte", "profil"), ("Übersicht", "Übersicht", "Quellen der Wetterdaten", "uebersicht"), ("Mitteilungen", "Mitteilungen", "Morgenbericht", "mitteilungen"),
+            ("Profil", "Profil", "Zielwerte", "profil"), ("Appearance", "Appearance", "Wetter anzeigen", "appearance"), ("Mitteilungen", "Mitteilungen", "Morgenbericht", "mitteilungen"),
             ("Wecker", "Wecker", "Klingelt spätestens", "wecker"), ("Zyklus", "Zyklus", "Zykluskalender", "zyklus"), ("Apple Health", "Apple Health", "", "health"),
             ("Kalender", "Kalender", "Geplante Trainings eintragen", "kalender"), ("Lichtstand Intelligence", "Lichtstand Intelligence", "Ohne Sprachmodell", "assistent"), ("Änderungen", "Änderungen", "", "aenderungen"),
             ("Daten sichern", "Daten sichern", "Mit Tageswerten", "sichern"), ("Wie wird gerechnet", "Wie wird gerechnet?", "Erholung", "rechnung"), ("Datenquellen und Lizenzen", "Datenquellen", "", "quellen")
@@ -614,7 +614,7 @@ final class AblaufTests: XCTestCase {
         let options = ["-eigene", "-frisch", "-zugriffgefragt", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         let user = Bediener("einstellungen", options: options)
         user.expect("Geburtsdatum fehlt", timeout: 20); user.settle(); user.photograph("einstellungen-gross", pages: 14, in: self)
-        for (row, title, name) in [("Dein Profil", "Profil", "profil"), ("Übersicht", "Übersicht", "uebersicht"), ("Mitteilungen", "Mitteilungen", "mitteilungen"), ("Daten sichern", "Daten sichern", "sichern")] {
+        for (row, title, name) in [("Dein Profil", "Profil", "profil"), ("Appearance", "Appearance", "appearance"), ("Mitteilungen", "Mitteilungen", "mitteilungen"), ("Daten sichern", "Daten sichern", "sichern")] {
             let page = Bediener("einstellungen", options: options)
             // Die Karte heißt für VoiceOver „Profil“.
             page.tap(name == "profil" ? "Profil" : row)
@@ -1034,6 +1034,68 @@ final class AblaufTests: XCTestCase {
         let user = Bediener("heute", options: ["-wetterfall", "fehler"])
         user.tap("Wetter nicht geladen"); user.expect("Erneut versuchen"); user.settle(); user.photograph("wetter-fehler-blatt", in: self)
         user.tap("Erneut versuchen"); user.expect("Bedeckt in Hamburg"); user.expect("Apple Weather")
+    }
+
+    /// Alle vier Abschnitte unter Appearance: Jede Wahl wirkt sofort, spielt genau eine Haptik und steht nach dem Zurückkommen noch da.
+    func testAppearance() {
+        let user = Bediener("einstellungen", options: ["-wetter"])
+        user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.expect("Quellen der Wetterdaten"); user.settle()
+        let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
+        user.photograph("appearance", pages: 4, in: self)
+        user.toggle("Wetter anzeigen", until: "folgt nur der Uhrzeit")
+        XCTAssertTrue(user.element("Quellen der Wetterdaten").waitForNonExistence(timeout: 10), "Ohne Wetter steht dort noch eine Quelle")
+        user.settle(); user.photograph("appearance-ohne-wetter", in: self)
+
+        for (name, sentence) in [("Himmel", "immer derselbe klare Himmel"), ("Keine", "ein ruhiger, dunkler Grund"), ("Dünen", "immer die Dünen")] {
+            let tile = user.app.buttons[name].firstMatch; _ = user.reach(tile)
+            user.feel("Kulisse \(name)") { user.tap(tile) { user.element(sentence).waitForExistence(timeout: 10) } }
+            XCTAssertTrue(tile.isSelected, "„\(name)“ ist nicht als gewählt gekennzeichnet")
+        }
+
+        let off = user.app.buttons["Ohne Glas"].firstMatch, on = user.app.buttons["Mit Glas"].firstMatch, tilt = user.element("Licht folgt der Neigung", in: .switch)
+        _ = user.reach(off); user.feel("Ohne Glas") { user.tap(off) { off.isSelected } }
+        XCTAssertFalse(on.isSelected, "Beide Glasarten sind gewählt")
+        user.expectBelow("Oben ist „Ohne Glas“ gewählt")
+        XCTAssertFalse(tilt.isEnabled, "Ohne Glas lässt sich das Licht noch schalten"); XCTAssertEqual(tilt.value as? String, "0")
+        user.settle(); user.photograph("appearance-ohne-glas", in: self)
+
+        let bar = user.app.navigationBars["Appearance"]
+        user.tap(bar.buttons.firstMatch) { user.app.navigationBars["Einstellungen"].waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("appearance-ohne-glas-einstellungen", in: self)
+        user.tap("Appearance"); user.expect("Wetter anzeigen"); user.settle()
+        XCTAssertTrue(user.app.buttons["Dünen"].firstMatch.isSelected, "Die Kulisse ist nach dem Zurückkommen vergessen")
+        _ = user.reach(on); XCTAssertTrue(off.isSelected, "„Ohne Glas“ ist nach dem Zurückkommen vergessen")
+        // Die eigene Wahl beim Licht hat die Sperre überstanden.
+        user.tap(on) { on.isSelected }
+        user.expectBelow("Der Glanz auf dem Glas wandert")
+        XCTAssertTrue(tilt.isEnabled, "Mit Glas ist das Licht noch gesperrt"); XCTAssertEqual(tilt.value as? String, "1")
+    }
+
+    /// „Transparenz reduzieren“ und „Bewegung reduzieren“ sperren, was dann nichts bewirkt, und nennen den Grund.
+    func testAppearanceGesperrt() {
+        for (option, sentence, locksGlass) in [("-transparenz-reduziert", "Ohne Glas gibt es keinen Glanz", true), ("-bewegung-reduziert", "Deshalb bleibt das Licht ruhig", false)] {
+            let user = Bediener("einstellungen", options: [option])
+            user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20)
+            let off = user.app.buttons["Ohne Glas"].firstMatch; _ = user.reach(off)
+            XCTAssertEqual(off.isEnabled, !locksGlass, "\(option): Die Glasoptik"); XCTAssertEqual(off.isSelected, locksGlass, "\(option): „Ohne Glas“")
+            if locksGlass { user.expectBelow("Deshalb gilt hier „Ohne Glas“") }
+            user.expectBelow(sentence)
+            let tilt = user.element("Licht folgt der Neigung", in: .switch)
+            XCTAssertFalse(tilt.isEnabled, "\(option): Das Licht lässt sich noch schalten"); XCTAssertEqual(tilt.value as? String, "0")
+            user.settle(); user.photograph("appearance\(option)", in: self)
+        }
+    }
+
+    /// Ohne Standort und nach einem Ladefehler steht der Grund unter dem Schalter, mit dem Weg heraus.
+    func testAppearanceWetterFehlt() {
+        let denied = Bediener("einstellungen", options: ["-wetterfall", "gesperrt"])
+        denied.tap("Appearance"); denied.expect("fehlt der Standort", timeout: 20); denied.expect("iPhone-Einstellungen öffnen"); denied.settle()
+        XCTAssertFalse(denied.element("Quellen der Wetterdaten").exists, "Ohne Wetter steht dort eine Quelle")
+        denied.photograph("appearance-wetter-gesperrt", in: self)
+        let user = Bediener("einstellungen", options: ["-wetterfall", "fehler"])
+        user.tap("Appearance"); user.expect("ließ sich nicht laden", timeout: 20); user.settle(); user.photograph("appearance-wetter-fehler", in: self)
+        user.tap("Erneut versuchen"); user.expect("Quellen der Wetterdaten")
+        XCTAssertFalse(user.element("ließ sich nicht laden").exists, "Der Fehler steht nach dem Laden noch da")
     }
 
     /// Auf Fitness führt die Temperatur auch zur Quelle.
