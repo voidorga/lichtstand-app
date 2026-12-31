@@ -38,6 +38,9 @@ jobs:
           echo "$out" | tee -a "$GITHUB_OUTPUT"
       # Für den Vergleich des Vertrags mit main.
       - run: git -c safe.directory='*' fetch --depth 1 origin main:refs/remotes/origin/main
+      # Für den Vergleich der Haptik-Ausnahmen mit dem Zielzweig des PR.
+      - if: github.base_ref != '' && github.base_ref != 'main'
+        run: git -c safe.directory='*' fetch --depth 1 origin "$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
       - run: Scripts/pruefe.sh
       - run: Scripts/kern.sh
   app:

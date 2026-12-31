@@ -141,6 +141,7 @@ private struct RechnungThema: View {
                         }
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).tapArea()
                     }
+                    .linkHaptic()
                 }
             }
         }
@@ -180,7 +181,10 @@ struct QuellenView: View {
         Section(ganz: title) {
             Text.ganz(text).foregroundStyle(Theme.text)
             ForEach(links, id: \.address) { link in
-                if let url = URL(string: link.address) { Link(destination: url) { Text.ganz(link.name) } }
+                if let url = URL(string: link.address) {
+                    Link(destination: url) { Text.ganz(link.name) }
+                        .linkHaptic()
+                }
             }
         }
         .listRowBackground(Theme.card)

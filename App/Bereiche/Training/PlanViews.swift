@@ -37,7 +37,7 @@ struct PlaeneView: View {
         .trainingScreen()
         .navigationTitle("Pläne").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { editing = Self.empty() } label: { Image(systemName: "plus") }.accessibilityLabel("Eigenen Plan erstellen") }
+            ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); editing = Self.empty() } label: { Image(systemName: "plus") }.accessibilityLabel("Eigenen Plan erstellen") }
         }
         .sheet(item: $editing) { plan in PlanEditor(plan: plan, isNew: true) }
         .onAppear { if templates.isEmpty { templates = StarterPlans.all(start: DayKey.today.trainingMonday) } }
@@ -195,7 +195,7 @@ struct PlanVorlageView: View {
         }
         .untenFest {
             TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
-                .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { begin() }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
+                .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { Haptic.tap.play(); begin() }; Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false } } message: {
                     Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
                 }
                 .disabled(model.isWaiting(template))
@@ -250,7 +250,7 @@ struct PlanHaken: View {
         Button { model.setUnit(unit.id, in: planID, done: !unit.isDone) } label: {
             mark(unit.isDone)
         }
-        .buttonStyle(.plain).haptic(.toggle, trigger: unit.isDone)
+        .buttonStyle(.tap(.toggle))
         .accessibilityLabel("\(unit.title) erledigt").accessibilityAddTraits(unit.isDone ? .isSelected : [])
     }
 }
@@ -279,7 +279,7 @@ struct PlanDetailView: View {
         .toolbar { if let plan { ToolbarItem(placement: .primaryAction) { menu(plan) } } }
         .sheet(item: $editing) { plan in PlanEditor(plan: plan, isNew: false) }
         .confirmationDialog("Plan beenden?", isPresented: $asksFinish, titleVisibility: .visible) {
-            Button("Beenden") { if let plan { var next = plan; next.status = .finished; model.savePlan(next, since: plan) } }
+            Button("Beenden") { Haptic.tap.play(); if let plan { var next = plan; next.status = .finished; model.savePlan(next, since: plan) } }
         } message: { Text("Offene Einheiten bleiben offen. Deine Trainings bleiben.") }
     }
 
@@ -321,7 +321,7 @@ struct PlanDetailView: View {
     private func startButton(_ title: String, _ plan: TrainingPlan) -> some View {
         TrainingHauptknopf(title, symbol: "play.fill") { if model.activePlan == nil { activate(plan) } else { asksReplace = true } }
             .disabled(plan.trainingUnits.isEmpty || model.isWaiting(plan))
-            .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { activate(plan) }; Button("Abbrechen", role: .cancel) { asksReplace = false } } message: {
+            .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { Haptic.tap.play(); activate(plan) }; Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false } } message: {
                 Text("„\(model.activePlan?.name ?? "")“ wird pausiert.")
             }
     }
@@ -342,16 +342,16 @@ struct PlanDetailView: View {
 
     private func menu(_ plan: TrainingPlan) -> some View {
         Menu {
-            Button("Bearbeiten", systemImage: "pencil") { editing = plan }
+            Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); editing = plan }
             if plan.status == .active {
-                Button("Pausieren", systemImage: "pause") { var next = plan; next.status = .paused; model.savePlan(next, since: plan) }.disabled(model.isWaiting(plan))
-                Button("Beenden", systemImage: "flag.checkered") { asksFinish = true }.disabled(model.isWaiting(plan))
+                Button("Pausieren", systemImage: "pause") { Haptic.tap.play(); var next = plan; next.status = .paused; model.savePlan(next, since: plan) }.disabled(model.isWaiting(plan))
+                Button("Beenden", systemImage: "flag.checkered") { Haptic.tap.play(); asksFinish = true }.disabled(model.isWaiting(plan))
             }
-            Button("Löschen", systemImage: "trash", role: .destructive) { asksDelete = true }
+            Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true }
         } label: { Image(systemName: "ellipsis") }
         .accessibilityLabel("Optionen für den Plan")
         .confirmationDialog("Plan löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) { model.update(\.plans, recompute: false) { $0.removeAll { $0.id == planID } }; dismiss() }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.update(\.plans, recompute: false) { $0.removeAll { $0.id == planID } }; dismiss() }
         } message: { Text("Deine Trainings und eigenen Routinen bleiben.") }
     }
 }
@@ -408,9 +408,9 @@ struct PlanEditor: View {
     private func week(_ index: Int) -> some View {
         TrainingAbschnitt(TrainingText.week(index)) {
             Menu {
-                Button("Woche duplizieren", systemImage: "plus.square.on.square") { duplicateWeek(index) }.disabled(draft.weeks.count >= Self.mostWeeks)
-                Button("Woche hinzufügen", systemImage: "plus") { addWeek() }.disabled(draft.weeks.count >= Self.mostWeeks)
-                if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { draft.weeks.remove(at: index) } }
+                Button("Woche duplizieren", systemImage: "plus.square.on.square") { Haptic.tap.play(); duplicateWeek(index) }.disabled(draft.weeks.count >= Self.mostWeeks)
+                Button("Woche hinzufügen", systemImage: "plus") { Haptic.tap.play(); addWeek() }.disabled(draft.weeks.count >= Self.mostWeeks)
+                if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); draft.weeks.remove(at: index) } }
             } label: { Image(systemName: "ellipsis").tapSquare() }
             .accessibilityLabel("Optionen für Woche \(index + 1)")
         } content: {
@@ -455,10 +455,10 @@ struct PlanEditor: View {
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Abbrechen") { if draft == original { dismiss() } else { asksDiscard = true } }
-                .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { dismiss() } }
+            Button("Abbrechen") { Haptic.tap.play(); if draft == original { dismiss() } else { asksDiscard = true } }
+                .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() } }
         }
-        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(cleanName.isEmpty || draft.trainingUnits.isEmpty) }
+        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }).disabled(cleanName.isEmpty || draft.trainingUnits.isEmpty) }
     }
 
     private func duplicateWeek(_ index: Int) {

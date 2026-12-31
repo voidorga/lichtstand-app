@@ -52,7 +52,7 @@ struct Notrufblock: View {
                     .lineLimit(1).padding(.horizontal, Theme.Space.m).tapArea().background(Theme.cardStrong, in: .capsule)
             }
             // In einer Formularzeile löste sonst ein Tipp irgendwo alle Knöpfe aus.
-            .buttonStyle(.borderless).accessibilityLabel(line.spoken)
+            .buttonStyle(.tap).accessibilityLabel(line.spoken)
         }
     }
 }
@@ -86,7 +86,7 @@ struct Notrufzeile: View {
             }
             .fixedSize().tapArea(isWide: true)
         }
-        .buttonStyle(.borderless).accessibilityLabel(lead.isEmpty ? "112 anrufen" : "Im Notfall 112 anrufen").accessibilityInputLabels(["112", "Ruf die 112", "112 anrufen"]).accessibilityIdentifier("notruf-fest")
+        .buttonStyle(.tap).accessibilityLabel(lead.isEmpty ? "112 anrufen" : "Im Notfall 112 anrufen").accessibilityInputLabels(["112", "Ruf die 112", "112 anrufen"]).accessibilityIdentifier("notruf-fest")
         .accessibilityShowsLargeContentViewer { Label("Notruf 112", systemImage: "phone.fill") }
     }
 }
@@ -169,7 +169,7 @@ struct Textblatt<Content: View, Actions: View>: View {
             .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
             .untenFest(actions(), margins: EdgeInsets(top: Theme.Space.s, leading: Theme.Space.xl, bottom: Theme.Space.s, trailing: Theme.Space.xl)) { barHeight = $0 }
             .pageBackground(glow, strength: 0.16)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .blattHoehe(detents)
     }

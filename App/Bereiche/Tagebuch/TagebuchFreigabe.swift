@@ -45,7 +45,7 @@ struct TagebuchFreigabeView: View {
                     if hasOwn { FreigabeSchalter() } else {
                         Text.ganz("Du hast noch keine eigenen Einträge.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
-                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { showsNew = true }.formularZeile()
+                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { Haptic.tap.play(); showsNew = true }.formularZeile()
                 } header: { FormTitel("Deine eigenen Einträge") } footer: { Text.ganz(FreigabeSchalter.note) }
                 .listRowBackground(Theme.card)
                 Section {

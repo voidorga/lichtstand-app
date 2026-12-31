@@ -9,7 +9,7 @@ struct GeburtsdatumZeile: View {
     @State private var isOpen = false
 
     var body: some View {
-        Button { isOpen = true } label: {
+        Button { Haptic.tap.play(); isOpen = true } label: {
             Group {
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: Theme.Space.xs) { name; value }.frame(maxWidth: .infinity, alignment: .leading)

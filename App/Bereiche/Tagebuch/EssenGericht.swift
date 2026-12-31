@@ -34,8 +34,10 @@ struct EssenGerichtView: View {
             .navigationTitle(isNew ? "Neues Gericht" : "Gericht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { store() }.disabled(!isComplete) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern") { Haptic.tap.play(); store() }.disabled(!isComplete)
+                }
             }
             .sheet(isPresented: $showSearch) {
                 EssenEintragenView(ingredient: { food, grams in
@@ -49,7 +51,7 @@ struct EssenGerichtView: View {
     private var general: some View {
         Section {
             TextField(leise: "Name", text: $recipe.name).formularZeile()
-            Stepper(value: $recipe.portions, in: 1...50) {
+            Stepper(value: $recipe.portions.haptic(.select), in: 1...50) {
                 Text.ganz(recipe.portions == 1 ? "Ergibt 1 Portion" : "Ergibt \(recipe.portions) Portionen")
             }
         }
@@ -60,10 +62,10 @@ struct EssenGerichtView: View {
         Section {
             ForEach($recipe.ingredients) { $item in
                 EssenZutatZeile(food: item.food, note: item.food.brand, grams: $item.grams) {
-                    Button("Entfernen", systemImage: "trash", role: .destructive) { remove(item.id) }
+                    Button("Entfernen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); remove(item.id) }
                 }
             }
-            Button(ganz: "Zutat hinzufügen", systemImage: "plus") { showSearch = true }.formularZeile()
+            Button(ganz: "Zutat hinzufügen", systemImage: "plus") { Haptic.tap.play(); showSearch = true }.formularZeile()
         } header: {
             InfoKopf(title: "Zutaten", paragraphs: ["Gib die Mengen für das ganze Gericht an, nicht für eine Portion."]
                 + (isNew ? [] : ["Änderungen gelten für neue Einträge. Schon eingetragene Mahlzeiten behalten ihre Werte."]))
@@ -86,10 +88,11 @@ struct EssenGerichtView: View {
 
     private var deletion: some View {
         Section {
-            Button(ganz: "Gericht löschen", systemImage: "trash", role: .destructive) { confirmsDelete = true }
+            Button(ganz: "Gericht löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); confirmsDelete = true }
                 .foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
                 .confirmationDialog("Gericht löschen?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                     Button("„\(recipe.name)“ löschen", role: .destructive) {
+                        Haptic.tap.play()
                         model.deleteRecipe(recipe)
                         dismiss()
                     }

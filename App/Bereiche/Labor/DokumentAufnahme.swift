@@ -24,12 +24,12 @@ struct DokumentMenue<Title: View>: View {
     var body: some View {
         Menu {
             // Im Simulator gibt es keinen Scanner.
-            if VNDocumentCameraViewController.isSupported { Button("Scannen", systemImage: "doc.viewfinder") { source = .scan } }
-            Button("Fotos auswählen", systemImage: "photo.on.rectangle") { source = .photos }
-            Button("Datei auswählen", systemImage: "folder") { source = .file }
-            if let pick { Button("Abgelegtes Dokument", systemImage: "tray.full", action: pick) }
+            if VNDocumentCameraViewController.isSupported { Button("Scannen", systemImage: "doc.viewfinder") { Haptic.tap.play(); source = .scan } }
+            Button("Fotos auswählen", systemImage: "photo.on.rectangle") { Haptic.tap.play(); source = .photos }
+            Button("Datei auswählen", systemImage: "folder") { Haptic.tap.play(); source = .file }
+            if let pick { Button("Abgelegtes Dokument", systemImage: "tray.full", action: { Haptic.tap.play(); pick() }) }
             #if DEBUG
-            if Pruefansicht.addsSampleDocument || Pruefansicht.sampleReport != nil { Button("Probedokument", systemImage: "doc") { source = .sample } }
+            if Pruefansicht.addsSampleDocument || Pruefansicht.sampleReport != nil { Button("Probedokument", systemImage: "doc") { Haptic.tap.play(); source = .sample } }
             #endif
         } label: { title() }
     }
@@ -80,17 +80,16 @@ private struct DokumentAufnahme: ViewModifier {
                 }
             }
             .rueckfrage("Kein Zugriff auf die Kamera", isPresented: $isDenied) {
-                Button("Einstellungen öffnen") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
-                Button("Abbrechen", role: .cancel) { isDenied = false }
+                Button("Einstellungen öffnen") { Haptic.tap.play(); if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); isDenied = false }
             } message: { Text("Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.") }
             .haptic(.success, trigger: successes)
     }
 
     /// Über allem, denn die Seite kann inzwischen zu sein, und eine Auswahl, die gerade schließt, verschluckt einen eigenen Hinweis.
-    private func tell(_ text: String) { Haptic.warning.play(); model.tell(text, title: "Nicht abgelegt") }
+    private func tell(_ text: String) { model.tell(text, title: "Nicht abgelegt", haptic: .warning) }
 
     private func open(_ source: DokumentQuelle) {
-        Haptic.tap.play()
         depth = Self.covers.count
         switch source {
         case .scan: Task { if await EssenFotoKamera.isAllowed() { showsScanner = true } else { isDenied = true } }

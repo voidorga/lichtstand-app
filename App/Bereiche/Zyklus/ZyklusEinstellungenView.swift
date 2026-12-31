@@ -63,7 +63,7 @@ struct ZyklusEinstellungenView: View {
 
         if model.cycle.needsAccess {
             Section {
-                Button(ganz: "Zugriff anfragen") { Task { await model.requestCycleAccess() } }
+                Button(ganz: "Zugriff anfragen") { Haptic.tap.play(); Task { await model.requestCycleAccess() } }
             } header: { FormTitel("Rechte") } footer: {
                 Text.ganz("iOS fragt jede Datenart nur einmal. Später änderst du die Rechte in der Health-App: Profilbild antippen, dann „Apps“ und „Lichtstand“. Verweigerte Leserechte meldet iOS nicht, die Werte fehlen dann einfach.")
             }

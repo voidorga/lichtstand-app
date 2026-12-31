@@ -10,8 +10,6 @@ struct KoerperwerteView: View {
     @State private var entries: [BodyEntry]?
     @State private var problem: String?
     @State private var enters = false
-    /// Nur der Knopf oben, die übrigen spüren sich schon beim Drücken.
-    @State private var taps = 0
     @State private var edited: BodyEntry?
 
     var body: some View {
@@ -34,8 +32,7 @@ struct KoerperwerteView: View {
         }
         .unterLeisteAusblenden().pageBackground(Theme.strength)
         .navigationTitle(kind?.title ?? "Körperwerte").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Eintragen", systemImage: "plus") { enters = true; taps += 1 } } }
-        .haptic(.tap, trigger: taps)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Eintragen", systemImage: "plus") { Haptic.tap.play(); enters = true } } }
         .sheet(isPresented: $enters) { KoerperwertEintrag(kind.map { [$0] } ?? BodyKind.allCases) }
         .sheet(item: $edited) { KoerperwertEintrag($0) }
         .task(id: loadKey) { await load() }

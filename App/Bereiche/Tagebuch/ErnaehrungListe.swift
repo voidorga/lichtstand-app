@@ -45,8 +45,8 @@ struct ErnaehrungListe: View {
             .buttonStyle(.tap)
             .accessibilityHint("Eintrag ändern")
         } actions: {
-            Button("Ändern", systemImage: "pencil") { edit(meal) }
-            Button("Löschen", systemImage: "trash", role: .destructive) { delete(meal) }
+            Button("Ändern", systemImage: "pencil") { Haptic.tap.play(); edit(meal) }
+            Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); delete(meal) }
         }
     }
 

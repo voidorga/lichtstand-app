@@ -65,7 +65,7 @@ struct OffeneCheckIns: View {
     @ViewBuilder private func narrow(_ one: CheckIn.Occurrence, more: Int) -> some View {
         if let checkIn = model.data.checkIns[id: one.checkIn] {
             let full = "\(checkIn.title), \(when(one))\(more > 0 ? ", noch \(more) offen" : "")", isLarge = typeSize.isAccessibilitySize
-            Button { open(CheckInNotice.Target(checkIn: one.checkIn, day: one.day)) } label: {
+            Button { Haptic.tap.play(); open(CheckInNotice.Target(checkIn: one.checkIn, day: one.day)) } label: {
                 Label { Text.ganz(isLarge ? checkIn.title : full).lineLimit(isLarge ? 2 : nil).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "bell.fill").foregroundStyle(Theme.load) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             }

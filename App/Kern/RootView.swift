@@ -20,6 +20,7 @@ struct RootView: View {
             .preferredColorScheme(.dark)
             .ohneSilbentrennung()
             .livingGlass()
+            .tippwache()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
             .overlay(alignment: .topLeading) { MenueWegAnzeige() }
@@ -90,13 +91,13 @@ struct RootView: View {
     private func showNotice() {
         guard !isShowingNotice else { return }
         if let text = model.notice {
-            isShowingNotice = HinweisFenster.show(text, title: model.noticeTitle) {
+            isShowingNotice = HinweisFenster.show(text, title: model.noticeTitle, haptic: model.noticeHaptic) {
                 isShowingNotice = false
                 if model.notice == text { model.notice = nil }
                 showNotice()
             }
         } else if let answer = model.finishedAnswer {
-            isShowingNotice = HinweisFenster.show(answer.text, open: { Gespraeche.shared.open(answer.id, model); router.ask() }) {
+            isShowingNotice = HinweisFenster.show(answer.text, haptic: nil, open: { Gespraeche.shared.open(answer.id, model); router.ask() }) {
                 isShowingNotice = false
                 if model.finishedAnswer == answer { model.finishedAnswer = nil }
                 showNotice()
@@ -139,8 +140,8 @@ struct RootView: View {
 
     private var tabs: some View {
         @Bindable var router = router
-        // Ein Tipp auf einen Bereich schließt das Menü, auch auf den offenen.
-        let shown = Binding { place } set: { if $0 != .add { router.closeEntryMenu() }; place = $0 }
+        // Ein Tipp auf einen Bereich spielt und schließt das Menü, auch auf den offenen. Führt ein Knopf hierher, hat er selbst gespielt.
+        let shown = Binding { place } set: { if $0 != .add { Haptic.select.play(); router.closeEntryMenu() }; place = $0 }
         return TabView(selection: shown) {
             Tab("Übersicht", image: "Haus", value: Place.section(.heute)) { Ladeseite(.overview) { HeuteView() }.eintragMenue(.heute) }
             Tab("Journal", systemImage: "text.book.closed.fill", value: Place.section(.tagebuch)) { Ladeseite(.journal) { TagebuchView() }.eintragMenue(.tagebuch) }
@@ -160,7 +161,7 @@ struct RootView: View {
                 #if DEBUG
                 MenueWeg.shared.note("wechsel")
                 #endif
-                place = old; router.toggleEntryMenu()
+                Haptic.tap.play(); place = old; router.toggleEntryMenu()
             }
         }
         .onChange(of: router.section, initial: true) { old, section in
@@ -178,7 +179,7 @@ struct RootView: View {
             case .aenderungen: Ladeseite(.list) { AenderungenBlatt() }
             case .plan(let id):
                 Ladeseite(.detail) { NavigationStack {
-                    PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { router.sheet = nil } } }
+                    PlanDetailView(planID: id).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); router.sheet = nil } } }
                 } }
             case .routine(let routine): RoutineEditor(routine: routine)
             case .nacht(let day): NachtBlatt(day: day)
@@ -215,7 +216,7 @@ private struct FrageLeiste: View {
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
         }
-        .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .buttonStyle(.tap).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityValue([model.data.talks.hasUnread ? "Eine Antwort ist ungelesen" : nil, hasDue ? "Ein Check-in ist offen" : nil].compactMap { $0 }.joined(separator: ". "))
     }
 }

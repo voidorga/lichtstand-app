@@ -306,6 +306,85 @@ final class BilderTests: XCTestCase {
         }
     }
 
+    /// Jeder Tipp spielt genau eine Haptik, egal ob die App oder iOS den Knopf zeichnet. Schalter und Schieberegler spielt iOS, dort darf die App nichts ergänzen.
+    func testHaptikJeTipp() {
+        let user = Bediener("heute"), app = user.app, bars = app.navigationBars
+        user.settle()
+        user.feel("Journal in der Leiste") { user.tap(app.tabBars.buttons["Journal"]) }
+        user.feel("Journal noch einmal, schon offen") { user.tap(app.tabBars.buttons["Journal"]) }
+        user.feel("Biologie in der Leiste") { user.tap(app.tabBars.buttons["Biologie"]) }
+        user.feel("Übersicht in der Leiste") { user.tap(app.tabBars.buttons["Übersicht"]) }
+        user.feel("Plus") { user.tap(app.tabBars.buttons["Eintragen"]) }
+        user.feel("Plus schließen") { user.tap(app.tabBars.buttons["Schließen"]) }
+        user.settle()
+        user.feel("Rollen", 0) { app.swipeUp(velocity: .fast) }
+        user.feel("Zurückrollen", 0) { app.swipeDown(velocity: .fast) }
+        user.feel("Einstellungen öffnen") { user.tap("Einstellungen") }
+        user.feel("Zeile in den Einstellungen") { user.tap("Profil") }
+        user.feel("Zurück") { user.tap(bars["Profil"].buttons.firstMatch) }
+        user.feel("Schließen") { user.tap(bars["Einstellungen"].buttons["Schließen"]) }
+        user.feel("Fitness in der Leiste") { user.tap(app.tabBars.buttons["Fitness"]) }
+        user.feel("Menü öffnen") { user.tap(bars.buttons["Mehr"]) }
+        user.feel("Eintrag im Menü") { user.tap(app.buttons["Pläne"]) }
+        user.feel("Zurück aus den Plänen") { user.tap(bars.buttons.firstMatch) }
+
+        let late = Bediener("nachtragen")
+        late.settle()
+        late.feel("Liste der Sportarten") { late.tap("Sportart", in: .any) }
+        XCTAssertTrue(late.app.buttons["Radfahren"].firstMatch.waitForExistence(timeout: 10), "Die Liste der Sportarten geht nicht auf")
+        late.tap(late.app.navigationBars.buttons.firstMatch); late.settle()
+        // Ein Feld, das mitwächst, führt XCTest als Textansicht.
+        let long = late.app.textViews.firstMatch, field = long.exists ? long : late.app.textFields.firstMatch
+        let day = late.app.datePickers.firstMatch.buttons.firstMatch, stepper = late.app.steppers.firstMatch
+        XCTAssertTrue(late.reach(stepper), "Der Stepper ist nicht zu sehen")
+        late.feel("Stepper") { late.tap(stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))) }
+        late.feel("Datum aufklappen") { late.tap(day) }
+        late.settle(); late.photograph("haptik-kalender", in: self)
+        let back = late.app.buttons.matching(NSPredicate(format: "label IN %@", ["Vorheriger Monat", "Letzter Monat", "Previous Month"])).firstMatch
+        late.feel("Monat zurück") { late.tap(back) }
+        late.settle()
+        late.feel("Tag im Kalender") { late.tap(late.app.buttons.matching(NSPredicate(format: "label CONTAINS ' 15. '")).firstMatch) }
+        late.feel("Neben den Kalender", 0) { late.tap(late.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06))) }
+        late.settle()
+        XCTAssertTrue(late.reach(field), "Das Textfeld ist nicht zu sehen")
+        late.feel("Textfeld") { late.tap(field) }
+
+        let plates = Bediener("scheiben"), weights = plates.app.segmentedControls.firstMatch.buttons
+        plates.settle()
+        // Die App merkt sich die Stange, deshalb das Segment nehmen, das gerade nicht gewählt ist.
+        let other = weights.element(boundBy: weights.element(boundBy: 0).isSelected ? 1 : 0)
+        plates.feel("Segment") { plates.tap(other) }
+        plates.feel("Segment, schon gewählt") { plates.tap(other) }
+        plates.tap(weights.element(boundBy: 0))
+
+        let form = Bediener("coach", options: ["-server-nachgestellt", "text"]), choice = form.app.buttons["Antworten"].firstMatch
+        form.settle()
+        XCTAssertTrue(form.reach(choice), "Das Menü im Formular ist nicht zu sehen")
+        form.feel("Menü im Formular") { form.tap(choice) }
+        form.feel("Wahl im Menü") { form.tap(form.app.buttons["Gründlich"].firstMatch) }
+        // Die Einstellung bliebe für den nächsten Test im selben Simulator liegen.
+        form.settle(); form.tap(choice); form.tap(form.app.buttons["Standard"].firstMatch); form.settle()
+
+        let meal = Bediener("schaetzung", options: ["-server-nachgestellt", "text"]), photo = meal.app.buttons["Foto auswählen"].firstMatch
+        meal.settle()
+        XCTAssertTrue(meal.reach(photo), "„Foto auswählen“ ist nicht zu sehen")
+        meal.feel("Foto auswählen") { meal.tap(photo) }
+        // Die Auswahl läuft als eigenes Programm und braucht beim ersten Mal länger.
+        let covered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !meal.isReachable(photo) } }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [covered], timeout: 30), .completed, "Die Fotoauswahl geht nicht auf")
+        meal.photograph("haptik-fotoauswahl", in: self)
+
+        // Das Blatt von iOS bleibt offen, danach startet die App neu.
+        let biology = Bediener("koerper"), share = biology.app.navigationBars.buttons["Teilen"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 30), "„Teilen“ fehlt")
+        biology.settle()
+        biology.feel("Teilen") { biology.tap(share) }
+
+        let settings = Bediener("zyklusEinstellungen"), toggle = settings.app.switches.firstMatch
+        settings.settle()
+        settings.feel("Schalter von iOS", 0) { settings.tap(toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))) }
+    }
+
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)
