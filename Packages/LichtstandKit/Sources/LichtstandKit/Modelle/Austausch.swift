@@ -33,6 +33,18 @@ public struct PhoneState: Codable, Sendable {
     public init(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date = Date(), wake: PhoneWake? = nil) {
         self.snapshot = snapshot; self.routines = routines.map(\.readableByOlderWatch); self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent; self.wake = wake
     }
+
+    private enum CodingKeys: String, CodingKey { case snapshot, routines, exercises, maxHeartRate, sent, wake }
+    /// Der Wecker war auch damals der eigene und bleibt.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        snapshot = try c.decode(Snapshot.self, forKey: .snapshot); sent = try c.decode(Date.self, forKey: .sent)
+        wake = try c.decodeIfPresent(PhoneWake.self, forKey: .wake)
+        droppedInvented = Snapshot.wasInvented(try c.superDecoder(forKey: .snapshot))
+        routines = droppedInvented ? [] : try c.decode([Routine].self, forKey: .routines)
+        exercises = droppedInvented ? [] : try c.decode([Exercise].self, forKey: .exercises)
+        maxHeartRate = droppedInvented ? 0 : try c.decode(Double.self, forKey: .maxHeartRate)
+    }
 }
 
 extension Routine {
@@ -57,18 +69,6 @@ public extension StrengthSession {
             for s in kinds.indices { copy.blocks[b].sets[s].kind = routine.blocks[b].sets[s].kind }
         }
         return copy
-    }
-
-    private enum CodingKeys: String, CodingKey { case snapshot, routines, exercises, maxHeartRate, sent, wake }
-    /// Der Wecker war auch damals der eigene und bleibt.
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        snapshot = try c.decode(Snapshot.self, forKey: .snapshot); sent = try c.decode(Date.self, forKey: .sent)
-        wake = try c.decodeIfPresent(PhoneWake.self, forKey: .wake)
-        droppedInvented = Snapshot.wasInvented(try c.superDecoder(forKey: .snapshot))
-        routines = droppedInvented ? [] : try c.decode([Routine].self, forKey: .routines)
-        exercises = droppedInvented ? [] : try c.decode([Exercise].self, forKey: .exercises)
-        maxHeartRate = droppedInvented ? 0 : try c.decode(Double.self, forKey: .maxHeartRate)
     }
 }
 
