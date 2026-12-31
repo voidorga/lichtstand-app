@@ -92,6 +92,8 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     public internal(set) var interruptions: [TrainingInterruption]?
     /// Was gerade läuft. Fehlt nach dem Ende. Geändert wird es nur in `Satzablauf.swift`.
     public internal(set) var live: LiveTraining?
+    /// Die Planeinheit, die dieses Training abgehakt hat. Fehlt, wenn sie es schon war. Wer das Training löscht, nimmt nur diesen Haken zurück.
+    public var planTick: PlanTick?
     public init(id: UUID = UUID(), routineID: UUID? = nil, title: String, start: Date = Date(), end: Date? = nil, blocks: [ExerciseBlock] = [], effort: Double? = nil, note: String = "", live: LiveTraining? = nil) {
         self.id = id; self.routineID = routineID; self.title = title; self.start = start; self.end = end; self.blocks = blocks; self.effort = effort; self.note = note; self.live = live
     }
@@ -105,7 +107,7 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
         textsFromAI = try c.decodeIfPresent([String].self, forKey: .textsFromAI); reflection = try c.decodeIfPresent(String.self, forKey: .reflection)
         let parts: [Lenient<TrainingInterruption>] = c.lenient(.interruptions, losses) ?? [], known: [TrainingInterruption] = parts.compactMap(\.value)
         interruptions = known.isEmpty ? nil : known
-        live = c.lenient(.live, losses)
+        live = c.lenient(.live, losses); planTick = c.lenient(.planTick, losses)
     }
     /// Bewegte Last aller erledigten Arbeitssätze in kg (ohne Aufwärmen und Abkühlen).
     public var volumeKg: Double {
@@ -118,6 +120,30 @@ public struct PlannedWorkout: Codable, Sendable, Identifiable, Hashable {
     public var textsFromAI: [String]?
     public init(id: UUID = UUID(), weekday: Int, title: String, kind: WorkoutKind, routineID: UUID? = nil, targetMinutes: Int = 60, isDone: Bool = false) {
         self.id = id; self.weekday = weekday; self.title = title; self.kind = kind; self.routineID = routineID; self.targetMinutes = targetMinutes; self.isDone = isDone
+    }
+}
+
+/// Welcher Haken in welchem Plan.
+public struct PlanTick: Codable, Sendable, Hashable {
+    public let planID: UUID, unitID: UUID
+    public init(planID: UUID, unitID: UUID) { self.planID = planID; self.unitID = unitID }
+}
+
+public extension [TrainingPlan] {
+    /// Hakt eine Einheit ab. `nil`, wenn es sie nicht gibt oder sie es schon war: Dann gehört der Haken jemand anderem.
+    mutating func tick(_ unitID: UUID, in planID: UUID) -> PlanTick? {
+        guard let p = firstIndex(where: { $0.id == planID }) else { return nil }
+        for w in self[p].weeks.indices {
+            for u in self[p].weeks[w].indices where self[p].weeks[w][u].id == unitID && !self[p].weeks[w][u].isDone {
+                self[p].weeks[w][u].isDone = true
+                return PlanTick(planID: planID, unitID: unitID)
+            }
+        }
+        return nil
+    }
+    mutating func untick(_ tick: PlanTick) {
+        guard let p = firstIndex(where: { $0.id == tick.planID }) else { return }
+        for w in self[p].weeks.indices { for u in self[p].weeks[w].indices where self[p].weeks[w][u].id == tick.unitID { self[p].weeks[w][u].isDone = false } }
     }
 }
 

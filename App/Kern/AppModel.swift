@@ -73,8 +73,9 @@ final class AppModel {
     @ObservationIgnored private var demoDrinks: [LocalValue] = []
     /// Zuletzt gezeigte Seite, damit „Warum ist der Wert so?“ im Gespräch zur Seite passt.
     @ObservationIgnored var lastPage: ShownPage?
+    @ObservationIgnored private let strengthBook: StrengthBook
 
-    init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store; Startmessung.begin() }
+    init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store; strengthBook = StrengthBook(store: health); Startmessung.begin() }
 
     private static var startDay: DayKey {
         #if DEBUG
@@ -636,26 +637,24 @@ final class AppModel {
     var latestWeightKg: Double? { records.values.sorted { $0.day > $1.day }.lazy.compactMap(\.weightKg).first }
 
     /// Beendetes Krafttraining sichern und als Training nach Apple Health schreiben. In der Trainingsdatei steht es schon, wenn diese Funktion zurückkehrt.
-    /// Der Auftrag liefert, ob in Apple Health etwas davon stehen kann.
-    @discardableResult
-    func finishSession(_ session: StrengthSession) -> Task<Bool, Never> {
+    func finishSession(_ session: StrengthSession) {
         var done = session; if done.end == nil { done.end = Date() }
-        let final = done, weight = latestWeightKg
+        let final = done
         update(\.sessions) { list in list.removeAll { $0.id == final.id }; list.append(final) }
-        guard !userData.isDemo else { return Task { false } }
-        return Task {
-            do { try await health.saveStrengthSession(final, bodyWeightKg: weight) } catch { reportUnsynced("Das Training", error) }
+        guard !userData.isDemo else { return }
+        let saving = strengthBook.save(final, bodyWeightKg: latestWeightKg)
+        Task {
+            do { try await saving.value } catch { reportUnsynced("Das Training", error) }
             await refresh()
-            return true
         }
     }
-    /// Löscht ein gerade gesichertes Krafttraining, auch aus Apple Health. `saving`: Erst wenn das Sichern dort fertig ist, gibt es etwas zu löschen.
-    func deleteSession(_ id: UUID, after saving: Task<Bool, Never>) {
+    /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
+    func deleteSession(_ id: UUID) {
+        guard let session = data.sessions.first(where: { $0.id == id }) else { return }
+        if let tick = session.planTick { update(\.plans, recompute: false) { $0.untick(tick) } }
         update(\.sessions) { $0.removeAll { $0.id == id } }
         Task {
-            guard await saving.value else { return }
-            do { try await health.deleteStrengthSession(id) } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
-            await refresh()
+            do { if try await strengthBook.delete(id) { await refresh() } } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
         }
     }
 

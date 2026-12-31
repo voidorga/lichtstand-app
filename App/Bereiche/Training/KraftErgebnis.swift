@@ -31,13 +31,12 @@ struct KraftErgebnis: View {
             .modifier(KraftErgebnisKopf(title: session.title, close: close) { asksDelete = true })
             .untenFest { buttons }
             .background { LinearGradient(stops: [.init(color: Theme.Fitness.finishTop, location: 0), .init(color: Theme.page, location: 0.34)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
-            // Aus der Mitte der Kugel.
-            .overlay { Konfetti(time: cheer, top: KraftErgebnisKopf.orbTop + KraftErgebnisKopf.orbSize / 2, colors: Theme.Fitness.confetti) }
+            .overlay { KraftKonfetti(time: cheer) }
             .allowsHitTesting(isReady)
             .haptic(.success, trigger: isShown)
             .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasHomeBar = $0 }
             .task { await celebrate() }
-            .sheet(item: $sheet, onDismiss: { checkSession() }) { sheet in sheetContent(sheet) }
+            .sheet(item: $sheet, onDismiss: { if !control.rereadFinished() { close() } }) { sheet in sheetContent(sheet) }
             .rueckfrage("Training löschen?", isPresented: $asksDelete) {
                 Button("Training löschen", role: .destructive) { control.deleteFinished(); Task { await Rueckfragen.closed(); close() } }
                 Button("Abbrechen", role: .cancel) { asksDelete = false }
@@ -57,7 +56,7 @@ struct KraftErgebnis: View {
         #if DEBUG
         if Pruefansicht.holdsConfetti { cheer = 0.5; return }
         #endif
-        withAnimation(.linear(duration: Konfetti.duration)) { cheer = 1 }
+        withAnimation(.linear(duration: KraftKonfetti.duration)) { cheer = 1 }
     }
 
     // MARK: Inhalt
@@ -109,8 +108,8 @@ struct KraftErgebnis: View {
             layout {
                 if let routine {
                     if !hasAdapted, !RoutineChange.list(from: routine, to: finished.full).isEmpty { second("Routine anpassen") { sheet = .adapt(routine) } }
-                } else if !hasAdapted {
-                    second("Als Routine sichern") { sheet = .create(newRoutine) }
+                } else if !hasAdapted, let new = Routine(from: finished.full) {
+                    second("Als Routine sichern") { sheet = .create(new) }
                 }
                 second("Training ansehen") { if let workout { sheet = .training(workout) } }
             }
@@ -123,12 +122,6 @@ struct KraftErgebnis: View {
     }
 
     private var workout: Workout? { model.trainingActivities(on: DayKey(session.start)).first { model.strengthSession(for: $0)?.id == session.id } }
-
-    /// Dieselbe Rechnung wie beim Anpassen, nur gegen eine leere Routine: alle erledigten Sätze samt Supersätzen.
-    private var newRoutine: Routine {
-        let empty = Routine(name: session.title)
-        return empty.applying(RoutineChange.list(from: empty, to: finished.full))
-    }
 
     @ViewBuilder private func sheetContent(_ sheet: Blatt) -> some View {
         switch sheet {
@@ -145,9 +138,6 @@ struct KraftErgebnis: View {
         let own = session.id
         model.update(\.sessions, recompute: false) { list in if let i = list.firstIndex(where: { $0.id == own }) { list[i].routineID = id } }
     }
-
-    /// Unter „Training ansehen“ lässt es sich löschen. Dann gibt es hier nichts mehr zu zeigen.
-    private func checkSession() { if !model.data.sessions.contains(where: { $0.id == session.id }) { close() } }
 }
 
 /// Kopf mit X und Papierkorb. Die Kugel steht zwischen beiden und rollt mit, danach steht dort der Titel.

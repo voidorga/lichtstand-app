@@ -98,6 +98,16 @@ import Testing
         #expect(heavy.applying(RoutineChange.list(from: heavy, to: one)).blocks[0].sets.map(\.weightKg) == [60, 50, 50])
     }
 
+    /// Nur aufgewärmt: Daraus entstünde eine leere Routine.
+    @Test func neueRoutineNurMitArbeitssatz() {
+        let warmup = set(20, 10, kind: .warmup)
+        #expect(Routine(from: training([block(bench, [warmup, warmup] + plan(60, 8))])) == nil)
+        #expect(Routine(from: training([])) == nil)
+        let made = Routine(from: training([block(bench, [warmup, set(60, 8), set(60, 8, done: false)]), block(row, plan(50, 10))]))
+        #expect(made?.name == "A" && made?.blocks.map(\.exerciseID) == [bench])
+        #expect(made?.blocks.first?.sets.map(\.kind) == [.warmup, .work] && made?.blocks.first?.sets.contains(where: \.done) == false)
+    }
+
     @Test func gehalteneZeitIstKeinUnterschied() {
         let routine = Routine(name: "A", blocks: [block("plank", [set(0, 0, seconds: 40, done: false)])])
         #expect(RoutineChange.list(from: routine, to: training([block("plank", [set(0, 0, seconds: 53)])])).isEmpty)
@@ -160,6 +170,56 @@ import Testing
         #expect(new.blocks.map { $0.sets[0].weightKg } == [60, 50, 45])
     }
 
+    // MARK: Löschen
+
+    /// Zurückgenommen wird nur der Haken, den das Training selbst gesetzt hat.
+    @Test func hakenImPlan() {
+        let unit = PlannedWorkout(weekday: 1, title: "A", kind: .strength), other = PlannedWorkout(weekday: 3, title: "B", kind: .strength, isDone: true)
+        let plan = TrainingPlan(name: "P", start: lastDay, weeks: [[unit, other]]), before: [TrainingPlan] = [plan]
+        var plans = before
+        let tick = plans.tick(unit.id, in: plan.id)
+        #expect(tick == PlanTick(planID: plan.id, unitID: unit.id) && plans[0].weeks[0].map(\.isDone) == [true, true])
+        // Schon abgehakt, von Hand oder von einem früheren Training: Das gehört nicht zu diesem.
+        let again = plans.tick(unit.id, in: plan.id), manual = plans.tick(other.id, in: plan.id), missing = plans.tick(UUID(), in: plan.id), gone = plans.tick(unit.id, in: UUID())
+        #expect(again == nil && manual == nil && missing == nil && gone == nil)
+        if let tick { plans.untick(tick) }
+        #expect(plans == before)
+        // Den Plan gibt es nicht mehr.
+        plans = []
+        if let tick { plans.untick(tick) }
+        #expect(plans.isEmpty)
+    }
+
+    /// Gesichert und sofort gelöscht: Das Löschen wartet auf den Eintrag, sonst bliebe er in Apple Health stehen.
+    @Test @MainActor func loeschenWartetAufDasSichern() async throws {
+        let store = FakeStrength(), book = StrengthBook(store: store), s = training([])
+        let saving = book.save(s, bodyWeightKg: 80)
+        let deleting = Task { @MainActor in try await book.delete(s.id) }
+        while await !store.isWaiting { await Task.yield() }
+        await store.release()
+        let wasThere = try await deleting.value
+        try await saving.value
+        let log = await store.log, entries = await store.entries
+        #expect(wasThere && log == ["gesichert", "gelöscht"] && entries.isEmpty)
+        // Ein zweites Mal gibt es nichts mehr zu tun.
+        let isThere = try await book.delete(s.id)
+        #expect(!isThere)
+    }
+
+    /// Schreiben war nie erlaubt: Dort steht nichts, also gibt es beim Löschen auch keinen Fehler.
+    @Test @MainActor func loeschenOhneSchreibrecht() async throws {
+        let store = FakeStrength(), book = StrengthBook(store: store), s = training([])
+        await store.release(); await store.setDenied(true)
+        await #expect(throws: FakeStrength.Denied.self) { try await book.save(s, bodyWeightKg: nil).value }
+        let wasThere = try await book.delete(s.id)
+        #expect(!wasThere)
+        // Erst danach entzogen: Der Eintrag steht noch da, und das muss die Person erfahren.
+        await store.setDenied(false); try await book.save(s, bodyWeightKg: nil).value; await store.setDenied(true)
+        await #expect(throws: FakeStrength.Denied.self) { _ = try await book.delete(s.id) }
+        let entries = await store.entries
+        #expect(entries == [s.id])
+    }
+
     /// Jede Stufe liegt auf ihrem Punkt, und an der Lücke unten springt der Wert beim Ziehen nicht ans andere Ende.
     @Test func bogenDerAnstrengung() {
         for value in 1...10 {
@@ -173,5 +233,26 @@ import Testing
         #expect(EffortDial.value(atDegrees: 40, from: 1) == 1)
         #expect(EffortDial.value(atDegrees: 140, from: 10) == 10)
         #expect(EffortDial.value(atDegrees: 145, from: 2) == 1)
+    }
+}
+
+/// Apple Health als Ersatz. Das Sichern bleibt stehen, bis der Test es weiterlässt.
+private actor FakeStrength: StrengthStore {
+    struct Denied: Error {}
+    private(set) var entries: Set<UUID> = [], log: [String] = [], isWaiting = false
+    private var isDenied = false, isOpen = false, waiting: CheckedContinuation<Void, Never>?
+
+    func setDenied(_ denied: Bool) { isDenied = denied }
+    func release() { isOpen = true; waiting?.resume(); waiting = nil }
+
+    func saveStrengthSession(_ session: StrengthSession, bodyWeightKg: Double?) async throws {
+        if !isOpen { await withCheckedContinuation { waiting = $0; isWaiting = true } }
+        guard !isDenied else { throw Denied() }
+        entries.insert(session.id); log.append("gesichert")
+    }
+    func hasStrengthSession(_ id: UUID) async throws -> Bool { entries.contains(id) }
+    func deleteStrengthSession(_ id: UUID) async throws {
+        guard !isDenied else { throw Denied() }
+        entries.remove(id); log.append("gelöscht")
     }
 }

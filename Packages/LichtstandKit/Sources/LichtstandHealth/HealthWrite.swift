@@ -151,18 +151,24 @@ extension HealthGateway {
         }
     }
 
-    /// Löscht, was `saveStrengthSession` zu diesem Training eingetragen hat. Trainings der Uhr und anderer Apps gehören nicht dazu.
-    public func deleteStrengthSession(_ id: UUID) async throws {
-        guard Self.isAvailable else { throw HealthProblem.unavailable }
-        let type = HKObjectType.workoutType(), energy = HKQuantityType(.activeEnergyBurned)
-        guard wasAsked(type) else { return }        // Ohne Rechte hat diese App dort nie etwas eingetragen.
-        guard mayWrite(type) else { throw HealthProblem.writeDenied("Trainings", isChange: true) }
+    /// Eigene Einträge zu diesem Training. Lesen darf die App sie auch dann, wenn sie dort nichts mehr ändern darf.
+    private func ownWorkouts(_ id: UUID) async throws -> [HKWorkout] {
+        guard Self.isAvailable, wasAsked(HKObjectType.workoutType()) else { return [] }        // Ohne Rechte hat diese App dort nie etwas eingetragen.
         let own = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForObjects(withMetadataKey: Self.strengthSessionKey, allowedValues: [id.uuidString]), HKQuery.predicateForObjects(from: HKSource.default()),
         ])
-        let found: [HKWorkout] = try await orEmpty([]) {
+        return try await orEmpty([]) {
             try await HKSampleQueryDescriptor(predicates: [.workout(own)], sortDescriptors: [SortDescriptor(\.startDate)], limit: nil).result(for: self.store)
         }
+    }
+
+    public func hasStrengthSession(_ id: UUID) async throws -> Bool { try await !ownWorkouts(id).isEmpty }
+
+    /// Löscht, was `saveStrengthSession` zu diesem Training eingetragen hat. Trainings der Uhr und anderer Apps gehören nicht dazu.
+    public func deleteStrengthSession(_ id: UUID) async throws {
+        let found = try await ownWorkouts(id), energy = HKQuantityType(.activeEnergyBurned)
+        guard !found.isEmpty else { return }
+        guard mayWrite(HKObjectType.workoutType()) else { throw HealthProblem.writeDenied("Trainings", isChange: true) }
         for workout in found {
             // Beim Löschen des Trainings bliebe seine Energie sonst liegen.
             if mayWrite(energy) {
@@ -198,6 +204,8 @@ extension HealthGateway {
         }
     }
 }
+
+extension HealthGateway: StrengthStore {}
 
 private extension Drink {
     var type: HKQuantityTypeIdentifier { self == .water ? .dietaryWater : .dietaryCaffeine }

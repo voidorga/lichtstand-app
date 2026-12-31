@@ -303,6 +303,13 @@ extension AppModel {
         return PlanMatching.completedUnits(in: plan) { day in day > .today ? [] : trainingActivities(on: day) }
     }
 
+    /// Hakt eine Einheit für ein Training ab, siehe `StrengthSession.planTick`.
+    func tickUnit(_ unitID: UUID, in planID: UUID) -> PlanTick? {
+        var tick: PlanTick?
+        update(\.plans, recompute: false) { tick = $0.tick(unitID, in: planID) }
+        return tick
+    }
+
     func setUnit(_ unitID: UUID, in planID: UUID, done: Bool) {
         update(\.plans, recompute: false) { plans in
             guard let p = plans.firstIndex(where: { $0.id == planID }) else { return }

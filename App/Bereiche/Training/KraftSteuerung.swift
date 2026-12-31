@@ -34,8 +34,9 @@ enum SatzKnopf: Hashable { case bar, set(UUID), save }
 /// Ein gesichertes Training und was der Abschluss dazu zeigt. Gerechnet wird einmal beim Sichern, danach zählt es selbst zu den früheren.
 struct KraftFertig {
     /// `full`: mit allem, was offen blieb. Nur damit lässt sich die Routine vergleichen.
-    let session: StrengthSession, full: StrengthSession
-    let records: [KraftBestwert], load: (score: Int, level: StrengthMath.LoadLevel)?
+    var session: StrengthSession
+    let full: StrengthSession, records: [KraftBestwert]
+    var load: (score: Int, level: StrengthMath.LoadLevel)?
     /// „Woche 3“, wenn das Training aus einem Plan stammt.
     let week: String?
 }
@@ -78,9 +79,6 @@ final class KraftSteuerung {
     @ObservationIgnored private var isClosed = false
     /// Der Satz, dessen Rekord noch nicht zu sehen war.
     @ObservationIgnored private var freshRecord: UUID?
-    @ObservationIgnored private var saving: Task<Bool, Never>?
-    /// Die Planeinheit, die das Sichern abgehakt hat. Fehlt, wenn sie es schon war.
-    @ObservationIgnored private var tickedUnit: (plan: UUID, unit: UUID)?
     @ObservationIgnored private let taps = TapGuard<SatzKnopf>()
 
     init(session: StrengthSession) { self.session = session }
@@ -366,16 +364,13 @@ final class KraftSteuerung {
     /// Sichert das Training, genau einmal. `effort` fehlt, wenn die Frage übersprungen wurde.
     func finish(end: Date, effort: Double?) {
         guard let model, !isClosed else { return }
-        let done = result(end: end, effort: effort), full = session, earlier = model.finishedSessions.filter { $0.id != done.id && $0.start < done.start }
-        let load = StrengthMath.load(of: done, earlier: earlier) { model.exercise($0) }
+        var done = result(end: end, effort: effort)
+        let full = session, load = self.load(of: done, model)
         let plan = model.data.plans.first { $0.id == session.live?.planID }, week = plan?.weekIndex(for: DayKey(done.start)).map { TrainingText.week($0) }
         let bests = bestSets
         close()
-        if let plan, let id = session.live?.unitID, let unit = plan.weeks.flatMap({ $0 }).first(where: { $0.id == id }), !unit.isDone {
-            tickedUnit = (plan: plan.id, unit: id)
-            model.setUnit(id, in: plan.id, done: true)
-        }
-        saving = model.finishSession(done)
+        if let plan, let id = full.live?.unitID { done.planTick = model.tickUnit(id, in: plan.id) }
+        model.finishSession(done)
         finished = KraftFertig(session: done, full: full, records: bests, load: load, week: week)
     }
 
@@ -394,17 +389,28 @@ final class KraftSteuerung {
 
     /// Löscht das eben gesicherte Training wieder, auch aus Apple Health und dem Plan.
     func deleteFinished() {
-        guard let model, let finished, let saving else { return }
-        self.saving = nil
-        if let tickedUnit { model.setUnit(tickedUnit.unit, in: tickedUnit.plan, done: false) }
-        model.deleteSession(finished.session.id, after: saving)
+        guard let model, let finished else { return }
+        model.deleteSession(finished.session.id)
+    }
+
+    /// Unter „Training ansehen“ lässt sich die Anstrengung ändern und das Training löschen. `false`: Es gibt es nicht mehr.
+    func rereadFinished() -> Bool {
+        guard let model, let finished, let stored = model.data.sessions.first(where: { $0.id == finished.session.id }) else { return false }
+        guard stored != finished.session else { return true }
+        self.finished?.session = stored
+        self.finished?.load = self.load(of: stored, model)
+        return true
+    }
+
+    private func load(of done: StrengthSession, _ model: AppModel) -> (score: Int, level: StrengthMath.LoadLevel)? {
+        StrengthMath.load(of: done, earlier: model.finishedSessions.filter { $0.id != done.id && $0.start < done.start }) { model.exercise($0) }
     }
 
     func discard() {
         guard let model, !isClosed else { return }
         close()
         let id = session.id
-        model.update(\.sessions, recompute: false) { $0.removeAll { $0.id == id } }
+        model.update(\.sessions, recompute: false) { $0.removeAll { $0.id == id && $0.end == nil } }
     }
 
     private func close() {

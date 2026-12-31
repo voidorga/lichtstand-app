@@ -102,6 +102,13 @@ public extension RoutineChange {
 }
 
 public extension Routine {
+    /// Neue Routine aus einem Training: alle Übungen mit erledigten Sätzen samt Supersätzen. `nil` ohne einen erledigten Arbeitssatz, sonst entstünde eine leere.
+    init?(from session: StrengthSession) {
+        let empty = Routine(name: session.title), made = empty.applying(RoutineChange.list(from: empty, to: session))
+        guard !made.blocks.isEmpty else { return nil }
+        self = made
+    }
+
     /// Übernimmt die gewählten Unterschiede. Alles andere bleibt, wie es in der Routine steht.
     func applying(_ changes: [RoutineChange]) -> Routine {
         var list = blocks

@@ -534,7 +534,9 @@ final class AblaufTests: XCTestCase {
         user.settle(); user.photograph("ablauf-kraft-anstrengung", in: self)
         user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
         user.photograph("ablauf-kraft-ende", pages: 2, in: self)
-        user.tap("Fertig")
+        // Dahinter liegt die Trainingsseite, auch dort steht „Fertig“.
+        guard let done = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@", "Fertig"))) else { return XCTFail("„Fertig“ fehlt im Abschluss") }
+        user.tap(done) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
         XCTAssertTrue(user.element("Training ansehen").waitForNonExistence(timeout: 10) && user.element("Training ändern").waitForNonExistence(timeout: 10), "Nach dem Sichern bleibt das Training offen")
     }
 

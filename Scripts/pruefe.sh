@@ -431,7 +431,6 @@ guarded "Privates aus dem Krafttraining" \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
   App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
-# Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
 # Gesichert wird ein Krafttraining genau einmal, auch bei Doppeltipp: Darauf achtet nur `KraftSteuerung.finish`.
 hits=$(grep -rnE '\.finishSession\(' App --include='*.swift' | grep -v '/KraftSteuerung.swift:')
 [ -n "$hits" ] && report "Krafttraining an der Steuerung vorbei gesichert. Lösung: KraftSteuerung.finish(end:effort:)." "$hits"
@@ -441,6 +440,11 @@ hits=$(grep -rnE 'RoutineChange\.list\(|: *RoutineChange([^A-Za-z]|$)' App --inc
 # „Neuer Rekord“ auf der Seite und im Abschluss kommen aus einer Rechnung.
 hits=$(grep -rnE 'StrengthMath\.records?\(' App --include='*.swift' | grep -v '/KraftSteuerung.swift:')
 [ -n "$hits" ] && report "Eigene Rechnung für Rekorde. Lösung: KraftSteuerung.recordSets(of:) oder KraftFertig.records." "$hits"
+# Zwei Löschwege liefen auseinander: Der auf der Trainingsseite ließ den Eintrag in Apple Health und den Haken im Plan stehen.
+# Offene Trainings (`end == nil`) verwirft die Steuerung, Ersetzen hängt dahinter wieder an.
+hits=$(grep -rnE '\\\.sessions[,)].*\.(remove(All|First|Last|Subrange)?\(|removeAll *\{|filter)|deleteStrengthSession\(|hasStrengthSession\(' App --include='*.swift' | grep -vE '^App/Kern/AppModel\.swift:|end == nil|\.append\(')
+[ -n "$hits" ] && report "Krafttraining am gemeinsamen Weg vorbei gelöscht. Lösung: model.deleteSession(id), dann verschwinden auch der Eintrag in Apple Health und der Haken im Plan." "$hits"
+# Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
 # `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
 hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
   grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)

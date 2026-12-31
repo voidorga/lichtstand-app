@@ -13,11 +13,13 @@ struct KraftRoutineAnpassen: View {
     /// Vom Vorschlag abweichend gewählt.
     @State private var flipped: Set<String> = []
     @State private var hasChanged = false
+    /// Inzwischen gelöscht, etwa von einer verbundenen KI.
+    @State private var isGone = false
     @State private var isDone = false
 
     init(routine: Routine, session: StrengthSession, adapted: @escaping () -> Void) { self.session = session; self.adapted = adapted; _shown = State(initialValue: routine) }
 
-    private var changes: [RoutineChange] { RoutineChange.list(from: shown, to: session) }
+    private var changes: [RoutineChange] { isGone ? [] : RoutineChange.list(from: shown, to: session) }
     private func isOn(_ change: RoutineChange) -> Bool { change.isSuggested != flipped.contains(change.id) }
 
     var body: some View {
@@ -36,13 +38,14 @@ struct KraftRoutineAnpassen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } actions: {
             if !changes.isEmpty { Button(ganz: "Routine anpassen", action: apply).buttonStyle(.fitness).disabled(!changes.contains { isOn($0) }) }
-            Button(ganz: "So lassen") { dismiss() }.buttonStyle(.fitness(.quiet))
+            Button(ganz: isGone ? "Schließen" : "So lassen") { dismiss() }.buttonStyle(.fitness(.quiet))
         }
         .haptic(.success, trigger: isDone)
-        .haptic(.warning, trigger: hasChanged) { _, new in new }
+        .haptic(.warning, trigger: hasChanged || isGone) { _, new in new }
     }
 
     private var intro: String {
+        if isGone { return "Die Routine „\(shown.name)“ gibt es nicht mehr." }
         if hasChanged { return changes.isEmpty ? "Die Routine hat sich gerade geändert und passt jetzt." : "Die Routine hat sich gerade geändert. Sieh dir die Liste noch einmal an." }
         return "Das war heute anders als in „\(shown.name)“. Was soll ab jetzt gelten?"
     }
@@ -50,7 +53,11 @@ struct KraftRoutineAnpassen: View {
     /// Hat inzwischen jemand die Routine geändert, etwa eine verbundene KI, steht erst die neue Liste da.
     private func apply() {
         guard !isDone else { return }
-        guard let current = model.data.routines.first(where: { $0.id == shown.id }) else { dismiss(); return }
+        guard let current = model.data.routines.first(where: { $0.id == shown.id }) else {
+            isGone = true
+            AccessibilityNotification.Announcement(intro).post()
+            return
+        }
         guard current == shown else {
             shown = current; flipped = []; hasChanged = true
             AccessibilityNotification.Announcement(intro).post()

@@ -669,7 +669,7 @@ import Testing
     /// Gelesen wird von Hand. Ein neues Feld, das dort fehlt, ginge sonst still verloren.
     @Test func jedesFeldUeberstehtDieDatei() throws {
         var full = StrengthSession(routineID: UUID(), title: "Beine", start: begin, end: begin.addingTimeInterval(3600), blocks: session().blocks, effort: 7, live: LiveTraining(planID: UUID(), unitID: UUID()))
-        full.textsFromAI = ["Beine"]
+        full.textsFromAI = ["Beine"]; full.planTick = PlanTick(planID: UUID(), unitID: UUID())
         full.markPrivate(true)
         full.live?.activity = .rest(SetRest(setID: UUID(), end: begin, total: 90)); full.live?.lastSetID = UUID(); full.live?.nextSetID = UUID()
         full.live?.planned = [UUID(): StrengthSet(weightKg: 60, reps: 8)]; full.live?.switched = [UUID(): StrengthSet(seconds: 30)]
