@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Bedient die wichtigsten Wege wie ein Nutzer.
@@ -182,6 +183,11 @@ final class AblaufTests: XCTestCase {
         Bediener.release(.rechenweg); user.expect("Schritt 11 von 12", timeout: 20)
         // Auf der Karte „Ziele“ zählt dann der gemessene Verbrauch, sichtbar und mit seiner Herkunft.
         user.expect("Berechnet aus deinen Angaben und Apple Health.", timeout: 20); user.expect("2.400"); user.settle(); user.photograph("hindernisse-ziele", in: self)
+        // Verkleinert wird ein Name höchstens auf 0,6. Ist die Karte dafür zu schmal, endet er mit „…“.
+        let size = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge)).pointSize
+        let needed = ("Kohlenhydrate" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width * 0.62 + 28
+        let carbs = user.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Kohlenhydrate' AND label CONTAINS '292'")).firstMatch
+        XCTAssertTrue(carbs.exists, "Die Karte „Kohlenhydrate“ fehlt"); XCTAssertGreaterThanOrEqual(carbs.frame.width, needed, "„Kohlenhydrate“ ist abgeschnitten")
         user.tap("Zurück"); user.expect("Deine Daten sind da")
         seeApart(["Deine Daten sind da", "30 Jahre", "Männlich", "180 cm", "80 kg", "Bewegung aus Apple Health"], "hindernisse-daten", user)
     }
