@@ -214,8 +214,8 @@ private struct DayRings: View {
     let day: DayKey, open: (DayScore) -> Void
     @Environment(AppModel.self) private var model
     @State private var shown: DayKey?
-    /// Höchste Zeile bisher. Die `LazyHStack` behielte sonst die Höhe eines Tages ohne „geschätzt“, und wo es dazukommt, würde der Ring kleiner.
-    @State private var height: CGFloat?
+    /// Höchste Zeile bisher je Schriftgröße. Die `LazyHStack` behielte sonst die Höhe eines Tages ohne „geschätzt“, und wo es dazukommt, würde der Ring kleiner.
+    @State private var heights: [DynamicTypeSize: CGFloat] = [:]
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(day: DayKey, open: @escaping (DayScore) -> Void) {
@@ -234,18 +234,17 @@ private struct DayRings: View {
                     RingRow(day: item, isCurrent: item == day, open: open)
                         .padding(.horizontal, Theme.Space.l + 4).padding(.vertical, Theme.Space.m)
                         .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = max(height ?? 0, $0) }
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { heights[typeSize] = max(heights[typeSize] ?? 0, $0) }
                         .containerRelativeFrame(.horizontal)
                 }
             }
             .scrollTargetLayout()
         }
-        .frame(height: height)
+        .frame(height: heights[typeSize])
         .scrollTargetBehavior(.paging).scrollPosition(id: $shown).defaultScrollAnchor(.trailing).scrollIndicators(.hidden)
         .padding(.horizontal, -Theme.Space.l)
         .onChange(of: shown) { _, new in if let new, new != model.selectedDay { model.selectedDay = new } }
         .onChange(of: day) { _, new in if shown != new { shown = new } }
-        .onChange(of: typeSize) { height = nil }
         .sensoryFeedback(.selection, trigger: day)
     }
 }

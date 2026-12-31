@@ -65,7 +65,7 @@ import SwiftUI
                 for tick in GoalShow.ticks {
                     try await sleep(until: tick, since: start); ticks += 1; Haptic.tap.play()
                     #if DEBUG
-                    if ticks.isMultiple(of: 2) { start += await held() }
+                    if ticks == 1 || ticks.isMultiple(of: 2) { start += await held() }
                     #endif
                 }
                 try await sleep(until: GoalShow.result, since: start); hasResult = true
@@ -89,7 +89,7 @@ import SwiftUI
     }
 
     #if DEBUG
-    /// Mit `-rechenweg-haelt` bleibt die Seite nach zwei und nach vier Schritten und nach der Aufteilung stehen, bis der Test ruft. Danach geht es ohne Sprung weiter.
+    /// Mit `-rechenweg-haelt` bleibt die Seite nach einem, zwei und vier Schritten und nach der Aufteilung stehen, bis der Test ruft. Danach geht es ohne Sprung weiter.
     private func held() async -> TimeInterval {
         guard Pruefansicht.holdsSteps else { return 0 }
         let start = Date(); await Halt.rechenweg.wait()

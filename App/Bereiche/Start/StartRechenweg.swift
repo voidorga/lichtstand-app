@@ -59,8 +59,8 @@ struct RechenwegListe: View {
     var body: some View {
         ScrollViewReader { reader in
             list
-                // Der Schritt, der gerade rechnet, bleibt im Bild, am Ende das Ergebnis. Sonst sähe man in größter Schrift nur den Anfang.
-                .onChange(of: run.ticks) { _, ticks in scroll(reader, to: min(ticks, steps.steps.count - 1), .center) }
+                // Der Schritt, der gerade fertig ist, rückt mit seinem Wert ganz ins Bild, darunter rechnet schon der nächste. Am Ende steht das Ergebnis da.
+                .onChange(of: run.ticks) { _, ticks in scroll(reader, to: max(ticks, 1) - 1, UnitPoint(x: 0.5, y: 0.1)) }
                 .onChange(of: run.hasResult) { _, hasResult in if hasResult { scroll(reader, to: Self.top, .top) } }
         }
         .foregroundStyle(Theme.sunInk)

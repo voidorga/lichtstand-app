@@ -13,9 +13,9 @@ import Testing
         a.activity = .light; a.focus = .sleep; a.weightGoalKg = 75; a.adjustsDaily = true; a.remindsMorning = true; a.remindsBedtime = true
         return a
     }
-    private func confirming(_ answers: StartAnswers, _ steps: [StartStep] = StartStep.allCases, records: [DayKey: DayRecord] = [:]) -> StartAnswers {
+    private func confirming(_ answers: StartAnswers, _ steps: [StartStep] = StartStep.allCases, records: [DayKey: DayRecord]? = [:], hasHealth: Bool = true) -> StartAnswers {
         var a = answers
-        for step in steps { a.confirm(step, records: records, now: now, calendar: berlin) }
+        for step in steps { a.confirm(step, records: records, hasHealth: hasHealth, now: now, calendar: berlin) }
         return a
     }
     private func suggest(_ answers: StartAnswers, _ records: [DayKey: DayRecord] = [:]) -> GoalSuggestion { answers.suggestion(records: records, now: now, calendar: berlin) }
@@ -87,9 +87,9 @@ import Testing
         #expect(report.goal == a.chosenGoal && report.goal.kcal == 2370)
     }
 
-    /// Liest Apple Health bei „Weiter“ noch, bleibt das Ziel automatisch: erst die gezeigte Schätzung, dann der gemessene Verbrauch. Ein eigenes Ziel ändert auch das nicht.
+    /// Ist bei „Weiter“ aus Apple Health nichts gelesen, weil es dauert oder gescheitert ist, bleibt das Ziel automatisch: erst die gezeigte Schätzung, dann der gemessene Verbrauch. Ein eigenes Ziel ändert auch das nicht.
     @Test func spaeteMesswerteZiehenNach() throws {
-        var a = confirming(filled, [.birthday, .sex, .body, .activity]); a.confirm(.goals, isReading: true, now: now, calendar: berlin)
+        let a = confirming(filled, records: nil)
         #expect(a.chosenGoal == nil && a.profile.kcalGoal == nil && a.profile.weightGoalKg == 75)
         let still = history(20) { offset, r in r.activeKcal = nil; if offset == 0 { r.weightKg = 80 } }, measured = history(20) { $1.activeKcal = 1500; $1.weightKg = 80 }
         #expect(try #require(run(still, profile: a.profile).days[lastDay]?.nutrition).goal.kcal == suggest(a).goal.kcal)
@@ -97,6 +97,11 @@ import Testing
         #expect(later == confirming(filled, records: measured).chosenGoal?.kcal && later != suggest(a).goal.kcal)
         var own = a.profile; own.kcalGoal = 2000
         #expect(try #require(run(measured, profile: own).days[lastDay]?.nutrition).goal.kcal == 2000)
+    }
+
+    /// Ohne Apple Health auf dem Gerät kommt nie etwas nach, und wer gelesen und nichts gefunden hat, bestätigt wirklich diese Zahl.
+    @Test func schaetzungStehtFestWennNichtsMehrKommt() {
+        #expect(confirming(filled, records: nil, hasHealth: false).chosenGoal?.kcal == 2370 && confirming(filled, records: [:]).chosenGoal?.kcal == 2370)
     }
 
     /// Mit Messwerten gilt gleich das gemessene Ziel, 1.900 + 1.500, danach fragt niemand mehr.

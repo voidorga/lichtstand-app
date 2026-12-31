@@ -72,7 +72,7 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
 
-    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`.
+    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`. Zählt auch das Lesen in der Einrichtung.
     static let failsOnce = arguments.contains("-ladefehler-einmal")
     @MainActor private static var reads = 0
     @MainActor static func failOnce() async throws {
@@ -81,6 +81,9 @@ enum Pruefansicht: String, CaseIterable {
         if reads == 1 { throw HealthProblem.locked }
         if reads == 2 { await Halt.laden.wait() }
     }
+
+    /// `-schreiben-abgelehnt`: Getränke und Gewicht nimmt Apple Health nicht an, als hätte die Person das Schreiben im Dialog abgelehnt.
+    static let refusesWriting = arguments.contains("-schreiben-abgelehnt")
 
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
@@ -136,7 +139,7 @@ enum Pruefansicht: String, CaseIterable {
     /// `-bewegung`: dazu zwei Wochen mit Ruhe- und Aktivitätsverbrauch und Schritten, zusammen 2.400 kcal am Tag.
     static let hasMovement = arguments.contains("-bewegung")
 
-    /// `-rechenweg-haelt`: Der Rechenweg der Einrichtung wartet dreimal auf `Halt.rechenweg`.
+    /// `-rechenweg-haelt`: Der Rechenweg der Einrichtung wartet viermal auf `Halt.rechenweg`.
     static let holdsSteps = arguments.contains("-rechenweg-haelt")
     /// `-werte-halten`: Beim Berechnen wartet jeder Durchgang nach dem ersten Wert auf `Halt.werte`.
     static let holdsValues = arguments.contains("-werte-halten")

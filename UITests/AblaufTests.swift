@@ -7,7 +7,7 @@ final class AblaufTests: XCTestCase {
 
     /// Der ganze Weg mit Antworten auf jeder Seite, beim Berechnen mit dem Finger. Zurück behält, was eingetragen ist, und danach steht alles dort, wo es hingehört.
     func testEinrichtung() throws {
-        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-nacht", "-bewegung", "-rechenweg-haelt", "-flug-haelt", "-umbruch"])
+        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-nacht", "-bewegung", "-rechenweg-haelt", "-flug-haelt", "-schreiben-abgelehnt", "-umbruch"])
         user.expect("klar gelesen", timeout: 20); user.settle(); user.photograph("einrichtung-01-start", in: self)
         user.tap("Los geht"); user.expect("Schritt 2 von 12")
         // Getippt wird auf den Rand der Karte, nicht auf das Feld.
@@ -61,6 +61,9 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(user.element("Schritt 12 von 12").exists, "Die Einrichtung liegt noch über der Übersicht")
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
         XCTAssertTrue(user.app.buttons["schwerpunkt"].firstMatch.waitForExistence(timeout: 20), "Nach dem Öffnen fehlt der Schwerpunkt")
+        // Das Gewicht nahm Apple Health nicht an. Dazu kommt hier nichts, erst beim nächsten eigenen Eintrag.
+        XCTAssertFalse(user.app.alerts.firstMatch.exists, "Nach der Einrichtung erscheint ein Hinweis")
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.confirmNotice("Hinweis", picture: (name: "einrichtung-hinweis-danach", test: self))
         let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
         food.expectBelow("128"); food.settle(); food.photograph("einrichtung-ziele-danach", in: self)
         let home = Bediener("heute", options: ["-eigene", "-zugriffgefragt", "-nacht"]), focus = home.app.buttons["schwerpunkt"].firstMatch
@@ -87,6 +90,7 @@ final class AblaufTests: XCTestCase {
         for stop in 1...3 {
             let copies = names.map { user.app.descendants(matching: .any).matching(identifier: "flug-\(stop)-\($0)").firstMatch }
             XCTAssertTrue(copies[0].waitForExistence(timeout: 30), "Der Flug kommt nicht zu Stelle \(stop)")
+            XCTAssertFalse(user.app.alerts.firstMatch.exists, "Mitten im Flug erscheint ein Hinweis")
             places.append(copies.map { $0.frame }); user.photograph("einrichtung-flug-\(stop)", in: self)
             Bediener.release(.flug)
         }
@@ -171,7 +175,7 @@ final class AblaufTests: XCTestCase {
         user.expect("Etwas unterwegs"); user.settle(); user.tap(start)
         // Jetzt ist Apple Health fertig. Bis zu den Zielen zählt weiter, womit das Rechnen begonnen hat.
         Bediener.release(.lesen); user.settle(); Bediener.release(.werte)
-        user.expect("Dein Ziel wird berechnet", timeout: 20); user.expect("Bewegung, + 8")
+        user.expect("Dein Ziel wird berechnet", timeout: 20); user.expect("Grundbedarf, 1.780 kcal"); Bediener.release(.rechenweg); user.expect("Bewegung, + 8")
         XCTAssertTrue(user.element("Bewegung, + 8").label.contains("Etwas unterwegs"), "Der Rechenweg wechselt mittendrin: \(user.element("Bewegung, + 8").label)")
         user.settle(); user.photograph("hindernisse-rechenweg", in: self); Bediener.release(.rechenweg)
         user.expect("Kalorienziel, 2.6"); Bediener.release(.rechenweg); user.expect("Dein Ziel ist fertig"); user.settle(); user.photograph("hindernisse-ergebnis", in: self)
@@ -180,6 +184,16 @@ final class AblaufTests: XCTestCase {
         user.expect("Berechnet aus deinen Angaben und Apple Health.", timeout: 20); user.expect("2.400"); user.settle(); user.photograph("hindernisse-ziele", in: self)
         user.tap("Zurück"); user.expect("Deine Daten sind da")
         seeApart(["Deine Daten sind da", "30 Jahre", "Männlich", "180 cm", "80 kg", "Bewegung aus Apple Health"], "hindernisse-daten", user)
+    }
+
+    /// Apple Health lässt sich in der Einrichtung nicht lesen, danach schon: „Weiter“ hat die Schätzung nicht festgeschrieben, es gilt der gemessene Verbrauch.
+    func testEinrichtungNachLesefehler() {
+        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-bewegung", "-ladefehler-einmal"]); answerBody(user)
+        user.expect("Deine Angaben sind da"); user.settle(); user.tap("Ohne Halten berechnen")
+        user.expect("Schritt 11 von 12", timeout: 30); user.expect("Berechnet aus deinen Angaben."); user.expect("2.6"); user.settle(); user.tap("Weiter")
+        user.expect("Schritt 12 von 12"); user.settle(); user.tap("Lichtstand öffnen"); Bediener.release(.laden); user.expect("Wie heißt du?", timeout: 30)
+        let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt", "-bewegung"])
+        food.expectBelow("2.400"); food.settle(); food.photograph("einrichtung-lesefehler-danach", in: self)
     }
 
     /// Bild der Seite „Berechnen“. Überschrift und Karten liegen nirgends übereinander, die Karten reichen 14 und 7 Punkt über ihren Text hinaus.
@@ -191,10 +205,14 @@ final class AblaufTests: XCTestCase {
         }
     }
 
-    /// Der Rechenweg an seinen drei Haltepunkten, danach die Ziele mit derselben Zahl.
+    /// Der Rechenweg an seinen vier Haltepunkten, danach die Ziele mit derselben Zahl.
     private func seeSteps(_ user: Bediener, prefix: String, pages: Int = 1, basal: String, movement: String, source: String, goal: String) {
         user.expect("Dein Ziel wird berechnet", timeout: 20)
-        user.expect("Grundbedarf, \(basal), 30 Jahre, männlich, 180 cm, 80 kg"); user.expect("Bewegung, \(movement), \(source)")
+        user.expect("Grundbedarf, \(basal), 30 Jahre, männlich, 180 cm, 80 kg"); user.settle()
+        let first = user.element("Grundbedarf, \(basal)").frame
+        XCTAssertTrue(first.minY >= 0 && first.maxY <= user.app.frame.maxY, "„Grundbedarf“ ist nicht ganz zu sehen: \(first)")
+        user.photograph(prefix + "rechenweg-anfang", in: self); Bediener.release(.rechenweg)
+        user.expect("Bewegung, \(movement), \(source)")
         user.settle(); user.photograph(prefix + "rechenweg", pages: pages, in: self); Bediener.release(.rechenweg)
         user.expect("Kalorienziel, \(goal) kcal"); user.settle(); user.photograph(prefix + "rechenweg-voll", pages: pages, in: self); Bediener.release(.rechenweg)
         user.expect("Dein Ziel ist fertig"); user.settle(); user.photograph(prefix + "ergebnis", pages: pages, in: self); Bediener.release(.rechenweg)

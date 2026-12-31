@@ -39,7 +39,7 @@ public struct StartAnswers: Sendable, Equatable {
     public var remindsMorning = false
     public var remindsBedtime = false
     public private(set) var confirmed: Set<StartStep> = []
-    /// Ziel eines üblichen Tages, wie es beim Bestätigen galt. `nil` auch beim allgemeinen Richtwert und solange Apple Health noch liest: Das legt „Weiter“ nicht fest,
+    /// Ziel eines üblichen Tages, wie es beim Bestätigen galt. `nil` auch beim allgemeinen Richtwert und solange aus Apple Health nichts gelesen ist: Das legt „Weiter“ nicht fest,
     /// sonst bliebe er stehen, wenn später Angaben oder Messwerte dazukommen.
     public private(set) var chosenGoal: Nutrients?
     /// Tag, ab dem sich das Ziel anpasst. `nil`: nicht gewünscht oder ohne Wirkung.
@@ -49,13 +49,13 @@ public struct StartAnswers: Sendable, Equatable {
         birthday = DayKey(year: DayKey(now, calendar: calendar).year - 30, month: 1, day: 1).start(calendar)
     }
 
-    /// „Weiter“ auf dieser Seite. `records`: was Apple Health geliefert hat, nur für die Ziele. `isReading`: Es liest noch, dann bleibt das Ziel automatisch.
-    /// Heute ist es dieselbe Zahl, und sobald der gemessene Verbrauch da ist, zählt der statt der Schätzung.
-    public mutating func confirm(_ step: StartStep, records: [DayKey: DayRecord] = [:], isReading: Bool = false, now: Date = Date(), calendar: Calendar = .current) {
+    /// „Weiter“ auf dieser Seite. `records`: was Apple Health geliefert hat, nur für die Ziele. `nil`: noch nichts gelesen, weil es dauert oder gescheitert ist.
+    /// Gibt es Apple Health, bleibt das Ziel dann automatisch: Heute ist es dieselbe Zahl, und sobald der gemessene Verbrauch da ist, zählt der statt der Schätzung.
+    public mutating func confirm(_ step: StartStep, records: [DayKey: DayRecord]?, hasHealth: Bool, now: Date = Date(), calendar: Calendar = .current) {
         confirmed.insert(step)
         guard step == .goals else { return }
-        let suggestion = suggestion(records: records, now: now, calendar: calendar)
-        chosenGoal = isReading || suggestion.plan.source == .reference ? nil : suggestion.plan.goal
+        let suggestion = suggestion(records: records ?? [:], now: now, calendar: calendar)
+        chosenGoal = hasHealth && records == nil || suggestion.plan.source == .reference ? nil : suggestion.plan.goal
         dailySince = adjustsDaily && suggestion.canAdjustDaily ? DayKey(now, calendar: calendar) : nil
     }
 

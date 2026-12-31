@@ -539,6 +539,19 @@ final class AppModel {
     /// Kehrt zurück, sobald der Wert dort oder auf der Platte liegt. Neu gerechnet wird danach, darauf wartet hier niemand.
     /// Einen Hinweis gibt es nur, wenn etwas schiefging, nicht wenn nie nach Zugriff gefragt wurde.
     func enter(_ value: LocalValue) async {
+        if let problem = await place(value) { reportUnsynced("Der Eintrag", problem) }      // zuletzt, damit das offene Blatt ihn gleich abholt
+    }
+
+    /// Das Gewicht aus der Einrichtung. Wer das Schreiben gerade selbst abgelehnt hat, braucht dazu keinen Hinweis, er erschiene mitten im Öffnen der Übersicht.
+    /// Der Wert bleibt in Lichtstand, und beim nächsten eigenen Eintrag kommt der Hinweis wie sonst.
+    func enterFromStart(_ value: LocalValue) async {
+        guard let problem = await place(value) else { return }
+        if case HealthProblem.writeDenied = problem { return }
+        reportUnsynced("Der Eintrag", problem)
+    }
+
+    /// Liefert, warum etwas nur in Lichtstand liegt.
+    private func place(_ value: LocalValue) async -> (any Error)? {
         var isWritten = true, problem: Error?
         let ticket = cache.beginWrite()
         if showsSamples {
@@ -548,13 +561,16 @@ final class AppModel {
             catch HealthProblem.notAsked { isWritten = false }
             catch { isWritten = false; problem = error }
         }
-        guard !isWritten else { cache.endWrite(ticket) { $0.add(value) }; return }
+        guard !isWritten else { cache.endWrite(ticket) { $0.add(value) }; return nil }
         cache.endWrite(ticket, nil); userData.keep(value)
-        do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)"; return }
-        if let problem { reportUnsynced("Der Eintrag", problem) }      // zuletzt, damit das offene Blatt ihn gleich abholt
+        do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)"; return nil }
+        return problem
     }
 
     private func write(_ value: LocalValue) async throws {
+        #if DEBUG
+        if Pruefansicht.refusesWriting { throw HealthProblem.writeDenied(value.drink?.title ?? "dein Gewicht") }
+        #endif
         if let drink = value.drink { try await health.save(drink, value.amount, at: value.date, id: value.id) }
         else { try await health.saveWeight(value.amount, at: value.date, id: value.id) }
     }

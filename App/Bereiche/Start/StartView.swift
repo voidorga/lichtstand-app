@@ -55,8 +55,6 @@ struct StartView: View {
     private var latest: GoalSuggestion { answers.suggestion(records: values.records ?? [:]) }
     /// Vom Halten bis zur Karte „Ziele“ gilt, womit das Rechnen begonnen hat. Danach zählt sichtbar, was inzwischen aus Apple Health kam.
     private var suggestion: GoalSuggestion { run.isOpen ? latest : run.suggestion ?? latest }
-    /// Apple Health liest noch. Was jetzt geschätzt ist, legt „Weiter“ nicht fest.
-    private var isReading: Bool { isLoading && values.records == nil }
     private var steps: GoalSteps? { GoalSteps(suggestion.plan) }
 
     var body: some View {
@@ -205,7 +203,7 @@ struct StartView: View {
     /// „Weiter“ mit Unmöglichem im Feld schließt nur die Tastatur. Darunter steht dann, was fehlt.
     private func confirm() {
         guard !isWrong else { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); return }
-        answers.confirm(step, records: values.records ?? [:], isReading: isReading); advance()
+        answers.confirm(step, records: values.records, hasHealth: hasHealth); advance()
     }
 
     private func advance() { if let next = step.next(canCalculate: steps != nil) { go(next) } }
@@ -263,7 +261,13 @@ struct StartView: View {
         isLoading = true; values = StartWerte(); countedProfile = nil
         let profile = answers.profile, days = min(model.data.settings.historyDays, StartWerte.days)
         loading = Task {
-            let found = try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)
+            let found: [DayKey: DayRecord]?
+            do {
+                #if DEBUG
+                try await Pruefansicht.failOnce()
+                #endif
+                found = try await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)
+            } catch { found = nil }
             #if DEBUG
             if Pruefansicht.holdsReading { await Halt.lesen.wait() }
             #endif
@@ -302,7 +306,7 @@ struct StartView: View {
             var known: Sample?, first = isLoading ? nil : values.records
             if hasAsked, answers.weight != nil { known = try? await model.health.latestWeight() }
             if let weight = answers.weightToEnter(known: known) {
-                await model.enter(LocalValue(kind: .weight, amount: weight, date: Date()))
+                await model.enterFromStart(LocalValue(kind: .weight, amount: weight, date: Date()))
                 first?[.today, default: DayRecord(day: .today)].weightKg = weight
             }
             flight.hold(values.rings(hasHealth ? .connected : .unavailable), target: values.today?.load?.target.range, flies: !reducesMotion && !typeSize.isAccessibilitySize)
