@@ -220,7 +220,7 @@ struct Bediener {
     func tap(_ place: XCUICoordinate) { touch(nil, at: place) }
 
     /// Bedient etwas und zählt, wie oft die App dabei spielt. Eine Haptik zu viel käme kurz danach, deshalb wird am Ende noch gewartet.
-    func feel(_ wanted: Int = 1, _ what: String, file: StaticString = #filePath, line: UInt = #line, _ step: () -> Void) {
+    func feel(_ what: String, _ wanted: Int = 1, file: StaticString = #filePath, line: UInt = #line, _ step: () -> Void) {
         _ = Rueckruf.listens
         _ = Rueckruf.wait(0.7) { false }
         let before = Rueckruf.haptics
