@@ -12,8 +12,8 @@ enum NachgestelltesApple {
     enum Fall: String {
         /// Noch kein Konto. `bekannt`: Das Apple-Konto ist schon freigeschaltet. `alterServer`: Er kennt die Anmeldung mit Apple nicht. `fehler` und `ohneNetz` nur beim ersten Mal.
         case neu, bekannt, fehler, ohneNetz, voll, alterServer
-        /// Angemeldet mit Apple, ohne und mit Code. `bleibt`: Beim Löschen widerruft Apple nicht. `loeschenVerloren`: Beim ersten Löschen fehlt die Antwort.
-        case angemeldet, frei, bleibt, loeschenVerloren, entzogen
+        /// Angemeldet mit Apple, ohne und mit Code. `bleibt`: Beim Löschen widerruft Apple nicht. `loeschenVerloren`: Beim ersten Löschen fehlt die Antwort. `loeschenOhneNetz`: Beim ersten ist das Netz weg.
+        case angemeldet, frei, bleibt, loeschenVerloren, loeschenOhneNetz, entzogen
         /// Freigeschaltet. `zweites`: zweites iPhone, das die Verbindungen erst nach dem Ruf `Halt.netz` erfährt. `geloescht`: Das Löschen vor dem Start hat gewirkt,
         /// nur die Antwort fehlte. `wirdGeloescht`: „Nur hier löschen“, und der Server ist nicht zu erreichen.
         case zweites, geloescht, wirdGeloescht
@@ -26,7 +26,7 @@ enum NachgestelltesApple {
         guard let i = args.firstIndex(of: "-apple"), args.indices.contains(i + 1) else { return nil }
         return Fall(rawValue: args[i + 1])
     }()
-    nonisolated static var hasAppleAccount: Bool { fall.map { [.angemeldet, .frei, .bleibt, .loeschenVerloren, .entzogen, .zweites, .geloescht, .wirdGeloescht].contains($0) } ?? false }
+    nonisolated static var hasAppleAccount: Bool { fall.map { [.angemeldet, .frei, .bleibt, .loeschenVerloren, .loeschenOhneNetz, .entzogen, .zweites, .geloescht, .wirdGeloescht].contains($0) } ?? false }
     /// Ein Zugang ist beim Start schon da.
     nonisolated static var isSignedIn: Bool { hasAppleAccount || fall == .nurCode || fall == .vergeben }
     nonisolated static var needsInvite: Bool { [.angemeldet, .bleibt, .loeschenVerloren, .entzogen].contains(fall) }
@@ -109,6 +109,7 @@ enum NachgestelltesKonto {
         case .delete:
             if isGone { return .json(401, ["type": "error", "code": "unauthorized"]) }
             if fall == .wirdGeloescht { return .fail(.notConnectedToInternet) }
+            if fall == .loeschenOhneNetz, isFirst { hasFailed = true; return .fail(.notConnectedToInternet) }
             isGone = true
             if fall == .loeschenVerloren { return .fail(.networkConnectionLost) }
             return .json(200, ["apple_revoked": .bool(fall != .bleibt && body["authorization_code"] != nil)])

@@ -158,7 +158,12 @@ final class KontoTests: XCTestCase {
         // Zweites iPhone: Ungeprüft heißt nicht „keine eigene KI“.
         user = profile("zweites", server: "kiVerbunden")
         user.expectBelow("Konto löschen")
-        user.tap("Abmelden"); answer("Trotzdem abmelden?", with: "Abbrechen", picture: "konto-abmelden-ungeprueft", user)
+        user.tap("Abmelden")
+        let unchecked = user.app.alerts["Trotzdem abmelden?"]
+        XCTAssertTrue(unchecked.isThere(within: 20), "Die Rückfrage „Trotzdem abmelden?“ fehlt"); show("konto-abmelden-ungeprueft", user)
+        // Hier kommt dieselbe Rückfrage sofort noch einmal. Sie darf nicht verschluckt werden.
+        user.tap(unchecked.buttons["Nochmal prüfen"]) { user.element("konnte wieder nicht prüfen").waitForExistence(timeout: 20) }
+        answer("Trotzdem abmelden?", with: "Abbrechen", picture: "konto-abmelden-wieder-ungeprueft", user)
         Bediener.release(.netz)
         user.tap("Abmelden"); answer("Abmelden?", with: "Nur abmelden", user)
         user.expect("Melde dich an, um Lichtstand Intelligence zu benutzen.", timeout: 20)
@@ -194,17 +199,27 @@ final class KontoTests: XCTestCase {
         user.expectBelow("Konto löschen")
         user.tap("Konto löschen"); answer("Konto löschen?", with: "Löschen", user); apple("Fortfahren", user)
         answer("Löschen nicht bestätigt", with: "Nochmal", picture: "konto-loeschen-offen", user); apple("Fortfahren", user)
-        answer("Konto gelöscht", with: "OK", user)
+        // Der erste Versuch hatte gewirkt, nur bestätigt hat es niemand.
+        answer("Konto wohl gelöscht", with: "OK", picture: "konto-wohl-geloescht", user)
+
+        // Nach „Ohne Apple löschen“ folgt sofort die nächste Rückfrage.
+        user = profile("loeschenOhneNetz")
+        user.expectBelow("Konto löschen")
+        user.tap("Konto löschen"); answer("Konto löschen?", with: "Löschen", user); apple("Abbrechen", user)
+        answer("Apple hat nicht bestätigt", with: "Ohne Apple löschen", user)
+        answer("Löschen nicht bestätigt", with: "Abbrechen", user)
+        user.expect("Mit Apple angemeldet")
     }
 
-    /// In den iPhone-Einstellungen getrennt: Die App meldet sich ab und sagt es. Hat sie das Konto selbst gelöscht und fehlte nur die Antwort, sagt sie das.
+    /// In den iPhone-Einstellungen getrennt: Die App meldet sich ab und sagt es. Fehlte ihr die Antwort auf ein Löschen, sagt sie „wahrscheinlich gelöscht“ und nie, die Person habe getrennt.
     func testEntzogen() {
         var user = Bediener("einstellungen", options: ["-umbruch", "-server-nachgestellt", "text", "-apple", "entzogen"])
         user.confirmNotice("Abgemeldet", picture: ("konto-entzogen", self))
         user.tap("Profil, "); user.expectBelow("Melde dich an, um Lichtstand Intelligence zu benutzen.")
 
         user = Bediener("einstellungen", options: ["-umbruch", "-server-nachgestellt", "text", "-apple", "geloescht"])
-        answer("Konto gelöscht", with: "OK", picture: "konto-geloescht-nachtraeglich", user)
+        user.expect("Der Server hat es aber nicht bestätigt", timeout: 20)
+        answer("Konto wohl gelöscht", with: "OK", picture: "konto-geloescht-nachtraeglich", user)
         user.tap("Profil, "); user.expectBelow("Melde dich an, um Lichtstand Intelligence zu benutzen.")
     }
 

@@ -7,6 +7,7 @@ final class KontoAblauf {
     /// `checking`: vor der Frage zum Abmelden. `confirming`: Apples Blatt ist offen, gelöscht wird noch nichts.
     enum Step { case signingIn, checking, signingOut, confirming, deleting }
     /// `unconfirmed`: Apple hat nicht bestätigt. `wasCancelled`: Die Person hat dort abgebrochen. Gelöscht wird dann nur nach einer eigenen Frage.
+    /// `ignored`: Es lief schon etwas, oder der Abgleich hat das Ergebnis schon gesagt.
     enum Deletion { case ignored, unconfirmed(wasCancelled: Bool), done(AccountDeletion), failed(ServerProblem) }
 
     private(set) var step: Step?
@@ -31,12 +32,13 @@ final class KontoAblauf {
         }
     }
 
-    /// Ob eine eigene KI verbunden ist. Auf einem zweiten iPhone weiß das nur der Server. `nil`: Es läuft schon etwas.
+    /// Ob eine eigene KI verbunden ist. Das fragt die App jedes Mal den Server, höchstens zehn Sekunden lang. `nil`: Es läuft schon etwas.
     func checkOwnAI() async -> SyncEngine.OwnAI? {
         guard step == nil else { return nil }
         guard let engine = Abgleich.shared.engine else { return .absent }
         step = .checking
         defer { step = nil }
+        await Rueckfragen.closed()
         return await engine.checkOwnAI()
     }
 
@@ -45,6 +47,7 @@ final class KontoAblauf {
         guard step == nil else { return }
         step = .signingOut
         defer { step = nil }
+        await Rueckfragen.closed()
         do {
             if separates { try await Abgleich.shared.separate() }
             try await ServerZugang.shared.signOut()
@@ -62,6 +65,7 @@ final class KontoAblauf {
         // Gesperrt ist schon vor Apples Blatt, sonst öffnete ein zweiter Tipp noch eins.
         step = withoutApple ? .deleting : .confirming
         defer { step = nil }
+        await Rueckfragen.closed()
         var confirmation: AppleConfirmation?
         if !withoutApple {
             do { confirmation = try await AppleAnmeldung.confirmDeletion() } catch { return .unconfirmed(wasCancelled: false) }
@@ -69,7 +73,7 @@ final class KontoAblauf {
             step = .deleting
         }
         do {
-            let result = try await ServerZugang.shared.deleteAppleAccount(confirmation)
+            guard let result = try await ServerZugang.shared.deleteAppleAccount(confirmation) else { return .ignored }
             model.answerWithoutClaude()
             return .done(result)
         } catch {

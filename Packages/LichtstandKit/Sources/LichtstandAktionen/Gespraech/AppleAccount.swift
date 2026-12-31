@@ -18,10 +18,16 @@ public struct AppleConfirmation: Sendable, Equatable {
 }
 
 /// So endete das Löschen des Kontos.
-public enum AccountDeletion: String, Sendable, Equatable, Codable {
-    case complete
-    /// Das Konto ist weg, bei Apple steht Lichtstand aber noch, oder es ist unbekannt.
-    case appleRemains
+public enum AccountDeletion: Sendable, Equatable {
+    /// Der Server hat es bestätigt. `appleRemains`: Bei Apple steht Lichtstand aber noch, oder es ist unbekannt.
+    case complete, appleRemains
+    /// Die Antwort fehlte, und der Server kennt die Anmeldung nicht mehr. Bestätigt hat er nichts.
+    case likely(isApple: Bool)
+
+    public var isConfirmed: Bool { switch self { case .complete, .appleRemains: true; case .likely: false } }
+    /// Titel und Text, solange es niemand bestätigt hat.
+    public static func likelyTitle(isApple: Bool) -> String { "\(isApple ? "Konto" : "Zugang") wohl gelöscht" }
+    public static func likelyText(isApple: Bool) -> String { "Dein \(isApple ? "Konto" : "Zugang") auf dem Server ist wahrscheinlich gelöscht. Der Server hat es aber nicht bestätigt." }
 }
 
 extension ServerProblem {
@@ -72,6 +78,9 @@ extension ServerProblem {
     }
     /// Hinweis nach dem Löschen, wenn Apple nicht widerrufen hat. Dann kann es nur die Person selbst.
     public static let appleRemains = "Bei Apple steht Lichtstand noch in deiner Liste. Entferne es in den iPhone-Einstellungen: dein Name, „Mit Apple anmelden“, Lichtstand, „Nicht mehr mit Apple anmelden“."
+
+    /// Dasselbe, wenn auch das Löschen selbst nicht bestätigt ist.
+    public static let appleMayRemain = "Steht Lichtstand bei Apple noch in deiner Liste, entferne es in den iPhone-Einstellungen: dein Name, „Mit Apple anmelden“, Lichtstand, „Nicht mehr mit Apple anmelden“."
 
     /// Auf der Seite für den Einladungscode.
     public func codeText() -> String {

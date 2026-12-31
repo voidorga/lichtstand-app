@@ -16,9 +16,10 @@ public struct ServerToken: Codable, Sendable, Equatable {
     var appleUser: String?
     /// Das Konto braucht für Claude noch einen Einladungscode.
     var needsInvite: Bool?
-    /// Das Löschen geht gerade hinaus, oder seine Antwort fehlt. Gesichert, bevor es hinausgeht: Endet die App mittendrin, weiß es der nächste
-    /// Start. Nimmt der Server die Anmeldung danach nicht mehr an, ist das Konto weg.
+    /// Das Löschen geht gerade hinaus, oder seine Antwort fehlt. Gesichert, bevor es hinausgeht: Endet die App mittendrin, weiß es der nächste Start.
     var deletingSince: Date?
+    /// Nach einem Löschen ohne Antwort kennt Supabase diese Anmeldung gar nicht mehr. Das passt zu einem gelöschten Konto, bestätigt es aber nicht.
+    var isLikelyGone: Bool?
 
     /// Konto, zu dem man mit Apple zurückkommt. `nil` bei einem Konto, das nur an diesem iPhone hängt.
     var account: String? { appleUser == nil ? nil : user ?? appleUser }
@@ -64,8 +65,8 @@ public actor ServerSession: ChatServer {
         public var needsInvite = false
         /// Ein Löschen ging hinaus, und ob es gewirkt hat, ist offen.
         public var isDeleting = false
-        /// Der Server nimmt die Anmeldung danach nicht mehr an: Das Konto ist gelöscht.
-        public var isGone: Bool { isDeleting && isExpired }
+        /// Das Konto ist danach wahrscheinlich gelöscht, bestätigt hat es niemand. Eine Anmeldung, die nur abgelaufen ist, zählt nicht dazu.
+        public var isLikelyGone = false
     }
 
     private let transport: any ServerTransport, store: any TokenStore
@@ -95,7 +96,7 @@ public actor ServerSession: ChatServer {
     }
     /// `nil`: nicht angemeldet. Wirft, solange der Schlüsselbund gesperrt ist.
     public func signIn() throws -> SignIn? {
-        try current().map { SignIn(id: $0.signIn ?? "", isExpired: $0.isExpired, hadCopy: $0.hadCopy == true, account: $0.account, appleUser: $0.appleUser, needsInvite: $0.needsInvite == true, isDeleting: $0.deletingSince != nil) }
+        try current().map { SignIn(id: $0.signIn ?? "", isExpired: $0.isExpired, hadCopy: $0.hadCopy == true, account: $0.account, appleUser: $0.appleUser, needsInvite: $0.needsInvite == true, isDeleting: $0.deletingSince != nil, isLikelyGone: $0.isLikelyGone == true) }
     }
     /// Vor der ersten Übertragung. Lässt es sich nicht sichern, wirft es.
     func noteCopy() throws {
@@ -162,49 +163,47 @@ public actor ServerSession: ChatServer {
         token = found; try? store.save(found)
     }
 
-    /// Löscht das Konto auf dem Server und danach den Zugang hier. Geht das erste nicht, bleibt beides.
+    /// Löscht das Konto auf dem Server und danach den Zugang hier. Geht das erste nicht, bleibt beides. Als gelöscht gilt es nur, wenn der Server es sagt.
     /// `signIn`: Nur wenn noch diese Anmeldung gilt. Ein Auftrag von früher löscht so nie ein Konto, bei dem sich jemand gerade neu angemeldet hat.
     @discardableResult public func deleteAccount(_ confirmation: AppleConfirmation? = nil, only signIn: String? = nil) async throws -> AccountDeletion {
         if let unsaved { try keep(unsaved) }
         guard let old = try current(), signIn == nil || signIn == old.signIn else { throw ServerProblem(.unauthorized) }
         let started = round
-        let status: Int, body: JSONValue?
-        do {
-            var used = try await valid(for: .deleteAccount()), answer = try await sendDeletion(confirmation, used)
-            if answer.0 == 401 {
-                used = try await renewed(insteadOf: used)
-                guard started == round else { throw ServerProblem(.unauthorized) }
-                answer = try await sendDeletion(confirmation, used)
-            }
-            (status, body) = answer
-        } catch let problem as ServerProblem where problem.code == .unauthorized && started == round {
-            // Ein früherer Versuch hat doch gewirkt, nur seine Antwort fehlte.
-            guard let result = try finishDeletion() else { throw problem }
-            return result
+        let used = try await valid(for: .deleteAccount())
+        var (status, body) = try await sendDeletion(confirmation, used)
+        if status == 401 {
+            let new = try await renewed(insteadOf: used)
+            guard started == round else { throw ServerProblem(.unauthorized) }
+            (status, body) = try await sendDeletion(confirmation, new)
         }
         // „Nicht gefunden“ bestätigt nichts, etwa während der Server umgebaut wird. Zugang und Auftrag bleiben, und ein neuer Versuch hilft.
         guard status != 404 else { throw ServerProblem(.unavailable) }
         guard (200...299).contains(status) else { throw ServerProblem(body, status: status) }
-        try forget()
-        return switch body?["apple_revoked"]?.flag { case true?: .complete; case false?: .appleRemains; case nil: Self.unknown(old) }
+        // Inzwischen neu angemeldet: Gelöscht ist das alte Konto, die neue Anmeldung bleibt.
+        if started == round { try forget() }
+        // Ob Apple widerrufen hat, weiß ohne Angabe niemand. Dann sagt die App, wie es von Hand geht.
+        return switch body?["apple_revoked"]?.flag { case true?: .complete; case false?: .appleRemains; case nil: old.appleUser == nil ? .complete : .appleRemains }
     }
-    /// Schließt ein Löschen ab, dessen Antwort fehlte: Der Server nimmt die Anmeldung nicht mehr an, das Konto ist also weg.
-    /// `nil`, wenn das nicht feststeht. Fragt niemanden.
-    func finishDeletion() throws -> AccountDeletion? {
-        guard let old = try current(), old.isExpired, old.deletingSince != nil else { return nil }
+    /// Vergisst eine Anmeldung, deren Konto wahrscheinlich gelöscht ist: Mit ihr geht nichts mehr. Ob sie da war. Fragt niemanden.
+    func forgetLikelyGone() throws -> Bool {
+        guard try current()?.isLikelyGone == true else { return false }
         try forget()
-        return Self.unknown(old)
+        return true
     }
-    /// Ob Apple widerrufen hat, weiß niemand. Dann sagt die App, wie es von Hand geht.
-    private static func unknown(_ old: ServerToken) -> AccountDeletion { old.appleUser == nil ? .complete : .appleRemains }
 
     /// Das Kennzeichen steht, bevor etwas hinausgeht. Weg ist es erst, wenn der Server sagt, dass dieser Versuch nichts gelöscht hat, und davor keiner offen war.
     private func sendDeletion(_ confirmation: AppleConfirmation?, _ used: ServerToken) async throws -> (Int, JSONValue?) {
         let started = round, before = used.deletingSince
         try setDeleting(now())
-        let (status, body) = try await answer(.deleteAccount(confirmation), access: used.access)
-        if (400..<500).contains(status), started == round { try? setDeleting(before) }
-        return (status, body)
+        do {
+            let (status, body) = try await answer(.deleteAccount(confirmation), access: used.access)
+            if (400..<500).contains(status), started == round { try? setDeleting(before) }
+            return (status, body)
+        } catch let problem as ServerProblem where problem.code == .offline {
+            // Ohne Netz ging nichts hinaus.
+            if started == round { try? setDeleting(before) }
+            throw problem
+        }
     }
     private func setDeleting(_ since: Date?) throws {
         guard var found = token, found.deletingSince != since else { return }
@@ -386,9 +385,12 @@ public actor ServerSession: ChatServer {
             new.appleUser = old.appleUser; new.needsInvite = known.needsInvite; new.deletingSince = known.deletingSince
             try keep(new)
             return new
-        case 400, 401:
+        case 400, 401,
+             403 where ["session_not_found", "session_expired", "user_banned"].contains(body?["error_code"]?.text):
             var expired = old
             expired.isExpired = true; expired.hadCopy = token?.hadCopy ?? old.hadCopy; expired.deletingSince = (token ?? old).deletingSince
+            // Nur dieser Grund passt zu einem gelöschten Konto. Bei jedem anderen ist die Anmeldung abgelaufen, und das Konto kann noch bestehen.
+            if expired.deletingSince != nil, body?["error_code"]?.text == "refresh_token_not_found" { expired.isLikelyGone = true }
             // Auch ohne Schlüsselbund gilt es für diesen Lauf der App.
             token = expired; try? store.save(expired)
             throw ServerProblem(.unauthorized)

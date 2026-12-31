@@ -151,8 +151,8 @@ final class ServerZugang {
 
     func refreshAccess() async {
         await readAccess()
-        // Zeigt sich erst jetzt, dass ein Löschen ohne Antwort doch gewirkt hat, sagt es der Abgleich, und die Anmeldung ist weg.
-        if signIn?.isGone == true, Abgleich.shared.isConnected { _ = await Abgleich.shared.engine?.settleDeletion(); await readAccess() }
+        // Zeigt sich erst jetzt, dass ein Löschen ohne Antwort wahrscheinlich gewirkt hat, sagt es der Abgleich, und die Anmeldung ist weg.
+        if signIn?.isLikelyGone == true, Abgleich.shared.isConnected { _ = await Abgleich.shared.engine?.settleDeletion(); await readAccess() }
     }
     private func readAccess() async {
         signIn = try? await session?.signIn()
@@ -241,13 +241,18 @@ final class ServerZugang {
     }
 
     /// Löscht das Konto. Antwortet der Server nicht oder ist die Anmeldung abgelaufen, bleibt alles, wie es ist.
-    func deleteAppleAccount(_ confirmation: AppleConfirmation?) async throws -> AccountDeletion {
+    /// `nil`: Ein früherer Versuch hat wahrscheinlich schon gewirkt. Das hat der Abgleich dann schon gesagt.
+    func deleteAppleAccount(_ confirmation: AppleConfirmation?) async throws -> AccountDeletion? {
         guard let session else { throw ServerProblem(.unavailable) }
         do {
             let result = try await session.deleteAccount(confirmation)
             await isSignedOut(isDeleted: true)
             return result
-        } catch { await refreshAccess(); throw error }
+        } catch {
+            await refreshAccess()
+            if access == .none { return nil }
+            throw error
+        }
     }
 
     /// Zustimmung und Freigaben enden mit der Anmeldung. Was auf dem Server liegen bleibt, merkt sich der Abgleich.
@@ -275,16 +280,19 @@ final class ServerZugang {
         guard access != .unreadable else { throw ServerProblem(.notSaved) }
         guard access != .none else { await engine?.forget(isDeleted: false); return .complete }
         var result: AccountDeletion?
-        if access != .expired || signIn?.isGone == true {
+        if access != .expired {
             do { result = try await session.deleteAccount(confirmation) } catch {
                 // Dass die Anmeldung abgelaufen ist, zeigt sich manchmal erst jetzt.
-                await refreshAccess()
+                await readAccess()
                 guard access == .expired else { throw error }
             }
         }
-        if result == nil { try await session.forget() }
-        // Mit dem Konto sind auch die Kopie und alle Verbindungen gelöscht. Sonst bleibt ein Hinweis, was dort noch liegt.
-        await engine?.forget(isDeleted: result != nil); Abgleich.shared.pairing?.reset()
+        if result == nil {
+            if signIn?.isLikelyGone == true { engine?.leaveLikelyGone(); result = .likely(isApple: isApple) }
+            try await session.forget()
+        }
+        // Mit dem Konto sind auch die Kopie und alle Verbindungen gelöscht. Ohne Bestätigung bleibt ein Hinweis, was dort noch liegt.
+        await engine?.forget(isDeleted: result?.isConfirmed == true); Abgleich.shared.pairing?.reset()
         await accountIsGone()
         return result
     }

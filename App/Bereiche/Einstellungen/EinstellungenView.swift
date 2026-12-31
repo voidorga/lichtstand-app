@@ -236,9 +236,10 @@ private struct DatenAbschnitt: View {
     private func erase(onlyHere: Bool = false, withoutApple: Bool = false) async {
         guard !isErasing else { return }
         isErasing = true; problem = nil; defer { isErasing = false }
+        await Rueckfragen.closed()
         let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
         let access = server.isApple ? "dein Konto" : "dein Zugang"
-        var rest: String?, remains = ""
+        var rest: String?, remains = "", isLikely = false
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
             do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
@@ -254,6 +255,7 @@ private struct DatenAbschnitt: View {
                 switch try await server.deleteAccount(confirmation) {
                 case .complete?: break
                 case .appleRemains?: remains = " \(ServerProblem.appleRemains)"
+                case .likely(let isApple)?: rest = AccountDeletion.likelyText(isApple: isApple); isLikely = true; if isApple { remains = " \(ServerProblem.appleMayRemain)" }
                 case nil: rest = ServerZugang.accountRemains
                 }
             } catch {
@@ -272,7 +274,7 @@ private struct DatenAbschnitt: View {
         // Ging es hier schief, steht das schon da.
         guard isErased else { return }
         if let rest {
-            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
+            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)\(remains)", title: isLikely ? "Daten gelöscht" : "Nur hier gelöscht")
         } else if hadCopy || hadAccess {
             app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : access) auf dem Server sind gelöscht.\(remains)", title: "Alles gelöscht")
         }

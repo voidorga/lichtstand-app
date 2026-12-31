@@ -53,6 +53,8 @@ public struct Removals: Codable, Sendable, Equatable {
         public let wasPromised: Bool
         /// Ob dort überhaupt etwas liegt, ließ sich nicht mehr prüfen.
         public var isUnsure = false
+        /// Das Konto ist wahrscheinlich gelöscht, und damit auch alles darin. Der Server hat es aber nicht bestätigt.
+        public var isLikelyGone = false
         /// Dieses iPhone hat dort selbst etwas eingerichtet. Sonst kann es von einem anderen mit demselben Apple-Konto stammen, und nichts davon geht von selbst weg.
         var isFromHere = true
         /// Das Konto mit Apple, in dem es liegt. Nach einer neuen Anmeldung dort geht das Löschen wieder.
@@ -117,12 +119,13 @@ public struct Removals: Codable, Sendable, Equatable {
     /// Der Nutzer benutzt sein Konto weiter, nachdem er alles gelöscht hatte. Kopie und Verbindungen gehen trotzdem weg.
     mutating func keepAccount() { confirm { if $0.hasAccount { $0.hasAccount = false; $0.hasEverything = true } } }
     /// Die Anmeldung ist weg. `until`: `nil`, wenn dort keine Kopie mehr liegt. `account`: Mit Apple kommt man wieder dorthin.
-    mutating func giveUp(until: Date?, isUnsure: Bool = false, isFromHere: Bool = true, account: String? = nil) {
+    mutating func giveUp(until: Date?, isUnsure: Bool = false, isLikelyGone: Bool = false, isFromHere: Bool = true, account: String? = nil) {
         let given = account ?? order?.account, isNew = until != nil || order?.hasAccount == true
         // Liegt noch etwas aus einem anderen Konto da, verspricht der Hinweis nichts: Eine Anmeldung reicht dann nicht für beides.
         let account = !isNew ? leftover?.account : leftover == nil || leftover?.account == given ? given : nil
         let last = [until, leftover?.until].compactMap { $0 }.max()
-        if last != nil || order?.hasAccount == true { leftover = Leftover(until: last, wasPromised: order?.isPromise == true || leftover?.wasPromised == true, isUnsure: isUnsure && leftover?.isUnsure != false, isFromHere: isFromHere && leftover?.isFromHere != false, account: account, order: account == nil ? nil : order ?? leftover?.order) }
+        if last != nil || order?.hasAccount == true { leftover = Leftover(until: last, wasPromised: order?.isPromise == true || leftover?.wasPromised == true, isUnsure: isUnsure && leftover?.isUnsure != false,
+                                                                                  isLikelyGone: isNew ? isLikelyGone && leftover?.isLikelyGone != false : leftover?.isLikelyGone == true, isFromHere: isFromHere && leftover?.isFromHere != false, account: account, order: account == nil ? nil : order ?? leftover?.order) }
         order = nil
     }
     /// Wieder in demselben Konto angemeldet: Von hier geht wieder alles, auch das damals Verlangte. Nur das Konto selbst bleibt, denn wer sich
@@ -142,7 +145,7 @@ extension Removals.Leftover {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(until: try c.decodeIfPresent(Date.self, forKey: .until), wasPromised: try c.decodeIfPresent(Bool.self, forKey: .wasPromised) ?? false,
-                  isUnsure: try c.decodeIfPresent(Bool.self, forKey: .isUnsure) ?? false,
+                  isUnsure: try c.decodeIfPresent(Bool.self, forKey: .isUnsure) ?? false, isLikelyGone: try c.decodeIfPresent(Bool.self, forKey: .isLikelyGone) ?? false,
                   isFromHere: try c.decodeIfPresent(Bool.self, forKey: .isFromHere) ?? true, account: try c.decodeIfPresent(String.self, forKey: .account), order: try c.decodeIfPresent(Removals.Order.self, forKey: .order))
     }
 }

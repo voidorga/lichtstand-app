@@ -227,6 +227,10 @@ public enum SyncText {
 
     /// Was nach dem Verlust der Anmeldung gilt. Verbundene Programme hängen auf dem Server nicht an ihr, sie lesen weiter.
     public static func leftover(_ leftover: Removals.Leftover, calendar: Calendar = .current) -> String {
+        if leftover.isLikelyGone {
+            let start = AccountDeletion.likelyText(isApple: leftover.isReachable)
+            return leftover.until.map { "\(start) Besteht \(leftover.isReachable ? "es" : "er") noch, kann eine verbundene KI die Kopie deiner Werte weiter lesen, höchstens bis zum \(date($0, calendar)). Entferne Lichtstand deshalb auch in deiner KI." } ?? start
+        }
         guard let until = leftover.until else {
             if leftover.isReachable { return "Dein Konto auf dem Server besteht noch. Melde dich wieder mit demselben Apple-Konto an, dann kannst du es löschen. Sonst verschwindet es, wenn es 180\u{A0}Tage nicht benutzt wurde." }
             return "Dein Zugang auf dem Server ließ sich nicht mehr löschen: Dieses iPhone ist dort nicht mehr angemeldet. Er verschwindet, wenn er 180\u{A0}Tage nicht benutzt wurde."

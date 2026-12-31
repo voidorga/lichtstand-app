@@ -14,6 +14,8 @@ struct KontoAbschnitt: View {
     @State private var asksToLeave = false
     @State private var asksToLeaveOwnAI = false
     @State private var asksToLeaveUnchecked = false
+    /// So oft hintereinander ließ sich die eigene KI nicht prüfen. Ab dem zweiten Mal sagt es die Rückfrage, sonst sähe „Nochmal prüfen“ wirkungslos aus.
+    @State private var uncheckedCount = 0
     @State private var asksToDelete = false
     @State private var failure: ServerProblem?
     /// Apple hat das Löschen nicht bestätigt. `true`: Die Person hat dort abgebrochen.
@@ -80,7 +82,7 @@ struct KontoAbschnitt: View {
             }
             .accessibilityElement(children: .combine)
             access
-            Button(action: askToLeave) { KontoWartezeile(title: leaveTitle, isWaiting: leaveTitle != "Abmelden") }
+            Button { askToLeave() } label: { KontoWartezeile(title: leaveTitle, isWaiting: leaveTitle != "Abmelden") }
                 .formularZeile(isLocked: flow.isBusy)
                 .rueckfrage("Abmelden?", isPresented: $asksToLeave) {
                     Button("Abmelden", role: .destructive) { signOut(separates: false) }
@@ -92,10 +94,10 @@ struct KontoAbschnitt: View {
                     Button("Abbrechen", role: .cancel) { asksToLeaveOwnAI = false }
                 } message: { Text("Deine eigene KI ist noch verbunden. Auf dem Server liegt eine Kopie der freigegebenen Werte. Nach dem Abmelden kommt nichts Neues dazu, bis du dich anmeldest und wieder etwas freigibst.") }
                 .rueckfrage("Trotzdem abmelden?", isPresented: $asksToLeaveUnchecked) {
-                    Button("Nochmal prüfen", action: askToLeave)
+                    Button("Nochmal prüfen") { askToLeave(isAgain: true) }
                     Button("Nur abmelden") { signOut(separates: false) }
                     Button("Abbrechen", role: .cancel) { asksToLeaveUnchecked = false }
-                } message: { Text("Lichtstand konnte nicht prüfen, ob deine eigene KI verbunden ist. Falls ja, kann sie die Kopie deiner Werte auf dem Server weiter lesen. Trennen kannst du sie nur angemeldet.") }
+                } message: { Text("Lichtstand konnte \(uncheckedCount > 1 ? "wieder " : "")nicht prüfen, ob deine eigene KI verbunden ist. Falls ja, kann sie die Kopie deiner Werte auf dem Server weiter lesen. Trennen kannst du sie nur angemeldet.") }
         } header: { header }
         .listRowBackground(Theme.card)
         Section {
@@ -141,9 +143,10 @@ struct KontoAbschnitt: View {
         }
     }
 
-    /// Fragt zuerst den Server nach der eigenen KI, wenn dieses iPhone es noch nicht weiß. Ungeprüft heißt nie „keine“.
-    private func askToLeave() {
+    /// Fragt zuerst den Server nach der eigenen KI. Ungeprüft heißt nie „keine“.
+    private func askToLeave(isAgain: Bool = false) {
         Task {
+            if !isAgain { uncheckedCount = 0 }
             guard let found = await flow.checkOwnAI() else { return }
             // Zeigt sich dabei, dass die Anmeldung weg ist, gibt es nichts mehr zu fragen.
             await server.refreshAccess()
@@ -151,7 +154,7 @@ struct KontoAbschnitt: View {
             switch found {
             case .absent: asksToLeave = true
             case .connected: asksToLeaveOwnAI = true
-            case .unknown: asksToLeaveUnchecked = true
+            case .unknown: uncheckedCount += 1; asksToLeaveUnchecked = true
             }
         }
     }
@@ -165,8 +168,9 @@ struct KontoAbschnitt: View {
             case .unconfirmed(let wasCancelled): isUnconfirmed = wasCancelled
             case .done(.complete): model.tell("Dein Konto auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Konto gelöscht", button: "OK")
             case .done(.appleRemains): model.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK")
+            case .done(.likely(let isApple)): model.tell(AccountDeletion.likelyText(isApple: isApple), title: AccountDeletion.likelyTitle(isApple: isApple), button: "OK")
             // Dann steht hier wieder der Knopf von Apple, und die Rückfrage hätte keinen Platz mehr.
-            case .failed(let problem) where server.access != .ready: model.tell(problem.text(), title: "Nicht gelöscht")
+            case .failed(let problem) where server.access != .ready: model.tell(problem.text(), title: server.isDeletionOpen ? "Löschen nicht bestätigt" : "Nicht gelöscht")
             case .failed(let problem): failure = problem
             }
         }

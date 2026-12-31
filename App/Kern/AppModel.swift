@@ -248,7 +248,7 @@ final class AppModel {
     /// Hat jemand Lichtstand in den iPhone-Einstellungen von seinem Apple-Konto getrennt, meldet sich die App hier ab. Gelöscht wird dabei nichts.
     func leaveIfRevoked() async {
         guard isServerConnected else { return }
-        // Hat die App das Konto selbst gelöscht und nur die Antwort fehlte, hat der Server auch bei Apple widerrufen. Das ist kein Trennen durch die Person.
+        // Wollte die App das Konto löschen und fehlte nur die Antwort, kann der Widerruf bei Apple daher kommen. Das ist kein Trennen durch die Person.
         if let engine = Abgleich.shared.engine {
             guard await engine.settleDeletion(), !engine.isDeletingAccount else { return }
         }

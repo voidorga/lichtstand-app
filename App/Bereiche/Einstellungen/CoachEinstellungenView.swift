@@ -188,15 +188,16 @@ struct CoachEinstellungenView: View {
         Task {
             defer { isDeleting = false }
             do {
-                let isDeleted = try await server.deleteAccount() != nil
+                let result = try await server.deleteAccount()
                 server.setConsent(false)
                 model.answerWithoutClaude()
-                if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
+                if case .likely(let isApple)? = result { model.tell(Abgleich.shared.engine?.leftover.map { SyncText.leftover($0) } ?? AccountDeletion.likelyText(isApple: isApple), title: AccountDeletion.likelyTitle(isApple: isApple)) }
+                else if result != nil { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
                 else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
             } catch {
                 let problem = error as? ServerProblem ?? ServerProblem(.unavailable)
                 // Fehlt nur die Antwort, weiß niemand, ob die Verbindung noch besteht.
-                if server.isDeletionOpen, problem.code != .offline { model.tell(problem.deletionText(), title: "Löschen nicht bestätigt") }
+                if server.isDeletionOpen { model.tell(problem.deletionText(), title: "Löschen nicht bestätigt") }
                 else { model.tell("Die Verbindung besteht noch. \(problem.text())", title: "Nicht gelöscht") }
             }
         }

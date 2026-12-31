@@ -82,12 +82,15 @@ final class Abgleich {
         try JSONEncoder().encode(removals).write(to: removalsFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    /// Das Konto ist jetzt auch auf dem Server weg: nach „Nur hier löschen“ (`wasPromised`), oder weil sich ein Löschen ohne Antwort geklärt hat.
+    /// Das Konto ist jetzt auch auf dem Server weg: nach „Nur hier löschen“ (`wasPromised`), oder wahrscheinlich weg, nachdem die Antwort auf ein Löschen fehlte.
     private func accountIsGone(_ result: AccountDeletion, wasPromised: Bool) {
         // Nach „Nur hier löschen“ ist hier schon alles beendet, und inzwischen Geschriebenes bleibt.
         if !wasPromised { ServerZugang.shared.setConsent(false); model?.answerWithoutClaude(); pairing?.reset() }
         Task { await ServerZugang.shared.accountIsGone() }
-        if result == .appleRemains { model?.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK") }
+        if case .likely(let isApple) = result {
+            let hint = engine?.leftover == nil ? "" : " Ein Hinweis dazu steht in den Einstellungen unter „Deine eigene KI“."
+            model?.tell("\(AccountDeletion.likelyText(isApple: isApple))\(hint)\(isApple ? " \(ServerProblem.appleMayRemain)" : "")", title: AccountDeletion.likelyTitle(isApple: isApple), button: "OK")
+        } else if result == .appleRemains { model?.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK") }
         else if !wasPromised { model?.tell("Dein Zugang auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Zugang gelöscht", button: "OK") }
     }
 
