@@ -174,7 +174,7 @@ private struct BefundPruefung: View {
 
     private func handButton(_ title: String, _ choice: VonHand?) -> some View {
         Button { Haptic.tap.play(); if let choice { byHand(choice) }; dismiss() } label: { Text.ganz(title).multilineTextAlignment(.center).tapArea(isWide: true) }
-            .buttonStyle(.glass).controlSize(.large)
+            .glassButton().controlSize(.large)
     }
 
     /// Endet mit der Seite: Wer abbricht, bricht auch das Lesen ab.

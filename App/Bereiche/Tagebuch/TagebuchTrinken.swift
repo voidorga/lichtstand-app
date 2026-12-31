@@ -2,49 +2,34 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Übliche Menge zum schnellen Eintragen.
-struct TagebuchGetraenk: Identifiable {
-    let name: String, amount: Double, symbol: String
-    /// Beschriftung als Kapsel im Menü hinter dem Plus. Ohne sie steht die Menge dort nicht.
-    var quick: String?
-    var id: String { name }
-
-    /// Koffein: Schwarzer Tee (220 ml) und Filterkaffee (200 ml) nach der Europäischen Behörde für Lebensmittelsicherheit.
-    static func choices(_ drink: Drink) -> [TagebuchGetraenk] {
-        switch drink {
-        case .water: [
-            TagebuchGetraenk(name: "Kleines Glas", amount: 150, symbol: "drop"),
-            TagebuchGetraenk(name: "Glas", amount: 250, symbol: "drop.halffull", quick: "250 ml"),
-            TagebuchGetraenk(name: "Flasche", amount: 500, symbol: "waterbottle.fill", quick: "500 ml")
-        ]
-        case .caffeine: [
-            TagebuchGetraenk(name: "Espresso", amount: 60, symbol: "cup.and.saucer.fill"),
-            TagebuchGetraenk(name: "Filterkaffee", amount: 90, symbol: "mug.fill", quick: "Kaffee"),
-            TagebuchGetraenk(name: "Schwarz\u{AD}tee", amount: 50, symbol: "leaf.fill"),
-            TagebuchGetraenk(name: "Energydrink", amount: 80, symbol: "bolt.fill")
-        ]
-        }
-    }
+/// Einheit, Farbe und Worte zu Wasser und Koffein. Die Getränke selbst stehen in `StandardDrinks`.
+enum TagebuchGetraenk {
     /// Orientierungswert für Erwachsene, kein persönliches Ziel.
     static let caffeineReference = 400.0
+    static let caffeineInfo = ["Bis \(Format.number(caffeineReference)) mg am Tag gelten laut EFSA für gesunde Erwachsene als unbedenklich, in Schwangerschaft und Stillzeit bis 200 mg. Ein eigenes Ziel ist das nicht.",
+                               "Wie viel in deiner Tasse steckt, schwankt. Steht die Menge auf der Packung, nimm diese."]
 
     static func unit(_ drink: Drink) -> String { drink == .water ? "ml" : "mg" }
     static func color(_ drink: Drink) -> Color { drink == .water ? Theme.water : Theme.goldEdge }
     static func emoji(_ drink: Drink) -> String { drink == .water ? "💧" : "☕️" }
+    static func amount(_ item: StandardDrink, _ drink: Drink) -> String { "\(Format.number(item.amount)) \(unit(drink))" }
 }
 
-/// Eine übliche Menge, die das Menü hinter dem Plus mit einem Tipp einträgt.
+/// Ein eigenes Getränk, das das Menü hinter dem Plus mit einem Tipp einträgt.
 struct TagebuchSchnellwahl: Identifiable {
-    let drink: Drink, item: TagebuchGetraenk, title: String
-    var id: String { item.id }
+    let drink: Drink, item: StandardDrink
+    var id: String { "\(drink.rawValue) \(item.id)" }
+
+    var amount: String { TagebuchGetraenk.amount(item, drink) }
+    /// Beim Koffein steht der Name da. Passt er neben zwei anderen Kapseln nicht, zeigt das Menü die Menge.
+    var title: String { drink == .water ? amount : item.name == "Filterkaffee" ? "Kaffee" : item.name }
     /// Für VoiceOver: was der Tipp einträgt.
     var spoken: String {
-        let amount = "\(Format.number(item.amount)) \(TagebuchGetraenk.unit(drink))"
-        return drink == .water ? "\(amount) \(drink.title) eintragen" : "\(item.name) mit \(amount) \(drink.title) eintragen"
+        drink == .water ? "\(amount) \(drink.title) eintragen" : "\(item.name) mit \(amount) \(drink.title) eintragen"
     }
 
-    static let all: [TagebuchSchnellwahl] = [Drink.water, .caffeine].flatMap { drink in
-        TagebuchGetraenk.choices(drink).compactMap { item in item.quick.map { TagebuchSchnellwahl(drink: drink, item: item, title: $0) } }
+    static func all(_ drinks: StandardDrinks) -> [TagebuchSchnellwahl] {
+        [Drink.water, .caffeine].flatMap { drink in drinks[drink].filter(\.isQuick).map { TagebuchSchnellwahl(drink: drink, item: $0) } }
     }
 }
 
@@ -119,7 +104,7 @@ struct TagebuchTrinken: View {
     }
 }
 
-/// Alles zu einem Getränk: Stand im Ring, übliche Mengen, eigene Menge, letzten Eintrag löschen.
+/// Alles zu einem Getränk: Stand im Ring, eigene Getränke, andere Menge, letzten Eintrag löschen.
 struct TagebuchTrinkBlatt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -127,7 +112,10 @@ struct TagebuchTrinkBlatt: View {
     let day: DayKey
     @State private var own: Double
     @State private var hint: TagebuchHinweis?
-    @ScaledMetric(relativeTo: .largeTitle) private var ringSize = 140.0
+    @State private var showsPage = false
+    @ScaledMetric(relativeTo: .largeTitle) private var ringSize = 160.0
+    /// Neben mehr als drei Kacheln bleibt weniger Platz.
+    @ScaledMetric(relativeTo: .largeTitle) private var smallRingSize = 132.0
 
     init(drink: Drink, day: DayKey) {
         self.drink = drink
@@ -139,49 +127,43 @@ struct TagebuchTrinkBlatt: View {
     private var goal: Double { drink == .water ? model.data.profile.waterGoalMl : TagebuchGetraenk.caffeineReference }
     private var unit: String { TagebuchGetraenk.unit(drink) }
     private var color: Color { TagebuchGetraenk.color(drink) }
-    private var range: ClosedRange<Double> { drink == .water ? 10...3000 : 5...600 }
-    private var step: Double { drink == .water ? 10 : 5 }
+    private var items: [StandardDrink] { model.data.standardDrinks[drink] }
 
     var body: some View {
-        CompactSheet(drink.title) {
+        CompactSheet(drink.title, info: drink == .caffeine ? TagebuchGetraenk.caffeineInfo : []) {
             ring
-            TagebuchSchnellmengen(drink: drink, add: add)
-            VStack(spacing: Theme.Space.m) {
-                TagebuchMengenwahl(unit: unit, range: range, step: step, value: $own)
-                Slider(value: $own, in: range, step: step).tint(color)
-                    .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
+            TagebuchSchnellmengen(drink: drink, items: items, add: add) { showsPage = true }
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Text.ganz("Andere Menge").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                GetraenkMenge(drink: drink, amount: Binding(get: { own }, set: { own = $0 ?? own })) { ZielZahl(value: Format.number(own), unit: unit) }
             }
+            .glassCard()
         } actions: {
             Button(ganz: "Eintragen") { add(own) }.buttonStyle(.main)
             if amount > 0 { undo }
         }
         .tagebuchHinweis($hint, coversTitle: true)     // unten läge die Meldung auf „Letzten Eintrag löschen“
+        .sheet(isPresented: $showsPage) { if drink == .water { WasserSeite() } else { KoffeinSeite() } }
     }
 
     private var ring: some View {
-        let size = min(ringSize, 240)
+        let isSmall = items.count > 3, size = min(isSmall ? smallRingSize : ringSize, 240)
         return VStack(spacing: Theme.Space.m) {
             ZStack {
                 GlassDisc()
                 MiniRing(goal > 0 ? amount / goal : 0, color: color, lineWidth: size * 0.08).padding(size * 0.076)
                     .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: amount)
                 VStack(spacing: 0) {
-                    Text.ganz(Format.number(amount)).font(.figure(size * 0.2)).foregroundStyle(Theme.text).contentTransition(.numericText())
+                    Text.ganz(Format.number(amount)).font(.figure(size * (isSmall ? 0.24 : 0.2))).foregroundStyle(Theme.text).contentTransition(.numericText())
                     Text.ganz(unit).font(.system(size: size * 0.09, weight: .medium)).foregroundStyle(Theme.textSoft)
                 }
-                .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.2)
+                .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.17)
             }
             .frame(width: size, height: size)
             Text.ganz(note).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
-        // Außerhalb des zusammengefassten Rings, sonst wäre der Knopf für VoiceOver weg.
-        .overlay(alignment: .topTrailing) {
-            if drink == .caffeine {
-                InfoButton("Koffein", "Für gesunde Erwachsene gelten höchstens \(Format.number(goal)) mg am Tag als Orientierung.", "Ein eigenes Ziel ist das nicht.").infoAtEdge()
-            }
-        }
     }
 
     private var note: String {
@@ -202,23 +184,61 @@ struct TagebuchTrinkBlatt: View {
     }
 }
 
-/// Übliche Mengen eines Getränks nebeneinander.
+/// Die eigenen Getränke als Kacheln: bis drei nebeneinander, vier in zwei Reihen, darüber dreispaltig ohne Symbol.
 struct TagebuchSchnellmengen: View {
-    let drink: Drink
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let drink: Drink, items: [StandardDrink]
     let add: (Double) -> Void
+    /// Öffnet die Seite, auf der die Getränke stehen.
+    let adjust: () -> Void
 
     var body: some View {
-        let choices = TagebuchGetraenk.choices(drink)
-        TagebuchRaster(columns: choices.count) {
-            ForEach(choices) { item in
-                Button { add(item.amount) } label: { tile(item) }.buttonStyle(.card)
+        if items.isEmpty {
+            Button(action: adjust) {
+                Label(ganz: "Standardgetränke anlegen", systemImage: "plus").labelStyle(ZeichenUeberText()).font(.headline).foregroundStyle(Theme.accent).multilineTextAlignment(.center)
+                    .padding(Theme.Space.m).frame(maxWidth: .infinity, minHeight: 56).contentShape(.rect(cornerRadius: 22))
+                    .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.textFaint, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])) }
+            }
+            .buttonStyle(.card)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                TitelMitKnopf("Standardgetränke", button: "Anpassen", action: adjust)
+                TagebuchRaster(columns: items.count == 4 ? 2 : min(items.count, 3)) {
+                    ForEach(items) { item in
+                        Button { add(item.amount) } label: { tile(item) }
+                    }
+                }
             }
         }
     }
 
-    private func tile(_ item: TagebuchGetraenk) -> some View {
-        let amount = "\(Format.number(item.amount)) \(TagebuchGetraenk.unit(drink))"
-        return TagebuchKachel(drink == .water ? amount : item.name, note: drink == .water ? item.name : amount, symbol: item.symbol, color: TagebuchGetraenk.color(drink), alignment: .top)
+    @ViewBuilder private func tile(_ item: StandardDrink) -> some View {
+        let amount = TagebuchGetraenk.amount(item, drink), color = TagebuchGetraenk.color(drink)
+        if items.count < 4 || items.count == 4 && typeSize.isAccessibilitySize {
+            TagebuchKachel(amount, note: item.name, symbol: item.symbol, color: color, alignment: .top)
+        } else {
+            FlacheKachel(title: amount, note: item.name, symbol: items.count == 4 ? item.symbol : nil, color: color)
+        }
+    }
+}
+
+/// Niedrige Kachel, das Symbol steht links oder fehlt.
+private struct FlacheKachel: View {
+    let title: String, note: String, symbol: String?, color: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let symbol { GetraenkSymbol(symbol: symbol, color: color) }
+            VStack(alignment: symbol == nil ? .center : .leading, spacing: 1) {
+                Text.ganz(title, isNarrow: true).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(note, isNarrow: true).font(.caption).foregroundStyle(Theme.textSoft)
+            }
+            .multilineTextAlignment(symbol == nil ? .center : .leading).lineLimit(2).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, symbol == nil ? 6 : 10).padding(.vertical, Theme.Space.s)
+        .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity, alignment: symbol == nil ? .center : .leading)
+        .background(Theme.card, in: .rect(cornerRadius: 20, style: .continuous)).glassRim(radius: 20)
+        .contentShape(.rect(cornerRadius: 20)).accessibilityElement(children: .combine)
     }
 }
 

@@ -178,7 +178,7 @@ private struct ScrubMark: View {
         }
         .lineLimit(1).padding(.horizontal, Theme.Space.m).padding(.vertical, 6)
         .background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(GlassEdge.gradient, lineWidth: 1) }
+        .overlay { GlassEdge(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous)) }
         .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }

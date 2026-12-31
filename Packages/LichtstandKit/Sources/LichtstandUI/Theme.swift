@@ -16,6 +16,8 @@ public enum Theme {
     /// Vertiefung: leere Ringe und Balken.
     public static let track = hex(0x222429)
     public static let line = hex(0x41434A)
+    /// Rand einer festen Fläche, die ohne Glas an Stelle einer gläsernen steht.
+    public static let solidEdge = hex(0x50525A)
     // Text
     public static let text = hex(0xF7F7F9)
     public static let textSoft = hex(0xB2B3BB)

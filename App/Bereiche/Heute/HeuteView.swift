@@ -6,6 +6,7 @@ import SwiftUI
 struct HeuteView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
+    @ActiveGlass private var glass
     @State private var showsCalendar = false
     /// Belastung, Erholung oder Schlaf ist offen oder war es, bevor das Gespräch daraus aufging.
     @State private var hasOpenScore = false
@@ -24,7 +25,7 @@ struct HeuteView: View {
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.l)
             }
             .refreshable { await reload() }
-            .unterLeisteAusblenden().scrollingBackdrop { TimelineView(.everyMinute) { time in SkyBackdrop(weather: weather?.symbol, daytime: sky(at: time.date)) } }
+            .unterLeisteAusblenden().scrollingBackdrop { UebersichtKulisse() }
             .navigationTitle("Übersicht").navigationBarTitleDisplayMode(.inline)
             .shownPage(.today)
             .toolbar(removing: .title)
@@ -39,11 +40,6 @@ struct HeuteView: View {
             if router.sheet?.isScore == true { hasOpenScore = true } else if hasOpenScore, router.sheet == nil, router.next == nil { hasOpenScore = false; model.lastPage = .today }
         }
     }
-
-    private var weather: WeatherService.Current? { model.data.settings.weatherEnabled ? WeatherService.shared.current : nil }
-
-    /// Mit Wetter nach der Sonne am Ort, sonst nach der Uhr. Die Begrüßung geht immer nach der Uhr.
-    private func sky(at now: Date) -> Daytime { weather.map { Daytime($0.sun.light(at: now)) } ?? .at(model.clock) }
 
     /// Ohne Zugriff auf Apple Health nur, wenn eigene Einträge schon einen Wert ergeben.
     private var showsRings: Bool {
@@ -60,14 +56,31 @@ struct HeuteView: View {
                 .accessibilityAction(named: "Nächster Tag") { move(1) }
         }
         .sharedBackgroundVisibility(.hidden)
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { Haptic.tap.play(); router.section = .training } label: {
-                Image(systemName: "figure.run").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent)
-                    .frame(width: 33, height: 33).background(Theme.accent.opacity(0.24), in: .circle)
+        if glass.isOn {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                fitnessButton
+                ProfilKnopf()
             }
-            .accessibilityLabel("Zur Seite Fitness")
-            ProfilKnopf()
+        } else {
+            // Ohne das Glas von iOS teilen sich beide Knöpfe eine feste Fläche.
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 0) {
+                    fitnessButton
+                    ProfilKnopf()
+                }
+                // Ohne eigenen Stil macht iOS daraus Knöpfe von 36 Punkt Höhe. Die Haptik spielt in der Handlung.
+                .buttonStyle(.tap(nil)).environment(\.fillsTapArea, true).frame(height: 44).background(Theme.card, in: .capsule)
+            }
+            .sharedBackgroundVisibility(.hidden)
         }
+    }
+
+    private var fitnessButton: some View {
+        Button { Haptic.tap.play(); router.section = .training } label: {
+            Image(systemName: "figure.run").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent)
+                .frame(width: 33, height: 33).background(Theme.accent.opacity(0.24), in: .circle).kopfTippflaeche()
+        }
+        .accessibilityLabel("Zur Seite Fitness")
     }
 
     private var dayLabel: some View {

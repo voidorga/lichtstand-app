@@ -93,7 +93,7 @@ App/Bereiche/Heute/Wetter.swift|WetterQuelle()
 App/Bereiche/Heute/Wetter.swift|Link(destination: source.legalPage)
 App/Bereiche/Heute/Wetter.swift|Text.ganz(WeatherService.mark, spoken: "Apple Weather")
 App/Bereiche/Heute/Wetter.swift|.sheet(isPresented: $isOpen) { WetterBlatt() }
-App/Bereiche/Einstellungen/UebersichtEinstellungenView.swift|WetterQuelle(
+App/Bereiche/Einstellungen/AppearanceView.swift|WetterQuelle(
 App/Bereiche/Einstellungen/RechnungView.swift|\(WeatherService.mark)
 App/Bereiche/Einstellungen/RechnungView.swift|WeatherService.shared.source.legalPage
 App/Lichtstand.entitlements|com.apple.developer.weatherkit
@@ -107,6 +107,10 @@ hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
 [ -n "$hits" ] && report "Blatt mit eigener Höhe ohne größere Tippflächen. Lösung: .blattHoehe([…]) benutzen." "$hits"
 hits=$(grep -rnE '[hH]eight: 44(, alignment: [^)]*)?\)\.contentShape\(\.rect\)' App Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift')
 [ -n "$hits" ] && report "Feste Tippfläche, in einem niedrigen Blatt ist sie zu klein. Lösung: .tapArea() oder .tapSquare() im Knopf." "$hits"
+# `.tap` nimmt nur an, was gezeichnet ist: Ein bloßer Rahmen um den Text macht Platz, reagiert aber nicht.
+hits=$(perl -0777 -ne '
+  while (/\.frame\([^()]*minHeight: \d+[^()]*\)\s*\}\s*\.buttonStyle\((?:\.tap\b|TapButtonStyle\()/g) { print "$ARGV:", 1 + (substr($_, 0, $-[0]) =~ tr/\n//), ": $&\n" =~ s/\s*\n\s*(?=.)/ /gr }' $(find App Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift'))
+[ -n "$hits" ] && report "Knopf mit .tap, bei dem nur der Text reagiert. Lösung: .tapArea() statt .frame(minHeight: …)." "$hits"
 
 # In einem gezeichneten Kasten reagiert von allein nur die Textzeile. Zwei Punkt daneben öffnet sich keine Tastatur.
 hits=$(perl -0777 -ne '
@@ -130,6 +134,11 @@ hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets Widge
 # `FileWrapper(url:)` bringt den Namen aus dem Speicher mit: Im Export hieß das Profilbild deshalb anders als angekündigt.
 hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Bereiche/Einstellungen/DatenExport\.swift:[0-9]+:        let file = try FileWrapper\(url: url\)$')
 [ -n "$hits" ] && report "Datei im Export unter fremdem Namen. Lösung: JSONDokument.file(_:as:) benutzen, das setzt den Namen." "$hits"
+
+# „Ohne Glas“ und „Transparenz reduzieren“ gelten für die ganze App. Wer daneben selbst Glas zeichnet oder iOS selbst fragt, bleibt beim Umschalten stehen. Die Uhr hat eigene Bausteine.
+hits=$(grep -rnE '\.glassEffect\(|\.buttonStyle\(\.glass|GlassProminentButtonStyle|GlassButtonStyle|accessibilityReduceTransparency' App Packages/LichtstandKit/Sources --include='*.swift' \
+  | grep -vE '^Packages/LichtstandKit/Sources/LichtstandUI/Flaechen\.swift:[0-9]+: +(content\.glassEffect\(glass\.isOn \? effect : \.identity, in: shape\)|if glass\.isOn \{ content\.buttonStyle\(\.glass\) \} else )|^Packages/LichtstandKit/Sources/LichtstandUI/Glaslicht\.swift:[0-9]+: +@Environment|^App/Kern/Seitenmuster\.swift:[0-9]+: +@Environment')
+[ -n "$hits" ] && report "Glas am Schalter unter Appearance vorbei. Lösung: glassSurface(in:solid:) statt glassEffect, glassButton() statt buttonStyle(.glass), „@ActiveGlass private var glass“ und glass.isOn statt accessibilityReduceTransparency." "$hits"
 
 # Das Motiv hinter den Tagesseiten liegt unter einer rollenden Seite. Als `Canvas` zeichnete SwiftUI es beim Rollen manchmal bei jedem Schritt neu.
 hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift App/Kern/Musterpinsel.swift)
@@ -156,7 +165,7 @@ hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n
 alter_stil='
 Koerper/KoerperwertEintrag.swift 2 #64
 Labor/LaborEintragView.swift 8 #64
-Tagebuch/ErnaehrungBlaetter.swift 10 #64
+Tagebuch/ErnaehrungBlaetter.swift 4 #64
 Tagebuch/ErnaehrungKarten.swift 3 #64
 Tagebuch/EssenBarcode.swift 1 #64
 Tagebuch/EssenEintragenView.swift 3 #64
@@ -365,6 +374,13 @@ guarded "Ziel aus dem Profil" \
   App/Bereiche/Einstellungen/{MeinZiel,ProfilKopf,ProfilView,ProfilZielwerte}.swift App/Bereiche/Assistent/{CoachKontext,Kanarie}.swift \
   "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/{DemoDaten,Dateiablage}.swift \
   "$aktionen"/Aktionen/{OutgoingGoal,Fuellung,ChatOpening,CoachValues}.swift "$aktionen"/Gespraech/ChatLog.swift
+
+# Die Namen der eigenen Getränke sind freier Text. Hinaus geht von einem Eintrag nur die Menge.
+guarded "Namen der Standardgetränke" \
+  '[Ss]tandardDrink|TagebuchSchnellwahl|Getraenk(eEntwurf|Ziel|eAbschnitt|Blatt)([^A-Za-z]|$)' \
+  "Eigene Getränke kennen nur ihre Seiten, das Eintragsblatt und das Menü hinter dem Plus. Assistent, verbundene KI, Aktionen, Export für die KI, Uhr, Widgets und Mitteilungen bekommen nie ihren Namen." \
+  App/Bereiche/Einstellungen/{GetraenkBlatt,GetraenkeAbschnitt,KoffeinSeite,WasserSeite}.swift App/Bereiche/Tagebuch/TagebuchTrinken.swift App/Kern/EintragMenue.swift \
+  App/Bereiche/Assistent/NamenKanarie.swift "$kit"/Daten/{Standardgetraenke,EigeneDaten,Ablage}.swift
 
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \

@@ -534,8 +534,8 @@ Vergleicht Tage mit und ohne eine Gewohnheit über 90 Tage, bewertet jeweils an 
 
 **Kalorienziel,** erste verfügbare Quelle: eigenes Ziel · mittlerer Verbrauch der letzten 14 Tage (ab 3 Tagen) · [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/) [Q] × 1,5 · 2500 (m), 2000 (w) oder 2250 kcal. Die Einrichtung zeigt dasselbe Ziel schon beim ersten Start (`GoalSuggestion`).
 
-- **Ein eigenes Ziel** gilt genau so, wie es eingetragen ist.
-- **Ein berechnetes Ziel** richtet sich nach dem Gewichtsziel, wenn beides bekannt ist, Ziel und Gewicht: Liegt das letzte Gewicht mehr als 1 kg über dem Ziel, gehen 300 kcal ab. Liegt es mehr als 1 kg darunter, kommen 250 kcal dazu. Der Abstand ändert den Betrag nicht. Danach wird auf 1400 bis 5000 kcal begrenzt und auf 10 kcal gerundet.
+- **Ein eigenes Ziel** gilt genau so, wie es eingetragen ist, auch mit einem Gewichtsziel. Einstellen lassen sich 1200 bis 6000 kcal in Schritten von 50, dazu 0,8 bis 3,0 g Protein je kg, 1 bis 6 l Wasser in Schritten von 0,25 und 20 bis 350 kg (`GoalRange`). Ein älteres Ziel außerhalb bleibt, bis die Person es ändert.
+- **Ein berechnetes Ziel** richtet sich nach dem Gewichtsziel, wenn beides bekannt ist, Ziel und Gewicht: Liegt das letzte Gewicht mehr als 1 kg über dem Ziel, gehen 300 kcal ab. Liegt es mehr als 1 kg darunter, kommen 250 kcal dazu. Der Abstand ändert den Betrag nicht. Der Ausgangswert ist vorher auf 10 kcal gerundet, das Ergebnis wird auf 1400 bis 5000 kcal begrenzt. So geht der Rechenweg auf, den die Seiten „Kalorien und Protein“ und „Gewicht“ zeigen. Stößt er an eine Grenze, nennen sie sie. Zahlen und Sätze dafür stammen alle aus `EnergyGoal`.
 
 **Verteilung:** Protein nach g je kg aus dem Profil (höchstens 40 % der Kalorien; ohne Gewicht wird es aus der Körpergröße geschätzt, sonst 72 kg), 30 % Fett, Rest Kohlenhydrate. Ballaststoffe 12,5 g je 1000 kcal, mindestens 30 g. Obergrenzen: Zucker 90 g und gesättigte Fette 22 g je 2000 kcal, Salz 6 g.
 

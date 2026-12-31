@@ -143,16 +143,16 @@ public struct SectionHeader<Trailing: View>: View {
 }
 
 /// Überschrift über den Karten eines Formulars, gleich groß wie auf den übrigen Seiten. `Section(ganz:)` nimmt sie von selbst.
-/// `info`: Erklärung hinter dem kleinen „i“ daneben. Hinweise zu Notfall, Einwilligung und Datenschutz gehören nicht dorthin.
+/// `info`: Erklärung hinter dem kleinen „i“ daneben, `topic`: worum es darin geht, falls es kürzer heißt als die Überschrift. Hinweise zu Notfall, Einwilligung und Datenschutz gehören nicht dorthin.
 public struct FormTitel: View {
-    let title: String, info: [String]
-    public init(_ title: String, info: [String] = []) { self.title = title; self.info = info }
+    let title: String, topic: String, info: [String]
+    public init(_ title: String, topic: String? = nil, info: [String] = []) { self.title = title; self.topic = topic ?? title; self.info = info }
     public var body: some View {
         HStack(alignment: .center, spacing: 0) {
             Text.ganz(title).font(.sectionTitle).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             #if os(iOS)
             // Die Trefferfläche ragt über die Zeile hinaus, damit der Abstand zur Karte gleich bleibt. Lesen lässt sich die Erklärung auch, wenn die Felder gesperrt sind.
-            if !info.isEmpty { InfoButton(title, paragraphs: info).environment(\.isEnabled, true).padding(.vertical, -Theme.Space.m) }
+            if !info.isEmpty { InfoButton(topic, paragraphs: info).environment(\.isEnabled, true).padding(.vertical, -Theme.Space.m) }
             #endif
             Spacer(minLength: 0)
         }
@@ -350,7 +350,7 @@ public struct EmptyNote: View {
             Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            if let actionTitle, let action { Button(ganz: actionTitle) { Haptic.tap.play(); action() }.buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
+            if let actionTitle, let action { Button(ganz: actionTitle) { Haptic.tap.play(); action() }.glassButton().controlSize(.large).padding(.top, Theme.Space.xs) }
         }.frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)
     }
 }

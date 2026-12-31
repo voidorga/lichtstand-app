@@ -178,7 +178,7 @@ struct KraftHinweis: View {
     var body: some View {
         Text.ganz(text).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: 20))
+            .glassSurface(.regular.tint(Theme.raised), in: .rect(cornerRadius: 20), solid: Theme.raised)
     }
 }
 

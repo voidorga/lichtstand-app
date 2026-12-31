@@ -180,6 +180,7 @@ final class AppModel {
         if Pruefansicht.current != nil {
             if !Pruefansicht.usesOwnData { userData.useSamples() }
             userData.change(\.settings) { $0.onboardingDone = true; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            userData.change(\.settings) { $0.scenery = Pruefansicht.scenery; $0.usesGlass = Pruefansicht.usesGlass; $0.lightFollowsTilt = true }
             if let peaks = Pruefansicht.pulsePeaks { userData.change(\.pulsePeaks) { $0 = peaks } }
             // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
             userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }

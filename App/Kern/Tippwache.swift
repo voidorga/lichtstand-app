@@ -22,7 +22,7 @@ private final class Tippwache: UIGestureRecognizer {
         guard let touch = touches.first, finger == nil || touch.timestamp - began > 0.05 else { return }
         finger = touch; start = touch.location(in: nil); began = touch.timestamp
         // Schon jetzt nachsehen: Beim Loslassen hat das Feld den Cursor vielleicht schon.
-        system = Self.playedByIOS(touch.view, at: start)
+        system = Self.playedByIOS(touch.view, at: start) ?? (Tippziel.isHit(by: touch) ? .tap : nil)
         HapticTouch.began()
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -85,6 +85,40 @@ private final class Tippwache: UIGestureRecognizer {
     }
 }
 
+/// Markiert eine Stelle, die iOS ohne Handlung der App öffnet. Sie nimmt keine Berührung an: Eine eigene Geste kann dem Knopf darunter den Tipp wegnehmen.
+private struct Tippziel: UIViewRepresentable {
+    final class Marke: UIView { var isOn = true }
+    @MainActor private static let marks = NSHashTable<Marke>.weakObjects()
+
+    /// In einer Liste reagiert die ganze Zeile. Liegt ein Blatt darüber, gehört die Berührung zu einer anderen Seite.
+    @MainActor static func isHit(by touch: UITouch) -> Bool {
+        guard let page = Self.page(of: touch.view) else { return false }
+        return marks.allObjects.contains { mark in
+            guard mark.isOn, mark.window != nil, Self.page(of: mark) === page else { return false }
+            var area: UIView = mark, parent = mark.superview
+            while let view = parent { if view is UICollectionViewCell { area = view; break }; parent = view.superview }
+            return area.bounds.contains(touch.location(in: area))
+        }
+    }
+    /// Die oberste Seite im Fenster, zu der die Ansicht gehört: das Blatt oder die Wurzel.
+    @MainActor private static func page(of view: UIView?) -> UIViewController? {
+        var next: UIResponder? = view, page: UIViewController?
+        while let current = next {
+            if let found = current as? UIViewController { page = found; if found.presentingViewController != nil, found.parent == nil { break } }
+            next = current.next
+        }
+        return page
+    }
+
+    func makeUIView(context: Context) -> Marke {
+        let mark = Marke()
+        mark.isUserInteractionEnabled = false; mark.isAccessibilityElement = false
+        Self.marks.add(mark)
+        return mark
+    }
+    func updateUIView(_ mark: Marke, context: Context) { mark.isOn = context.environment.isEnabled }
+}
+
 private struct Wachposten: UIViewRepresentable {
     final class Ansicht: UIView {
         override func didMoveToWindow() {
@@ -104,4 +138,7 @@ private struct Wachposten: UIViewRepresentable {
 extension View {
     /// Einmal an der Wurzel der App. Blätter, Menüs und Rückfragen liegen im selben Fenster.
     func tippwache() -> some View { background { Wachposten() } }
+
+    /// An etwas von iOS, das beim Tipp eine Seite öffnet und dafür keine Handlung hat, etwa `PhotosPicker` oder ein `Picker` mit eigener Seite.
+    func openingHaptic() -> some View { background { Tippziel() } }
 }

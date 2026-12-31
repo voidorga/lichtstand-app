@@ -18,7 +18,7 @@ struct Esskorb: View {
             }
         }
         .padding(.leading, Theme.Space.m).padding(.trailing, Theme.Space.xs).padding(.vertical, Theme.Space.xs)
-        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .glassSurface(.regular, in: .rect(cornerRadius: 26))
         // Größer nähme der Korb auf kleinen iPhones dem Gespräch den Platz.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain).accessibilityIdentifier("korb")

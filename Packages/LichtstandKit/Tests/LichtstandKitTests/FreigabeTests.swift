@@ -37,6 +37,7 @@ import Testing
         world.records[lastDay.adding(-118)] = nil
         world.own.profile.name = "Kanarienname"
         world.own.profile.personalGoal = PersonalGoal("Ferritin über \(lab) bringen")
+        world.own.standardDrinks[.water] = [StandardDrink(name: "Pille Zwirbel", symbol: "drop", amount: 250, isQuick: true)]
         let marker = LabMarker.own(name: "Kanarienwert", unit: "mg/dl")
         world.own.labMarkers = [marker]
         world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: lab, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: lab, unit: "mg/dl")]

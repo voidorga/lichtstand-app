@@ -173,7 +173,7 @@ private struct AusDerLeiste: ViewModifier, Animatable {
         let shape = RoundedRectangle(cornerRadius: 40, style: .continuous), shown = min(max(growth, 0), 1)
         Wachstum(progress: isCalm ? 1 : max(growth, 0), start: bar) { content.opacity(shown) }
             .clipShape(shape)
-            .glassEffect(.regular.tint(Theme.page.opacity(0.6)), in: shape)
+            .glassSurface(.regular.tint(Theme.page.opacity(0.6)), in: shape, solid: Theme.raised)
             .menueMarke()
             // Das Glas ist früh dicht, sonst läse man die Seite durch die Knöpfe.
             .opacity(isCalm ? shown : min(shown * 4, 1))
@@ -242,7 +242,7 @@ private struct EintragMenue: View {
             // Vorher ist nicht bekannt, welche Einheit schon erledigt ist.
             if !model.awaitsFirstValues { training }
             buttons
-            quick
+            if !choices.isEmpty { quick }
         }
         .padding(.horizontal, Theme.Space.m).padding(.top, Theme.Space.xl).padding(.bottom, bar + Theme.Space.m)
         .frame(maxWidth: .infinity)
@@ -314,15 +314,22 @@ private struct EintragMenue: View {
         .accessibilityLabel(spoken)
     }
 
-    /// Übliche Mengen, die ein Tipp sofort einträgt.
+    private var choices: [TagebuchSchnellwahl] { TagebuchSchnellwahl.all(model.data.standardDrinks) }
+
+    /// Eigene Getränke, die ein Tipp sofort einträgt.
     private var quick: some View {
         let layout = isLarge ? AnyLayout(VStackLayout(spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
         return layout {
-            ForEach(TagebuchSchnellwahl.all) { choice in
+            ForEach(choices) { choice in
                 Button { add(choice) } label: {
                     HStack(spacing: 6) {
                         Image(systemName: choice.item.symbol).font(.footnote.weight(.semibold)).foregroundStyle(TagebuchGetraenk.color(choice.drink)).accessibilityHidden(true)
-                        Text(choice.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                        ViewThatFits(in: .horizontal) {
+                            Text(choice.title).lineLimit(1).font(.subheadline.weight(.semibold))
+                            Text(choice.title).lineLimit(1).font(.caption.weight(.semibold))
+                            Text(choice.amount).lineLimit(1).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(Theme.text)
                     }
                     .padding(.horizontal, Theme.Space.m).tapArea(maxWidth: .infinity).background(Theme.cardStrong, in: .capsule)
                     .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }

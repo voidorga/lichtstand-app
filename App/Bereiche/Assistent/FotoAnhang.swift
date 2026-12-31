@@ -213,7 +213,7 @@ struct AnhangLeiste: View {
                 }
                 .buttonStyle(.tap).accessibilityLabel("Foto entfernen")
             }
-            .padding(Theme.Space.xs).glassEffect(.regular, in: .rect(cornerRadius: 18)).padding(.horizontal, Theme.Space.l)
+            .padding(Theme.Space.xs).glassSurface(.regular, in: .rect(cornerRadius: 18)).padding(.horizontal, Theme.Space.l)
             if showsQuestions { questions }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -228,7 +228,7 @@ struct AnhangLeiste: View {
                         Button { Haptic.tap.play(); ask(question) } label: {
                             Label(question.rawValue, systemImage: question.symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
-                        .buttonStyle(.glass)
+                        .glassButton()
                     }
                 }
                 .padding(.horizontal, Theme.Space.l)

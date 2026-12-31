@@ -280,10 +280,62 @@ final class BilderTests: XCTestCase {
         }
     }
 
-    /// Anteil der Bildpunkte, die sich sichtbar unterscheiden, ohne das obere Viertel: Dort legt iOS manchmal eine eigene Mitteilung über die Seite.
-    private func difference(_ first: CGImage, _ second: CGImage) -> Double? {
+    /// Jede Kulisse sieht hinter der Übersicht anders aus, auch in größter Schrift. Verglichen wird der Streifen neben und über den Ringen.
+    func testKulissen() {
+        var shots: [(name: String, image: CGImage)] = []
+        for name in ["weather", "dunes", "sky", "none"] {
+            let user = Bediener("heute", options: ["-wetter", "-kulisse", name]); user.expect("Heute", timeout: 20); user.settle()
+            guard let image = user.app.screenshot().image.cgImage else { XCTFail("\(name): Kein Bild"); continue }
+            shots.append((name, image)); user.photograph("kulisse-\(name)", in: self)
+        }
+        for (index, one) in shots.enumerated() {
+            for other in shots.dropFirst(index + 1) {
+                guard let share = difference(one.image, other.image, rows: 0.1...0.45, by: 6) else { XCTFail("Die Bilder lassen sich nicht vergleichen"); continue }
+                XCTContext.runActivity(named: "KULISSE \(one.name) und \(other.name): \(Int(share * 100)) % anders") { _ in }
+                XCTAssertGreaterThan(share, 0.2, "\(one.name) und \(other.name) sehen gleich aus")
+            }
+        }
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        for name in ["dunes", "sky", "none"] { showScreens(["heute"], pages: 2, prefix: "riesig-kulisse-\(name)-", options: largest + ["-wetter", "-kulisse", name]) }
+    }
+
+    /// Ohne Glas: Seiten, Tagesblatt, Gespräch und das Menü hinter dem Plus mit festen Flächen.
+    func testOhneGlas() {
+        showScreens(["heute", "tagebuch", "training", "koerper", "schlaf", "belastung", "assistent", "blutalter", "dokumente"], pages: 2, prefix: "ohneglas-", options: ["-wetter", "-ohneglas"])
+        showScreens(["heute", "assistent"], pages: 2, prefix: "riesig-ohneglas-", options: ["-ohneglas", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let user = Bediener("heute", options: ["-ohneglas"]); user.expect("Heute", timeout: 20); user.settle()
+        // Ohne das Glas von iOS teilen sich beide einen Platz in der Kopfleiste, die `smallTargets` auslässt.
+        for name in ["Zur Seite Fitness", "Einstellungen"] {
+            let size = user.app.buttons[name].firstMatch.frame.size
+            XCTAssertGreaterThanOrEqual(min(size.width, size.height), 43.5, "„\(name)“ ist oben zu klein: \(size)")
+        }
+        user.tap(user.app.tabBars.buttons["Eintragen"]); user.settle(); user.photograph("ohneglas-plus", in: self)
+    }
+
+    /// Ausgeschaltet kommt keine Neigung mehr an: Der Zähler läuft beim Rollen nur mit, solange das Licht ihr folgt.
+    func testLichtFolgtDerNeigung() {
+        let user = Bediener("einstellungen", options: ["-wackeln"]); user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.settle()
+        func tiltsWhileScrolling() -> Int? {
+            guard let before = user.drawings() else { return nil }
+            for _ in 0..<2 { user.app.swipeUp(); user.app.swipeDown() }
+            return user.drawings().map { $0.tilts - before.tilts }
+        }
+        guard let moving = tiltsWhileScrolling() else { return XCTFail("Die App antwortet nicht") }
+        XCTAssertGreaterThan(moving, 10, "Schon eingeschaltet kommt keine Neigung an, so prüft der Test nichts")
+        user.expectBelow("Der Glanz auf dem Glas wandert"); user.toggle("Licht folgt der Neigung")
+        let tilt = user.element("Licht folgt der Neigung", in: .switch)
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: tilt)], timeout: 10), .completed, "Der Schalter geht nicht aus")
+        user.settle()
+        guard let still = tiltsWhileScrolling() else { return XCTFail("Die App antwortet nach dem Ausschalten nicht") }
+        XCTAssertEqual(still, 0, "Ausgeschaltet folgt das Licht weiter der Neigung")
+        user.expectBelow("Der Glanz auf dem Glas wandert"); user.toggle("Licht folgt der Neigung", turnsOn: true); user.settle()
+        XCTAssertGreaterThan(tiltsWhileScrolling() ?? 0, 10, "Wieder eingeschaltet kommt keine Neigung an")
+    }
+
+    /// Anteil der Bildpunkte, die sich um mehr als `step` Stufen unterscheiden. `rows`: welcher Teil der Höhe zählt. Ohne Angabe fehlt das obere Viertel: Dort legt iOS manchmal eine eigene Mitteilung über die Seite.
+    private func difference(_ first: CGImage, _ second: CGImage, rows: ClosedRange<Double> = 0.25...1, by step: Int = 24) -> Double? {
         guard first.width == second.width, first.height == second.height else { return nil }
-        let width = first.width, height = first.height, top = height / 4
+        let width = first.width, height = first.height, top = Int(Double(height) * rows.lowerBound), bottom = Int(Double(height) * rows.upperBound)
         func bytes(_ image: CGImage) -> [UInt8]? {
             var data = [UInt8](repeating: 0, count: width * height * 4)
             let isDrawn = data.withUnsafeMutableBytes { memory -> Bool in
@@ -294,8 +346,8 @@ final class BilderTests: XCTestCase {
         }
         guard let one = bytes(first), let two = bytes(second) else { return nil }
         var changed = 0
-        for pixel in stride(from: top * width * 4, to: one.count, by: 4) where (0..<3).contains(where: { abs(Int(one[pixel + $0]) - Int(two[pixel + $0])) > 24 }) { changed += 1 }
-        return Double(changed) / Double(width * (height - top))
+        for pixel in stride(from: top * width * 4, to: bottom * width * 4, by: 4) where (0..<3).contains(where: { abs(Int(one[pixel + $0]) - Int(two[pixel + $0])) > step }) { changed += 1 }
+        return Double(changed) / Double(width * (bottom - top))
     }
 
     /// Weit unter dem Bild läuft das Motiv weiter: Der freie Rand sieht links anders aus als rechts. Bei „Transparenz reduzieren“ bleibt nur der Farbverlauf, dann sind beide gleich.
@@ -469,6 +521,7 @@ final class BilderTests: XCTestCase {
         let other = weights.element(boundBy: weights.element(boundBy: 0).isSelected ? 1 : 0)
         plates.feel("Segment") { plates.tap(other) }
         plates.feel("Segment, schon gewählt") { plates.tap(other) }
+        plates.tap(weights.element(boundBy: 0))
 
         // Fitness: Play und Haken spielen am Knopf, der gesperrte zweite Tipp eines Doppeltipps nichts.
         let lift = Bediener("training", options: ["-meldung-steht"]), running = lift.app
@@ -497,13 +550,17 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(form.reach(choice), "Das Menü im Formular ist nicht zu sehen")
         form.feel("Menü im Formular") { form.tap(choice) }
         form.feel("Wahl im Menü") { form.tap(form.app.buttons["Gründlich"].firstMatch) }
+        // Die Einstellung bliebe für den nächsten Test im selben Simulator liegen.
+        form.settle(); form.tap(choice); form.tap(form.app.buttons["Standard"].firstMatch); form.settle()
 
         let meal = Bediener("schaetzung", options: ["-server-nachgestellt", "text"]), photo = meal.app.buttons["Foto auswählen"].firstMatch
         meal.settle()
         XCTAssertTrue(meal.reach(photo), "„Foto auswählen“ ist nicht zu sehen")
         meal.feel("Foto auswählen") { meal.tap(photo) }
-        meal.settle(); meal.photograph("haptik-fotoauswahl", in: self)
-        XCTAssertFalse(photo.isHittable, "Die Fotoauswahl geht nicht auf")
+        // Die Auswahl läuft als eigenes Programm und braucht beim ersten Mal länger.
+        let covered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !meal.isReachable(photo) } }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [covered], timeout: 30), .completed, "Die Fotoauswahl geht nicht auf")
+        meal.photograph("haptik-fotoauswahl", in: self)
 
         // Das Blatt von iOS bleibt offen, danach startet die App neu.
         let biology = Bediener("koerper"), share = biology.app.navigationBars.buttons["Teilen"].firstMatch

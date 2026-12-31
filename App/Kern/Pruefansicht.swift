@@ -18,7 +18,7 @@ enum Pruefansicht: String, CaseIterable {
     case planVorlagen, planVorschau, planSelbst
     /// Fotos an einem beendeten Training, siehe `TrainingsfotosBeispiel`.
     case trainingsfotos, trainingMitFotos, trainingTeilen
-    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, zielKalorien, zielWasser, zielGewicht, zielAuswahl, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
     case seitenfolge
@@ -76,6 +76,10 @@ enum Pruefansicht: String, CaseIterable {
         guard let i = arguments.firstIndex(of: "-wetterfall"), arguments.indices.contains(i + 1) else { return arguments.contains("-wetter") ? .fixed : nil }
         return WeatherSample(rawValue: arguments[i + 1])
     }()
+
+    /// `-kulisse <dunes|sky|none>` und `-ohneglas`: So ist es unter Appearance eingestellt.
+    static let scenery: Scenery = arguments.firstIndex(of: "-kulisse").flatMap { arguments.indices.contains($0 + 1) ? Scenery(rawValue: arguments[$0 + 1]) : nil } ?? .weather
+    static let usesGlass = !arguments.contains("-ohneglas")
 
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
@@ -153,9 +157,9 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-funkeln`: Die Sterne bewegen sich auch im Simulator. Sonst stehen sie dort still, damit Bilder vergleichbar bleiben.
     static let twinkles = arguments.contains("-funkeln")
-    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, bisher nur für die Sterne.
+    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, für die Sterne und das Licht auf dem Glas (`ActiveGlass`).
     static let reducesMotion = arguments.contains("-bewegung-reduziert")
-    /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, bisher nur für das Motiv unter dem Bild (`PagePatternLayer`).
+    /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, für das Motiv unter dem Bild (`PagePatternLayer`) und alle Glasflächen (`ActiveGlass`).
     static let reducesTransparency = arguments.contains("-transparenz-reduziert")
 
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
@@ -262,7 +266,10 @@ enum Pruefansicht: String, CaseIterable {
         case .verwalten: TagebuchVerwaltenView()
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
-        case .ziele: ErnaehrungZieleSheet()
+        case .zielKalorien: KalorienSeite()
+        case .zielWasser: WasserSeite()
+        case .zielGewicht: GewichtSeite()
+        case .zielAuswahl: ZielAuswahl { _ in }
         case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal, entry: model.report(DayKey(meal.date))?.nutrition?.entries[meal.id]) { _ in } }
         case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
         case .schaetzung: EssenSchaetzungView(day: .today) { _ in }
