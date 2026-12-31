@@ -190,6 +190,15 @@ Regeln: Die Einrichtung setzt die Auswahl, sie ergänzt keine frühere. Jede Fre
 - Die Übungsseite rechnet nichts selbst: Kurve, Bestwerte und Pokale kommen aus `ExerciseHistory`, die Schritte der Anleitung aus dem Hinweis im Katalog. Die Muskelkarte (`MuskelKarte`) ist selbst gezeichnet.
 - Eine eigene Übung zählt in kg und Wiederholungen, nur in Wiederholungen (`Exercise.countsRepsOnly`, dann steht nirgends ein Gewicht) oder nach Zeit.
 
+## Auswertungen
+
+- `EngineOutput.analysis` (`TrainingAnalysis` in `Berichte/Auswertung.swift`) trägt alles für Belastung je Art, Muskeln, Ausdauer und Krafttraining. Die Engine rechnet es einmal mit, die Seiten wählen nur Zeitraum, Sportart und Messgröße (`enduranceSummary`, `strengthSummary`). Eine andere Seite, die dieselben Werte zeigt, nimmt denselben Bericht.
+- Die Rechnung liegt in `Rechnung/Belastungsbereich.swift`, `Muskelgruppen.swift` und `Zeitraumwerte.swift`. Punkte, Zeitkonstanten und Grenzen kommen aus `TrainingLoad`, `TrainingStatus` und `StrengthSummary`.
+- Reichen die Daten nicht, fehlt der Teil im Bericht (`nil` oder leer), und die Seite zeigt ihren leeren Zustand. Einen Ersatzwert gibt es nicht.
+- Die Körperzeichnung sind eigene Formen in `Daten/Koerperformen.swift`. Sie liegen im Paket, damit Tests ihre Vollständigkeit unter Linux prüfen. Gezeichnet wird in `AuswertungKoerper.swift`, Farben stehen in `Theme.Analysis`.
+- Die Seiten sind `TrainingBelastungView`, `TrainingMuskelnView`, `TrainingAusdauerView` und `TrainingKraftverlaufView`, gemeinsame Teile beginnen mit `Auswertung…`. Diagramme und Körperbild haben je einen gesprochenen Satz für VoiceOver.
+- Nichts davon geht an Assistent, eigene KI, Server oder Export.
+
 ## Übungskatalog
 
 `ExerciseLibrary` liegt im Paket: die Grundübungen in `Daten/Uebungen.swift`, der Rest als Swift-Listen in `Daten/Uebungskatalog/`. IDs sind englisch und ändern sich nie. `ExerciseSearch` bereitet den Suchtext je Übung einmal vor und sucht in Name, Muskel, Gerät (auch unter den kurzen Namen der Filter) und ID, auch über Trennzeichen hinweg, in der Einzahl und über wenige Zweitnamen. Treffer am Wortanfang gehen vor Treffern mitten im Wort. Zur Uhr gehen nur die Übungen aus Routinen.

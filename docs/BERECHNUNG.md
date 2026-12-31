@@ -309,6 +309,29 @@ Die Grenzen 0,8 und 1,5 orientieren sich an [Gabbett 2016](https://pubmed.ncbi.n
 
 **Fokus:** Anteil der Ausdauerminuten in Zone 0 bis 2 (locker), 3 bis 4 (zügig bis hart) und 5 (maximal).
 
+## Auswertungen im Bereich Fitness
+
+Alles hier entsteht aus denselben Rohpunkten, Mitteln und Frischewerten wie Belastung, Trainingsstand und Kraft. Eine zweite Rechnung gibt es nicht, neu ist nur die Aufteilung. Was nicht aus Trainingsstand oder Kraft kommt, ist eine eigene Festlegung.
+
+**Belastung je Art (Muskeln, Cardio):** die Rohpunkte je Training, getrennt nach Kraft und Ausdauer.
+
+- **Wert:** gleitendes Mittel mit 7 Tagen Zeitkonstante, also die Ermüdung des Trainingsstands, nur je Art.
+- **Optimaler Bereich:** das 0,8- bis 1,5-Fache des eigenen Mittels mit 42 Tagen Zeitkonstante. Das sind dieselben Grenzen wie beim Trainingsstand, dort steht auch die Quelle und was an ihr umstritten ist. Darunter heißt es „zu wenig“, darüber „zu viel“.
+- **Ohne Bereich** und ohne Urteil, solange es weniger als 14 Tage oder in 42 Tagen weniger als 3 Tage mit einem Training dieser Art gibt oder das eigene Mittel unter 3 Punkten liegt. Dort würde schon ein kurzes Training aus „zu wenig“ ein „zu viel“ machen.
+- **Beitrag eines Trainings:** sein Anteil am heutigen Wert. Alle Beiträge ergeben zusammen den gerundeten Wert (`WholeShares`), wer auf 0 rundet, steht nicht in der Liste.
+- **Satz darunter:** rät bei niedriger Erholung oder mehreren auffälligen Vitalwerten nie zu mehr Training und nennt die Erholung dann nicht gut.
+
+**Muskelerholung:** fasst die Muskeln des Katalogs zu Gruppen zusammen. Eine Gruppe ist so erholt wie ihr am wenigsten erholter Muskel (Frische aus „Kraft“). Ab 70 % gilt sie als bereit. Wann das so weit ist, folgt aus demselben Abklingen. Unterarme stehen nur dabei, wenn sie eigene Sätze hatten.
+
+**Sätze je Muskel:** abgeschlossene Arbeitssätze der letzten 30 Tage. Jeder Satz zählt einmal, beim ersten Hauptmuskel der Übung. Verglichen wird mit der Gruppe, die am meisten bekommt: ab 80 % viel, ab 40 % mittel, darunter wenig. Gruppen ohne Sätze stehen nicht in der Liste, der Satz darüber nennt sie. Zu einer Übung mehr rät er nicht bei niedriger Erholung oder mehreren auffälligen Vitalwerten.
+
+**Zeiträume:** 7 Tage, 30 Tage, 3 Monate und 12 Kalendermonate, heute eingeschlossen. Wochen beginnen am Montag. Der erste Balken zählt erst ab Beginn des Zeitraums, so ergeben alle Balken zusammen die Zahl darüber. Zur Auswahl stehen nur Zeiträume, die das letzte gelungene Lesen ganz abdeckt (`RecordCache.readDays`): 3 Monate ab 92, das Jahr ab 365 Tagen, unabhängig vom Datum. Das Jahr hat höchstens 365 Tage, am Monatsletzten nach einem 29. Februar beginnt sein erster Balken deshalb einen Tag später. 7 und 30 Tage gibt es immer. Hat ein Training den gezeigten Wert nicht, etwa Eigengewicht oder nur eine Aufzeichnung der Uhr, heißt es „Keine Angabe“ und ohne jeden Wert „–“, nie 0.
+
+- **Tempo:** gesamte Zeit durch gesamte Strecke der Sportart, auf die die meiste Zeit mit gemessener Strecke entfällt. Über mehrere Sportarten wird nicht gemittelt.
+- **Durchschnittspuls:** nach Dauer gewichtet.
+- **Geschätztes Maximum:** 1RM aus „Kraft“ für die am häufigsten trainierte Übung, je Balken der beste Wert.
+- **Entwicklung einer Übung:** letzter Wert minus erster Wert im Zeitraum, bei nur einem Training keine Angabe.
+
 ## Biologisches Alter
 
 Wird jeden Montag aus den 28 Tagen davor berechnet. Nötig: Geburtsdatum, 18 Jahre, 20 Messtage, 4 Marker. Jede neue Rechnung liegt auf der Seite Biologie einmal verdeckt bereit (`UserProfile.seenAgeWeek`), ohne Ergebnis erscheint nichts. Die Walzen beim Aufdecken rechnet `DigitReel`, sie enden immer auf der angezeigten Zahl.

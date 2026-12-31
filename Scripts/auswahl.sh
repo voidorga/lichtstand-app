@@ -98,6 +98,12 @@ App/Bereiche/Tagebuch/Ess*||Ablauf/testMahlzeitEintragen Unterseiten/testWeitere
 App/Bereiche/Tagebuch/Ernaehrung*||Ablauf/testMahlzeitEintragen Bilder/testWeitereSeiten
 App/Bereiche/Tagebuch/Einblicke*||Bilder/testWeitereSeiten
 App/Bereiche/Tagebuch/*||Ablauf/testWasserEintragenUndZuruecknehmen Bilder/testBlaetter
+App/Bereiche/Training/Auswertung*||Auswertungen/testSeiten Auswertungen/testGrosseSchrift Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingBelastungView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingMuskelnView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingAusdauerView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingKraftverlaufView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingStand.swift||Auswertungen/testWege Bilder/testHauptseiten
 App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail Uebungen/testFilterUndKeinTreffer Uebungen/testUebungsseite Uebungen/testEigeneUebung Uebungen/testGrosseSchrift
 App/Bereiche/Training/MuskelKarte.swift||Uebungen/testUebungsseite Uebungen/testEigeneUebung
 App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten

@@ -13,7 +13,7 @@ final class KopfleisteTests: XCTestCase {
     /// Seiten, die ganz auf den Bildschirm passen und deshalb nicht rollen, je Gerät. Jede andere Seite, die nicht rollt, macht den Test rot.
     /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
     private static let fitsLarge: Set = [
-        "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "muskeln", "naehrwerte",
+        "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "naehrwerte",
         // Je nach Wochentag ist in der laufenden Woche mehr oder weniger erledigt.
         "plan", "planPausiert",
         "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
@@ -45,7 +45,7 @@ final class KopfleisteTests: XCTestCase {
     func testTagesseiten() { roll(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "puls", "einblicke", "verlauf", "trainingsdetail", "kalenderblatt"]) }
     func testEinstellungen() { roll(["einstellungen", "profil", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
     func testTraining() {
-        roll(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer",
+        roll(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln", "trainingsbelastung", "ausdauer", "krafttraining", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer",
               // „planPausiert“ ändert den Beispielplan und steht deshalb am Ende.
               "zeitplan", "vorDemStart", "planPausiert"])
     }

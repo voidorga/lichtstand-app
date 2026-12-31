@@ -521,6 +521,8 @@ guarded "Karte zur Suche im Netz" '(^|[^A-Za-z])ResearchCard([^A-Za-z]|$)' "Aus 
   "$kit"/Daten/{ResearchCard,Conversation}.swift "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,RechercheKarte,RechercheBeispiel,CoachGespraech,Gespraeche}.swift
 guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.research|open\(\.research' "CoachGespraech.search benutzen, dort steht auf der Karte, was hinausgeht." \
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
+guarded "Auswertungen im Bereich Fitness" 'TrainingAnalysis|LoadBalance|Muscle(Status|Group)|Endurance(Entry|Summary)|Strength(Entry|Period)|ExerciseTrend|\.analysis([^A-Za-z]|$)' "Belastung je Art, Muskeln, Ausdauer und Krafttraining stehen nur in App/Bereiche/Training. Wer etwas davon an Assistent, eigene KI, Server oder Export geben will, braucht dafür zuerst eine Entscheidung." \
+  App/Bereiche/Training/ App/Kern/Pruefansicht.swift "$kit"/Berichte/Auswertung.swift "$kit"/Daten/Koerperformen.swift "$kit"/Rechnung/{Engine,Belastungsbereich,Muskelgruppen,Zeitraumwerte}.swift
 guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
   "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
 guarded "Hinweis in der Stimme der Persönlichkeit" '\.wording([^A-Za-z]|$)|BriefingVoice' "Die Fassung ist nur zum Anzeigen auf der Übersicht. Alles andere nimmt title und text des Briefing." \

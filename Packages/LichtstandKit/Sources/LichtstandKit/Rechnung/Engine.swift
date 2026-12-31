@@ -14,8 +14,10 @@ public struct EngineInput: Sendable {
     public var wakeAlarm: WakeAlarm?
     /// Gemerkte Höchstwerte aus Trainings, auch aus solchen, deren Pulsverlauf nicht mehr geladen wird.
     public var pulsePeaks: [PulsePeak]
-    public init(records: [DayKey: DayRecord], profile: UserProfile, strength: [StrengthSession] = [], journal: [JournalEntry] = [], tags: [JournalTag] = [], meals: [MealEntry] = [], customExercises: [Exercise] = [], wakeAlarm: WakeAlarm? = nil, pulsePeaks: [PulsePeak] = []) {
-        self.records = records; self.profile = profile; self.strength = strength; self.journal = journal; self.tags = tags; self.meals = meals; self.customExercises = customExercises; self.wakeAlarm = wakeAlarm; self.pulsePeaks = pulsePeaks
+    /// So viele Tage bis heute sind gelesen (`RecordCache.readDays`), 0 ohne ein gelungenes Lesen.
+    public var readDays: Int
+    public init(records: [DayKey: DayRecord], profile: UserProfile, strength: [StrengthSession] = [], journal: [JournalEntry] = [], tags: [JournalTag] = [], meals: [MealEntry] = [], customExercises: [Exercise] = [], wakeAlarm: WakeAlarm? = nil, pulsePeaks: [PulsePeak] = [], readDays: Int = 0) {
+        self.records = records; self.profile = profile; self.strength = strength; self.journal = journal; self.tags = tags; self.meals = meals; self.customExercises = customExercises; self.wakeAlarm = wakeAlarm; self.pulsePeaks = pulsePeaks; self.readDays = readDays
     }
 }
 
@@ -28,6 +30,8 @@ public struct EngineOutput: Sendable {
     public var shareableBioAge: BioAgeReport?
     public var insights: [JournalInsight] = []
     public var strength: StrengthReport?
+    /// Auswertungen im Bereich Fitness. Sie stehen nur dort und gehen an keinen Assistenten, Server oder Export.
+    public var analysis: TrainingAnalysis?
     /// Vorschlag für das Schlafziel aus den letzten 90 Tagen. Er ändert nichts, bis ihn jemand übernimmt.
     public var suggestedSleepGoal: Double?
     /// Welche Größen „HRV“ und „Ruhepuls“ auf allen Tagen meinen. Texte dazu richten sich danach.
@@ -95,7 +99,7 @@ public enum Engine {
             let maximum = HeartZones.maximum(profile: profile, age: age, observed: isEstimated ? highestPeak : observedMaximum)
             let load = DayLoad(day: days[i], previous: previous, nextSleep: nextSleep, maximum: maximum, resting: rest, library: library, bestLifts: bestLifts)
             days[i].load = load
-            for (id, points) in load.byWorkout where points > 0 { workoutLoads[id] = DayLoad.score(points) }
+            for training in load.trainings where training.points > 0 { workoutLoads[training.id] = DayLoad.score(training.points) }
             for s in days[i].sessions { for b in s.blocks { if let best = StrengthMath.best(b.sets) { bestLifts[b.exerciseID] = max(best, bestLifts[b.exerciseID] ?? 0) } } }
             if load.hasData {
                 let target = LoadScore.target(recentScores: scores.values(before: days[i].number, window: 14), recovery: days[i].report.recovery?.score,
@@ -138,6 +142,7 @@ public enum Engine {
         output.bioAge = profile.lifestyle?.hasAnswers == true ? BioAge.report(days, input: input, today: today, now: now, calendar: calendar) : output.shareableBioAge
         output.insights = Insights.find(days, input: input, today: today)
         output.strength = StrengthSummary.report(sessions, days: days, library: library, now: now, calendar: calendar)
+        output.analysis = TrainingAnalysis(days, sessions: sessions, strength: output.strength, readDays: input.readDays, library: library, now: now, calendar: calendar)
         for i in days.indices {
             let isToday = days[i].key == today
             days[i].report.briefings = Briefings.make(days[i], isToday: isToday, training: isToday ? output.training : nil, insight: isToday ? output.insights.first : nil, now: now, calendar: calendar)
