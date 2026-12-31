@@ -123,7 +123,7 @@ import Testing
         func outputs(_ world: World) throws -> [String] {
             var found = ShareArea.allCases.map { AreaExport.data($0, in: world.read).string }
             for spec in ActionCatalog.all where spec.kind == .read && spec.id != "get_changes" {
-                for channel in ActionSpec.Channel.allCases where spec.channels.contains(channel) { found.append(world.get(spec.id, question(spec, days: 31), channel: channel).string) }
+                for channel in ActionSpec.Channel.allCases where spec.channels.contains(channel) { found.append(world.get(spec.id, question(spec, days: 31), channel).string) }
             }
             let brief = try #require(CardBrief(world.read)), cards = try #require(ServerCall.cards(brief).content)
             return found + [cards.string]
