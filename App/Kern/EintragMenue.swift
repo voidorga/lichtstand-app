@@ -285,10 +285,11 @@ private struct EintragMenue: View {
                     HStack(spacing: 6) {
                         Image(systemName: choice.item.symbol).font(.footnote.weight(.semibold)).foregroundStyle(TagebuchGetraenk.color(choice.drink)).accessibilityHidden(true)
                         ViewThatFits(in: .horizontal) {
-                            Text(choice.title).lineLimit(1)
-                            Text(choice.amount).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(choice.title).lineLimit(1).font(.subheadline.weight(.semibold))
+                            Text(choice.title).lineLimit(1).font(.caption.weight(.semibold))
+                            Text(choice.amount).lineLimit(1).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.7)
                         }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                        .foregroundStyle(Theme.text)
                     }
                     .padding(.horizontal, Theme.Space.m).tapArea(maxWidth: .infinity).background(Theme.cardStrong, in: .capsule)
                     .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }

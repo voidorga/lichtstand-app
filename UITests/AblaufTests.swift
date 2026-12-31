@@ -726,7 +726,7 @@ final class AblaufTests: XCTestCase {
             if page != "Wasser" { closeGoal(page, user) }
         }
         user.tap(user.app.buttons["Mehr Wasser"].firstMatch); user.expect("2,75"); saveGoal("Wasser", user)
-        user.expect("Ziel gesichert"); user.photograph("ziele-gesichert", in: self); Bediener.release(.meldung)
+        user.expect(exactly: "Gesichert"); user.photograph("ziele-gesichert", in: self); Bediener.release(.meldung)
     }
 
     /// In größter Schrift stehen Minus und Plus unter der Zahl, und kein Knopf wird zu klein.
