@@ -25,7 +25,7 @@ final class AppModel {
     /// Woher die drei Ringe ihre Werte bekommen können.
     var healthSource: HealthSource {
         #if DEBUG
-        if Pruefansicht.ringCase == .training { return .unavailable }
+        if Pruefansicht.ringCase?.lacksHealth == true { return .unavailable }
         #endif
         return lacksHealth || !HealthGateway.isAvailable ? .unavailable : needsHealthAccess ? .notConnected : .connected
     }

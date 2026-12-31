@@ -233,7 +233,11 @@ final class UnterseitenTests: XCTestCase {
     /// Zeichnet die Widgets in echter Größe, ohne sie auf einen Home-Bildschirm zu legen.
     func testWidgets() throws {
         let full = StandEntry.sample(Date()), empty = StandEntry(date: Date(), snapshot: nil)
-        for (name, stand) in [("voll", full), ("leer", empty)] {
+        let estimated = StandEntry(date: full.date, snapshot: full.snapshot?.withEverythingEstimated)
+        for metric in [Metric.recovery, .load, .sleep] {
+            XCTAssertTrue(metric.spoken(estimated.today).hasSuffix("Prozent, geschätzt") && metric.text(estimated.today).hasPrefix("~") && !metric.spoken(full.today).contains("geschätzt"), metric.name)
+        }
+        for (name, stand) in [("voll", full), ("leer", empty), ("geschaetzt", estimated)] {
             try draw("widgets-\(name)") {
                 HStack {
                     self.home(170, .recovery) { EinWertView(entry: WertEntry(stand: stand, metric: .recovery)) }

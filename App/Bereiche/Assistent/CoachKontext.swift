@@ -51,7 +51,7 @@ enum CoachKontext {
             let tonight = sleep.tonight
             let times = tonight.times.map { ", ins Bett um \(Format.time($0.bedtime)), aufstehen um \(Format.time($0.wakeTime)) Uhr" } ?? ""
             lines.append("""
-            Schlaf letzte Nacht: \(sleep.score.map { "\(whole($0)) von 100" } ?? "ohne sicheren Wert, nur die Dauer ist gemessen"). \(KoerperText.sentence(sleep.headline))
+            Schlaf letzte Nacht: \(sleep.score.map { "\(whole($0)) von 100" } ?? "nur geschätzt, deshalb ohne Zahl, gemessen ist die Dauer"). \(KoerperText.sentence(sleep.headline))
             Geschlafen \(Format.duration(sleep.asleepMinutes)), Bedarf \(Format.duration(sleep.needMinutes)), Schlafdefizit \(Format.duration(sleep.debtMinutes)), von \(Format.time(sleep.bedtime)) bis \(Format.time(sleep.wakeTime)) Uhr.
             \(list(sleep.parts))
             Kommende Nacht: Bedarf \(Format.duration(tonight.needMinutes))\(times).
@@ -59,13 +59,13 @@ enum CoachKontext {
         } else { lines.append("Schlaf letzte Nacht: nicht gemessen.") }
         if let recovery = report.recovery {
             lines.append("Erholung heute: \(whole(recovery.score)) von 100. \(KoerperText.sentence(recovery.headline))\n" + list(recovery.parts))
-        } else { lines.append("Erholung heute: nicht berechnet.") }
+        } else { lines.append("Erholung heute: \(report.onlyEstimated.contains(.recovery) ? "nur geschätzt, deshalb ohne Zahl" : "nicht berechnet").") }
         if let load = report.load {
             let range: String = load.isLimitOnly
                 ? "höchstens \(whole(load.targetHigh)), weil Erholung oder Vitalwerte zur Schonung raten. Fordere nicht zum Training auf."
                 : "Zielbereich \(whole(load.targetLow)) bis \(whole(load.targetHigh))."
             lines.append("Belastung heute bisher: \(whole(load.score)) von 100, \(range) \(KoerperText.sentence(load.headline))")
-        }
+        } else if report.onlyEstimated.contains(.load) { lines.append("Belastung heute: nur geschätzt, deshalb ohne Zahl.") }
         if let stress = report.stress {
             let current: String = stress.current.map { ", aktuell \(whole($0))" } ?? ""
             lines.append("Stress heute: Durchschnitt \(whole(stress.average))\(current) von 100. \(KoerperText.sentence(stress.headline))")

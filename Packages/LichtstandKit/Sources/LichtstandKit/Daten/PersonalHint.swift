@@ -18,7 +18,7 @@ public enum PersonalHint {
         return numbers(in: question).contains { number in values.contains { number.fits($0.number) && (number.isTelling || names($0)) } }
     }
 
-    /// Heutige Werte aus Schlaf, Körper, Bewegung, Trainings und Ernährung, dazu die Punktzahlen.
+    /// Heutige Werte aus Schlaf, Körper, Bewegung, Trainings und Ernährung, dazu die Punktzahlen, auch die geschätzten vom Ring.
     public static func values(_ record: DayRecord?, _ report: DayReport?) -> [Value] {
         var found: [Value] = []
         func add(_ number: Double?, _ words: String...) { if let number { found.append(Value(number, words)) } }
@@ -27,11 +27,11 @@ public enum PersonalHint {
             guard let minutes else { return }
             found += [Value(minutes, words + (isUsual ? ["minute", "min"] : [])), Value(minutes / 60, words + (isUsual ? ["stunde", "std", "h"] : []))]
         }
-        add(report?.sleep?.score, "schlaf", "punkt", "score"); add(report?.recovery?.score, "erhol", "punkt", "score"); add(report?.load?.score, "belast", "punkt", "score")
+        add(report?.reading(.sleep)?.value, "schlaf", "punkt", "score"); add(report?.reading(.recovery)?.value, "erhol", "punkt", "score"); add(report?.reading(.load)?.value, "belast", "punkt", "score")
         add(report?.stress?.shown, "stress", "punkt", "score"); add(report?.energy?.current, "energie", "punkt", "score")
         if let sleep = report?.sleep {
             time(sleep.needMinutes, "bedarf"); time(sleep.debtMinutes, "schuld", "defizit", "konto"); time(sleep.latencyMinutes, "einschlaf", "eingeschlafen")
-            add(Double(sleep.awakenings), "wach", "aufgewacht"); add(sleep.efficiency * 100, "effizienz", "%", "prozent")
+            if sleep.knowsWake { add(Double(sleep.awakenings), "wach", "aufgewacht"); add(sleep.efficiency * 100, "effizienz", "%", "prozent") }
         }
         if let food = report?.nutrition {
             let eaten = food.totals

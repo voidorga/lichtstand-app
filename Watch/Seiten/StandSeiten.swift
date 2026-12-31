@@ -30,9 +30,9 @@ struct StandPage: View {
         VStack(alignment: .leading, spacing: 6) {
             StandTitle(title: model.isStale ? "Zuletzt" : "Heute", snapshot: snapshot)
             HStack(alignment: .top, spacing: 6) {
-                ring("Belastung", snapshot.load, .load, target: snapshot.target?.range)
-                ring("Erholung", snapshot.recovery, .recovery)
-                ring("Schlaf", snapshot.sleep, .sleep)
+                ring("Belastung", snapshot.reading(.load), .load, target: snapshot.target?.range)
+                ring("Erholung", snapshot.reading(.recovery), .recovery)
+                ring("Schlaf", snapshot.reading(.sleep), .sleep)
             }
             .opacity(model.isStale ? 0.55 : 1)
             Spacer(minLength: 0)
@@ -56,22 +56,23 @@ struct StandPage: View {
     private static let nameSize: CGFloat = (WKInterfaceDevice.current().screenBounds.width * 0.059).rounded(.down)
     private static let ringSize: CGFloat = ((WKInterfaceDevice.current().screenBounds.width - 32) / 3).rounded(.down)
 
-    private func ring(_ name: String, _ value: Double?, _ ramp: Ramp, target: ClosedRange<Double>? = nil) -> some View {
+    private func ring(_ name: String, _ reading: ScoreReading?, _ ramp: Ramp, target: ClosedRange<Double>? = nil) -> some View {
         VStack(spacing: 4) {
-            RingMeter(fraction: (value ?? 0) / 100, ramp: ramp, target: target) {
-                Text(WatchText.score(value)).font(.figure(Self.ringSize * 0.36)).foregroundStyle(Theme.text).lineLimit(1)
+            RingMeter(fraction: (reading?.value ?? 0) / 100, ramp: ramp, target: target) {
+                Text(WatchText.score(reading?.value)).font(.figure(Self.ringSize * 0.36)).foregroundStyle(Theme.text).lineLimit(1)
             }.frame(width: Self.ringSize, height: Self.ringSize)
             Text(name).font(.system(size: Self.nameSize, weight: .medium)).foregroundStyle(Theme.textSoft).lineLimit(1).fixedSize()
+            if reading?.isEstimated == true { Text(Ring.mark).font(.system(size: Self.nameSize)).foregroundStyle(Theme.textSoft).lineLimit(1).fixedSize() }
         }
         .frame(minWidth: 0, maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
-        .accessibilityValue(spoken(value, target))
+        .accessibilityValue(spoken(reading, target))
     }
 
-    private func spoken(_ value: Double?, _ target: ClosedRange<Double>?) -> String {
-        guard let value else { return "keine Daten" }
-        let base = "\(Int(value.rounded())) Prozent"
+    private func spoken(_ reading: ScoreReading?, _ target: ClosedRange<Double>?) -> String {
+        guard let reading else { return "keine Daten" }
+        let base = reading.full("\(Int(reading.value.rounded())) Prozent")
         return target == nil ? base : "\(base), \(snapshot.target?.text ?? "")"
     }
 }

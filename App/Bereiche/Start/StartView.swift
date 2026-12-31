@@ -268,7 +268,7 @@ struct StartView: View {
         let profile = answers.profile, records = values.records ?? [:], now = Date()
         let output = await Task.detached(priority: .userInitiated) { Engine.run(EngineInput(records: records, profile: profile), now: now) }.value
         guard !Task.isCancelled else { return }
-        values.today = output.days[.today]; countedProfile = profile; isLoading = false
+        values.take(output, source: hasHealth ? .connected : .unavailable); countedProfile = profile; isLoading = false
     }
 
     private func finish() {
@@ -284,7 +284,7 @@ struct StartView: View {
                 await model.enter(LocalValue(kind: .weight, amount: weight, date: Date()))
                 first?[.today, default: DayRecord(day: .today)].weightKg = weight
             }
-            flight.hold(RingSet(values.today, source: hasHealth ? .connected : .unavailable), target: values.today?.load?.target.range, flies: !reducesMotion && !typeSize.isAccessibilitySize)
+            flight.hold(values.rings(hasHealth ? .connected : .unavailable), target: values.today?.load?.target.range, flies: !reducesMotion && !typeSize.isAccessibilitySize)
             model.finishOnboarding(answers, weather: wantsWeather)
             // Ohne gelesene Werte steht in der Übersicht erst der Platzhalter. Darauf wartet niemand, ohne Apple Health ist er sofort weg.
             if first != nil || !hasHealth { await model.loadAfterOnboarding(first: first) } else { let model = model; Task { await model.loadAfterOnboarding(first: nil) } }

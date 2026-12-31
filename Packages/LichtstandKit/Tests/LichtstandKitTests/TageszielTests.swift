@@ -217,6 +217,12 @@ import Testing
         #expect(suggest(p, weighed(1)).daily == .raises && suggest(p, weighed(15) { if $0 != 14 { $1.activeKcal = nil } }).daily == .raises)
         // Drei gemessene Tage reichen auch ohne Gewicht.
         #expect(suggest(p, history(4)).daily == .raisesAndLowers)
+        // Verbrauch gemessen, aber kein Puls oder nur am Vormittag: Gesenkt wird dann nie, also steht es auch nicht da.
+        let bald = history(20) { if $0 == 0 { $1.activeKcal = 0 }; $1.heartRate = [] }
+        let morning = history(20) { offset, r in r.heartRate = r.heartRate.filter { $0.date < at(r.day, 13) } }
+        #expect(suggest(p, bald).plan.source == .measured && suggest(p, bald).goal == suggest(p, bald).plan.goal)
+        #expect(suggest(p, bald).daily == .raises && suggest(p, bald).canAdjustDaily && suggest(p, morning).daily == .raises)
+        #expect(suggest(p, history(20) { if $0 != 5 { $1.heartRate = [] } }).daily == .raisesAndLowers)
     }
     /// Nur ein iPhone: aktive Energie, aber weder Ruheenergie noch Puls. Ruhige Tage senken nichts, aktive heben.
     @Test func nurMitIPhone() {

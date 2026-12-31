@@ -9,6 +9,13 @@ struct StartWerte: Sendable {
     /// `nil`: nicht gelesen, weil es noch läuft, gescheitert ist oder das Gerät kein Apple Health hat.
     var records: [DayKey: DayRecord]?
     var today: DayReport?
+    private var rings: RingSet?
+
+    /// Ringe und Satz wissen, ob es an anderen Tagen Werte gibt, wie in der Übersicht.
+    mutating func take(_ output: EngineOutput, source: HealthSource) {
+        today = output.days[.today]; rings = RingSet(output, on: .today, today: .today, source: source)
+    }
+    func rings(_ source: HealthSource) -> RingSet { rings ?? RingSet(nil, source: source) }
 }
 
 /// Letzte Seite: Ringe mit echten Werten oder leer, nie mit Beispielen.
@@ -22,7 +29,7 @@ struct StartEnde<Rest: View>: View {
     @ViewBuilder let rest: Rest
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var rings: RingSet { RingSet(values.today, source: hasHealth ? .connected : .unavailable) }
+    private var rings: RingSet { values.rings(hasHealth ? .connected : .unavailable) }
 
     var body: some View {
         StartSeite(title: name.map { "Alles bereit, \($0)" } ?? "Alles bereit", text: isLoading ? "Lichtstand liest deine Werte …" : rings.intro) {

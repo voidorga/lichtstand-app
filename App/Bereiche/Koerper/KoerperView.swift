@@ -346,7 +346,7 @@ private struct VerlaufListe: View {
         let metric: TrendMetric, series: TrendSeries, range: ClosedRange<Double>?
         var id: String { metric.id }
         @MainActor init(_ metric: TrendMetric, model: AppModel) {
-            self.metric = metric; series = TrendSeries(metric, days: 30, model: model)
+            self.metric = metric; series = TrendSeries(metric, days: 30, withEstimates: true, model: model)
             range = series.points.last.flatMap { metric.usualRange(on: $0.day, model: model) }
         }
     }
@@ -403,9 +403,20 @@ private struct VerlaufZeile: View {
     private var latest: Text {
         guard let point = series.points.last else { return Text.ganz("Keine Werte") }
         let value = metric.text(point.value, lower: point.lower)
-        guard point.day != .today else { return Text.ganz(value) }
-        let day = point.day == DayKey.today.adding(-1) ? "gestern" : KoerperText.shortDate(point.day)
+        guard point.day != .today || point.isEstimated else { return Text.ganz(value) }
+        let day = point.day == .today ? Ring.mark : point.isEstimated ? "\(earlier(point.day)), \(Ring.mark)" : earlier(point.day)
         return Text("\(value) \(Text(day).font(.footnote).foregroundStyle(Theme.textSoft))").typesettingLanguage(Umbruchwache.language)
+    }
+    private func earlier(_ day: DayKey) -> String { day == DayKey.today.adding(-1) ? "gestern" : KoerperText.shortDate(day) }
+    /// Die kleine Kurve kann nichts stricheln. Sie nimmt sichere Tage, sobald es zwei davon gibt, sonst wird sie blass, und darunter steht „geschätzt“.
+    private var sureValues: [Double] { series.points.filter { !$0.isEstimated }.map(\.value) }
+
+    private var curve: some View {
+        let isSoft = sureValues.count < 2 && series.points.contains { $0.isEstimated }
+        return VStack(spacing: 1) {
+            Sparkline(isSoft ? series.points.map(\.value) : sureValues, band: range, color: metric.color).opacity(isSoft ? EstimateKey.opacity : 1).frame(width: 92, height: isSoft ? 28 : 34)
+            if isSoft { Text.ganz("geschätzt", spoken: "Verlauf geschätzt").font(.caption2).foregroundStyle(Theme.textSoft) }
+        }
     }
 
     var body: some View {
@@ -418,7 +429,7 @@ private struct VerlaufZeile: View {
                     .foregroundStyle(series.points.isEmpty ? Theme.textFaint : Theme.text).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if series.points.count > 1, !typeSize.isAccessibilitySize { Sparkline(series.points.map(\.value), band: range, color: metric.color).frame(width: 92, height: 34) }
+            if series.points.count > 1, !typeSize.isAccessibilitySize { curve }
             Image(systemName: "arrow.right").font(.footnote.weight(.medium)).foregroundStyle(Theme.textFaint).accessibilityHidden(true)
         }
         .padding(.horizontal, Theme.Space.l).padding(.vertical, 6).frame(minHeight: 58).contentShape(.rect).accessibilityElement(children: .combine)

@@ -107,7 +107,7 @@ import Testing
         let moving = history(20) { $1.activeKcal = 800 }
         #expect(!confirming(filled).profile.adjustsGoalDaily)
         var a = confirming(filled, records: moving)
-        #expect(a.profile.adjustsGoalDaily && suggest(a, moving).daily == .raisesAndLowers)
+        #expect(a.profile.adjustsGoalDaily && suggest(a, moving).canAdjustDaily)
         // Fest bleibt das Ziel eines üblichen Tages, nicht das von heute.
         #expect(a.chosenGoal == suggest(a, moving).plan.goal)
         a.skip(.goals)
