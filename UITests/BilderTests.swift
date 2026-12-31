@@ -214,7 +214,7 @@ final class BilderTests: XCTestCase {
         for _ in 0..<2 { user.app.swipeUp() }
         guard let after = user.drawings() else { XCTFail("Gegenprobe: Die App antwortet nach dem Rollen nicht"); return }
         XCTContext.runActivity(named: "ROLLEN Gegenprobe: \(after.charts - before.charts) Diagramme") { _ in }
-        XCTAssertGreaterThan(after.charts - before.charts, 60, "Gegenprobe: Lebendige Diagramme fallen nicht auf")
+        XCTAssertGreaterThan(after.charts - before.charts, 500, "Gegenprobe: Lebendige Diagramme fallen nicht auf")
     }
 
     /// Das Bild, das beim Rollen statt eines Diagramms dasteht, sieht genauso aus: jede Seite oben, am Ende und am Tag davor, einmal lebendig und einmal als Bild.
@@ -232,7 +232,7 @@ final class BilderTests: XCTestCase {
                 if name == "bild" { XCTAssertLessThan((user.drawings()?.charts ?? .max) - before, 5, "\(screen): Hier steht kein Bild, der Vergleich prüfte nichts") }
                 user.settle(); pictures += [user.app.screenshot().image.cgImage].compactMap { $0 }
                 user.photograph("diagramm-\(screen)-\(name)-unten", in: self)
-                // Gleich nach dem Rollen auf den Tag davor: Danach darf nirgends das Bild von heute stehen.
+                // Nach dem Rollen auf den Tag davor: Danach darf nirgends das Bild von heute stehen bleiben.
                 for _ in 0..<7 { user.app.swipeDown() }
                 user.tap(user.app.buttons["Vorheriger Tag"].firstMatch); user.expect("Gestern, "); user.settle(); user.settle()
                 pictures += [user.app.screenshot().image.cgImage].compactMap { $0 }
@@ -242,15 +242,15 @@ final class BilderTests: XCTestCase {
             for (place, pair) in zip(["oben", "unten", "gestern"], zip(shots[0], shots[1])) {
                 guard let share = difference(pair.0, pair.1) else { XCTFail("\(screen) \(place): Die Bilder lassen sich nicht vergleichen"); continue }
                 XCTContext.runActivity(named: "DIAGRAMMBILD \(screen) \(place): \(String(format: "%.4f", share * 100)) % anders") { _ in }
-                XCTAssertLessThan(share, 0.002, "\(screen) \(place): Das Bild sieht anders aus als das Diagramm")
+                XCTAssertLessThan(share, 0.0005, "\(screen) \(place): Das Bild sieht anders aus als das Diagramm")
             }
         }
     }
 
-    /// Anteil der Bildpunkte, die sich sichtbar unterscheiden, ohne die Zeile mit der Uhrzeit.
+    /// Anteil der Bildpunkte, die sich sichtbar unterscheiden, ohne das obere Viertel: Dort legt iOS manchmal eine eigene Mitteilung über die Seite.
     private func difference(_ first: CGImage, _ second: CGImage) -> Double? {
         guard first.width == second.width, first.height == second.height else { return nil }
-        let width = first.width, height = first.height, top = height / 14
+        let width = first.width, height = first.height, top = height / 4
         func bytes(_ image: CGImage) -> [UInt8]? {
             var data = [UInt8](repeating: 0, count: width * height * 4)
             let isDrawn = data.withUnsafeMutableBytes { memory -> Bool in
