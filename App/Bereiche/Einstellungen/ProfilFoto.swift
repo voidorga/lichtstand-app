@@ -37,7 +37,7 @@ struct ProfilbildKnopf: View {
         let name = UserProfile.trimmed(profile.name)
         VStack(spacing: 0) {
             // Für VoiceOver steht hier nichts, dort führt der Knopf darunter zum Blatt.
-            ProfilKreis(profile: profile, size: 112).contentShape(.circle).onTapGesture { if !model.showsSamples { isOpen = true } }
+            ProfilKreis(profile: profile, size: 112).contentShape(.circle).onTapGesture { if !model.showsSamples { Haptic.tap.play(); isOpen = true } }
             if !name.isEmpty { Text.ganz(name).font(.title2.weight(.semibold)).foregroundStyle(Theme.text).padding(.top, Theme.Space.s) }
             if !model.showsSamples {
                 Button(ganz: photos.portrait == nil ? "Bild hinzufügen" : "Bild ändern") { isOpen = true }

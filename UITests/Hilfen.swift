@@ -3,7 +3,9 @@ import XCTest
 /// Was die App an den Test zurückruft, siehe `Zuruf.tell`.
 private enum Rueckruf {
     private static let lock = NSLock()
-    private static var touched = 0, answered = 0
+    private static var touched = 0, answered = 0, felt = 0
+    /// So viele Haptiken hat die App gespielt.
+    static var haptics: Int { lock.withLock { felt } }
     /// So viele Berührungen hat die App seit dem ersten Tipp dieses Durchgangs gemeldet.
     static var touches: Int { lock.withLock { touched } }
     /// So oft hat sie geantwortet, dass sie gerade nicht rechnet.
@@ -15,6 +17,11 @@ private enum Rueckruf {
         for name in ["lichtstand.beruehrt.a", "lichtstand.beruehrt.b"] {
             CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
                 Rueckruf.lock.withLock { Rueckruf.touched += 1 }
+            }, name as CFString, nil, .deliverImmediately)
+        }
+        for name in ["lichtstand.haptik.a", "lichtstand.haptik.b"] {
+            CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+                Rueckruf.lock.withLock { Rueckruf.felt += 1 }
             }, name as CFString, nil, .deliverImmediately)
         }
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
@@ -203,6 +210,19 @@ struct Bediener {
     func tap(_ target: XCUIElement) { touch(target) }
     /// Dasselbe an einer Stelle der Seite.
     func tap(_ place: XCUICoordinate) { touch(nil, at: place) }
+
+    /// Bedient etwas und zählt, wie oft die App dabei spielt. Eine Haptik zu viel käme kurz danach, deshalb wird am Ende noch gewartet.
+    func feel(_ wanted: Int = 1, _ what: String, file: StaticString = #filePath, line: UInt = #line, _ step: () -> Void) {
+        _ = Rueckruf.listens
+        _ = Rueckruf.wait(0.7) { false }
+        let before = Rueckruf.haptics
+        step()
+        _ = Rueckruf.wait(5) { Rueckruf.haptics > before + max(wanted, 1) - 1 || wanted == 0 }
+        _ = Rueckruf.wait(1) { false }
+        let count = Rueckruf.haptics - before
+        XCTContext.runActivity(named: "HAPTIK \(count) von \(wanted): \(what)") { _ in }
+        XCTAssertEqual(count, wanted, "Haptik bei „\(what)“", file: file, line: line)
+    }
 
     /// Auf einem langsamen Mac verliert der Simulator vereinzelt eine Berührung. Nur wenn die App keine gemeldet hat (`Zuruf.reportsTouches`), folgt genau ein zweiter Tipp.
     /// Kam sie an und es passiert trotzdem nichts, liegt es an der App, und der Test soll rot werden. `false`: Auch der zweite kam nicht an.

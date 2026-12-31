@@ -126,7 +126,7 @@ struct DaySwitcher: View {
                 .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Space.xs).tapArea()
             }
-            .buttonStyle(.plain).accessibilityHint("Öffnet den Kalender")
+            .buttonStyle(.tap).accessibilityHint("Öffnet den Kalender")
             arrow("chevron.right", label: "Nächster Tag", days: 1, enabled: model.selectedDay < .today)
         }
         .frame(maxWidth: .infinity)
@@ -141,7 +141,7 @@ struct DaySwitcher: View {
             Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).opacity(enabled ? 1 : 0.3)
                 .tapSquare()
         }
-        .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(label)
+        .buttonStyle(.tap(.select)).disabled(!enabled).accessibilityLabel(label)
     }
 }
 
@@ -151,7 +151,7 @@ struct CalendarSheet: View {
 
     var body: some View {
         CompactSheet("Tag wählen") {
-            DatePicker("Tag", selection: selection, in: model.firstDay.start()...Date(), displayedComponents: .date)
+            DatePicker("Tag", selection: selection.dayHaptic(), in: model.firstDay.start()...Date(), displayedComponents: .date)
                 .datePickerStyle(.graphical).labelsHidden().tint(Theme.accent)
                 .environment(\.locale, HeuteText.locale)
         } actions: {
@@ -485,6 +485,7 @@ extension View {
 struct TrendLink: View {
     let metric: TrendMetric
     var body: some View {
+        // Haptik: der Stil von `SectionHeader`
         NavigationLink { VerlaufView(metric: metric) } label: { LinkText("Mehr") }
             .accessibilityLabel("Längeren Verlauf öffnen: \(metric.name)")
     }

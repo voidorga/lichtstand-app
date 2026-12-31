@@ -81,13 +81,13 @@ struct KoerperView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             MehrMenu {
-                Button("Körperwerte eintragen", systemImage: "scalemass") { entersBody = true }
-                Button("Befund eintragen", systemImage: "testtube.2") { entersLab = true }
-                Button("Dokumente", systemImage: "doc.text") { showsDocuments = true }
-                Button("Eigene Körperwerte", systemImage: "list.bullet") { showsBody = true }
-                if report != nil { Button("Rauchen und Alkohol", systemImage: "leaf") { setup = awaitsSetup ? .first : .edit } }
-                if report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess { Button("Enthüllung noch einmal ansehen", systemImage: "sparkles") { setup = .again } }
-                Button("Wie wird gerechnet?", systemImage: "function") { showsMath = true }
+                Button("Körperwerte eintragen", systemImage: "scalemass") { Haptic.tap.play(); entersBody = true }
+                Button("Befund eintragen", systemImage: "testtube.2") { Haptic.tap.play(); entersLab = true }
+                Button("Dokumente", systemImage: "doc.text") { Haptic.tap.play(); showsDocuments = true }
+                Button("Eigene Körperwerte", systemImage: "list.bullet") { Haptic.tap.play(); showsBody = true }
+                if report != nil { Button("Rauchen und Alkohol", systemImage: "leaf") { Haptic.tap.play(); setup = awaitsSetup ? .first : .edit } }
+                if report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess { Button("Enthüllung noch einmal ansehen", systemImage: "sparkles") { Haptic.tap.play(); setup = .again } }
+                Button("Wie wird gerechnet?", systemImage: "function") { Haptic.tap.play(); showsMath = true }
             }
         }
     }

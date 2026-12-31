@@ -43,7 +43,7 @@ extension AppModel: ActionHost {
         change()
         guard hasFailed, lacksValues, !lacksHealth, !needsHealthAccess, let plan = editable.planMissingTicks(since: before, today: day) else { return }
         let advice = [.active, .paused].contains(plan.status) ? " Hake sie dort selbst ab." : ""
-        tell("Apple\u{A0}Health ließ sich nicht lesen. Einheiten, die nur durch ein Training von dort erledigt waren, stehen in „\(plan.name)“ jetzt als offen.\(advice)", title: "Haken prüfen")
+        tell("Apple\u{A0}Health ließ sich nicht lesen. Einheiten, die nur durch ein Training von dort erledigt waren, stehen in „\(plan.name)“ jetzt als offen.\(advice)", title: "Haken prüfen", haptic: .warning)
     }
     func report(_ problem: String) { notice = problem }
 

@@ -30,21 +30,21 @@ struct TrainingView: View {
         .sheet(isPresented: $picksDay) { TrainingTagesauswahl(day: $day) }
         // Hängt an der ganzen Navigation, damit die Frage auch beim Start aus einer Unterseite erscheint.
         .rueckfrage("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
-            Button("Weitermachen") { flow.resume(model) }
-            Button("Verwerfen und neu beginnen", role: .destructive) { flow.begin(start, model: model) }
-            Button("Abbrechen", role: .cancel) { flow.conflict = nil }
+            Button("Weitermachen") { Haptic.tap.play(); flow.resume(model) }
+            Button("Verwerfen und neu beginnen", role: .destructive) { Haptic.tap.play(); flow.begin(start, model: model) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); flow.conflict = nil }
         } message: { _ in Text("„\(model.openSession?.title ?? "")“ ist noch nicht beendet.") }
         .onChange(of: model.day) { old, new in day = day.following(from: old, to: new) }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) { Button("Tag wählen", systemImage: "calendar") { picksDay = true } }
+        ToolbarItem(placement: .topBarLeading) { Button("Tag wählen", systemImage: "calendar") { Haptic.tap.play(); picksDay = true } }
         ToolbarItem(placement: .topBarTrailing) {
             MehrMenu {
-                Button("Übungen", systemImage: "figure.strengthtraining.traditional") { page = .exercises }
-                Button("Routinen", systemImage: "list.bullet.rectangle") { page = .routines }
-                Button("Pläne", systemImage: "calendar.badge.clock") { page = .plans }
-                Button("Training nachtragen", systemImage: "plus") { flow.entry = TrainingEintragVorgabe(day: min(day, .today)) }
+                Button("Übungen", systemImage: "figure.strengthtraining.traditional") { Haptic.tap.play(); page = .exercises }
+                Button("Routinen", systemImage: "list.bullet.rectangle") { Haptic.tap.play(); page = .routines }
+                Button("Pläne", systemImage: "calendar.badge.clock") { Haptic.tap.play(); page = .plans }
+                Button("Training nachtragen", systemImage: "plus") { Haptic.tap.play(); flow.entry = TrainingEintragVorgabe(day: min(day, .today)) }
             }
         }
     }
@@ -136,7 +136,6 @@ private struct TrainingTagesleiste: View {
             .frame(height: TrainingTagKapsel.height(typeSize.frameScale))
             .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15), .init(color: .black, location: 0.85), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
             .padding(.horizontal, -Theme.Space.l)
-            .haptic(.select, trigger: day)
             .onAppear { if centered == nil { centered = day } }
             .onChange(of: day) { _, new in if centered != new { withAnimation(reduceMotion ? nil : .smooth) { centered = new } } }
     }
@@ -155,7 +154,7 @@ private struct TrainingTagesleiste: View {
         .defaultScrollAnchor(.center)
         .onScrollPhaseChange { _, phase in
             // VoiceOver verschiebt die Leiste beim Vorlesen, dort wählt nur das Antippen.
-            if phase == .idle, !isSpoken, let centered, centered != day { day = centered }
+            if phase == .idle, !isSpoken, let centered, centered != day { Haptic.select.play(); day = centered }
         }
     }
 }
@@ -179,7 +178,7 @@ private struct TrainingTagKapsel: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.select))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(TrainingText.day(day)), \(spoken(mark))")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -249,14 +248,16 @@ private struct TrainingTagesauswahl: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }), in: range, displayedComponents: .date)
+                DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }).dayHaptic(), in: range, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().environment(\.locale, TrainingText.german).tint(Theme.accent).padding(.horizontal, Theme.Space.l)
             }
             .unterLeisteAusblenden().trainingScreen()
             .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Heute") { day = .today; dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Heute") { Haptic.select.play(); day = .today; dismiss() }
+                }
             }
         }
         .blattHoehe([.medium, .large])
@@ -324,6 +325,7 @@ private struct TrainingTag: View {
         HStack(spacing: 2) {
             if day == .today { WetterKapsel() }
             if day <= .today {
+                // Haptik: der Stil von `TrainingAbschnitt`
                 Button { flow.entry = TrainingEintragVorgabe(day: day) } label: { TrainingPlus() }.accessibilityLabel("Training eintragen").padding(.trailing, -5)
             }
         }

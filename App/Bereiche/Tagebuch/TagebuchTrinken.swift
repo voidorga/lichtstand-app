@@ -152,7 +152,7 @@ struct TagebuchTrinkBlatt: View {
                     .accessibilityLabel("\(drink.title) in \(unit)").accessibilityValue("\(Format.number(own)) \(unit)")
             }
         } actions: {
-            Button(ganz: "Eintragen") { add(own) }.buttonStyle(.main(nil))     // die Meldung danach spielt
+            Button(ganz: "Eintragen") { add(own) }.buttonStyle(.main)
             if amount > 0 { undo }
         }
         .tagebuchHinweis($hint, coversTitle: true)     // unten läge die Meldung auf „Letzten Eintrag löschen“
@@ -194,7 +194,7 @@ struct TagebuchTrinkBlatt: View {
         Button(ganz: "Letzten Eintrag löschen", systemImage: "arrow.uturn.backward") {
             Task { hint = await model.undoDrink(drink, on: day) }
         }
-        .buttonStyle(TextButtonStyle(haptic: nil)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)     // die Meldung danach spielt
+        .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
     }
 
     private func add(_ amount: Double) {
@@ -211,7 +211,7 @@ struct TagebuchSchnellmengen: View {
         let choices = TagebuchGetraenk.choices(drink)
         TagebuchRaster(columns: choices.count) {
             ForEach(choices) { item in
-                Button { add(item.amount) } label: { tile(item) }.buttonStyle(.card(nil))     // die Meldung danach spielt
+                Button { add(item.amount) } label: { tile(item) }.buttonStyle(.card)
             }
         }
     }

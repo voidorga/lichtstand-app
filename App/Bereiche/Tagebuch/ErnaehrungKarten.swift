@@ -115,7 +115,7 @@ struct ErnaehrungNaehrwerte: View {
     }
 
     private var unitPicker: some View {
-        Picker("Einheit", selection: $unit) {
+        Picker("Einheit", selection: $unit.haptic(.select)) {
             Text("g").tag(Unit.gram).accessibilityLabel("Gramm")
             Text("%").tag(Unit.percent).accessibilityLabel("Prozent")
         }
@@ -241,7 +241,7 @@ struct ErnaehrungWerteBlatt: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { InfoButton("Nährwerte", "„–“ heißt, dass kein Eintrag diesen Wert angibt.", "„mindestens“ heißt, dass er bei einem Eintrag fehlt.", isInBar: true) }
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } }
             }
         }
     }
@@ -277,7 +277,7 @@ struct ErnaehrungScoreBlatt: View {
             .unterLeisteAusblenden().pageBackground(Theme.nutrition)
             .navigationTitle("Essen-Score")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); dismiss() } } }
         }
     }
 

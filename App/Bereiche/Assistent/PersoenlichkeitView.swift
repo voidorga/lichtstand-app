@@ -33,7 +33,7 @@ struct PersoenlichkeitView: View {
         .toolbar {
             // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur den Rest der Seite.
             // Oben, denn über der Tastatur schwebt der Knopf und läge auf der Ecke des Felds.
-            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { isTyping = false } } }
+            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); isTyping = false } } }
         }
         .onAppear { if !isLoaded { wish = model.data.settings.toneWish; isLoaded = true } }
         // Nicht bei jedem Buchstaben sichern.
@@ -70,7 +70,7 @@ struct PersoenlichkeitView: View {
                         // Eine angeschnittene Karte rückt in die Mitte, sonst läge die gewählte halb neben dem Bildschirm.
                         withAnimation(reduceMotion ? nil : .smooth) { shown = persona }
                     } label: { PersonaKarte(persona: persona, example: isClaude ? persona.example : Briefing.voiceSample(persona).text, isSelected: persona == chosen) }
-                        .buttonStyle(.card(nil)).frame(width: typeSize.isAccessibilitySize ? 320 : 272).accessibilityAddTraits(persona == chosen ? .isSelected : [])
+                        .buttonStyle(.card(.select)).frame(width: typeSize.isAccessibilitySize ? 320 : 272).accessibilityAddTraits(persona == chosen ? .isSelected : [])
                 }
             }
             .fixedSize(horizontal: false, vertical: true).scrollTargetLayout()
@@ -78,7 +78,6 @@ struct PersoenlichkeitView: View {
         .contentMargins(.horizontal, Theme.Space.l, for: .scrollContent).scrollTargetBehavior(.viewAligned).scrollPosition(id: $shown, anchor: .center).scrollIndicators(.hidden)
         // Erst nach dem ersten Aufbau: Vorher kennt iOS die Karten noch nicht und bliebe bei der ersten stehen.
         .task { try? await Task.sleep(for: .milliseconds(50)); shown = chosen }
-        .sensoryFeedback(.selection, trigger: chosen)
     }
 }
 

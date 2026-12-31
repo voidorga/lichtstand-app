@@ -62,7 +62,7 @@ struct SchnellEintragBlatt: View {
         // Ohne Vorgabe beginnt das Training jetzt. War das Menü über Mitternacht offen, gehört es zum alten Tag.
         case .training: TrainingEintragenView(vorgabe: day == model.day ? nil : TrainingEintragVorgabe(day: day))
         case .weight: SchnellGewichtView(day: day) { addWeight($0, on: day) }
-        case .mood: TagebuchSkalaBlatt(name: "Stimmung", day: day, selected: mood(on: day), isMood: true, haptic: nil) { saveMood($0, on: day) }
+        case .mood: TagebuchSkalaBlatt(name: "Stimmung", day: day, selected: mood(on: day), isMood: true) { saveMood($0, on: day) }
         }
     }
 
@@ -118,7 +118,7 @@ struct SchnellGewichtView: View {
                 if let weight { save(weight) }
                 dismiss()
             }
-            .buttonStyle(.main(nil)).disabled(weight == nil)     // die Meldung danach spielt
+            .buttonStyle(.main).disabled(weight == nil)
         }
         .onAppear {
             let last = model.records.values.filter { $0.weightKg != nil && $0.day <= day }.max { $0.day < $1.day }?.weightKg

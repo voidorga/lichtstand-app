@@ -49,15 +49,15 @@ struct ProfilView: View {
             if let own = draft.maxHeartRateOverride {
                 Stepper(value: Binding(get: { own }, set: { draft.maxHeartRateOverride = $0 }), in: 120...230, step: 1) {
                     Text.ganz("\(Format.number(own)) S/min").monospacedDigit().blassWennGesperrt()
-                }
+                } onEditingChanged: { if $0 { Haptic.select.play() } }
             } else {
                 LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt").blassWennGesperrt() }
                 if isPulseMeasured, let peak = model.pulsePeaks.highest() {
                     LabeledContent { Text.ganz(peak.date.formatted(Date.FormatStyle(locale: KoerperText.german).day().month(.abbreviated).year())) } label: { Text.ganz("Erreicht am").blassWennGesperrt() }
-                    Button(ganz: "Messwert verwerfen", role: .destructive) { model.update(\.pulsePeaks) { $0.dismiss(peak) } }
+                    Button(ganz: "Messwert verwerfen", role: .destructive) { Haptic.tap.play(); model.update(\.pulsePeaks) { $0.dismiss(peak) } }
                 }
                 if model.pulsePeaks.contains(where: \.isDismissed) {
-                    Button(ganz: "Verworfene wieder zulassen") { model.update(\.pulsePeaks) { $0.restoreDismissed() } }
+                    Button(ganz: "Verworfene wieder zulassen") { Haptic.tap.play(); model.update(\.pulsePeaks) { $0.restoreDismissed() } }
                 }
             }
         } header: {

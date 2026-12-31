@@ -40,7 +40,7 @@ private struct EintragMenueEbene: ViewModifier {
     private var way: CGFloat { max(height - frame.bar, 1) }
 
     func body(content: Content) -> some View {
-        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.background { PlusOhneWechsel(pause: { router.plusPause }) { router.toggleEntryMenu() } }.overlay {
+        content.background { SeiteOhneVoiceOver(isHidden: isOpen) }.background { PlusOhneWechsel(pause: { router.plusPause }) { Haptic.tap.play(); router.toggleEntryMenu() } }.overlay {
             GeometryReader { space in
                 // So hoch steht die Leiste über dem Glasrand.
                 let bar = max(space.safeAreaInsets.bottom - Self.margin, 0), now = Frame(bar: bar, room: space.size.height + bar - Theme.Space.l)
@@ -59,7 +59,7 @@ private struct EintragMenueEbene: ViewModifier {
 
     /// Bis zum Ende der Bewegung fängt es Tipps ab. Sonst träfe der zweite eines Doppeltipps die Seite dahinter.
     @ViewBuilder private func menu(_ frame: Frame) -> some View {
-        Theme.page.opacity(0.55).contentShape(.rect).onTapGesture { router.closeEntryMenu() }
+        Theme.page.opacity(0.55).contentShape(.rect).onTapGesture { Haptic.tap.play(); router.closeEntryMenu() }
             .accessibilityLabel("Menü schließen").accessibilityAddTraits(.isButton).accessibilityAction { router.closeEntryMenu() }
             .accessibilityAction(.escape) { router.closeEntryMenu() }
             .opacity(growth).accessibilityHidden(!isOpen)
@@ -261,6 +261,7 @@ private struct EintragMenue: View {
     }
 
     private func button(_ item: SchnellBlatt) -> some View {
+        // Haptik: der Stil von `buttons`
         Button { open(item) } label: {
             VStack(spacing: Theme.Space.s) {
                 Image(systemName: item.symbol).font(.system(size: circle * 0.4, weight: .semibold)).foregroundStyle(item.color)
@@ -286,8 +287,7 @@ private struct EintragMenue: View {
                     .padding(.horizontal, Theme.Space.m).tapArea(maxWidth: .infinity).background(Theme.cardStrong, in: .capsule)
                     .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }
                 }
-                // Die Haptik spielt die Meldung nach dem Eintragen.
-                .buttonStyle(.card(nil))
+                .buttonStyle(.card)
                 .accessibilityLabel(choice.spoken)
             }
         }

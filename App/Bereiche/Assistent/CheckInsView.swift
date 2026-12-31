@@ -39,11 +39,11 @@ struct CheckInsView: View {
         .navigationTitle("Check-ins").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edited) { CheckInBearbeiten($0.checkIn, isNew: $0.isNew) }
         .rueckfrage("Check-in löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { checkIn in
-            Button("Löschen", role: .destructive) { model.deleteCheckIn(checkIn.id) }
-            Button("Abbrechen", role: .cancel) { doomed = nil }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.deleteCheckIn(checkIn.id) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); doomed = nil }
         } message: { checkIn in Text("„\(checkIn.title)“ kommt dann nicht mehr. Gespräche daraus bleiben.") }
         .rueckfrage("Das geht gerade nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { _ in
-            Button("OK") { problem = nil }
+            Button("OK") { Haptic.tap.play(); problem = nil }
         } message: { Text($0) }
         .task { isDenied = await Reminders.isDenied() }
         // Zurück aus den iPhone-Einstellungen kann es sich geändert haben. Geplant wird dabei von selbst neu.
@@ -73,7 +73,7 @@ struct CheckInsView: View {
     private var denied: some View {
         Section {
             Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Offene Check-ins findest du trotzdem beim Assistenten, in jedem Gespräch, das nicht vertraulich ist.").foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-            Button(ganz: "iPhone-Einstellungen öffnen") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }.formularZeile()
+            Button(ganz: "iPhone-Einstellungen öffnen") { Haptic.tap.play(); if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
@@ -90,13 +90,13 @@ struct CheckInsView: View {
     private func list(at now: Date) -> some View {
         Section {
             ForEach(checkIns) { checkIn in
-                Button { edited = Bearbeitet(checkIn: checkIn, isNew: false) } label: { row(checkIn, now) }.buttonStyle(.plain).formularZeile()
+                Button { edited = Bearbeitet(checkIn: checkIn, isNew: false) } label: { row(checkIn, now) }.buttonStyle(.tap).formularZeile()
                     .accessibilityHint("Öffnet den Check-in zum Bearbeiten").accessibilityIdentifier("check-in-zeile")
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         // Ohne die Rolle: Sonst verschwände die Zeile schon vor der Rückfrage.
-                        Button("Löschen", systemImage: "trash") { doomed = checkIn }.tint(Theme.alert)
+                        Button("Löschen", systemImage: "trash") { Haptic.tap.play(); doomed = checkIn }.tint(Theme.alert)
                         if !checkIn.isOver(at: now) {
-                            Button(checkIn.isPaused ? "Fortsetzen" : "Pausieren", systemImage: checkIn.isPaused ? "play.fill" : "pause.fill") { togglePause(checkIn, now) }.tint(Theme.cardStrong)
+                            Button(checkIn.isPaused ? "Fortsetzen" : "Pausieren", systemImage: checkIn.isPaused ? "play.fill" : "pause.fill") { Haptic.tap.play(); togglePause(checkIn, now) }.tint(Theme.cardStrong)
                         }
                     }
             }
@@ -141,10 +141,11 @@ struct CheckInsView: View {
     private var new: some View {
         Section {
             ForEach(CheckInTemplate.allCases) { template in
-                Button { edited = Bearbeitet(checkIn: template.draft(at: Gespraeche.now), isNew: true) } label: { FarbLabel(template.title, symbol(template), Theme.accent, detail: template.draft(at: Gespraeche.now).rhythmText) }
+                Button { Haptic.tap.play(); edited = Bearbeitet(checkIn: template.draft(at: Gespraeche.now), isNew: true) } label: { FarbLabel(template.title, symbol(template), Theme.accent, detail: template.draft(at: Gespraeche.now).rhythmText) }
                     .formularZeile().accessibilityIdentifier("vorlage-\(template.rawValue)")
             }
             Button {
+                Haptic.tap.play()
                 edited = Bearbeitet(checkIn: CheckIn(title: "", task: "", rhythm: .daily, hour: 8, minute: 0, since: Gespraeche.now), isNew: true)
             } label: { FarbLabel("Eigener Check-in", "plus", Theme.accent) }.formularZeile()
         } header: { FormTitel("Neu anlegen") } footer: { Text.ganz("Du kannst jede Vorlage anpassen, bevor du sie sicherst. Oder sag dem Assistenten, was du möchtest.") }

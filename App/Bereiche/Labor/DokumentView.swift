@@ -34,11 +34,10 @@ struct DokumentView: View {
         .navigationTitle("Dokument").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { if let document { menu(document) } } }
         .rueckfrage("Dokument löschen?", isPresented: $asksToDelete) {
-            Button("Löschen", role: .destructive) { delete() }
-            Button("Abbrechen", role: .cancel) { asksToDelete = false }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); delete() }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
         } message: { Text("Das lässt sich nicht rückgängig machen.") }
         .befundPruefung($examined)
-        .haptic(.tap, trigger: asksToDelete) { _, new in new }
         .haptic(.warning, trigger: problem != nil) { _, new in new }
         .task {
             await load()
@@ -65,12 +64,12 @@ struct DokumentView: View {
                 row("Titel") {
                     TextField(leise: "Titel", text: Binding(get: { title ?? document.title }, set: { title = $0 }))
                         .focused($isNaming).submitLabel(.done).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing).foregroundStyle(Theme.text)
-                        .tapArea(maxWidth: .infinity, alignment: .trailing).contentShape(.rect).onTapGesture { isNaming = true }
+                        .tapArea(maxWidth: .infinity, alignment: .trailing).contentShape(.rect).onTapGesture { Haptic.tap.play(); isNaming = true }
                 }
                 Divider().overlay(Theme.line).padding(.leading, Theme.Space.l)
                 row("Art") {
                     Menu {
-                        Picker("Art", selection: Binding(get: { document.kind }, set: { new in Haptic.select.play(); change { $0.kind = new } })) {
+                        Picker("Art", selection: Binding(get: { document.kind }, set: { new in change { $0.kind = new } }).haptic(.select)) {
                             ForEach(HealthDocument.Kind.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
                     } label: { MenueWert(text: document.kind.title).tapArea(isWide: true, alignment: .trailing) }
@@ -105,7 +104,7 @@ struct DokumentView: View {
     @ViewBuilder private func date(_ document: HealthDocument) -> some View {
         if let day = document.day {
             HStack(spacing: 0) {
-                DatePicker("Datum", selection: Binding(get: { day.start() }, set: { new in change { $0.day = DayKey(new) } }), in: ...Date(), displayedComponents: .date)
+                DatePicker("Datum", selection: Binding(get: { day.start() }, set: { new in change { $0.day = DayKey(new) } }).dayHaptic(), in: ...Date(), displayedComponents: .date)
                     .labelsHidden().environment(\.locale, KoerperText.german)
                 Button { change { $0.day = nil } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textFaint).tapSquare(alignment: .trailing) }
                     .buttonStyle(.tap).accessibilityLabel("Datum entfernen")
@@ -122,7 +121,7 @@ struct DokumentView: View {
                 let file = DokumentDatei(name: [document].exportNames[id] ?? "Dokument.pdf", pdf: pdf)
                 ShareLink(item: file, preview: SharePreview(document.title)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
-            Button("Löschen", systemImage: "trash", role: .destructive) { asksToDelete = true }
+            Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksToDelete = true }
         }
     }
 

@@ -42,7 +42,7 @@ struct ErnaehrungView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Ziele anpassen", systemImage: "target") { sheet = .goals }
+                Button("Ziele anpassen", systemImage: "target") { Haptic.tap.play(); sheet = .goals }
             }
         }
         .sheet(item: $sheet) { item in destination(item) }

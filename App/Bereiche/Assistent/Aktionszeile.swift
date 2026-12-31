@@ -67,11 +67,11 @@ struct Aktionszeile: View {
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .rueckfrage("Das hat sich danach geändert. Trotzdem zurücksetzen?", isPresented: $asksToReset) {
-            Button("Zurücksetzen", role: .destructive) { undo(force: true) }
-            Button("Abbrechen", role: .cancel) { asksToReset = false }
+            Button("Zurücksetzen", role: .destructive) { Haptic.tap.play(); undo(force: true) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToReset = false }
         } message: { Text("Alles, was danach geändert wurde, geht dabei verloren.") }
         .rueckfrage("Das ging nicht", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("OK", role: .cancel) { problem = nil }
+            Button("OK", role: .cancel) { Haptic.tap.play(); problem = nil }
         } message: { Text(problem ?? "") }
     }
 

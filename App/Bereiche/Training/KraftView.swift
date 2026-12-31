@@ -58,7 +58,7 @@ struct KraftView: View {
                 .buttonStyle(TextButtonStyle())
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
                 .confirmationDialog("Training verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
-                    Button("Verwerfen", role: .destructive) { control.discard(); dismiss() }
+                    Button("Verwerfen", role: .destructive) { Haptic.tap.play(); control.discard(); dismiss() }
                 } message: { Text("Alle Sätze dieser Einheit gehen verloren.") }
         }
     }
@@ -70,7 +70,7 @@ struct KraftView: View {
             position: index, count: control.session.blocks.count, focus: $focus,
             perform: { perform($0, on: block.id) })
             .confirmationDialog("Übung entfernen?", isPresented: removeShown(block.id), titleVisibility: .visible) {
-                Button("Entfernen", role: .destructive) { control.edit { $0.blocks.removeBlock(block.id) } }
+                Button("Entfernen", role: .destructive) { Haptic.tap.play(); control.edit { $0.blocks.removeBlock(block.id) } }
             } message: { Text("Abgehakte Sätze dieser Übung gehen verloren.") }
     }
 
@@ -85,9 +85,9 @@ struct KraftView: View {
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button { control.saveNow(); dismiss() } label: { Image(systemName: "chevron.down") }.accessibilityLabel("Verkleinern, Training läuft weiter")
+            Button { Haptic.tap.play(); control.saveNow(); dismiss() } label: { Image(systemName: "chevron.down") }.accessibilityLabel("Verkleinern, Training läuft weiter")
         }
-        ToolbarItem(placement: .confirmationAction) { Button("Beenden") { focus = nil; sheet = .finish } }
+        ToolbarItem(placement: .confirmationAction) { Button("Beenden") { Haptic.tap.play(); focus = nil; sheet = .finish } }
     }
 
     private var weightStep: Double {
@@ -292,7 +292,7 @@ struct KraftAbschluss: View {
             .scrollDismissesKeyboard(.interactively)
             .trainingScreen()
             .navigationTitle(control.doneSets == 0 ? "Training beenden" : "Geschafft").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zurück") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zurück") { Haptic.tap.play(); dismiss() } } }
         }
     }
 
@@ -317,7 +317,7 @@ struct KraftAbschluss: View {
             if openedAt.timeIntervalSince(end) > 60 { InfoButton("Ende", "Das Ende liegt vor jetzt. Ohne eigene Änderung ist es dein letzter abgehakter Satz.") }
         } content: {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                DatePicker("Ende", selection: $end, in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
+                DatePicker("Ende", selection: $end.dayHaptic(), in: done.start...max(done.start, openedAt), displayedComponents: [.date, .hourAndMinute]).foregroundStyle(Theme.text).tint(Theme.accent)
             }
             .glassCard()
             TextField(leise: "Notiz zum Training", text: $note, axis: .vertical).foregroundStyle(Theme.text).glassCard().tippKasten()
@@ -373,7 +373,7 @@ struct ScheibenRechner: View {
             .unterLeisteAusblenden().trainingScreen(Theme.strength)
             .navigationTitle("Scheiben").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } }
                 TrainingTastatur(field: focus, stepText: "2,5", showsPlates: false, step: { up in weight = min(max(weight + (up ? 2.5 : -2.5), 0), 999) },
                                  plates: { focus = nil }, next: { focus = nil }, done: { focus = nil })
             }
@@ -389,7 +389,7 @@ struct ScheibenRechner: View {
                 TrainingZahlenfeld(value: $weight, decimals: true, maximum: 999, label: "Zielgewicht in Kilogramm", focus: $focus, field: field).frame(width: 110)
                 Text("kg").foregroundStyle(Theme.textSoft)
             }
-            Picker("Stange", selection: $bar) { ForEach(Self.bars, id: \.self) { size in Text.ganz("\(TrainingText.weight(size)) kg").tag(size) } }
+            Picker("Stange", selection: $bar.haptic(.select)) { ForEach(Self.bars, id: \.self) { size in Text.ganz("\(TrainingText.weight(size)) kg").tag(size) } }
                 .pickerStyle(.segmented).accessibilityLabel("Gewicht der Stange")
         }
         .glassCard()

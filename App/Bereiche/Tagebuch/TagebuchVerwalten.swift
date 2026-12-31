@@ -23,7 +23,7 @@ struct TagebuchVerwaltenView: View {
                     .listRowBackground(Theme.card)
                 }
                 Section {
-                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
+                    Button(ganz: "Eigenen Eintrag anlegen", systemImage: "plus") { Haptic.tap.play(); showNew = true }
                 }
                 .listRowBackground(Theme.card)
                 if !own.isEmpty {
@@ -33,7 +33,7 @@ struct TagebuchVerwaltenView: View {
                     .listRowBackground(Theme.card)
                 }
                 Section {
-                    Button(ganz: "Zykluskalender", systemImage: "calendar") { showsPeriods = true }
+                    Button(ganz: "Zykluskalender", systemImage: "calendar") { Haptic.tap.play(); showsPeriods = true }
                 }
                 .listRowBackground(Theme.card)
             }
@@ -44,7 +44,7 @@ struct TagebuchVerwaltenView: View {
             .sheet(isPresented: $showNew) { TagebuchNeuView() }
             .sheet(isPresented: $showsPeriods) { ZyklusBlatt() }
             .confirmationDialog("Eintrag löschen?", isPresented: deleteShown, titleVisibility: .visible, presenting: pendingDelete) { tag in
-                Button("„\(tag.name)“ löschen", role: .destructive) { delete(tag) }
+                Button("„\(tag.name)“ löschen", role: .destructive) { Haptic.tap.play(); delete(tag) }
             } message: { _ in
                 Text("Auch alle Antworten dazu werden gelöscht.")
             }
@@ -62,12 +62,12 @@ struct TagebuchVerwaltenView: View {
             .onMove { source, target in
                 model.update(\.tags, recompute: false) { $0.move(in: category, from: source, to: target) }
             }
-            .onDelete { askToDelete(tags, $0) }
+            .onDelete { Haptic.tap.play(); askToDelete(tags, $0) }
     }
 
     private func rows(inactive category: JournalTag.Category) -> some View {
         let tags = model.data.tags.filter { !$0.isActive && $0.category == category }
-        return ForEach(tags) { tag in row(tag).deleteDisabled(!tag.isCustom) }.onDelete { askToDelete(tags, $0) }
+        return ForEach(tags) { tag in row(tag).deleteDisabled(!tag.isCustom) }.onDelete { Haptic.tap.play(); askToDelete(tags, $0) }
     }
 
     private func askToDelete(_ tags: [JournalTag], _ offsets: IndexSet) {
@@ -88,8 +88,8 @@ struct TagebuchVerwaltenView: View {
                     }
                 }
             } actions: {
-                Button(tag.isPinned ? "Lösen" : "Anheften", systemImage: tag.isPinned ? "pin.slash" : "pin") { change(tag.id) { $0.isPinned.toggle() } }
-                Button("Zu „\(other.title)“ verschieben", systemImage: other == .night ? "moon" : "sun.max") { change(tag.id) { $0.category = other } }
+                Button(tag.isPinned ? "Lösen" : "Anheften", systemImage: tag.isPinned ? "pin.slash" : "pin") { Haptic.tap.play(); change(tag.id) { $0.isPinned.toggle() } }
+                Button("Zu „\(other.title)“ verschieben", systemImage: other == .night ? "moon" : "sun.max") { Haptic.tap.play(); change(tag.id) { $0.category = other } }
             }
             // `SchalterStil` zeigt die Beschriftung in größter Schrift trotz `labelsHidden`, der Name stünde doppelt da.
             Toggle(ganz: "\(tag.name) anzeigen", isOn: active(tag)).labelsHidden().toggleStyle(.switch)
@@ -178,7 +178,7 @@ struct TagebuchNeuView: View {
                         .background(isOn ? Theme.accent.opacity(0.35) : Theme.cardStrong, in: Circle())
                         .overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.tap(.select))
                 .accessibilityLabel(item.name)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }

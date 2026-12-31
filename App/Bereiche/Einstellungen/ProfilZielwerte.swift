@@ -51,7 +51,7 @@ private struct ZielwertZeile: View {
     let open: () -> Void
 
     var body: some View {
-        Button(action: open) {
+        Button(action: { Haptic.tap.play(); open() }) {
             Zielzeile {
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: Theme.Space.xs) { label; amount }

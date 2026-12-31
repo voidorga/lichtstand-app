@@ -34,8 +34,7 @@ struct KoerperwerteView: View {
         }
         .unterLeisteAusblenden().pageBackground(Theme.strength)
         .navigationTitle(kind?.title ?? "Körperwerte").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Eintragen", systemImage: "plus") { enters = true; taps += 1 } } }
-        .haptic(.tap, trigger: taps)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Eintragen", systemImage: "plus") { Haptic.tap.play(); enters = true } } }
         .sheet(isPresented: $enters) { KoerperwertEintrag(kind.map { [$0] } ?? BodyKind.allCases) }
         .sheet(item: $edited) { KoerperwertEintrag($0) }
         .task(id: loadKey) { await load() }

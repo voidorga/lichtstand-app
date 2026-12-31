@@ -39,9 +39,9 @@ struct LaborWertView: View {
             if let entry, entry.marker.isOwn {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Mehr", systemImage: "ellipsis") {
-                        Button("Umbenennen", systemImage: "pencil") { newName = entry.marker.name; isRenaming = true }
-                        Button("Einheit ändern", systemImage: "ruler") { newUnit = entry.latest.unit; isChangingUnit = true }
-                        Button("Wert löschen", systemImage: "trash", role: .destructive) { asksDelete = true }
+                        Button("Umbenennen", systemImage: "pencil") { Haptic.tap.play(); newName = entry.marker.name; isRenaming = true }
+                        Button("Einheit ändern", systemImage: "ruler") { Haptic.tap.play(); newUnit = entry.latest.unit; isChangingUnit = true }
+                        Button("Wert löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true }
                     }
                 }
             }
@@ -51,19 +51,20 @@ struct LaborWertView: View {
         }
         .rueckfrage("Umbenennen", isPresented: $isRenaming) {
             TextField(leise: "Name", text: $newName)
-            Button("Abbrechen", role: .cancel) { isRenaming = false }
-            Button("Sichern") { rename() }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); isRenaming = false }
+            Button("Sichern") { Haptic.tap.play(); rename() }
         } message: { Text("1 bis 40 Zeichen, noch nicht vergeben.") }
         .rueckfrage("Einheit ändern", isPresented: $isChangingUnit) {
             TextField(leise: "Einheit", text: $newUnit).textInputAutocapitalization(.never)
-            Button("Abbrechen", role: .cancel) { isChangingUnit = false }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); isChangingUnit = false }
             Button("Sichern") {
+                Haptic.tap.play()
                 let unit = newUnit.trimmingCharacters(in: .whitespacesAndNewlines)
                 if (1...20).contains(unit.count) { model.changeLabUnit(markerID, to: unit) } else { model.notice = "Die Einheit braucht 1 bis 20 Zeichen." }
             }
         } message: { Text("Zum Berichtigen eines Tippfehlers. Die Zahlen bleiben, wie sie sind.") }
         .confirmationDialog(entry.map(deleteQuestion) ?? "Wert löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) { model.deleteLabMarker(markerID); dismiss() }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.deleteLabMarker(markerID); dismiss() }
         }
         // Mit dem letzten Eintrag schließt sich die Seite.
         .onChange(of: entry == nil) { _, isGone in if isGone { dismiss() } }

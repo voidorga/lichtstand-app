@@ -49,7 +49,7 @@ struct EssenMengeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(date == nil ? "Hinzufügen" : "Eintragen") { if let grams { add(grams) } }.disabled(grams == nil)
+                Button(date == nil ? "Hinzufügen" : "Eintragen") { Haptic.tap.play(); if let grams { add(grams) } }.disabled(grams == nil)
             }
         }
         .onAppear {
@@ -158,8 +158,8 @@ struct EssenEigenesView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { create() }.disabled(!isComplete) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { Haptic.tap.play(); create() }.disabled(!isComplete) }
             }
         }
     }

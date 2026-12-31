@@ -46,7 +46,7 @@ extension AppModel {
         #endif
         guard let alert = Wecker.shared.display.alert(now: Date()), Self.toldAboutAlarm != alert.title else { return }
         Self.toldAboutAlarm = alert.title
-        tell(alert.text, title: alert.title)
+        tell(alert.text, title: alert.title, haptic: .warning)
     }
 }
 

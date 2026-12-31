@@ -21,7 +21,7 @@ struct MitteilungenZeile: View {
     @State private var isDenied = false
 
     var body: some View {
-        NavigationLink { MitteilungenView() } label: { FarbLabel("Mitteilungen", "bell.fill", Theme.load, detail: summary) }
+        NavigationLink { MitteilungenView().arrivalHaptic() } label: { FarbLabel("Mitteilungen", "bell.fill", Theme.load, detail: summary) }
             .task { isDenied = await Reminders.isDenied() }
             .onChange(of: scenePhase) { _, phase in if phase == .active { Task { isDenied = await Reminders.isDenied() } } }
     }
@@ -49,6 +49,7 @@ private struct NachrichtenAbschnitt: View {
             if isDenied {
                 Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
                 Button(ganz: "iPhone-Einstellungen öffnen") {
+                    Haptic.tap.play()
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
             }

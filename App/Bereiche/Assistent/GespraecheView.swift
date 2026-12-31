@@ -36,12 +36,12 @@ struct GespraecheView: View {
         .onChange(of: stamps, initial: true) { search = ConversationSearch(model.data.talks) }
         .rueckfrage("Gespräch umbenennen", isPresented: shown($renamed), presenting: renamed) { talk in
             TextField(leise: "Name", text: $name)
-            Button("Sichern") { let new = name; change(talk) { $0.rename(new) } }
-            Button("Abbrechen", role: .cancel) { renamed = nil }
+            Button("Sichern") { Haptic.tap.play(); let new = name; change(talk) { $0.rename(new) } }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); renamed = nil }
         } message: { _ in Text("Höchstens \(Conversation.longestTitle) Zeichen. Leer steht wieder die erste Frage da.") }
         .rueckfrage("Gespräch löschen?", isPresented: shown($doomed), presenting: doomed) { talk in
-            Button("Löschen", role: .destructive) { Gespraeche.shared.delete(talk.id, model) }
-            Button("Abbrechen", role: .cancel) { doomed = nil }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); Gespraeche.shared.delete(talk.id, model) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); doomed = nil }
         } message: { talk in
             // Im Fenster von iOS wirkt `Text.ganz` nicht, und iOS trennt dort selbst („gespei-/chert“). Zahl und Einheit bleiben zusammen, am Satzende stehen kurze Wörter.
             Text("„\(talk.shownTitle)“ wird auf diesem iPhone gelöscht. Was der Assistent eingetragen oder sich gemerkt hat, bleibt.\(talk.provider == .claude ? " " + LineBreaks.marked(SharedWithClaude.deletion, from: .max) : "")")
@@ -92,10 +92,10 @@ struct GespraecheView: View {
                     Text.ganz(count == 1 ? "1 Gespräch kann diese Fassung der App nicht lesen. Es bleibt gespeichert." : "\(count) Gespräche kann diese Fassung der App nicht lesen. Sie bleiben gespeichert.")
                         .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 }
-                Button { asksToDeleteUnreadable = true } label: { FarbLabel("Nicht lesbare löschen", "trash.fill", Theme.alert) }.formularZeile()
+                Button { Haptic.tap.play(); asksToDeleteUnreadable = true } label: { FarbLabel("Nicht lesbare löschen", "trash.fill", Theme.alert) }.formularZeile()
                     .rueckfrage(count == 1 ? "Nicht lesbares Gespräch löschen?" : "Nicht lesbare Gespräche löschen?", isPresented: $asksToDeleteUnreadable) {
-                        Button("Löschen", role: .destructive) { Gespraeche.shared.deleteUnreadable(model) }
-                        Button("Abbrechen", role: .cancel) { asksToDeleteUnreadable = false }
+                        Button("Löschen", role: .destructive) { Haptic.tap.play(); Gespraeche.shared.deleteUnreadable(model) }
+                        Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDeleteUnreadable = false }
                     } message: { Text("Das lässt sich nicht rückgängig machen. Eine neuere Fassung der App könnte \(count == 1 ? "es" : "sie") vielleicht noch lesen.") }
             }
             .listRowBackground(Theme.card)
@@ -128,7 +128,7 @@ struct GespraecheView: View {
             }
             .padding(.vertical, Theme.Space.xs).contentShape(.rect).accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
+        .buttonStyle(.tap).formularZeile().listRowBackground(Theme.card)
         .accessibilityValue([isUnread ? "Ungelesen" : nil, isOpen ? "Aufgeklappt" : "Zugeklappt"].compactMap { $0 }.joined(separator: ", ")).accessibilityIdentifier("check-in-gruppe")
         if isOpen {
             ForEach(runs) { row($0, hit: nil, group: title) }
@@ -141,18 +141,18 @@ struct GespraecheView: View {
 
     private func row(_ talk: Conversation, hit: String?, group: String? = nil) -> some View {
         Button { open(talk.id) } label: { GespraechZeile(talk: talk, hit: hit, today: today, group: group) }
-            .buttonStyle(.plain).formularZeile().listRowBackground(Theme.card)
+            .buttonStyle(.tap).formularZeile().listRowBackground(Theme.card)
             .contextMenu {
-                Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }
-                Button("Umbenennen", systemImage: "pencil") { rename(talk) }
-                Button("Löschen", systemImage: "trash", role: .destructive) { doomed = talk }.tint(Theme.alert)
+                Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { Haptic.tap.play(); pin(talk) }
+                Button("Umbenennen", systemImage: "pencil") { Haptic.tap.play(); rename(talk) }
+                Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); doomed = talk }.tint(Theme.alert)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 // Ohne die Rolle: Sonst verschwände die Zeile schon vor der Rückfrage.
-                Button("Löschen", systemImage: "trash") { doomed = talk }.tint(Theme.alert)
-                Button("Umbenennen", systemImage: "pencil") { rename(talk) }.tint(Theme.cardStrong)
+                Button("Löschen", systemImage: "trash") { Haptic.tap.play(); doomed = talk }.tint(Theme.alert)
+                Button("Umbenennen", systemImage: "pencil") { Haptic.tap.play(); rename(talk) }.tint(Theme.cardStrong)
             }
-            .swipeActions(edge: .leading) { Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { pin(talk) }.tint(Theme.accent) }
+            .swipeActions(edge: .leading) { Button(talk.isPinned ? "Lösen" : "Anheften", systemImage: talk.isPinned ? "pin.slash" : "pin") { Haptic.tap.play(); pin(talk) }.tint(Theme.accent) }
     }
 
     private func pin(_ talk: Conversation) { change(talk) { $0.isPinned.toggle() } }

@@ -28,16 +28,18 @@ public struct CardButtonStyle: ButtonStyle {
 }
 public extension ButtonStyle where Self == CardButtonStyle {
     static var card: CardButtonStyle { CardButtonStyle() }
-    /// `nil`, wo die Auswahl selbst schon eine Haptik spielt.
+    /// `nil` nur, wo `haptic(_:trigger:)` am selben Knopf jeden Schritt spielt, auch beim Gedrückthalten.
     static func card(_ haptic: Haptic?) -> CardButtonStyle { CardButtonStyle(haptic: haptic) }
 }
 
 /// Wie `.plain`, nur mit Haptik. Für Zeichen, Kapseln und alles, was sein Aussehen selbst mitbringt.
 public struct TapButtonStyle: ButtonStyle {
     let haptic: Haptic?
+    @Environment(\.isEnabled) private var isEnabled
     public init(haptic: Haptic? = .tap) { self.haptic = haptic }
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.6 : 1).pressHaptic(haptic, isPressed: configuration.isPressed)
+        // Gesperrt blass wie bei `.plain`.
+        configuration.label.opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.6 : 1).pressHaptic(haptic, isPressed: configuration.isPressed)
     }
 }
 public extension ButtonStyle where Self == TapButtonStyle {
@@ -64,7 +66,7 @@ public struct MainButtonStyle: ButtonStyle {
 public extension ButtonStyle where Self == MainButtonStyle {
     static var main: MainButtonStyle { MainButtonStyle() }
     static func main(_ color: Color, haptic: Haptic? = .tap) -> MainButtonStyle { MainButtonStyle(color, haptic: haptic) }
-    /// `nil`, wo der Knopf direkt zu einer Erfolgsmeldung führt: Dann spielt nur sie.
+    /// Eine Erfolgsmeldung gleich danach bleibt von selbst still, siehe `HapticTouch`.
     static func main(_ haptic: Haptic?) -> MainButtonStyle { MainButtonStyle(haptic: haptic) }
 }
 
@@ -215,7 +217,6 @@ public struct PillPicker<Item: Hashable>: View {
                 ScrollView(.horizontal) { row(items) }.scrollIndicators(.hidden).scrollClipDisabled()
             }
         }
-        .haptic(.select, trigger: selection)
     }
 
     private func row(_ items: [Item]) -> some View {
@@ -227,7 +228,7 @@ public struct PillPicker<Item: Hashable>: View {
                         .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 33).background(isSelected ? Theme.selected : Theme.card, in: .capsule)
                         .tapArea()
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                .buttonStyle(.tap(.select)).accessibilityAddTraits(isSelected ? [.isSelected] : [])
             }
         }
     }
@@ -314,7 +315,7 @@ public struct EmptyNote: View {
             Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(Theme.textSoft).frame(width: 44, height: 44).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
             Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            if let actionTitle, let action { Button(ganz: actionTitle, action: action).buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
+            if let actionTitle, let action { Button(ganz: actionTitle) { Haptic.tap.play(); action() }.buttonStyle(.glass).controlSize(.large).padding(.top, Theme.Space.xs) }
         }.frame(maxWidth: .infinity).glassCard(padding: Theme.Space.xl)
     }
 }

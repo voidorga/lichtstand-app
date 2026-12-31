@@ -70,10 +70,8 @@ private struct BefundPruefung: View {
     @State private var asksToday = false
     @State private var asksDiscard = false
     @State private var isSaving = false
-    @State private var closings = 0
-    @State private var toggles = 0
-    @State private var picks = 0
     @State private var savings = 0
+    @State private var showsSkipped = false
     @FocusState private var labFocus: LaborFocus?
     @FocusState private var bodyFocus: WertFokus?
 
@@ -122,11 +120,11 @@ private struct BefundPruefung: View {
             .toolbar {
                 LaborTastatur(showsSigns: labFocus?.part == .value, sign: sign, next: nil) { labFocus = nil; bodyFocus = nil }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(stage == .reading || stage == .review ? "Abbrechen" : "Schließen", systemImage: "xmark") { if entries.contains(where: { $0.choice == true }) { asksDiscard = true } else { closings += 1; dismiss() } }
+                    Button(stage == .reading || stage == .review ? "Abbrechen" : "Schließen", systemImage: "xmark") { Haptic.tap.play(); if entries.contains(where: { $0.choice == true }) { asksDiscard = true } else { dismiss() } }
                         .disabled(isSaving)
                         .confirmationDialog("Nichts eintragen?", isPresented: $asksDiscard, titleVisibility: .visible) {
-                            Button("Verwerfen", role: .destructive) { dismiss() }
-                            Button("Weiter prüfen", role: .cancel) { asksDiscard = false }
+                            Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() }
+                            Button("Weiter prüfen", role: .cancel) { Haptic.tap.play(); asksDiscard = false }
                         }
                 }
                 // Beim Tippen steht dort „Sichern“.
@@ -134,10 +132,6 @@ private struct BefundPruefung: View {
             }
         }
         .interactiveDismissDisabled(entries.contains { $0.choice == true } || isSaving)
-        .haptic(.tap, trigger: closings)
-        .haptic(.tap, trigger: asksToday || asksDiscard) { _, new in new }
-        .haptic(.toggle, trigger: toggles)
-        .haptic(.select, trigger: picks)
         .haptic(.warning, trigger: stage) { _, new in new != .review && new != .reading }
         .haptic(.success, trigger: savings)
         .task { if stage == .reading { await read() } }
@@ -179,7 +173,7 @@ private struct BefundPruefung: View {
     }
 
     private func handButton(_ title: String, _ choice: VonHand?) -> some View {
-        Button { if let choice { byHand(choice) }; closings += 1; dismiss() } label: { Text.ganz(title).multilineTextAlignment(.center).tapArea(isWide: true) }
+        Button { Haptic.tap.play(); if let choice { byHand(choice) }; dismiss() } label: { Text.ganz(title).multilineTextAlignment(.center).tapArea(isWide: true) }
             .buttonStyle(.glass).controlSize(.large)
     }
 
@@ -216,7 +210,7 @@ private struct BefundPruefung: View {
     }
 
     private func outdated() {
-        model.tell("Es wurde nichts eingetragen, weil du inzwischen alle Daten gelöscht hast.", title: "Nicht eingetragen")
+        model.tell("Es wurde nichts eingetragen, weil du inzwischen alle Daten gelöscht hast.", title: "Nicht eingetragen", haptic: .warning)
         dismiss()
     }
 
@@ -233,7 +227,7 @@ private struct BefundPruefung: View {
             rows("Körperwerte", isLab: false)
             if !skipped.isEmpty {
                 Section {
-                    DisclosureGroup {
+                    DisclosureGroup(isExpanded: $showsSkipped.haptic(.tap)) {
                         ForEach(skipped) { row in
                             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                                 Text.ganz("„\(row.source)“").font(.footnote).foregroundStyle(Theme.textSoft)
@@ -253,8 +247,8 @@ private struct BefundPruefung: View {
         .hauptknopf(chosen.isEmpty ? "Sichern" : "Sichern (\(chosen.count))", isLocked: chosen.isEmpty || date == nil || isSaving, action: save)
         .lichtForm(Theme.accent)
         .confirmationDialog("War die Messung heute?", isPresented: $asksToday, titleVisibility: .visible) {
-            Button("Ja, heute sichern") { commit() }
-            Button("Datum ändern", role: .cancel) { asksToday = false }
+            Button("Ja, heute sichern") { Haptic.tap.play(); commit() }
+            Button("Datum ändern", role: .cancel) { Haptic.tap.play(); asksToday = false }
         }
     }
 
@@ -292,18 +286,18 @@ private struct BefundPruefung: View {
     private var dateSection: some View {
         Section {
             if let day {
-                DatePicker(selection: Binding(get: { day }, set: { self.day = DayKey($0).start(); isDayKnown = true }), in: ...Date(), displayedComponents: .date) { Text.ganz("Messung") }
+                DatePicker(selection: Binding(get: { day }, set: { self.day = DayKey($0).start(); isDayKnown = true }).dayHaptic(), in: ...Date(), displayedComponents: .date) { Text.ganz("Messung") }
                     .environment(\.locale, KoerperText.german).padding(.vertical, Theme.Space.xs).formularZeile()
                 if isMomentary {
                     DatePicker(selection: time(on: day), displayedComponents: .hourAndMinute) { Text.ganz("Uhrzeit") }
                         .environment(\.locale, KoerperText.german).padding(.vertical, Theme.Space.xs).formularZeile()
                 }
             } else {
-                Button { day = model.day.start(); isDayKnown = false; picks += 1 } label: { Text.ganz("Datum wählen").tapArea(maxWidth: .infinity, alignment: .leading) }
-                    .buttonStyle(.tap(nil)).foregroundStyle(Theme.accent).formularZeile()
+                Button { day = model.day.start(); isDayKnown = false } label: { Text.ganz("Datum wählen").tapArea(maxWidth: .infinity, alignment: .leading) }
+                    .buttonStyle(.tap(.select)).foregroundStyle(Theme.accent).formularZeile()
                 ForEach(suggestions, id: \.self) { suggestion in
-                    Button { day = suggestion.day.start(); isDayKnown = true; picks += 1 } label: { Text.ganz(title(suggestion)).multilineTextAlignment(.leading).tapArea(maxWidth: .infinity, alignment: .leading) }
-                        .buttonStyle(.tap(nil)).foregroundStyle(Theme.accent).formularZeile()
+                    Button { day = suggestion.day.start(); isDayKnown = true } label: { Text.ganz(title(suggestion)).multilineTextAlignment(.leading).tapArea(maxWidth: .infinity, alignment: .leading) }
+                        .buttonStyle(.tap(.select)).foregroundStyle(Theme.accent).formularZeile()
                 }
             }
         } header: {
@@ -366,9 +360,9 @@ private struct BefundPruefung: View {
                 labFocus = nil; bodyFocus = nil
                 opened = opened == entry.id ? nil : entry.id
             } take: { number in
-                picks += 1; change(entry.id) { $0.take(number) }
+                change(entry.id) { $0.take(number) }
             } choose: { target in
-                picks += 1; change(entry.id) { $0.choose(target) }
+                change(entry.id) { $0.choose(target) }
             }
             // Immer nur eines, zwei Messungen derselben Art teilten sich sonst ein Eingabefeld.
             if opened == entry.id { field(entry) }
@@ -395,7 +389,6 @@ private struct BefundPruefung: View {
     }
 
     private func toggle(_ entry: ReportEntry, isSelected: Bool) {
-        toggles += 1
         change(entry.id) { $0.choice = !isSelected }
         // So lässt er sich nicht sichern: Das Feld zeigt, was nicht stimmt.
         if !isSelected, entry.isBlocked(last: last(entry)) { opened = entry.id }
@@ -468,7 +461,7 @@ private struct BefundZeile: View {
             Image(systemName: standing == .known ? "checkmark" : isSelected ? "checkmark.circle.fill" : "circle").font(.title3)
                 .foregroundStyle(isSelected ? Theme.accent : Theme.textFaint).tapSquare(alignment: .leading)
         }
-        .buttonStyle(.tap(nil)).disabled(standing == .known)
+        .buttonStyle(.tap(.toggle)).disabled(standing == .known)
         .accessibilityLabel("\(entry.title) eintragen").accessibilityAddTraits(isSelected ? .isSelected : []).accessibilityIdentifier("befund-\(entry.finding.target.key)")
     }
 
@@ -584,6 +577,6 @@ private struct BefundZeile: View {
 
     private func button(_ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Text.ganz(title).multilineTextAlignment(.leading).tapArea(isWide: true, alignment: .leading) }
-            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.tap(nil))
+            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.tap(.select))
     }
 }

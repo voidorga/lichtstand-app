@@ -23,7 +23,7 @@ struct RoutinenView: View {
         .unterLeisteAusblenden().trainingScreen()
         .navigationTitle("Routinen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { editing = Routine(name: "") } label: { Image(systemName: "plus") }.accessibilityLabel("Routine anlegen") }
+            ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); editing = Routine(name: "") } label: { Image(systemName: "plus") }.accessibilityLabel("Routine anlegen") }
         }
         .sheet(item: $editing) { routine in RoutineEditor(routine: routine) }
     }
@@ -39,9 +39,9 @@ struct RoutinenView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Menu {
-                    Button("Bearbeiten", systemImage: "pencil") { editing = routine }
-                    Button("Duplizieren", systemImage: "plus.square.on.square") { duplicate(routine) }
-                    Button("Löschen", systemImage: "trash", role: .destructive) { toDelete = routine }
+                    Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); editing = routine }
+                    Button("Duplizieren", systemImage: "plus.square.on.square") { Haptic.tap.play(); duplicate(routine) }
+                    Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); toDelete = routine }
                 } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).tapSquare() }
                 .accessibilityLabel("Optionen für \(routine.name)")
             }
@@ -50,8 +50,8 @@ struct RoutinenView: View {
         }
         .glassCard()
         .rueckfrage("„\(routine.name)“ löschen?", isPresented: Binding(get: { toDelete?.id == routine.id }, set: { if !$0 { toDelete = nil } })) {
-            Button("Löschen", role: .destructive) { model.update(\.routines) { $0.removeAll { $0.id == routine.id } } }
-            Button("Abbrechen", role: .cancel) { toDelete = nil }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.update(\.routines) { $0.removeAll { $0.id == routine.id } } }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); toDelete = nil }
         } message: { Text(deleteMessage(routine)) }
     }
 
@@ -137,12 +137,12 @@ struct RoutineEditor: View {
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Abbrechen") { if draft == original { dismiss() } else { asksDiscard = true } }
+            Button("Abbrechen") { Haptic.tap.play(); if draft == original { dismiss() } else { asksDiscard = true } }
                 .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
-                    Button("Verwerfen", role: .destructive) { dismiss() }
+                    Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() }
                 }
         }
-        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(cleanName.isEmpty || draft.blocks.isEmpty) }
+        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }).disabled(cleanName.isEmpty || draft.blocks.isEmpty) }
     }
 
     private var focused: (block: ExerciseBlock, exercise: Exercise?)? {

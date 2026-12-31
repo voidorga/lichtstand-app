@@ -20,7 +20,7 @@ struct Wochenwahl: View {
                     ForEach(0..<count, id: \.self) { index in week(index).id(index) }
                     if let add {
                         Button(action: add) { Image(systemName: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).tapSquare().overlay { dashes } }
-                            .buttonStyle(.tap(nil)).accessibilityLabel("Woche hinzufügen")
+                            .buttonStyle(.tap).accessibilityLabel("Woche hinzufügen")
                     }
                 }
             }
@@ -28,7 +28,7 @@ struct Wochenwahl: View {
             .onAppear { reader.scrollTo(selection, anchor: .center) }
             .onChange(of: selection) { _, new in withAnimation(.smooth(duration: 0.25)) { reader.scrollTo(new, anchor: .center) } }
         }
-        .fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge).haptic(.select, trigger: selection)
+        .fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private var dashes: some View { Circle().strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
@@ -40,7 +40,7 @@ struct Wochenwahl: View {
                 .tapSquare().background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
                 .overlay { if shares.indices.contains(index), shares[index] > 0 { MiniRing(shares[index], color: Theme.good, lineWidth: 3, track: .clear) } }
         }
-        .buttonStyle(.plain).accessibilityLabel("Woche \(index + 1)").accessibilityValue(spoken(index)).accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(.tap(.select)).accessibilityLabel("Woche \(index + 1)").accessibilityValue(spoken(index)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func spoken(_ index: Int) -> String {
@@ -216,8 +216,8 @@ struct PlanEinheitEditor: View {
                 .trainingScreen()
                 .navigationTitle(isNew ? "Neue Einheit" : "Einheit").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Fertig", action: apply) }
+                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Fertig", action: { Haptic.tap.play(); apply() }) }
                 }
         }
         .sheet(item: $newRoutine) { routine in
@@ -242,8 +242,8 @@ struct PlanEinheitEditor: View {
                 } else { MenueFeld(title: "Routine", selection: $unit.routineID, options: routines) }
             }
             Divider().overlay(Theme.line)
-            Stepper(value: $unit.targetMinutes, in: 10...300, step: 5) { Text.ganz("Dauer: \(Format.duration(Double(unit.targetMinutes)))").foregroundStyle(Theme.text) }
-                .frame(minHeight: 44).haptic(.select, trigger: unit.targetMinutes)
+            Stepper(value: $unit.targetMinutes, in: 10...300, step: 5) { Text.ganz("Dauer: \(Format.duration(Double(unit.targetMinutes)))").foregroundStyle(Theme.text) } onEditingChanged: { if $0 { Haptic.select.play() } }
+                .frame(minHeight: 44)
         }
         .glassCard()
         if let remove {
@@ -259,10 +259,10 @@ struct PlanEinheitEditor: View {
                     Text.ganz(TrainingText.weekdaysShort[day - 1]).font(.subheadline.weight(.semibold)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                         .frame(width: 38, height: 38).background(isOn ? Theme.selected : Theme.cardStrong, in: .circle).tapArea(maxWidth: .infinity)
                 }
-                .buttonStyle(.plain).accessibilityLabel(TrainingText.weekday(day)).accessibilityAddTraits(isOn ? .isSelected : [])
+                .buttonStyle(.tap(.select)).accessibilityLabel(TrainingText.weekday(day)).accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge).haptic(.select, trigger: unit.weekday)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .contain).accessibilityLabel("Tag")
     }
 

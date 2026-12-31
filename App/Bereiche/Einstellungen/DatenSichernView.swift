@@ -19,7 +19,7 @@ struct DatenSichernView: View {
             Section {
                 Toggle(isOn: $includesHealth) { FarbLabel("Mit Tageswerten aus Apple\u{A0}Health", "heart.fill", Theme.food) }
                 if !model.userData.own.documents.isEmpty { Toggle(isOn: $includesDocuments) { FarbLabel("Mit deinen Dokumenten", "doc.text.fill", Theme.water) } }
-                Button(action: export) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
+                Button(action: { Haptic.tap.play(); export() }) { HStack { FarbLabel("Daten als JSON sichern", "square.and.arrow.down", Theme.accent); Spacer(); if isPreparing { ProgressView() } } }
                     .disabled(isPreparing || lacksValues)
                     .fileExporter(isPresented: $isExporting, document: document, contentType: document?.isFolder == true ? .folder : .json, defaultFilename: "Lichtstand-\(DayKey.today)") { result in
                         document = nil

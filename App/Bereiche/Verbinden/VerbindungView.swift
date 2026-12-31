@@ -113,11 +113,11 @@ struct VerbindungView: View {
 
     private func leave(_ connection: AIConnection) -> some View {
         Section {
-            Button(role: .destructive) { asksToLeave = true } label: { FarbLabel("Trennen", "xmark", Theme.alert) }
+            Button(role: .destructive) { Haptic.tap.play(); asksToLeave = true } label: { FarbLabel("Trennen", "xmark", Theme.alert) }
                 .disabled(isExpired)
                 .rueckfrage("\(connection.who.title) trennen?", isPresented: $asksToLeave) {
-                    Button("Verbindung trennen", role: .destructive) { engine.disconnect(connection) }
-                    Button("Abbrechen", role: .cancel) { asksToLeave = false }
+                    Button("Verbindung trennen", role: .destructive) { Haptic.tap.play(); engine.disconnect(connection) }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToLeave = false }
                 } message: {
                     Text.ganz("Diese KI bekommt dann keine Werte mehr. Was sie schon gelesen hat, kann Lichtstand nicht zurückholen. Offene Vorschläge entfallen.")
                 }
