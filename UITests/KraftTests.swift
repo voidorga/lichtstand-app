@@ -439,7 +439,12 @@ final class KraftTests: XCTestCase {
         user.expect("Training ansehen"); user.expect("Konfetti fliegt"); user.expect("Belastung")
         user.photograph("kraft-abschluss", in: self); see(small: user, "im Abschluss")
         XCTAssertEqual(user.element("Gesamtdauer").exists, true)
-        XCTAssertFalse(user.app.descendants(matching: .any).matching(NSPredicate(format: "value IN {'0', '0 kg', '0 kcal', 'ca. 0 kcal', '0 Sek.'}")).firstMatch.exists, "Eine fehlende Angabe steht als 0 da")
+        // Nur diese sechs Angaben: Im Baum steht auch die Seite dahinter, und dort ist eine 0 erlaubt.
+        for name in ["Aktive Dauer", "Gesamtdauer", "Wiederholungen", "Gewicht gesamt", "Aktive Energie", "Energie gesamt"] {
+            let figures = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name))
+            XCTAssertTrue(figures.firstMatch.exists, "„\(name)“ fehlt")
+            XCTAssertFalse(figures.matching(NSPredicate(format: "value IN {'0', '0 kg', '0 kcal', 'ca. 0 kcal', '0 Sek.', '0 min'}")).firstMatch.exists, "Ohne Angabe steht „\(name)“ als 0 da")
+        }
         user.expectBelow("Neuer Rekord, Kniebeuge"); user.photograph("kraft-abschluss-unten", pages: 2, in: self)
 
         let back = user.app.navigationBars.buttons["Schließen"].firstMatch
