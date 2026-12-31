@@ -23,6 +23,7 @@ struct TrainingEintragVorgabe: Identifiable {
 @MainActor @Observable
 final class TrainingAblauf {
     static let shared = TrainingAblauf()
+    private init() {}
 
     private(set) var control: KraftSteuerung? { didSet { barFollows() } }
     /// Dasselbe für die kleine Leiste, immer erst im nächsten Durchlauf, wie `AppRouter.barShowsClose`: Eine Änderung mitten in einer Geste erreicht
