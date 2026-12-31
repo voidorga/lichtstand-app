@@ -139,6 +139,18 @@ import Testing
         guard case .sure = try day({ $0.workouts = []; $0.activeKcal = 300 }) else { Issue.record("Aktive Energie ohne Training ist Alltag"); return }
     }
 
+    /// Erhöhter Puls kurz nach dem Aufwachen bringt Punkte, aber ohne gezähltes Training gibt es nichts, woraus geschätzt würde.
+    @Test func morgenpulsIstKeinTraining() throws {
+        func morning(_ workouts: [Workout]) throws -> Ring {
+            var only = DayRecord(day: lastDay); only.workouts = workouts
+            only.sleep = sleep(until: at(lastDay, 7), hours: 7); only.heartRate = [Sample(at(lastDay, 3), 52), Sample(at(lastDay, 7.3), 130)]
+            return try #require(run([lastDay: only]).days[lastDay]).loadRing
+        }
+        #expect(try morning([]) == .missing(.movement))
+        #expect(try morning([workout(.football, from: 19, minutes: 90)]) == .missing(.effort))
+        #expect(try reason(morning([workout(.running, from: 17, minutes: 45, effort: 6)])) == .trainingOnly)
+    }
+
     /// Fehlt die Anstrengung, steht genau diese Bitte bereit, auch für den Assistenten.
     @Test func bitteUmDieAnstrengung() throws {
         let open = try #require(trained([workout(.football, from: 19, minutes: 90)]))
