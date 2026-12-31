@@ -6,8 +6,8 @@ final class AblaufTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     /// Der ganze Weg mit Antworten auf jeder Seite, beim Berechnen mit dem Finger. Zurück behält, was eingetragen ist, und danach steht alles dort, wo es hingehört.
-    func testEinrichtung() {
-        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-nacht", "-bewegung", "-rechenweg-haelt", "-umbruch"])
+    func testEinrichtung() throws {
+        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-nacht", "-bewegung", "-rechenweg-haelt", "-flug-haelt", "-schreiben-abgelehnt", "-umbruch"])
         user.expect("klar gelesen", timeout: 20); user.settle(); user.photograph("einrichtung-01-start", in: self)
         user.tap("Los geht"); user.expect("Schritt 2 von 12")
         // Getippt wird auf den Rand der Karte, nicht auf das Feld.
@@ -51,11 +51,19 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(ring("Schlaf", user).contains("Prozent"), "Der Ring „Schlaf“ ist trotz der Nacht leer: \(ring("Schlaf", user))")
         XCTAssertFalse(ring("Erholung", user).contains("Prozent"), "Erholung ohne HRV: \(ring("Erholung", user))")
         user.photograph("einrichtung-12-fertig", pages: 2, in: self)
-        user.tap("Lichtstand öffnen"); film("einrichtung-flug", 10)
+        let landed = seeFlight(user)
         user.expect("Guten Tag, Kim!", timeout: 20); user.settle(); user.photograph("einrichtung-13-uebersicht", in: self)
+        let rings = overviewRings(user)
+        for (name, place) in landed {
+            let ring = try XCTUnwrap(rings[name], "Der Ring „\(name)“ fehlt in der Übersicht")
+            XCTAssertTrue(abs(place.midX - ring.midX) < 3 && abs(place.minY - ring.minY) < 3, "„\(name)“ landet neben seinem Platz: \(place) statt \(ring)")
+        }
         XCTAssertFalse(user.element("Schritt 12 von 12").exists, "Die Einrichtung liegt noch über der Übersicht")
         XCTAssertFalse(user.element("Wie heißt du?").exists, "Die App fragt, obwohl der Name da ist")
         XCTAssertTrue(user.app.buttons["schwerpunkt"].firstMatch.waitForExistence(timeout: 20), "Nach dem Öffnen fehlt der Schwerpunkt")
+        // Das Gewicht nahm Apple Health nicht an. Dazu kommt hier nichts, erst beim nächsten eigenen Eintrag.
+        XCTAssertFalse(user.app.alerts.firstMatch.exists, "Nach der Einrichtung erscheint ein Hinweis")
+        user.open(tab: "Eintragen"); user.tap("250 ml"); user.confirmNotice("Hinweis", picture: (name: "einrichtung-hinweis-danach", test: self))
         let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt"])
         food.expectBelow("128"); food.settle(); food.photograph("einrichtung-ziele-danach", in: self)
         let home = Bediener("heute", options: ["-eigene", "-zugriffgefragt", "-nacht"]), focus = home.app.buttons["schwerpunkt"].firstMatch
@@ -63,6 +71,43 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(focus.label.contains("Schwerpunkt Schlaf"), "Falscher Schwerpunkt: \(focus.label)")
         XCTAssertLessThan(focus.frame.minY, home.app.staticTexts["Stress und Energie"].firstMatch.frame.minY, "Der Schwerpunkt steht nicht vorn")
         home.photograph("einrichtung-schwerpunkt-danach", in: self)
+        // Die Zeile der Ringe entstand leer. Behält sie diese Höhe, wird ein Ring mit „geschätzt“ darunter kleiner, bis die App neu startet.
+        let later = overviewRings(home)
+        XCTAssertEqual(later.count, 3, "Nach dem Neustart fehlen Ringe: \(later)")
+        for (name, ring) in later {
+            let first = try XCTUnwrap(rings[name], "Der Ring „\(name)“ fehlt nach der Einrichtung")
+            XCTAssertEqual(first.height, ring.height, accuracy: 1, "„\(name)“ ist direkt nach der Einrichtung anders groß als nach einem Neustart")
+        }
+    }
+
+    /// Tippt auf „Lichtstand öffnen“ und sieht die Ringe an drei Stellen des Flugs stehen. Zurück kommt, wo sie ankommen.
+    private func seeFlight(_ user: Bediener) -> [String: CGRect] {
+        let names = ["Belastung", "Erholung", "Schlaf"]
+        // Die Seite ist fürs Bild nach unten gerollt, von dort fliegen sie los.
+        let start = names.map { name in user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch.frame }
+        user.tap("Lichtstand öffnen")
+        var places: [[CGRect]] = []
+        for stop in 1...3 {
+            let copies = names.map { user.app.descendants(matching: .any).matching(identifier: "flug-\(stop)-\($0)").firstMatch }
+            XCTAssertTrue(copies[0].waitForExistence(timeout: 30), "Der Flug kommt nicht zu Stelle \(stop)")
+            XCTAssertFalse(user.app.alerts.firstMatch.exists, "Mitten im Flug erscheint ein Hinweis")
+            places.append(copies.map { $0.frame }); user.photograph("einrichtung-flug-\(stop)", in: self)
+            Bediener.release(.flug)
+        }
+        XCTAssertGreaterThan(places[0][0].midY, start[0].midY + 20, "„Belastung“ schwingt nicht nach unten: \(start[0]), \(places[0][0])")
+        XCTAssertLessThan(places[1][0].midY, places[0][0].midY - 20, "„Belastung“ fliegt nicht nach oben: \(places[0][0]), \(places[1][0])")
+        // Sie starten nacheinander.
+        XCTAssertGreaterThan(places[0][0].midY - start[0].midY, places[0][2].midY - start[2].midY + 5, "Die Ringe fliegen im Gleichschritt")
+        return Dictionary(uniqueKeysWithValues: zip(names, places[2]))
+    }
+
+    /// Wo die drei Ringe in der Übersicht stehen. Daneben liegen die der Nachbartage.
+    private func overviewRings(_ user: Bediener) -> [String: CGRect] {
+        var found: [String: CGRect] = [:]
+        for name in ["Belastung", "Erholung", "Schlaf"] {
+            found[name] = user.app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex.map { $0.frame }.first { user.app.frame.contains($0) }
+        }
+        return found
     }
 
     /// Früh loslassen bricht ab, „Ohne Halten berechnen“ führt ohne Finger zum selben Ergebnis, und mit „Bewegung reduzieren“ geht alles ruhig.
@@ -91,13 +136,14 @@ final class AblaufTests: XCTestCase {
     }
 
     /// Bis zur Seite „Berechnen“ mit Geburtstag, Geschlecht, Körper und Aktivität.
-    private func answerBody(_ user: Bediener, wrongWeight: Bool = false) {
+    private func answerBody(_ user: Bediener, wrongWeight: Bool = false, reminders: () -> Void = {}) {
         user.tap("Los geht"); user.expect("Schritt 2 von 12"); user.tap("Überspringen"); user.expect("Schritt 3 von 12"); user.tap("Weiter")
         user.expect("Schritt 4 von 12"); user.tap("Männlich"); user.tap("Weiter"); user.expect("Schritt 5 von 12")
         let height = user.app.textFields["Größe in cm"], weight = user.app.textFields["Gewicht in kg"], end = CGVector(dx: 0.98, dy: 0.5)
         user.type("180", into: height)
         // Auf dem kleinen iPhone lag das zweite Feld über der Tastatur unter dem Knopf, und ein Tipp darauf ging zur nächsten Seite.
         if wrongWeight { user.settle(); XCTAssertLessThanOrEqual(weight.frame.maxY, user.app.buttons["Weiter"].firstMatch.frame.minY, "„Gewicht“ liegt beim Tippen unter „Weiter“") }
+        else { user.tap(user.app.buttons["Fertig"].firstMatch); user.settle(); XCTAssertTrue(user.reach(weight), "„Gewicht“ ist nicht zu erreichen") }
         user.type(wrongWeight ? "705" : "80", into: weight); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
         if wrongWeight {
             // Aus „70,5“ ohne Komma. Davon darf nicht still die 70 gelten.
@@ -107,14 +153,66 @@ final class AblaufTests: XCTestCase {
             user.tap(user.app.buttons["Fertig"].firstMatch); user.settle(); XCTAssertEqual(weight.value as? String, "80")
         }
         user.tap("Weiter"); user.expect("Schritt 6 von 12"); user.tap("Etwas unterwegs"); user.tap("Weiter")
-        for next in 8...9 { user.tap("Überspringen"); user.expect("Schritt \(next) von 12") }
-        user.tap("Weiter"); user.expect("Schritt 10 von 12", timeout: 20)
+        user.expect("Schritt 7 von 12"); user.tap("Überspringen"); user.expect("Schritt 8 von 12"); reminders()
+        user.tap("Überspringen"); user.expect("Schritt 9 von 12")
+        user.tap("Weiter"); user.expect("Schritt 10 von 12", timeout: 40)
     }
 
-    /// Der Rechenweg an seinen drei Haltepunkten, danach die Ziele mit derselben Zahl.
+    /// Was dazwischenkommt, in der größten Schrift ohne Bedienungshilfen: Mitteilungen abgelehnt, Apple Health liest länger als die Einrichtung wartet, Home und „Zurück“ mitten im Berechnen.
+    func testEinrichtungMitHindernissen() {
+        let user = Bediener(options: ["-ohne-dialog", "-bewegung", "-lesen-haelt", "-werte-halten", "-rechenweg-haelt", "-mitteilungen-abgelehnt", "-umbruch",
+                                      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        answerBody(user) {
+            user.toggle("Morgenbericht"); user.expect("iOS zeigt keine Mitteilungen von Lichtstand"); user.settle(); user.photograph("hindernisse-mitteilungen", in: self)
+            XCTAssertEqual(user.element("Morgenbericht", in: .switch).value as? String, "0", "Der Schalter ist an, obwohl iOS nichts zeigt")
+        }
+        // Auf dem kleinen iPhone stehen die Angaben in dieser Schrift untereinander.
+        let start = user.app.frame.height < 740 ? "Ziele berechnen" : "Ohne Halten berechnen"
+        user.expect("Deine Angaben sind da"); seeApart(["Deine Angaben sind da", "30 Jahre", "Männlich", "180 cm", "80 kg", "Etwas unterwegs"], "hindernisse-angaben", user)
+        // Beim ersten Wert zum Home-Bildschirm, dann zurück: Es geht auf die Seite davor und von dort wieder von vorn.
+        user.tap(start); XCUIDevice.shared.press(.home); user.app.activate(); user.expect("Schritt 10 von 12", timeout: 20)
+        user.tap("Zurück"); user.expect("Schritt 9 von 12"); user.tap("Weiter"); user.expect("Schritt 10 von 12", timeout: 40)
+        user.expect("Etwas unterwegs"); user.settle(); user.tap(start)
+        // Jetzt ist Apple Health fertig. Bis zu den Zielen zählt weiter, womit das Rechnen begonnen hat.
+        Bediener.release(.lesen); user.settle(); Bediener.release(.werte)
+        user.expect("Dein Ziel wird berechnet", timeout: 20); user.expect("Grundbedarf, 1.780 kcal"); Bediener.release(.rechenweg); user.expect("Bewegung, + 8")
+        XCTAssertTrue(user.element("Bewegung, + 8").label.contains("Etwas unterwegs"), "Der Rechenweg wechselt mittendrin: \(user.element("Bewegung, + 8").label)")
+        user.settle(); user.photograph("hindernisse-rechenweg", in: self); Bediener.release(.rechenweg)
+        user.expect("Kalorienziel, 2.6"); Bediener.release(.rechenweg); user.expect("Dein Ziel ist fertig"); user.settle(); user.photograph("hindernisse-ergebnis", in: self)
+        Bediener.release(.rechenweg); user.expect("Schritt 11 von 12", timeout: 20)
+        // Auf der Karte „Ziele“ zählt dann der gemessene Verbrauch, sichtbar und mit seiner Herkunft.
+        user.expect("Berechnet aus deinen Angaben und Apple Health.", timeout: 20); user.expect("2.400"); user.settle(); user.photograph("hindernisse-ziele", in: self)
+        user.tap("Zurück"); user.expect("Deine Daten sind da")
+        seeApart(["Deine Daten sind da", "30 Jahre", "Männlich", "180 cm", "80 kg", "Bewegung aus Apple Health"], "hindernisse-daten", user)
+    }
+
+    /// Apple Health lässt sich in der Einrichtung nicht lesen, danach schon: „Weiter“ hat die Schätzung nicht festgeschrieben, es gilt der gemessene Verbrauch.
+    func testEinrichtungNachLesefehler() {
+        let user = Bediener(options: ["-ohne-dialog", "-zugriffgefragt", "-bewegung", "-ladefehler-einmal"]); answerBody(user)
+        user.expect("Deine Angaben sind da"); user.settle(); user.tap("Ohne Halten berechnen")
+        user.expect("Schritt 11 von 12", timeout: 30); user.expect("Berechnet aus deinen Angaben."); user.expect("2.6"); user.settle(); user.tap("Weiter")
+        user.expect("Schritt 12 von 12"); user.settle(); user.tap("Lichtstand öffnen"); Bediener.release(.laden); user.expect("Wie heißt du?", timeout: 30)
+        let food = Bediener("ernaehrung", options: ["-eigene", "-zugriffgefragt", "-bewegung"])
+        food.expectBelow("2.400"); food.settle(); food.photograph("einrichtung-lesefehler-danach", in: self)
+    }
+
+    /// Bild der Seite „Berechnen“. Überschrift und Karten liegen nirgends übereinander, die Karten reichen 14 und 7 Punkt über ihren Text hinaus.
+    private func seeApart(_ texts: [String], _ picture: String, _ user: Bediener) {
+        user.settle(); user.photograph(picture, in: self)
+        let places = texts.map { ($0, user.app.staticTexts.matching(NSPredicate(format: "label == %@", $0)).firstMatch.frame.insetBy(dx: -14, dy: -7)) }
+        for (index, one) in places.enumerated() {
+            for other in places.dropFirst(index + 1) { XCTAssertFalse(one.1.intersects(other.1), "„\(one.0)“ und „\(other.0)“ liegen übereinander: \(one.1), \(other.1)") }
+        }
+    }
+
+    /// Der Rechenweg an seinen vier Haltepunkten, danach die Ziele mit derselben Zahl.
     private func seeSteps(_ user: Bediener, prefix: String, pages: Int = 1, basal: String, movement: String, source: String, goal: String) {
         user.expect("Dein Ziel wird berechnet", timeout: 20)
-        user.expect("Grundbedarf, \(basal), 30 Jahre, männlich, 180 cm, 80 kg"); user.expect("Bewegung, \(movement), \(source)")
+        user.expect("Grundbedarf, \(basal), 30 Jahre, männlich, 180 cm, 80 kg"); user.settle()
+        let first = user.element("Grundbedarf, \(basal)").frame
+        XCTAssertTrue(first.minY >= 0 && first.maxY <= user.app.frame.maxY, "„Grundbedarf“ ist nicht ganz zu sehen: \(first)")
+        user.photograph(prefix + "rechenweg-anfang", in: self); Bediener.release(.rechenweg)
+        user.expect("Bewegung, \(movement), \(source)")
         user.settle(); user.photograph(prefix + "rechenweg", pages: pages, in: self); Bediener.release(.rechenweg)
         user.expect("Kalorienziel, \(goal) kcal"); user.settle(); user.photograph(prefix + "rechenweg-voll", pages: pages, in: self); Bediener.release(.rechenweg)
         user.expect("Dein Ziel ist fertig"); user.settle(); user.photograph(prefix + "ergebnis", pages: pages, in: self); Bediener.release(.rechenweg)
@@ -228,11 +326,17 @@ final class AblaufTests: XCTestCase {
 
     /// Ohne Apple Health auf dem Gerät geht es trotzdem in die App.
     func testEinrichtungOhneAppleHealth() {
-        let user = Bediener("startHealth", options: ["-ohnehealth"])
+        let user = Bediener(options: ["-ohnehealth", "-mitteilungen-erlaubt"])
+        user.tap("Los geht"); for next in 3...8 { user.tap("Überspringen"); user.expect("Schritt \(next) von 12") }
+        user.toggle("Morgenbericht", turnsOn: true); user.tap("Weiter"); user.expect("Schritt 9 von 12")
         user.expect("gibt es kein Apple Health", timeout: 20); user.settle(); user.photograph("einrichtung-ohne-health", in: self)
         user.tap("Weiter"); user.expect("Schritt 11 von 12"); user.expect("Braucht Apple Health"); user.settle(); user.photograph("einrichtung-ohne-health-ziele", in: self)
         user.tap("Überspringen"); user.expect("Schritt 12 von 12"); user.expect("Belastung zählt ab deinem ersten Training"); user.settle()
+        // Ohne Apple Health gibt es nie eine ausgewertete Nacht.
+        XCTAssertFalse(user.element("erste Nacht").exists, "Der Hinweis auf die erste Nacht steht auch ohne Apple Health da")
         user.photograph("einrichtung-ohne-health-fertig", in: self)
+        user.tap("Lichtstand öffnen"); user.expect("Wie heißt du?", timeout: 20); user.settle()
+        XCTAssertFalse(user.element("Schritt 12 von 12").exists, "Die Einrichtung liegt noch über der Übersicht"); user.photograph("einrichtung-ohne-health-danach", in: self)
     }
 
     /// Der Schwerpunkt lässt sich in den Einstellungen wechseln, die Karte steht danach einmal und vorn.

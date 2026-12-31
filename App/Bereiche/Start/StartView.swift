@@ -52,7 +52,9 @@ struct StartView: View {
     /// Erst mit dem Flug. Vorher entsteht dahinter die Übersicht, und das Ausblenden bliebe mittendrin stehen.
     private var isLeaving: Bool { flight.phase == .flying }
 
-    private var suggestion: GoalSuggestion { answers.suggestion(records: values.records ?? [:]) }
+    private var latest: GoalSuggestion { answers.suggestion(records: values.records ?? [:]) }
+    /// Vom Halten bis zur Karte „Ziele“ gilt, womit das Rechnen begonnen hat. Danach zählt sichtbar, was inzwischen aus Apple Health kam.
+    private var suggestion: GoalSuggestion { run.isOpen ? latest : run.suggestion ?? latest }
     private var steps: GoalSteps? { GoalSteps(suggestion.plan) }
 
     var body: some View {
@@ -60,7 +62,7 @@ struct StartView: View {
             StartHimmel(step: step).opacity(isLeaving ? 0 : 1).animation(.easeInOut(duration: 1.1).delay(0.3), value: flight.phase)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom }) { if !isKeyboardOpen { height = $0 } }
             if step == .calculate || step == .goals && run.phase == .done && run.isVisible, let steps {
-                StartBerechnen(run: run, steps: steps, goal: suggestion.plan.goal, title: suggestion.usesHealth ? "Deine Daten sind da" : "Deine Angaben sind da", isCalm: reducesMotion, isList: isList,
+                StartBerechnen(run: run, suggestion: suggestion, steps: steps, isCalm: reducesMotion, isList: isList,
                               buttons: buttons) { showGoals() }
             }
             VStack(spacing: 0) {
@@ -107,7 +109,7 @@ struct StartView: View {
         case .health: StartHealth(isAvailable: hasHealth, problem: problem)
         // Kugel und goldene Seite liegen hinter Kopf und Knöpfen, siehe `body`.
         case .calculate: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
-        case .goals: StartZiele(answers: $answers, isWrong: $isWrong, suggestion: suggestion, hasHealth: hasHealth, run: run.phase == .done && !isPlain ? run : nil)
+        case .goals: StartZiele(answers: $answers, isWrong: $isWrong, suggestion: suggestion, hasHealth: hasHealth, showsToday: isPlain || run.phase != .done || run.isOpen, run: run.phase == .done && !isPlain ? run : nil)
         case .finish:
             StartEnde(name: answers.profile.firstName, values: values, isLoading: isLoading, hasHealth: hasHealth, waitsForNight: waitsForNight, isLeaving: isLeaving, showsRings: !flight.showsCopies,
                       wantsWeather: $wantsWeather) { if typeSize.isAccessibilitySize { finishRest } }
@@ -123,7 +125,8 @@ struct StartView: View {
     private var waitsForNight: Bool {
         var settings = AppSettings()
         answers.apply(to: &settings)
-        return !isLoading && (settings.notifyMorning || settings.notifyBedtime) && !Reminders.knowsTimes(today: values.today)
+        // Ohne Apple Health gibt es nie eine ausgewertete Nacht.
+        return hasHealth && !isLoading && (settings.notifyMorning || settings.notifyBedtime) && !Reminders.knowsTimes(today: values.today)
     }
 
     // MARK: Knöpfe
@@ -145,17 +148,16 @@ struct StartView: View {
         .auftritt(showsFooter && run.phase == .done ? 0.65 : 0, isIn: showsFooter)
     }
 
-    /// Wo über der Tastatur wenig Platz ist, macht „Überspringen“ beim Tippen Platz. Sonst läge „Gewicht“ auf dem kleinen iPhone unter „Weiter“.
-    private var isCrowded: Bool { isKeyboardOpen && (typeSize.isAccessibilitySize || height < 740) }
+    /// Wo über der Tastatur wenig Platz ist, macht „Überspringen“ beim Tippen Platz. Sonst läge „Gewicht“ auf dem kleinen iPhone oder in großer Schrift unter „Weiter“.
+    private var isCrowded: Bool { isKeyboardOpen && (typeSize > .xLarge || height < 740) }
 
     private var showsFooter: Bool { isPlain || !run.coversHeader && (run.phase != .done || run.isHandedOver) }
 
     /// Halten muss niemand: Der Knopf startet dieselbe Rechnung. In großer Schrift ist er der einzige Weg.
     @ViewBuilder private var calculateButton: some View {
-        let count = steps?.values.count ?? 0
         Group {
-            if isList { primary("Ziele berechnen") { run.begin(count, isFree: true) { showGoals() } } } else {
-                secondary("Ohne Halten berechnen") { run.begin(count, isFree: true) { showGoals() } }
+            if isList { primary("Ziele berechnen") { run.begin(suggestion, isFree: true) { showGoals() } } } else {
+                secondary("Ohne Halten berechnen") { run.begin(suggestion, isFree: true) { showGoals() } }
             }
         }
         .disabled(run.isFree || run.phase != .idle).opacity(run.phase == .idle || run.phase == .holding ? 1 : 0).animation(.easeInOut(duration: 0.3), value: run.phase)
@@ -201,7 +203,7 @@ struct StartView: View {
     /// „Weiter“ mit Unmöglichem im Feld schließt nur die Tastatur. Darunter steht dann, was fehlt.
     private func confirm() {
         guard !isWrong else { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); return }
-        answers.confirm(step, records: values.records ?? [:]); advance()
+        answers.confirm(step, records: values.records, hasHealth: hasHealth); advance()
     }
 
     private func advance() { if let next = step.next(canCalculate: steps != nil) { go(next) } }
@@ -259,7 +261,16 @@ struct StartView: View {
         isLoading = true; values = StartWerte(); countedProfile = nil
         let profile = answers.profile, days = min(model.data.settings.historyDays, StartWerte.days)
         loading = Task {
-            let found = try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)
+            let found: [DayKey: DayRecord]?
+            do {
+                #if DEBUG
+                try await Pruefansicht.failOnce()
+                #endif
+                found = try await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)
+            } catch { found = nil }
+            #if DEBUG
+            if Pruefansicht.holdsReading { await Halt.lesen.wait() }
+            #endif
             guard !Task.isCancelled else { return }
             #if DEBUG
             values.records = found.map(Ladeprobe.completed)
@@ -295,7 +306,7 @@ struct StartView: View {
             var known: Sample?, first = isLoading ? nil : values.records
             if hasAsked, answers.weight != nil { known = try? await model.health.latestWeight() }
             if let weight = answers.weightToEnter(known: known) {
-                await model.enter(LocalValue(kind: .weight, amount: weight, date: Date()))
+                await model.enterFromStart(LocalValue(kind: .weight, amount: weight, date: Date()))
                 first?[.today, default: DayRecord(day: .today)].weightKg = weight
             }
             flight.hold(values.rings(hasHealth ? .connected : .unavailable), target: values.today?.load?.target.range, flies: !reducesMotion && !typeSize.isAccessibilitySize)

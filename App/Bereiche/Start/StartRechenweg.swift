@@ -57,6 +57,22 @@ struct RechenwegListe: View {
     let run: Berechnung, steps: GoalSteps, goal: Nutrients, isCalm: Bool
 
     var body: some View {
+        ScrollViewReader { reader in
+            list
+                // Der Schritt, der gerade fertig ist, rückt mit seinem Wert ganz ins Bild, darunter rechnet schon der nächste. Am Ende steht das Ergebnis da.
+                .onChange(of: run.ticks) { _, ticks in scroll(reader, to: max(ticks, 1) - 1, UnitPoint(x: 0.5, y: 0.1)) }
+                .onChange(of: run.hasResult) { _, hasResult in if hasResult { scroll(reader, to: Self.top, .top) } }
+        }
+        .foregroundStyle(Theme.sunInk)
+    }
+
+    private static let top = -1
+
+    private func scroll(_ reader: ScrollViewProxy, to place: Int, _ anchor: UnitPoint) {
+        withAnimation(isCalm ? nil : .easeInOut(duration: 0.4)) { reader.scrollTo(place, anchor: anchor) }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(spacing: Theme.Space.l) {
                 Text.ganz(run.hasResult ? finished : working).font(.system(.title, weight: .bold)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
@@ -65,9 +81,9 @@ struct RechenwegListe: View {
                 } else { Fortschrittsring(run: run) }
                 Schrittkarte(run: run, steps: steps, isCalm: isCalm)
             }
-            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xl)
+            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xl).id(Self.top)
         }
-        .foregroundStyle(Theme.sunInk).unterLeisteAusblenden()
+        .unterLeisteAusblenden()
     }
 }
 
@@ -95,7 +111,7 @@ private struct Schrittkarte: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(spacing: typeSize.isAccessibilitySize ? Theme.Space.m : 0) { ForEach(steps.steps) { row($0) } }
+        VStack(spacing: typeSize.isAccessibilitySize ? Theme.Space.m : 0) { ForEach(steps.steps) { step in row(step).id(step.id) } }
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
             .background(Theme.sunCard.opacity(0.55), in: .rect(cornerRadius: 22, style: .continuous))
     }

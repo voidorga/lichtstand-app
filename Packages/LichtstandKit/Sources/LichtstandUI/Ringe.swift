@@ -124,12 +124,12 @@ public struct ScoreRing: View {
 /// Einer der drei Ringe des Tages mit Namen. Einziger Weg, einen geschätzten Wert zu zeigen: „geschätzt“ steht immer darunter.
 /// Ein leerer Ring zeigt „–“, den Grund nennt der Satz daneben.
 public struct RingTile: View {
-    let name: String?, ring: Ring, ramp: Ramp, target: ClosedRange<Double>?, size: CGFloat
+    let name: String?, ring: Ring, ramp: Ramp, target: ClosedRange<Double>?, size: CGFloat, label: Color
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// `name: nil`, wo der Name schon als Titel dasteht. `target` gilt nur für einen sicheren Wert.
-    public init(_ name: String?, ring: Ring, ramp: Ramp, target: ClosedRange<Double>? = nil, size: CGFloat = 124) {
-        self.name = name; self.ring = ring; self.ramp = ramp; self.size = size
+    /// `name: nil`, wo der Name schon als Titel dasteht. `target` gilt nur für einen sicheren Wert. `label`: Schriftfarbe unter dem Ring, auf dem hellen Himmel braucht es mehr Kontrast.
+    public init(_ name: String?, ring: Ring, ramp: Ramp, target: ClosedRange<Double>? = nil, size: CGFloat = 124, label: Color = Theme.textSoft) {
+        self.label = label; self.name = name; self.ring = ring; self.ramp = ramp; self.size = size
         self.target = if case .sure = ring { target } else { nil }
     }
 
@@ -144,7 +144,7 @@ public struct RingTile: View {
                 if let name { Text(name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8) }
                 if ring.isEstimated { Text(Ring.mark).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8) }
             }
-            .foregroundStyle(Theme.textSoft)
+            .foregroundStyle(label)
         }
         .frame(maxWidth: .infinity, alignment: isWide ? .leading : .center).contentShape(.rect)
         .accessibilityElement(children: .ignore).accessibilityLabel(name ?? "").accessibilityValue(ring.spoken)

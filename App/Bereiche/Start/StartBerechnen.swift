@@ -5,7 +5,7 @@ import SwiftUI
 /// Seite vor den Zielen: Die benutzten Angaben schweben um die Kugel, beim Halten wandern sie hinein, dann zeigt die goldene Seite den Rechenweg.
 /// Liegt unter Kopf und Knöpfen der Einrichtung. Gezeigt wird nur, was in die Rechnung eingeht, siehe `GoalSteps`.
 struct StartBerechnen: View {
-    let run: Berechnung, steps: GoalSteps, goal: Nutrients, title: String
+    let run: Berechnung, suggestion: GoalSuggestion, steps: GoalSteps
     /// `isCalm`: „Bewegung reduzieren“. `isList`: große Schrift, alles steht untereinander und niemand muss halten.
     let isCalm: Bool, isList: Bool
     /// Oberkante der Knöpfe auf dem Bildschirm, dort endet die Liste.
@@ -14,6 +14,11 @@ struct StartBerechnen: View {
     /// Höhe über dem Inhalt, die der Uhrzeit gehört.
     @State private var top: CGFloat = 62
     @GestureState private var press: CGPoint?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var goal: Nutrients { suggestion.plan.goal }
+    private var title: String { suggestion.usesHealth ? "Deine Daten sind da" : "Deine Angaben sind da" }
 
     var body: some View {
         ZStack {
@@ -23,7 +28,7 @@ struct StartBerechnen: View {
             }
             .accessibilityHidden(true)
             GeometryReader { geo in
-                let board = Board(size: geo.size, top: top)
+                let board = Board(size: geo.size, top: top, isLarge: typeSize > .xLarge)
                 ZStack {
                     if isList { list(board) } else { stage(board) }
                 }
@@ -33,6 +38,8 @@ struct StartBerechnen: View {
             }
             .ignoresSafeArea()
         }
+        // Verlässt jemand die App, hält auch kein Finger mehr.
+        .onChange(of: scenePhase) { _, phase in if phase != .active { run.release() } }
         .onChange(of: run.phase) { _, phase in if phase == .showing { AccessibilityNotification.Announcement("Dein Ziel wird berechnet").post() } }
         .onChange(of: run.hasResult) { _, hasResult in
             if hasResult { AccessibilityNotification.Announcement("Dein Ziel ist fertig, \(Format.number(goal.kcal)) Kilokalorien am Tag").post() }
@@ -44,10 +51,10 @@ struct StartBerechnen: View {
         // Überall drücken zählt. Kopf und Knopf liegen darüber.
         Color.clear.contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local).updating($press) { value, state, _ in state = value.startLocation })
-            .onChange(of: press) { _, press in if let press { run.begin(steps.values.count, at: isCalm ? nil : press, done: done) } else { run.release() } }
+            .onChange(of: press) { _, press in if let press { run.begin(suggestion, at: isCalm ? nil : press, done: done) } else { run.release() } }
             .accessibilityHidden(true)
         VStack(spacing: 0) {
-            Text.ganz(title).font(.system(.title, weight: .semibold)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).padding(.top, board.top + 88 * board.tall)
+            Text.ganz(title).font(.system(.title, weight: .semibold)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).padding(.top, board.top + board.title)
             Spacer()
             Text.ganz(run.phase == .idle ? "Zum Berechnen halten" : "Weiter halten …").font(.body).opacity(run.isFree ? 0 : 0.92).multilineTextAlignment(.center)
                 .padding(.bottom, 162).accessibilityHidden(true)
@@ -104,10 +111,14 @@ struct StartBerechnen: View {
 /// Plätze auf der Seite. Der Entwurf misst 402 × 874 Punkt, darunter 62 für die Uhrzeit.
 struct Board: Equatable {
     let size: CGSize, top: CGFloat
+    /// Größere Schrift, aber noch keine Liste: Die Karten sind höher und breiter.
+    let isLarge: Bool
 
     var tall: CGFloat { min(size.height / 874, 1) }
     var orb: CGPoint { CGPoint(x: size.width / 2, y: size.height * 428 / 874) }
     var orbSize: CGFloat { 148 * max(tall, 0.8) }
+    /// Überschrift unter dem oberen Rand. In größerer Schrift braucht sie zwei Zeilen, die Karten darunter bleiben stehen.
+    var title: CGFloat { (isLarge ? 64 : 88) * tall }
     /// Mitte des Fortschrittsrings, dort steht danach die große Zahl.
     var ring: CGPoint { CGPoint(x: size.width / 2, y: top + 130 * tall + 88 + 50 * tall) }
 
@@ -119,7 +130,8 @@ struct Board: Equatable {
         case .height: .init(width: -129, height: -155)
         case .weight: .init(width: 123, height: -185)
         case .activity: .init(width: 110, height: -111)
-        case .steps, .burned, .weightGoal: .init(width: 124, height: 119)
+        // „Bewegung aus Apple Health“ reicht in großer Schrift bis über das Geschlecht links und steht dann darunter.
+        case .steps, .burned, .weightGoal: .init(width: 124, height: isLarge ? 148 : 119)
         }
         return CGPoint(x: orb.x + from.width * size.width / 402, y: orb.y + from.height * tall)
     }

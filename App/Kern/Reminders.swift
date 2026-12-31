@@ -17,7 +17,12 @@ enum Reminders {
     private static let daysAhead = 3
     private static var defaults: UserDefaults { .standard }
 
-    static func requestPermission() async -> Bool { await Mitteilungsdienst.requestPermission() }
+    static func requestPermission() async -> Bool {
+        #if DEBUG
+        if let answer = Pruefansicht.noticeAnswer { return answer }
+        #endif
+        return await Mitteilungsdienst.requestPermission()
+    }
 
     /// In den iOS-Einstellungen abgelehnt oder ausgeschaltet. Noch nie gefragt zählt nicht dazu.
     static func isDenied() async -> Bool {

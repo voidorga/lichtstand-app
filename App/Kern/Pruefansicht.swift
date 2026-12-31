@@ -10,7 +10,7 @@ enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
-    case startEnde, startZiele, startHealth, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
     case seitenfolge
@@ -72,7 +72,7 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
 
-    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`.
+    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`. Zählt auch das Lesen in der Einrichtung.
     static let failsOnce = arguments.contains("-ladefehler-einmal")
     @MainActor private static var reads = 0
     @MainActor static func failOnce() async throws {
@@ -81,6 +81,9 @@ enum Pruefansicht: String, CaseIterable {
         if reads == 1 { throw HealthProblem.locked }
         if reads == 2 { await Halt.laden.wait() }
     }
+
+    /// `-schreiben-abgelehnt`: Getränke und Gewicht nimmt Apple Health nicht an, als hätte die Person das Schreiben im Dialog abgelehnt.
+    static let refusesWriting = arguments.contains("-schreiben-abgelehnt")
 
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
@@ -136,8 +139,14 @@ enum Pruefansicht: String, CaseIterable {
     /// `-bewegung`: dazu zwei Wochen mit Ruhe- und Aktivitätsverbrauch und Schritten, zusammen 2.400 kcal am Tag.
     static let hasMovement = arguments.contains("-bewegung")
 
-    /// `-rechenweg-haelt`: Der Rechenweg der Einrichtung wartet dreimal auf `Halt.rechenweg`.
+    /// `-rechenweg-haelt`: Der Rechenweg der Einrichtung wartet viermal auf `Halt.rechenweg`.
     static let holdsSteps = arguments.contains("-rechenweg-haelt")
+    /// `-werte-halten`: Beim Berechnen wartet jeder Durchgang nach dem ersten Wert auf `Halt.werte`.
+    static let holdsValues = arguments.contains("-werte-halten")
+    /// `-lesen-haelt`: Das Lesen aus Apple Health in der Einrichtung wartet auf `Halt.lesen`.
+    static let holdsReading = arguments.contains("-lesen-haelt")
+    /// `-flug-haelt`: Der Flug der Ringe wartet an seinen drei Stellen aus `Ringflug.stops` auf `Halt.flug`.
+    static let holdsFlight = arguments.contains("-flug-haelt")
 
     /// `-streichen`: Die Diagramme auf Schlaf, Erholung, Stress, Belastung, Energie und Puls öffnen sich, als läge schon ein Finger darauf. So sind Strich und Punkt auf einem Bild zu sehen.
     static let showsScrub = arguments.contains("-streichen")
@@ -154,6 +163,8 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-mitteilungen-haengen`: Der Mitteilungsdienst von iOS antwortet nie.
     static let blocksNotices = arguments.contains("-mitteilungen-haengen")
+    /// `-mitteilungen-abgelehnt` und `-mitteilungen-erlaubt`: Antwort auf die Frage von iOS nach Mitteilungen, ohne dass der Dialog erscheint.
+    static let noticeAnswer: Bool? = arguments.contains("-mitteilungen-abgelehnt") ? false : arguments.contains("-mitteilungen-erlaubt") ? true : nil
 
     /// `-laeuft-ab`: Die App gilt als selbst installiert und läuft in fünf Tagen ab.
     static let expiresSoon = arguments.contains("-laeuft-ab")
@@ -269,7 +280,6 @@ enum Pruefansicht: String, CaseIterable {
         case .start: StartView()
         case .startEnde: StartView(step: .finish)
         case .startZiele: StartView(step: .goals)
-        case .startHealth: StartView(step: .health)
         case .assistent: AssistentView()
         case .gespraech: GespraechBeispiel()
         case .gespraechsprobe: Gespraechsprobe()

@@ -9,6 +9,8 @@ import SwiftUI
     struct Strike: Identifiable { let id: Int, date: Date }
 
     private(set) var phase = Phase.idle
+    /// Womit gerade gerechnet wird, fest vom Beginn bis zur Karte „Ziele“. Liest Apple Health so lange, wechselten sonst Angaben und Zahlen mittendrin.
+    private(set) var suggestion: GoalSuggestion?
     /// So viele Werte sind schon in der Kugel.
     private(set) var taken = 0
     private(set) var strikes: [Strike] = []
@@ -36,13 +38,13 @@ import SwiftUI
 
     func reset() {
         task?.cancel(); task = nil
-        phase = .idle; taken = 0; strikes = []; place = nil; isFree = false; ticks = 0; hasResult = false; isSplit = false; isOpen = false; numberPlace = nil; isHandedOver = false
+        phase = .idle; suggestion = nil; taken = 0; strikes = []; place = nil; isFree = false; ticks = 0; hasResult = false; isSplit = false; isOpen = false; numberPlace = nil; isHandedOver = false
     }
 
-    /// `count`: Anzahl der Werte. `done`: Die goldene Seite gibt an die Ziele ab.
-    func begin(_ count: Int, at place: CGPoint? = nil, isFree: Bool = false, done: @escaping () -> Void) {
-        guard phase == .idle, !self.isFree else { return }
-        task?.cancel(); self.isFree = isFree
+    /// `done`: Die goldene Seite gibt an die Ziele ab.
+    func begin(_ suggestion: GoalSuggestion, at place: CGPoint? = nil, isFree: Bool = false, done: @escaping () -> Void) {
+        guard phase == .idle, !self.isFree, let count = GoalSteps(suggestion.plan)?.values.count else { return }
+        task?.cancel(); self.isFree = isFree; self.suggestion = suggestion
         task = Task {
             do {
                 // Fliegen die Werte nach dem Loslassen noch zurück, erst ankommen lassen.
@@ -51,16 +53,19 @@ import SwiftUI
                 var start = Date()
                 for index in 0..<count {
                     try await sleep(until: GoalShow.arrival(index), since: start)
-                    taken = index + 1; strikes.append(Strike(id: index, date: Date())); Haptic.toggle.play()
+                    taken = index + 1; strikes.append(Strike(id: index, date: Date())); Haptic.strike.play()
+                    #if DEBUG
+                    if index == 0, Pruefansicht.holdsValues { let from = Date(); await Halt.werte.wait(); start += Date().timeIntervalSince(from) }
+                    #endif
                 }
                 try await Task.sleep(for: .seconds(GoalShow.rest))
-                phase = .filling
+                phase = .filling; Haptic.burst.play()
                 try await Task.sleep(for: .seconds(GoalShow.filling))
                 start = Date(); showingSince = start; phase = .showing
                 for tick in GoalShow.ticks {
                     try await sleep(until: tick, since: start); ticks += 1; Haptic.tap.play()
                     #if DEBUG
-                    if ticks.isMultiple(of: 2) { start += await held() }
+                    if ticks == 1 || ticks.isMultiple(of: 2) { start += await held() }
                     #endif
                 }
                 try await sleep(until: GoalShow.result, since: start); hasResult = true
@@ -78,12 +83,13 @@ import SwiftUI
     func release() {
         guard !isFree, phase == .idle || phase == .holding else { return }
         task?.cancel()
+        suggestion = nil
         guard phase == .holding else { return }
         returned = Date(); phase = .idle; taken = 0; strikes = []; place = nil
     }
 
     #if DEBUG
-    /// Mit `-rechenweg-haelt` bleibt die Seite nach zwei und nach vier Schritten und nach der Aufteilung stehen, bis der Test ruft. Danach geht es ohne Sprung weiter.
+    /// Mit `-rechenweg-haelt` bleibt die Seite nach einem, zwei und vier Schritten und nach der Aufteilung stehen, bis der Test ruft. Danach geht es ohne Sprung weiter.
     private func held() async -> TimeInterval {
         guard Pruefansicht.holdsSteps else { return 0 }
         let start = Date(); await Halt.rechenweg.wait()

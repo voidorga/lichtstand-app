@@ -51,7 +51,7 @@ struct StartEnde<Rest: View>: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.l)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.m))
         return layout {
             ForEach(RingKind.allCases) { (kind: RingKind) in
-                RingTile(kind.name, ring: rings[kind], ramp: kind.ramp, target: kind == .load ? values.today?.load?.target.range : nil, size: 109)
+                RingTile(kind.name, ring: rings[kind], ramp: kind.ramp, target: kind == .load ? values.today?.load?.target.range : nil, size: 109, label: Ringflug.label)
                     .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { Ringflug.shared.leaves(kind, from: $0) }
             }
         }
