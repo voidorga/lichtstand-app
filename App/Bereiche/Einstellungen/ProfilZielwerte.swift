@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Welches Blatt eine Zeile unter „Zielwerte“ öffnet. Die Blätter der Zielwerte gibt es auch auf ihrer eigenen Seite.
 enum ProfilZiel: String, Identifiable {
-    case sleep, nutrition, water
+    case sleep, nutrition, water, caffeine
     var id: String { rawValue }
 
     @MainActor @ViewBuilder var sheet: some View {
@@ -12,6 +12,7 @@ enum ProfilZiel: String, Identifiable {
         case .sleep: SchlafzielBlatt()
         case .nutrition: ErnaehrungZieleSheet()
         case .water: WasserSeite()
+        case .caffeine: KoffeinSeite()
         }
     }
 }
@@ -34,7 +35,8 @@ struct ProfilZielwerte: View {
         Section {
             ZielwertZeile(title: "Schlaf", symbol: "moon.fill", color: Theme.sleep, value: Format.duration(sleep), detail: profile.ownSleepGoal == nil ? "Nach Empfehlung" : nil) { open(.sleep) }
             ZielwertZeile(title: "Kalorien und Protein", symbol: "fork.knife", color: Theme.nutrition, value: kcal, detail: profile.kcalGoal == nil ? "Automatisch" : nil) { open(.nutrition) }
-            ZielwertZeile(title: "Wasser", symbol: "drop.fill", color: Theme.water, value: water) { open(.water) }
+            ZielwertZeile(title: "Wasser", symbol: "drop.fill", color: Theme.water, value: water, detail: "Ziel und Standardgetränke") { open(.water) }
+            ZielwertZeile(title: "Koffein", symbol: "cup.and.saucer.fill", color: Theme.goldEdge, value: nil, detail: "Standardgetränke") { open(.caffeine) }
             ZielwertZeile(title: "Gewicht", symbol: "scalemass.fill", color: Theme.load, value: weight) { open(.nutrition) }
         } header: {
             FormTitel("Zielwerte", info: ["An deinem Schlafziel misst Lichtstand deinen Schlaf. Ein eigenes Ziel ändert sich nicht von selbst, sonst gilt die Empfehlung für dein Alter. Zuschläge für Belastung und Schlafdefizit kommen immer dazu.",

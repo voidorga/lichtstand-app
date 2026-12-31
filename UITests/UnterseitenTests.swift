@@ -142,6 +142,133 @@ final class UnterseitenTests: XCTestCase {
         Bediener.release(.meldung)
     }
 
+    // MARK: Standardgetränke
+
+    private static let own = ["-eigene", "-zugriffgefragt"]
+    /// Eine Zeile oder Kachel, deren Name genau so beginnt. „Glas“ steckt sonst auch in „Kleines Glas“.
+    private func drink(_ name: String, _ user: Bediener) -> XCUIElement { user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ", ")).firstMatch }
+    private func exact(_ name: String, _ user: Bediener) -> XCUIElement { user.app.buttons[name].firstMatch }
+
+    private func openDrinks(_ page: String, _ user: Bediener) {
+        user.tap("Profil"); user.settle()
+        let row = drink(page, user)
+        if !row.exists { _ = user.scroll(to: row) }
+        XCTAssertTrue(user.reach(row), "Die Zeile „\(page)“ fehlt im Profil"); user.tap(row) { user.sheetTitle(page).waitForExistence(timeout: 10) }
+        user.settle()
+    }
+    /// Der Hauptknopf eines Blatts schließt es.
+    private func close(_ title: String, with button: String, _ user: Bediener) {
+        user.tap(exact(button, user)) { user.sheetTitle(title).waitForNonExistence(timeout: 10) }
+        user.settle()
+    }
+    private func write(_ text: String, into field: String, deleting count: Int = 0, _ user: Bediener) {
+        user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + text, into: user.app.textFields[field].firstMatch,
+                  at: user.app.textFields[field].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)))
+    }
+    private func add(_ name: String, _ user: Bediener) {
+        user.tap("Getränk hinzufügen"); user.expect("Neues Getränk"); user.settle()
+        write(name, into: "Name", user); user.tap(exact("Fertig", user)); user.settle()
+        close("Neues Getränk", with: "Hinzufügen", user)
+    }
+
+    /// Anlegen, ändern, verschieben und entfernen. Erst „Sichern“ gilt, danach stehen die Getränke im Menü hinter dem Plus und im Blatt, auch nach einem Neustart. Zurückgesetzt wird nur die Liste.
+    func testStandardgetraenke() {
+        var user = Bediener("einstellungen", options: Self.own + ["-frisch"])
+        openDrinks("Wasser", user)
+        user.expectBelow("Diese Getränke stehen beim Eintragen als Kacheln bereit"); user.photograph("getraenke-wasser", in: self)
+        XCTAssertFalse(user.element("Auf Vorgabe zurücksetzen").exists, "Ohne Änderung gibt es nichts zurückzusetzen")
+        XCTAssertFalse(exact("Sichern", user).isEnabled, "Ohne Änderung gibt es nichts zu sichern")
+
+        user.tap("Getränk hinzufügen"); user.expect("Neues Getränk"); user.settle(); user.photograph("getraenk-neu", in: self)
+        XCTAssertFalse(exact("Hinzufügen", user).isEnabled, "Ohne Namen lässt sich ein Getränk anlegen")
+        XCTAssertTrue(user.smallTargets().isEmpty, "Zu kleine Knöpfe: \(user.smallTargets().joined(separator: ", "))")
+        write("Trinkflasche", into: "Name", user); user.settle(); user.photograph("getraenk-name", in: self)
+        user.tap(exact("Fertig", user)); user.expect("Ersetzt dort „Flasche“"); close("Neues Getränk", with: "Hinzufügen", user)
+        XCTAssertTrue(drink("Trinkflasche", user).label.contains("750 ml"), "Die Menge fehlt an der neuen Zeile")
+        XCTAssertFalse(drink("Flasche", user).label.contains("Im Plus-Menü"), "Drei Getränke stehen im Plus-Menü, Platz ist für zwei")
+
+        user.tap(drink("Kleines Glas", user)); user.expect("Getränk ändern"); user.settle()
+        write("5", into: "Menge in ml", deleting: 4, user); user.settle(); user.photograph("getraenk-menge", in: self)
+        user.tap(exact("Fertig", user)); user.expect("Gib 10 bis 3.000 ml ein"); user.settle(); user.photograph("getraenk-fehler", in: self)
+        XCTAssertFalse(exact("Übernehmen", user).isEnabled, "5 ml lassen sich übernehmen")
+        write("200", into: "Menge in ml", deleting: 4, user); user.tap(exact("Fertig", user)); user.settle()
+        close("Getränk ändern", with: "Übernehmen", user)
+        XCTAssertTrue(drink("Kleines Glas", user).label.contains("200 ml"), "Die neue Menge steht nicht da")
+
+        user.tap("Bearbeiten"); user.expect("Zieh ein Getränk an den Griffen"); user.settle(); user.photograph("getraenke-bearbeiten", in: self)
+        XCTAssertTrue(user.smallTargets().isEmpty, "Zu kleine Knöpfe: \(user.smallTargets().joined(separator: ", "))")
+        let first = exact("Kleines Glas entfernen", user), last = exact("Trinkflasche entfernen", user)
+        // Der Griff steht rechts in der Zeile.
+        let from = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: user.app.frame.maxX - 40, dy: first.frame.midY))
+        let to = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: user.app.frame.maxX - 40, dy: last.frame.maxY + 8))
+        from.press(forDuration: 0.7, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.5); user.settle()
+        XCTAssertGreaterThan(first.frame.minY, last.frame.minY, "Das Getränk ist nicht ans Ende gewandert")
+        user.tap(exact("Glas entfernen", user)); user.expect("Was du schon eingetragen hast, bleibt"); user.settle(); user.photograph("getraenke-entfernt", in: self)
+        user.tap(exact("Fertig", user)); user.settle()
+        user.expectBelow("Auf Vorgabe zurücksetzen"); close("Wasser", with: "Sichern", user)
+
+        user = Bediener("heute", options: Self.own + ["-meldung-steht"])
+        user.open(tab: "Eintragen"); XCTAssertTrue(exact("750 ml Wasser eintragen", user).waitForExistence(timeout: 10), "Nach dem Neustart fehlt das eigene Getränk"); user.settle()
+        user.photograph("getraenke-plus", in: self)
+        for amount in ["250", "500"] { XCTAssertFalse(exact("\(amount) ml Wasser eintragen", user).exists, "\(amount) ml steht noch im Menü") }
+        user.tap(exact("750 ml Wasser eintragen", user)); user.expect("750 ml Wasser eingetragen"); Bediener.release(.meldung); user.settle()
+
+        user.openEntry("Wasser"); user.settle(); user.photograph("getraenke-blatt", in: self)
+        user.tap("Anpassen"); XCTAssertTrue(user.app.navigationBars["Wasser"].waitForExistence(timeout: 10), "„Anpassen“ öffnet die Seite nicht"); user.settle()
+        user.tap("Auf Vorgabe zurücksetzen"); user.expect("Dein Ziel und deine Einträge bleiben"); user.settle(); user.photograph("getraenke-zuruecksetzen", in: self)
+        user.tap(user.app.alerts.buttons["Zurücksetzen"].firstMatch); user.settle()
+        user.tap(user.app.navigationBars["Wasser"].buttons.firstMatch); user.expect("Deine Getränke sind noch nicht gesichert"); user.settle(); user.photograph("getraenke-verwerfen", in: self)
+        user.tap(user.app.alerts.buttons["Abbrechen"].firstMatch); user.settle()
+        user.tap(exact("Sichern", user)) { user.app.navigationBars["Wasser"].waitForNonExistence(timeout: 10) }
+        user.settle(); user.expect("250 ml"); user.expect("Letzten Eintrag löschen")
+        XCTAssertFalse(user.element("Trinkflasche").exists, "Nach dem Zurücksetzen steht das eigene Getränk noch da")
+    }
+
+    /// Sechs Getränke sind das Ende, ohne eines führt das Blatt zum Anlegen, und das Menü hinter dem Plus lässt die Kapsel weg.
+    func testGetraenkeLeerUndVoll() {
+        var user = Bediener("einstellungen", options: Self.own + ["-frisch"])
+        openDrinks("Koffein", user)
+        user.expect("Orientierung für gesunde Erwachsene"); user.photograph("getraenke-koffein", in: self)
+        for name in ["Matcha", "Mate"] { add(name, user) }
+        user.expectBelow("Mehr als sechs passen nicht"); user.settle(); user.photograph("getraenke-voll", in: self)
+        XCTAssertFalse(user.element("Getränk hinzufügen").exists, "Ein siebtes Getränk lässt sich anlegen")
+        close("Koffein", with: "Sichern", user)
+
+        user = Bediener("heute", options: Self.own)
+        user.openEntry("Koffein"); user.settle(); user.photograph("getraenke-blatt-sechs", in: self)
+        user.tap("Erklärung zu Koffein"); user.expect("Ein eigenes Ziel ist das nicht"); user.settle(); user.photograph("getraenke-koffein-erklaerung", in: self)
+        user.tap(exact("Schließen", user)) { user.element("Ein eigenes Ziel ist das nicht").waitForNonExistence(timeout: 10) }
+        user.settle(); user.tap("Anpassen"); XCTAssertTrue(user.app.navigationBars["Koffein"].waitForExistence(timeout: 10), "„Anpassen“ öffnet die Seite nicht"); user.settle()
+        user.tap("Bearbeiten"); user.settle()
+        for name in ["Mate", "Matcha", "Energydrink", "Schwarztee", "Filterkaffee", "Espresso"] { user.tap(exact("\(name) entfernen", user)); user.settle() }
+        user.expect("Keine Standardgetränke"); user.photograph("getraenke-leer", in: self)
+        user.tap(exact("Sichern", user)) { user.app.navigationBars["Koffein"].waitForNonExistence(timeout: 10) }
+        user.settle(); user.expect("Standardgetränke anlegen"); user.photograph("getraenke-blatt-leer", in: self)
+
+        user = Bediener("heute", options: Self.own)
+        user.open(tab: "Eintragen"); XCTAssertTrue(exact("250 ml Wasser eintragen", user).waitForExistence(timeout: 10), "Das Wasser fehlt im Menü"); user.settle()
+        XCTAssertFalse(user.element("Koffein eintragen").exists, "Ein entferntes Getränk steht noch im Menü"); user.photograph("getraenke-plus-ohne-koffein", in: self)
+    }
+
+    /// Seite, Blatt und Bearbeiten in größter Schrift: alles zu erreichen, nichts abgeschnitten.
+    func testGetraenkeGross() {
+        let user = Bediener("einstellungen", options: Self.own + ["-frisch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-umbruch"])
+        for page in ["Wasser", "Koffein"] {
+            if page == "Wasser" { openDrinks(page, user) } else {
+                let row = drink(page, user); XCTAssertTrue(user.reach(row), "Die Zeile „\(page)“ fehlt im Profil"); user.tap(row) { user.sheetTitle(page).waitForExistence(timeout: 10) }; user.settle()
+            }
+            user.photograph("getraenke-\(page)-riesig", pages: 6, in: self)
+            user.tap("Getränk hinzufügen"); user.expect("Neues Getränk"); user.settle(); user.photograph("getraenk-\(page)-riesig", pages: 5, in: self)
+            XCTAssertTrue(user.smallTargets().isEmpty, "\(page): Zu kleine Knöpfe: \(user.smallTargets().joined(separator: ", "))")
+            user.tap(exact("Abbrechen", user)) { user.sheetTitle("Neues Getränk").waitForNonExistence(timeout: 10) }
+            user.settle()
+            let edit = exact("Bearbeiten", user); XCTAssertTrue(user.reach(edit), "\(page): „Bearbeiten“ ist nicht zu erreichen"); user.tap(edit); user.settle()
+            user.photograph("getraenke-\(page)-bearbeiten-riesig", pages: 5, in: self)
+            user.tap(user.app.navigationBars[page].buttons.firstMatch) { user.app.navigationBars[page].waitForNonExistence(timeout: 10) }
+            user.settle()
+        }
+    }
+
     /// Auch ohne eingeschaltete Einträge steht „Nacht“ da und führt zur Auswahl. „Gefühl am Morgen“ allein zählt heute nicht.
     func testJournalOhneNacht() {
         let user = Bediener("tagebuch")

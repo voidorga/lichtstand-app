@@ -4,9 +4,10 @@ import SwiftUI
 /// Kleines Blatt von unten, überall gleich: gläsern, so hoch wie sein Inhalt, oben „Schließen“ und Titel, darunter Inhalt und Handlungen.
 /// Kein `pageBackground` hineinsetzen, das deckte das Glas zu. In sehr großer Schrift nimmt es die ganze Höhe und rollt.
 /// `pinsActions`: Die Handlungen stehen fest unter dem Inhalt, statt mitzurollen. Für Blätter, deren Ausweg immer zu sehen sein muss.
+/// `info`: Erklärung hinter einem „i“ oben rechts.
 /// `discards`: Das X verwirft Eingetragenes, weil erst eine Handlung speichert. VoiceOver liest dann „Abbrechen“ statt „Schließen“.
 public struct CompactSheet<Content: View, Actions: View>: View {
-    private let title: String, pinsActions: Bool, discards: Bool, isLocked: Bool, content: Content, actions: Actions
+    private let title: String, info: [String], pinsActions: Bool, discards: Bool, isLocked: Bool, content: Content, actions: Actions
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var headHeight: CGFloat = 0
@@ -15,8 +16,8 @@ public struct CompactSheet<Content: View, Actions: View>: View {
     @State private var actionHeight: CGFloat = 0
 
     /// `isLocked`: Das X wartet, etwa während des Sicherns. „Abbrechen“ verspräche sonst etwas, das nicht mehr geht.
-    public init(_ title: String, pinsActions: Bool = false, discards: Bool = false, isLocked: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
-        self.title = title; self.pinsActions = pinsActions; self.discards = discards; self.isLocked = isLocked; self.content = content(); self.actions = actions()
+    public init(_ title: String, info: [String] = [], pinsActions: Bool = false, discards: Bool = false, isLocked: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+        self.title = title; self.info = info; self.pinsActions = pinsActions; self.discards = discards; self.isLocked = isLocked; self.content = content(); self.actions = actions()
     }
 
     private var isFull: Bool { typeSize.isAccessibilitySize }
@@ -62,7 +63,7 @@ public struct CompactSheet<Content: View, Actions: View>: View {
             Text.ganz(title).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("blatt-titel")     // so erkennen die Bedientests ein offenes Blatt ohne Kopfleiste
-            Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true)
+            if info.isEmpty { Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true) } else { InfoButton(title, paragraphs: info) }
         }
         .padding(.horizontal, Theme.Space.m).padding(.top, Theme.Space.m).padding(.bottom, Theme.Space.xs)
     }

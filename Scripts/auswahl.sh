@@ -91,6 +91,10 @@ App/Bereiche/Einstellungen/MeinZiel.swift|kanarie|Ablauf/testMeinZiel Ablauf/tes
 App/Kern/Fotomappe.swift|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe Ablauf/testProfilbildLoeschen
 */Sources/LichtstandKit/*/Foto*|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe
 App/Bereiche/Einstellungen/GeburtsdatumBlatt.swift||Ablauf/testGeburtsdatum
+App/Bereiche/Einstellungen/Getraenk*||Unterseiten/testStandardgetraenke Unterseiten/testGetraenkeLeerUndVoll Unterseiten/testGetraenkeGross
+App/Bereiche/Einstellungen/KoffeinSeite.swift||Unterseiten/testGetraenkeLeerUndVoll Unterseiten/testGetraenkeGross
+App/Bereiche/Einstellungen/WasserSeite.swift||Unterseiten/testStandardgetraenke
+App/Bereiche/Tagebuch/TagebuchTrinken.swift||Unterseiten/testEintragsblaetter Unterseiten/testEintragsblaetterBedienen Unterseiten/testStandardgetraenke Ablauf/testWasserEintragenUndZuruecknehmen
 App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Heute/HeuteView.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute

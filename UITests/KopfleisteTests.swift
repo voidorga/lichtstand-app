@@ -45,7 +45,7 @@ final class KopfleisteTests: XCTestCase {
     func testTraining() {
         roll(["plaene", "plan", "vorlage", "routinen", "uebung", "eigeneUebung", "muskeln", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer"])
     }
-    func testTagebuch() { roll(["ernaehrung", "essen", "verwalten", "lebensmittel", "ziele", "mahlzeit", "gericht", "naehrwerte", "qualitaet", "mengeEssen", "trinken", "eintragNeu"]) }
+    func testTagebuch() { roll(["ernaehrung", "essen", "verwalten", "lebensmittel", "ziele", "mahlzeit", "gericht", "naehrwerte", "qualitaet", "mengeEssen", "trinken", "wasserSeite", "koffeinSeite", "eintragNeu"]) }
     /// „laborgeburt“ löscht das Geburtsdatum und steht deshalb am Ende.
     func testKoerper() {
         roll(["marker", "gemischt", "altersverlauf", "koerperBlatt", "labor", "laborwert", "laborEintrag", "blutalter", "koerperwerte", "dokumente", "zyklus", "zyklusEinstellungen", "laborgeburt"], options: ["-zyklus"])

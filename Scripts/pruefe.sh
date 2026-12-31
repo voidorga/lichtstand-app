@@ -360,6 +360,13 @@ guarded "Ziel aus dem Profil" \
   "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/{DemoDaten,Dateiablage}.swift \
   "$aktionen"/Aktionen/{OutgoingGoal,Fuellung,ChatOpening,CoachValues}.swift "$aktionen"/Gespraech/ChatLog.swift
 
+# Die Namen der eigenen Getränke sind freier Text. Hinaus geht von einem Eintrag nur die Menge.
+guarded "Namen der Standardgetränke" \
+  '[Ss]tandardDrink|TagebuchSchnellwahl|Getraenk(eEntwurf|Ziel|eAbschnitt|Blatt)([^A-Za-z]|$)' \
+  "Eigene Getränke kennen nur ihre Seiten, das Eintragsblatt und das Menü hinter dem Plus. Assistent, verbundene KI, Aktionen, Export für die KI, Uhr, Widgets und Mitteilungen bekommen nie ihren Namen." \
+  App/Bereiche/Einstellungen/{GetraenkBlatt,GetraenkeAbschnitt,KoffeinSeite,WasserSeite}.swift App/Bereiche/Tagebuch/TagebuchTrinken.swift App/Kern/EintragMenue.swift \
+  App/Bereiche/Assistent/NamenKanarie.swift "$kit"/Daten/{Standardgetraenke,EigeneDaten,Ablage}.swift
+
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \
   'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text|Estimate)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
