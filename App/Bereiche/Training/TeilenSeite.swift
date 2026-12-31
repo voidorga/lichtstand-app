@@ -35,7 +35,13 @@ struct TeilenInhalt: View {
     @State private var page = Seitenstand()
 
     /// Was nach dem Schließen noch läuft, etwa „Bild sichern“, fragt hier nach. Ein Merker der Ansicht selbst gilt dann nicht mehr.
-    @MainActor private final class Seitenstand { var isClosed = false }
+    @MainActor private final class Seitenstand {
+        var isClosed = false
+        private var last: (text: String, time: ContinuousClock.Instant)?
+        func note(_ text: String) { last = (text, .now) }
+        /// Gleitet die Seite gerade zu, gilt sie noch als offen. Ein Grund aus diesem Moment war kaum zu lesen und steht deshalb danach noch einmal über der App.
+        var missed: String? { last.flatMap { $0.time.duration(to: .now) < .seconds(1.5) ? $0.text : nil } }
+    }
 
     private var overlay: ShareOverlay { position ?? .quiet }
 
@@ -43,10 +49,16 @@ struct TeilenInhalt: View {
         content(model.shareFacts(session))
             .background { TeilenBlatt(file: sharing, done: shared).frame(width: 0, height: 0).accessibilityHidden(true) }
             .modifier(FotosicherungFrage(saving: saving))
-            .onAppear { page.isClosed = false }.onDisappear { page.isClosed = true }
+            .onAppear { page.isClosed = false }.onDisappear(perform: close)
             .task(id: photo?.id) { await read() }
             .fullScreenCover(isPresented: $showsCamera) { AbschlussKamera(session: session) { take($0) } }
             .sheet(isPresented: $showsPhotos) { TrainingsfotosSeite(training: session.id) { photo in showsPhotos = false; take(photo) } }
+    }
+
+    private func close() {
+        page.isClosed = true
+        // Unter der Kamera verschwindet die Seite auch, kommt aber mit ihrem Grund wieder.
+        if !showsCamera, let missed = page.missed { model.notice = missed }
     }
 
     private func content(_ facts: ShareFacts) -> some View {
@@ -65,7 +77,8 @@ struct TeilenInhalt: View {
         .background { Theme.Fitness.sheet.ignoresSafeArea() }.umbruchwache()
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { pageHeight = $0 }
         .navigationTitle("Teilen").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .primaryAction) { photoButton } }
+        // Sonst läge die Auswahl vor dem Teilen-Blatt, das gerade entsteht.
+        .toolbar { ToolbarItem(placement: .primaryAction) { photoButton.disabled(isBusy) } }
     }
 
     /// Alles andere auf der Seite braucht in normaler Schrift 434 Punkt. In großer Schrift rollt sie.
@@ -205,8 +218,8 @@ struct TeilenInhalt: View {
         switch await saving.save(file.url, date: Date()) {
         case .saved: if await keep(picture, after: .saved) { saving.tell() }
         // Solange die Seite offen ist, fragt sie selbst (`FotosicherungFrage`).
-        case .denied: if page.isClosed { fail(Fotosicherung.deniedText) }
-        case .failed: if page.isClosed { fail(Fotosicherung.failedText) } else { Haptic.warning.play() }
+        case .denied: if page.isClosed { fail(Fotosicherung.deniedText) } else { page.note(Fotosicherung.deniedText) }
+        case .failed: if page.isClosed { fail(Fotosicherung.failedText) } else { page.note(Fotosicherung.failedText); Haptic.warning.play() }
         case .busy: break
         }
     }
@@ -240,7 +253,7 @@ struct TeilenInhalt: View {
     private func fail(_ text: String) {
         guard !page.isClosed else { model.notice = text; return }
         Haptic.warning.play()
-        problem = text
+        problem = text; page.note(text)
         AccessibilityNotification.Announcement(text).post()
     }
 }
