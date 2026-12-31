@@ -515,6 +515,18 @@ final class BilderTests: XCTestCase {
         late.settle()
         late.feel("Textfeld") { late.tap(late.app.textFields.firstMatch) }
 
+        // Das Datum klappt iOS selbst auf, die App erfährt nur den neuen Tag.
+        let blood = Bediener("laborEintrag"), day = blood.app.datePickers.firstMatch.buttons.firstMatch
+        blood.settle()
+        XCTAssertTrue(blood.reach(day), "Das Datum ist nicht zu sehen")
+        blood.feel("Datum aufklappen") { blood.tap(day) }
+        blood.settle(); blood.photograph("haptik-kalender", in: self)
+        let back = blood.app.buttons.matching(NSPredicate(format: "label IN %@", ["Vorheriger Monat", "Letzter Monat", "Previous Month"])).firstMatch
+        blood.feel("Monat zurück") { blood.tap(back) }
+        blood.settle()
+        blood.feel("Tag im Kalender") { blood.tap(blood.app.buttons.matching(NSPredicate(format: "label CONTAINS ' 15. '")).firstMatch) }
+        blood.feel("Neben den Kalender", 0) { blood.tap(blood.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06))) }
+
         let plates = Bediener("scheiben"), weights = plates.app.segmentedControls.firstMatch.buttons
         plates.settle()
         // Die App merkt sich die Stange, deshalb das Segment nehmen, das gerade nicht gewählt ist.
