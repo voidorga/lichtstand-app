@@ -60,10 +60,18 @@ struct Seitenfolge: View {
         case .mengeEssen: if let food = model.data.meals.last?.food { NavigationStack { EssenMengeView(food: food, day: .today, date: nil) { _ in } } }
         case .trinken: TagebuchTrinkBlatt(drink: .water, day: .today)
         case .eintragNeu: TagebuchNeuView()
-        case .kraft: if let routine = model.data.routines.first { KraftView(session: StrengthSession(routineID: routine.id, title: routine.name, blocks: routine.blocks)) }
-        case .kraftLeer: KraftView(session: StrengthSession(title: "Krafttraining"))
+        case .kraft: if let routine = model.data.routines.first { KraftProbe(session: StrengthSession(routineID: routine.id, title: routine.name, blocks: routine.blocks)) }
+        case .kraftLeer: KraftProbe(session: StrengthSession(title: "Krafttraining"))
         case .reihenfolge: if let routine = model.data.routines.first { TrainingReihenfolge(blocks: routine.blocks) { _ in } }
         }
     }
+}
+
+/// Die Trainingsseite für sich, ohne Blatt und ohne Eintrag in den Daten.
+private struct KraftProbe: View {
+    @Environment(AppModel.self) private var model
+    @State private var control: KraftSteuerung
+    init(session: StrengthSession) { _control = State(initialValue: KraftSteuerung(session: session)) }
+    var body: some View { KraftView(control: control).onAppear { control.attach(model) } }
 }
 #endif

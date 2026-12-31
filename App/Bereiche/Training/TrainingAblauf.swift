@@ -18,32 +18,58 @@ struct TrainingEintragVorgabe: Identifiable {
     var planID: UUID?, unitID: UUID?
 }
 
-/// Steuert, was über der Trainingsseite liegt: laufende Einheit und Eintragen.
+/// Das laufende Krafttraining und das Eintragen von Hand. Es gibt nur ein Training zur Zeit, deshalb hängt es an der Wurzel und nicht an einer Seite:
+/// groß als Blatt über der App, sonst als kleine Leiste über den Bereichen.
 @MainActor @Observable
 final class TrainingAblauf {
-    var running: StrengthSession?
+    static let shared = TrainingAblauf()
+
+    private(set) var control: KraftSteuerung? { didSet { barFollows() } }
+    /// Dasselbe für die kleine Leiste, immer erst im nächsten Durchlauf, wie `AppRouter.barShowsClose`: Eine Änderung mitten in einer Geste erreicht
+    /// die Wurzel nicht immer.
+    private(set) var bar: KraftSteuerung?
     var entry: TrainingEintragVorgabe?
-    /// Neuer Start, während noch eine Einheit offen ist.
-    var conflict: TrainingStart?
+    @ObservationIgnored private weak var router: AppRouter?
 
+    /// Hält sich an die gespeicherten Daten: Nach einem Neustart steht das offene Training als Leiste da, ein gelöschtes verschwindet.
+    func follow(_ model: AppModel, _ router: AppRouter? = nil) {
+        if let router { self.router = router }
+        let open = model.openSession
+        // Auch ein gerade beendetes: Bis es gesichert ist, steht es in den Daten noch offen.
+        if let control, control.id == open?.id { return }
+        if let control, !control.isClosed { closeSheet(); control.leave() }
+        if let open { take(open, model: model) } else { control = nil }
+    }
+
+    /// Läuft schon ein Training, öffnet es sich. Ein zweites beginnt nie daneben.
     func start(_ start: TrainingStart, model: AppModel) {
-        if model.openSession != nil { conflict = start } else { begin(start, model: model) }
-    }
-
-    func resume(_ model: AppModel) {
-        conflict = nil
-        running = model.openSession
-    }
-
-    /// Verwirft eine offene Einheit und beginnt neu.
-    func begin(_ start: TrainingStart, model: AppModel) {
-        conflict = nil
-        KraftMitteilung.cancel()
+        if let control, !control.isClosed { open(); return }
+        if control == nil, let open = model.openSession { take(open, model: model); self.open(); return }
         let blocks = model.data.routines.first { $0.id == start.routineID }?.blocks.map { model.prefilled($0) } ?? []
         let session = StrengthSession(routineID: start.routineID, title: start.title, blocks: blocks, live: LiveTraining(planID: start.planID, unitID: start.unitID))
-        model.update(\.sessions, recompute: false) { list in list.removeAll { $0.end == nil }; list.append(session) }
-        running = session
+        model.update(\.sessions, recompute: false) { $0.append(session) }
+        take(session, model: model)
+        open()
     }
+
+    /// Die Trainingsseite als Blatt. Ist sie schon offen, bleibt alles, wie es ist.
+    func open() { if let control, !control.isClosed { router?.show(.kraft(control)) } }
+
+    /// Zuerst, bevor alle Daten verschwinden oder andere erscheinen. Was danach noch sichern wollte, brächte das Training sonst zurück.
+    func leave() {
+        closeSheet()
+        control?.leave()
+        control = nil; bar = nil
+        KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
+    }
+
+    private func take(_ session: StrengthSession, model: AppModel) {
+        let new = KraftSteuerung(session: session)
+        control = new
+        new.attach(model) { [weak self] in self?.barFollows() }
+    }
+    private func barFollows() { DispatchQueue.main.async { self.bar = self.control.flatMap { $0.isClosed ? nil : $0 } } }
+    private func closeSheet() { if case .kraft? = router?.sheet { router?.sheet = nil } }
 
     /// Planeinheit beginnen: Kraft läuft live, alles andere wird eingetragen.
     func start(_ unit: PlannedWorkout, plan: TrainingPlan, day: DayKey, model: AppModel) {

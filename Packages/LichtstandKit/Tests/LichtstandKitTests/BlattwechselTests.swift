@@ -53,4 +53,22 @@ import Testing
         flow.openAlone("Plan", returningTo: nil); flow.closed(); #expect(flow.sheet == "Plan")
         flow.sheet = nil; flow.closed(); #expect(flow.sheet == nil)
     }
+
+    /// Ein anderes Blatt über dem laufenden Training: erst schließt das Training, dann kommt es. Danach bleibt die kleine Leiste.
+    @Test func andereBlaetterUeberDemTraining() {
+        var flow = SheetFlow<String>()
+        flow.show("Training"); flow.replace(with: "Check-in")
+        #expect(flow.sheet == nil && flow.next == "Check-in", "Nie liegen zwei übereinander")
+        flow.replace(with: "Änderungen"); #expect(flow.sheet == nil && flow.next == "Änderungen", "Mitten im Schließen zählt das Neuere")
+        flow.closed(); #expect(flow.sheet == "Änderungen")
+        flow.sheet = nil; flow.closed(); #expect(flow.sheet == nil, "Das Training geht nicht von selbst wieder auf")
+    }
+
+    @Test func trainingOhneOffenesBlatt() {
+        var flow = SheetFlow<String>()
+        flow.replace(with: "Training"); #expect(flow.sheet == "Training" && flow.next == nil)
+        // Aus einem Gespräch heraus geöffnet, vergisst es den Rückweg dorthin.
+        flow = switching(); flow.replace(with: "Training"); flow.closed(); #expect(flow.sheet == "Training")
+        flow.sheet = nil; flow.closed(); #expect(flow.sheet == nil)
+    }
 }

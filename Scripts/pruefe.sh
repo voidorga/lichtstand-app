@@ -451,6 +451,14 @@ hits=$(grep -rnE 'Format\.duration\([A-Za-z.]*[wW]orkout\.minutes' App --include
 hits=$(grep -rnE '\.buttonStyle\(\.fitness|FitnessButtonStyle' App Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift' | grep -v '^App/Bereiche/Training/'
   grep -rnE '\.buttonStyle\(\.main|MainButtonStyle|\.hauptknopf\(' App/Bereiche/Training --include='*.swift')
 [ -n "$hits" ] && report "Hauptknopf in der falschen Farbe. Lösung: in App/Bereiche/Training .buttonStyle(.fitness) oder TrainingHauptknopf, überall sonst .buttonStyle(.main)." "$hits"
+# Das laufende Training gibt es einmal, an der Wurzel. Eine zweite Steuerung sicherte daneben, eine zweite Seite läge über dem Blatt.
+hits=$(grep -rnE '(^|[^A-Za-z.])(KraftSteuerung|KraftView)\(' App --include='*.swift' | grep -vE '^App/Kern/(RootView\.swift:[0-9]+: *case \.kraft\(let control\): KraftView\(control: control\)$|Seitenfolge\.swift:)|^App/Bereiche/Training/TrainingAblauf\.swift:[0-9]+: *let new = KraftSteuerung\(')
+[ -n "$hits" ] && report "Zweites laufendes Training oder zweite Trainingsseite. Lösung: TrainingAblauf.shared.start(…) und open() benutzen, das Blatt zeigt RootView." "$hits"
+# Verschwinden Daten oder kommen andere, brächte das nächste Sichern das Training dort zurück.
+hits=$(awk '/^    [^ ].*func / { name = $0; left = 0 } /^ *TrainingAblauf\.shared\.leave\(\)/ { left = 1 } /dataGeneration \+= 1/ && !left { print FILENAME ":" FNR ": " name }' App/Kern/AppModel.swift)
+[ -n "$hits" ] && report "Andere Daten, während ein Training offen ist. Lösung: vor dataGeneration += 1 TrainingAblauf.shared.leave() aufrufen." "$hits"
+hits=$(grep -nE '\.sessions.*append|list\.append|\$0\.append\((current|session|done)' App/Bereiche/Training/KraftSteuerung.swift)
+[ -n "$hits" ] && report "Die Steuerung legt ein Training neu an, ein gelöschtes käme so zurück. Lösung: updateOpen(…) ersetzt nur, was noch offen dasteht." "$hits"
 hits=$(grep -rnE 'UserDefaults|@SceneStorage|@AppStorage' App/Bereiche/Training --include='*.swift' | grep -vE '@AppStorage\("training\.(stange|scheiben)"\)')
 [ -n "$hits" ] && report "Zustand eines Trainings neben seiner Datei. Lösung: in StrengthSession oder LiveTraining ablegen, dann übersteht er den Neustart und verschwindet beim Löschen." "$hits"
 # Verglichen, verneint oder als Liste: `!= .warmup`, `.warmup !=`, `!(… == .warmup)`, `![.warmup].contains(…)`, `[.work, .drop].contains(…)`.

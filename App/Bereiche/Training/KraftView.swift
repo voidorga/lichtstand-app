@@ -2,47 +2,35 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Laufendes Krafttraining. Ein Blatt über der ganzen App, das sich am Kopf herunterziehen lässt.
+/// Laufendes Krafttraining. Liegt als Blatt über der App. Weggezogen bleibt davon die kleine Leiste `KraftKlein`.
 struct KraftView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    @State private var control: KraftSteuerung
     @State private var sheet: KraftBlatt?
     @State private var asksFinish = false
     @State private var asksDiscard = false
     @State private var blockToRemove: UUID?
     /// Geräte mit Balken für die Home-Geste halten unten schon Platz frei.
     @State private var hasHomeBar = true
-    /// So weit ist die Seite gerade heruntergezogen.
-    @State private var pulled: CGFloat = 0
-    @State private var isLeaving = false
-    @GestureState private var isPulling = false
     @FocusState private var focus: SatzFeld?
 
-    init(session: StrengthSession) { _control = State(initialValue: KraftSteuerung(session: session)) }
+    let control: KraftSteuerung
 
     var body: some View {
-        ZStack {
-            // Beim Ziehen wird die App dahinter sichtbar, abgedunkelt.
-            Theme.Fitness.shade.opacity(isLeaving ? 0 : 1).ignoresSafeArea()
-            Theme.Fitness.behind.opacity(1 - Double(min(pulled, 60) / 60)).ignoresSafeArea()
-            ScrollViewReader { reader in
-                page { showCurrent(reader) }
-                    .onAppear { control.attach(model); setVisible(true); Task { showCurrent(reader) } }
-                    // Rollt nur, wenn der Satz nicht zu sehen ist, etwa bei der nächsten Übung im Supersatz.
-                    .onChange(of: control.current?.id) { Task { await control.rowSettled(); if focus == nil { showCurrent(reader) } } }
-            }
-            .background { KraftGrund(stage: control.stage) }
-            .umbruchwache()
-            .offset(y: pulled)
+        ScrollViewReader { reader in
+            page { showCurrent(reader) }
+                .onAppear { appear(reader) }
+                // Rollt nur, wenn der Satz nicht zu sehen ist, etwa bei der nächsten Übung im Supersatz.
+                .onChange(of: control.current?.id) { Task { await control.rowSettled(); if focus == nil { showCurrent(reader) } } }
         }
+        .background { KraftGrund(stage: control.stage) }
+        .umbruchwache()
         .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasHomeBar = $0 }
-        .presentationBackground(.clear)
-        .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal).accessibilityAction(.escape) { minimize() }
+        // Der Griff steht im Kopf und ist dort auch ein Knopf.
+        .presentationDragIndicator(.hidden).presentationCornerRadius(34).presentationBackground(Theme.page)
         .modifier(KraftSignale(control: control))
-        .onChange(of: isPulling) { _, isDown in if isDown { finishTyping() } else { springBack() } }
         .onDisappear { control.saveNow(); setVisible(false) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
@@ -68,6 +56,20 @@ struct KraftView: View {
         KraftMitteilung.isTrainingVisible = visible
     }
 
+    private func appear(_ reader: ScrollViewProxy) {
+        setVisible(true)
+        control.showActivity()
+        let field = control.missingField
+        control.missingField = nil
+        Task {
+            showCurrent(reader)
+            guard let field else { return }
+            // Vorher ist das Blatt noch unterwegs, und iOS öffnete keine Tastatur.
+            try? await Task.sleep(for: .milliseconds(600))
+            if control.set(field.setID)?.done == false { focus = field }
+        }
+    }
+
     /// Öffnet das Nächste erst, wenn die Rückfrage davor ganz weg ist. Mitten im Schließen nähme iOS es nicht an.
     private func afterQuestion(_ open: @escaping () -> Void) { Task { await Rueckfragen.closed(); open() } }
 
@@ -79,23 +81,6 @@ struct KraftView: View {
     // MARK: Verkleinern und beenden
 
     private func minimize() { control.saveNow(); dismiss() }
-
-    /// Am Kopf nach unten ziehen, wie es jedes Blatt von iOS kann.
-    private var pull: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($isPulling) { _, isDown, _ in isDown = true }
-            .onChanged { finger in if !isLeaving { pulled = max(0, finger.translation.height) } }
-            .onEnded { finger in
-                guard pulled > 140 || finger.predictedEndTranslation.height > 400 else { return }
-                isLeaving = true
-                minimize()
-            }
-    }
-    /// Auch wenn iOS die Geste abbricht.
-    private func springBack() {
-        guard !isLeaving else { return }
-        withAnimation(reducesMotion ? nil : .spring(duration: 0.35)) { pulled = 0 }
-    }
 
     /// Ist alles erledigt, geht es ohne Rückfrage zum Abschluss.
     private func finish() {
@@ -124,7 +109,7 @@ struct KraftView: View {
         ScrollView { content.padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xl) }
             .scrollDismissesKeyboard(.interactively)
             .unterLeisteAusblenden(isBelowPills: true)
-            .safeAreaBar(edge: .top) { KraftKopf(control: control, minimize: minimize, finish: finish) { menu }.gesture(pull) }
+            .safeAreaBar(edge: .top) { KraftKopf(control: control, minimize: minimize, finish: finish) { menu } }
             .overlay { if focus == nil, hasSets || control.isPaused { KraftVerlauf(stage: control.stage) } }
             // Der Abstand hält den Satz, zu dem gerollt wird, über dem Verlauf.
             .safeAreaInset(edge: .bottom, spacing: focus == nil ? 36 : Theme.Space.s) { bottom(show: show) }

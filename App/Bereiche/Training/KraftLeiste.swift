@@ -2,11 +2,10 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Grund der Trainingsseite: ein Blatt mit runden Ecken, oben neutral, unten blau vor dem Satz und in der Pause, braun im Satz, grau angehalten.
+/// Grund der Trainingsseite: oben neutral, unten blau vor dem Satz und in der Pause, braun im Satz, grau angehalten.
 struct KraftGrund: View {
     let stage: KraftSteuerung.Stage
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    private static let shape = UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous)
 
     var body: some View {
         ZStack {
@@ -15,7 +14,7 @@ struct KraftGrund: View {
             tone(Theme.Fitness.pauseGround).opacity(stage == .paused ? 1 : 0)
         }
         .animation(reducesMotion ? nil : .easeInOut(duration: 0.7), value: stage)
-        .clipShape(Self.shape).ignoresSafeArea(edges: .bottom).accessibilityHidden(true)
+        .ignoresSafeArea().accessibilityHidden(true)
     }
     private func tone(_ color: Color) -> some View {
         LinearGradient(stops: [.init(color: Theme.page, location: 0.45), .init(color: color, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -60,6 +59,7 @@ struct KraftLeiste: View {
     private var stage: KraftSteuerung.Stage { control.stage }
     private var isWorking: Bool { stage == .working }
     private var tint: Color { isWorking ? Theme.Fitness.workBar : Theme.Fitness.restBar }
+    private var words: KraftWorte { KraftWorte(control: control, model: model) }
 
     // MARK: Leiste
 
@@ -71,7 +71,7 @@ struct KraftLeiste: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: Theme.Space.s) {
                         KraftBalken(isWorking: isWorking)
-                        KraftEineZeile(text: name)
+                        KraftEineZeile(text: words.name)
                     }
                     Text(line(at: now)).lineLimit(1).monospacedDigit()
                 }
@@ -89,7 +89,7 @@ struct KraftLeiste: View {
             .shadow(color: Theme.Fitness.shade, radius: 12, y: 8)
         }
         .buttonStyle(.card)
-        .accessibilityLabel(spokenName).accessibilityValue(spokenValue(at: now)).accessibilityHint("Zeigt den Satz auf der Seite").accessibilityAddTraits(.updatesFrequently)
+        .accessibilityLabel(words.spokenName).accessibilityValue(words.spokenTime(at: now)).accessibilityHint("Zeigt den Satz auf der Seite").accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("trainingsleiste")
     }
 
@@ -106,31 +106,15 @@ struct KraftLeiste: View {
 
     // MARK: Inhalt
 
-    private var name: String {
-        if stage == .allDone { return "Alle Sätze erledigt" }
-        return control.current.flatMap { control.session.blocks.block(containing: $0.id) }.map { model.exerciseName($0.exerciseID) } ?? control.session.title
-    }
-    private var setTitle: String {
-        guard let set = control.current, let block = control.session.blocks.block(containing: set.id) else { return "" }
-        return block.sets.title(of: set)
-    }
-
     /// Zweite Zeile: vor dem Satz seine Nummer, sonst die Zeit.
     private func line(at now: Date) -> String {
         switch stage {
         case .allDone: TrainingText.count(control.doneSets, "Satz", "Sätze")
-        case .working: working(at: now)
-        case .ready, .paused: setTitle
-        case .resting: TrainingText.running(Int(control.session.restLeft(at: now).rounded(.up)))
+        case .working: words.setTime(at: now)
+        case .ready, .paused: words.setTitle
+        case .resting: TrainingText.running(words.restLeft(at: now))
         }
     }
-    /// Bei Halteübungen läuft die Vorgabe herunter und zählt danach mit „+“ weiter, beendet wird von Hand.
-    private func working(at now: Date) -> String {
-        let seconds = control.workingSeconds(at: now)
-        guard let set = control.current, let goal = set.seconds, goal > 0 else { return TrainingText.running(seconds) }
-        return seconds <= goal ? "noch \(TrainingText.running(goal - seconds))" : "+\(TrainingText.running(seconds - goal))"
-    }
-
     private var symbol: String {
         switch stage { case .working: "checkmark"; case .allDone: "flag.checkered"; case .ready, .resting, .paused: "play.fill" }
     }
@@ -141,18 +125,45 @@ struct KraftLeiste: View {
         case .allDone: "Zum Abschluss"
         }
     }
-    private var spokenName: String {
-        switch stage {
+}
+
+/// Worte und Zeiten zum aktuellen Satz, gleich in der großen und in der kleinen Leiste.
+@MainActor
+struct KraftWorte {
+    let control: KraftSteuerung, model: AppModel
+
+    /// Die Übung, sonst der Name des Trainings.
+    var name: String {
+        // Ohne einen einzigen Satz ist nichts erledigt.
+        if control.stage == .allDone, control.doneSets > 0 { return "Alle Sätze erledigt" }
+        return control.current.flatMap { control.session.blocks.block(containing: $0.id) }.map { model.exerciseName($0.exerciseID) } ?? control.session.title
+    }
+    var setTitle: String {
+        guard let set = control.current, let block = control.session.blocks.block(containing: set.id) else { return "" }
+        return block.sets.title(of: set)
+    }
+    func restLeft(at now: Date) -> Int { Int(control.session.restLeft(at: now).rounded(.up)) }
+    /// Bei Halteübungen läuft die Vorgabe herunter und zählt danach mit „+“ weiter, beendet wird von Hand.
+    func setTime(at now: Date) -> String {
+        switch control.session.setClock(at: now) {
+        case .hold(let left)?: "noch \(TrainingText.running(left))"
+        case .over(let seconds)?: "+\(TrainingText.running(seconds))"
+        default: TrainingText.running(control.workingSeconds(at: now))
+        }
+    }
+
+    var spokenName: String {
+        switch control.stage {
         case .working: "\(name), \(setTitle) läuft"
         case .resting: "Pause, danach \(name), \(setTitle)"
         case .ready, .paused: "Als Nächstes \(name), \(setTitle)"
         case .allDone: name
         }
     }
-    private func spokenValue(at now: Date) -> String {
-        switch stage {
+    func spokenTime(at now: Date) -> String {
+        switch control.stage {
         case .working: TrainingText.spokenTime(control.workingSeconds(at: now))
-        case .resting: "Noch \(TrainingText.spokenTime(Int(control.session.restLeft(at: now).rounded(.up))))"
+        case .resting: "Noch \(TrainingText.spokenTime(restLeft(at: now)))"
         case .ready, .paused: ""
         case .allDone: TrainingText.count(control.doneSets, "Satz", "Sätze")
         }
@@ -170,7 +181,7 @@ struct KraftHinweis: View {
 }
 
 /// Kleines Zeichen neben dem Namen: im Satz fünf bewegte Säulen, sonst vier Punkte.
-private struct KraftBalken: View {
+struct KraftBalken: View {
     let isWorking: Bool
     @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
     @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled

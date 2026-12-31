@@ -19,7 +19,7 @@ final class KraftTests: XCTestCase {
         let user = begin()
         XCTAssertFalse(user.element("abhaken", in: .button).exists, "Ein Satz lässt sich ohne Play abhaken")
         user.photograph("kraft-bereit", pages: 2, in: self)
-        user.app.swipeDown(velocity: .fast); user.settle()
+        rollUp(to: "Aufwärmsatz 1 starten", user)
         see(small: user, "bereit")
 
         user.tap("Aufwärmsatz 1 starten")
@@ -155,15 +155,15 @@ final class KraftTests: XCTestCase {
         user.expect("Aufwärmsatz 2 läuft")
     }
 
-    /// Am Kopf lässt sich die Seite herunterziehen, wie jedes Blatt. Ein kurzer Zug federt zurück, ein langer verkleinert das Training.
+    /// Am Kopf lässt sich die Seite herunterziehen, wie jedes Blatt. Ein kurzer Zug federt zurück, nach einem langen steht das Training als kleine Leiste da.
     func testHerunterziehen() {
         let user = begin()
         user.drag(from: 0.115, to: 0.2, x: 0.3); user.settle()
         XCTAssertTrue(user.isReachable(user.element("Training ändern", in: .button)), "Ein kurzer Zug schließt das Training")
         user.photograph("kraft-zurueckgefedert", in: self)
         user.drag(from: 0.115, to: 0.6, x: 0.3)
-        user.expect("Läuft gerade"); user.settle(); user.photograph("kraft-heruntergezogen", in: self)
-        user.tap("Weitermachen"); user.expect("Training ändern")
+        XCTAssertTrue(small(user).waitForExistence(timeout: 10), "Das Training ist nicht als Leiste da"); user.settle(); user.photograph("kraft-heruntergezogen", in: self)
+        continueTraining(user)
     }
 
     /// Ein vor dem Verkleinern geändertes Gewicht füllt auch danach noch die folgenden gleichen Sätze.
@@ -173,7 +173,7 @@ final class KraftTests: XCTestCase {
         user.type("162,5", into: field("Satz 1, Gewicht in Kilogramm", user))
         user.tap(user.app.buttons["Weiter"]) { user.app.buttons["Dauer"].waitForExistence(timeout: 8) }
         closeKeyboard(user)
-        user.tap("Training verkleinern"); user.expect("Läuft gerade"); user.tap("Weitermachen"); user.expect("Training ändern"); user.settle()
+        user.tap("Training verkleinern"); continueTraining(user)
         user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
         XCTAssertTrue(waitFor(field("Satz 2, Gewicht in Kilogramm", user), value: "162,5"), "Der nächste gleiche Satz ist nach dem Weitermachen nicht ausgefüllt")
     }
@@ -188,9 +188,7 @@ final class KraftTests: XCTestCase {
         }
         user.settle(); user.photograph("kraft-notizen", in: self); see(small: user, "mit Notizen")
         // Nach dem Verkleinern und Weitermachen ist alles noch da.
-        user.tap("Training verkleinern")
-        user.expect("Läuft gerade"); user.settle(); user.photograph("kraft-weitermachen", in: self)
-        user.tap("Weitermachen")
+        user.tap("Training verkleinern"); continueTraining(user)
         XCTAssertTrue(user.app.buttons.matching(NSPredicate(format: "value == %@", "Es lief rund")).firstMatch.waitForExistence(timeout: 8), "Der Rückblick ist nach dem Weitermachen weg")
     }
 
@@ -251,8 +249,7 @@ final class KraftTests: XCTestCase {
         guard let second = user.front(link) else { return XCTFail("Hinter der zweiten Übung fehlt die Kette") }
         user.tap(second) { user.element("Zirkel · Runde 1 von 5").waitForExistence(timeout: 8) }
         user.settle(); user.photograph("kraft-zirkel", in: self)
-        for _ in 0..<4 { user.app.swipeDown(velocity: .fast) }
-        user.settle()
+        rollUp(to: "Aufwärmsatz 1 starten", user)
         user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken")
         user.expect("Ohne Pause weiter: Bankdrücken")
         XCTAssertFalse(user.element("Pause läuft").exists, "Mitten im Zirkel läuft eine Pause")
@@ -367,7 +364,7 @@ final class KraftTests: XCTestCase {
         user.photograph("kraft-verwerfen", in: self)
         XCTAssertTrue(discard.staticTexts["Dein erledigter Satz wird gelöscht. Das lässt sich nicht zurücknehmen."].exists && discard.buttons["Lieber sichern"].exists, "Die Rückfrage nennt nicht, was verloren geht")
         user.tap(discard.buttons["Verwerfen"]) { user.element("Training ändern").waitForNonExistence(timeout: 10) }
-        XCTAssertFalse(user.element("Läuft gerade").exists, "Das verworfene Training steht noch da")
+        XCTAssertTrue(small(user).waitForNonExistence(timeout: 8), "Das verworfene Training steht noch da")
     }
 
     func testFreiesTraining() {
@@ -391,8 +388,8 @@ final class KraftTests: XCTestCase {
     func testGrosseSchrift() {
         let user = begin(options: Self.large)
         user.photograph("riesig-kraft-bereit", pages: 5, in: self)
-        for _ in 0..<5 { user.app.swipeDown(velocity: .fast) }
-        user.settle(); see(small: user, "in größter Schrift")
+        rollUp(to: "Aufwärmsatz 1 starten", user)
+        see(small: user, "in größter Schrift")
         user.tap("Nächsten Satz starten"); user.expect("Satz abhaken"); user.settle()
         user.photograph("riesig-kraft-satz", in: self)
         user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
@@ -421,6 +418,18 @@ final class KraftTests: XCTestCase {
     }
 
     // MARK: Hilfen
+
+    /// Das weggezogene Training über den Bereichen.
+    private func small(_ user: Bediener) -> XCUIElement { user.app.buttons["training-klein"].firstMatch }
+    private func continueTraining(_ user: Bediener) {
+        XCTAssertTrue(small(user).waitForExistence(timeout: 10), "Das Training ist nicht als Leiste da"); user.settle()
+        user.tap(small(user)) { user.element("Training ändern").waitForExistence(timeout: 10) }
+        user.settle()
+    }
+    /// Zurück zum Anfang der Seite. Ganz oben zöge ein weiterer Wisch das Blatt weg, deshalb nur so weit wie nötig.
+    private func rollUp(to name: String, _ user: Bediener) {
+        XCTAssertTrue(user.reach(user.element(name, in: .button)), "„\(name)“ ist nicht zu erreichen"); user.settle()
+    }
 
     private func see(small user: Bediener, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
         let small = user.smallTargets()
