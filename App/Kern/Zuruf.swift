@@ -72,6 +72,15 @@ enum Zuruf {
         lastEnd = end; ends += 1
         tell(ends % 2 == 0 ? "lichtstand.beruehrt.a" : "lichtstand.beruehrt.b")
     }
+
+    @MainActor private static var haptics = 0
+    /// Meldet dem Bedientest jede Haptik der App, wieder mit zwei Namen im Wechsel. Der Simulator spürt nichts, und was iOS selbst spielt, zählt nicht mit.
+    @MainActor static let reportsHaptics: Void = {
+        HapticTouch.report = { _ in
+            haptics += 1
+            tell(haptics % 2 == 0 ? "lichtstand.haptik.a" : "lichtstand.haptik.b")
+        }
+    }()
 }
 
 extension UIApplication {

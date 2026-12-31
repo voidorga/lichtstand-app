@@ -14,7 +14,7 @@ struct EinstellungenView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { NavigationLink { ProfilView() } label: { ProfilKarte(profile: model.data.profile) } }
+                Section { NavigationLink { ProfilView().arrivalHaptic() } label: { ProfilKarte(profile: model.data.profile) } }
                     .listRowBackground(Theme.card)
                 general
                 connections
@@ -24,16 +24,16 @@ struct EinstellungenView: View {
             }
             .unterLeisteAusblenden().lichtForm()
             .navigationTitle("Einstellungen").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
     }
 
     private var general: some View {
         Section {
-            NavigationLink { UebersichtEinstellungenView() } label: { FarbLabel("Übersicht", "square.grid.2x2.fill", Theme.accent) }
+            NavigationLink { UebersichtEinstellungenView().arrivalHaptic() } label: { FarbLabel("Übersicht", "square.grid.2x2.fill", Theme.accent) }
             MitteilungenZeile()
-            NavigationLink { WeckerView() } label: { alarmLabel }
-            NavigationLink { ZyklusEinstellungenView() } label: { FarbLabel("Zyklus", "circle.dashed", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
+            NavigationLink { WeckerView().arrivalHaptic() } label: { alarmLabel }
+            NavigationLink { ZyklusEinstellungenView().arrivalHaptic() } label: { FarbLabel("Zyklus", "circle.dashed", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
         } header: { FormTitel("Allgemein") }
         .listRowBackground(Theme.card)
     }
@@ -46,19 +46,19 @@ struct EinstellungenView: View {
 
     private var connections: some View {
         Section {
-            NavigationLink { HealthEinstellungenView() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
-            NavigationLink { KalenderView() } label: { FarbLabel("Kalender", "calendar.badge.clock", Theme.water, detail: KalenderView.summary(model)) }
+            NavigationLink { HealthEinstellungenView().arrivalHaptic() } label: { FarbLabel("Apple Health", "heart.fill", Theme.food, detail: healthText) }
+            NavigationLink { KalenderView().arrivalHaptic() } label: { FarbLabel("Kalender", "calendar.badge.clock", Theme.water, detail: KalenderView.summary(model)) }
         } header: { FormTitel("Verbindungen") }
         .listRowBackground(Theme.card)
     }
 
     private var assistant: some View {
         Section {
-            NavigationLink { CoachEinstellungenView() } label: { FarbLabel("Lichtstand Intelligence", "bubble.left.and.text.bubble.right.fill", Theme.sleep) }
+            NavigationLink { CoachEinstellungenView().arrivalHaptic() } label: { FarbLabel("Lichtstand Intelligence", "bubble.left.and.text.bubble.right.fill", Theme.sleep) }
             if Abgleich.shared.isOffered {
-                NavigationLink { EigeneKIView() } label: { FarbLabel("Lichtstand MCP", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
+                NavigationLink { EigeneKIView().arrivalHaptic() } label: { FarbLabel("Lichtstand MCP", "point.3.connected.trianglepath.dotted", Theme.accent, detail: Abgleich.shared.summary) }
             }
-            NavigationLink { AenderungenView() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
+            NavigationLink { AenderungenView().arrivalHaptic() } label: { FarbLabel("Änderungen", "clock.arrow.circlepath", Theme.load, detail: changesText) }
         } header: { FormTitel("Lichtstand Intelligence") } footer: {
             Text.ganz("Unter „Änderungen“ steht, was der Assistent und verbundene KIs geändert haben. Du kannst es 30\u{A0}Tage lang zurücknehmen.")
         }
@@ -67,8 +67,8 @@ struct EinstellungenView: View {
 
     private var help: some View {
         Section {
-            NavigationLink { RechnungView() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
-            NavigationLink { QuellenView() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
+            NavigationLink { RechnungView().arrivalHaptic() } label: { FarbLabel("Wie wird gerechnet?", "function", Theme.accent) }
+            NavigationLink { QuellenView().arrivalHaptic() } label: { FarbLabel("Datenquellen und Lizenzen", "doc.text.fill", Theme.textSoft) }
         } header: { FormTitel("Hilfe und Rechtliches") } footer: {
             VStack(spacing: Theme.Space.xs) {
                 Text.ganz("Version \(versionText)")
@@ -186,18 +186,18 @@ private struct DatenAbschnitt: View {
 
     var body: some View {
         Section {
-            NavigationLink { DatenSichernView() } label: { FarbLabel("Daten sichern", "square.and.arrow.down", Theme.accent, detail: "Export als Datei") }
-            Button(role: .destructive) { asksToErase = true } label: {
+            NavigationLink { DatenSichernView().arrivalHaptic() } label: { FarbLabel("Daten sichern", "square.and.arrow.down", Theme.accent, detail: "Export als Datei") }
+            Button(role: .destructive) { Haptic.tap.play(); asksToErase = true } label: {
                 HStack { FarbLabel("Alle eigenen Daten löschen", "trash.fill", Theme.alert, titleColor: Theme.alert); Spacer(minLength: 0); if isErasing { ProgressView().accessibilityLabel("Wird gelöscht") } }
             }
                 .disabled(isErasing)
                 .rueckfrage("Alle eigenen Daten löschen?", isPresented: $asksToErase) {
-                    Button("Löschen", role: .destructive) { Task { await erase() } }
-                    Button("Abbrechen", role: .cancel) { asksToErase = false }
+                    Button("Löschen", role: .destructive) { Haptic.tap.play(); Task { await erase() } }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToErase = false }
                 } message: { Text("\(eraseList.dropLast(2)) und Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.") }
                 .rueckfrage(hasCopy ? "Deine Kopie auf dem Server lässt sich gerade nicht löschen." : "Dein Zugang auf dem Server lässt sich gerade nicht löschen.", isPresented: $asksForPhoneOnly) {
-                    Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
-                    Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
+                    Button("Nur hier löschen", role: .destructive) { Haptic.tap.play(); Task { await erase(onlyHere: true) } }
+                    Button("Später nochmal", role: .cancel) { Haptic.tap.play(); asksForPhoneOnly = false }
                 } message: {
                     Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
                 }
@@ -227,10 +227,10 @@ private struct DatenAbschnitt: View {
         var rest: String?
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
-            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
+            do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; Haptic.warning.play(); return }
             rest = hadCopy ? "Die Kopie und dein Zugang auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "Dein Zugang auf dem Server wird gelöscht, sobald er erreichbar ist."
         } else {
-            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; return }
+            do { if try await !server.deleteAccount() { rest = ServerZugang.accountRemains } } catch { asksForPhoneOnly = true; Haptic.warning.play(); return }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
         Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
@@ -243,9 +243,9 @@ private struct DatenAbschnitt: View {
         // Ging es hier schief, steht das schon da.
         guard isErased else { return }
         if let rest {
-            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht")
+            app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)", title: "Nur hier gelöscht", haptic: .warning)
         } else if hadCopy || hadAccess {
-            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht")
-        }
+            app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : "dein Zugang") auf dem Server sind gelöscht.", title: "Alles gelöscht", haptic: .success)
+        } else { Haptic.success.play() }
     }
 }

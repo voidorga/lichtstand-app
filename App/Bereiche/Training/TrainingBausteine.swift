@@ -164,8 +164,6 @@ struct TrainingKacheln<Content: View>: View {
 /// Anstrengung 1–10 mit Worten. Ohne Auswahl bleibt der Wert offen.
 struct TrainingAnstrengung: View {
     @Binding var value: Double?
-    /// Zählt die Tipps: Ein nachgeladener Wert spielt keine Haptik.
-    @State private var taps = 0
     private var selected: Int? { value.map { TrainingEffort.index($0) + 1 } }
 
     var body: some View {
@@ -179,7 +177,6 @@ struct TrainingAnstrengung: View {
             row(1...5)
             row(6...10)
         }
-        .haptic(.select, trigger: taps)
     }
 
     private func row(_ range: ClosedRange<Int>) -> some View {
@@ -188,12 +185,12 @@ struct TrainingAnstrengung: View {
 
     private func button(_ step: Int) -> some View {
         let isOn = selected == step
-        return Button { value = Double(step); taps += 1 } label: {
+        return Button { value = Double(step) } label: {
             Text.ganz("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.select))
         .accessibilityLabel("Anstrengung \(step) von 10, \(TrainingEffort.words[step - 1])")
         .accessibilityHint(TrainingEffort.details[step - 1])
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -231,7 +228,7 @@ struct TrainingZahlenfeld: View {
             .background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(isFocused ? Theme.strength : Color.clear, lineWidth: 1.5))
             .focused(focus, equals: field)
-            .contentShape(.rect).onTapGesture { focus.wrappedValue = field }
+            .contentShape(.rect).onTapGesture { Haptic.tap.play(); focus.wrappedValue = field }
             .accessibilityLabel(label)
             .onAppear { text = shown(value) }
             .onChange(of: text) { _, new in read(new) }
@@ -264,18 +261,17 @@ struct TrainingZahlenfeld: View {
 struct TrainingTastatur: ToolbarContent {
     let field: SatzFeld?, stepText: String, showsPlates: Bool
     let step: (Bool) -> Void, plates: () -> Void, next: () -> Void, done: () -> Void
-    @State private var steps = 0
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .keyboard) {
             if field != nil {
-                Button { step(false); steps += 1 } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger").haptic(.select, trigger: steps)
-                Button { step(true); steps += 1 } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
-                if showsPlates { Button(action: plates) { Image(systemName: "circle.circle") }.accessibilityLabel("Scheiben berechnen") }
+                Button { Haptic.select.play(); step(false) } label: { Text("−\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) weniger")
+                Button { Haptic.select.play(); step(true) } label: { Text("+\(stepText)").monospacedDigit() }.accessibilityLabel("\(stepText) mehr")
+                if showsPlates { Button(action: { Haptic.tap.play(); plates() }) { Image(systemName: "circle.circle") }.accessibilityLabel("Scheiben berechnen") }
             }
             Spacer()
-            if field != nil { Button(action: next) { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
-            Button("Fertig", action: done).fontWeight(.semibold)
+            if field != nil { Button(action: { Haptic.tap.play(); next() }) { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
+            Button("Fertig", action: { Haptic.tap.play(); done() }).fontWeight(.semibold)
         }
     }
 }
@@ -300,15 +296,15 @@ struct TrainingReihenfolge: View {
                     .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
                 }
                 .onMove { from, to in blocks.move(fromOffsets: from, toOffset: to); blocks.normalizeSupersets() }
-                .onDelete { offsets in blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }
+                .onDelete { offsets in Haptic.tap.play(); blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }
             }
             .environment(\.editMode, .constant(.active))
             .scrollContentBackground(.hidden)
             .unterLeisteAusblenden().trainingScreen()
             .navigationTitle("Reihenfolge").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { save(blocks); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); save(blocks); dismiss() } }
             }
         }
     }

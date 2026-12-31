@@ -141,7 +141,7 @@ private struct AntwortKarten: View {
     @Binding var selection: AntwortEntwurf.Habit?
 
     var body: some View {
-        VStack(spacing: Theme.Space.m) { ForEach(options, id: \.habit) { card($0) } }.haptic(.select, trigger: selection)
+        VStack(spacing: Theme.Space.m) { ForEach(options, id: \.habit) { card($0) } }
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous) }
@@ -170,7 +170,7 @@ private struct AntwortKarten: View {
             // Der Knopfstil blendet beim Loslassen, die Auswahl soll einfach wechseln.
             .animation(nil, value: isOn)
         }
-        .buttonStyle(.card(nil)).accessibilityLabel("\(option.name), \(option.text)").accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .buttonStyle(.card(.select)).accessibilityLabel("\(option.name), \(option.text)").accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
 }
 

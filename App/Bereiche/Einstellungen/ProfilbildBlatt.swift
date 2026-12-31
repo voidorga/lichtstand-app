@@ -36,7 +36,7 @@ struct ProfilbildBlatt: View {
             }
         } actions: {
             if draft != nil {
-                Button(ganz: isSaving ? "Wird gesichert" : "Sichern", action: save).buttonStyle(.main(nil)).disabled(isSaving)
+                Button(ganz: isSaving ? "Wird gesichert" : "Sichern", action: save).buttonStyle(.main).disabled(isSaving)
                 Button(ganz: "Anderes Foto") { discard() }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).buttonStyle(TextButtonStyle()).disabled(isSaving)
             }
         }
@@ -47,8 +47,8 @@ struct ProfilbildBlatt: View {
             EssenFotoKamera(isSelfie: true) { image in shot = image; showsCamera = false }.ignoresSafeArea()
         }
         .rueckfrage("Bild entfernen?", isPresented: $asksToRemove) {
-            Button("Entfernen", role: .destructive, action: remove)
-            Button("Abbrechen", role: .cancel) { asksToRemove = false }
+            Button("Entfernen", role: .destructive, action: { Haptic.tap.play(); remove() })
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToRemove = false }
         } message: { Text("Lichtstand löscht es von deinem iPhone.") }
     }
 

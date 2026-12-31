@@ -22,7 +22,7 @@ struct DokumentWegZeile: View {
             if way.isWorking {
                 ProgressView(ganz: "Dokument wird abgelegt").foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, minHeight: 44)
             } else {
-                DokumentMenue(source: $way.source, pick: model.data.documents.isEmpty ? nil : { Haptic.tap.play(); way.picks = true }) {
+                DokumentMenue(source: $way.source, pick: model.data.documents.isEmpty ? nil : { way.picks = true }) {
                     ZeichenReihe(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                         Image(systemName: "text.viewfinder").accessibilityHidden(true)
                     } content: {
@@ -70,7 +70,7 @@ private struct DokumentAuswahl: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(documents) { document in
-                        Button { Haptic.select.play(); choose(document); dismiss() } label: { DokumentZeile(document: document) }.buttonStyle(.card)
+                        Button { choose(document); dismiss() } label: { DokumentZeile(document: document) }.buttonStyle(.card(.select))
                         if document.id != documents.last?.id { Divider().overlay(Theme.line).padding(.leading, 98) }
                     }
                 }

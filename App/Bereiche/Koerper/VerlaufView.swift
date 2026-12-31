@@ -25,9 +25,7 @@ struct VerlaufView: View {
         }
         .unterLeisteAusblenden().pageBackground(metric.color)
         .navigationTitle(metric.shortName).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { showsInfo = true } } }
-        .haptic(.tap, trigger: showsInfo) { _, new in new }
-        .haptic(.tap, trigger: enters) { _, new in new }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Erklärung", systemImage: "info") { Haptic.tap.play(); showsInfo = true } } }
         .sheet(isPresented: $showsInfo) { VerlaufErklaerung(metric: metric, basis: model.output.basis) }
         .sheet(isPresented: $enters) { if let kind = metric.bodyKind { KoerperwertEintrag([kind]) } }
         .refreshable { await model.refresh() }
@@ -56,7 +54,7 @@ struct VerlaufView: View {
     @ViewBuilder private var own: some View {
         if let kind = metric.bodyKind {
             VStack(spacing: Theme.Space.s) {
-                Button(ganz: "Eintragen", systemImage: "plus") { enters = true }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
+                Button(ganz: "Eintragen", systemImage: "plus") { Haptic.tap.play(); enters = true }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
                 NavigationLink { KoerperwerteView(kind: kind) } label: { LinkText("Eigene Einträge").tapArea(isWide: true) }.buttonStyle(.tap)
             }
         }

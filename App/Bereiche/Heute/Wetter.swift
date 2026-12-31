@@ -158,5 +158,6 @@ struct WetterQuelle: View {
             .multilineTextAlignment(alignment == .center ? .center : .leading)
             .tapArea(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
         }
+        .linkHaptic()
     }
 }

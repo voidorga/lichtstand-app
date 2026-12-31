@@ -32,7 +32,7 @@ struct ClaudeEinrichtung: View {
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .interactiveDismissDisabled(isSending)
         .task { await server.refreshAccess(); if server.isReady { finish() } }
@@ -64,6 +64,7 @@ struct ClaudeEinrichtung: View {
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {
                 Text.ganz("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
             }
+            .buttonStyle(.tap)
         }
         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         VStack(spacing: Theme.Space.m) {
@@ -154,5 +155,6 @@ struct GleicherKnopf: ButtonStyle {
         configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.text : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: 50).background(Theme.cardStrong, in: MainButtonStyle.shape).contentShape(MainButtonStyle.shape).opacity(configuration.isPressed ? 0.75 : 1)
+            .pressHaptic(isPressed: configuration.isPressed)
     }
 }

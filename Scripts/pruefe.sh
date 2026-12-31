@@ -411,7 +411,7 @@ guarded "Eigene Fotos" "$fotos" \
   App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie,DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift
 # Wie bei den Dokumenten: In diesen Dateien sind nur ganze, feste Zeilen erlaubt.
 erlaubt='try Fotomappe\.store\.erase\(\)$|Fotomappe\.shared\.forget\(\)$|case \.fotomappe: FotomappeProbe\(\)$|ProfilFoto\(size: 33\) \{$|let picture = Fotomappe\.shared\.portrait == nil \? "" : "Profilbild, "$'
-erlaubt+='|ProfilKnopf\(\)$|ProfilKopf\(profile: draft, goal: \$goal\)$|Section \{ NavigationLink \{ ProfilView\(\) \} label: \{ ProfilKarte\(profile: model\.data\.profile\) \} \}$'
+erlaubt+='|ProfilKnopf\(\)$|ProfilKopf\(profile: draft, goal: \$goal\)$|Section \{ NavigationLink \{ ProfilView\(\)\.arrivalHaptic\(\) \} label: \{ ProfilKarte\(profile: model\.data\.profile\) \} \}$'
 erlaubt+='|do \{ pictures = try Fotomappe\.exportFiles\(\) \} catch \{[^{}]*\}$'
 hits=$(grep -HnE "$fotos" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
 [ -n "$hits" ] && report "Eigene Fotos in einer Datei, die mehr als Bilder zeigt. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
@@ -701,8 +701,8 @@ hits=$(grep -rnE '\.tap\(\)' UITests --include='*.swift' | grep -v '^UITests/Hil
 # XCTest wartet vor dem ersten Blick rund eine Sekunde, auch wenn alles dasteht. Tippen und Schreiben warten danach ohnehin selbst.
 hits=$(find UITests -name '*.swift' ! -name Hilfen.swift -print0 | xargs -0 perl Scripts/wartezeit.pl 2>&1)
 [ -n "$hits" ] && report "Unnötige Sekunde vor dem Tippen. Lösung: element.isThere(within: …) statt element.waitForExistence(timeout: …). Vor einem Bild, einem abgelesenen Wert oder „ist nicht da“ bleibt waitForExistence." "$hits"
-calls() { grep -oE '"lichtstand\.(beruehrt\.[ab]|da|bist\.du\.da)"' "$1" | sort -u; }
-[ "$(calls App/Kern/Zuruf.swift | wc -l)" = 4 ] && [ "$(calls App/Kern/Zuruf.swift)" = "$(calls UITests/Hilfen.swift)" ] || report "Test und App rufen sich mit verschiedenen Namen. Lösung: „lichtstand.beruehrt.a“ und „.b“, „lichtstand.da“ und „lichtstand.bist.du.da“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
+calls() { grep -oE '"lichtstand\.(beruehrt\.[ab]|haptik\.[ab]|da|bist\.du\.da)"' "$1" | sort -u; }
+[ "$(calls App/Kern/Zuruf.swift | wc -l)" = 6 ] && [ "$(calls App/Kern/Zuruf.swift)" = "$(calls UITests/Hilfen.swift)" ] || report "Test und App rufen sich mit verschiedenen Namen. Lösung: „lichtstand.beruehrt.a“ und „.b“, „lichtstand.haptik.a“ und „.b“, „lichtstand.da“ und „lichtstand.bist.du.da“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
 # Eine Meldung, die nach Sekunden verschwindet, verpasst ein Test auf einem langsamen Mac.
 hits=$(perl -0777 -ne '
   while (/Task\.sleep\(for: \.seconds\((?:[^()\n]*\b(?:[2-9]|\d\d+)|pause\.remaining\(\))\)\)[^\n]*(?:\n[^\n]*){0,2}?\b(?:is[A-Z]\w* = false|\w+ = nil)/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift' ! -name Zuruf.swift))
@@ -735,6 +735,32 @@ hits=$(Scripts/teile-test.sh)
 [ $? != 0 ] && report "Scripts/teile.sh wählt falsch. Lösung: Skript oder Beispiele in Scripts/teile-test.sh anpassen." "$hits"
 hits=$(Scripts/wiederholbar-test.sh)
 [ $? != 0 ] && report "Scripts/wiederholbar.sh ließe einen Bedientest falsch neu laufen. Lösung: Skript oder Beispiele in Scripts/wiederholbar-test.sh anpassen." "$hits"
+
+# Jede Bedienung hat genau eine Haptik aus dem Vokabular `Haptic`. Was als versorgt gilt, steht in Scripts/haptik.pl.
+haptik=$(perl Scripts/haptik.pl Scripts/haptik-ausnahmen.txt App Packages/LichtstandKit/Sources/LichtstandUI 2>&1)
+haptik_regel() { hits=$(sed -n "s/^$1: //p" <<<"$haptik"); [ -n "$hits" ] && report "$2" "$hits"; }
+haptik_regel direkt "sensoryFeedback oder ein eigener FeedbackGenerator am Vokabular vorbei. Lösung: „.haptic(.select, trigger: …)“ oder „Haptic.select.play()“ mit einem Fall aus Haptic."
+haptik_regel diagramm "chartXSelection als neue Stelle. Lösung: „.scrub(…)“ aus Streichen.swift, das bringt Strich, Punkt, Wert und Haptik mit."
+haptik_regel still "Knopf mit einem Stil ohne Haptik. Lösung: „.buttonStyle(.tap)“ statt „.plain“ und „.borderless“, bei „.glass“ „Haptic.tap.play()“ in der Handlung."
+haptik_regel knopf "Knopf ohne Haptik. Lösung: „Haptic.tap.play()“ an den Anfang der Handlung, bei NavigationLink „.arrivalHaptic()“ ans Ziel, oder ein eigener Stil wie „.tap“. Bringt sie ein Stil mit, den das Skript nicht sieht, steht direkt darüber „// Haptik: der Stil …“. Eine Meldung danach reicht nicht. Für Link „.linkHaptic()“, für PhotosPicker und Ähnliches „.openingHaptic()“."
+haptik_regel stumm "Knopf bewusst ohne Haptik. Lösung: „nil“ weglassen. Jeder Tipp antwortet sofort, doppelte fängt HapticTouch ab. Nur wo „.haptic(…)“ am selben Knopf jeden Schritt spielt, bleibt „nil“."
+haptik_regel geste "onTapGesture ohne Haptik. Lösung: „Haptic.tap.play()“ an den Anfang."
+haptik_regel doppelt "Haptik doppelt, aus dem Stil und noch einmal am selben Knopf. Lösung: „play()“, „.haptic(…)“ oder „arrivalHaptic()“ weglassen oder den Stil abschalten, z. B. „.tap(nil)“."
+haptik_regel stil "Eigener Knopfstil ohne Haptik. Lösung: „.pressHaptic(isPressed: configuration.isPressed)“ ans Ende."
+haptik_regel auswahl "Auswahl, Stepper oder Löschen in der Liste ohne Haptik. Lösung: „selection: \$wert.haptic(.select)“, beim Stepper ebenso „value: \$wert.haptic(.select)“, bei „.onDelete“ „Haptic.tap.play()“ in den Aufruf, bei DatePicker „selection: \$tag.dayHaptic()“, bei DisclosureGroup „isExpanded: \$offen.haptic(.tap)“."
+haptik_regel liste "Scripts/haptik-ausnahmen.txt nennt mehr, als es noch gibt. Lösung: dort die Zahlen senken, bei 0 0 0 die Zeile löschen."
+grep -q '\.tippwache()' App/Kern/RootView.swift || report "Ohne die Tippwache spielen Zurück, Menüs und Textfelder nichts, und Knöpfe spielen doppelt. Lösung: „.tippwache()“ wieder an die Wurzel in RootView." "App/Kern/RootView.swift"
+hits=$(grep -vE '^(direkt|diagramm|still|knopf|doppelt|stumm|stil|auswahl|geste|liste): ' <<<"$haptik" | grep .)
+[ -n "$hits" ] && report "Scripts/haptik.pl ist gescheitert." "$hits"
+hits=$(Scripts/haptik-liste.sh "${GITHUB_BASE_REF:-}")
+case $hits in
+  "") ;;
+  HINWEIS:*) echo "$hits" ;;
+  FEHLT:*) report "Der Zielzweig fehlt für den Vergleich von Scripts/haptik-ausnahmen.txt. Lösung: ihn vorher holen, siehe .github/workflows/ci.yml." "$hits" ;;
+  *) report "Scripts/haptik-ausnahmen.txt ist gewachsen. Lösung: „scrub“ und Haptic benutzen, die Liste wird nur kleiner." "$hits" ;;
+esac
+hits=$(Scripts/haptik-test.sh)
+[ $? != 0 ] && report "Scripts/haptik.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/haptik-test.sh anpassen." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

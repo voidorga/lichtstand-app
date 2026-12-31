@@ -54,9 +54,9 @@ struct MeinZielAbschnitt: View {
         }
         .multilineTextAlignment(.center).frame(maxWidth: .infinity)
         .rueckfrage("Darf Claude dein Ziel kennen?", isPresented: $asksForConsent) {
-            Button("Zustimmen") { ServerZugang.shared.setConsent(true); close(with: draft?.typed) }
-            Button("Nur auf dem iPhone") { close(with: draft?.typed) }
-            Button("Abbrechen", role: .cancel) { asksForConsent = false }
+            Button("Zustimmen") { Haptic.tap.play(); ServerZugang.shared.setConsent(true); close(with: draft?.typed) }
+            Button("Nur auf dem iPhone") { Haptic.tap.play(); close(with: draft?.typed) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksForConsent = false }
         } message: { Text("Lichtstand Intelligence nutzt Claude von Anthropic. Dein Ziel geht dann bei jedem Gespräch dorthin. Alles andere bleibt, wie es ist.") }
     }
 
@@ -168,14 +168,14 @@ private struct ZielFeld: View {
         let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: Theme.Space.xxl))
         return VStack(spacing: 0) {
             row {
-                Button(ganz: "Sichern") { if draft.typed == nil { ask() } else { isTyping = false; save() } }.foregroundStyle(canSave ? Theme.accent : Theme.textFaint).disabled(!canSave)
-                Button(ganz: "Abbrechen", action: cancel).foregroundStyle(Theme.text)
+                Button(ganz: "Sichern") { Haptic.tap.play(); if draft.typed == nil { ask() } else { isTyping = false; save() } }.foregroundStyle(canSave ? Theme.accent : Theme.textFaint).disabled(!canSave)
+                Button(ganz: "Abbrechen", action: { Haptic.tap.play(); cancel() }).foregroundStyle(Theme.text)
             }
             if draft.before != nil {
-                Button(ganz: "Ziel löschen", action: ask).foregroundStyle(Theme.alert)
+                Button(ganz: "Ziel löschen", action: { Haptic.tap.play(); ask() }).foregroundStyle(Theme.alert)
                     .confirmationDialog("Ziel löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                        Button("Löschen", role: .destructive, action: delete)
-                        Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                        Button("Löschen", role: .destructive, action: { Haptic.tap.play(); delete() })
+                        Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
                     } message: { Text("Das lässt sich nicht rückgängig machen.") }
             }
         }

@@ -70,7 +70,7 @@ struct BausteineProbe: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } actions: {
-                    Button(ganz: "Speichern") { self.page = nil }.buttonStyle(.main(nil))
+                    Button(ganz: "Speichern") { self.page = nil }.buttonStyle(.main)
                     Button(ganz: "Überspringen") { self.page = nil }.buttonStyle(TextButtonStyle())
                 }
             case .rising: RisingPage { ErholungView() }

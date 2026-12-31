@@ -25,7 +25,7 @@ private struct Hauptknopf<Above: View>: ViewModifier {
         content
             .untenFest(bar, margins: EdgeInsets()) { _ in }
             .toolbar {
-                if isKeyboardOpen { ToolbarItem(placement: .confirmationAction) { Button(title, action: action).disabled(isLocked) } }
+                if isKeyboardOpen { ToolbarItem(placement: .confirmationAction) { Button(title, action: { Haptic.tap.play(); action() }).disabled(isLocked) } }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isKeyboardOpen = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isKeyboardOpen = false }
