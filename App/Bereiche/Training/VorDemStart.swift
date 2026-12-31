@@ -140,12 +140,10 @@ struct VorDemStart: View {
 
     private var devices: some View {
         Menu {
-            Picker("Gerät", selection: $device) {
-                ForEach(KraftGeraet.allCases, id: \.self) { item in
-                    Label { Text(item.title); Text(item.detail) } icon: { Image(systemName: item.symbol) }.tag(item)
-                }
+            // Ein `Picker` ließe den zweiten Text weg. Im Menü macht iOS daraus nur bei `Button` und `Toggle` einen Untertitel.
+            ForEach(KraftGeraet.allCases, id: \.self) { item in
+                Toggle(isOn: Binding(get: { device == item }, set: { _ in device = item })) { Text(item.title); Text(item.detail); Image(systemName: item.symbol) }
             }
-            .pickerStyle(.inline).labelsHidden()
         } label: {
             HStack(spacing: 6) {
                 Text.ganz("Gerät").foregroundStyle(Theme.Fitness.bright).frame(maxWidth: .infinity, alignment: .leading)
@@ -208,7 +206,7 @@ private struct UebungVorschau: View {
         .fitnessCard()
     }
 
-    private struct Zeile: Identifiable { let id: Int, set: StrengthSet, mark: String?, weight: String, amount: String, unit: String, rest: String, spoken: String }
+    private struct Zeile: Identifiable { let id: Int, set: StrengthSet, mark: String, weight: String, amount: String, unit: String, rest: String, spoken: String }
 
     private var rows: [Zeile] {
         var number = 0
@@ -219,7 +217,7 @@ private struct UebungVorschau: View {
             let weight = set.weightKg > 0 ? TrainingText.weight(set.weightKg) : "–", title = set.kind.countsAsWork ? "Satz \(number)" : set.kind.trainingName
             let spoken: [String?] = [title, set.weightKg > 0 ? "\(weight) Kilogramm" : nil, isTimed ? "\(amount) Sekunden" : TrainingText.count(amount, "Wiederholung", "Wiederholungen"),
                           seconds > 0 ? "\(TrainingText.spokenTime(seconds)) Pause" : "keine Pause"]
-            return Zeile(id: place, set: set, mark: set.kind == .warmup ? nil : set.kind.trainingMark ?? "\(number)", weight: weight, amount: "\(amount)", unit: unit,
+            return Zeile(id: place, set: set, mark: set.kind.trainingMark ?? "\(number)", weight: weight, amount: "\(amount)", unit: unit,
                          rest: seconds > 0 ? TrainingText.running(seconds) : "–", spoken: spoken.compactMap { $0 }.joined(separator: ", "))
         }
     }
@@ -244,12 +242,8 @@ private struct UebungVorschau: View {
     }
 
     private func mark(_ row: Zeile) -> some View {
-        Group {
-            if let mark = row.mark { Text(mark).lineLimit(1).minimumScaleFactor(0.6).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) } else {
-                Image(systemName: "flame.fill").font(.system(size: 14)).foregroundStyle(Theme.Fitness.tint)
-            }
-        }
-        .frame(width: 34, height: 34).background(Theme.Fitness.field, in: .circle)
+        Text(row.mark).lineLimit(1).minimumScaleFactor(0.6).font(.subheadline.weight(.semibold)).foregroundStyle(row.set.kind == .work ? Theme.text : Theme.Fitness.tintText)
+            .frame(width: 34, height: 34).background(Theme.Fitness.field, in: .circle)
     }
 
     private func cell(@ViewBuilder _ content: () -> some View) -> some View {
