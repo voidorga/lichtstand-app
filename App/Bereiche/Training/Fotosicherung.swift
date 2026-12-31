@@ -11,6 +11,22 @@ import SwiftUI
     var isLate = false
 }
 
+/// Ob die Seite, auf der jemand „Sichern“ getippt hat, noch offen ist. Das Sichern läuft nach dem Schließen weiter, ein Merker der Ansicht selbst gilt dann nicht mehr.
+@MainActor final class Seitenstand {
+    private(set) var isClosed = false
+    private var last: (text: String, time: ContinuousClock.Instant)?
+
+    /// Solange die Seite offen ist, steht der Satz schon da (`FotosicherungFrage`, `isLate`). Ist sie zu, steht er als Hinweis über der App.
+    func note(_ text: String, _ model: AppModel) { if isClosed { model.notice = text } else { last = (text, .now) } }
+    func open() { isClosed = false }
+    /// Gleitet die Seite gerade zu, gilt sie noch als offen. Ein Grund aus diesem Moment war kaum zu lesen und steht deshalb danach noch einmal über der App.
+    /// `isCovered`: Sie liegt nur unter der Kamera oder einem großen Foto und kommt mit ihrem Grund wieder.
+    func close(_ model: AppModel, isCovered: Bool = false) {
+        isClosed = true
+        if !isCovered, let last, last.time.duration(to: .now) < .seconds(1.5) { model.notice = last.text }
+    }
+}
+
 /// Legt ein Trainingsfoto oder ein geteiltes Bild auf Wunsch in die Fotos-App. Gefragt wird nur nach dem Recht, etwas hinzuzufügen: Die Mediathek selbst sieht Lichtstand nie.
 /// Der einzige Weg dorthin (`Scripts/pruefe.sh`).
 @MainActor @Observable final class Fotosicherung {
@@ -30,8 +46,16 @@ import SwiftUI
     /// Nicht „nicht gesichert“: iOS hat den Auftrag noch, und zurücknehmen lässt er sich nicht.
     static let lateText = "Das Sichern dauert ungewöhnlich lange. Das Bild kann noch in deinen Fotos ankommen. Kommt es nicht, starte Lichtstand neu."
 
-    func save(_ photo: StoredPhoto) async {
-        switch await save(photo.url, date: photo.date) { case .saved: tell(); case .failed: Haptic.warning.play(); case .denied, .busy: break }
+    /// Läuft auch nach dem Schließen von `page` zu Ende. Was nicht ging, steht dann über der App.
+    func save(_ photo: StoredPhoto, on page: Seitenstand, _ model: AppModel) async {
+        switch await save(photo.url, date: photo.date, whenLate: { page.note(Self.lateText, model) }) {
+        case .saved: tell()
+        case .denied: page.note(Self.deniedText, model)
+        case .failed: if !page.isClosed { Haptic.warning.play() }; page.note(Self.failedText, model)
+        case .busy: break
+        }
+        // Liegt die Seite nur unter einer anderen, fragte sie beim Wiederkommen sonst noch einmal.
+        if page.isClosed { isDenied = false; hasFailed = false }
     }
 
     /// `saved`: Das Bild liegt in der Fotos-App. Gemeldet wird es erst mit `tell`, falls danach noch etwas dazugehört.
