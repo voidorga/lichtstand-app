@@ -30,8 +30,11 @@ struct FotoGross: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             if let problem { FotoFehlerzeile(text: problem).padding(.horizontal, 20) }
-            if list.count > 1 { thumbnails }
-            actions
+            VStack(spacing: Theme.Space.l) {
+                if list.count > 1 { thumbnails }
+                actions
+            }
+            .overlay(alignment: .top) { FotosicherungMeldung(saving: saving).offset(y: -58) }
         }
         .background { Theme.Fitness.camera.ignoresSafeArea() }.umbruchwache()
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -77,18 +80,17 @@ struct FotoGross: View {
             .onChange(of: chosen, initial: true) { reader.scrollTo(chosen) }
         }
         .frame(height: 56)
-        .overlay(alignment: .top) { FotosicherungMeldung(saving: saving).offset(y: -58) }
     }
 
     private var actions: some View {
         HStack(spacing: 9) {
             Button { if let current { Task { await saving.save(current) } } } label: { FitnessKnopfText("Sichern", symbol: "square.and.arrow.down") }.buttonStyle(.fitness).disabled(saving.isBusy)
             Button { asksRemove = true } label: {
-                Image(systemName: "trash").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.Fitness.danger).frame(width: 54, height: 54).background(Theme.Fitness.chip, in: .circle).contentShape(.circle)
+                Image(systemName: "trash").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.Fitness.danger).frame(width: 54, height: 54)
+                    .background(Theme.Fitness.second.opacity(0.91), in: .circle).overlay { Circle().strokeBorder(Theme.Fitness.barRim, lineWidth: 1) }.contentShape(.circle)
             }
             .buttonStyle(.tap).accessibilityLabel("Foto löschen")
         }
-        .overlay(alignment: .top) { if list.count < 2 { FotosicherungMeldung(saving: saving).offset(y: -58) } }
         .padding(.horizontal, 20).padding(.bottom, Theme.Space.s)
     }
 

@@ -17,7 +17,8 @@ import UIKit
     @ObservationIgnored private var erasures = 0
     @ObservationIgnored private let pictures = NSCache<NSString, UIImage>()
 
-    private init() { pictures.countLimit = 60 }
+    /// Ein ganzes Foto braucht zum Zeichnen rund 12 MB, eine Kachel unter 3 MB. Bei wenig Speicher räumt iOS zusätzlich auf.
+    private init() { pictures.totalCostLimit = 96 * 1024 * 1024 }
 
     static var most: Int { PhotoKind.training.most ?? 0 }
 
@@ -46,7 +47,7 @@ import UIKit
         if let known = pictures.object(forKey: key) { return known }
         let url = photo.url
         let read = await Task.detached(priority: .userInitiated) { Fotoleser.picture(at: url, side: side) }.value
-        if let read, start == erasures { pictures.setObject(read, forKey: key) }
+        if let read, start == erasures { pictures.setObject(read, forKey: key, cost: read.cgImage.map { $0.bytesPerRow * $0.height } ?? 0) }
         return read
     }
 

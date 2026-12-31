@@ -14,7 +14,7 @@ struct TrainingKamera: View {
 
     var body: some View {
         let session = model.fotoSession(training), generation = model.dataGeneration
-        FotoAufnahme(note: note(session?.title), openPhotos: { if let openPhotos { openPhotos() } else { showsPhotos = true } }) {
+        FotoAufnahme(note: note(session?.title), openPhotos: { if let openPhotos { openPhotos() } else { showsPhotos = true } }, isCovered: showsPhotos) {
             if let control = TrainingAblauf.shared.control, control.id == training, !control.isClosed { FotoStand(control: control) } else if let session { FotoKapsel { KraftEineZeile(text: session.title) } }
         } keep: { photo, date in
             kept(try await photos.add(photo, to: training, date: date, model, generation: generation))

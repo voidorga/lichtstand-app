@@ -74,7 +74,7 @@ private struct TrainingsfotosListe: View {
                 .buttonStyle(.card).accessibilityLabel("Foto von \(time)").accessibilityHint(title)
                 .overlay(alignment: .topTrailing) { menu(photo).padding(5) }
             VStack(alignment: .leading, spacing: 1) {
-                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).accessibilityIdentifier("foto-titel")
                 Text(time).lineLimit(1).font(.footnote).foregroundStyle(Theme.Fitness.soft)
             }
             .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)

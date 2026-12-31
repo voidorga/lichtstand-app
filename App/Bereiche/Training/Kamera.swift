@@ -28,24 +28,28 @@ import UIKit
         #if DEBUG
         if Probefoto.deniesCamera { phase = .denied; return }
         if FotoBeispiel.isOn {
-            zooms = [0.5, 1, 2].map { KameraZoom(shown: $0, factor: $0) }; zoom = zooms[1]
+            if zooms.isEmpty { zooms = [0.5, 1, 2].map { KameraZoom(shown: $0, factor: $0) }; zoom = zooms[1] }
             hasFlash = true; canSwitch = true; phase = .live
             return
         }
         #endif
         guard await EssenFotoKamera.isAllowed() else { phase = .denied; return }
-        await start()
+        if await !start(front: isFront), !isClosed { phase = .broken }
     }
 
+    /// Hält an, bis `open` wieder ruft.
     func close() { isClosed = true; device.stop() }
 
-    func switchSide() async {
-        guard !isShooting else { return }
-        isFront.toggle()
+    /// `false`: Die andere Kamera startet nicht. Dann läuft die bisherige weiter, und nur wenn auch die nicht mehr geht, ist die Seite gesperrt.
+    func switchSide() async -> Bool {
+        guard !isShooting else { return true }
+        let old = isFront
         #if DEBUG
-        if FotoBeispiel.isOn { return }
+        if FotoBeispiel.isOn { isFront.toggle(); return true }
         #endif
-        await start()
+        if await start(front: !old) || isClosed { return true }
+        if await !start(front: old), !isClosed { phase = .broken }
+        return false
     }
 
     func choose(_ zoom: KameraZoom) { self.zoom = zoom; device.zoom(to: zoom.factor) }
@@ -62,17 +66,20 @@ import UIKit
         return await device.shoot(flash: usesFlash).map { (data: $0, date: date) }
     }
 
-    private func start() async {
-        let wanted = isFront
-        let facts = await device.start(isFront: wanted)
-        guard !isClosed else { device.stop(); return }
-        guard let facts else { phase = .broken; return }
-        lens = facts.device
+    private func start(front: Bool) async -> Bool {
+        let facts = await device.start(isFront: front)
+        guard !isClosed else { device.stop(); return false }
+        guard let facts else { return false }
+        // Dieselbe Linse behält ihre Stufe. Gesetzt wird sie jedes Mal, damit Anzeige und Gerät nie auseinanderlaufen.
+        let kept = lens === facts.device ? facts.zooms.first { $0 == zoom } : nil
+        isFront = front; lens = facts.device
         zooms = facts.zooms.count > 1 ? facts.zooms : []
-        zoom = facts.zooms.first { $0.shown == 1 }
+        zoom = kept ?? facts.zooms.first { $0.shown == 1 }
+        if let zoom { device.zoom(to: zoom.factor) }
         hasFlash = facts.hasFlash; canSwitch = facts.canSwitch
         if !hasFlash { usesFlash = false }
         phase = .live
+        return true
     }
 }
 

@@ -28,7 +28,8 @@ extension KraftTests {
         openCamera(user); user.expect("Pause "); user.settle(); user.photograph("foto-kamera-pause", in: self)
         take(user); openPhotos(user); user.expect("2 von 10")
         // Das erste entstand im laufenden Satz, das zweite in der Pause danach.
-        user.expect(exactly: "Kniebeuge"); user.expect("Pause, Kniebeuge")
+        // Über die Kennung, denn „Kniebeuge“ steht auch auf der Trainingsseite dahinter.
+        XCTAssertEqual(titles(user), ["Kniebeuge", "Pause, Kniebeuge"], "Unter den Fotos steht nicht, wann sie entstanden")
         user.photograph("fotos-training", pages: 2, in: self); seeSmall(user, "auf der Fotoseite")
 
         openShown(user); user.photograph("foto-gross", in: self); seeSmall(user, "am großen Foto")
@@ -71,12 +72,41 @@ extension KraftTests {
 
         user = beginWithPhotos()
         openCamera(user); take(user); Bediener.release(.meldung); openPhotos(user)
+        user.tap("Auswählen"); user.expect("2 von 10", timeout: 15); user.settle()
         openShown(user); user.tap(user.app.buttons["Sichern"].firstMatch)
         // Beim ersten Mal fragt iOS. Dann antwortet der Test wie ein Mensch.
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard"), done = user.element("Bild gesichert")
         let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN {'Erlauben', 'Hinzufügen erlauben', 'OK', 'Allow'}")).firstMatch, end = Date().addingTimeInterval(60)
         while Date() < end, !done.exists { if allow.exists { allow.tap() }; Thread.sleep(forTimeInterval: 0.5) }
         XCTAssertTrue(done.exists, "Das Foto kommt nicht in die Fotos-App"); user.photograph("foto-in-fotos", in: self)
+
+        // Eines löschen: Mit nur noch einem Foto verschwindet der Streifen, der Hinweis kommt nicht noch einmal.
+        Bediener.release(.meldung); XCTAssertTrue(done.waitForNonExistence(timeout: 10), "„Bild gesichert“ bleibt stehen"); user.settle()
+        removeShown(user)
+        XCTAssertTrue(user.app.buttons["Foto löschen"].firstMatch.isThere(within: 8), "Nach dem Löschen fehlt das andere Foto"); user.settle()
+        XCTAssertFalse(done.exists, "Nach dem Löschen steht wieder „Bild gesichert“ da")
+        closeShown(user)
+        XCTAssertFalse(done.exists, "Auf der Fotoseite steht „Bild gesichert“ noch einmal da")
+    }
+
+    /// „Wiederholungen eintragen“ auf dem Sperrbildschirm, während Kamera oder Fotos über der Seite liegen: Das Feld öffnet sich, sobald sie zu sind.
+    func testWiederholungenNachDerKamera() {
+        let user = beginWithPhotos(), keyboard = user.app.keyboards.firstMatch
+        user.tap("Aufwärmsatz 1 starten"); user.expect("Aufwärmsatz 1 läuft"); user.settle()
+        openCamera(user)
+        Bediener.call("lichtstand.wiederholungen.getippt"); user.settle()
+        XCTAssertTrue(shutter(user).exists && !keyboard.exists, "Der Tipp unterbricht die Kamera")
+        user.tap(user.app.buttons["Schließen"].firstMatch) { shutter(user).waitForNonExistence(timeout: 8) }
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "Nach der Kamera öffnet sich das Feld nicht"); user.settle(); user.photograph("foto-feld-danach", in: self)
+        user.tap(user.app.buttons["Weiter"].firstMatch) { keyboard.waitForNonExistence(timeout: 8) }; user.settle()
+
+        openPhotos(user); user.tap("Auswählen"); user.expect("1 von 10", timeout: 15); user.settle()
+        openShown(user)
+        Bediener.call("lichtstand.wiederholungen.getippt"); user.settle()
+        closeShown(user)
+        XCTAssertTrue(user.element("1 von 10").exists && !keyboard.exists, "Das Feld öffnet sich unter der Fotoseite")
+        user.tap(closeButton("Fotos", user)) { user.element("1 von 10").waitForNonExistence(timeout: 8) }
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "Nach den Fotos öffnet sich das Feld nicht")
     }
 
     /// Ein behaltenes Foto übersteht den Neustart mitten im Training und geht mit „Alle eigenen Daten löschen“.
@@ -112,6 +142,10 @@ extension KraftTests {
         XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
         user.tap(question.buttons["Beenden und sichern"]) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }; user.settle()
         user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
+        let removal = user.app.alerts["Training löschen?"]
+        user.tap(user.app.buttons["Training löschen"].firstMatch) { removal.waitForExistence(timeout: 8) }
+        user.expect("Sätze, Werte und das Foto verschwinden."); user.settle(); user.photograph("foto-abschluss-loeschen", in: self)
+        user.tap(removal.buttons["Abbrechen"]) { removal.waitForNonExistence(timeout: 8) }; user.settle()
         user.tap(user.app.buttons["Training ansehen"].firstMatch) { user.app.buttons["Optionen für das Training"].firstMatch.waitForExistence(timeout: 8) }
         user.settle(); user.expect("Foto von"); user.photograph("foto-streifen", in: self); seeSmall(user, "am Fotostreifen")
         user.tap("Foto hinzufügen"); user.expect("1 von 10"); user.tap("Auswählen"); user.expect("2 von 10", timeout: 15); user.settle()
@@ -165,6 +199,12 @@ extension KraftTests {
         user.tap("Ganzkörper A starten"); user.expect("Training ändern"); user.settle()
         return user
     }
+    /// Was unter den Fotos auf der Fotoseite steht, der Reihe nach.
+    private func titles(_ user: Bediener) -> [String] {
+        let found = user.app.staticTexts.matching(identifier: "foto-titel")
+        XCTAssertTrue(found.firstMatch.waitForExistence(timeout: 8), "Unter den Fotos steht nichts")
+        return found.allElementsBoundByIndex.map(\.label)
+    }
     private func shutter(_ user: Bediener) -> XCUIElement { user.app.buttons["ausloeser"].firstMatch }
     private func closeButton(_ page: String, _ user: Bediener) -> XCUIElement { user.app.navigationBars[page].buttons["Schließen"].firstMatch }
     private func openCamera(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
@@ -191,6 +231,12 @@ extension KraftTests {
     private func openShown(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         user.tap(user.element("Foto von", in: .button), file: file, line: line) { user.app.buttons["Sichern"].firstMatch.waitForExistence(timeout: 10) }
         user.settle()
+    }
+    /// Zurück auf die Fotoseite.
+    private func closeShown(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        guard let close = user.front(user.app.buttons.matching(identifier: "Schließen")) else { return XCTFail("„Schließen“ fehlt am großen Foto", file: file, line: line) }
+        user.tap(close, file: file, line: line) { user.app.buttons["Sichern"].firstMatch.waitForNonExistence(timeout: 8) }
+        user.expect(" von 10", file: file, line: line); user.settle()
     }
     private func removeShown(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let question = user.app.alerts["Foto löschen?"]

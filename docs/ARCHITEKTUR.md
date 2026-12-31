@@ -103,7 +103,7 @@ Reihenfolge überall: zuerst die Datei, dann der Eintrag. So bleibt nach einem A
 **Trainingsfotos** (`App/Kern/Trainingsfotos.swift`) gehören zur Kennung ihres Trainings, höchstens zehn je Training, ohne Eintrag am Training selbst: Kein Weg, auf dem ein Training die App verlässt, kann sie deshalb mitnehmen. Was unter einem Foto steht („Pause, Bankdrücken“), rechnet `StrengthSession.photoMoment(at:)` aus seiner Zeit und den Satzzeiten. In die Gerätesicherung kommen sie nur, wenn die Person es unter „Trainingsfotos“ einschaltet. Im Export heißen sie nach ihrer Zeit.
 
 - `FotoAufnahme` ist die Aufnahmeseite: Kamera, Vorschau mit „Nochmal“ und „Behalten“, Ausweg ohne Kamera. Sie weiß nichts vom Training: Hinweis, Kapsel oben, Weg zu den Fotos und das Sichern gibt der Aufrufer hinein. `TrainingKamera` macht daraus die Seite für ein Training.
-- `KameraGeraet` hält `AVCaptureSession` in einer eigenen Warteschlange und fasst den Ton nicht an, damit Musik und Pausenton bleiben. Im Simulator gibt es keine Kamera, dort liefert `FotoBeispiel` die Fotos, nur im Debug-Bau.
+- `KameraGeraet` hält `AVCaptureSession` in einer eigenen Warteschlange und fasst den Ton nicht an, damit Musik und Pausenton bleiben. Liegt ein Blatt darüber (`isCovered`), ruht die Kamera. Im Simulator gibt es keine Kamera, dort liefert `FotoBeispiel` die Fotos, nur im Debug-Bau.
 - `TrainingsfotosSeite` zeigt alle Fotos eines Trainings, `FotoGross` eines davon, `Fotostreifen(session:)` ist der Baustein für die Seite eines beendeten Trainings und braucht nur das Training.
 - `Fotosicherung` ist der einzige Weg in die Fotos-App und fragt nur nach dem Recht, etwas hinzuzufügen. Ausgewählt wird mit der Auswahl von iOS, die braucht kein Recht.
 

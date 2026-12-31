@@ -220,6 +220,8 @@ private struct OffenesTraining: ViewModifier {
     @Environment(AppRouter.self) private var router
     func body(content: Content) -> some View {
         content.onChange(of: model.openSession?.id, initial: true) { TrainingAblauf.shared.follow(model, router) }
+            // Lag noch etwas über der Trainingsseite, merkt sie selbst nicht, dass sie mit ihm verschwindet. Der Bildschirm bliebe sonst an.
+            .onChange(of: router.sheet?.isTraining == true) { _, isOpen in if !isOpen { KraftView.setVisible(false) } }
     }
 }
 
