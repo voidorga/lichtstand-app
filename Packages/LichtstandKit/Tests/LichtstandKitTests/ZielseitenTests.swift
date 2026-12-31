@@ -40,7 +40,7 @@ import Testing
         for kcal in [1450.0, 1500, 2347, 2500, 4900, 5600] {
             for target in [nil, 70.0, 79.5, 95] {
                 var p = adult; p.weightGoalKg = target
-                let records = burned(kcal), energy = suggest(from: p, records).energy, report = try #require(run(records, profile: p).days[lastDay]?.nutrition)
+                let records = burned(kcal), energy = suggest({ _ in }, records, from: p).energy, report = try #require(run(records, profile: p).days[lastDay]?.nutrition)
                 #expect(energy.source == .burned && energy.kcal == report.goal.kcal && energy.automatic == energy.kcal)
                 #expect(energy.steps.first?.value == "\(Text.number(energy.base)) kcal" && energy.steps.last?.value == "\(Text.number(report.goal.kcal)) kcal")
                 #expect((energy.base + energy.change == energy.kcal) == (energy.stepsNote == nil), "\(kcal), Ziel \(String(describing: target))")
