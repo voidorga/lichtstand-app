@@ -237,7 +237,7 @@ final class UebungenTests: XCTestCase {
     }
     private func pulse(_ user: Bediener) -> String { user.app.buttons["trainingsleiste"].firstMatch.value as? String ?? "" }
     /// Ein Eintrag im Menü. Sein Name beginnt mit dem Gerät, dahinter steht der zweite Text.
-    private func choice(_ name: String, _ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch }
+    private func choice(_ name: String, _ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != 48", name)).firstMatch }
     private func choose(_ name: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let item = choice(name, user), device = user.element("Gerät", in: .button)
         XCTAssertTrue(item.waitForExistence(timeout: 8), "„\(name)“ fehlt im Menü", file: file, line: line)

@@ -15,7 +15,7 @@ struct KraftLaufend: View {
         case controls, main, list
         static var first: Page {
             #if DEBUG
-            if [.steuerung, .pausiert].contains(Pruefansicht.training) { return .controls }
+            if Pruefansicht.training == .steuerung || Pruefansicht.training == .pausiert { return .controls }
             if Pruefansicht.training == .uebungen { return .list }
             #endif
             return .main
