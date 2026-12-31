@@ -1,0 +1,289 @@
+import XCTest
+
+/// Das Training als Blatt und als kleine Leiste über den Bereichen. Eine Pause endet hier nur auf Zuruf (`-meldung-steht`), keine Prüfung hängt an Sekunden.
+@MainActor
+final class KraftLeisteTests: XCTestCase {
+    private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    private static let own = ["-eigene", "-zugriffgefragt", "-meldung-steht"]
+    override func setUp() { continueAfterFailure = false }
+
+    /// In jedem Zustand steht dort, was dran ist. Play und „Weiter trainieren“ öffnen die Seite, der Haken lässt sie klein.
+    func testZustaende() {
+        let user = begin()
+        shrink(user)
+        see(user, "Als Nächstes Kniebeuge, Aufwärmsatz 1", step: "Aufwärmsatz 1 starten", "kraftleiste-bereit")
+        // Neben der Leiste bleibt vom Gespräch nur die Kugel, und jeder Bereich zeigt beides.
+        XCTAssertLessThan(orb(user).frame.width, 80, "Die Frageleiste steht noch ganz da")
+        XCTAssertLessThan(orb(user).frame.maxX, bar(user).frame.minX, "Die Kugel steht nicht links von der Leiste")
+        user.open(tab: "Übersicht"); XCTAssertTrue(bar(user).waitForExistence(timeout: 8), "In einem anderen Bereich fehlt das Training")
+        user.settle(); user.photograph("kraftleiste-uebersicht", in: self)
+
+        press(user); grown(user); user.expect("Aufwärmsatz 1 läuft")
+        shrink(user)
+        see(user, "Kniebeuge, Aufwärmsatz 1 läuft", step: "Aufwärmsatz 1 abhaken", "kraftleiste-satz")
+        press(user)
+        see(user, "Pause, danach Kniebeuge, Aufwärmsatz 2", step: "Aufwärmsatz 2 starten", "kraftleiste-pause")
+        XCTAssertFalse(user.element("Training ändern").exists, "Der Haken in der Leiste öffnet das Training")
+        Bediener.release(.meldung)
+        see(user, "Als Nächstes Kniebeuge, Aufwärmsatz 2", step: "Aufwärmsatz 2 starten", "kraftleiste-pause-vorbei")
+
+        open(user)
+        user.tap("Training ändern"); user.tap("Training pausieren"); user.expect("Weiter trainieren"); user.settle()
+        shrink(user)
+        see(user, "Ganzkörper A, pausiert", step: "Weiter trainieren", "kraftleiste-angehalten")
+        let still = bar(user).value as? String
+        user.settle(); user.settle()
+        XCTAssertEqual(bar(user).value as? String, still, "Die Uhr läuft weiter, obwohl das Training angehalten ist")
+        press(user); grown(user)
+        XCTAssertTrue(user.element("Dauer, pausiert").waitForNonExistence(timeout: 8), "Das Training steht noch still")
+    }
+
+    /// Ohne Übung und mit lauter erledigten Sätzen gibt es nichts zu starten, dann fehlt der Knopf.
+    func testLeerUndAllesErledigt() {
+        let user = begin("Freies Training")
+        shrink(user)
+        see(user, "Freies Training. Dauer", step: nil, "kraftleiste-leer")
+        open(user)
+        guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
+        user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+        for _ in 0..<12 where !user.app.buttons["Zum Abschluss"].exists { user.tap("Nächsten Satz starten"); user.expect("Satz abhaken"); user.tap("Satz abhaken"); user.settle() }
+        user.expect("Zum Abschluss")
+        shrink(user)
+        see(user, "Alle Sätze erledigt", step: nil, "kraftleiste-erledigt")
+        open(user); user.tap("Zum Abschluss"); user.expect("Training sichern")
+        user.tap("Training sichern")
+        XCTAssertTrue(user.element("Training ändern").waitForNonExistence(timeout: 10), "Nach dem Sichern bleibt das Training offen")
+        gone(user, "nach dem Sichern"); user.settle(); user.photograph("kraftleiste-gesichert", in: self)
+    }
+
+    /// Der zweite Tipp eines Doppeltipps zählt nirgends.
+    func testDoppeltipp() {
+        let user = begin()
+        shrink(user)
+        step(user).doubleTap(); Thread.sleep(forTimeInterval: 3)
+        grown(user); user.expect("Aufwärmsatz 1 läuft")
+        shrink(user)
+        step(user).doubleTap(); Thread.sleep(forTimeInterval: 3)
+        says(user, "Pause, danach Kniebeuge, Aufwärmsatz 2")
+        bar(user).doubleTap(); Thread.sleep(forTimeInterval: 3)
+        grown(user); user.expect("Pause läuft"); user.expect("Aufwärmsatz 2 starten")
+        user.settle(); user.photograph("kraftleiste-doppeltipp", in: self)
+    }
+
+    /// Kugel, Plus und jedes Blatt gehen auch neben dem Training, danach steht es noch da.
+    func testAndereBlaetter() {
+        let user = begin()
+        user.tap("Aufwärmsatz 1 starten"); user.expect("Aufwärmsatz 1 läuft")
+        shrink(user)
+        user.tap(orb(user)) { user.app.descendants(matching: .any)["eingabe"].firstMatch.waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("kraftleiste-assistent", in: self)
+        user.tap("Schließen")
+        XCTAssertTrue(user.app.descendants(matching: .any)["eingabe"].firstMatch.waitForNonExistence(timeout: 10)); user.settle()
+        says(user, "Kniebeuge, Aufwärmsatz 1 läuft")
+        user.open(tab: "Eintragen"); user.settle(); user.photograph("kraftleiste-plus", in: self)
+        user.tap("250 ml"); user.expect("250 ml Wasser eingetragen"); user.settle(); user.photograph("kraftleiste-meldung", in: self)
+        Bediener.release(.meldung)
+        says(user, "Kniebeuge, Aufwärmsatz 1 läuft")
+        // Mitten im Training getippt: Die Mitteilung zu einer Änderung geht vor, auch über einem Blatt des Trainings.
+        open(user)
+        user.tap("Training ändern"); user.tap("Reihenfolge ändern")
+        XCTAssertTrue(user.sheetTitle("Reihenfolge").waitForExistence(timeout: 8)); user.settle()
+        interrupt(user, picture: "kraftleiste-mitteilung")
+        says(user, "Kniebeuge, Aufwärmsatz 1 läuft")
+        open(user); user.expect("Aufwärmsatz 1 läuft")
+
+        // Mitten im Schreiben: Der angefangene Rückblick steht danach wieder da. Erst das X verwirft ihn.
+        user.tap("Rückblick hinzufügen"); XCTAssertTrue(user.sheetTitle("Rückblick").waitForExistence(timeout: 10)); user.settle()
+        user.type("Lief rund", into: reflection(user)); user.settle()
+        interrupt(user)
+        open(user); user.tap("Rückblick hinzufügen")
+        XCTAssertTrue(user.sheetTitle("Rückblick").waitForExistence(timeout: 10)); user.settle()
+        XCTAssertEqual(reflection(user).value as? String, "Lief rund", "Der angefangene Rückblick ist weg"); user.photograph("kraftleiste-entwurf", in: self)
+        user.tap(user.app.buttons["Abbrechen"].firstMatch) { user.sheetTitle("Rückblick").waitForNonExistence(timeout: 8) }
+        user.settle(); user.tap("Rückblick hinzufügen")
+        XCTAssertTrue(user.sheetTitle("Rückblick").waitForExistence(timeout: 10)); user.settle()
+        XCTAssertNotEqual(reflection(user).value as? String, "Lief rund", "Ein verworfener Rückblick kommt zurück")
+        user.tap(user.app.buttons["Abbrechen"].firstMatch) { user.sheetTitle("Rückblick").waitForNonExistence(timeout: 8) }
+    }
+
+    /// Läuft schon ein Training, öffnet jeder Start dieses, und kein zweites beginnt.
+    func testZweiterStart() {
+        let user = begin()
+        user.tap("Aufwärmsatz 1 starten"); user.expect("Aufwärmsatz 1 läuft")
+        shrink(user)
+        user.tap("Freies Training"); grown(user)
+        user.expect("Aufwärmsatz 1 läuft")
+        XCTAssertFalse(user.element("Womit fängst du an?").exists, "Ein zweites Training hat begonnen")
+        user.settle(); user.photograph("kraftleiste-zweiter-start", in: self)
+    }
+
+    /// Fehlen die Wiederholungen, bleibt der Satz offen, und das Training geht mit dem Feld dafür auf.
+    func testWiederholungenFehlen() {
+        let user = begin()
+        user.tap("Aufwärmsatz 1 starten"); user.expect("Aufwärmsatz 1 läuft")
+        let reps = user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN {49, 52}", "Aufwärmsatz 1, Wiederholungen")).firstMatch
+        user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3), into: reps, at: reps.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
+        user.tap(user.app.buttons["Weiter"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
+        shrink(user)
+        press(user); grown(user)
+        user.expect("Trag zuerst die Wiederholungen ein.")
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 10), "Das fehlende Feld öffnet sich nicht")
+        user.settle(); user.photograph("kraftleiste-wiederholungen-fehlen", in: self)
+    }
+
+    /// Über einem Blatt ging auf der Planseite kein Menü auf. In der Übungsauswahl über dem Training müssen beide Filter gehen.
+    func testAuswahlImBlatt() {
+        let user = begin()
+        user.tap("Training ändern"); user.tap("Übung hinzufügen")
+        XCTAssertTrue(user.sheetTitle("Übungen").waitForExistence(timeout: 10)); user.settle()
+        user.tap("Muskel")
+        XCTAssertTrue(user.app.buttons["Waden"].waitForExistence(timeout: 8), "Das Menü für den Muskel geht nicht auf"); user.settle()
+        user.photograph("kraftleiste-auswahl-muskel", in: self)
+        user.tap(user.app.buttons["Waden"]) { user.element("Treffer").waitForExistence(timeout: 8) }
+        user.settle(); user.tap("Gerät")
+        XCTAssertTrue(user.app.buttons["Kurzhantel"].waitForExistence(timeout: 8), "Das Menü für das Gerät geht nicht auf"); user.settle()
+        user.photograph("kraftleiste-auswahl-geraet", in: self)
+        user.tap(user.app.buttons["Kurzhantel"]) { user.app.buttons["Gerät"].waitForNonExistence(timeout: 8) }
+        XCTAssertTrue(user.sheetTitle("Übungen").exists, "Nach dem Filtern ist die Auswahl zu"); user.settle()
+        user.tap("Abbrechen"); XCTAssertTrue(user.sheetTitle("Übungen").waitForNonExistence(timeout: 8)); grown(user)
+    }
+
+    /// Nach einem Neustart steht das Training als Leiste da. „Alle eigenen Daten löschen“ nimmt es mit, auch nach dem nächsten Start.
+    func testNeustartUndLoeschen() {
+        var user = beginOwn()
+        user = Bediener("training", options: Self.own)
+        says(user, "Freies Training. Dauer", timeout: 40)
+        XCTAssertFalse(user.element("Training ändern").exists, "Nach dem Neustart liegt das Training über der App")
+        user.settle(); user.photograph("kraftleiste-neustart", in: self)
+        // Beim Löschen läuft noch eine Pause. Endet sie danach, sichert das Training ein letztes Mal, genau das brächte es zurück.
+        open(user); user.tap("Übung hinzufügen")
+        let search = user.app.searchFields.firstMatch
+        XCTAssertTrue(search.isThere(within: 15)); user.type("Unterarmstütz", into: search)
+        user.tap("Unterarmstütz"); user.tap(user.app.buttons["1 hinzufügen"].firstMatch) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
+        shrink(user); says(user, "Pause, danach Unterarmstütz")
+
+        user.open(tab: "Übersicht"); user.tap("Einstellungen")
+        user.tap("Alle eigenen Daten löschen"); user.expect("Alle eigenen Daten löschen?"); user.tap(user.app.alerts.buttons["Löschen"])
+        XCTAssertTrue(user.app.alerts.firstMatch.waitForNonExistence(timeout: 8)); gone(user, "nach dem Löschen")
+        Bediener.release(.meldung)
+        user.settle(); user.settle(); user.photograph("kraftleiste-geloescht", in: self)
+        // Hier zeigt die App die Einrichtung, dort fehlt die Leiste immer. Erst der Neustart zeigt die Bereiche wieder und damit, was in den Daten steht.
+        user = Bediener("training", options: Self.own)
+        XCTAssertTrue(orb(user).waitForExistence(timeout: 40)); user.settle()
+        gone(user, "nach dem Löschen und einem Neustart"); XCTAssertGreaterThan(orb(user).frame.width, 150, "Die Frageleiste ist nicht wieder ganz da")
+    }
+
+    /// Ein Training gehört zu seinen Daten: Mit Beispieldaten steht das eigene nicht da, danach ist es noch offen. Eines aus den Beispieldaten kommt nie in die eigenen.
+    func testDatenwechsel() {
+        let user = beginOwn()
+        switchData(user)
+        user.expect("Du siehst Beispieldaten", timeout: 40); gone(user, "in den Beispieldaten")
+        user.open(tab: "Fitness"); user.tap("Ganzkörper A starten"); user.expect("Training ändern"); user.settle()
+        shrink(user); says(user, "Als Nächstes Kniebeuge, Aufwärmsatz 1")
+        user.open(tab: "Übersicht"); switchData(user)
+        XCTAssertTrue(user.element("Du siehst Beispieldaten").waitForNonExistence(timeout: 40))
+        says(user, "Freies Training. Dauer", timeout: 40)
+        user.settle(); user.photograph("kraftleiste-eigene-daten", in: self)
+        open(user); user.expect("Womit fängst du an?")
+        user.tap("Fertig")
+        let question = user.app.alerts["Training beenden?"], discard = user.app.alerts["Training verwerfen?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
+        user.tap(question.buttons["Training verwerfen"]) { discard.waitForExistence(timeout: 8) }
+        user.settle(); user.tap(discard.buttons["Verwerfen"]) { user.element("Training ändern").waitForNonExistence(timeout: 10) }
+        gone(user, "nach dem Verwerfen")
+    }
+
+    /// In größter Schrift passen Name, Zeit und Knopf nebeneinander.
+    func testGrosseSchrift() {
+        let user = begin(options: Self.large)
+        shrink(user)
+        see(user, "Als Nächstes Kniebeuge, Aufwärmsatz 1", step: "Aufwärmsatz 1 starten", "riesig-kraftleiste-bereit")
+        press(user); grown(user); user.expect("Aufwärmsatz 1 läuft"); shrink(user)
+        see(user, "Kniebeuge, Aufwärmsatz 1 läuft", step: "Aufwärmsatz 1 abhaken", "riesig-kraftleiste-satz")
+        press(user)
+        see(user, "Pause, danach Kniebeuge, Aufwärmsatz 2", step: "Aufwärmsatz 2 starten", "riesig-kraftleiste-pause")
+        open(user)
+        user.tap("Training ändern"); user.tap("Training pausieren"); user.expect("Weiter trainieren"); user.settle(); shrink(user)
+        see(user, "Ganzkörper A, pausiert", step: "Weiter trainieren", "riesig-kraftleiste-angehalten")
+    }
+
+    // MARK: Hilfen
+
+    private func begin(_ start: String = "Ganzkörper A starten", options: [String] = []) -> Bediener {
+        let user = Bediener("training", options: ["-meldung-steht", "-umbruch"] + options)
+        user.tap(start)
+        user.expect("Training ändern"); user.settle()
+        return user
+    }
+    /// Ein freies Training in leeren eigenen Daten, schon verkleinert.
+    private func beginOwn() -> Bediener {
+        let user = Bediener("training", options: ["-frisch"] + Self.own)
+        user.tap("Freies Training"); user.expect("Womit fängst du an?"); user.settle()
+        shrink(user); user.open(tab: "Übersicht"); user.settle()
+        return user
+    }
+    private func switchData(_ user: Bediener) {
+        user.tap("Einstellungen")
+        user.toggle("Demo-Modus")
+        XCTAssertTrue(user.app.navigationBars["Einstellungen"].waitForNonExistence(timeout: 10), "Der Demo-Modus schaltet nicht um")
+        user.settle()
+    }
+
+    private func bar(_ user: Bediener) -> XCUIElement { user.app.buttons["training-klein"].firstMatch }
+    private func step(_ user: Bediener) -> XCUIElement { user.app.buttons["training-klein-schritt"].firstMatch }
+    private func orb(_ user: Bediener) -> XCUIElement { user.app.buttons["Frag Lichtstand etwas"].firstMatch }
+
+    private func shrink(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        user.tap("Training verkleinern", file: file, line: line)
+        XCTAssertTrue(bar(user).waitForExistence(timeout: 10), "Das Training ist nicht als Leiste da", file: file, line: line)
+        XCTAssertTrue(user.element("Training ändern").waitForNonExistence(timeout: 10), "Das Training liegt noch über der App", file: file, line: line)
+        user.settle()
+        // Gegenprobe zu `grown`: Offen da ist sie zu bedienen.
+        XCTAssertTrue(user.isReachable(bar(user)), "Die kleine Leiste ist nicht zu bedienen", file: file, line: line)
+    }
+    private func open(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        user.tap(bar(user), file: file, line: line) { user.element("Training ändern").waitForExistence(timeout: 10) }
+        grown(user, file: file, line: line)
+    }
+    private func grown(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        user.expect("Training ändern", timeout: 10, file: file, line: line)
+        // Im Baum steht sie weiter, das Blatt liegt darüber und sperrt sie.
+        user.settle()
+        let end = Date(timeIntervalSinceNow: 8)
+        while user.isReachable(bar(user)) || user.isReachable(step(user)), Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertFalse(user.isReachable(bar(user)) || user.isReachable(step(user)), "Die kleine Leiste ist unter dem offenen Training noch zu bedienen", file: file, line: line)
+    }
+    private func press(_ user: Bediener) { user.tap(step(user)) }
+    /// Jemand tippt die Mitteilung zu einer Änderung an und schließt deren Blatt wieder. Vom Training bleibt die Leiste.
+    private func interrupt(_ user: Bediener, picture: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        Bediener.call("lichtstand.aenderung.getippt")
+        XCTAssertTrue(user.sheetTitle("Änderungen").waitForExistence(timeout: 15), "Über dem Training kommt das Blatt der Mitteilung nicht", file: file, line: line)
+        XCTAssertTrue(user.element("Training ändern").waitForNonExistence(timeout: 8), "Unter dem Blatt liegt das Training noch offen", file: file, line: line)
+        user.settle()
+        if let picture { user.photograph(picture, in: self) }
+        user.tap("Schließen")
+        XCTAssertTrue(user.sheetTitle("Änderungen").waitForNonExistence(timeout: 8), "Das Blatt der Mitteilung bleibt offen", file: file, line: line)
+        user.settle()
+    }
+    private func reflection(_ user: Bediener) -> XCUIElement {
+        user.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN {49, 52}", "Rückblick")).firstMatch
+    }
+
+    private func says(_ user: Bediener, _ text: String, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line) {
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", text), object: bar(user))
+        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: timeout), .completed, "Die Leiste sagt nicht „\(text)“, sondern „\(bar(user).exists ? bar(user).value as? String ?? "" : "nichts")“", file: file, line: line)
+    }
+    private func see(_ user: Bediener, _ text: String, step name: String?, _ picture: String, file: StaticString = #filePath, line: UInt = #line) {
+        says(user, text, file: file, line: line)
+        if let name { XCTAssertEqual(step(user).label, name, "Der Knopf passt nicht zum Zustand", file: file, line: line) }
+        else { XCTAssertFalse(step(user).exists, "Ein Knopf steht da, der nichts startet", file: file, line: line) }
+        user.settle(); user.photograph(picture, in: self)
+        for target in [orb(user), bar(user)] + (name == nil ? [] : [step(user)]) {
+            XCTAssertTrue(target.frame.width >= 43.5 && target.frame.height >= 43.5, "„\(target.label)“ ist zu klein: \(target.frame)", file: file, line: line)
+        }
+    }
+    private func gone(_ user: Bediener, _ when: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(bar(user).waitForNonExistence(timeout: 10), "Das Training steht noch da, \(when)", file: file, line: line)
+    }
+}

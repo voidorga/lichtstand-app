@@ -397,7 +397,6 @@ private struct DatenAbschnitt: View {
         Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()
         router.sheet = nil; router.section = .heute
         Reminders.cancelAll()
-        KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
         server.setConsent(false)
         let isErased = await app.eraseAll()
         Kartenvorrat.shared.clear()
