@@ -40,10 +40,14 @@ struct KraftKonfetti: View, Animatable {
         guard age > 0 else { return }
         let fallen: Double = Self.fall.value(at: min(age / 1.5, 1)), end: Double = max(0, (time - 0.65) / 0.35)
         let size = piece.isRound ? CGSize(width: 6, height: 6) : CGSize(width: 9, height: 5)
-        let x: Double = piece.across * width + size.width / 2, y: Double = piece.top + size.height / 2 - 190 * (1 - fallen) + 46 * end * end
+        let halfWidth = Double(size.width) / 2, halfHeight = Double(size.height) / 2
+        let above: Double = 190 * (1 - fallen), sunk: Double = 46 * end * end
+        let x: Double = piece.across * width + halfWidth
+        let y: Double = piece.top + halfHeight - above + sunk
         var copy = context
         copy.translateBy(x: x, y: y)
-        copy.rotate(by: .degrees(piece.turn + 220 * (1 - fallen) + 60 * end * end))
+        let turned: Double = piece.turn + 220 * (1 - fallen) + 60 * end * end
+        copy.rotate(by: .degrees(turned))
         copy.opacity = fallen * (1 - end)
         let box = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height), colors = Theme.Fitness.confetti
         copy.fill(piece.isRound ? Path(ellipseIn: box) : Path(roundedRect: box, cornerRadius: 1.5), with: .color(colors[piece.tone % colors.count]))
