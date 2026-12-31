@@ -84,8 +84,9 @@ final class AppModel {
     @ObservationIgnored private var demoDrinks: [LocalValue] = []
     /// Zuletzt gezeigte Seite, damit „Warum ist der Wert so?“ im Gespräch zur Seite passt.
     @ObservationIgnored var lastPage: ShownPage?
+    @ObservationIgnored private let strengthBook: StrengthBook
 
-    init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store; Startmessung.begin() }
+    init(health: HealthGateway = HealthGateway(), store: LocalStore = LocalStore()) { self.health = health; self.store = store; strengthBook = StrengthBook(store: health); Startmessung.begin() }
 
     private static var startDay: DayKey {
         #if DEBUG
@@ -157,6 +158,11 @@ final class AppModel {
         Startmessung.mark(.ownData)
         // Vor allem anderen: Abgelaufenes ist nie zu sehen, auch nicht, wenn die App lange zu war.
         if userData.prune(at: Gespraeche.now), isLoaded { save() }
+        // Weg darf der alte Merker erst, wenn sein Inhalt auf der Platte steht. Sonst übernimmt ihn der nächste Start.
+        if isLoaded, let old = AlterTrainingsmerker.data {
+            let isNew = userData.adoptOldTraining(old)
+            if !isNew { AlterTrainingsmerker.clear() } else if (try? await saveNow()) != nil { AlterTrainingsmerker.clear() }
+        }
         #if DEBUG
         if Pruefansicht.losesDocumentEntry { try? Dokumentmappe.store.add(Data("%PDF".utf8), as: UUID()) }
         #endif
@@ -326,14 +332,15 @@ final class AppModel {
                 try await Pruefansicht.failOnce()
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
-                let read = try await health.loadRecords(days: data.settings.historyDays, profile: data.profile, nightRound: health.nightRound)
+                let days = data.settings.historyDays
+                let read = try await health.loadRecords(days: days, profile: data.profile, nightRound: health.nightRound)
                 #if DEBUG
                 let loaded = Ladeprobe.completed(read)
                 #else
                 let loaded = read
                 #endif
                 Startmessung.mark(.healthRead)
-                guard accept(loaded, hasAccess: !needsHealthAccess, for: ticket) else { return }
+                guard accept(loaded, hasAccess: !needsHealthAccess, days: days, for: ticket) else { return }
                 takeCycle(cycleValues, for: cycleTicket)
                 await recalculation.calculateNow()
             } catch {
@@ -361,7 +368,7 @@ final class AppModel {
         if userData.needsSample(for: .today) {
             let day = DayKey.today
             let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
-            guard accept(demo.input.records, hasAccess: true, for: ticket) else { return false }
+            guard accept(demo.input.records, hasAccess: true, days: .max, for: ticket) else { return false }
             userData.show(sample: UserCollections(demo: demo), for: day)
             Pruefansicht.keepOnlyWatch(&userData); Pruefansicht.coverAge(&userData)
         }
@@ -371,8 +378,8 @@ final class AppModel {
     #endif
 
     /// Übernimmt ein Ladeergebnis. Kam währenddessen ein Eintrag dazu, bleibt die Anzeige, wie sie ist, und es wird neu geladen.
-    private func accept(_ loaded: [DayKey: DayRecord], hasAccess: Bool, for ticket: RecordCache.Ticket) -> Bool {
-        switch cache.take(loaded, hasAccess: hasAccess, for: ticket) {
+    private func accept(_ loaded: [DayKey: DayRecord], hasAccess: Bool, days: Int, for ticket: RecordCache.Ticket) -> Bool {
+        switch cache.take(loaded, hasAccess: hasAccess, days: days, for: ticket) {
         case .taken: return true
         case .outdated: refreshAgain = true; return false
         case .foreign: return false
@@ -421,7 +428,7 @@ final class AppModel {
         #endif
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
-            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm, pulsePeaks: data.pulsePeaks)
+            journal: data.journal, tags: data.tags, meals: data.meals, customExercises: data.customExercises, wakeAlarm: data.wakeAlarm, pulsePeaks: data.pulsePeaks, readDays: cache.readDays)
         var next = Calculation(input: input, manualWorkouts: data.manualWorkouts, localValues: data.localValues, bodyResults: data.bodyResults, efforts: data.efforts, now: clock)
         #if DEBUG
         next.isHeld = Pruefansicht.isHeld && phase == .ready
@@ -441,7 +448,7 @@ final class AppModel {
         guard !showsSamples else { return }
         let snapshot = Snapshot(output: output, day: .today, record: records[.today], profile: done.input.profile, now: done.now)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
-        let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
+        let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) { exercise($0) } }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now))
     }
@@ -460,13 +467,26 @@ final class AppModel {
     /// Jedes Ende des Ladens geht hier durch, sonst wartete `settled()` für immer.
     private func finishLoading(_ result: Phase) { phase = result; awaitsFirstValues = false; recalculation.finishLoading(); Startmessung.mark(.valuesShown) }
 
+    @ObservationIgnored private var isChanging = false
+    /// Eine Änderung in einer Änderung ist ein Fehler: Die äußere schreibt danach zurück, was sie sich vorher geholt hat.
+    private func changing(_ change: () -> Void) {
+        if isChanging { assertionFailure("Änderung in einer laufenden Änderung. Lösung: beide nacheinander aufrufen."); change(); return }
+        isChanging = true; change(); isChanging = false
+    }
+
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen. `isMarked` setzt nur `apply`: Eine Aktion hat die Herkunft ihrer Texte schon vermerkt.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, isMarked: Bool = false, _ change: (inout Value) -> Void) {
         let old = data.memories.lines
-        userData.change(path, isMarked: isMarked, change)
+        // Geändert wird eine Kopie: Liest `change` dabei das Modell, stürzte die App sonst ab (doppelter Zugriff auf `userData`). Es sieht dort den Stand davor.
+        // Zurück geht nur der eine Wert, damit im fertigen Bau eine Änderung mittendrin an einer anderen Sammlung bleibt.
+        var value = data[keyPath: path]
+        changing { change(&value) }
+        var new = userData
+        new.change(path, isMarked: isMarked) { $0 = value }
+        userData = new
         save()
-        let new = data.memories.lines.filter { !old.contains($0) }
-        if !new.isEmpty { Gespraeche.shared.know(new, self) }
+        let lines = data.memories.lines.filter { !old.contains($0) }
+        if !lines.isEmpty { Gespraeche.shared.know(lines, self) }
         if recompute { recalculation.request(after: .milliseconds(250)) }      // schnelle Eingaben zusammenfassen
     }
 
@@ -489,7 +509,12 @@ final class AppModel {
     }
 
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn gerade Beispieldaten zu sehen sind.
-    func changeUserData(_ change: (inout UserData) -> Void) { change(&userData); save() }
+    func changeUserData(_ change: (inout UserData) -> Void) {
+        var new = userData
+        changing { change(&new) }
+        userData = new
+        save()
+    }
 
     func save() {
         saveNumber += 1
@@ -657,14 +682,30 @@ final class AppModel {
         if workout.isManual { update(\.manualWorkouts) { list in if let i = list.firstIndex(where: { $0.id == workout.id }) { list[i].effort = effort } } }
         else { update(\.efforts) { $0[workout.id] = effort } }
     }
-    /// Beendetes Krafttraining sichern und als Training nach Apple Health schreiben.
-    func finishSession(_ session: StrengthSession) async {
+    /// Das neueste bekannte Gewicht, für geschätzte Energie.
+    var latestWeightKg: Double? { records.values.sorted { $0.day > $1.day }.lazy.compactMap(\.weightKg).first }
+
+    /// Beendetes Krafttraining sichern und als Training nach Apple Health schreiben. In der Trainingsdatei steht es schon, wenn diese Funktion zurückkehrt.
+    func finishSession(_ session: StrengthSession) {
         var done = session; if done.end == nil { done.end = Date() }
-        update(\.sessions) { list in list.removeAll { $0.id == done.id }; list.append(done) }
+        let final = done
+        update(\.sessions) { list in list.removeAll { $0.id == final.id }; list.append(final) }
         guard !showsSamples else { return }
-        do { try await health.saveStrengthSession(done, bodyWeightKg: records.values.sorted { $0.day > $1.day }.lazy.compactMap(\.weightKg).first) }
-        catch { reportUnsynced("Das Training", error) }
-        await refresh()
+        let saving = strengthBook.save(final, bodyWeightKg: latestWeightKg)
+        Task {
+            do { try await saving.value } catch { reportUnsynced("Das Training", error) }
+            await refresh()
+        }
+    }
+    /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
+    func deleteSession(_ id: UUID) {
+        guard let session = data.sessions.first(where: { $0.id == id }) else { return }
+        let all = data.sessions
+        if session.planTick != nil { update(\.plans, recompute: false) { $0.untick(session, among: all) } }
+        update(\.sessions) { $0.removeAll { $0.id == id } }
+        Task {
+            do { if try await strengthBook.delete(id) { await refresh() } } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
+        }
     }
 
     func finishOnboarding(profile: UserProfile, weather: Bool) async {
@@ -681,6 +722,7 @@ final class AppModel {
     /// Ob es geklappt hat. Wenn nicht, steht der Grund schon in `notice`.
     @discardableResult func eraseAll() async -> Bool {
         isErasing = true; defer { isErasing = false }
+        TrainingAblauf.shared.leave()
         dataGeneration += 1
         // Zuerst: Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
         KalenderZugang.shared.forget()
@@ -692,6 +734,7 @@ final class AppModel {
         do { try await store.erase(number: saveNumber); WeatherService.shared.stop(); return true }
         catch {
             userData = before; save(); recalculation.discard()
+            TrainingAblauf.shared.follow(self)
             await refresh()
             notice = "Löschen fehlgeschlagen: \(error.localizedDescription)"
             return false

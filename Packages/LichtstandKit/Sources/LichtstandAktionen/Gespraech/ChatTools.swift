@@ -10,6 +10,14 @@ struct OutgoingReply: Sendable, Equatable {
     /// Steht nach dem Sichern an der Stelle gelesener Termine.
     static let lostCalendar = OutgoingReply(ActionFailure.conflict(.init("Diese Termine sind nicht gespeichert. Lies den Kalender bei Bedarf noch einmal.", user: ReadActivity.unkeptNote)).reply, isError: true)
 
+    /// Antwort auf einen Aufruf beim Erstellen eines Plans. Dort gibt es nur Entwürfe, gesichert wird nichts.
+    init(draft result: Result<JSONValue, ActionFailure>) {
+        switch result {
+        case .success(let reply): self.init(reply)
+        case .failure(let failure): self.init(failure.reply, isError: true)
+        }
+    }
+
     func block(for call: ToolCall) -> JSONValue { block(id: call.id) }
     func block(id: String) -> JSONValue {
         var fields: [String: JSONValue] = ["type": "tool_result", "tool_use_id": .string(id), "content": .string(String(decoding: content.encoded(), as: UTF8.self))]

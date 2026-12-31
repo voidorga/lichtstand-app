@@ -5,7 +5,7 @@ import SwiftUI
 /// Hauptseite Fitness.
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
-    @State private var flow = TrainingAblauf()
+    private let flow = TrainingAblauf.shared
     @State private var day = DayKey.today
     @State private var picksDay = false
     @State private var page: Unterseite?
@@ -25,15 +25,8 @@ struct TrainingView: View {
                 .navigationDestination(item: $page) { page in destination(page) }
         }
         .environment(flow)
-        .fullScreenCover(item: $flow.running) { session in KraftView(session: session) }
         .sheet(item: $flow.entry) { preset in TrainingEintragenView(vorgabe: preset) }
         .sheet(isPresented: $picksDay) { TrainingTagesauswahl(day: $day) }
-        // Hängt an der ganzen Navigation, damit die Frage auch beim Start aus einer Unterseite erscheint.
-        .rueckfrage("Es läuft noch ein Training", isPresented: conflictShown, presenting: flow.conflict) { start in
-            Button("Weitermachen") { Haptic.tap.play(); flow.resume(model) }
-            Button("Verwerfen und neu beginnen", role: .destructive) { Haptic.tap.play(); flow.begin(start, model: model) }
-            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); flow.conflict = nil }
-        } message: { _ in Text("„\(model.openSession?.title ?? "")“ ist noch nicht beendet.") }
         .onChange(of: model.day) { old, new in day = day.following(from: old, to: new) }
     }
 
@@ -62,7 +55,7 @@ struct TrainingView: View {
         notes
         FremdeKarten(areas: [.training])
         HinweisStapel(items: Kartenvorrat.shared.items(model.trainingBriefings(on: day), on: .fitness, day: day, model)).id(day)
-        TrainingPlanAbschnitt(day: day)
+        TrainingPlanAbschnitt(day: day) { page = .plans }
         TrainingTag(day: day)
         TrainingRoutinen()
         // Ohne Apple Health und ohne eigene Einträge bleiben die Auswertungen weg, statt drei leere Karten zu zeigen.
@@ -74,12 +67,9 @@ struct TrainingView: View {
     }
 
     @ViewBuilder private var notes: some View {
-        if let open = model.openSession { TrainingWeitermachen(session: open) { flow.resume(model) } }
         LoadFailureNote()
         if model.needsHealthAccess, !model.hasFailed { TrainingHealthHinweis() }
     }
-
-    private var conflictShown: Binding<Bool> { Binding(get: { flow.conflict != nil }, set: { if !$0 { flow.conflict = nil } }) }
 }
 
 /// Eigene Trainings gehen auch ohne Apple Health, die der Uhr nicht.
@@ -90,30 +80,6 @@ private struct TrainingHealthHinweis: View {
             TrainingZeile(symbol: "heart.fill", title: "Zugriff erlauben", detail: "Dann erscheinen hier auch die Trainings deiner Uhr.") { TrainingPfeil() }.glassCard()
         }
         .buttonStyle(.card)
-    }
-}
-
-/// Offene Einheit fortsetzen, auch nach einem Neustart der App.
-private struct TrainingWeitermachen: View {
-    let session: StrengthSession, resume: () -> Void
-    private var sets: [StrengthSet] { session.blocks.flatMap(\.sets) }
-    private var done: Int { sets.filter(\.done).count }
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            HStack(spacing: 14) {
-                MiniRing(sets.isEmpty ? 0 : Double(done) / Double(sets.count), color: Theme.strength).frame(width: 44, height: 44)
-                    .overlay { Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Theme.strength).font(.system(size: 18)).accessibilityHidden(true) }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz("Läuft gerade").font(.footnote.weight(.semibold)).foregroundStyle(Theme.strength)
-                    Text.ganz(session.title).font(.headline).foregroundStyle(Theme.text)
-                    Text.ganz("\(done) von \(TrainingText.count(sets.count, "Satz", "Sätzen")) erledigt").font(.footnote).foregroundStyle(Theme.textSoft)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(session.start, style: .timer).scaledFigure(20, relativeTo: .headline).foregroundStyle(Theme.text).multilineTextAlignment(.trailing).frame(maxWidth: 96, alignment: .trailing)
-            }
-            TrainingHauptknopf("Weitermachen", symbol: "play.fill", action: resume)
-        }
-        .glassCard(featured: true)
     }
 }
 
@@ -208,9 +174,10 @@ private struct TrainingTagKapsel: View {
     private var mark: Mark {
         let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
         // Offenes geht vor: Ein Spaziergang hakt die geplante Krafteinheit nicht ab.
-        if let unit = units.first(where: { !completed.contains($0.id) }) { return day < .today ? .missed(unit.kind) : .planned(unit.kind) }
+        if let unit = units.first(where: { !completed.contains($0.id) && $0.isSkipped != true }) { return day < .today ? .missed(unit.kind) : .planned(unit.kind) }
         if let first = activities.first { return .done(first.kind) }
-        if let unit = units.first { return .done(unit.kind) }
+        if let unit = units.first(where: { completed.contains($0.id) }) { return .done(unit.kind) }
+        if let unit = units.first { return .missed(unit.kind) }
         // Ruhetag: im Plan frei, oder vergangen ohne Training.
         return day < .today || model.activePlan?.weekIndex(for: day) != nil ? .rest : .open
     }
@@ -228,7 +195,7 @@ private struct TrainingTagKapsel: View {
         switch mark {
         case .done: "Training erledigt"
         case .planned: "Training geplant"
-        case .missed: "geplant, noch offen"
+        case .missed: "Training ausgelassen"
         case .rest: "Ruhetag"
         case .open: "nichts geplant"
         }
@@ -270,6 +237,8 @@ private struct TrainingTagesauswahl: View {
 private struct TrainingPlanAbschnitt: View {
     @Environment(AppModel.self) private var model
     let day: DayKey
+    /// Öffnet die Seite an der Navigation. Ein Link hier verschwände mit dem Start des ersten Plans, während die Seite dahinter noch offen ist.
+    let openPlans: () -> Void
 
     var body: some View {
         TrainingAbschnitt("Trainingspläne") {
@@ -279,7 +248,7 @@ private struct TrainingPlanAbschnitt: View {
                 NavigationLink { PlanDetailView(planID: plan.id) } label: { PlanKarte(plan: plan, day: day) }.buttonStyle(.card)
                 GeaendertVon(planID: plan.id)
             } else {
-                NavigationLink { PlaeneView() } label: { choose }.buttonStyle(.card)
+                Button(action: openPlans) { choose }.buttonStyle(.card)
             }
         }
     }
@@ -347,15 +316,15 @@ private struct TrainingTag: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func look(_ kind: WorkoutKind, isCompleted: Bool) -> (dot: ActivityDot.State, word: String, color: Color) {
-        let color = kind.trainingColor, symbol = kind.trainingSymbol
+    private func look(_ unit: PlannedWorkout, isCompleted: Bool) -> (dot: ActivityDot.State, word: String, color: Color) {
+        let color = unit.kind.trainingColor, symbol = unit.kind.trainingSymbol
         if isCompleted { return (.done(symbol: symbol, color: color), "Erledigt", Theme.good) }
-        if day < .today { return (.missed(symbol: symbol), "Offen", Theme.textSoft) }
+        if day < .today || unit.isSkipped == true { return (.missed(symbol: symbol), "Ausgelassen", Theme.textSoft) }
         return (.planned(symbol: symbol, color: color), "Geplant", color)
     }
 
     private func planned(_ unit: PlannedWorkout, plan: TrainingPlan, isCompleted: Bool) -> some View {
-        let look = self.look(unit.kind, isCompleted: isCompleted)
+        let look = self.look(unit, isCompleted: isCompleted)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 ActivityDot(look.dot, size: 44)
@@ -367,7 +336,7 @@ private struct TrainingTag: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted)
             }
-            if !isCompleted, day <= .today || unit.kind.isStrength {
+            if !isCompleted, unit.isSkipped != true, day <= .today || unit.kind.isStrength {
                 TrainingHauptknopf(unit.kind.isStrength ? "Starten" : "Eintragen", symbol: unit.kind.isStrength ? "play.fill" : "plus") { flow.start(unit, plan: plan, day: day, model: model) }
             }
         }
@@ -377,6 +346,7 @@ private struct TrainingTag: View {
 
 /// Aktivität als Karte: Sportart, Titel, Zeit und die drei wichtigsten Werte.
 private struct TrainingAktivitaet: View {
+    @Environment(AppModel.self) private var model
     let workout: Workout
 
     var body: some View {
@@ -396,7 +366,7 @@ private struct TrainingAktivitaet: View {
     }
 
     private var values: [TrainingWerte.Wert] {
-        [TrainingWerte.Wert("Dauer", Format.duration(workout.minutes)), value("Puls", workout.averageHeartRate, unit: "S/min"), value("Anstrengung", workout.effort, unit: "von 10")]
+        [TrainingWerte.Wert("Dauer", Format.duration(model.activeMinutes(of: workout))), value("Puls", workout.averageHeartRate, unit: "S/min"), value("Anstrengung", workout.effort, unit: "von 10")]
     }
 
     private func value(_ label: String, _ number: Double?, unit: String) -> TrainingWerte.Wert {

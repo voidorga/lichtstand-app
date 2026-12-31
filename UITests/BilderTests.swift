@@ -79,7 +79,9 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Der Vorschlag wartet weiter, obwohl alles gelesen ist")
         user.expect("Rückgängig"); user.settle(); user.photograph("laden-uebernommen", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
-        user.expect("Pausiert, 1 von 2 Einheiten erledigt"); user.settle(); user.photograph("laden-plan-haken", in: self)
+        user.expect("Laufplan"); user.tap("Laufplan")
+        // Weiter geht es in der zweiten Woche: Der Lauf aus der ersten ist abgehakt.
+        user.expect("Pausiert: Woche 2 wartet auf dich"); user.settle(); user.photograph("laden-plan-haken", in: self)
         // Räumt Plan und Vorschlag für die anderen Tests weg.
         Bediener("heute", options: ["-frisch", "-eigene"]).settle()
     }
@@ -89,16 +91,16 @@ final class BilderTests: XCTestCase {
         let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-plan-wartet", "-ladefehler-einmal"])
         user.expect("Laden hat nicht geklappt", timeout: 30); user.tap("Erneut versuchen")
         user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
-        user.tap("Laufplan"); user.tap("Optionen für den Plan"); user.tap("Pausieren")
+        user.tap("Laufplan"); user.tap("Plan ändern"); user.tap("Pausieren")
         user.expect("liest gerade noch deine Trainings"); user.photograph("ladefehler-pausieren", in: self)
-        user.tap("Optionen für den Plan"); user.expect("Pausieren"); user.settle()
+        user.tap("Plan ändern"); user.expect("Pausieren"); user.settle()
         XCTAssertFalse(user.element("Pausieren", in: .button).isEnabled, "„Pausieren“ geht ein zweites Mal")
         // Ein Tipp neben das Menü schließt es.
         user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))); user.settle()
         Bediener.release(.laden)
         XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Das Pausieren wartet weiter, obwohl alles gelesen ist")
-        user.expect("Fortsetzen"); user.settle(); user.photograph("ladefehler-pausiert", in: self)
-        user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Pausiert, 1 von 2 Einheiten erledigt")
+        user.expect("Pausiert: Woche 2 wartet auf dich"); user.expect("Fortsetzen"); user.settle(); user.photograph("ladefehler-pausiert", in: self)
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Woche\u{A0}2\u{A0}von\u{A0}2")
         Bediener("heute", options: ["-frisch", "-eigene"]).settle()
     }
 
@@ -242,6 +244,39 @@ final class BilderTests: XCTestCase {
                 XCTContext.runActivity(named: "DIAGRAMMBILD \(screen) \(place): \(String(format: "%.4f", share * 100)) % anders") { _ in }
                 XCTAssertLessThan(share, 0.0005, "\(screen) \(place): Das Bild sieht anders aus als das Diagramm")
             }
+        }
+    }
+
+    /// Dasselbe im Bereich Fitness: Beim Rollen rechnet kein Diagramm mit, keine Glaskante zeichnet sich neu, und das Bild sieht aus wie das Diagramm.
+    func testRollenFitness() {
+        // Nur die ersten beiden haben Karten mit Glaskante, ohne sie zählt die App keine Neigungen. Die Übung passt in normaler Schrift fast ganz auf das große iPhone und rollt deshalb in großer.
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        for (screen, hasGlass, more) in [("training", true, []), ("trainingsdetail", true, []), ("trainingsbelastung", false, []), ("ausdauer", false, []), ("krafttraining", false, []), ("uebung", false, large)] as [(String, Bool, [String])] {
+            let user = Bediener(screen, options: ["-wackeln"] + more); user.settle()
+            for _ in 0..<10 where (user.drawings()?.pictures ?? 0) == 0 { user.settle() }
+            guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
+            XCTAssertGreaterThan(before.pictures, 0, "\(screen): Kein Diagramm hat ein Bild")
+            for _ in 0..<3 { user.app.swipeUp() }
+            for _ in 0..<3 { user.app.swipeDown() }
+            guard let after = user.drawings() else { XCTFail("\(screen): Die App antwortet nach dem Rollen nicht"); continue }
+            let tilts = after.tilts - before.tilts, rims = after.rims - before.rims, charts = after.charts - before.charts, distance = after.distance - before.distance
+            XCTContext.runActivity(named: "ROLLEN \(screen): \(distance) Punkte, \(tilts) Neigungen, \(rims) Kanten, \(charts) Diagramme") { _ in }
+            // Hin und zurück, gezählt wird nur, wo die Seite zur Ruhe kam.
+            XCTAssertGreaterThan(distance, 200, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
+            if hasGlass { XCTAssertGreaterThan(tilts, 10, "\(screen): Keine Neigung beim Rollen, so sagen die Glaskanten nichts") }
+            XCTAssertLessThan(rims, 10, "\(screen): Die Glaskanten zeichnen sich beim Rollen neu")
+            XCTAssertLessThan(charts, 60, "\(screen): Ein Diagramm rechnet beim Rollen mit, statt als Bild dazustehen")
+
+            var shots: [CGImage] = []
+            for (options, name) in [([], "lebendig"), (["-diagramm-bild"], "bild")] as [([String], String)] {
+                let still = Bediener(screen, options: options); still.settle()
+                for _ in 0..<10 where (still.drawings()?.pictures ?? 0) == 0 { still.settle() }
+                still.settle(); still.photograph("diagramm-\(screen)-\(name)", in: self)
+                shots += [still.app.screenshot().image.cgImage].compactMap { $0 }
+            }
+            guard shots.count == 2, let share = difference(shots[0], shots[1]) else { XCTFail("\(screen): Die Bilder lassen sich nicht vergleichen"); continue }
+            XCTContext.runActivity(named: "DIAGRAMMBILD \(screen): \(String(format: "%.4f", share * 100)) % anders") { _ in }
+            XCTAssertLessThan(share, 0.0005, "\(screen): Das Bild sieht anders aus als das Diagramm")
         }
     }
 
@@ -440,6 +475,27 @@ final class BilderTests: XCTestCase {
         let other = weights.element(boundBy: weights.element(boundBy: 0).isSelected ? 1 : 0)
         plates.feel("Segment") { plates.tap(other) }
         plates.feel("Segment, schon gewählt") { plates.tap(other) }
+
+        // Fitness: Play und Haken spielen am Knopf, der gesperrte zweite Tipp eines Doppeltipps nichts.
+        let lift = Bediener("training", options: ["-meldung-steht"]), running = lift.app
+        lift.feel("Training starten") { lift.tap("Ganzkörper A starten") }
+        lift.expect("Training ändern"); lift.settle()
+        lift.feel("Play am Satz") { lift.tap("Aufwärmsatz 1 starten") }
+        lift.expect("Aufwärmsatz 1 läuft")
+        lift.feel("Haken in der Leiste") { lift.tap("Satz abhaken") }
+        lift.expect("Pause läuft")
+        let play = running.buttons["Nächsten Satz starten"].firstMatch
+        XCTAssertTrue(play.isThere(within: 8), "Play in der Leiste fehlt")
+        lift.feel("Doppeltipp auf Play") { play.doubleTap() }
+        lift.expect("Aufwärmsatz 2 läuft"); lift.settle()
+        lift.feel("Menü des Trainings") { lift.tap("Training ändern") }
+        lift.feel("Pausieren im Menü") { lift.tap("Training pausieren") }
+        lift.expect("Weiter trainieren"); lift.settle()
+        lift.feel("Weiter in der Leiste") { lift.tap("Weiter trainieren") }
+        lift.settle()
+        lift.feel("Training verkleinern") { lift.tap("Training verkleinern") }
+        lift.settle()
+        lift.feel("Haken in der kleinen Leiste") { lift.tap(running.buttons["training-klein-schritt"].firstMatch) }
 
         let form = Bediener("coach", options: ["-server-nachgestellt", "text"]), choice = form.app.buttons["Antworten"].firstMatch
         form.settle()

@@ -369,7 +369,8 @@ vorschlag() {
 vorschlag "nur Doku" "Kein Mac nötig" docs/x.md README.md
 vorschlag "Labor" "'teile=[\"KIServer/testKanarie\",\"Labor/testKanarie\",\"Labor/testSeiten\",\"Labor/testBefundEintragen\"]'" App/Bereiche/Labor/LaborwerteView.swift
 vorschlag "Server" "testKanarie ist Pflicht" App/Kern/Server/ServerClient.swift
-vorschlag "gemeinsam" "'teile=[\"Ablauf/testMahlzeitEintragen\",\"Ablauf/testDetailsVonHeute\"]'" App/Kern/RootView.swift Packages/LichtstandKit/Sources/LichtstandUI/Theme.swift
+vorschlag "gemeinsam" "'teile=[\"Ablauf/testMahlzeitEintragen\",\"Ablauf/testDetailsVonHeute\"]'" App/Kern/Seitenfolge.swift Packages/LichtstandKit/Sources/LichtstandUI/Theme.swift
+vorschlag "Wurzel" "'teile=[\"KraftLeiste/testAndereBlaetter\",\"Ablauf/testPlusMenue\",\"Ablauf/testDetailsVonHeute\"]'" App/Kern/RootView.swift
 vorschlag "unbekannt" "  App/Bereiche/Neu/NeuView.swift" App/Bereiche/Neu/NeuView.swift
 vorschlag "unbekannt wird gebaut" "'teile=[\"Ablauf/testDetailsVonHeute\"]'" App/Bereiche/Neu/NeuView.swift
 vorschlag "Export" "testKanarie ist Pflicht" App/Bereiche/Einstellungen/DatenSichernView.swift

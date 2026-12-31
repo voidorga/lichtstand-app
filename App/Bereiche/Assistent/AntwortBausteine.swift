@@ -110,30 +110,31 @@ extension View {
 
     /// Eine Leiste, die unten fest steht, immer mit Grund. Einziger Weg dafür: Ohne Grund läge ein Knopf mitten auf dem Text, der dahinter rollt.
     /// Der Grund beginnt schon `Theme.Space.xl` über der Leiste und deckt an ihrem Rand ganz, so viel Abstand braucht der Inhalt an seinem Ende. `distance`: noch mehr davon.
-    func untenFest(distance: CGFloat = 0, @ViewBuilder _ bar: () -> some View) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { bar().leistenGrund().padding(.top, distance) }
+    /// `ground`: die Farbe der Seite an ihrem unteren Ende, wenn es nicht `Theme.page` ist.
+    func untenFest(distance: CGFloat = 0, ground: Color = Theme.page, @ViewBuilder _ bar: () -> some View) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { bar().leistenGrund(ground).padding(.top, distance) }
     }
 
     /// Dasselbe für die Handlungen eines Blatts, die auch fehlen dürfen: Ohne Handlung steht hier nichts, auch kein Grund und kein Abstand. Den Rand setzt deshalb diese
     /// Leiste und nicht der Aufrufer, sonst bliebe von einer leeren Leiste ein dunkler Block mitten auf der Karte. `height` ist dann 0.
     /// An der Kennung sehen die Bedientests, wo die Leiste beginnt: Ein Tipp dahinter träfe sie statt der Seite. Die Eingabeleiste im Gespräch hat ihre eigene (`eingabe`).
-    func untenFest(_ actions: some View, margins: EdgeInsets, distance: CGFloat = 0, height: @escaping (CGFloat) -> Void) -> some View {
+    func untenFest(_ actions: some View, margins: EdgeInsets, spacing: CGFloat = Theme.Space.xs, distance: CGFloat = 0, ground: Color = Theme.page, height: @escaping (CGFloat) -> Void) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 Group(subviews: actions) { parts in
-                    if !parts.isEmpty { VStack(spacing: Theme.Space.xs) { ForEach(parts) { $0 } }.padding(margins).accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten").leistenGrund().padding(.top, distance) }
+                    if !parts.isEmpty { VStack(spacing: spacing) { ForEach(parts) { $0 } }.padding(margins).accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten").leistenGrund(ground).padding(.top, distance) }
                 }
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: height)
         }
     }
 
-    private func leistenGrund() -> some View {
+    private func leistenGrund(_ ground: Color = Theme.page) -> some View {
         background {
             // Feste Höhe für den Übergang: Die Fläche reicht bis unter die Tastatur, ein Anteil davon läge dann erst hinter dem Eingabefeld.
             VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl)
-                Theme.page
+                LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.xl)
+                ground
             }
             .padding(.top, -Theme.Space.xl).ignoresSafeArea().allowsHitTesting(false)
         }

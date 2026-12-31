@@ -14,7 +14,7 @@ enum Zuruf {
     /// Der nachgestellte Kalender nimmt wieder Einträge an.
     static var fixesCalendar: Bool { lock.withLock { isCalendarFixed } }
 
-    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor, mit `lichtstand.uhr.morgen` fünf Stunden. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat.
+    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor, mit `lichtstand.uhr.morgen` fünf Stunden. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat. `lichtstand.aenderung.getippt`: Jemand hat die Mitteilung „Eine Änderung wartet auf dich“ angetippt.
     static let listens: Void = {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
@@ -30,6 +30,9 @@ enum Zuruf {
             Task { @MainActor in Bewegungsmelder.show() }
         }, "lichtstand.bewegungen" as CFString, nil, .deliverImmediately)
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in Zuruf.tell("lichtstand.da") }, "lichtstand.bist.du.da" as CFString, nil, .deliverImmediately)
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+            Task { @MainActor in Mitteilungsziel.shared.opensChanges = true }
+        }, "lichtstand.aenderung.getippt" as CFString, nil, .deliverImmediately)
         for halt in Halt.allCases {
             CFNotificationCenterAddObserver(center, nil, { _, _, name, _, _ in
                 if let name { Halt.called(name.rawValue as String) }

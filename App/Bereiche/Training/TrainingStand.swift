@@ -15,27 +15,49 @@ struct TrainingStandKarte: View {
         } content: {
             if let report {
                 curves(report).glassCard()
-                if report.focusLow + report.focusHigh + report.focusAnaerobic > 0 { focus(report).glassCard() }
+                if report.focusLow + report.focusHigh + report.focusAnaerobic > 0 {
+                    NavigationLink { TrainingAusdauerView() } label: { focus(report).glassCard() }.buttonStyle(.card)
+                } else { endurance }
             } else {
-                EmptyNote(symbol: "chart.xyaxis.line", title: "Noch kein Trainingsstand", text: "Dafür braucht es mindestens 14 Tage mit Daten und drei Trainings. Eingetragene Einheiten zählen mit.")
+                NavigationLink { TrainingBelastungView() } label: { emptyNote }.buttonStyle(.card)
+                endurance
             }
         }
+    }
+
+    private var emptyNote: some View {
+        EmptyNote(symbol: "chart.xyaxis.line", title: "Noch kein Trainingsstand", text: "Dafür braucht es mindestens 14 Tage mit Daten und drei Trainings. Eingetragene Einheiten zählen mit.")
+    }
+
+    /// Weg zur Ausdauer, solange es keine Verteilung der Intensität gibt.
+    private var endurance: some View {
+        NavigationLink { TrainingAusdauerView() } label: {
+            TrainingZeile(symbol: "figure.run", title: "Ausdauer", detail: "") { TrainingPfeil() }.glassCard()
+        }
+        .buttonStyle(.card)
     }
 
     private func curves(_ report: TrainingStatusReport) -> some View {
         let isTooMuch = report.phase == .overreaching, ratio = report.ratio.map { Format.number($0, digits: 2) } ?? "–"
         return VStack(alignment: .leading, spacing: Theme.Space.l) {
-            HStack(spacing: 14) {
-                TrainingSymbol(report.phase.trainingSymbol, color: isTooMuch ? Theme.attention : Theme.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(report.phase.trainingName).font(.headline).foregroundStyle(isTooMuch ? Theme.attention : Theme.text)
-                    Text.ganz(report.headline).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+            // Das Diagramm steht neben dem Link statt darin: Sonst wäre es für VoiceOver nicht einzeln da, und Streichen und Öffnen kämen sich in die Quere.
+            NavigationLink { TrainingBelastungView() } label: {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    HStack(spacing: 14) {
+                        TrainingSymbol(report.phase.trainingSymbol, color: isTooMuch ? Theme.attention : Theme.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text.ganz(report.phase.trainingName).font(.headline).foregroundStyle(isTooMuch ? Theme.attention : Theme.text)
+                            Text.ganz(report.headline).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        TrainingPfeil()
+                    }
+                    TrainingWerte(values: [TrainingWerte.Wert("Fitness", Format.number(report.fitness), unit: "Pkt."), TrainingWerte.Wert("Ermüdung", Format.number(report.fatigue), unit: "Pkt."),
+                                           TrainingWerte.Wert("Verhältnis", ratio)])
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect).accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
-            TrainingWerte(values: [TrainingWerte.Wert("Fitness", Format.number(report.fitness), unit: "Pkt."), TrainingWerte.Wert("Ermüdung", Format.number(report.fatigue), unit: "Pkt."),
-                                   TrainingWerte.Wert("Verhältnis", ratio)])
+            .buttonStyle(.card)
             chart(report).padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
             legends { legend("Fitness", Theme.accent); legend("Ermüdung", Theme.load) }.accessibilityHidden(true)
         }
@@ -68,7 +90,8 @@ struct TrainingStandKarte: View {
         .chartLegend(.hidden)
         .dateAxis(from...until).trainingValueAxis()
         .frame(height: 190)
-        .scrub($selection, at: point(fitness, fatigue))
+        .scrub($selection, at: point(fitness, fatigue), asPicture: true)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Fitness und Ermüdung der letzten 90 Tage")
         .accessibilityValue("Fitness von \(Int(fitness.first?.value ?? 0)) auf \(Int(report.fitness)), Ermüdung zuletzt \(Int(report.fatigue))")
     }
@@ -89,9 +112,13 @@ struct TrainingStandKarte: View {
         let shares = [Share(name: "Locker", note: "bis Zone 2", value: report.focusLow, color: Theme.zone(1)), Share(name: "Zügig bis hart", note: "Zone 3 und 4", value: report.focusHigh, color: Theme.zone(2)),
                       Share(name: "Maximal", note: "Zone 5", value: report.focusAnaerobic, color: Theme.zone(4))]
         return VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz("Ausdauer nach Intensität").font(.headline).foregroundStyle(Theme.text)
-                Text.ganz("Letzte 28 Tage").font(.footnote).foregroundStyle(Theme.textSoft)
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text.ganz("Ausdauer nach Intensität").font(.headline).foregroundStyle(Theme.text)
+                    Text.ganz("Letzte 28 Tage").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                TrainingPfeil()
             }
             GeometryReader { geo in
                 HStack(spacing: 3) {
@@ -115,44 +142,34 @@ struct TrainingStandKarte: View {
 
 // MARK: Muskeln
 
-/// Meistbeanspruchte Muskeln, dahinter die ganze Liste.
+/// Meistbeanspruchte Muskeln, dahinter Erholung und Sätze aller Muskeln.
 struct TrainingMuskelKarte: View {
     let report: StrengthReport?
 
     var body: some View {
         TrainingAbschnitt("Muskeln") {
-            if let report { NavigationLink { TrainingMuskelnView(report: report) } label: { LinkText("Alle anzeigen") } }
+            NavigationLink { TrainingMuskelnView() } label: { LinkText("Muskeln ansehen") }
         } content: {
             if let report, !report.weeklySets.isEmpty {
-                NavigationLink { TrainingMuskelnView(report: report) } label: { TrainingMuskelTafel(report: report, limit: 5) }.buttonStyle(.card)
+                NavigationLink { TrainingMuskelnView() } label: { TrainingMuskelTafel(report: report, limit: 5) }.buttonStyle(.card)
             } else {
-                EmptyNote(symbol: "dumbbell", title: "Diese Woche noch keine Sätze", text: "Starte oben eine Routine. Jeder abgehakte Satz zählt für die beteiligten Muskeln.")
+                NavigationLink { TrainingMuskelnView() } label: {
+                    EmptyNote(symbol: "dumbbell", title: "Diese Woche noch keine Sätze", text: "Starte oben eine Routine. Jeder abgehakte Satz zählt für die beteiligten Muskeln.")
+                }
+                .buttonStyle(.card)
             }
         }
     }
 }
 
-struct TrainingMuskelnView: View {
-    let report: StrengthReport
-    var body: some View {
-        TrainingSeite {
-            TrainingAbschnitt("Letzte 7 Tage") {
-                InfoButton("Sätze und Frische", "Gezählt werden die Sätze der letzten 7 Tage ohne Aufwärmen, Nebenmuskeln zählen halb. Die Frische ist eine Schätzung aus Sätzen, Anstrengung und Zeit: 100 % heißt wieder ganz erholt.")
-            } content: { TrainingMuskelTafel(report: report, limit: nil) }
-        }
-        .trainingScreen(Theme.strength)
-        .navigationTitle("Muskeln").navigationBarTitleDisplayMode(.inline)
-    }
-}
-
 /// Balken je Muskel: Länge für die Sätze, Ring für die Frische.
 private struct TrainingMuskelTafel: View {
-    let report: StrengthReport, limit: Int?
+    let report: StrengthReport, limit: Int
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var muscles: [Muscle] {
         let sorted = Muscle.allCases.sorted { (report.weeklySets[$0] ?? 0) > (report.weeklySets[$1] ?? 0) }
-        return Array(sorted.prefix(limit ?? sorted.count))
+        return Array(sorted.prefix(limit))
     }
 
     var body: some View {
@@ -214,8 +231,14 @@ struct TrainingVolumenKarte: View {
     var body: some View {
         let weeks = Array((report?.weeklyVolume ?? []).suffix(12))
         TrainingAbschnitt("Kraftvolumen") {
+            NavigationLink { TrainingKraftverlaufView() } label: { LinkText("Verlauf ansehen") }
+        } content: {
+            // Die Karte selbst ist kein Link, sonst wäre das Diagramm für VoiceOver nicht einzeln da.
             if weeks.contains(where: { $0.value > 0 }) { card(weeks).glassCard() } else {
-                EmptyNote(symbol: "chart.bar", title: "Noch kein Volumen", text: "Gewicht mal Wiederholungen aller Arbeitssätze, Woche für Woche. Es erscheint nach deinem ersten Krafttraining mit Gewicht.")
+                NavigationLink { TrainingKraftverlaufView() } label: {
+                    EmptyNote(symbol: "chart.bar", title: "Noch kein Volumen", text: "Gewicht mal Wiederholungen aller Arbeitssätze, Woche für Woche. Es erscheint nach deinem ersten Krafttraining mit Gewicht.")
+                }
+                .buttonStyle(.card)
             }
         }
     }
@@ -245,7 +268,8 @@ struct TrainingVolumenKarte: View {
         .markAxis(first...last.addingTimeInterval(7 * 86_400)) { isLarge in marks(weeks, isLarge: isLarge) }
         .trainingValueAxis()
         .frame(height: 170)
-        .scrub($selection, at: point(weeks))
+        .scrub($selection, at: point(weeks), asPicture: true)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Kraftvolumen der letzten 12 Wochen")
         .accessibilityValue("Zuletzt \(Format.number(weeks.last?.value ?? 0)) Kilogramm, höchstens \(Format.number(weeks.map(\.value).max() ?? 0))")
     }

@@ -251,22 +251,24 @@ public struct EditableData: Sendable, Equatable {
     /// Sichert, was jemand auf einer Seite geändert hat. `before`: Stand des Plans, als diese Änderung begann, bei einem neuen Plan `nil`.
     /// Seitdem kann eine andere Änderung dazugekommen sein: Übertragen wird nur, was sich gegenüber `before` geändert hat. Ein inzwischen
     /// gelöschter Plan kommt nicht zurück, und für ihn hält auch kein anderer an.
-    public mutating func save(_ plan: TrainingPlan, since before: TrainingPlan?, completed: Set<UUID>) {
+    public mutating func save(_ plan: TrainingPlan, since before: TrainingPlan?, completed: Set<UUID>, on today: DayKey = .today) {
         guard let next = plan.merged(since: before, now: plans.first { $0.id == plan.id }) else { return }
-        save(next, completed: completed)
+        save(next, completed: completed, on: today)
     }
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. `completed`: erledigte Einheiten des aktiven Plans,
-    /// auch die nur durch ein Training belegten.
-    public mutating func save(_ plan: TrainingPlan, completed: Set<UUID>) {
+    /// auch die nur durch ein Training belegten. `today`: Tag, an dem ein Plan dadurch pausiert oder endet.
+    public mutating func save(_ plan: TrainingPlan, completed: Set<UUID>, on today: DayKey = .today) {
+        var plan = plan
+        if plans.first(where: { $0.id == plan.id })?.status != plan.status { plan.noteStatus(on: today) }
         // Hält ein Plan an, werden erkannte Einheiten fest abgehakt: Beim Fortsetzen verschieben sich seine Tage.
         let running = plans.first { $0.status == .active }
         let stops = running?.id == plan.id ? plan.status != .active : plan.status == .active
-        if plan.status == .active { pauseOthers(than: [plan.id]) }
+        if plan.status == .active { pauseOthers(than: [plan.id], on: today) }
         if let i = plans.firstIndex(where: { $0.id == plan.id }) { plans[i] = plan } else { plans.insert(plan, at: 0) }
         // Mitgelieferte Routinen kommen erst, wenn ein Plan startet, der sie braucht.
         if plan.status == .active { routines += StarterRoutines.missing(plan.trainingUnits.compactMap(\.routineID), in: routines) }
-        if stops, let i = plans.firstIndex(where: { $0.id == running?.id }) { plans[i].markDone(completed) }
+        if stops, let i = plans.firstIndex(where: { $0.id == running?.id }) { plans[i].takeTicks(completed, from: running) }
     }
 
     /// Der vorher laufende Plan, wenn diese Änderung ihm einen Haken gekostet haben kann, weil Trainings aus Apple Health gerade fehlen:
@@ -277,8 +279,8 @@ public struct EditableData: Sendable, Equatable {
         return before.openSlots(until: today).contains { !done.contains($0.key) && kept[$0.key] != $0.value } ? now : nil
     }
 
-    private mutating func pauseOthers(than kept: Set<UUID>) {
-        for i in plans.indices where plans[i].status == .active && !kept.contains(plans[i].id) { plans[i].status = .paused }
+    private mutating func pauseOthers(than kept: Set<UUID>, on today: DayKey) {
+        for i in plans.indices where plans[i].status == .active && !kept.contains(plans[i].id) { plans[i].status = .paused; plans[i].noteStatus(on: today) }
     }
 
     // MARK: Rückgängig
@@ -308,7 +310,7 @@ public struct EditableData: Sendable, Equatable {
     public func undoing(_ record: ChangeRecord, completed: Set<UUID> = [], at now: Date = Date()) -> [Edit] {
         let others = otherActivePlans(than: record).map { plan -> Edit in
             var paused = plan
-            paused.status = .paused; paused.markDone(completed)
+            paused.status = .paused; paused.noteStatus(on: DayKey(now)); paused.markDone(completed)
             return .plan(before: plan, after: paused)
         }
         return others + record.edits.compactMap { edit -> Edit? in
@@ -326,9 +328,9 @@ public struct EditableData: Sendable, Equatable {
             case .plan(let before, let after):
                 let now = plans.first { $0.id == (after ?? before)?.id }
                 var target = after
-                if let now { target?.markDone(now.doneUnits.subtracting(before?.doneUnits ?? [])) }
+                if let now { target?.takeTicks(now.doneUnits.subtracting(before?.doneUnits ?? []), from: now) }
                 // Hält der Plan dadurch selbst an, gilt dasselbe wie bei `save`.
-                if now?.status == .active, target?.status != .active { target?.markDone(completed) }
+                if now?.status == .active, target?.status != .active { target?.takeTicks(completed, from: now) }
                 return .plan(before: now, after: target)
             }
         }
@@ -354,6 +356,13 @@ public extension TrainingPlan {
 
     mutating func markDone(_ units: Set<UUID>) { setDone(units, true) }
 
+    /// Hakt `units` ab wie in `other` und behält den Tag, an dem sie dort erledigt sind. Hier kann ihre Woche oder ihr Wochentag ein anderer sein.
+    internal mutating func takeTicks(_ units: Set<UUID>, from other: TrainingPlan?) {
+        markDone(units)
+        guard let other else { return }
+        for (index, week) in other.weeks.enumerated() { for unit in week where units.contains(unit.id) { complete(unit.id, on: other.day(of: unit, week: index)) } }
+    }
+
     /// Derselbe Plan mit neuen Kennungen, wie ihn „Plan starten“ und „Von vorn beginnen“ anlegen. Start, Status und Haken zählen nicht.
     func isCopy(of other: TrainingPlan) -> Bool {
         func bare(_ plan: TrainingPlan) -> [[PlannedWorkout]] {
@@ -373,8 +382,10 @@ public extension TrainingPlan {
         if name != before.name { next.name = name }
         if goal != before.goal { next.goal = goal }
         if start != before.start { next.start = start }
-        if status != before.status { next.status = status }
+        if status != before.status { next.status = status; next.pausedOn = pausedOn; next.finishedOn = finishedOn }
         if weeks != before.weeks { next.weeks = PlanMerge.weeks(weeks, since: before.weeks, onto: next.weeks) }
+        // Inzwischen Erledigtes behält seinen Tag, auch wenn diese Änderung es verschiebt.
+        if let now { next.takeTicks(now.doneUnits.subtracting(before.doneUnits), from: now) }
         return next
     }
 
@@ -384,27 +395,13 @@ public extension TrainingPlan {
     internal func openSlots(until today: DayKey) -> [UUID: Slot] {
         var slots: [UUID: Slot] = [:]
         for (index, week) in weeks.enumerated() {
-            for unit in week where !unit.isDone { slots[unit.id] = Slot(day: start.adding(index * 7 + unit.weekday - 1), kind: unit.kind) }
+            for unit in week where !unit.isDone { slots[unit.id] = Slot(day: day(of: unit, week: index), kind: unit.kind) }
         }
         return slots.filter { $0.value.day <= today }
     }
     func undoing(doneUnits units: Set<UUID>) -> TrainingPlan { var copy = self; copy.setDone(units, false); return copy }
     private mutating func setDone(_ units: Set<UUID>, _ isDone: Bool) {
         guard !units.isEmpty else { return }
-        for w in weeks.indices { for u in weeks[w].indices where units.contains(weeks[w][u].id) { weeks[w][u].isDone = isDone } }
-    }
-
-    /// Woche, ab der es nach einer Pause weitergeht: die letzte mit erledigten Einheiten, oder die danach, wenn dort nichts mehr offen ist.
-    var trainingResumeWeek: Int {
-        guard let last = weeks.lastIndex(where: { week in week.contains { $0.isDone } }) else { return 0 }
-        let isComplete = weeks[last].allSatisfy(\.isDone)
-        return min(isComplete ? last + 1 : last, max(0, weeks.count - 1))
-    }
-
-    /// Ein angehaltener Plan, der in der Woche von `today` weitergeht.
-    func resumed(on today: DayKey) -> TrainingPlan {
-        var plan = self
-        plan.start = today.monday.adding(-7 * trainingResumeWeek); plan.status = .active
-        return plan
+        for w in weeks.indices { for u in weeks[w].indices where units.contains(weeks[w][u].id) { weeks[w][u].setDone(isDone) } }
     }
 }

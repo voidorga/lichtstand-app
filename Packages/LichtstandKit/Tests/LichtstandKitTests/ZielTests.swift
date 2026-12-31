@@ -118,14 +118,23 @@ import Testing
 
     /// Diese Nummern sind auf den iPhones gespeichert. Wer eine ändert, sendet etwas, dem niemand zugestimmt hat.
     @Test func nummernDerZustimmung() {
-        let wanted: [(Int, [SharedWithClaude])] = [(1, [.talk, .day, .page, .reads, .person, .food]), (2, [.memory]), (3, [.photo, .research, .checkIns, .cards]), (4, [.goal])]
+        let wanted: [(Int, [SharedWithClaude])] = [(1, [.talk, .day, .page, .reads, .person, .food]), (2, [.memory]), (3, [.photo, .research, .checkIns, .cards]), (4, [.goal]), (5, [.plan])]
         for (number, blocks) in wanted { #expect(Set(SharedWithClaude.allCases.filter { $0.since == number }) == Set(blocks), "\(number)") }
         #expect(wanted.flatMap(\.1).count == SharedWithClaude.allCases.count)
-        #expect(ClaudeConsent.latest == 4 && ClaudeConsent().number == nil)
-        for (given, isValid, knowsGoal) in [([], false, false), ([1], false, false), ([1, 2], false, false), ([3], true, false), ([3, 4], true, true), ([4], true, true)] as [([Int], Bool, Bool)] {
+        #expect(ClaudeConsent.latest == 5 && ClaudeConsent().number == nil)
+        for (given, isValid, knowsGoal, knowsPlan) in [([], false, false, false), ([1], false, false, false), ([1, 2], false, false, false), ([3], true, false, false), ([3, 4], true, true, false),
+                                                       ([4], true, true, false), ([5], true, true, true)] as [([Int], Bool, Bool, Bool)] {
             let consent = ClaudeConsent(given: given)
+            #expect(consent.covers(.plan) == knowsPlan, "\(given)")
             #expect(consent.isValid == isValid && consent.covers(.goal) == knowsGoal && consent.covers(.talk) == isValid, "\(given)")
         }
+    }
+
+    /// Die Rückfrage zum Ziel nennt nur das Ziel. Ihr Ja gilt nicht für den Plan und nimmt ein früheres nicht zurück.
+    @Test func jaZumZielGiltNichtFuerDenPlan() {
+        let asked = ClaudeConsent(given: [3]).adding(.goal)
+        #expect(asked == ClaudeConsent(given: [4]) && asked.covers(.goal) && !asked.covers(.plan))
+        #expect(ClaudeConsent.full.adding(.goal) == .full)
     }
 
     /// Wer vor dem Ziel zugestimmt hat, fragt weiter wie bisher, nur der Satz bleibt hier. Nach dem neuen Ja geht er mit der nächsten Frage, einmal.

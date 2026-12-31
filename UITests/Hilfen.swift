@@ -79,7 +79,7 @@ struct Bediener {
         if environment == Self.systemTime { Self.passMidnight() }
         app.launchEnvironment = environment ?? Self.day
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? (keepsData ? [] : ["-frisch"])) + options
-        Haengewache.shared.appStarts()
+        Haengewache.shared.appStarts(); Self.isFresh = true
         #if targetEnvironment(simulator)
         app.launch()
         #else
@@ -91,7 +91,7 @@ struct Bediener {
     init(launching arguments: [String]) {
         app.launchEnvironment = Self.day
         app.launchArguments = arguments
-        Haengewache.shared.appStarts()
+        Haengewache.shared.appStarts(); Self.isFresh = true
         #if targetEnvironment(simulator)
         app.launch()
         #else
@@ -106,6 +106,8 @@ struct Bediener {
     }
 
     private static var lastOffset: Int?
+    /// Seit dem Start wurde noch nicht auf das Laden gewartet.
+    private static var isFresh = false
 
     /// So viele Tipps kamen in diesem Durchgang nicht an oder bewirkten nichts.
     private static var noted = 0
@@ -172,11 +174,11 @@ struct Bediener {
         guard let end = workingTime(), end.clock > start.clock else { return nil }
         return (end.work - start.work) / (end.clock - start.clock)
     }
-    /// Was seit dem Start beim Rollen neu entstand: nachgestellte Neigungen, dabei gemalte Glaskanten, Blöcke des Motivs, wie oft derselbe Block höchstens entstand, wie oft ein lebendiges Diagramm rechnete, und alle fertigen Bilder von Diagrammen.
-    func drawings() -> (tilts: Int, rims: Int, blocks: Int, most: Int, charts: Int, pictures: Int)? {
+    /// Was seit dem Start beim Rollen neu entstand: nachgestellte Neigungen, dabei gemalte Glaskanten, Blöcke des Motivs, wie oft derselbe Block höchstens entstand, wie oft ein lebendiges Diagramm rechnete, alle fertigen Bilder von Diagrammen und der Weg der Seite in Punkten, von Ruhe zu Ruhe.
+    func drawings() -> (tilts: Int, rims: Int, blocks: Int, most: Int, charts: Int, pictures: Int, distance: Int)? {
         guard let part = report()?.components(separatedBy: "Gerollt ").last else { return nil }
         let numbers = part.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        return numbers.count >= 6 ? (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5]) : nil
+        return numbers.count >= 7 ? (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5], numbers[6]) : nil
     }
 
     private func workingTime() -> (work: Double, clock: Double)? {
@@ -219,6 +221,9 @@ struct Bediener {
     /// Dasselbe an einer Stelle der Seite.
     func tap(_ place: XCUICoordinate) { touch(nil, at: place) }
 
+    /// Ein Knopf außerhalb der App, etwa in der Dynamic Island. Die App meldet diese Berührung nicht, deshalb prüft der Aufrufer die Wirkung.
+    func tapOutside(_ target: XCUIElement) { target.tap() }
+
     /// Bedient etwas und zählt, wie oft die App dabei spielt. Eine Haptik zu viel käme kurz danach, deshalb wird am Ende noch gewartet.
     func feel(_ what: String, _ wanted: Int = 1, file: StaticString = #filePath, line: UInt = #line, _ step: () -> Void) {
         _ = Rueckruf.listens
@@ -236,6 +241,8 @@ struct Bediener {
     /// Kam sie an und es passiert trotzdem nichts, liegt es an der App, und der Test soll rot werden. `false`: Auch der zweite kam nicht an.
     @discardableResult
     private func touch(_ target: XCUIElement?, at place: XCUICoordinate? = nil) -> Bool {
+        // Der erste Tipp nach dem Start träfe sonst noch den Ladebildschirm.
+        if Self.isFresh { Self.isFresh = false; _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20) }
         let strike: () -> Void = {
             guard let place else { target?.tap(); return }
             place.tap()
@@ -331,6 +338,7 @@ struct Bediener {
 
     /// Wartet auf das Ende des Ladebildschirms und der Platzhalter danach.
     private func waitForValues() {
+        Self.isFresh = false
         _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
         _ = app.otherElements["Wird geladen"].firstMatch.waitForNonExistence(timeout: 20)
     }
@@ -508,19 +516,23 @@ struct Bediener {
     }
 
     /// Eigene Knöpfe, die kleiner als 44 × 44 Punkt sind. Bedienelemente von iOS legen ihre Trefferfläche selbst fest.
-    func smallTargets() -> [String] {
+    /// `inMenu`: Ein Menü von iOS ist offen. Seine Einträge sind immer 250 Punkt breit und in normaler Schrift 42 hoch, das legt iOS fest (gemessen im Lauf 52875850262).
+    /// Ausgelassen wird nur ein Knopf dieser Breite ab dieser Höhe, alles andere auf der Seite zählt weiter. Ist gar kein Menü offen, meldet es das, sonst bliebe die Ausnahme unbemerkt stehen.
+    func smallTargets(inMenu: Bool = false) -> [String] {
         guard let root = try? app.snapshot() else { return [] }
-        var found: [String] = [], open: [any XCUIElementSnapshot] = [root]
+        var found: [String] = [], open: [any XCUIElementSnapshot] = [root], hasMenu = false
         let system: Set<XCUIElement.ElementType> = [.navigationBar, .toolbar, .tabBar, .segmentedControl, .stepper, .datePicker, .keyboard]
         while let next = open.popLast() {
             if system.contains(next.elementType) { continue }
             let size = next.frame.size
+            if inMenu, next.elementType == .button, abs(size.width - 250) < 0.5, size.height > 41 { hasMenu = true; continue }
             // Die Griffe zum Umsortieren zeichnet iOS selbst.
             if next.elementType == .button, !next.label.contains("neu anordnen"), size.width > 0, size.height > 0, min(size.width, size.height) < 43.5 {
                 found.append("\(next.label) (\(Int(size.width)) × \(Int(size.height)))")
             }
             open += next.children
         }
+        if inMenu, !hasMenu { found.append("kein offenes Menü") }
         return found
     }
 
@@ -594,6 +606,9 @@ struct Bediener {
         // Das Menü wächst erst aus der Leiste.
         if tab == "Eintragen" { _ = Rueckruf.wait(5) { isReachable(app.buttons["Wasser"].firstMatch) } }
     }
+
+    /// Das Suchfeld der Übungen. Es ist selbst gezeichnet, je nach iOS gilt es XCTest als Suchfeld oder als Textfeld.
+    var exerciseSearch: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Übung suchen")).firstMatch }
 
     /// Titel eines offenen Blatts: die Kopfleiste einer ganzen Seite oder die Überschrift eines `CompactSheet`. Ein Knopf mit demselben Namen zählt nicht.
     func sheetTitle(_ title: String) -> XCUIElement {

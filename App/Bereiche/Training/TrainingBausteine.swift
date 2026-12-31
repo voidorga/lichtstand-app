@@ -5,7 +5,7 @@ import SwiftUI
 
 // MARK: Knöpfe
 
-/// Haupthandlung einer Seite als helle Kapsel.
+/// Haupthandlung einer Seite. Im Bereich Fitness grau statt weiß, so hat es der Nutzer entschieden.
 struct TrainingHauptknopf: View {
     let title: String, symbol: String?, action: () -> Void
     init(_ title: String, symbol: String? = nil, action: @escaping () -> Void) {
@@ -18,7 +18,7 @@ struct TrainingHauptknopf: View {
                 Text.ganz(title)
             }
         }
-        .buttonStyle(.main)
+        .buttonStyle(.fitness)
     }
 }
 
@@ -71,12 +71,14 @@ extension TrainingAbschnitt where Trailing == EmptyView {
 /// Seite mit Abschnitten: 26 Punkt zwischen den Abschnitten, 8 davon bringt die Überschrift mit.
 struct TrainingSeite<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    /// Solange die Seite rollt, zeigen ihre Diagramme ein Bild von sich.
+    @State private var roll = PageRoll()
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) { content() }
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
-        .unterLeisteAusblenden()
+        .unterLeisteAusblenden().reportsRolling(roll)
     }
 }
 
@@ -211,24 +213,39 @@ struct TrainingWahl: View {
     }
 }
 
-/// Zahlenfeld mit deutschem Komma. Hält den getippten Text, solange er zum Wert passt.
+/// Zahlenfeld im eigenen Kasten.
 struct TrainingZahlenfeld: View {
     @Binding var value: Double
     let decimals: Bool, maximum: Double, label: String
     let focus: FocusState<SatzFeld?>.Binding, field: SatzFeld
-    @State private var text = ""
 
     var body: some View {
-        TextField(leise: "0", text: $text)
-            .keyboardType(decimals ? .decimalPad : .numberPad)
+        TrainingZahl(value: $value, decimals: decimals, maximum: maximum, label: label, empty: "0", focus: focus, field: field)
             .font(.system(.title2, weight: .semibold).monospacedDigit())
             .multilineTextAlignment(.center)
             .foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(isFocused ? Theme.strength : Color.clear, lineWidth: 1.5))
-            .focused(focus, equals: field)
             .contentShape(.rect).onTapGesture { Haptic.tap.play(); focus.wrappedValue = field }
+    }
+
+    private var isFocused: Bool { focus.wrappedValue == field }
+}
+
+/// Zahl zum Tippen mit deutschem Komma, ohne Kasten und eigene Schrift. Hält den getippten Text, solange er zum Wert passt.
+struct TrainingZahl: View {
+    @Binding var value: Double
+    /// `empty`: was ohne Wert dasteht, in `emptyColor`.
+    let decimals: Bool, maximum: Double, label: String, empty: String
+    var emptyColor = Theme.textSoft
+    let focus: FocusState<SatzFeld?>.Binding, field: SatzFeld
+    @State private var text = ""
+
+    var body: some View {
+        TextField(leise: empty, text: $text, color: emptyColor)
+            .keyboardType(decimals ? .decimalPad : .numberPad)
+            .focused(focus, equals: field)
             .accessibilityLabel(label)
             .onAppear { text = shown(value) }
             .onChange(of: text) { _, new in read(new) }
@@ -276,88 +293,84 @@ struct TrainingTastatur: ToolbarContent {
     }
 }
 
-/// Reihenfolge ändern und Übungen löschen.
+/// Reihenfolge der Übungen ändern: festhalten und ziehen. Gesichert wird erst mit „Fertig“.
 struct TrainingReihenfolge: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var blocks: [ExerciseBlock]
-    let save: ([ExerciseBlock]) -> Void
+    private let original: [ExerciseBlock], name: String, save: ([UUID]) -> Void
 
-    init(blocks: [ExerciseBlock], save: @escaping ([ExerciseBlock]) -> Void) { _blocks = State(initialValue: blocks); self.save = save }
+    /// `save` bekommt nur die Reihenfolge. Mit ganzen Übungen überschriebe sie, was sich inzwischen daran geändert hat.
+    init(blocks: [ExerciseBlock], name: String = "", save: @escaping ([UUID]) -> Void) { _blocks = State(initialValue: blocks); original = blocks; self.name = name; self.save = save }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(blocks) { block in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text.ganz(model.exerciseName(block.exerciseID)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text.ganz(detail(block)).font(.footnote).foregroundStyle(Theme.textSoft)
-                    }
-                    .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
-                }
-                .onMove { from, to in blocks.move(fromOffsets: from, toOffset: to); blocks.normalizeSupersets() }
-                .onDelete { offsets in Haptic.tap.play(); blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }
+                Text.ganz("Halte eine Übung fest und zieh sie an ihren Platz.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).modifier(FreieZeile(bottom: Theme.Space.s))
+                ForEach(blocks) { block in row(block) }.onMove { from, to in Haptic.select.play(); move { $0.move(fromOffsets: from, toOffset: to) } }
             }
-            .environment(\.editMode, .constant(.active))
-            .scrollContentBackground(.hidden)
-            .unterLeisteAusblenden().trainingScreen()
+            .listStyle(.plain).scrollContentBackground(.hidden)
+            .unterLeisteAusblenden().pageBackground()
+            .fitnessUnten { FitnessKnopf("Fertig") { save(blocks.map(\.id)); dismiss() } }
             .navigationTitle("Reihenfolge").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); save(blocks); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text("Reihenfolge").lineLimit(1).font(.headline).foregroundStyle(Theme.text)
+                        if !name.isEmpty { Text(name).lineLimit(1).font(.footnote).foregroundStyle(Theme.textSoft) }
+                    }
+                    .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                }
             }
         }
     }
 
-    private func detail(_ block: ExerciseBlock) -> String {
-        let sets = TrainingText.count(block.sets.count, "Satz", "Sätze")
-        return block.supersetGroup == nil ? sets : "\(sets), Supersatz"
+    private func move(_ change: (inout [ExerciseBlock]) -> Void) {
+        var moved = blocks
+        change(&moved)
+        blocks = original.ordered(by: moved.map(\.id))
+    }
+
+    private func row(_ block: ExerciseBlock) -> some View {
+        let exercise = model.exercise(block.exerciseID), index = blocks.firstIndex { $0.id == block.id } ?? 0
+        return HStack(spacing: Theme.Space.m) {
+            ZeichenReihe(alignment: .center) { UebungsBild(exercise?.equipment, size: 40) } content: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text.ganz(model.exerciseName(block.exerciseID)).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz(detail(block, exercise)).font(.footnote).foregroundStyle(Theme.Fitness.mid)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Image(systemName: "equal").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.Fitness.soft).accessibilityHidden(true)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 60)
+        .background(Theme.card, in: .rect(cornerRadius: 22, style: .continuous))
+        .contentShape(.dragPreview, .rect(cornerRadius: 22, style: .continuous))
+        .modifier(FreieZeile(bottom: 9))
+        .accessibilityElement(children: .combine)
+        // Ohne Ziehen, etwa mit VoiceOver.
+        .accessibilityActions {
+            if index > 0 { Button("Nach oben") { Haptic.select.play(); move { $0.shift(block.id, by: -1) } } }
+            if index + 1 < blocks.count { Button("Nach unten") { Haptic.select.play(); move { $0.shift(block.id, by: 1) } } }
+        }
+    }
+
+    private func detail(_ block: ExerciseBlock, _ exercise: Exercise?) -> String {
+        TrainingText.joined([exercise?.equipment.fitnessName, TrainingText.count(block.sets.count, "Satz", "Sätze"), blocks.groupName(of: block)].compactMap { $0 })
+    }
+}
+
+/// Zeile einer Liste ohne deren Grund, Linien und Ränder.
+private struct FreieZeile: ViewModifier {
+    let bottom: CGFloat
+    func body(content: Content) -> some View {
+        content.listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.l, bottom: bottom, trailing: Theme.Space.l))
     }
 }
 
 // MARK: Diagramme
-
-/// Linienverlauf mit Datum für einzelne Kennzahlen, der letzte Wert hervorgehoben. Hält über sich den Platz für den Wert beim Streichen frei.
-struct TrainingVerlauf: View {
-    let samples: [Sample], unit: String, name: String, digits: Int
-    @State private var selection: Date?
-
-    private var point: ScrubPoint? {
-        samples.nearest(to: selection).map { near in
-            ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value, digits: digits)) \(unit)", caption: TrainingText.shortDate(near.date), color: Theme.strength)
-        }
-    }
-
-    var body: some View {
-        Chart {
-            ForEach(samples, id: \.date) { sample in
-                LineMark(x: .value("Datum", sample.date), y: .value(name, sample.value))
-                    .foregroundStyle(Theme.strength).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            }
-            if let last = samples.last {
-                PointMark(x: .value("Datum", last.date), y: .value(name, last.value)).foregroundStyle(Theme.text).symbolSize(90)
-                PointMark(x: .value("Datum", last.date), y: .value(name, last.value)).foregroundStyle(Theme.strength).symbolSize(40)
-            }
-        }
-        .chartYScale(domain: .automatic(includesZero: false))
-        .dateAxis(period).trainingValueAxis()
-        .frame(height: 160)
-        .scrub($selection, at: point)
-        .padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
-        .accessibilityLabel("\(name) im Verlauf")
-        .accessibilityValue(summary)
-    }
-
-    private var period: ClosedRange<Date> {
-        let dates = samples.map(\.date), first = dates.min() ?? Date(), last = dates.max() ?? first
-        return first...max(last, first.addingTimeInterval(86_400))
-    }
-
-    private var summary: String {
-        guard let first = samples.first, let last = samples.last else { return "Keine Werte" }
-        return "Von \(Format.number(first.value, digits: digits)) auf \(Format.number(last.value, digits: digits)) \(unit), \(samples.count) Einträge"
-    }
-}
 
 extension View {
     /// Werteachse rechts mit wenigen Marken. Die Zeitachse kommt aus `Diagrammachsen`.

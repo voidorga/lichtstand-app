@@ -195,6 +195,28 @@ import Testing
         #expect(after.blocks[0].workSets.allSatisfy { $0.weightKg == 80 } && Array(after.blocks.dropFirst()) == Array(old.blocks.dropFirst()))
     }
 
+    /// Abkühlen und eigene Pausen kennt der Aufruf nicht: Abkühlen bleibt am Ende, eine neue Pause gilt für jeden Satz.
+    @Test func routineBehaeltAbkuehlen() throws {
+        var other = world
+        let place = try #require(other.own.routines.indices.first), id: JSONValue = .string(other.own.routines[place].id.uuidString)
+        other.own.routines[place].blocks = [ExerciseBlock(exerciseID: "barbell-back-squat", sets: [
+            StrengthSet(kind: .warmup, weightKg: 20, reps: 10), StrengthSet(weightKg: 60, reps: 5, restSeconds: 45), StrengthSet(weightKg: 60, reps: 5), StrengthSet(kind: .cooldown, weightKg: 20, reps: 15),
+        ], restSeconds: 120)]
+        let old = other.own.routines[place].blocks[0]
+        func saved(weight: Double, rest: Double) throws -> ExerciseBlock {
+            let sent: JSONValue = ["exercise_id": "barbell-back-squat", "sets": 2, "reps": 5, "weight_kg": .number(weight), "rest_seconds": .number(rest)]
+            let outcome = try plan("save_routine", ["id": id, "name": "Neu", "blocks": .array([sent])], in: other.edit()).get()
+            guard case .routine(_, let after?)? = outcome.edits.first else { throw NoRoutine() }
+            return after.blocks[0]
+        }
+        let heavier = try saved(weight: 80, rest: 120)
+        #expect(heavier.sets.map(\.kind) == [.warmup, .work, .work, .cooldown] && heavier.workSets.allSatisfy { $0.weightKg == 80 } && heavier.sets.map(\.restSeconds) == [nil, 45, nil, nil])
+        #expect(try saved(weight: 60, rest: 120) == old, "Nur der Name ist neu")
+        let calmer = try saved(weight: 60, rest: 180)
+        #expect(calmer.restSeconds == 180 && calmer.sets.allSatisfy { $0.restSeconds == nil } && calmer.sets.map(\.id) == old.sets.map(\.id))
+    }
+    private struct NoRoutine: Error {}
+
     // MARK: Pläne
 
     @Test func planAnlegen() throws {
@@ -268,6 +290,52 @@ import Testing
         #expect(change([edit("move", target(3, 0), ["week": 1, "weekday": 1])]).isInvalid && change([edit("add", [:], ["week": 1, "weekday": 1, "title": "x", "kind": "yoga", "minutes": 5])]).isInvalid)
         #expect(change([edit("remove_week", [:], ["week": 1])]).isInvalid && change([edit("remove_week", [:], ["week": 2])], completed: [matched]).isInvalid)
         #expect(change([edit("move", target(3, 0), ["week": 5, "weekday": 1])]).isInvalid)
+    }
+
+    /// Das Modell zählt jede Woche mit, die Planseite keine Ruhewochen. Auf der Karte steht deshalb nie eine Nummer, die dort anders heißt.
+    @Test func ruhewocheVerwechseltKeineNummer() throws {
+        var world = world
+        world.own.plans[0].weeks.insert([], at: 2)
+        let unit = world.own.plans[0].weeks[3][0], monday = world.own.plans[0].start.adding(21), date = "Woche ab \(monday.day).\(monday.month)."
+        let move = edit("move", ["unit_id": .string(unit.id.uuidString), "revision": .string(unit.revision(week: 4))], ["week": 4, "weekday": 6])
+        func row(_ world: World) throws -> PlanChange? {
+            try ActionEngine.review(["plan_id": .string(world.own.plans[0].id.uuidString), "edits": [move]], skipping: [], in: world.edit()).get().changes.first
+        }
+        let running = try row(world)
+        #expect(running?.text == "\(unit.title), Woche 4: Montag → Samstag" && running?.shown == "\(unit.title), \(date): Montag → Samstag", "\(running?.shown ?? "")")
+        guard case .invalid(let reason)? = change([edit("remove_week", [:], ["week": 4])], completed: [unit.id], in: world).failure else { Issue.record("nicht abgelehnt"); return }
+        #expect(reason.model.hasPrefix("Woche 4 enthält") && reason.user.hasPrefix("\(date) enthält"), "\(reason.user)")
+        // Angehalten hat er kein festes Datum, dann gilt die Nummer der Planseite.
+        world.own.plans[0].status = .paused
+        #expect(try row(world)?.shown == "\(unit.title), Woche 3: Montag → Samstag")
+    }
+
+    /// Eine Ruhewoche heißt auf der Karte auch so, und keine Änderung füllt sie, überspringt sie oder macht eine neue: Danach hießen alle Wochen anders.
+    @Test func ruhewocheBleibtRuhewoche() throws {
+        var world = world
+        world.own.plans[0].weeks.insert([], at: 2)
+        let plan = world.own.plans[0], monday = plan.start.adding(14), date = "Ruhewoche ab \(monday.day).\(monday.month)."
+        func move(_ from: Int, _ to: Int) -> JSONValue {
+            edit("move", ["unit_id": .string(plan.weeks[from - 1][1].id.uuidString), "revision": .string(plan.weeks[from - 1][1].revision(week: from))], ["week": .number(Double(to)), "weekday": 6])
+        }
+        func add(_ week: Int) -> JSONValue { edit("add", [:], ["week": .number(Double(week)), "weekday": 2, "title": "Yoga", "kind": "yoga", "minutes": 20]) }
+        func reason(_ edits: [JSONValue], in world: World) -> Reason? { if case .invalid(let reason)? = change(edits, in: world).failure { return reason } else { return nil } }
+        let into = reason([add(3)], in: world)
+        #expect(into?.model == "Woche 3 ist eine Ruhewoche und bleibt frei." && into?.user.hasPrefix("\(date) bleibt frei") == true, "\(into?.user ?? "")")
+        #expect(reason([move(4, 3)], in: world) == into && reason([move(4, 2)], in: world)?.user.hasPrefix("Über eine Ruhewoche") == true)
+        let rows = try ActionEngine.review(["plan_id": .string(plan.id.uuidString), "edits": [add(3), edit("remove_week", [:], ["week": 3])]], skipping: [], in: world.edit()).get().changes
+        #expect(rows.map(\.shown) == ["Yoga ergänzen, \(date), Dienstag", "\(date) entfällt"], "\(rows.map(\.shown))")
+        // Neben der Ruhewoche, in einer neuen Woche am Ende und im Entwurf geht es.
+        #expect(reason([move(4, 5), add(4), edit("add_week"), add(6)], in: world) == nil)
+        var lonely = world, draft = world
+        lonely.own.plans[0].weeks[3].removeFirst(); draft.own.plans[0].status = .draft
+        #expect(reason([move(4, 5)], in: draft) == nil && reason([add(3)], in: draft) == nil)
+        let last = lonely.own.plans[0].weeks[3][0]
+        let leave = edit("move", ["unit_id": .string(last.id.uuidString), "revision": .string(last.revision(week: 4))], ["week": 5, "weekday": 6])
+        #expect(reason([leave], in: lonely)?.user.hasPrefix("Die einzige Einheit") == true)
+        // Angehalten steht sie ohne Datum da.
+        world.own.plans[0].status = .paused
+        #expect(reason([add(3)], in: world)?.user.hasPrefix("Ruhewoche bleibt frei") == true)
     }
 
     @Test func veralteteRevisionIstEinKonflikt() throws {

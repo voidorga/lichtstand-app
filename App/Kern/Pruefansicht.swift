@@ -9,7 +9,11 @@ import SwiftUI
 enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrv, hrvBeispiele, hrvMessung, hrvMessnacht, hrvWeitAuseinander, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
-    case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
+    case plaene, plan, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, muskelnSaetze, trainingsbelastung, trainingsbelastungCardio, ausdauer, krafttraining, kraftMaximum, marker, katalog, puls, altersverlauf
+    /// Planseiten in anderen Zuständen, siehe `PlanBeispiel`.
+    case plaeneAlle, plaeneLeer, planPausiert, planGeschafft, planRuhewochen, zeitplan, vorDemStart, routineVorDemStart, einheitVerpasst
+    /// Seiten von „Plan erstellen“.
+    case planVorlagen, planVorschau, planSelbst
     case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
@@ -87,6 +91,12 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-meldung-steht`: Was sonst nach Sekunden verschwindet, bleibt bis zum Ruf, siehe `Kurzmeldung`.
     static let holdsNotices = arguments.contains("-meldung-steht")
+
+    /// `-puls`: Im Krafttraining liefert ein gedachtes Gerät einen Puls.
+    static let hasPulse = arguments.contains("-puls")
+
+    /// `-seiten`: Beim Rollen vergleicht der Test Bilder vom Kopf jeder Seite, die Uhren im Krafttraining stehen dafür still.
+    static let holdsClock = arguments.contains("-seiten")
 
     /// `-rollzaehler`: zählt mit, wie oft das Gespräch neu entscheidet, wohin es rollt.
     static let countsScrolling = arguments.contains("-rollzaehler")
@@ -233,9 +243,10 @@ enum Pruefansicht: String, CaseIterable {
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(day: .today)
         case .nachtragen: TrainingEintragenView()
-        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan, isNew: false) }
+        case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
         case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
+        case .eigeneUebung: EigeneUebungView(EigeneUebungView.Beginn())
         case .verwalten: TagebuchVerwaltenView()
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
@@ -258,7 +269,7 @@ enum Pruefansicht: String, CaseIterable {
         case .fotomappe: FotomappeProbe()
         case .kalenderZustimmung: KalenderZustimmung {}
         case .kalenderEcht: KalenderEchtprobe()
-        default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf())
+        default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf.shared)
         }
     }
 
@@ -288,10 +299,20 @@ enum Pruefansicht: String, CaseIterable {
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
         case .plaene: PlaeneView()
         case .plan: if let plan = model.data.plans.first { PlanDetailView(planID: plan.id) }
-        case .vorlage: if let plan = StarterPlans.all(start: .today).first { PlanVorlageView(template: plan) }
+        case .plaeneAlle: PlanBeispiel(show: .all)
+        case .plaeneLeer: PlanBeispiel(show: .none)
+        case .planPausiert: PlanBeispiel(show: .paused)
+        case .planGeschafft: PlanBeispiel(show: .finished)
+        case .planRuhewochen: PlanBeispiel(show: .rested)
+        case .zeitplan: PlanBeispiel(show: .schedule)
+        case .vorDemStart: PlanBeispiel(show: .unit)
+        case .routineVorDemStart: if let routine = model.data.routines.first { RoutineVorDemStart(routineID: routine.id) }
+        case .einheitVerpasst: PlanBeispiel(show: .missed)
+        case .planVorlagen: PlanBeispiel(show: .templates)
+        case .planVorschau: PlanBeispiel(show: .preview)
+        case .planSelbst: PlanBeispiel(show: .own)
         case .routinen: RoutinenView()
         case .uebung: if let id = model.data.routines.first?.blocks.first?.exerciseID { UebungDetailView(exerciseID: id) }
-        case .eigeneUebung: EigeneUebungView { _ in }
         case .katalog: UebungenView()
         case .puls: PulsView()
         case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }
@@ -301,7 +322,13 @@ enum Pruefansicht: String, CaseIterable {
         case .zyklusLadefehler: ZyklusView().task { model.cycle.show(problem: "Die Zyklusdaten aus Apple Health ließen sich nicht lesen.") }
         case .zyklusFaelle: ZyklusFaelle()
         case .zyklusMehr: ZyklusFaelle.Weitere()
-        case .muskeln: if let report = model.output.strength { TrainingMuskelnView(report: report) }
+        case .muskeln: TrainingMuskelnView()
+        case .muskelnSaetze: TrainingMuskelnView(page: .sets)
+        case .trainingsbelastung: TrainingBelastungView()
+        case .trainingsbelastungCardio: TrainingBelastungView(kind: .cardio)
+        case .ausdauer: TrainingAusdauerView()
+        case .krafttraining: TrainingKraftverlaufView()
+        case .kraftMaximum: TrainingKraftverlaufView(metric: .oneRepMax, period: .quarter)
         case .gemischt: BiomarkerGruppeView(group: .sleep, markers: Self.mixed(model.output.bioAge?.markers ?? []))
         case .marker: if let marker = model.output.bioAge?.markers.first(where: \.isMeasured) { MarkerDetailView(marker: marker) }
         case .labor: LaborwerteView()

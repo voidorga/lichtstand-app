@@ -13,7 +13,9 @@ public struct UserCollections: Sendable {
     public var routines: [Routine] = []           // nur selbst angelegte und was ein Plan braucht
     public var customExercises: [Exercise] = []
     public var sessions: [StrengthSession] = []
+    public var exerciseNotes: [String: String] = [:]      // eigene Notiz je Übung, gilt in jedem Training
     public var plans: [TrainingPlan] = []
+    public var planDraft = PlanDraft()            // wo jemand beim Erstellen eines Plans steht
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
     public var pulsePeaks: [PulsePeak] = []       // höchster gehaltener Puls je Training
@@ -208,6 +210,27 @@ public extension [Food] {
     }
 }
 
+/// Vorgaben für das laufende Krafttraining.
+public struct StrengthSettings: Codable, Sendable, Equatable {
+    /// Geänderte Werte gelten auch für die nächsten gleichen Sätze, siehe `StrengthSession.fillOpenSets`.
+    public var fillsSets = true
+    /// Pause für neu hinzugefügte Übungen, in Sekunden.
+    public var defaultRest = 120
+    /// Kurzer Ton am Ende der Pause, wenn das Training offen ist.
+    public var playsSound = true
+    /// Puls in der Live-Aktivität auf Sperrbildschirm und Dynamic Island. Auf der Trainingsseite steht er immer.
+    public var showsPulse = true
+
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self); let d = StrengthSettings()
+        fillsSets = try c.decodeIfPresent(Bool.self, forKey: .fillsSets) ?? d.fillsSets
+        defaultRest = try c.decodeIfPresent(Int.self, forKey: .defaultRest) ?? d.defaultRest
+        playsSound = try c.decodeIfPresent(Bool.self, forKey: .playsSound) ?? d.playsSound
+        showsPulse = try c.decodeIfPresent(Bool.self, forKey: .showsPulse) ?? d.showsPulse
+    }
+}
+
 public struct AppSettings: Codable, Sendable, Equatable {
     public var onboardingDone = false
     public var historyDays = 365
@@ -235,6 +258,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     var hasNewJournal = true
     /// „Nicht jetzt“ auf die Frage nach dem Namen. Die Übersicht fragt dann nicht mehr.
     public var skipsNameQuestion = false
+    public var strength = StrengthSettings()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -259,6 +283,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         assistantCards = try c.decodeIfPresent(Bool.self, forKey: .assistantCards) ?? d.assistantCards
         hasNewJournal = try c.decodeIfPresent(Bool.self, forKey: .hasNewJournal) ?? false
         skipsNameQuestion = try c.decodeIfPresent(Bool.self, forKey: .skipsNameQuestion) ?? d.skipsNameQuestion
+        strength = try c.decodeIfPresent(StrengthSettings.self, forKey: .strength) ?? d.strength
     }
 
     /// Ob die Übersicht nach dem Namen fragt.
@@ -317,6 +342,11 @@ public struct UserData: Sendable {
         own.bodyResults += old.filter { value in !own.bodyResults.contains { $0.id == value.id } }.map { BodyResult(id: $0.id, kind: .weight, value: $0.amount, date: $0.date, changed: $0.date) }
         return old.map(\.id)
     }
+    /// Ältere Fassungen merkten sich Pause und Planeinheit des laufenden Trainings neben den Dateien. Liefert, ob es etwas zu sichern gibt.
+    public mutating func adoptOldTraining(_ data: Data) -> Bool {
+        guard let old = try? JSONDecoder().decode(OldTrainingMemo.self, from: data), let index = own.sessions.firstIndex(where: { $0.id == old.sessionID }) else { return false }
+        return own.sessions[index].adopt(old)
+    }
     /// Dateien, deren Eintrag fehlte. Sie gehören immer zu den eigenen Daten.
     public mutating func recover(_ found: [HealthDocument]) { own.documents += found.filter { new in !own.documents.contains { $0.id == new.id } } }
     /// Zieht den echten Wecker nach, auch wenn Beispieldaten zu sehen sind.
@@ -348,6 +378,7 @@ extension UserCollections {
     /// was keine Änderung des Assistenten oder einer KI nennt. Nur aufrufen, wenn alles dafür Nötige vollständig gelesen ist.
     mutating func dropUnusedStarters() {
         var used = Set(sessions.compactMap(\.routineID)).union(plans.flatMap { $0.weeks.joined().compactMap(\.routineID) })
+        for build in [planDraft.own, planDraft.result].compactMap({ $0 }) { used.formUnion(build.plan.trainingUnits.compactMap(\.routineID)) }
         let candidates = routines.filter { !used.contains($0.id) && StarterRoutines.isUntouched($0) }.map(\.id)
         guard !candidates.isEmpty else { return }
         for record in changes {

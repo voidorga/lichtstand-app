@@ -52,6 +52,94 @@ public enum Theme {
     // Glaskugel des Begleiters
     public static let orbTop = hex(0x646778), orbBottom = hex(0x26272D)
 
+    /// Bereich Fitness, Werte aus dem freigegebenen Entwurf, siehe `docs/ARCHITEKTUR.md`, „Krafttraining“.
+    public enum Fitness {
+        /// Hauptknopf: grau statt weiß, nur in diesem Bereich. `second`: der Knopf darunter.
+        public static let button = Theme.hex(0x6F707E), second = Theme.hex(0x53555F)
+        /// Schrift auf Knöpfen und in Menüs, die etwas löschen.
+        public static let danger = Theme.hex(0xFFA08A)
+        // Text neben `Theme.text`, von hell nach ruhig: Zeichen in Zeilen, Sätze, Einheiten, Unterzeilen.
+        public static let bright = Theme.hex(0xDFE0E5), mid = Theme.hex(0xC3C4CB), unit = Theme.hex(0xB4B5BC), soft = Theme.hex(0xA9AAB2)
+        /// Farbe des Trainings: Hantel, leere Seite. `tintText`: Schrift darauf, `tintFill`: Fläche dahinter.
+        public static let tint = Theme.hex(0xFFA62B), tintText = Theme.hex(0xFFC069), tintFill = Theme.hex(0xFFA62B).opacity(0.18)
+        /// Blatt von unten und die Tastenleiste über der Tastatur.
+        public static let sheet = Theme.hex(0x2B2C33), keys = Theme.hex(0x3A3B43), field = Theme.hex(0x3B3D45)
+        /// Bild oder Zeichen einer Übung.
+        public static let picture = Theme.hex(0x3B3D45), pictureSign = Theme.hex(0xD3D4DA)
+        // Grund und Leiste der Trainingsseite: braun im Satz, blau vor dem Satz und in der Pause, grau angehalten.
+        public static let pauseGround = Theme.hex(0x2F3036)
+        public static let workGround = Theme.hex(0x3A2822), workBar = Theme.hex(0x6A5650), workSign = Theme.hex(0xFFB95E)
+        public static let restGround = Theme.hex(0x1F303C), restBar = Theme.hex(0x4B5863), restSign = Theme.hex(0x7DB1FF)
+        public static let heart = Theme.hex(0xFF6A3D)
+        /// Live-Aktivität: Grund auf dem Sperrbildschirm, Restzeit der Pause und Schrift auf dem orangen Knopf.
+        public static let lockGround = Theme.hex(0x1B1C21).opacity(0.93), restClock = Theme.hex(0x9CC3FF), onSign = Theme.hex(0x1F2024)
+        /// „Fertig“.
+        public static let finish = Theme.hex(0x5D4843), finishText = Theme.hex(0xFFAB8A)
+        /// Erledigter Satz. `doneSign`: Haken auf `doneMark`.
+        public static let done = Theme.hex(0x2B4A3A), doneText = Theme.hex(0x8FD8AB), doneMark = Theme.hex(0x5FB981), doneSign = Theme.hex(0x14261C)
+        /// Uhr-Knopf, solange er an ist, und die geschlossene Kette.
+        public static let active = Theme.hex(0x6C6E7A), chain = Theme.hex(0x5A4A34)
+        // Flächen und Ränder über dem Grund, von zart nach kräftig.
+        public static let inner = Color.white.opacity(0.02), rimSoft = Color.white.opacity(0.04), card = Color.white.opacity(0.05), group = Color.white.opacity(0.07)
+        public static let chip = Color.white.opacity(0.09), line = Color.white.opacity(0.09), knob = Color.white.opacity(0.1), rim = Color.white.opacity(0.11)
+        public static let glass = Color.white.opacity(0.12), open = Color.white.opacity(0.14), barRim = Color.white.opacity(0.15), buttonRim = Color.white.opacity(0.17)
+        /// `grip`: Griff oben an der Trainingsseite. `current`: Rand des Satzes, der gerade läuft oder dran ist.
+        public static let grip = Color.white.opacity(0.24), current = Color.white.opacity(0.55)
+        /// Schatten unter der Leiste.
+        public static let shade = Color.black.opacity(0.28)
+        /// Die laufende Pause.
+        public static let restFill = Color.white
+        // Nach dem Training: Grund der Frage nach der Anstrengung und des Abschlusses, dazu der Ring der Belastung.
+        public static let effortTop = Theme.hex(0x26272D), effortGround = Theme.hex(0x4A3524), finishTop = Theme.hex(0x453D35)
+        public static let load = Theme.hex(0xF1A842), loadText = Theme.hex(0xFFBF66)
+        /// Bogen der Anstrengung von 1 bis 10, ein Stück je Schritt.
+        public static let effort: [Color] = [0x7DB1FF, 0x6FC0D6, 0x7BC290, 0xA9CF6A, 0xE6C65A, 0xF1AC52, 0xF08F4E, 0xEB724C, 0xE2574A].map { Theme.hex($0) }
+        /// Konfetti nach dem Training.
+        public static let confetti: [Color] = [0xFFA62B, 0x7BC290, 0x6D8DF6, 0xF7F7F9, 0xEA854B].map { Theme.hex($0) }
+        // Routinen und Übungen. `segment`: Grund eines Umschalters, `tile`: Kachel eines Satzes.
+        public static let segment = Theme.hex(0x17181B), tile = Theme.hex(0x43454D)
+        public static let link = Theme.hex(0x7DB1FF), curve = Theme.hex(0xEA854B)
+        /// Muskelkarte: Umriss, Muskel in Ruhe, Hauptmuskel und was mithilft.
+        public static let body = Theme.hex(0x3C3E47), muscle = Theme.hex(0x5B5E69), mainMuscle = Theme.hex(0xF1A842), helper = Theme.hex(0xA87C42)
+    }
+
+    /// Planseiten und die Seite vor dem Start, Werte aus dem freigegebenen Entwurf.
+    public enum Plan {
+        // Oberes Ende des Verlaufs: laufend, angehalten, vor dem Start. `unitGround`: worin der letzte endet.
+        public static let running = Theme.hex(0x3A5542), resting = Theme.hex(0x3B3D47), unit = Theme.hex(0x453D35), unitGround = Theme.hex(0x2D2F37)
+        /// Bogen und Ring: Spur, erledigt, erledigt in einem angehaltenen Plan, offen, ausgelassen. `tick`: der gestrichelte Kreis innen.
+        public static let track = Theme.hex(0x17181B), done = Theme.hex(0x5EBBA0), doneResting = Theme.hex(0x8D909C), open = Theme.hex(0x3B3C42), skipped = Theme.hex(0x6C6E79), tick = Color.white.opacity(0.08)
+        /// Hantel im Bogen, Schrift zur laufenden Woche, Sport ohne Hantel.
+        public static let sign = Theme.hex(0x5ED0A2), word = Theme.hex(0x5FD3A7), move = Theme.hex(0x25C4A0)
+        // Balken einer Woche.
+        public static let barDone = Theme.hex(0x7BC290), barSkipped = Theme.hex(0x8B8C94), barOpen = Theme.hex(0x474950)
+        /// Gewählte Zeile in einem Blatt und die Zeile „Gerät“.
+        public static let chosen = Theme.hex(0x454852), device = Theme.hex(0x52545E)
+        // Zeilen im Zeitplan.
+        public static let restRow = Color.white.opacity(0.03), restMark = Color.white.opacity(0.05), line = Color.white.opacity(0.05), dashed = Color.white.opacity(0.19)
+        // „Plan erstellen“: Grund der Fragen, oberes Ende beim Entstehen und in der Vorschau, Fläche hinter „Studio, Zuhause“, laufender Schritt.
+        public static let build = Theme.hex(0x26272D), making = Theme.hex(0x3B342A), draft = Theme.hex(0x2F4437), switchGround = Theme.hex(0x1B1C20), ring = Theme.hex(0xF9BE68)
+        /// Unterzeile auf der hellen, gewählten Kachel, und der leere Kreis einer Möglichkeit.
+        public static let onLight = Theme.hex(0x4B4D56), unchosen = Color.white.opacity(0.24)
+    }
+
+    /// Auswertungen im Bereich Fitness, siehe `docs/ARCHITEKTUR.md`, „Auswertungen“.
+    public enum Analysis {
+        /// Auswahlleiste, gewählt ist `Fitness.button`.
+        public static let segmentGround = hex(0x17181B)
+        public static let sentence = hex(0xE4E5EA), link = hex(0x7DB1FF)
+        /// Werte je Art und das Zeichen für Ausdauer, das für Kraft ist `Fitness.tint`.
+        public static let muscular = hex(0xEA854B), cardio = hex(0x4FC79A), cardioSign = hex(0x25C4A0)
+        /// Eigener Bereich hinter der Kurve und der Zustand darin.
+        public static let band = hex(0x7BC290).opacity(0.15), optimal = hex(0x8FD8AB)
+        // Muskeln: Erholung und Menge der Sätze.
+        public static let ready = hex(0x5FC85A), waiting = hex(0xF1A842), high = hex(0xF1A842), middle = hex(0xC08A40), low = hex(0x8D6D42)
+        /// Körperbild, die kleinen Bilder in der Liste sind etwas heller.
+        public static let silhouette = hex(0x3C3E47), muscle = hex(0x5B5E69), smallSilhouette = hex(0x44464F), smallMuscle = hex(0x61646F)
+        /// Grundlinie der Balken.
+        public static let baseline = Color.white.opacity(0.14)
+    }
+
     static func hex(_ value: UInt32) -> Color {
         Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }

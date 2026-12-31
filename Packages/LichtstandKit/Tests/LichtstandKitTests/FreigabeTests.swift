@@ -41,6 +41,10 @@ import Testing
         world.own.labMarkers = [marker]
         world.own.labResults = [LabResult(markerID: "ldl", day: lastDay, value: lab, unit: "mg/dl"), LabResult(markerID: marker.id, day: lastDay, value: lab, unit: "mg/dl")]
         world.own.cycle = (0..<5).map { CycleEntry(day: lastDay.adding(-$0), mark: .heavy) }
+        // Rückblick, Notizen und Satzzeiten vom Krafttraining, Notizen und Satzpausen der Routinen, dazu die eigene Notiz zu jeder Übung.
+        for index in world.own.routines.indices { world.own.routines[index].markPrivate(true) }
+        for index in world.own.sessions.indices { world.own.sessions[index].markPrivate(true) }
+        for id in Set(world.own.sessions.flatMap(\.blocks).map(\.exerciseID)) { world.own.exerciseNotes[id] = StrengthSession.privateMark }
         for (index, name) in hiddenNames.enumerated() {
             let id = "custom-" + UUID().uuidString
             // Auch ausdrücklich freigegeben und mit einem gefundenen Zusammenhang.
@@ -63,6 +67,10 @@ import Testing
         clean.compute()
         let before = outputs(clean), marked = marked(), after = outputs(marked)
         #expect(marked.carriesMarks(on: lastDay))
+        // Vom Krafttraining bleibt schon vor jeder Ausgabe alles Private weg.
+        #expect(marked.own.sessions.contains { $0.carriesPrivateMark } && !marked.own.exerciseNotes.isEmpty && marked.read.sessions == clean.read.sessions)
+        #expect(marked.own.routines.contains { $0.carriesPrivateMark } && marked.read.routines == clean.read.routines)
+        #expect(after.values.allSatisfy { !$0.contains(StrengthSession.privateMark) })
         #expect(before.count > 60 && before.keys.sorted() == after.keys.sorted())
         // Gleicher Text heißt: kein geschützter Wert kommt vor und keiner hat etwas verschoben.
         for (name, text) in after {
@@ -96,7 +104,7 @@ import Testing
                 #expect(!old.contains(word), "Text \(index): „\(word)“ steht auch ohne geschützte Werte da")
                 #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus")
             }
-            for word in ["Zwirbelkur", secret.id] { #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus") }
+            for word in ["Zwirbelkur", secret.id, StrengthSession.privateMark] { #expect(!new.contains(word), "Text \(index): „\(word)“ geht hinaus") }
         }
         for difference in CanaryCompare.differences(before, after) { Issue.record("Geschützte Werte ändern \(difference)") }
         #expect(before == after)
@@ -418,6 +426,19 @@ import Testing
             case .cards:
                 let old = try #require(CardBrief(clean.read)), new = try #require(CardBrief(marked().read))
                 #expect(ServerCall.cards(old) == ServerCall.cards(new) && ServerCall.cards(new).consent == .claude, "Geschützte Werte ändern die Anfrage für die Karten")
+            case .plan: // Neu und beim Ändern, mit den Trainings und dem laufenden Plan.
+                func orders(_ world: World) throws -> [PlanOrder] {
+                    var answers = PlanAnswers()
+                    answers.aim = .muscle
+                    let plan = try #require(world.own.plans.first)
+                    let new = PlanOrder(answers, from: PlanSource(world.own), on: lastDay)
+                    let changed = PlanOrder(changing: PlanBuild(plan: plan), wish: "Mehr Rücken", gear: nil, from: PlanSource(world.own), on: lastDay)
+                    return [new, changed].compactMap { $0 }
+                }
+                let old = try orders(clean), new = try orders(marked())
+                #expect(old.count == 2 && old.map(\.text) == new.map(\.text), "Geschützte Werte ändern den Auftrag für einen Plan")
+                let order = try #require(new.first), call = ServerCall.plan(order, rounds: [], model: .standard, revision: nil)
+                #expect(call.consent == .claude && call.content?.fields?.keys.sorted() == ["contract", "kind", "messages", "model", "persona"])
             case .account: #expect(ServerCall.account.content == nil && ServerCall.account.path == "/functions/v1/account")
             case .deleteAccount: #expect(ServerCall.deleteAccount.content == nil && ServerCall.deleteAccount.method == "DELETE")
             case .signUp: #expect(ServerCall.signUp(try #require(InviteCode("ABCDEFGH23"))).content == ["data": ["invite": "ABCDEFGH23"]])

@@ -3,6 +3,10 @@ import Foundation
 /// Fitness (42 Tage) gegen Ermüdung (7 Tage) aus den Trainingspunkten.
 enum TrainingStatus {
     static let acute = 7.0, chronic = 42.0
+    /// Verhältnis von Ermüdung zu Fitness: darunter weniger als gewohnt, darüber zu viel auf einmal.
+    static let steady = 0.8, tooMuch = 1.5
+    /// Unter so wenig Fitness sagt das Verhältnis nichts.
+    static let leastFitness = 3.0
     static let minimumDays = 14, minimumTrainings = 3, curveDays = 180
 
     /// Exponentiell gewichtete Mittel. Durch die Teilung durch die bisherige Gewichtssumme
@@ -11,6 +15,13 @@ enum TrainingStatus {
         let keep = exp(-1 / days)
         var sum = 0.0, weight = 0.0
         return loads.map { sum = sum * keep + $0; weight = weight * keep + 1; return sum / weight }
+    }
+
+    /// Was ein Tag, der `age` Tage her ist, zum letzten Wert von `weighted` beiträgt, je Punkt. `count` ist die Zahl der Tage in der Reihe.
+    static func share(age: Int, count: Int, days: Double) -> Double {
+        guard age >= 0, age < count else { return 0 }
+        let keep = exp(-1 / days)
+        return pow(keep, Double(age)) * (1 - keep) / (1 - pow(keep, Double(count)))
     }
 
     static func report(_ days: [DayContext], calendar: Calendar) -> TrainingStatusReport? {
@@ -22,7 +33,7 @@ enum TrainingStatus {
 
         let short = weighted(loads, days: acute), long = weighted(loads, days: chronic)
         let fatigue = short[loads.count - 1], fitness = long[loads.count - 1]
-        let ratio = fitness >= 3 ? fatigue / fitness : nil
+        let ratio = fitness >= leastFitness ? fatigue / fitness : nil
         let peak = long.suffix(42).max() ?? fitness
         let phase = phase(ratio: ratio, fitness: fitness, peak: peak, daysSinceTraining: loads.count - 1 - latest)
 
@@ -42,9 +53,9 @@ enum TrainingStatus {
 
     static func phase(ratio: Double?, fitness: Double, peak: Double, daysSinceTraining: Int) -> TrainingStatusReport.Phase {
         guard let ratio else { return .detraining }
-        if ratio > 1.5 { return .overreaching }
+        if ratio > tooMuch { return .overreaching }
         if ratio >= 1.1 { return .building }
-        if ratio >= 0.8 { return .maintaining }
+        if ratio >= steady { return .maintaining }
         if daysSinceTraining > 10 || ratio < 0.4 { return .detraining }
         // Weniger Last bei noch fast voller Fitness: frisch für einen Wettkampf.
         return ratio >= 0.5 && fitness >= 0.88 * peak ? .peaking : .recovering

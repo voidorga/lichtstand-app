@@ -1,432 +1,408 @@
+import Charts
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Suche und Filter der Übungsliste.
-struct UebungsFilter: Equatable {
-    var query = "", muscle: Muscle?, equipment: Equipment?
-
-    var isActive: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || muscle != nil || equipment != nil }
-
-    func matches(_ search: ExerciseSearch) -> [Exercise] { search.matches(query, muscle: muscle, equipment: equipment) }
+/// Eine Übung als Blatt, z. B. aus dem laufenden Training.
+struct UebungDetailSheet: View {
+    let exerciseID: String
+    var body: some View { RisingPage { UebungDetailView(exerciseID: exerciseID, plus: .none) } }
 }
 
-/// Durchsuchbare Liste aller Übungen, zuletzt benutzte zuerst. Die Zeilen baut die aufrufende Seite.
-private struct UebungsListe<Row: View>: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Binding var filter: UebungsFilter
-    let create: () -> Void
-    @ViewBuilder let row: (Exercise) -> Row
-
-    /// Eigene Kennung: Stünde dieselbe Übung zweimal mit derselben Kennung im Stapel, bliebe ihre Zeile unten leer.
-    private struct Recent: Identifiable { let exercise: Exercise; var id: String { "zuletzt-\(exercise.id)" } }
-
-    /// Wird nur neu gebaut, wenn sich die eigenen Übungen ändern.
-    @State private var search = ExerciseSearch()
-    @State private var position = ScrollPosition(edge: .top)
-
-    private var recent: [Recent] {
-        var seen = Set<String>()
-        let ids = model.finishedSessions.sorted { $0.start > $1.start }.prefix(12).flatMap(\.blocks).map(\.exerciseID).filter { seen.insert($0).inserted }
-        return ids.prefix(8).compactMap { model.exercise($0) }.map(Recent.init)
-    }
-
-    var body: some View {
-        let matches = filter.matches(search)
-        // Einmal je Aufbau: Dafür werden alle Trainings sortiert.
-        let recent = filter.isActive ? [] : recent
-        let showsRecent = !recent.isEmpty
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
-                if showsRecent {
-                    SectionHeader("Zuletzt benutzt")
-                    ForEach(recent) { item in row(item.exercise) }
-                }
-                results(matches, below: showsRecent)
-                if matches.isEmpty { noResult }
-            }
-            .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
-        }
-        .contentMargins(.top, Theme.Space.m, for: .scrollContent).unterLeisteAusblenden(isBelowPills: true)
-        .safeAreaBar(edge: .top) {
-            HStack(spacing: Theme.Space.s) { muscles; devices }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.l)
-        }
-        .onChange(of: model.data.customExercises, initial: true) { _, custom in search = ExerciseSearch(custom: custom) }
-        // Neue Suche, neuer Anfang: Sonst stünde man mitten oder am Ende der Treffer.
-        .scrollPosition($position)
-        .onChange(of: filter) { position.scrollTo(edge: .top) }
-        .scrollDismissesKeyboard(.immediately)
-        .searchable(text: $filter.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Muskel, Gerät")
-    }
-
-    /// Ohne Filter nach Buchstaben, mit Muskelfilter der Hauptmuskel zuerst. Jede Überschrift zählt nur ihren Abschnitt.
-    @ViewBuilder private func results(_ matches: [Exercise], below recent: Bool) -> some View {
-        if !filter.isActive {
-            // Abstand nur unter „Zuletzt benutzt“, sonst springt die erste Karte beim Filtern.
-            SectionHeader("Alle Übungen") { count(matches) }.padding(.top, recent ? Theme.Space.s : 0)
-            ForEach(search.sections(matches)) { section in
-                Text.ganz(section.id).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.xs).accessibilityAddTraits(.isHeader)
-                ForEach(section.exercises) { exercise in row(exercise) }
-            }
-        } else {
-            let main = filter.muscle.map { muscle in matches.filter { $0.primary.contains(muscle) } } ?? matches
-            let also = filter.muscle.map { muscle in matches.filter { !$0.primary.contains(muscle) } } ?? []
-            if !main.isEmpty {
-                SectionHeader("Treffer") { count(main) }
-                ForEach(main) { exercise in row(exercise) }
-            }
-            if !also.isEmpty {
-                SectionHeader("Auch beteiligt") { count(also) }.padding(.top, main.isEmpty ? 0 : Theme.Space.s)
-                ForEach(also) { exercise in row(exercise) }
-            }
-        }
-    }
-
-    private func count(_ list: [Exercise]) -> some View { Text.ganz("\(list.count)").monospacedDigit() }
-
-    @ViewBuilder private var noResult: some View {
-        EmptyNote(symbol: "magnifyingglass", title: "Keine passende Übung", text: "Ändere die Suche oder lege die Übung selbst\u{00A0}an.", actionTitle: "Eigene Übung anlegen", action: create)
-        if filter.muscle != nil || filter.equipment != nil {
-            Button(ganz: "Filter zurücksetzen") { filter.muscle = nil; filter.equipment = nil }.buttonStyle(TextButtonStyle()).frame(maxWidth: .infinity)
-        }
-    }
-
-    private var muscles: some View {
-        Menu {
-            Picker("Muskel", selection: $filter.muscle.haptic(.select)) {
-                Text("Alle Muskeln").tag(Muscle?.none)
-                ForEach(Muscle.allCases) { item in Text(item.name).tag(Muscle?.some(item)) }
-            }
-        } label: { capsule(filter.muscle?.name ?? "Muskel", isOn: filter.muscle != nil) }
-    }
-
-    private var devices: some View {
-        Menu {
-            Picker("Gerät", selection: $filter.equipment.haptic(.select)) {
-                Text("Alle Geräte").tag(Equipment?.none)
-                ForEach(Equipment.allCases, id: \.self) { item in Text(item.name).tag(Equipment?.some(item)) }
-            }
-        } label: { capsule(filter.equipment?.name ?? "Gerät", isOn: filter.equipment != nil) }
-    }
-
-    private func capsule(_ text: String, isOn: Bool) -> some View {
-        HStack(spacing: 6) { Text(text).lineLimit(1); Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true) }
-            .font(.footnote.weight(.semibold)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-            .padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 35).background(isOn ? Theme.selected : Theme.card, in: .capsule)
-            .tapArea()
-    }
-}
-
-/// Name, Muskeln und Gerät einer Übung.
-private struct UebungsName: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let exercise: Exercise
-    var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            // In sehr großer Schrift braucht der Name den Platz.
-            if !typeSize.isAccessibilitySize, let muscle = exercise.primary.first {
-                Image(systemName: muscle.symbol).font(.system(size: 16)).foregroundStyle(Theme.textSoft)
-                    .frame(width: 34, height: 34).background(Theme.cardStrong, in: .circle).accessibilityHidden(true)
-            }
-            texts
-        }
-    }
-
-    private var texts: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text.ganz(exercise.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-            // „Eigene“ unterscheidet sie von einer gleichnamigen aus dem Katalog.
-            Text.ganz(((exercise.id.hasPrefix("eigen-") ? ["Eigene"] : []) + exercise.primary.map(\.name) + [exercise.equipment.name]).joined(separator: "\u{00A0}· ")).font(.footnote).foregroundStyle(Theme.textSoft)
-        }
-        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Alle Übungen zum Nachschlagen: Ausführung, Bestwerte, Verlauf.
-struct UebungenView: View {
-    @State private var filter = UebungsFilter()
-    @State private var createsOwn = false
-
-    var body: some View {
-        UebungsListe(filter: $filter, create: { createsOwn = true }) { exercise in
-            NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: {
-                HStack(spacing: Theme.Space.m) { UebungsName(exercise: exercise); ArrowBox() }.rowCard()
-            }
-            .buttonStyle(.card)
-        }
-        .trainingScreen()
-        .navigationTitle("Übungen").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
-        }
-        .navigationDestination(isPresented: $createsOwn) { EigeneUebungView(name: filter.query, muscle: filter.muscle, equipment: filter.equipment) { _ in } }
-    }
-}
-
-/// Übungen suchen, filtern und auswählen. Als Sheet mit eigenem NavigationStack.
-struct UebungsAuswahl: View {
+/// Fortschritt, Verlauf und Anleitung einer Übung.
+struct UebungDetailView: View {
+    private enum Tab: Hashable { case progress, history, guide }
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let title: String, allowsMany: Bool, choose: ([Exercise]) -> Void
-    @State private var filter = UebungsFilter()
-    @State private var chosen: [String] = []
-    @State private var createsOwn = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let exerciseID: String
+    var plus = UebungsPlus.routines
+    @State private var tab = Tab.progress
+    @State private var asksDelete = false
+    @State private var isEditing = false
+    @State private var routine: Routine?
+    @State private var roll = PageRoll()
+
+    private var exercise: Exercise? { model.exercise(exerciseID) }
+    private var canAdd: Bool { if case .none = plus { false } else { true } }
+    private var isCustom: Bool { model.data.customExercises.contains { $0.id == exerciseID } }
 
     var body: some View {
-        NavigationStack {
-            UebungsListe(filter: $filter, create: { createsOwn = true }) { exercise in row(exercise) }
-                // „hinzufügen“ bleibt auch während der Suche erreichbar.
-                .searchPresentationToolbarBehavior(.avoidHidingContent)
-                .safeAreaBar(edge: .bottom) { addButton }
-                .trainingScreen()
-                .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-                .toolbar { bar }
-                .navigationDestination(isPresented: $createsOwn) {
-                    EigeneUebungView(name: filter.query, muscle: filter.muscle, equipment: filter.equipment) { exercise in
-                        if allowsMany { chosen.append(exercise.id) } else { choose([exercise]); dismiss() }
-                    }
+        let history = ExerciseHistory(exerciseID, in: model.finishedSessions)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                head.padding(.bottom, Theme.Space.l)
+                if exercise != nil {
+                    FitnessSegment(name: "Ansicht", options: [(.progress, "Fortschritt"), (.history, "Verlauf"), (.guide, "Anleitung")], selection: $tab).padding(.bottom, Theme.Space.l)
                 }
+                content(history)
+            }
+            .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
+        }
+        .unterLeisteAusblenden().reportsRolling(roll).pageBackground()
+        // Der Name steht groß auf der Seite. Der Titel bleibt für das Menü am Zurück-Knopf.
+        .navigationTitle("Übung").navigationBarTitleDisplayMode(.inline).toolbar(removing: .title)
+        .toolbar { bar }
+        .sheet(item: $routine) { routine in RoutineEditor(routine: routine, adding: exercise.map { [model.newBlock(for: $0)] } ?? []) }
+        .sheet(isPresented: $isEditing) { if let exercise { EigeneUebungView(editing: exercise) } }
+        .rueckfrage("Übung löschen?", isPresented: $asksDelete) {
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
+        } message: { Text(deleteMessage) }
+    }
+
+    /// Nennt die Routinen, in denen die Übung ohne Namen stehen bleibt.
+    private var deleteMessage: String {
+        let names: [String] = model.data.routines.filter { $0.blocks.contains { $0.exerciseID == exerciseID } }.map(\.name)
+        let sets = "Deine Sätze bleiben und heißen dann „\(TrainingText.unknownExercise)“."
+        switch names.count {
+        case 0: return sets
+        case 1: return "\(sets) In der Routine „\(names[0])“ steht sie dann auch so."
+        default: return "\(sets) In \(names.count) Routinen steht sie dann auch so."
         }
     }
+
+    @ViewBuilder private func content(_ history: ExerciseHistory) -> some View {
+        if tab == .guide, let exercise { UebungAnleitung(exercise: exercise) }
+        else if history.entries.isEmpty { empty }
+        else if tab == .history { UebungVerlauf(entries: history.entries) }
+        else { UebungFortschritt(history: history) }
+    }
+
+    private var head: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.m)) : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
+            UebungsBild(exercise?.equipment, size: 62, radius: 17)
+            VStack(alignment: .leading, spacing: 3) {
+                Text.ganz(model.exerciseName(exerciseID)).scaledFigure(25, relativeTo: .title2).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                if let exercise { Text.ganz(exercise.facts(Exercise.groupNames(exercise.primary + exercise.secondary))).font(.subheadline).foregroundStyle(Theme.textSoft) }
+            }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, 2)
+    }
+
+    // MARK: Hinzufügen
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
-        ToolbarItem(placement: .primaryAction) {
-            Button { Haptic.tap.play(); createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen")
+        if isCustom {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); isEditing = true }
+                    Section { Button("Übung löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true } }
+                } label: { Image(systemName: "ellipsis") }
+                    .accessibilityLabel("Übung ändern")
+            }
         }
-    }
-
-    /// Eigener Knopf unten, auch über der Tastatur.
-    @ViewBuilder private var addButton: some View {
-        if allowsMany, !chosen.isEmpty {
-            Button(ganz: "\(chosen.count) hinzufügen") { choose(chosen.compactMap { model.exercise($0) }); dismiss() }
-                .buttonStyle(.main).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-        }
-    }
-
-    private func row(_ exercise: Exercise) -> some View {
-        let isOn = chosen.contains(exercise.id)
-        return HStack(spacing: Theme.Space.s) {
-            Button { pick(exercise) } label: {
-                HStack(spacing: Theme.Space.m) {
-                    if allowsMany { mark(isOn) }
-                    UebungsName(exercise: exercise)
+        // Ein leerer Platz bekäme in der Kopfleiste trotzdem eine Glasfläche.
+        if let exercise, canAdd {
+            ToolbarItem(placement: .primaryAction) {
+                switch plus {
+                case .none: EmptyView()
+                case .pick(let chosen, let goal):
+                    let isOn = chosen.wrappedValue.contains(exerciseID)
+                    Button { Haptic.select.play(); chosen.wrappedValue.toggle(exerciseID) } label: { Image(systemName: isOn ? "checkmark" : "plus") }.accessibilityLabel(goal).accessibilityAddTraits(isOn ? .isSelected : [])
+                case .choose(let action): Button { Haptic.tap.play(); action(exercise) } label: { Image(systemName: "arrow.left.arrow.right") }.accessibilityLabel("Diese Übung nehmen")
+                case .routines: routineMenu { Image(systemName: "plus") }.accessibilityLabel("Zur Routine hinzufügen")
                 }
-                .tapArea()
-            }
-            .buttonStyle(.card(allowsMany ? .select : .tap)).accessibilityAddTraits(isOn ? .isSelected : [])
-            NavigationLink { UebungDetailView(exerciseID: exercise.id) } label: { ArrowBox().tapSquare() }
-                .buttonStyle(.tap).accessibilityLabel("Ausführung und Verlauf von \(exercise.name)")
-        }
-        .rowCard()
-    }
-
-    private func mark(_ isOn: Bool) -> some View {
-        Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(isOn ? Theme.good : Theme.textFaint).accessibilityHidden(true)
-    }
-
-    private func pick(_ exercise: Exercise) {
-        guard allowsMany else { choose([exercise]); dismiss(); return }
-        if let i = chosen.firstIndex(of: exercise.id) { chosen.remove(at: i) } else { chosen.append(exercise.id) }
-    }
-}
-
-/// Eigene Übung anlegen oder bearbeiten.
-struct EigeneUebungView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    private let existing: Exercise?, saved: (Exercise) -> Void
-    @State private var name: String
-    @State private var primary: Set<Muscle>
-    @State private var secondary: Set<Muscle>
-    @State private var equipment: Equipment
-    @State private var isTimed: Bool
-    @State private var hint: String
-
-    init(name: String = "", muscle: Muscle? = nil, equipment: Equipment? = nil, saved: @escaping (Exercise) -> Void) {
-        existing = nil; self.saved = saved
-        _name = State(initialValue: name.trimmingCharacters(in: .whitespaces)); _primary = State(initialValue: Set(muscle.map { [$0] } ?? []))
-        _secondary = State(initialValue: []); _equipment = State(initialValue: equipment ?? .barbell)
-        _isTimed = State(initialValue: false); _hint = State(initialValue: "")
-    }
-    init(editing exercise: Exercise) {
-        existing = exercise; saved = { _ in }
-        _name = State(initialValue: exercise.name); _primary = State(initialValue: Set(exercise.primary)); _secondary = State(initialValue: Set(exercise.secondary))
-        _equipment = State(initialValue: exercise.equipment); _isTimed = State(initialValue: exercise.isTimed); _hint = State(initialValue: exercise.hint)
-    }
-
-    private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var problem: String? {
-        if cleanName.isEmpty { return "Gib der Übung einen Namen." }
-        // Ein unveränderter Name bleibt erlaubt, auch wenn der Katalog inzwischen eine gleichnamige Übung mitbringt.
-        if cleanName != existing?.name, model.exercises.contains(where: { $0.id != existing?.id && $0.name.localizedCaseInsensitiveCompare(cleanName) == .orderedSame }) { return "Eine Übung mit diesem Namen gibt es schon." }
-        return primary.isEmpty ? "Wähle mindestens einen Hauptmuskel." : nil
-    }
-
-    var body: some View {
-        Form {
-            Section("Name") { TextField(leise: "z. B. Rudern mit Handtuch", text: $name) }.listRowBackground(Theme.card)
-            Section {
-                MenueFeld(title: "Gerät", selection: $equipment, options: Equipment.allCases.map { ($0, $0.name) })
-                Toggle(ganz: "Halteübung (Sekunden statt Wiederholungen)", isOn: $isTimed)
-            }
-            .listRowBackground(Theme.card)
-            Section(ganz: "Hauptmuskeln") { grid($primary, excluding: secondary) }.listRowBackground(Theme.card)
-            Section(ganz: "Nebenmuskeln") { grid($secondary, excluding: primary) }.listRowBackground(Theme.card)
-            Section("Ausführung") { TextField(leise: "Worauf willst du achten?", text: $hint, axis: .vertical) }.listRowBackground(Theme.card)
-            if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention).listRowBackground(Color.clear) }
-        }
-        .unterLeisteAusblenden().scrollContentBackground(.hidden).tint(Theme.accent)
-        .trainingScreen()
-        .navigationTitle(existing == nil ? "Eigene Übung" : "Übung bearbeiten").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }).disabled(problem != nil) } }
-    }
-
-    private func grid(_ selection: Binding<Set<Muscle>>, excluding other: Set<Muscle>) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
-            ForEach(Muscle.allCases.filter { !other.contains($0) }) { muscle in
-                let isOn = selection.wrappedValue.contains(muscle)
-                TrainingWahl(muscle.name, isOn: isOn) { if isOn { selection.wrappedValue.remove(muscle) } else { selection.wrappedValue.insert(muscle) } }
             }
         }
-        .padding(.vertical, Theme.Space.xs)
     }
 
-    private func save() {
-        guard problem == nil else { return }
-        let exercise = Exercise(
-            id: existing?.id ?? "eigen-\(UUID().uuidString)", name: cleanName, primary: Muscle.allCases.filter { primary.contains($0) },
-            secondary: Muscle.allCases.filter { secondary.contains($0) }, equipment: equipment, isTimed: isTimed,
-            hint: hint.trimmingCharacters(in: .whitespacesAndNewlines))
-        model.update(\.customExercises) { list in
-            if let i = list.firstIndex(where: { $0.id == exercise.id }) { list[i] = exercise } else { list.append(exercise) }
-        }
-        saved(exercise)
-        dismiss()
+    private func routineMenu(@ViewBuilder _ label: () -> some View) -> some View {
+        Menu {
+            ForEach(model.data.routines) { item in Button(item.name) { Haptic.tap.play(); routine = item } }
+            Section { Button("Neue Routine", systemImage: "plus") { Haptic.tap.play(); routine = Routine(name: "") } }
+        } label: { label() }
     }
-}
 
-/// Übungsdetail als Sheet, z. B. aus dem laufenden Training.
-struct UebungDetailSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let exerciseID: String
-    var body: some View {
-        NavigationStack {
-            UebungDetailView(exerciseID: exerciseID)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } } }
+    // MARK: Leer
+
+    private var empty: some View {
+        FitnessLeer("Noch nicht trainiert", "Nach deinem ersten Satz stehen hier Gewicht, Wiederholungen und dein Fortschritt.") {
+            Image(systemName: "stopwatch").font(.system(size: 28, weight: .medium))
+        } actions: {
+            if let exercise {
+                Group {
+                    switch plus {
+                    case .none: EmptyView()
+                    case .pick(let chosen, let goal):
+                        FitnessKnopf(chosen.wrappedValue.contains(exerciseID) ? "Auswahl aufheben" : goal) { chosen.wrappedValue.toggle(exerciseID); dismiss() }
+                    case .choose(let action): FitnessKnopf("Diese Übung nehmen") { action(exercise) }
+                    case .routines: routineMenu { FitnessKnopfText("Zur Routine hinzufügen") }.menuStyle(.button).buttonStyle(.fitness)
+                    }
+                }
+                .frame(maxWidth: 280)
+                FitnessLink("Anleitung ansehen") { tab = .guide }
+            }
         }
     }
 }
 
-/// Ausführung, Bestwerte und Verlauf einer Übung.
-struct UebungDetailView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let exerciseID: String
-    @State private var asksDelete = false
+// MARK: Fortschritt
 
-    private struct Entry: Identifiable { let id: UUID, date: Date, sets: [StrengthSet] }
+/// Kurve mit Zeitraum und Messgröße, Bestwerte und das letzte Training.
+private struct UebungFortschritt: View {
+    let history: ExerciseHistory
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var chosenMeasure: ExerciseHistory.Measure?
+    @State private var chosenPeriod: ExerciseHistory.Period?
 
-    private var isCustom: Bool { model.data.customExercises.contains { $0.id == exerciseID } }
-    private var entries: [Entry] {
-        model.finishedSessions.sorted { $0.start > $1.start }.compactMap { session in
-            let sets = TrainingSets.counted(session.blocks, exerciseID: exerciseID)
-            return sets.isEmpty ? nil : Entry(id: session.id, date: session.start, sets: sets)
-        }
-    }
+    private var now: Date { Date() }
+    private var measure: ExerciseHistory.Measure { chosenMeasure ?? history.usualMeasure(in: period, now: now) }
+    private var period: ExerciseHistory.Period { chosenPeriod ?? history.usualPeriod(for: chosenMeasure, now: now) }
 
     var body: some View {
-        TrainingSeite {
-            if let exercise = model.exercise(exerciseID) { info(exercise) }
-            history(entries, progress: model.progress(exerciseID))
-            if isCustom { deleteButton }
-        }
-        .trainingScreen(Theme.strength)
-        // Der Name steht vollständig in der Karte, in der Leiste wäre er abgeschnitten.
-        .navigationTitle(model.exercise(exerciseID) == nil ? model.exerciseName(exerciseID) : "Übung").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if isCustom, let exercise = model.exercise(exerciseID) {
-                ToolbarItem(placement: .primaryAction) { NavigationLink("Bearbeiten") { EigeneUebungView(editing: exercise).arrivalHaptic() } }
+        let curve = history.curve(measure, period, now: now)
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: 0) { top(curve); if !curve.isEmpty { UebungKurve(samples: curve, measure: measure) } }.fitnessKarte()
+            if history.measures.count > 1 {
+                FitnessReihe { ForEach(history.measures) { item in FitnessWahl(item.name, isOn: item == measure) { chosenMeasure = item } } }.padding(.horizontal, -Theme.Space.l).padding(.vertical, -Theme.Space.xs)
             }
+            tiles
+            last
         }
     }
 
-    private func info(_ exercise: Exercise) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text.ganz(exercise.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 14) {
-                TrainingSymbol(exercise.primary.first?.symbol ?? "dumbbell.fill", color: Theme.strength, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(exercise.primary.map(\.name).joined(separator: ", ")).font(.headline).foregroundStyle(Theme.text)
-                    Text.ganz(exercise.equipment.name).font(.footnote).foregroundStyle(Theme.textSoft)
+    private func top(_ curve: [Sample]) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.s))
+        return layout {
+            VStack(alignment: .leading, spacing: 2) {
+                Text.ganz(measure.title).font(.footnote).foregroundStyle(Theme.textSoft)
+                if let summary = ExerciseHistory.summary(curve) {
+                    Text.ganz(measure.shown(summary.highest)).scaledFigure(25, relativeTo: .title2).foregroundStyle(Theme.text)
+                    if let change = summary.change { note(change) }
+                } else {
+                    Text.ganz(history.isTrained(in: period, now: now) ? "Dafür gibt es in diesem Zeitraum keine Werte." : "In diesem Zeitraum hast du diese Übung nicht trainiert.").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+            periodMenu
+        }
+    }
+
+    private func note(_ change: ExerciseHistory.Summary.Change) -> some View {
+        let text: String, color: Color
+        switch change {
+        case .up(let value, let since): text = "\(measure.shown(value)) mehr als \(ExerciseHistory.roughDate(since, now: now))"; color = Theme.good
+        case .same(let since): text = "So viel wie \(ExerciseHistory.roughDate(since, now: now))"; color = Theme.Fitness.mid
+        case .down(let value): text = "Zuletzt \(measure.shown(value)) weniger"; color = Theme.Fitness.mid
+        }
+        return Text.ganz(text).font(.footnote).foregroundStyle(color)
+    }
+
+    private var periodMenu: some View {
+        Menu {
+            Picker("Zeitraum", selection: Binding(get: { period }, set: { chosenPeriod = $0 }).haptic(.select)) { ForEach(ExerciseHistory.Period.allCases) { item in Text(item.name).tag(item) } }
+        } label: {
+            HStack(spacing: 6) { Text(period.name).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
+                .font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.text).padding(.horizontal, 13).frame(minHeight: 30).background(Theme.Fitness.chip, in: .capsule).tapArea(alignment: .top)
+        }
+        .buttonStyle(.plain).accessibilityLabel("Zeitraum").accessibilityValue(period.name)
+    }
+
+    // MARK: Bestwerte
+
+    private var tiles: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 11)) : AnyLayout(HStackLayout(spacing: 11))
+        return layout {
+            if let best = history.bestSet { tile("trophy", "Bester Satz", TrainingText.result(best.set), TrainingText.mediumDate(best.date)) }
+            if let top = history.oneRepMax { tile("chart.line.uptrend.xyaxis", "1RM, geschätzt", ExerciseHistory.Measure.oneRepMax.shown(top.kg.rounded()), "aus \(TrainingText.result(top.set))") }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    private func tile(_ symbol: String, _ title: String, _ value: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.Fitness.tint).frame(height: 20).padding(.bottom, 6).accessibilityHidden(true)
+            Text.ganz(title).font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz(value).scaledFigure(20, relativeTo: .title3).foregroundStyle(Theme.text)
+            Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft)
+        }
+        .frame(maxHeight: .infinity, alignment: .top).fitnessKarte(vertical: 14).accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var last: some View {
+        if let entry = history.entries.first {
+            ZeichenReihe(alignment: .center) { FitnessKreis("stopwatch", size: 41, fill: Theme.Fitness.line, hasRim: false) } content: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text.ganz("Letztes Mal, \(TrainingText.shortDate(entry.date))").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text)
+                    Text.ganz(TrainingText.parts([TrainingText.lastTime(entry.sets), entry.volumeText])).font(.footnote).foregroundStyle(Theme.textSoft)
                 }
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .accessibilityElement(children: .combine)
-            if !exercise.hint.isEmpty { Text.ganz(exercise.hint).font(.subheadline).foregroundStyle(Theme.text).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
-            if !exercise.secondary.isEmpty { ValueLine("Nebenmuskeln", exercise.secondary.map(\.name).joined(separator: ", ")).font(.subheadline) }
-        }
-        .glassCard()
-    }
-
-    @ViewBuilder private func history(_ entries: [Entry], progress: ExerciseProgress) -> some View {
-        if entries.isEmpty {
-            EmptyNote(symbol: "chart.xyaxis.line", title: "Noch kein Verlauf", text: "Sobald du einen Satz dieser Übung abhakst und das Training sicherst, siehst du hier deine Entwicklung.")
-        } else {
-            if let best = progress.bestOneRepMax, best > 0 { maximum(best, curve: progress.oneRepMaxCurve) }
-            if progress.volumeCurve.count > 1, progress.volumeCurve.contains(where: { $0.value > 0 }) {
-                TrainingAbschnitt("Volumen je Training") { TrainingVerlauf(samples: progress.volumeCurve, unit: "kg", name: "Volumen", digits: 0).glassCard() }
-            }
-            let best = bestAmounts(entries)
-            if best.samples.count > 1 {
-                TrainingAbschnitt(best.name) { TrainingVerlauf(samples: best.samples, unit: best.unit, name: best.name, digits: 0).glassCard() }
-            }
-            TrainingAbschnitt("Letzte Einheiten") { ForEach(entries.prefix(10)) { entry in entryCard(entry) } }
+            .fitnessKarte(vertical: Theme.Space.m).accessibilityElement(children: .combine)
         }
     }
+}
 
-    private func maximum(_ best: Double, curve: [Sample]) -> some View {
-        TrainingAbschnitt("Geschätztes Maximum") {
-            InfoButton("Geschätztes Maximum", "So viel würdest du nach deinen Sätzen einmal schaffen. Es ist eine Schätzung, kein Test.")
-        } content: {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text.ganz(Format.number(best, digits: 1)).scaledFigure(32).foregroundStyle(Theme.text)
-                    Text("kg").font(.body.weight(.medium)).foregroundStyle(Theme.textSoft)
+extension ExerciseHistory.Measure {
+    /// Wert mit Einheit: „62,5 kg“, „1.860 kg“, „12 Wdh.“. Ein Gewicht steht so da, wie es eingetragen ist.
+    func shown(_ value: Double) -> String {
+        let number: String = self == .weight ? TrainingText.weight(value) : Format.number(value, digits: value == value.rounded() || value >= 1000 ? 0 : 1)
+        return "\(number) \(unit)"
+    }
+}
+
+extension ExerciseHistory.Entry {
+    /// „1.860 kg“, ohne Gewicht nichts.
+    var volumeText: String? { volumeKg > 0 ? ExerciseHistory.Measure.volume.shown(volumeKg.rounded()) : nil }
+}
+
+extension TrainingText {
+    /// „23. Dez. 2026“.
+    static func mediumDate(_ date: Date) -> String { date.formatted(Date.FormatStyle(locale: german).day().month(.abbreviated).year()) }
+    /// „Mi. 23. Dezember“, in einem anderen Jahr mit Jahreszahl.
+    static func namedDate(_ date: Date) -> String {
+        let calendar = Calendar.current, weekday = weekdaysShort[(calendar.component(.weekday, from: date) + 5) % 7]
+        let style = Date.FormatStyle(locale: german).day().month(.wide)
+        return "\(weekday). \(date.formatted(calendar.isDate(date, equalTo: Date(), toGranularity: .year) ? style : style.year()))"
+    }
+    static func parts(_ parts: [String?]) -> String { parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+}
+
+/// Linie mit einem Punkt je Training, der letzte hell. Darunter nur das erste und das letzte Datum.
+private struct UebungKurve: View {
+    let samples: [Sample], measure: ExerciseHistory.Measure
+    @State private var selection: Date?
+
+    private var point: ScrubPoint? {
+        samples.nearest(to: selection).map { near in ScrubPoint(x: near.date, y: near.value, value: measure.shown(near.value), caption: TrainingText.shortDate(near.date), color: Theme.Fitness.curve) }
+    }
+    /// Ein einzelnes Training steht in der Mitte.
+    private var range: ClosedRange<Date> {
+        let first: Date = samples.first?.date ?? Date(), last: Date = samples.last?.date ?? first
+        return last > first ? first...last : first.addingTimeInterval(-86_400)...first.addingTimeInterval(86_400)
+    }
+    private var ends: [Date] { samples.count > 1 ? [range.lowerBound, range.upperBound] : samples.map(\.date) }
+
+    var body: some View {
+        Chart {
+            ForEach(samples, id: \.date) { sample in
+                LineMark(x: .value("Datum", sample.date), y: .value(measure.name, sample.value)).foregroundStyle(Theme.Fitness.curve).lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            }
+            // Bei sehr vielen Trainings lägen die Punkte übereinander, dann reicht die Linie.
+            ForEach(samples.count > 30 ? Array(samples.suffix(1)) : samples, id: \.date) { sample in
+                PointMark(x: .value("Datum", sample.date), y: .value(measure.name, sample.value)).symbol { dot(isLast: sample.date == samples.last?.date) }
+            }
+        }
+        .chartXScale(domain: range, range: .plotDimension(startPadding: 14, endPadding: 8))
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartXAxis {
+            AxisMarks(values: ends) { value in
+                AxisValueLabel(anchor: ends.count == 1 ? .top : value.index == 0 ? .topLeading : .topTrailing, collisionResolution: .disabled) {
+                    if let date = value.as(Date.self) { Text(TrainingText.shortDate(date)).lineLimit(1).font(.caption).foregroundStyle(Theme.textSoft) }
                 }
-                .accessibilityElement(children: .combine)
-                if curve.count > 1 { TrainingVerlauf(samples: curve, unit: "kg", name: "Geschätztes Maximum", digits: 1) }
             }
-            .glassCard()
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { (_: AxisValue) in
+                AxisGridLine().foregroundStyle(Theme.Fitness.chip)
+                AxisValueLabel().font(.caption).foregroundStyle(Theme.textSoft)
+            }
+        }
+        .frame(height: 164)
+        .scrub($selection, at: point, asPicture: true)
+        .padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(measure.name) im Verlauf").accessibilityValue(spoken)
+    }
+
+    private func dot(isLast: Bool) -> some View {
+        Circle().fill(isLast ? Theme.text : Theme.Fitness.curve).frame(width: isLast ? 10 : 7, height: isLast ? 10 : 7).padding(2).background(Theme.card, in: .circle)
+    }
+    private var spoken: String {
+        guard let first = samples.first, let last = samples.last else { return "Keine Werte" }
+        guard samples.count > 1 else { return "Ein Training mit \(measure.shown(first.value))" }
+        return "Von \(measure.shown(first.value)) auf \(measure.shown(last.value)), \(samples.count) Trainings"
+    }
+}
+
+// MARK: Verlauf
+
+/// Jedes Training mit dieser Übung: Tag, Name und die Sätze als Kacheln. Ein neuer Bestwert trägt einen Pokal.
+private struct UebungVerlauf: View {
+    let entries: [ExerciseHistory.Entry]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(entries) { entry in
+                if entry.id != entries.first?.id { Theme.Fitness.group.frame(height: 1).accessibilityHidden(true) }
+                row(entry)
+            }
+        }
+        .fitnessKarte(vertical: Theme.Space.xs)
+    }
+
+    private func row(_ entry: ExerciseHistory.Entry) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            if typeSize.isAccessibilitySize { VStack(alignment: .leading, spacing: 2) { date(entry); detail(entry) } } else {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) { date(entry).layoutPriority(1); detail(entry).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing) }
+            }
+            KapselFluss(spacing: 6, rowSpacing: 6) { ForEach(entry.sets) { set in tile(set, isRecord: set.id == entry.recordID) } }
+        }
+        .fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.m).accessibilityElement(children: .combine)
+    }
+    private func date(_ entry: ExerciseHistory.Entry) -> some View { Text.ganz(TrainingText.namedDate(entry.date)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text) }
+    private func detail(_ entry: ExerciseHistory.Entry) -> some View { Text.ganz(TrainingText.parts([entry.title, entry.volumeText])).font(.footnote).foregroundStyle(Theme.Fitness.mid) }
+
+    private func tile(_ set: StrengthSet, isRecord: Bool) -> some View {
+        let text = TrainingText.result(set)
+        return HStack(spacing: 5) {
+            if isRecord { Image(systemName: "trophy").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true) }
+            Text.ganz(text, spoken: isRecord ? "\(text), Bestwert" : text)
+        }
+        .font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(isRecord ? Theme.Fitness.tintText : Theme.text)
+        .padding(.horizontal, 9).padding(.vertical, Theme.Space.xs)
+        .background(isRecord ? Theme.Fitness.tintFill : Theme.Fitness.tile, in: .rect(cornerRadius: 10, style: .continuous))
+    }
+}
+
+// MARK: Anleitung
+
+/// Welche Muskeln arbeiten, vorn und hinten, und die Ausführung Schritt für Schritt.
+private struct UebungAnleitung: View {
+    let exercise: Exercise
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.l)) : AnyLayout(HStackLayout(spacing: 14))
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            layout {
+                HStack(spacing: 6) { figure(isBack: false); figure(isBack: true) }
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(exercise.primary) { muscle in line(muscle, isPrimary: true) }
+                    ForEach(exercise.secondary.filter { !exercise.primary.contains($0) }) { muscle in line(muscle, isPrimary: false) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .fitnessKarte(horizontal: Theme.Space.m, vertical: 14)
+            let steps = exercise.steps
+            ForEach(steps.indices, id: \.self) { index in step(steps[index], number: index + 1) }
         }
     }
 
-    private func entryCard(_ entry: Entry) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text.ganz(TrainingText.fullDate(entry.date)).font(.footnote).foregroundStyle(Theme.textSoft)
-            Text.ganz(entry.sets.map { TrainingText.result($0) }.joined(separator: ", ")).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+    private func figure(isBack: Bool) -> some View { MuskelKoerper(isBack: isBack, primary: exercise.primary, secondary: exercise.secondary).frame(width: 90) }
+
+    private func line(_ muscle: Muscle, isPrimary: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            Circle().fill(isPrimary ? Theme.Fitness.mainMuscle : Theme.Fitness.helper).frame(width: 11, height: 11).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text.ganz(muscle.shortName).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text)
+                Text.ganz(isPrimary ? "Hauptmuskel" : "hilft mit").font(.footnote).foregroundStyle(Theme.textSoft)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .fixedSize(horizontal: false, vertical: true).padding(.vertical, Theme.Space.xs).rowCard().accessibilityElement(children: .combine)
+        .accessibilityElement(children: .combine)
     }
 
-    /// Für Halteübungen und Übungen ohne Zusatzgewicht zählt der beste Satz statt des Maximums.
-    private func bestAmounts(_ entries: [Entry]) -> (name: String, unit: String, samples: [Sample]) {
-        let sets = entries.flatMap(\.sets)
-        if sets.contains(where: { $0.seconds != nil }) {
-            return ("Längster Satz", "Sekunden", entries.reversed().compactMap { entry in entry.sets.compactMap(\.seconds).max().map { Sample(entry.date, Double($0)) } })
+    private func step(_ text: String, number: Int) -> some View {
+        ZeichenReihe(alignment: .top) {
+            Text(verbatim: "\(number)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text).frame(minWidth: 30, minHeight: 30).background(Theme.Fitness.line, in: .circle).accessibilityHidden(true)
+        } content: {
+            Text.ganz(text, spoken: "Schritt \(number): \(text)").font(.callout).foregroundStyle(Theme.text).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
         }
-        guard sets.allSatisfy({ $0.weightKg == 0 }) else { return ("", "", []) }
-        return ("Bester Satz", "Wiederholungen", entries.reversed().compactMap { entry in entry.sets.map(\.reps).max().map { Sample(entry.date, Double($0)) } })
-    }
-
-    private var deleteButton: some View {
-        Button(ganz: "Übung löschen", role: .destructive) { asksDelete = true }
-            .buttonStyle(TextButtonStyle()).foregroundStyle(Theme.alert).frame(maxWidth: .infinity)
-            .rueckfrage("Übung löschen?", isPresented: $asksDelete) {
-                Button("Löschen", role: .destructive) { Haptic.tap.play(); model.update(\.customExercises) { $0.removeAll { $0.id == exerciseID } }; dismiss() }
-                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
-            } message: { Text("Deine Sätze bleiben und heißen dann „\(TrainingText.unknownExercise)“.") }
+        .padding(.horizontal, Theme.Space.xs)
     }
 }

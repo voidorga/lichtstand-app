@@ -49,7 +49,7 @@ import SwiftUI
 
 private extension Kanarienprobe {
     /// Eine weitere geschützte Datenart ist eine weitere Zeile.
-    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person, .ziel, .bild]
+    static let all: [Kanarienprobe] = [.befund, .periode, .journal, .gesperrt, .blut, .weckzeit, .gedaechtnis, .namen, .antworten, .person, .training, .ziel, .bild]
 
     /// Der Name aus dem Profil geht in keine Anfrage.
     static let person = Kanarienprobe(
@@ -57,6 +57,24 @@ private extension Kanarienprobe {
         fill: { model in model.update(\.profile, recompute: false) { $0.name = "Kanarienname" }; return true },
         arrived: { model in model.data.profile.firstName == "Kanarienname" },
         words: ["Kanarienname"])
+
+    /// Rückblick, Notizen und Satzzeiten jedes Krafttrainings, Notizen und Satzpausen jeder Routine, dazu die eigenen Notizen zu Übungen.
+    static let training = Kanarienprobe(
+        clear: { model in
+            model.update(\.sessions, recompute: false) { list in for index in list.indices { list[index].markPrivate(false) } }
+            model.update(\.routines, recompute: false) { list in for index in list.indices { list[index].markPrivate(false) } }
+            model.update(\.exerciseNotes, recompute: false) { $0 = [:] }
+        },
+        fill: { model in
+            let used = Set(model.data.sessions.flatMap(\.blocks).map(\.exerciseID))
+            guard !used.isEmpty else { return false }
+            model.update(\.sessions, recompute: false) { list in for index in list.indices { list[index].markPrivate(true) } }
+            model.update(\.routines, recompute: false) { list in for index in list.indices { list[index].markPrivate(true) } }
+            model.update(\.exerciseNotes, recompute: false) { notes in for id in used { notes[id] = StrengthSession.privateMark } }
+            return true
+        },
+        arrived: { model in model.data.sessions.contains { $0.end != nil && $0.carriesPrivateMark } && model.data.routines.contains { $0.carriesPrivateMark } && !model.data.exerciseNotes.isEmpty },
+        words: [StrengthSession.privateMark])
 
     /// Ein Ziel, in dem Geschütztes steht, bleibt hier. Dass ein harmloses ankommt und wo es nie steht, prüft `ownGoal`.
     static let ziel = Kanarienprobe(
@@ -232,7 +250,7 @@ struct KanarienView: View {
         // Weggefallen sind die Werte nur wegen der Wortliste, nicht weil der Text zu lang war.
         guard let foreign = text.question, !text.isCut, (text.hidden > 0) == isMarked else { return ["Fremder Text fehlt \(UUID())"] }
         guard let photo = Fotoanhang.question(.meal, typed: "", over: nil, Fotoanhang(Probefoto.teller.photo)), photo.hasPhoto else { return ["Foto fehlt \(UUID())"] }
-        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + hints.map { CoachQuestion(about: $0, tags: model.data.tags, foreign: model.foreignTexts) }
+        let asked: [CoachQuestion] = CoachFrage.allCases.map { CoachQuestion(fixed: $0.title(model)) } + PlanFrage.allCases.map(\.question) + hints.map { CoachQuestion(about: $0, tags: model.data.tags, foreign: model.foreignTexts) }
             + [photo, foreign] + model.data.checkIns.map { CoachQuestion(checkIn: $0.task, term: $0.term(on: .today)) }
         let talk = conversation(asked), loaded = try reloaded(talk)
         guard !isMarked || loaded.messages.compactMap(\.question).contains(where: { $0.outgoing == nil }) else { return ["Private Frage fehlt im geladenen Gespräch \(UUID())"] }
@@ -252,6 +270,9 @@ struct KanarienView: View {
         let cardServer = MitschreibServer()
         if let brief = CardBrief(try await model.readContext()) { _ = try? await CardServer.make(brief, on: cardServer) }
         guard model.isServerBlocked || cardServer.bodies.count == 1 else { return ["Anfrage für die Karten fehlt \(UUID())"] }
+        // Ein Plan mit KI, neu und als Änderung am laufenden mit seinen eigenen Routinen.
+        let orders = try await planOrders()
+        guard orders.count == 2, orders.allSatisfy({ $0.contains("Nur diese Übungen gehen") }) else { return ["Auftrag für einen Plan fehlt \(UUID())"] }
         let notices = CheckInNotice.planned(model.data.checkIns, after: model.clock, others: 0).map { "\($0.title) \(CheckInNotice.body)" }
         guard !notices.isEmpty, server.bodies.contains(where: { $0.contains(Kanarienprobe.harmlessTask) }) else { return ["Check-in fehlt \(UUID())"] }
         // Auch das Erlaubte muss ankommen, sonst läse die Probe an diesen Wegen vorbei.
@@ -263,7 +284,25 @@ struct KanarienView: View {
         let isComplete = hasAll && sendsPhoto && readsCalendar && server.bodies.count == asked.compactMap(\.outgoing).count + 2
         // Die Suche im Netz, aus derselben App mit denselben Werten.
         let searched = await research(on: server)
-        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete && searched ? "" : "Anfragen fehlen \(UUID())"] + server.bodies + cardServer.bodies + notices
+        return [talk.isAnswering ? "Ein Sprachmodell wurde gefragt" : "", onDevice, isComplete && searched ? "" : "Anfragen fehlen \(UUID())"] + server.bodies + cardServer.bodies + orders + notices
+    }
+
+    /// Nur die erste Anfrage je Auftrag: Ab der zweiten stehen Kennungen darin, die jedes Mal neu sind. Ein Wunsch mit einem Laborwert wird gar kein Auftrag.
+    private func planOrders() async throws -> [String] {
+        var answers = PlanAnswers()
+        answers.aim = .muscle
+        let source = model.planSource
+        guard let plan = model.data.plans.first else { return [] }
+        let build = PlanBuild(plan: plan)
+        guard PlanOrder(changing: build, wish: "Ferritin \(CanaryValue.lab.value), mehr Rücken", gear: nil, from: source, on: .today) == nil else { return [] }
+        var bodies: [String] = []
+        for order in [PlanOrder(answers, from: source, on: .today), PlanOrder(changing: build, wish: "Mehr Rücken", gear: nil, from: source, on: .today)] {
+            guard let order else { return [] }
+            let server = MitschreibServer()
+            _ = try? await PlanServer.make(order, consent: .full, model: .standard, on: server)
+            if let first = server.bodies.first { bodies.append(first) }
+        }
+        return bodies
     }
 
     /// `false`, wenn die Anfrage nicht hinausging. Die Antwort des Mitschreibers ist keine Recherche, darauf kommt es nicht an.

@@ -11,15 +11,13 @@ struct KalenderView: View {
     @State private var zugang = KalenderZugang.shared
     @State private var asksForConsent = false
     @State private var showsShared = false
-    @State private var asksToEnd = false
     @State private var asksToDelete = false
-    @State private var asksAboutNamesake = false
-    @State private var asksToReplace = false
+    @State private var question: KalenderFrage?
     @State private var isWorking = false
 
     var body: some View {
         Form {
-            if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { question }
+            if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { permissionQuestion }
             // Ohne Server gibt es niemanden, der Termine lesen könnte.
             if ServerZugang.shared.isConfigured || zugang.consent.isGiven { reading }
             training
@@ -43,7 +41,7 @@ struct KalenderView: View {
     }
 
     /// Eingeschaltet, aber iOS hat noch nicht gefragt, zum Beispiel nach dem Zurücksetzen der Datenschutzeinstellungen.
-    private var question: some View {
+    private var permissionQuestion: some View {
         Section {
             Hinweiszeile(text: "iOS hat dich noch nicht gefragt, ob Lichtstand deinen Kalender öffnen darf. Bis dahin liest und schreibt Lichtstand dort nichts.")
             Button(ganz: "Zugriff erlauben") { Haptic.tap.play(); Task { await zugang.requestAccess() } }.formularZeile()
@@ -123,25 +121,10 @@ struct KalenderView: View {
         .listRowBackground(Theme.card)
     }
 
-    private static let lostText = "Vielleicht sind nur die iCloud-Kalender ausgeschaltet. Schaltest du sie ein, ist der alte wieder da. Legst du trotzdem einen neuen an, kannst du den alten später in der Kalender-App löschen."
-    private static let namesakeText = "Es gibt schon einen Kalender „Lichtstand“, den diese App nicht wiedererkennt. Deine Trainings stehen dann in beiden. Den alten kannst du in der Kalender-App löschen, wenn ihn kein anderes Gerät mehr braucht."
-
     private var entering: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { $0 ? begin() : end() })) { FarbLabel("Geplante Trainings eintragen", "calendar.badge.plus", Theme.strength) }
             .disabled(isWorking)
-            .rueckfrage("Nicht mehr eintragen?", isPresented: $asksToEnd) {
-                Button("Kalender „Lichtstand“ löschen", role: .destructive) { Haptic.tap.play(); zugang.turnOff(deletes: true) }
-                Button("Kalender behalten") { Haptic.tap.play(); zugang.turnOff(deletes: false) }
-                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToEnd = false }
-            } message: { Text(zugang.contents?.text ?? "") }
-            .rueckfrage("Einen zweiten Kalender anlegen?", isPresented: $asksAboutNamesake) {
-                Button("Trotzdem anlegen") { Haptic.tap.play(); zugang.turnOn() }
-                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksAboutNamesake = false }
-            } message: { Text(Self.namesakeText) }
-            .rueckfrage("Neuen Kalender anlegen?", isPresented: $asksToReplace) {
-                Button("Trotzdem anlegen") { Haptic.tap.play(); zugang.turnOn() }
-                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToReplace = false }
-            } message: { Text(zugang.hasNamesake ? Self.namesakeText : Self.lostText) }
+            .kalenderFragen($question, turnOn: { zugang.turnOn() }, turnOff: { zugang.turnOff(deletes: $0) })
     }
 
     @ViewBuilder private var status: some View {
@@ -174,13 +157,13 @@ struct KalenderView: View {
         isWorking = true
         Task {
             defer { isWorking = false }
-            if zugang.access == .notAsked { await zugang.requestAccess() }
-            if zugang.access == .granted, zugang.hasLostCalendar { asksToReplace = true } else if zugang.access == .granted, zugang.hasNamesake { asksAboutNamesake = true } else { zugang.turnOn() }
+            question = await zugang.questionBeforeStart()
+            if question == nil { zugang.turnOn() }
         }
     }
 
     /// Gibt es den Kalender nicht oder ist er nicht zu erreichen, ist auch nichts zu löschen.
-    private func end() { if zugang.contents == nil { zugang.turnOff(deletes: false) } else { asksToEnd = true } }
+    private func end() { if zugang.contents == nil { zugang.turnOff(deletes: false) } else { question = .end } }
 
     // MARK: Zeilen in den Einstellungen
 

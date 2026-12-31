@@ -215,25 +215,34 @@ public enum ActionEngine {
             let exerciseID = value["exercise_id"]?.text ?? "", place = "Feld blocks[\(index)]"
             guard let exercise = context.exercise(exerciseID) else { throw ActionFailure.invalid(.init("\(place): Die Übung \(exerciseID) gibt es nicht. Suche sie mit search_exercises.", user: "Eine der Übungen gibt es nicht.")) }
             let reps = value["reps"]?.int, seconds = value["seconds"]?.int
-            guard exercise.isTimed ? seconds != nil && reps == nil : reps != nil && seconds == nil else {
+            // Hat die Person die Übung in dieser Routine umgestellt, gilt auch das.
+            let isSwitched = unused.contains { $0.exerciseID == exerciseID && $0.workSets.first.map { $0.isTimed != exercise.isTimed } == true }
+            guard (seconds == nil) != (reps == nil), (seconds != nil) == exercise.isTimed || isSwitched else {
                 throw ActionFailure.invalid(.init("\(place): „\(exercise.name)“ braucht \(exercise.isTimed ? "seconds statt reps" : "reps statt seconds").",
                                                           user: exercise.isTimed ? "„\(exercise.name)“ zählt nach Zeit, nicht nach Wiederholungen." : "„\(exercise.name)“ zählt nach Wiederholungen, nicht nach Zeit."))
             }
             let count = value["sets"]?.int ?? 1, weight = value["weight_kg"]?.double ?? 0, rest = value["rest_seconds"]?.int ?? 0
-            // Aufwärmsätze, Notiz und Supersatz kennt der Aufruf nicht. Sie bleiben vom alten Stand der Übung.
+            // Aufwärmen, Abkühlen, Notiz und Supersatz kennt der Aufruf nicht. Sie bleiben vom alten Stand der Übung.
             let same = unused.firstIndex { $0.exerciseID == exerciseID }.map { unused.remove(at: $0) }
             var block = same ?? ExerciseBlock(id: Stable.id(context.changeID, "block-\(index)"), exerciseID: exerciseID, sets: [])
-            block.restSeconds = rest
+            // Die Pause gilt für die ganze Übung. Eigene Pausen einzelner Sätze widersprächen ihr.
+            if block.restSeconds != rest {
+                block.restSeconds = rest
+                for i in block.sets.indices { block.sets[i].restSeconds = nil }
+            }
             let first = block.workSets.first
             let isSame = block.workSets.count == count && first?.reps ?? 0 == reps ?? 0 && first?.seconds == seconds && first?.weightKg == weight
             if !isSame {
-                let work = (0..<count).map { number in StrengthSet(id: Stable.id(context.changeID, "set-\(index)-\(number)"), weightKg: weight, reps: reps ?? 0, seconds: seconds) }
-                block.sets = block.sets.filter { $0.kind == .warmup } + work
+                let pauses: [Int?] = block.workSets.map(\.restSeconds)
+                let work: [StrengthSet] = (0..<count).map { number in
+                    StrengthSet(id: Stable.id(context.changeID, "set-\(index)-\(number)"), weightKg: weight, reps: reps ?? 0, seconds: seconds, restSeconds: number < pauses.count ? pauses[number] : nil)
+                }
+                block.sets = block.sets.filter { $0.kind == .warmup } + work + block.sets.filter { $0.kind == .cooldown }
             }
             return block
         }
         var routine = Routine(id: id, name: arguments["name"]?.text ?? "", blocks: blocks, note: old?.note ?? "")
-        routine.textsFromAI = old?.textsFromAI
+        routine.textsFromAI = old?.textsFromAI; routine.routineCategory = old?.routineCategory; routine.isPinned = old?.isPinned
         guard routine != old else { throw ActionFailure.invalid(.both("Die Routine ist schon genau so gesichert.")) }
         let exercises = blocks.count == 1 ? "1 Übung" : "\(blocks.count) Übungen"
         return result(old == nil ? "Routine „\(routine.name)“ mit \(exercises) angelegt" : "Routine „\(routine.name)“ geändert, \(exercises)",
@@ -250,7 +259,7 @@ public enum ActionEngine {
     private static func edits(saving plan: TrainingPlan, _ context: EditContext) -> [Edit] {
         var data = context.data
         let running = data.plans.first { $0.status == .active }.map { Set($0.trainingUnits.map(\.id)) } ?? []
-        data.save(plan, completed: context.completed.intersection(running))
+        data.save(plan, completed: context.completed.intersection(running), on: context.today)
         return data.edits(since: context.data)
     }
 

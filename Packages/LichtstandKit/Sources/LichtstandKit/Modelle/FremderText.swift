@@ -39,7 +39,7 @@ public extension TextOrigin {
 }
 
 extension Routine: TextOrigin { public var freeTexts: [String] { [name, note] } }
-extension StrengthSession: TextOrigin { public var freeTexts: [String] { [title, note] } }
+extension StrengthSession: TextOrigin { public var freeTexts: [String] { [title, note] + [reflection].compactMap { $0 } } }
 extension PlannedWorkout: TextOrigin { public var freeTexts: [String] { [title] } }
 extension Workout: TextOrigin { public var freeTexts: [String] { [title].compactMap { $0 } } }
 extension Food: TextOrigin { public var freeTexts: [String] { [name] } }
@@ -59,7 +59,7 @@ extension TrainingPlan: TextOrigin {
 
 public extension PlannedWorkout {
     /// Dieselbe Einheit noch einmal, offen und mit eigener Kennung. Die Herkunft des Titels geht mit.
-    var openCopy: PlannedWorkout { var copy = self; copy.id = UUID(); copy.isDone = false; return copy }
+    var openCopy: PlannedWorkout { var copy = self; copy.id = UUID(); copy.isDone = false; copy.isSkipped = nil; copy.doneOn = nil; return copy }
 }
 public extension Routine {
     /// Die App selbst hängt etwas an den Namen, das macht ihn nicht zum Text der Person.
@@ -104,6 +104,7 @@ public enum AppWords {
         let plans = StarterPlans.all(start: DayKey(year: 2026, month: 1, day: 5))
         var words: [String] = ExerciseLibrary.all.map(\.name) + BasicFoods.all.map(\.name) + DefaultTags.all.map(\.name) + StarterRoutines.all.map(\.name)
         words += plans.flatMap { [$0.name, $0.goal] } + plans.flatMap { $0.weeks.joined().map(\.title) }
+        words += PlanTemplate.all.flatMap { [$0.name] + $0.routines.map(\.name) } + PlanAim.allCases.map(\.title)
         words += Muscle.allCases.flatMap { [$0.name, $0.rawValue] } + WorkoutKind.allCases.flatMap { [$0.name, $0.rawValue] }
         // Die Tageszeiten zeigt die App nicht mehr, harmlos bleiben sie trotzdem.
         words += ["Frühstück", "Mittagessen", "Abendessen", "Snack"] + MealSlot.allCases.map(\.rawValue) + TrainingPlan.Status.allCases.map(\.rawValue) + NamedSport.allCases.map(\.rawValue)

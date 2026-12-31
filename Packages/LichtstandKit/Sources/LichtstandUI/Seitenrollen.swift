@@ -44,7 +44,12 @@ public extension View {
     func reportsRolling(_ roll: PageRoll) -> some View {
         environment(\.pageRoll, roll)
             // `isScrolling` wäre schon wahr, wenn der Finger nur aufliegt, also auch bei jedem Tipp und beim Streichen.
-            .onScrollPhaseChange { _, phase in roll.changed(isMoving: [.interacting, .decelerating, .animating].contains(phase)) }
+            .onScrollPhaseChange { old, phase, context in
+                roll.changed(isMoving: [.interacting, .decelerating, .animating].contains(phase))
+                #if DEBUG
+                Zeichenzaehler.rolled(to: context.geometry.contentOffset.y, starts: old == .idle, rests: phase == .idle)
+                #endif
+            }
             .onDisappear { roll.changed(isMoving: false) }
     }
 }

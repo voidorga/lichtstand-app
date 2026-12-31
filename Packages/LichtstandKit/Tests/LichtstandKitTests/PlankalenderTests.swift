@@ -105,6 +105,19 @@ private extension PlanCalendar {
         #expect(titles() == before)
     }
 
+    /// Ausgelassenes verschwindet aus dem Kalender und kommt zurück, wenn es doch wieder gilt.
+    @Test func ausgelassenesStehtNichtImKalender() {
+        let own = start()
+        own.turnOn(plans)
+        let before = titles()
+        var skipped = plans
+        skipped[0].weeks[1][1].isSkipped = true
+        own.sync(skipped)
+        #expect(titles() == Array(before.dropFirst()))
+        own.sync(plans)
+        #expect(titles() == before)
+    }
+
     /// Mit Beispieldaten sind die eigenen Pläne nicht zu sehen. Dann passiert nichts, auch kein Löschen.
     @Test func beispieldatenFassenNichtsAn() {
         let own = start()

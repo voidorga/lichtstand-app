@@ -54,7 +54,7 @@ struct MeinZielAbschnitt: View {
         }
         .multilineTextAlignment(.center).frame(maxWidth: .infinity)
         .rueckfrage("Darf Claude dein Ziel kennen?", isPresented: $asksForConsent) {
-            Button("Zustimmen") { Haptic.tap.play(); ServerZugang.shared.setConsent(true); close(with: draft?.typed) }
+            Button("Zustimmen") { Haptic.tap.play(); ServerZugang.shared.setConsent(true, to: .goal); close(with: draft?.typed) }
             Button("Nur auf dem iPhone") { Haptic.tap.play(); close(with: draft?.typed) }
             Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksForConsent = false }
         } message: { Text("Lichtstand Intelligence nutzt Claude von Anthropic. Dein Ziel geht dann bei jedem Gespräch dorthin. Alles andere bleibt, wie es ist.") }

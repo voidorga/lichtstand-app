@@ -7,6 +7,8 @@ import SwiftUI
 struct ClaudeEinrichtung: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// Vor „Mit KI erstellen“: Die Angaben zum Plan stehen zuerst, danach geht es dort weiter. Wer im Gespräch antwortet, bleibt.
+    var isForPlan = false
     /// Nach einer erfolgreichen Anmeldung.
     var done: () -> Void = {}
     @State private var server = ServerZugang.shared
@@ -21,7 +23,7 @@ struct ClaudeEinrichtung: View {
                     VStack(spacing: Theme.Space.xl) {
                         // Mit Tastatur stünde sonst nur ihr unterer Teil unter dem X.
                         if !isTyping { LightOrb(isMoving: true).frame(width: 84, height: 84).padding(.top, Theme.Space.s).accessibilityHidden(true) }
-                        if isFinished { finished } else if !server.hasConsent { consent } else {
+                        if isFinished, !isForPlan { finished } else if needsConsent { consent } else {
                             heading(server.access == .expired ? "Anmeldung abgelaufen" : "Einladungscode", EinladungsCode.note(isExpired: server.access == .expired))
                             EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: $isTyping, done: finish)
                         }
@@ -35,8 +37,11 @@ struct ClaudeEinrichtung: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .interactiveDismissDisabled(isSending)
-        .task { await server.refreshAccess(); if server.isReady { finish() } }
+        .task { await server.refreshAccess(); if server.isReady, !needsConsent { finish() } }
     }
+
+    /// Vor einem Plan reicht eine ältere Zustimmung nicht, die ihn noch nicht nannte.
+    private var needsConsent: Bool { isForPlan ? !server.consent.covers(.plan) : !server.hasConsent }
 
     private func heading(_ title: String, _ text: String) -> some View {
         VStack(spacing: Theme.Space.s) {
@@ -49,13 +54,14 @@ struct ClaudeEinrichtung: View {
     // MARK: Zustimmung
 
     @ViewBuilder private var consent: some View {
-        heading("Darf Claude mitlesen?", "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
-        if let older = server.olderConsent {
-            Label { Text.ganz("Du hast schon einmal zugestimmt. Neu ist: \(older < 2 ? "was der Assistent sich über dich merkt, dein Wunsch, wie er mit dir reden soll, " : "")Fotos, die du im Gespräch anhängst, Fragen für die Suche im Netz, dein Ziel aus dem Profil sowie Check-ins und Karten vom Assistenten. Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest. Deshalb fragen wir noch einmal.").foregroundStyle(Theme.text) }
+        heading("Darf Claude mitlesen?", isForPlan ? "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. Für deinen Plan verlassen diese Angaben dein iPhone."
+                : "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. Damit Claude antworten kann, verlassen diese Angaben dein iPhone.")
+        if let older = server.consent.number {
+            Label { Text.ganz(Self.news(since: older)).foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }
                 .labelStyle(ZeichenUeberText()).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         }
-        Hinausliste(leaves: SharedWithClaude.allCases.map(\.text), stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
+        Hinausliste(leaves: leaves, stays: Hinausliste.never + ["„Krank gefühlt“ und „Schmerzen“ aus dem Journal", Hinausliste.ownEntries],
                     note: "Das gilt für die Daten in der App. Was du selbst in eine Frage schreibst oder fotografierst, geht mit hinaus.")
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text.ganz("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
@@ -73,10 +79,28 @@ struct ClaudeEinrichtung: View {
         }
     }
 
+    /// Was seit der letzten Zustimmung dazugekommen ist.
+    private static func news(since older: Int) -> String {
+        var parts: [String] = []
+        if older < 2 { parts += ["was der Assistent sich über dich merkt", "dein Wunsch, wie er mit dir reden soll"] }
+        if older < 3 { parts += ["Fotos, die du im Gespräch anhängst", "Fragen für die Suche im Netz", "Check-ins und Karten vom Assistenten"] }
+        if older < 4 { parts.append("dein Ziel aus dem Profil") }
+        let known = parts.isEmpty ? "" : "\(parts.joined(separator: ", ")) sowie "
+        let start = older < 3 ? "Check-ins und Karten beginnen erst, wenn du sie einrichtest oder einschaltest, ein Plan" : "Ein Plan"
+        return "Du hast schon einmal zugestimmt. Neu ist: \(known)Trainingspläne mit KI. \(start) entsteht erst, wenn du „Mit KI erstellen“ wählst. Deshalb fragen wir noch einmal."
+    }
+
+    /// Die Zustimmung gilt für alles, was an Claude geht. Deshalb steht auch vor einem Plan die ganze Liste da.
+    private var leaves: [String] {
+        let all = SharedWithClaude.allCases
+        return (isForPlan ? all.filter { $0 == .plan } + all.filter { $0 != .plan } : all).map(\.text)
+    }
+
     // MARK: Fertig
 
     private func finish() {
         guard !isFinished else { return }
+        if isForPlan { isFinished = true; done(); dismiss(); return }
         model.update(\.settings, recompute: false) { $0.coach = .claude }
         isFinished = true
         done()

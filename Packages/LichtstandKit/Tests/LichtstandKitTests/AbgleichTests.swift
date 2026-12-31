@@ -131,7 +131,7 @@ final class CopyServer: ServerTransport, TokenStore, @unchecked Sendable {
             return (200, ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600])
         case .refresh: return isRefreshRefused ? refuse(400, "invalid_grant") : (200, ["access_token": "b", "refresh_token": "s", "expires_in": 3600])
         case .deleteAccount: areas = [:]; connections = []; return (204, nil)
-        case .chat, .meal, .research, .cards: return (500, nil)
+        case .chat, .meal, .research, .cards, .plan: return (500, nil)
         }
     }
 }
@@ -1048,7 +1048,19 @@ final class TestClock: @unchecked Sendable { var now = at(lastDay, 19) }
         marked.world = FreigabeTests().marked()
         #expect(marked.world.carriesMarks(on: lastDay))
         await clean.share(ShareArea.allCases); await marked.share(ShareArea.allCases)
-        #expect(clean.server.areas.count == ShareArea.allCases.count && clean.server.areas == marked.server.areas && clean.savedState == marked.savedState)
+        #expect(clean.server.areas.count == ShareArea.allCases.count && clean.server.areas == marked.server.areas)
+        // Gespeichert unterscheiden sich nur die Kennzeichen der Routinen: Sie kennen auch deren Notizen und bleiben auf dem iPhone.
+        var plain = try #require(clean.savedState), own = try #require(marked.savedState)
+        let before = try #require(plain.seen.current(.training)), after = try #require(own.seen.current(.training))
+        plain.seen = SentCopies(); own.seen = SentCopies()
+        #expect(plain == own && before.asOf == after.asOf && before.marks.count == after.marks.count)
+        for plan in marked.world.own.plans { #expect(before.marks[plan.id.uuidString] == after.marks[plan.id.uuidString]) }
+        #expect(!marked.world.own.routines.isEmpty)
+        for routine in marked.world.own.routines {
+            let mark = try #require(after.marks[routine.id.uuidString])
+            #expect(mark == SentCopies.mark(routine) && mark != before.marks[routine.id.uuidString])
+            #expect(marked.server.calls.allSatisfy { !($0.content?.string.contains(mark) ?? false) }, "Ein Kennzeichen geht hinaus")
+        }
         for text in marked.server.calls.compactMap({ $0.content?.string }) { for word in CanaryValue.allCases.flatMap(\.words) { #expect(!text.contains(word), "\(word) geht hinaus") } }
     }
 

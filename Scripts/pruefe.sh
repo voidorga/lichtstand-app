@@ -4,7 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 fail=0
 report() { echo "FEHLER: $1"; echo "$2" | sed 's/^/  /'; fail=1; }
-src=(App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten Packages/LichtstandKit/Sources)
+src=(App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten KraftKnoepfe Packages/LichtstandKit/Sources)
 
 hits=$(grep -rnE 'Color\((red|hue|white|hex|\.sRGB)|#colorLiteral|\.foregroundStyle\(\.(red|green|blue|orange|yellow|purple|pink|mint|teal|cyan|indigo)\)' "${src[@]}" --include='*.swift' | grep -v 'LichtstandUI/Theme.swift')
 [ -n "$hits" ] && report "Farbe außerhalb von Theme.swift. Lösung: Farbton aus Theme benutzen." "$hits"
@@ -37,14 +37,14 @@ hits=$(grep -rnE '(^|[^A-Za-z])TextField\(' App --include='*.swift' | grep -vE '
 
 # Die Umbruchwache misst nur. Ob gezeichneter Text trennt oder mit „…“ endet, entscheidet allein die Einstellung direkt am Text.
 # Deshalb überall `Text.ganz`, außer der Text ist sicher einzeilig: „… mit 49 bis 69 % Belastung…“ stand so in einem Blatt. Uhr und Widgets zeichnen genauso.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl 2>&1)
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam KraftKnoepfe Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' ! -name Umbruchwache.swift -print0 | xargs -0 perl Scripts/mehrzeilig.pl 2>&1)
 [ -n "$hits" ] && report "Text mit Silbentrennung, er kann mit „…“ enden. Lösung: Text.ganz(…), Label(ganz: …, systemImage: …), Button(ganz: …) oder Toggle(ganz: …) benutzen, sonst den Titel als Text.ganz in label: { … }. Ist er sicher einzeilig: .lineLimit(1) direkt anhängen." "$hits"
 # Ohne die Meldung bliebe es bei Trennstellen in jeder Schriftgröße, „umgerech-/net“ stand so in normaler Schrift da.
 for file in App/LichtstandApp.swift Watch/LichtstandWatchApp.swift; do
   grep -q 'RootView()\.schriftgradMelden()' "$file" || report "Die App meldet ihre Schriftgröße nicht. Lösung: RootView().schriftgradMelden()." "$file"
 done
 # `Text.ganz` setzt schon einen Namen für VoiceOver und Bedientests. Welcher von zweien gilt, sagt SwiftUI nicht.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' -print0 | xargs -0 perl Scripts/mehrzeilig.pl --namen 2>&1)
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam KraftKnoepfe Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift' -print0 | xargs -0 perl Scripts/mehrzeilig.pl --namen 2>&1)
 [ -n "$hits" ] && report "Zwei Vorlese-Namen am selben Text. Lösung: Text.ganz(…, spoken: …) statt .accessibilityLabel(…) dahinter." "$hits"
 # Der Grund bringt die Umbruchwache mit, ohne ihn meldet sich auf einer Seite niemand.
 grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.swift && grep -q '\.umbruchwache()' App/Bereiche/Assistent/AntwortBausteine.swift \
@@ -52,7 +52,7 @@ grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 # „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
 # Ausgenommen sind Listen, in denen nur gesucht wird, auch die Namen aus Befunden, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Befundnamen|Probebefund|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam KraftKnoepfe Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Befundnamen|Probebefund|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
   while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
@@ -135,9 +135,9 @@ hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Be
 hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift App/Kern/Musterpinsel.swift)
 [ -n "$hits" ] && report "Motiv als Canvas, das ruckelt beim Rollen. Lösung: in PatternBlock.image() mit PatternBrush malen." "$hits"
 
-# Ein lebendiges Diagramm baut SwiftUI beim Rollen manchmal bei jedem Bild neu auf, auf diesen Seiten stehen mehrere untereinander.
-hits=$(grep -rnE '(\.|[^A-Za-z.])scrub\(' App/Bereiche/Heute --include='*.swift' | grep -vE 'asPicture: true|///')
-[ -n "$hits" ] && report "Lebendiges Diagramm auf einer Tagesseite, das ruckelt beim Rollen. Lösung in einer Zeile: .scrub(…, asPicture: true) und die Beschreibung mit chartSummary dahinter." "$hits"
+# Ein lebendiges Diagramm baut SwiftUI beim Rollen manchmal bei jedem Bild neu auf, auf den Tagesseiten und bei Fitness stehen mehrere untereinander.
+hits=$(grep -rnE '(\.|[^A-Za-z.])scrub\(' App/Bereiche/Heute App/Bereiche/Training --include='*.swift' | grep -vE 'asPicture: true|///')
+[ -n "$hits" ] && report "Lebendiges Diagramm auf einer Tagesseite oder bei Fitness, das ruckelt beim Rollen. Lösung in einer Zeile: .scrub(…, asPicture: true) und die Beschreibung dahinter, mit chartSummary oder accessibilityElement(children: .ignore). Die Seite braucht reportsRolling, TrainingSeite und AuswertungSeite haben es." "$hits"
 
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
@@ -163,14 +163,11 @@ Tagebuch/EssenEintragenView.swift 3 #64
 Tagebuch/EssenGericht.swift 2 #64
 Tagebuch/EssenMenge.swift 4 #64
 Tagebuch/EssenSchaetzung.swift 5 #64
-Training/KraftView.swift 5 #64
+Training/KraftView.swift 2 #64
 Training/PlanViews.swift 2 #64
 Training/PlanWoche.swift 2 #64
-Training/RoutineViews.swift 2 #64
-Training/TrainingBausteine.swift 2 #64
 Training/TrainingEintragenView.swift 1 #64
 Training/TrainingView.swift 3 #64
-Training/UebungViews.swift 5 #64
 '
 if hits=$(find App -name '*.swift' | sort | xargs perl Scripts/blattstil.pl); then
   compared=$(awk -F: '
@@ -206,6 +203,7 @@ ohne_maske=(
   App/Bereiche/Zyklus/ZyklusFaelle.swift          # Prüfansicht, nur beim Entwickeln
   App/Kern/Ladeseite.swift                        # Platzhalter, rollt nicht (scrollDisabled)
   App/Kern/EintragMenue.swift                     # Menü hinter dem Plus, liegt unten in eigenem Glas und reicht nie bis zur Uhrzeit
+  App/Bereiche/Training/KraftBlaetter.swift       # Reihenfolge: rollt nicht selbst (scrollDisabled), das macht das Blatt mit seiner Maske
   App/Kern/UebersichtProbe.swift                  # Prüfansicht, nur beim Entwickeln
   App/Kern/BausteineProbe.swift                   # Prüfansicht, nur beim Entwickeln
 )
@@ -221,7 +219,7 @@ hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_mask
       sub(/\/\/.*/, "", line)
       while (gsub(/\{[^{}]*\}/, " ", line)) {}  # was in Klammern steht, gehört einer anderen Ansicht, etwa in .overlay { … }
       mask = match(line, /unterLeisteAusblenden\(/) ? RSTART : 0
-      ground = match(line, /\.(pageBackground|starrySheetBackground|lichtForm|trainingScreen|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
+      ground = match(line, /\.(pageBackground|starrySheetBackground|lichtForm|trainingScreen|planGrund|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
       bar = match(line, /safeAreaBar\(edge: \.top/) ? RSTART : 0
       if (mask && !masked) {
         masked = 1
@@ -304,7 +302,7 @@ begruendet() {      # Aufruf: begruendet <Kategorie> <Suchmuster>
   local target dirs
   for target in App Watch Widgets WatchWidgets; do
     dirs=("$target" Packages/LichtstandKit/Sources)
-    case $target in Widgets) dirs+=(WidgetsGemeinsam WidgetsAnsichten) ;; WatchWidgets) dirs+=(WidgetsGemeinsam KomplikationAnsichten) ;; esac
+    case $target in App) dirs+=(KraftKnoepfe) ;; Widgets) dirs+=(WidgetsGemeinsam WidgetsAnsichten KraftKnoepfe) ;; WatchWidgets) dirs+=(WidgetsGemeinsam KomplikationAnsichten) ;; esac
     grep -rqE "$2" "${dirs[@]}" --include='*.swift' || continue
     grep -qs "NSPrivacyAccessedAPICategory$1<" "$target/PrivacyInfo.xcprivacy" || hits+="$target: $1"$'\n'
   done
@@ -316,9 +314,17 @@ begruendet DiskSpace 'volumeAvailableCapacity|volumeTotalCapacity|systemFreeSize
 begruendet ActiveKeyboards 'activeInputModes'
 [ -n "$hits" ] && report "Schnittstelle ohne Begründung für Apple. Lösung: Kategorie und Grund in <Target>/PrivacyInfo.xcprivacy eintragen (Vorlage: App/PrivacyInfo.xcprivacy)." "${hits%$'\n'}"
 
+# Von Hand ergänzt fehlten einem Ordner im Projekt die letzten Zeilen samt Klammer. Xcode öffnet es dann gar nicht, unter Linux fiele das nicht auf.
+project=Lichtstand.xcodeproj/project.pbxproj
+hits=$(perl -0777 -ne 's/"(?:[^"\\]|\\.)*"//g; s{/\*.*?\*/}{}gs; my @open; my $line = 1; my %pair = ("}" => "{", ")" => "(");
+  while (/([{}()\n])/g) { my $c = $1; if ($c eq "\n") { $line++ } elsif (!$pair{$c}) { push @open, [$c, $line] } elsif (!@open or (pop @open)->[0] ne $pair{$c}) { print "Zeile $line: $c passt nicht\n"; exit } }
+  print "Zeile $_->[1]: $_->[0] bleibt offen\n" for @open' "$project"
+  perl -0777 -ne 'while (/(\w{24}) \/\* ([^*]+) \*\/ = \{\s*isa = PBXFileSystemSynchronizedRootGroup;(.*?)\n\t\t\};/gs) { my ($name, $body) = ($2, $3); print "$name: Ordner ohne path\n" unless $body =~ /\bpath = "?\Q$name\E"?;/ }' "$project")
+[ -n "$hits" ] && report "Xcode-Projekt beschädigt. Lösung: den Eintrag in $project vollständig schreiben, Vorlage ist ein Ordner daneben." "$hits"
+
 # Zwei gleichnamige Dateien in einem Modul brechen den Bau mit „multiple producers“, das zeigt sonst erst Xcode.
 hits=""
-for modul in App Watch "Widgets WidgetsGemeinsam WidgetsAnsichten" "WatchWidgets WidgetsGemeinsam KomplikationAnsichten" Packages/LichtstandKit/Sources/*; do
+for modul in "App KraftKnoepfe" Watch "Widgets WidgetsGemeinsam WidgetsAnsichten KraftKnoepfe" "WatchWidgets WidgetsGemeinsam KomplikationAnsichten" Packages/LichtstandKit/Sources/*; do
   for name in $(find $modul -name '*.swift' | sed 's|.*/||' | sort | uniq -d); do hits+="$name in $modul"$'\n'; done
 done
 [ -n "$hits" ] && report "Zwei Dateien mit gleichem Namen im selben Modul. Lösung: eine umbenennen." "${hits%$'\n'}"
@@ -510,6 +516,80 @@ guarded "Sammlung aller eigenen Daten" \
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
   "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{DatenSichernView,DatenExport}.swift
 
+# Rückblick, Notizen zu Übungen, angefangene Notizen, Satzzeiten und Unterbrechungen eines Krafttrainings. Notizen heißen überall `note`, die fängt nur die Kanarienprobe.
+# Apple Health bekommt nur, wann das Training angehalten war, sonst stimmten dort Dauer und Kalorien nicht.
+guarded "Privates aus dem Krafttraining" \
+  'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)|[nN]ote(Drafts|Texts)' \
+  "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
+  Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
+# Die Live-Aktivität ist die eine Ausnahme: Sie bekommt die Uhren, die gerade laufen (Satz, Pause, Training), damit iOS sie weiterzählt, sonst nichts davon.
+# Welche das sind, legt nur `KraftStand` fest (Test `kanarieImStand`), und kein anderes Widget, keine Uhr und kein Assistent darf ihn benutzen.
+guarded "Laufendes Training auf dem Sperrbildschirm" \
+  '(^|[^A-Za-z])(KraftStand|KraftAktivitaetAttribute|KraftIntent|KraftBild|activityState\(at:)([^A-Za-z]|$)' \
+  "Nur die Live-Aktivität zeigt ihn. Alles andere nimmt das Training aus Fuellung.swift oder den Snapshot." \
+  "$kit"/Modelle/KraftAktivitaet.swift App/Bereiche/Training/{KraftSteuerung,KraftAnzeige,KraftFern}.swift KraftKnoepfe/ WidgetsAnsichten/KraftAktivitaetAnsicht.swift Widgets/KraftAktivitaetWidget.swift
+# Zwei Wege für die Knöpfe wären zwei Zustände: Was ein Tipp bewirkt, weiß nur `KraftSteuerung.press`.
+hits=$(grep -rnE 'KraftIntent\.handler|KraftKnopf\(code:|\.press\(button\)' App Widgets WidgetsAnsichten --include='*.swift' | grep -v '^App/Bereiche/Training/KraftFern\.swift:')
+[ -n "$hits" ] && report "Knopf der Live-Aktivität an der Steuerung vorbei. Lösung: Tipps nimmt nur KraftFern an und gibt sie an KraftSteuerung.press." "$hits"
+# Den Namen einer Kategorie vergibt die Person selbst. Er ordnet nur ihre Liste, nach außen geht er nirgends (`Routine.shareable` baut ohne ihn neu auf).
+guarded "Kategorie einer Routine" \
+  'routineCategory' \
+  "Sie ordnet nur die Liste auf dem iPhone. Benutze sie in App/Bereiche/Training über RoutineShelf, sonst nirgends." \
+  App/Bereiche/Training/ "$kit"/Modelle/{Training,Austausch}.swift "$kit"/Daten/{Markierwerte,Routinenliste}.swift \
+  Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/ActionEngine.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Abgleich/Inbox.swift
+# Gesichert wird ein Krafttraining genau einmal, auch bei Doppeltipp: Darauf achtet nur `KraftSteuerung.finish`.
+hits=$(grep -rnE '\.finishSession\(' App --include='*.swift' | grep -v '/KraftSteuerung.swift:')
+[ -n "$hits" ] && report "Krafttraining an der Steuerung vorbei gesichert. Lösung: KraftSteuerung.finish(end:effort:)." "$hits"
+# Eine Routine nach dem Training ändert nur das Blatt, das vorher vergleicht, ob sie noch dieselbe ist. Der Abschluss macht daraus nur eine neue.
+hits=$(grep -rnE 'RoutineChange\.list\(|: *RoutineChange([^A-Za-z]|$)' App --include='*.swift' | grep -vE '/Kraft(RoutineAnpassen|Ergebnis)\.swift:')
+[ -n "$hits" ] && report "Routine nach dem Training an anderer Stelle angepasst. Lösung: KraftRoutineAnpassen öffnen, dort geht keine gleichzeitige Änderung verloren." "$hits"
+# „Neuer Rekord“ auf der Seite und im Abschluss kommen aus einer Rechnung.
+hits=$(grep -rnE 'StrengthMath\.records?\(' App --include='*.swift' | grep -v '/KraftSteuerung.swift:')
+[ -n "$hits" ] && report "Eigene Rechnung für Rekorde. Lösung: KraftSteuerung.recordSets(of:) oder KraftFertig.records." "$hits"
+# Zwei Löschwege liefen auseinander: Der auf der Trainingsseite ließ den Eintrag in Apple Health und den Haken im Plan stehen.
+# Offene Trainings (`end == nil`) verwirft die Steuerung, Ersetzen hängt dahinter wieder an.
+hits=$(grep -rnE '\\\.sessions[,)].*\.(remove(All|First|Last|Subrange)?\(|removeAll *\{|filter)|deleteStrengthSession\(|hasStrengthSession\(' App --include='*.swift' | grep -vE '^App/Kern/AppModel\.swift:|end == nil|\.append\(')
+[ -n "$hits" ] && report "Krafttraining am gemeinsamen Weg vorbei gelöscht. Lösung: model.deleteSession(id), dann verschwinden auch der Eintrag in Apple Health und der Haken im Plan." "$hits"
+# Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
+# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
+hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
+  grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)
+[ -n "$hits" ] && report "Satz am Ablauf vorbei abgehakt. Lösung: StrengthSession.startSet und finishSet benutzen, dort stehen Zeiten, Pause und nächster Schritt." "$hits"
+# Immer erst Play, dann Haken. In einer öffentlichen Erweiterung wäre `check` ohne `internal` auch in der App zu sehen.
+if [ -e "$kit"/Ablauf/Satzablauf.swift ] && ! grep -qE '^ *internal mutating func check\(' "$kit"/Ablauf/Satzablauf.swift; then
+  report "Abhaken ohne Play. Lösung: StrengthSession.check bleibt internal, die App nimmt startSet, finishSet und reopen." "$kit/Ablauf/Satzablauf.swift: internal mutating func check("
+fi
+# Die Uhr von iOS zählt weiter, während das Training angehalten ist.
+hits=$(grep -rnE 'style: *\.(timer|relative)|timerInterval:' App/Bereiche/Training --include='*.swift')
+[ -n "$hits" ] && report "Uhr im Training, die Unterbrechungen mitzählt. Lösung: KraftTakt mit activeSeconds(from:to:) benutzen." "$hits"
+# Ein angehaltenes Krafttraining dauerte im Abschluss 40 Minuten, in der Liste und auf seiner Seite 60.
+# Ausgenommen ist die Antwort der App im Gespräch (`FreieAntwort`): Unterbrechungen gehen an kein Sprachmodell.
+hits=$(grep -rnE 'Format\.duration\([A-Za-z.]*[wW]orkout\.minutes' App --include='*.swift')
+[ -n "$hits" ] && report "Dauer eines Trainings samt Unterbrechungen. Lösung: model.activeMinutes(of: workout) anzeigen." "$hits"
+# Der Hauptknopf ist im Bereich Fitness grau statt weiß, überall sonst weiß.
+hits=$(grep -rnE '\.buttonStyle\(\.fitness|FitnessButtonStyle' App Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift' | grep -v '^App/Bereiche/Training/'
+  grep -rnE '\.buttonStyle\(\.main|MainButtonStyle|\.hauptknopf\(' App/Bereiche/Training --include='*.swift')
+[ -n "$hits" ] && report "Hauptknopf in der falschen Farbe. Lösung: in App/Bereiche/Training .buttonStyle(.fitness) oder TrainingHauptknopf, überall sonst .buttonStyle(.main)." "$hits"
+
+# Ruhewochen zählen in der Oberfläche nicht mit. Aus der Stelle gezählt hieße dieselbe Planwoche auf zwei Seiten verschieden.
+hits=$(grep -rnE 'Woche(\\u\{A0\}| )\\\([^"]*\+ 1\)' App --include='*.swift')
+[ -n "$hits" ] && report "Planwoche nach ihrer Stelle gezählt. Lösung: PlanText.week(_:of:)." "$hits"
+# Das laufende Training gibt es einmal, an der Wurzel. Eine zweite Steuerung sicherte daneben, eine zweite Seite läge über dem Blatt.
+hits=$(grep -rnE '(^|[^A-Za-z.])(KraftSteuerung|KraftView)\(' App --include='*.swift' | grep -vE '^App/Kern/(RootView\.swift:[0-9]+: *case \.kraft\(let control\): KraftView\(control: control\)$|Seitenfolge\.swift:)|^App/Bereiche/Training/TrainingAblauf\.swift:[0-9]+: *let new = KraftSteuerung\(')
+[ -n "$hits" ] && report "Zweites laufendes Training oder zweite Trainingsseite. Lösung: TrainingAblauf.shared.start(…) und open() benutzen, das Blatt zeigt RootView." "$hits"
+# Verschwinden Daten oder kommen andere, brächte das nächste Sichern das Training dort zurück.
+hits=$(awk '/^    [^ ].*func / { name = $0; left = 0 } /^ *TrainingAblauf\.shared\.leave\(\)/ { left = 1 } /dataGeneration \+= 1/ && !left { print FILENAME ":" FNR ": " name }' App/Kern/AppModel.swift)
+[ -n "$hits" ] && report "Andere Daten, während ein Training offen ist. Lösung: vor dataGeneration += 1 TrainingAblauf.shared.leave() aufrufen." "$hits"
+hits=$(grep -nE '\.sessions.*append|list\.append|\$0\.append\((current|session|done)' App/Bereiche/Training/KraftSteuerung.swift)
+[ -n "$hits" ] && report "Die Steuerung legt ein Training neu an, ein gelöschtes käme so zurück. Lösung: updateOpen(…) ersetzt nur, was noch offen dasteht." "$hits"
+hits=$(grep -rnE 'UserDefaults|@SceneStorage|@AppStorage' App/Bereiche/Training --include='*.swift' | grep -vE '@AppStorage\("training\.(stange|scheiben)"\)')
+[ -n "$hits" ] && report "Zustand eines Trainings neben seiner Datei. Lösung: in StrengthSession oder LiveTraining ablegen, dann übersteht er den Neustart und verschwindet beim Löschen." "$hits"
+# Verglichen, verneint oder als Liste: `!= .warmup`, `.warmup !=`, `!(… == .warmup)`, `![.warmup].contains(…)`, `[.work, .drop].contains(…)`.
+kinds='(SetKind)?\.(warmup|cooldown)([^A-Za-z]|$)'
+hits=$(grep -rnE "!=[[:space:]]*$kinds|(SetKind)?\.(warmup|cooldown)[[:space:]]*!=|![[:space:]]*\([^()]*==[[:space:]]*$kinds|![[:space:]]*\[[^]]*$kinds|\[[^]]*\.(work|drop|failure)([^A-Za-z][^]]*)?\][[:space:]]*\.contains" "${src[@]}" --include='*.swift')
+[ -n "$hits" ] && report "Eigene Regel, welcher Satz als Arbeit zählt. Lösung: SetKind.countsAsWork, sonst zählt Abkühlen an dieser Stelle mit." "$hits"
+
 # Was nach außen geht (Aktionen, Export für die eigene KI, Vertrag mit dem Server), kennt nur den eigenen Datentyp aus dem Modul
 # LichtstandAktionen. Gefüllt wird er allein in Fuellung.swift. Die Regel greift, sobald es eine der Stellen gibt.
 actions=Packages/LichtstandKit/Sources/LichtstandAktionen
@@ -566,6 +646,13 @@ guarded "Karte zur Suche im Netz" '(^|[^A-Za-z])ResearchCard([^A-Za-z]|$)' "Aus 
   "$kit"/Daten/{ResearchCard,Conversation}.swift "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,RechercheKarte,RechercheBeispiel,CoachGespraech,Gespraeche}.swift
 guarded "Anfrage an die Suche im Netz" 'ResearchServer\.search|ServerCall\.research|open\(\.research' "CoachGespraech.search benutzen, dort steht auf der Karte, was hinausgeht." \
   "$actions"/Gespraech/ResearchServer.swift App/Bereiche/Assistent/{Recherche,Kanarie}.swift
+guarded "Auswertungen im Bereich Fitness" 'TrainingAnalysis|LoadBalance|Muscle(Status|Group)|Endurance(Entry|Summary)|Strength(Entry|Period)|ExerciseTrend|\.analysis([^A-Za-z]|$)' "Belastung je Art, Muskeln, Ausdauer und Krafttraining stehen nur in App/Bereiche/Training. Wer etwas davon an Assistent, eigene KI, Server oder Export geben will, braucht dafür zuerst eine Entscheidung." \
+  App/Bereiche/Training/ App/Kern/Pruefansicht.swift "$kit"/Berichte/Auswertung.swift "$kit"/Daten/Koerperformen.swift "$kit"/Rechnung/{Engine,Belastungsbereich,Muskelgruppen,Zeitraumwerte}.swift
+guarded "Begonnener Trainingsplan" 'planDraft|PlanDraft([^A-Za-z]|$)' "Der Entwurf steht nur in „Plan erstellen“. An Claude geht er über PlanOrder, dort sind Notizen weg und Geschütztes bleibt hier." \
+  "$kit"/Planbau/PlanEntwurf.swift "$kit"/Daten/{Ablage,EigeneDaten}.swift "$actions"/Gespraech/Planauftrag.swift \
+  App/Bereiche/Training/{TrainingBasis,PlanBauen,PlanFragen,PlanEntstehung,PlanVorschau,PlanSelbst,PlanBeispiel}.swift
+guarded "Auftrag für einen Plan mit KI" '(^|[^A-Za-z])PlanOrder\(|PlanServer\.make|open\(\.plan|listen\(\.plan' "Nur PlanEntstehung sendet ihn, nach der Zustimmung und nach der Prüfung des Wunsches." \
+  "$actions"/Gespraech/{Planauftrag,PlanServer}.swift App/Bereiche/Training/PlanEntstehung.swift App/Bereiche/Assistent/Kanarie.swift
 guarded "Zeilen einer ausgeführten Planänderung" 'shownLines|ranUnasked' "Sie nennen auch geschützte Namen und stehen nur im Verlauf auf diesem iPhone: ActionRunner schreibt sie, Aktionszeile zeigt sie." \
   "$kit"/Daten/ChangeLog.swift "$actions"/Aktionen/ActionRunner.swift App/Bereiche/Assistent/Aktionszeile.swift
 guarded "Hinweis in der Stimme der Persönlichkeit" '\.wording([^A-Za-z]|$)|BriefingVoice' "Die Fassung ist nur zum Anzeigen auf der Übersicht. Alles andere nimmt title und text des Briefing." \
@@ -644,14 +731,17 @@ hits=$(find Packages/*/Tests -name '*.swift' -print0 | AENDERND="$aendernd" xarg
   END { for my $d (sort keys %f) { for (@{ $f{$d} }) { my ($n, $z, $name) = @$_; print "$d:$n: $z" if $var{$d}{$name} } } }')
 [ -n "$hits" ] && report "Der Aufruf in #expect ändert sein Ziel, das übersetzt nicht. Lösung: vorher in eine Konstante legen oder eine Funktion im Test darum bauen." "$hits"
 
-# Dasselbe für die Typen aus LichtstandAktionen.
-typen=$(grep -rhoE '^public .*(struct|enum|class|actor|protocol|typealias) [A-Z][A-Za-z]+' "$actions" | grep -oE '[A-Za-z]+$' | sort -u | paste -sd'|' -)
-hits=$(grep -rLE '^(@[a-z]+ )?import LichtstandAktionen' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -HnwE "$typen" | grep -vE '^[^:]*:[0-9]+: *//')
-[ -n "$hits" ] && report "Typ aus LichtstandAktionen ohne Import. Lösung: „import LichtstandAktionen“ in die genannte Datei schreiben." "$hits"
+# Dasselbe für jeden öffentlichen Typ aus dem Paket, etwa `Theme`, `Haptic` oder `ClaudeConsent`. In App, Uhr und Widgets fiele es sonst erst beim Bauen auf dem Mac auf.
+hits=$(perl Scripts/importe.pl App Watch Widgets WatchWidgets WidgetsAnsichten KomplikationAnsichten WidgetsGemeinsam KraftKnoepfe UITests Packages/LichtstandKit/Sources/* 2>&1)
+[ -n "$hits" ] && report "Typ aus dem Paket ohne Import. Lösung: „import …“ mit dem genannten Modul in die Datei schreiben." "$hits"
+hits=$(Scripts/importe-test.sh)
+[ $? != 0 ] && report "Scripts/importe.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/importe-test.sh anpassen." "$hits"
 
-# Farben kommen aus LichtstandUI. Ohne Import fiele das erst beim Bauen auf dem Mac auf.
-hits=$(grep -rlE '\bTheme\.' App --include='*.swift' | tr '\n' '\0' | xargs -0 grep -LE '^(@[a-z]+ )?import LichtstandUI')
-[ -n "$hits" ] && report "Theme ohne Import. Lösung: „import LichtstandUI“ in die genannte Datei schreiben." "$hits"
+# Zwei Zweige legen denselben Namen an, Git nimmt beide ohne Konflikt: Das fiele erst beim Bauen auf dem Mac auf.
+hits=$(git ls-files -z '*.swift' | xargs -0 -n 150 -P 4 perl Scripts/doppelt.pl 2>&1)
+[ -n "$hits" ] && report "Derselbe Name zweimal im selben Block, das übersetzt nicht. Lösung: eine der beiden Zeilen entfernen oder umbenennen." "$hits"
+hits=$(Scripts/doppelt-test.sh)
+[ $? != 0 ] && report "Scripts/doppelt.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/doppelt-test.sh anpassen." "$hits"
 
 # Gelöschtes geht nur dann mit keinem alten Gespräch mehr hinaus, wenn die Gespräche von jeder neuen Zeile im Gedächtnis erfahren.
 # Das prüft kein Test im Kern, deshalb muss der Aufruf an der einen Stelle stehen, durch die jede Änderung läuft, und kein Weg daran vorbei führen.
@@ -660,6 +750,14 @@ grep -q 'Gespraeche\.shared\.know(' <<<"$(body 'update<')" && grep -q 'catchUp(.
   || report "Gespräche erfahren nichts von neuen Zeilen im Gedächtnis. Lösung: Gespraeche.shared.know in AppModel.update und catchUp(with:memories:) in recoverActions aufrufen." App/Kern/AppModel.swift
 hits=$(grep -rnE '(userData\.change|changeUserData).*[.](memories|editable)' App --include='*.swift')
 [ -n "$hits" ] && report "Gedächtnis an AppModel.update vorbei geändert. Lösung: model.update benutzen, sonst erfahren die Gespräche nichts davon." "$hits"
+
+# Liest eine Änderung das Modell, während `userData` selbst offen ist, stürzt die App ab (doppelter Zugriff). Der Bau merkt das nicht.
+hits=$(grep -nE '\(&userData\)|userData\.change\(path' App/Kern/AppModel.swift | grep -v 'Pruefansicht\.keepOnlyWatch(&userData); Pruefansicht\.coverAge(&userData)$')
+for name in 'update<' 'changeUserData('; do
+  text=$(body "$name")
+  grep -q 'var new = userData' <<<"$text" && grep -qE '^ +changing \{ change\(&(value|new)\) \}$' <<<"$text" || hits+=$'\n'"$name"
+done
+[ -n "$hits" ] && report "Änderung direkt an userData, sie stürzt ab, sobald sie das Modell liest, oder ohne Schutz vor einer zweiten darin. Lösung: in update und changeUserData eine Kopie in „changing { … }“ ändern und danach zurückschreiben (var new = userData)." "$hits"
 
 # Der Kalender des iPhones: Nur eine Datei öffnet ihn. Sonst ließe sich an Zustimmung, Beispieldaten und der gespeicherten Kennung vorbei lesen oder löschen.
 # `KalenderEchtprobe` gibt es nur im Debug-Bau für den Simulator: Sie prüft diese Datei am echten Kalender.

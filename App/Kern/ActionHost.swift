@@ -14,6 +14,9 @@ extension AppModel: ActionHost {
         EditContext(data, workouts: allWorkouts, completed: allCompletedUnits, changeID: changeID, source: source, now: clock)
     }
 
+    /// Woraus ein Trainingsplan mit KI entsteht. Hinaus geht davon nur, was `PlanOrder` daraus macht.
+    var planSource: PlanSource { PlanSource(data) }
+
     // Für das Gespräch mit Claude.
     /// Gemerktes und das Ziel aus dem Profil, soweit es gerade an Claude darf.
     var sharedLines: [Memory] { data.sharedLines(ServerZugang.shared.consent) }

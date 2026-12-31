@@ -13,6 +13,8 @@ public struct ServerCall: Sendable, Equatable {
         case changes, reportChange
         // Recherche im Netz.
         case research
+        // Trainingsplan aus den Fragen der App, ohne Gespräch und ohne Übersicht des Tages.
+        case plan
     }
     /// Welche Zustimmung eine Anfrage braucht.
     enum Consent { case none, claude, copy, any }
@@ -32,7 +34,7 @@ public struct ServerCall: Sendable, Equatable {
     /// Löschen, Trennen und Ablehnen gehen immer, auch das Erneuern und die Liste, die man dafür braucht.
     var consent: Consent {
         switch kind {
-        case .chat, .meal, .research, .cards: .claude
+        case .chat, .meal, .research, .cards, .plan: .claude
         case .signUp, .account: .any
         case .putArea, .newPairing, .pairing, .confirmPairing, .authorization, .consentToClient, .approvePairing, .changeConnection, .changes: .copy
         case .refresh, .deleteAccount, .deleteArea, .deleteCopy, .denyPairing, .connections, .deleteConnection, .revokeClient, .reportChange: .none
@@ -95,6 +97,15 @@ public struct ServerCall: Sendable, Equatable {
         var body: [String: JSONValue] = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": .string(model.rawValue), "persona": .string(log.persona.rawValue), "messages": .array(log.messages)]
         if let revision = log.revision { body["revision"] = .string(revision) }
         return ServerCall(.chat, "POST", "/functions/v1/ai", .object(body))
+    }
+
+    /// Ein Plan mit KI. Für den Server ist es ein Gespräch, dessen einzige Frage aus `PlanOrder` kommt. `rounds`: was danach geschah.
+    static func plan(_ order: PlanOrder, rounds: [JSONValue], model: AssistantModel, revision: String?) -> ServerCall {
+        let first: JSONValue = ["role": "user", "content": [["type": "text", "text": .string(order.text)]]]
+        var body: [String: JSONValue] = ["kind": "chat", "contract": .number(Double(ActionCatalog.contract)), "model": .string(model.rawValue), "persona": .string(Persona.calm.rawValue),
+                                         "messages": .array([first] + rounds)]
+        if let revision { body["revision"] = .string(revision) }
+        return ServerCall(.plan, "POST", "/functions/v1/ai", .object(body))
     }
 
     /// Beschreibung, Foto oder beides. `nil`, wenn beides fehlt.

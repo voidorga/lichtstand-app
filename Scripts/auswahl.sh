@@ -44,11 +44,15 @@ Lichtstand.xcodeproj/*|archiv gemeinsam|Ablauf/testDetailsVonHeute
 Vertrag/*|kanarie|
 Watch/*|uhr|
 WatchWidgets/*||Unterseiten/testWidgets
+KraftKnoepfe/*||Kraft/testInsel
+WidgetsAnsichten/KraftAktivitaetAnsicht.swift||Unterseiten/testLiveAktivitaet Kraft/testInsel
+Widgets/KraftAktivitaetWidget.swift||Kraft/testInsel
 Widgets*||Unterseiten/testWidgets Unterseiten/testLiveAktivitaet
 KomplikationAnsichten/*||Unterseiten/testWidgets
 App/Kern/Kalender/KalenderDienst.swift|kanarie|KalenderEcht/testAmEchtenKalender Kalender/testPlanLandetImKalender
 App/Kern/Kalender/KalenderEchtprobe.swift||KalenderEcht/testAmEchtenKalender
 App/Kern/Kalender/*|kanarie|Kalender/testPlanLandetImKalender Kalender/testZustimmung
+App/Bereiche/Einstellungen/KalenderFragen.swift|kanarie|Kalender/testPlanLandetImKalender Kalender/testEinschaltenUndBehalten
 App/Bereiche/Einstellungen/KalenderView.swift|kanarie|Kalender/testPlanLandetImKalender Kalender/testZustimmung
 */LichtstandAktionen/Kalender/*|kanarie|Kalender/testPlanLandetImKalender Kalender/testAssistentLiestTermine
 App/Kern/Server/*Recherche*|kanarie|Recherche/testSuchen
@@ -76,6 +80,7 @@ App/Bereiche/Assistent/Gespraeche*|kanarie|Gespraeche/testListe Gespraeche/testV
 App/Bereiche/Assistent/ClaudeEinrichtung.swift|kanarie|KIServer/testEinrichtung
 App/Bereiche/Assistent/Aktionszeile.swift|kanarie|Aktionen/testCoachTraegtEin Aktionen/testHinweisUeberAktionszeile
 App/Bereiche/Assistent/*|kanarie|Ablauf/testAssistentAntwortet KIServer/testMahlzeitPruefen
+*/LichtstandAktionen/Gespraech/Plan*|kanarie|PlanErstellen/testMitKI PlanErstellen/testMitKIAendern
 */LichtstandAktionen/*|kanarie gemeinsam|Aktionen/testVorschlagUebernehmenUndZuruecknehmen KIServer/testMahlzeitPruefen
 App/Kern/ActionHost.swift|kanarie|Aktionen/testVorschlagUebernehmenUndZuruecknehmen
 App/Bereiche/Einstellungen/Daten*|kanarie|Ablauf/testEinstellungenUnterseiten Dokumente/testDokumentSichern
@@ -112,9 +117,36 @@ App/Bereiche/Tagebuch/Ess*||Ablauf/testMahlzeitEintragen Unterseiten/testWeitere
 App/Bereiche/Tagebuch/Ernaehrung*||Ablauf/testMahlzeitEintragen Bilder/testWeitereSeiten
 App/Bereiche/Tagebuch/Einblicke*||Bilder/testWeitereSeiten
 App/Bereiche/Tagebuch/*||Ablauf/testWasserEintragenUndZuruecknehmen Bilder/testBlaetter
-App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail
-App/Bereiche/Training/Plan*||Unterseiten/testTrainingsseiten
-App/Bereiche/Training/Routine*||Unterseiten/testTrainingsseiten Uebungen/testNeueUebungInRoutine
+App/Bereiche/Training/Auswertung*||Auswertungen/testSeiten Auswertungen/testGrosseSchrift Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingBelastungView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingMuskelnView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingAusdauerView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingKraftverlaufView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
+App/Bereiche/Training/TrainingStand.swift||Auswertungen/testWege Bilder/testHauptseiten
+App/Bereiche/Training/UebungEigene.swift||Uebungen/testEigeneUebung KraftLeiste/testEntwuerfe Uebungen/testGrosseSchrift
+App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail Uebungen/testFilterUndKeinTreffer Uebungen/testUebungsseite Uebungen/testEigeneUebung Uebungen/testGrosseSchrift
+App/Bereiche/Training/MuskelKarte.swift||Uebungen/testUebungsseite Uebungen/testEigeneUebung
+App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten PlanErstellen/testSeiten
+App/Bereiche/Training/PlanEntstehung.swift|kanarie|PlanErstellen/testMitKI PlanErstellen/testMitKIAendern PlanErstellen/testOhneNetz PlanErstellen/testKontingent PlanErstellen/testRiesig
+App/Bereiche/Training/PlanBauen.swift|kanarie|PlanErstellen/testMitKI PlanErstellen/testZustimmung PlanErstellen/testBeispieldaten PlanErstellen/testVorlage PlanErstellen/testRiesig
+App/Bereiche/Training/PlanFragen.swift||PlanErstellen/testMitKI PlanErstellen/testRiesig
+App/Bereiche/Training/PlanVorschau.swift||PlanErstellen/testVorlage PlanErstellen/testStartWartet PlanErstellen/testPlanWechseln PlanErstellen/testSeiten PlanErstellen/testGrosseSchrift
+App/Bereiche/Training/PlanVorlagen.swift||PlanErstellen/testVorlage PlanErstellen/testSeiten
+App/Bereiche/Training/PlanSelbst.swift||PlanErstellen/testSelbstBauen PlanErstellen/testVorlage PlanErstellen/testSeiten
+App/Bereiche/Training/Plan*||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testPausierenUndVerschieben Plaene/testVerpasstesVerschieben Ablauf/testPlanBearbeiten
+App/Bereiche/Training/VorDemStart.swift||Uebungen/testStartAusDerListe Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten Plaene/testVerpasstesVerschieben
+App/Bereiche/Training/Routine*||Uebungen/testRoutineBearbeiten Uebungen/testRoutinenOrdnen Uebungen/testLeer Uebungen/testStartAusDerListe Uebungen/testNeueUebungInRoutine Uebungen/testGrosseSchrift KIServer/testRoutineOeffnenUndZurueck
+App/Bereiche/Training/KraftKlein.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testGrosseSchrift
+App/Bereiche/Training/TrainingAblauf.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testEntwuerfe KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testZweiterStart
+App/Bereiche/Training/KraftAbschluss.swift||KraftLeiste/testEntwuerfe Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/KraftErgebnis.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/KraftAnzeige.swift||Kraft/testInsel Unterseiten/testLiveAktivitaet KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel
+App/Bereiche/Training/KraftFern.swift||Kraft/testInsel
+App/Bereiche/Training/KraftEinstellungen.swift||Kraft/testEinstellungen
+App/Bereiche/Training/KraftKonfetti.swift||Kraft/testAbschluss Kraft/testAbschlussGross
+App/Bereiche/Training/TrainingDetailView.swift||Kraft/testRoutineAnpassen Unterseiten/testTrainingsseiten
+App/Bereiche/Training/KraftRoutineAnpassen.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testDoppeltippZaehltEinmal Kraft/testPauseAendern Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testTippenUndAusfuellen Kraft/testGrosseSchrift Kraft/testAbschluss Kraft/testRoutineAnpassen Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/testTrainingsseiten
 App/Bereiche/Wecker/*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
 App/Kern/Wecker*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten
@@ -124,11 +156,18 @@ App/Bereiche/Zyklus/*|kanarie|Zyklus/testKanarie Zyklus/testBilder Zyklus/testEi
 App/Kern/ZyklusStand.swift|kanarie|Zyklus/testKanarie Zyklus/testEinstiege
 App/Kern/FoodSearch.swift||Ablauf/testMahlzeitEintragen
 App/Kern/WeatherService.swift||Bilder/testWetter
+App/Kern/AppRouter.swift|gemeinsam|KraftLeiste/testAndereBlaetter Ablauf/testPlusMenue Ablauf/testDetailsVonHeute
+App/Kern/RootView.swift|gemeinsam|KraftLeiste/testAndereBlaetter Ablauf/testPlusMenue Ablauf/testDetailsVonHeute
 App/Kern/AppModel.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/Kern/LocalStore.swift|kanarie gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/Kern/*|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 App/LichtstandApp.swift|gemeinsam|Ablauf/testErsterStartOhneDaten Ablauf/testDetailsVonHeute
 App/Assets.xcassets/*|gemeinsam|Ablauf/testDetailsVonHeute
+*/Sources/LichtstandKit/Modelle/KraftAktivitaet.swift||Kraft/testInsel Unterseiten/testLiveAktivitaet
+*/Sources/LichtstandKit/Ablauf/Notizentwurf.swift||KraftLeiste/testAndereBlaetter Kraft/testRueckblickUndNotizen
+*/Sources/LichtstandKit/Ablauf/Trainingsleiste.swift||KraftLeiste/testZustaende KraftLeiste/testLeerUndAllesErledigt
+*/Sources/LichtstandKit/Ablauf/Blattwechsel.swift|gemeinsam|KraftLeiste/testAndereBlaetter Aktionen/testVorschlagUebernehmenUndZuruecknehmen
+*/Sources/LichtstandKit/Planbau/*|kanarie|PlanErstellen/testMitKI PlanErstellen/testVorlage PlanErstellen/testSelbstBauen
 */Sources/LichtstandKit/Daten/Trennstellen.swift||KIServer/testTrennstellen
 */Sources/LichtstandKit/Daten/Uebung*||Uebungen/testListeSucheFilterUndDetail
 */Sources/LichtstandKit/*/Zyklus*|kanarie|Zyklus/testKanarie Zyklus/testBilder

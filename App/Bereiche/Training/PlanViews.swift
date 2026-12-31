@@ -2,60 +2,6 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Alle Pläne und Vorlagen.
-struct PlaeneView: View {
-    @Environment(AppModel.self) private var model
-    @State private var editing: TrainingPlan?
-    @State private var templates: [TrainingPlan] = []
-
-    private var plans: [TrainingPlan] {
-        let order: [TrainingPlan.Status] = [.active, .paused, .draft, .finished]
-        return order.flatMap { status in model.data.plans.filter { $0.status == status } }
-    }
-
-    var body: some View {
-        TrainingSeite {
-            TrainingAbschnitt("Deine Pläne") {
-                if plans.isEmpty {
-                    EmptyNote(symbol: "calendar", title: "Noch kein Plan", text: "Starte eine Vorlage weiter unten oder stell dir deine Wochen selbst zusammen.",
-                              actionTitle: "Eigenen Plan erstellen") { editing = Self.empty() }
-                }
-                ForEach(plans) { plan in
-                    NavigationLink { PlanDetailView(planID: plan.id) } label: {
-                        if plan.status == .active { PlanKarte(plan: plan, day: .today, showsWeeks: true) } else { row(plan, detail: "\(plan.status.trainingName), \(progress(plan))") }
-                    }
-                    .buttonStyle(.card)
-                }
-            }
-            TrainingAbschnitt("Vorlagen") {
-                if templates.isEmpty { Text.ganz("Es gibt gerade keine Vorlagen.").font(.subheadline).foregroundStyle(Theme.textSoft) }
-                ForEach(templates) { plan in
-                    NavigationLink { PlanVorlageView(template: plan) } label: { row(plan, detail: "\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")). \(firstSentence(plan.goal))") }.buttonStyle(.card)
-                }
-            }
-        }
-        .trainingScreen()
-        .navigationTitle("Pläne").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { Haptic.tap.play(); editing = Self.empty() } label: { Image(systemName: "plus") }.accessibilityLabel("Eigenen Plan erstellen") }
-        }
-        .sheet(item: $editing) { plan in PlanEditor(plan: plan, isNew: true) }
-        .onAppear { if templates.isEmpty { templates = StarterPlans.all(start: DayKey.today.trainingMonday) } }
-    }
-
-    private func row(_ plan: TrainingPlan, detail: String) -> some View {
-        let kind = plan.trainingMainKind
-        return TrainingZeile(symbol: kind.trainingSymbol, title: plan.name, detail: detail, color: kind.trainingColor) { TrainingPfeil() }.glassCard()
-    }
-    /// In der Liste reicht der erste Satz, der ganze Text steht in der Vorlage.
-    private func firstSentence(_ text: String) -> String { text.range(of: ". ").map { String(text[..<$0.lowerBound]) + "." } ?? text }
-    private func progress(_ plan: TrainingPlan) -> String {
-        let units = plan.trainingUnits
-        return "\(model.completedUnits(in: plan).count) von \(TrainingText.count(units.count, "Einheit", "Einheiten")) erledigt"
-    }
-    static func empty() -> TrainingPlan { TrainingPlan(name: "", start: DayKey.today.trainingMonday, weeks: [[]]) }
-}
-
 extension TrainingPlan {
     /// Häufigste Sportart, gibt dem Plan Symbol und Farbe.
     var trainingMainKind: WorkoutKind {
@@ -64,27 +10,23 @@ extension TrainingPlan {
     }
 }
 
-/// Laufender Plan mit Ring für die Woche des Tages. `showsWeeks` zeigt darunter alle Wochen.
+/// Laufender Plan mit Ring für die Woche des Tages.
 struct PlanKarte: View {
     @Environment(AppModel.self) private var model
     let plan: TrainingPlan, day: DayKey
-    var showsWeeks = false
 
     var body: some View {
         let completed = model.completedUnits(in: plan), week = plan.weekIndex(for: day).map { plan.weeks[$0] } ?? []
         let done = week.filter { completed.contains($0.id) }.count
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            HStack(spacing: 15) {
-                SegmentRing(done: done, total: week.count, symbol: plan.trainingMainKind.trainingSymbol).frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    label
-                    Text.ganz(plan.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text.ganz(detail(done: done, total: week.count)).font(.footnote).foregroundStyle(Theme.textSoft)
-                }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                TrainingPfeil()
+        HStack(spacing: 15) {
+            SegmentRing(done: done, total: week.count, symbol: plan.trainingMainKind.trainingSymbol).frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                label
+                Text.ganz(plan.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Text.ganz(detail(done: done, total: week.count)).font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            if showsWeeks { PlanWochenbalken(plan: plan, completed: completed) }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            TrainingPfeil()
         }
         .glassCard().accessibilityElement(children: .combine)
     }
@@ -92,7 +34,7 @@ struct PlanKarte: View {
     @ViewBuilder private var label: some View {
         let font = Font.footnote.weight(.semibold)
         if let index = plan.weekIndex(for: day) {
-            Text.ganz(TrainingText.week(index)).font(font).foregroundStyle(Theme.good)
+            Text.ganz(plan.weekNumber(index).map { "Woche \($0)" } ?? "Ruhewoche").font(font).foregroundStyle(Theme.good)
         } else if day < plan.start {
             Text.ganz("Startet noch").font(font).foregroundStyle(Theme.textSoft)
         } else {
@@ -101,61 +43,8 @@ struct PlanKarte: View {
     }
 
     private func detail(done: Int, total: Int) -> String {
-        if plan.weekIndex(for: day) != nil { return total == 0 ? "Ruhewoche" : "\(done)/\(total) Trainings abgeschlossen" }
-        return day < plan.start ? "Beginnt am \(TrainingText.fullDate(plan.start.start()))" : "Lief bis \(TrainingText.longDate(plan.trainingLastDay.start())). Tippe, um ihn zu beenden."
-    }
-}
-
-/// Ein Balken je Woche, gefüllt mit dem Anteil der erledigten Einheiten. Die laufende Woche ist hervorgehoben.
-struct PlanWochenbalken: View {
-    let plan: TrainingPlan, completed: Set<UUID>
-
-    private var current: Int? { plan.status == .active ? plan.weekIndex(for: .today) : nil }
-    private func done(_ week: [PlannedWorkout]) -> Int { week.filter { completed.contains($0.id) }.count }
-
-    var body: some View {
-        HStack(spacing: plan.weeks.count > 16 ? 2 : 6) {
-            ForEach(Array(plan.weeks.enumerated()), id: \.offset) { index, week in column(index, week) }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Fortschritt je Woche").accessibilityValue(spoken)
-    }
-
-    private func column(_ index: Int, _ week: [PlannedWorkout]) -> some View {
-        let share = week.isEmpty ? 0 : Double(done(week)) / Double(week.count), isCurrent = index == current
-        return VStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.track)
-                .overlay { GeometryReader { geo in Theme.accent.frame(height: geo.size.height * share).frame(maxHeight: .infinity, alignment: .bottom) } }
-                .clipShape(.rect(cornerRadius: 7, style: .continuous))
-                .overlay { if isCurrent { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5) } }
-                .frame(height: 40)
-            if plan.weeks.count <= 16 {
-                Text.ganz("\(index + 1)").font(.caption2.weight(isCurrent ? .bold : .medium).monospacedDigit()).foregroundStyle(isCurrent ? Theme.text : Theme.textFaint)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var spoken: String {
-        plan.weeks.enumerated().map { "Woche \($0.offset + 1): \(done($0.element)) von \($0.element.count)" }.joined(separator: ", ")
-    }
-}
-
-/// Kopf einer Planseite: Zeichen, Stand, Name und Ziel in der Mitte.
-private struct PlanKopf<Mark: View>: View {
-    let word: String, color: Color, name: String, goal: String
-    @ViewBuilder let mark: () -> Mark
-    var body: some View {
-        VStack(spacing: Theme.Space.m) {
-            mark().frame(width: 88, height: 88)
-            VStack(spacing: 4) {
-                Text.ganz(word).font(.subheadline.weight(.semibold)).foregroundStyle(color)
-                PageTitle(name, alignment: .center)
-                if !goal.isEmpty { Text.ganz(goal).font(.subheadline).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
-            }
-        }
-        .frame(maxWidth: .infinity).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.xs)
+        if plan.weekIndex(for: day) != nil { return total == 0 ? "Kein Training" : "\(done)/\(total) Trainings abgeschlossen" }
+        return day < plan.start ? "Beginnt am \(TrainingText.fullDate(plan.start.start()))" : "Lief bis \(TrainingText.longDate(plan.lastDay.start())). Tippe, um ihn zu beenden."
     }
 }
 
@@ -172,51 +61,6 @@ struct PlanStartwahl: View {
     private func label(_ day: DayKey) -> String {
         let monday = DayKey.today.trainingMonday, date = TrainingText.shortDate(day.start())
         return day == monday ? "\(date) (diese Woche)" : day == monday.adding(7) ? "\(date) (nächste Woche)" : date
-    }
-}
-
-/// Vorschau einer Vorlage mit Start.
-struct PlanVorlageView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let template: TrainingPlan
-    @State private var start = DayKey.today.trainingMonday
-    @State private var asksReplace = false
-
-    var body: some View {
-        let kind = template.trainingMainKind
-        return TrainingSeite {
-            PlanKopf(word: TrainingText.count(template.weeks.count, "Woche", "Wochen"), color: kind.trainingColor, name: template.name, goal: template.goal) {
-                TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 88)
-            }
-            PlanStartwahl(start: $start).rowCard()
-            PlanWartet(plan: template)
-            PlanWochen(plan: template)
-        }
-        .untenFest {
-            TrainingHauptknopf("Plan starten", symbol: "play.fill") { if model.activePlan == nil { begin() } else { asksReplace = true } }
-                .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { Haptic.tap.play(); begin() }; Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false } } message: {
-                    Text("„\(model.activePlan?.name ?? "")“ wird pausiert. Du kannst ihn später fortsetzen.")
-                }
-                .disabled(model.isWaiting(template))
-                .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-        }
-        .trainingScreen()
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func begin() {
-        model.savePlan(template.trainingCopy(start: start, status: .active), since: nil)
-        dismiss()
-    }
-}
-
-/// Warum die Knöpfe eines Plans gerade gesperrt sind.
-private struct PlanWartet: View {
-    @Environment(AppModel.self) private var model
-    let plan: TrainingPlan
-    var body: some View {
-        if model.isWaiting(plan) { Text.ganz(AppModel.waitsForTrainings).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
     }
 }
 
@@ -255,119 +99,18 @@ struct PlanHaken: View {
     }
 }
 
-/// Ein eigener Plan: Stand, Steuerung, Wochen.
-struct PlanDetailView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let planID: UUID
-    @State private var editing: TrainingPlan?
-    @State private var asksFinish = false
-    @State private var asksDelete = false
-    @State private var asksReplace = false
-
-    private var plan: TrainingPlan? { model.data.plans.first { $0.id == planID } }
-
-    var body: some View {
-        TrainingSeite {
-            if let plan { content(plan) } else {
-                EmptyNote(symbol: "calendar", title: "Plan nicht gefunden", text: "Er wurde gelöscht.", actionTitle: "Zurück") { dismiss() }
-            }
-        }
-        .untenFest(startBar, margins: EdgeInsets(top: Theme.Space.s, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l)) { _ in }
-        .trainingScreen()
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if let plan { ToolbarItem(placement: .primaryAction) { menu(plan) } } }
-        .sheet(item: $editing) { plan in PlanEditor(plan: plan, isNew: false) }
-        .confirmationDialog("Plan beenden?", isPresented: $asksFinish, titleVisibility: .visible) {
-            Button("Beenden") { Haptic.tap.play(); if let plan { var next = plan; next.status = .finished; model.savePlan(next, since: plan) } }
-        } message: { Text("Offene Einheiten bleiben offen. Deine Trainings bleiben.") }
-    }
-
-    @ViewBuilder private func content(_ plan: TrainingPlan) -> some View {
-        let completed = model.completedUnits(in: plan), index = plan.status == .active ? plan.weekIndex(for: model.day) : nil
-        PlanKopf(word: index.map { TrainingText.week($0, of: plan) } ?? plan.status.trainingName, color: index == nil ? Theme.textSoft : Theme.good, name: plan.name, goal: plan.goal) {
-            ring(plan, week: index.map { plan.weeks[$0] }, completed: completed)
-        }
-        VStack(alignment: .leading, spacing: 4) {
-            ValueLine("Erledigt", "\(completed.count) von \(TrainingText.count(plan.trainingUnits.count, "Einheit", "Einheiten"))").font(.subheadline.weight(.semibold))
-            Text.ganz("\(TrainingText.longDate(plan.start.start())) bis \(TrainingText.longDate(plan.trainingLastDay.start()))").font(.footnote).foregroundStyle(Theme.textSoft)
-        }
-        .glassCard()
-        GeaendertVon(planID: plan.id)
-        PlanWartet(plan: plan)
-        PlanWochen(plan: plan)
-    }
-
-    /// Im laufenden Plan die Einheiten dieser Woche, sonst die ganz erledigten Wochen.
-    private func ring(_ plan: TrainingPlan, week: [PlannedWorkout]?, completed: Set<UUID>) -> some View {
-        let symbol = plan.trainingMainKind.trainingSymbol
-        let fullWeeks = plan.weeks.filter { week in !week.isEmpty && week.allSatisfy { completed.contains($0.id) } }.count
-        let done = week.map { $0.filter { completed.contains($0.id) }.count } ?? fullWeeks
-        return SegmentRing(done: done, total: week?.count ?? plan.weeks.count, symbol: symbol, lineWidth: 7)
-    }
-
-    /// Der laufende Plan braucht unten keinen Knopf, Anhalten und Beenden stehen im Menü. Erst nach seinem letzten Tag ist Beenden dran.
-    @ViewBuilder private var startBar: some View {
-        if let plan {
-            switch plan.status {
-            case .active: if plan.trainingLastDay < model.day { TrainingHauptknopf("Plan beenden", symbol: "flag.checkered") { asksFinish = true }.disabled(model.isWaiting(plan)) }
-            case .paused: startButton("Fortsetzen", plan)
-            case .draft: startButton("Plan starten", plan)
-            case .finished: startButton("Von vorn beginnen", plan)
-            }
-        }
-    }
-
-    private func startButton(_ title: String, _ plan: TrainingPlan) -> some View {
-        TrainingHauptknopf(title, symbol: "play.fill") { if model.activePlan == nil { activate(plan) } else { asksReplace = true } }
-            .disabled(plan.trainingUnits.isEmpty || model.isWaiting(plan))
-            .rueckfrage("Aktiven Plan wechseln?", isPresented: $asksReplace) { Button("Wechseln") { Haptic.tap.play(); activate(plan) }; Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksReplace = false } } message: {
-                Text("„\(model.activePlan?.name ?? "")“ wird pausiert.")
-            }
-    }
-
-    private func activate(_ plan: TrainingPlan) {
-        switch plan.status {
-        case .paused: model.resumePlan(plan)
-        case .draft:
-            var next = plan
-            next.status = .active; next.start = max(plan.start, DayKey.today.trainingMonday)
-            model.savePlan(next, since: plan)
-        case .finished:
-            model.savePlan(plan.trainingCopy(start: DayKey.today.trainingMonday, status: .active), since: nil)
-            dismiss()
-        case .active: break
-        }
-    }
-
-    private func menu(_ plan: TrainingPlan) -> some View {
-        Menu {
-            Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); editing = plan }
-            if plan.status == .active {
-                Button("Pausieren", systemImage: "pause") { Haptic.tap.play(); var next = plan; next.status = .paused; model.savePlan(next, since: plan) }.disabled(model.isWaiting(plan))
-                Button("Beenden", systemImage: "flag.checkered") { Haptic.tap.play(); asksFinish = true }.disabled(model.isWaiting(plan))
-            }
-            Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true }
-        } label: { Image(systemName: "ellipsis") }
-        .accessibilityLabel("Optionen für den Plan")
-        .confirmationDialog("Plan löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.update(\.plans, recompute: false) { $0.removeAll { $0.id == planID } }; dismiss() }
-        } message: { Text("Deine Trainings und eigenen Routinen bleiben.") }
-    }
-}
-
-/// Plan erstellen oder bearbeiten.
+/// Einen eigenen Plan bearbeiten. Neue entstehen in `PlanBauen`.
 struct PlanEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    private let original: TrainingPlan, isNew: Bool
+    private let original: TrainingPlan
     @State private var draft: TrainingPlan
     @State private var unit: PlanEinheitEntwurf?
     @State private var chosen: Int
     @State private var asksDiscard = false
 
-    init(plan: TrainingPlan, isNew: Bool) {
-        original = plan; self.isNew = isNew; _draft = State(initialValue: plan)
+    init(plan: TrainingPlan) {
+        original = plan; _draft = State(initialValue: plan)
         // Beginnt wie die Planseite in der laufenden Woche.
         _chosen = State(initialValue: plan.status == .active ? plan.weekIndex(for: .today) ?? 0 : 0)
     }
@@ -379,7 +122,7 @@ struct PlanEditor: View {
             TrainingSeite { content }
                 .scrollDismissesKeyboard(.interactively)
                 .trainingScreen()
-                .navigationTitle(isNew ? "Neuer Plan" : "Plan").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle("Plan").navigationBarTitleDisplayMode(.inline)
                 .toolbar { bar }
         }
         .interactiveDismissDisabled(draft != original)
@@ -393,28 +136,34 @@ struct PlanEditor: View {
             TextField(leise: "Name des Plans", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44).tippKasten()
             Divider().overlay(Theme.line)
             TextField(leise: "Ziel, z. B. drei Mal Kraft pro Woche", text: $draft.goal, axis: .vertical).font(.subheadline).frame(minHeight: 44).tippKasten()
-            Divider().overlay(Theme.line)
-            PlanStartwahl(start: $draft.start)
+            // Ein laufender Plan verschiebt sich nur über „Startdatum ändern“, dort behält Erledigtes seinen Tag.
+            if original.status == .draft {
+                Divider().overlay(Theme.line)
+                PlanStartwahl(start: $draft.start)
+            }
         }
         .foregroundStyle(Theme.text).glassCard()
         week(shown)
     }
 
-    private static let mostWeeks = 52
     /// Nach dem Löschen der letzten Woche zeigt die Auswahl sonst ins Leere.
     private var shown: Int { min(chosen, max(0, draft.weeks.count - 1)) }
     private func addWeek() { draft.weeks.append([]); chosen = draft.weeks.count - 1 }
 
     private func week(_ index: Int) -> some View {
-        TrainingAbschnitt(TrainingText.week(index)) {
-            Menu {
-                Button("Woche duplizieren", systemImage: "plus.square.on.square") { Haptic.tap.play(); duplicateWeek(index) }.disabled(draft.weeks.count >= Self.mostWeeks)
-                Button("Woche hinzufügen", systemImage: "plus") { Haptic.tap.play(); addWeek() }.disabled(draft.weeks.count >= Self.mostWeeks)
-                if draft.weeks.count > 1 { Button("Woche löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); draft.weeks.remove(at: index) } }
-            } label: { Image(systemName: "ellipsis").tapSquare() }
-            .accessibilityLabel("Optionen für Woche \(index + 1)")
+        let canAdd = draft.weeks.count < TrainingPlan.mostWeeks, canDuplicate = draft.canDuplicate(week: index, on: model.day)
+        let canRemove = draft.canRemove(week: index, on: model.day, completed: model.completedUnits(in: draft))
+        return TrainingAbschnitt(PlanText.week(index, of: draft)) {
+            if canAdd || canDuplicate || canRemove {
+                Menu {
+                    if canDuplicate { Button("Woche duplizieren", systemImage: "plus.square.on.square") { Haptic.tap.play(); duplicateWeek(index) } }
+                    if canAdd { Button("Woche hinzufügen", systemImage: "plus") { Haptic.tap.play(); addWeek() } }
+                    if canRemove { Button("Woche löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); draft.weeks.remove(at: index) } }
+                } label: { Image(systemName: "ellipsis").tapSquare() }
+                .accessibilityLabel("Optionen für \(PlanText.week(index, of: draft))")
+            }
         } content: {
-            Wochenwahl(count: draft.weeks.count, selection: Binding(get: { shown }, set: { chosen = $0 }), add: draft.weeks.count < Self.mostWeeks ? { addWeek() } : nil)
+            Wochenwahl(plan: draft, selection: Binding(get: { shown }, set: { chosen = $0 }), add: canAdd ? { addWeek() } : nil)
                 .padding(.bottom, Theme.Space.xs)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 ForEach(1...7, id: \.self) { weekday in day(weekday, week: index) }
@@ -475,7 +224,7 @@ struct PlanEditor: View {
     private func save() {
         var plan = draft
         plan.name = cleanName
-        model.savePlan(plan, since: isNew ? nil : original)
+        model.savePlan(plan, since: original)
         dismiss()
     }
 }

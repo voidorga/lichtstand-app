@@ -262,7 +262,7 @@ Apple Health liefert der App den Pulsverlauf nur für 60 Tage. Deshalb merkt sie
 1. **Ausdauer:** Minuten je Pulszone × Zonennummer 1 bis 5, Grenzen 50/60/70/80/90 % des Maximalpulses. Das Verfahren geht auf Edwards zurück ([Überblick über Verfahren zur Trainingslast](https://arxiv.org/abs/2508.11613)) [Q]. Messlücken werden ab 50 % Abdeckung hochgerechnet. Minuten unter 30 % der Pulsreserve bringen keine Punkte, auch wenn sie in einer Zone liegen.
    Trainings, die mehr als 60 Tage zurückliegen, haben bis auf die acht mit dem höchsten Puls nur den Durchschnittspuls aus Apple Health. Ihre Zonen werden geschätzt, als wäre der Puls mit 10 S/min Streuung um den Durchschnitt normalverteilt, mit dem höchsten gemerkten Maximalpuls aller Trainings. So zählt dasselbe Training vor und nach dieser Grenze etwa gleich viel. Die geschätzten Minuten erscheinen nicht als Zonenzeit.
 2. **Training ohne Puls:** Minuten × Anstrengung (0 bis 10) × 0,5. Die Idee, Dauer mal Anstrengung, stammt von [Foster 2001](https://pubmed.ncbi.nlm.nih.gov/11708692/), der Faktor 0,5 bringt sie auf die Skala der Pulszonen.
-3. **Kraft:** je Satz 5,5 Punkte × Satzart (bis zum Versagen 1,2, Dropsatz 0,8) × Wiederholungen (1→0,6 · 5→0,9 · 8→1 · 15→1,15) × Last zum eigenen Bestwert (50 %→0,6 · 85 %→1 · 100 %→1,15) × Muskelgröße (0,7 bis 1,2) × Anstrengung ÷ 7 (0,4 bis 1,4, ohne Angabe 1). Halteübungen zählen nach Sekunden (10→0,4 · 30→0,8 · 60→1,1). Aufwärmsätze zählen nicht. Ohne eingetragene Sätze: Minuten × Anstrengung × 0,3.
+3. **Kraft:** je Satz 5,5 Punkte × Satzart (bis zum Versagen 1,2, Dropsatz 0,8) × Wiederholungen (1→0,6 · 5→0,9 · 8→1 · 15→1,15) × Last zum eigenen Bestwert (50 %→0,6 · 85 %→1 · 100 %→1,15) × Muskelgröße (0,7 bis 1,2) × Anstrengung ÷ 7 (0,4 bis 1,4, ohne Angabe 1). Halteübungen zählen nach Sekunden (10→0,4 · 30→0,8 · 60→1,1). Aufwärmen und Abkühlen zählen nicht. Ohne eingetragene Sätze: Minuten × Anstrengung × 0,3.
 4. **Alltag:** der höhere Wert aus Puls außerhalb der Trainings und Schritten (5 Punkte je 1000), notfalls aktive Energie (0,08 je kcal). Je Minute Puls ab 30 / 40 / 55 / 70 / 85 % der Pulsreserve gibt es 0,5 / 2 / 3 / 4 / 5 Punkte, darunter keine. Ein Training über Mitternacht zählt samt Nachlauf nur am Tag, an dem es begann.
 
 **Score:** `100 × ln(1 + Rohpunkte ÷ 60) ÷ ln(1 + 500 ÷ 60)`, höchstens 100. Die ersten Punkte zählen mehr als die letzten, 500 Rohpunkte sind ein extremer Tag.
@@ -349,6 +349,29 @@ Die Grenzen 0,8 und 1,5 orientieren sich an [Gabbett 2016](https://pubmed.ncbi.n
 **Tageshinweis im Fitnessbereich:** nennt, was heute geplant oder erledigt ist, dazu Erholung und Zielbereich. Er rät zum Kürzertreten, wenn die Belastung schon über dem Bereich liegt, nur eine Obergrenze gilt, die Erholung niedrig ist oder das Verhältnis über 1,5 liegt.
 
 **Fokus:** Anteil der Ausdauerminuten in Zone 0 bis 2 (locker), 3 bis 4 (zügig bis hart) und 5 (maximal).
+
+## Auswertungen im Bereich Fitness
+
+Alles hier entsteht aus denselben Rohpunkten, Mitteln und Frischewerten wie Belastung, Trainingsstand und Kraft. Eine zweite Rechnung gibt es nicht, neu ist nur die Aufteilung. Was nicht aus Trainingsstand oder Kraft kommt, ist eine eigene Festlegung.
+
+**Belastung je Art (Muskeln, Cardio):** die Rohpunkte je Training, getrennt nach Kraft und Ausdauer.
+
+- **Wert:** gleitendes Mittel mit 7 Tagen Zeitkonstante, also die Ermüdung des Trainingsstands, nur je Art.
+- **Optimaler Bereich:** das 0,8- bis 1,5-Fache des eigenen Mittels mit 42 Tagen Zeitkonstante. Das sind dieselben Grenzen wie beim Trainingsstand, dort steht auch die Quelle und was an ihr umstritten ist. Darunter heißt es „zu wenig“, darüber „zu viel“.
+- **Ohne Bereich** und ohne Urteil, solange es weniger als 14 Tage oder in 42 Tagen weniger als 3 Tage mit einem Training dieser Art gibt oder das eigene Mittel unter 3 Punkten liegt. Dort würde schon ein kurzes Training aus „zu wenig“ ein „zu viel“ machen.
+- **Beitrag eines Trainings:** sein Anteil am heutigen Wert. Alle Beiträge ergeben zusammen den gerundeten Wert (`WholeShares`), wer auf 0 rundet, steht nicht in der Liste.
+- **Satz darunter:** rät bei niedriger Erholung oder mehreren auffälligen Vitalwerten nie zu mehr Training und nennt die Erholung dann nicht gut.
+
+**Muskelerholung:** fasst die Muskeln des Katalogs zu Gruppen zusammen. Eine Gruppe ist so erholt wie ihr am wenigsten erholter Muskel (Frische aus „Kraft“). Ab 70 % gilt sie als bereit. Wann das so weit ist, folgt aus demselben Abklingen. Unterarme stehen nur dabei, wenn sie eigene Sätze hatten.
+
+**Sätze je Muskel:** abgeschlossene Arbeitssätze der letzten 30 Tage. Jeder Satz zählt einmal, beim ersten Hauptmuskel der Übung. Verglichen wird mit der Gruppe, die am meisten bekommt: ab 80 % viel, ab 40 % mittel, darunter wenig. Gruppen ohne Sätze stehen nicht in der Liste, der Satz darüber nennt sie. Zu einer Übung mehr rät er nicht bei niedriger Erholung oder mehreren auffälligen Vitalwerten.
+
+**Zeiträume:** 7 Tage, 30 Tage, 3 Monate und 12 Kalendermonate, heute eingeschlossen. Wochen beginnen am Montag. Der erste Balken zählt erst ab Beginn des Zeitraums, so ergeben alle Balken zusammen die Zahl darüber. Zur Auswahl stehen nur Zeiträume, die das letzte gelungene Lesen ganz abdeckt (`RecordCache.readDays`): 3 Monate ab 92, das Jahr ab 365 Tagen, unabhängig vom Datum. Das Jahr hat höchstens 365 Tage, am Monatsletzten nach einem 29. Februar beginnt sein erster Balken deshalb einen Tag später. 7 und 30 Tage gibt es immer. Hat ein Training den gezeigten Wert nicht, etwa Eigengewicht oder nur eine Aufzeichnung der Uhr, heißt es „Keine Angabe“ und ohne jeden Wert „–“, nie 0.
+
+- **Tempo:** gesamte Zeit durch gesamte Strecke der Sportart, auf die die meiste Zeit mit gemessener Strecke entfällt. Über mehrere Sportarten wird nicht gemittelt.
+- **Durchschnittspuls:** nach Dauer gewichtet.
+- **Geschätztes Maximum:** 1RM aus „Kraft“ für die am häufigsten trainierte Übung, je Balken der beste Wert.
+- **Entwicklung einer Übung:** letzter Wert minus erster Wert im Zeitraum, bei nur einem Training keine Angabe.
 
 ## Biologisches Alter
 
@@ -625,7 +648,23 @@ Die Zuordnung der Lebensmittel, die Anteile an Fleisch in Gerichten, die Regeln 
 ## Kraft
 
 - **Geschätzter Bestwert (1RM):** Epley, `Gewicht × (1 + Wiederholungen ÷ 30)`, bei einer Wiederholung das Gewicht selbst. Für Bestwerte zählen nur Sätze mit 1 bis 12 Wiederholungen, darüber wird die Schätzung ungenau.
+- **Rekorde:** je Übung der beste Arbeitssatz nach geschätztem Maximum, Gewicht und Volumen (Gewicht × Wiederholungen), ohne Gewicht nach Wiederholungen oder Zeit. Verglichen wird nur mit früheren Trainings, beim ersten Mal gibt es keinen.
+- **Belastung eines Krafttrainings:** die Kraftpunkte aus [Belastung](#belastung) nur für dieses Training, auf derselben Skala von 0 bis 100. Unter 30 leicht, unter 60 mittel, unter 80 hoch, darüber sehr hoch (eigene Festlegung).
+- **Aktive Dauer:** Summe der Zeiten von Play bis Haken aller erledigten Sätze, auch beim Aufwärmen, ohne Pausen und ohne die Zeit, in der das Training angehalten war. Fehlt bei einem Satz Beginn oder Ende, etwa von der Uhr, steht „–“ da. Die **Gesamtdauer** reicht vom Beginn bis zum Ende, ebenfalls ohne angehaltene Zeit.
+- **Energie:** gemessen, wenn eine Uhr das Training getrennt aufgezeichnet hat, sonst geschätzt aus `MET × Gewicht × Stunden` ohne Unterbrechungen: 3,5 MET bis Anstrengung 4, 6 ab 8, sonst 5. Die aktive Energie lässt 1 MET Ruheumsatz weg, der auch bei einer Messung geschätzt ist. Ohne Körpergewicht gibt es keine Schätzung.
 - **Muskelfrische:** `e^(−Ermüdung ÷ 7)`. Jeder harte Satz ermüdet den Hauptmuskel voll und Hilfsmuskeln halb. Die Ermüdung klingt mit einer Zeitkonstante von 38 Std. (große Muskeln) bzw. 28 Std. (kleine) ab. Ausdauer zählt mit: 40 Rohpunkte entsprechen etwa einem Satz. Eigene Festlegungen.
+- **Bester Satz:** erst das Gewicht, bei gleichem Gewicht die Wiederholungen oder Sekunden. Der Pokal im Verlauf einer Übung folgt dagegen derselben Rechnung wie „Neuer Rekord“ im Training (siehe „Rekorde“), steht aber nur am wichtigsten Rekordsatz: zuerst Schätzwert, dann Gewicht, dann Volumen.
+- **Kurve einer Übung:** ein Wert je Training aus erledigten Arbeitssätzen, höchstes Gewicht, Gewicht × Wiederholungen des besten Satzes, bewegtes Gewicht, Schätzwert, meiste Wiederholungen oder längste Dauer. „Mehr als Anfang November“ vergleicht den höchsten Wert im Zeitraum mit dem ersten. Die Seite beginnt mit der ersten Messgröße, die im Zeitraum Werte hat, wer zuletzt ohne Gewicht trainiert hat, sieht also Wiederholungen.
+- **Dauer einer Routine:** je Übung 60 Sek. zum Aufbauen, je Satz 40 Sek. oder seine eingestellte Dauer, dazu die Pausen ohne die letzte, auf 5 Min. gerundet. Eigene Schätzung.
 - **Scheiben:** größte zuerst, je Seite. Geht ein Gewicht nicht genau auf, zeigt die App die nächstkleinere mögliche Beladung.
 
 **Grenzen:** Die Frische beschreibt nur erfasstes Training, keinen Muskelkater und keine Verletzung.
+
+## Trainingsplan
+
+- **Zeit einer Woche:** links die erreichte, rechts die geplante. Erreicht ist die gemessene Dauer der Trainings zum Plan, ohne Unterbrechungen. Von Hand Abgehaktes ohne Training zählt mit der geplanten Dauer, eine andere gibt es nicht. Ein vorgezogenes oder nachgeholtes Training zählt zur Woche seiner Einheit. Trainings außerhalb des Plans zählen nicht mit.
+- **Belastung eines Trainings:** derselbe Wert wie auf der Seite Belastung, hier nur aus diesem einen Training.
+- **Ausgelassen** ist eine Einheit, die jemand auslässt oder deren Tag ohne Training vorbei ist. Ein Training an dem Tag geht immer vor.
+- **Geschafft** ist ein Plan, wenn seine letzte Woche begonnen hat oder alles erledigt oder bewusst ausgelassen ist. Sonst heißt er „Beendet“.
+- **„trainiert“** in der Zusammenfassung zählt nur Gemessenes und Eingetragenes, ab 10 Stunden in ganzen Stunden.
+- **Zuwachs:** das schwerste Gewicht einer Übung im ersten und im letzten Training des Plans, ohne Aufwärmen und Abkühlen. Gezeigt werden die fünf größten im Verhältnis, Rückgänge nicht.

@@ -60,14 +60,17 @@ final class AblaufTests: XCTestCase {
         user.expect("250 ml Wasser eingetragen")
     }
 
-    /// Dasselbe beim Training: Pause beginnen, überspringen und beenden.
+    /// Dasselbe beim Training: Pause beginnen, verkürzen, mit dem nächsten Satz beenden und danach die Rückfrage öffnen.
     func testTrainingspauseOhneMitteilungsdienst() {
         let user = Bediener("training", options: ["-mitteilungen-haengen", "-meldung-steht"])
         user.tap("Ganzkörper A starten")
-        user.tap("Satz 1 erledigt")
-        user.tap("Pause überspringen")
-        XCTAssertTrue(user.element("Pause überspringen").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
-        user.tap("Beenden")
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
+        user.expect("Pause läuft"); user.tap("15 Sekunden kürzer")
+        user.tap("Nächsten Satz starten")
+        XCTAssertTrue(user.element("Pause läuft").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
+        user.expect("Aufwärmsatz 2 läuft")
+        user.tap("Fertig")
+        XCTAssertTrue(user.app.alerts["Training beenden?"].waitForExistence(timeout: 8), "„Fertig“ reagiert nicht"); user.settle()
         user.photograph("ablauf-kraft-ohne-mitteilungen", in: self)
     }
 
@@ -390,34 +393,33 @@ final class AblaufTests: XCTestCase {
         user.settle(); user.photograph("routinen-leer", in: self)
         user.tap(new)
         user.type("Mein Rumpf", into: user.app.textFields["Name der Routine"])
-        user.tap("Fertig"); user.tap("Übungen hinzufügen")
-        let field = user.app.searchFields.firstMatch
+        user.tap("Fertig"); user.tap("Übung hinzufügen")
+        let field = user.exerciseSearch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         user.tap(field); field.typeText("trap bar")
-        user.tap("Kreuzheben mit der Trap Bar"); user.tap("1 hinzufügen"); user.tap("Sichern")
+        user.tap("Kreuzheben mit der Trap Bar auswählen"); user.tap("1 Übung hinzufügen"); user.tap("Sichern")
         user.expect("Mein Rumpf starten"); user.settle()
         XCTAssertFalse(new.exists, "Der leere Platz bleibt neben der eigenen Routine stehen")
         user.photograph("routinen-eigene", in: self)
     }
 
-    /// Ein Plan Woche für Woche: Er öffnet in der laufenden, eine andere ist einen Tipp entfernt. Im Editor dasselbe, mit einer neuen Einheit.
-    func testPlanWocheFuerWoche() {
+    /// Der Plan im Editor: Er beginnt in der laufenden Woche, eine verdoppelte und eine neue Einheit stehen danach auf der Planseite.
+    func testPlanBearbeiten() {
         let user = Bediener("plan")
-        user.expect("Woche 3 von 8")
-        func week(_ number: Int) -> XCUIElement { user.app.buttons["Woche \(number)"].firstMatch }
-        XCTAssertTrue(user.scroll(to: week(3))); XCTAssertTrue(week(3).isSelected, "Der Plan öffnet nicht in der laufenden Woche")
-        user.settle(); user.photograph("plan-woche-3", pages: 2, in: self)
-        user.app.swipeDown(velocity: .fast)
-        XCTAssertTrue(user.scroll(to: week(4))); user.tap(week(4)); user.settle()
-        XCTAssertTrue(week(4).isSelected && !week(3).isSelected, "Die Woche wechselt nicht")
-        user.photograph("plan-woche-4", in: self)
-        user.tap("Optionen für den Plan"); user.expect("Pausieren"); user.tap("Bearbeiten")
+        user.expect("Woche 3: ")
+        user.tap("Plan ändern"); user.tap("Plan bearbeiten")
+        XCTAssertFalse(user.element("Ab Montag").exists, "Ein laufender Plan ließe sich hier am Schutz für Erledigtes vorbei verschieben")
+        // Vergangenes bleibt: Dort gibt es weder Duplizieren noch Löschen.
+        user.tap(user.app.buttons["Woche 1"].firstMatch); user.tap("Optionen für Woche 1"); user.settle(); user.photograph("plan-editor-vergangen", in: self)
+        XCTAssertFalse(user.app.buttons["Woche duplizieren"].exists || user.app.buttons["Woche löschen"].exists, "Eine vergangene Woche lässt sich ändern")
+        user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))); user.settle()
+        user.tap(user.app.buttons["Woche 3"].firstMatch)
         user.tap("Optionen für Woche 3"); user.tap("Woche duplizieren")
         user.expect("Optionen für Woche 4"); user.settle(); user.photograph("plan-editor", in: self)
         user.tap("Einheit am Sonntag hinzufügen"); user.expect("Neue Einheit"); user.tap(user.app.buttons["Samstag"].firstMatch)
         user.type("Probeeinheit", into: user.app.textFields["Titel"]); user.settle(); user.photograph("plan-einheit", in: self)
         user.tap("Fertig"); user.expect("Probeeinheit"); user.tap("Sichern")
-        user.expect("Woche 3 von 9")
+        user.tap("Trainingszeitplan"); user.expectBelow("Woche 9, ")
     }
 
     /// Der Score gilt je Tag: erst der Fortschritt mit Punkten am Eintrag, dann der Wert, und jeder weitere Eintrag verändert ihn sichtbar.
@@ -506,14 +508,24 @@ final class AblaufTests: XCTestCase {
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training", options: ["-meldung-steht"])
         user.tap("Ganzkörper A starten")
-        user.expect("Beenden")
-        user.photograph("ablauf-kraft-start", pages: 2, in: self)
-        user.app.swipeDown(velocity: .fast)
-        user.tap("Satz 1 erledigt")
+        user.expect("Training ändern"); user.settle()
+        user.photograph("ablauf-kraft-start", in: self)
+        user.tap("Nächsten Satz starten"); user.expect("Satz abhaken"); user.settle()
+        user.photograph("ablauf-kraft-satz", in: self)
+        user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
         user.photograph("ablauf-kraft-pause", in: self)
-        user.tap("Pause überspringen")
-        user.tap("Beenden")
+        user.tap("Fertig")
+        let question = user.app.alerts["Training beenden?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8), "Mit offenen Sätzen endet das Training ohne Rückfrage"); user.settle()
+        user.photograph("ablauf-kraft-beenden", in: self)
+        user.tap(question.buttons["Beenden und sichern"]) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("ablauf-kraft-anstrengung", in: self)
+        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
         user.photograph("ablauf-kraft-ende", pages: 2, in: self)
+        // Dahinter liegt die Trainingsseite, auch dort steht „Fertig“.
+        guard let done = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@", "Fertig"))) else { return XCTFail("„Fertig“ fehlt im Abschluss") }
+        user.tap(done) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
+        XCTAssertTrue(user.element("Training ansehen").waitForNonExistence(timeout: 10) && user.element("Training ändern").waitForNonExistence(timeout: 10), "Nach dem Sichern bleibt das Training offen")
     }
 
     func testAssistentAntwortet() {
@@ -710,7 +722,8 @@ final class AblaufTests: XCTestCase {
         // Die Schreibmarke steht am Ende, also muss die letzte Zeile frei liegen. Die Eingabetaste schließt die Tastatur, statt einen Absatz zu schreiben.
         seeAboveKeyboard(goalField(user), "Die Zeile mit der Schreibmarke", user)
         user.app.typeText("\n"); XCTAssertTrue(user.app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Die Eingabetaste schließt die Tastatur nicht")
-        user.expect("120 von 120 Zeichen"); user.settle(); user.photograph("ziel-gross-fertig", pages: 3, in: self)
+        user.expect("120 von 120 Zeichen"); user.settle(); user.photograph("ziel-gross-fertig", in: self)
+        // Ohne vorher zu blättern: Weiter unten nimmt die Liste das Feld aus dem Bild, und von dort findet der Test nicht zurück.
         let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe beim Schreiben: \(small.joined(separator: ", "))")
         XCTAssertTrue(user.reach(user.app.buttons["Sichern"].firstMatch), "„Sichern“ ist nicht zu erreichen"); save(user)
         user.expect("Jeden Tag etwas mehr"); user.settle(); user.photograph("ziel-gross-profil", pages: 3, in: self)

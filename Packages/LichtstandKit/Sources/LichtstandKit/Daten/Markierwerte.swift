@@ -38,6 +38,40 @@ public extension DayRecord {
     }
 }
 
+public extension StrengthSession {
+    /// Steht im Rückblick und in jeder Notiz, wenn die Probe läuft.
+    static let privateMark = "Kanarie im Rückblick"
+
+    /// Füllt oder leert alles, was von einem Training nie hinausgeht: Rückblick, Notizen, Satzzeiten, Pausen je Satz und Unterbrechungen.
+    mutating func markPrivate(_ isMarked: Bool) {
+        reflection = isMarked ? Self.privateMark : nil
+        note = isMarked ? Self.privateMark : ""
+        interruptions = isMarked ? [TrainingInterruption(start: start.addingTimeInterval(61), end: start.addingTimeInterval(122))] : nil
+        for b in blocks.indices {
+            blocks[b].note = isMarked ? Self.privateMark : ""
+            for s in blocks[b].sets.indices {
+                blocks[b].sets[s].startedAt = isMarked ? start.addingTimeInterval(Double(s) * 97) : nil
+                blocks[b].sets[s].finishedAt = isMarked ? start.addingTimeInterval(Double(s) * 97 + 41) : nil
+                blocks[b].sets[s].restSeconds = isMarked ? 1234 : nil
+            }
+        }
+    }
+    var carriesPrivateMark: Bool { reflection == Self.privateMark && blocks.contains { $0.note == Self.privateMark && $0.sets.contains { $0.startedAt != nil } } }
+}
+
+public extension Routine {
+    /// Dasselbe für eine Routine: ihre Notizen, die Kategorie und die eigenen Pausen einzelner Sätze.
+    mutating func markPrivate(_ isMarked: Bool) {
+        routineCategory = isMarked ? StrengthSession.privateMark : nil
+        note = isMarked ? StrengthSession.privateMark : ""
+        for b in blocks.indices {
+            blocks[b].note = isMarked ? StrengthSession.privateMark : ""
+            for s in blocks[b].sets.indices { blocks[b].sets[s].restSeconds = isMarked ? 1234 : nil }
+        }
+    }
+    var carriesPrivateMark: Bool { note == StrengthSession.privateMark && routineCategory == StrengthSession.privateMark && blocks.contains { $0.note == StrengthSession.privateMark } }
+}
+
 /// Vergleicht die Texte ohne und mit geschützten Werten und nennt jede Abweichung, nicht nur die erste: Jeder Lauf auf einem Mac ist teuer.
 public enum CanaryCompare {
     /// Höchstens `limit` verschiedene Abweichungen. Jede Anfrage wiederholt den Verlauf, dieselbe zählt deshalb nur einmal.
