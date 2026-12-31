@@ -198,9 +198,9 @@ final class UnterseitenTests: XCTestCase {
         user.tap("Bearbeiten"); user.expect("Zieh ein Getränk an den Griffen"); user.settle(); user.photograph("getraenke-bearbeiten", in: self)
         XCTAssertTrue(user.smallTargets().isEmpty, "Zu kleine Knöpfe: \(user.smallTargets().joined(separator: ", "))")
         let first = exact("Kleines Glas entfernen", user), last = exact("Trinkflasche entfernen", user)
-        // Der Griff steht rechts in der Zeile.
+        // Der Griff steht rechts in der Zeile. Losgelassen wird auf der letzten Zeile: Unter dem Abschnitt nimmt iOS das Verschieben zurück.
         let from = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: user.app.frame.maxX - 40, dy: first.frame.midY))
-        let to = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: user.app.frame.maxX - 40, dy: last.frame.maxY + 8))
+        let to = user.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: user.app.frame.maxX - 40, dy: last.frame.midY + 12))
         from.press(forDuration: 0.7, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.5); user.settle()
         XCTAssertGreaterThan(first.frame.minY, last.frame.minY, "Das Getränk ist nicht ans Ende gewandert")
         user.tap(exact("Glas entfernen", user)); user.expect("Was du schon eingetragen hast, bleibt"); user.settle(); user.photograph("getraenke-entfernt", in: self)
@@ -267,7 +267,9 @@ final class UnterseitenTests: XCTestCase {
             XCTAssertTrue(user.smallTargets().isEmpty, "\(page): Zu kleine Knöpfe: \(user.smallTargets().joined(separator: ", "))")
             user.tap(exact("Abbrechen", user)) { user.sheetTitle("Neues Getränk").waitForNonExistence(timeout: 10) }
             user.settle()
-            let edit = exact("Bearbeiten", user); XCTAssertTrue(user.reach(edit), "\(page): „Bearbeiten“ ist nicht zu erreichen"); user.tap(edit); user.settle()
+            // Der Knopf steht über der Liste und ist unten auf der Seite nicht geladen.
+            let edit = exact("Bearbeiten", user); for _ in 0..<8 where !edit.exists { user.drag(from: 0.4, to: 0.65) }
+            XCTAssertTrue(user.reach(edit), "\(page): „Bearbeiten“ ist nicht zu erreichen"); user.tap(edit); user.settle()
             user.photograph("getraenke-\(page)-bearbeiten-riesig", pages: 5, in: self)
             user.tap(user.app.navigationBars[page].buttons.firstMatch) { user.app.navigationBars[page].waitForNonExistence(timeout: 10) }
             user.settle()
